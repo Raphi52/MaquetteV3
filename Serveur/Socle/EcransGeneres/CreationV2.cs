@@ -127,8 +127,8 @@ internal static class CreationV2
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
         if (!colonnes.Contains("DMND_DATE_VALIDATION")) return;
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m{(colonnes.Contains("DMND_DATE_MODIFICATION") ? ", DMND_DATE_MODIFICATION = @m" : "")}
-            WHERE DMND_ID_DMND = @d AND DMND_ETAT_DEMANDE = 'V' AND DMND_DATE_VALIDATION IS NULL
+            UPDATE rcs.Demande SET ValideeLe = @m{(colonnes.Contains("DMND_DATE_MODIFICATION") ? ", ModifieeLe = @m" : "")}
+            WHERE Id = @d AND Etat = 'V' AND ValideeLe IS NULL
             """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
     }
 
@@ -393,7 +393,7 @@ internal static class CreationV2
         if (creee is null) return IssueGeste.Refuser(refus!);
         var id = creee.Id.ToString(CultureInfo.InvariantCulture);
         await RattacherAsync(geste, demande, creee.NomCourant, creee.NumRole, $"{creee.NumRole} {creee.NumRepGeneral}".Trim(),
-            VerrouDemandeV2.SequenceurInstance, id, ct);
+            DemandesRcs.Instance, id, ct);
 
         // fix-ok: mesure le 26/11/2026 -- la serie DMD a la structure « LAQC » (num.Compteur de la copie de dev) : son numero porte
         // le quantieme du jour ; il va au journal des gestes, pas dans le message, que le banc compare au mot pres.
@@ -476,14 +476,11 @@ internal static class CreationV2
                                               string sequenceur, string valeur, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128)
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), Numeros = LEFT(@numeros, 128)
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@indicatif", indicatif), new SqlParameter("@numeros", numeros),
             new SqlParameter("@id", demande.Id));
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, demande.Id, sequenceur, valeur, ct);
     }
 
     // fix-ok: ajouts au socle, pas un correctif a l'aveugle (lot 5, plan-0b5d53ce, 03/12/2026) -- cause mesuree : le controle a releve que
@@ -527,7 +524,7 @@ internal static class CreationV2
         if (arriveeReprise is not null)
         {
             if (colDemande.Contains("DMND_ID_ARRV"))
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ARRV = @a WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
+                await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
         }
         else if (colArrivee.Count > 0)
         {
@@ -542,7 +539,7 @@ internal static class CreationV2
             var idArrivee = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV",
                 arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             if (colDemande.Contains("DMND_ID_ARRV"))
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ARRV = @a WHERE DMND_ID_DMND = @d", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct,
                     new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
         }
         if (colDemande.Contains("DMND_ID_CTGR") && await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
@@ -554,7 +551,7 @@ internal static class CreationV2
             // fix-ok: cause mesuree (decision du lot 47 du plan-0b5d53ce, signalee par le lot 22, 11/12/2026) -- la copie de dev portait
             // DMND_ID_CTGR = 175 (rec.TypeDemande.Id du DCA) sur les DCA de la V3, la ou RIG v2 ecrit 892, son numero de CATEGORIE (rec.Correspondance).
             if (categorie is { } c && await NumeroCategorieV2Async(geste, c, ct) is { } numero)
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = @c WHERE Id = @d", ct,
                     new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
         var idV2 = await IdV2Async(geste, ct);
@@ -562,14 +559,14 @@ internal static class CreationV2
         // CreateDemande le pose (MajUtilisateur, Demande.cs:503 et :605-619). Copie de RIG_DEV du 04/12 : 1 demande a arrivee AUT sur 2 891
         // sans agent ; demandes AUT de la V3 depuis le 04/12 : 336 sur 375 sans agent. Une demande qui en porte deja un le garde.
         if (idV2 is { } utilisateur && colDemande.Contains("DMND_ID_UTLST"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_UTLST = @u WHERE DMND_ID_DMND = @d AND DMND_ID_UTLST IS NULL", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdCompte = @u WHERE Id = @d AND IdCompte IS NULL", ct,
                 new SqlParameter("@u", utilisateur), new SqlParameter("@d", idDemande));
         await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
         if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
             await geste.EcrireAsync("""
                 UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @agent
-                WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+                WHERE AFFRE_ID_AFFRE = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
     }

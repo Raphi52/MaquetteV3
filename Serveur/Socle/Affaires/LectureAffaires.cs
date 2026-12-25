@@ -50,14 +50,14 @@ public static partial class LectureAffaires
         }
         if (Plein(q.Demande) is { } demande)
         {
-            conditions.Add("EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND d.DMND_NUM_DEMANDE = @demande)");
+            conditions.Add("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande = @demande)");
             p.Add(new SqlParameter("@demande", demande.ToUpperInvariant()));
         }
         if (Plein(q.Facture) is { } facture)
         {
             conditions.Add("""
-                EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-                        WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND f.FACTU_NUMERO_FACTURE = @facture)
+                EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+                        WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND f.FACTU_NUMERO_FACTURE = @facture)
                 """);
             p.Add(new SqlParameter("@facture", NumeroFacture(facture, aujourdhui)));
         }
@@ -76,12 +76,12 @@ public static partial class LectureAffaires
             const string leClient = "(c.Nom LIKE @clientNom OR c.Abrege = @clientAbrege)";
             var voies = new List<string>
             {
-                $"EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND {leClient})",
+                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND {leClient})",
                 $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE AND {leClient})",
             };
             // EXPRIMER (l'intervenant d'une demande) n'est recopie que si le greffe s'en sert : sans elle, les deux autres voies.
             if (await LectureV2.ValeurAsync(cn, "SELECT CASE WHEN OBJECT_ID(N'v2.EXPRIMER') IS NULL THEN 0 ELSE 1 END", ct) is 1)
-                voies.Insert(0, $"EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND {leClient})");
+                voies.Insert(0, $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND {leClient})");
             conditions.Add("(" + string.Join(" OR ", voies) + ")");
             p.Add(new SqlParameter("@clientNom", FormeLigne.Contient(client)));
             p.Add(new SqlParameter("@clientAbrege", client));
@@ -105,10 +105,10 @@ public static partial class LectureAffaires
             SELECT TOP (@plafond) a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, a.AFFRE_DATE_CREATION,
                    ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = a.AFFRE_ID_AFFRE), 0)
                  - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE), 0) AS Solde,
-                   STUFF((SELECT ',' + d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
-                          ORDER BY d.DMND_ID_DMND FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Demandes,
-                   STUFF((SELECT DISTINCT ',' + f.FACTU_NUMERO_FACTURE FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-                          WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Factures,
+                   STUFF((SELECT ',' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+                          ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Demandes,
+                   STUFF((SELECT DISTINCT ',' + f.FACTU_NUMERO_FACTURE FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+                          WHERE d.IdAffaire = a.AFFRE_ID_AFFRE FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Factures,
                    {TenuePar} AS TenuePar
             FROM v2.AFFAIRE AS a
             WHERE {string.Join(" AND ", conditions)}
@@ -153,8 +153,8 @@ public static partial class LectureAffaires
     {
         const string sql = """
             SELECT TOP (@plafond) a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, a.AFFRE_DATE_CREATION, c.Civilite, c.Prenom, c.Nom, c.CompteWindows,
-                   STUFF((SELECT ', ' + d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
-                          ORDER BY d.DMND_ID_DMND FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
+                   STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+                          ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
                    COUNT(*) OVER () AS Total
             FROM v2.AFFAIRE AS a
             CROSS APPLY (SELECT TOP (1) k.Civilite, k.Prenom, k.Nom, k.CompteWindows FROM soc.Compte AS k WHERE k.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY k.Id) AS c
@@ -230,12 +230,12 @@ public static partial class LectureAffaires
         if (Regex.IsMatch(numero, @"^\d{1,9}$"))
             await using (var r = await LectureV2.LireAsync(cn, $"""
                 SELECT a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, {TenuePar} AS TenuePar,
-                       STUFF((SELECT ', ' + d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
-                              ORDER BY d.DMND_ID_DMND FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
+                       STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+                              ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
                        COALESCE((SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_AFFRE = a.AFFRE_ID_AFFRE AND i.INSTN_NUM_ROLE IS NOT NULL
                                  ORDER BY i.INSTN_ID_INSTN DESC),
-                                (SELECT TOP (1) d.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d
-                                 WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND NULLIF(LTRIM(d.DMND_NUM_INDICATIF), '') IS NOT NULL ORDER BY d.DMND_ID_DMND DESC)) AS AOuvrir
+                                (SELECT TOP (1) d.NumeroIndicatif FROM rcs.Demande AS d
+                                 WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND NULLIF(LTRIM(d.NumeroIndicatif), '') IS NOT NULL ORDER BY d.Id DESC)) AS AOuvrir
                 FROM v2.AFFAIRE AS a WHERE a.AFFRE_ID_AFFRE = @affaire
                 """, ct, new SqlParameter("@affaire", int.Parse(numero, CultureInfo.InvariantCulture))))
                 if (await r.ReadAsync(ct))

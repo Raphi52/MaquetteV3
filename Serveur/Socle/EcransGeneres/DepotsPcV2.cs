@@ -34,7 +34,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal static partial class DepotsPcV2
 {
     /// <summary>Le sequenceur d'une procedure collective dans DOSSIER_DEMANDE (ProcedureCollective.cs:812).</summary>
-    internal const string SequenceurPc = "2P";
 
     /// <summary>La PC qui recoit le depot ; son client (le compte PC, PRCLL_ID_CLIEN) quand la base le porte.</summary>
     internal sealed record Pc(int Id, string Numero, string Nom, bool Forfait, int? IdClient = null);
@@ -166,17 +165,16 @@ internal static partial class DepotsPcV2
         // Un document recu au coffre-fort a deja sa demande et son arrivee : elle est validee, et garde son nom derriere celui de l'affaire (OPE_DCOFFRE.cs, ValidationSauver).
         var (demande, refusDemande) = recu is null ? await CreerDemandeAvecArriveeAsync(geste, codeProcessus, "V", ct) : (await ReprendreAsync(geste, recu, ct), null);
         if (demande is null) return (null, refusDemande);
-        await RattacherAsync(geste, demande, recu is null ? pc.Nom : $"{pc.Nom} : {recu.Nom}", pc.Numero, pc.Numero, porteur == PorteurPrevention ? CreationPcV2.SequenceurPrevention : SequenceurPc,
+        await RattacherAsync(geste, demande, recu is null ? pc.Nom : $"{pc.Nom} : {recu.Nom}", pc.Numero, pc.Numero, porteur == PorteurPrevention ? DemandesRcs.Prevention : DemandesRcs.Procedure,
             pc.Id.ToString(CultureInfo.InvariantCulture), ct);
         if (mere is { } idMere)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = @mere WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync(DemandesRcs.Lier("IdDemandeMere", "@mere", "@id"), ct,
                 new SqlParameter("@mere", idMere), new SqlParameter("@id", demande.Id));
 
         var survenu = await EcrireSurvenuAsync(geste, pc.Id, code, date, ct, porteur);
         var (depot, sourceDepot) = await EcrireDepotPcAsync(geste, survenu.Id, numero, code.Categorie, dateDepot, ct);
         if (recu is not null)
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                { ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = "2D", ["DSSDM_VALEUR_SEQUENCEUR"] = depot.ToString(CultureInfo.InvariantCulture) }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, demande.Id, DemandesRcs.DepotProcedure, depot, ct);
         return (new DepotEcrit(survenu.Id, depot, numero, demande.Id, demande.Numero, demande.IdAffaire, sourceDepot, survenu.IdFutur, survenu.CodeFutur,
             survenu.NumeroSource), null);
     }
@@ -1199,7 +1197,7 @@ internal static partial class DepotsPcV2
             if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
         }
         if (!prevention) colonnes["DMNED_LIBELLE_SOURCE"] = "Dépôt PC";
-        colonnes["DMNED_LES_NUMEROS"] = numeros ?? await RelancesRsurv.Scalaire(geste, "SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
+        colonnes["DMNED_LES_NUMEROS"] = numeros ?? await RelancesRsurv.Scalaire(geste, "SELECT Numeros AS DMND_LES_NUMEROS FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
         if (autre is not null)
         {
             // Un autre destinataire de la PC ou de la prevention, coche par l'agent au tableau des editions de RIG v2 (une demande par
@@ -1865,18 +1863,18 @@ internal static partial class DepotsPcV2
 
     /// <summary>
     /// Les saisies de depot des codes processus <paramref name="codes"/> : les demandes, la plus recente d'abord, avec leur PC
-    /// (DOSSIER_DEMANDE 2P) ou leur prevention (2R). Ecartees : supprimees (X) et terminees (T, le chemin d'echec d'une facture
+    /// ou leur prevention (rcs.DemandeObjet). Ecartees : supprimees (X) et terminees (T, le chemin d'echec d'une facture
     /// sans depot, OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:421-427). <paramref name="filles"/> : les seules demandes portees par une PC
     /// ou une prevention (les dossiers du lot de DEPPCM, pas la demande du lot elle-meme).
     /// </summary>
     internal static string Requete(string codes, bool filles) => $"""
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE,
-               CONVERT(bit, ISNULL(d.DMND_EN_COURS, 0)) AS EnCours, d.DMND_NOM, d.DMND_NUM_INDICATIF, o.DSSDM_CODE_SEQUENCEUR AS Sequenceur,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE,
+               CONVERT(bit, ISNULL(d.EstEnCours, 0)) AS EnCours, d.Nom AS DMND_NOM, d.NumeroIndicatif AS DMND_NUM_INDICATIF, o.Nature,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        OUTER APPLY (SELECT TOP (1) dd.DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE AS dd
-                     WHERE dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR IN ('2P', '2R') ORDER BY dd.DSSDM_ID_DSSDM) AS o
-        WHERE d.DMND_CODE_PROSS IN ({codes}) AND d.DMND_ETAT_DEMANDE NOT IN ('X', 'T'){(filles ? " AND o.DSSDM_CODE_SEQUENCEUR IS NOT NULL" : "")}
-        ORDER BY d.DMND_ID_DMND DESC
+        FROM rcs.Demande AS d
+        OUTER APPLY (SELECT TOP (1) dd.Nature FROM rcs.DemandeObjet AS dd
+                     WHERE dd.IdDemande = d.Id AND dd.Nature IN (N'Procedure', N'Prevention') ORDER BY dd.Id) AS o
+        WHERE d.CodeFonction IN ({codes}) AND d.Etat NOT IN ('X', 'T'){(filles ? " AND o.Nature IS NOT NULL" : "")}
+        ORDER BY d.Id DESC
         """;
 }

@@ -207,8 +207,8 @@ public static class DematActes
     private static async Task<DemandeDuDepot?> RetrouverAsync(GesteEnCours g, int id, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_ID_AFFRE, s.DMTDAS_ID_DMTDAS, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_DAS s WITH (UPDLOCK, HOLDLOCK) JOIN v2.DEMANDE d ON d.DMND_ID_DMND = s.DMTDAS_ID_DMND
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE, s.DMTDAS_ID_DMTDAS, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE
+            FROM v2.DEMAT_DAS s WITH (UPDLOCK, HOLDLOCK) JOIN rcs.Demande d ON d.Id = s.DMTDAS_ID_DMND
             WHERE s.DMTDAS_IDREQUEST = @id ORDER BY s.DMTDAS_ID_DMTDAS
             """, ct, new SqlParameter("@id", id.ToString(CultureInfo.InvariantCulture)));
         return await r.ReadAsync(ct) ? new(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetInt32(2), r[3].ToString()!.Trim(),

@@ -52,22 +52,22 @@ internal sealed class LecteurTransmissionDocuments : IFicheEcran
 
     /// <summary>La requete de la liste ; « /*demande*/ » recoit le filtre d'une seule demande (fiche, ecrivain).</summary>
     internal const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_CODE_PROSS,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.CodeFonction AS DMND_CODE_PROSS,
                COALESCE(t.Recue, c.Recue) AS Recue, COALESCE(t.Affaire, c.Affaire) AS Affaire, c.TypeDocument, c.Siren,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
+        FROM rcs.Demande AS d
         OUTER APPLY (SELECT TOP (1) f.DTDCREFO_DATE_CREATION AS Recue, f.DTDCREFO_NUM_AFFAIRE AS Affaire
                      FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f
-                     WHERE d.DMND_CODE_PROSS = 'DOC_TRIDIG' AND f.DTDCREFO_ID_DMND = d.DMND_ID_DMND
+                     WHERE d.CodeFonction = 'DOC_TRIDIG' AND f.DTDCREFO_ID_DMND = d.Id
                      ORDER BY f.DTDCREFO_ID_DTDCREFO) AS t
         OUTER APPLY (SELECT TOP (1) f.CFECAJ_DATE_CREATION AS Recue, f.CFECAJ_NUMERO_AFF AS Affaire,
                             f.CFECAJ_TYPE_DOC AS TypeDocument, f.CFECAJ_NUM_SIREN AS Siren
                      FROM v2.DEMAT_CFEC_AJMJ AS f
-                     WHERE d.DMND_CODE_PROSS = 'DCOFFRE' AND f.CFECAJ_ID_DMND = d.DMND_ID_DMND
+                     WHERE d.CodeFonction = 'DCOFFRE' AND f.CFECAJ_ID_DMND = d.Id
                      ORDER BY f.CFECAJ_ID_CFECAJ) AS c
-        WHERE d.DMND_CODE_PROSS IN ('DOC_TRIDIG', 'DCOFFRE') AND d.DMND_ETAT_DEMANDE = 'Q'
+        WHERE d.CodeFonction IN ('DOC_TRIDIG', 'DCOFFRE') AND d.Etat = 'Q'
           AND COALESCE(t.Recue, c.Recue) IS NOT NULL /*demande*/
-        ORDER BY COALESCE(t.Recue, c.Recue), d.DMND_ID_DMND
+        ORDER BY COALESCE(t.Recue, c.Recue), d.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -78,7 +78,7 @@ internal sealed class LecteurTransmissionDocuments : IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var demande)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*demande*/", "AND d.DMND_ID_DMND = @demande", StringComparison.Ordinal),
+        await using var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*demande*/", "AND d.Id = @demande", StringComparison.Ordinal),
                                                      ct, new SqlParameter("@plafond", 1), new SqlParameter("@demande", demande));
         if (!await r.ReadAsync(ct)) return null;
         var l = Ligne(r);

@@ -51,7 +51,7 @@ internal sealed class EcrivainKbisInterne : IEcrivainEcran
         }
         var (idDemande, numeroDemande, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, "XEX", designation, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @numero WHERE DMND_ID_DMND = @demande", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = @numero WHERE Id = @demande;" + DemandesRcs.Lier("IdDossier", "@dossier", "@demande"), ct,
             new SqlParameter("@dossier", idDossier), new SqlParameter("@numero", numero.Length > 14 ? numero[..14] : numero),
             new SqlParameter("@demande", idDemande));
         // L'extrait pose pour le service Kbis : les lignes « lot un » du parametrage XEX (en-tete), lues puis ecrites dans la transaction.

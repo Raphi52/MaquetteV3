@@ -38,8 +38,8 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
                      FROM v2.VENTILATION AS v
                      INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
                      INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
-                     INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
-                     LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+                     INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.AFFRE_ID_AFFRE
+                     LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                      ORDER BY s.NumeroGestion DESC, v.VENTI_ID_VENTI) AS x
         WHERE mp.R_MODEPAIEME_TYPE = 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue /*origine*/

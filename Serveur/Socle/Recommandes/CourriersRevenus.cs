@@ -70,10 +70,10 @@ internal static class CourriersRevenus
     {
         var code = (saisi ?? "").Replace(" ", "", StringComparison.Ordinal).Trim();
         if (code.Length == 0) return null;
-        var actionRcs = await ColonneAsync(cn, tx, "v2.DEMANDE", "DMND_ID_ACTRC");
+        var actionRcs = await ColonneAsync(cn, tx, "rcs.DemandeLiee", "IdAction");
         int? idDemande = null;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_NUM_DEMANDE = @c
+            SELECT TOP (1) d.Id AS DMND_ID_DMND FROM rcs.Demande AS d WHERE d.NumeroDemande = @c
             UNION ALL
             SELECT TOP (1) de.DMNED_ID_DMND FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = @c AND de.DMNED_ID_DMND IS NOT NULL
             """, cn, tx))
@@ -83,16 +83,16 @@ internal static class CourriersRevenus
         }
         if (idDemande is null) return null;
         await using var lecture = new SqlCommand($"""
-            SELECT d.DMND_ID_DMND, ISNULL(d.DMND_NUM_DEMANDE, ''), ISNULL(d.DMND_NOM, ''), ISNULL(d.DMND_CODE_PROSS, ''), d.DMND_DATE_VALIDATION,
-                   ISNULL(d.DMND_TEXTE_PARAMETRE, ''), {(actionRcs ? "d.DMND_ID_ACTRC" : "CONVERT(int, NULL)")},
-                   ISNULL((SELECT TOP (1) m.MDPRC_LIBELLE FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = d.DMND_CODE_PROSS ORDER BY m.MDPRC_ID_MDPRC), ''),
+            SELECT d.Id AS DMND_ID_DMND, ISNULL(d.NumeroDemande, ''), ISNULL(d.Nom, ''), ISNULL(d.CodeFonction, ''), d.ValideeLe AS DMND_DATE_VALIDATION,
+                   ISNULL(d.Parametre, ''), {(actionRcs ? "d.IdAction AS DMND_ID_ACTRC" : "CONVERT(int, NULL)")},
+                   ISNULL((SELECT TOP (1) m.MDPRC_LIBELLE FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = d.CodeFonction ORDER BY m.MDPRC_ID_MDPRC), ''),
                    s.Id, s.NumeroGestion, e.Civilite, e.Denomination, e.Prenom, s.DateRadiation, s.DateCessation,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM v2.DEMANDE AS d
-            LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+            FROM rcs.DemandeLiee AS d
+            LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
-            WHERE d.DMND_ID_DMND = @id
+            WHERE d.Id = @id
             """, cn, tx);
         lecture.Parameters.AddWithValue("@id", idDemande.Value);
         await using var r = await lecture.ExecuteReaderAsync(ct);
@@ -121,7 +121,7 @@ internal static class CourriersRevenus
         {
             if (!NotesTraite.Contains(cle, StringComparer.OrdinalIgnoreCase) || !int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 continue;
-            await using var cmd = new SqlCommand("SELECT DMND_NUM_DEMANDE, DMND_DATE_VALIDATION FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", cn, tx);
+            await using var cmd = new SqlCommand("SELECT NumeroDemande AS DMND_NUM_DEMANDE, ValideeLe AS DMND_DATE_VALIDATION FROM rcs.Demande WHERE Id = @id", cn, tx);
             cmd.Parameters.AddWithValue("@id", id);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct))
@@ -181,7 +181,7 @@ internal static class CourriersRevenus
         var parametres = new List<(string, string)> { ("typeNPAI", action) };
         if (Parametres(c.TexteParametre).TryGetValue("LstIdExer", out var exercices) && exercices.Contains(',', StringComparison.Ordinal))
             parametres.Add(("LstIdExer", exercices));
-        var actionRcs = c.IdActionRcs is not null && await ColonneAsync(geste.Base, geste.Transaction, "v2.DEMANDE", "DMND_ID_ACTRC");
+        var actionRcs = c.IdActionRcs is not null && await ColonneAsync(geste.Base, geste.Transaction, "rcs.DemandeLiee", "IdAction");
         // La date de validation : _newDemande.Cloturer("V") de RIG v2 la pose ; la demande creee par le socle (CreationV2.CreerDemandeAsync) ne
         // la porte pas, meme validee -- c'est elle que « Traitement NPAI déja effectué ... (date) » affiche ensuite.
         await geste.EcrireAsync($"""
@@ -192,7 +192,7 @@ internal static class CourriersRevenus
         // notifierAncienneDemande (:2173-2181) : la demande flashee porte l'action et l'id de la demande NPAI.
         var notes = Parametres(c.TexteParametre).Select(p => (p.Key, p.Value)).Where(p => !string.Equals(p.Key, action, StringComparison.OrdinalIgnoreCase)).ToList();
         notes.Add((action, npai.Id.ToString(CultureInfo.InvariantCulture)));
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = @p WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @p WHERE Id = @id", ct,
             new SqlParameter("@p", Ecrire(notes)), new SqlParameter("@id", c.Id));
 
         var traces = new List<TraceGeste>

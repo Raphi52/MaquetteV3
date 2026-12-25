@@ -103,23 +103,23 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
-        SELECT CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 1
-                    WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 4
-                    WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 5
+        SELECT CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 1
+                    WHEN d.Etat = 'N' THEN 4
+                    WHEN d.Etat IN ('V', 'T', 'O') THEN 5
                     ELSE 3 END,
-               'D', s.Id, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
-               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND, NULL, NULL
-        FROM v2.DEMANDE AS d
-        JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+               'D', s.Id, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
+               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.Id, NULL, NULL
+        FROM rcs.DemandeLiee AS d
+        JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
                      FROM rcs.Action AS a
                      JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'
                      JOIN rcs.Relance AS r ON r.IdDiligence = g.Id AND r.TypeRelance = 'IDCA'
                                               AND r.IdInstance IS NOT NULL
-                     WHERE a.IdDossier = s.Id AND r.DateRelance <= d.DMND_DATE_CREATION
-                       AND (g.DateRegularisation IS NULL OR d.DMND_DATE_CREATION <= g.DateRegularisation)) AS inj
-        WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X' AND inj.DateInjonction IS NOT NULL
+                     WHERE a.IdDossier = s.Id AND r.DateRelance <= d.CreeLe
+                       AND (g.DateRegularisation IS NULL OR d.CreeLe <= g.DateRegularisation)) AS inj
+        WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X' AND inj.DateInjonction IS NOT NULL
         UNION ALL
         SELECT 2, 'O', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, o.DatePrevue, o.Role, NULL, NULL, o.IdInstance,
                o.TypeOrdonnance, td.R_TYPEDECISI_LIBELLE_ECRAN
@@ -128,7 +128,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
         ) AS l
-        ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.DMND_DATE_CREATION, l.DateInjonction) DESC, l.IdDemande DESC
+        ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.CreeLe, l.DateInjonction) DESC, l.IdDemande DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

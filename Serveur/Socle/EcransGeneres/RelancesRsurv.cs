@@ -184,7 +184,7 @@ internal static class RelancesRsurv
         // (CreateDemandeEditionByParametreGeneration), dont il ne reste que HAS_OBSERVATION et NUM_DEMANDE (_SauveDiffereLot2).
         if (p.Maquette.Length > 0) valeurs["DMNED_CODE_MAQUETTE"] = p.Maquette;
         if (p.Processus.Length > 0) valeurs["DMNED_CODE_PROCESSUS"] = p.Processus;
-        if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
+        if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
             valeurs["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, code, ct), ["NUM_DEMANDE"] = numeroDemande });
         // Le courrier au dossier : adresse libre (tableau des editions) et numero de gestion, en numeros (GenererLesNumeros) et en libelle source (PROC_RSURV.cs:709).

@@ -137,11 +137,11 @@ internal static class ComptesPcExpresso
         foreach (var (colonne, valeur) in new (string, object)[] { ("DMND_FOCUS", 1), ("DMND_ETAT_PROSS", "1"), ("DMND_ARRIVEE_SAISIE", false),
                      ("DMND_EDITION", true), ("DMND_FACTURE", facturee), ("DMND_DATE_VALIDATION", geste.Maintenant) })
             if (colDemande.Contains(colonne)) valeurs.Add((colonne, valeur));
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", valeurs.Select(v => $"{v.Colonne} = @{v.Colonne}"))} WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync($"UPDATE rcs.Demande SET {string.Join(", ", valeurs.Select(v => $"{v.Colonne} = @{v.Colonne}"))} WHERE DMND_ID_DMND = @id", ct,
             [.. valeurs.Select(v => new SqlParameter("@" + v.Colonne, v.Valeur)), new SqlParameter("@id", demande.Id)]);
         int? arrivee = null;
         if (colDemande.Contains("DMND_ID_ARRV"))
-            await using (var r = await geste.LireAsync("SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", demande.Id)))
+            await using (var r = await geste.LireAsync("SELECT IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", demande.Id)))
                 arrivee = await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
         return (demande, arrivee, null);
     }

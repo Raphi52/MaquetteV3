@@ -190,7 +190,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 if (ErreursBloquantes(r).FirstOrDefault() is { } erreur) return IssueGeste.Refuser($"PC {numero} : {erreur}.");
                 if (Convert.ToInt32(r["EnAttente"], CultureInfo.InvariantCulture) == 1) return IssueGeste.Refuser($"PC {numero} : {ErreurEnAttente}.");
             }
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DepotsPcV2.SequenceurPc,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure,
                     n.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             {
                 bloquees.Add($"{numero} - {verrou}");
@@ -277,11 +277,11 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             // La demande de l'instance, validee, fille de celle du processus, liee a la PC (Instance.Demande_LesNumeros, Instance.cs:425-433).
             var numeros = $"{instance.NumRole} {instance.NumRepGeneral} {pc.Numero}".Trim();
             var (idDemande, numeroDemande, refusDemande) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
-                new EditionsV2.ObjetDemande(idAffaire, instance.NomCourant, instance.NumRole, numeros, VerrouDemandeV2.SequenceurInstance,
+                new EditionsV2.ObjetDemande(idAffaire, instance.NomCourant, instance.NumRole, numeros, DemandesRcs.Instance,
                                             instance.Id.ToString(CultureInfo.InvariantCulture)), ct);
             if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
-            await EditionsV2.LierAsync(geste, idDemande, idMere, [(DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture)),
-                (EtapesInstanceV2.SequenceurDecision, idDecision.ToString(CultureInfo.InvariantCulture))], ct);
+            await EditionsV2.LierAsync(geste, idDemande, idMere, [(DemandesRcs.Procedure, pc.Id.ToString(CultureInfo.InvariantCulture)),
+                (DemandesRcs.Decision, idDecision.ToString(CultureInfo.InvariantCulture))], ct);
             foreach (var e in aDeposer) await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
             // L'ordonnance en file avec sa maquette (6691541 et 6692775 de RIG_DEV : LOT2_OP_CHJCT_MASSE, EDIT_DJ).
             var ordonnanceEnFile = await EtapesInstanceV2.EditionDecisionAsync(geste, idDemande, numeroDemande, typeDecision, numeroSourceDecision, jugeDecision?.Id, codeAffaire.TypeInstance, ct, codeCoffre: false);

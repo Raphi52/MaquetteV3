@@ -291,16 +291,16 @@ public static class RetoursBodacc
     private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
         const string Lignes = """
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND {0} ORDER BY d.DMND_ID_DMND, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
+            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND {0} ORDER BY d.Id, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
             """;
         foreach (var sql in new[]
         {
             string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%'"),
             string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')"),
             """
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
             """,
         })
             await using (var r = await geste.LireAsync(sql, ct, new SqlParameter("@a", idAction)))

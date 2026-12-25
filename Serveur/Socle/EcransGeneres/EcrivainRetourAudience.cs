@@ -556,11 +556,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
                             if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
                         }
                         editions.Add((a.Role, 0, demande.Id, edition));
-                        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                        {
-                            ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EtapesInstanceV2.SequenceurDecision,
-                            ["DSSDM_VALEUR_SEQUENCEUR"] = ecrite.DecisionsCreees[0].ToString(CultureInfo.InvariantCulture),
-                        }, ct);
+                        await DemandesRcs.AjouterObjetAsync(geste, demande.Id, DemandesRcs.Decision, ecrite.DecisionsCreees[0], ct);
                     }
                 if (code.Delibere && !code.Repousse) await RelierDelibereAsync(geste, a, ecrite.DecisionsCreees[0], ct);
             }
@@ -639,7 +635,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         // Des frais seulement tarifes laissent la demande « non facturée » (RIG_DEV, D2605601096 et D2605601091 : articles sans facture, DMND_FACTURE = 0).
         if (compteRenduFacture is not null && saisiFacturation == Tarifer)
             foreach (var d in demandes.Values)
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 0 WHERE DMND_ID_DMND = @d AND DMND_FACTURE = 1", ct, new SqlParameter("@d", d.Id));
+                await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 0 WHERE Id = @d AND EstFacturee = 1", ct, new SqlParameter("@d", d.Id));
         // Les editions dans la file, instance par instance dans l'ordre des roles (InstanceModifieurs.OrderBy(INSTN_NUM_ROLE),
         // PROC_MJUDS.cs:1259), la decision avant les evenements (:1260-1281).
         // fix-ok: contrôle du lot 7 (27/11/2026) -- « Renvoyer » créait la décision sans son édition (GenererLesDemandesEdition,
@@ -689,10 +685,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         }
         foreach (var reste in demandes.Values.Select(d => d.Instance.Editions.Role).Order(StringComparer.Ordinal)) await EvenementsDeAsync(reste);
         foreach (var (idDemande, idEvenement) in edites)
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = EcransMain.EcritureCloture.SequenceurEvenement, ["DSSDM_VALEUR_SEQUENCEUR"] = idEvenement.ToString(CultureInfo.InvariantCulture),
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Evenement, idEvenement, ct);
         foreach (var (idInstance, demande) in demandes)
             traces.Add(new TraceGeste("affaire", $"la demande {demande.Numero} du rôle {demande.Instance.Editions.Role}",
                 demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,

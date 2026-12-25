@@ -173,10 +173,10 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         }, dossier, ct);
         if (f is null) return IssueGeste.Refuser(refus!);
         await FormaliteOfficeV2.NumerosDeLaDemandeAsync(geste, idDemande.Value, f.Chrono, ct);
-        if (urssaf) await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = NULL WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande.Value));
+        if (urssaf) await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = NULL WHERE Id = @id", ct, new SqlParameter("@id", idDemande.Value));
         if (notification is not null)
         {
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @d, DMND_NUM_INDICATIF = @g, DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, NumeroIndicatif = @g, ValideeLe = @m WHERE Id = @id;" + DemandesRcs.Lier("IdDossier", "@d", "@id"), ct,
                 new SqlParameter("@d", dossier.Id), new SqlParameter("@g", dossier.Numero), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", idDemande.Value));
             await LigneRapportAsync(geste, idDemande.Value, "V", ct);
             if (enAttente is { } repondu) await ReclamationRefusV2.ReceptionAsync(geste, repondu, reception!.Value, survenus: true, ct);
@@ -249,8 +249,8 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         if (numero.Length == 0) return (null, null);
         if (motif is not null && motif.Processus != Ry) return (null, $"Le motif « {motif.Code} » n'est pas une radiation sur notification : videz ce numéro, ou choisissez RATSS, RATEP, ROFN, ROTUP ou RAFU.");
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_NUM_LIAISON, a.Id AS IdAction, a.NumeroArrivee, a.DateArrivee
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.IdDossier AS DMND_ID_DSRCS, d.NumeroLiaison AS DMND_NUM_LIAISON, a.Id AS IdAction, a.NumeroArrivee, a.DateArrivee
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.NumeroDemande = @n ORDER BY d.Id DESC
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         if (FormeLigne.Texte(r, "DMND_CODE_PROSS") is var processus && processus != Ry) return (null, $"La demande {numero} est une formalité « {processus} », pas une radiation sur notification (RY).");

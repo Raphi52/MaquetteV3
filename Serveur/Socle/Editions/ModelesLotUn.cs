@@ -305,10 +305,10 @@ public static class ModelesLotUn
         // La categorie : DMND_ID_CTGR est le numero de RIG v2 ; son type de demande V3 par rec.Correspondance, a defaut le numero lui-meme (FluxEditionsRcs).
         var nom = FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) ISNULL(NULLIF(f.FamilleDossier, ''), d.FamilleDossier) AS Sceau
-            FROM v2.DEMANDE AS dm JOIN rec.TypeDemande AS t ON t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
-                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), dm.DMND_ID_CTGR)), dm.DMND_ID_CTGR)
+            FROM rcs.Demande AS dm JOIN rec.TypeDemande AS t ON t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
+                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), dm.IdTypeDemande)), dm.IdTypeDemande)
             JOIN rec.TypeDemande AS f ON f.Id = t.IdFamille LEFT JOIN rec.TypeDemande AS d ON d.Id = f.IdDomaine
-            WHERE dm.DMND_ID_DMND = @d
+            WHERE dm.Id = @d
             """, ct, ("@d", e.IdDemande)))?["Sceau"]).Trim().ToUpperInvariant();
         return nom switch { "" or "AUCUN" => null, "SCEAU-ET-SIGNATURE" => "SCEAU", "SIGNATURE" => "SIGNATURE", _ => "SCEAU_SEUL" };
     }

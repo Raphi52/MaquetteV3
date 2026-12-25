@@ -121,7 +121,7 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
             // La formalite telle que recue en dernier : celle de la regularisation, sinon la premiere.
             await using (var r = await g.LireAsync("""
                 SELECT ISNULL((SELECT TOP (1) m.MAJFO_XML_FONCTIONNEL FROM v2.DEMAT_MAJFO m WHERE m.MAJFO_ID_DMTLCF = l.DMTLCF_ID_DMTLCF AND m.MAJFO_SENS = 'E' ORDER BY m.MAJFO_DATE_CREATION DESC, m.MAJFO_ID_MAJFO DESC), l.DMTLCF_XML),
-                    ISNULL(RTRIM(d.DMND_NUM_DEMANDE), '') FROM v2.DEMAT_LIASSE_CFE l LEFT JOIN v2.DEMANDE d ON d.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE l.DMTLCF_ID_DMTLCF = @l
+                    ISNULL(RTRIM(d.NumeroDemande), '') FROM v2.DEMAT_LIASSE_CFE l LEFT JOIN rcs.Demande d ON d.Id = l.DMTLCF_ID_DMND WHERE l.DMTLCF_ID_DMTLCF = @l
                 """, ct, new SqlParameter("@l", piece.Liasse)))
             {
                 if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return "la formalité n'a pas de contenu.";

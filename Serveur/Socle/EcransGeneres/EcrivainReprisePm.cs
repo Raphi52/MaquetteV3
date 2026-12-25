@@ -270,9 +270,8 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     {
         var nom = creeeIci ? dossier.Denomination : null;
         var nomEcrit = nom is { Length: > 255 } trop ? trop[..255] : nom;
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant, DMND_EN_COURS = 0,
-                DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif, DMND_NOM = COALESCE(@nom, DMND_NOM) WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Etat = 'V', ValideeLe = @maintenant, ModifieeLe = @maintenant, EstEnCours = 0, NumeroIndicatif = @indicatif, Nom = COALESCE(@nom, Nom) WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@dossier", dossier.Id),
             new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)), new SqlParameter("@nom", (object?)nomEcrit ?? DBNull.Value),
             new SqlParameter("@id", idDemande));
@@ -293,10 +292,10 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     private static async Task<DemandeReprise?> LireDemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, s.NumeroGestion
-            FROM v2.DEMANDE AS d
-            LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
-            WHERE d.DMND_NUM_DEMANDE = @numero
+            SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, s.NumeroGestion
+            FROM rcs.DemandeLiee AS d
+            LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
+            WHERE d.NumeroDemande = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
         var gestion = FormeLigne.Texte(r, "NumeroGestion");

@@ -197,7 +197,7 @@ internal static class SauvegardeInstanceV2
         // DEMANDE.Sauve retire les blancs des numeros (RigBaseGreffe\GREFFE\DEMANDE.cs:674).
         var numeros = string.Join(" ", role, rep).Trim();
         if (numerosAvecProcedure && procedure.Length > 0) numeros += " " + procedure;
-        var dossiers = new List<(string, int)> { (VerrouDemandeV2.SequenceurInstance, idInstance) };
+        var dossiers = new List<(string, int)> { (DemandesRcs.Instance, idInstance) };
         if (pc is { } idPc) dossiers.Add(("2P", idPc));
         else if (prevention is { } idPrevention) dossiers.Add(("2R", idPrevention));
         var nomDemande = nom == NomDemande.Parties ? await NomDesPartiesAsync(geste, idInstance, ct) ?? nomCourant : nomCourant;
@@ -214,7 +214,7 @@ internal static class SauvegardeInstanceV2
     /// date de validation.
     /// </summary>
     internal static async Task<(DemandeValidee? Demande, string? Refus)> EcrireDemandeAsync(GesteEnCours geste, string codeProcessus, int? idAffaire,
-        string? nom, string indicatif, string numeros, IEnumerable<(string Sequenceur, int Valeur)> dossiers, CancellationToken ct, string etat = "V")
+        string? nom, string indicatif, string numeros, IEnumerable<(string Nature, int Valeur)> dossiers, CancellationToken ct, string etat = "V")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
@@ -227,10 +227,7 @@ internal static class SauvegardeInstanceV2
             ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length == 0 ? null : numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
         }, ct);
         foreach (var (sequenceur, valeur) in dossiers)
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur.ToString(CultureInfo.InvariantCulture),
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, id, sequenceur, valeur, ct);
         var refusValidation = await ValiderAsync(geste, id, codeProcessus, ct, etat);
         return refusValidation is null ? (new DemandeValidee(id, numero, idAffaire), null) : (null, refusValidation);
     }
@@ -252,7 +249,7 @@ internal static class SauvegardeInstanceV2
                              new SqlParameter("@c", geste.Agent.CompteWindows)))
                 idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
             if (idV2 is { } agent)
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_UTLST = @u WHERE DMND_ID_DMND = @d AND DMND_ID_UTLST IS NULL", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET IdCompte = @u WHERE Id = @d AND IdCompte IS NULL", ct,
                     new SqlParameter("@u", agent), new SqlParameter("@d", idDemande));
         }
         var (_, refus) = await CreationV2.EnregistrerDemandeAsync(geste, idDemande, codeProcessus, etat, ct);

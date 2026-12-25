@@ -26,11 +26,11 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) CONCAT('D', d.DMND_ID_DMND) AS Cle, d.DMND_NOM, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, e.R_ETATDEMAND_LIBELLE_ECRAN, i.NumeroInscription, i.TypeSurete,
+            SELECT TOP (@plafond) CONCAT('D', d.Id) AS Cle, d.Nom AS DMND_NOM, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, e.Libelle AS EtatLibelle, i.NumeroInscription, i.TypeSurete,
                    COUNT(*) OVER () AS Total
-            FROM v2.DEMANDE AS d JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-            WHERE d.DMND_CODE_PROSS = @p AND d.DMND_ETAT_DEMANDE NOT IN ('X', 'T')
-            ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 0 ELSE 1 END, d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+            FROM rcs.DemandeLiee AS d JOIN rcs.Surete AS i ON i.Id = d.IdSurete LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+            WHERE d.CodeFonction = @p AND d.Etat NOT IN ('X', 'T')
+            ORDER BY CASE WHEN d.Etat IN ('N', 'W') THEN 0 ELSE 1 END, d.CreeLe DESC, d.Id DESC
             """, Demande, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@p", processus));
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -63,7 +63,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
     private static LigneLue Demande(SqlDataReader r) => new(
         FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nom ? nom : $"Inscription {FormeLigne.Texte(r, "NumeroInscription")}",
         FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeSurete"), $"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} du {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
-            FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN").ToLowerInvariant()),
+            FormeLigne.Texte(r, "EtatLibelle").ToLowerInvariant()),
         GroupeDemandes, LecteurMentionsEnMarge.Etat(FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), false), []) { Id = FormeLigne.Texte(r, "Cle") };
 
     private static LigneLue Inscription(SqlDataReader r) => new(
@@ -75,7 +75,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (id.Length < 2 || id[0] is not ('I' or 'D') || !int.TryParse(id[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        var filtre = id[0] == 'I' ? "i.Id = @n" : "i.Id = (SELECT DMND_ID_INSCR FROM v2.DEMANDE WHERE DMND_ID_DMND = @n)";
+        var filtre = id[0] == 'I' ? "i.Id = @n" : "i.Id = (SELECT IdSurete FROM rcs.DemandeLiee WHERE Id = @n)";
         int inscription;
         string nom, etat = "", libelle = "";
         await using (var r = await LectureV2.LireAsync(baseGreffe, $"SELECT i.Id, i.NumeroInscription, i.TypeSurete, {Debiteur} AS Debiteur FROM rcs.Surete AS i WHERE {filtre}", ct, new SqlParameter("@n", n)))
@@ -85,10 +85,10 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
             nom = $"Inscription {FormeLigne.Texte(r, "NumeroInscription")} ({FormeLigne.Texte(r, "TypeSurete")}) · {FormeLigne.Texte(r, "Debiteur")}";
         }
         if (id[0] == 'D')
-            await using (var r = await LectureV2.LireAsync(baseGreffe, """
-                SELECT d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN FROM v2.DEMANDE AS d LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE WHERE d.DMND_ID_DMND = @n
+            await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
+                SELECT d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle FROM rcs.Demande AS d LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat WHERE d.Id = @n
                 """, ct, new SqlParameter("@n", n)))
-                if (await r.ReadAsync(ct)) (etat, libelle) = (FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN"));
+                if (await r.ReadAsync(ct)) (etat, libelle) = (FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "EtatLibelle"));
         var ouverte = etat is not ("V" or "T" or "O");
         (DateTime? Date, string Texte) radiation = (null, "");
         await using (var r = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) DateEffet, Texte FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation' ORDER BY Ordre", ct, new SqlParameter("@i", inscription)))

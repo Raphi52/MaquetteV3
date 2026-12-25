@@ -246,7 +246,7 @@ internal static class EtapesMjudV2
     internal static async Task<(string Precision, TraceGeste Trace)> EcrireCourrierAsync(GesteEnCours geste, CourrierJudiciairePcV2.CourrierPrevu prevu,
         int idDemande, string numeroDemande, CancellationToken ct, string? numeros = null)
     {
-        var nom = await RelancesRsurv.Scalaire(geste, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande))
+        var nom = await RelancesRsurv.Scalaire(geste, "SELECT Nom AS DMND_NOM FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande))
             is string n && n.Trim().Length > 0 ? n.Trim() : null;
         var c = prevu with { LibelleSource = nom };
         var id = await CourrierJudiciairePcV2.EcrireAsync(geste, c, idDemande, numeroDemande, ct, numeros);
@@ -278,16 +278,15 @@ internal static class EtapesMjudV2
     {
         var lues = new List<(int Id, string Numero, string Etat, string Processus, bool EnCours)>();
         await using (var cmd = new SqlCommand($"""
-            SELECT TOP (2) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS, CONVERT(bit, ISNULL(d.DMND_EN_COURS, 0)) AS EnCours
-            FROM v2.DEMANDE AS d{(tx is null ? "" : " WITH (UPDLOCK, HOLDLOCK)")}
-            JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-            WHERE dd.DSSDM_VALEUR_SEQUENCEUR = @v AND dd.DSSDM_CODE_SEQUENCEUR = @s
-              AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-            ORDER BY d.DMND_ID_DMND
+            SELECT TOP (2) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Etat AS DMND_ETAT_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, CONVERT(bit, ISNULL(d.EstEnCours, 0)) AS EnCours
+            FROM rcs.Demande AS d{(tx is null ? "" : " WITH (UPDLOCK, HOLDLOCK)")}
+            JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+            WHERE dd.IdInstance = @v
+              AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+            ORDER BY d.Id
             """, cn, tx))
         {
-            cmd.Parameters.AddWithValue("@v", idInstance.ToString(CultureInfo.InvariantCulture));
-            cmd.Parameters.AddWithValue("@s", VerrouDemandeV2.SequenceurInstance);
+            cmd.Parameters.AddWithValue("@v", idInstance);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE").Trim(),
@@ -462,7 +461,7 @@ internal static class EtapesMjudV2
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Evenement"] = TypeEvenement, ["Motif"] = r.Motif.Code, ["Demande"] = numeroDemande }));
 
         // La lettre (:342-379) : CLE 1, source l'instance, au PART_AVD ; en LRAR, MODE_ENVOI et le lot LOT_LRAR de son parametre (:386-396).
-        var nom = await RelancesRsurv.Scalaire(geste, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande))
+        var nom = await RelancesRsurv.Scalaire(geste, "SELECT Nom AS DMND_NOM FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande))
             is string n && n.Trim().Length > 0 ? n.Trim() : null;
         var generation = new Dictionary<string, string>
         {
@@ -527,7 +526,7 @@ internal static class EtapesMjudV2
         var (demande, refus) = await DepotsRcsV2.ReprendreDemandeAsync(geste, reprise.Id, "V", ct);
         if (demande is null) return (null, refus);
         if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_DATE_VALIDATION"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d AND DMND_DATE_VALIDATION IS NULL", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", reprise.Id));
         await CreationV2.LigneRapportAsync(geste, reprise.Id, "V", ct);
         return (new SauvegardeInstanceV2.DemandeValidee(demande.Id, demande.Numero, demande.IdAffaire == 0 ? null : demande.IdAffaire), null);
@@ -613,10 +612,10 @@ internal static class EtapesMjudV2
         }
         (int IdFormalite, int IdDemande, string Numero, string Nom, DateTime Arrivee, int? Instance, string Affaire)? f = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.DTDCREFO_ID_DTDCREFO, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, ISNULL(d.DMND_NOM, '') AS Nom, f.DTDCREFO_DATE_CREATION,
+            SELECT TOP (1) f.DTDCREFO_ID_DTDCREFO, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, ISNULL(d.Nom, '') AS Nom, f.DTDCREFO_DATE_CREATION,
                    f.DTDCREFO_ID_INSTN, ISNULL(f.DTDCREFO_NUM_AFFAIRE, '') AS Affaire
-            FROM v2.DEMANDE AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'C')
+            FROM rcs.Demande AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = @code AND d.Etat IN ('Q', 'W', 'I', 'C')
                   AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
             ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
             """, ct, new SqlParameter("@n", numero), new SqlParameter("@code", CodeTribunalDigital)))
@@ -712,10 +711,10 @@ internal static class EtapesMjudV2
         var nom = t.Refus
             ? $"{t.Nom} - REJET - Num Dossier : {t.NumeroDossier}{(t.ReferenceDossier.Length > 0 ? $" - Ref dossier : {t.ReferenceDossier}" : "")}"
             : $"{await SauvegardeInstanceV2.NomDesPartiesAsync(geste, i.Id, ct)} {t.Nom}";
-        await CreationV2.RattacherAsync(geste, demande, nom.Trim(), i.Role, $"{i.Role} {rep}".Trim(), VerrouDemandeV2.SequenceurInstance,
+        await CreationV2.RattacherAsync(geste, demande, nom.Trim(), i.Role, $"{i.Role} {rep}".Trim(), DemandesRcs.Instance,
             i.Id.ToString(CultureInfo.InvariantCulture), ct);
         if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_DATE_VALIDATION"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
         // L'instance chargee rattache la demande a SON affaire et lui cree une arrivee (OPE_INSTANCE.cs:254-262 : DMND_ID_AFFRE = INSTN_ID_AFFRE,
         // Arrivee.CreateArrivee hors creation d'affaire), acceptee ou refusee : RIG_DEV, D2114600652 (refusee) et D2208400667 (acceptee) sont sur
@@ -725,7 +724,7 @@ internal static class EtapesMjudV2
         if ((await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_ID_AFFRE")
             && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_ID_AFFRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)) is int affaireInstance)
         {
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @d", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct,
                 new SqlParameter("@a", affaireInstance), new SqlParameter("@d", demande.Id));
             idAffaire = affaireInstance;
         }
@@ -796,13 +795,13 @@ internal static class EtapesMjudV2
                 : !await TableAsync("v2.DEMAT_ETAT") ? "ISNULL(f.DTDCREFO_ETAT_DEMAT, '')"
                 : "ISNULL((SELECT TOP (1) e.R_DEMATETAT_LIBELLE_ECRAN FROM v2.DEMAT_ETAT AS e WHERE e.R_DEMATETAT_VALEUR = f.DTDCREFO_ETAT_DEMAT), ISNULL(f.DTDCREFO_ETAT_DEMAT, ''))";
             await using var r = await LectureV2.LireAsync(cn, $"""
-                SELECT ISNULL(d.DMND_NUM_DEMANDE, '') AS Numero, ISNULL(d.DMND_CODE_PROSS, '') AS Processus, ISNULL(d.DMND_ETAT_DEMANDE, '') AS EtatDemande,
+                SELECT ISNULL(d.NumeroDemande, '') AS Numero, ISNULL(d.CodeFonction, '') AS Processus, ISNULL(d.Etat, '') AS EtatDemande,
                        {C("DTDCREFO_TYPE_FORMALITE", "Type", true)}, {C("DTDCREFO_NUM_CREFO", "Formalite", true)}, f.DTDCREFO_DATE_CREATION AS Arrivee,
                        {etats} AS Flux, {C("DTDCREFO_ETAT_TRAITEMENT_RIG", "Traitement", true)}, {C("DTDCREFO_DATE_TRAITEMENT_RIG", "TraiteeLe")},
                        {C("DTDCREFO_TYPE_REJET", "TypeRejet", true)}, {C("DTDCREFO_MOTIF_REJET", "MotifRejet", true)},
                        {C("DTDCREFO_DATE_SES_AR", "SesAr")}, {C("DTDCREFO_DATE_SES_ACCEPTEE", "SesAcceptee")}, {C("DTDCREFO_DATE_SES_REJETEE", "SesRejetee")},
                        {C("DTDCREFO_DATE_SES_TRANSMISION_TRIDIG", "Transmise")}, {C("DTDCREFO_DATE_TRIDIG_RECU", "Recue")}, {C("DTDCREFO_ERREUR_SES", "ErreurSes", true)}
-                FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = f.DTDCREFO_ID_DMND
+                FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f LEFT JOIN rcs.Demande AS d ON d.Id = f.DTDCREFO_ID_DMND
                 WHERE f.DTDCREFO_ID_INSTN = @i
                 ORDER BY f.DTDCREFO_DATE_CREATION DESC, f.DTDCREFO_ID_DTDCREFO DESC
                 """, ct, new SqlParameter("@i", i.Id));

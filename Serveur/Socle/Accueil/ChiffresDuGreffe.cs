@@ -43,36 +43,36 @@ public static class ChiffresDuGreffe
     [
         new(FamillesChiffres.Formalites, "Formalités validées", $"""
             FROM rcs.InscriptionRegistre INNER JOIN rcs.Action AS r ON r.IdInscriptionRegistre = rcs.InscriptionRegistre.Id
-            INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = r.Id AND r.CodeProcessus = d.DMND_CODE_PROSS
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
+            INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
+            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
             WHERE {Validees}
             """, "MAXVALUE_ONLYUSER_GRAPH_RCS", 45, "MAXVALUE_GRAPH_RCS", 70, 5, """
-            FROM v2.DEMANDE AS d INNER JOIN rcs.Action AS r ON d.DMND_ID_ACTRC = r.Id AND r.CodeProcessus = d.DMND_CODE_PROSS
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
+            FROM rcs.DemandeLiee AS d INNER JOIN rcs.Action AS r ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
+            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
             WHERE l.LRPGN_HEURE_FIN >= @jour AND r.IdPassageCfe IS NOT NULL
             """),
         new(FamillesChiffres.Dca, "DCA", $"""
-            FROM rcs.Action AS r INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = r.Id AND r.CodeProcessus = d.DMND_CODE_PROSS
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
+            FROM rcs.Action AS r INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
+            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
             INNER JOIN rcs.Depot ON r.IdDepot = rcs.Depot.Id
             WHERE {Validees} AND rcs.Depot.CategorieDepot IN ('b', 'k', 'j', 'g')
             """, "MAXVALUE_ONLYUSER_GRAPH_DCA", 140, "MAXVALUE_GRAPH_DCA", 60, 4, """
-            FROM v2.DEMANDE AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
-            WHERE l.LRPGN_HEURE_FIN >= @jour AND d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT')
+            FROM rcs.Demande AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            WHERE l.LRPGN_HEURE_FIN >= @jour AND d.CodeFonction IN ('DCA', 'DCADEMAT')
             """),
         new(FamillesChiffres.Inscriptions, "Inscriptions / Modifications / Renouvellements", $"""
-            FROM rcs.Surete AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
-            WHERE {Validees} AND (d.DMND_CODE_PROSS LIKE 'ins_%' OR d.DMND_CODE_PROSS IN ('CINS', 'MMA', 'REN'))
+            FROM rcs.Surete AS i INNER JOIN rcs.DemandeLiee AS d ON i.Id = d.IdSurete
+            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            WHERE {Validees} AND (d.CodeFonction LIKE 'ins_%' OR d.CodeFonction IN ('CINS', 'MMA', 'REN'))
             """, "MAXVALUE_ONLYUSER_GRAPH_INSCR_PRIVILEGES", 180, "MAXVALUE_GRAPH_INSCR_PRIVILEGES", 40, 5),
         new(FamillesChiffres.Radiations, "Radiations", $"""
-            FROM rcs.Surete AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
-            WHERE {Validees} AND d.DMND_CODE_PROSS LIKE 'rad%'
+            FROM rcs.Surete AS i INNER JOIN rcs.DemandeLiee AS d ON i.Id = d.IdSurete
+            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            WHERE {Validees} AND d.CodeFonction LIKE 'rad%'
             """, "MAXVALUE_ONLYUSER_GRAPH_RMI", 100, "MAXVALUE_GRAPH_RMI", 10, 4),
         new(FamillesChiffres.Requisitions, "Réquisitions", $"""
-            FROM v2.DEMANDE AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
-            WHERE {Validees} AND d.DMND_CODE_PROSS IN ('requi', 'req')
+            FROM rcs.Demande AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            WHERE {Validees} AND d.CodeFonction IN ('requi', 'req')
             """, "MAXVALUE_ONLYUSER_GRAPH_REQUISITIONS", 100, "MAXVALUE_GRAPH_REQUISITIONS", 48, 5),
     ];
 
@@ -84,15 +84,15 @@ public static class ChiffresDuGreffe
 
     /// <summary>Les demandes à traiter et celles hors délai (la règle du widget « Délais à tenir »).</summary>
     private const string ATraiter = """
-        SELECT COUNT(*), SUM(CASE WHEN d.DMND_DATE_CREATION < @limite THEN 1 ELSE 0 END)
-        FROM v2.DEMANDE AS d
-        WHERE d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'W') AND d.DMND_DATE_CREATION >= @fenetre AND d.DMND_DATE_CREATION < @lendemain
-          AND ISNULL(d.DMND_CODE_PROSS, '') <> 'CMD_WEB';
-        SELECT TOP (@plafond) d.DMND_NUM_DEMANDE, ISNULL(d.DMND_NOM, ''), ISNULL(s.NumeroGestion, ''), d.DMND_DATE_CREATION
-        FROM v2.DEMANDE AS d LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
-        WHERE d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'W') AND d.DMND_DATE_CREATION >= @fenetre AND d.DMND_DATE_CREATION < @limite
-          AND ISNULL(d.DMND_CODE_PROSS, '') <> 'CMD_WEB'
-        ORDER BY d.DMND_DATE_CREATION, d.DMND_ID_DMND;
+        SELECT COUNT(*), SUM(CASE WHEN d.CreeLe < @limite THEN 1 ELSE 0 END)
+        FROM rcs.Demande AS d
+        WHERE d.Etat IN ('A', 'Q', 'I', 'W') AND d.CreeLe >= @fenetre AND d.CreeLe < @lendemain
+          AND ISNULL(d.CodeFonction, '') <> 'CMD_WEB';
+        SELECT TOP (@plafond) d.NumeroDemande AS DMND_NUM_DEMANDE, ISNULL(d.Nom, ''), ISNULL(s.NumeroGestion, ''), d.CreeLe AS DMND_DATE_CREATION
+        FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
+        WHERE d.Etat IN ('A', 'Q', 'I', 'W') AND d.CreeLe >= @fenetre AND d.CreeLe < @limite
+          AND ISNULL(d.CodeFonction, '') <> 'CMD_WEB'
+        ORDER BY d.CreeLe, d.Id;
         """;
 
     /// <summary>Le service dont RIG v2 montre à l'agent les chiffres de tout le greffe (Utilisateur.ServiceAbrege.CDG).</summary>
@@ -147,9 +147,9 @@ public static class ChiffresDuGreffe
         var anciennes = new List<DemandeHorsDelai>();
         await using (var cmd = Commande(cn, ATraiter, agent, jour))
         {
-            cmd.Parameters.Add(new SqlParameter("@limite", SqlDbType.DateTime) { Value = jour.AddDays(-ChiffresAccueil.DelaiLegalJours) });
-            cmd.Parameters.Add(new SqlParameter("@fenetre", SqlDbType.DateTime) { Value = jour.AddDays(-ChiffresAccueil.JoursRegardes) });
-            cmd.Parameters.Add(new SqlParameter("@lendemain", SqlDbType.DateTime) { Value = jour.AddDays(1) });
+            cmd.Parameters.Add(new SqlParameter("@limite", SqlDbType.DateTime2) { Value = jour.AddDays(-ChiffresAccueil.DelaiLegalJours) });
+            cmd.Parameters.Add(new SqlParameter("@fenetre", SqlDbType.DateTime2) { Value = jour.AddDays(-ChiffresAccueil.JoursRegardes) });
+            cmd.Parameters.Add(new SqlParameter("@lendemain", SqlDbType.DateTime2) { Value = jour.AddDays(1) });
             cmd.Parameters.Add(new SqlParameter("@plafond", SqlDbType.Int) { Value = ChiffresAccueil.PlafondListe });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             await r.ReadAsync(ct);

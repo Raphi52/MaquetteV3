@@ -2059,7 +2059,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private static async Task ModifieeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_MODIFICATION = @m WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET ModifieeLe = @m WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", idDemande));
     }
 
@@ -2124,7 +2124,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     {
         if (demande.IdAffaire is { } existante) return existante;
         var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
         return idAffaire;
     }
@@ -2195,9 +2195,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, params Formalite[] ecran)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
-                   d.DMND_NUM_LIAISON, d.DMND_ID_ACTRC
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, d.CreeLe AS DMND_DATE_CREATION, d.Etat AS DMND_ETAT_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS,
+                   d.NumeroLiaison AS DMND_NUM_LIAISON, d.IdAction AS DMND_ID_ACTRC
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @n ORDER BY d.Id DESC
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
@@ -2726,13 +2726,13 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.CodeGreffe AS CodeGreffe, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
-            FROM v2.DEMANDE AS m
-            JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS
+            FROM rcs.DemandeLiee AS m
+            JOIN rcs.Dossier AS d ON d.Id = m.IdDossier
             JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             OUTER APPLY (SELECT TOP (1) x.CodeGreffe, x.IdAdresse FROM rcs.Etablissement AS x
                          WHERE x.IdDossier = d.Id AND x.TypeAdresse = 'HRM' AND x.EstSupprime = 0 ORDER BY x.Id DESC) AS h
             LEFT JOIN rcs.Adresse AS a ON a.Id = h.IdAdresse
-            WHERE m.DMND_ID_DMND = @id AND d.TypeRcs = 'B2'
+            WHERE m.Id = @id AND d.TypeRcs = 'B2'
             """, ct, new SqlParameter("@id", idDemande));
         if (!await r.ReadAsync(ct)) return;
         void Poser(string etape, string champ, string valeur) { if (valeur.Trim().Length > 0) reprises.TryAdd(GesteEcran.Cle(etape, champ), valeur.Trim()); }

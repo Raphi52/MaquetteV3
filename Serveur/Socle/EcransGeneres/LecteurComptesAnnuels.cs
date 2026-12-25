@@ -42,26 +42,26 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
+               d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, x.DateCloture AS EXRCC_DATE_CLOTURE,
                m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE, m.DMTDCA_CONFIDENTIALITE, m.DMTDCA_RESULTAT_CONFI, m.DMTDCA_PRESENTATION_SIMPLIFIEE, m.DMTDCA_XML,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+        LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
         LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
         LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
         OUTER APPLY (SELECT TOP (1) dm.DMTDCA_ORIGINE, dm.DMTDCA_EXERCICE_MILLESIME, dm.DMTDCA_DATE_CLOTURE, dm.DMTDCA_CONFIDENTIALITE, dm.DMTDCA_RESULTAT_CONFI,
                             dm.DMTDCA_PRESENTATION_SIMPLIFIEE, CONVERT(nvarchar(max), dm.DMTDCA_XML) AS DMTDCA_XML
-                     FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.DMND_ID_DMND
+                     FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.Id
                      ORDER BY dm.DMTDCA_ID_DMTDCA DESC) AS m
-        WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat = 'N' THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

@@ -180,7 +180,7 @@ public static class MessagesExtelia
         if (refusArrivee is not null) throw new InvalidOperationException(refusArrivee);
         await geste.EcrireAsync("""
             UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 70), AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @affaire;
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_ARRIVEE_SAISIE = 1, DMND_EN_COURS = 0, DMND_DATE_MODIFICATION = @le WHERE DMND_ID_DMND = @demande;
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), EstArriveeSaisie = 1, EstEnCours = 0, ModifieeLe = @le WHERE Id = @demande;
             """, ct, new SqlParameter("@libelle", libelle), new SqlParameter("@agent", (object?)await CreationV2.IdV2Async(geste, ct) ?? DBNull.Value),
             new SqlParameter("@affaire", cree.IdAffaire), new SqlParameter("@nom", nom), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@demande", cree.Id));
         return cree;
@@ -197,7 +197,7 @@ public static class MessagesExtelia
         var id = await EcransMain.EcritureEncaissements.EcrireAsync(geste, montant, geste.Maintenant, payeur, null, "VICB", null, commentaire,
             [(demande.IdAffaire, client.Value, montant)], ct);
         await geste.EcrireAsync("""
-            UPDATE v2.ENCAISSEMENT SET ENCMT_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d), ENCMT_EXT_SOURCE = @source, ENCMT_EXT_ID = @ref,
+            UPDATE v2.ENCAISSEMENT SET ENCMT_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d), ENCMT_EXT_SOURCE = @source, ENCMT_EXT_ID = @ref,
                    ENCMT_EXT_DATE = @le, ENCMT_DATE_SAISIE = @saisie WHERE ENCMT_ID_ENCMT = @e
             """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@source", source), new SqlParameter("@ref", reference),
             new SqlParameter("@le", (object?)payeLe ?? DBNull.Value), new SqlParameter("@saisie", geste.Maintenant), new SqlParameter("@e", id));

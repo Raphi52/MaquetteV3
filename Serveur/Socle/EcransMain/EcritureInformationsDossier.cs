@@ -272,8 +272,8 @@ internal static class EcritureInformationsDossier
     {
         // Même règle d'état que VerrouDemandeV2, sur les demandes rattachées au dossier RCS.
         await using var q = new SqlCommand("""
-            SELECT TOP (1) 1 FROM v2.DEMANDE WHERE DMND_ID_DSRCS=@id
-              AND (DMND_EN_COURS=1 OR DMND_ETAT_DEMANDE IN ('W','I','N'))
+            SELECT TOP (1) 1 FROM rcs.DemandeLiee WHERE IdDossier=@id
+              AND (EstEnCours=1 OR Etat IN ('W','I','N'))
             """, cn, tx);
         q.Parameters.AddWithValue("@id", dossier);
         return await q.ExecuteScalarAsync(ct) is not null;

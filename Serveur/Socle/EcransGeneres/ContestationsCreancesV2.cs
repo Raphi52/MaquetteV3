@@ -393,7 +393,7 @@ internal static class ContestationsCreancesV2
         // Son numero est celui de l'affaire, ses numeros la procedure puis l'affaire (CreanceTransitoire.SauveImportation, :1074-1079) ; ses dossiers : la procedure (EditionCreances.cs:1110-1114),
         // et, plus bas, l'affaire et l'evenement de sa premiere edition. RIG_DEV, contestations depuis 2025 : 5 163 « 2P » sur 5 163 ; « 2J » et « 2V » sur les 4 236 qui ont des editions.
         await RattacherAsync(geste, demande, (p.Defaut ? "Défaut de réponse " : "Contestation créance ") + nom, instance.NumRole, $"{p.Pc.Numero} {instance.NumRole}",
-                             DepotsPcV2.SequenceurPc, p.Pc.Id.ToString(CultureInfo.InvariantCulture), ct);
+                             DemandesRcs.Procedure, p.Pc.Id.ToString(CultureInfo.InvariantCulture), ct);
 
         // Ce que RIG v2 pose en plus de CreationV2.CreerInstanceAsync : la transitoire (INSTN_ID_CRTRA), la PC, l'etat VAX, les qualifications,
         // les references et l'adresse des parties (PRT_*), le representant du debiteur (PRT_ID_RPRTR = PRCLL_ID_RPRTR, mesure sur 497611).
@@ -473,7 +473,7 @@ internal static class ContestationsCreancesV2
             }
             // Les deux derniers dossiers de la demande, poses avec sa premiere edition : l'affaire (« 2J ») et l'evenement (« 2V »).
             if (editions == 0 && bilan.Editions.Count > 0)
-                await EditionsV2.LierAsync(geste, demande.Id, null, [(VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), (EcransMain.EcritureCloture.SequenceurEvenement, ecrit.IdSurvenu.ToString(CultureInfo.InvariantCulture))], ct);
+                await EditionsV2.LierAsync(geste, demande.Id, null, [(DemandesRcs.Instance, idInstance.ToString(CultureInfo.InvariantCulture)), (DemandesRcs.Evenement, ecrit.IdSurvenu.ToString(CultureInfo.InvariantCulture))], ct);
             editions += bilan.Editions.Count;
             nonRepris.AddRange(bilan.NonRepris);
             evenements.Add(codeEve);

@@ -189,7 +189,7 @@ public static class CreationNonInscritCommandesWeb
         // 5. La demande au processus CNI, au nom de la dénomination, close validée avec son arrivée et sa ligne du rapport (:115-139).
         var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255) WHERE DMND_ID_DMND = @demande", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255) WHERE Id = @demande", ct,
             new SqlParameter("@nom", nouveau.Denomination), new SqlParameter("@demande", demande.Id));
 
         // 6. L'adresse de l'entreprise, reprise ou créée (CreationNonInscritRepository.cs:84-90), puis l'entreprise, le non-inscrit et son

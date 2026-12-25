@@ -233,23 +233,23 @@ public static class FluxModelesHtml
 
     internal static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Les entites de la demande par code de sequenceur (DOSSIER_DEMANDE : 2J instance, 2V evenement de procedure, 2P procedure
+    /// <summary>Les entites de la demande par nature (<see cref="DemandesRcs"/> : instance, evenement de procedure, procedure
     /// collective…), dans l'ordre de leur pose ; c'est par elles que le moteur C++ de RIG v2 trouve les entites d'un processus d'edition
     /// (MoteurCPP.GenererFichierDonneesLot2 : AffecterIdDemande, puis le sequenceur MDPRC_SEQUENCEUR_TB).</summary>
     internal static async Task<Dictionary<string, List<string>>> DossierDemandeAsync(SqlConnection cn, int? idDemande, CancellationToken ct)
     {
         var d = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         if (idDemande is null) return d;
-        await using var cmd = new SqlCommand("""
-            SELECT ISNULL(DSSDM_CODE_SEQUENCEUR, ''), ISNULL(DSSDM_VALEUR_SEQUENCEUR, '') FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY DSSDM_ID_DSSDM
+        await using var cmd = new SqlCommand($"""
+            SELECT Nature, {DemandesRcs.Valeur} FROM rcs.DemandeObjet WHERE IdDemande = @d ORDER BY Id
             """, cn);
         cmd.Parameters.AddWithValue("@d", idDemande.Value);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
-            var code = r.GetString(0).Trim();
-            if (!d.TryGetValue(code, out var l)) d[code] = l = [];
-            l.Add(r.GetString(1).Trim());
+            var nature = r.GetString(0);
+            if (!d.TryGetValue(nature, out var l)) d[nature] = l = [];
+            l.Add(r.GetInt32(1).ToString(CultureInfo.InvariantCulture));
         }
         return d;
     }

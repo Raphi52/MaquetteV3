@@ -183,10 +183,10 @@ public static class DematControlePieces
     {
         if (idControle is null) return null;
         await using var cmd = new SqlCommand("""
-            SELECT l.DMTLCF_ID_DMTLCF, m.DMND_NUM_DEMANDE, m.DMND_NOM, p.DMCOPJ_TYPE_PJ_CREFO, m.DMND_ID_DMND
+            SELECT l.DMTLCF_ID_DMTLCF, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, p.DMCOPJ_TYPE_PJ_CREFO, m.Id AS DMND_ID_DMND
             FROM v2.DEMAT_PJ_CONTROLE AS c
             LEFT JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = c.DMCTLPJ_ID_DEMAT
-            LEFT JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.DMTLCF_ID_DMND
+            LEFT JOIN rcs.Demande AS m ON m.Id = l.DMTLCF_ID_DMND
             LEFT JOIN v2.DEMAT_CREFO_PJ AS p ON p.DMCOPJ_ID_DMCOPJ = c.DMCTLPJ_ID_DMCOPJ
             WHERE c.DMCTLPJ_ID_DMCTLPJ = @id;
             """, baseGreffe, tx);

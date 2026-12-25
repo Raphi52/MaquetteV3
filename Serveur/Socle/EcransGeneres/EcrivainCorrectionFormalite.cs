@@ -185,8 +185,8 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         var (idTrace, trace, refus) = await CorrectionDemandeV2.TracerAsync(geste, Processus, nom, f.Id, ct);
         if (trace is null) return IssueGeste.Refuser(refus!);
         var (resteFormalite, resteDepot) = (supprimer ? "" : numeros.Formalite, supprimer || supprimerDepot ? "" : numeros.Depot);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF = NULLIF(@gestion, ''), DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action, DMND_LES_NUMEROS = NULLIF(@numeros, '') WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET NumeroIndicatif = NULLIF(@gestion, ''), Numeros = NULLIF(@numeros, '') WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}{DemandesRcs.Lier("IdAction", "@action", "@id")}
             """, ct, new SqlParameter("@gestion", sets.GetValueOrDefault(TDemande)?.GetValueOrDefault("DMND_NUM_INDICATIF") as string ?? f.Texte(TDemande, "DMND_NUM_INDICATIF")),
             new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = f.Valeur(TAction, "IdDossier") ?? f.Valeur(TDemande, "DMND_ID_DSRCS") ?? DBNull.Value },
             new SqlParameter("@action", System.Data.SqlDbType.Int) { Value = supprimer ? DBNull.Value : f.Cle(TAction)! }, new SqlParameter("@numeros", resteFormalite.Length + resteDepot.Length == 0 ? "" : $"{resteFormalite}-{resteDepot}"),
@@ -194,7 +194,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         if (!Coche(SectionEditions, SansKbis))
         {
             int? agent = null;
-            await using (var r = await geste.LireAsync("SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idTrace)))
+            await using (var r = await geste.LireAsync("SELECT IdCompte AS DMND_ID_UTLST FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", idTrace)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) agent = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
             await LignesEditionV2.AjouterAsync(geste, idTrace, "KBISXML_1_PDF", 1, null, "sceau-et-signature", ct, 1, "SB", rectoVerso: true, idUtilisateur: agent, imprimer: false);
             suites.Add("extrait Kbis dans la file des éditions");

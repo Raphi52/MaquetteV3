@@ -276,9 +276,9 @@ public static class GuichetCommandesWeb
     private static async Task<int> CloreAsync(GesteEnCours geste, int demande, string etat, CancellationToken ct)
     {
         var closes = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = CASE WHEN @etat = 'X' AND DMND_ETAT_DEMANDE <> 'Q' THEN DMND_ETAT_DEMANDE ELSE @etat END,
-                                  DMND_EN_COURS = 0
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Etat = CASE WHEN @etat = 'X' AND Etat <> 'Q' THEN Etat ELSE @etat END,
+                                  EstEnCours = 0
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@d", demande));
         await CreationV2.DaterValidationAsync(geste, demande, ct);
         var rapport = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
@@ -459,7 +459,7 @@ public static class GuichetCommandesWeb
             }
         }
         string numeroRequi;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_CODE_PROSS FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_ID_DMND = @d", ct,
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, CodeFonction AS DMND_CODE_PROSS FROM rcs.Demande WITH (UPDLOCK) WHERE Id = @d", ct,
                          new SqlParameter("@d", requi)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(RejetCommandesWeb.DemandeIntrouvable);
@@ -509,8 +509,8 @@ public static class GuichetCommandesWeb
         // La REQUI reprend le premier dossier, comme la V2, et porte le nom des LPLURI (TracerDemandeAsync) ; les LPLURI se closent.
         await RattacherAsync(geste, requi, affaire, lus[0], ct);
         var tracee = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_NOM_UTILISATEUR = LEFT(@auteur, 255), DMND_ID_UTLST = ISNULL(@operateur, DMND_ID_UTLST)
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Nom = @nom, NomAgent = LEFT(@auteur, 255), IdCompte = ISNULL(@operateur, IdCompte)
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@nom", NomRequi(lpluris.Select(l => l.Numero))), new SqlParameter("@auteur", geste.Agent.NomAffiche),
             new SqlParameter("@operateur", System.Data.SqlDbType.Int) { Value = (object?)operateur ?? DBNull.Value }, new SqlParameter("@d", requi));
         if (tracee == 0) return IssueGeste.Refuser(RejetCommandesWeb.DemandeSansEffet(requi));

@@ -1712,9 +1712,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
-                   d.DMND_NUM_LIAISON, d.DMND_ID_ACTRC, d.DMND_ID_DSRCS
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, d.CreeLe AS DMND_DATE_CREATION, d.Etat AS DMND_ETAT_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS,
+                   d.NumeroLiaison AS DMND_NUM_LIAISON, d.IdAction AS DMND_ID_ACTRC, d.IdDossier AS DMND_ID_DSRCS
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @n ORDER BY d.Id DESC
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
@@ -2113,7 +2113,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     {
         if (demande.IdAffaire is { } existante) return existante;
         var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
         return idAffaire;
     }

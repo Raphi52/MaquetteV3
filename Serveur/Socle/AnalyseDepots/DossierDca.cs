@@ -79,8 +79,8 @@ public sealed record DossierDca
     // ------------------------------------------------------------------------------------------------------------------------------
 
     private const string RequeteFlux = """
-        SELECT m.*, d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_NOM, d.DMND_NUM_DEMANDE
-        FROM v2.DEMAT_DCA AS m LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND
+        SELECT m.*, d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.IdDossier AS DMND_ID_DSRCS, d.Nom AS DMND_NOM, d.NumeroDemande AS DMND_NUM_DEMANDE
+        FROM v2.DEMAT_DCA AS m LEFT JOIN rcs.DemandeLiee AS d ON d.Id = m.DMTDCA_ID_DMND
         WHERE m.DMTDCA_ID_DMTDCA = @flux
         """;
 

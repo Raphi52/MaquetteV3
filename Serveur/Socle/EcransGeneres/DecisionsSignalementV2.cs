@@ -149,10 +149,10 @@ internal static class DecisionsSignalementV2
     {
         await using var r = await g.LireAsync("""
             SELECT TOP (1) d.IdDossier, s.NumeroGestion, ISNULL(d.Demandeur, '') AS Demandeur, ISNULL(d.SirenDemandeur, '') AS Siren, ISNULL(RTRIM(m.DIVDMT_NUM_DIV), '') AS Numero, d.Statut, ISNULL(d.EtatAvancement, '') AS Avancement,
-                CASE WHEN d.EtatTraitement = 'Envoye' OR d.DateTraitement IS NOT NULL THEN 1 ELSE 0 END AS Envoye, q.DMND_ID_DMND AS Demande, ISNULL(q.DMND_EN_COURS, 0) AS EnCours, ISNULL(q.DMND_NOM_UTILISATEUR, '') AS Qui,
-                q.DMND_DATE_VALIDATION AS Validee, COALESCE(i.Denomination, CONCAT(COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme), ' ', COALESCE(NULLIF(p.Prenom, ''), p.Prenoms)), '') AS Societe
+                CASE WHEN d.EtatTraitement = 'Envoye' OR d.DateTraitement IS NOT NULL THEN 1 ELSE 0 END AS Envoye, q.Id AS Demande, ISNULL(q.EstEnCours, 0) AS EnCours, ISNULL(q.NomAgent, '') AS Qui,
+                q.ValideeLe AS Validee, COALESCE(i.Denomination, CONCAT(COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme), ' ', COALESCE(NULLIF(p.Prenom, ''), p.Prenoms)), '') AS Societe
             FROM rcs.Divergence AS d WITH (UPDLOCK) JOIN v2.DIVERGENCE_DEMAT AS m ON m.DIVDMT_ID_DIVER = d.Id JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
-            LEFT JOIN v2.DEMANDE AS q ON q.DMND_ID_DMND = d.IdDemande LEFT JOIN rcs.InscritMoral AS i ON i.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = s.Id
+            LEFT JOIN rcs.Demande AS q ON q.Id = d.IdDemande LEFT JOIN rcs.InscritMoral AS i ON i.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = s.Id
             WHERE d.Id = @id ORDER BY m.DIVDMT_ID_DIVDMT DESC
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -168,7 +168,7 @@ internal static class DecisionsSignalementV2
     private static async Task<Dictionary<string, string>> RattacherAsync(GesteEnCours g, Prevu p, CancellationToken ct)
     {
         await g.EcrireAsync("UPDATE rcs.Divergence SET ModifieLe = @m WHERE Id = @i", ct, new SqlParameter("@m", g.Maintenant), new SqlParameter("@i", p.S.Id));
-        await g.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@n, 255), DMND_DATE_MODIFICATION = @m WHERE DMND_ID_DMND = @d", ct,
+        await g.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@n, 255), ModifieeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@n", DivergencesBeneficiaires.NomDemande(p.S.Societe, p.S.Numero, p.S.Demandeur, p.S.SirenDemandeur)), new SqlParameter("@m", g.Maintenant), new SqlParameter("@d", p.S.IdDemande));
         await CreationV2.LigneRapportAsync(g, p.S.IdDemande!.Value, "V", ct);   // la session se ferme à « V », puis la demande est rendue « Q » (DoAfterSauveAfterOperation)
         return new() { ["Statut"] = "réceptionné" };
@@ -200,7 +200,7 @@ internal static class DecisionsSignalementV2
     /// <summary>La demande DBEN close : validée, ou refusée (datée elle aussi : 71 refus sur 71 dans RIG_DEV), et la session de l'agent au rapport.</summary>
     private static async Task CloreAsync(GesteEnCours g, int demande, string etat, CancellationToken ct)
     {
-        await g.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @e, DMND_DATE_VALIDATION = @m, DMND_DATE_MODIFICATION = @m, DMND_EN_COURS = 0, DMND_NOM_UTILISATEUR = @q WHERE DMND_ID_DMND = @d", ct,
+        await g.EcrireAsync("UPDATE rcs.Demande SET Etat = @e, ValideeLe = @m, ModifieeLe = @m, EstEnCours = 0, NomAgent = @q WHERE Id = @d", ct,
             new SqlParameter("@e", etat), new SqlParameter("@m", g.Maintenant), new SqlParameter("@q", g.Agent.NomAffiche), new SqlParameter("@d", demande));
         if (etat == "V") await CreationV2.DaterValidationAsync(g, demande, ct);
         await CreationV2.LigneRapportAsync(g, demande, etat, ct);
@@ -214,7 +214,7 @@ internal static class DecisionsSignalementV2
         var recommandee = (await RelancesRsurv.Scalaire(g, "SELECT Valeur FROM soc.Reglage WHERE Code = 'DBEN_ENVOI_LETTRE_REGUL_LRAR'", ct) as string)?.Trim() == "1";
         var lot = recommandee ? await RelancesRsurv.Scalaire(g, "SELECT PRMED_LOT_LRAR FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code)) as string : null;
         var bloc = await DestinataireDossierV2.AdresseReferentAsync(g, p.S.IdDossier, ct) is { } adresse ? await EditionsEvenement.BlocAdresseAsync(g, adresse, ct) : "";
-        var numero = await RelancesRsurv.Scalaire(g, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", p.S.IdDemande)) as string ?? "";
+        var numero = await RelancesRsurv.Scalaire(g, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", p.S.IdDemande)) as string ?? "";
         var source = p.S.Id.ToString(CultureInfo.InvariantCulture);
         async Task Editer(EditionsV2.ParametreEdition quoi, string libelle, Dictionary<string, object?> valeurs)
         {
@@ -251,7 +251,7 @@ internal static class DecisionsSignalementV2
         if (!partie) foreach (var e in editions) await EcrivainEditionsAttente.SupprimerAsync(g, e.Id, colonnes, ct);
         else
             await g.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = @d AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_IMPRESSION = 1", ct, new SqlParameter("@d", p.S.IdDemande));
-        await g.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_DATE_MODIFICATION = @m WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@m", g.Maintenant), new SqlParameter("@d", p.S.IdDemande));
+        await g.EcrireAsync("UPDATE rcs.Demande SET Etat = 'Q', ValideeLe = NULL, ModifieeLe = @m WHERE Id = @d", ct, new SqlParameter("@m", g.Maintenant), new SqlParameter("@d", p.S.IdDemande));
         await CreationV2.LigneRapportAsync(g, p.S.IdDemande!.Value, "Q", ct);
         var (_, echec) = await MessagesBatchV2.EnfilerKbisAsync(g, p.S.IdDossier, ct);
         return (new() { ["Statut"] = "réceptionné", ["Lettre"] = partie ? DejaPartie : editions.Count > 0 ? "retirée" : "aucune" }, echec);

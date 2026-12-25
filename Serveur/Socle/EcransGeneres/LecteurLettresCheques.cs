@@ -108,7 +108,7 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
             var ventile = string.Join(" AND ", new[] { du is null ? null : "vp.VENTI_DATE_VENTILATION >= @du", au is null ? null : "vp.VENTI_DATE_VENTILATION < @auExclu" }.OfType<string>());
             var facture = string.Join(" AND ", new[] { du is null ? null : "fp.FACTU_DATE_CREATION >= @du", au is null ? null : "fp.FACTU_DATE_CREATION < @auExclu" }.OfType<string>());
             filtres.Add($"(v.VENTI_ID_AFFRE IN (SELECT vp.VENTI_ID_AFFRE FROM v2.VENTILATION AS vp WHERE {ventile}) " +
-                        $"OR v.VENTI_ID_AFFRE IN (SELECT dp.DMND_ID_AFFRE FROM v2.DEMANDE AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.DMND_NUM_DEMANDE WHERE {facture}))");
+                        $"OR v.VENTI_ID_AFFRE IN (SELECT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.NumeroDemande WHERE {facture}))");
             if (du is not null) parametres.Add(new SqlParameter("@du", du.Value.Date));
             if (au is not null) parametres.Add(new SqlParameter("@auExclu", au.Value.Date.AddDays(1)));
         }
@@ -116,21 +116,21 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
         // non facturé du client -> l'affaire n'est pas terminée.
         var articles = await TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct);
         var finAffaire = articles
-            ? "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.DMND_ID_AFFRE " +
-              "WHERE dd.DMND_ID_AFFRE = s.Affaire AND (ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
+            ? "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.IdAffaire " +
+              "WHERE dd.IdAffaire = s.Affaire AND (ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
               "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
-            : "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd WHERE dd.DMND_ID_AFFRE = s.Affaire AND ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
+            : "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = s.Affaire AND ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
         // m_VerifService : seulement si tous les services ne sont pas choisis, et si la base a la table des catégories.
         var service = "";
         if (services.Count < Services.Length && await TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-            service = " AND EXISTS (SELECT 1 FROM v2.DEMANDE AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.DMND_CODE_PROSS " +
-                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.DMND_ID_AFFRE = s.Affaire " +
+            service = " AND EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
+                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = s.Affaire " +
                       $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", services.Select(x => "'" + x + "'"))}))";
         var sql = $"""
             WITH s AS (
                 SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.AFFRE_DATE_CREATION AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
-                       ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                               WHERE d.DMND_ID_AFFRE = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS Facture
+                       ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                               WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS Facture
                 FROM v2.VENTILATION AS v
                 INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
                 INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
@@ -140,8 +140,8 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
                    LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
                    ISNULL(ad.LigneAdresse, '') AS LigneAdresse, ISNULL(ad.SuiteAdresse, '') AS SuiteAdresse, ISNULL(ad.CodePostal, '') AS CodePostal,
                    ISNULL(ad.Localite, '') AS Ville,
-                   ISNULL(STUFF((SELECT ', ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                                 WHERE d.DMND_ID_AFFRE = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures
+                   ISNULL(STUFF((SELECT ', ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                                 WHERE d.IdAffaire = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures
             FROM s
             INNER JOIN rec.Client AS c ON c.Id = s.Client
             OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca

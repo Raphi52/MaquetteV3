@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -22,11 +23,11 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> DecisionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJ", maintenant, ct);
-        var decision = await x.SourceAsync(Decision, "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
+        var decision = await x.SourceAsync(Decision, DemandesRcs.Decision, "DECI_JUDICIAIRE", "DECISION_JUD");
         // L'instance de LA decision imprimee, comme le script « TB_EDITION » d'EDIT0 (2J = DCJDC_ID_INSTN de 2W). La tete de branche de la demande n'en nomme qu'une : une demande qui rend
         // plusieurs ordonnances (4432340 et la suivante) les imprimait toutes avec le role, les parties et les frais de la meme.
-        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete("2J");
-        var pc = await x.EntierAsync(PcDeLInstance, instance) ?? x.Tete("2P");
+        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete(DemandesRcs.Instance);
+        var pc = await x.EntierAsync(PcDeLInstance, instance) ?? x.Tete(DemandesRcs.Procedure);
         await x.DecisionDeLEditionAsync(decision);
         await x.InstanceAsync(instance);
         await x.PremiereDecisionAsync(instance);
@@ -44,10 +45,10 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> ProcedureCollectiveAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PC", maintenant, ct);
-        var pc = await x.SourceAsync("SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PRCLL_ID_PRCLL) = @s", "2P", "PROC_COLL");
+        var pc = await x.SourceAsync("SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PRCLL_ID_PRCLL) = @s", DemandesRcs.Procedure, "PROC_COLL");
         await ProcedureAsync(x, pc, tousLesEvenements: true);
         await x.ChiffresPcAsync(pc);
-        await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
+        await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.DestinataireAsync();
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -57,10 +58,10 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> PubliciteAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PUB", maintenant, ct);
-        var publicite = await x.SourceAsync(Publicite, "2U", "PUBLICITE");
+        var publicite = await x.SourceAsync(Publicite, DemandesRcs.AnnonceJournal, "PUBLICITE");
         await x.PubliciteAsync(publicite);
-        await ProcedureAsync(x, await x.EntierAsync(PcDeLaPublicite, publicite) ?? x.Tete("2P"));
-        await x.InstanceAsync(x.Tete("2J"));
+        await ProcedureAsync(x, await x.EntierAsync(PcDeLaPublicite, publicite) ?? x.Tete(DemandesRcs.Procedure));
+        await x.InstanceAsync(x.Tete(DemandesRcs.Instance));
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -69,12 +70,12 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> BodaccAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_BODAC", maintenant, ct);
-        var bodacc = await x.SourceAsync("SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s OR CONVERT(varchar(20), BDCCR_ID_BDCRC) = @s", "2C", "BODACC");
+        var bodacc = await x.SourceAsync("SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s OR CONVERT(varchar(20), BDCCR_ID_BDCRC) = @s", DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         await ProcedureAsync(x, await x.EntierAsync("""
             SELECT e.EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
-            """, bodacc) ?? x.Tete("2P"));
-        await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
+            """, bodacc) ?? x.Tete(DemandesRcs.Procedure));
+        await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -83,7 +84,7 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> CalendrierAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CAL", maintenant, ct);
-        var instance = x.Tete("2J");
+        var instance = x.Tete(DemandesRcs.Instance);
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
         await x.CalendrierAsync(instance);
@@ -96,9 +97,9 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> DecisionDePreventionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJPR", maintenant, ct);
-        var decision = await x.SourceAsync(Decision, "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
-        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete("2J");
-        var prevention = await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance) ?? x.Tete("2R");
+        var decision = await x.SourceAsync(Decision, DemandesRcs.Decision, "DECI_JUDICIAIRE", "DECISION_JUD");
+        var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete(DemandesRcs.Instance);
+        var prevention = await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance) ?? x.Tete(DemandesRcs.Prevention);
         await x.DecisionDeLEditionAsync(decision);
         await x.InstanceAsync(instance);
         await x.PremiereDecisionAsync(instance);
@@ -119,7 +120,7 @@ internal static class FluxActesJudiciaires
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_RECU", maintenant, ct);
         await x.EncaissementAsync(e.EntiteSource.Equals("ENCAISSEMENT", StringComparison.OrdinalIgnoreCase) && int.TryParse(e.IdSource, out var encaissement) ? encaissement : x.Tete("5E"));
-        await x.InstanceAsync(x.Tete("2J"));
+        await x.InstanceAsync(x.Tete(DemandesRcs.Instance));
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -129,17 +130,17 @@ internal static class FluxActesJudiciaires
     {
         if (e.Maquette.Equals("3801_DEPOT_PC", StringComparison.OrdinalIgnoreCase)) return await FluxDepotPc.FluxAsync(cn, e, ct);
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DEPOT", maintenant, ct);
-        var depot = await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DPTPC_ID_DPTPC) = @s", "2D", "DEPOT_PC");
+        var depot = await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DPTPC_ID_DPTPC) = @s", DemandesRcs.DepotProcedure, "DEPOT_PC");
         if (depot is null) return null;
-        var instance = x.Tete("2J") ?? await x.EntierAsync("""
+        var instance = x.Tete(DemandesRcs.Instance) ?? await x.EntierAsync("""
             SELECT e.EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
             """, depot);
         await x.DepotAsync(depot);
         // Le rapport d'un expert (3801_DEPOT_MESURE) : l'expertise de son evenement, sinon la tete 2F.
-        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete("2F"));
+        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
-        await x.AffichagePcAsync(x.Tete("2P") ?? await x.EntierAsync(PcDeLInstance, instance));
+        await x.AffichagePcAsync(x.Tete(DemandesRcs.Procedure) ?? await x.EntierAsync(PcDeLInstance, instance));
         await x.InfoGeneraleAsync();
         return x.Document;
     }

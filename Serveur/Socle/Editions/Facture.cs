@@ -308,8 +308,8 @@ public static class Facture
         // Les autres factures de l'affaire pour le meme client (Affaire.Factures : FACTURE jointe a DEMANDE par son numero, DMND_ID_AFFRE).
         await using (var cmd = cn.Commande("""
             SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, ISNULL(f.FACTU_MONTANT_TTC, 0)
-            FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-            WHERE d.DMND_ID_AFFRE = @a AND f.FACTU_ID_CLIEN = @c AND f.FACTU_NUMERO_FACTURE <> @n
+            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+            WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c AND f.FACTU_NUMERO_FACTURE <> @n
             ORDER BY f.FACTU_NUMERO_FACTURE
             """))
         {
@@ -447,7 +447,7 @@ public static class Facture
                     var demandesFacture = articles.Select(a => a.NumDemande).Distinct().ToHashSet(StringComparer.Ordinal);
                     var demandesAffaire = new List<(string Numero, string Etat)>();
                     await using (var cmd = cn.Commande("""
-                        SELECT ISNULL(DMND_NUM_DEMANDE, ''), ISNULL(DMND_ETAT_DEMANDE, '') FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a ORDER BY DMND_ID_DMND
+                        SELECT ISNULL(NumeroDemande, ''), ISNULL(Etat, '') FROM rcs.Demande WHERE IdAffaire = @a ORDER BY Id
                         """))
                     {
                         cmd.Parameters.AddWithValue("@a", idAffaire);
@@ -601,7 +601,7 @@ public static class Facture
     /// <summary>La demande de la facture (par son numero ; la plus ancienne si la base en porte deux) : son identifiant et son affaire.</summary>
     private static async Task<(int Id, int? IdAffaire)?> DemandeAsync(Lecture cn, string numero, CancellationToken ct)
     {
-        await using var cmd = cn.Commande("SELECT TOP (1) DMND_ID_DMND, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n ORDER BY DMND_ID_DMND");
+        await using var cmd = cn.Commande("SELECT TOP (1) Id AS DMND_ID_DMND, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @n ORDER BY Id");
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1)) : null;
@@ -1088,8 +1088,8 @@ public static class Facture
     {
         string? numeroDemande = null, parametres = null, observation = null;
         await using (var cmd = new SqlCommand("""
-            SELECT d.DMND_NUM_DEMANDE, CONVERT(nvarchar(max), de.DMNED_PARAMETRE_GENERATION), CONVERT(nvarchar(max), de.DMNED_OBSERVATION)
-            FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+            SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, CONVERT(nvarchar(max), de.DMNED_PARAMETRE_GENERATION), CONVERT(nvarchar(max), de.DMNED_OBSERVATION)
+            FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             WHERE de.DMNED_ID_DMNED = @e AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
             """, cn))
         {
@@ -1115,9 +1115,9 @@ public static class Facture
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i.ToString(CultureInfo.InvariantCulture)}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)
+              AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

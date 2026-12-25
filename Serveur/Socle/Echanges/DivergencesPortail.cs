@@ -217,13 +217,13 @@ public sealed class DivergencesPortail(CatalogueGreffes catalogue, BaseRig commu
     {
         await using var r = await g.LireAsync("""
             SELECT TOP (1) ISNULL(RTRIM(m.DIVDMT_NUM_DIV), '') Numero, d.EtatAvancement, ISNULL(RTRIM(t.CodeInfogreffe), '') Motif, ISNULL(d.CommentaireMotif, '') Commentaire, ISNULL(s.NumeroGestion, '') Gestion, ISNULL(s.Siren, '') Siren,
-                ISNULL(RTRIM(q.DMND_NUM_DEMANDE), '') Demande, ISNULL(i.Denomination, CONCAT(p.Patronyme, ' ', p.Prenoms)) Nom, d.IdAction, d.EstSansCourrier, d.Statut,
+                ISNULL(RTRIM(q.NumeroDemande), '') Demande, ISNULL(i.Denomination, CONCAT(p.Patronyme, ' ', p.Prenoms)) Nom, d.IdAction, d.EstSansCourrier, d.Statut,
                 CASE WHEN EXISTS (SELECT 1 FROM rcs.DivergenceDetail x WHERE x.IdDivergence = d.Id AND x.TypeDivergence = 'BE_DIV_ABS')
                       AND NOT EXISTS (SELECT 1 FROM rcs.BeneficiaireEffectif b WHERE b.IdDossier = d.IdDossier AND b.EstSupprime = 0)
                       AND NOT EXISTS (SELECT 1 FROM rcs.Action a JOIN rcs.Depot y ON y.Id = a.IdDepot JOIN rcs.ActeDepose z ON z.IdDepot = y.Id WHERE a.IdDossier = d.IdDossier AND y.CategorieDepot NOT IN ('B', 'K') AND (y.CategorieDepot = 'N' OR z.TypeActe = 'BEN'))
                      THEN 1 ELSE 0 END Absence, d.IdDemande
             FROM rcs.Divergence d JOIN v2.DIVERGENCE_DEMAT m ON m.DIVDMT_ID_DIVER = d.Id JOIN rcs.Dossier s ON s.Id = d.IdDossier LEFT JOIN rcs.MotifDivergence t ON t.Code = d.MotifDivergence
-            LEFT JOIN v2.DEMANDE q ON q.DMND_ID_DMND = d.IdDemande LEFT JOIN rcs.InscritMoral i ON i.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique p ON p.IdDossier = s.Id WHERE d.Id = @d ORDER BY m.DIVDMT_ID_DIVDMT DESC
+            LEFT JOIN rcs.Demande q ON q.Id = d.IdDemande LEFT JOIN rcs.InscritMoral i ON i.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique p ON p.IdDossier = s.Id WHERE d.Id = @d ORDER BY m.DIVDMT_ID_DIVDMT DESC
             """, ct, new SqlParameter("@d", id));
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("la divergence ou son signalement est introuvable.");
         string T(string c) => Convert.ToString(r[c], CultureInfo.InvariantCulture)!;

@@ -113,7 +113,7 @@ internal static class LectureDocumentsProduits
             parametres.Add(new SqlParameter("@numero", numero));
             var parId = int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var id);
             if (parId) parametres.Add(new SqlParameter("@id", id));
-            clauses.Add("(d.DMND_NUM_DEMANDE = @numero {DOSSIER}" + (parId ? " OR {p}.{X}ID_DMNED = @id" : "") + ")");
+            clauses.Add("(d.NumeroDemande = @numero {DOSSIER}" + (parId ? " OR {p}.{X}ID_DMNED = @id" : "") + ")");
         }
         if (c.Libelle?.Trim() is { Length: > 0 } libelle)
         {
@@ -150,7 +150,7 @@ internal static class LectureDocumentsProduits
         {
             var clause = f.Replace("{p}", p).Replace("{X}", x)
                           .Replace("{DOSSIER}", demande.Contains("DMND_ID_DSRCS")
-                              ? "OR d.DMND_ID_DSRCS IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)" : "")
+                              ? "OR d.IdDossier IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)" : "")
                           .Replace("{COURRIEL}", colonnes.Contains(x + "ADRESSE_MAIL_DESTINATAIRE") ? $"OR {p}.{x}ADRESSE_MAIL_DESTINATAIRE LIKE @destinataire" : "");
             // Une colonne qu'un critere lit et que la table n'a pas (une base reduite) : rien ne repond, plutot qu'une ligne a tort.
             return new[] { "DATE_CREATION", "UTILISATEUR", "LIBELLE_DOCUMENT", "DESIGNATION_DESTINATAIRE" }
@@ -168,7 +168,7 @@ internal static class LectureDocumentsProduits
                        {(supprimee ? 1 : 0)} AS Supprimee, {(supprimee ? C("AUTEUR_SUPPRESSION") : "NULL")} AS Auteur,
                        {(supprimee ? C("DATE_SUPPRESSION") : "NULL")} AS SupprimeeLe
                 FROM {table} AS {p}
-                LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = {C("ID_DMND")}
+                LEFT JOIN rcs.Demande AS d ON d.Id = {C("ID_DMND")}
                 LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = {C("NUM_DOCUMENT_EDITION")}
                 WHERE {string.Join(" AND ", [document, .. clauses])}
             """;

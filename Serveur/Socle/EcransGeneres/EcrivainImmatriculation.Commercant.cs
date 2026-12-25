@@ -608,11 +608,9 @@ internal sealed partial class EcrivainImmatriculation
             // La demande validée (« F26/009935- » : le chronologique, sans dépôt), avec son affaire ; son arrivée, sa catégorie et son rapport général.
             var idAffaire = await AffaireAsync(geste, demande, ct);
             await ModifieeAsync(geste, demande.Id, ct);
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
-                       DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
-                       DMND_NOM = CASE WHEN NULLIF(LTRIM(RTRIM(DMND_NOM)), '') IS NULL THEN LEFT(@nom, 255) ELSE DMND_NOM END
-                WHERE DMND_ID_DMND = @id
+            await geste.EcrireAsync($"""
+                UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, NumeroIndicatif = @gestion, Numeros = LEFT(@numeros, 128), ValideeLe = @maintenant,
+                    Nom = CASE WHEN NULLIF(LTRIM(RTRIM(Nom)), '') IS NULL THEN LEFT(@nom, 255) ELSE Nom END WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}{DemandesRcs.Lier("IdAction", "@action", "@id")}
                 """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@action", idAction), new SqlParameter("@gestion", gestion),
                 new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", designation),
                 new SqlParameter("@id", demande.Id));

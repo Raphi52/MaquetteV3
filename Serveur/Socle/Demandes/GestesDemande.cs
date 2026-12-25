@@ -131,17 +131,17 @@ internal static class GestesDemande
         var inchangee = avant.Equals(apres);
 
         await using (var cmd = new SqlCommand("""
-            UPDATE v2.DEMANDE
-            SET DMND_NOM = NULLIF(@nom, ''), DMND_LIBELLE = NULLIF(@libelle, ''), DMND_LIBELLE_ECRAN = NULLIF(@libelleEcran, ''),
-                DMND_NUM_INDICATIF = NULLIF(@dossier, ''), DMND_NUM_LIAISON = NULLIF(@liaison, ''), DMND_CODE_PROSS = NULLIF(@processus, ''),
-                DMND_ETAT_DEMANDE = @etat, DMND_ID_UTLST = @agent,
+            UPDATE rcs.Demande
+            SET Nom = NULLIF(@nom, ''), Libelle = NULLIF(@libelle, ''), LibelleEcran = NULLIF(@libelleEcran, ''),
+                NumeroIndicatif = NULLIF(@dossier, ''), NumeroLiaison = NULLIF(@liaison, ''), CodeFonction = NULLIF(@processus, ''),
+                Etat = @etat, IdCompte = @agent,
                 -- T_DEMANDE_VALIDATION ne date que si l'etat change, ou « en cours » d'une demande qualifiee (RIG_DEV : 7030872 modifiee le 28/10 garde son 28/04).
-                DMND_DATE_MODIFICATION = CASE WHEN DMND_ETAT_DEMANDE <> @etat OR (DMND_ETAT_DEMANDE = 'Q' AND DMND_EN_COURS <> @enCours) THEN @maintenant
-                                              ELSE DMND_DATE_MODIFICATION END,
-                DMND_DATE_VALIDATION = CASE WHEN @etat = 'V' AND DMND_DATE_VALIDATION IS NULL THEN @maintenant ELSE DMND_DATE_VALIDATION END,
-                DMND_LES_NUMEROS = NULLIF(@lesNumeros, ''), DMND_NOM_UTILISATEUR = @poste, DMND_ARRIVEE_SAISIE = @arrivee, DMND_EDITION = @edition,
-                DMND_EN_COURS = @enCours, DMND_INHIBEE = @inhibee, DMND_TEXTE_INHIBITEUR = NULLIF(@raison, '')
-            WHERE DMND_ID_DMND = @id
+                ModifieeLe = CASE WHEN Etat <> @etat OR (Etat = 'Q' AND EstEnCours <> @enCours) THEN @maintenant
+                                              ELSE ModifieeLe END,
+                ValideeLe = CASE WHEN @etat = 'V' AND ValideeLe IS NULL THEN @maintenant ELSE ValideeLe END,
+                Numeros = NULLIF(@lesNumeros, ''), NomAgent = @poste, EstArriveeSaisie = @arrivee, EstEditee = @edition,
+                EstEnCours = @enCours, EstBloquee = @inhibee, MotifBlocage = NULLIF(@raison, '')
+            WHERE Id = @id
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@lesNumeros", champs.LesNumeros);
@@ -232,7 +232,7 @@ internal static class GestesDemande
                                                     WHERE TableV3 = N'rec.TypeDemande' AND IdV3 = CONVERT(nvarchar(40), @type) AND TableV2 = N'CATEGORIE'
                                                     ORDER BY Le DESC));
                 """ : "")}
-            IF @numero IS NOT NULL UPDATE v2.DEMANDE SET DMND_ID_CTGR = @numero WHERE DMND_ID_DMND = @id;
+            IF @numero IS NOT NULL UPDATE rcs.Demande SET IdTypeDemande = @numero WHERE Id = @id;
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@p", SqlDbType.VarChar, 40) { Value = processus });
         cmd.Parameters.AddWithValue("@id", idDemande);
@@ -325,14 +325,14 @@ internal static class GestesDemande
             return IssueDemande.Refus($"Vous ne pouvez pas ouvrir le processus car l'affaire {affaire} est verrouillée par {par}.");
 
         await using (var cmd = new SqlCommand("""
-            UPDATE v2.DEMANDE
-            SET DMND_EN_COURS = 1, DMND_ID_UTLST = ISNULL(@moi, DMND_ID_UTLST), DMND_NOM_UTILISATEUR = @poste,
-                DMND_DATE_MODIFICATION = CASE WHEN DMND_ETAT_DEMANDE = 'Q' THEN @maintenant ELSE DMND_DATE_MODIFICATION END
-            WHERE DMND_ID_DMND = @id;
+            UPDATE rcs.Demande
+            SET EstEnCours = 1, IdCompte = ISNULL(@moi, IdCompte), NomAgent = @poste,
+                ModifieeLe = CASE WHEN Etat = 'Q' THEN @maintenant ELSE ModifieeLe END
+            WHERE Id = @id;
             """, cn, tx))
         {
             cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.Int) { Value = (object?)moi ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.VarChar, 255) { Value = agent.AuteurV2 });
+            cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.NVarChar, 255) { Value = agent.AuteurV2 });
             cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
             cmd.Parameters.AddWithValue("@id", d.Id);
             await cmd.ExecuteNonQueryAsync(ct);

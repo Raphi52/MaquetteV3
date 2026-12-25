@@ -95,11 +95,11 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                         JOIN rcs.Adresse AS ad ON ad.Id = et.IdAdresse AND ad.Pays <> 'FRA'
                         JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                         WHERE et.IdDossier = s.Id AND et.TypeAdresse = 'SPM')
-        AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dr WHERE dr.DMND_ID_DSRCS = s.Id
-                        AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND dr.DMND_ETAT_DEMANDE = 'V')
-        AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
-                        AND (dq.DMND_CODE_PROSS IN ('DAS', 'DASBEN') OR dq.DMND_CODE_PROSS LIKE '%[MR][BCD]1%')
-                        AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
+        AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dr WHERE dr.IdDossier = s.Id
+                        AND dr.CodeFonction IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND dr.Etat = 'V')
+        AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
+                        AND (dq.CodeFonction IN ('DAS', 'DASBEN') OR dq.CodeFonction LIKE '%[MR][BCD]1%')
+                        AND dq.Etat IN ('Q', 'W', 'I', 'N'))
         AND NOT EXISTS (SELECT 1 FROM rcs.Action AS ab
                         JOIN rcs.Depot AS dp ON dp.Id = ab.IdDepot
                         JOIN rcs.ActeDepose AS ac ON ac.IdDepot = dp.Id

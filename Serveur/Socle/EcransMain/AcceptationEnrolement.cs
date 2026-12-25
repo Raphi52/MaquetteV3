@@ -57,8 +57,8 @@ internal static class AcceptationEnrolement
         DateTime demandeLe;
         string reference, etatFlux, cnbf, numeroDemande;
         await using (var r = await geste.LireAsync("""
-            SELECT e.RPJCE_FLUX, e.RPJCE_ID_DMND, e.RPJCE_DATE_DEMANDE, e.RPJCE_REFERENCE_DEMANDE, e.RPJCE_ETAT, d.DMND_ID_AFFRE, e.RPJCE_CNBF_DEMANDE, d.DMND_NUM_DEMANDE
-            FROM v2.DEMAT_RPJC_ENR AS e WITH (UPDLOCK, HOLDLOCK) LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.RPJCE_ID_DMND
+            SELECT e.RPJCE_FLUX, e.RPJCE_ID_DMND, e.RPJCE_DATE_DEMANDE, e.RPJCE_REFERENCE_DEMANDE, e.RPJCE_ETAT, d.IdAffaire AS DMND_ID_AFFRE, e.RPJCE_CNBF_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE
+            FROM v2.DEMAT_RPJC_ENR AS e WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = e.RPJCE_ID_DMND
             WHERE e.RPJCE_ID_RPJCE = @id AND ISNULL(e.RPJCE_ETAT_TRAITEMENT_RIG, '') = ''
             """, ct, new SqlParameter("@id", id)))
         {
@@ -144,13 +144,10 @@ internal static class AcceptationEnrolement
 
         await geste.EcrireAsync("""
             UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'A', RPJCE_ETAT = '2', RPJCE_DATE_TRAITEMENT_RIG = @le, RPJCE_ID_INSTN = @i WHERE RPJCE_ID_RPJCE = @id;
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @le, DMND_NUM_INDICATIF = LEFT(@role, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128) WHERE DMND_ID_DMND = @d;
+            UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, ValideeLe = @le, NumeroIndicatif = LEFT(@role, 14), Numeros = LEFT(@numeros, 128) WHERE Id = @d;
             """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
             new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Instance, instance.Id, ct);
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
         var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, pieces, journal, ct);
         return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {suite}",

@@ -140,7 +140,7 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         var (processus, porteur) = surPrevention ? ("DEPPR", DepotsPcV2.PorteurPrevention) : ("DEPPC", DepotsPcV2.PorteurPc);
         if (recu is not null) processus = DepotsPcV2.CodeCoffre;
         if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, surPrevention ? "Prévention" : "Procédure collective",
-                surPrevention ? CreationPcV2.SequenceurPrevention : DepotsPcV2.SequenceurPc, pc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
+                surPrevention ? DemandesRcs.Prevention : DemandesRcs.Procedure, pc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             return Rouge(EtapeProcedure, ChampNumero, verrou);
         var codeSaisi = S(EtapeEvenement, ChampCode);
         if (await DepotsPcV2.CodeAsync(geste, codeSaisi, ct) is not { } codeLu)

@@ -90,8 +90,8 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                      ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION), r.DMTNTF_CODE_GREFFE_EMETTEUR, r.DMTNTF_DATE_CREATION,
                      r.DMTNTF_DATE_RECEPTION_AT, r.DMTNTF_DATE_CREATION, r.DMTNTF_ETAT_TRAITEMENT, t.R_ETATDEMATN_LIBELLE_ECRAN, NULL
               FROM v2.DEMAT_NOTIF AS r
-              LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = r.DMTNTF_ID_DMND
-              LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+              LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.DMTNTF_ID_DMND
+              LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
               WHERE /*etat-recue*/
@@ -203,8 +203,8 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                NULL AS DateEnvoi, r.DMTNTF_DATE_CREATION AS DateReception, ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) AS Dossier,
                e.Denomination AS Designation, COALESCE(t.R_ETATDEMATN_LIBELLE_ECRAN, r.DMTNTF_ETAT_TRAITEMENT) AS Etat, NULL AS Motif
         FROM v2.DEMAT_NOTIF AS r
-        LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = r.DMTNTF_ID_DMND
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.DMTNTF_ID_DMND
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
         WHERE r.DMTNTF_ID_DMTNTF = @id

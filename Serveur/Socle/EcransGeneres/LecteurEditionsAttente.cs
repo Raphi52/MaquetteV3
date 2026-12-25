@@ -237,7 +237,7 @@ internal static class LecteurEditionsAttente
     /// 2, 3, 4 et 7 de [SUP] que la base permet de verifier (<paramref name="regles"/> ; une regle qui ne se verifie pas lit NULL).
     /// <paramref name="filtre"/> : la clause qui choisit les editions (par defaut, celles en attente du dossier @dossier).</summary>
     private static string RequeteEditions(ReglesSuppression regles, bool avecModele, bool avecMode, string? filtre = null) => $"""
-        SELECT TOP (@plafond) e.DMNED_ID_DMNED, e.DMNED_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS,
+        SELECT TOP (@plafond) e.DMNED_ID_DMNED, e.DMNED_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_TYPE_PAPIER, e.DMNED_LIBELLE_DOCUMENT,
                e.DMNED_PHASE_TRAITEMENT, e.DMNED_LOT, e.DMNED_NUM_GROUPE, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE,
                e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_IMPRIMANTE, {(avecMode ? "e.DMNED_MODE_ENVOI" : "NULL AS DMNED_MODE_ENVOI")},
@@ -253,14 +253,14 @@ internal static class LecteurEditionsAttente
                {(regles.Scanne is null ? "l.LRARI_DATE_RECEPTION" : "NULL")} AS SupLrarDate,
                {(regles.Courriel is null ? "e.DMNED_ID_EMAIL_ENVOYE" : "NULL")} AS SupCourriel,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
+        FROM rcs.DemandeLiee AS d
+        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
         LEFT JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
         OUTER APPLY (SELECT TOP (1) x.DETD_ID_DETD, x.DETD_SIREN, x.DETD_IDENUM_ID FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS x
                      WHERE x.DETD_ID_DMNED = e.DMNED_ID_DMNED ORDER BY x.DETD_ID_DETD) AS t
         {(regles.Scanne is null ? SqlLrar : "")}
-        WHERE {filtre ?? $"d.DMND_ID_DSRCS = @dossier AND e.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql})"}
-        ORDER BY d.DMND_ID_DMND, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_ID_DMNED
+        WHERE {filtre ?? $"d.IdDossier = @dossier AND e.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql})"}
+        ORDER BY d.Id, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_ID_DMNED
         """;
 
     // Les regles de [SUP] qui lisent une autre ligne que l'edition : 1 (Infogreffe), 2 (les editions du meme document ; DEMAT_CFEC se lit
@@ -586,8 +586,8 @@ internal static class LecteurEditionsAttente
             SELECT e.DMNED_ID_DMNED, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_ADRESSE_MAIL_DESTINATAIRE,
                    e.DMNED_NOM_COFFRE_FORT, {C("DMNED_CODE_ENTITE_DESTINATAIRE")}, {C("DMNED_VALEUR_ID_DESTINATAIRE")}, {C("DMNED_CODE_ENTITE_SOURCE")}
             FROM v2.DEMANDE_EDITION AS e
-            WHERE e.DMNED_ID_DMND IN (SELECT x.DMNED_ID_DMND FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS x ON x.DMNED_ID_DMND = d.DMND_ID_DMND
-                                      WHERE d.DMND_ID_DSRCS = @dossier AND x.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql}))
+            WHERE e.DMNED_ID_DMND IN (SELECT x.DMNED_ID_DMND FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS x ON x.DMNED_ID_DMND = d.Id
+                                      WHERE d.IdDossier = @dossier AND x.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql}))
               {(colonnes.Contains("DEMANDE_EDITION.DMNED_ID_DMNED_REEDITEE") ? "AND e.DMNED_ID_DMNED_REEDITEE IS NULL" : "")}
             ORDER BY e.DMNED_ID_DMNED
             """, ct, new SqlParameter("@dossier", dossier));

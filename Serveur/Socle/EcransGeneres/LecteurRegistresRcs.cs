@@ -14,11 +14,11 @@ internal sealed class LecteurRegistresRcs : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande, CritereJour];
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_DATE_CREATION, d.DMND_NOM_UTILISATEUR, d.DMND_ETAT_DEMANDE, l.Modeles, COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        OUTER APPLY (SELECT STRING_AGG(CONVERT(varchar(max), RTRIM(x.LGEDT_CODE_MODELE_DOC)), ' ') AS Modeles FROM v2.LIGNE_EDITION AS x WHERE x.LGEDT_ID_DMND = d.DMND_ID_DMND) AS l
-        WHERE d.DMND_CODE_PROSS = 'REGR' AND /*filtres*/
-        ORDER BY d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.CreeLe AS DMND_DATE_CREATION, d.NomAgent AS DMND_NOM_UTILISATEUR, d.Etat AS DMND_ETAT_DEMANDE, l.Modeles, COUNT(*) OVER () AS Total
+        FROM rcs.Demande AS d
+        OUTER APPLY (SELECT STRING_AGG(CONVERT(varchar(max), RTRIM(x.LGEDT_CODE_MODELE_DOC)), ' ') AS Modeles FROM v2.LIGNE_EDITION AS x WHERE x.LGEDT_ID_DMND = d.Id) AS l
+        WHERE d.CodeFonction = 'REGR' AND /*filtres*/
+        ORDER BY d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -27,9 +27,9 @@ internal sealed class LecteurRegistresRcs : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        if (!string.IsNullOrWhiteSpace(recherche.Texte)) f.Ajouter("d.DMND_NUM_DEMANDE = @t OR d.DMND_NOM LIKE @contient", ("@t", recherche.Texte.Trim()), ("@contient", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(CritereDemande) is { } numero) f.Ajouter("d.DMND_NUM_DEMANDE = @numero", ("@numero", numero.Trim()));
-        if (recherche.Critere(CritereJour) is { } jour && CreationV2.Date(jour) is { } j) f.Ajouter("d.DMND_DATE_CREATION >= @j AND d.DMND_DATE_CREATION < DATEADD(day, 1, @j)", ("@j", j));
+        if (!string.IsNullOrWhiteSpace(recherche.Texte)) f.Ajouter("d.NumeroDemande = @t OR d.Nom LIKE @contient", ("@t", recherche.Texte.Trim()), ("@contient", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(CritereDemande) is { } numero) f.Ajouter("d.NumeroDemande = @numero", ("@numero", numero.Trim()));
+        if (recherche.Critere(CritereJour) is { } jour && CreationV2.Date(jour) is { } j) f.Ajouter("d.CreeLe >= @j AND d.CreeLe < DATEADD(day, 1, @j)", ("@j", j));
         return f.Vide ? LireAsync(baseGreffe, aujourdhui, plafond, ct)
             : LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", "1 = 1" + f.EnSuite, StringComparison.Ordinal), Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }

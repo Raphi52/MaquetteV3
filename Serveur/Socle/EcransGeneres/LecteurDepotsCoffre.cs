@@ -14,13 +14,13 @@ public sealed class LecteurDepotsCoffre : ILecteurEcran
     public string Procedure => "PROC_DCOFFRE";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, f.CFECAJ_NUMERO_AFF, f.CFECAJ_NOM_DEPOSANT, f.CFECAJ_DATE_DEPOT, f.CFECAJ_DATE_TRAITEMENT_RIG,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, f.CFECAJ_NUMERO_AFF, f.CFECAJ_NOM_DEPOSANT, f.CFECAJ_DATE_DEPOT, f.CFECAJ_DATE_TRAITEMENT_RIG,
                t.CFECAJTD_LIBELLE_ECRAN, t.CFECAJTD_CODE_EVE_PRO, COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        CROSS APPLY (SELECT TOP (1) x.* FROM v2.DEMAT_CFEC_AJMJ AS x WHERE x.CFECAJ_ID_DMND = d.DMND_ID_DMND ORDER BY x.CFECAJ_ID_CFECAJ) AS f
+        FROM rcs.Demande AS d
+        CROSS APPLY (SELECT TOP (1) x.* FROM v2.DEMAT_CFEC_AJMJ AS x WHERE x.CFECAJ_ID_DMND = d.Id ORDER BY x.CFECAJ_ID_CFECAJ) AS f
         LEFT JOIN v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT AS t ON t.CFECAJTD_VALEUR = f.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT
-        WHERE d.DMND_CODE_PROSS = 'DCOFFRE' AND d.DMND_ETAT_DEMANDE IN ('Q', 'V', 'O')
-        ORDER BY CASE d.DMND_ETAT_DEMANDE WHEN 'Q' THEN 0 ELSE 1 END, CASE d.DMND_ETAT_DEMANDE WHEN 'Q' THEN d.DMND_DATE_CREATION END, d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND
+        WHERE d.CodeFonction = 'DCOFFRE' AND d.Etat IN ('Q', 'V', 'O')
+        ORDER BY CASE d.Etat WHEN 'Q' THEN 0 ELSE 1 END, CASE d.Etat WHEN 'Q' THEN d.CreeLe END, d.CreeLe DESC, d.Id
         """;
 
     /// <summary>Le document recu : la piece numerisee de sa fiche (CFECAJ_GUID_VIDIGED, DematCfecAjmj.FichierPdf) ; null si la demande n'en a pas, ou si la GED de la base V3 ne l'a pas.</summary>
@@ -28,8 +28,8 @@ public sealed class LecteurDepotsCoffre : ILecteurEcran
     {
         string piece;
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT TOP (1) f.CFECAJ_GUID_VIDIGED FROM v2.DEMAT_CFEC_AJMJ AS f JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = f.CFECAJ_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
+            SELECT TOP (1) f.CFECAJ_GUID_VIDIGED FROM v2.DEMAT_CFEC_AJMJ AS f JOIN rcs.Demande AS d ON d.Id = f.CFECAJ_ID_DMND
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
             """, ct, new SqlParameter("@n", demande)))
             piece = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "CFECAJ_GUID_VIDIGED") : "";
         return Guid.TryParse(piece, out var guid) ? await PiecesNumerisees.DocumentAsync(baseGreffe, guid, ct) : null;

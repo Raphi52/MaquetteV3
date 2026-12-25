@@ -192,10 +192,10 @@ internal static class DepotsRcsV2
         // date de reception. La demande validee date sa validation et sa modification, comme la sauvegarde de RIG v2 (copie de RIG_DEV du
         // 04/12 : les 723 DCA validees ont DMND_DATE_VALIDATION, les 74 refusees et 2 reclamees aucune ; D2633600138 : validation = modification).
         var modification = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct)
-            ? ", DMND_DATE_MODIFICATION = @m" : "";
+            ? ", ModifieeLe = @m" : "";
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m{modification}, DMND_NOM_UTILISATEUR = ISNULL(DMND_NOM_UTILISATEUR, @agent)
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET ValideeLe = @m{modification}, NomAgent = ISNULL(NomAgent, @agent)
+            WHERE Id = @id
             """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", geste.Agent.NomAffiche), new SqlParameter("@id", idDemande));
 
         // L'etat de transmission n'est pas pose ici : le DEFAULT de RIG_DEV (« M », CreationV2.DefautsRigDev) le donne, et la
@@ -251,7 +251,7 @@ internal static class DepotsRcsV2
             new SqlParameter("@numero", numero), new SqlParameter("@action", action),
             new SqlParameter("@dossier", s.Entite.EstDossier ? s.Entite.Id : DBNull.Value),
             new SqlParameter("@autre", s.Entite.EstDossier ? DBNull.Value : s.Entite.Id), new SqlParameter("@id", idDemande));
-        if (s.Focus && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FOCUS", ct)) await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FOCUS = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
+        if (s.Focus && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FOCUS", ct)) await geste.EcrireAsync("UPDATE rcs.Demande SET  WHERE Id = @id;", ct, new SqlParameter("@id", idDemande));
         return (new DepotEcrit(depot, numero, arrivee, idDemande), null);
     }
 
@@ -300,14 +300,14 @@ internal static class DepotsRcsV2
     internal static async Task<(DemandeCreee? Demande, string? Refus)> ReprendreDemandeAsync(GesteEnCours geste, int existante, string etat, CancellationToken ct)
     {
         DemandeCreee? demande;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @id", ct,
                          new SqlParameter("@id", existante)))
             demande = await r.ReadAsync(ct) ? new DemandeCreee(existante, r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1)) : null;
         if (demande is null) return (null, $"La demande {existante} n'existe plus dans la base du greffe.");
         if (demande.IdAffaire == 0)
             demande = demande with { IdAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
                 new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) };
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = @etat, EstEnCours = 0, IdAffaire = @affaire WHERE Id = @id", ct,
             new SqlParameter("@etat", etat), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", existante));
         await DaterValidationAsync(geste, existante, ct);
         return (demande, null);

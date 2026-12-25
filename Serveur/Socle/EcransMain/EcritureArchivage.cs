@@ -126,8 +126,8 @@ public static class EcritureArchivage
             }, ct);
             var (idDemande, numero, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, dossier.Designation, ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF = LEFT(@n, 14), DMND_ID_ACTRC = @a, DMND_ID_DSRCS = @d WHERE DMND_ID_DMND = @id
+            await geste.EcrireAsync($"""
+                UPDATE rcs.Demande SET NumeroIndicatif = LEFT(@n, 14) WHERE Id = @id;{DemandesRcs.Lier("IdAction", "@a", "@id")}{DemandesRcs.Lier("IdDossier", "@d", "@id")}
                 """, ct, new SqlParameter("@n", dossier.Numero), new SqlParameter("@a", premiere), new SqlParameter("@d", dossier.Id),
                 new SqlParameter("@id", idDemande));
             await EditionsV2.LierAsync(geste, idDemande, idProcessus, [], ct);

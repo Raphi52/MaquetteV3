@@ -20,10 +20,10 @@ internal sealed class LecteurRetoursCasier : IRechercheEcran
         SELECT TOP (@plafond) c.Id, c.Numero, c.Patronyme, c.Prenoms, c.Registre, c.Etat, c.RecueLe, d.NumeroGestion, l.Liste, COUNT(*) OVER () AS Total
         FROM rcs.DemandeCasierNommee AS c
         LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
-        OUTER APPLY (SELECT MIN(m.DMND_DATE_CREATION) AS Liste FROM v2.DEMANDE AS m
-                     WHERE m.DMND_CODE_PROSS = 'TRCJNRET' AND m.DMND_DATE_CREATION >= c.RecueLe
-                       AND (NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND)
-                            OR EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND
+        OUTER APPLY (SELECT MIN(m.CreeLe) AS Liste FROM rcs.Demande AS m
+                     WHERE m.CodeFonction = 'TRCJNRET' AND m.CreeLe >= c.RecueLe
+                       AND (NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id)
+                            OR EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id
                                          AND REPLACE(CONVERT(varchar(max), e.DMNED_PARAMETRE_GENERATION), '"', ',') LIKE CONCAT('%,', c.Id, ',%')))) AS l
         WHERE c.RecueLe IS NOT NULL AND c.Etat IN ('2', '3', '8') AND /*filtres*/
         ORDER BY CASE WHEN l.Liste IS NULL THEN 0 ELSE 1 END, c.RecueLe DESC, c.Id DESC

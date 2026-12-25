@@ -96,8 +96,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
                x.NbKbis, x.Dernier, COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT COUNT(*) AS NbKbis, MAX(COALESCE(d.DMND_DATE_VALIDATION, d.DMND_DATE_CREATION)) AS Dernier
-                     FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS = 'XEX') AS x
+        OUTER APPLY (SELECT COUNT(*) AS NbKbis, MAX(COALESCE(d.ValideeLe, d.CreeLe)) AS Dernier
+                     FROM rcs.DemandeLiee AS d WHERE d.IdDossier = s.Id AND d.CodeFonction = 'XEX') AS x
         WHERE s.Genre = 'Rcs' AND (/*filtres*/)
         ORDER BY x.Dernier DESC, s.NumeroGestion, s.Id
         """;

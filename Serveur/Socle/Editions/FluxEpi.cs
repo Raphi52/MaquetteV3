@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -18,8 +19,8 @@ internal static class FluxEpi
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EPI", maintenant, ct);
         var evenement = await x.EvenementAsync();
         // L'instance de l'evenement imprime, puis sa procedure, comme le script « TB_EDITION » d'EDIT0 : la demande n'en nomme qu'une, meme quand ses feuilles en visent plusieurs.
-        var instance = await x.EntierAsync(InstanceDeLEvenement, evenement) ?? x.Tete("2J");
-        var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete("2P");
+        var instance = await x.EntierAsync(InstanceDeLEvenement, evenement) ?? x.Tete(DemandesRcs.Instance);
+        var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete(DemandesRcs.Procedure);
         await x.EvenementSourceAsync(evenement);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();

@@ -272,7 +272,7 @@ internal static class RegularisationInjonctionV2
         var (idDemande, numeroDemande, refusDemande) = await RelancesRsurv.DemandeAsync(geste, dossier.Id,
             $"Régularisation de l'injonction {p.Role} de nature {nature}", numeroGestion, idDemandeDepot, null, null, ct, "SURV_REGUL");
         if (idDemande is null) return (null, refusDemande);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = @n, DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = @n, IdAffaire = @a WHERE Id = @id", ct,
             new SqlParameter("@n", $"{p.Role}, {numeroGestion}"), new SqlParameter("@a", p.IdAffaire), new SqlParameter("@id", idDemande.Value));
         traces.Add(new TraceGeste("affaire", $"la demande de régularisation de l'injonction {p.Role}", idDemande.Value.ToString(CultureInfo.InvariantCulture),
             "a cree", null, new { Demande = numeroDemande, Instance = p.Role, Nature = nature, Mere = idDemandeDepot }));

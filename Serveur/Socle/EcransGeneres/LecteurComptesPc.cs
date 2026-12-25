@@ -64,13 +64,13 @@ internal abstract class LecteurFacturesPc : ILecteurEcran
     internal const string Groupe = "Factures PC";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NOM, d.DMND_DATE_VALIDATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, p.PYEUR_ABREGE,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.Nom AS DMND_NOM, d.ValideeLe AS DMND_DATE_VALIDATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, p.PYEUR_ABREGE,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+        FROM rcs.Demande AS d
+        INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
         LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
-        WHERE d.DMND_NOM LIKE 'FACTURE du Cmpt N%' AND d.DMND_CODE_PROSS = 'FACT'
-        ORDER BY d.DMND_DATE_VALIDATION DESC, d.DMND_ID_DMND DESC
+        WHERE d.Nom LIKE 'FACTURE du Cmpt N%' AND d.CodeFonction = 'FACT'
+        ORDER BY d.ValideeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

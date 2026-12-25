@@ -116,28 +116,28 @@ internal static class NotificationsLcV2
     // gardée d'une notification (strIDPrec, :872-875).
     private const string Requete = """
         SELECT l.* FROM (
-            SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.DMND_ID_AFFRE AS Affaire,
-                   d.DMND_NUM_DEMANDE AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
+            SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.IdAffaire AS Affaire,
+                   d.NumeroDemande AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
                    s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
                    cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
-                   d.DMND_NOM AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
+                   d.Nom AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
                    CASE WHEN EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
-                   ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.FACTU_NUMERO_FACTURE DESC, cn.Abrege, d.DMND_NUM_DEMANDE) AS Rang
+                   ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.FACTU_NUMERO_FACTURE DESC, cn.Abrege, d.NumeroDemande) AS Rang
             FROM v2.NOTIFICATION_RCS_XML AS n
             INNER JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
-            INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = a.Id
+            INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = a.Id
             INNER JOIN v2.TYPE_NOTIFICATION AS t ON t.R_TYPENOTIFI_VALEUR = n.NTFXML_TYPE_NOTIFICATION
             INNER JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
-            INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.DMND_ID_DSRCS
-            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
+            INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.IdDossier
+            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
             INNER JOIN rec.Client AS cn ON cn.Id = x.X_EXPRM_ID_CLIEN
             INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
-            INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+            INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.NumeroDemande
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
-            LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
+            LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.IdAffaire
             LEFT JOIN soc.Compte AS u ON u.IdV2 = af.AFFRE_ID_UTLST_CREATION
             WHERE /*filtres*/
         ) AS l
@@ -173,8 +173,8 @@ internal static class NotificationsLcV2
             if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.R_TYPENOTIFI_MONTANT > 0");
             if (c.Siren.Length > 0) { filtres.Add("s.Siren = @siren"); parametres.Add(new SqlParameter("@siren", c.Siren)); }
             if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length && await LecteurArticles.TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-                filtres.Add("EXISTS (SELECT 1 FROM v2.DEMANDE AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.DMND_CODE_PROSS " +
-                            "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.DMND_ID_AFFRE = d.DMND_ID_AFFRE " +
+                filtres.Add("EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
+                            "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = d.IdAffaire " +
                             $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))");
         }
         var sql = Requete.Replace("/*filtres*/", filtres.Count == 0 ? "1 = 1" : string.Join(" AND ", filtres), StringComparison.Ordinal);

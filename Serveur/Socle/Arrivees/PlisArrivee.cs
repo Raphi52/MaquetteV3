@@ -104,9 +104,9 @@ public static class PlisArrivee
         // DATE_CREATION / ETAT_TRAITEMENT des créations V2 (DematDAS.cs:92-97, DematLiasseCfe.cs:106-111) et une contre-épreuve restaurée.
         await geste.EcrireAsync("""
             UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = @mode, ARRV_DATEHEURE = @instant
-            WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+            WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@mode", mode), new SqlParameter("@instant", instant), new SqlParameter("@d", mere.Id));
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d AND DMND_DATE_VALIDATION IS NULL", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", mere.Id));
 
         // ---- 2. Le pli : son numéro ARRD du jour, son mode, sa date, sa case, et son affaire.
@@ -163,10 +163,10 @@ public static class PlisArrivee
     {
         var mode = (string.IsNullOrWhiteSpace(saisi) ? EcritureArrivee.ModeParDefaut : saisi.Trim()).ToUpperInvariant();
         await using var r = await geste.LireAsync(
-            "SELECT R_MODEARRIVE_LIBELLE_ECRAN FROM v2.MODE_ARRIVEE WHERE R_MODEARRIVE_VALEUR = @mode AND R_MODEARRIVE_UTILISABLE_SAISIE = 1",
+            "SELECT Libelle FROM rcs.ModeArrivee WHERE Code = @mode AND EstActif = 1",
             ct, new SqlParameter("@mode", mode));
         return await r.ReadAsync(ct)
-            ? (mode, FormeLigne.Texte(r, "R_MODEARRIVE_LIBELLE_ECRAN").Trim(), null)
+            ? (mode, FormeLigne.Texte(r, "Libelle").Trim(), null)
             : (null, null, $"Le mode d'arrivée « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_ARRIVEE).");
     }
 
@@ -334,7 +334,7 @@ public static class PlisArrivee
             typeDemat = d.Type.Reference == "DCA" ? "DCA" : "FOR";
         }
         if (colonnes.Contains("DMND_TEXTE_PARAMETRE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = @p WHERE DMND_ID_DMND = @d", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @p WHERE Id = @d", ct,
                 new SqlParameter("@p", $"TypeDemat={typeDemat};IdDemat={Texte(idDemat)}"), new SqlParameter("@d", idDemande));
     }
 

@@ -156,7 +156,7 @@ public static class EcritureCloture
                 new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
             var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
                 new EditionsV2.ObjetDemande(affaire, $"Courriers aux Débiteurs : {pc.Nom}", pc.Numero, pc.Numero,
-                                            LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(pc.Id)), ct);
+                                            DemandesRcs.Procedure, EditionsV2.Texte(pc.Id)), ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
 
             var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
@@ -168,11 +168,7 @@ public static class EcritureCloture
             }, ct);
             // Le second lien de la demande, a son evenement (DOSSIER_DEMANDE « 2V ») : RIG_DEV le garde a cote du 2P sur chaque courrier
             // (demandes 4201573 et 4201574 : 2V 1206398 et 1206399 = leurs evenements CLOTINCITR, lu le 03/12/2026), comme l'enrolement (:558).
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurEvenement,
-                ["DSSDM_VALEUR_SEQUENCEUR"] = evenement.ToString(CultureInfo.InvariantCulture),
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Evenement, evenement, ct);
             await geste.EcrireAsync("""
                 UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_ORDRE = n.Ordre
                 FROM (SELECT EVNPR_ID_EVNPR, CONVERT(smallint, ROW_NUMBER() OVER (ORDER BY ISNULL(EVNPR_SURVENU, 0), EVNPR_DATE,
@@ -249,7 +245,7 @@ public static class EcritureCloture
             if (pc is null)
                 return (new List<Pc>(), decochees, $"La procédure collective {id} n'est pas dans la sélection de la clôture (PC du greffe, non clôturée, " +
                                                    "avec un examen de clôture à venir, sans instance de clôture) : rien n'est enregistré.");
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure,
                                                  EditionsV2.Texte(id), ct) is { } verrou)
                 decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
             else traitees.Add(pc);
@@ -369,7 +365,6 @@ public static class EcritureCloture
 
     /// <summary>Le lien de la demande d'enrôlement à son évènement de convocation (DOSSIER_DEMANDE « 2V » des demandes EF de RIG_DEV :
     /// 2V 1717516 = l'évènement ED_CLOTLJ de l'instance 497988, lu le 28/11/2026), à côté de 2J (l'instance) et 2P (la PC).</summary>
-    public const string SequenceurEvenement = "2V";
 
     /// <summary>Les gestes de l'enrôlement : une création (les instances) ; tout autre type est refusé par la route (rien d'écrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> GestesEnrolement = [TypeGeste.Creer];
@@ -551,7 +546,7 @@ public static class EcritureCloture
                 return IssueGeste.Refuser($"La PC n°{pc.Numero} a {pc.Liquidateurs} liquidateurs : RIG v2 l'enrôle sans appel à l'audience (sa ligne « [{pc.Liquidateurs}] " +
                                           $"{pc.Liquidateur.Split('/')[0]} » ne rejoint aucun liquidateur de la grille d'enrôlement, OPE_SELECT_PC.cs:1841). Non repris par " +
                                           "RIG v3 : rien n'est enregistré, faire cet enrôlement dans RIG v2.");
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure,
                                                  EditionsV2.Texte(id), ct) is { } verrou)
                 decochees.Add($"La PC n°{pc.Numero} a été décochée car verrouillée : {verrou}");
             else aEnroler.Add(pc);
@@ -715,7 +710,7 @@ public static class EcritureCloture
 
             var idInstance = instance.ToString(CultureInfo.InvariantCulture);
             var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessusEnrolement,
-                new EditionsV2.ObjetDemande(affaire, nom, role, $"{role} {repertoire}", VerrouDemandeV2.SequenceurInstance, idInstance), ct);
+                new EditionsV2.ObjetDemande(affaire, nom, role, $"{role} {repertoire}", DemandesRcs.Instance, idInstance), ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
             // L'appel à l'audience de la ligne de SON liquidateur (« enrolRow.Cells["colLiquidateur"] == PCrow.rowTraite… », :1841-1866).
             var ligne = grille[pc.Liquidateur];
@@ -726,12 +721,9 @@ public static class EcritureCloture
                 await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE IdInstance = @i AND NumeroOrdre = 1", ct,
                     new SqlParameter("@h", ligne.HeureAppel), new SqlParameter("@i", instance));
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeEve, jour, avecFutur: true, ct);
-            foreach (var (sequenceur, valeur) in new[] { (LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(pc.Id)),
-                                                         (SequenceurEvenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
-                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                {
-                    ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
-                }, ct);
+            foreach (var (sequenceur, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(pc.Id)),
+                                                         (DemandesRcs.Evenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
+                await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
             // « Remplaçement de l'Huissier dans les destinataires » (OPE_SELECT_PC.cs:1951-1984), en mode huissier. L'huissier de la PC, répertorié,
             // REMPLACE tous les « HUI » de sa liste (sa fiche ; DestinatairesEditionsLot2.cs:1244-1250 : RemoveAll par code puis ajout). Un huissier
             // NON répertorié ne remplace rien (OPE_SELECT_PC.cs:1955, « NON_REPERTORIE ») : la convocation va alors à CHAQUE « HUI » de la PC
@@ -910,7 +902,7 @@ public static class EcritureCloture
                     r["PRCLL_FORFAIT_FACTURE"] is true, FormeLigne.DateDe(r, "PRCLL_DATE_OUVERTURE"));
         if (pc is null)
             return IssueGeste.Refuser(IssueGeste.Champ(Sec, RoutesCloture.ChampPc, $"La procédure collective {idPc} n'existe pas dans la base du greffe : rien n'est enregistré."));
-        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", LecteurProceduresCollectives.SequenceurPc,
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure,
                                              EditionsV2.Texte(idPc), ct) is { } verrou)
             return IssueGeste.Refuser(IssueGeste.Champ(Sec, RoutesCloture.ChampPc, $"Procédure collective bloquée {verrou} Rien n'est enregistré."));
         // Une instance de clôture en cours sur la PC (:147-156) : RIG v2 l'AFFICHE sans bloquer (ultLabBlocage, blocage reste faux) -- une
@@ -1122,12 +1114,9 @@ public static class EcritureCloture
 
         var idInstance = instance.ToString(CultureInfo.InvariantCulture);
         var (idDemande, numero, refusDemande) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
-            new EditionsV2.ObjetDemande(affaire, nom, role, repertoire is null ? role : $"{role} {repertoire}", VerrouDemandeV2.SequenceurInstance, idInstance), ct);
+            new EditionsV2.ObjetDemande(affaire, nom, role, repertoire is null ? role : $"{role} {repertoire}", DemandesRcs.Instance, idInstance), ct);
         if (refusDemande is not null) return IssueGeste.Refuser($"{refusDemande} Rien n'est enregistré.");
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = LecteurProceduresCollectives.SequenceurPc, ["DSSDM_VALEUR_SEQUENCEUR"] = EditionsV2.Texte(pc.Id),
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Procedure, pc.Id, ct);
 
         var traces = new List<TraceGeste>();
         if (audience is not null)
@@ -1168,11 +1157,7 @@ public static class EcritureCloture
         {
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeConvocation, jour, avecFutur: true, ct);
             idConvocation = convocation.IdSurvenu;
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurEvenement,
-                ["DSSDM_VALEUR_SEQUENCEUR"] = convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture),
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Evenement, convocation.IdSurvenu, ct);
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct));
             await EcrireDepotAsync(geste, depots.Prevus, codeConvocation, convocation.IdSurvenu, saisine.Value, ct);
             evenements.Add($"convocation {codeConvocation} du {jour:dd/MM/yyyy} (requête du débiteur)");
@@ -1618,15 +1603,12 @@ public static class EcritureCloture
         {
             var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
                 new EditionsV2.ObjetDemande(c.IdAffaire, "Impr. Convocs : " + c.Nom, c.Role, $"{c.Role} {c.Repertoire}",
-                                            VerrouDemandeV2.SequenceurInstance, c.Id.ToString(CultureInfo.InvariantCulture)), ct);
+                                            DemandesRcs.Instance, c.Id.ToString(CultureInfo.InvariantCulture)), ct);
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, c.Id, codeConvocation, c.DateEnrolement, avecFutur: true, ct);
-            foreach (var (sequenceur, valeur) in new[] { (LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(c.IdPc)),
-                                                         (SequenceurEvenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
-                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                {
-                    ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
-                }, ct);
+            foreach (var (sequenceur, valeur) in new[] { (DemandesRcs.Procedure, EditionsV2.Texte(c.IdPc)),
+                                                         (DemandesRcs.Evenement, convocation.IdSurvenu.ToString(CultureInfo.InvariantCulture)) })
+                await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
             var bilan = await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct);
             editions += bilan.Editions.Count;
             var (nombreRequetes, refusRequete) = await EcrireRequetesNumeriseesAsync(geste, c, idDemande, ct);

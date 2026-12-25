@@ -250,8 +250,8 @@ internal static class FichesAudienceV2
         await using (var r = await LectureV2.LireAsync(cn, """
             SELECT ISNULL(SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' THEN 0 ELSE 1 END), 0) AS Editions,
                    ISNULL(SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' THEN 1 ELSE 0 END), 0) AS Kbis
-            FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_CODE_PROSS = 'GCONV' AND d.DMND_NOM = 'GCONV instance ' + @role
+            FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+            WHERE d.CodeFonction = 'GCONV' AND d.Nom = 'GCONV instance ' + @role
             """, ct, new SqlParameter("@role", role)))
             if (await r.ReadAsync(ct))
             {

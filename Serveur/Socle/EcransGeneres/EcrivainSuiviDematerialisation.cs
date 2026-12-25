@@ -92,7 +92,7 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
 
     private sealed record Piece(int Vidiged, Guid Guid, string Extension, string Libelle);
 
-    private sealed record Affaire(string Numero, string Nom, string Sequenceur, int Id, List<Piece> Pieces);
+    private sealed record Affaire(string Numero, string Nom, string Nature, int Id, List<Piece> Pieces);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -119,9 +119,9 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
                 // L'affaire : la PC de l'evenement, sinon sa prevention (ProcedureCollective / Prevention.GetXxx, :156-169) -- une
                 // affaire absente de la base : ECART A RIG v2, en tete de classe.
                 var (numero, nomAffaire, sequenceur, idAffaire) = r["PRCLL_ID_PRCLL"] is int pc
-                    ? (FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE"), LecteurProceduresCollectives.SequenceurPc, pc)
+                    ? (FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE"), DemandesRcs.Procedure, pc)
                     : r["PREVE_ID_PREVE"] is int pv
-                        ? (FormeLigne.Texte(r, "PREVE_NUM_PRV").Trim(), FormeLigne.Texte(r, "PREVE_NOM_AFFAIRE"), LecteurProceduresCollectives.SequenceurPrevention, pv)
+                        ? (FormeLigne.Texte(r, "PREVE_NUM_PRV").Trim(), FormeLigne.Texte(r, "PREVE_NOM_AFFAIRE"), DemandesRcs.Prevention, pv)
                         : ("", "", "", 0);
                 var libelleNature = r["Nature"] as string;
                 // VidigedParametrage.RecupLibelle rend null si la nature n'y est pas : RIG v2 ecrit alors « null + " numérisée" »
@@ -156,7 +156,7 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
         var (traitement, refus) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
         if (traitement is null) return IssueGeste.Refuser(refus!);
         var n = affaires.Count;
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct,
             new SqlParameter("@nom", $"Génération d'édition pour {n} instance{(n > 1 ? "s" : "")}"), new SqlParameter("@id", traitement.Id));
         var login = geste.Agent.CompteWindows;
         var traces = new List<TraceGeste>();
@@ -166,8 +166,8 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
         {
             var (demande, refusDemande) = await CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
-            await RattacherAsync(geste, demande, a.Nom, a.Numero, a.Numero, a.Sequenceur, a.Id.ToString(CultureInfo.InvariantCulture), ct);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = @mere WHERE DMND_ID_DMND = @id", ct,
+            await RattacherAsync(geste, demande, a.Nom, a.Numero, a.Numero, a.Nature, a.Id.ToString(CultureInfo.InvariantCulture), ct);
+            await geste.EcrireAsync(DemandesRcs.Lier("IdDemandeMere", "@mere", "@id"), ct,
                 new SqlParameter("@mere", traitement.Id), new SqlParameter("@id", demande.Id));
             foreach (var p in a.Pieces)
             {

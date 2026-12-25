@@ -237,10 +237,10 @@ internal static class LettresRecommandees
     /// <summary>Le numero et le processus de la demande d'une edition (une base de banc peut ne pas avoir v2.DEMANDE ni ses colonnes).</summary>
     private static async Task<(string Numero, string Processus)> DemandeLueAsync(SqlConnection cn, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.DEMANDE') AND name IN ('DMND_NUM_DEMANDE', 'DMND_CODE_PROSS')", cn);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'rcs.Demande') AND name IN ('DMND_NUM_DEMANDE', 'DMND_CODE_PROSS')", cn);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 2
-            ? ("ISNULL((SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = de.DMNED_ID_DMND), '')",
-               "ISNULL((SELECT d.DMND_CODE_PROSS FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = de.DMNED_ID_DMND), '')")
+            ? ("ISNULL((SELECT d.NumeroDemande FROM rcs.Demande AS d WHERE d.Id = de.DMNED_ID_DMND), '')",
+               "ISNULL((SELECT d.CodeFonction FROM rcs.Demande AS d WHERE d.Id = de.DMNED_ID_DMND), '')")
             : ("''", "''");
     }
 }

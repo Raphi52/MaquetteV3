@@ -36,13 +36,13 @@ internal static class LettresAFacturer
     internal static async Task<LettreAFacturer[]> ListeAsync(SqlConnection cn, string? dossier, bool toutes, CancellationToken ct)
     {
         if (!await LecteurArticles.TableAsync(cn, null, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return [];
-        var avecDemande = await LecteurArticles.TableAsync(cn, null, "v2.DEMANDE", ct);
+        var avecDemande = await LecteurArticles.TableAsync(cn, null, "rcs.DemandeLiee", ct);
         await using var cmd = new SqlCommand($"""
             SELECT x.RRAFA_ID_RRAFA, RTRIM(ISNULL(x.RRAFA_CODE_ETAT, '')), RTRIM(ISNULL(x.RRAFA_MODE_ENVOI, '')), x.RRAFA_DATE_CREATION,
                    NULLIF(RTRIM(x.RRAFA_CODE_PROSS), ''), {(avecDemande ? "RTRIM(d.DMND_NUM_DEMANDE), RTRIM(d.DMND_ETAT_DEMANDE)" : "NULL, NULL")},
                    g.NumeroGestion, x.RRAFA_ID_NINSC, NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '')
             FROM v2.RECLAMATION_REFUS_A_FACTURER AS x
-            {(avecDemande ? "LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND" : "")}
+            {(avecDemande ? "LEFT JOIN rcs.Demande AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND" : "")}
             LEFT JOIN rcs.Dossier AS g ON g.Id = x.RRAFA_ID_DSRCS
             WHERE (@toutes = 1 OR NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '') IS NULL)
               AND (@dossier IS NULL OR g.NumeroGestion = @dossier)

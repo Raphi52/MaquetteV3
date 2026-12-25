@@ -167,7 +167,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             else if (nom == Generer && document!.Etat is EtatDocument.EnCours or EtatDocument.Erreur)
                 lignes.Add(IssueGeste.Ligne(id, PasProduit(d, document)));
             else if (nom == Valider && d.Etat == "3") lignes.Add(IssueGeste.Ligne(id, $"La décision du rôle {d.Role} a déjà sa minute validée ({d.Minute})."));
-            else if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+            else if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                          d.IdInstance.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
                 lignes.Add(IssueGeste.Ligne(id, verrou));
             decisions.Add(d);
@@ -441,11 +441,11 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     private static async Task<(int Id, string? Numero, string? Refus)> DemandeInstanceAsync(GesteEnCours geste, Decision d, bool supprimee, CancellationToken ct)
     {
         var (id, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus,
-            new EditionsV2.ObjetDemande(d.IdAffaire, d.Nom, d.Role, "", VerrouDemandeV2.SequenceurInstance, d.IdInstance.ToString(CultureInfo.InvariantCulture)), ct);
+            new EditionsV2.ObjetDemande(d.IdAffaire, d.Nom, d.Role, "", DemandesRcs.Instance, d.IdInstance.ToString(CultureInfo.InvariantCulture)), ct);
         if (refus is not null) return (0, null, refus);
         await geste.EcrireAsync(supprimee
-            ? "UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = NULL, DMND_ETAT_DEMANDE = 'X', DMND_DATE_VALIDATION = NULL WHERE DMND_ID_DMND = @d"
-            : "UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = NULL WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", id));
+            ? "UPDATE rcs.Demande SET Numeros = NULL, Etat = 'X', ValideeLe = NULL WHERE Id = @d"
+            : "UPDATE rcs.Demande SET Numeros = NULL WHERE Id = @d", ct, new SqlParameter("@d", id));
         return (id, numero, null);
     }
 

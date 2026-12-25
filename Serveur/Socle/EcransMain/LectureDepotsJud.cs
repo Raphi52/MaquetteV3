@@ -33,11 +33,11 @@ public static class LectureDepotsJud
     private const string Requete = """
         SELECT TOP (@plafond) i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
                COALESCE(na.R_NATUREAFFA_LIBELLE_ECRAN, i.INSTN_NATURE_AFFAIRE) AS Nature,
-               ev.Evenement, ev.EVNPR_DATE, v.DMND_NUM_DEMANDE AS Verrou,
-               CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d
-                                              JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+               ev.Evenement, ev.EVNPR_DATE, v.NumeroDemande AS Verrou,
+               CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
+                                              JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                                               JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
-                                              WHERE d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE)
+                                              WHERE d.IdAffaire = i.INSTN_ID_AFFRE)
                                  THEN 0 ELSE 1 END) AS AFacturer,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i
@@ -47,11 +47,11 @@ public static class LectureDepotsJud
                      FROM v2.EVENEMENT_PROCEDURE AS e LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = e.EVNPR_CODE_EVE_PRO
                      WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1
                      ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS ev
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
-                       AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY d.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                       AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+                     ORDER BY d.Id) AS v
         WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JROP'
         ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
         """;

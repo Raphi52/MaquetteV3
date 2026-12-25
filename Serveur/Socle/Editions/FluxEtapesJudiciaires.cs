@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
@@ -93,7 +94,7 @@ internal sealed partial class ExtractionJudiciaire
         if (Edition.EntiteSource.Equals("EVT_PROC", StringComparison.OrdinalIgnoreCase) && Edition.IdSource.Length > 0
             && await Scalaire("SELECT EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE = @s", ("@s", Edition.IdSource)) is int id)
             return id;
-        return Tete("2V");
+        return Tete(DemandesRcs.Evenement);
     }
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS
@@ -164,7 +165,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var op = Flux.Etape("Info general sur la demande").Operation("Info general sur la demande");
         var demande = Edition.IdDemande is { } d ? await Ligne("""
-            SELECT d.DMND_NUM_DEMANDE, u.Nom, u.Prenom, COALESCE(NULLIF(u.Initiales, ''), UPPER(LEFT(u.Prenom, 1) + LEFT(u.Nom, 1))) AS Initiales FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS u ON u.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_ID_DMND = @d
+            SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, u.Nom, u.Prenom, COALESCE(NULLIF(u.Initiales, ''), UPPER(LEFT(u.Prenom, 1) + LEFT(u.Nom, 1))) AS Initiales FROM rcs.Demande AS d LEFT JOIN soc.Compte AS u ON u.IdV2 = d.IdCompte WHERE d.Id = @d
             """, ("@d", d)) : null;
         op.Ult("Numero Demande", T(demande, "DMND_NUM_DEMANDE")).Ult("Nom Utilisateur", T(demande, "Nom")).Ult("Prenom Utilisateur", T(demande, "Prenom"))
           .Ult("Initiales Utilisateur", T(demande, "Initiales"));
@@ -229,10 +230,10 @@ internal sealed partial class ExtractionJudiciaire
         if (idInstance is not int id)
         {
             // EDIT_EP, EDIT_PC, EDIT_BODAC : l'operation « Instance » (ID_INSTN, chargee par script) est ecrite sans instance ; « Date Decision » y prend alors la
-            // derniere date prevue des decisions des instances de la PC (script « Date Decision », branche GetTeteDeBranche("2P")).
+            // derniere date prevue des decisions des instances de la PC (script « Date Decision », branche GetTeteDeBranche(DemandesRcs.Procedure)).
             if (ecriteSansInstance)
                 etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "").Ult("Dev Edition Contradictoire", "").Ult("Developpe Code Acte Proc", "")
-                    .Ult("Date Decision", Tete("2P") is int pc ? FluxModelesHtml.Texte(await Scalaire("""
+                    .Ult("Date Decision", Tete(DemandesRcs.Procedure) is int pc ? FluxModelesHtml.Texte(await Scalaire("""
                         SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN v2.INSTANCE AS i ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_ID_PRCLL = @p
                         """, ("@p", pc))) : "").Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
             return;
@@ -312,7 +313,7 @@ internal sealed partial class ExtractionJudiciaire
     }
 
     /// <summary>« Date Audience » : la derniere audience de l'instance « F » (la procedure elle-meme) la plus recente de la PC (2P) ; vide sans PC.</summary>
-    private async Task<string> DateAudienceDeLaPcAsync() => Tete("2P") is int pc ? FluxModelesHtml.Texte(await Scalaire("""
+    private async Task<string> DateAudienceDeLaPcAsync() => Tete(DemandesRcs.Procedure) is int pc ? FluxModelesHtml.Texte(await Scalaire("""
         SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
         WHERE p.IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE LIKE '%f%' AND INSTN_ID_PRCLL = @p ORDER BY INSTN_DATE_ENROLEMENT DESC)
         """, ("@p", pc))) : "";
@@ -465,7 +466,7 @@ internal sealed partial class ExtractionJudiciaire
     private async Task<string> ReferencesDestinataireAsync()
     {
         var v = ValeurDestination;
-        var instance = Tete("2J")?.ToString(CultureInfo.InvariantCulture) ?? "";
+        var instance = Tete(DemandesRcs.Instance)?.ToString(CultureInfo.InvariantCulture) ?? "";
         async Task<string> Lire(string sql) => FluxModelesHtml.Texte(await Scalaire(sql, ("@v", v), ("@i", instance)));
         if (Est(";PART_D;PART_F;PART_I;PART_DJ;PART_FJ;PART_IJ;")) return await Lire("SELECT PRT_REFERENCES FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v");
         const string parPostulant = "SELECT PRT_REFERENCES FROM v2.PARTIE WHERE CONVERT(varchar(20), PRT_ID_INSTN) = @i AND CONVERT(varchar(20), PRT_ID_MNDTR_POS) = @v";

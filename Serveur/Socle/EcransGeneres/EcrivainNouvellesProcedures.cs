@@ -663,7 +663,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "NPC", "O", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande NPC creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return IssueGeste.Refuser(refus!);
         var nom = $"Notification {n.Type} pour le siren {n.Siren} rejeté (Référence formalitée : {n.Reference})";
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @d", ct,
             new SqlParameter("@nom", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@d", demande.Id));
         await TraiterNotificationAsync(geste, n, demande.Id, motif, ct);
         return IssueGeste.Ecrit($"Notification CFEC n° {n.Id} refusée : demande {demande.Numero} refusée (« {nom} »), motif « {motif} » ; aucune procédure créée.",

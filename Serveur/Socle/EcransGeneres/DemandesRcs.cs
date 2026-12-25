@@ -1,0 +1,107 @@
+using System.Data;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// LES DEMANDES DU GUICHET EN ÉCRITURE (lot 19 du plan-ed72ac5b, 25/12/2026 ; RCS-014, docs/reconstruction/modele-v3/guichet.md). Une demande se LIT avec ce qu'elle concerne dans la vue
+/// <c>rcs.DemandeLiee</c>, une ligne par demande. Elle s'ÉCRIT en trois tables : <c>rcs.Demande</c>, chaque chose qu'elle concerne dans <c>rcs.DemandeObjet</c> (une ligne, une vraie clé), la demande dont
+/// elle est née ou qui la bloque dans <c>rcs.LienDemande</c>. Les deux dernières ne s'écrivent que par ici : une nature et un rôle par demande, jamais deux.
+/// </summary>
+internal static class DemandesRcs
+{
+    /// <summary>Les sortes d'objets (rcs.DemandeObjet.Nature) que les écrans et les éditions nomment.</summary>
+    internal const string Dossier = "Dossier", NonInscrit = "NonInscrit", Action = "Action", Surete = "Surete", FormaliteSurete = "FormaliteSurete", DemandeCasier = "DemandeCasier", Entreprise = "Entreprise",
+        DemandeVisee = "Demande", Instance = "Instance", Procedure = "Procedure", Prevention = "Prevention", Evenement = "Evenement", Decision = "Decision", Mesure = "Mesure", DepotProcedure = "DepotProcedure",
+        AnnonceBodacc = "AnnonceBodacc", AnnonceJournal = "AnnonceJournal", Enrolement = "Enrolement", InscriptionRecue = "InscriptionRecue";
+
+    /// <summary>Où s'écrit une colonne de <c>rcs.DemandeLiee</c> qui n'est pas une colonne de la demande : la nature de l'objet, son rôle, et sa colonne dans <c>rcs.DemandeObjet</c>.</summary>
+    private static readonly IReadOnlyDictionary<string, (string Nature, string Role, string Colonne)> Objets = new Dictionary<string, (string, string, string)>(StringComparer.Ordinal)
+    {
+        ["IdDossier"] = (Dossier, "Principal", "IdDossier"), ["IdNonInscrit"] = (NonInscrit, "Principal", "IdDossier"), ["IdAction"] = (Action, "Principal", "IdAction"),
+        ["IdActionSecondaire"] = (Action, "Secondaire", "IdAction"), ["IdSurete"] = (Surete, "Principal", "IdSurete"), ["IdFormaliteSurete"] = (FormaliteSurete, "Principal", "IdFormaliteSurete"),
+        ["IdDemandeCasier"] = (DemandeCasier, "Principal", "IdDemandeCasier"), ["IdEntreprise"] = (Entreprise, "Principal", "IdIdentite"), ["IdDemandeVisee"] = (DemandeVisee, "Principal", "IdDemandeVisee"),
+    };
+
+    /// <summary>De même pour la demande dont elle est née, et celle qui la bloque (<c>rcs.LienDemande.Nature</c>).</summary>
+    private static readonly IReadOnlyDictionary<string, string> Liens = new Dictionary<string, string>(StringComparer.Ordinal) { ["IdDemandeMere"] = "Fille", ["IdDemandeBloquante"] = "Bloquante" };
+
+    /// <summary>La colonne d'une sorte d'objet judiciaire ou reçu, que la vue ne rend pas : elle se lit dans <c>rcs.DemandeObjet</c>.</summary>
+    internal static string ColonneDe(string nature) => nature switch
+    {
+        Dossier or NonInscrit => "IdDossier",
+        Entreprise => "IdIdentite",
+        DemandeVisee => "IdDemandeVisee",
+        Instance or Procedure or Prevention or Evenement or Decision or Mesure or DepotProcedure or AnnonceBodacc or AnnonceJournal or Enrolement or InscriptionRecue
+            or Action or Surete or FormaliteSurete or DemandeCasier => "Id" + nature,
+        _ => throw new ArgumentException($"« {nature} » n'est pas une sorte d'objet d'une demande (rcs.DemandeObjet).", nameof(nature)),
+    };
+
+    /// <summary>
+    /// Une demande neuve, avec ce qu'elle concerne : <paramref name="valeurs"/>, les colonnes de <c>rcs.DemandeLiee</c>. Une demande née validée est datée (RIG v2 le faisait par un déclencheur,
+    /// T_DEMANDE_VALIDATION_INS). Rend son identifiant.
+    /// </summary>
+    internal static async Task<int> CreerAsync(GesteEnCours geste, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
+    {
+        var propres = valeurs.Where(v => !Objets.ContainsKey(v.Key) && !Liens.ContainsKey(v.Key)).ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
+        if (propres.GetValueOrDefault("Etat") is "V" && propres.GetValueOrDefault("ValideeLe") is null or DBNull) propres["ValideeLe"] = geste.Maintenant;
+        var id = await geste.InsererAsync("rcs.Demande", "Id", propres, ct);
+        foreach (var (colonne, valeur) in valeurs)
+            if (valeur is not (null or DBNull) && !propres.ContainsKey(colonne)) await LierAsync(geste, id, ct, (colonne, Convert.ToInt32(valeur, System.Globalization.CultureInfo.InvariantCulture)));
+        return id;
+    }
+
+    /// <summary>Ce que la demande concerne, ou la demande dont elle est née : chaque <paramref name="objets"/>, une colonne de <c>rcs.DemandeLiee</c> et sa valeur ; null retire le lien.</summary>
+    internal static async Task LierAsync(GesteEnCours geste, int idDemande, CancellationToken ct, params (string Colonne, int? Valeur)[] objets)
+    {
+        foreach (var (colonne, valeur) in objets)
+            await geste.EcrireAsync(Lier(colonne, "@valeur", "@demande"), ct, new SqlParameter("@valeur", SqlDbType.Int) { Value = (object?)valeur ?? DBNull.Value }, new SqlParameter("@demande", idDemande));
+    }
+
+    /// <summary>
+    /// Le même lien, en SQL, à la suite de l'UPDATE de la demande et avec ses paramètres. Ne compte pas dans les lignes écrites : un geste qui vérifie qu'il a changé UNE demande le garde.
+    /// </summary>
+    /// <param name="colonne">Une colonne de <c>rcs.DemandeLiee</c>.</param>
+    /// <param name="valeur">L'expression SQL de l'objet (« @dossier ») ; NULL retire le lien.</param>
+    /// <param name="demande">L'expression SQL de la demande.</param>
+    /// <param name="garder">Une valeur absente laisse le lien tel qu'il est (« ISNULL(@dossier, l'ancien) »).</param>
+    internal static string Lier(string colonne, string valeur, string demande = "@id", bool garder = false)
+    {
+        var (table, cle, cible, ajout, ajoutees) = Liens.TryGetValue(colonne, out var nature)
+            ? ("rcs.LienDemande", $"IdDemande = {demande} AND Nature = N'{nature}'", "IdDemandeOrigine", "Nature", $"N'{nature}'")
+            : Objets.TryGetValue(colonne, out var o) ? ("rcs.DemandeObjet", $"IdDemande = {demande} AND Nature = N'{o.Nature}' AND Role = N'{o.Role}'", o.Colonne, "Nature, Role", $"N'{o.Nature}', N'{o.Role}'")
+            : throw new ArgumentException($"« {colonne} » n'est pas un objet ni un lien d'une demande (rcs.DemandeLiee).", nameof(colonne));
+        return $"""
+
+            SET NOCOUNT ON;
+            DELETE FROM {table} WHERE {cle} AND {(garder ? $"({valeur}) <> {cible}" : $"(({valeur}) IS NULL OR ({valeur}) <> {cible})")};
+            INSERT INTO {table} (IdDemande, {ajout}, {cible}) SELECT {demande}, {ajoutees}, lie.Id FROM (SELECT {valeur} AS Id) AS lie WHERE lie.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {table} WHERE {cle});
+            SET NOCOUNT OFF;
+            """;
+    }
+
+    /// <summary>Un objet que la vue ne rend pas (l'instance, la procédure, l'événement d'une demande judiciaire), ou un objet de plus que ses éditions nomment. Déjà là : sa valeur est remplacée.</summary>
+    internal static async Task AjouterObjetAsync(GesteEnCours geste, int idDemande, string nature, int valeur, CancellationToken ct)
+    {
+        var colonne = ColonneDe(nature);
+        await geste.EcrireAsync($"DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = @n AND Role = N'Principal' AND {colonne} <> @v", ct, new SqlParameter("@d", idDemande), new SqlParameter("@n", nature), new SqlParameter("@v", valeur));
+        await geste.EcrireAsync($"""
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, {colonne}) SELECT @d, @n, N'Principal', @v WHERE NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = @n AND Role = N'Principal')
+            """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@n", nature), new SqlParameter("@v", valeur));
+    }
+
+    /// <summary>L'objet d'une ligne de <c>rcs.DemandeObjet</c>, quelle que soit sa sorte.</summary>
+    internal const string Valeur = "COALESCE(IdInstance, IdProcedure, IdPrevention, IdEvenement, IdDecision, IdMesure, IdDepotProcedure, IdAnnonceBodacc, IdAnnonceJournal, IdEnrolement, IdInscriptionRecue, IdDossier, " +
+        "IdAction, IdSurete, IdFormaliteSurete, IdDemandeCasier, IdIdentite, IdDemandeVisee)";
+
+    /// <summary>Les sortes d'objets qu'une demande en cours verrouille : celles que RIG v2 rangeait dans DOSSIER_DEMANDE.</summary>
+    internal const string Verrouillables = "N'Instance', N'Procedure', N'Prevention', N'Evenement', N'Decision', N'Mesure', N'DepotProcedure', N'AnnonceBodacc', N'AnnonceJournal', N'Enrolement', N'InscriptionRecue'";
+
+    /// <summary>Le même, d'un identifiant porté en texte (la valeur d'un champ d'écran, d'une source d'édition).</summary>
+    internal static Task AjouterObjetAsync(GesteEnCours geste, int idDemande, string nature, string valeur, CancellationToken ct)
+        => AjouterObjetAsync(geste, idDemande, nature, int.Parse(valeur, System.Globalization.CultureInfo.InvariantCulture), ct);
+
+    /// <summary>L'état d'une demande et son libellé (« V », « Validée ») : une source SQL aux colonnes Code et Libelle.</summary>
+    internal const string Etats =
+        "(SELECT v.Code, v.Libelle FROM (VALUES (N'Q', N'Qualifiée'), (N'A', N'Arrivée'), (N'I', N'Interrompue'), (N'V', N'Validée'), (N'N', N'Réclamation'), (N'T', N'Terminée'), (N'W', N'En attente'), (N'R', N'Réservée'), (N'O', N'Refus'), (N'X', N'Supprimé')) AS v (Code, Libelle))";
+}

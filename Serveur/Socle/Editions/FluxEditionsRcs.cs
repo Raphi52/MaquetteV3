@@ -145,10 +145,10 @@ internal static partial class FluxEditionsRcs
     {
         if (e.IdDemande is not { } id) return null;
         var r = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ID_UTLST, d.DMND_ID_CTGR, d.DMND_ID_ACTRC, d.DMND_ID_DSRCS, d.DMND_ID_INSCR,
-                   d.DMND_ID_CLIENT_EXPEDITION, d.DMND_ID_AFFRE, a.DateArrivee, a.IdDepot, a.IdInscriptionRegistre, a.IdPassageCfe, a.IdDossier
-            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            WHERE d.DMND_ID_DMND = @id
+            SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.IdCompte AS DMND_ID_UTLST, d.IdTypeDemande AS DMND_ID_CTGR, d.IdAction AS DMND_ID_ACTRC, d.IdDossier AS DMND_ID_DSRCS, d.IdSurete AS DMND_ID_INSCR,
+                   d.IdClientExpedition AS DMND_ID_CLIENT_EXPEDITION, d.IdAffaire AS DMND_ID_AFFRE, a.DateArrivee, a.IdDepot, a.IdInscriptionRegistre, a.IdPassageCfe, a.IdDossier
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE d.Id = @id
             """, ct, ("@id", id));
         if (r is null) return null;
         static int? N(object? v) => v is int i ? i : null;
@@ -234,8 +234,8 @@ internal static partial class FluxEditionsRcs
         // OpeReferencesClient : les references de la premiere facture de l'affaire, sinon celles du destinataire, sinon « non indiquées ».
         var references = d.IdAffaire is { } idAffaire
             ? await ScalaireAsync(cn, """
-                SELECT TOP (1) f.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS f JOIN v2.DEMANDE AS dm ON dm.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                WHERE dm.DMND_ID_AFFRE = @p ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
+                SELECT TOP (1) f.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS f JOIN rcs.Demande AS dm ON dm.NumeroDemande = f.FACTU_NUM_DEMANDE
+                WHERE dm.IdAffaire = @p ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
                 """, idAffaire, ct)
             : "";
         if (references == "") references = e.Reference;
@@ -273,13 +273,13 @@ internal static partial class FluxEditionsRcs
         // imprimees ou envoyees par courriel (sauf DCA ou DAS dematerialises).
         await using var cmd = new SqlCommand("""
             SELECT de.DMNED_ID_DMNED, ISNULL(de.DMNED_CODE_MAQUETTE, ''), ISNULL(m.MQTT_LIBELLE, de.DMNED_LIBELLE_DOCUMENT), de.DMNED_NOMBRE_EXEMPLAIRE,
-                   ISNULL(de.DMNED_IMPRESSION, 0), ISNULL(de.DMNED_ENVOI_PAR_MAIL, 0), ISNULL(de.DMNED_NATURE_EDITION, ''), ISNULL(dm.DMND_CODE_PROSS, ''),
+                   ISNULL(de.DMNED_IMPRESSION, 0), ISNULL(de.DMNED_ENVOI_PAR_MAIL, 0), ISNULL(de.DMNED_NATURE_EDITION, ''), ISNULL(dm.CodeFonction, ''),
                    ISNULL(de.DMNED_NUM_GROUPE, ''), ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
-                    JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.DMND_ID_ACTRC) AS Cloture
-            FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = de.DMNED_ID_DMND
+                    JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture
+            FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
             LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
-            WHERE de.DMNED_ID_DMND = @d OR dm.DMND_ID_DMND_MERE = @d
+            WHERE de.DMNED_ID_DMND = @d OR dm.IdDemandeMere = @d
             ORDER BY CASE WHEN de.DMNED_ID_DMND = @d THEN 0 ELSE 1 END, de.DMNED_ID_DMND, de.DMNED_ID_DMNED
             """, cn);
         cmd.Parameters.AddWithValue("@d", d.Id);

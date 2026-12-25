@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// docs/reconstruction/operations-terrain.md, « Ordonnances présidentielles (JROP) ».
 ///
 /// CONSTATS (RIG_DEV en lecture seule : sqlcmd -S SQL-DEV\DEV -d RIG_DEV -E -C, le 21/12/2026 ; « m » = les 4 171 MJUD validees depuis 2025 sur
-/// une instance JROP, la requete du plan : DEMANDE d JOIN DOSSIER_DEMANDE j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
+/// une instance JROP, la requete du plan : DEMANDE d JOIN DOSSIER_DEMANDE j ON j.IdDemande = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
 /// JOIN INSTANCE i ON i.INSTN_ID_INSTN = TRY_CONVERT(int, j.DSSDM_VALEUR_SEQUENCEUR) JOIN CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR =
 /// i.INSTN_CODE_AFFAIRE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_VALIDATION >= '20250101' AND
 /// ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JROP') :
@@ -105,15 +105,15 @@ internal static class OrdonnancesPresidentV2
           AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p
                                          WHERE p.Niveau = 'Nature' AND p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.Ordre IS NULL
                                            AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' ORDER BY p.Id)
-          AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS jf JOIN v2.DEMANDE AS df ON df.DMND_ID_DMND = jf.DSSDM_ID_DMND
-                          WHERE jf.DSSDM_CODE_SEQUENCEUR = '2J' AND jf.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN)
-                            AND {Facturee("df")} AND df.DMND_CODE_PROSS <> 'OPE')
-          AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS da WHERE da.DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND {Facturee("da")} AND da.DMND_CODE_PROSS <> 'OPE')
+          AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS jf JOIN rcs.Demande AS df ON df.Id = jf.IdDemande
+                          WHERE jf.IdInstance = i.INSTN_ID_INSTN
+                            AND {Facturee("df")} AND df.CodeFonction <> 'OPE')
+          AND NOT EXISTS (SELECT 1 FROM rcs.Demande AS da WHERE da.IdAffaire = i.INSTN_ID_AFFRE AND {Facturee("da")} AND da.CodeFonction <> 'OPE')
         """;
 
     /// <summary>La demande d'alias <paramref name="d"/> est facturee : son indicateur, ou une facture ecrite pour elle (en-tete, FACTUREE).</summary>
     private static string Facturee(string d)
-        => $"({d}.DMND_FACTURE = 1 OR EXISTS (SELECT 1 FROM v2.FACTURE AS f_{d} WHERE f_{d}.FACTU_NUM_DEMANDE = {d}.DMND_NUM_DEMANDE))";
+        => $"({d}.EstFacturee = 1 OR EXISTS (SELECT 1 FROM v2.FACTURE AS f_{d} WHERE f_{d}.FACTU_NUM_DEMANDE = {d}.NumeroDemande))";
 
     /// <summary>
     /// La ligne « Ordonnance à facturer » des deux ecrans d'injonctions (LecteurInjonctionsComptesAnnuels, LecteurInjonctionsBeneficiaires) :
@@ -166,7 +166,7 @@ internal static class OrdonnancesPresidentV2
             }
             var (instance, pourquoi) = await LireAsync(geste, n, id, nature, relance, ct);
             if (instance is null) { refus.Add(IssueGeste.Ligne(id, pourquoi!)); continue; }
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                     n.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             {
                 refus.Add(IssueGeste.Ligne(id, verrou));
@@ -262,15 +262,14 @@ internal static class OrdonnancesPresidentV2
             """, ct, new SqlParameter("@i", n), new SqlParameter("@nature", nature), new SqlParameter("@relance", relance)) is int k && k > 0;
         if (!injonction) return $"ce n'est pas une injonction de déposer ({nature}) : son ordonnance se facture dans « Modifier une instance ».";
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-            WHERE {Facturee("d")} AND d.DMND_CODE_PROSS <> 'OPE'
-              AND (d.DMND_ID_AFFRE = (SELECT i.INSTN_ID_AFFRE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i)
-                   OR EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS j WHERE j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
-                              AND j.DSSDM_VALEUR_SEQUENCEUR = @v))
-            ORDER BY d.DMND_ID_DMND DESC
-            """, ct, new SqlParameter("@v", n.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@i", n)))
+            SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+            WHERE {Facturee("d")} AND d.CodeFonction <> 'OPE'
+              AND (d.IdAffaire = (SELECT i.INSTN_ID_AFFRE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i)
+                   OR EXISTS (SELECT 1 FROM rcs.DemandeObjet AS j WHERE j.IdDemande = d.Id AND j.IdInstance = @i))
+            ORDER BY d.Id DESC
+            """, ct, new SqlParameter("@i", n)))
             if (await r.ReadAsync(ct))
-                return $"son ordonnance est déjà facturée (demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}) : rien n'est facturé deux fois.";
+                return $"son ordonnance est déjà facturée (demande {FormeLigne.Texte(r, "NumeroDemande")}) : rien n'est facturé deux fois.";
         return "elle en est encore à l'injonction (ni retrait du rôle, ni astreinte rendus) : il n'y a pas d'ordonnance à facturer.";
     }
 }

@@ -484,7 +484,7 @@ internal static class InjonctionsIsurv
         // La demande OPE de l'instance et son affaire.
         var (demande, refusDemande) = await CreationV2.CreerDemandeAsync(geste, "OPE", "V", ct);
         if (demande is null) return (null, refusDemande);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_ID_DMND_MERE = @lot, DMND_DATE_VALIDATION = @maintenant WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @maintenant WHERE Id = @id;" + DemandesRcs.Lier("IdDossier", "@dossier", "@id") + DemandesRcs.Lier("IdDemandeMere", "@lot", "@id"), ct,
             new SqlParameter("@dossier", d.Id), new SqlParameter("@lot", idLot), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         // L'arrivee, la categorie et la ligne du rapport general de Demande.CreateDemande (InfosInstanceGeneree.cs:34 ; close « V », :614-622).
         var (arrivee, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, "OPE", "V", ct);
@@ -627,7 +627,7 @@ internal static class InjonctionsIsurv
                 new SqlParameter("@etat", etatRelance + etatRelance), new SqlParameter("@x", x));
 
         // La demande : son nom (le nom courant de l'instance), son indicatif, ses numeros, son lien a l'instance.
-        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {repertoire}".Trim(), VerrouDemandeV2.SequenceurInstance,
+        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {repertoire}".Trim(), DemandesRcs.Instance,
                                         idInstance.ToString(CultureInfo.InvariantCulture), ct);
 
         // LES EDITIONS (_GenererEditions, PROC_ISURV.cs:432-473), sur la demande de l'instance, ECRITES COMME RIG_DEV LES MONTRE (mesure du

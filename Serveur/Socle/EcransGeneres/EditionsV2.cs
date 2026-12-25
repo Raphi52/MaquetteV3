@@ -56,7 +56,7 @@ internal static class EditionsV2
 
     /// <summary>L'objet d'une demande (Instance / ProcedureCollective / Prevention.CreateDemande) : son affaire, son nom, son
     /// indicatif, ses numeros, et le sequenceur qui le lie a la demande.</summary>
-    internal sealed record ObjetDemande(int? IdAffaire, string Nom, string Indicatif, string Numeros, string Sequenceur, string Valeur);
+    internal sealed record ObjetDemande(int? IdAffaire, string Nom, string Indicatif, string Numeros, string Nature, string Valeur);
 
     /// <summary>Une demande V2 validee de <paramref name="codeProcessus"/> sur <paramref name="objet"/> ; son id et son numero, ou le refus
     /// de la numerotation DMD.</summary>
@@ -76,10 +76,7 @@ internal static class EditionsV2
             ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         }, ct);
         if (idCree is not { } id) return (0, null, refusArrivee);
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = objet.Sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = objet.Valeur,
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, id, objet.Nature, objet.Valeur, ct);
         return (id, numero, null);
     }
 
@@ -108,15 +105,12 @@ internal static class EditionsV2
     /// <summary>Rattache la demande <paramref name="idDemande"/> a sa demande mere (DMND_ID_DMND_MERE) et lui ajoute les dossiers
     /// <paramref name="dossiers"/> (sequenceur, valeur) -- ceux que RIG v2 lie apres coup (Instance.DossierDemandeAddSequenceurLie,
     /// Instance.cs:4761-4767). Une base sans la colonne de la mere (un banc) garde la demande sans mere.</summary>
-    internal static async Task LierAsync(GesteEnCours geste, int idDemande, int? idMere, IEnumerable<(string Sequenceur, string Valeur)> dossiers, CancellationToken ct)
+    internal static async Task LierAsync(GesteEnCours geste, int idDemande, int? idMere, IEnumerable<(string Nature, string Valeur)> dossiers, CancellationToken ct)
     {
         if (idMere is { } mere && (await ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_DMND_MERE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = @m WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@m", mere), new SqlParameter("@d", idDemande));
+            await geste.EcrireAsync(DemandesRcs.Lier("IdDemandeMere", "@m", "@d"), ct, new SqlParameter("@m", mere), new SqlParameter("@d", idDemande));
         foreach (var (sequenceur, valeur) in dossiers)
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur,
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, idDemande, sequenceur, valeur, ct);
     }
 
     /// <summary>

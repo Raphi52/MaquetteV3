@@ -66,7 +66,7 @@ internal sealed class ListesKbis
         ("Role", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle FROM rcs.RoleEntourage"),
         ("Journal", "SELECT R_JOURNALANN_VALEUR AS Code, R_JOURNALANN_DEVELOPPE_EDIT AS Libelle FROM v2.JOURNAL_ANNONCES"),
         ("Fermeture", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleInfogreffe AS Libelle FROM rcs.DestinationEtablissement"),
-        ("Arrivee", "SELECT R_MODEARRIVE_VALEUR AS Code, R_MODEARRIVE_INFOGREFFE AS Infogreffe FROM v2.MODE_ARRIVEE"),
+        ("Arrivee", "SELECT Code AS Code, CodeInfogreffe AS Infogreffe FROM rcs.ModeArrivee"),
         ("Registre", "SELECT Code, CodeInfogreffe AS Infogreffe FROM rcs.TypeRegistre"),
     ];
 
@@ -285,7 +285,7 @@ internal sealed partial class DossierKbis
             Depots = await Lire($"""
                 SELECT d.Id, a.Id AS IdAction, d.IdExercice, d.NumeroDepot, d.DateDepot, d.CategorieDepot, d.EstEnvoyeInpi, d.NumeroDepotAnnule, d.NumeroDepotRemplace, d.EstConfidentiel, d.EstResultatConfidentiel,
                        d.EstPresentationSimplifiee,
-                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN v2.DEMANDE AS m ON m.DMND_ID_ARRV = v.ARRV_ID_ARRV WHERE m.DMND_ID_ACTRC = a.Id ORDER BY m.DMND_ID_DMND) AS ModeArrivee
+                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN rcs.DemandeLiee AS m ON m.IdArrivee = v.ARRV_ID_ARRV WHERE m.IdAction = a.Id ORDER BY m.Id) AS ModeArrivee
                 FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id WHERE a.IdDossier = @id ORDER BY d.DateDepot, d.NumeroDepot
                 """),
             Actes = await Lire($"SELECT Id, IdDepot, Ordre, TypeActe, DateActe, EstSansDocument, NumeroInfogreffe AS Numero FROM rcs.ActeDepose WHERE IdDepot IN ({DesDepots}) ORDER BY Ordre"),

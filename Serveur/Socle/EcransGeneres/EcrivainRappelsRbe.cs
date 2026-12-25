@@ -96,7 +96,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             if (demande is null) return IssueGeste.Refuser(refus!);
             var dossier = d.Id.ToString(CultureInfo.InvariantCulture);
             await CreationV2.RattacherAsync(geste, demande, $"{typeLettre} RBE {d.Designation}", d.NumeroGestion, d.NumeroGestion, "R", dossier, ct);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_DATE_VALIDATION = @maintenant WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @maintenant WHERE Id = @id;" + DemandesRcs.Lier("IdDossier", "@dossier", "@id"), ct,
                 new SqlParameter("@dossier", d.Id), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
             int? edition = null;
             if (await EditionsV2.ParametreAsync(geste, code, ct) is { } parametre)
@@ -150,10 +150,10 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
         if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
         await using var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.DateImmatriculation, e.Civilite, e.Denomination
-            FROM v2.DEMANDE AS d
-            JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+            FROM rcs.DemandeLiee AS d
+            JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
+            WHERE d.Id = @id AND d.CodeFonction IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.Etat <> 'X'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         // DesignationShortAvecCivilite (DossierRCS.cs:628) : la civilite devant le nom d'une personne physique ; une personne morale, sa

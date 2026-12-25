@@ -220,7 +220,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         // La facture.
         string numeroDemande;
         int idAffaire;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @id", ct,
                          new SqlParameter("@id", depot.IdDemande)))
         {
             await r.ReadAsync(ct);
@@ -250,7 +250,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
             ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
         if (expedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CLIENT_EXPEDITION = @c WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdClientExpedition = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", expedition.IdClient), new SqlParameter("@id", depot.IdDemande));
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite,
             [.. EditionsRcsV2.Retenues(geste, SelonMode(Editions(depot.IdDemande, entite, bordereau, immediat, demat is not null, clientFacture, expedition)))],
@@ -348,7 +348,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             {
                 (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, aFacturer, ct);
                 if (facture is null) return IssueGeste.Refuser(refusFacture!);
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", action.IdDemande));
+                await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", action.IdDemande));
             }
         }
         if (facture is null) await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, "LS", ct);

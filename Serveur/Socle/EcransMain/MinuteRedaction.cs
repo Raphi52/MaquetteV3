@@ -94,7 +94,7 @@ internal static class MinuteRedaction
 
         var numeros = string.Join(' ', new[] { role, minute, general }.Where(n => n.Length > 0).Distinct());
         var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(affaire, nom, role, numeros,
-            VerrouDemandeV2.SequenceurInstance, instance.ToString(CultureInfo.InvariantCulture)), ct);
+            DemandesRcs.Instance, instance.ToString(CultureInfo.InvariantCulture)), ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
         var m = await MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, id, ct, seule: true);
         var edition = await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(m.Libelle, "REDA_EDITION"), m.Libelle, "DECISION_JUD",

@@ -199,8 +199,8 @@ public static class NotificationsGreffes
         var (_, motif) = await CreationV2.EnregistrerDemandeAsync(g, demande.Id, processus, CreationV2.EtatSortieDeCreation(etat), ct);
         if (motif is not null) throw new InvalidOperationException(motif);
         await g.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'Notif via EDI ' WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", demande.IdAffaire));
-        await g.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_NUM_INDICATIF = @gestion, DMND_ID_DSRCS = @dossier, DMND_ARRIVEE_SAISIE = 1, DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id
+        await g.EcrireAsync($"""
+            UPDATE rcs.Demande SET Nom = @nom, NumeroIndicatif = @gestion, EstArriveeSaisie = 1, EstEnCours = 0 WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
             """, ct, new SqlParameter("@nom", FluxEntrants.Couper(nom, 255)), new SqlParameter("@gestion", (object?)dossier?.NumeroGestion ?? DBNull.Value),
             new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@id", demande.Id));
         var id = await LigneAsync(g, n, "RCS", dossier?.NumeroGestion, demande.Id, ct);

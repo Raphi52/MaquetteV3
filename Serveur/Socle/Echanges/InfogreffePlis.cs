@@ -26,8 +26,8 @@ public static class PlisInfogreffe
 
     // Les seules commandes RECUES PAR LA V3 : celles de RIG v2 portent le code de sa base EDI.
     private const string Attendus = $"""
-        FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND
-        WHERE d.DMND_CODE_PROSS = 'CMD_WEB' AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_DATE_EDT IS NULL
+        FROM v2.LIGNE_EDITION AS l JOIN rcs.Demande AS d ON d.Id = l.LGEDT_ID_DMND
+        WHERE d.CodeFonction = 'CMD_WEB' AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_DATE_EDT IS NULL
           AND l.LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE={CommandesInfogreffe.BaseDesFlux};%'
         """;
 
@@ -46,7 +46,7 @@ public static class PlisInfogreffe
     {
         var plis = new List<Pli>();
         await using (var cmd = new SqlCommand($"""
-            SELECT l.LGEDT_ID_LGEDT, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, l.LGEDT_INFO_DIAGNOSTIQUE, l.LGEDT_TEXTE_PARAMETRE,
+            SELECT l.LGEDT_ID_LGEDT, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, l.LGEDT_INFO_DIAGNOSTIQUE, l.LGEDT_TEXTE_PARAMETRE,
                    (SELECT i.INFDS_BLOC_ADRESSE FROM v2.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS) {Attendus} ORDER BY l.LGEDT_ID_LGEDT
             """, baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))

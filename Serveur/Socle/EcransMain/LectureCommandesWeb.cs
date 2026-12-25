@@ -81,23 +81,23 @@ public static class LectureCommandesWeb
     /// l'autre.</summary>
     private const string Sonde = """
         SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
-               COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
-               CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
+               COL_LENGTH('rcs.DemandeLiee', 'NomAgent') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
+               CASE WHEN COL_LENGTH('rcs.DemandeLiee', 'IdDossier') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
                          AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
                OBJECT_ID('rcs.NonInscrit') AS NonInscrits
         """;
 
-    /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur
+    /// <summary>Le nom du dossier retenu par la demande (rcs.DemandeLiee.IdDossier, posé par « Valider ») : celui de la recherche du débiteur
     /// (LectureEntreprisesRequi.Nom, la dénomination ou le patronyme et le prénom).</summary>
     private const string JointureDossier = """
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         """;
 
     /// <summary>Le non-inscrit retenu par une demande sans dossier RCS : celui dont elle porte le numéro (EcritureCommandesWeb.ValiderAsync).</summary>
     private const string JointureNonInscrit = $"""
         OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rcs.Identite AS e ON e.Id = i.IdIdentite
-                     WHERE d.DMND_ID_DSRCS IS NULL AND i.NumeroGestion = d.DMND_NUM_INDICATIF ORDER BY i.Id DESC) AS ni
+                     WHERE d.IdDossier IS NULL AND i.NumeroGestion = d.NumeroIndicatif ORDER BY i.Id DESC) AS ni
         """;
 
     private const string EnAttenteEnvoi = "c.CMDWB_ETAT='V' AND EXISTS (SELECT 1 FROM rec.EditionCommandeWeb a WHERE a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND)";
@@ -110,7 +110,7 @@ public static class LectureCommandesWeb
     private static string Requete(Portee b, string filtre, string ordre, bool plafonnee) => $"""
         SELECT {(plafonnee ? "TOP (@plafond) " : "")}c.CMDWB_ID_CMDWB, c.CMDWB_REFERENCE_COMMANDE, c.CMDWB_NUMERO_SUIVI, c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE,
                c.CMDWB_TYPE_PRODUIT, c.CMDWB_ORIGINE, c.CMDWB_SIREN, c.CMDWB_DENOMINATION, c.CMDWB_NOM_REQUERANT, c.CMDWB_ETAT,
-               c.CMDWB_MOTIF, c.CMDWB_DATE_TRAITEMENT, d.DMND_NUM_DEMANDE AS NumeroDemande, d.DMND_NUM_INDICATIF AS DossierDemande,
+               c.CMDWB_MOTIF, c.CMDWB_DATE_TRAITEMENT, d.NumeroDemande AS NumeroDemande, d.NumeroIndicatif AS DossierDemande,
                c.CMDWB_ID_DMND, {(b.Flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")},
                {(b.Correction ? "adr.Id AS Correction, adr.NumeroVoie, adr.ComplementNumero, adr.TypeVoie, adr.NomVoie, adr.PreAdresse, adr.SuiteAdresse, adr.BoitePostale, adr.CodePostal, adr.Localite, adr.Pays" : "NULL AS Correction")},
                CASE WHEN {EnAttenteEnvoi} THEN 1 ELSE 0 END AS EnAttenteEnvoi,
@@ -118,7 +118,7 @@ public static class LectureCommandesWeb
                {(b.Dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier,
                {(b.Dossier && b.NonInscrits ? "ni.Nom" : "CAST(NULL AS varchar(255))")} AS NomNonInscrit, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c
-        LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND
         {(b.Correction ? "LEFT JOIN rcs.Adresse adr ON adr.Id=c.CMDWB_ID_ADRBS_CORRIGEE AND c.CMDWB_CODE_GREFFE=@greffe" : "")}
         {(b.Dossier ? JointureDossier : "")}
         {(b.Dossier && b.NonInscrits ? JointureNonInscrit : "")}

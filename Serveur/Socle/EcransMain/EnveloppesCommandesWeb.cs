@@ -67,14 +67,14 @@ public static partial class EcritureCommandesWeb
         var destinations = new HashSet<string?>(StringComparer.Ordinal);
         await using var lecteur = await Lire($"""
             SELECT c.CMDWB_ID_CMDWB, c.CMDWB_ID_DMND, c.CMDWB_ORIGINE, c.CMDWB_REFERENCE_COMMANDE,
-                   c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE, c.CMDWB_ETAT, a.Choix, d.DMND_ID_DSRCS,
-                   d.DMND_NUM_DEMANDE, d.DMND_NUM_INDICATIF,
+                   c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE, c.CMDWB_ETAT, a.Choix, d.IdDossier AS DMND_ID_DSRCS,
+                   d.NumeroDemande AS DMND_NUM_DEMANDE, d.NumeroIndicatif AS DMND_NUM_INDICATIF,
                    CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND=c.CMDWB_ID_DMND)
                         THEN 1 ELSE 0 END AS Editee,
-                   CASE WHEN d.DMND_ETAT_DEMANDE='V' AND d.DMND_EN_COURS=0 AND d.DMND_ID_DMND_MERE IS NULL
+                   CASE WHEN d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
                         THEN 1 ELSE 0 END AS Valide, c.CMDWB_FLUX
             FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
-            LEFT JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
+            LEFT JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
             LEFT JOIN rec.EditionCommandeWeb a ON a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND
             WHERE c.CMDWB_CODE_GREFFE=@g AND c.CMDWB_ORIGINE=@origine
               AND (c.CMDWB_ID_CMDWB=@id OR (@grouper=1 AND c.CMDWB_REFERENCE_COMMANDE=@reference))
@@ -182,11 +182,11 @@ public static partial class EcritureCommandesWeb
         ChoixPli choix;
         string? destination;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DSRCS, d.DMND_NUM_INDICATIF, c.CMDWB_FAMILLE, c.CMDWB_FLUX
+            SELECT d.IdDossier AS DMND_ID_DSRCS, d.NumeroIndicatif AS DMND_NUM_INDICATIF, c.CMDWB_FAMILLE, c.CMDWB_FLUX
             FROM v2.COMMANDE_WEB c WITH (UPDLOCK)
-            JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
+            JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
             WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@g AND c.CMDWB_ETAT='V' AND c.CMDWB_ORIGINE<>'MAN'
-              AND d.DMND_ID_DMND=@demande AND d.DMND_ETAT_DEMANDE='V' AND d.DMND_EN_COURS=0 AND d.DMND_ID_DMND_MERE IS NULL
+              AND d.Id=@demande AND d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
               AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande)
               AND NOT EXISTS (SELECT 1 FROM rec.EditionCommandeWeb WHERE IdCommande=@id AND IdDemande=@demande)
             """, ct, new("@id", id), new("@g", greffe), new("@demande", demande)))
@@ -276,7 +276,7 @@ public static partial class EcritureCommandesWeb
         var (mere, erreur) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct);
         if (mere is null) return IssueGeste.Refuser(erreur!);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM=LEFT(@nom,255), DMND_ID_UTLST=@agent WHERE DMND_ID_DMND=@mere
+            UPDATE rcs.Demande SET Nom=LEFT(@nom,255), IdCompte=@agent WHERE Id=@mere
             """, ct, new("@nom", NomDemande(cle.Origine, cle.Reference, pretes[0].Date)),
             new("@agent", (object?)operateur ?? DBNull.Value), new("@mere", mere.Id));
 

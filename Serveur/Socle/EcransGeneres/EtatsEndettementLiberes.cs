@@ -84,7 +84,7 @@ internal static class EtatsEndettementLiberes
             var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
             foreach (var (colonne, valeur) in new (string, int?)[] { ("DMND_ID_AUTRE", debiteur.Entreprise ?? c.Entreprise), ("DMND_ID_DSRCS", dossier), ("DMND_ID_INSCR", c.Inscription) })
                 if (valeur is { } v && colonnes.Contains(colonne))
-                    await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {colonne} = @v WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@v", v), new SqlParameter("@d", creee));
+                    await geste.EcrireAsync($"UPDATE rcs.Demande SET {colonne} = @v WHERE Id = @d", ct, new SqlParameter("@v", v), new SqlParameter("@d", creee));
             await geste.EcrireAsync("UPDATE v2.PSEUDO_VARIABLE SET PSDVR_ID_DEMANDE = @n WHERE PSDVR_ID_DEMANDE = @d", ct, new SqlParameter("@n", creee), new SqlParameter("@d", c.Demande));
 
             var destinataire = await DestinataireAsync(geste, c, ct);
@@ -152,7 +152,7 @@ internal static class EtatsEndettementLiberes
             await using (var r = await geste.LireAsync("SELECT TOP (1) FACTU_ID_CLIEN, FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @n", ct, new SqlParameter("@n", c.Facture)))
                 if (await r.ReadAsync(ct)) (client, references) = (r["FACTU_ID_CLIEN"] as int?, FormeLigne.Texte(r, "FACTU_REFERENCES_CLIENT").Trim() is { Length: > 0 } t ? t : null);
         if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_CLIENT_EXPEDITION"))
-            await using (var r = await geste.LireAsync("SELECT DMND_ID_CLIENT_EXPEDITION FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", c.Demande)))
+            await using (var r = await geste.LireAsync("SELECT IdClientExpedition AS DMND_ID_CLIENT_EXPEDITION FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", c.Demande)))
                 if (await r.ReadAsync(ct) && r[0] is int expedition) client = expedition;
         return client is { } id ? await EditionsRcsV2.DestinataireAsync(geste, id, references, ct) : null;
     }

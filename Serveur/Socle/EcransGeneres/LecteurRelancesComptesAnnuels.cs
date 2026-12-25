@@ -130,8 +130,8 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                                                LEFT JOIN ref.FormeJuridique AS fd ON fd.Code = dg.FormeJuridique
                                                WHERE dg.IdDossier = s.Id AND dg.EstSupprime = 0 AND dg.Fonction IN ('ASNC', 'ASSO')
                                                  AND (dg.EstPhysique = 1 OR (dg.FormeJuridique IS NOT NULL AND fd.DcaObligatoire <> '1'))))))
-        AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
-                        AND dq.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
+        AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
+                        AND dq.CodeFonction IN ('DCA', 'DCADEMAT') AND dq.Etat IN ('Q', 'W', 'I', 'N'))
         AND ((NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
               AND ISNULL(LTRIM(RTRIM(s.ProcedureCollective)), '') = ''
               AND NOT EXISTS (SELECT 1 FROM rcs.Mention AS mo
@@ -217,9 +217,9 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         OUTER APPLY (SELECT COUNT(*) AS Exercices, MAX(ex.DateCloture) AS Cloture, MAX(ex.IdDemandeReclamation) AS Reclamation
                      FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id) AS x
         {FormeRelance.Facturee}
-        OUTER APPLY (SELECT MAX(d.DMND_DATE_CREATION) AS DateRefus FROM v2.DEMANDE AS d
-                     WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE = 'O'
-                       AND d.DMND_DATE_CREATION >= (SELECT MIN(r1.DateRelance) FROM rcs.Relance AS r1
+        OUTER APPLY (SELECT MAX(d.CreeLe) AS DateRefus FROM rcs.DemandeLiee AS d
+                     WHERE d.IdDossier = s.Id AND d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat = 'O'
+                       AND d.CreeLe >= (SELECT MIN(r1.DateRelance) FROM rcs.Relance AS r1
                                                      WHERE r1.IdDiligence = g.Id)) AS o
         CROSS APPLY (SELECT {RelanceDueSql} AS RelanceDue) AS du
         WHERE g.NatureDiligence = 'SDCA'

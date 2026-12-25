@@ -1209,9 +1209,9 @@ internal static class FacturationV2
         var lues = new List<(int Id, string Etat, DateTime Date, string Mode, int Demande)>();
         string code = "";
         await using (var r = await geste.LireAsync($"""
-            SELECT x.RRAFA_ID_RRAFA, x.RRAFA_CODE_ETAT, x.RRAFA_DATE_CREATION, ISNULL(RTRIM(x.RRAFA_MODE_ENVOI), ''), x.RRAFA_ID_DMND, RTRIM(d.DMND_CODE_PROSS)
-            FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND
-            WHERE x.{colonne} = @e AND x.RRAFA_CODE_ETAT = 'N' AND x.RRAFA_ID_DMND = @d AND x.RRAFA_CODE_PROSS = d.DMND_CODE_PROSS
+            SELECT x.RRAFA_ID_RRAFA, x.RRAFA_CODE_ETAT, x.RRAFA_DATE_CREATION, ISNULL(RTRIM(x.RRAFA_MODE_ENVOI), ''), x.RRAFA_ID_DMND, RTRIM(d.CodeFonction)
+            FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN rcs.Demande AS d ON d.Id = x.RRAFA_ID_DMND
+            WHERE x.{colonne} = @e AND x.RRAFA_CODE_ETAT = 'N' AND x.RRAFA_ID_DMND = @d AND x.RRAFA_CODE_PROSS = d.CodeFonction
             ORDER BY x.RRAFA_ID_RRAFA
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@d", idDemande)))
             while (await r.ReadAsync(ct))
@@ -1466,7 +1466,7 @@ internal static class FacturationV2
             reactive = (enSommeil, p.Client.Abrege);
         }
         if (p.Expedition?.Id is { } expe && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CLIENT_EXPEDITION = @c WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdClientExpedition = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", expe), new SqlParameter("@id", d.IdDemande));
         if (p.Encaissement is not { } e) return (reactive, null, null);
         var montant = e.Montant ?? ttc;
@@ -1478,7 +1478,7 @@ internal static class FacturationV2
         // RIG v2 cree l'encaissement du tableau de facturation avec l'arrivee de la demande (Encaissement.CreateEncaissementWithVentilation(...,
         // Processus.demande.Arrivee.ARRV_ID_ARRV_ARRIVEE, ...) : OPE_FACTU_ENCAISS.cs:470, OPE_FACTU_RCS.cs:500 ; ENCMT_ID_ARRV, Encaissement.cs:205-207).
         int? arrivee = null;
-        await using (var r = await geste.LireAsync("SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", d.IdDemande)))
+        await using (var r = await geste.LireAsync("SELECT IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", d.IdDemande)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) arrivee = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         if (arrivee is { } idArrivee)
             await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_ID_ARRV = @a WHERE ENCMT_ID_ENCMT = @e", ct,
@@ -1919,7 +1919,7 @@ internal static class FacturationV2
         var (lignes, ignores, motif) = await LignesInstanceAsync(geste, articles, client, dateReference, ct);
         if (motif is not null) return (null, null, motif);
         var (idClient, clientCree) = await ClientAsync(geste, client, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@id", d.IdDemande));
         var ecrits = await EcrireLignesAsync(geste, lignes, idAffaire, d.Numero, idClient, ct);
         EcritureFactures.FactureEcrite? facture = null;
@@ -1978,8 +1978,8 @@ internal static class FacturationV2
             ? await EditionsEvenement.RoleEtRepertoireAsync(geste, idInstance, role.Trim(), ct) : "";
         string? numeroSource = null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_NOM, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
-            FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = @d
+            SELECT d.Nom AS DMND_NOM, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
+            FROM rcs.Demande AS d WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
                 (nomDemande, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);

@@ -85,11 +85,11 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     // MESURE (RIG_DEV en lecture seule : sqlcmd -S SQL-DEV\DEV -d RIG_DEV -E -C, le 21/12/2026). Les demandes, leur instance et son type :
     //   SELECT d.DMND_ID_DMND id, d.DMND_NUM_DEMANDE num, CAST(d.DMND_DATE_CREATION AS date) du, CAST(d.DMND_DATE_VALIDATION AS date) au,
     //          d.DMND_FACTURE fact, i.INSTN_ID_INSTN instn, CAST(i.INSTN_DATE_ENROLEMENT AS date) enrol, ca.R_CODEAFFAIR_TYPE_NUM_ROLE typ INTO #m
-    //   FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
+    //   FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.IdDemande = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
     //   JOIN INSTANCE i ON i.INSTN_ID_INSTN = TRY_CONVERT(int, j.DSSDM_VALEUR_SEQUENCEUR) JOIN CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
     //   WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_VALIDATION >= '20250101'
     //   -- 15 935 des 15 964 demandes (les 29 autres : l'instance de leur dossier 2J n'existe plus) ; JRORC et JRDD : aucune.
-    // Une demande TOUCHE une section quand (dossiers par DOSSIER_DEMANDE.DSSDM_ID_DMND, editions par DEMANDE_EDITION.DMNED_ID_DMND = id) :
+    // Une demande TOUCHE une section quand (dossiers par DOSSIER_DEMANDE.IdDemande, editions par DEMANDE_EDITION.DMNED_ID_DMND = id) :
     //   - Décision judiciaire : un dossier 2W, ou une DECISION_JUDICIAIRE creee sur l'instance pendant la demande (horloge, ci-dessous) ;
     //   - Événements : un dossier 2V, une edition de source EVT_PROC, ou un EVENEMENT_PROCEDURE cree pendant la demande ;
     //   - Facturation : fact = 1, ou une FACTURE de FACTU_NUM_DEMANDE = num ;
@@ -271,11 +271,10 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     // (VerrouDemandeV2, Demande.cs:1290-1297) et la modification deja faite, ligne par ligne.
     private static readonly string Requete = $$"""
         SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               l.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, v.DMND_NUM_DEMANDE AS Verrou,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                                 WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{VerrouDemandeV2.SequenceurInstance}}'
-                                   AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
-                                   AND d.DMND_CODE_PROSS IN ('MJUD', 'MODIPR', 'MJUD_TRIDIG') AND d.DMND_ETAT_DEMANDE = 'V')
+               l.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                                 WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                                   AND d.CodeFonction IN ('MJUD', 'MODIPR', 'MJUD_TRIDIG') AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.INSTN_ID_INSTN))
                     THEN 1 ELSE 0 END AS Modifiee,
@@ -288,12 +287,11 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
               WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesMjud}} /*recherche*/) AS l
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = l.INSTN_ID_INSTN
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{VerrouDemandeV2.SequenceurInstance}}'
-                       AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
-                       AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY d.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                       AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+                     ORDER BY d.Id) AS v
         WHERE l.Rang <= @plafond
         ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
         """;
@@ -462,7 +460,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         // « 491548@MPC » : l'instance ouverte depuis sa procedure ; sa demande sera celle de la procedure (EcrivainInstanceJudiciaire.MarqueProcedure).
         if (!EcrivainInstanceJudiciaire.DeLaProcedure(id, out var n, out var parProcedure)) return null;
         if (await LireInstanceAsync(baseGreffe, null, n, ct) is not { } i) return null;
-        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, n.ToString(CultureInfo.InvariantCulture), ct);
+        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", DemandesRcs.Instance, n.ToString(CultureInfo.InvariantCulture), ct);
         // La demande MJUD reclamee de l'instance la verrouille (RIG v2) ; seule l'etape « Réclamation ou refus » reste saisissable, pour la
         // reprendre (lot 42 du plan-0b5d53ce, EtapesMjudV2).
         var reprise = verrou is null ? null : await EtapesMjudV2.DemandeReclameeAsync(baseGreffe, null, n, ct);

@@ -44,7 +44,6 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_MESIN";
 
-    internal const string Sequenceur = "2F";
     internal const string Expertise = "Expertise", AutreMesure = "Autre mesure";
     internal const string CritereNumero = "N° de la mesure ou instance";
 
@@ -63,11 +62,10 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, t.R_TYPEMESURE_LIBELLE_ECRAN,
-               m.MSINS_DATE_OUVERTURE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, v.DMND_NUM_DEMANDE AS Verrou,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                                 WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{Sequenceur}}'
-                                   AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), m.MSINS_ID_MSINS)
-                                   AND d.DMND_CODE_PROSS = 'MESIN' AND d.DMND_ETAT_DEMANDE = 'V')
+               m.MSINS_DATE_OUVERTURE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, v.NumeroDemande AS Verrou,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                                 WHERE dd.IdMesure = m.MSINS_ID_MSINS
+                                   AND d.CodeFonction = 'MESIN' AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), m.MSINS_ID_MSINS))
                     THEN 1 ELSE 0 END AS Modifiee,
@@ -75,12 +73,11 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
         FROM v2.MESURE AS m
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN
         LEFT JOIN v2.TYPE_MESURE AS t ON t.R_TYPEMESURE_VALEUR = m.MSINS_TYPE_MESURE
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{Sequenceur}}'
-                       AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), m.MSINS_ID_MSINS)
-                       AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY d.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                     WHERE dd.IdMesure = m.MSINS_ID_MSINS
+                       AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+                     ORDER BY d.Id) AS v
         WHERE 1 = 1 /*recherche*/
         ORDER BY m.MSINS_ID_MSINS DESC
         """;
@@ -197,7 +194,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         if (await LireMesureAsync(baseGreffe, null, n, ct) is not { } m) return null;
         // Verrou a l'ouverture ; tenue par une autre demande, la mesure reste en lecture seule (PROC_MESIN.cs:72-85).
-        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Mesure", Sequenceur, id, ct);
+        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Mesure", DemandesRcs.Mesure, id, ct);
         var champs = m.Valeurs.Select(v => new ChampFiche(v.Key, v.Value) { Modifiable = verrou is null && Modifiables.Contains(v.Key) }).ToArray();
         var parties = m.IdInstance is { } instance ? await PartiesAsync(baseGreffe, instance, ct) : [];
         var evenements = await EvenementsAsync(baseGreffe, n, ct);

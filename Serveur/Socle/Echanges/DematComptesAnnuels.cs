@@ -287,8 +287,8 @@ public static class DematComptesAnnuels
     private static async Task<DematExistante?> DematParIdRequestAsync(GesteEnCours geste, int idRequest, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMTDCA_ID_DMTDCA, m.DMND_ID_DMND, m.DMND_NUM_DEMANDE, m.DMND_NOM, m.DMND_CODE_PROSS, m.DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_DCA AS d LEFT JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND
+            SELECT TOP (1) d.DMTDCA_ID_DMTDCA, m.Id AS DMND_ID_DMND, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, m.CodeFonction AS DMND_CODE_PROSS, m.Etat AS DMND_ETAT_DEMANDE
+            FROM v2.DEMAT_DCA AS d LEFT JOIN rcs.Demande AS m ON m.Id = d.DMTDCA_ID_DMND
             WHERE d.DMTDCA_IDREQUEST = @id AND d.DMTDCA_ORIGINE = @origine ORDER BY d.DMTDCA_ID_DMTDCA
             """, ct, new SqlParameter("@id", idRequest.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@origine", Origine));
         if (!await r.ReadAsync(ct)) return null;
@@ -369,7 +369,7 @@ public static class DematComptesAnnuels
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, cree.Id, Processus, CreationV2.EtatQualifiee, ct);
         if (refusArrivee is not null) throw new InvalidOperationException(refusArrivee);
         await geste.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@d", cree.Id));
         await geste.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM = NULLIF(LEFT(@nom, 255), ''), DMND_NUM_INDICATIF = NULLIF(@gestion, ''), DMND_ID_DSRCS = @dossier,
@@ -457,7 +457,7 @@ public static class DematComptesAnnuels
         }, ct);
         if (MontantInpi(dca) is { } montant)
             await geste.EcrireAsync("""
-                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@m", montant), new SqlParameter("@d", origine.Demande.Id));
         var comptes = dca.E("annualAccount/content/comptesAnnuels") ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
         depot.Remplacer(Path.Combine(dossierPieces, f.CodeGreffe, origine.Id.ToString("D10", CultureInfo.InvariantCulture)));

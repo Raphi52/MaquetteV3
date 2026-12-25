@@ -196,15 +196,15 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
             FROM v2.GROUPE_IMPRESSION g JOIN v2.DEMANDE_EDITION e ON g.GPIMP_NUM_GROUPE=e.DMNED_NUM_GROUPE
             WHERE g.GPIMP_NOM_LOT=@file AND DMNED_PHASE_TRAITEMENT='P'
         )
-        SELECT e.DMNED_ID_DMNED, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_DATE_VALIDATION,
-               d.DMND_ID_AFFRE,d.DMND_ID_DSRCS,e.DMNED_LOT,e.DMNED_NUM_LRAR,e.DMNED_DESIGNATION_DESTINATAIRE,
+        SELECT e.DMNED_ID_DMNED, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.ValideeLe AS DMND_DATE_VALIDATION,
+               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,e.DMNED_LOT,e.DMNED_NUM_LRAR,e.DMNED_DESIGNATION_DESTINATAIRE,
                e.DMNED_BLOC_ADRESSE_DESTINATAIRE,e.DMNED_MODE_ENVOI,e.DMNED_CODE_MAQUETTE,e.DMNED_NUM_DOCUMENT_EDITION,
                e.DMNED_NOMBRE_EXEMPLAIRE,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_PAPIER,e.DMNED_IMPRESSION,NULL,0,0,
                LEFT(CONCAT(LEFT(ref.Valeur,IIF(34-LEN(ref.Initiales)<0,0,34-LEN(ref.Initiales))),'/',ref.Initiales),35),
                e.DMNED_CODE_PROCESSUS
-        FROM pretes e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
-        LEFT JOIN soc.Compte u ON u.IdV2=d.DMND_ID_UTLST
-        LEFT JOIN rcs.Dossier s ON s.Id=d.DMND_ID_DSRCS
+        FROM pretes e JOIN rcs.DemandeLiee d ON d.Id=e.DMNED_ID_DMND
+        LEFT JOIN soc.Compte u ON u.IdV2=d.IdCompte
+        LEFT JOIN rcs.Dossier s ON s.Id=d.IdDossier
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- Les initiales de l'agent sont celles de sa fiche (UTLST_INITIALES, « PBO ») ; calculées seulement si la reprise ne les a pas (SOC-124).
         OUTER APPLY (
@@ -225,8 +225,8 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         -- sans rôle, ni « / » ni référence.
         CROSS APPLY (
             SELECT COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)),'') Initiales,
-                   LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_NUM_ROLE)),''),NULLIF(LTRIM(RTRIM(d.DMND_NUM_INDICATIF)),''),
-                                        NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.DMND_NUM_DEMANDE,''))) Valeur
+                   LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_NUM_ROLE)),''),NULLIF(LTRIM(RTRIM(d.NumeroIndicatif)),''),
+                                        NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.NumeroDemande,''))) Valeur
         ) ref
         CROSS APPLY (
             SELECT COUNT(*) attendues FROM v2.DEMANDE_EDITION x
@@ -237,7 +237,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
             SELECT COUNT(CASE WHEN x.DMNED_LOT LIKE 'AMI%' AND x.DMNED_PHASE_TRAITEMENT<>'E' THEN 1 END) restantes,
                    COUNT(CASE WHEN x.DMNED_LOT LIKE 'AMI%' AND x.DMNED_PHASE_TRAITEMENT='P' THEN 1 END) pretes,
                    COUNT(DISTINCT CASE WHEN x.DMNED_PHASE_TRAITEMENT<>'E' THEN ISNULL(x.DMNED_NUM_GROUPE,'') END) groupes
-            FROM v2.DEMANDE_EDITION x WHERE x.DMNED_ID_DMND=d.DMND_ID_DMND
+            FROM v2.DEMANDE_EDITION x WHERE x.DMNED_ID_DMND=d.Id
         ) a
         WHERE e.DMNED_MODE_ENVOI>=0 AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_ID_DMNED_REEDITEE IS NULL
           AND (lot.attendues=0 OR lot.attendues=e.Nb OR (a.restantes=e.Nb AND a.pretes=e.Nb AND a.groupes=1))
@@ -247,17 +247,17 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
     // TraitementEdition.GetTraitementEditionNonFini:110 et SelectLigneEdition:383.
     // Une ligne non différée peut accompagner le recommandé (Importation.cs:397).
     private const string Lignes = """
-        SELECT l.LGEDT_ID_LGEDT,d.DMND_ID_DMND,d.DMND_NUM_DEMANDE,d.DMND_CODE_PROSS,d.DMND_DATE_VALIDATION,
-               d.DMND_ID_AFFRE,d.DMND_ID_DSRCS,f.FLEDT_NOM_RIG,NULL,i.INFDS_NOM_DESTINATAIRE,i.INFDS_BLOC_ADRESSE,i.INFDS_MODE_ENVOI,
+        SELECT l.LGEDT_ID_LGEDT,d.Id AS DMND_ID_DMND,d.NumeroDemande AS DMND_NUM_DEMANDE,d.CodeFonction AS DMND_CODE_PROSS,d.ValideeLe AS DMND_DATE_VALIDATION,
+               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,f.FLEDT_NOM_RIG,NULL,i.INFDS_NOM_DESTINATAIRE,i.INFDS_BLOC_ADRESSE,i.INFDS_MODE_ENVOI,
                l.LGEDT_CODE_MODELE_DOC,l.LGEDT_NUM_GED_DOCUMENT,l.LGEDT_NOMBRE,l.LGEDT_RECTO_VERSO,l.LGEDT_IMP_BAC,l.LGEDT_DIFFERE,
                i.INFDS_ID_INFDS,t.TRTED_ID_TRTED,l.LGEDT_NUM_ORDRE,'',''
         FROM v2.FILE_EDITION f JOIN v2.TRAITEMENT_EDITION t ON t.TRTED_ID_FLEDT=f.FLEDT_ID_FLEDT
         JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_TRTED=t.TRTED_ID_TRTED
         JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_INFDS=i.INFDS_ID_INFDS
-        JOIN v2.DEMANDE d ON d.DMND_ID_DMND=l.LGEDT_ID_DMND
+        JOIN rcs.DemandeLiee d ON d.Id=l.LGEDT_ID_DMND
         WHERE f.FLEDT_NOM_RIG=@file AND t.TRTED_FIN_TRANSMISSION=0 AND i.INFDS_LOT_TRANSMIS=0
           AND (i.INFDS_TYPE_ADRESSE='P' OR i.INFDS_TYPE_ADRESSE IS NULL)
-        ORDER BY t.TRTED_ID_TRTED,d.DMND_ID_DMND,l.LGEDT_ID_INFDS,l.LGEDT_NUM_ORDRE,l.LGEDT_ID_LGEDT
+        ORDER BY t.TRTED_ID_TRTED,d.Id,l.LGEDT_ID_INFDS,l.LGEDT_NUM_ORDRE,l.LGEDT_ID_LGEDT
         """;
 
     private static async Task<List<Piece>> Lire(SqlConnection cn, SqlTransaction tx, FileImport file, DateTime maintenant, CancellationToken ct)

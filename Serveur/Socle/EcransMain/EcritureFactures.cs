@@ -95,9 +95,9 @@ public static class EcritureFactures
         int? affaire;
         string? facture;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DMND, d.DMND_ID_AFFRE,
-                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE ORDER BY f.FACTU_NUMERO_FACTURE)
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @demande
+            SELECT d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE,
+                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande ORDER BY f.FACTU_NUMERO_FACTURE)
+            FROM rcs.Demande AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @demande
             """, ct, new SqlParameter("@demande", numeroDemande)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"La demande {numeroDemande} n'existe pas dans la base de ce greffe.");
@@ -241,7 +241,7 @@ public static class EcritureFactures
     internal static async Task MarquerFactureeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FACTURE", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", idDemande));
     }
 
     /// <summary>

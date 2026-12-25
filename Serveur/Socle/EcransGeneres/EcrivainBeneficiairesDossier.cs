@@ -305,8 +305,8 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         // L'arrivee et la ligne du rapport general de la demande sont posees dans le meme geste (CreerDemandeAvecArriveeAsync, lot 18).
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "BE", "V", ct);
         if (demande is null) return (null, null, refus);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14) WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
             """, ct, new SqlParameter("@nom", $"{prefixe} {designation}"), new SqlParameter("@numero", numero), new SqlParameter("@dossier", idDossier),
             new SqlParameter("@id", demande.Id));
         return (demande.Numero, new TraceGeste("demande", $"la demande {demande.Numero} « {prefixe} {designation} »", EditionsV2.Texte(demande.Id),

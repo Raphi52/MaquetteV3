@@ -40,9 +40,9 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
         SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE,
                cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU, c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU,
                c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS dd INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND
-                                 WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), p.PRCLL_ID_PRCLL)
-                                   AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))) THEN 1 ELSE 0 END AS Verrouillee,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.DemandeObjet AS dd INNER JOIN rcs.Demande AS d ON d.Id = dd.IdDemande
+                                 WHERE dd.IdProcedure = p.PRCLL_ID_PRCLL
+                                   AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))) THEN 1 ELSE 0 END AS Verrouillee,
                COUNT(*) OVER () AS Total
         FROM v2.CREANCE_PC AS c
         INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
@@ -119,7 +119,7 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
                     new ChampFiche(m.Libelle, CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "CRNPC_" + m.Suffixe))) { Modifiable = true })]),
             ];
         }
-        var motif = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Procédure collective", DepotsPcV2.SequenceurPc, idPc, ct);
+        var motif = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Procédure collective", DemandesRcs.Procedure, idPc, ct);
         if (motif is not null)
             sections = [.. sections.Select(s => s with { Champs = [.. s.Champs.Select(c => c with { Modifiable = false })] })];
         return new FicheEcran(Procedure, id, nom, sections) { LectureSeule = motif is not null, Motif = motif };

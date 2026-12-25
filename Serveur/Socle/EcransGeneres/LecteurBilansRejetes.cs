@@ -66,8 +66,8 @@ internal sealed class LecteurBilansRejetes : IRechercheEcran
                COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Designation,
                p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE, x.DateCloture AS EXRCC_DATE_CLOTURE, ad.CodeRejetBilan AS Code,
                ad.MotifRejetBilan AS Motif, ad.Id AS ACTDP_ID_ACDPS,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC = a.Id AND d.DMND_CODE_PROSS = 'XDCA'
-                                 AND d.DMND_ETAT_DEMANDE <> 'V') THEN 1 ELSE 0 END AS EnCorrection,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d WHERE d.IdAction = a.Id AND d.CodeFonction = 'XDCA'
+                                 AND d.Etat <> 'V') THEN 1 ELSE 0 END AS EnCorrection,
                COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite

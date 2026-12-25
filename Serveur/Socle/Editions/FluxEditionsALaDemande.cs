@@ -77,17 +77,17 @@ internal static partial class FluxEditionsRcs
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
             LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-            OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM v2.DEMANDE AS x JOIN soc.Compte AS k ON k.IdV2 = x.DMND_ID_UTLST
-                         WHERE x.DMND_ID_ACTRC = a.Id AND x.DMND_CODE_PROSS = a.CodeProcessus ORDER BY x.DMND_ID_DMND) AS u
+            OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM rcs.DemandeLiee AS x JOIN soc.Compte AS k ON k.IdV2 = x.IdCompte
+                         WHERE x.IdAction = a.Id AND x.CodeFonction = a.CodeProcessus ORDER BY x.Id) AS u
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM v2.DEMANDE AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.DMND_NUM_DEMANDE WHERE x.DMND_ID_ACTRC = a.Id) AS m1
+                         FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.NumeroDemande WHERE x.IdAction = a.Id) AS m1
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM v2.INSTANCE AS n JOIN v2.DEMANDE AS x ON x.DMND_ID_AFFRE = n.INSTN_ID_AFFRE JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.DMND_NUM_DEMANDE
+                         FROM v2.INSTANCE AS n JOIN rcs.Demande AS x ON x.IdAffaire = n.INSTN_ID_AFFRE JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.NumeroDemande
                          JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.INSTN_ID_INSTN = a.IdInstance) AS m2
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM v2.DEMANDE AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE
-                         WHERE x.DMND_ID_ACTRC = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
-                               (SELECT z.ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE AS z WHERE z.ARTUT_CODE_ARTICLE LIKE '%BEN%' AND z.ARTUT_ID_AFFRE = x.DMND_ID_AFFRE)) AS m3
+                         FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.IdAffaire
+                         WHERE x.IdAction = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
+                               (SELECT z.ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE AS z WHERE z.ARTUT_CODE_ARTICLE LIKE '%BEN%' AND z.ARTUT_ID_AFFRE = x.IdAffaire)) AS m3
             WHERE ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
               AND {(registre is not null ? "i.IdRegistreAuthentique = @registre" : Date(p, ParamDu) is not null ? "i.DateFormalite >= @du AND i.DateFormalite < DATEADD(day, 1, @au)" : "i.NumeroChrono BETWEEN @n1 AND @n2")}
             ORDER BY i.NumeroChrono, a.Id
@@ -260,9 +260,9 @@ internal static partial class FluxEditionsRcs
         if (await DemandeAsync(cn, MoteurModelesHtml.Edition.Neuve(e.Maquette, "", "", "", "", "", "", default) with { IdDemande = e.IdDemande }, ct) is not { } d || await DossierAsync(cn, d.IdDossier, ct) is not { } dossier) return false;
         var g = await GreffeAsync(cn, ct);
         var q = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.INFDS_REFERENCES_CLIENT, x.INFDS_CIVILITE, x.INFDS_ALATTENTION, x.INFDS_BLOC_ADRESSE
-            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
-            LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.DMND_ID_DMND = @d
+            SELECT d.NumeroLiaison AS DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.INFDS_REFERENCES_CLIENT, x.INFDS_CIVILITE, x.INFDS_ALATTENTION, x.INFDS_BLOC_ADRESSE
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.IdV2 = d.IdCompte
+            LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         string V(string c) => FluxModelesHtml.Texte(q?[c]).Trim();
         var references = flux.Etape("références", false);
@@ -302,8 +302,8 @@ internal static partial class FluxEditionsRcs
     private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
     {
         var q = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.DMND_ID_DSRCS AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
-            LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.DMND_ID_DMND = @d
+            SELECT d.IdDossier AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.IdCompte
+            LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         if (q is null || await DossierAsync(cn, q["IdDossier"] as int?, ct) is not { } dossier) return false;
         string V(string c) => FluxModelesHtml.Texte(q[c]).Trim();

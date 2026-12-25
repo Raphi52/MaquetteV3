@@ -689,11 +689,11 @@ public static class MoteurModelesHtml
         SqlConnection cn, string code, int max, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (@max) d.DMNED_ID_DMNED, ISNULL(d.DMNED_DESIGNATION_DESTINATAIRE, ''), ISNULL(dm.DMND_NUM_DEMANDE, ''), d.DMNED_DATE_CREATION,
+            SELECT TOP (@max) d.DMNED_ID_DMNED, ISNULL(d.DMNED_DESIGNATION_DESTINATAIRE, ''), ISNULL(dm.NumeroDemande, ''), d.DMNED_DATE_CREATION,
                    CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END, ISNULL(d.DMNED_CODE_PROCESSUS, '')
             FROM v2.DEMANDE_EDITION AS d
             LEFT JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX
-            LEFT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = d.DMNED_ID_DMND
+            LEFT JOIN rcs.Demande AS dm ON dm.Id = d.DMNED_ID_DMND
             WHERE d.DMNED_CODE_MAQUETTE = @c AND d.DMNED_TYPE_GENERATION IN ('{TypeGeneration}', 'INFOGREFFE')
             ORDER BY CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END DESC, d.DMNED_ID_DMNED DESC
             """, cn);
@@ -956,7 +956,7 @@ public static class MoteurModelesHtml
             avecDemande = e.IdDemande.HasValue;
         else if (e.IdDemande is { } dmnd)
         {
-            await using var cmd = new SqlCommand("SELECT CONVERT(nvarchar(max), DMND_INTERROMPU) FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", cn);
+            await using var cmd = new SqlCommand("SELECT CONVERT(nvarchar(max), SaisieInterrompue) FROM rcs.Demande WHERE Id = @d", cn);
             cmd.Parameters.AddWithValue("@d", dmnd);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct)) (avecDemande, interrompu) = (true, r.IsDBNull(0) ? null : r.GetString(0));

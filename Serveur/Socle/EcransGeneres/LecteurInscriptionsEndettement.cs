@@ -26,20 +26,20 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
     /// <summary>La requête de la liste ; <paramref name="rsm"/> : la base porte DEMAT_RSM, dont la formalité de chaque demande est lue.</summary>
     private static string Requete(bool rsm) => $"""
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_ID_DMND_MERE,
+               d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION, d.IdDemandeMere AS DMND_ID_DMND_MERE,
                i.NumeroInscription, i.TypeSurete, i.DateInscription, i.DatePeremption, i.MontantTotal, i.Monnaie,
                db.Denomination, db.Patronyme, db.Prenoms, db.Siren,
-               {(rsm ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMAT_RSM AS m WHERE m.DMTRSM_ID_DMND = d.DMND_ID_DMND) THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Rsm,
+               {(rsm ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMAT_RSM AS m WHERE m.DMTRSM_ID_DMND = d.Id) THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Rsm,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Surete AS i ON i.Id = d.IdSurete
         OUTER APPLY (SELECT TOP (1) x.Denomination, x.Patronyme, x.Prenoms, x.Siren FROM rcs.PartieSureteNommee AS x WHERE x.IdSurete = i.Id AND x.Qualite = N'Debiteur' ORDER BY x.Ordre, x.Id) AS db
-        WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction = 'CINS' AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat = 'N' THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

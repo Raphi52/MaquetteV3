@@ -45,8 +45,8 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
         ORDER BY l.PasPartie DESC, l.DMND_DATE_VALIDATION DESC, l.DMND_ID_DMND DESC
         """;
 
-    private const string Recentes = "((b.BDCCR_ID_BDCRC IS NOT NULL AND ISNULL(b.BDCCR_ETAT_BODACC, '') NOT IN ('2', '5', '6') AND d.DMND_DATE_VALIDATION >= DATEADD(MONTH, -3, @aujourdhui)) " +
-                                    "OR d.DMND_DATE_VALIDATION >= DATEADD(DAY, -15, @aujourdhui))";
+    private const string Recentes = "((b.BDCCR_ID_BDCRC IS NOT NULL AND ISNULL(b.BDCCR_ETAT_BODACC, '') NOT IN ('2', '5', '6') AND d.ValideeLe >= DATEADD(MONTH, -3, @aujourdhui)) " +
+                                    "OR d.ValideeLe >= DATEADD(DAY, -15, @aujourdhui))";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", Recentes, StringComparison.Ordinal), Ligne, ct,
@@ -54,13 +54,13 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
-        const string nom = "(e.Denomination LIKE {0} OR e.Patronyme LIKE {0} OR d.DMND_NOM LIKE {0})";
+        const string nom = "(e.Denomination LIKE {0} OR e.Patronyme LIKE {0} OR d.Nom LIKE {0})";
         var f = new FiltresRecherche();
         static string Colle(string v) => v.Replace(" ", "", StringComparison.Ordinal).Trim();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter(string.Format(CultureInfo.InvariantCulture, nom, "@texte") + " OR d.DMND_NUM_DEMANDE = @exact OR s.NumeroGestion = @exact OR i.NumeroChrono = @exact OR p.NumeroDepot = @exact",
+            f.Ajouter(string.Format(CultureInfo.InvariantCulture, nom, "@texte") + " OR d.NumeroDemande = @exact OR s.NumeroGestion = @exact OR i.NumeroChrono = @exact OR p.NumeroDepot = @exact",
                 ("@texte", FormeLigne.Contient(recherche.Texte)), ("@exact", Colle(recherche.Texte)));
-        if (recherche.Critere(CritereDemande) is { } demande) f.Ajouter("d.DMND_NUM_DEMANDE = @demande", ("@demande", Colle(demande)));
+        if (recherche.Critere(CritereDemande) is { } demande) f.Ajouter("d.NumeroDemande = @demande", ("@demande", Colle(demande)));
         if (recherche.Critere(CritereDossier) is { } dossier)
             f.Ajouter("s.NumeroGestion = @gestion OR s.Siren = @gestion OR " + string.Format(CultureInfo.InvariantCulture, nom, "@dossier"), ("@gestion", Colle(dossier)), ("@dossier", FormeLigne.Contient(dossier)));
         if (recherche.Critere(CritereNumero) is { } numero) f.Ajouter("i.NumeroChrono = @numero OR p.NumeroDepot = @numero", ("@numero", Colle(numero)));

@@ -249,9 +249,8 @@ internal sealed partial class EcrivainModificationRcs
                 """, ct, new SqlParameter("@j", jour), new SqlParameter("@saisie", (object?)cessation ?? DBNull.Value), new SqlParameter("@effet", (object?)cesse ?? DBNull.Value), new SqlParameter("@d", dossier.Id));
 
             var idAffaire = await AffaireAsync(geste, demande, ct);
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action, DMND_NUM_INDICATIF = @gestion,
-                       DMND_DATE_VALIDATION = @maintenant WHERE DMND_ID_DMND = @id
+            await geste.EcrireAsync($"""
+                UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, NumeroIndicatif = @gestion, ValideeLe = @maintenant WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}{DemandesRcs.Lier("IdAction", "@action", "@id")}
                 """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@action", idAction), new SqlParameter("@gestion", dossier.Gestion),
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
             await FormaliteOfficeV2.NumerosDeLaDemandeAsync(geste, demande.Id, chrono, ct, numDepot);

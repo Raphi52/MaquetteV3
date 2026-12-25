@@ -52,8 +52,8 @@ internal static class InscriptionsMasseV2
     /// <summary>Le numero de la facture d'un lot « l ». IMLOT_NUMERO_FACTURE ne tient que 9 signes (« 26-019110 ») : un numero V3 plus long (la serie provisoire « V3-26-000123 ») n'y
     /// entre pas, il se lit sur la facture de la demande du lot, que RIG v2 pose aussi (IMLOT_ID_DMND).</summary>
     internal const string FactureDuLot = """
-        COALESCE(NULLIF(RTRIM(l.IMLOT_NUMERO_FACTURE), ''), (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.DEMANDE AS df JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = df.DMND_NUM_DEMANDE
-            WHERE df.DMND_ID_DMND = l.IMLOT_ID_DMND ORDER BY f.FACTU_NUMERO_FACTURE), '')
+        COALESCE(NULLIF(RTRIM(l.IMLOT_NUMERO_FACTURE), ''), (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM rcs.Demande AS df JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = df.NumeroDemande
+            WHERE df.Id = l.IMLOT_ID_DMND ORDER BY f.FACTU_NUMERO_FACTURE), '')
         """;
 
     /// <summary>L'ordre de la liste de RIG v2 (EdiImChargerLot.sql) : c'est aussi l'ordre des lots d'une facture.</summary>
@@ -95,10 +95,10 @@ internal static class InscriptionsMasseV2
             }
         var recues = new List<Recue>();
         await using (var r = await LectureV2.LireAsync(cn, tx, $"""
-            SELECT i.*, t.Libelle AS LibelleType, t.LibelleDeveloppe AS DeveloppeType, m.IMREJ_LIBELLE, dm.DMND_NUM_DEMANDE
+            SELECT i.*, t.Libelle AS LibelleType, t.LibelleDeveloppe AS DeveloppeType, m.IMREJ_LIBELLE, dm.NumeroDemande AS DMND_NUM_DEMANDE
             FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION
             LEFT JOIN v2.EDI_IM_MOTIF_REJET AS m ON m.IMREJ_VALEUR = TRY_CONVERT(numeric(18, 0), i.IMINS_MOTIF_REJET)
-            LEFT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = i.IMINS_ID_DMND WHERE {filtre} ORDER BY i.IMINS_NUMERO_EDI, i.IMINS_ID_IMINS
+            LEFT JOIN rcs.Demande AS dm ON dm.Id = i.IMINS_ID_DMND WHERE {filtre} ORDER BY i.IMINS_NUMERO_EDI, i.IMINS_ID_IMINS
             """, ct, Liste(ids)))
             while (await r.ReadAsync(ct))
             {

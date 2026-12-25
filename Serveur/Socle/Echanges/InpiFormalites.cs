@@ -299,9 +299,9 @@ public static class InpiFormalites
     {
         await using var r = await geste.LireAsync("""
             SELECT l.DMTLCF_ID_DMTLCF, l.DMTLCF_NUM_CREFO, l.DMTLCF_NUMERO_NATIONAL_INPI, l.DMTLCF_ORIGINE,
-                   d.DMND_ID_DMND, d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_NOM, d.DMND_ETAT_DEMANDE
+                   d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE
             FROM v2.DEMAT_LIASSE_CFE l WITH (UPDLOCK,HOLDLOCK)
-            LEFT JOIN v2.DEMANDE d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
+            LEFT JOIN rcs.Demande d ON d.Id=l.DMTLCF_ID_DMND
             WHERE (l.DMTLCF_NUM_CREFO=@id AND l.DMTLCF_ORIGINE='INPI_FORMA') OR l.DMTLCF_NUMERO_NATIONAL_INPI=@nat
             """, ct, new SqlParameter("@id", m.Id), new SqlParameter("@nat", m.Numero));
         if (!await r.ReadAsync(ct)) return null;
@@ -345,7 +345,7 @@ public static class InpiFormalites
             """, ct, new SqlParameter("@libelle", "Liasse portail avec paiement " + m.Liaison),
             new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire));
         await g.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE='EDI' WHERE ARRV_ID_ARRV=(SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND=@id)
+            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE='EDI' WHERE ARRV_ID_ARRV=(SELECT IdArrivee FROM rcs.Demande WHERE Id=@id)
             """, ct, new SqlParameter("@id", demande.Id));
         await g.EcrireAsync("""
             UPDATE v2.DEMANDE SET DMND_NOM=@nom, DMND_NUM_INDICATIF=@gestion, DMND_ID_DSRCS=@dossier, DMND_ID_ACTRC=@action,

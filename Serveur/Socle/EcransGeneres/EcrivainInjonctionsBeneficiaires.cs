@@ -174,7 +174,7 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
         // La date de la relance : la validation du dernier rappel SRBE (ancien traitement), sinon un mois avant le jour (:690-694).
         DateTime? rappel = null;
         await using (var r = await geste.LireAsync("""
-            SELECT MAX(DMND_DATE_VALIDATION) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = @d AND DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')
+            SELECT MAX(ValideeLe) FROM rcs.DemandeLiee WHERE IdDossier = @d AND CodeFonction IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')
             """, ct, new SqlParameter("@d", d.Id)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) rappel = r.GetDateTime(0);
         var date = (rappel ?? geste.Maintenant.Date.AddMonths(-1)).Date;

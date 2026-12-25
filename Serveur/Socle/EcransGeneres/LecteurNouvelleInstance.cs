@@ -60,23 +60,21 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               ca.R_CODEAFFAIR_TYPE_NUM_ROLE, ca.R_CODEAFFAIR_LIBELLE_ECRAN, v.DMND_NUM_DEMANDE AS Verrou,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                                 WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{VerrouDemandeV2.SequenceurInstance}}'
-                                   AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
-                                   AND d.DMND_CODE_PROSS IN ('XAFF', 'XAFFPR') AND d.DMND_ETAT_DEMANDE = 'V')
+               ca.R_CODEAFFAIR_TYPE_NUM_ROLE, ca.R_CODEAFFAIR_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                                 WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                                   AND d.CodeFonction IN ('XAFF', 'XAFFPR') AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.INSTN_ID_INSTN))
                     THEN 1 ELSE 0 END AS Corrigee,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i
         JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{VerrouDemandeV2.SequenceurInstance}}'
-                       AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
-                       AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY d.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                       AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+                     ORDER BY d.Id) AS v
         WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesXaff}} /*recherche*/
         ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
         """;
@@ -195,7 +193,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         if (await LireInstanceAsync(baseGreffe, null, n, ct) is not { } i) return null;
-        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct);
+        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", DemandesRcs.Instance, id, ct);
         var champs = i.Valeurs.Select(v => new ChampFiche(v.Key, v.Value) { Modifiable = verrou is null && Modifiables.Contains(v.Key) }).ToArray();
         // Les sous-listes que PROC_XAFF.SetPhase charge, saisissables (lot 42 du plan-0b5d53ce) : EtapesInstanceV2.SectionsAsync.
         var etapes = await EtapesInstanceV2.SectionsAsync(baseGreffe, new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: true),

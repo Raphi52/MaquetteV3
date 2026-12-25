@@ -49,39 +49,39 @@ public static class LectureDemandes
     /// <summary>Le libelle de l'etat « Traitement EDI » de la liste de RIG v2 (OPE_ETATS_DMD.cs:70).</summary>
     public const string EtatTraitementEdi = "Traitement EDI";
 
-    /// <summary>Les demandes filtrees, plafonnees et comptees sur v2.DEMANDE seule ; les filtres s'ajoutent a la fin.</summary>
+    /// <summary>Les demandes filtrees, plafonnees et comptees sur rcs.Demande seule ; les filtres s'ajoutent a la fin.</summary>
     private const string Trouvees = """
-        SELECT x.DMND_NUM_DEMANDE, x.DMND_NOM, x.DMND_NUM_INDICATIF, x.DMND_CODE_PROSS, x.DMND_EN_COURS,
-               x.DMND_DATE_CREATION, x.DMND_DATE_VALIDATION, x.Siren, x.Total, f.Libelle AS ProcessusLibelle,
-               ISNULL(e.R_ETATDEMAND_LIBELLE_ECRAN, x.DMND_ETAT_DEMANDE) AS EtatLibelle,
+        SELECT x.NumeroDemande, x.Nom, x.NumeroIndicatif, x.CodeFonction, x.EstEnCours,
+               x.CreeLe, x.ValideeLe, x.Siren, x.Total, f.Libelle AS ProcessusLibelle,
+               ISNULL(e.Libelle, x.Etat) AS EtatLibelle,
                u.Nom AS UtilisateurNom, u.Prenom AS UtilisateurPrenom,
                c.Civilite AS ClientCivilite, c.Nom AS ClientNom, c.Prenom AS ClientPrenom, c.Abrege AS ClientAbrege
-        FROM (SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_CODE_PROSS,
-                     d.DMND_ETAT_DEMANDE, d.DMND_EN_COURS, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_ID_UTLST,
+        FROM (SELECT TOP (@plafond) d.Id, d.NumeroDemande, d.Nom, d.NumeroIndicatif, d.CodeFonction,
+                     d.Etat, d.EstEnCours, d.CreeLe, d.ValideeLe, d.IdCompte,
                      s.Siren, COUNT(*) OVER () AS Total
-              FROM v2.DEMANDE AS d
-              LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
-              WHERE d.DMND_ETAT_DEMANDE <> 'Y'
+              FROM rcs.DemandeLiee AS d
+              LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
+              WHERE 1 = 1
         """;
 
     /// <summary>Ce qui s'affiche, pour les lignes rendues seulement : etat, traitement, agent, client de la derniere facture.</summary>
-    private const string Affichage = """
+    private const string Affichage = $"""
 
-              ORDER BY d.DMND_ID_DMND DESC) AS x
-        LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = x.DMND_ETAT_DEMANDE
-        LEFT JOIN soc.Fonction AS f ON f.Code = x.DMND_CODE_PROSS
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = x.DMND_ID_UTLST
+              ORDER BY d.Id DESC) AS x
+        LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = x.Etat
+        LEFT JOIN soc.Fonction AS f ON f.Code = x.CodeFonction
+        LEFT JOIN soc.Compte AS u ON u.Id = x.IdCompte
         OUTER APPLY (SELECT TOP (1) cl.Civilite, cl.Nom, cl.Prenom, cl.Abrege
                      FROM v2.FACTURE AS fa JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
-                     WHERE fa.FACTU_NUM_DEMANDE = x.DMND_NUM_DEMANDE
+                     WHERE fa.FACTU_NUM_DEMANDE = x.NumeroDemande
                      ORDER BY fa.FACTU_DATE_CREATION DESC, fa.FACTU_NUMERO_FACTURE DESC) AS c
-        ORDER BY x.DMND_ID_DMND DESC
+        ORDER BY x.Id DESC
         """;
 
     /// <summary>Le client de RIG v2 (filtre :705-728), sur toute facture de la demande (la jointure LEFT de RIG v2, :285).</summary>
     private const string ClientDeLaDemande =
         " AND EXISTS (SELECT 1 FROM v2.FACTURE AS fa JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN" +
-        " WHERE fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND ";
+        " WHERE fa.FACTU_NUM_DEMANDE = d.NumeroDemande AND ";
 
     /// <summary>Les demandes qui repondent a <paramref name="r"/>, et les listes de choix de l'ecran.</summary>
     public static async Task<DemandesLues> LireAsync(SqlConnection baseGreffe, RechercheDemandes r, CancellationToken ct)
@@ -94,25 +94,25 @@ public static class LectureDemandes
 
         if (!string.IsNullOrWhiteSpace(r.Processus))
         {
-            sql.Append(" AND d.DMND_CODE_PROSS = @processus");
+            sql.Append(" AND d.CodeFonction = @processus");
             p.Add(Texte("@processus", r.Processus.Trim()));
         }
         if (r.Du is { } du)
         {
             // Du seul : ce jour-la (MetierProcDemande.cs:671-679) ; Du et Au : la periode, bornes comprises (:680-697).
             var au = r.Au ?? du;
-            sql.Append(" AND d.DMND_DATE_CREATION >= @du AND d.DMND_DATE_CREATION < @lendemainAu");
+            sql.Append(" AND d.CreeLe >= @du AND d.CreeLe < @lendemainAu");
             p.Add(new SqlParameter("@du", SqlDbType.DateTime) { Value = du.ToDateTime(TimeOnly.MinValue) });
             p.Add(new SqlParameter("@lendemainAu", SqlDbType.DateTime) { Value = au.AddDays(1).ToDateTime(TimeOnly.MinValue) });
         }
         else if (r.Au is { } auSeul)
         {
-            sql.Append(" AND d.DMND_DATE_CREATION < @lendemainAu");
+            sql.Append(" AND d.CreeLe < @lendemainAu");
             p.Add(new SqlParameter("@lendemainAu", SqlDbType.DateTime) { Value = auSeul.AddDays(1).ToDateTime(TimeOnly.MinValue) });
         }
         var cochees = (r.Etats ?? []).Where(e => !string.IsNullOrWhiteSpace(e)).ToList();
         if (cochees.Remove(EtatTraitementEdi))
-            sql.Append(" AND d.DMND_ID_DMND IN (SELECT ed.EDIDO_ID_DMND FROM v2.EDI_DOSSIER AS ed)");
+            sql.Append(" AND d.Id IN (SELECT ed.EDIDO_ID_DMND FROM v2.EDI_DOSSIER AS ed)");
         var valeurs = cochees.Select(l => etats.FirstOrDefault(e => e.Libelle == l).Valeur).ToList();
         if (valeurs.Count > 0)
         {
@@ -123,9 +123,9 @@ public static class LectureDemandes
                 noms.Add($"@etat{i}");
                 p.Add(Texte($"@etat{i}", valeurs[i] ?? "\u0000"));
             }
-            sql.Append($" AND d.DMND_ETAT_DEMANDE IN ({string.Join(", ", noms)})");
+            sql.Append($" AND d.Etat IN ({string.Join(", ", noms)})");
         }
-        if (r.EnCours) sql.Append(" AND d.DMND_EN_COURS = 1");
+        if (r.EnCours) sql.Append(" AND d.EstEnCours = 1");
         if (!string.IsNullOrWhiteSpace(r.Client))
         {
             var client = r.Client.Trim();
@@ -144,7 +144,7 @@ public static class LectureDemandes
         if (!string.IsNullOrWhiteSpace(r.Demande))
         {
             var texte = r.Demande.Trim();
-            sql.Append(" AND (d.DMND_NUM_DEMANDE = @numero OR d.DMND_NUM_INDICATIF = @numero OR s.Siren = @numero OR d.DMND_NOM LIKE @nom)");
+            sql.Append(" AND (d.NumeroDemande = @numero OR d.NumeroIndicatif = @numero OR s.Siren = @numero OR d.Nom LIKE @nom)");
             p.Add(Texte("@numero", texte.Replace(" ", "", StringComparison.Ordinal)));
             p.Add(Texte("@nom", Contient(texte)));
         }
@@ -157,13 +157,13 @@ public static class LectureDemandes
             while (await lu.ReadAsync(ct))
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-                var code = Chaine(lu, "DMND_CODE_PROSS");
+                var code = Chaine(lu, "CodeFonction");
                 lignes.Add(new DemandeLue(
-                    Chaine(lu, "DMND_NUM_DEMANDE"), Chaine(lu, "DMND_NOM"), Chaine(lu, "DMND_NUM_INDICATIF"), Chaine(lu, "Siren"),
+                    Chaine(lu, "NumeroDemande"), Chaine(lu, "Nom"), Chaine(lu, "NumeroIndicatif"), Chaine(lu, "Siren"),
                     NomClient(Chaine(lu, "ClientCivilite"), Chaine(lu, "ClientNom"), Chaine(lu, "ClientPrenom"), Chaine(lu, "ClientAbrege")),
                     code, Chaine(lu, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : code,
-                    Chaine(lu, "EtatLibelle"), lu["DMND_EN_COURS"] is true,
-                    lu["DMND_DATE_CREATION"] as DateTime?, lu["DMND_DATE_VALIDATION"] as DateTime?,
+                    Chaine(lu, "EtatLibelle"), lu["EstEnCours"] is true,
+                    lu["CreeLe"] as DateTime?, lu["ValideeLe"] as DateTime?,
                     Joindre(Chaine(lu, "UtilisateurNom"), Chaine(lu, "UtilisateurPrenom"))));
             }
         }
@@ -175,8 +175,8 @@ public static class LectureDemandes
     {
         var etats = new List<(string, string)>();
         await using var lu = await LectureV2.LireAsync(cn,
-            "SELECT R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN FROM v2.ETAT_DEMANDE", ct);
-        while (await lu.ReadAsync(ct)) etats.Add((Chaine(lu, "R_ETATDEMAND_VALEUR"), Chaine(lu, "R_ETATDEMAND_LIBELLE_ECRAN")));
+            $"SELECT Code, Libelle FROM {DemandesRcs.Etats}", ct);
+        while (await lu.ReadAsync(ct)) etats.Add((Chaine(lu, "Code"), Chaine(lu, "Libelle")));
         return etats;
     }
 

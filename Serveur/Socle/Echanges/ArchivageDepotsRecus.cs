@@ -56,20 +56,20 @@ public static class ArchivageDepotsRecus
     private static string Dus(string nature) => nature switch
     {
         Dca => $"""
-            SELECT x.DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTDCA_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V'
+            SELECT x.DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA AS x JOIN rcs.Demande AS d ON d.Id = x.DMTDCA_ID_DMND AND d.Etat = 'V'
             WHERE x.DMTDCA_ARCHIVAGE_ETAT = '{EtatAArchiver}' ORDER BY 1
             """,
         Actes => $"""
-            SELECT x.DMTDAS_ID_DMTDAS FROM v2.DEMAT_DAS AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTDAS_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V'
-            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            SELECT x.DMTDAS_ID_DMTDAS FROM v2.DEMAT_DAS AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTDAS_ID_DMND AND d.Etat = 'V'
+            JOIN rcs.Action AS a ON a.Id = d.IdAction
             WHERE x.DMTDAS_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND x.DMTDAS_NUMERO_NATIONAL_INPI NOT LIKE 'B%'
               AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTDAS = x.DMTDAS_ID_DMTDAS AND p.DMCOPJ_SUPPRIME = 0)
               AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS t WHERE t.IdDepot = a.IdDepot)
             ORDER BY 1
             """,
         Liasses => $"""
-            SELECT x.DMTLCF_ID_DMTLCF FROM v2.DEMAT_LIASSE_CFE AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTLCF_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V'
-            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
+            SELECT x.DMTLCF_ID_DMTLCF FROM v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTLCF_ID_DMND AND d.Etat = 'V'
+            JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             WHERE x.DMTLCF_ARCHIVAGE_ETAT = '{EtatAArchiver}'
               AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTLCF = x.DMTLCF_ID_DMTLCF AND p.DMCOPJ_SUPPRIME = 0)
             ORDER BY 1
@@ -77,7 +77,7 @@ public static class ArchivageDepotsRecus
         // RIG v2 pose « 1 » et le passage à la validation de la demande (ULT_9GEDNOTIF). Ici la demande validée suffit : depuis 2024, les 2 547 notifications RCS de demandes « V » de RIG_DEV
         // sont archivées, toutes sur le passage de l'inscription de leur demande ; aucune autre ne l'est.
         Notifications => $"""
-            SELECT x.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTNTF_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V' JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            SELECT x.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTNTF_ID_DMND AND d.Etat = 'V' JOIN rcs.Action AS a ON a.Id = d.IdAction
             WHERE x.DMTNTF_TYPE_NOTIF = 'RCS' AND ISNULL(x.DMTNTF_ARCHIVAGE_ETAT, '{EtatAArchiver}') = '{EtatAArchiver}' AND ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) IS NOT NULL ORDER BY 1
             """,
         ReponsesNotifications => $"SELECT DMTCT_ID_DMTCT FROM v2.DEMAT_NOTIF_CT WHERE DMTCT_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND DMTCT_ID_PSSCF IS NOT NULL ORDER BY 1",
@@ -197,8 +197,8 @@ public static class ArchivageDepotsRecus
             if (presents.Count == 0) continue;
             var perimes = new HashSet<int>();
             await using (var cmd = new SqlCommand($"""
-                SELECT x.{cle} FROM {table} AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.{demande}
-                WHERE d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_DATE_MODIFICATION < @refus OR d.DMND_ETAT_DEMANDE = 'T' AND d.DMND_DATE_MODIFICATION < @terminee
+                SELECT x.{cle} FROM {table} AS x JOIN rcs.Demande AS d ON d.Id = x.{demande}
+                WHERE d.Etat = 'O' AND d.ModifieeLe < @refus OR d.Etat = 'T' AND d.ModifieeLe < @terminee
                 """, baseGreffe))
             {
                 cmd.Parameters.AddWithValue("@refus", maintenant.AddMonths(-mois));
@@ -430,8 +430,8 @@ public static class ArchivageDepotsRecus
         var g = r.Geste;
         var pieces = await PiecesAsync(g, id, liasse, ct);
         var d = await LigneAsync(g, $"""
-            SELECT {ColonnesDepot} FROM {(liasse ? "v2.DEMAT_LIASSE_CFE AS x JOIN v2.DEMANDE AS q ON q.DMND_ID_DMND = x.DMTLCF_ID_DMND" : "v2.DEMAT_DAS AS x JOIN v2.DEMANDE AS q ON q.DMND_ID_DMND = x.DMTDAS_ID_DMND")}
-            JOIN rcs.Action AS a ON a.Id = q.DMND_ID_ACTRC JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.Dossier AS o ON o.Id = a.IdDossier
+            SELECT {ColonnesDepot} FROM {(liasse ? "v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTLCF_ID_DMND" : "v2.DEMAT_DAS AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTDAS_ID_DMND")}
+            JOIN rcs.Action AS a ON a.Id = q.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.Dossier AS o ON o.Id = a.IdDossier
             WHERE x.{(liasse ? "DMTLCF_ID_DMTLCF" : "DMTDAS_ID_DMTDAS")} = @id
             """, ct, new SqlParameter("@id", id));
         if (d is null) return;   // une liasse sans dépôt d'actes
@@ -485,26 +485,26 @@ public static class ArchivageDepotsRecus
         await ActesAsync(r, id, true, ct);
         var pieces = await PiecesAsync(g, id, true, ct);
         const string Champs = """
-            c.Id AS IdPassage, c.TypeLiasse, c.NumeroLiaison, c.GuidFeuillet1, c.GuidPieces, a.IdDossier, o.NumeroGestion, o.Siren, i.DateFormalite, q.DMND_NUM_DEMANDE
+            c.Id AS IdPassage, c.TypeLiasse, c.NumeroLiaison, c.GuidFeuillet1, c.GuidPieces, a.IdDossier, o.NumeroGestion, o.Siren, i.DateFormalite, q.NumeroDemande
             """;
         Task<Dictionary<string, object?>?> Passage(string action) => LigneAsync(g, $"""
-            SELECT {Champs} FROM v2.DEMAT_LIASSE_CFE AS x JOIN v2.DEMANDE AS q ON q.DMND_ID_DMND = x.DMTLCF_ID_DMND JOIN rcs.Action AS a ON a.Id = {action}
+            SELECT {Champs} FROM v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTLCF_ID_DMND JOIN rcs.Action AS a ON a.Id = {action}
             JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             WHERE x.DMTLCF_ID_DMTLCF = @id
             """, ct, new SqlParameter("@id", id));
-        var principal = await Passage("q.DMND_ID_ACTRC");
+        var principal = await Passage("q.IdAction");
         if (principal is null) return;   // sans inscription au registre, RIG v2 n'archive que les actes
-        // La déclaration des bénéficiaires faite avec la formalité a son propre passage (DMND_ID_ACTION_2).
-        var beneficiaires = await Passage("ISNULL(q.DMND_ID_ACTION_2, q.DMND_ID_ACTRC)");
+        // La déclaration des bénéficiaires faite avec la formalité a son propre passage (la seconde action de la demande).
+        var beneficiaires = await Passage("ISNULL(q.IdActionSecondaire, q.IdAction)");
 
         async Task Ranger(Dictionary<string, object?>? c, List<PieceRecue> choisies, string fichier, string libelle, bool garde)
         {
             if (c is null || choisies.Count == 0) return;
-            if (T(c["TypeLiasse"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide ({T(c["NumeroGestion"])} / {T(c["DMND_NUM_DEMANDE"])}).");
+            if (T(c["TypeLiasse"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide ({T(c["NumeroGestion"])} / {T(c["NumeroDemande"])}).");
             var pdf = new List<byte[]>();
             if (garde)
                 pdf.Add(Garde("Formalité reçue par voie électronique", ("Greffe", r.Greffe), ("Gestion", T(c["NumeroGestion"])), ("SIREN", T(c["Siren"])), ("Liaison", T(c["NumeroLiaison"])),
-                    ("Demande", T(c["DMND_NUM_DEMANDE"])), ("Formalité du", c["DateFormalite"] is DateTime le ? le.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : ""), ("Pièce", libelle)));
+                    ("Demande", T(c["NumeroDemande"])), ("Formalité du", c["DateFormalite"] is DateTime le ? le.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : ""), ("Pièce", libelle)));
             foreach (var p in choisies) pdf.Add(await ContenuAsync(r, p, ct));
             var passage = (int)c["IdPassage"]!;
             var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, ReferencePassage(fichier), passage, c["IdDossier"] as int?, c["DateFormalite"] as DateTime?, ct);
@@ -544,7 +544,7 @@ public static class ArchivageDepotsRecus
         var c = await LigneAsync(g, """
             SELECT c.Id AS IdPassage, c.NumeroLiaison, c.TypeLiasse, a.Id AS IdAction, a.IdDossier, a.DateArrivee, o.NumeroGestion, o.Siren, i.DateFormalite, i.NumeroChrono,
                 COALESCE(m.Denomination, CONCAT_WS(' ', RTRIM(p.Civilite), RTRIM(COALESCE(p.NomUsage, p.Patronyme)), RTRIM(p.Prenom))) AS Nom
-            FROM v2.DEMAT_NOTIF AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTNTF_ID_DMND JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            FROM v2.DEMAT_NOTIF AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTNTF_ID_DMND JOIN rcs.Action AS a ON a.Id = d.IdAction
             JOIN rcs.PassageCfe AS c ON c.Id = ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             OUTER APPLY (SELECT TOP (1) z.Denomination FROM rcs.InscritMoral AS z WHERE z.IdDossier = o.Id) AS m OUTER APPLY (SELECT TOP (1) z.* FROM rcs.InscritPhysique AS z WHERE z.IdDossier = o.Id) AS p
             WHERE x.DMTNTF_ID_DMTNTF = @id

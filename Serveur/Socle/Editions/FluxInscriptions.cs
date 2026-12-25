@@ -171,7 +171,7 @@ internal sealed partial class FluxInscriptions
     {
         var x = new FluxInscriptions(cn, e, "EDIT_INSCR", maintenant, ct);
         var source = e.EntiteSource == "IM_INSCR" ? e.IdSource
-            : (await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct)).GetValueOrDefault("3E")?.FirstOrDefault();
+            : (await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct)).GetValueOrDefault(DemandesRcs.InscriptionRecue)?.FirstOrDefault();
         if (!int.TryParse(source, CultureInfo.InvariantCulture, out var id)
             || await x.UneAsync("SELECT * FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = @p", id) is not { } i) return null;
         var cle = id.ToString(CultureInfo.InvariantCulture);
@@ -245,8 +245,8 @@ internal sealed partial class FluxInscriptions
         if (e.Processus.Equals("ALL_INSCRIPTIONS_LOT2", StringComparison.OrdinalIgnoreCase))
             await x.EcrireAsync("""
                 UPDATE m SET EstEditee = 1
-                FROM rcs.FormaliteSurete AS m JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = m.IdSurete
-                JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
+                FROM rcs.FormaliteSurete AS m JOIN rcs.DemandeLiee AS d ON d.IdSurete = m.IdSurete
+                JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
                 WHERE e.DMNED_ID_DMNED = @p AND m.Nature = N'Mention' AND m.EstEditee = 0
                   AND ISNULL(e.DMNED_NUM_ORDRE_GROUPE, 0) = (SELECT MAX(ISNULL(g.DMNED_NUM_ORDRE_GROUPE, 0)) FROM v2.DEMANDE_EDITION AS g
                                                              WHERE g.DMNED_NUM_GROUPE = e.DMNED_NUM_GROUPE AND g.DMNED_CODE_PROCESSUS = e.DMNED_CODE_PROCESSUS)
@@ -275,7 +275,7 @@ internal sealed partial class FluxInscriptions
     private async Task<Ligne?> DemandePrincipaleAsync(Ligne demande)
         => demande["DMND_ID_DMND_MERE"] is int mere && await DemandeAsync(mere) is { } m && m.T("DMND_CODE_PROSS") == "CINS" ? m
            : demande["DMND_ID_AFFRE"] is int affaire
-               ? await UneAsync("SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @p AND DMND_CODE_PROSS = 'CINS' ORDER BY DMND_DATE_MODIFICATION DESC, DMND_ID_DMND", affaire)
+               ? await UneAsync("SELECT TOP (1) * FROM rcs.Demande WHERE IdAffaire = @p AND CodeFonction = 'CINS' ORDER BY ModifieeLe DESC, Id", affaire)
                : null;
 
     private Task<Ligne?> InscriptionLigneAsync(int id) => UneAsync("SELECT * FROM rcs.Surete WHERE Id = @p", id);
@@ -358,7 +358,7 @@ internal sealed partial class FluxInscriptions
     /// <summary>Demande.factureByAffaire : la première facture de l'affaire.</summary>
     private async Task<Ligne?> FactureAffaireAsync(Ligne demande) => demande["DMND_ID_AFFRE"] is int affaire
         ? await UneAsync("""
-            SELECT TOP (1) f.* FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_AFFRE = @p
+            SELECT TOP (1) f.* FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdAffaire = @p
             ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
             """, affaire)
         : null;

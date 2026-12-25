@@ -261,7 +261,7 @@ public static class EcritureRequisitions
     private static async Task CloturerAsync(GesteEnCours geste, int demande, string? nom, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_NOM = CASE WHEN @nom IS NULL THEN DMND_NOM ELSE NULLIF(@nom, '') END WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, Nom = CASE WHEN @nom IS NULL THEN Nom ELSE NULLIF(@nom, '') END WHERE Id = @id
             """, ct, new SqlParameter("@nom", (object?)nom ?? DBNull.Value), new SqlParameter("@id", demande));
         await CreationV2.DaterValidationAsync(geste, demande, ct);
         await CreationV2.CloreSessionAsync(geste, demande, "V", ct);

@@ -51,9 +51,9 @@ public static class EcritureDemandes
         bool enCours;
         int? affaire;
         await using (var r = await geste.LireAsync("""
-            SELECT DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ID_AFFRE
-            FROM v2.DEMANDE WITH (UPDLOCK)
-            WHERE DMND_NUM_DEMANDE = @numero
+            SELECT Id AS DMND_ID_DMND, Etat AS DMND_ETAT_DEMANDE, EstEnCours AS DMND_EN_COURS, IdAffaire AS DMND_ID_AFFRE
+            FROM rcs.Demande WITH (UPDLOCK)
+            WHERE NumeroDemande = @numero
             """, ct, new SqlParameter("@numero", numero)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Demande introuvable dans la base du greffe ({numero}).");
@@ -87,7 +87,7 @@ public static class EcritureDemandes
             }, ct);
         }
 
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET EstEnCours = 0 WHERE Id = @id", ct, new SqlParameter("@id", id));
         var affaireDeverrouillee = affaire is { } idAffaire && await geste.EcrireAsync(
             "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a AND AFFRE_ID_UTLST_EN_COURS IS NOT NULL", ct,
             new SqlParameter("@a", idAffaire)) > 0;

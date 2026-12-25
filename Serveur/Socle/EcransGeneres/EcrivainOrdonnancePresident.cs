@@ -288,9 +288,9 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
 
         // 8. La demande : nom, rôle, « rôle répertoire », lien 2J, validée (DoSauveAfterEtape, PROC_OPE.cs:316-325).
         await RattacherAsync(geste, demande, instance.NomCourant, instance.NumRole, $"{instance.NumRole} {instance.NumRepGeneral}".Trim(),
-            VerrouDemandeV2.SequenceurInstance, id, ct);
+            DemandesRcs.Instance, id, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @d
+            UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, ValideeLe = @maintenant, IdAffaire = @affaire WHERE Id = @d
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@d", demande.Id));
         if (formalite is not null) await TraiterFormaliteAsync(geste, formalite, instance.Id, null, null, ct);
 
@@ -311,11 +311,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                     """, ct, new SqlParameter("@type", avocatDeposant is null ? "AUTRE" : "MANDATAIRE"), Entier("@avocat", avocatDeposant?.Id),
                     new SqlParameter("@nom", System.Data.SqlDbType.VarChar, 128) { Value = avocatDeposant is null ? deposant : DBNull.Value }, new SqlParameter("@e", ecrit.IdSurvenu));
             if (!evenementLie && (evenementLie = piece))
-                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-                {
-                    ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EcritureCloture.SequenceurEvenement,
-                    ["DSSDM_VALEUR_SEQUENCEUR"] = ecrit.IdSurvenu.ToString(CultureInfo.InvariantCulture),
-                }, ct);
+                await DemandesRcs.AjouterObjetAsync(geste, demande.Id, DemandesRcs.Evenement, ecrit.IdSurvenu, ct);
             bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, codeBarre: piece));
             evenements.Add($"{codeEve} du {FormeLigne.Date(dateEve)}{(ecrit.CodeFutur is { } futur ? $" ({futur} attendu)" : "")}");
         }
@@ -357,7 +353,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var motif = Saisi(geste, EtapeTri, EcrivainInjonctionsDePayer.ChampMotifRejet);
         if (motif.Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeTri, EcrivainInjonctionsDePayer.ChampMotifRejet, Obligatoire($"{EtapeTri} › {EcrivainInjonctionsDePayer.ChampMotifRejet}")));
-        var nomDemande = await RelancesRsurv.Scalaire(geste, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", formalite.IdDemande)) as string ?? "";
+        var nomDemande = await RelancesRsurv.Scalaire(geste, "SELECT Nom AS DMND_NOM FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", formalite.IdDemande)) as string ?? "";
         FacturationV2.Preparation? facturation = null;
         if (mode != NePasFacturer)
         {
@@ -379,7 +375,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
             new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'O', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @d
+            UPDATE rcs.Demande SET Etat = 'O', EstEnCours = 0, ValideeLe = @maintenant, IdAffaire = @affaire WHERE Id = @d
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", idAffaire), new SqlParameter("@d", formalite.IdDemande));
         await LigneRapportAsync(geste, formalite.IdDemande, "O", ct);
         var (compte, traces, refusFacture) = await FacturerAsync(geste, facturation, mode, new DemandeCreee(formalite.IdDemande, formalite.Numero, idAffaire), null, "",

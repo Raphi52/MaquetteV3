@@ -178,7 +178,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 continue;
             }
             var idInstance = e.IdInstance.ToString(CultureInfo.InvariantCulture);
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance, idInstance, ct) is { } verrou)
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, idInstance, ct) is { } verrou)
             {
                 erreurs.Add($"Impossible de traiter l'instance {e.Role} {verrou}");
                 continue;
@@ -226,7 +226,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 if (creee is null) return IssueGeste.Refuser(refusOp!);
                 op = creee;
                 if (creee.Value.Ordonnance is { } o) editions.Add(o);
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @d", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128) WHERE Id = @d", ct,
                     new SqlParameter("@n", $"{e.Role} {creee.Value.Role}"), new SqlParameter("@d", idDemande.Value));
             }
 
@@ -312,12 +312,8 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var (id, numero, refus) = await RelancesRsurv.DemandeAsync(geste, null, nom, role, null, null, null, ct, processus);
         if (id is null) return (null, null, refus);
         if (idAffaire is { } affaire)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@a", affaire), new SqlParameter("@d", id.Value));
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = id.Value, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance,
-            ["DSSDM_VALEUR_SEQUENCEUR"] = idInstance.ToString(CultureInfo.InvariantCulture),
-        }, ct);
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct, new SqlParameter("@a", affaire), new SqlParameter("@d", id.Value));
+        await DemandesRcs.AjouterObjetAsync(geste, id.Value, DemandesRcs.Instance, idInstance, ct);
         return (id, numero, null);
     }
 
@@ -583,9 +579,9 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         }
 
         // La demande OPE validee (MajListeDemande, :969-976).
-        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{ip.Role} {role}", VerrouDemandeV2.SequenceurInstance,
+        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{ip.Role} {role}", DemandesRcs.Instance,
                                         idOp.ToString(CultureInfo.InvariantCulture), ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
         // Ses mots directeurs (objInsDde.instanceOP.GenererMotDirecteur, OPE_TRAITEMENTS.cs:556 ; insOp.GenererMotDirecteur,

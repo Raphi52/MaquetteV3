@@ -223,8 +223,8 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             var parts = ligne.Split('|');
             await using var r = await geste.LireAsync("""
                 SELECT ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_CLIEN AS IdClient,
-                       (SELECT TOP (1) d.DMND_ID_AFFRE FROM v2.DEMANDE AS d WHERE d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE AND d.DMND_ID_AFFRE IS NOT NULL
-                        ORDER BY d.DMND_ID_DMND) AS Affaire
+                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
+                        ORDER BY d.Id) AS Affaire
                 FROM v2.FACTURE AS f WITH (UPDLOCK) JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
                 WHERE f.FACTU_NUMERO_FACTURE = @n
                 """, ct, new SqlParameter("@n", numero));

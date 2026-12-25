@@ -192,12 +192,12 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande];
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
                COUNT(*) OVER () AS Total
-        FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE LEFT JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+        FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE LEFT JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
         WHERE /*filtres*/
-        ORDER BY f.FACTU_DATE_CREATION DESC, d.DMND_NUM_DEMANDE
+        ORDER BY f.FACTU_DATE_CREATION DESC, d.NumeroDemande
         """;
 
     // RIG v2 ouvre cet écran sans liste (frmGenererLigneEdition.frm : un numéro de demande et « OK ») : la liste vient des critères (ChercherAsync).
@@ -207,9 +207,9 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     {
         var demande = recherche.Critere(CritereDemande) ?? recherche.Texte?.Trim();
         var (filtre, p) = string.IsNullOrEmpty(demande)
-            ? ("f.FACTU_DATE_CREATION >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
+            ? ("f.FACTU_DATE_CREATION >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
                new SqlParameter("@depuis", aujourdhui.Date.AddDays(-30)))
-            : ("d.DMND_NUM_DEMANDE = @demande", new SqlParameter("@demande", demande));
+            : ("d.NumeroDemande = @demande", new SqlParameter("@demande", demande));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", filtre, StringComparison.Ordinal), Ligne, ct, new SqlParameter("@plafond", plafond), p);
     }
 
@@ -242,8 +242,8 @@ internal sealed class EcrivainRegenerationLigne : IEcrivainEcran
         DateTime? creee = null;
         string facture = "";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
-            FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NUM_DEMANDE = @n
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
+            FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.NumeroDemande = @n
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
             {

@@ -701,7 +701,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
 
     private static async Task<(string Numero, int Affaire, int Action)> DemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE, DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE, IdAction AS DMND_ID_ACTRC FROM rcs.DemandeLiee WHERE Id = @id", ct,
             new SqlParameter("@id", idDemande));
         await r.ReadAsync(ct);
         return (r.GetString(0).Trim(), r.GetInt32(1), r.GetInt32(2));
@@ -801,7 +801,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
                 new FacturationV2.DemandeAFacturer(action.IdDemande, action.NumeroDemande, action.IdAffaire), ct);
             if (facture is null) return IssueGeste.Refuser(refusFacture!);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", action.IdDemande));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", action.IdDemande));
         }
         else
             await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, modeEnvoi, ct);

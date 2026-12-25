@@ -220,7 +220,7 @@ internal static class CreancesPcV2
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
             new SqlParameter("@libelle", "Intégration auto de créances"), new SqlParameter("@id", demande.IdAffaire));
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), Numeros = @num, NumeroIndicatif = @num WHERE Id = @id
             """, ct, new SqlParameter("@nom", "Admission créance " + t.Nom), new SqlParameter("@num", pc.Numero), new SqlParameter("@id", demande.Id));
         await CategorieEtLigneAsync(geste, demande.Id, ct);
 
@@ -302,7 +302,7 @@ internal static class CreancesPcV2
         if (demande is null) return (null, "", refus);
         var nom = $"{mode} de {nombre} créances pour {nomPc}";
         if (nom.Length > 255) nom = nom[..255];
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @num, DMND_NUM_INDICATIF = @num WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom, Numeros = @num, NumeroIndicatif = @num WHERE Id = @id", ct,
             new SqlParameter("@nom", nom), new SqlParameter("@num", numPc), new SqlParameter("@id", demande.Id));
         return (demande, nom, null);
     }
@@ -325,7 +325,7 @@ internal static class CreancesPcV2
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'INTCREA' ORDER BY Id", ct))
                 categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
             if (categorie is { } c)
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = @c WHERE Id = @d", ct,
                     new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
         }
         var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);

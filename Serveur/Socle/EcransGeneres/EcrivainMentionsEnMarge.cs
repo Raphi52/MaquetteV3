@@ -275,9 +275,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (nom.Length > 255) nom = nom[..255];
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, "V", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @maintenant, DMND_NOM = @nom, DMND_LES_NUMEROS = @siren, DMND_ID_FMEDT = @formalite
-            WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET ValideeLe = @maintenant, Nom = @nom, Numeros = @siren WHERE Id = @id;{DemandesRcs.Lier("IdFormaliteSurete", "@formalite", "@id")}
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", nom),
             new SqlParameter("@siren", (object?)siren ?? DBNull.Value), new SqlParameter("@formalite", idFormalite), new SqlParameter("@id", d.Id));
         var (facture, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, facturation,
@@ -567,7 +566,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         else await DemandeInscriptionV2.RapportAsync(geste, d.Id, etat, ct);
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, etat, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF = LEFT(@numero, 14) WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = LEFT(@numero, 14) WHERE Id = @id", ct,
             new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", d.Id));
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, etat, motif, reception, ct);
         var retourner = refus ? await ReclamationRefusV2.RetournerAsync(geste, d.Id, dateTravail, ct) : null;
@@ -648,17 +647,17 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN, i.Id AS IdInscription,
+        await using var r = await geste.LireAsync($"""
+            SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle, i.Id AS IdInscription,
                    i.NumeroInscription, i.IdNavire
-            FROM v2.DEMANDE AS d WITH (UPDLOCK, HOLDLOCK)
-            JOIN rcs.Surete AS i WITH (UPDLOCK) ON i.Id = d.DMND_ID_INSCR
-            LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-            WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS = 'MMA'
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK, HOLDLOCK)
+            JOIN rcs.Surete AS i WITH (UPDLOCK) ON i.Id = d.IdSurete
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+            WHERE d.Id = @id AND d.CodeFonction = 'MMA'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Demande(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"),
-            FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN"), Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture),
+            FormeLigne.Texte(r, "EtatLibelle"), Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture),
             FormeLigne.Texte(r, "NumeroInscription"), r["IdNavire"] is not DBNull);
     }
 

@@ -187,7 +187,7 @@ public static class RejetCommandesWeb
         string etat, processus, numero;
         bool enCours;
         await using (var r = await geste.LireAsync("""
-            SELECT DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_NUM_DEMANDE FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_ID_DMND = @d
+            SELECT Etat AS DMND_ETAT_DEMANDE, CodeFonction AS DMND_CODE_PROSS, EstEnCours AS DMND_EN_COURS, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WITH (UPDLOCK) WHERE Id = @d
             """, ct, new SqlParameter("@d", id)))
         {
             if (!await r.ReadAsync(ct)) return (DemandeIntrouvable, null);
@@ -205,15 +205,15 @@ public static class RejetCommandesWeb
         if (!EtatsVersRefusee.Contains(etat)) return (TransitionInterdite(etat), null);
         // TracerDemandeAsync : l'auteur, le nom de la fiche (s'il est connu), l'opérateur (s'il est connu), sur la demande en cours.
         var tracees = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE
-            SET DMND_NOM_UTILISATEUR = LEFT(@auteur, 255), DMND_NOM = ISNULL(LEFT(@nom, 255), DMND_NOM), DMND_ID_UTLST = ISNULL(@operateur, DMND_ID_UTLST)
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande
+            SET NomAgent = LEFT(@auteur, 255), Nom = ISNULL(LEFT(@nom, 255), Nom), IdCompte = ISNULL(@operateur, IdCompte)
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@auteur", geste.Agent.NomAffiche),
             new SqlParameter("@nom", SqlDbType.VarChar, 255) { Value = (object?)nom ?? DBNull.Value },
             new SqlParameter("@operateur", SqlDbType.Int) { Value = (object?)operateur ?? DBNull.Value }, new SqlParameter("@d", id));
         if (tracees == 0) return (DemandeSansEffet(id), null);
         var closes = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @refusee, DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Etat = @refusee, EstEnCours = 0 WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@refusee", DemandeRefusee), new SqlParameter("@d", id));
         if (closes == 0) return (DemandeSansEffet(id), null);
         // La ligne de rapport encore ouverte est soldée, si la base du greffe a la table (une table de banc peut ne pas l'avoir).

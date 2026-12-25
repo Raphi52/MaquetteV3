@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Data;
 using System.Globalization;
 using System.Text;
@@ -296,14 +297,14 @@ internal static class CourriersNeufs
         if (instance)
         {
             if (await FluxModelesHtml.LigneAsync(cn, "SELECT INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct, ("@id", id)) is not { } i) return null;
-            Tete("2J", id);
-            Tete("2P", i["INSTN_ID_PRCLL"]);
-            Tete("2R", i["INSTN_ID_PREVE"]);
+            Tete(DemandesRcs.Instance, id);
+            Tete(DemandesRcs.Procedure, i["INSTN_ID_PRCLL"]);
+            Tete(DemandesRcs.Prevention, i["INSTN_ID_PREVE"]);
         }
         else
         {
             if (await FluxModelesHtml.LigneAsync(cn, "SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct, ("@id", id)) is null) return null;
-            Tete("2P", id);
+            Tete(DemandesRcs.Procedure, id);
         }
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, Processus, maintenant, ct, tetes);
         if (instance) await FluxIns.EtapesAsync(x);

@@ -181,13 +181,13 @@ internal static class EditionsALaDemande
     /// d'edition « EFORMA ». La premiere trouvee tranche, meme vide ou « Document interne ».</summary>
     private static async Task<string?> AdresseDOrigineAsync(GesteEnCours geste, int action, CancellationToken ct)
     {
-        const string lignes = "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND ";
+        const string lignes = "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND ";
         foreach (var requete in new[]
                  {
-                     lignes + "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%' ORDER BY d.DMND_ID_DMND, l.LGEDT_ID_LGEDT",
-                     lignes + "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.DMND_ID_DMND, l.LGEDT_ID_LGEDT",
-                     "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS "
-                     + "WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_ID_DMNED",
+                     lignes + "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%' ORDER BY d.Id, l.LGEDT_ID_LGEDT",
+                     lignes + "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.Id, l.LGEDT_ID_LGEDT",
+                     "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS "
+                     + "WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_ID_DMNED",
                  })
         {
             await using var r = await geste.LireAsync(requete, ct, new SqlParameter("@a", action));

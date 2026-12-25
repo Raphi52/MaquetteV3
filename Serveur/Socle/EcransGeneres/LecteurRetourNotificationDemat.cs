@@ -50,9 +50,9 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
     // point-virgule (LectureV2.ExigerLecture). fix-ok: mesure au banc du 04/12/2026 -- « Lecture V2 refusee : seule une requete SELECT
     // seule est permise » sur ';' (t.Contains(';'), LectureV2.cs:23) ; les autres retouches de ce fichier neuf sont sa construction.
     private const string DiligenceDesParametres = """
-        TRY_CAST(SUBSTRING(d.DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) + 15,
-                           CHARINDEX(CHAR(59), d.DMND_TEXTE_PARAMETRE + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE))
-                           - CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) - 15) AS int)
+        TRY_CAST(SUBSTRING(d.Parametre, CHARINDEX('IdDiligenceRcs=', d.Parametre) + 15,
+                           CHARINDEX(CHAR(59), d.Parametre + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.Parametre))
+                           - CHARINDEX('IdDiligenceRcs=', d.Parametre) - 15) AS int)
         """;
 
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>
@@ -87,8 +87,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN rcs.Action AS a ON d.DMND_ID_ACTRC = a.Id
+            INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
+            INNER JOIN rcs.Action AS a ON d.IdAction = a.Id
             INNER JOIN rcs.Diligence AS g ON a.Id = g.IdActionRcs
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id
@@ -98,9 +98,9 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN rcs.Dossier AS s ON d.DMND_ID_DSRCS = s.Id
-            INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND g.Id = {DiligenceDesParametres}
+            INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
+            INNER JOIN rcs.Dossier AS s ON d.IdDossier = s.Id
+            INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.Parametre) > 0 AND g.Id = {DiligenceDesParametres}
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             WHERE {Communs}
         ) AS p

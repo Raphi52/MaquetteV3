@@ -197,12 +197,11 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
             SqlParameter[] P() => [new("@nom", $"Validation du lot n° {lot.Numero}"), new("@lot", lot.Numero), new("@libelle", SurveillancesRecuesV2.Libelle), new("@le", geste.Maintenant), new("@id", demande.Id),
                 new("@affaire", demande.IdAffaire), new("@islot", lot.Id)];
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_LES_NUMEROS = @lot, DMND_LIBELLE = @libelle, DMND_LIBELLE_ECRAN = @libelle, DMND_FOCUS = 1, DMND_ETAT_PROSS = '1', DMND_ARRIVEE_SAISIE = 0, DMND_EDITION = 0,
-                    DMND_INHIBEE = 0, DMND_FACTURE = 0, DMND_DATE_VALIDATION = @le WHERE DMND_ID_DMND = @id
+                UPDATE rcs.Demande SET Nom = @nom, Numeros = @lot, Libelle = @libelle, LibelleEcran = @libelle, EstArriveeSaisie = 0, EstEditee = 0, EstBloquee = 0, EstFacturee = 0, ValideeLe = @le WHERE Id = @id;
                 """, ct, P());
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct, P());
-            await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @id)", ct, P());
-            await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_ID_DMND = @id, ISLOT_ID_UTLST = (SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @id) WHERE ISLOT_ID_ISLOT = @islot", ct, P());
+            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT IdCompte FROM rcs.Demande WHERE Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct, P());
+            await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct, P());
+            await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_ID_DMND = @id, ISLOT_ID_UTLST = (SELECT IdCompte FROM rcs.Demande WHERE Id = @id) WHERE ISLOT_ID_ISLOT = @islot", ct, P());
             traces.Add(new TraceGeste("demande", $"le lot de surveillances {lot.Numero}", lot.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = SurveillancesRecuesV2.LibelleEtat(lot.Etat) },
                 new { Etat = SurveillancesRecuesV2.LibelleEtat("V"), Demande = demande.Numero }));
         }

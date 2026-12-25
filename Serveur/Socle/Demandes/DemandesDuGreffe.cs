@@ -30,9 +30,9 @@ public static class DemandesDuGreffe
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, codeProcessus, etat, ct);
         if (demande is null) return (null, refus);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = NULLIF(LEFT(@nom, 255), ''), DMND_NUM_INDICATIF = NULLIF(LEFT(@dossier, 14), ''),
-                                  DMND_DATE_MODIFICATION = @maintenant
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = NULLIF(LEFT(@nom, 255), ''), NumeroIndicatif = NULLIF(LEFT(@dossier, 14), ''),
+                                  ModifieeLe = @maintenant
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", nom.Trim()), new SqlParameter("@dossier", dossier?.Trim() ?? ""),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         return (new DemandeDuGreffe(demande.Id, demande.Numero, demande.IdAffaire), null);
@@ -52,7 +52,7 @@ public static class DemandesDuGreffe
         int? ancienne;
         bool enCours;
         await using (var r = await geste.LireAsync(
-                         "SELECT DMND_ID_DMND, DMND_ID_AFFRE, DMND_EN_COURS FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_NUM_DEMANDE = @n", ct,
+                         "SELECT Id AS DMND_ID_DMND, IdAffaire AS DMND_ID_AFFRE, EstEnCours AS DMND_EN_COURS FROM rcs.Demande WITH (UPDLOCK) WHERE NumeroDemande = @n", ct,
                          new SqlParameter("@n", numeroDemande.Trim())))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Demande introuvable dans la base du greffe ({numeroDemande.Trim()}).");
@@ -82,7 +82,7 @@ public static class DemandesDuGreffe
         if (ancienne is { } a0)
             await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a AND AFFRE_ID_UTLST_EN_COURS IS NOT NULL",
                 ct, new SqlParameter("@a", a0));
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a, DMND_DATE_MODIFICATION = @m WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a, ModifieeLe = @m WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", id));
         if (enCours && moi is { } agent)
             await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @u WHERE AFFRE_ID_AFFRE = @a", ct,

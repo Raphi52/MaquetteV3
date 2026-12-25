@@ -149,7 +149,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             if (await r.ReadAsync(ct)) etat = EtatDe(r);
         if (etat is null) return IssueGeste.Refuser($"Injonction de payer introuvable dans la base du greffe ({id}).");
         etat = etat with { Exterieure = await EditionsEvenement.OppositionExterieureAsync(geste, n, ct) };
-        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct) is { } verrou)
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, id, ct) is { } verrou)
             return IssueGeste.Refuser(verrou);
 
         // Les saisies : les champs des actes et des options, par libelle (et la section de chacun, pour les messages).
@@ -496,11 +496,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                     (opRole, ordonnance) = (creee.Value.Role, creee.Value.Ordonnance);
                     // Les numeros de sa demande OPE : « role OP role IP » (MajListeDemande, :2508-2515).
                     await geste.EcrireAsync("""
-                        UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128)
-                        WHERE DMND_CODE_PROSS = 'OPE' AND DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE
-                                                                           WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = @op)
+                        UPDATE rcs.Demande SET Numeros = LEFT(@n, 128)
+                        WHERE CodeFonction = 'OPE' AND Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @op)
                         """, ct, new SqlParameter("@n", $"{creee.Value.Role} {etat.Role}"),
-                        new SqlParameter("@op", creee.Value.Id.ToString(CultureInfo.InvariantCulture)));
+                        new SqlParameter("@op", creee.Value.Id));
                     roleOp = opRole;
                     apres["Opposition"] = opRole;
                     if (creee.Value.Mots is not null) apres["MotsDirecteursOpposition"] = creee.Value.Mots;
@@ -548,7 +547,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (facturation is not null)
         {
             var cible = demandeFacturee ?? new CreationV2.DemandeCreee(idDemande.Value, numeroDemande!,
-                Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct,
+                Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @d", ct,
                                                              new SqlParameter("@d", idDemande.Value)), CultureInfo.InvariantCulture));
             var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
                 new FacturationV2.DemandeAFacturer(cible.Id, cible.Numero, cible.IdAffaire), ct);
@@ -808,9 +807,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         }
 
         // La demande validee : nom, indicatif, numeros « role J role IP », lien 2J (MajListeDemande, :2497-2504).
-        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {ip.Role}", VerrouDemandeV2.SequenceurInstance,
+        await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {ip.Role}", DemandesRcs.Instance,
                                         idJ.ToString(CultureInfo.InvariantCulture), ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
         // Ses mots directeurs (insJ.GenererMotDirecteur, :1570-1576) : parties, appel et audience ecrits, dans la transaction du geste.

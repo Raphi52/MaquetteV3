@@ -292,9 +292,9 @@ public static partial class EcritureCommandesWeb
         // AbandonnerReceptionAsync (:700-706) : la demande de réception encore ouverte n'a rien produit.
         if (demandeReception is { } reception)
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE
-                SET DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE = 'Q' THEN 'X' ELSE DMND_ETAT_DEMANDE END, DMND_EN_COURS = 0
-                WHERE DMND_ID_DMND = @reception AND DMND_EN_COURS = 1 AND LTRIM(RTRIM(DMND_CODE_PROSS)) = @processus
+                UPDATE rcs.Demande
+                SET Etat = CASE WHEN Etat = 'Q' THEN 'X' ELSE Etat END, EstEnCours = 0
+                WHERE Id = @reception AND EstEnCours = 1 AND LTRIM(RTRIM(CodeFonction)) = @processus
                 """, ct, new SqlParameter("@reception", reception), new SqlParameter("@processus", Processus));
 
         // CreerDemandeDeValidationAsync (:629-668) : la demande de la validation, nommée, rattachée au dossier, close validée.

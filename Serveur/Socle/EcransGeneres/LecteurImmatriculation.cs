@@ -63,18 +63,18 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, d.DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroLiaison AS DMND_NUM_LIAISON, d.CreeLe AS DMND_DATE_CREATION,
+               d.ValideeLe AS DMND_DATE_VALIDATION, d.CodeFonction AS DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T') AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T') AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('N', 'W') THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -219,18 +219,18 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, d.DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroLiaison AS DMND_NUM_LIAISON, d.CreeLe AS DMND_DATE_CREATION,
+               d.ValideeLe AS DMND_DATE_VALIDATION, d.CodeFonction AS DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN (/*codes*/) AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN (/*codes*/) AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('N', 'W') THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

@@ -104,9 +104,9 @@ internal static class ListeSurveillancesV2
             OUTER APPLY (SELECT TOP (1) ISNULL(p.PRCLL_NUM_PC, 'non ouverte') AS Numero FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_DATE_CLOTURE IS NULL ORDER BY p.PRCLL_ID_PRCLL) AS pc
             {(greffe ? """
             OUTER APPLY (SELECT COUNT(*) AS Nue FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_CODE_SOLUTION IS NULL AND p.PRCLL_CODE_CLOTURE IS NULL) AS pn
-            OUTER APPLY (SELECT TOP (1) CONCAT('Demande N° ', q.DMND_NUM_DEMANDE, ' (', q.DMND_CODE_PROSS, ') ', CASE WHEN q.DMND_EN_COURS = 1 THEN 'en cours' ELSE
-                                CASE q.DMND_ETAT_DEMANDE WHEN 'N' THEN 'en état réclamée' WHEN 'I' THEN 'en état interrompue' WHEN 'W' THEN 'en attente' ELSE 'en état Qualifiée' END END, ' sur le dossier') AS Demande
-                         FROM v2.DEMANDE AS q WHERE q.DMND_ID_DSRCS = s.Id AND (q.DMND_ETAT_DEMANDE IN ('N', 'I', 'W', 'Q') OR q.DMND_EN_COURS = 1) ORDER BY q.DMND_ID_DMND) AS dm
+            OUTER APPLY (SELECT TOP (1) CONCAT('Demande N° ', q.NumeroDemande, ' (', q.CodeFonction, ') ', CASE WHEN q.EstEnCours = 1 THEN 'en cours' ELSE
+                                CASE q.Etat WHEN 'N' THEN 'en état réclamée' WHEN 'I' THEN 'en état interrompue' WHEN 'W' THEN 'en attente' ELSE 'en état Qualifiée' END END, ' sur le dossier') AS Demande
+                         FROM rcs.DemandeLiee AS q WHERE q.IdDossier = s.Id AND (q.Etat IN ('N', 'I', 'W', 'Q') OR q.EstEnCours = 1) ORDER BY q.Id) AS dm
             OUTER APPLY (SELECT MAX(CONVERT(date, l.DateRelance)) AS Le FROM rcs.Action AS a JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = @nature AND g.EtatDiligence = '1'
                          JOIN rcs.Relance AS l ON l.IdDiligence = g.Id WHERE a.IdDossier = s.Id) AS dr
             """ : "")}

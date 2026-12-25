@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// CONSTATS, ETABLIS AVANT LE CODE (RIG_DEV en lecture seule : sqlcmd -S SQL-DEV\DEV -d RIG_DEV -E -C, le 21/12/2026 ; RIG v2 :
 /// D:\RigApplication\Source). « m » designe partout les MJUD validees depuis 2025 sur une instance JRJC :
-///   SELECT ... FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
+///   SELECT ... FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.IdDemande = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
 ///   JOIN INSTANCE i ON i.INSTN_ID_INSTN = TRY_CAST(j.DSSDM_VALEUR_SEQUENCEUR AS int) JOIN CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
 ///   WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_CREATION >= '20250101' AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JRJC'
 ///
@@ -164,7 +164,7 @@ internal sealed class EcrivainOrdonnancesJugeCommissaire : IEcrivainEcran
                 refus.Add(IssueGeste.Ligne(id, $"Instance {i.Role} : {pourquoi}"));
                 continue;
             }
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct) is { } verrou)
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, id, ct) is { } verrou)
             {
                 refus.Add(IssueGeste.Ligne(id, verrou));
                 continue;

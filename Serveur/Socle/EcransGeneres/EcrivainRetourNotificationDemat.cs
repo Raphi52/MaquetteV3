@@ -177,7 +177,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             var (idDemande, numeroDemande, refus) = await RelancesRsurv.DemandeAsync(geste, p.IdDossier, $"LRAR {Description(p.TypeDate)} {p.Numero}",
                 p.Injonction ? p.Role : p.NumeroGestion, null, null, null, ct, ProcessusDemande);
             if (idDemande is null) return IssueGeste.Refuser(refus ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128) WHERE Id = @id", ct,
                 new SqlParameter("@n", numeros), new SqlParameter("@id", idDemande));
 
             // Le pli, et la modalite changee a la main (FT 622, :219-221).

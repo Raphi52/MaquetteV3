@@ -51,7 +51,7 @@ internal sealed class EcrivainModificationCreance : IEcrivainEcran
             ordre = FormeLigne.Texte(r, "CRNPC_NUM_ORDRE");
             foreach (var (_, suffixe) in CreancesPcV2.Montants) avant[suffixe] = CriteresConsultation.Decimal(r, "CRNPC_" + suffixe);
         }
-        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DepotsPcV2.SequenceurPc, idPc, ct) is { } motif)
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure, idPc, ct) is { } motif)
             return IssueGeste.Refuser(motif);
 
         var changes = new Dictionary<string, decimal?>();

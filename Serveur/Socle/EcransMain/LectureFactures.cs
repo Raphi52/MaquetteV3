@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 public static class LectureFactures
 {
     private const string Requete = """
-        SELECT TOP (1) d.DMND_NUM_DEMANDE, c.Id, c.Abrege, c.Nom,
+        SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, c.Id, c.Abrege, c.Nom,
                (SELECT TOP (1) CONCAT_WS(' ', NULLIF(a.LigneAdresse, ''), NULLIF(CONCAT_WS(' ', a.CodePostal, a.Localite), ''))
                 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
                ROUND(CASE WHEN c.Type = 'C' AND c.EstComptePc = 0 AND s.CLISO_DATE_SOLDE IS NOT NULL
@@ -45,26 +45,26 @@ public static class LectureFactures
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION >= s.CLISO_DATE_SOLDE AND ff.FACTU_DATE_CREATION < @maintenant), 0)
                           ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS Solde,
-               fa.FACTU_NUMERO_FACTURE, d.DMND_ID_AFFRE,
+               fa.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE,
                CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v LEFT JOIN rec.Client AS ca ON ca.Id = v.VENTI_ID_CLIEN
-                                                          WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND (v.VENTI_ID_CLIEN = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
+                                                          WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND (v.VENTI_ID_CLIEN = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
                CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(ISNULL(f2.FACTU_MONTANT_TTC, 0)) FROM v2.FACTURE AS f2
-                                                          JOIN v2.DEMANDE AS d2 ON d2.DMND_NUM_DEMANDE = f2.FACTU_NUM_DEMANDE
-                                                          WHERE d2.DMND_ID_AFFRE = d.DMND_ID_AFFRE AND f2.FACTU_ID_CLIEN = c.Id
+                                                          JOIN rcs.Demande AS d2 ON d2.NumeroDemande = f2.FACTU_NUM_DEMANDE
+                                                          WHERE d2.IdAffaire = d.IdAffaire AND f2.FACTU_ID_CLIEN = c.Id
                                                             AND f2.FACTU_NUMERO_FACTURE <> ISNULL(fa.FACTU_NUMERO_FACTURE, '')), 0) END AS AutresFactures
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.DMND_ID_DSRCS
-        OUTER APPLY (SELECT TOP (1) f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
+        OUTER APPLY (SELECT TOP (1) f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande
                      ORDER BY f.FACTU_NUMERO_FACTURE) AS fa
         OUTER APPLY (SELECT TOP (1) t.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS t
-                     WHERE fa.FACTU_NUMERO_FACTURE IS NULL AND t.ARTUT_ID_AFFRE = d.DMND_ID_AFFRE AND t.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+                     WHERE fa.FACTU_NUMERO_FACTURE IS NULL AND t.ARTUT_ID_AFFRE = d.IdAffaire AND t.ARTUT_NUM_DEMANDE = d.NumeroDemande
                        AND NULLIF(t.ARTUT_NUMERO_FACTURE, '') IS NULL AND t.ARTUT_ID_CLIEN IS NOT NULL
                      ORDER BY t.ARTUT_ID_ARTUT) AS ta
         LEFT JOIN rec.Client AS c ON c.Id = COALESCE(fa.FACTU_ID_CLIEN, ta.ARTUT_ID_CLIEN)
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
-        WHERE ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier OR d.DMND_ID_AFFRE = TRY_CONVERT(int, @dossier)
-        ORDER BY d.DMND_ID_DMND
+        WHERE ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier)
+        ORDER BY d.Id
         """;
 
     // Les articles : ceux de la facture (@facture non vide), sinon les articles tarifés de l'affaire pour le client (@client). Le taux

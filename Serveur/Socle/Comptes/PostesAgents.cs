@@ -79,13 +79,13 @@ public static class PostesAgents
     private static async Task<Dictionary<int, DateTime>> DernieresDemandesAsync(SqlConnection cn, CancellationToken ct)
     {
         var dates = new Dictionary<int, DateTime>();
-        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.DEMANDE', N'U');", cn))
+        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'rcs.DemandeLiee', N'U');", cn))
             if (await existe.ExecuteScalarAsync(ct) is not int) return dates;
         await using var cmd = new SqlCommand("""
-            SELECT c.Id, d.DMND_DATE_CREATION
+            SELECT c.Id, d.CreeLe AS DMND_DATE_CREATION
             FROM soc.Compte AS c
-            CROSS APPLY (SELECT TOP (1) DMND_DATE_CREATION FROM v2.DEMANDE WHERE DMND_ID_UTLST = c.IdV2 ORDER BY DMND_ID_DMND DESC) AS d
-            WHERE c.IdV2 IS NOT NULL AND d.DMND_DATE_CREATION IS NOT NULL;
+            CROSS APPLY (SELECT TOP (1) CreeLe FROM rcs.Demande WHERE IdCompte = c.IdV2 ORDER BY Id DESC) AS d
+            WHERE c.IdV2 IS NOT NULL AND d.CreeLe IS NOT NULL;
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) dates[r.GetInt32(0)] = r.GetDateTime(1);
