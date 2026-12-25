@@ -110,8 +110,23 @@ internal static partial class Programme
             $"LRAR {id} : DOC rouvert, {(parasite ? "même texte suivi" : $"{original?.Length}/{archive?.Length} paragraphes dans le même ordre")}");
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr fenetre);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr fenetre, IntPtr dc);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDeviceCaps(IntPtr dc, int mesure);
+
+    /// <summary>La finesse réelle de l'écran de la session : un processus qui ne la gère pas en lit toujours 96, le rapport des largeurs la rend.</summary>
+    private static int PointsParPouce()
+    {
+        const int Largeur = 8, PointsLogiques = 88, LargeurReelle = 118;
+        var dc = GetDC(IntPtr.Zero);
+        try { return GetDeviceCaps(dc, PointsLogiques) * GetDeviceCaps(dc, LargeurReelle) / Math.Max(1, GetDeviceCaps(dc, Largeur)); }
+        finally { _ = ReleaseDC(IntPtr.Zero, dc); }
+    }
+
     // Les horodatages et identifiants internes des PDF varient. Comparer les glyphes dans
     // l'ordre, leur police et leur emplacement sur chaque page, y compris les codes-barres.
+    // Word arrondit la largeur d'une image au pixel de l'écran : une session à 192 points par pouce (ouverte depuis un téléphone) rend 247,15 pt là où
+    // RIG v2, à 96, en rend 246,75 (24/12/2026, conv-3147). L'égalité reste exigée ; l'échec dit la finesse de la session.
     private static void ComparerPdfLrar(int id, byte[] temoin, byte[] produit)
     {
         using var a = PdfDocument.Open(temoin);
@@ -142,7 +157,7 @@ internal static partial class Programme
                 $"LRAR {id} : {images.Length}/{recues.Length} images, contenu et emplacement" + string.Concat(images.Zip(recues)
                     .Where(p => !p.First.BoundingBox.Equals(p.Second.BoundingBox) || !p.First.RawBytes.SequenceEqual(p.Second.RawBytes))
                     .Select(p => $" ; {p.First.WidthInSamples}×{p.First.HeightInSamples} {p.First.RawBytes.Length} o {p.First.BoundingBox} dans RIG v2, "
-                        + $"{p.Second.WidthInSamples}×{p.Second.HeightInSamples} {p.Second.RawBytes.Length} o {p.Second.BoundingBox} dans la V3")));
+                        + $"{p.Second.WidthInSamples}×{p.Second.HeightInSamples} {p.Second.RawBytes.Length} o {p.Second.BoundingBox} dans la V3 (session à {PointsParPouce()} points par pouce, RIG v2 : 96)")));
             var horsPage = y.Letters.Where(l => l.Location.X < 0 || l.Location.X > y.Width
                 || l.Location.Y < 0 || l.Location.Y > y.Height).ToArray();
             // L'imprimé : police, débordements et lecture du code jugés par LectureImprimeAsync.

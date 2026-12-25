@@ -28,6 +28,9 @@ internal static partial class Programme
     private static readonly List<string> Echecs = [];
     private static int _controles;
 
+    /// <summary>Les deux connexions que toutes les sections partagent (base V3, RIG_DEV).</summary>
+    private static SqlConnection[] Connexions = [];
+
     private static void Exiger(bool ok, string quoi)
     {
         _controles++;
@@ -56,6 +59,7 @@ internal static partial class Programme
         {
             await v3.OpenAsync();
             await v2.OpenAsync();
+            Connexions = [v3, v2];
         }
         catch (SqlException e)
         {
@@ -122,7 +126,17 @@ internal static partial class Programme
     /// </summary>
     private static async Task Section(string nom, Func<Task> section)
     {
-        try { await section(); }
+        try
+        {
+            // Une connexion que le serveur a coupée pendant la section d'avant se rouvre : sa coupure reste un ÉCHEC, les suivantes se jouent
+            // (25/12/2026 : une seule lecture au-delà du délai, huit sections rouges sur « connexion fermée »).
+            foreach (var cn in Connexions.Where(c => c.State != System.Data.ConnectionState.Open))
+            {
+                await cn.CloseAsync();
+                await cn.OpenAsync();
+            }
+            await section();
+        }
         catch (Exception e)
         {
             var lieu = e.StackTrace?.Split('\n').Select(l => l.Trim()).Where(l => l.Contains(" in ", StringComparison.Ordinal)).Take(4) is { } pile
