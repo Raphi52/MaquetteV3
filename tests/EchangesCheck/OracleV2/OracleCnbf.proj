@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE L'ANNUAIRE DES AVOCATS PAR CNBF (lot 40 du plan-9ec7f16d) : la version 2026.6.5 de WSIdNum, de son parametrage, du client Infogreffe (jeton, recherche) et de « MonIdenum »,
+       compiles TELS QUELS sous .NET Framework 4.8 ; _CreerTRID (l'envoi au portail), extrait tel quel de TRIDEdiSortant.cs par JudiciaireCnbf.cs ($(ExtraitTrid)).
+       ProgrammeCnbf.cs ne remplace que les reglages en base, le journal et le cache. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleCnbf</AssemblyName>
+    <RootNamespace>OracleCnbf</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Compile Include="ProgrammeCnbf.cs;$(ExtraitTrid)" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigIDNUM\WSIdNum*.cs;$(SourcesV2)\Outils\DLL\RigIDNUM\RigParametreCnbf.cs;$(SourcesV2)\Outils\DLL\RigApiInfogreffe\Infogreffe*.cs;$(SourcesV2)\Outils\DLL\RigMetierInterface\RigIDNUM\IIdNum*.cs;$(SourcesV2)\Judiciaire\DLL\InfogreffeWebService\MonIdenum\*.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\RegEx.cs" LinkBase="V2" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiFluxTRID\Classe XSD\trid_envoi.cs;$(SourcesV2)\Edi\DLL\EdiMetier\EdiFluxTRID\Classe XSD\xsd_*.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

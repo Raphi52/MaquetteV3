@@ -28,6 +28,8 @@ internal static partial class BancJudiciaire
         private readonly HttpListener _ecoute = new();
         public string Url { get; }
         public List<string> Requetes { get; } = [];
+        /// <summary>Les en-tetes notes en plus au bout de chaque requete.</summary>
+        public string[] Entetes { get; init; } = [];
         public Func<string, (int Code, string Corps)> Repondre { get; set; } = _ => (201, "{\"id\":\"3801-000000-TEST\"}");
 
         public FauxFnig()
@@ -42,7 +44,7 @@ internal static partial class BancJudiciaire
                     HttpListenerContext c;
                     try { c = await _ecoute.GetContextAsync(); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
                     using var lecteur = new StreamReader(c.Request.InputStream, Encoding.UTF8);
-                    var requete = $"{c.Request.HttpMethod} {c.Request.RawUrl} | {c.Request.Headers["X-AUTH-USERNAME"]} | {c.Request.ContentType?.Split(';')[0]} | {await lecteur.ReadToEndAsync()}";
+                    var requete = $"{c.Request.HttpMethod} {c.Request.RawUrl} | {c.Request.Headers["X-AUTH-USERNAME"]} | {c.Request.ContentType?.Split(';')[0]} | {await lecteur.ReadToEndAsync()}" + string.Concat(Entetes.Select(e => $" | {c.Request.Headers[e]}"));
                     lock (Requetes) Requetes.Add(requete);
                     var (code, corps) = Repondre(requete);
                     c.Response.StatusCode = code;
