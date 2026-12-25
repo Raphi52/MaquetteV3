@@ -121,7 +121,7 @@ await Sql("""
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
-    INSERT INTO rcs.ModeArrivee VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
+    INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
         ARRV_CASE_COURRIER varchar(10) NULL);
@@ -237,6 +237,9 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
         (3980203, 3980303, 'B1', '2020B08003', '418900024', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, '20250601'),
         (3980204, 3980304, 'B1', '2020B08004', '418900032', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, NULL);
     SET IDENTITY_INSERT rcs.Dossier OFF;
+    SET IDENTITY_INSERT rcs.Action ON;
+    INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES (904743, 3980201, 'SDCA', '1');
+    SET IDENTITY_INSERT rcs.Action OFF;
     -- Les courriers partis : une relance SDCA du dossier vivant (action RCS 904743, sa LRAR 2C03473990410), du radie, du cesse, du sans-adresse.
     INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, CodeFonction, ValideeLe, Parametre, IdDossier, IdAction)
     VALUES ('D2699900001', 'VIVANTE BANC', 'V', 'SDCA', '20261201', 'IDDemandeSDCA=4807861;IDUtilisateur=173', 3980201, 904743),
@@ -733,10 +736,10 @@ var idLd = rLd?.Ids.Length == 1 ? int.Parse(rLd.Ids[0], CultureInfo.InvariantCul
 var numeroLd = idLd > 0 ? (await Edition(idLd)).GetValueOrDefault("DMNED_NUM_LRAR", "") : "";
 var demandeLd = ("@n", (object?)Formate(numeroLd));
 Exiger(cLd == HttpStatusCode.OK && CleValide(numeroLd) && await Val("""
-    SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.IdDossier, '|', d.Nom, '|', CAST(d.DMND_FOCUS AS int), '|', a.ARRV_MODE_ARRIVEE, '|', c.CLLCT_LIBELLE,
+    SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.IdDossier, '|', d.Nom, '|', a.ARRV_MODE_ARRIVEE,
                   '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END)
-    FROM rcs.DemandeLiee AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee JOIN v2.COLLECTION AS c ON c.CLLCT_ID_CLLCT = d.DMND_ID_AUTRE WHERE d.Numeros = @n
-    """, demandeLd) == "LRAR|V|2020B08001|3980201||1|PTT|LRAR|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, sa collection, son affaire ({cLd}, {bLd})");
+    FROM rcs.DemandeLiee AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee WHERE d.Numeros = @n
+    """, demandeLd) == "LRAR|V|2020B08001|3980201||PTT|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, son affaire ({cLd}, {bLd})");
 Exiger(await Val("""
     SELECT CONCAT(LTREC_ID_ADRBS, '|', LTREC_ID_DSRCS, '|', LTREC_DENOMINATION, '|', LTREC_NOM, '|', LTREC_REFERENCES_1, '|', LTREC_REFERENCES_2, '|', LTREC_REFERENCES_3, '|',
                   CAST(LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', LTREC_TAUX_RECOMMANDATION, '|', CAST(LTREC_LETTRE AS int)) FROM v2.LETTRE_RECOMMANDEE WHERE LTREC_NUM_RECOMMANDE = @n

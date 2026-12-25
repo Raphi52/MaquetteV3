@@ -449,8 +449,8 @@ await Executer(autre.Connexion, """
     SELECT @av2, @a, 'ACCUEIL', 'Agent', 'BACCUEIL', 'M.', @g, Id, 0 FROM soc.Service;
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc de l''accueil');
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
-    INSERT INTO v2.DEMANDE VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT'),
-        (5, 'I', 'BANC_RCS'), (6, 'I', 'BANC_JUD'), (7, 'Q', 'BANC_RCS');
+    INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, CreeLe) SELECT CONCAT('D26000000', v.n), v.e, v.f, '20260101'
+    FROM (VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT'), (5, 'I', 'BANC_RCS'), (6, 'I', 'BANC_JUD'), (7, 'Q', 'BANC_RCS')) AS v (n, e, f);
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('BANC_RCS', 'Traitement RCS du banc', 'DLL'), ('BANC_JUD', 'Traitement judiciaire du banc', 'DLL');
     CREATE TABLE v2.MENU_ONGLET (MONGL_NOM varchar(40) NOT NULL PRIMARY KEY, MONGL_LIBELLE varchar(80) NULL);
     INSERT INTO v2.MENU_ONGLET VALUES ('RCS', 'RCS'), ('JUDICIAIRE', 'Judiciaire');
@@ -486,7 +486,7 @@ int[] reservees = [.. LectureAlertes.Requetes.Where(r => r.Greffes.Length > 0).S
 Exiger(reservees.Length > 0 && !servis.Comptes.Any(c => reservees.Contains(c.Code)) && servis.Comptes.Length == LectureAlertes.Requetes.Length - reservees.Length,
     $"EXP-013 CA03 : une alerte reservee a d'autres greffes (DESCALRT_GREFFE : {string.Join(", ", reservees)}) n'est ni calculee ni servie ici");
 // Les comptes servis sont ceux du calcul de fond : une demande ajoutee depuis ne change rien avant le passage suivant -- la route ne compte pas.
-await Executer(autre.Connexion, "INSERT INTO v2.DEMANDE VALUES (4, 'Q', 'DCADEMAT');");
+await Executer(autre.Connexion, "INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, CreeLe) VALUES ('D260000004', 'Q', 'DCADEMAT', '20260101');");
 var sansRecompter = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
 Exiger(sansRecompter.Comptes.Single(c => c.Code == 36).Nombre == 2 && sansRecompter.CalculesLe == servis.CalculesLe,
     "EXP-013 CA02 : la route sert les comptes que le serveur a calcules, sans recompter a la demande d'un ecran (une demande ajoutee depuis attend le passage suivant)");

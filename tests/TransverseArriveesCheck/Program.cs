@@ -84,12 +84,11 @@ await Sql("""
     IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'ARRIVEE') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('ARRIVEE', N'Saisie des arrivées', 'DLL');
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'ARRIVEE');
 
-    INSERT INTO rcs.ModeArrivee VALUES ('PTT', 'Courrier', 'PTT', 1), ('ACC', 'Accueil', 'ACC', 1), ('AUT', 'Autre', 'AUT', 1), ('EDI', 'Edi', 'EDI', 0);
+    INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('ACC', 'Accueil', 'ACC', 1), ('AUT', 'Autre', 'AUT', 1), ('EDI', 'Edi', 'EDI', 0);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
         ARRV_CASE_COURRIER varchar(10) NULL);
     CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(5499000, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL, AFFRE_ID_UTLST_EN_COURS int NULL);
-    INSERT INTO v2.ETAT_DEMANDE VALUES ('A', N'Arrivée'), ('Q', N'Qualifiée'), ('V', N'Validée'), ('I', N'Interrompue');
     -- Ce que la recherche des demandes (ecran Demandes, LectureDemandes.cs) joint, aux types de RIG_DEV (banc TransverseDemandesCheck).
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
@@ -239,19 +238,19 @@ Exiger(await Val($"SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', ARRV_CASE_COURRIER, '|'
        == "PTT|A|0|maintenant",
     "TRA-004 CA01 : le pli sans mode est un courrier PTT (OPE_ARRIVEE.DoInitZoneSaisie), case « A », sans paiement, a l'instant de la saisie");
 
-// La demande d'arrivee (point d'entree du lot 2) : ARRIVEE, validee, sa propre arrivee et sa propre affaire, AUTRE = l'affaire du pli.
+// La demande d'arrivee (point d'entree du lot 2) : ARRIVEE, validee, sa propre arrivee et sa propre affaire ; l'affaire du pli est celle de sa fille.
 var mere = await Val($"""
     SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', CASE WHEN d.IdTypeDemande = {await idType("ARRIVEE")} THEN 'cat' ELSE 'sans-cat' END, '|',
                   CASE WHEN d.IdArrivee <> p.ARRV_ID_ARRV THEN 'autre-arrivee' ELSE 'meme-arrivee' END, '|', a.ARRV_MODE_ARRIVEE, '|',
                   CASE WHEN a.ARRV_DATEHEURE = p.ARRV_DATEHEURE THEN 'meme-date' ELSE 'autre-date' END, '|',
-                  CASE WHEN d.IdAffaire <> f.IdAffaire AND d.DMND_ID_AUTRE = f.IdAffaire THEN 'autre=affaire-du-pli' ELSE 'affaires?' END, '|',
+                  CASE WHEN d.IdAffaire <> f.IdAffaire THEN 'sa-propre-affaire' ELSE 'affaires?' END, '|',
                   CASE WHEN d.ValideeLe IS NOT NULL THEN 'validee-le' ELSE 'sans-date' END)
     FROM rcs.DemandeLiee d JOIN v2.ARRIVEE a ON a.ARRV_ID_ARRV = d.IdArrivee
     CROSS JOIN v2.ARRIVEE p CROSS JOIN rcs.DemandeLiee f
     WHERE d.NumeroDemande = @m AND p.ARRV_NUM_ARRIVEE = @p AND f.NumeroDemande = @f
     """, ("@m", numeroMere), ("@p", numeroPli), ("@f", numeroFille));
-Exiger(mere == "ARRIVEE|V|LA CREPE'RIT (02/06/2026)|cat|autre-arrivee|PTT|meme-date|autre=affaire-du-pli|validee-le",
-    $"TRA-004 CA02 : la demande d'arrivee est au processus ARRIVEE, validee, nommee d'apres sa seule demande, sa propre arrivee au mode et a la date du pli, AUTRE = l'affaire du pli ({mere})");
+Exiger(mere == "ARRIVEE|V|LA CREPE'RIT (02/06/2026)|cat|autre-arrivee|PTT|meme-date|sa-propre-affaire|validee-le",
+    $"TRA-004 CA02 : la demande d'arrivee est au processus ARRIVEE, validee, nommee d'apres sa seule demande, sa propre arrivee au mode et a la date du pli, sa propre affaire (celle du pli se lit sur la demande fille) ({mere})");
 Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(LRPGN_ETAT_DEMANDE_SORTIE), '|', CASE WHEN MAX(LRPGN_HEURE_FIN) IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {IdDemande(numeroMere)}")
        == "1|V|close",
     "TRA-004 CA02 : la demande d'arrivee a sa ligne 1 du rapport general, close a V (RIG_DEV : D2616200073)");
@@ -264,12 +263,12 @@ var fille = await Val($"""
     SELECT CONCAT(f.CodeFonction, '|', f.Etat, '|', f.LibelleEcran, '|', CASE WHEN f.IdTypeDemande = {await idType("DCA")} THEN 'cat' ELSE 'sans-cat' END, '|',
                   CASE WHEN f.IdArrivee = p.ARRV_ID_ARRV THEN 'arrivee-du-pli' ELSE 'autre-arrivee' END, '|',
                   CASE WHEN f.IdDemandeMere = m.Id THEN 'fille' ELSE 'orpheline' END, '|',
-                  f.EstArriveeSaisie, f.EstEditee, f.DMND_ETAT_PROSS, '|', f.Nom, '|', f.NumeroIndicatif, '|', f.IdDossier, '|', f.DMND_ID_ADRBS, '|', f.IdCompte)
-    FROM rcs.DemandeLiee f CROSS JOIN v2.ARRIVEE p CROSS JOIN rcs.DemandeLiee m
+                  f.EstArriveeSaisie, f.EstEditee, '|', f.Nom, '|', f.NumeroIndicatif, '|', f.IdDossier, '|', c.IdV2)
+    FROM rcs.DemandeLiee f JOIN soc.Compte c ON c.Id = f.IdCompte CROSS JOIN v2.ARRIVEE p CROSS JOIN rcs.DemandeLiee m
     WHERE f.NumeroDemande = @f AND p.ARRV_NUM_ARRIVEE = @p AND m.NumeroDemande = @m
     """, ("@f", numeroFille), ("@p", numeroPli), ("@m", numeroMere));
-Exiger(fille == $"DCA|Q|DCA depot des comptes annuels|cat|arrivee-du-pli|fille|111|LA CREPE'RIT (02/06/2026)|2020B00030|{idDossierB}|8801|101",
-    $"TRA-004 CA03 : la demande saisie est a l'arrivee du pli, fille de la demande d'arrivee, DCA qualifiee (niveau 4), ARRIVEE_SAISIE/EDITION/ETAT_PROSS a 1, son dossier, son adresse, l'agent ({fille})");
+Exiger(fille == $"DCA|Q|DCA depot des comptes annuels|cat|arrivee-du-pli|fille|11|LA CREPE'RIT (02/06/2026)|2020B00030|{idDossierB}|101",
+    $"TRA-004 CA03 : la demande saisie est a l'arrivee du pli, fille de la demande d'arrivee, DCA qualifiee (niveau 4), arrivee saisie et editee a 1, son dossier, l'agent ({fille})");
 Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(LRPGN_ETAT_DEMANDE_SORTIE), '|', CASE WHEN MAX(LRPGN_HEURE_FIN) IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {IdDemande(numeroFille)}")
        == "1||ouverte",
     "TRA-004 CA03 : la demande saisie a sa ligne 1 du rapport general OUVERTE (CreateLigneRappGene(false) ; RIG_DEV : D2616200074)");
@@ -349,14 +348,14 @@ var numImmat = ids5.ElementAtOrDefault(2) ?? "";
 var numDas = ids5.ElementAtOrDefault(3) ?? "";
 Exiger(c5 == HttpStatusCode.OK && ids5.Length == 4, $"TRA-004 CA05 : un pli de deux demandes numerisees est enregistre (« {r5?.Message ?? brut5} »)");
 var demat = await Val($"""
-    SELECT CONCAT(d.IdCompte, '|', l.DMTLCF_ORIGINE, '|', l.DMTLCF_ARCHIVAGE_ETAT, '|', l.DMTLCF_ETAT_TRAITEMENT, '|',
+    SELECT CONCAT((SELECT c.IdV2 FROM soc.Compte AS c WHERE c.Id = d.IdCompte), '|', l.DMTLCF_ORIGINE, '|', l.DMTLCF_ARCHIVAGE_ETAT, '|', l.DMTLCF_ETAT_TRAITEMENT, '|',
                   CASE WHEN d.Parametre = CONCAT('TypeDemat=FOR;IdDemat=', l.DMTLCF_ID_DMTLCF) THEN 'parametre' ELSE ISNULL(d.Parametre, 'sans') END)
     FROM rcs.DemandeLiee d JOIN v2.DEMAT_LIASSE_CFE l ON l.DMTLCF_ID_DMND = d.Id WHERE d.NumeroDemande = @n
     """, ("@n", numImmat));
 Exiger(demat == "102|ARRIVEE|1|1|parametre",
     $"TRA-004 CA05 : une IMMAT numerisee a l'utilisateur designe pour agent, une liasse CFE d'origine ARRIVEE en attente d'archivage, « TypeDemat=FOR;IdDemat=n » ({demat})");
 var das = await Val($"""
-    SELECT CONCAT(d.IdCompte, '|', s.DMTDAS_CODE_EMETTEUR, '|', s.DMTDAS_NUM_CREFO, '|', s.DMTDAS_ARCHIVAGE_ETAT, '|', s.DMTDAS_NUM_GESTION, '|',
+    SELECT CONCAT((SELECT c.IdV2 FROM soc.Compte AS c WHERE c.Id = d.IdCompte), '|', s.DMTDAS_CODE_EMETTEUR, '|', s.DMTDAS_NUM_CREFO, '|', s.DMTDAS_ARCHIVAGE_ETAT, '|', s.DMTDAS_NUM_GESTION, '|',
                   CASE WHEN d.Parametre = CONCAT('TypeDemat=DAS;IdDemat=', s.DMTDAS_ID_DMTDAS) THEN 'parametre' ELSE ISNULL(d.Parametre, 'sans') END)
     FROM rcs.DemandeLiee d JOIN v2.DEMAT_DAS s ON s.DMTDAS_ID_DMND = d.Id WHERE d.NumeroDemande = @n
     """, ("@n", numDas));

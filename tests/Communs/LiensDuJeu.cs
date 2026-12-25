@@ -291,6 +291,9 @@ internal static class LiensDuJeu
         await ExecuterAsync(connexion, Demandes);
     }
 
+    /// <summary>jeu.Demande et jeu.DemandeObjet seules, cles en place : pour un banc qui ne pose que des demandes.</summary>
+    public static Task DemandesAsync(string connexion) => ExecuterAsync(connexion, Demandes);
+
     /// <summary>Les codes manquants ajoutes a leur liste, les cles remises et chaque ligne relue : une SqlException nomme la cle qu'une ligne contredit.</summary>
     public static Task RetablirAsync(string connexion) => ExecuterAsync(connexion, Codes + Clefs);
 

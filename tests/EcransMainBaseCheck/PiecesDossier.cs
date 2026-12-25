@@ -112,6 +112,7 @@ internal static class BancPieces
             (106, 'D26000106', 'CACHE', 1, 1, NULL, NULL, 'T', NULL), (107, 'D26000107', 'LETTRE', 1, NULL, NULL, NULL, 'T', NULL), (108, 'D26000108', 'INCONNU', 1, NULL, NULL, NULL, 'T', NULL),
             (109, 'D26000109', 'SURV', 1, NULL, NULL, NULL, 'T', NULL), (110, 'D26000110', 'INSC', 1, NULL, 80, NULL, 'T', NULL), (111, 'D26000111', 'INSC', 1, NULL, 82, NULL, 'T', NULL),
             (112, 'D26000112', 'DEPOT', 2, 6, NULL, NULL, 'T', NULL), (113, 'D26000113', 'FORM', 1, 9, NULL, 'MOFSURV capital', 'T', NULL), (115, 'D26000115', 'COMPTES', 1, NULL, NULL, NULL, 'O', NULL);
+        UPDATE rcs.Demande SET CreeLe = '20260601';
         INSERT INTO v2.GED_RIG VALUES ('DOC200', 'PDF', @p, NULL, 'facture.pdf', 1, NULL), ('DOC201', 'DOC', NULL, NULL, NULL, 2, @g), ('DOC203', 'doc', NULL, @p, NULL, 1, NULL), ('DOC204', 'DOC', NULL, NULL, NULL, 1, NULL);
         INSERT INTO v2.DEMANDE_EDITION VALUES (200, 100, 'DOC200', '20260303', 'ZEIT', NULL, 'Facture du dépôt'), (201, 101, 'DOC201', '20260304', NULL, 'Lettre', 'de réclamation'), (202, 102, 'DOC999', '20260603', NULL, NULL, 'Certificat de dépôt'),
             (203, 103, 'DOC203', '20260112', NULL, NULL, 'Extrait après formalité'), (204, 104, 'DOC204', '20260113', NULL, NULL, 'Courrier par liaison'), (205, 105, NULL, NULL, NULL, NULL, 'Extrait corrigé'),

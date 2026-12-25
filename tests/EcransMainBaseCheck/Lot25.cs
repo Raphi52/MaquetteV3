@@ -780,7 +780,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             FROM v2.INSTANCE AS i JOIN rcs.DemandeLiee AS d ON d.IdAffaire = i.INSTN_ID_AFFRE AND d.CodeFonction = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", instB));
         var role = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instB));
-        Exiger(demande == $"V|nom|{role}|2J={instB},2P=3600101",
+        Exiger(demande == $"V|nom|{role}|Instance={instB},Procedure=3600101",
             $"Requête QAD36 : la demande CLOT validée, au nom de l'instance, indicatif le rôle, liée à l'instance et à la PC ({demande})");
         var creation = await Lire("""
             SELECT CONVERT(varchar(10), EVNPR_DATE, 23) + '|' + CONVERT(varchar(1), EVNPR_SURVENU) + '|' + ISNULL(EVNPR_TYPE_DEPOSANT_GED, '') + '|' +
