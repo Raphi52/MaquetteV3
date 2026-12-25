@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Serveur.Socle.Editions;
 
@@ -12,9 +14,66 @@ internal static partial class Programme
     /// <summary>Le document de RIG v2 vient-il de la version Word du modele ?</summary>
     private static async Task<bool> EstVersionWordAsync(SqlConnection v2, string numero)
     {
-        await using var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, '') FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2);
-        cmd.Parameters.AddWithValue("@n", numero);
-        return Regex.IsMatch(await cmd.ExecuteScalarAsync() as string ?? "", @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var (nom, le) = ("", DateTime.MinValue);
+        await using (var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, ''), GDRG_DATE_ARCHIVAGE FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2))
+        {
+            cmd.Parameters.AddWithValue("@n", numero);
+            await using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync()) (nom, le) = (r.GetString(0), r.IsDBNull(1) ? DateTime.MinValue : r.GetDateTime(1));
+        }
+        return EstVersionWord(nom, le, await VersionsWordAsync(v2));
+    }
+
+    private static Dictionary<string, DateTime>? _versionsWord;
+
+    /// <summary>Le nom de chaque version Word en service dans RIG v2, et le jour ou elle y est entree.</summary>
+    private static async Task<IReadOnlyDictionary<string, DateTime>> VersionsWordAsync(SqlConnection v2)
+    {
+        if (_versionsWord is not null) return _versionsWord;
+        var versions = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = new SqlCommand("""
+            SELECT g.GDRG_NOM_FICHIER, g.GDRG_DATE_ARCHIVAGE FROM dbo.MAQUETTE AS m INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX
+            WHERE m.MQTT_USE_DOCX = 1 AND g.GDRG_NOM_FICHIER IS NOT NULL AND g.GDRG_DATE_ARCHIVAGE IS NOT NULL
+            """, v2);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) versions[r.GetString(0).Trim()] = r.GetDateTime(1);
+        return _versionsWord = versions;
+    }
+
+    /// <summary>Le document porte le nom de sa maquette Word : « maquetteOri(CODE).v2.doc », ou, d'une maquette reprise a la main, « LOT2_CERT_OPP.doc » pour « LOT2_CERT_OPP.docx » ; de celle-ci,
+    /// seuls comptent les documents faits depuis sa mise en service, les autres viennent d'une version que RIG_DEV n'a plus.</summary>
+    private static bool EstVersionWord(string nom, DateTime le, IReadOnlyDictionary<string, DateTime> versions)
+        => Regex.IsMatch(nom, @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+           || versions.TryGetValue(Path.ChangeExtension(nom.Trim(), ".docx"), out var depuis) && le >= depuis;
+
+    /// <summary>Les zones repetees d'une maquette Word, sans base ni Word : deux regles mesurees sur les documents de RIG v2, dont une seule ligne blanche de trop ou de moins ne se verrait
+    /// que sur un dossier a deux sommes, deux dirigeants ou une partie intervenante.</summary>
+    private static void ZonesRepetees()
+    {
+        static string Champ(string code) => $"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD {code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        static string Fusion(string corps, params string[][] etapes)
+        {
+            var flux = new XElement("DOCUMENT", etapes.Select(e => new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), e.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
+                new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s)))))));
+            var partie = $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{corps}</w:body></w:document>";
+            var fusionnee = XDocument.Parse(Encoding.UTF8.GetString(FusionMaquette.FusionnerPartie(Encoding.UTF8.GetBytes(partie), new DonneesFusion(new Dictionary<string, string>(), flux) { CommeAspose = true })).TrimStart('\uFEFF'));
+            return string.Join("|", fusionnee.Descendants(FusionMaquette.W + "p").Select(p => string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value))));
+        }
+        var zone = $"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>";
+        var deux = Fusion(zone, ["100 euros"], ["20 euros"]);
+        Exiger(deux == "100 euros||20 euros|", $"fusion Word : une zone qui remplit ses paragraphes se répète par paragraphes entiers, une ligne blanche entre deux sommes ({deux})");
+        var interieure = Fusion(zone, ["100 euros", "20 euros"]);
+        Exiger(interieure == "100 euros|20 euros|", $"fusion Word : la zone qu'elle contient se joint, aucune ligne blanche entre deux établissements ({interieure})");
+        var pleine = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>Nom</w:t></w:r></w:p><w:p>{Champ("Chefs-Chef-texte")}{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros", "20 euros"]);
+        Exiger(pleine == "Nom|100 euros|Nom|20 euros", $"fusion Word : la zone contenue qui finit par du texte garde ses paragraphes, chaque dirigeant à sa ligne ({pleine})");
+        var une = Fusion(zone, ["100 euros"]);
+        Exiger(une == "100 euros|", $"fusion Word : la même zone, une seule somme ({une})");
+        // Le morceau de paragraphe qui precede la zone n'est pas a elle : les occurrences se joignent (recepisse 4448284).
+        var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
+        Exiger(jointe == "Soit 100 euros|", $"fusion Word : une zone précédée de texte garde ce texte ({jointe})");
+        // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
+        var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
+        Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
     }
 
     /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>

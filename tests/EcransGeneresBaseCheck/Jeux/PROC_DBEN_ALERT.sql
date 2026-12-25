@@ -38,3 +38,7 @@ SET IDENTITY_INSERT rcs.DivergenceDetail OFF;
 -- reception du message du portail ecrit : EcrivainDivergencesBen.cs, point 3) : RIG v2 ne le termine pas (_AllowTerminer, OPE_SIGNALEMENTS.cs:769-775).
 -- Jumeau : 1801311, saisi au greffe, sans origine.
 UPDATE rcs.Divergence SET Origine = N'Signalement', Emetteur = N'Infogreffe' WHERE Id = 1801312;
+
+-- Le numero d'un signalement recu du portail (lot 32 du plan-9ec7f16d) ; ses lignes : Jeux/Apres/PROC_DBEN_ALERT.sql.
+IF OBJECT_ID(N'v2.DIVERGENCE_DEMAT') IS NULL
+    CREATE TABLE v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT int NOT NULL PRIMARY KEY, DIVDMT_ID_DIVER int NOT NULL, DIVDMT_NUM_DIV varchar(20) NULL, DIVDMT_JSON varchar(max) NULL, DIVDMT_DATE_CREATION datetime NULL, DIVDMT_DATE_RECEP datetime NULL);

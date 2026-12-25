@@ -39,6 +39,8 @@ describe('Un clic sur une ligne d’écran généré fait quelque chose', () => 
     expect(container.querySelectorAll('.rig-eg-detail')).toHaveLength(1)
     expect(ligne.nextElementSibling?.className).toBe('rig-eg-detail')
     expect(ligne.nextElementSibling?.textContent).toContain('Le courrier part au représentant légal.')
+    // Les précisions, que la ligne coupe à la largeur de sa colonne, s'y lisent en entier.
+    expect(ligne.nextElementSibling?.textContent).toContain('Relance 1 due')
 
     fireEvent.click(within(ligne).getByText('AXE SAS'))
     expect(container.querySelector('.rig-eg-detail')).toBeNull()

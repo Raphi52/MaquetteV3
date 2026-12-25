@@ -1621,6 +1621,7 @@ public static partial class PreparationDonneesDev
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
             .. DerniersModelesDemandes(),
+            .. ModelesRares(),
             .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
             .. FacturesDeReference(),

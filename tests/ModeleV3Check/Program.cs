@@ -496,7 +496,6 @@ static class Refonte
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 28 (RCS-013) : le navire grevé.
         ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
-        ("rcs.MotifDivergence", "le code du motif dans la réponse au portail, que RIG v2 envoie encore", "EstAccepte"),
     ];
 
     static Refonte()

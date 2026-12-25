@@ -733,16 +733,33 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // ecran (PROC_DBEN) et n'ecrit rien : pas d'ecrivain. Relu au lot 1 du plan-f4fb097f (28/11/2026) : DBEN s'ouvre par
             // l'accueil (OPE_DIVERGENCES.cs:143) SANS demande (PROC_DBEN.cs:118-122, base(param, false) puisque
             // DbenHelper.SkipVersionRabillon = true, DbenHelper.cs:3) : aucun geste d'écriture, la ligne du banc du parcours reste rouge.
-            Etats = EtatsEcran.Trois("Ouverte", "En cours", "Traitée"),
-            Groupes = ["Dossiers actifs", "Dossiers radiés"],
+            // Lot 32 du plan-9ec7f16d (25/12/2026) : les signalements recus du portail s'etudient ici -- LecteurDivergencesBen.cs, DecisionsSignalementV2.cs (PROC_SIGNALEMENT de RIG v2).
+            Etats = EtatsEcran.Trois("Ouverte", "Décidée, à envoyer", "Traitée"),
+            Groupes = ["Signalements reçus", "Décisions à envoyer", "Dossiers actifs", "Dossiers radiés"],
             // Lot 7 du plan-0b5d53ce (03/12/2026) : le traitement que « Visualiser » ouvrait dans RIG v2 -- « Terminer » du signalement
             // (PROC_SIGNALEMENT\Terminer\ETP_TERMINER.cs:62-75, motif d'OPE_STATUS.cs:104-109), la version Rabillon de PROC_DBEN étant
             // coupée (DbenHelper.cs:3) -- joué sur les lignes cochées : EcrivainDivergencesBen.cs, au mot près du geste et des saisies.
-            Gestes = ["Terminer le signalement"],
-            Parametres = ["Motif", "Commentaire"],
-            Confirmations = new Dictionary<string, string> { ["Terminer le signalement"] = "Terminer le signalement de divergences : {lignes} ?" },
+            Gestes = ["Accepter le signalement", "Refuser le signalement", "Rattacher au bénéficiaire", "Remettre en vigueur", "Terminer le signalement"],
+            GroupesGestes = new Dictionary<string, string[]>
+            {
+                ["Accepter le signalement"] = ["Signalements reçus"], ["Refuser le signalement"] = ["Signalements reçus"], ["Rattacher au bénéficiaire"] = ["Signalements reçus"],
+                ["Remettre en vigueur"] = ["Décisions à envoyer"], ["Terminer le signalement"] = ["Dossiers actifs", "Dossiers radiés"],
+            },
+            // Les motifs de refus de RIG v2 (DIVERGENCE_TYPE_MOTIF, type « Refuse ») ; « Motif » : les trois cases « Statut Rig » (OPE_STATUS).
+            Parametres = [Champ.Liste("Motif de refus", "Impossible à traiter", "Sans objet", "Non fondée", "Qualifiée à tort de divergence", "Autres"), Champ.Liste("Motif", "Terminé", "Absence déjà portée", "Doublon"),
+                Champ.Case("Erreur matérielle"), "Commentaire"],
+            SaisiesDeLigne = [Champ.Liste("Bénéficiaire concerné")],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Accepter le signalement"] = "Accepter le signalement de divergences et préparer la lettre à la société : {lignes} ?",
+                ["Refuser le signalement"] = "Refuser le signalement de divergences ({Motif de refus}) : {lignes} ?",
+                ["Remettre en vigueur"] = "Remettre en vigueur ce signalement ? {lignes}",
+                ["Terminer le signalement"] = "Terminer le signalement de divergences : {lignes} ?",
+            },
             Sections =
             [
+                Marche("Signalement reçu du portail", "Accepter prépare la lettre de régularisation à la société, sauf erreur matérielle ou motif « Terminé », « Absence déjà portée » ou « Doublon ». Refuser demande un motif. Le commentaire part au demandeur. Si le bénéficiaire visé n'a pas été retrouvé, choisissez-le sur la ligne : il est rattaché en même temps. Une décision pas encore envoyée se remet en vigueur. Les pièces du signalement sont dans le dossier.", true,
+                    "Numéro du signalement", "Demandeur", "Bénéficiaire visé"),
                 Marche("Signalement", "« Terminer le signalement » clôt les divergences cochées, comme l'écran de traitement de RIG v2 : motif « Terminé » (par défaut), « Absence déjà portée » ou « Doublon », et un commentaire. Elles quittent la liste. Un signalement dématérialisé ne se termine pas ici : il se clôt par sa réponse au portail.", true,
                     "Numéro de gestion", "Demandeur", "Détail des divergences"),
             ],

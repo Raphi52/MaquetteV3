@@ -197,7 +197,7 @@ public sealed class RecuperationInpi : ITraitementDeFond, ITachePlanifiee
         => new(Client(null), Adresse(cleAdresse, adresse ?? ""), "", "", "", 0, 3, attente, partenaire, (entete, jeton));
 
     // Un secret et des données personnelles : jamais en clair, sauf vers ce poste (doublure des essais).
-    private static string Adresse(string cle, string adresse) => Uri.TryCreate(adresse = adresse.Trim().TrimEnd('/'), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback) ? adresse
+    internal static string Adresse(string cle, string adresse) => Uri.TryCreate(adresse = adresse.Trim().TrimEnd('/'), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback) ? adresse
         : throw new InvalidOperationException($"{cle} doit être une adresse https.");
 
     private static HttpClient Client(HttpMessageHandler? transport) => new(transport ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(2) };

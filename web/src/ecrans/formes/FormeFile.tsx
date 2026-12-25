@@ -311,9 +311,14 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
                      ouvrir={ouvrirLigne ?? dossier?.ouvrir} ouvrable={ouvrirLigne ? undefined : dossier?.peut} occupee={ouvrirLigne ? undefined : dossier?.cherche}
                      cases={cases} saisies={saisiesLignes}
-                     detail={() => {
+                     detail={(l) => {
                        return (
                          <div className="rig-eg-regles">
+                           {/* La ligne coupe ses précisions à la largeur de la colonne : ici, en entier (lot 32, le texte d'un signalement reçu). */}
+                           {l.precisions !== '' && <div className="rig-lm-champ">
+                             <span className="rig-lm-champ__libelle">{l.nom}</span>
+                             <div className="rig-lm-champ__valeur">{l.precisions}</div>
+                           </div>}
                            {d.sections.map((s) => (
                              <div key={s.titre} className="rig-lm-champ">
                                <span className="rig-lm-champ__libelle">{s.titre}</span>

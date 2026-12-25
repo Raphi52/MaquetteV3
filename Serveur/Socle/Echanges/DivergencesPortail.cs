@@ -271,8 +271,9 @@ public sealed class DivergencesPortail(CatalogueGreffes catalogue, BaseRig commu
     {
         await using var txGreffe = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         var g = new GesteEnCours(baseGreffe, txGreffe, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()), new Appelant(0, NomTraitement, NomTraitement, false, false, false), le, null!);
+        // Prise d'abord : l'agent a pu la remettre en vigueur depuis la lecture de la liste.
+        if (await g.EcrireAsync("UPDATE rcs.Divergence SET EtatTraitement = 'Envoye', DateTraitement = @le WHERE Id = @d AND EtatTraitement = 'AEnvoyer' AND DateTraitement IS NULL", ct, new SqlParameter("@le", le), new SqlParameter("@d", id)) == 0) return;
         var d = await ComposerAsync(g, id, ct);
-        await g.EcrireAsync("UPDATE rcs.Divergence SET EtatTraitement = 'Envoye', DateTraitement = @le WHERE Id = @d", ct, new SqlParameter("@le", le), new SqlParameter("@d", id));
         if (d.Relance is not null)
         {
             var diligence = await g.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>

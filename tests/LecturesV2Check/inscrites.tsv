@@ -815,6 +815,11 @@ Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_FICHIERS	1	plan-30d57
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE_GED_ANNEXES	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_MOTIF_REJET	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DEMANDE	1	lot 32 du plan-9ec7f16d	
+Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DEMANDE_EDITION	1	lot 32 du plan-9ec7f16d	
+Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DIVERGENCE_DEMAT	1	lot 32 du plan-9ec7f16d	
+Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	PARAMETRE_EDITION	1	lot 32 du plan-9ec7f16d	
+Serveur/Socle/EcransGeneres/LecteurDivergencesBen.cs	DIVERGENCE_DEMAT	1	lot 32 du plan-9ec7f16d	
 Serveur/Socle/Exploitation/FacturationDeNuit.cs	AFFAIRE	1	plan-30d57fd7 lot 7	traitements de nuit
 Serveur/Socle/Exploitation/FacturationDeNuit.cs	COMPTA_EXERCICE	1	plan-30d57fd7 lot 7	traitements de nuit
 Serveur/Socle/Exploitation/FacturationDeNuit.cs	COMPTA_LIGNE_MODELE	1	plan-30d57fd7 lot 7	traitements de nuit
