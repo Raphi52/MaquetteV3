@@ -97,6 +97,10 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<DivergencesPortail>(services);
         // Lot 15 : les inscriptions et le PDF de leur liasse pour l'INPI, éteintes par défaut (InpiInscriptions.cs).
         Planifier<EnvoiInscriptionsInpi>(services);
+        // Lot 31 : la demande de contrôle d'une pièce au lecteur automatique d'Amitel, éteinte par défaut (DemandesControlePieces.cs).
+        Planifier<DemandesControlePieces>(services);
+        // Lot 31 : la lecture du coffre-fort où les mandataires déposent, éteinte par défaut (CoffreMandataires.cs).
+        Planifier<CoffreMandataires>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }

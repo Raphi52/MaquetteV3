@@ -146,6 +146,14 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
     ...coches,
     basculer: (i: number) => { oublier(choisies.filter((l) => l.i === i)); coches.basculer(i) },
     toutes: (cocher: boolean) => { if (!cocher) oublier(choisies); coches.toutes(cocher) },
+    // Comme la grille de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1699-1713) : les suivantes, dans l'ordre affiche, dont le champ part de la meme valeur ; une ligne sans valeur n'entraine rien.
+    avecSuivantes: !d.cocherSuivantesDeMeme ? undefined : (i: number) => {
+      const rang = visibles.findIndex((l) => l.i === i)
+      const valeur = visibles[rang]?.saisies?.[d.cocherSuivantesDeMeme!] ?? ''
+      const suite = valeur === '' ? [] : visibles.slice(rang + 1).filter((l) => coches.cochable(l) && l.saisies?.[d.cocherSuivantesDeMeme!] === valeur)
+      if (suite.length > 0) coches.toutes(true, [...choisies, ...suite])
+      coches.basculer(i)
+    },
   }
   const saisiesLignes = deLigne.length === 0 ? undefined : {
     champs: deLigne, valeur: valeurDeLigne,

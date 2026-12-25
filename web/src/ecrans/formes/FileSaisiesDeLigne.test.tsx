@@ -12,7 +12,7 @@ import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 afterEach(() => { cleanup(); retirerFauxPont() })
 
 const DATE = 'Date de décision'
-const file: DescripteurEcranVue = {
+const fileTest: DescripteurEcranVue = {
   code: 'PROC_TEST_ORDO', titre: 'Ordonnances test', forme: 'File', sujet: 'ordonnances', recherche: 'Rechercher…', criteres: [], valider: 'Signer', rang: 1,
   etats: [{ code: 'AFaire', libelle: 'À signer', icone: 'a-traiter' }, { code: 'Validee', libelle: 'Signée', icone: 'validee' }], groupes: ['OP'], marches: [],
   parametres: [], saisiesDeLigne: [{ libelle: DATE, type: 'Date', options: [] }, { libelle: 'LRAR', type: 'Case', options: [] }],
@@ -20,16 +20,17 @@ const file: DescripteurEcranVue = {
 }
 const ligne = (id: string, saisies?: Record<string, string>, etat = 'AFaire'): LigneEcranVue =>
   ({ nom: `OP ${id}`, precisions: `Rôle ${id}`, groupe: 'OP', etat, faites: [], id, ...(saisies ? { saisies } : {}) })
-const vue: VueLignesEcran = {
+const vueTest: VueLignesEcran = {
   mode: 'base', message: null, greffe: '3801', exemples: [], cherchees: [],
   lignes: [ligne('1', { [DATE]: '2026-03-03', LRAR: '' }), ligne('2', { [DATE]: '2026-03-04' }), ligne('3', { [DATE]: '' }), ligne('4', undefined, 'Validee')],
 }
-const ouvrir = async () => {
+const ouvrir = async (file: DescripteurEcranVue = fileTest, vue: VueLignesEcran = vueTest) => {
   const pont = installerFauxPont({ 'EcranGenere.Lignes': () => vue, 'EcranGenere.Geste': () => ({ message: 'fait', sansEcrivain: false, ids: [], erreurs: [] }) })
   const { container } = render(<EcranGenere descripteur={file} />)
-  await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(4))
+  await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(vue.lignes.length))
   const rangee = (id: string) => [...container.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes(`OP ${id}`))!
-  return { pont, container, date: (id: string) => rangee(id).querySelector<HTMLInputElement>(`input[aria-label="${DATE}"]`),
+  const cochee = (id: string) => rangee(id).querySelector<HTMLInputElement>('.rig-eg-case-cellule input')!.checked
+  return { pont, container, cochee, date: (id: string) => rangee(id).querySelector<HTMLInputElement>(`input[aria-label="${DATE}"]`),
            cocher: (id: string) => fireEvent.click(rangee(id).querySelector('.rig-eg-case-cellule input')!), rangee }
 }
 
@@ -63,5 +64,33 @@ describe('File : la date se saisit sur la ligne', () => {
     expect(envoi).toContain(`"${DATE} › 1":"2026-03-02"`)
     expect(envoi).toContain(`"${DATE} › 2":"2026-03-04"`)
     expect(envoi).toContain(`"${DATE} › 3":"2026-03-02"`)
+  })
+})
+
+// La grille de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1532-1546, :1699-1713 ; lot 34 du plan-9ec7f16d) : signer toutes les ordonnances d'un jour se fait d'un clic.
+describe('File : cocher une ligne coche les suivantes de même date', () => {
+  const file = { ...fileTest, cocherSuivantesDeMeme: DATE }
+  const vue: VueLignesEcran = { ...vueTest, lignes: [ligne('1', { [DATE]: '2026-03-04' }), ligne('2', { [DATE]: '2026-03-04' }), ligne('3', { [DATE]: '2026-03-05' }),
+    ligne('4', { [DATE]: '2026-03-04' }), ligne('5', { [DATE]: '2026-03-04' }, 'Validee'), ligne('6', { [DATE]: '' }), ligne('7', { [DATE]: '' })] }
+  const etat = (cochee: (id: string) => boolean) => ['1', '2', '3', '4', '5', '6', '7'].filter(cochee).join(',')
+
+  it('les suivantes seulement, ni une autre date, ni une ligne figée ; décocher n’en touche qu’une', async () => {
+    const { cocher, cochee } = await ouvrir(file, vue)
+    cocher('2')
+    expect(etat(cochee)).toBe('2,4')
+    cocher('1')
+    expect(etat(cochee)).toBe('1,2,4')
+    cocher('2')
+    expect(etat(cochee)).toBe('1,4')
+    cocher('3')
+    expect(etat(cochee)).toBe('1,3,4')
+  })
+
+  it('Ctrl enfoncé, ou sans date, elle seule', async () => {
+    const { rangee, cocher, cochee } = await ouvrir(file, vue)
+    fireEvent.click(rangee('1').querySelector('.rig-eg-case-cellule input')!, { ctrlKey: true })
+    expect(etat(cochee)).toBe('1')
+    cocher('6')
+    expect(etat(cochee)).toBe('1,6')
   })
 })

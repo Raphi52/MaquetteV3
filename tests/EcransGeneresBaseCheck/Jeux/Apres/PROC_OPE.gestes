@@ -216,3 +216,95 @@ valeur: Facturation › Mode de facturation = Ne pas facturer
 resultat: fait
 controle: SELECT STRING_AGG(CONCAT(e.EVNPR_CODE_EVE_PRO, ':', ISNULL(e.EVNPR_TYPE_DEPOSANT_GED, '-'), ':', ISNULL(e.EVNPR_NOM_DEPOSANT_GED, '-')), ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NOM_COURANT = 'OPE DEPOSANTE' => NOP2:AUTRE:CASALI,OPP2:-:-
 controle: SELECT CONCAT(i.INSTN_TEXTE_ACTE, '|', CAST(d.DCJDC_COPIE_EXECUTOIRE_DEMANDEUR AS int)) FROM v2.INSTANCE AS i JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_NOM_COURANT = 'OPE DEPOSANTE' => requête|1
+---
+# 24. Deux avocats du même nom, SANS ABRÉGÉ (lot 34) : rien n'est choisi, chaque fiche est nommée avec son numéro. Jumeau : bloc 25.
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE HOMONYME
+valeur: Décision › Type de décision = RAG2
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDUE
+valeur: Demandeur › Avocat postulant = AVOCAT HOMONYME
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: refuse
+erreur: Demandeur › Avocat postulant = « Avocat postulant » : 2 avocats s'appellent « AVOCAT HOMONYME » ; saisissez le numéro de sa fiche : n° 1402601 (AVOCAT HOMONYME 38000 GRENOBLE) ; n° 1402602 (AVOCAT HOMONYME 69001 LYON).
+---
+# 25. L'AVOCAT SANS ABRÉGÉ désigné par « n° » et sa fiche (6722032, 6789711 et 6581892 de RIG_DEV) ; une SECONDE PARTIE, sa naissance et son greffe (6686135, 6572096) : la première
+#     édite pour son plaidant (« D »), la suivante non (« X », 67 sur 67).
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE SANS ABREGE
+valeur: Décision › Type de décision = RAG2
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDUE
+valeur: Demandeur › Avocat postulant = n° 1402602
+valeur: Demandeur › Greffe d'immatriculation = 6901
+valeur: Demandeur › Autres parties = MME ; Ode SECONDE ; ; ; ; ; n° 1402602 ; oui ; 14/11/1985 ; 6901
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(p.PRT_NUM_ORDRE, ':', p.PRT_ID_MNDTR_POS, ':', p.PRT_MODE_PRESENTATION, ':', p.PRT_CODE_GREFFE, ':', CONVERT(char(8), p.PRT_DATE_NAISSANCE, 112), ':', p.PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT), '|') WITHIN GROUP (ORDER BY p.PRT_NUM_ORDRE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NOM_COURANT LIKE 'OPE SANS ABREGE%' AND p.PRT_QUALIF_PARTIE = 'D' => 1:1402602:R:6901::D|2:1402602:R:6901:19851114:X
+---
+# 26. L'avocate seule de son nom, désignée par lui, PROPOSÉE au client : la facture part à SON courriel (OPE_FACTU_GESTCOM.cs:1486), pas à celui d'un client. Un code de greffe inconnu : bloc 27.
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE NOMMEE
+valeur: Décision › Type de décision = RAG2
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDUE
+valeur: Demandeur › Avocat postulant = AVOCATE SEULE
+valeur: Facturation › Articles = 18-OPREQ
+valeur: Facturation › Articles = 802
+resultat: fait
+controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM LIKE 'OPE NOMMEE%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => seule@avocat.test
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM LIKE 'OPE NOMMEE%' => 18-OPREQ,802
+---
+# 27. Un greffe d'immatriculation inconnu. Jumeau : bloc 25.
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE GREFFE
+valeur: Décision › Type de décision = RAG2
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDUE
+valeur: Demandeur › Greffe d'immatriculation = 9998
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: refuse
+erreur: Demandeur › Greffe d'immatriculation = « Greffe d'immatriculation » : « 9998 » n'est pas un code de greffe (6901 pour Lyon).
+---
+# 28. LE CLIENT CHOISI par l'agent : la facture part au courriel du client (CLIEN_EMAIL, :1453) ; « Sans frais postaux » retire l'affranchissement 802, que l'agent de RIG v2 efface du tableau
+#     quand il envoie par courriel (6674215, 6697140, 6754044). Jumeau : bloc 26 (802 facturé).
+geste: Creer
+valeur: Instance › Code affaire = OPD2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE COURRIEL
+valeur: Décision › Type de décision = RAG2
+valeur: Défendeur › Civilité = PM
+valeur: Défendeur › Désignation = OPE DEFENDUE
+valeur: Demandeur › Avocat postulant = AVOCATE SEULE
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Facturation › Articles = 18-OPREQ
+valeur: Facturation › Articles = 802
+valeur: Facturation › Sans frais postaux = true
+resultat: fait
+controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NOM LIKE 'OPE COURRIEL%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => depot@client.test
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM LIKE 'OPE COURRIEL%' => 18-OPREQ
+---
+# 29. « Celle de la requête seulement » : la notification (NOP) n'a ni pièce ni code-barre, la requête (OPPIECES) garde les siens et le lien 2V de la demande (6766067, 6758198 et 6689396).
+geste: Creer
+valeur: Instance › Code affaire = OPN2
+valeur: Instance › Saisine tribunal = 2026-11-03
+valeur: Demandeur › Civilité = PM
+valeur: Demandeur › Désignation = OPE UNE PIECE
+valeur: Événements › Pièce numérisée = Celle de la requête seulement
+valeur: Facturation › Mode de facturation = Ne pas facturer
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(e.EVNPR_CODE_EVE_PRO, ':', CONVERT(int, e.EVNPR_AVEC_PIECE_NUMERISE)), ',') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NOM_COURANT = 'OPE UNE PIECE' => NOP:0,OPPIECES:1
+controle: SELECT e.EVNPR_CODE_EVE_PRO FROM v2.DOSSIER_DEMANDE AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.DSSDM_ID_DMND JOIN v2.EVENEMENT_PROCEDURE AS e ON CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = l.DSSDM_VALEUR_SEQUENCEUR WHERE l.DSSDM_CODE_SEQUENCEUR = '2V' AND d.DMND_NOM = 'OPE UNE PIECE' => OPPIECES

@@ -394,7 +394,9 @@ internal static class FacturationV2
         // mais facturait 7 articles sans 26-RCDCARET ni 804 : la case proposée n'était pas lue comme cochée.
         // Le critère de RIG v2 est le MONTANT TTC de ces frais (MontantTTC des articles, PROC_DCA.cs:1450-1452 ; de même PROC_DAS.cs:927-928
         // et PROC_DASBEN OPE_ACTES.cs:92-100) ; le refus d'un DCA dématérialisé ne se coche pas d'office (OPE_ACTES.cs:199, « !IsDemat »).
-        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
+        // L'agent retire l'affranchissement au tableau de facturation quand la facture part par courriel : dans RIG v2 il efface la ligne 80x, ici il coche « Sans frais postaux »
+        // (la composition d'un titre ne se relit pas ligne à ligne). Le même client, le même jour, avec et sans : 6721892 et 6722474.
+        var boiteAuGreffe = Coche(geste.Valeur(Etape, EcrivainMentionsEnMarge.SansFraisPostaux) ?? "") || await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
         async Task<decimal> MontantTtcAsync(IReadOnlyList<ArticleDemande> articles)
             => articles.Count == 0 ? 0 : (await TarifierLignesAsync(geste, articles, dateReference, boiteAuGreffe, ct)).Lignes.Sum(l => l.Ttc);
         if (entite is not null && !casesInpi)

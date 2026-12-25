@@ -95,6 +95,8 @@ internal static partial class RejouerFormalite
                 .Replace(_jourSource.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), DateTime.Today.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);
             // La cessation d'avant (une formalite anterieure l'a posee) reste ; sinon elle est de cette radiation : la date d'effet, ou celle que l'agent a saisie.
             var cessation = rcs["DSSRC_DATE_CESSATION"] as DateTime?;
+            // Une cessation datee d'apres la formalite, une autre l'a posee depuis (6880921 : mention d'office du 14/11/2025, cessation au 31/12/2025).
+            if (cessation?.Date > _jourSource) cessation = null;
             var anterieure = (await Q("SELECT TOP (1) 1 AS n FROM dbo.EVENEMENT_RCS JOIN dbo.ACTION_RCS ON ACTRC_ID_ACTRC = EVNRC_ID_ACTRC WHERE ACTRC_ID_DSRCS = @s AND ACTRC_ID_ACTRC < @a AND EVNRC_CODE_EVENEMENT_RCS LIKE 'CES%'")).Count > 0
                 // Ou une formalite de dissolution l'a posee, un jour d'avant (6584170 : MB1 du 18/02/2025, radiation du 27).
                 || rcs["DSSRC_DATE_FORMALITE_CESS"] is DateTime posee && posee.Date < _jourSource;

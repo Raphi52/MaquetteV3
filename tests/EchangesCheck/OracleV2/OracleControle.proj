@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE LA DEMANDE DE CONTROLE D'UNE PIECE (lot 31 du plan-9ec7f16d) : DematPjControle.data.cs, DematPjControle.json.cs et AmiJson.cs de RIG v2 compiles
+       TELS QUELS : ce que l'on demande au lecteur, et l'ecriture du JSON. SocleControle.cs remplace la seule plomberie. Joue par EchangesCheck (DemandesControle.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleControle</AssemblyName>
+    <RootNamespace>OracleControle</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0612;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="SocleControle.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\RCS\Demat\DematPjControle.data.cs" Link="V2\DematPjControle.data.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\RCS\Demat\DematPjControle.json.cs" Link="V2\DematPjControle.json.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiJson.cs" Link="V2\AmiJson.cs" />
+  </ItemGroup>
+
+</Project>

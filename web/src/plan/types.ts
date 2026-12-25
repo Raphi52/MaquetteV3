@@ -294,6 +294,8 @@ export interface DescripteurEcranVue {
   /** Une File : ce que l'agent saisit sur chaque ligne cochee, une colonne par champ (la date de decision d'une ordonnance). La ligne donne sa valeur
    * de depart sous ce libelle (LigneEcranVue.saisies) ; sans lui, elle n'a pas ce champ. Part sous « Libelle › id ». */
   saisiesDeLigne?: ChampEcranVue[]
+  /** Une File : cocher une ligne coche aussi les suivantes de meme valeur dans ce champ de saisiesDeLigne, sauf Ctrl enfonce. Vide : une a la fois. */
+  cocherSuivantesDeMeme?: string
   /** Les gestes nommes par la fiche RIG v2 (File, Audience, Etat, Document, Consultation ; boutons de confirmation d'une
    * Operation ; menu de ligne d'un Referentiel, en plus de Modifier et Supprimer) ; vide : le bouton « valider » seul. */
   gestes: string[]
