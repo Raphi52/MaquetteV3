@@ -228,7 +228,9 @@ internal static class Banc
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9386', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
-            INSERT INTO v2.DEMANDE VALUES (3970651, 'D2635600001', 'EDIT_BANC', NULL, NULL, 'banc.ged');
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction, NomAgent) VALUES (3970651, 'D2635600001', 'V', '20261201', 'EDIT_BANC', 'banc.ged');
+            SET IDENTITY_INSERT rcs.Demande OFF;
             -- Le modele de courriel de la diffusion (soc.ModeleMessage, la reprise d'EMAIL_MODEL) : il donne l'expediteur et la copie cachee.
             INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur, Copie, LibelleEcran)
             VALUES ('GEDJUD', 'Documents du greffe', 'Veuillez trouver les documents du greffe.', 0, 'greffe@banc.example', 'archives@banc.example', 'GED judiciaire');
@@ -258,7 +260,6 @@ internal static class Banc
         // Ce que la demande d'une diffusion et ses destinataires proposes lisent (lot 21 du plan-9ec7f16d) : la serie DMD, la suite de la demande, un juge et une liste.
         await Executer(greffe.Connexion, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
-                Nom varchar(255) NULL, Numeros varchar(128) NULL, IdAffaire int NULL;
             ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(255) NULL;
             CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
                 DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
@@ -724,7 +725,7 @@ internal static class Banc
             CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id) AS n
             WHERE d.CodeFonction = 'GEDJUD_EDITION'
             """);
-        exiger(demandeDiffusion == $"V||||:|0 ; V|BANC GED|{NumeroPc}|{NumeroPc}|2P:{Pc}|2",
+        exiger(demandeDiffusion == $"V||||:|0 ; V|BANC GED|{NumeroPc}|{NumeroPc}|Procedure:{Pc}|2",
             $"SED-010 : la diffusion écrit la demande du processus, sans nom ni affaire, puis UNE demande GEDJUD_EDITION validée pour l'affaire, ses deux éditions dessous, aucune pour les refus (3884948 de RIG_DEV) ({demandeDiffusion})");
         var passage = await app.Services.GetRequiredService<EnvoiDesDocuments>().PasserAsync(Greffe, DateTime.Now.AddMinutes(10), CancellationToken.None);
         var courriels = Directory.Exists(depot) ? Directory.GetFiles(depot, "*.eml", SearchOption.AllDirectories).Select(File.ReadAllText).ToList() : [];

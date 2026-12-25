@@ -8,9 +8,8 @@ namespace ParcoursCompletCheck;
 /// Serveur/Socle/EcransMain/EcritureDemandes.cs), joué par le pont puis relu par le pont : la demande n'est plus en cours, son état
 /// ne change pas. Lot 7 du plan « RIG v3 complet, mesuré par le banc du parcours complet » (28/11/2026).
 ///
-/// LE JEU : les colonnes que la lecture (LectureDemandes.cs) et le geste lisent, ajoutées à v2.DEMANDE si un jeu ne les a pas
-/// (IdCompte manquait : 500 au 28/11), ETAT_DEMANDE, FACTURE, EDI_DOSSIER et LIGNE_RAPP_GENE créées si absentes, aux types de
-/// RIG_DEV (RigDatabase\dbo\Tables\DEMANDE.sql, ETAT_DEMANDE.sql, LIGNE_RAPP_GENE.sql) ; la demande 3700001, en cours, état Q.
+/// LE JEU : ce que la lecture (LectureDemandes.cs) et le geste lisent en plus de la demande : FACTURE, EDI_DOSSIER et LIGNE_RAPP_GENE créées
+/// si absentes, aux types de RIG_DEV (RigDatabase\dbo\Tables\LIGNE_RAPP_GENE.sql) ; la demande 3700001 (rcs.Demande), en cours, état Q.
 /// </summary>
 public sealed class SondeDemandes : ISondeEcran
 {
@@ -30,8 +29,6 @@ public sealed class SondeDemandes : ISondeEcran
                 LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL,
                 LRPGN_ID_LRPGN int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);
         EXEC sp_executesql N'
-        IF NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE WHERE R_ETATDEMAND_VALEUR = ''Q'')
-            INSERT INTO v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN) VALUES (''Q'', ''Qualifiée'');
         INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe)
         VALUES (3700001, ''D3700001'', ''SONDE LOT 7 - demande en cours'', ''Q'', 1, ''DCA'', @aujourdhui);',
             N'@aujourdhui datetime', @aujourdhui;

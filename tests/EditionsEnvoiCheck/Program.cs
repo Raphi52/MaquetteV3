@@ -190,7 +190,9 @@ internal static class Banc
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9384', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
-            INSERT INTO v2.DEMANDE VALUES (3960501, 'D2635500001', 'EDIT_BANC', NULL, '2021B09601', 'banc.envoi');
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction, NumeroIndicatif, NomAgent) VALUES (3960501, 'D2635500001', 'V', '20261201', 'EDIT_BANC', '2021B09601', 'banc.envoi');
+            SET IDENTITY_INSERT rcs.Demande OFF;
             """);
         return new Bases(commune, greffe);
     }

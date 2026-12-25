@@ -178,7 +178,9 @@ internal static partial class Banc
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9383', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
-            INSERT INTO v2.DEMANDE VALUES (3950501, 'D2635500001', 'EDIT_BANC', NULL, '2021B09501', 'banc.impression');
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction, NumeroIndicatif, NomAgent) VALUES (3950501, 'D2635500001', 'V', '20261201', 'EDIT_BANC', '2021B09501', 'banc.impression');
+            SET IDENTITY_INSERT rcs.Demande OFF;
             -- Les lots : un direct, quatre files differees (dont une sans imprimante et une d'Amitel), un inactif.
             INSERT INTO v2.LOT (LOT_NOM, LOT_NUM_ORDRE, LOT_ACTIF, LOT_NOM_IMPRIMANTE, LOT_DIRECT, LOT_VISIBLE_EDTDIFF) VALUES
                 ('DIRECT_BANC', 1, 1, NULL, 1, 1), ('FILE_BANC', 2, 1, 'IMP_ACCUEIL', 0, 1), ('FILE_ERREUR', 3, 1, 'IMP_FANTOME', 0, 1),

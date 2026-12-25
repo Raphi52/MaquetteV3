@@ -74,12 +74,12 @@ public sealed class SondeDocumentsProduits : ISondeEcran
 
         """))}
         EXEC sp_executesql N'
-        -- Une demande des jeux (leur v2.DEMANDE exige des colonnes que RIG_DEV remplit, Etat...) ; une seule, minimale, si aucune.
+        -- Une demande des jeux ; une seule, minimale, si aucune.
         DECLARE @demande int = (SELECT MIN(Id) FROM rcs.DemandeLiee);
         IF @demande IS NULL
         BEGIN
             SET @demande = 1200001;
-            INSERT INTO jeu.Demande (Id, NumeroDemande) VALUES (@demande, ''D2635312001'');
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction) VALUES (@demande, ''D2635312001'', ''V'', ''DCA'');
         END
         IF NOT EXISTS (SELECT 1 FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = ''{Document}'')
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)

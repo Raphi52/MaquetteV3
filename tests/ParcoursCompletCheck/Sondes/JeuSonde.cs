@@ -13,8 +13,7 @@ internal static class JeuSonde
     internal static string EnDeuxTemps(string structure, string donnees)
         => $"{structure}\nEXEC sp_executesql N'{donnees.Replace("'", "''")}', N'@aujourdhui datetime', @aujourdhui = @aujourdhui;";
 
-    /// <summary>Les colonnes de v2.DEMANDE qu'écrivent les demandes de RIG v2 (EditionsV2, CreationV2), aux types de RIG_DEV
-    /// (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 28/11/2026), et les tables de son verrou (VerrouDemandeV2).</summary>
+    /// <summary>Ce qu'il faut autour d'une demande (rcs.Demande) pour en créer une (EditionsV2, CreationV2) : l'affaire et le compteur des numéros.</summary>
     internal const string Demandes = """
         IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NOT NULL);

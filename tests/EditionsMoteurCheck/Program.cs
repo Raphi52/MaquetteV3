@@ -181,7 +181,9 @@ internal static class Banc
             INSERT INTO v2.CODE_SOLUTION VALUES ('LIJI', 'liquidation judiciaire');
             INSERT INTO v2.CODE_CLOTURE VALUES ('CIA', 'clôture pour insuffisance d''actif');
             INSERT INTO v2.TYPE_PC VALUES ('3', 'liquidation judiciaire directe');
-            INSERT INTO v2.DEMANDE VALUES (3930501, 'D2635200001');
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (3930501, 'D2635200001', 'V', '20261201', 'EDIT_BANC');
+            SET IDENTITY_INSERT rcs.Demande OFF;
             """);
         // Le greffe et le type de son tribunal : le moteur les lit dans ref.Greffe et ref.TypeGreffe (GreffeEditions.TribunalAsync), que l'import a
         // sens unique remplit depuis la V2 -- les lignes V2 ci-dessus y passent par le vrai moteur et ses regles (tests/Communs/ImportReferentiels.cs,
