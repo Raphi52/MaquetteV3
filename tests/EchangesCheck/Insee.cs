@@ -115,7 +115,7 @@ internal static partial class BancJudiciaire
             await Lire(b.Greffe, "DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Personne;");
             await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, 'Rcs' Genre, 1 IdIdentite, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, DSSRC_DATE_IMMAT DateImmatriculation, CASE WHEN DSSRC_DATE_RADIATION < {aLaDate} THEN DSSRC_DATE_RADIATION END DateRadiation FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens}) AND DSSRC_DATE_IMMAT <= {aLaDate}", "rcs.Dossier");
         }
-        async Task Avis() { await Lire(b.Greffe, "IF OBJECT_ID('v2.AVISIR') IS NOT NULL DROP TABLE v2.AVISIR"); await Copier(b, "SELECT TOP (0) * FROM AVISIR", "v2.AVISIR"); }
+        async Task Avis() { await Lire(b.Greffe, "IF OBJECT_ID('v2.AVISIR') IS NOT NULL DROP TABLE v2.AVISIR"); await Copier(b, "SELECT TOP (0) * FROM AVISIR", "v2.AVISIR"); await Lire(b.Greffe, "ALTER TABLE v2.AVISIR DROP COLUMN AVSIR_ID_AVSIR; ALTER TABLE v2.AVISIR ADD AVSIR_ID_AVSIR int IDENTITY(1, 1) NOT NULL;"); }
 
         foreach (var (le, attendu) in new[] { ("20250123", 940), ("20260219", 505) })
         {

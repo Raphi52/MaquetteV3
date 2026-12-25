@@ -925,6 +925,9 @@ classée au dossier numérique (RIG v2 la laissait dans le dossier du site) ; «
 **Alertes.** RIG v2 efface la date de l'alerte quand la pièce est servie et ne garde pas ces courriels : le nombre envoyé depuis 2025 n'est pas connu. La date de la dernière alerte est reprise à l'import
 (migration RCS-130) ; une base importée avant l'a vide, l'alerte repart une fois.
 
+**En conditions réelles, le 25/12/2026** (serveur et application de la copie, une fausse base du site) : la liste INSEE déposée, ses 15 entrepreneurs « À traiter » dans « Radiation d'office » ; une assignation prise
+sur le site, en attente dans « Enrôlement judiciaire » et dans « Délais à tenir » ; les 30 listes mises en vente. Ce passage a corrigé deux défauts que les bancs ne voyaient pas.
+
 **Mise en service au jour J d'un greffe** (tout est éteint tant que ces clés sont vides) :
 - INSEE : `Echanges:Insee:Greffes`, `:DossierRejets`, `:DossierListesAnnuelles`, `:Filtres` (CritNicSiret par défaut), `:<greffe>:CodeInsee` (CODE_GREFFE.CodeGreffeInsee de la base EDI) ; courriel : `:CourrielExpediteur`, `:<greffe>:CourrielInfo` ;
 - site web : `Echanges:SiteWeb:EnrolementsGreffes`, `:DossierAssignations` (le partage des PDF du site), `:<greffe>:Connexion` (un secret, déjà celui des commandes) ; listes : `:<greffe>:DossierListes` (vide : aucune),

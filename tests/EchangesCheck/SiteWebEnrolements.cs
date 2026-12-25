@@ -199,13 +199,16 @@ internal static partial class BancJudiciaire
             ($"SELECT INSPP_ID_DSRCS IdDossier, INSPP_CIVILITE Civilite, INSPP_PATRONYME Patronyme, INSPP_PRENOMS_ETAT_CIVIL Prenoms, INSPP_ID_ADRBS IdAdresseDomicile FROM INSCRIT_PP JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = INSPP_ID_DSRCS WHERE {nes}", "rcs.InscritPhysique"),
             ("SELECT ENTRP_ID_RPRTR Id, ENTRP_ID_ADRBS IdAdresse, ENTRP_SIREN SirenDeclare FROM ENTREPRISE", "rcs.Identite"),
             ("SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite FROM ADRESSE_BASE", "rcs.Adresse"),
-            ("SELECT R_TYPEVOIE_VALEUR Code, R_TYPEVOIE_LIBELLE_ECRAN Libelle FROM TYPE_VOIE", "ref.TypeVoie"), ("SELECT R_CODENAF_VALEUR Code, R_CODENAF_LIBELLE_ECRAN LibelleEcran FROM CODE_NAF", "ref.CodeNaf"),
+            ("SELECT R_TYPEVOIE_VALEUR Code, R_TYPEVOIE_LIBELLE_ECRAN Libelle FROM TYPE_VOIE", "ref.TypeVoie"), ("SELECT R_CODENAF_VALEUR Code, R_CODENAF_LIBELLE_ECRAN Libelle FROM CODE_NAF", "ref.CodeNaf"),
             ($"SELECT DRGNT_ID_DSRCS IdDossier, DRGNT_NUM_ORDRE Ordre, CONVERT(bit, 1) EstPhysique, DRGNT_FONCTION_DIRIGEANT Fonction, DRGPP_CIVILITE Civilite, DRGPP_PATRONYME Patronyme, DRGPP_PRENOMS_ETAT_CIVIL Prenoms FROM DIRIGEANT JOIN DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = DRGNT_ID_DSRCS WHERE {nes}", "rcs.DirigeantNomme"),
             ($"SELECT ACTVT_ID_DSRCS IdDossier, 'Inscrit' Niveau, ACTVT_CODE_NAF CodeNaf FROM ACTIVITE JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = ACTVT_ID_DSRCS WHERE {nes}", "rcs.Activite"),
             ("SELECT PARAM_CODE Code, PARAM_VALEUR Valeur FROM PARAMETRAGE WHERE PARAM_CODE = 'WEB_LISTES_DELAIS'", "soc.Reglage"),
         }) await Copier(b, sql, table);
         foreach (var t in new[] { "PROCEDURE_COLLECTIVE", "GERER_PC", "MANDATAIRE_PC", "ETRE_JUGE_COMM", "JUGE", "TYPE_PC", "CODE_SOLUTION", "CODE_CLOTURE" }) await Copier(b, "SELECT * FROM dbo." + t, "v2." + t);
 
+        // Les tables ci-dessus sont fabriquees : les deux requetes du registre se lisent aussi sur les vraies tables et vues de la V3 (toutes les migrations).
+        foreach (var sql in new[] { ListesSiteWeb.Societes, ListesSiteWeb.Commercants })
+            Exiger((await Lire(commun.Greffe, "SELECT error_message m FROM sys.dm_exec_describe_first_result_set(@q, N'@depuis datetime', 0)", ("@q", sql))) is var colonnes && colonnes.Count >= 9 && colonnes.All(c => c["m"] is null), "la liste des créations se lit sur le modèle de la V3" + (colonnes.FirstOrDefault()?["m"] is { } m ? " : " + m : ""));
         var delais = await ListesSiteWeb.DelaisAsync(g, default);
         var listes = await ListesSiteWeb.FaireAsync(g, Greffe, delais, le, default);
         // Les requetes de RIG v2 (liste.txt du lot : TMS_SWLG_LISTE_ENTRP, m_CreerFichier*), sans leur mise en page.

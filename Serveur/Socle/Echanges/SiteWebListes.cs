@@ -62,8 +62,8 @@ public static class ListesSiteWeb
             "p.PRCLL_DATE_OUVERTURE", "p.PRCLL_CODE_CLOTURE IS NOT NULL", "PRCLL_DATE_CLOTURE", "p.PRCLL_DATE_CLOTURE, p.PRCLL_NUM_PC DESC", AvecOrganes: false),
     ];
 
-    private const string Societes = """
-        SELECT d.NumeroGestion, CONVERT(datetime, d.DateImmatriculation), m.Denomination, d.Siren, a.NumeroVoie + ' ' + t.Libelle + ' ' + a.NomVoie, a.CodePostal, a.Localite, n.Code, n.LibelleEcran,
+    internal const string Societes = """
+        SELECT d.NumeroGestion, CONVERT(datetime, d.DateImmatriculation), m.Denomination, d.Siren, a.NumeroVoie + ' ' + t.Libelle + ' ' + a.NomVoie, a.CodePostal, a.Localite, n.Code, n.Libelle,
             g.Civilite + ' ' + g.Patronyme + ' ' + g.Prenoms, g.Fonction
         FROM rcs.Dossier AS d JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id JOIN rcs.Identite AS e ON e.Id = d.IdIdentite JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
             JOIN rcs.DirigeantNomme AS g ON g.IdDossier = d.Id AND g.Ordre = 1 AND g.EstPhysique = 1
@@ -71,8 +71,8 @@ public static class ListesSiteWeb
         WHERE d.DateImmatriculation >= @depuis ORDER BY d.DateImmatriculation DESC, d.Id DESC
         """;
 
-    private const string Commercants = """
-        SELECT d.NumeroGestion, CONVERT(datetime, d.DateImmatriculation), i.Civilite + ' ' + i.Patronyme + ' ' + i.Prenoms, d.Siren, a.NumeroVoie + ' ' + t.Libelle + ' ' + a.NomVoie, a.CodePostal, a.Localite, n.Code, n.LibelleEcran
+    internal const string Commercants = """
+        SELECT d.NumeroGestion, CONVERT(datetime, d.DateImmatriculation), i.Civilite + ' ' + i.Patronyme + ' ' + i.Prenoms, d.Siren, a.NumeroVoie + ' ' + t.Libelle + ' ' + a.NomVoie, a.CodePostal, a.Localite, n.Code, n.Libelle
         FROM rcs.Dossier AS d JOIN rcs.InscritPhysique AS i ON i.IdDossier = d.Id JOIN rcs.Identite AS e ON e.Id = d.IdIdentite AND e.IdAdresse = i.IdAdresseDomicile JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
             JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie LEFT JOIN rcs.Activite AS v ON v.IdDossier = d.Id AND v.Niveau = 'Inscrit' AND v.CodeNaf IN (SELECT Code FROM ref.CodeNaf) LEFT JOIN ref.CodeNaf AS n ON n.Code = v.CodeNaf
         WHERE d.DateImmatriculation >= @depuis ORDER BY d.DateImmatriculation DESC, d.Id DESC
