@@ -196,7 +196,7 @@ internal static class BancDeNuit
         await using var m = await Monde.CreerAsync(rig, migrations, "Pv");
         foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "PARAMETRE_EDITION", "LOT", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
-        foreach (var t in new[] { "DEMANDE", "DEMANDE_EDITION", "ARRIVEE", "DOSSIER_DEMANDE", "LIGNE_RAPP_GENE", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
+        foreach (var t in new[] { "DEMANDE_EDITION", "ARRIVEE", "LIGNE_RAPP_GENE", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("v2.INSTANCE", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("v2.EVENEMENT_PROCEDURE", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
@@ -209,7 +209,7 @@ internal static class BancDeNuit
         var socle = m.Socle(("Exploitation:PvNonDepot:Greffes", Greffe));
         var traitement = new PvNonDepot(socle);
         // Les depots en cours des voisines, qui suspendent leur proces-verbal.
-        await m.Copier("v2.DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N') AND DMND_ID_DSRCS IN (SELECT EXRCC_ID_DSRCS FROM dbo.EXERCICE JOIN dbo.RELANCE_RCS ON RLCRC_ID_DLGRC = EXRCC_ID_DLGRC WHERE {Toutes} AND NOT RLCRC_ID_INSTN {filtre})");
+        await m.Copier("jeu.DemandeV2", $"SELECT * FROM dbo.DEMANDE WHERE DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N') AND DMND_ID_DSRCS IN (SELECT EXRCC_ID_DSRCS FROM dbo.EXERCICE JOIN dbo.RELANCE_RCS ON RLCRC_ID_DLGRC = EXRCC_ID_DLGRC WHERE {Toutes} AND NOT RLCRC_ID_INSTN {filtre})");
         // Les voisines que la recherche de RIG v2, jouee telle quelle a cette heure sur RIG_DEV, sort aussi : leur date limite ou leur depot ont change depuis mars.
         var sources = Path.Combine(Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } rs ? rs : @"D:\RigApplication\Source", "Edi", "DLL", "EdiMetier", "EdiPvNonDepot", "EdiPvNonDepot");
         var aussi = new HashSet<int>();
@@ -225,12 +225,12 @@ internal static class BancDeNuit
 
         // --- La veille : ces injonctions n'ont ni proces-verbal, ni note, ni depot arrive depuis ; la moitie des gestes est coupee, puis reprise.
         await m.Sql(m.Base, $"UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = NULL WHERE INSTN_ID_INSTN {filtre}; UPDATE rcs.Exercice SET EstDepose = 0 WHERE IdDiligence IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre}); UPDATE rcs.Diligence SET EtatDiligence = 1 WHERE Id IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre})");
-        var enCours = await m.Compte("SELECT COUNT(*) FROM v2.DEMANDE");
+        var enCours = await m.Compte("SELECT COUNT(*) FROM rcs.Demande");
         exiger((await m.Passer(traitement, socle, jour.AddMinutes(420))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
         await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.DEMANDE_EDITION AFTER INSERT AS IF (SELECT COUNT(*) FROM v2.DEMANDE_EDITION) > 20 THROW 51000, 'coupure du banc', 1;");
         await m.Passer(traitement, socle, jour.AddMinutes(435));
         var coupes = await m.Compte("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'");
-        exiger(!(await m.Passage(traitement.Nom)).Fini && coupes == 20 && await m.Compte("SELECT COUNT(*) FROM v2.DEMANDE") == enCours + 20, $"coupé à la 21e édition : le passage reste à finir, {coupes} procès-verbaux entiers restent, le 21e n'a rien laissé");
+        exiger(!(await m.Passage(traitement.Nom)).Fini && coupes == 20 && await m.Compte("SELECT COUNT(*) FROM rcs.Demande") == enCours + 20, $"coupé à la 21e édition : le passage reste à finir, {coupes} procès-verbaux entiers restent, le 21e n'a rien laissé");
         await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
         await m.Passer(traitement, socle, jour.AddMinutes(465));
         var fini = await m.Passage(traitement.Nom);
@@ -246,7 +246,7 @@ internal static class BancDeNuit
         async Task Comparer(string quoi, string requete, int mini)
         {
             var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, requete, "dbo.", $"INSTN_ID_INSTN {filtre} AND"))).Select(Cle).ToList();
-            var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, requete, "v2.", ""))).Select(Cle).ToList();
+            var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, requete, "v2.", "").Replace("v2.DEMANDE ", "jeu.DemandeV2 ", StringComparison.Ordinal))).Select(Cle).ToList();
             var (n, dit) = Ecarts(v2, v3);
             exiger(v2.Count >= mini && n == 0, $"{quoi} : {v2.Count} de RIG v2, {v3.Count} de la V3, {n} écart{(dit.Length > 1500 ? dit[..1500] : dit)}");
         }
@@ -448,7 +448,7 @@ internal static class BancDeNuit
         await m.Copier("v2.TRAITEMENT_EDITION", $"SELECT * FROM dbo.TRAITEMENT_EDITION WHERE TRTED_ID_TRTED IN ({Fermes})");
         await m.Copier("v2.INFO_DESTINATAIRE", $"SELECT * FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})");
         await m.Copier("v2.LIGNE_EDITION", $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes}))");
-        await m.Copier("v2.DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT LGEDT_ID_DMND FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})))");
+        await m.Copier("jeu.DemandeV2", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT LGEDT_ID_DMND FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})))");
         const string Groupes = "SELECT GPIMP_NUM_GROUPE FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'Commande%' AND GPIMP_DATE_FIN >= '20260319' AND GPIMP_DATE_FIN < '20260320'";
         await m.Copier("v2.LOT", "SELECT * FROM dbo.LOT");
         await m.Copier("v2.IMPRIMANTE_EDITION", "SELECT * FROM dbo.IMPRIMANTE_EDITION");
@@ -508,7 +508,7 @@ internal static class BancDeNuit
             """)).Select(Cle).ToList();
         var v3 = (await m.Lire(m.Base, """
             SELECT ISNULL(f.FLEDT_NOM_RIG, f.FLEDT_LIBELLE), d.DMND_NUM_DEMANDE, e.DMNED_ID_INFDS, e.DMNED_ID_LGEDT, e.DMNED_CODE_MAQUETTE, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_RECTO_VERSO, e.DMNED_TYPE_PAPIER, e.DMNED_NUM_DOCUMENT_EDITION, l.LGEDT_ETAT_EDT, l.LGEDT_ETAT
-            FROM v2.GROUPE_IMPRESSION g JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT JOIN v2.DEMANDE d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+            FROM v2.GROUPE_IMPRESSION g JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
             JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN v2.TRAITEMENT_EDITION t ON t.TRTED_ID_TRTED = i.INFDS_ID_TRTED JOIN v2.FILE_EDITION f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT
             WHERE g.GPIMP_NOM_LOT LIKE 'File %' ORDER BY g.GPIMP_DATE_DEBUT, e.DMNED_NUM_ORDRE_GROUPE
             """)).Select(Cle).ToList();

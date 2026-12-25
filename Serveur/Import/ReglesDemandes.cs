@@ -163,7 +163,7 @@ public sealed class ReglesDemandes : IReglesImport
         [new(Cle, "IdDemande"), new(v2, "IdDemandeOrigine"), new("", "Nature", Conversion.Constante(nature))]) { Filtre = $"{v2} IS NOT NULL", EstComplement = true }, ("IdDemande", null), ("IdDemandeOrigine", null));
 
     /// <summary>Le code de sequenceur d'une sorte d'objet, et sa colonne : ce qu'un modele d'edition de RIG v2 demande encore par son code (FluxModelesHtml).</summary>
-    internal static IEnumerable<(string Code, string Nature, string Colonne)> CodesDesObjets => Sequenceurs.Where(s => s.Code != "DECISION_JUD").Select(s => (s.Code, s.Nature, s.Colonne));
+    public static IEnumerable<(string Code, string Nature, string Colonne)> CodesDesObjets => Sequenceurs.Where(s => s.Code != "DECISION_JUD").Select(s => (s.Code, s.Nature, s.Colonne));
 }
 
 /// <summary>
