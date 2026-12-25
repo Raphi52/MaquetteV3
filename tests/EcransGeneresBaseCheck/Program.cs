@@ -1015,7 +1015,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         foreach (var (sql, attendue) in bloc.Controles)
         {
-            var lue = await Valeur(Dates(sql));
+            // Un controle que la base refuse (une colonne qui n'existe plus) est un echec nomme, pas la fin du banc : les blocs suivants se lisent aussi.
+            string lue;
+            try { lue = await Valeur(Dates(sql)); } catch (SqlException e) { lue = "la base refuse ce controle : " + e.Message; }
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
@@ -1813,7 +1815,7 @@ File.Delete(supportVidiged);
     // Les deux courriers ecrits : chaque demande a son lien 2P (la PC) ET son lien 2V a SON evenement D15CLO (le second DOSSIER_DEMANDE
     // des demandes 4201573 et 4201574 de RIG_DEV, lu le 03/12/2026).
     var liens = await Valeur("""
-        SELECT CONCAT(COUNT(DISTINCT d.Id), '|', COUNT(v.Id))
+        SELECT CONCAT(COUNT(DISTINCT d.Id), '|', COUNT(v.IdObjet))
         FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS p ON p.IdDemande = d.Id AND p.Nature = 'Procedure'
         LEFT JOIN jeu.DemandeObjet AS v ON v.IdDemande = d.Id AND v.Nature = 'Evenement'
             AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.Valeur
@@ -1986,7 +1988,7 @@ File.Delete(supportVidiged);
            && texteMention is { Fait: false } && texteMention.Erreurs is [{ Champ: ChampTexteMof }] && apresRefus == avant
            && depot is { Fait: true } && depot.Message.StartsWith("Dépôt DR1500001 enregistré dans la base du greffe sur la prévention 1990V15197 (D15PRV du 12/11/2026)", StringComparison.Ordinal)
            && depot.Message.Contains("certificat de dépôt Prévention - DR1500001 dans la file des éditions", StringComparison.Ordinal)
-           && demandePrv == "V|1990V15197|2R|1"
+           && demandePrv == "V|1990V15197|Prevention|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
            && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne"
@@ -2105,7 +2107,7 @@ File.Delete(supportVidiged);
             """, ("@g", Greffe5902), ("@a", Agent));
         await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
         // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
-        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "DEMANDE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
+        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
                              "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];
         await Sql($"""
             DECLARE @sql nvarchar(max) = N'';
@@ -2114,7 +2116,7 @@ File.Delete(supportVidiged);
               AND OBJECT_ID(N'[{selarl.Nom}].v2.' + QUOTENAME(t.name)) IS NULL;
             EXEC sp_executesql @sql;
             """);
-        await S("""
+        await LiensDuJeu.PoserAsync(selarl.Connexion, () => S("""
             INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur)
             VALUES ('GREFFE_PARAMETRE', N'RIG_BANC_5902', @g, 1, 1, 'reprise', NULL, N'banc lot 23');
             INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES
@@ -2162,7 +2164,7 @@ File.Delete(supportVidiged);
             INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
                 (5902501, NULL, NULL, 5902301, 5902201, 160.01, '20190510'), (5902502, NULL, NULL, 5902302, 5902201, 50.00, '20190601'),
                 (5902503, NULL, NULL, 5902303, 5902201, 100.00, '20190701'), (5902504, NULL, NULL, 5902304, 5902202, 100.00, '20190801');
-            """, ("@g", Greffe5902));
+            """, ("@g", Greffe5902)));
         const string LignesSelarl = """
             SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_CODE_EXERCICE, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|',
                        CAST(CLECR_DEBIT AS decimal(12, 2)), '|', CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE, '|',

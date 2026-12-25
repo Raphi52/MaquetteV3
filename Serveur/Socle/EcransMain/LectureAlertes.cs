@@ -216,7 +216,7 @@ public static class LectureAlertes
               AND BDCCR_DATE_PUBLICITE <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
               AND R_TYPEBODACC_BORDEREAU IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
             """),
-        new(223, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = Id)"),
+        new(223, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = rcs.Demande.Id)"),
 
         // ---- Surveillances
         new(279, $"""
