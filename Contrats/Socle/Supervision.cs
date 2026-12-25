@@ -240,7 +240,20 @@ public sealed record EtatSupervision(
     DateTime? DernierPassage,
     EtatGreffe[] Greffes,
     EtatTraitement[] Traitements,
-    AlerteExploitation[] Alertes);
+    AlerteExploitation[] Alertes)
+{
+    /// <summary>Ce qui tourne seul sur ce serveur : son horaire, ses greffes et son dernier passage dans chacun (RIG v2 : EdiAdmin et le planificateur de taches Windows).</summary>
+    public TraitementPlanifie[] Planifies { get; init; } = [];
+}
+
+/// <summary>Un traitement que le serveur lance seul.</summary>
+/// <param name="Horaire">« chaque jour à 01:00, heure du greffe » ; null : le traitement ne sait pas le dire, sa configuration le regle.</param>
+/// <param name="Greffes">Les greffes pour lesquels il est allume ; vide : eteint (ou, sans <paramref name="Horaire"/>, inconnu).</param>
+public sealed record TraitementPlanifie(string Traitement, string? Horaire, string[] Greffes, PassageTraitement[] Passages);
+
+/// <summary>Le dernier passage d'un traitement dans un greffe (soc.PassageTraitement, sinon sa file).</summary>
+/// <param name="FinLe">null : en cours, ou interrompu et a reprendre.</param>
+public sealed record PassageTraitement(string CodeGreffe, string Periode, DateTime DebutLe, DateTime? FinLe, int Essais, int Erreurs, string? Bilan);
 
 /// <summary>Relancer un traitement (SOC-011 CA04).</summary>
 public sealed record DemandeRelance(string Traitement);

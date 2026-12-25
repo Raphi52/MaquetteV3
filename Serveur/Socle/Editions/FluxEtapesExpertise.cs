@@ -90,6 +90,8 @@ internal sealed partial class ExtractionJudiciaire
             foreach (var c in siennes) await Operation(toutes, c);
             if (derniere is not null && siennes.OrderByDescending(c => c["CPTME_DATE"] as DateTime?).FirstOrDefault() is { } d) await Operation(derniere, d);
         }
+        // La formule executoire suit une expertise qui a un ordre de paiement (CPT2_EXEC, filtre « OP ») : sans elle, l'ordonnance de taxe 4448042 perd un article et la formule entiere.
+        if (comptes.Any(c => T(c, "CPTME_TYPE_OPERATION") == "OP")) etape.Operation("Formule exécutoire").Ult("mention exécutoire", "");
     }
 
     private static readonly (string Toutes, string? Derniere, string[] Types)[] OperationsDeCompte =

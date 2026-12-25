@@ -16,8 +16,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LE PRIVILÈGE (EDI_IS_CATALOGUE, selon le code demandé) : « G », général, se surveille sur toute l'entreprise, à l'adresse où elle l'est déjà s'il y en a une ; « S », spécifique, à l'adresse
 /// retenue. Le couple entreprise et adresse surveillé est DEBITEUR_TRANSCOD_NUMDEB : son numéro est ce que l'organisme reçoit.
 ///
-/// L'ÉTAT DU LOT : A à traiter, T traité, V validé dans RIG, E émis. RIG v2 passe un lot validé à « émis » le soir même, en renvoyant ses décisions à l'organisme ; ce programme n'est pas dans
-/// ses sources : la V3 garde le lot « validé » et ne prétend pas l'avoir envoyé. ÉCART VOULU : l'arrivée d'une validation a son numéro ; chez RIG v2 il est vide (278 sur 278 depuis 2025).
+/// L'ÉTAT DU LOT : A à traiter, T traité, V validé dans RIG, E émis. RIG v2 passe un lot validé à « émis » le soir même, en renvoyant ses décisions à l'organisme (EdiOld\DLL\EdiExtracteurSurvInscr) ; pas encore refait (lot 17 du
+/// plan-30d57fd7) : la V3 garde le lot « validé » et ne prétend pas l'avoir envoyé. ÉCART VOULU : l'arrivée d'une validation a son numéro ; chez RIG v2 il est vide (278 sur 278 depuis 2025).
 /// </summary>
 internal static class SurveillancesRecuesV2
 {

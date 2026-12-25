@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   [MAQ] le modele : la ligne MAQUETTE (MQTT_TYPE_MAQUETTE = RIG) nomme un document de GED_RIG (MQTT_NUM_DOCUMENT), une archive ZIP de
 ///         « maquette.html », sa forme compilee « maquette.ht2 » (celle que la fusion lit) et le dossier « maquette_fichiers » (en-tete et pied
 ///         « header.ht2 », images, theme). DemandeEdition.Maquette (RigMetier\Edition\DemandeEdition.cs:769-780) ; le .docx de MQTT_NUM_DOCUMENT_DOCX
-///         ne sert que si MQTT_USE_DOCX (Maquette.IsUseDocx, RigMetier\Maquette\Maquette.cs:167-183) : fusion Aspose, hors de ce moteur.
+///         ne sert que si MQTT_USE_DOCX (Maquette.IsUseDocx, RigMetier\Maquette\Maquette.cs:167-183) : fusion Aspose, refaite par ModelesWord.
 ///   [FLX] les donnees : un XML « DOCUMENT / ETAPE / OPERATION / ULT (LIBELLE, VALEUR) » que l'extraction pose en GED (DMNED_NUM_DOCUMENT_FLUX) :
 ///         un greffon C# de PROC_ProcessusEditionLot2 (Extraction\PlugIn_E_&lt;processus&gt;.cs) ou le moteur C++ des processus
 ///         (RigMoteurCPP\MoteurCPP.cs:273-327, GenererFichierDonneesLot2). La V3 le fabrique depuis SA base : <see cref="FluxModelesHtml"/>.
@@ -59,6 +59,9 @@ public static class MoteurModelesHtml
         /// Vrai aussi pour un courrier cree dans la V3. fix-ok: cause lue le 23/12/2026 (conv-3072) : LOT2_IP_PV_OPPO ecrit « [adresse] » dans ses deux versions, la donnee
         /// s'appelle « Adresse » ; RIG v2 imprimait l'adresse des parties, la V3 non.</summary>
         public bool Souple { get; init; }
+
+        /// <summary>Le greffe a change son texte dans la V3 (ecran « Modèles de courriers ») : c'est ce texte qui s'imprime, pas la version Word de RIG v2.</summary>
+        public bool Change { get; init; }
 
         /// <summary>Le dossier des fichiers du document (« maquette_fichiers »), comme AmiSystem.ChangeExtension(fichier, "_fichiers").</summary>
         public string Dossier => Path.GetFileNameWithoutExtension(Nom) + "_fichiers";
@@ -614,7 +617,7 @@ public static class MoteurModelesHtml
             """, cn);
         derniere.Parameters.Add("@c", System.Data.SqlDbType.NVarChar, 40).Value = code;
         derniere.Parameters.Add("@v", System.Data.SqlDbType.Int).Value = (object?)version ?? DBNull.Value;
-        return await derniere.ExecuteScalarAsync(ct) is string corps ? origine with { Corps = corps } : version is null ? origine : null;
+        return await derniere.ExecuteScalarAsync(ct) is string corps ? origine with { Corps = corps, Change = true } : version is null ? origine : null;
     }
 
     /// <summary>Le numero de la version reprise de RIG v2 ; celles de la V3 suivent.</summary>
@@ -911,6 +914,8 @@ public static class MoteurModelesHtml
         var nom = NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette);
         if (e.Maquette == "3801_JLRAR" && (word ?? m.Souple) && await FluxLrar.DocumentWordAsync(cn, e, flux, date, ct) is { } imprime)
             return new DocumentEdition(nom, null, imprime);
+        if (m is { Souple: true, Change: false } && ModelesWord.Repris.Contains(e.Maquette) && await ModelesWord.DocumentAsync(cn, e, flux, date, ct) is { } docx)
+            return new DocumentEdition(Path.ChangeExtension(nom, ".docx"), null, docx);
         var c = await ContexteAsync(cn, e, date, ct);
         var d = Fabriquer(m, flux, c);
         // fix-ok: la fusion web ouverte directement par Word rendait 590 glyphes sur 701.

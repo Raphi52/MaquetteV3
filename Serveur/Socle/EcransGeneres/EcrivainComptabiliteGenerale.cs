@@ -1042,7 +1042,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
     }
 
     /// <summary>TransfererRemisDeGestCoVersCompta (COMPTABILISATION.cls:333-531) et GererCasSpecialRBT (:533-644).</summary>
-    private static async Task<(int? Piece, string? Journal, string? Exercice, string? Refus)> TransfererAsync(GesteEnCours geste, LecteurPassageEnCompta.Remis remis,
+    internal static async Task<(int? Piece, string? Journal, string? Exercice, string? Refus)> TransfererAsync(GesteEnCours geste, LecteurPassageEnCompta.Remis remis,
         DateTime jour, bool grouper, CancellationToken ct)
     {
         var compteBanque = remis.Compte ?? "";
@@ -1099,9 +1099,9 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
             foreach (var e in encaissements)
             {
                 // Le libellé (:620-628) : « Transfert auto. MODE N° titre - payeur », le commentaire sans titre, le client sans payeur (et toujours
-                // pour un remboursement : RenvoiClient).
+                // pour un remboursement, de TYPE « RBT » (RBTVI compris) : Comptabilisation.cs:168, RenvoiClient).
                 var libelle = "Transfert auto. " + e.Mode + (e.Titre is null ? " " + e.Commentaire : " N° " + e.Titre)
-                              + (e.Mode != "RBT" && e.Payeur is { } p ? " - " + p : await ClientAsync(geste, e.Id, ct));
+                              + (remis.Type != "RBT" && e.Payeur is { } p ? " - " + p : await ClientAsync(geste, e.Id, ct));
                 lignes.Add(new(compteBanque, e.Montant >= 0 ? e.Montant : 0m, e.Montant < 0 ? -e.Montant : 0m, libelle, reference, jour, false));
             }
         }
@@ -1126,7 +1126,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
             """, ct, new SqlParameter("@e", encaissement));
         if (!await r.ReadAsync(ct)) return "";
         return FormeLigne.Texte(r, "Abrege").Trim() == "DGREFFE" ? " - " + FormeLigne.Texte(r, "ENCMT_COMMENTAIRE")
-            : " - " + (FormeLigne.Texte(r, "Nom") + FormeLigne.Texte(r, "Prenom")).Trim();
+            : " - " + (FormeLigne.Texte(r, "Nom") + " " + FormeLigne.Texte(r, "Prenom")).Trim();   // le blanc : RigMetier\Facture\Comptabilisation.cs:191, qui passe les pièces depuis août 2024
     }
 }
 
@@ -1448,7 +1448,6 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         foreach (var jour in cochees)
         {
             var cle = LectureJournees.Id(jour);
-            var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
             int? piece = null;
             string? journal = null;
             var piecesSelarl = new List<int>();
@@ -1481,29 +1480,11 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
                 }
                 (piece, journal) = (p, j);
             }
-            var factures = await geste.EcrireAsync("""
-                UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = @maintenant
-                WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION <= @fin AND FACTU_DATE_CREATION >= @debut
-                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
-            // Les encaissements (:44-58) : ceux du jour ; en trésorerie, les REG et PV encaissés au plus tard ce jour.
-            var filtre = tresorerie
-                ? "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND (ENCMT_MODE_PAIEMENT = 'REG' OR ENCMT_MODE_PAIEMENT = 'PV')"
-                : "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND ENCMT_DATE_ENCAISSEMENT >= @debut";
-            var ids = new List<int>();
-            await using (var r = await geste.LireAsync($"SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WITH (UPDLOCK) WHERE {filtre}", ct,
-                             new SqlParameter("@debut", debut), new SqlParameter("@fin", fin)))
-                while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
-            if (ids.Count > 0)
-            {
-                await geste.EcrireAsync($"UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = @maintenant WHERE {filtre}", ct,
-                    new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
-                // Le déclencheur NF525 de RIG v2 (AFTER UPDATE) : un encaissement modifié et pas encore signé entre dans la file.
-                await SignatureNf525V2.EncaissementsModifiesAsync(geste, [.. ids], ct);
-            }
+            var (factures, encaissements) = await FigerAsync(geste, jour, tresorerie, ct);
             traces.Add(new TraceGeste("facture", $"la journée du {jour:dd/MM/yyyy}", cle, "a valide", null,
-                new { Journee = jour, Factures = factures, Encaissements = ids.Count, Tresorerie = tresorerie, TypeCompta = typeCompta, Journal = journal, Piece = piece,
+                new { Journee = jour, Factures = factures, Encaissements = encaissements, Tresorerie = tresorerie, TypeCompta = typeCompta, Journal = journal, Piece = piece,
                       PiecesSelarl = piecesSelarl }));
-            faits.Add($"journée du {jour:dd-MM-yyyy} : {factures} facture{(factures > 1 ? "s" : "")}, {ids.Count} encaissement{(ids.Count > 1 ? "s" : "")}" +
+            faits.Add($"journée du {jour:dd-MM-yyyy} : {factures} facture{(factures > 1 ? "s" : "")}, {encaissements} encaissement{(encaissements > 1 ? "s" : "")}" +
                       (piece is { } n ? $", pièce n° {n} au journal {journal}" : "") +
                       (piecesSelarl.Count > 0 ? $", transfert SELARL : pièce{(piecesSelarl.Count > 1 ? "s" : "")} n° {string.Join(", ", piecesSelarl)} au journal OD" : ""));
         }
@@ -1511,6 +1492,33 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         return new IssueGeste.Fait("Comptabilisé : " + string.Join(" ; ", faits) + "." +
                                    (erreurs.Count > 0 ? $" {erreurs.Count} journée{(erreurs.Count > 1 ? "s" : "")} non comptabilisée{(erreurs.Count > 1 ? "s" : "")}, en rouge." : ""),
             [.. traces], [.. traces.Select(t => t.IdObjet!)]) { Erreurs = [.. erreurs] };
+    }
+
+    /// <summary>ComptabiliserPeriode (COMPTABILISATION.cls:39-73) : fige les factures créées le <paramref name="jour"/> et ses encaissements, à maintenant ; rend leur nombre.
+    /// Partagé avec la facturation de nuit (Exploitation/FacturationDeNuit.cs), qui appelle la même méthode que l'écran dans RIG v2.</summary>
+    internal static async Task<(int Factures, int Encaissements)> FigerAsync(GesteEnCours geste, DateTime jour, bool tresorerie, CancellationToken ct)
+    {
+        var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
+        var factures = await geste.EcrireAsync("""
+            UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = @maintenant
+            WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION <= @fin AND FACTU_DATE_CREATION >= @debut
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
+        // Les encaissements (:44-58) : ceux du jour ; en trésorerie, les REG et PV encaissés au plus tard ce jour.
+        var filtre = tresorerie
+            ? "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND (ENCMT_MODE_PAIEMENT = 'REG' OR ENCMT_MODE_PAIEMENT = 'PV')"
+            : "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND ENCMT_DATE_ENCAISSEMENT >= @debut";
+        var ids = new List<int>();
+        await using (var r = await geste.LireAsync($"SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WITH (UPDLOCK) WHERE {filtre}", ct,
+                         new SqlParameter("@debut", debut), new SqlParameter("@fin", fin)))
+            while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+        if (ids.Count > 0)
+        {
+            await geste.EcrireAsync($"UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = @maintenant WHERE {filtre}", ct,
+                new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
+            // Le déclencheur NF525 de RIG v2 (AFTER UPDATE) : un encaissement modifié et pas encore signé entre dans la file.
+            await SignatureNf525V2.EncaissementsModifiesAsync(geste, [.. ids], ct);
+        }
+        return (factures, ids.Count);
     }
 
     /// <summary>La date du passage en SELARL du greffe 5902, écrite en dur dans RIG v2 (FrmComptabilisation.frm:324).</summary>
@@ -1582,7 +1590,7 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
 
     /// <summary>m_TransfererFactureEnCompta (:93-296) : la pièce des factures non comptabilisées créées le <paramref name="jour"/>, au journal
     /// GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA ; rien quand le TTC du jour est nul. Rend la pièce et son journal, ou le texte de l'erreur de RIG v2.</summary>
-    private static async Task<(int? Piece, string? Journal, string? Refus)> TransfererFacturesAsync(GesteEnCours geste, DateTime jour, CancellationToken ct)
+    internal static async Task<(int? Piece, string? Journal, string? Refus)> TransfererFacturesAsync(GesteEnCours geste, DateTime jour, CancellationToken ct)
     {
         var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
         decimal ttc = 0, emol = 0, inpi = 0, bodacc = 0, autres = 0;

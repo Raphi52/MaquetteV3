@@ -4,6 +4,8 @@ using System.Text;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.EcransGeneres;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
 
@@ -23,12 +25,12 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - v2.NOTE_PROCEDURE : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
 ///   - v2.DEMAT_RPJC_ENR : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
 /// Un code que la V3 ne sait pas traduire, une audience introuvable, une partie sans nom : REFUSE, rien d'ecrit ; RIG v2 ouvre sa saisie pour que
-/// l'agent complete, la V3 n'a pas cette saisie.
-/// NON REPRIS, dit a l'agent : la facture et le placet, l'evenement qui classe l'assignation (NGFWEB, NGRWEB) et sa piece numerisee.
+/// l'agent complete ; la V3 n'en offre que le code affaire et la nature : depuis 2025, 509 audiences sur 509 et tous les codes transmis etaient connus du greffe.
+/// PUIS (lot 29 du plan-9ec7f16d, 25/12/2026) : l'evenement d'enrolement et son placet, la facture, l'assignation classee au dossier numerique (Echanges/AvocatsAcceptation.cs).
+/// « Vérifier » rend, sans rien ecrire, le code affaire, le client, le mode et les articles que l'agent relit avant de valider.
 /// </summary>
 internal static class AcceptationEnrolement
 {
-    internal const string NonRepris = "La facture, le placet et le classement de l'assignation au dossier numérique restent à faire.";
     private const string Assignation = "ASS", Refere = "09";
     /// <summary>Le separateur des listes de correspondances, passe en parametre : LectureV2 refuse un point-virgule dans le texte d'une lecture.</summary>
     private const string Separateur = ";";
@@ -36,24 +38,26 @@ internal static class AcceptationEnrolement
 
     private sealed class Refus(string motif) : Exception(motif);
 
-    private sealed record Partie(string Qualifiant, string Civilite, string Designation, string Siren, Dictionary<string, object?> Reste);
+    private sealed record Partie(string Qualifiant, string Civilite, string Designation, string Siren, Dictionary<string, object?> Reste, XmlNode? Adresse);
 
-    /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee.</summary>
-    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, CancellationToken ct)
+    /// <summary>Accepte l'enrolement <paramref name="id"/> ; leve rien : un refus est rendu, la transaction du geste est alors annulee. <paramref name="lireAssignation"/> : la piece
+    /// de l'avocat, dans la base commune (null : la V3 ne l'a pas recue).</summary>
+    internal static async Task<IssueGeste> AccepterAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<AvocatsAcceptation.Assignation?>> lireAssignation, CancellationToken ct)
     {
-        try { return await EcrireAsync(geste, id, ct); }
+        try { return await EcrireAsync(geste, id, lireAssignation, ct); }
+        catch (AvocatsAcceptation.Impossible e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Refus e) { return IssueGeste.Refuser(e.Message + " Rien n'est enregistré."); }
         catch (Exception e) when (e is XmlException or FormatException) { return IssueGeste.Refuser($"Le flux de cet enrôlement ne se lit pas ({e.Message}). Rien n'est enregistré."); }
     }
 
-    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    private static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, int id, Func<int, CancellationToken, Task<AvocatsAcceptation.Assignation?>> lireAssignation, CancellationToken ct)
     {
         byte[] flux;
         int idDemande, idAffaire;
         DateTime demandeLe;
-        string reference, etatFlux;
+        string reference, etatFlux, cnbf, numeroDemande;
         await using (var r = await geste.LireAsync("""
-            SELECT e.RPJCE_FLUX, e.RPJCE_ID_DMND, e.RPJCE_DATE_DEMANDE, e.RPJCE_REFERENCE_DEMANDE, e.RPJCE_ETAT, d.DMND_ID_AFFRE
+            SELECT e.RPJCE_FLUX, e.RPJCE_ID_DMND, e.RPJCE_DATE_DEMANDE, e.RPJCE_REFERENCE_DEMANDE, e.RPJCE_ETAT, d.DMND_ID_AFFRE, e.RPJCE_CNBF_DEMANDE, d.DMND_NUM_DEMANDE
             FROM v2.DEMAT_RPJC_ENR AS e WITH (UPDLOCK, HOLDLOCK) LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.RPJCE_ID_DMND
             WHERE e.RPJCE_ID_RPJCE = @id AND ISNULL(e.RPJCE_ETAT_TRAITEMENT_RIG, '') = ''
             """, ct, new SqlParameter("@id", id)))
@@ -64,14 +68,19 @@ internal static class AcceptationEnrolement
             demandeLe = r[2] as DateTime? ?? throw new Refus("Cet enrôlement n'a pas de date de demande.");
             (reference, etatFlux) = ((r[3] as string ?? "").Trim(), (r[4] as string ?? "").Trim());
             idAffaire = r[5] as int? ?? throw new Refus("La demande de cet enrôlement n'a pas d'affaire.");
+            (cnbf, numeroDemande) = ((r[6] as string ?? "").Trim(), (r[7] as string ?? "").Trim());
         }
         var doc = new XmlDocument { XmlResolver = null };
         doc.Load(new MemoryStream(flux));
         var racine = doc.SelectSingleNode("demandeEnrolement") ?? throw new Refus("Le flux de cet enrôlement n'est pas une demande d'enrôlement.");
 
-        var codeAffaire = await TraduireAsync(geste, "CODE_AFFAIRE", Texte(racine, "assignation/codeTypeAssignation"), "le type d'assignation", ct) ?? throw new Refus("Le flux ne dit pas le type d'assignation.");
+        // Le code affaire et la nature : ceux que l'agent choisit, sinon ceux du flux ; la nature propre a un code affaire l'emporte (CboCodeAffaire_ChangementValeur, OPE_INSTANCE.cs:583-592).
+        string Saisi(string champ) => (geste.Valeur(TraitementEnrolement.Section, champ) ?? "").Trim();
+        var codeAffaire = Saisi(TraitementEnrolement.CodeAffaire) is { Length: > 0 } choisi ? choisi
+            : await TraduireAsync(geste, "CODE_AFFAIRE", Texte(racine, "assignation/codeTypeAssignation"), "le type d'assignation", ct) ?? throw new Refus("Le flux ne dit pas le type d'assignation.");
         var code = await CodeAffaireAsync(geste, codeAffaire, Assignation, ct) ?? throw new Refus($"Le code affaire {codeAffaire} n'existe pas au greffe.");
-        var nature = await NatureAsync(geste, Texte(racine, "assignation/codeNatureContentieux"), ct);
+        var nature = Saisi(TraitementEnrolement.Nature) is { Length: > 0 } voulue ? await NatureSaisieAsync(geste, voulue, ct)
+            : await NatureDuCodeAsync(geste, codeAffaire, ct) ?? await NatureAsync(geste, Texte(racine, "assignation/codeNatureContentieux"), ct);
         var premier = racine.SelectSingleNode("defendeur") ?? throw new Refus("Le flux ne porte aucun défendeur.");
         var delivrance = await TraduireAsync(geste, "DELIVRANCE", Texte(premier, "codeModeSignification"), "le mode de signification", ct);
 
@@ -82,8 +91,16 @@ internal static class AcceptationEnrolement
         if (demandeurs.Count == 0) throw new Refus("Le flux ne porte aucun demandeur.");
         var audience = await AudienceAsync(geste, racine.SelectSingleNode("audience"), ct);
 
+        var avocats = new[] { "PRT_ID_MNDTR_POS", "PRT_ID_MNDTR_PLAI" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
+        var prevu = await AvocatsAcceptation.PrevoirAsync(geste, code, nature, Assignation, [.. demandeurs.Concat(defendeurs).Select(p => (p.Qualifiant, p.Designation))], avocats,
+            Texte(racine, "paiement/paiementCompteGreffe/identifiantCompteClient"), cnbf, demandeLe.Date, ct);
+        geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Nature, nature);
+        var piece = geste.Demande.Verifier ? null : await lireAssignation(id, ct);
+
         var saisie = new InstanceSaisie(codeAffaire, nature, "", Assignation, defendeurs.Select(d => d.Reste["PRT_DATE_ACTE"] as DateTime?).Min(), demandeLe.Date, geste.Maintenant.Date, null);
         if (VerifierDates(saisie) is { } dates) throw new Refus(dates);
+        // La premiere ecriture : les controles sont passes, « Vérifier » s'arrete la.
+        foreach (var p in defendeurs.Concat(demandeurs)) p.Reste["PRT_ID_ADRBS"] = p.Adresse is null ? null : await AdresseAsync(geste, p.Adresse, p.Qualifiant == "D" ? "Demandeur" : "Defendeur", p.Designation, ct);
         PartieSaisie Saisie(Partie p) => new(p.Civilite, p.Designation, p.Siren);
         var (instance, refus) = await CreerInstanceAsync(geste, code, saisie, idAffaire, Saisie(demandeurs[0]), "D", Saisie(defendeurs[0]), "F", ct);
         if (instance is null) throw new Refus(refus ?? "Le numéro de rôle n'a pas pu être attribué.");
@@ -126,10 +143,16 @@ internal static class AcceptationEnrolement
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @le, DMND_NUM_INDICATIF = LEFT(@role, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128) WHERE DMND_ID_DMND = @d;
             """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
             new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));
-        return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {NonRepris}",
+        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+        {
+            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = VerrouDemandeV2.SequenceurInstance, ["DSSDM_VALEUR_SEQUENCEUR"] = instance.Id.ToString(CultureInfo.InvariantCulture),
+        }, ct);
+        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
+        var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new DemandeCreee(idDemande, numeroDemande, idAffaire), demandeLe.Date, demandeLe, piece, ct);
+        return IssueGeste.Ecrit($"Enrôlement accepté : affaire {instance.NumRole}, « {instance.NomCourant} », audience du {audience.Date.ToString("dd/MM/yyyy", Francais)}. {suite}",
             [id.ToString(CultureInfo.InvariantCulture)],
-            new TraceGeste("affaire", $"l'affaire {instance.NumRole} depuis l'enrôlement RPVA {reference}", instance.Id.ToString(CultureInfo.InvariantCulture), "a cree",
-                new { Etat = etatFlux, Traitement = "" }, new { Etat = "2", Traitement = "A", instance.NumRole, instance.NumRepGeneral, Code = codeAffaire, Demandeurs = demandeurs.Count, Defendeurs = defendeurs.Count }));
+            [new TraceGeste("affaire", $"l'affaire {instance.NumRole} depuis l'enrôlement RPVA {reference}", instance.Id.ToString(CultureInfo.InvariantCulture), "a cree",
+                new { Etat = etatFlux, Traitement = "" }, new { Etat = "2", Traitement = "A", instance.NumRole, instance.NumRepGeneral, Code = codeAffaire, Demandeurs = demandeurs.Count, Defendeurs = defendeurs.Count }), .. traces]);
     }
 
     private static SqlParameter Parametre(string nom, object? v) => v is DateTime ? new SqlParameter(nom, SqlDbType.DateTime) { Value = v } : new SqlParameter(nom, v ?? DBNull.Value);
@@ -152,6 +175,19 @@ internal static class AcceptationEnrolement
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : throw new Refus($"Le greffe n'a pas de correspondance pour {quoi} « {code} » de la plateforme : complétez la table {table}.");
     }
 
+    /// <summary>La nature propre a un code affaire (ARJ : 4AE), null s'il les admet toutes.</summary>
+    private static async Task<string?> NatureDuCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT R_CODEAFFAIR_NATURE_AFF FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct, new SqlParameter("@c", code));
+        return await r.ReadAsync(ct) && r[0] is string n && n.Trim().Length > 0 ? n.Trim() : null;
+    }
+
+    private static async Task<string> NatureSaisieAsync(GesteEnCours geste, string nature, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT R_NATUREAFFA_VALEUR FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @c", ct, new SqlParameter("@c", nature));
+        return await r.ReadAsync(ct) ? r.GetString(0).Trim() : throw new Refus($"« {nature} » n'est pas une nature d'affaire du greffe.");
+    }
+
     /// <summary>NATURE_AFFAIRE.GetNatureAffaireByISO : la premiere nature utilisable en saisie.</summary>
     private static async Task<string> NatureAsync(GesteEnCours geste, string? iso, CancellationToken ct)
     {
@@ -165,7 +201,6 @@ internal static class AcceptationEnrolement
 
     private static async Task<Partie> PartieAsync(GesteEnCours geste, XmlNode noeud, string cote, string qualifiant, CancellationToken ct)
     {
-        var titre = cote == "demandeur" ? "Demandeur" : "Defendeur";
         var physique = noeud.SelectSingleNode(cote + "PersonnePhysique");
         var personne = noeud.SelectSingleNode(cote + "PersonneMorale") ?? physique ?? throw new Refus($"Un {cote} du flux n'est ni une personne physique ni une personne morale.");
         var designation = Texte(personne, "denomination") ?? (Texte(personne, "nom") is { } nom ? $"{nom} {Texte(personne, "prenom")}".Trim() : throw new Refus($"Un {cote} du flux n'a pas de nom."));
@@ -173,11 +208,12 @@ internal static class AcceptationEnrolement
         var reste = new Dictionary<string, object?>
         {
             ["PRT_MODE_PRESENTATION"] = "A", ["PRT_FORME_JURIDIQUE_UTI"] = await TraduireAsync(geste, "FORME_JURIDIQUE_UTI", Texte(personne, "formeJuridique"), "la forme juridique", ct),
-            ["PRT_DATE_NAISSANCE"] = Jour(personne, "dateDeNaissance"), ["PRT_ID_ADRBS"] = noeud.SelectSingleNode("adresse" + (cote == "demandeur" ? "Demandeur" : "Defendeur")) is { } a ? await AdresseAsync(geste, a, titre, designation, ct) : null,
+            ["PRT_DATE_NAISSANCE"] = Jour(personne, "dateDeNaissance"),
             ["PRT_DATE_ACTE"] = cote == "defendeur" ? Jour(noeud, "dateAssignation") : null, ["PRT_DELIVRANCE"] = cote == "defendeur" ? await TraduireAsync(geste, "DELIVRANCE", Texte(noeud, "codeModeSignification"), "le mode de signification", ct) : null,
         };
         if (cote == "demandeur") await AvocatsAsync(geste, noeud.SelectNodes("avocatDemandeur")!, reste, ct);
-        return new Partie(qualifiant, civilite, designation, (Texte(personne, "numeroSiren") ?? "").Replace(" ", "", StringComparison.Ordinal), reste);
+        return new Partie(qualifiant, civilite, designation, (Texte(personne, "numeroSiren") ?? "").Replace(" ", "", StringComparison.Ordinal), reste,
+            noeud.SelectSingleNode("adresse" + (cote == "demandeur" ? "Demandeur" : "Defendeur")));
     }
 
     private static DateTime? Jour(XmlNode noeud, string champ) => Texte(noeud, champ) is { } t ? DateTime.Parse(t, Francais) : null;

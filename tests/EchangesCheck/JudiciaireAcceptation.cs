@@ -18,30 +18,13 @@ internal static partial class BancJudiciaire
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Acceptation d'un enrôlement : " + quoi);
         var tires = await Lire(b.Rig, $"SELECT TOP ({Tirage}) RPJCE_ID_RPJCE i, RPJCE_ID_INSTN n, RPJCE_ID_DMND d FROM DEMAT_RPJC_ENR WHERE RPJCE_DATE_CREATION >= '{Depuis}' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_ID_INSTN IS NOT NULL ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), RPJCE_ID_RPJCE))");
         string Liste(string c) => string.Join(",", tires.Select(t => t[c]));
-        async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
-        await Neuve("DEMAT_RPJC_ENR", $"SELECT * FROM dbo.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE IN ({Liste("i")})");
-        await Neuve("DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({Liste("d")})");
-        await Neuve("INSTANCE", "SELECT TOP (0) * FROM dbo.INSTANCE");
-        await Neuve("PARTIE", "SELECT TOP (0) * FROM dbo.PARTIE");
-        await Neuve("NOTE_PROCEDURE", "SELECT TOP (0) * FROM dbo.NOTE_PROCEDURE");
-        foreach (var t in new[] { "MANDATAIRE", "CODE_AFFAIRE", "NATURE_AFFAIRE", "DELIVRANCE", "CODE_ACTE_PROCE" }) await Neuve(t, "SELECT * FROM dbo." + t);
-        await Lire(b.Greffe, "DELETE FROM pcol.AppelAffaire; DELETE FROM pcol.Audience;");
-        await Copier(b, "SELECT AUDNC_ID_ADNC Id, AUDNC_AUDIENCE EstAudience, '' TypeAudience, AUDNC_DATE DateAudience, AUDNC_HEURE Heure FROM dbo.AUDIENCE_CABINET", "pcol.Audience");
-        // Les listes du modele cible, aux codes et correspondances de RIG_DEV.
-        foreach (var (table, prefixe) in new[] { ("CIVILITE", "R_CIVILITE"), ("TYPE_VOIE", "R_TYPEVOIE"), ("FORME_JURIDIQUE_UTI", "R_FORMEJURID"), ("PAYS", "R_PAYS") })
-        {
-            var cible = ListeDeCodes.Neuves[table];
-            foreach (var l in await Lire(b.Rig, $"SELECT {prefixe}_VALEUR v, {prefixe}_INFOGREFFE i FROM {table} WHERE {prefixe}_VALEUR <> ''"))
-                await Lire(b.Greffe, $"IF EXISTS (SELECT 1 FROM {cible} WHERE Code = @v) UPDATE {cible} SET CodeInfogreffe = @i WHERE Code = @v ELSE BEGIN TRY INSERT INTO {cible} (Code, CodeInfogreffe) VALUES (@v, @i) END TRY BEGIN CATCH END CATCH", ("@v", l["v"]), ("@i", l["i"]));
-        }
-        foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
-            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), 5, 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
+        await PreparerAcceptationAsync(b, Liste("i"), Liste("d"));
+        await PreparerSuitesAsync(b, Liste("i"));
 
         async Task<(bool Fait, string Message)> Accepter(object? id)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
-            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, default);
+            var issue = await AcceptationEnrolement.AccepterAsync(MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros()), (int)id!, (_, _) => Task.FromResult<AvocatsAcceptation.Assignation?>(null), default);
             if (issue is IssueGeste.Fait fait) { await tx.CommitAsync(); return (true, fait.Message); }
             await tx.RollbackAsync();
             return (false, ((IssueGeste.Refus)issue).Motif);
@@ -94,6 +77,30 @@ internal static partial class BancJudiciaire
         await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL WHERE RPJCE_ID_RPJCE = @i; DELETE FROM pcol.Audience;", ("@i", tires[0]["i"]));
         var sans = await Accepter(tires[0]["i"]);
         Exiger(sans.Message.Contains("Aucune audience ne correspond", StringComparison.Ordinal) && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.INSTANCE"))[0]["n"]! == avant, "une audience introuvable : refusé, rien n'est écrit");
+    }
+
+    /// <summary>Les tables que l'acceptation lit et ecrit, remplies depuis RIG_DEV ; les enrolements et les demandes joues redeviennent « à traiter ».</summary>
+    private static async Task PreparerAcceptationAsync(Banc b, string enrolements, string demandes)
+    {
+        async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
+        await Neuve("DEMAT_RPJC_ENR", $"SELECT * FROM dbo.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE IN ({enrolements})");
+        await Neuve("DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})");
+        await Neuve("INSTANCE", "SELECT TOP (0) * FROM dbo.INSTANCE");
+        await Neuve("PARTIE", "SELECT TOP (0) * FROM dbo.PARTIE");
+        await Neuve("NOTE_PROCEDURE", "SELECT TOP (0) * FROM dbo.NOTE_PROCEDURE");
+        foreach (var t in new[] { "MANDATAIRE", "CODE_AFFAIRE", "NATURE_AFFAIRE", "DELIVRANCE", "CODE_ACTE_PROCE" }) await Neuve(t, "SELECT * FROM dbo." + t);
+        await Lire(b.Greffe, "DELETE FROM pcol.AppelAffaire; DELETE FROM pcol.Audience;");
+        await Copier(b, "SELECT AUDNC_ID_ADNC Id, AUDNC_AUDIENCE EstAudience, '' TypeAudience, AUDNC_DATE DateAudience, AUDNC_HEURE Heure FROM dbo.AUDIENCE_CABINET", "pcol.Audience");
+        // Les listes du modele cible, aux codes et correspondances de RIG_DEV.
+        foreach (var (table, prefixe) in new[] { ("CIVILITE", "R_CIVILITE"), ("TYPE_VOIE", "R_TYPEVOIE"), ("FORME_JURIDIQUE_UTI", "R_FORMEJURID"), ("PAYS", "R_PAYS") })
+        {
+            var cible = ListeDeCodes.Neuves[table];
+            foreach (var l in await Lire(b.Rig, $"SELECT {prefixe}_VALEUR v, {prefixe}_INFOGREFFE i FROM {table} WHERE {prefixe}_VALEUR <> ''"))
+                await Lire(b.Greffe, $"IF EXISTS (SELECT 1 FROM {cible} WHERE Code = @v) UPDATE {cible} SET CodeInfogreffe = @i WHERE Code = @v ELSE BEGIN TRY INSERT INTO {cible} (Code, CodeInfogreffe) VALUES (@v, @i) END TRY BEGIN CATCH END CATCH", ("@v", l["v"]), ("@i", l["i"]));
+        }
+        foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
+            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), 5, 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
+        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
     }
 
     /// <summary>Ce que l'avocat a transmis pour une colonne, traduit par les tables de RIG_DEV ; une colonne imprevue rend une valeur qui n'egale rien.</summary>

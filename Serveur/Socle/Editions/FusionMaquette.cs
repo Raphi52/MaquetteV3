@@ -46,6 +46,12 @@ internal static class FusionMaquette
     private static readonly XNamespace Rig = "urn:rigv3:fusion";
     internal static readonly XName Champ = Rig + "champ";
 
+    /// <summary>La course apres laquelle un paragraphe se coupe : un retour chariot dans une valeur en est un pour Aspose.</summary>
+    private static readonly XName Coupure = Rig + "coupure";
+
+    /// <summary>La course qui retient le bord d'une region dont le paragraphe porte autre chose (<see cref="RepeterCommeAspose"/>).</summary>
+    private static readonly XName Bord = Rig + "bord";
+
     /// <summary>Les marques des champs que la mise en page calcule : le numero de la page et leur nombre.</summary>
     internal const string ChampPage = "#PAGE", ChampPages = "#NUMPAGES";
 
@@ -83,8 +89,10 @@ internal static class FusionMaquette
     {
         var doc = XDocument.Load(new MemoryStream(xml), LoadOptions.PreserveWhitespace);
         var racine = doc.Root ?? throw new InvalidDataException("Partie Word vide.");
-        Marquer(racine);
+        Marquer(racine, donnees.CommeAspose);
         FusionnerPortee(racine, Contexte.Racine(donnees));
+        foreach (var saut in racine.Descendants(W + "r").Where(r => r.Attribute(Coupure) is not null).ToList()) Couper(saut);
+        if (donnees.CommeAspose) racine.Descendants(W + "r").Where(r => r.Elements().All(e => e.Name == W + "rPr")).ToList().ForEach(r => r.Remove());
         // Une marque de region sans partenaire (TableStart sans TableEnd) disparait, comme Aspose la retire.
         foreach (var reste in racine.Descendants(W + "r").Where(r => r.Attribute(Champ) is { } a && EstRegion(a.Value)).ToList()) reste.Remove();
         using var sortie = new MemoryStream();
@@ -97,12 +105,13 @@ internal static class FusionMaquette
 
     /// <summary>Chaque champ de la partie devient UNE course marquee (<see cref="Champ"/>) a la place de son code et de son resultat ; un champ
     /// qui n'est pas de fusion garde son resultat (texte que Word montre), sauf PAGE et NUMPAGES, marques, et une case a cocher de formulaire,
-    /// rendue « ☐ » ou « ☒ ».</summary>
-    private static void Marquer(XElement racine)
+    /// rendue « ☐ » ou « ☒ ». <paramref name="autresIntacts"/> : le resultat s'ouvre dans Word, les champs qui ne sont pas de fusion restent des champs (Aspose n'y touche pas).</summary>
+    private static void Marquer(XElement racine, bool autresIntacts)
     {
         foreach (var simple in racine.Descendants(W + "fldSimple").Reverse().ToList())
         {
             var courses = simple.Elements(W + "r").ToList();
+            if (autresIntacts && !EstDeFusion((string?)simple.Attribute(W + "instr") ?? "")) continue;
             var marque = MarqueDe((string?)simple.Attribute(W + "instr") ?? "", courses.FirstOrDefault()?.Element(W + "rPr"), null);
             if (marque is not null) simple.ReplaceWith(marque);
             else simple.ReplaceWith(courses);
@@ -117,6 +126,7 @@ internal static class FusionMaquette
             if (type == "begin")
             {
                 pile.Push(new ChampOuvert(course, car!.Element(W + "ffData")));
+                pile.Peek().Siennes.Add(course);
                 aRetirer.Add(course);
                 continue;
             }
@@ -125,6 +135,7 @@ internal static class FusionMaquette
             if (type == "separate")
             {
                 champ.Separe = true;
+                champ.Siennes.Add(course);
                 aRetirer.Add(course);
                 continue;
             }
@@ -132,6 +143,11 @@ internal static class FusionMaquette
             {
                 aRetirer.Add(course);
                 pile.Pop();
+                if (autresIntacts && !EstDeFusion(champ.Code.ToString()))
+                {
+                    foreach (var r in champ.Siennes.Append(course)) aRetirer.Remove(r);
+                    continue;
+                }
                 var rPr = (champ.Resultat.FirstOrDefault() ?? champ.Debut).Element(W + "rPr");
                 var marque = MarqueDe(champ.Code.ToString(), rPr, champ.Formulaire);
                 if (marque is not null)
@@ -143,7 +159,10 @@ internal static class FusionMaquette
             }
             if (!champ.Separe)
             {
-                foreach (var t in course.Elements(W + "instrText")) champ.Code.Append(t.Value);
+                // Une tabulation dans le code finit le nom du champ : « Partieintervenant-Partie(tabulations)-civilité » est, pour RIG v2, un champ « Partieintervenant-Partie » sans donnee
+                // (G38DBENOTIFASTREINT, 4447620) ; oubliee, la V3 recollait les deux morceaux et imprimait le dirigeant.
+                foreach (var t in course.Elements().Where(e => e.Name == W + "instrText" || e.Name == W + "tab")) champ.Code.Append(t.Name == W + "tab" ? "\t" : t.Value);
+                champ.Siennes.Add(course);
                 aRetirer.Add(course);
             }
             else champ.Resultat.Add(course);
@@ -158,7 +177,12 @@ internal static class FusionMaquette
         public StringBuilder Code { get; } = new();
         public bool Separe { get; set; }
         public List<XElement> Resultat { get; } = [];
+
+        /// <summary>Les courses du champ hors de son resultat : ses marques et son code.</summary>
+        public List<XElement> Siennes { get; } = [];
     }
+
+    private static bool EstDeFusion(string code) => code.TrimStart().StartsWith("MERGEFIELD", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>La course qui remplace le champ de code <paramref name="code"/> ; null pour un champ dont on garde le resultat.</summary>
     private static XElement? MarqueDe(string code, XElement? rPr, XElement? formulaire)
@@ -215,7 +239,20 @@ internal static class FusionMaquette
             Repeter(debut, fin, contexte.Lignes(nom), contexte);
         }
         foreach (var marque in portee.DescendantsAndSelf(W + "r").Where(r => r.Attribute(Champ) is { } a && !EstRegion(a.Value) && !a.Value.StartsWith('#')).ToList())
-            marque.ReplaceWith(Courses(contexte.Valeur((string)marque.Attribute(Champ)!), marque.Element(W + "rPr")));
+            marque.ReplaceWith(Courses(contexte.Valeur((string)marque.Attribute(Champ)!), marque.Element(W + "rPr"), contexte.CommeAspose));
+    }
+
+    /// <summary>Coupe le paragraphe de <paramref name="saut"/> : ce qui le suit passe dans un paragraphe neuf, de meme mise en forme.</summary>
+    private static void Couper(XElement saut)
+    {
+        if (saut.Parent is { } p && p.Name == W + "p")
+        {
+            var suite = saut.ElementsAfterSelf().ToList();
+            // Deplaces, pas copies : la coupure suivante du meme paragraphe est parmi eux (deux retours dans une adresse, 3801_CONVOC_JC_LRAR, 4447464).
+            foreach (var e in suite) e.Remove();
+            p.AddAfterSelf(new XElement(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, suite));
+        }
+        saut.Remove();
     }
 
     /// <summary>La premiere region de la portee (dans l'ordre du document) et sa fin au meme niveau d'imbrication du meme nom.</summary>
@@ -225,18 +262,24 @@ internal static class FusionMaquette
         var debut = marques.FirstOrDefault(m => ((string)m.Attribute(Champ)!).StartsWith(Debut, StringComparison.OrdinalIgnoreCase));
         if (debut is null) return (null, null, "");
         var nom = ((string)debut.Attribute(Champ)!)[Debut.Length..].Trim();
+        return (debut, FinDe([portee], debut, nom), nom);
+    }
+
+    /// <summary>La marque qui ferme, dans <paramref name="portees"/>, la region <paramref name="nom"/> ouverte par <paramref name="debut"/> ; null si elle manque.</summary>
+    private static XElement? FinDe(IEnumerable<XElement> portees, XElement debut, string nom)
+    {
         var profondeur = 0;
-        foreach (var m in marques.SkipWhile(m => m != debut).Skip(1))
+        foreach (var m in portees.SelectMany(p => p.Descendants(W + "r")).Where(r => r.Attribute(Champ) is { } a && EstRegion(a.Value)).SkipWhile(m => m != debut).Skip(1))
         {
             var valeur = (string)m.Attribute(Champ)!;
             if (valeur.StartsWith(Debut, StringComparison.OrdinalIgnoreCase) && Pareil(valeur[Debut.Length..], nom)) profondeur++;
             else if (valeur.StartsWith(Fin, StringComparison.OrdinalIgnoreCase) && Pareil(valeur[Fin.Length..], nom))
             {
-                if (profondeur == 0) return (debut, m, nom);
+                if (profondeur == 0) return m;
                 profondeur--;
             }
         }
-        return (debut, null, nom);
+        return null;
     }
 
     private static bool Pareil(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -262,8 +305,10 @@ internal static class FusionMaquette
             foreach (var e in contenu) e.Remove();
             debut.Remove();
             fin.Remove();
+            if (parent.CommeAspose && meme.Name == W + "p") RetirerSiVide(meme);
             return;
         }
+        if (parent.CommeAspose && RepeterCommeAspose(debut, fin, lignes, parent)) return;
         if (trDebut is not null && trDebut == trFin && pDebut != pFin)
         {
             debut.Remove();
@@ -298,10 +343,148 @@ internal static class FusionMaquette
         fin.Remove();
     }
 
-    /// <summary>Les courses d'une valeur : son texte, ses sauts de ligne (« \v ») et ses tabulations, dans la mise en forme du champ.</summary>
-    private static IEnumerable<XElement> Courses(string valeur, XElement? rPr)
+    /// <summary>La region coupee EXACTEMENT a ses marques, comme Aspose (ExecuteWithRegions, UseWholeParagraphAsRegion = false : AmiAsposeWord.cs, SetAsposeForMailMerge). Une maquette
+    /// convertie de l'ancien .html ferme une region et ouvre la suivante dans le MEME paragraphe (« TableEnd:CREANCIER_PP TableStart:CREANCIER_PM ») : repeter les paragraphes
+    /// entiers emporterait la voisine. Mesure sur les recepisses d'inscription 4448284 et 4448419 de RIG_DEV (24/12/2026) : le paragraphe ou deux morceaux se rejoignent
+    /// prend la mise en forme du dernier ; une region sans donnee qui ne laisse rien de son paragraphe l'emporte. Faux : une autre disposition, que l'appelant traite.</summary>
+    private static bool RepeterCommeAspose(XElement debut, XElement fin, IReadOnlyList<Contexte> lignes, Contexte parent)
     {
-        if (valeur.Length == 0) yield break;
+        var (pDebut, pFin) = (debut.Ancestors(W + "p").FirstOrDefault(), fin.Ancestors(W + "p").FirstOrDefault());
+        if (pDebut is null || pFin is null) return false;
+        if (pDebut != pFin && pDebut.Parent == pFin.Parent && debut.Parent == pDebut && fin.Parent == pFin && pDebut.IsBefore(pFin))
+        {
+            var milieu = pDebut.ElementsAfterSelf().TakeWhile(e => e != pFin).ToList();
+            var modele = new List<XElement> { Paragraphe(pDebut, debut.ElementsAfterSelf()) };
+            modele.AddRange(milieu);
+            modele.Add(Paragraphe(pFin, fin.ElementsBeforeSelf()));
+            // Le morceau d'un paragraphe qui porte autre chose que la region ne disparait pas avec une region voisine sans donnee : une course le retient, le temps de la fusion.
+            if (debut.ElementsBeforeSelf().Any(Porte)) modele[0].Add(new XElement(W + "r", new XAttribute(Bord, "")));
+            if (fin.ElementsAfterSelf().Any(Porte)) modele[^1].Add(new XElement(W + "r", new XAttribute(Bord, "")));
+            // Une region qui tient exactement dans ses paragraphes se repete par paragraphes entiers : rien ne se joint d'une occurrence a la suivante (deux sommes de 3801_IP_ACCTT separees par
+            // une ligne blanche, 4447829 ; deux dirigeants de 3801_LETTRE_HUIS_DIR, chacun a sa ligne, 4447185). Sauf celle qu'une autre contient et dont le dernier paragraphe n'a que sa
+            // marque de fin : ce paragraphe vide ne se repete pas (treize etablissements de 3801_01LJTCEXT sans ligne blanche entre eux, 4447184).
+            var entiers = (parent.EstRacine || fin.ElementsBeforeSelf().Any(Compte)) && !debut.ElementsBeforeSelf().Any(Compte) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
+            var rien = true;
+            var sortie = new List<XElement>();
+            // Ce qui precede et ce qui suit la region ne se copie pas, il se deplace : une marque que l'appelant tient (celle d'une region voisine) reste la meme.
+            var apres = Detacher(fin.ElementsAfterSelf());
+            XElement? courant = Paragraphe(pDebut, []);
+            courant.Add(Detacher(debut.ElementsBeforeSelf().Where(e => e.Name != W + "pPr")));
+            foreach (var (ligne, occurrence) in lignes.Select((l, n) => (l, n)))
+            {
+                var copie = new XElement(W + "tmp", modele.Select(e => new XElement(e)));
+                FusionnerPortee(copie, ligne);
+                foreach (var bord in copie.Descendants(W + "r").Where(r => r.Attribute(Bord) is not null).ToList()) bord.Remove();
+                var blocs = copie.Elements().ToList();
+                rien &= blocs.Count == 0;
+                for (var i = 0; i < blocs.Count; i++)
+                {
+                    var bloc = blocs[i];
+                    if (i == 0 && bloc.Name == W + "p" && courant is not null && !(entiers && occurrence > 0))
+                    {
+                        Joindre(courant, bloc, bloc.Elements());
+                        // Entre deux occurrences, un paragraphe qui ne portait que les marques disparait ; deux tableaux qui se touchent alors n'en font qu'un (3801_EX_COURRIER, 4448049 : un
+                        // tableau de trois rangees pour trois defendeurs).
+                        if (occurrence > 0 && blocs.Count > 1 && blocs[1].Name == W + "tbl" && courant.Elements().All(e => e.Name == W + "pPr")) courant = null;
+                        continue;
+                    }
+                    if (courant is not null) sortie.Add(courant);
+                    courant = bloc.Name == W + "p" ? new XElement(bloc) : null;
+                    if (courant is not null) continue;
+                    if (bloc.Name == W + "tbl" && sortie.LastOrDefault() is { } avant && avant.Name == W + "tbl") avant.Add(bloc.Elements(W + "tr").Select(r => new XElement(r)));
+                    else sortie.Add(new XElement(bloc));
+                }
+            }
+            courant ??= new XElement(W + "p");
+            Joindre(courant, pFin, []);
+            courant.Add(apres);
+            sortie.Add(courant);
+            foreach (var e in milieu) e.Remove();
+            pFin.Remove();
+            pDebut.ReplaceWith(sortie);
+            // ReplaceWith copie un element deja place ; ceux-ci ne le sont pas, « courant » est donc bien celui du document.
+            if (rien) RetirerSiVide(courant);
+            return true;
+        }
+        var (trDebut, trFin) = (debut.Ancestors(W + "tr").FirstOrDefault(), fin.Ancestors(W + "tr").FirstOrDefault());
+        if (trDebut is null || trFin is null || trDebut.Parent != trFin.Parent || trDebut == trFin && pDebut.Parent == pFin.Parent) return false;
+        var rangees = trDebut.ElementsAfterSelf().TakeWhile(_ => trDebut != trFin).TakeWhile(e => e != trFin).Prepend(trDebut).ToList();
+        if (trDebut != trFin) rangees.Add(trFin);
+        // Une region des memes rangees, avant celle-ci ou apres elle, n'est pas dans ses lignes : ses donnees sont celles du parent (3801_EX_COURRIER : les mandataires suivent la partie
+        // dans sa rangee, et sont, dans le flux, a cote d'elle).
+        List<XElement> Dehors() => [.. rangees.SelectMany(r => r.Descendants(W + "r")).Where(r => r.Attribute(Champ) is not null && (r.IsBefore(debut) || r.IsAfter(fin)))];
+        while (Dehors().FirstOrDefault(r => ((string)r.Attribute(Champ)!).StartsWith(Debut, StringComparison.OrdinalIgnoreCase)) is { } voisine)
+        {
+            var nom = ((string)voisine.Attribute(Champ)!)[Debut.Length..].Trim();
+            if (FinDe(rangees, voisine, nom) is { } finVoisine && finVoisine != fin && (voisine.IsAfter(fin) || finVoisine.IsBefore(debut))) Repeter(voisine, finVoisine, parent.Lignes(nom), parent);
+            else voisine.Remove();
+        }
+        foreach (var marque in Dehors().Where(r => !EstRegion((string)r.Attribute(Champ)!) && !((string)r.Attribute(Champ)!).StartsWith('#')))
+            marque.ReplaceWith(Courses(parent.Valeur((string)marque.Attribute(Champ)!), marque.Element(W + "rPr"), true));
+        debut.Remove();
+        fin.Remove();
+        foreach (var ligne in lignes)
+        {
+            var copie = new XElement(W + "tmp", rangees.Select(r => new XElement(r)));
+            FusionnerPortee(copie, ligne);
+            trDebut.AddBeforeSelf(copie.Elements());
+        }
+        var tableau = trDebut.Parent!;
+        foreach (var r in rangees) r.Remove();
+        if (!tableau.Elements(W + "tr").Any()) tableau.Remove();
+        return true;
+
+        static bool Compte(XElement e) => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr";
+
+        static XElement Paragraphe(XElement p, IEnumerable<XElement> contenu)
+            => new(W + "p", p.Element(W + "pPr") is { } pPr ? new XElement(pPr) : null, contenu.Where(e => e.Name != W + "pPr").Select(e => new XElement(e)));
+
+        static List<XElement> Detacher(IEnumerable<XElement> elements)
+        {
+            var l = elements.ToList();
+            foreach (var e in l) e.Remove();
+            return l;
+        }
+
+        // La marque de fin de paragraphe porte sa mise en forme : le paragraphe joint prend celle du morceau qui le termine.
+        static void Joindre(XElement courant, XElement suivant, IEnumerable<XElement> contenu)
+        {
+            courant.Element(W + "pPr")?.Remove();
+            if (suivant.Element(W + "pPr") is { } pPr) courant.AddFirst(new XElement(pPr));
+            courant.Add(contenu.Where(e => e.Name != W + "pPr").Select(e => new XElement(e)));
+        }
+    }
+
+    /// <summary>Vrai pour ce qui fait qu'un paragraphe n'est pas vide : tout sauf sa mise en forme, les signets et une course qui n'a que des blancs. Une course sans rien (une valeur vide)
+    /// compte : le champ a recu sa donnee.</summary>
+    private static bool Porte(XElement e)
+        => e.Name != W + "pPr" && e.Name != W + "bookmarkStart" && e.Name != W + "bookmarkEnd" && e.Name != W + "proofErr"
+           && !(e.Name == W + "r" && e.Attribute(Champ) is null && e.Elements(W + "t").Any() && e.Elements().All(x => x.Name == W + "rPr" || x.Name == W + "t" && string.IsNullOrWhiteSpace(x.Value)));
+
+    /// <summary>Retire un paragraphe dont une region sans donnee n'a rien laisse que des blancs (3801_DEPOT_INS, 4447018) ; le dernier d'une cellule reste (une cellule finit par un paragraphe).</summary>
+    private static void RetirerSiVide(XElement p)
+    {
+        if (p.Parent is null || p.Elements().Any(Porte)) return;
+        if (p.Parent.Name != W + "body" && p.Parent.Name != W + "tmp" && p.ElementsBeforeSelf().LastOrDefault()?.Name != W + "p" && !p.ElementsAfterSelf().Any()) return;
+        p.Remove();
+    }
+
+    /// <summary>Les courses d'une valeur : son texte, ses sauts de ligne (« \v ») et ses tabulations, dans la mise en forme du champ.</summary>
+    /// <param name="commeAspose">Une valeur vide laisse une course vide, retiree a la fin : son paragraphe a recu une donnee, il reste (<see cref="RetirerSiVide"/>).</param>
+    private static IEnumerable<XElement> Courses(string valeur, XElement? rPr, bool commeAspose = false)
+    {
+        if (valeur.Length == 0)
+        {
+            if (commeAspose) yield return new XElement(W + "r");
+            yield break;
+        }
+        if (commeAspose && valeur.IndexOf('\r', StringComparison.Ordinal) is >= 0 and var retour)
+        {
+            foreach (var c in Courses(valeur[..retour], rPr, true)) yield return c;
+            yield return new XElement(W + "r", new XAttribute(Coupure, ""));
+            foreach (var c in Courses(valeur[(retour + 1)..], rPr, true)) yield return c;
+            yield break;
+        }
         var morceaux = Regex.Split(valeur, "(\v|\t|\r\n|\n)");
         var enfants = new List<XElement>();
         foreach (var m in morceaux)
@@ -358,6 +541,10 @@ internal static class FusionMaquette
         private readonly DonneesFusion _donnees;
         private readonly Dictionary<string, string> _simples;
         private readonly XElement? _noeud;
+
+        internal bool CommeAspose => _donnees.CommeAspose;
+
+        internal bool EstRacine => _noeud is null;
 
         private Contexte(DonneesFusion donnees, Dictionary<string, string> simples, XElement? noeud)
             => (_donnees, _simples, _noeud) = (donnees, simples, noeud);
@@ -426,8 +613,9 @@ internal static class FusionMaquette
                     var dernier = champ.Replace("-", ".").Split('.').LastOrDefault() ?? "";
                     var v = UltCommencant(operation, Filtrer(dernier, sansChiffres: false));
                     if (v.Length == 0) v = UltCommencant(operation, Filtrer(dernier));
-                    if (v.Length == 0) v = UltFinissant(operation, champ);
-                    if (v.Length > 0) return v;
+                    // Vide ou absent dans CETTE operation : vide, jamais la valeur d'une autre (OperationMailMergeDataSource.GetValue rend vrai). Mesure sur le recepisse 4448292 :
+                    // l'auteur du seul troisieme acte ne s'imprime pas sur les deux premiers.
+                    return v.Length > 0 ? v : UltFinissant(operation, champ);
                 }
                 else
                 {
@@ -440,26 +628,33 @@ internal static class FusionMaquette
             {
                 var operation2 = etape.Elements("OPERATION").FirstOrDefault(o => Egal(Compact(Libelle(o)), Compact(morceaux[1].Trim())));
                 var ult = operation2?.Elements("ULT").FirstOrDefault(u => Egal(Compact(Libelle(u)), Compact(morceaux[2].Trim())));
-                if (ult is not null) return ValeurUlt(ult);
+                // L'operation trouvee sans cette ULT : vide, comme RIG v2 (EtapeMailMergeDataSource.GetValue).
+                if (operation2 is not null) return ult is null ? "" : ValeurUlt(ult);
             }
+            // Un champ que la region ne donne pas est retire avec elle (RemoveUnusedFields d'ExecuteWithRegions) : les donnees simples, fusionnees apres, ne le trouvent plus.
+            // 3801_EX_COURRIER, « Président du Tribunal de Commerce de [NomMin] » dans la region Mesure : RIG v2 imprime « de , ».
+            if (CommeAspose && _noeud is not null) return "";
             return _simples.TryGetValue(champ, out var simple) ? simple
                  : _simples.TryGetValue(champ.Replace("_", " "), out simple) ? simple : "";
         }
 
-        /// <summary>_GetUltLibelle : l'ULT dont le libelle compacte est le nom (de preference) ou le commence.</summary>
+        /// <summary>_GetUltLibelle : l'ULT dont le libelle compacte est le nom ; sinon la derniere dont le libelle le commence, a la casse pres. Deux ULT du meme nom et de
+        /// valeurs differentes : vide.</summary>
         private static string UltCommencant(XElement operation, string nom)
         {
             var cible = Compact(nom);
-            if (cible.Length == 0) return "";
-            XElement? exact = null, debut = null;
+            string? valeur = null;
+            var complet = false;
             foreach (var ult in operation.Elements("ULT"))
             {
                 var l = Compact(Libelle(ult));
-                if (l.Length == 0 || !cible.StartsWith(l, StringComparison.OrdinalIgnoreCase)) continue;
-                if (Egal(l, cible)) { exact = ult; break; }
-                if (debut is null || l.Length > Compact(Libelle(debut)).Length) debut = ult;
+                if (!cible.StartsWith(l, StringComparison.Ordinal)) continue;
+                var exact = nom == l;
+                if (exact && complet && valeur != ValeurUlt(ult)) return "";
+                if (complet) continue;
+                (complet, valeur) = (exact, ValeurUlt(ult));
             }
-            return exact is not null ? ValeurUlt(exact) : debut is not null ? ValeurUlt(debut) : "";
+            return valeur ?? "";
         }
 
         /// <summary>_GetUltLibelleParSuffixe : le plus long libelle (lettres et chiffres seuls) qui finit le nom complet du champ.</summary>
@@ -483,4 +678,8 @@ internal static class FusionMaquette
 /// Les DONNEES d'une fusion : <paramref name="Simples"/> (le greffe, le destinataire, la date : FusionDocx.PreparerDonneesGreffe) et le
 /// <paramref name="Flux"/> (l'element DOCUMENT : ETAPE / OPERATION / ULT, le fichier de donnees de RIG v2) ; null sans flux.
 /// </summary>
-internal sealed record DonneesFusion(IReadOnlyDictionary<string, string> Simples, XElement? Flux);
+internal sealed record DonneesFusion(IReadOnlyDictionary<string, string> Simples, XElement? Flux)
+{
+    /// <summary>Les regions coupees exactement a leurs marques, comme la fusion Word des modeles « RIG .html » passes a Word (<see cref="ModelesWord"/>).</summary>
+    public bool CommeAspose { get; init; }
+}

@@ -18,15 +18,16 @@ internal static partial class Programme
 
     /// <summary>Les editions tirees au sort parmi celles dont RIG v2 a encore le document en GED : l'ordre est l'empreinte SHA-256 de l'identifiant, la requete se rejoue a l'identique.
     /// Celles des postes du greffe (DMND_NOM_UTILISATEUR « RIGAPP… », comme Outils\Repetition\Tirage.cs) et du service qui recoit les commandes d'Infogreffe (« RIGBAT… ») seulement : RIG_DEV porte aussi les essais des developpeurs.</summary>
-    private static async Task<List<int>> TirerEditionsAsync(SqlConnection v2, string code, int nombre, DateTime? avant = null)
+    private static async Task<List<int>> TirerEditionsAsync(SqlConnection v2, string code, int nombre, DateTime? avant = null, bool tousPostes = false)
     {
         var tirees = new List<int>();
         await using var cmd = new SqlCommand("""
             SELECT TOP (@n) e.DMNED_ID_DMNED FROM dbo.DEMANDE_EDITION AS e JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION LEFT JOIN dbo.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
-            WHERE (ISNULL(d.DMND_NOM_UTILISATEUR, 'RIGAPP') LIKE 'RIGAPP%' OR d.DMND_NOM_UTILISATEUR LIKE 'RIGBAT%') AND e.DMNED_CODE_MAQUETTE = @c AND e.DMNED_DATE_CREATION >= '20250101' AND e.DMNED_DATE_CREATION < @avant AND (DATALENGTH(g.GDRG_FICHIER) > 0 OR DATALENGTH(g.GDRG_FICHIER_PDF) > 0)
+            WHERE (@tous = 1 OR ISNULL(d.DMND_NOM_UTILISATEUR, 'RIGAPP') LIKE 'RIGAPP%' OR d.DMND_NOM_UTILISATEUR LIKE 'RIGBAT%') AND e.DMNED_CODE_MAQUETTE = @c AND e.DMNED_DATE_CREATION >= '20250101' AND e.DMNED_DATE_CREATION < @avant AND (DATALENGTH(g.GDRG_FICHIER) > 0 OR DATALENGTH(g.GDRG_FICHIER_PDF) > 0)
             ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), e.DMNED_ID_DMNED))
             """, v2) { CommandTimeout = 300 };
         cmd.Parameters.AddWithValue("@n", nombre);
+        cmd.Parameters.AddWithValue("@tous", tousPostes);
         cmd.Parameters.AddWithValue("@avant", avant ?? new DateTime(2100, 1, 1));
         cmd.Parameters.AddWithValue("@c", code);
         await using var r = await cmd.ExecuteReaderAsync();

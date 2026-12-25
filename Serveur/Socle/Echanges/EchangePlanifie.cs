@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// journal technique sans arrêter les autres. Un échange dit seulement ce qui est dû (<see cref="DuesAsync"/>) et comment le faire (<see cref="JouerAsync"/>).
 /// </summary>
 public abstract class EchangePlanifie(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision,
-                                      IConfiguration configuration, string cleGreffes, TimeProvider? horloge) : ITraitementDeFond, ITachePlanifiee
+                                      IConfiguration configuration, string cleGreffes, TimeProvider? horloge) : ITraitementDeFond, ITachePlanifiee, ITraitementHoraire
 {
     private readonly TimeProvider temps = horloge ?? TimeProvider.System;
     private readonly string[] greffes = [.. (configuration[cleGreffes] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
@@ -48,11 +48,17 @@ public abstract class EchangePlanifie(CatalogueGreffes catalogue, BaseRig commun
     protected TimeSpan Heure(string cle, TimeSpan defaut)
     {
         var brut = configuration[cle];
-        if (string.IsNullOrWhiteSpace(brut)) return defaut;
-        if (!TimeSpan.TryParseExact(brut.Trim(), @"h\:mm", CultureInfo.InvariantCulture, out var h) || h >= TimeSpan.FromDays(1))
+        var h = defaut;
+        if (!string.IsNullOrWhiteSpace(brut) && (!TimeSpan.TryParseExact(brut.Trim(), @"h\:mm", CultureInfo.InvariantCulture, out h) || h >= TimeSpan.FromDays(1)))
             throw new InvalidOperationException($"{cle} = « {brut} » : une heure « hh:mm » est attendue.");
+        horaires[cle.Split(':')[^1]] = h;
         return h;
     }
+
+    private readonly SortedDictionary<string, TimeSpan> horaires = new(StringComparer.Ordinal);
+
+    /// <summary>Les heures que l'échange a lues, sous le nom de leur réglage ; sans heure, il passe dès qu'il y a de quoi.</summary>
+    public string Horaire => horaires.Count == 0 ? "dès qu'il y a quelque chose à faire" : string.Join(", ", horaires.Select(h => $"{h.Key} {h.Value:hh\\:mm}"));
 
     /// <summary>De <paramref name="debut"/> à <paramref name="fin"/> exclue, en passant minuit si la fin est plus tôt.</summary>
     protected static bool Dans(TimeSpan t, TimeSpan debut, TimeSpan fin) => debut <= fin ? t >= debut && t < fin : t >= debut || t < fin;

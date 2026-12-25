@@ -67,6 +67,10 @@
     <Compile Include="JudiciaireAnnonces.cs" />
     <Compile Include="JudiciaireInterdits.cs" />
     <Compile Include="JudiciaireAcceptation.cs" />
+    <Compile Include="AvocatsAcceptation.cs" />
+    <Compile Include="JudiciaireDocuments.cs" />
+    <Compile Include="JudiciaireCourriels.cs" />
+    <Compile Include="../SocleCourrielsCheck/ServeurSmtpJetable.cs" />
     <Compile Include="JudiciaireDepot.cs" />
   </ItemGroup>
   <ItemGroup>

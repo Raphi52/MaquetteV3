@@ -33,8 +33,8 @@ internal static partial class BancJudiciaire
         var (reception, sortie) = (Path.Combine(b.Dossier, "jal-recus"), Path.Combine(b.Dossier, "jal-sortie"));
         Directory.CreateDirectory(reception);
         var commune = new BaseRig(b.ChaineCommune);
-        EchangeAnnoncesLegales Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeAnnoncesLegales>.Instance);
-        var configuration = Configuration(("Echanges:AnnoncesLegales:Greffes", Greffe), ("Echanges:AnnoncesLegales:DossierReception", reception), ("Echanges:AnnoncesLegales:DossierSchemas", Schemas), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie));
+        EchangeAnnoncesLegales Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeAnnoncesLegales>.Instance, Boite(b));
+        var configuration = Configuration([.. AdressesDuBanc("AnnoncesLegales"), ("Echanges:AnnoncesLegales:Greffes", Greffe), ("Echanges:AnnoncesLegales:DossierReception", reception), ("Echanges:AnnoncesLegales:DossierSchemas", Schemas), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie)]);
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
 
         // --- A. L'envoi, contre la methode de RIG v2.

@@ -25,7 +25,7 @@ public sealed record ReglagesAnnoncesLegales(string DossierSchemas, string Versi
 }
 
 /// <summary>Un fichier construit (<paramref name="Chemin"/>), ou le bordereau que RIG v2 aurait refuse aussi (<paramref name="Erreur"/>).</summary>
-public sealed record FichierAnnonces(int Bordereau, string? Nom, string? Chemin, string? Erreur);
+public sealed record FichierAnnonces(int Bordereau, string? Nom, string? Chemin, string? Erreur, BordereauEnvoye? Envoye = null);
 
 public static class AnnoncesLegales
 {
@@ -120,9 +120,21 @@ public static class AnnoncesLegales
             await FluxSortants.FinirFichierAsync(commune, tx, idFichier, nomFichier, flux.Flux!, chemin, [flux.Id], le, ct);
             await File.WriteAllBytesAsync(chemin, flux.Flux!, ct);
             await tx.CommitAsync(ct);
-            resultats.Add(new FichierAnnonces(id, nomFichier, chemin, null));
+            resultats.Add(new FichierAnnonces(id, nomFichier, chemin, null, await EnvoyeAsync(baseGreffe, id, nomFichier, ct)));
         }
         return resultats;
+    }
+
+    /// <summary>Ce que le courriel au journal dit de ce bordereau.</summary>
+    private static async Task<BordereauEnvoye> EnvoyeAsync(SqlConnection baseGreffe, int bordereau, string fichier, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT ISNULL(b.BRDRJ_NB_ANNONCES, 0), ISNULL(d.DTINS_NOM_JAL_EDI, ''), d.DTINS_ADRESSE_MAIL FROM v2.BORDEREAU_JAL AS b LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.BRDRJ_DESTINATAIRE WHERE b.BRDRJ_ID_BRDRJ = @id
+            """, baseGreffe);
+        cmd.Parameters.AddWithValue("@id", bordereau);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await r.ReadAsync(ct);
+        return new BordereauEnvoye(fichier, Convert.ToInt32(r[0], CultureInfo.InvariantCulture), r.GetString(1).Trim(), (r[2] as string)?.Trim());
     }
 
     private static async Task<string?> JournalAsync(SqlConnection baseGreffe, int bordereau, CancellationToken ct)
@@ -179,20 +191,20 @@ public static class AnnoncesLegales
     /// <summary>_Integration : la parution et la facture sur la publicite, les PDF au dossier numerique de l'affaire. Un retour recu deux fois est applique, et dit.</summary>
     public static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, DistributeurNumeros numeros, Func<DateTime> maintenant, CancellationToken ct)
     {
-        var (integres, erreurs, aDire) = (0, 0, new List<string>());
+        var (integres, erreurs, aDire, retours) = (0, 0, new List<string>(), new List<RetourParution>());
         // Le meme PDF sert a plusieurs annonces : range une seule fois (_MiseEnVidiged, dicoGuidDocument).
         var ranges = new Dictionary<string, string>();
         foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct))
         {
             ct.ThrowIfCancellationRequested();
             var le = maintenant();
-            (int? publicite, string? erreur, string? dejaRecu) = (null, null, null);
+            (int? publicite, string? erreur, string? dejaRecu, RetourParution? retour) = (null, null, null, null);
             var nouveaux = new Dictionary<string, string>();
             await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
             {
                 try
                 {
-                    (publicite, dejaRecu) = await AvisAsync(MessagesExtelia.Geste(baseGreffe, tx, le, numeros), flux, ranges, nouveaux, ct);
+                    (publicite, dejaRecu, retour) = await AvisAsync(MessagesExtelia.Geste(baseGreffe, tx, le, numeros), flux, ranges, nouveaux, ct);
                     await tx.CommitAsync(ct);
                     foreach (var (cle, guid) in nouveaux) ranges[cle] = guid;
                 }
@@ -203,13 +215,13 @@ public static class AnnoncesLegales
                 }
             }
             await FluxEntrants.FinirFluxAsync(commune, flux.Id, erreur is null ? EtatsFluxEntrant.Integre : EtatsFluxEntrant.ErreurIntegration, publicite, flux.Reference, erreur, le, ct);
-            if (erreur is null) integres++; else { erreurs++; aDire.Add($"{CodeEdi}, flux entrant {flux.Id} : {erreur}"); }
+            if (erreur is null) { integres++; retours.Add(retour!); } else { erreurs++; aDire.Add($"{CodeEdi}, flux entrant {flux.Id} : {erreur}"); }
             if (dejaRecu is not null && erreur is null) aDire.Add(dejaRecu);
         }
-        return new BilanRpva(integres, erreurs, aDire);
+        return new BilanRpva(integres, erreurs, aDire) { Retours = retours };
     }
 
-    private static async Task<(int Publicite, string? Double)> AvisAsync(GesteEnCours geste, FluxEntrantAIntegrer flux, Dictionary<string, string> ranges, Dictionary<string, string> nouveaux, CancellationToken ct)
+    private static async Task<(int Publicite, string? Double, RetourParution Retour)> AvisAsync(GesteEnCours geste, FluxEntrantAIntegrer flux, Dictionary<string, string> ranges, Dictionary<string, string> nouveaux, CancellationToken ct)
     {
         var avis = Charger(flux.Flux ?? throw new InvalidDataException("Impossible de charger le xml du flux")).Element("avisPublie") ?? throw new InvalidDataException("Impossible de charger le xml du flux");
         string? V(string champ) => avis.Element(champ)?.Value;
@@ -219,7 +231,8 @@ public static class AnnoncesLegales
         int? evenement;
         var anciennes = new Dictionary<string, object?>();
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) PBLCT_ID_PBLCT, PBLCT_ID_EVNPR, PBLCT_NUM_PARUTION, PBLCT_DATE_REALISATION, PBLCT_NUM_FACTURE, PBLCT_DATE_FACTURE, PBLCT_MONTANT_FACTURE, PBLCT_DEVISE_FACTURE
+            SELECT TOP (1) PBLCT_ID_PBLCT, PBLCT_ID_EVNPR, PBLCT_NUM_PARUTION, PBLCT_DATE_REALISATION, PBLCT_NUM_FACTURE, PBLCT_DATE_FACTURE, PBLCT_MONTANT_FACTURE, PBLCT_DEVISE_FACTURE,
+                   ISNULL(PBLCT_DESTINATAIRE, '') AS Journal, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = PBLCT_DESTINATAIRE) AS NomJournal
             FROM v2.PUBLICITE WITH (UPDLOCK) WHERE PBLCT_IDENTIFIANT_CLIENT = @i
             """, ct, new SqlParameter("@i", identifiant)))
         {
@@ -267,12 +280,19 @@ public static class AnnoncesLegales
         }
 
         // ConstruireListeMessageDejaPublie : la procedure est aux caracteres 5 a 14 de l'identifiant.
-        if (anciennes["PBLCT_NUM_PARUTION"] is not string { Length: > 0 }) return (id, null);
+        var (journal, nomJournal) = (((string)anciennes["Journal"]!).Trim(), anciennes["NomJournal"] as string);
+        if (anciennes["PBLCT_NUM_PARUTION"] is not string { Length: > 0 }) return (id, null, new RetourParution(journal, nomJournal, null));
         static string Dire(object? v) => v switch { null => "", DateTime d => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), IFormattable f => f.ToString(null, CultureInfo.GetCultureInfo("fr-FR")), _ => v.ToString()! };
+        var procedure = identifiant.Length >= 14 ? identifiant[4..14] : identifiant;
+        var changes = neuves.Where(n => Dire(n.Value) != Dire(anciennes[n.Key])).Select(n => $"    - {LibelleCourriel(n.Key)} : ancienne valeur = '{Dire(anciennes[n.Key])}', nouvelle valeur : '{Dire(n.Value)}'\r\n").ToList();
+        var double_ = $"Procédure {procedure}" + (changes.Count == 0 ? " :  toutes les données de parution sont identiques.\r\n" : $", liste des différences : \r\n{string.Concat(changes)}");
         var differences = neuves.Where(n => Dire(n.Value) != Dire(anciennes[n.Key])).Select(n => $"{Libelles[n.Key]} : « {Dire(anciennes[n.Key])} » devient « {Dire(n.Value)} »").ToList();
-        return (id, $"Annonces légales : un retour de parution déjà reçu vient d'être intégré pour la procédure {(identifiant.Length >= 14 ? identifiant[4..14] : identifiant)} ("
-            + (differences.Count == 0 ? "toutes les données de parution sont identiques" : string.Join(" ; ", differences)) + "). Supprimez les preuves de parution et factures en double de son dossier numérique.");
+        return (id, $"Annonces légales : un retour de parution déjà reçu vient d'être intégré pour la procédure {procedure} ("
+            + (differences.Count == 0 ? "toutes les données de parution sont identiques" : string.Join(" ; ", differences)) + "). Supprimez les preuves de parution et factures en double de son dossier numérique.",
+            new RetourParution(journal, nomJournal, double_));
     }
+
+    private static string LibelleCourriel(string colonne) => colonne == "PBLCT_DEVISE_FACTURE" ? "devise facture" : Libelles[colonne];
 
     private static readonly Dictionary<string, string> Libelles = new()
     {
@@ -306,7 +326,7 @@ public static class AnnoncesLegales
     private static int Pages(byte[] pdf)
     {
         try { using var doc = UglyToad.PdfPig.PdfDocument.Open(pdf); return doc.NumberOfPages; }
-        catch (Exception e) when (e is not OutOfMemoryException) { return -1; }
+        catch (Exception e) when (e is UglyToad.PdfPig.Core.PdfDocumentFormatException or UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException or InvalidOperationException or ArgumentException or FormatException or IndexOutOfRangeException or KeyNotFoundException or NotSupportedException or IOException) { return -1; }
     }
 }
 
@@ -315,7 +335,8 @@ public static class AnnoncesLegales
 /// DossierReception (les zips de retour des journaux), DossierSchemas (le dossier qui contient JAL\schema_*.xsd), VersionSchema (V02 par defaut).
 /// </summary>
 public sealed class EchangeAnnoncesLegales(CatalogueGreffes catalogue, BaseRig commune, DistributeurNumeros numeros, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration,
-                                           ILogger<EchangeAnnoncesLegales> log) : EchangeJudiciaire(catalogue, commune, numeros, journal, supervision, configuration, log)
+                                           ILogger<EchangeAnnoncesLegales> log, Courriels.ServiceCourriels? courriels = null)
+    : EchangeJudiciaire(catalogue, commune, numeros, journal, supervision, configuration, log, courriels)
 {
     public const string NomTraitement = "echanges-annonces-legales";
 
@@ -337,13 +358,31 @@ public sealed class EchangeAnnoncesLegales(CatalogueGreffes catalogue, BaseRig c
     {
         var bilan = await AnnoncesLegales.IntegrerAsync(commune, baseGreffe, greffe, Numeros, () => DateTime.Now, ct);
         if (bilan.Integres > 0) Log.LogInformation("Annonces légales, greffe {Greffe} : {Integres} retours de parution intégrés", greffe, bilan.Integres);
-        return bilan.ADire;
+        if (Reglage("CourrielExpediteur") is null) return bilan.ADire;
+        var (nom, judiciaire) = await GreffeAsync(baseGreffe, ct);
+        return [.. bilan.ADire, .. await EcrireAuxGreffesAsync(greffe, CourrielsEchanges.Retours(greffe, nom, bilan.Retours, Adresses(greffe).Greffe is not null, judiciaire), ct)];
     }
 
     protected override async Task<IReadOnlyList<string>> PreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
         var fichiers = await AnnoncesLegales.PreparerAsync(commune, baseGreffe, greffe, Reglages(), DossierSortie, () => DateTime.Now, ct);
         foreach (var f in fichiers.Where(f => f.Chemin is not null)) Log.LogInformation("Annonces légales : {Nom} construit, déposé dans {Chemin}, non envoyé", f.Nom, f.Chemin);
-        return [.. fichiers.Where(f => f.Erreur is not null).Select(f => f.Erreur!)];
+        IReadOnlyList<string> rates = [];
+        if (Reglage("CourrielExpediteur") is not null && fichiers.Any(f => f.Envoye is not null))
+        {
+            var (nom, _) = await GreffeAsync(baseGreffe, ct);
+            rates = await EcrireAuxGreffesAsync(greffe, fichiers.Where(f => f.Envoye is not null).Select(f => CourrielsEchanges.Bordereau(nom, f.Envoye!, Adresses(greffe))).OfType<CourrielEchange>(), ct);
+        }
+        return [.. fichiers.Where(f => f.Erreur is not null).Select(f => f.Erreur!), .. rates];
+    }
+
+    /// <summary>Le nom du greffe en toutes lettres et l'adresse de son service judiciaire.</summary>
+    private async Task<(string Nom, string? Judiciaire)> GreffeAsync(SqlConnection baseGreffe, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
+        var geste = MessagesExtelia.Geste(baseGreffe, tx, DateTime.Now, Numeros);
+        var nom = await DepotsPcV2.GreffeNomAsync(geste, ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) CourrielJudiciaire FROM ref.InformationGreffe ORDER BY Id", ct);
+        return (nom, await r.ReadAsync(ct) ? r[0] as string : null);
     }
 }

@@ -1,0 +1,221 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Editions;
+
+// LES MODELES QUE RIG v2 IMPRIME AVEC LEUR VERSION WORD (MQTT_USE_DOCX ; Serveur/Socle/Editions/ModelesWord.cs, lot 5 du plan-30d57fd7, 24/12/2026). Le document de RIG v2
+// fait avec le .docx se reconnait a son nom de fichier (« maquetteOri<CODE>.v2.doc »). Pour celui-la, la V3 fabrique aussi sa version Word et le banc compare, lus par le meme Word :
+//   - le texte mot a mot et les images (comme les autres modeles) ;
+//   - la mise en page : nombre de pages, tableaux (lignes et colonnes), taille de chaque image, et chaque paragraphe du corps, meme vide, avec sa page et sa hauteur sur la page.
+internal static partial class Programme
+{
+    /// <summary>Le document de RIG v2 vient-il de la version Word du modele ?</summary>
+    private static async Task<bool> EstVersionWordAsync(SqlConnection v2, string numero)
+    {
+        var (nom, le) = ("", DateTime.MinValue);
+        await using (var cmd = new SqlCommand("SELECT ISNULL(GDRG_NOM_FICHIER, ''), GDRG_DATE_ARCHIVAGE FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n", v2))
+        {
+            cmd.Parameters.AddWithValue("@n", numero);
+            await using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync()) (nom, le) = (r.GetString(0), r.IsDBNull(1) ? DateTime.MinValue : r.GetDateTime(1));
+        }
+        return EstVersionWord(nom, le, await VersionsWordAsync(v2));
+    }
+
+    private static Dictionary<string, DateTime>? _versionsWord;
+
+    /// <summary>Le nom de chaque version Word en service dans RIG v2, et le jour ou elle y est entree.</summary>
+    private static async Task<IReadOnlyDictionary<string, DateTime>> VersionsWordAsync(SqlConnection v2)
+    {
+        if (_versionsWord is not null) return _versionsWord;
+        var versions = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = new SqlCommand("""
+            SELECT g.GDRG_NOM_FICHIER, g.GDRG_DATE_ARCHIVAGE FROM dbo.MAQUETTE AS m INNER LOOP JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX
+            WHERE m.MQTT_USE_DOCX = 1 AND g.GDRG_NOM_FICHIER IS NOT NULL AND g.GDRG_DATE_ARCHIVAGE IS NOT NULL
+            """, v2);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) versions[r.GetString(0).Trim()] = r.GetDateTime(1);
+        return _versionsWord = versions;
+    }
+
+    /// <summary>Le document porte le nom de sa maquette Word : « maquetteOri(CODE).v2.doc », ou, d'une maquette reprise a la main, « LOT2_CERT_OPP.doc » pour « LOT2_CERT_OPP.docx » ; de celle-ci,
+    /// seuls comptent les documents faits depuis sa mise en service, les autres viennent d'une version que RIG_DEV n'a plus.</summary>
+    private static bool EstVersionWord(string nom, DateTime le, IReadOnlyDictionary<string, DateTime> versions)
+        => Regex.IsMatch(nom, @"\.v\d+\.docx?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+           || versions.TryGetValue(Path.ChangeExtension(nom.Trim(), ".docx"), out var depuis) && le >= depuis;
+
+    /// <summary>Les zones repetees d'une maquette Word, sans base ni Word : deux regles mesurees sur les documents de RIG v2, dont une seule ligne blanche de trop ou de moins ne se verrait
+    /// que sur un dossier a deux sommes, deux dirigeants ou une partie intervenante.</summary>
+    private static void ZonesRepetees()
+    {
+        static string Champ(string code) => $"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD {code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        static string Fusion(string corps, params string[][] etapes)
+        {
+            var flux = new XElement("DOCUMENT", etapes.Select(e => new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), e.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
+                new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s)))))));
+            var partie = $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{corps}</w:body></w:document>";
+            var fusionnee = XDocument.Parse(Encoding.UTF8.GetString(FusionMaquette.FusionnerPartie(Encoding.UTF8.GetBytes(partie), new DonneesFusion(new Dictionary<string, string>(), flux) { CommeAspose = true })).TrimStart('\uFEFF'));
+            return string.Join("|", fusionnee.Descendants(FusionMaquette.W + "p").Select(p => string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value))));
+        }
+        var zone = $"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>";
+        var deux = Fusion(zone, ["100 euros"], ["20 euros"]);
+        Exiger(deux == "100 euros||20 euros|", $"fusion Word : une zone qui remplit ses paragraphes se répète par paragraphes entiers, une ligne blanche entre deux sommes ({deux})");
+        var interieure = Fusion(zone, ["100 euros", "20 euros"]);
+        Exiger(interieure == "100 euros|20 euros|", $"fusion Word : la zone qu'elle contient se joint, aucune ligne blanche entre deux établissements ({interieure})");
+        var pleine = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>Nom</w:t></w:r></w:p><w:p>{Champ("Chefs-Chef-texte")}{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros", "20 euros"]);
+        Exiger(pleine == "Nom|100 euros|Nom|20 euros", $"fusion Word : la zone contenue qui finit par du texte garde ses paragraphes, chaque dirigeant à sa ligne ({pleine})");
+        var une = Fusion(zone, ["100 euros"]);
+        Exiger(une == "100 euros|", $"fusion Word : la même zone, une seule somme ({une})");
+        // Le morceau de paragraphe qui precede la zone n'est pas a elle : les occurrences se joignent (recepisse 4448284).
+        var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
+        Exiger(jointe == "Soit 100 euros|", $"fusion Word : une zone précédée de texte garde ce texte ({jointe})");
+        // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
+        var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
+        Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
+    }
+
+    /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
+    private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte)[] Lignes)
+    {
+        /// <summary>Un paragraphe a moins de deux points de sa place : l'arrondi du .doc (Word 97) face au .docx.</summary>
+        private const double Tolerance = 2;
+
+        /// <summary>Ce que <paramref name="v3"/> a de different ; vide : la meme mise en page.</summary>
+        public List<string> Ecarts(MiseEnPage v3)
+        {
+            var ecarts = new List<string>();
+            if (Pages != v3.Pages) ecarts.Add($"pages : {Pages} dans RIG v2, {v3.Pages} dans la V3");
+            if (!Tableaux.SequenceEqual(v3.Tableaux)) ecarts.Add($"tableaux : {string.Join(", ", Tableaux)} dans RIG v2, {string.Join(", ", v3.Tableaux)} dans la V3");
+            if (!Images.SequenceEqual(v3.Images)) ecarts.Add($"images : {string.Join(", ", Images)} dans RIG v2, {string.Join(", ", v3.Images)} dans la V3");
+            for (var i = 0; i < Math.Max(Lignes.Length, v3.Lignes.Length); i++)
+            {
+                if (i >= Lignes.Length || i >= v3.Lignes.Length) { ecarts.Add($"paragraphes : {Lignes.Length} dans RIG v2, {v3.Lignes.Length} dans la V3"); break; }
+                var (a, b) = (Lignes[i], v3.Lignes[i]);
+                // Les blancs de fin de ligne ne se voient pas ; les mots sont compares avant.
+                if (a.Texte.TrimEnd() == b.Texte.TrimEnd() && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance) continue;
+                ecarts.Add($"paragraphe {i + 1} : « {Court(a.Texte)} » page {a.Page} à {a.Hauteur:0.#} pt dans RIG v2, « {Court(b.Texte)} » page {b.Page} à {b.Hauteur:0.#} pt dans la V3");
+                break;
+            }
+            return ecarts;
+        }
+    }
+
+    private sealed partial class LecteurWord
+    {
+        /// <summary>La mise en page de <paramref name="contenu"/> ; <paramref name="pdf"/> : le chemin ou l'ecrire aussi en PDF, pour la regarder.</summary>
+        public MiseEnPage? Lire(byte[] contenu, string extension, string? pdf)
+        {
+            MiseEnPage? resultat = null;
+            using var fin = new ManualResetEventSlim();
+            _travaux.Add(() =>
+            {
+                var fichier = Path.Combine(_dossier, $"{Guid.NewGuid():N}{extension}");
+                try
+                {
+                    File.WriteAllBytes(fichier, contenu);
+                    _word ??= RigV3Desktop.Pont.WordProtege.Creer(Type.GetTypeFromProgID("Word.Application") ?? throw new IOException("Word n'est pas installé sur ce poste"));
+                    dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)_word, fichier, affiche: true);
+                    try { resultat = Lire(d, pdf); }
+                    finally { d.Close(0); }
+                }
+                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
+                {
+                    Console.WriteLine($"       (Word : {e.Message})");
+                    try { _word?.Quit(0); } catch (System.Runtime.InteropServices.COMException) { }
+                    _word = null;
+                }
+                finally
+                {
+                    try { File.Delete(fichier); } catch (IOException) { }
+                    fin.Set();
+                }
+            });
+            fin.Wait();
+            return resultat;
+        }
+
+        private static MiseEnPage Lire(dynamic d, string? pdf)
+        {
+            // L'export d'abord : il finit la mise en page. Mesuree avant lui, la hauteur d'un paragraphe voisin d'un cadre change d'une lecture a l'autre (3801_01FRAISETAT, 4448317).
+            if (pdf is not null) d.ExportAsFixedFormat(pdf, 17);
+            d.Repaginate();
+            var tableaux = new List<string>();
+            foreach (dynamic t in d.Tables) tableaux.Add($"{(int)t.Rows.Count}×{(int)t.Columns.Count}");
+            // Les images du corps, des en-tetes et des pieds que la page montre ; celles qui flottent (codes carres).
+            var images = new List<string>();
+            foreach (dynamic recit in d.StoryRanges)
+                foreach (dynamic i in recit.InlineShapes)
+                    images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
+            foreach (dynamic forme in d.Shapes) images.Add($"flottante {Math.Round((double)forme.Width)}×{Math.Round((double)forme.Height)} pt");
+            // Une hauteur lue pendant que Word finit sa mise en page est fausse (3801_01FRAISETAT, 4448317 : trois lectures, trois valeurs) : deux lectures de suite identiques, quand un ecart est a confirmer (avec le PDF).
+            List<(int, double, string)> lignes = Paragraphes(d);
+            for (var essai = 0; pdf is not null && essai < 5; essai++)
+            {
+                d.Repaginate();
+                List<(int, double, string)> encore = Paragraphes(d);
+                if (encore.SequenceEqual(lignes)) break;
+                lignes = encore;
+            }
+            return new((int)d.ComputeStatistics(2), [.. tableaux], [.. images.Order(StringComparer.Ordinal)], [.. lignes]);
+        }
+
+        private static List<(int, double, string)> Paragraphes(dynamic d)
+        {
+            var lignes = new List<(int, double, string)>();
+            foreach (dynamic p in d.Paragraphs)
+            {
+                dynamic r = p.Range;
+                var texte = Regex.Replace(((string)r.Text).Replace('\v', '¶'), @"[\x00-\x1F]", "");
+                // Une image dans le texte : « / » dans un .docx, un caractere de controle dans un .doc ; ses dimensions sont comparees a part.
+                if ((int)r.InlineShapes.Count > 0) texte = texte.Replace("/", "", StringComparison.Ordinal);
+                r.Collapse(1);
+                lignes.Add(((int)r.Information(3), Math.Round(Convert.ToDouble((object)r.Information(6), CultureInfo.InvariantCulture), 1), texte));
+            }
+            return lignes;
+        }
+    }
+
+    /// <summary>La fusion Word seule : la maquette de la base V3 et le XML que RIG v2 a range pour la meme edition, contre son document. Les donnees d'un modele « couvert » sont deja prouvees : il
+    /// ne lui faut que ceci pour passer a sa version Word, et aucun dossier a recopier.</summary>
+    private static async Task<ResultatProcessus> FusionWordSeuleAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, string modele, int id, string sortie)
+    {
+        if (await MoteurModelesHtml.EditionAsync(v2, id, CancellationToken.None, "dbo") is not { NumeroDocument: { } numero } e || await FluxV2Async(v2, id) is not { } flux || await DocumentV2Async(v2, numero) is not { } docV2)
+            return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
+        if (await ModelesWord.DocumentAsync(v3, e, flux, await DateDocumentV2Async(v2, numero), CancellationToken.None) is not { } docx) return new(true, false, 0, 0, "pas de version Word dans la base V3");
+        var texteV2 = word.Lire(docV2, ".doc");
+        var images = word.Images;
+        var texteV3 = word.Lire(docx, ".docx");
+        if (texteV2 is null || texteV3 is null) return new(true, false, 0, 0, "Word ne lit pas l'un des deux documents");
+        var (manquent, deTrop, mots) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
+        var ecarts = new List<string>();
+        if (manquent.Count + deTrop.Count > 0) ecarts.Add($"manquent à la V3 {string.Join(", ", manquent.Take(8))} ; en trop {string.Join(", ", deTrop.Take(8))}");
+        if (images != word.Images) ecarts.Add($"images {images} V2, {word.Images} V3");
+        var dossier = Path.Combine(sortie, "word");
+        ecarts.AddRange(EcartsDeMiseEnPage(word, docV2, docx, dossier, $"{NomSur(modele)}-{id}"));
+        if (ecarts.Count > 0)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v2.doc"), docV2);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v3.docx"), docx);
+        }
+        return new(true, ecarts.Count == 0, 0, mots, string.Join(" ; ", ecarts));
+    }
+
+    /// <summary>Les ecarts de mise en page entre le document Word de RIG v2 et celui de la V3 ; les deux PDF dans <paramref name="dossier"/>, pour les regarder cote a cote.</summary>
+    private static List<string> EcartsDeMiseEnPage(LecteurWord word, byte[] docV2, byte[] docV3, string dossier, string nom)
+    {
+        // Word place un cadre (framePr) a des hauteurs differentes d'une ouverture a l'autre, document de RIG v2 compris (3801_01FRAISETAT, 4448317) : egal si, en trois ouvertures, une mise en
+        // page de l'un est aussi une mise en page de l'autre. Un vrai ecart (texte, page, tableau, paragraphe deplace) n'est jamais d'accord.
+        var (vusV2, vusV3) = (new List<MiseEnPage>(), new List<MiseEnPage>());
+        for (var essai = 0; essai < 3; essai++)
+        {
+            if (word.Lire(docV2, ".doc", null) is { } a) vusV2.Add(a);
+            if (word.Lire(docV3, ".docx", null) is { } b) vusV3.Add(b);
+            if (vusV2.Any(x => vusV3.Any(y => x.Ecarts(y).Count == 0))) return [];
+        }
+        Directory.CreateDirectory(dossier);
+        var (v2, v3) = (word.Lire(docV2, ".doc", Path.Combine(dossier, $"{nom}-v2.pdf")), word.Lire(docV3, ".docx", Path.Combine(dossier, $"{nom}-v3.pdf")));
+        return v2 is null || v3 is null ? ["Word ne lit pas l'un des deux documents"] : v2.Ecarts(v3);
+    }
+}

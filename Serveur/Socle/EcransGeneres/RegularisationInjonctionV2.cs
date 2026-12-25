@@ -466,7 +466,7 @@ internal static class RegularisationInjonctionV2
     }
 
     /// <summary>L'instance et l'evenement <paramref name="idEvenement"/>, tels que les editions de l'evenement les lisent.</summary>
-    private static async Task<(EditionsEvenementV2.Instance Instance, EditionsEvenementV2.Evenement Evenement)> EvenementAsync(GesteEnCours geste, int idInstance,
+    internal static async Task<(EditionsEvenementV2.Instance Instance, EditionsEvenementV2.Evenement Evenement)> EvenementAsync(GesteEnCours geste, int idInstance,
         int idEvenement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""

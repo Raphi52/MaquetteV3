@@ -14,7 +14,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   - LDAS_1_IMP, la liste des depots d'actes du dossier, evenements compris (ULT_TRIACT les range par date de depot) ;
 ///   - DASL_1_IMP, le bordereau des actes commandes (ULT_CLGED : ceux de la pseudo-variable ACTES, que RIG v2 recopie sur la ligne d'edition) ;
 ///   - CDAS_1_IMP, le certificat de depot d'actes (ULT_7LABELRS, ULT_IDENTPERS, ULT_0EVNRCS) ;
-///   - 7CNO_2_IMP et 7CNO_3_IMP, les certificats de non-opposition a une reduction de capital ou a une fusion (ULT_7CNOINFOS.cs).
+///   - 7CNO_2_IMP a 7CNO_5_IMP, les certificats de non-opposition a une reduction de capital, a une fusion ou a une transmission du patrimoine (ULT_7CNOINFOS.cs) ;
+///   - CNIRC_1_IMP, le certificat de non-inscription au registre : le non-inscrit que la commande porte (DMND_ID_AUTRE) et son adresse (ULT_ETIQUETTE.cls).
 /// </summary>
 internal static partial class FluxEditionsRcs
 {
@@ -50,6 +51,9 @@ internal static partial class FluxEditionsRcs
                 await IdentiteDuDossierAsync(flux.Etape("Informations Dossier", false), cn, dossier, g, ct);
                 await NonOppositionAsync(flux, cn, e, dossier, dest, maintenant, ct);
                 break;
+            case "CNIRC":
+                if (!await RechercheNegativeAsync(flux, cn, e, g, maintenant, ct)) return false;
+                break;
             default: return false;
         }
         await AdresseLotUnAsync(flux, cn, g, false, ct);
@@ -60,8 +64,8 @@ internal static partial class FluxEditionsRcs
     private static async Task IdentiteDuDossierAsync(FluxXml.Noeud etape, SqlConnection cn, Dossier dossier, Greffe g, CancellationToken ct)
     {
         var siren = SirenFormate(dossier.Siren) is { Length: > 0 } sf ? sf : dossier.Siren;
-        // ULT_7GRF2S : le registre du dossier, puis la ville du greffe.
-        var registre = dossier.TypeRcs switch { "I1" or "I2" => "RSEIRL ", "AC" => "RSAC ", _ => "RCS " };
+        // ULT_7GRF2S : « RCS » et la ville du greffe. Elle ecrirait RSAC ou RSEIRL si l'operation portait le type du dossier ; celles d'ACNF et de 7CNO ne l'ont pas (M_ULT), et RIG v2 imprime
+        // « RCS » pour un agent commercial aussi (7CNO_5_IMP 4441899, dossier 1994AC0061).
         var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) c.LibelleDeveloppe AS Civilite, i.NomUsage AS Nom, i.Prenoms, i.Patronyme
             FROM rcs.InscritPhysique AS i LEFT JOIN ref.Civilite AS c ON c.Code = i.Civilite WHERE i.IdDossier = @d
@@ -69,7 +73,7 @@ internal static partial class FluxEditionsRcs
         string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
         // ULT_7IDENTPP : le nom d'usage, puis « né(e) » et le patronyme quand ils different.
         var identite = pp is null ? "" : $"{Capitale(P("Civilite"))} {P("Nom")} {P("Prenoms")}" + (P("Patronyme") == P("Nom") ? "" : $" né(e) {P("Patronyme")}");
-        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? registre + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
+        etape.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
             .Ult("PM dénomination d'usage", dossier.Denomination).Ult("Identité d'une PP", identite).Ult("adresse ligne", await AdresseDuCertificatAsync(cn, dossier, g, ct))
             .Ult("adresse", await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND ISNULL(TypeAdresse, '') NOT IN ('ASM', 'AHRM')", true, ct));
     }
@@ -104,14 +108,72 @@ internal static partial class FluxEditionsRcs
     private static async Task<string> AdresseEtiquetteAsync(SqlConnection cn, int idDossier, string filtre, bool pays, CancellationToken ct)
     {
         if (!int.TryParse(await ScalaireAsync(cn, $"SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = @p AND {filtre} ORDER BY Id", idDossier, ct), out var id)
-            || await FluxModelesHtml.LigneAsync(cn, """
+            || await MorceauxEtiquetteAsync(cn, id, ct) is not { } a) return "";
+        return Regex.Replace(a.Voie + " |" + a.Ville + (pays ? $" -{a.Pays}-" : ""), " {2,}", " ").Trim();
+    }
+
+    /// <summary>ULT_ETIQUETTE : la voie, la ville et le pays d'une adresse, mots en capitale initiale ; null si elle n'existe pas.</summary>
+    private static async Task<(string Voie, string Ville, string Pays)?> MorceauxEtiquetteAsync(SqlConnection cn, int id, CancellationToken ct)
+    {
+        if (await FluxModelesHtml.LigneAsync(cn, """
                 SELECT a.*, t.Libelle AS LibelleVoie, p.Libelle AS LibellePays FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie LEFT JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @i
-                """, ct, ("@i", id)) is not { } a) return "";
+                """, ct, ("@i", id)) is not { } a) return null;
         string V(string c) => FluxModelesHtml.Texte(a[c]);
         static string Avec(string prefixe, string v) => v.Trim().Length > 0 ? prefixe + v : "";
-        var voie = string.Join(' ', V("PreAdresse"), V("NumeroVoie"), V("ComplementNumero"), V("LibelleVoie").ToLower(FluxModelesHtml.Fr), MotsEnCapitale(V("NomVoie")), V("SuiteAdresse"), Avec("BP ", V("BoitePostale").ToUpper(FluxModelesHtml.Fr)));
-        var ville = string.Join(' ', V("CodePostal").ToUpper(FluxModelesHtml.Fr), MotsEnCapitale(V("Localite")), Avec("Cedex ", V("Cedex")), Avec("Div. terri. ", V("DivisionTerritoriale")), pays ? $"-{V("LibellePays").ToUpper(FluxModelesHtml.Fr)}-" : "");
-        return Regex.Replace(voie + " |" + ville, " {2,}", " ").Trim();
+        return (string.Join(' ', V("PreAdresse"), V("NumeroVoie"), V("ComplementNumero"), V("LibelleVoie").ToLower(FluxModelesHtml.Fr), MotsEnCapitale(V("NomVoie")), V("SuiteAdresse"), Avec("BP ", V("BoitePostale").ToUpper(FluxModelesHtml.Fr))),
+            string.Join(' ', V("CodePostal").ToUpper(FluxModelesHtml.Fr), MotsEnCapitale(V("Localite")), Avec("Cedex ", V("Cedex")), Avec("Div. terri. ", V("DivisionTerritoriale"))),
+            V("LibellePays").ToUpper(FluxModelesHtml.Fr));
+    }
+
+    /// <summary>
+    /// CNIRC : le non-inscrit que la commande porte (son numero d'entreprise, DMND_ID_AUTRE) et l'adresse de son etablissement (« NQ »). Chaque ligne n'a son intitule que si sa valeur est
+    /// remplie (0SINN) ; la date est celle de la commande (DATE_CERTIFICAT), a defaut celle du jour (edition 4425075). Faux : le non-inscrit porte un capital, une nationalite ou une activite
+    /// (aucun des 77 demandes depuis 2025 n'en a, RIG_DEV, 24/12/2026) : leur mise en forme n'est pas prouvee, le document n'est pas fabrique.
+    /// </summary>
+    private static async Task<bool> RechercheNegativeAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Greffe g, DateTime maintenant, CancellationToken ct)
+    {
+        if (await FluxModelesHtml.LigneAsync(cn, """
+                SELECT TOP (1) n.*, c.LibelleDeveloppe AS CiviliteClaire, f.LibelleDeveloppe AS FormeClaire
+                FROM v2.DEMANDE AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.DMND_ID_AUTRE LEFT JOIN ref.Civilite AS c ON c.Code = n.Civilite LEFT JOIN ref.FormeJuridique AS f ON f.Code = n.FormeJuridique
+                WHERE d.DMND_ID_DMND = @d ORDER BY n.Id
+                """, ct, ("@d", e.IdDemande)) is not { } n) return false;
+        string V(string c) => FluxModelesHtml.Texte(n[c]);
+        if (n["MontantCapital"] is not null || V("Nationalite").Trim().Length > 0 || await ScalaireAsync(cn, "SELECT TOP (1) Id FROM rcs.Activite WHERE IdDossier = @p AND Niveau = N'Inscrit'", (int)n["IdDossier"]!, ct) is { Length: > 0 }) return false;
+        var caracteristiques = flux.Etape("éditer caractéristiques non inscrit", false);
+        var o = caracteristiques.Operation("éditer le non inscrit");
+        void Ligne(string libelle, string intitule, string nom, string valeur)
+        {
+            if (valeur.Trim().Length > 0) o.Ult($"'{libelle}'", intitule).Ult(nom, valeur);
+        }
+        if (V("Patronyme").Trim().Length > 0) o.Ult("civilité", V("CiviliteClaire")).Ult("'nom et prénoms'", "Nom et prénoms :").Ult("patronyme", V("Patronyme")).Ult("prénoms", V("Prenoms"));
+        Ligne("nom d'usage", "|Nom d'usage :", "nom d'usage", V("NomUsage"));
+        Ligne("enseigne", "|Enseigne générale :", "enseigne générale", V("Enseigne"));
+        Ligne("dénomination", "|Dénomination :", "dénomination", V("Denomination"));
+        Ligne("Forme juridique", "|Forme juridique :", "forme juridique", V("FormeClaire"));
+        Ligne("sigle", "|Sigle :", "sigle", V("Sigle"));
+        Ligne("SIREN", "|N° SIREN :", "N° Siren", SirenFormate(V("Siren")) is { Length: > 0 } sf ? sf : V("Siren"));
+        var date = await VariableDeLaDemandeAsync(cn, e.IdDemande, "DATE_CERTIFICAT", ct);
+        o.Ult("date certificat", date.Length > 0 ? date : FluxModelesHtml.Texte(maintenant));
+        await AdresseLotUnAsync(caracteristiques, cn, g, false, ct);
+
+        // ULT_ETBSELECT : les seuls etablissements que la commande nomme, si elle en nomme.
+        var choisis = await VariableDeLaDemandeAsync(cn, e.IdDemande, "ETBLS_PARUTION", ct);
+        var etape = flux.Etape("éditer l'établissement du non inscr", false);
+        var etablissements = new List<(int Id, int? Adresse, string Enseigne)>();
+        await using (var cmd = new SqlCommand("SELECT Id, IdAdresse, ISNULL(Enseigne, '') FROM rcs.Etablissement WHERE IdDossier = @n AND TypeAdresse = 'NQ' ORDER BY Id", cn))
+        {
+            cmd.Parameters.AddWithValue("@n", (int)n["IdDossier"]!);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) etablissements.Add((r.GetInt32(0), r[1] as int?, r.GetString(2)));
+        }
+        foreach (var (id, adresse, enseigne) in etablissements)
+        {
+            if (choisis.Length > 0 && !choisis.Contains(id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)) continue;
+            var a = adresse is { } idAdresse ? await MorceauxEtiquetteAsync(cn, idAdresse, ct) : null;
+            o = etape.Operation("éditer adresse établissement").Ult("ETIQUETTE D'ADRESSE", a is { } x ? Regex.Replace($"{x.Voie} {x.Ville} {x.Pays}", " {2,}", " ") : "");
+            Ligne("enseigne", "|Enseigne :", "enseigne", enseigne);
+        }
+        return true;
     }
 
     /// <summary>La derniere valeur d'une pseudo-variable de la demande (v2.PSEUDO_VARIABLE), que la commande a ecrite (EcritureDocumentsRequi).</summary>
@@ -253,7 +315,8 @@ internal static partial class FluxEditionsRcs
     private static string Exemplaires(string nombre)
         => !int.TryParse(nombre, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n == 1 ? "(1 exemplaire)" : n > 1 ? $"({n.ToString(CultureInfo.InvariantCulture)} exemplaires)" : "";
 
-    /// <summary>ULT_7CNOINFOS : la veille ouvree, le depot de la derniere reduction de capital (rcap), l'annonce au BODACC de la derniere fusion (pfu…, pscis, apaf).</summary>
+    /// <summary>ULT_7CNOINFOS : la veille ouvree, le depot de la derniere reduction de capital (rcap), l'annonce au BODACC de la derniere fusion (pfu…, pscis, apaf) ou, pour les autres
+    /// certificats, celle de la derniere transmission universelle du patrimoine (tupa) et son journal d'annonces legales.</summary>
     private static async Task NonOppositionAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, Dossier dossier, Dictionary<string, object?>? dest, DateTime maintenant, CancellationToken ct)
     {
         var veille = maintenant.AddDays(-1);
@@ -262,17 +325,24 @@ internal static partial class FluxEditionsRcs
             SELECT TOP (1) p.NumeroDepot, p.DateDepot FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id
             WHERE v.TypeEvenement = 'rcap' AND a.IdDossier = @d ORDER BY p.DateDepot DESC
             """, ct, ("@d", dossier.Id));
-        // RIG v2 ne cherche l'annonce d'une fusion que si ce certificat est la PREMIERE ligne d'edition de sa demande (LignesEditions[0]).
+        // RIG v2 cherche l'annonce d'une fusion si le certificat de fusion est la PREMIERE ligne d'edition de sa demande (LignesEditions[0]), celle d'une transmission sinon.
         var premiere = await ScalaireAsync(cn, "SELECT TOP (1) LGEDT_CODE_MODELE_DOC FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @p ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT", e.IdDemande, ct);
-        var fusion = premiere.Trim() != "7CNO_3_IMP" ? null : await FluxModelesHtml.LigneAsync(cn, """
+        var annonce = premiere.Trim() != "7CNO_3_IMP" ? await FluxModelesHtml.LigneAsync(cn, """
+            SELECT TOP (1) i.DateAnnonceDissolution AS PublieeAuJournal, j.R_JOURNALANN_LIBELLE_ECRAN AS Journal, x.BDCRCX_DESCRIPTIF AS Avis, b.BDCCR_DATE_PUBLICITE AS Publiee, b.BDCCR_NUM_PARUTION AS Parution
+            FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id JOIN rcs.InscritMoral AS i ON i.IdDossier = a.IdDossier
+            JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = i.JournalAnnonces
+            LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc LEFT JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC
+            WHERE v.TypeEvenement = 'tupa' AND a.IdDossier = @d ORDER BY i.DateAnnonceDissolution DESC
+            """, ct, ("@d", dossier.Id)) : await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) x.BDCRCX_DESCRIPTIF AS Avis, b.BDCCR_DATE_PUBLICITE AS Publiee, b.BDCCR_NUM_PARUTION AS Parution
             FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id
             JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC
             WHERE (v.TypeEvenement LIKE 'pfu%' OR v.TypeEvenement IN ('pscis', 'apaf')) AND a.IdDossier = @d ORDER BY p.DateDepot DESC
             """, ct, ("@d", dossier.Id));
         var references = FluxModelesHtml.Texte(dest?["Refs"]);
-        flux.Etape("Données spécifiques pour CNO", false).Operation("Données spécifiques CNO").Ult("DateJourVeille", FluxModelesHtml.Texte(veille)).Ult("RefClient", references.Length > 0 ? "Vos réf : " + references : "")
-            .Ult("DateReductionCapital", FluxModelesHtml.Texte(reduction?["DateDepot"])).Ult("NUM_DEPOT", FluxModelesHtml.Texte(reduction?["NumeroDepot"])).Ult("AvisBODACC", FluxModelesHtml.Texte(fusion?["Avis"]))
-            .Ult("BODACC_DATE_PUBLICITE", FluxModelesHtml.Texte(fusion?["Publiee"])).Ult("BODACC_NUM_PARUTION", FluxModelesHtml.Texte(fusion?["Parution"]));
+        var donnees = flux.Etape("Données spécifiques pour CNO", false).Operation("Données spécifiques CNO").Ult("DateJourVeille", FluxModelesHtml.Texte(veille)).Ult("RefClient", references.Length > 0 ? "Vos réf : " + references : "")
+            .Ult("DateReductionCapital", FluxModelesHtml.Texte(reduction?["DateDepot"])).Ult("NUM_DEPOT", FluxModelesHtml.Texte(reduction?["NumeroDepot"])).Ult("AvisBODACC", FluxModelesHtml.Texte(annonce?["Avis"]))
+            .Ult("BODACC_DATE_PUBLICITE", FluxModelesHtml.Texte(annonce?["Publiee"])).Ult("BODACC_NUM_PARUTION", FluxModelesHtml.Texte(annonce?["Parution"]));
+        if (annonce is not null && annonce.TryGetValue("Journal", out var journal)) donnees.Ult("DatePubJAL", FluxModelesHtml.Texte(annonce["PublieeAuJournal"])).Ult("JAL", FluxModelesHtml.Texte(journal));
     }
 }

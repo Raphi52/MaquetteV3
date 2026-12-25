@@ -51,29 +51,43 @@ public static partial class EcranConsultationJud
 
     /// <summary>
     /// « Saisie de la demande » de RIG v2 (OPE_CJUDINFOG) : traiter l'enrolement <paramref name="id"/> -- <paramref name="etat"/> « R »
-    /// (refuse) avec son type et son motif de rejet ; « A » (accepter) est refuse par le serveur, que RIG v3 ne reprend pas
-    /// (Serveur/Socle/EcransMain/EcritureConsultationJud.cs). Sans serveur, ou pour un enrolement d'exemple (sans Id) : rien n'est
+    /// (refuse) avec son type et son motif de rejet ; « A » (accepte) aux valeurs que le serveur propose (<see cref="Accepter"/> les
+    /// change). Sans serveur, ou pour un enrolement d'exemple (sans Id) : rien n'est
     /// ecrit, « Démonstration ». Lot 8 du plan « parcours complet », 28/11/2026.
     /// </summary>
     [JSInvokable("EcranConsultationJud.Traiter")]
     public static Task<ResultatGeste> Traiter(string id, string etat, string typeRejet, string motif)
         => TraiterAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, id, etat, typeRejet, motif);
 
-    public static async Task<ResultatGeste> TraiterAsync(ClientServeur? serveur, string? greffe, string? id, string etat, string typeRejet, string motif)
+    public static Task<ResultatGeste> TraiterAsync(ClientServeur? serveur, string? greffe, string? id, string etat, string typeRejet, string motif)
+        => EnvoyerAsync(serveur, greffe, id, false, [(TraitementEnrolement.Etat, etat), (TraitementEnrolement.TypeRejet, typeRejet), (TraitementEnrolement.MotifRejet, motif)]);
+
+    /// <summary>
+    /// Accepter l'enrolement <paramref name="id"/> avec ce que l'agent a change (lot 29 du plan-9ec7f16d) : le code et la nature de l'affaire,
+    /// le client et le mode de facturation, les articles, la demande de provision. Un champ vide : la valeur que le serveur propose.
+    /// <paramref name="verifier"/> : rien n'est ecrit, le serveur rend ces propositions et le montant.
+    /// </summary>
+    [JSInvokable("EcranConsultationJud.Accepter")]
+    public static Task<ResultatGeste> Accepter(string id, AcceptationSaisie saisie, bool verifier)
+        => AccepterAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, id, saisie, verifier);
+
+    public static Task<ResultatGeste> AccepterAsync(ClientServeur? serveur, string? greffe, string? id, AcceptationSaisie saisie, bool verifier)
+        => EnvoyerAsync(serveur, greffe, id, verifier, [(TraitementEnrolement.Etat, "A"), (TraitementEnrolement.CodeAffaire, saisie.Code), (TraitementEnrolement.Nature, saisie.Nature),
+            (TraitementEnrolement.Client, saisie.Client), (TraitementEnrolement.Mode, saisie.Mode), (TraitementEnrolement.Articles, saisie.Articles), (TraitementEnrolement.Provision, saisie.Provision ? "1" : "")]);
+
+    private static async Task<ResultatGeste> EnvoyerAsync(ClientServeur? serveur, string? greffe, string? id, bool verifier, IEnumerable<(string Champ, string? Valeur)> champs)
     {
         if (serveur is null || greffe is null)
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
         if (string.IsNullOrEmpty(id))
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : un enrôlement d'exemple n'existe pas dans la base du greffe.") { SansEcrivain = true };
-        var valeurs = new Dictionary<string, string>
-        {
-            [GesteEcran.Cle(TraitementEnrolement.Section, TraitementEnrolement.Etat)] = etat,
-            [GesteEcran.Cle(TraitementEnrolement.Section, TraitementEnrolement.TypeRejet)] = typeRejet,
-            [GesteEcran.Cle(TraitementEnrolement.Section, TraitementEnrolement.MotifRejet)] = motif,
-        };
+        var valeurs = champs.ToDictionary(c => GesteEcran.Cle(TraitementEnrolement.Section, c.Champ), c => c.Valeur ?? "");
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesConsultationJud.Traiter, greffe),
-            new GesteEcran(TypeGeste.Enregistrer, [id], valeurs));
+            new GesteEcran(TypeGeste.Enregistrer, [id], valeurs) { Verifier = verifier });
     }
+
+    /// <summary>Ce que l'agent a change avant d'accepter ; vide : la proposition du serveur.</summary>
+    public sealed record AcceptationSaisie(string? Code, string? Nature, string? Client, string? Mode, string? Articles, bool Provision);
 
     private static string Jour(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
