@@ -337,7 +337,7 @@ internal static partial class BancInfogreffe
             var flux = new DataTable();
             foreach (var (c, t) in new[] { ("Id", typeof(int)), ("CodeEdi", typeof(string)), ("CodeGreffe", typeof(string)), ("Etat", typeof(int)), ("RigId", typeof(int)), ("IdFichier", typeof(int)), ("CreeLe", typeof(DateTime)), ("Type", typeof(string)) }) flux.Columns.Add(c, t);
             foreach (var x in await Lignes(edi, $"SELECT FLUSOR_ID_FLUSOR, FLUSOR_CODE_EDI, FLUSOR_RIG_ID, FLUSOR_DATE_CREATION FROM dbo.FLUX_SORTANT WHERE FLUSOR_ID_FICSOR = {f[0]}")) flux.Rows.Add(x[0], x[1], Greffe, 2, x[2] ?? DBNull.Value, f[0], x[3], "XML");
-            using var copie = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = "edi.FluxSortant" };
+            using var copie = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = "edi.FluxSortant", BulkCopyTimeout = 300 };
             foreach (DataColumn c in flux.Columns) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
             await copie.WriteToServerAsync(flux);
         }
