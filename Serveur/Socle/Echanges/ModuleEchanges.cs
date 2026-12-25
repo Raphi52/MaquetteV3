@@ -99,6 +99,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EnvoiInscriptionsInpi>(services);
         // Lot 6 du plan-30d57fd7 : inscriptions en masse et surveillances reçues par fichier, réponse préparée, éteintes par défaut (InscriptionsRecues.cs).
         Planifier<EchangeInscriptions>(services);
+        // Lot 6 du plan-30d57fd7 : les dépôts reçus rangés dans la GED du dossier, éteint par défaut (ArchivageDepotsRecus.cs).
+        Planifier<EchangeArchivageDepots>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }
