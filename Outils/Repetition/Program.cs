@@ -55,7 +55,8 @@ using RigV3.Repetition;
 //       les etapes, operations, zones et editions d'un processus du moteur VB6, qui ne sont que dans la base (M_ETAPE, M_OPERATION, M_ULT).
 //   RigV3.Repetition lots-a-soi --fichier <json> [--factures 20] [--graine lot11] ; puis rejouer-lots --serveur <http://127.0.0.1:51xx> --fichier <json> [--factures N]
 //       de vrais lots d'INS_M (Inscriptions en masse) tires au sort par facturation, copies dans un jeu a soi, decides, valides et factures par la V3, compares ligne a ligne
-//       a RIG v2 (RejouerInscriptionsMasse.cs) ; 0 aucun ecart, 4 des ecarts, 1 un refus.
+//       a RIG v2 (RejouerInscriptionsMasse.cs) ; 0 aucun ecart, 4 des ecarts, 1 un refus. --demandes <facturations> : celles-la ; --reception <dossier> : les lots sont RECUS par le serveur (RecevoirLots.cs).
+//   RigV3.Repetition lots-ins-s-a-soi --fichier <json> [--factures 25] [--graine lot6] ; puis rejouer-ins-s --serveur <url> --fichier <json> : de vrais lots d'INS_S (RejouerSurveillancesRecues.cs).
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 //       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
@@ -248,7 +249,7 @@ switch (args.FirstOrDefault())
         return 0;
     case "surveillances-listes" when Opt("fichier") is { Length: > 0 } jeuDesListes:
         return await RejouerFormalite.ComparerListesAsync(jeuDesListes, Console.Out);
-    case "lots-a-soi" when Opt("fichier") is { Length: > 0 } fichierLots:
+    case "lots-a-soi" or "lots-ins-s-a-soi" when Opt("fichier") is { Length: > 0 } fichierLots:
     {
         // De vrais lots d'INS_M dans un jeu de dev a soi : --factures N facturations tirees au sort (--graine), leurs lots entiers (RejouerInscriptionsMasse.cs).
         if (Path.GetFullPath(fichierLots).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase)
@@ -257,7 +258,7 @@ switch (args.FirstOrDefault())
             Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, pas celui de tous ({PreparationDonneesDev.FichierParDefaut}).");
             return 2;
         }
-        var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11"),
+        var jeuLots = await JeuDeCopie.CasAsync(depart, args[0] == "lots-ins-s-a-soi" ? RejouerFormalite.LotsInsSAcopier(Opt("factures") is { } ns ? int.Parse(ns, CultureInfo.InvariantCulture) : 25, Opt("graine") ?? "lot6") : RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11", Opt("demandes")),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
             Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None);
         // Les adresses et les entreprises des lots vivent au modele neuf (rcs.*) : celles que la copie vient de recevoir y entrent, sans toucher aux autres.
@@ -266,7 +267,9 @@ switch (args.FirstOrDefault())
         return 0;
     }
     case "rejouer-lots" when Opt("serveur") is { Length: > 0 } serveurLots && Opt("fichier") is { Length: > 0 } jeuDesLots:
-        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out);
+        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out, Opt("reception"));
+    case "rejouer-ins-s" when Opt("serveur") is { Length: > 0 } serveurInsS && Opt("fichier") is { Length: > 0 } jeuInsS:
+        return await RejouerFormalite.LotsInsSAsync(serveurInsS, jeuInsS, Console.Out);
     case "supprimer-demandes" when Opt("fichier") is { Length: > 0 } fichierFini:
     {
         // Les trois bases et le fichier d'un jeu fait par demandes-a-soi, une fois lu : jamais le jeu de tous, seulement les bases de ce poste a son prefixe.

@@ -54,4 +54,14 @@ public static class TraitementEnrolement
     public const string Etat = "Etat traitement";
     public const string TypeRejet = "Type rejet";
     public const string MotifRejet = "Motif rejet";
+
+    // L'acceptation (lot 29 du plan-9ec7f16d) : ce que l'agent peut changer avant de valider. Vide, la V3 prend ce que l'avocat a transmis et ce que le greffe a regle ;
+    // « Vérifier » (GesteEcran.Verifier) rend ces valeurs en propositions.
+    public const string CodeAffaire = "Code affaire";
+    public const string Nature = "Nature affaire";
+    public const string Client = "Client à facturer";
+    public const string Mode = "Mode de facturation";
+    public const string Articles = "Articles";
+    /// <summary>« 1 » : la demande de provision part avec l'enrolement (evenement PROVISION et son courrier).</summary>
+    public const string Provision = "Demande de provision";
 }

@@ -108,6 +108,41 @@ public static class AnomaliesEnrolement
         public string Designation = "";
     }
 
+    /// <summary>AdresseBase.TraiterVille (AdresseBase.cs:1147-1212) : la ville sans « CEDEX », numeros ni arrondissement « Xeme » ;
+    /// pour Paris, Lyon ou Marseille suivis d'un arrondissement, son code postal. Le CEDEX : son numéro, « . » s'il n'en a pas.</summary>
+    internal static (string Ville, string? CodePostal, string Cedex) TraiterVille(string ville, string? codePostal)
+    {
+        if (ville.StartsWith("ST ", StringComparison.Ordinal)) ville = "SAINT " + ville[3..];
+        if (ville.StartsWith("STE ", StringComparison.Ordinal)) ville = "SAINTE " + ville[4..];
+        if (ville.StartsWith("ST-", StringComparison.Ordinal)) ville = "SAINT-" + ville[3..];
+        if (ville.StartsWith("STE-", StringComparison.Ordinal)) ville = "SAINTE-" + ville[4..];
+        var (cedex, numeroCedex) = (false, "");
+        var numero = 0;
+        var texte = "";
+        foreach (var brut in ville.Split(' '))
+        {
+            var mot = brut;
+            if (mot.ToUpperInvariant() is "CEDEX" or "CDX" or "CX") { cedex = true; mot = ""; }
+            if (int.TryParse(mot, out numero))
+            {
+                if (texte.Length > 0) numeroCedex = mot;
+                mot = "";
+            }
+            else if (mot.Length is > 2 and <= 5 && mot.ToUpperInvariant().Contains("EME", StringComparison.Ordinal)
+                     && (int.TryParse(mot[..1], out numero) || int.TryParse(mot[..2], out numero)))
+                mot = "";
+            texte += " " + mot.Trim();
+        }
+        if (cedex && numero == 0) numeroCedex = ".";
+        ville = texte.Trim();
+        if (!cedex && numero > 0 && ville.ToUpperInvariant() is "LYON" or "PARIS" or "MARSEILLE")
+        {
+            var (debut, max) = ville.ToUpperInvariant() switch { "LYON" => ("69", 9), "PARIS" => ("75", 20), _ => ("13", 16) };
+            if (numero <= max) (codePostal, numeroCedex) = (debut + (numero < 10 ? "00" : "0") + numero.ToString(CultureInfo.InvariantCulture), "");
+        }
+        return (ville, codePostal, numeroCedex);
+    }
+
     private sealed class Calcul(SqlConnection cn, CancellationToken ct)
     {
         /// <summary>Le texte « anomalies » que la V2 passe par reference d'une methode a l'autre.</summary>
@@ -453,42 +488,12 @@ public static class AnomaliesEnrolement
             if (Vide(pays)) pays = "FRA";
             if (pays == "FRA")
             {
-                (ville, codePostal) = TraiterVille(ville ?? "", codePostal);
+                (ville, codePostal, _) = TraiterVille(ville ?? "", codePostal);
                 if (!Vide(codePostal)) codePostal = string.Concat(codePostal!.TakeWhile(char.IsDigit));
             }
             return !(Vide(ville) || (Vide(codePostal) && pays == "FRA")
                      || (Vide(numero) && Vide(complement) && Vide(typeVoie) && Vide(nomVoie) && Vide(codePostal) && Vide(ville))
                      || ((!Vide(numero) || !Vide(complement)) && Vide(nomVoie)));
-        }
-
-        /// <summary>AdresseBase.TraiterVille (AdresseBase.cs:1147-1212) : la ville sans « CEDEX », numeros ni arrondissement « Xeme » ;
-        /// pour Paris, Lyon ou Marseille suivis d'un arrondissement, son code postal.</summary>
-        private static (string Ville, string? CodePostal) TraiterVille(string ville, string? codePostal)
-        {
-            if (ville.StartsWith("ST ", StringComparison.Ordinal)) ville = "SAINT " + ville[3..];
-            if (ville.StartsWith("STE ", StringComparison.Ordinal)) ville = "SAINTE " + ville[4..];
-            if (ville.StartsWith("ST-", StringComparison.Ordinal)) ville = "SAINT-" + ville[3..];
-            if (ville.StartsWith("STE-", StringComparison.Ordinal)) ville = "SAINTE-" + ville[4..];
-            var cedex = false;
-            var numero = 0;
-            var texte = "";
-            foreach (var brut in ville.Split(' '))
-            {
-                var mot = brut;
-                if (mot.ToUpperInvariant() is "CEDEX" or "CDX" or "CX") { cedex = true; mot = ""; }
-                if (int.TryParse(mot, out numero)) mot = "";
-                else if (mot.Length is > 2 and <= 5 && mot.ToUpperInvariant().Contains("EME", StringComparison.Ordinal)
-                         && (int.TryParse(mot[..1], out numero) || int.TryParse(mot[..2], out numero)))
-                    mot = "";
-                texte += " " + mot.Trim();
-            }
-            ville = texte.Trim();
-            if (!cedex && numero > 0 && ville.ToUpperInvariant() is "LYON" or "PARIS" or "MARSEILLE")
-            {
-                var (debut, max) = ville.ToUpperInvariant() switch { "LYON" => ("69", 9), "PARIS" => ("75", 20), _ => ("13", 16) };
-                if (numero <= max) codePostal = debut + (numero < 10 ? "00" : "0") + numero.ToString(CultureInfo.InvariantCulture);
-            }
-            return (ville, codePostal);
         }
 
         /// <summary>FormatAdresseNonRecupereree (Partie.cs:987-997), au caractere pres.</summary>

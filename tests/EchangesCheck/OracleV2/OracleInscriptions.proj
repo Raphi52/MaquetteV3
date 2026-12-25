@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE LA REPONSE DES INSCRIPTIONS EN MASSE (lot 6 du plan-30d57fd7) : EdiInscriptionInsMEdiSortant.cs et EdiInscription.cs de RIG v2, compiles TELS QUELS sous
+       .NET Framework 4.8. SocleV2.cs et SocleInscriptions.cs ne remplacent que la lecture des tables ; il LIT RIG_DEV, et n'ecrit que dans la base jetable du banc. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleInscriptions</AssemblyName>
+    <RootNamespace>OracleInscriptions</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="SocleV2.cs" />
+    <Compile Include="SocleInscriptions.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiInscription\EdiInscription.cs" Link="V2\EdiInscription.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiInscription\EdiInscriptionInsMEdiSortant.cs" Link="V2\EdiInscriptionInsMEdiSortant.cs" />
+  </ItemGroup>
+
+</Project>

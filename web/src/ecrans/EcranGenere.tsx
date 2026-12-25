@@ -81,7 +81,7 @@ export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDo
 /** Le composant de la forme du descripteur. key : une autre procedure (un autre onglet) est un ecran neuf. */
 function Forme({ d }: { d: DescripteurEcranVue }) {
   // Une file dont une ligne s'ouvre chez elle : le lot d'inscriptions recu, controle ligne par ligne (INS_M, lot 11 du plan-9ec7f16d).
-  if (d.code === 'PROC_INS_M') return <EcranInscriptionsMasse key={d.code} descripteur={d} />
+  if (d.code === 'PROC_INS_M' || d.code === 'PROC_INS_S') return <EcranInscriptionsMasse key={d.code} descripteur={d} />
   switch (d.forme) {
     case 'File': return <FormeFile key={d.code} d={d} />
     case 'Consultation': return <FormeConsultation key={d.code} d={d} />
