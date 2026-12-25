@@ -5,8 +5,6 @@
 --   3. les lignes. « ECARTE » : la jumelle d'un autre dossier ; aucune ne doit paraitre.
 
 -- ============================================================ 1. LES TABLES DE LA FICHE
-CREATE TABLE v2.CONTRAT_APPUI (COAPP_ID_COAPP int NOT NULL PRIMARY KEY, COAPP_ID_DSRCS int, COAPP_RESILIATION bit, COAPP_DATE_FIN_CONTRAT datetime, COAPP_SIREN_RESP varchar(9),
-    COAPP_DENOMINATION varchar(120), COAPP_ID_ADRBS int, COAPP_ID_SSADR_X int);
 CREATE TABLE v2.TNS (TNS_ID_DRGPP int, TNS_ID_INSPP int, TNS_NO_SS varchar(13), TNS_CLEF_NO_SS varchar(2), TNS_CJ_COUVERT_OUI bit, TNS_CJ_COUVERT_NON bit, TNS_TITRE_SEJOUR varchar(10),
     TNS_TITRE_COMMUNE varchar(50), TNS_TITRE_DPT varchar(3), TNS_TITRE_ARD varchar(2), TNS_PAYS varchar(3), TNS_DATE_EXPIR_SEJOUR datetime, TNS_REGIME_ASSURANCE_CFE varchar(5),
     TNS_REGIME_AUTRE varchar(40), TNS_ASSURANCE_MALADIE_CFE varchar(5), TNS_ASSURANCE_MALADIE_LIB varchar(70), TNS_INTERPROFESSIONELLE bit, TNS_PROFESSIONELLE bit, TNS_ANC_ACT varchar(70),
@@ -111,7 +109,7 @@ SET IDENTITY_INSERT rcs.Note ON;
 INSERT INTO rcs.Note (Id, IdDossier, Ordre, Texte) VALUES (180, 1, 1, 'Rappeler le greffe de Lyon'), (184, 4, 1, 'ECARTE');
 SET IDENTITY_INSERT rcs.Note OFF;
 INSERT INTO rcs.ImmatriculationExterieure (IdDossier, Ordre, CodeGreffe, NumeroGestion) VALUES (1, 1, '6901', '2018B04521');
-INSERT INTO v2.CONTRAT_APPUI (COAPP_ID_COAPP, COAPP_ID_DSRCS, COAPP_DENOMINATION, COAPP_RESILIATION) VALUES (186, 1, 'COUVEUSE DU BANC', 0);
+INSERT INTO jeu.ContratAppui (Id, IdDossier, Denomination, EstResilie) VALUES (186, 1, 'COUVEUSE DU BANC', 0);
 -- La personne physique : son conjoint, son regime, son ayant droit, sa declaration, son patrimoine affecte.
 INSERT INTO jeu.InscritPhysique (IdInscrit, IdDossier, Civilite, Patronyme, Prenoms, DateNaissance, PaysNaissance, Nationalite, IdAdresseDomicile) VALUES (20, 2, 'MME', 'BENALI', 'Lina Sarah', '19900412', 'DZA', 'DZA', 2);
 INSERT INTO jeu.Situation (Id, IdDossier, Patronyme, PaysNaissance) VALUES (120, 2, 'HADDAD', 'DZA'), (121, NULL, 'DUPONT', 'FRA');

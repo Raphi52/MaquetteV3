@@ -429,9 +429,11 @@ public static class MoteurImport
         if (refaire) voisins.AddRange([.. voisins.Select(v => (v.Vers, v.De))]);
         foreach (var enBoucle in Composantes(domaines, d => voisins.Where(v => v.De == d).Select(v => v.Vers)))
         {
-            var differes = arcs.Where(a => a.Cible == a.Visee).Select(a => (a.Cible, a.Colonne)).ToHashSet();
             var siennes = selection.Where(r => enBoucle.Contains(r.Domaine)).ToList();
             var cibles = siennes.Select(r => r.Table.Cible.ToLowerInvariant()).Distinct().ToList();
+            // fix-ok: cause mesuree le 25/12/2026 : les liens de TOUTES les tables vers elles-memes etaient a chaque groupe, et --refaire vide les liens d'un groupe avant de le retirer :
+            // « soc », refait apres « rcs », effacait rcs.Surete.IdSuretePrecedente (13 liens) que « rcs » venait de poser et de controler.
+            var differes = arcs.Where(a => a.Cible == a.Visee && cibles.Contains(a.Cible)).Select(a => (a.Cible, a.Colonne)).ToHashSet();
             var ordre = OrdonnerTables(cibles, arcs.Where(a => a.Cible != a.Visee).ToList(), differes, refus);
             // La source qui garde l'identifiant V2 passe la premiere : les autres recoivent ensuite des numeros libres.
             plan.Add(new Groupe(enBoucle, [.. ordre.SelectMany(c => siennes.Where(r => Egal(r.Table.Cible, c))

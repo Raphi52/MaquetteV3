@@ -456,6 +456,15 @@ await Executer(v2.Connexion, "UPDATE dbo.DOSSIER SET DOS_PARENT = NULL WHERE DOS
 (code, sortie) = await Essai([bouclee], "--refaire");
 Exiger(code == 0, $"I. --refaire d'une boucle : ses lignes retirees puis reecrites (code {code})");
 if (code != 0) Console.WriteLine(sortie);
+// Un second domaine, sans lien avec le premier, refait avec lui : son retrait ne vide que ses liens a lui (25/12/2026 : il effacait le parent que le domaine d'avant venait de poser, sans ecart dit).
+await Executer(v2.Connexion, "CREATE TABLE dbo.ZEDE (ZED_ID int NOT NULL PRIMARY KEY); INSERT INTO dbo.ZEDE VALUES (40);");
+await Executer(v3.Connexion, "CREATE SCHEMA zede;");
+await Executer(v3.Connexion, "CREATE TABLE zede.Zede (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Zede PRIMARY KEY, IdV2 int NULL); CREATE UNIQUE INDEX UX_Zede_IdV2 ON zede.Zede (IdV2) WHERE IdV2 IS NOT NULL;");
+var apart = new Domaine("zede", new TableImport("zede.Zede", "SELECT ZED_ID AS Id, ZED_ID AS IdV2 FROM dbo.ZEDE", "SELECT COUNT(*) FROM dbo.ZEDE") { Origine = new OrigineV2("ZEDE", "ZED_ID", [new("ZED_ID", "Id")]) });
+(code, sortie) = await Essai([bouclee, apart], "--refaire");
+Exiger(code == 0 && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Id, ':', IdParent, ':', IdDernierActe), '|') WITHIN GROUP (ORDER BY Id) FROM fus.Dossier;") == "1:3:11|2::|3::12|4:1:",
+       $"I. deux domaines sans lien refaits ensemble : le second garde le parent et le dernier acte que le premier a poses (code {code})");
+if (code != 0) Console.WriteLine(sortie);
 // Une boucle entre deux domaines : importes ensemble, dans une transaction.
 IReglesImport[] deuxDomaines =
 [

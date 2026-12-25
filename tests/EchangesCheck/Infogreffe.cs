@@ -435,8 +435,8 @@ internal static partial class BancInfogreffe
             """);
         foreach (var s in new[] { "v2", "rcs", "ref" }) await Sql(bg, $"CREATE SCHEMA {s}");
         await Sql(bg, """
-            CREATE TABLE v2.DEBITEUR_TRANSCOD_NUMDEB (DEB_TRSCOD_ID_TRSCOD int, DEB_TRSCOD_ID_ENTRP int); CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int, DBEND_ID_RPRTR int, DBEND_NUM_SIREN varchar(9), DBEND_DENOMINATION varchar(300),
-                DBEND_DESIGNATION varchar(300), DBEND_CODE_GREFFE varchar(5));
+            CREATE TABLE v2.DEBITEUR_TRANSCOD_NUMDEB (DEB_TRSCOD_ID_TRSCOD int, DEB_TRSCOD_ID_ENTRP int); CREATE TABLE rcs.Identite (Id int, IdPersonne int);
+            CREATE TABLE rcs.PartieSureteNommee (Id int, IdIdentite int, Qualite nvarchar(16), Siren nvarchar(9), Denomination nvarchar(300), Designation nvarchar(300), CodeGreffe nvarchar(5));
             CREATE TABLE rcs.Adresse (Id int, PreAdresse nvarchar(200), NumeroVoie nvarchar(20), ComplementNumero nvarchar(20), TypeVoie nvarchar(20), NomVoie nvarchar(300), BoitePostale nvarchar(20), SuiteAdresse nvarchar(200), Localite nvarchar(100),
                 Cedex nvarchar(20), CodePostal nvarchar(20));
             CREATE TABLE ref.TypeVoie (Code nvarchar(20), Libelle nvarchar(100)); CREATE TABLE ref.Pays (Code nvarchar(10), CodeInfogreffe nvarchar(10)); INSERT INTO ref.Pays VALUES ('FRA', 'FR');
@@ -448,7 +448,7 @@ internal static partial class BancInfogreffe
         async Task ViderAsync()
         {
             await Sql(site, "DELETE FROM COMMANDE; DELETE FROM UTILISATEUR; DELETE FROM COMMANDECOORDONNEEENVOI; DELETE FROM COMMANDEARTICLE; DELETE FROM COMMANDEARTICLETYPEENVOI; DELETE FROM INFOENTREPRISETMP; DELETE FROM ARTICLE;");
-            await Sql(bg, "DELETE FROM v2.DEBITEUR_TRANSCOD_NUMDEB; DELETE FROM v2.DEBITEUR_END; DELETE FROM rcs.Adresse;");
+            await Sql(bg, "DELETE FROM v2.DEBITEUR_TRANSCOD_NUMDEB; DELETE FROM rcs.PartieSureteNommee; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;");
         }
         async Task ArticleAsync(long commande, int article, string code, int quantite, string siren, string gestion, string nom, int debiteur, int adresse, int? piece = null)
             => await Sql(site, """
@@ -489,7 +489,7 @@ internal static partial class BancInfogreffe
                         await Sql(bg, "INSERT INTO rcs.Adresse (Id, PreAdresse, NomVoie, SuiteAdresse, Localite, CodePostal) VALUES (@id, @pre, @voie, @suite, @ville, @cp);", ("@id", idAdresse), ("@pre", lignes.Length > 2 ? lignes[0] : null),
                             ("@voie", lignes.Length > 2 ? lignes[1] : lignes.FirstOrDefault()), ("@suite", lignes.Length > 1 ? lignes[^1] : null), ("@ville", V(adresse, "bureauDistributeur")), ("@cp", V(adresse, "codePostal")));
                     if (debiteur > 0)
-                        await Sql(bg, "INSERT INTO v2.DEBITEUR_TRANSCOD_NUMDEB VALUES (@d, @d); INSERT INTO v2.DEBITEUR_END VALUES (1, @d, '1', 'une fiche plus ancienne', NULL, @g), (2, @d, @siren, @nom, NULL, @g);", ("@d", debiteur), ("@g", greffe),
+                        await Sql(bg, "INSERT INTO v2.DEBITEUR_TRANSCOD_NUMDEB VALUES (@d, @d); INSERT INTO rcs.Identite VALUES (@d, @d); INSERT INTO rcs.PartieSureteNommee VALUES (1, @d, 'Debiteur', '1', 'une fiche plus ancienne', NULL, @g), (2, @d, 'Debiteur', @siren, @nom, NULL, @g);", ("@d", debiteur), ("@g", greffe),
                             ("@siren", V(produit, "siren")), ("@nom", V(produit, "nomDenoRequisition")));
                     var codes = suite[1] != "4" ? [simples[int.Parse(suite[1], C) + 1]]
                         : produit.Elements("typePrivilege").Where(p => p.Value != "G" || !produit.Elements("categorieBienGage").Any()).Select(p => "ENDF_" + p.Value).Concat(produit.Elements("categorieBienGage").Select(g => "ENDG" + g.Value)).ToArray();

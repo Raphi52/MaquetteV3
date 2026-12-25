@@ -20,20 +20,11 @@ public sealed class SondeRequisitions : ISondeEcran
 {
     public string Code => "PROC_REQUI";
 
-    // LE JEU : les tables V2 que la recherche joint (Serveur/Socle/EcransMain/LectureEntreprisesRequi.cs : inscriptions du debiteur,
-    // radiations, procedures collectives, codes de cloture, date de travail), creees si absentes aux types de RIG_DEV
-    // (RigDatabase\dbo\Tables\DEBITEUR_END.sql, RADIATION_TOTALE.sql, PROCEDURE_COLLECTIVE.sql, CODE_CLOTURE.sql, DATE_TRAVAIL.sql) ;
+    // LE JEU : les tables V2 que la recherche joint (Serveur/Socle/EcransMain/LectureEntreprisesRequi.cs : procedures collectives,
+    // codes de cloture, date de travail), creees si absentes aux types de RIG_DEV
+    // (RigDatabase\dbo\Tables\PROCEDURE_COLLECTIVE.sql, CODE_CLOTURE.sql, DATE_TRAVAIL.sql) ;
     // une colonne absente d'une table deja creee par un jeu est ajoutee, vide (ses lignes n'en ont pas).
     public string? Jeu => """
-        IF OBJECT_ID('v2.DEBITEUR_END') IS NULL
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
-                DBEND_ID_DBEND int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_RPRTR') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_RPRTR int NULL;
-        IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_INSCR') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_INSCR int NULL;
-        IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_ADRBS') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_ADRBS int NULL;
-        IF OBJECT_ID('v2.RADIATION_TOTALE') IS NULL
-            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_INSCR int NOT NULL, RDTTL_DATE_RADIATION datetime NOT NULL,
-                RDTTL_ID_RDTTL int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);
         IF OBJECT_ID('v2.PROCEDURE_COLLECTIVE') IS NULL
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PRCLL_ID_NINSC int NULL,
                 PRCLL_ID_RPRTR int NOT NULL, PRCLL_ETAT_PC varchar(5) NOT NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL,
@@ -114,11 +105,11 @@ public sealed class SondeRequisitions : ISondeEcran
                 : new(false, false, $"recherche « {nom} » par le pont : {trouvee.ModeResultats} « {trouvee.MessageResultats} », {trouvee.Trouvees.Length} ligne(s)"
                     + " DIAG manquants : " + await c.Valeur("""
                         SELECT STRING_AGG(x.t + '.' + x.c, ', ') FROM (VALUES
-                          ('rec.Inscription','Id'),('rec.Inscription','DatePeremption'),('rec.Inscription','DateDiffusion'),
+                          ('rcs.Surete','Id'),('rcs.Surete','DatePeremption'),('rcs.Surete','DateDiffusion'),
                           ('rcs.Adresse','Id'),('rcs.Adresse','NumeroVoie'),('rcs.Adresse','TypeVoie'),('rcs.Adresse','NomVoie'),('rcs.Adresse','CodePostal'),('rcs.Adresse','Localite'),
                           ('rec.TypeDemande','Id'),('rec.TypeDemande','IdDomaine'),('rec.TypeDemande','IdActivite'),('rec.TypeDemande','CodeDateTravail'),('rec.TypeDemande','Reference'),
                           ('rcs.Dossier','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
-                          ('v2.DEBITEUR_END','DBEND_ID_INSCR'),('v2.RADIATION_TOTALE','RDTTL_ID_RDTTL'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
+                          ('rcs.PartieSurete','IdSurete'),('rcs.FormaliteSurete','DateEffet'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
                           ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
                         WHERE COL_LENGTH(x.t, x.c) IS NULL
                         """));

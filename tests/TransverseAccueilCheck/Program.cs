@@ -114,6 +114,9 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
     INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
     VALUES (7830900, 'B1', '2026B07830', '783090000', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0);
     SET IDENTITY_INSERT rcs.Dossier OFF;
+    SET IDENTITY_INSERT rcs.PassageCfe ON;
+    INSERT INTO rcs.PassageCfe (Id, CentreFormalites) VALUES (7830401, 'G'), (7830402, 'G');
+    SET IDENTITY_INSERT rcs.PassageCfe OFF;
     SET IDENTITY_INSERT rcs.Action ON;
     INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, IdPassageCfe, CodeProcessus, EtatAction) VALUES
         (7830101, 7830201, NULL, NULL, 'B1', '2'), (7830102, 7830202, NULL, NULL, 'B1', '2'), (7830103, 7830203, NULL, NULL, 'B1', '2'),
@@ -121,10 +124,10 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
         (7830107, 7830207, NULL, NULL, 'B1', '2'),
         (7830110, NULL, 7830310, NULL, 'SDCA', '2'), (7830111, NULL, 7830311, NULL, 'SDCA', '2');
     SET IDENTITY_INSERT rcs.Action OFF;
-    SET IDENTITY_INSERT rec.Inscription ON;
-    INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
-        (7830520, '2026N07830', 'N', 0, '20260101', 0, 'C', '20260101');
-    SET IDENTITY_INSERT rec.Inscription OFF;
+    INSERT INTO rcs.TypeSurete (Code) SELECT 'N' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = 'N');
+    SET IDENTITY_INSERT rcs.Surete ON;
+    INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion) VALUES (7830520, '2026N07830', 'N', 0, '20260101', 0, '20260101');
+    SET IDENTITY_INSERT rcs.Surete OFF;
     SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
     INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (7830201, '0', 'M', '20260101'), (7830202, '0', 'M', '20260101'), (7830203, '0', 'M', '20260101'), (7830207, '0', 'M', '20260101');
     SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
@@ -475,8 +478,8 @@ Exiger(parGreffe.Keys.Order().SequenceEqual([Greffe, GreffeAutre, GreffeMuet]) &
     "EXP-013 CA01 : un passage du serveur compte les alertes de chaque greffe du catalogue dont la base V3 existe et les garde ; la base muette est notee et "
     + $"n'arrete pas les autres ; le greffe sans base V3 n'est pas compte ({string.Join(", ", passage.Select(p => $"{p.Greffe} {p.Comptees}/{p.SansCompte}{(p.Erreur is null ? "" : " panne")}"))})");
 var servis = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
-// Elles ne lisent que le registre (rcs.*, lots 18 et 26) : ses tables existent dans toute base V3, vides ici, donc zero et non « sans compte ».
-int[] registre = [55, 165, 185, 190, 212, 213, 223];
+// Elles ne lisent que le registre (rcs.*, lots 18, 26 et 27) : ses tables existent dans toute base V3, vides ici, donc zero et non « sans compte ».
+int[] registre = [55, 165, 185, 190, 212, 213, 223, 279];
 Exiger(servis.Comptes.Single(c => c.Code == 36).Nombre == 2 && servis.Comptes.Single(c => c.Code == 38).Nombre == 1
        && registre.All(code => servis.Comptes.Single(c => c.Code == code).Nombre == 0)
        && servis.Comptes.Where(c => c.Code is not (36 or 38) && !registre.Contains(c.Code)).All(c => c.Nombre is null) && servis.CalculesLe is not null,
