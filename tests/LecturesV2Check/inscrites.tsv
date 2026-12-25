@@ -844,6 +844,9 @@ Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DOSSIER_DEMANDE	1	lot 38	plan-9e
 Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	CODE_EVE_PRO	2	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DEPOT_PC	1	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	EVENEMENT_PROCEDURE	3	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	BODACC	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DEMANDE_EDITION	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	PUBLICITE	1	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/AutresEvenementsPcV2.cs	CODE_EVE_PRO	2	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/EcrivainInstanceJudiciaire.cs	INSTANCE	4	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/PiecesAffaireV2.cs	INSTANCE	4	lot 38	plan-9ec7f16d lot 38
