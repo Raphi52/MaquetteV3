@@ -90,6 +90,8 @@ internal sealed partial class ExtractionJudiciaire
             foreach (var c in siennes) await Operation(toutes, c);
             if (derniere is not null && siennes.OrderByDescending(c => c["CPTME_DATE"] as DateTime?).FirstOrDefault() is { } d) await Operation(derniere, d);
         }
+        // La formule executoire suit une expertise qui a un ordre de paiement (CPT2_EXEC, filtre « OP ») : sans elle, l'ordonnance de taxe 4448042 perd un article et la formule entiere.
+        if (comptes.Any(c => T(c, "CPTME_TYPE_OPERATION") == "OP")) etape.Operation("Formule exécutoire").Ult("mention exécutoire", "");
     }
 
     private static readonly (string Toutes, string? Derniere, string[] Types)[] OperationsDeCompte =
@@ -121,16 +123,16 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Casier Judiciaire");
         if (idCasier is int id && await Ligne("""
-                SELECT c.*, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.CSRJD_ID_EVNPR WHERE c.CSRJD_ID_CSRJD = @c
+                SELECT c.*, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM rcs.DemandeCasierNommee AS c LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.IdEvenement WHERE c.Id = @c
                 """, ("@c", id)) is { } c)
         {
             var evenement = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(c, "EVNPR_CODE_EVE_PRO"));
-            var (pays, departement) = (await Reference("PAYS", "PAYS", T(c, "CSRJD_PAYS"), "SIMPLIFIE_EDIT"), T(c, "CSRJD_DEPARTEMENT_NAISS"));
-            etape.Operation("Infos Casier Judiciaire").Ult("ID_CSRJD : ID casier judiciaire", T(c, "CSRJD_ID_CSRJD")).Ult("Arrondissement naissance", T(c, "CSRJD_ARROND_NAISSANCE"))
-                .Ult("date naissance", T(c, "CSRJD_DATE_NAISSANCE_NC") is { Length: > 0 } nc ? nc : T(c, "CSRJD_DATE_NAISSANCE")).Ult("lieu de naissance", T(c, "CSRJD_LIEU_NAISSANCE"))
-                .Ult("nom du père", T(c, "CSRJD_NOM_PERE")).Ult("prénoms du père", T(c, "CSRJD_PRENOMS_PERE")).Ult("nom de la mère", T(c, "CSRJD_NOM_MERE")).Ult("prénoms de la mère", T(c, "CSRJD_PRENOMS_MERE"))
-                .Ult("nom d usage", T(c, "CSRJD_NOM_USAGE")).Ult("patronyme", T(c, "CSRJD_PATRONYME")).Ult("prénoms de l état civil", T(c, "CSRJD_PRENOMS_ETAT_CIVIL")).Ult("sexe", T(c, "CSRJD_SEXE"))
-                .Ult("nationalité", await Reference("NATIONALITE", "NATIONALIT", T(c, "CSRJD_NATIONALITE"), "SIMPLIFIE_EDIT")).Ult("CodeDep Ou Pays", departement.Length > 0 ? departement : pays)
+            var (pays, departement) = (await Reference("PAYS", "PAYS", T(c, "PaysNaissance"), "SIMPLIFIE_EDIT"), T(c, "DepartementNaissance"));
+            etape.Operation("Infos Casier Judiciaire").Ult("ID_CSRJD : ID casier judiciaire", T(c, "Id")).Ult("Arrondissement naissance", T(c, "ArrondissementNaissance"))
+                .Ult("date naissance", T(c, "NaissanceNonControlee") is { Length: > 0 } nc ? nc : T(c, "DateNaissance")).Ult("lieu de naissance", T(c, "LieuNaissance"))
+                .Ult("nom du père", T(c, "NomPere")).Ult("prénoms du père", T(c, "PrenomsPere")).Ult("nom de la mère", T(c, "NomMere")).Ult("prénoms de la mère", T(c, "PrenomsMere"))
+                .Ult("nom d usage", T(c, "NomUsage")).Ult("patronyme", T(c, "Patronyme")).Ult("prénoms de l état civil", T(c, "Prenoms")).Ult("sexe", T(c, "Sexe"))
+                .Ult("nationalité", await Reference("NATIONALITE", "NATIONALIT", T(c, "Nationalite"), "SIMPLIFIE_EDIT")).Ult("CodeDep Ou Pays", departement.Length > 0 ? departement : pays)
                 .Ult("Dev code évènement", evenement).Ult("MAJ Dev code évènement", evenement.ToUpper(FluxModelesHtml.Fr)).Ult("Date EP", T(c, "EVNPR_DATE"));
         }
         // La valeur de depart de la zone, « * », reste quand aucune signification n'est lue.

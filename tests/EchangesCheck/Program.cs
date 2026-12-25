@@ -61,12 +61,24 @@ if (args is ["--regent", ..] or ["--regent-refus"]) { await BancDemat.RegentAsyn
 if (args is ["--inscriptions", ..]) { await BancDemat.InscriptionsAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 // « --office » : les mentions, radiations et levées d'office envoyées à l'INPI ; toutes les vraies de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, InpiOffice.cs).
 if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return Fin(); }
+// Lot 6 du plan-30d57fd7 : inscriptions et surveillances reçues par fichier, dépôts rangés en GED, chiffres clés d'Infogreffe ; les vrais avec RIGV3_FORMALITES_REFERENCE=RIG_DEV.
+// « --recus-fabriques » : les mêmes sur des fichiers fabriqués, toujours joués.
+if (args is ["--recus-fabriques"]) { await BancDemat.RecusFabriquesAsync(racine, Exiger); return Fin(); }
+if (args is ["--inscriptions-recues"]) { await BancDemat.InscriptionsRecuesAsync(racine, Exiger); return Fin(); }
+if (args is ["--archivage-depots"]) { await BancDemat.ArchivageDepotsAsync(racine, Exiger); return Fin(); }
+if (args is ["--chiffres-cles"]) { await BancDemat.ChiffresClesAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
 if (args is ["--portail"]) { await BancDemat.PortailAsync(racine, Exiger); return Fin(); }
 if (args is ["--connecteur"]) { await BancDemat.ConnecteurAsync(racine, Exiger); return Fin(); }
+// « --demandes-controle [n] » : la demande de contrôle d'une pièce au lecteur d'Amitel, n vraies comparées à ce que RIG v2 a demandé (lot 31, DemandesControle.cs).
+if (args is ["--demandes-controle", ..]) { await BancDemat.DemandesControleAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
+// « --notifications-judiciaires [n] » : nos notifications judiciaires et nos réponses, n de chaque contre le code de RIG v2, 0 pour toutes (lot 31, NotificationsJudiciairesEmises.cs).
+if (args is ["--notifications-judiciaires", ..]) { await BancDemat.NotificationsJudiciairesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 20); return Fin(); }
 if (args is ["--notifications"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true); return Fin(); }
 // « --divergences » : les divergences signalées au portail des bénéficiaires effectifs (lot 15, DivergencesBeneficiaires.cs).
 if (args is ["--divergences", ..]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, divergences: args.Length > 1 ? int.Parse(args[1]) : 40); return Fin(); }
+// « --coffre » : la lecture du coffre-fort où les mandataires déposent, contre une doublure locale, comparée au code de RIG v2 (lot 31, CoffreMandataires.cs).
+if (args is ["--coffre"]) { await BancDemat.CoffreAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--mandataires"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true); return Fin(); }
 if (args is ["--inpi-retours"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true); return Fin(); }
 if (args is ["--demat"]) { await BancDemat.JouerAsync(racine, Exiger); return Fin(); }
@@ -76,11 +88,13 @@ if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, so
 if (!synthetique && args.Length == 0)
 {
     await BancDemat.ConnecteurAsync(racine, Exiger);
+    await BancDemat.CoffreAsync(racine, sourcesV2, Exiger);
     await BancDemat.ReponsesAsync(racine, Exiger, 20);
     await BancDemat.RegentAsync(racine, Exiger, 20, refus: false);
     await BancDemat.InscriptionsAsync(racine, Exiger, 20);
     await BancDemat.OfficeAsync(racine, Exiger);
     await BancDemat.PortailAsync(racine, Exiger);
+    await BancDemat.RecusFabriquesAsync(racine, Exiger);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
@@ -105,7 +119,7 @@ if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.Elem
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
-if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1)); return Fin(); }   // lot 17 du plan-9ec7f16d
+if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "20")); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
 // « --infogreffe » : les dossiers transmis a Infogreffe et ses retours (lot 16 du plan-9ec7f16d, Infogreffe.cs).
@@ -378,12 +392,14 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
 
 // Aucun appel reseau dans l'echange : la V3 ecrit en base et dans un dossier, la V2 temoin n'envoie rien (CFT : etape suivante).
 // Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
-// sans reglage. Tout autre fichier qui en ouvrirait une rougit ici.
+// sans reglage. Le lot 31 en ajoute une seconde, le coffre-fort des mandataires (CoffreMandataires.cs), fermee par defaut elle aussi ; CoffreAsync exige le meme zero appel.
+// Le lot 6 du plan-30d57fd7 en ajoute une troisieme, en lecture seule : le registre public des gels des avoirs (GelAvoirsRecu.cs), fermee par defaut ; EteintsAsync exige qu'eteint il ne fasse rien.
+// Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => Path.GetFileName(f) != "InpiConnecteur.cs" && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires et du registre des gels, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 

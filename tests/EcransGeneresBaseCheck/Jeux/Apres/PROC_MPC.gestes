@@ -1341,7 +1341,7 @@ valeur: Événements › Supprimer aussi les évènements liés = oui
 resultat: fait
 contient: évènement n° 1 (MPCSV) supprimé, avec 1 évènement lié
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (1316883, 1316884) => 0
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896), '|', (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316891), '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1316893), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 1316895)) => 0|0|0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896), '|', (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316891), '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE Id = 1316893), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 1316895)) => 0|0|0|0
 controle: SELECT CONCAT(COUNT(*), '|', MAX(Numero)) FROM num.NumeroRendu WHERE Serie = 'MPCDP' => 1|2026MD00003
 controle: SELECT STRING_AGG(CONCAT(EVNPR_ID_EVNPR % 1000, ':', EVNPR_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 => 882:1,885:2,886:3,887:4,888:5,881:6
 controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet IN ('1316883', '1316884') AND Famille = 'affaire' AND Verbe = 'a supprime' => 2
@@ -1413,7 +1413,7 @@ valeur: Casier judiciaire › Date de naissance = 1970-05-01
 resultat: fait
 contient: l'évènement MPCCJ du 02/03/2026
 contient: , son casier judiciaire (DUPONT JEAN PIERRE)
-controle: SELECT CONCAT(c.CSRJD_NUM_ORDRE, '|', c.CSRJD_SEXE, '|', c.CSRJD_PATRONYME, '|', c.CSRJD_PRENOMS_ETAT_CIVIL, '|', CONVERT(varchar(10), c.CSRJD_DATE_NAISSANCE, 23), '|', c.CSRJD_ETAT_INFO, '|', CONVERT(varchar(1), c.CSRJD_DATE_NAISS_FORCEE), '|', CASE WHEN LEN(c.CSRJD_NUMERO_SOURCE) = 36 THEN 'source neuve' ELSE ISNULL(c.CSRJD_NUMERO_SOURCE, 'sans source') END, '|', CASE WHEN c.CSRJD_DATE_HEURE_CREATION IS NULL THEN 'sans date' ELSE 'date de creation' END, '|', ISNULL(c.CSRJD_ETAT_FNIG, 'hors FNIG')) FROM v2.CASIER_JUDICIAIRE AS c JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.CSRJD_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCCJ' => 1|M|DUPONT|JEAN PIERRE|1970-05-01|1|0|source neuve|date de creation|hors FNIG
+controle: SELECT CONCAT(c.Ordre, '|', c.Sexe, '|', c.Patronyme, '|', c.Prenoms, '|', CONVERT(varchar(10), c.DateNaissance, 23), '|', CASE WHEN LEN(c.NumeroSource) = 36 THEN 'source neuve' ELSE ISNULL(c.NumeroSource, 'sans source') END, '|', CASE WHEN c.CreeLe IS NULL THEN 'sans date' ELSE 'date de creation' END, '|', ISNULL(c.EtatFnig, 'hors FNIG')) FROM rcs.DemandeCasierNommee AS c JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.IdEvenement WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCCJ' => 1|M|DUPONT|JEAN PIERRE|1970-05-01|source neuve|date de creation|hors FNIG
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND Objet LIKE 'le casier judiciaire de l%MPCCJ' AND Verbe = 'a cree' => 1
 ---
 # 134. L'ANNONCE DE SUPPRESSION (lot 30b ; OPE_BODACC.cs:518-547, EvenementProcedure.Delete). Les n° de P-1316108 apres le bloc 127 : 1 = 1316885, 2 = 1316886,
@@ -1569,6 +1569,16 @@ resultat: fait
 contient: son annulation Banque de France posée (1 ligne EDI_BDF « A »)
 controle: SELECT CONCAT(COUNT(*), '|', MIN(EDIBDF_CODE_ACTION), '|', MIN(EDIBDF_NUM_PC), '|', MIN(EDIBDF_CODE_JGT_BDF), '|', CONVERT(varchar(10), MIN(EDIBDF_DATE_EFFET_JGT), 23), '|[', MIN(EDIBDF_NARRATIF_JGT), ']|[', MIN(EDIBDF_NUM_GESTION), ']|', CASE WHEN MIN(EDIBDF_TYPE_ENTITE) IS NULL THEN 'NULL' ELSE MIN(EDIBDF_TYPE_ENTITE) END, '|', CASE WHEN MIN(EDIBDF_NUM_SIREN) IS NULL THEN 'NULL' ELSE MIN(EDIBDF_NUM_SIREN) END, '|', MIN(EDIBDF_CODE_EVE_PRO_RIG)) FROM v2.EDI_BDF WHERE EDIBDF_CODE_EVE_PRO_RIG = 'MPCBDF' => 1|A|2027P16173|J10|2026-03-22|[Jugement de banc ]|[]|NULL|NULL|MPCBDF
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316889 => 0
+---
+# 147 bis. Refus : la demande de casier de l'evenement (1316920, n° 1 de P-1316172) a servi a une declaration au FNIG. La base de RIG v2 le refuse par sa cle
+#      CFNIG_ID_CSRJD. Rien n'est supprime. Jumeau accepte : bloc 127 (un casier que rien ne vise part avec son evenement).
+geste: Enregistrer
+ids: P-1316172
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = Vous ne pouvez pas supprimer l'évènement MPCSV du 24/03/2026 car son casier judiciaire a servi à une déclaration au fichier national des interdits de gérer (FNIG).
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316920), '|', (SELECT COUNT(*) FROM rcs.DemandeCasier WHERE IdEvenement = 1316920)) => 1|1
 ---
 # 148. L'AJOUT D'UN ETABLISSEMENT (lot 48 ; OPE_ETABLISSEMENT_PC.Designer.cs:211 : type d'adresse obligatoire). Refus : « Ajouter un etablissement » sans type.
 #      Jumeau accepte : bloc 150.

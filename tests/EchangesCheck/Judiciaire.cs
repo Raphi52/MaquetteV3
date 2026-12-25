@@ -67,18 +67,18 @@ internal static partial class BancJudiciaire
         await using (var cmd = new SqlCommand(sql, b.Rig) { CommandTimeout = 600 })
         await using (var r = await cmd.ExecuteReaderAsync()) lignes.Load(r);
         static string Type(Type t) => t == typeof(int) ? "int" : t == typeof(short) ? "smallint" : t == typeof(bool) ? "bit" : t == typeof(DateTime) ? "datetime" : t == typeof(byte[]) ? "varbinary(max)"
-            : t == typeof(byte) ? "tinyint" : t == typeof(long) ? "bigint" : t == typeof(decimal) ? "decimal(19, 4)" : t == typeof(double) ? "float" : t == typeof(Guid) ? "uniqueidentifier" : "varchar(max)";
+            : t == typeof(byte) ? "tinyint" : t == typeof(long) ? "bigint" : t == typeof(decimal) ? "decimal(19, 4)" : t == typeof(double) ? "float" : t == typeof(float) ? "real" : t == typeof(Guid) ? "uniqueidentifier" : "varchar(max)";
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID(@t) AS i", ("@t", table)))[0]["i"] is null)
             await Lire(b.Greffe, $"CREATE TABLE {table} ({string.Join(", ", lignes.Columns.Cast<DataColumn>().Select(c => $"[{c.ColumnName}] {Type(c.DataType)} NULL"))})");
-        using var copie = new SqlBulkCopy(b.Greffe, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = table, BulkCopyTimeout = 600 };
+        using var copie = new SqlBulkCopy(b.Greffe, SqlBulkCopyOptions.KeepIdentity | (table.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = table, BulkCopyTimeout = 600 };
         foreach (DataColumn c in lignes.Columns) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
         await copie.WriteToServerAsync(lignes);
     }
 
     /// <summary><paramref name="seul"/> : une seule section (« avocats », « tribunal », « annonces », « interdits », « acceptation »).</summary>
-    public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger, string? seul = null)
+    public static async Task JouerAsync(string racine, string sourcesV2, Action<bool, string> exiger, string? seul = null, int nombre = Tirage)
     {
-        if (seul is not (null or "avocats" or "tribunal" or "annonces" or "interdits" or "acceptation")) { exiger(false, $"section « {seul} » inconnue"); return; }
+        if (seul is not (null or "avocats" or "tribunal" or "annonces" or "interdits" or "acceptation" or "suites" or "documents")) { exiger(false, $"section « {seul} » inconnue"); return; }
         Console.WriteLine();
         Console.WriteLine("--- Échanges judiciaires (lot 17 du plan-9ec7f16d)");
         await using var rig = new SqlConnection(Serveur + "RIG_DEV");
@@ -93,12 +93,19 @@ internal static partial class BancJudiciaire
         await g.OpenAsync();
         using var b = new Banc(rig, cn, g, baseCommune.Connexion, baseGreffe.Connexion, Directory.CreateTempSubdirectory("rigv3-judiciaire-").FullName);
         await PreparerAsync(b, baseGreffe.Nom);
+        await using var smtp = new SocleCourrielsCheck.ServeurSmtpJetable();
+        messagerie = smtp;
         if (seul is null or "avocats") await AvocatsAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "tribunal") await TribunalDigitalAsync(b, exiger);
         if (seul is null or "annonces") await AnnoncesLegalesAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "interdits") await InterditsAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "acceptation") await AcceptationAsync(b, exiger);
+        if (seul is null or "avocats" or "tribunal" or "annonces") await CourrielsAsync(b, sourcesV2, exiger, seul);
+        if (seul is null or "documents") await DocumentsAsync(b, exiger);
+        if (seul is "suites") await SuitesAsync(b, exiger, nombre);
         await TransportAsync(b, exiger);
+        // Les memes tables que « acceptation », remplies autrement : des bases a elle.
+        if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "suites", nombre);
     }
 
     /// <summary>LA PORTE D'ENVOI : le connecteur commun (TransportFichiers.cs, lot 14) confie a un dossier local, doublure du partenaire, chaque fichier que les
@@ -244,10 +251,10 @@ internal static partial class BancJudiciaire
         // --- A. L'integration, par le planificateur.
         var (reception, sortie) = (Path.Combine(b.Dossier, "recus"), Path.Combine(b.Dossier, "sortie"));
         Directory.CreateDirectory(reception);
-        var configuration = Configuration(("Echanges:Rpva:Greffes", Greffe), ("Echanges:Rpva:DossierReception", reception), ("Echanges:Rpva:DossierSchemas", Schemas), ("Echanges:Rpva:Destinataire", destinataire),
-            ($"Echanges:Rpva:{Greffe}:CodeClient", client), ($"Echanges:Rpva:{Greffe}:CodeAbonne", abonne), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie));
+        var configuration = Configuration([.. AdressesDuBanc("Rpva"), ("Echanges:Rpva:Greffes", Greffe), ("Echanges:Rpva:DossierReception", reception), ("Echanges:Rpva:DossierSchemas", Schemas), ("Echanges:Rpva:Destinataire", destinataire),
+            ($"Echanges:Rpva:{Greffe}:CodeClient", client), ($"Echanges:Rpva:{Greffe}:CodeAbonne", abonne), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie)]);
         var commune = new BaseRig(b.ChaineCommune);
-        EchangeAvocats Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeAvocats>.Instance);
+        EchangeAvocats Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeAvocats>.Instance, Boite(b));
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
 
         var recus = new List<(FamilleRpva F, Dictionary<string, object?> V2)>();

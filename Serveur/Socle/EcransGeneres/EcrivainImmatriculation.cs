@@ -58,7 +58,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - le premier exercice (rcs.Exercice : type 1, limite d'AGO cloture + 6 mois, limite de depot + 8 mois, au dernier jour du mois, non depose,
 ///     precedent ressort, etat DCA 00) ;
 ///   - chaque dirigeant (rcs.Dirigeant : fonction, nouveau « N », ordre ; rcs.Identite : qui il est) et sa demande au
-///     casier judiciaire national (v2.CASIER_JUDICIAIRE : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
+///     casier judiciaire national (rcs.DemandeCasier : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
 ///   - la DEMANDE validee (V, dossier, action, numero indicatif = le numero de gestion, numeros « chrono-depot », date de validation) ; sa
 ///     facture (FacturationV2.EcrireAsync) ; les editions « lot un » qu'une B1_C validee porte dans RIG_DEV (300 sur 300, v2.LIGNE_EDITION,
 ///     differees : EFORMA1_1_IMP lettre d'envoi, KBISXML_2_PDF et KBISXML_1_PDF (4) Kbis, FACT_3_IMP facture, CDAS_1_IMP certificat de depot)
@@ -1585,7 +1585,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         }), ct);
 
         // Les dirigeants, leur identite, leur casier judiciaire ; la phrase BODACC de chacun.
-        var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
         // L'ordre des dirigeants : une personne morale au rang saisi (la SCI dont le gérant est une société : D1 7027004 de RIG_DEV), les autres à la suite.
         var places = new SortedSet<int>(Enumerable.Range(1, dirigeants.Count + dirigeantsPm.Count));
         places.ExceptWith(dirigeantsPm.Where(d => d.Rang is not null).Select(d => d.Rang!.Value));
@@ -1609,20 +1608,20 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                     ["ModificationCfe"] = modifDirigeantCfe, ["EngagementSociete"] = d.Engage, ["DateEffetModification"] = d.Effet, ["NumeroInfogreffe"] = rangsPp[i], ["EstAdresseOccultee"] = occultations.Length > 0,
                 }, ct), domicile));
             // Seulement une fonction que RIG v2 interroge (R_FONCTIONDI_SAISIE_CASIER : un gérant oui, un associé non).
-            if (colCasier.Contains("CSRJD_ID_ACTRC") && await AuCasierAsync(geste, d.Fonction, ct))
+            if (await AuCasierAsync(geste, d.Fonction, ct))
             {
                 var (numCasier, r5) = await NumeroAsync(geste, "RCJN", jour.Year, ct);
                 if (numCasier is null) return IssueGeste.Refuser(r5!);
                 numerosCasier.Add(numCasier);
-                await InsererAsync(geste, "v2.CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", Present(colCasier, new Dictionary<string, object?>
+                await CasiersRcs.CreerAsync(geste, await CasiersRcs.DuDirigeantAsync(geste, ecrits[^1].Id, ct), new Dictionary<string, object?>
                 {
-                    ["CSRJD_ID_ACTRC"] = idAction, ["CSRJD_NUM_ORDRE"] = (short)numerosCasier.Count /* son rang parmi les interrogés : un associé n'en prend pas (6947900) */, ["CSRJD_SEXE"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
-                    ["CSRJD_PATRONYME"] = d.Nom, ["CSRJD_PRENOMS_ETAT_CIVIL"] = d.Prenoms, ["CSRJD_NOM_USAGE"] = d.NomUsage ?? d.Nom,
-                    ["CSRJD_DATE_NAISSANCE"] = d.Naissance, ["CSRJD_DATE_NAISS_FORCEE"] = false, ["CSRJD_LIEU_NAISSANCE"] = d.Lieu,
-                    ["CSRJD_DEPARTEMENT_NAISS"] = d.Departement, ["CSRJD_PAYS"] = d.Pays, ["CSRJD_NOM_PERE"] = NomDuPere(d.PereNom, d.Nom), ["CSRJD_PRENOMS_PERE"] = d.PerePrenoms, ["CSRJD_NOM_MERE"] = d.MereNom, ["CSRJD_PRENOMS_MERE"] = d.MerePrenoms, ["CSRJD_ETAT_CJN"] = "1",
-                    ["CSRJD_ETAT_INFO"] = "1", ["CSRJD_NATIONALITE"] = d.Nationalite, ["CSRJD_NUM_CHRONO"] = numCasier,
-                    ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant, ["CSRJD_CODE_MOTIF"] = "IRC",
-                }), ct);
+                    ["IdAction"] = idAction, ["Ordre"] = (short)numerosCasier.Count /* son rang parmi les interrogés : un associé n'en prend pas (6947900) */, ["Sexe"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
+                    ["Patronyme"] = d.Nom, ["Prenoms"] = d.Prenoms, ["NomUsage"] = d.NomUsage ?? d.Nom,
+                    ["DateNaissance"] = d.Naissance, ["LieuNaissance"] = d.Lieu,
+                    ["DepartementNaissance"] = d.Departement, ["PaysNaissance"] = d.Pays, ["NomPere"] = NomDuPere(d.PereNom, d.Nom), ["PrenomsPere"] = d.PerePrenoms, ["NomMere"] = d.MereNom, ["PrenomsMere"] = d.MerePrenoms, ["Etat"] = "1",
+                    ["Nationalite"] = d.Nationalite, ["Numero"] = numCasier,
+                    ["CreeLe"] = geste.Maintenant, ["Registre"] = "IRC",
+                }, ct);
             }
             administration.Add(rangsPp[i], BodaccV2.PhraseDirigeant(await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction, d.Nom, d.Prenoms, d.NomUsage ?? d.Nom));
         }

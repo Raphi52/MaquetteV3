@@ -1026,9 +1026,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             }, ct);
         }
         if (mention?.Commentaire is { } texteCommentaire)
-            await geste.InsererAsync("v2.ZONE_NOTE", "ZNNT_ID_ZNNT", new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.Note", "Id", new Dictionary<string, object?>
             {
-                ["ZNNT_ID_INSCR"] = idInscription, ["ZNNT_DATE"] = dateInscription, ["ZNNT_TEXTE"] = texteCommentaire, ["ZNNT_PUBLIABLE"] = mention.Publiable,
+                ["IdInscription"] = idInscription, ["EcriteLe"] = dateInscription, ["Texte"] = texteCommentaire, ["EstDiffusable"] = mention.Publiable,
             }, ct);
 
         // La demande CINS validée (PROC_CINS.cs:205-213) et ce que Demande.CreateDemande écrit avec elle ; la demande en réclamation reprise

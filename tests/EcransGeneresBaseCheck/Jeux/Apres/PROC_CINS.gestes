@@ -172,7 +172,7 @@ valeur: Facturation › Articles = 24-PNLM
 resultat: fait
 controle: SELECT CONCAT(m.MNMRG_TYPE_MMA, '|', m.MNMRG_TEXTE_MENTION, '|', CONVERT(varchar(8), m.MNMRG_DATE, 112), '|', CASE WHEN m.MNMRG_NUM_REGISTRE IS NULL THEN 'sans' ELSE 'avec' END, '|', CONVERT(int, m.MNMRG_ETAT_EDIT_C)) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => ADR|Mention de test lot 28|20250620|avec|0
 controle: SELECT COUNT(*) FROM v2.FORMALITE_ENDETTEMENT AS f JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
-controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire de test lot 28|0
+controle: SELECT CONCAT(z.Texte, '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdInscription = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire de test lot 28|0
 controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
 ---
 # 8. Une LOCATION avec un COMMENTAIRE seul (sans mention), PUBLIABLE (lot 52 : la case « Publiable » d'OPE_COMMENTAIRE.cs:30, ZNNT_PUBLIABLE) : une ligne
@@ -192,7 +192,7 @@ valeur: Mention et commentaire › Commentaire publiable = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 controle: SELECT COUNT(*) FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 0
-controle: SELECT CONCAT(z.ZNNT_TEXTE, '|', CONVERT(varchar(8), z.ZNNT_DATE, 112), '|', CONVERT(int, z.ZNNT_PUBLIABLE)) FROM v2.ZONE_NOTE AS z WHERE z.ZNNT_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|1
+controle: SELECT CONCAT(z.Texte, '|', CONVERT(varchar(8), z.EcriteLe, 112), '|', CONVERT(int, z.EstDiffusable)) FROM rcs.Note AS z WHERE z.IdInscription = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => Commentaire seul lot 28|20250616|1
 ---
 # Lot 28 (A2). Jumeau accepte de (A1) : le meme acte NOT AVEC son auteur, SANS « Client à facturer » : l'acte est ecrit avec l'inscription (ACTE_ENDETTEMENT),
 #   et la facture va au CREANCIER PROPOSE EN CLIENT DIVERS (PEAC (FRANCE), ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174).

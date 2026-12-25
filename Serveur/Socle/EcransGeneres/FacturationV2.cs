@@ -1684,6 +1684,18 @@ internal static class FacturationV2
                     Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"));
             }
         if (inst is null) return (null, $"L'instance {idInstance} n'existe pas dans la base du greffe.");
+        return await ArticlesEvenementAsync(geste, inst, codeEve, dateApplication, commentaire, ct, () => FaitsInstanceAsync(geste, idInstance, ct), n => NombreArticlesAsync(geste, idInstance, n, ct));
+    }
+
+    /// <summary>Les memes articles pour une instance PAS ENCORE ECRITE (l'enrolement recu d'un avocat, « Verifier » : AcceptationEnrolement) : sans procedure collective ni
+    /// calendrier, ses parties donnees par leur qualite et leur designation.</summary>
+    internal static Task<(List<ArticleDemande>? Articles, string? Refus)> ArticlesEvenementPrevuAsync(GesteEnCours geste, EditionsEvenementV2.Instance inst, IReadOnlyCollection<(string Qualite, string Designation)> parties,
+        string codeEve, string? commentaire, CancellationToken ct)
+        => ArticlesEvenementAsync(geste, inst, codeEve, null, commentaire, ct, () => Task.FromResult(new FaitsInstance(false, false, parties.Count > 2)), n => Task.FromResult(NombreArticles(n, q => parties.Where(p => p.Qualite == q).Distinct().Count())));
+
+    private static async Task<(List<ArticleDemande>? Articles, string? Refus)> ArticlesEvenementAsync(GesteEnCours geste, EditionsEvenementV2.Instance inst, string codeEve, DateTime? dateApplication, string? commentaire,
+        CancellationToken ct, Func<Task<FaitsInstance>> lireFaits, Func<string, Task<(int? Nombre, string? Refus)>> compter)
+    {
         var ceps = new List<(string Article, string Nombre, string Condition)>();
         await using (var r = await geste.LireAsync("""
             SELECT CEPAR_CODE_ARTICLE, ISNULL(CEPAR_NOMBRE, '1') AS Nombre, ISNULL(CEPAR_CONDITION, '') AS Condition
@@ -1696,13 +1708,13 @@ internal static class FacturationV2
         {
             // HF, CP et 2P (AnalyseCondition, EvenementProcedure.cs:3844-3854) se lisent sur l'instance ; le reste, par EditionsEvenementV2.
             var (propres, reste) = TermesInstance(condition);
-            if (propres.Count > 0) faits ??= await FaitsInstanceAsync(geste, idInstance, ct);
+            if (propres.Count > 0) faits ??= await lireFaits();
             if (EditionsEvenementV2.Condition(reste, inst) is not { } remplie)
                 return (null, $"La condition « {condition.Trim()} » de l'article {codeArticle} de l'événement {codeEve} n'est pas lue par la V3 : rien n'est enregistré.");
             if (!remplie || !propres.All(t => (t.Signe == '+') == faits!.Vrai(t.Code))) continue;
             var code = dateApplication is { } date ? await CorrespondanceAsync(geste, codeArticle, date, ct) : codeArticle;
             if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is null) continue;
-            var (quantite, refusNombre) = await NombreArticlesAsync(geste, idInstance, nombre, ct);
+            var (quantite, refusNombre) = await compter(nombre);
             if (quantite is null)
                 return (null, $"Le nombre « {nombre} » de l'article {codeArticle} de l'événement {codeEve} {refusNombre} : rien n'est enregistré.");
             articles.Add(new ArticleDemande(code, quantite.Value));
@@ -1756,6 +1768,17 @@ internal static class FacturationV2
     /// signe, ou une qualite de partie (D, F, I : les destinataires PART_x, une partie par nom et adresse) ; jamais moins de zero.</summary>
     private static async Task<(int? Nombre, string? Refus)> NombreArticlesAsync(GesteEnCours geste, int idInstance, string nombre, CancellationToken ct)
     {
+        var parQualite = new Dictionary<string, int>(StringComparer.Ordinal);
+        await using (var r = await geste.LireAsync("""
+            SELECT PRT_QUALIF_PARTIE, COUNT(*) FROM (SELECT DISTINCT PRT_QUALIF_PARTIE, ISNULL(PRT_DESIGNATION, '') AS D, ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
+                                                     WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE IN ('D', 'F', 'I')) AS x GROUP BY PRT_QUALIF_PARTIE
+            """, ct, new SqlParameter("@i", idInstance)))
+            while (await r.ReadAsync(ct)) parQualite[r.GetString(0).Trim()] = r.GetInt32(1);
+        return NombreArticles(nombre, q => parQualite.GetValueOrDefault(q));
+    }
+
+    private static (int? Nombre, string? Refus) NombreArticles(string nombre, Func<string, int> parties)
+    {
         var total = 0;
         foreach (var morceau in nombre.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
                                       .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -1764,12 +1787,7 @@ internal static class FacturationV2
             var valeur = morceau[0] is '+' or '-' ? morceau[1..] : morceau;
             if (int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
             if (valeur is not ("D" or "F" or "I")) return (null, $"nomme « {valeur} », un destinataire que la V3 ne compte pas pour une instance");
-            await using var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM (SELECT DISTINCT ISNULL(PRT_DESIGNATION, '') AS D, ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
-                                      WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q) AS x
-                """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@q", valeur));
-            await r.ReadAsync(ct);
-            total += signe * r.GetInt32(0);
+            total += signe * parties(valeur);
         }
         return (Math.Max(0, total), null);
     }
@@ -1930,10 +1948,11 @@ internal static class FacturationV2
     /// adresse), numeros « role repertoire ». Mesure RIG_DEV (22/12/2026) sur les MJUD facturees depuis 2025 : FACT_3_IMP sur 24 des 24 factures
     /// hors JROP (JRREF 11, JRPC 7, JRCT 3, JRJC 2, JRIP 1), sur 650 des 681 JROP depuis 12/2025 (OrdonnancesPresidentV2, constat (b)). Sert au
     /// geste par lot des ordonnances (OrdonnancesPresidentV2) et a la fiche « Modifier une instance » (EcrivainInstanceJudiciaire). Rend son
-    /// compte rendu ; sans le reglage dans la base du greffe, aucune edition, comme RIG v2.
+    /// compte rendu ; sans le reglage dans la base du greffe, aucune edition, comme RIG v2. Toujours groupable (2 251 editions sur 2 251 depuis 2025, quel que soit le
+    /// reglage). <paramref name="nomSource"/> : le nom courant de l'instance, quand la demande porte un autre nom (l'enrolement recu d'un avocat, lot 29 du plan-9ec7f16d).
     /// </summary>
     internal static async Task<string> EditionFactureInstanceAsync(GesteEnCours geste, int idInstance, int idDemande, string numeroDemande,
-        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, bool imprimer = true, bool aUnePartie = false)
+        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, string? nomSource = null, bool imprimer = true, bool aUnePartie = false)
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
@@ -1960,8 +1979,9 @@ internal static class FacturationV2
         var e = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
-            LibelleImpose = "Facture", Impression = imprimer, SansListeDestinataires = true, LibelleSource = nomDemande,
+            LibelleImpose = "Facture", Impression = imprimer, SansListeDestinataires = true, LibelleSource = nomSource ?? nomDemande,
         };
+        e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
         e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
         e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
         e.Colonnes["DMNED_IMPRESSION"] = imprimer;
@@ -1992,7 +2012,7 @@ internal static class FacturationV2
 
     /// <summary>Les lignes tarifees de la facture d'une instance (Facture.ConvertArticleDataToArticleUtilise, sans frais postaux pour une
     /// boite au greffe) et le motif qui l'empeche : un article ni PR ni TI, ou aucune ligne. Lecture seule.</summary>
-    private static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? Motif)> LignesInstanceAsync(GesteEnCours geste,
+    internal static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? Motif)> LignesInstanceAsync(GesteEnCours geste,
         IReadOnlyList<ArticleDemande> articles, ClientChoisi client, DateTime dateReference, CancellationToken ct)
     {
         var boiteAuGreffe = await BoiteAuGreffeAsync(geste, client.Id, client.IdAdresseSiege, ct);

@@ -822,7 +822,7 @@ public static partial class PreparationDonneesDev
             4447292, 4447295, 4447297, 4447302, 4447303, 4447304, 4447305, 4447307, 4447308, 4447309, 4447310, 4447311, 4447312, 4447313, 4447314,
             4447315, 4447316, 4447317, 4447324, 4447325, 4447326, 4447327, 4447330, 4447333, 4447335, 4447336, 4447337, 4447339, 4447344, 4447346,
             4447347, 4447349, 4447391, 4447392, 4447395, 4447396, 4447400, 4447401, 4447402, 4447410, 4447415, 4447416, 4447435, 4447438, 4447439,
-            4447440, 4447441, 4447442, 4447444, 4447457, 4447491, 4447517, 4447567, 4447590, 4447591, 4447592, 4447593, 4447605, 4447606, 4447607,
+            4447440, 4447441, 4447442, 4447444, 4447457, 4447491, 4447517, 4447567, 4447590, 4447591, 4447592, 4447593, 4447594, 4447605, 4447606, 4447607,
             4447608, 4447609, 4447632, 4447633, 4447634, 4447635, 4447636, 4447638, 4447640, 4447642, 4447643, 4447649, 4447650, 4447651, 4447652,
             4447653, 4447655, 4447657, 4447682, 4447683, 4447685, 4447686, 4447688, 4447689, 4447695, 4447696, 4447697, 4447702, 4447703, 4447705,
             4447707, 4447708, 4447709, 4447710, 4447711, 4447712, 4447713, 4447714, 4447716, 4447717, 4447718, 4447720, 4447721, 4447723, 4447724,
@@ -949,6 +949,23 @@ public static partial class PreparationDonneesDev
                 "('21-1', '21-2', '21-50', '21-141', '21-84-1', '21-BEHISTO'))", 200),
         ];
         return [.. tables.Select(t => new CasCopie($"reclamations et retours : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>Les editions de reference des modeles de prevention, d'expertise et du juge du registre (editions.md ; lot 5 du plan-30d57fd7, 24/12/2026), et les natures de document
+    /// qu'un code barre d'expertise imprime en clair (VIDIGED_PARAMETRAGE, 3801_CODE_BARRE_MES).</summary>
+    private static CasCopie[] DerniersModelesDemandes()
+    {
+        const string editions = """
+            4432544, 4447353, 4447354, 4447359, 4447360, 4447365, 4447372, 4447374, 4447375, 4447384, 4447385, 4447403, 4447424, 4447431, 4447451,
+            4447452, 4447760, 4448025, 4448027, 4448028, 4448029, 4448030, 4448031, 4448032, 4448033, 4448034, 4448035, 4448036, 4448037, 4448038,
+            4448039, 4448040, 4448041, 4448042, 4448044, 4448045, 4448046, 4448047, 4448048, 4448054, 4448055, 4448057, 4448058, 4448059, 4448060,
+            4448061, 4448065, 4448066, 4448070, 4448076, 4448078, 4448227, 4448345, 4448349
+            """;
+        return
+        [
+            new CasCopie("derniers modeles demandes : VIDIGED_PARAMETRAGE", "VIDIGED_PARAMETRAGE", "VGPRM_TYPE = 'NATURE_DOC'", 500),
+            .. AffairesDesEditions("derniers modeles demandes", editions, 5),
+        ];
     }
 
     /// <summary>
@@ -1488,6 +1505,8 @@ public static partial class PreparationDonneesDev
             new("CLIENT_ADRESSE", ["CLIAD_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // L'adresse d'une immatriculation a l'etranger, sans cle elle aussi : l'import refuse la ligne dont l'adresse manque (rcs.ImmatriculationExterieure, lot 27 du plan-ed72ac5b).
             new("HORS_RESSORT", ["HRRSS_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // Le registre scelle d'une inscription, sans cle lui aussi : la V3 en a une (rcs.InscriptionRegistre.IdRegistreAuthentique, meme lot).
+            new("INSCRIPTION_RCS", ["INSRC_ID_RGAUT"], "REGISTRE_AUTHENTIQUE", ["RGAUT_ID_RGAUT"]),
         ],
         Enfants =
         [
@@ -1598,6 +1617,8 @@ public static partial class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. InscriptionsDeReference(),
             .. CourriersLesPlusUtilises(),
+            .. DerniersModelesDemandes(),
+            .. ModelesRares(),
             .. ReclamationsDeReference(),
             .. RadiationsDeReference(),
             .. FacturesDeReference(),

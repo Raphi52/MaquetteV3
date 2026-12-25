@@ -141,9 +141,9 @@ internal static partial class RejouerFormalite
         if (!suivie && apresV2["DMND_ID_ACTRC"] is { } action)
         {
             Comparer("ACTION_RCS", await LireAsync(v2, "SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @d", ("@d", action)), await LireAsync(v3, $"SELECT * FROM {Cote("ACTION_RCS")} WHERE ACTRC_ID_ACTRC = @d", ("@d", action)));
-            const string cfe = "SELECT * FROM {0}.PASSAGE_CFE WHERE PSSGC_ID_PSSCF = (SELECT ACTRC_ID_PSSCF FROM {1} WHERE ACTRC_ID_ACTRC = @d)";
-            Comparer("PASSAGE_CFE", await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, cfe, "dbo", "dbo.ACTION_RCS"), ("@d", action)),
-                await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, cfe, "v2", Cote("ACTION_RCS")), ("@d", action)));
+            const string cfe = "SELECT * FROM {0} WHERE PSSGC_ID_PSSCF = (SELECT ACTRC_ID_PSSCF FROM {1} WHERE ACTRC_ID_ACTRC = @d)";
+            Comparer("PASSAGE_CFE", await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, cfe, "dbo.PASSAGE_CFE", "dbo.ACTION_RCS"), ("@d", action)),
+                await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, cfe, Cote("PASSAGE_CFE"), Cote("ACTION_RCS")), ("@d", action)));
         }
         string[] neufs = cree is null ? [] : ["EVNAT_ID_EVNAT", "EVNAT_FRAIS_RECLAMATION", "EVNAT_FRAIS_REFUS"], motifsNeufs = cree is null ? [] : ["MTFEV_ID_EVNAT", "MTFEV_ID_MTFEV", "MTFEV_ETAT_SURVENU"];
         const string attendus = "SELECT * FROM {0}.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d ORDER BY EVNAT_ID_EVNAT", dansAttendus = "(SELECT EVNAT_ID_EVNAT FROM {0}.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d)";

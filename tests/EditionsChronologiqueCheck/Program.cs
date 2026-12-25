@@ -192,13 +192,11 @@ internal static class Banc
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
 
             -- Le registre : les inscriptions (colonnes de RIG_DEV que le registre lit), leurs types, le registre authentique de RIG v2.
-            CREATE TABLE v2.REGISTRE_AUTHENTIQUE (RGAUT_ID_RGAUT int NOT NULL PRIMARY KEY, RGAUT_ID_LGEDT int NULL, RGAUT_TYPE_REGISTRE varchar(7) NOT NULL,
-                RGAUT_DATE_CERTIFICAT datetime NULL, RGAUT_MIN varchar(50) NULL, RGAUT_MAX varchar(50) NULL, RGAUT_ID_UTLST int NULL,
-                RGAUT_ETAT_REGISTRE varchar(2) NOT NULL, RGAUT_NUM_REGISTRE varchar(9) NOT NULL, RGAUT_DATE_MIN datetime NULL, RGAUT_DATE_MAX datetime NULL);
             INSERT INTO rcs.TypeInscriptionRegistre (Code, LibelleEdition) VALUES ('I', 'immatriculation'), ('M', 'modification'), ('R', 'radiation');
             -- Le dernier registre de RIG v2 (copie des valeurs de la ligne 3195 de RIG_DEV, lue le 21/12/2026, a la date du banc).
-            INSERT INTO v2.REGISTRE_AUTHENTIQUE VALUES ({RegistreV2}, NULL, 'F', NULL, 'F26/000001', 'F26/000010', NULL, '1', '2026/0056',
-                '20261211 16:39:36.000', '20261214 16:59:16.000');
+            SET IDENTITY_INSERT rcs.RegistreAuthentique ON;
+            INSERT INTO rcs.RegistreAuthentique (Id, Premier, Dernier, Numero, Du, Au) VALUES ({RegistreV2}, 'F26/000001', 'F26/000010', '2026/0056', '20261211 16:39:36.000', '20261214 16:59:16.000');
+            SET IDENTITY_INSERT rcs.RegistreAuthentique OFF;
 
             -- Les demandes que la purge lit (types de RIG_DEV, comme le banc du lot 17) et les lettres a facturer (toutes leurs colonnes).
             CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3980501, 1) NOT NULL PRIMARY KEY, DMND_ID_AFFRE int NULL, DMND_ID_DMND_INHIBITRICE int NULL,

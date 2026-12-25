@@ -148,6 +148,7 @@ internal static partial class BancInfogreffe
         // Le 22/12 : dix demandes validees. Quatre dossiers changent, un cinquieme n'a plus de numero de gestion (le schema le refuse), cinq sont inchanges ; une demande non validee ou
         // une commande de documents ne refait pas le Kbis de son dossier, meme change.
         var (changes, casse) = (dossiers.Take(4).ToList(), dossiers[4]);
+        await ClientsAsync(bg);
         await Sql(bg, $"""
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = '20260101';
             INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION) SELECT 700000 + d.Id, d.Id, 'V', '20261222 15:00' FROM rcs.Dossier AS d WHERE d.Id IN ({string.Join(',', dossiers.Take(10))});
@@ -228,6 +229,7 @@ internal static partial class BancInfogreffe
         dues = await Dues(service);
         Exiger(envoyes.Count == 4 && reponses == "B A - -" && Directory.GetFiles(depose, "*TARFICPCDGF*").Length == 1 && Directory.GetFiles(retours).Length == 0 && dues == "",
             $"réponse de la doublure : chaque Kbis porte la sienne ({reponses} : bloquant, avertissement, acceptés), le fichier est accusé une fois, plus rien n'est dû");
+        await CircuitComptesAsync(cn, bg, depose, () => Dues(service), () => Soir(service));
         foreach (var e in await Lignes(cn, "SELECT Message FROM soc.ErreurTechnique")) Console.WriteLine($"INFO  : journal : {Convert.ToString(e[0], C)!.Split('\n')[0].Trim()}");
     }
 

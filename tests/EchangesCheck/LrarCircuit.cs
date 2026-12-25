@@ -20,6 +20,7 @@ using RigV3.Serveur.Socle.Echanges;
 //   EchangesCheck.exe --lrar-circuit reposer <jeu.json> <dossier>    La Poste renvoie tout une seconde fois : memes statuts, meme ZIP
 //   EchangesCheck.exe --lrar-circuit etat <jeu.json>                 ce que le greffe et le centre portent
 //   EchangesCheck.exe --lrar-circuit modeles <jeu.json> [graine]     tous les modeles de lettres, sans ecran (LrarModeles.cs)
+//   EchangesCheck.exe --lrar-circuit lettres <jeu.json> [graine]     30 vraies lettres tirees au hasard, avec leurs pieces, comparees a RIG v2 (LrarLettres.cs)
 //   EchangesCheck.exe --lrar-circuit retirer <jeu.json>              supprime les deux bases et le jeu
 internal static partial class BancLrar
 {
@@ -27,10 +28,16 @@ internal static partial class BancLrar
 
     public static async Task<int> CircuitAsync(string[] args)
     {
-        if (args is not [var quoi, var jeu, ..] || quoi is not ("preparer" or "centre" or "reposer" or "etat" or "retirer" or "modeles") || (quoi is "preparer" or "centre" or "reposer" && args.Length < 3))
+        if (args is not [var quoi, var jeu, ..] || quoi is not ("preparer" or "centre" or "reposer" or "etat" or "retirer" or "modeles" or "lettres" or "tirer") || (quoi is "preparer" or "centre" or "reposer" && args.Length < 3))
         {
-            Console.WriteLine("Usage : --lrar-circuit preparer|centre|reposer <jeu.json> <dossier des ZIP> ; etat|retirer <jeu.json> ; modeles <jeu.json> [graine]");
+            Console.WriteLine("Usage : --lrar-circuit preparer|centre|reposer <jeu.json> <dossier des ZIP> ; etat|retirer <jeu.json> ; modeles <jeu.json> [graine] ; lettres <jeu.json> [graine] [par modele] ; tirer - [graine] [par modele]");
             return 2;
+        }
+        var parModele = int.Parse(args.ElementAtOrDefault(3) ?? "4", CultureInfo.InvariantCulture);
+        if (quoi == "tirer")
+        {
+            Console.WriteLine(string.Join(",", (await TirerLettresAsync(args.ElementAtOrDefault(2) ?? "lot3", parModele)).Select(t => t.Edition)));
+            return 0;
         }
         if (quoi == "preparer") return await PreparerCircuitAsync(jeu, args[2]);
         var d = JsonNode.Parse(await File.ReadAllTextAsync(jeu))!;
@@ -41,6 +48,7 @@ internal static partial class BancLrar
         switch (quoi)
         {
             case "modeles": return await ModelesAsync(cn, (string)d["greffe"]!, args.ElementAtOrDefault(2) ?? "lot3");
+            case "lettres": return await LettresAsync(cn, d, args.ElementAtOrDefault(2) ?? "lot3", parModele, args.ElementAtOrDefault(4) == "suite");
             case "centre": await CentreAsync(cn, args[2], (string)d["greffe"]!); break;
             case "reposer":
                 foreach (var f in Directory.EnumerateFiles(Path.Combine(args[2], "Traités"), "*.zip")) File.Copy(f, Path.Combine(args[2], Path.GetFileName(f)), overwrite: true);

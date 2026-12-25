@@ -444,7 +444,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             var imprimer = impressionSaisie.Length > 0 ? impressionSaisie == FacturationV2.ImprimerFacture
                 : commentee.Client.Type != "C" || await ProcedureDeLInstanceAsync(geste, n, ct) is null || await EcrivainProceduresCollectives.ImprimerAuCompteAsync(geste, ct);
             var edition = await FacturationV2.EditionFactureInstanceAsync(geste, n, demande.Id, demande.Numero, ecrite.Facture.Numero,
-                idClientCree ?? commentee.Client.Id, commentee.Client, ct, imprimer, aUnePartie: parProcedure);
+                idClientCree ?? commentee.Client.Id, commentee.Client, ct, imprimer: imprimer, aUnePartie: parProcedure);
             facture = $"{ecrite.Message()} ; {edition}";
             traces.AddRange(ecrite.Traces(idClientCree));
             }

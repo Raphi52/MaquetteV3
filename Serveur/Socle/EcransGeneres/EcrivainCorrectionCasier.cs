@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   6. la demande d'acte de naissance a la mairie (XCASIERFIN, ULT 1CC_CNAISS, son edition CJRECTCOUR « Demande de certificat de
 ///      naissance » du tableau 406) : refusee en rouge, voir NON REPRIS.
 /// CE QUI S'ECRIT (ULT 4ECS « maj table par : Ecrasement simple » de la table CASIER_JUDICIAIRE) :
-///   - v2.CASIER_JUDICIAIRE : les champs de la correction ; CSRJD_COM_INSEE recalcule comme l'ULT 0GCOMINSEE (ULT_0GCOMINSEE.cls:51-116, Postvalidation : la commune
+///   - rcs.DemandeCasier : les champs de la correction ; CSRJD_COM_INSEE recalcule comme l'ULT 0GCOMINSEE (ULT_0GCOMINSEE.cls:51-116, Postvalidation : la commune
 ///      de COMMUNE au nom normalise -- majuscules, « - » et « ' » en blanc --, au debut de code postal du departement et a l'arrondissement
 ///      saisi ; sinon « ST » en « SAINT », sans arrondissement ; sinon le seul nom ; « 00000 » a l'etranger ou introuvable ; 2A et 2B en
 ///      20) ; CSRJD_ETAT_CJN : « 0 » (a envoyer par la poste) quand l'etat est vide ou « 1 » et que la commune de naissance est traitee
@@ -75,11 +75,11 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
     internal static readonly IReadOnlyDictionary<string, string> Sexes = new Dictionary<string, string>(StringComparer.Ordinal)
     { ["Masculin"] = "M", ["Féminin"] = "F" };
 
-    /// <summary>Le registre (liste de l'ULT 1CD03 « Registre ») : libelle -> CSRJD_CODE_MOTIF.</summary>
+    /// <summary>Le registre (liste de l'ULT 1CD03 « Registre ») : libelle -> Registre.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Registres = new Dictionary<string, string>(StringComparer.Ordinal)
     { [LecteurCorrectionCasier.Rcs] = "IRC", [LecteurCorrectionCasier.AgentCommercial] = "IRAC" };
 
-    /// <summary>L'etat du casier (domaine ETAT_CJN de RIG_DEV, R_ETATCJN_LIBELLE_ECRAN lu le 04/12/2026) : libelle -> CSRJD_ETAT_CJN.</summary>
+    /// <summary>L'etat du casier (domaine ETAT_CJN de RIG_DEV, R_ETATCJN_LIBELLE_ECRAN lu le 04/12/2026) : libelle -> Etat.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Etats = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["à envoyer par la poste"] = "0", ["à envoyer CJN"] = "1", ["rejet casier (à corriger)"] = "2", ["à communiquer juge"] = "3",
@@ -99,23 +99,23 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
 
     internal static string Introuvable(string numero) => $"Aucun casier ne porte le numéro {numero}.";
 
-    private const string CasierSql = """
-        SELECT CSRJD_ID_CSRJD, CSRJD_NUM_CHRONO, CSRJD_SEXE, CSRJD_PATRONYME, CSRJD_PRENOMS_ETAT_CIVIL, CSRJD_NOM_USAGE, CSRJD_DATE_NAISSANCE,
-               CSRJD_DATE_NAISSANCE_NC, CSRJD_LIEU_NAISSANCE, CSRJD_ARROND_NAISSANCE, CSRJD_DEPARTEMENT_NAISS, CSRJD_PAYS, CSRJD_NOM_PERE,
-               CSRJD_PRENOMS_PERE, CSRJD_NOM_MERE, CSRJD_PRENOMS_MERE, CSRJD_CODE_MOTIF, CSRJD_ETAT_CJN, CSRJD_COM_INSEE
-        FROM v2.CASIER_JUDICIAIRE WITH (UPDLOCK, HOLDLOCK) WHERE CSRJD_NUM_CHRONO = @n
+    private const string CasierSql = $"""
+        SELECT Id, Numero, Sexe, Patronyme, Prenoms, NomUsage, DateNaissance,
+               NaissanceNonControlee, LieuNaissance, ArrondissementNaissance, DepartementNaissance, PaysNaissance, NomPere,
+               PrenomsPere, NomMere, PrenomsMere, Registre, Etat, CommuneNaissance
+        FROM {CasiersRcs.Vue} WITH (UPDLOCK, HOLDLOCK) WHERE Numero = @n
         """;
 
     // Les valeurs du casier par champ de l'ecran (etape, libelle, colonne).
     private static readonly (string Etape, string Champ, string Colonne)[] Correspondances =
     [
-        (EtapeIdentite, ChampSexe, "CSRJD_SEXE"), (EtapeIdentite, ChampPatronyme, "CSRJD_PATRONYME"), (EtapeIdentite, ChampPrenoms, "CSRJD_PRENOMS_ETAT_CIVIL"),
-        (EtapeIdentite, ChampUsage, "CSRJD_NOM_USAGE"), (EtapeNaissance, ChampDate, "CSRJD_DATE_NAISSANCE"), (EtapeNaissance, ChampDateNc, "CSRJD_DATE_NAISSANCE_NC"),
-        (EtapeNaissance, ChampLieu, "CSRJD_LIEU_NAISSANCE"), (EtapeNaissance, ChampArrondissement, "CSRJD_ARROND_NAISSANCE"),
-        (EtapeNaissance, ChampDepartement, "CSRJD_DEPARTEMENT_NAISS"), (EtapeNaissance, ChampPays, "CSRJD_PAYS"),
-        (EtapeFiliation, ChampNomPere, "CSRJD_NOM_PERE"), (EtapeFiliation, ChampPrenomsPere, "CSRJD_PRENOMS_PERE"),
-        (EtapeFiliation, ChampNomMere, "CSRJD_NOM_MERE"), (EtapeFiliation, ChampPrenomsMere, "CSRJD_PRENOMS_MERE"),
-        (EtapeCasierJudiciaire, ChampRegistre, "CSRJD_CODE_MOTIF"), (EtapeCasierJudiciaire, ChampEtat, "CSRJD_ETAT_CJN"),
+        (EtapeIdentite, ChampSexe, "Sexe"), (EtapeIdentite, ChampPatronyme, "Patronyme"), (EtapeIdentite, ChampPrenoms, "Prenoms"),
+        (EtapeIdentite, ChampUsage, "NomUsage"), (EtapeNaissance, ChampDate, "DateNaissance"), (EtapeNaissance, ChampDateNc, "NaissanceNonControlee"),
+        (EtapeNaissance, ChampLieu, "LieuNaissance"), (EtapeNaissance, ChampArrondissement, "ArrondissementNaissance"),
+        (EtapeNaissance, ChampDepartement, "DepartementNaissance"), (EtapeNaissance, ChampPays, "PaysNaissance"),
+        (EtapeFiliation, ChampNomPere, "NomPere"), (EtapeFiliation, ChampPrenomsPere, "PrenomsPere"),
+        (EtapeFiliation, ChampNomMere, "NomMere"), (EtapeFiliation, ChampPrenomsMere, "PrenomsMere"),
+        (EtapeCasierJudiciaire, ChampRegistre, "Registre"), (EtapeCasierJudiciaire, ChampEtat, "Etat"),
     ];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -138,7 +138,7 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
             }
             for (var i = 0; i < r.FieldCount; i++) casier[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
-        var idCasier = Convert.ToInt32(casier["CSRJD_ID_CSRJD"], CultureInfo.InvariantCulture);
+        var idCasier = Convert.ToInt32(casier["Id"], CultureInfo.InvariantCulture);
 
         // Les valeurs du casier, telles que l'ecran les montre (propositions), et les valeurs retenues (saisie, sinon le casier).
         string Actuelle(string colonne) => casier[colonne] switch
@@ -235,18 +235,16 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
 
         var apres = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["CSRJD_SEXE"] = sexe, ["CSRJD_PATRONYME"] = V(EtapeIdentite, ChampPatronyme), ["CSRJD_PRENOMS_ETAT_CIVIL"] = V(EtapeIdentite, ChampPrenoms),
-            ["CSRJD_NOM_USAGE"] = Nul(V(EtapeIdentite, ChampUsage)), ["CSRJD_DATE_NAISSANCE"] = date,
-            ["CSRJD_DATE_NAISSANCE_NC"] = date is null ? Nul(dateNc) : casier["CSRJD_DATE_NAISSANCE_NC"],
-            ["CSRJD_LIEU_NAISSANCE"] = lieu, ["CSRJD_ARROND_NAISSANCE"] = Nul(arrondissement.Length > 0 ? int.Parse(arrondissement, CultureInfo.InvariantCulture).ToString("00", CultureInfo.InvariantCulture) : ""),
-            ["CSRJD_DEPARTEMENT_NAISS"] = Nul(departement), ["CSRJD_PAYS"] = pays, ["CSRJD_COM_INSEE"] = insee,
-            ["CSRJD_NOM_PERE"] = Nul(V(EtapeFiliation, ChampNomPere)), ["CSRJD_PRENOMS_PERE"] = Nul(V(EtapeFiliation, ChampPrenomsPere)),
-            ["CSRJD_NOM_MERE"] = Nul(V(EtapeFiliation, ChampNomMere)), ["CSRJD_PRENOMS_MERE"] = Nul(V(EtapeFiliation, ChampPrenomsMere)),
-            ["CSRJD_CODE_MOTIF"] = Registres[registreSaisi], ["CSRJD_ETAT_CJN"] = etat,
+            ["Sexe"] = sexe, ["Patronyme"] = V(EtapeIdentite, ChampPatronyme), ["Prenoms"] = V(EtapeIdentite, ChampPrenoms),
+            ["NomUsage"] = Nul(V(EtapeIdentite, ChampUsage)), ["DateNaissance"] = date,
+            ["NaissanceNonControlee"] = date is null ? Nul(dateNc) : casier["NaissanceNonControlee"],
+            ["LieuNaissance"] = lieu, ["ArrondissementNaissance"] = Nul(arrondissement.Length > 0 ? int.Parse(arrondissement, CultureInfo.InvariantCulture).ToString("00", CultureInfo.InvariantCulture) : ""),
+            ["DepartementNaissance"] = Nul(departement), ["PaysNaissance"] = pays, ["CommuneNaissance"] = insee,
+            ["NomPere"] = Nul(V(EtapeFiliation, ChampNomPere)), ["PrenomsPere"] = Nul(V(EtapeFiliation, ChampPrenomsPere)),
+            ["NomMere"] = Nul(V(EtapeFiliation, ChampNomMere)), ["PrenomsMere"] = Nul(V(EtapeFiliation, ChampPrenomsMere)),
+            ["Registre"] = Registres[registreSaisi], ["Etat"] = etat,
         };
-        var parametres = apres.Select(p => new SqlParameter("@" + p.Key, p.Value ?? DBNull.Value)).Append(new SqlParameter("@id", idCasier)).ToArray();
-        await geste.EcrireAsync($"UPDATE v2.CASIER_JUDICIAIRE SET {string.Join(", ", apres.Keys.Select(c => $"{c} = @{c}"))} WHERE CSRJD_ID_CSRJD = @id",
-                                ct, parametres);
+        await CasiersRcs.CorrigerAsync(geste, idCasier, apres, ct);
 
         // La demande CJRECT validee, son affaire, son arrivee et sa ligne du rapport general.
         // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande CJRECT creee ici posait son arrivee par un appel explicite apres

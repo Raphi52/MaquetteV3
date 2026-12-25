@@ -95,10 +95,10 @@ internal static partial class Programme
             foreach (var x in nonProduites.Where(x => fabricables.Contains(x.Id)))
                 if (await MaquettesV3.DocumentEditionAsync(v3, x.Id, DateTime.Now, CancellationToken.None) is { } d) { (vue, docVue) = (x, d); break; }
             var imprimeDemande = MoteurModelesHtml.References(m).Any(rf => rf.Ult is "NumDemande" or "Numero Demande");
-            var texteVue = docVue?.Contenu is { } octetsVue ? word.Lire(octetsVue, ".doc") : null;
-            if (docVue?.Contenu is { } o) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{modele}-{vue.Id}-visualiser-v3.doc"), o);
+            var texteVue = docVue?.Contenu is { } octetsVue ? word.Lire(octetsVue, Path.GetExtension(docVue.Nom)) : null;
+            if (docVue?.Contenu is { } o) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{modele}-{vue.Id}-visualiser-v3{Path.GetExtension(docVue.Nom)}"), o);
             if (nonProduites.Count == 0) { Console.WriteLine($"       ({modele} : aucune édition non produite dans la base V3, « Visualiser » non rejoué)"); continue; }
-            Exiger(docVue is { Type: null, Nom: var nom } && nom.EndsWith(".doc", StringComparison.Ordinal) && texteVue is { Length: > 0 }
+            Exiger(docVue is { Type: null, Nom: var nom } && nom.EndsWith(ModelesWord.Repris.Contains(modele) && m.Souple ? ".docx" : ".doc", StringComparison.Ordinal) && texteVue is { Length: > 0 }
                    && (!imprimeDemande || texteVue.Any(t => t.Contains(vue.Demande, StringComparison.Ordinal))),
                 $"{modele} : « Visualiser » de l'édition non produite {vue.Id} de la base V3 rend le document de la V3 ({docVue?.Nom ?? "rien"}, "
                 + $"{texteVue?.Length ?? 0} paragraphes lus par Word{(imprimeDemande ? $", la demande {vue.Demande} y est imprimée" : "")})");
@@ -282,7 +282,7 @@ internal static partial class Programme
     /// paragraphe par paragraphe, sans texte masque ni paragraphe ecrit en blanc. RIG v2 rend ses modeles HTML par Word (ServiceWord) ; la V3 rend le
     /// sien par le Word du poste (ConversionWord) : le banc lit les deux documents de la meme facon.
     /// </summary>
-    private sealed class LecteurWord : IDisposable
+    private sealed partial class LecteurWord : IDisposable
     {
         private readonly BlockingCollection<Action> _travaux = [];
         private readonly Thread _fil;
@@ -321,7 +321,7 @@ internal static partial class Programme
                         resultat = LireDansWord(fichier);
                     }
                 }
-                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
+                catch (Exception e) when (e is System.Runtime.InteropServices.COMException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
                 {
                     Console.WriteLine($"       (Word : {e.Message})");
                     try { _word?.Quit(0); } catch (System.Runtime.InteropServices.COMException) { }

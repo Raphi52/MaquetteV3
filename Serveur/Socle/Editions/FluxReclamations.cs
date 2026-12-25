@@ -57,7 +57,7 @@ internal static partial class FluxEditionsRcs
                 : $"Dans le cadre de votre demande de dépôts des comptes annuels de l’exercice clos le {cloture}, il vous a été demandé par courrier en date du {reclamee.ToString("dd/MM/yyyy", FluxModelesHtml.Fr)} de fournir les renseignements ou pièces manquants suivants :");
         EtapeAttendu(flux, d, attendu ?? new Attendu("", "", "", null, 0m, 0m, []));
         // DetailArticles.OpeArticles : une liasse d'un centre de formalites (PSSGC_CFE autre que « G »), et l'immatriculation d'une societe (lot « 98M »).
-        var liasse = d.IdPassageCfe is { } idCfe ? (await ScalaireAsync(cn, "SELECT PSSGC_CFE FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @p", idCfe, ct)).Trim() : "";
+        var liasse = d.IdPassageCfe is { } idCfe ? (await ScalaireAsync(cn, "SELECT CentreFormalites FROM rcs.PassageCfe WHERE Id = @p", idCfe, ct)).Trim() : "";
         var boap = d.Processus == "BOAP";   // un depot d'acte : ni avis au centre de formalites, ni juge competent
         var duCentre = !boap && liasse is not ("" or "G");
         var immatriculation = duCentre && d.IdAction is { } idAction
@@ -292,7 +292,10 @@ internal static partial class FluxEditionsRcs
     }
 
     /// <summary>L'etape « adresse greffe » ; sans courriel pour un depot dematerialise.</summary>
-    private static async Task AdresseLotUnAsync(FluxXml flux, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct)
+    private static Task AdresseLotUnAsync(FluxXml flux, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct) => AdresseLotUnAsync(flux.Etape("adresse greffe", false), cn, g, sansCourriel, ct);
+
+    /// <summary>Son operation « Adresse greffe », que d'autres processus rangent dans une etape a eux (CNIRC).</summary>
+    private static async Task AdresseLotUnAsync(FluxXml.Noeud etape, SqlConnection cn, Greffe g, bool sansCourriel, CancellationToken ct)
     {
         // ADRESGR : les trois lignes de pied de page, et l'adresse de l'expediteur ; le courriel du greffe, sauf pour un depot dematerialise (NOADRMAIL).
         var gr = await FluxModelesHtml.LigneAsync(cn, "SELECT SuiteAdresse, NumeroVoie, TypeVoie, NomVoie, BoitePostale, CodePostal, LocalitePostale, Cedex, Courriel, NomGreffe, LibelleEdition FROM ref.Greffe WHERE Code = @c",
@@ -301,7 +304,7 @@ internal static partial class FluxEditionsRcs
         var typeVoie = await FluxModelesHtml.DeveloppeAsync(cn, "TYPE_VOIE", "TYPEVOIE", A("TypeVoie"), ct, "SIMPLIFIE_EDIT");
         var expediteur = $"{A("SuiteAdresse")} {A("NumeroVoie")} {typeVoie} {A("NomVoie")} {(A("BoitePostale").Length > 0 ? "BP " + A("BoitePostale") : "")}|{A("CodePostal")} {A("LocalitePostale")} "
                          + A("Cedex") switch { "" => "", "." => "Cedex", var x => "Cedex " + x };
-        flux.Etape("adresse greffe", false).Operation("Adresse greffe").Ult("Site Local", await ScalaireAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe WHERE CodeGreffe = @p", g.Code, ct)).Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
+        etape.Operation("Adresse greffe").Ult("Site Local", await ScalaireAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe WHERE CodeGreffe = @p", g.Code, ct)).Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|")).Ult("adresse greffe DCA", Regex.Replace(expediteur, " {2,}", " "))
             .Ult("localité", A("LibelleEdition")).Ult("nom", A("NomGreffe")).Ult("MailRejet", sansCourriel ? "" : A("Courriel"));
     }
 
@@ -375,7 +378,7 @@ internal static partial class FluxEditionsRcs
         private async Task<DateTime> ReferenceAsync(CancellationToken ct)
         {
             if (d["IdPassageCfe"] is not int cfe) return maintenant;
-            return (await FluxModelesHtml.LigneAsync(cn, "SELECT PSSGC_DATE_CFE FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @c", ct, ("@c", cfe)))?["PSSGC_DATE_CFE"] as DateTime? ?? d["DateArrivee"] as DateTime? ?? maintenant;
+            return (await FluxModelesHtml.LigneAsync(cn, "SELECT DateCfe FROM rcs.PassageCfe WHERE Id = @c", ct, ("@c", cfe)))?["DateCfe"] as DateTime? ?? d["DateArrivee"] as DateTime? ?? maintenant;
         }
 
         private async Task<(bool Existe, string Origine, bool Inpi)> DematAsync(CancellationToken ct)

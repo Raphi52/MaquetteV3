@@ -228,7 +228,7 @@ internal static partial class RejouerFormalite
         {
             // DossierRCS.AddDCA la cree non commandable (RESUL, false) ; les 11 depots faits sur RIG_DEV sans numerisation l'ont a 0, 2 770 depots du greffe sur 2 776 a 1.
             "ACTDP_COMMANDABLE" when p == "1" && T(ligne, "ACTDP_ABREGE_PIECE") == "RESUL" => "la numerisation du resultat l'a rendu commandable apres le depot",
-            "DMNED_AGRAFAGE" => "agrafage de l'imprimante de l'agent",
+            "DMNED_AGRAFAGE" => "reglage PRMED_AGRAFAGE passe a 0 dans RIG_DEV depuis ; RIG v2 agrafait tous les bordereaux du guichet (production a verifier)",
             "DMNED_IMPRESSION" => "case « Imprimer » du tableau des editions, changee par l'agent",
             "DMNED_NOMBRE_EXEMPLAIRE" => "nombre d'exemplaires du tableau des editions, change par l'agent",
             "DMNED_MODE_ENVOI" when Math.Abs((int.TryParse(p, out var a) ? a : 0) - (int.TryParse(q, out var b) ? b : 0)) == 8 => "suit la case « Imprimer »",

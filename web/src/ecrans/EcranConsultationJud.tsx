@@ -140,8 +140,16 @@ const NbColonnes = 8
 /** Ce qui nomme une affaire : son enrolement en base (son role change quand elle est acceptee), sinon son numero. */
 const cleDe = (d: DossierJud) => d.id ?? d.affaire
 
-interface Traitement { etat: string; type: string; motif: string }
-const TraitementDeDepart: Traitement = { etat: 'R', type: 'MQPIECE', motif: '' }
+interface Traitement { etat: string; type: string; motif: string; code: string; nature: string; client: string; mode: string; articles: string; provision: string }
+const TraitementDeDepart: Traitement = { etat: 'R', type: 'MQPIECE', motif: '', code: '', nature: '', client: '', mode: '', articles: '', provision: '' }
+
+/** Ce que l'agent peut changer avant d'accepter (lot 29 du plan-9ec7f16d) : le champ de la saisie et son libelle au serveur (TraitementEnrolement). */
+const ChampsAcceptation = { code: 'Code affaire', nature: 'Nature affaire', client: 'Client à facturer', mode: 'Mode de facturation', articles: 'Articles' } as const
+type ChampAcceptation = keyof typeof ChampsAcceptation
+const ModesFacturation = ['Facturer', 'Tarifer', 'Ne pas facturer']
+
+/** Ce que le serveur propose pour accepter une affaire, et ce qu'il en dit (le montant, ou ce qui manque). */
+interface PropositionAcceptation { valeurs: Partial<Record<ChampAcceptation, string | undefined>>; message: string; refus: boolean }
 
 /** Le libelle d'un traitement saisi (« Saisie de la demande ») : ce que « Traiter » en lot ecrira sur chaque affaire cochee. */
 function libelleTraitement(t: Traitement): string {
@@ -197,10 +205,18 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     return () => { perime = true }
   }, [relecture])
 
+  /** Accepter une affaire de la base : ce que l'agent a change ; un champ laisse tel quel garde la proposition du serveur. */
+  const accepter = (id: string, verifier: boolean) => appeler<ResultatGesteVue>('EcranConsultationJud.Accepter', id, {
+    code: traitement.code, nature: traitement.nature, client: traitement.client, mode: traitement.mode,
+    articles: traitement.articles, provision: traitement.provision !== '',
+  }, verifier)
+
   async function traiter(dos: DossierJud) {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranConsultationJud.Traiter', dos.id ?? '', traitement.etat, traitement.type, traitement.motif)
+      const r = traitement.etat === 'A' && dos.id
+        ? await accepter(dos.id, false)
+        : await appeler<ResultatGesteVue>('EcranConsultationJud.Traiter', dos.id ?? '', traitement.etat, traitement.type, traitement.motif)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { finirSaisie(); setEcrit(true); setRelecture((n) => n + 1) }
     } catch {
@@ -295,6 +311,27 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     const lu = d.id ? lus[d.id] : undefined
     return lu === undefined ? 'Lecture des anomalies dans le XML de l’enrôlement…' : lu.anomalies ?? lu.message ?? ''
   }
+  // « Accepté » choisi : le serveur dit ce qu'il ecrira (« Vérifier », rien n'est ecrit), et le redit quand l'agent change un champ.
+  const [proposition, setProposition] = useState<PropositionAcceptation | null>(null)
+  const aProposer = s && s.id && s.etatTraitement === 'En attente' && traitement.etat === 'A' ? s.id : null
+  const { code, nature, client, mode, articles, provision } = traitement
+  useEffect(() => {
+    if (aProposer === null) { setProposition(null); return }
+    let perime = false
+    const attente = setTimeout(() => {
+      void accepter(aProposer, true).then((r) => {
+        if (perime) return
+        const lue = (champ: ChampAcceptation) => r.propositions?.[`Saisie de la demande › ${ChampsAcceptation[champ]}`]
+        setProposition((avant) => ({
+          valeurs: r.controlesPasses ? { code: lue('code'), nature: lue('nature'), client: lue('client'), mode: lue('mode'), articles: lue('articles') } : avant?.valeurs ?? {},
+          message: r.message, refus: !r.controlesPasses,
+        }))
+      }).catch(() => { if (!perime) setProposition({ valeurs: {}, message: "Le pont n'a pas répondu : la facturation n'est pas vérifiée.", refus: true }) })
+    }, 400)
+    return () => { perime = true; clearTimeout(attente) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aProposer, code, nature, client, mode, articles, provision])
+  const valeurAcceptation = (champ: ChampAcceptation) => traitement[champ] || proposition?.valeurs[champ] || ''
   const xmlDe = (d: DossierJud) => d.xml ?? (d.id && lus[d.id] ? lus[d.id]!.xml ?? lus[d.id]!.message ?? '' : 'Lecture du XML…')
 
   return (
@@ -448,7 +485,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
             )}
             {s.etatTraitement === 'En attente' && (
               <>
-                <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : 1}>
+                <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : s.id ? 7 : 1}>
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat traitement</span>
                     <select className="rig-saisie-champ__saisie" value={traitement.etat}
@@ -474,7 +511,41 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                       </label>
                     </>
                   )}
+                  {traitement.etat === 'A' && s.id && (
+                    <>
+                      {(['code', 'nature', 'client'] as const).map((champ) => (
+                        <label key={champ} className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{ChampsAcceptation[champ]}</span>
+                          <input className="rig-saisie-champ__saisie" value={valeurAcceptation(champ)}
+                                 onChange={(e) => changer(champ, e.target.value)} />
+                        </label>
+                      ))}
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">{ChampsAcceptation.mode}</span>
+                        <select className="rig-saisie-champ__saisie" value={valeurAcceptation('mode')} onChange={(e) => changer('mode', e.target.value)}>
+                          {valeurAcceptation('mode') === '' && <option value=""></option>}
+                          {ModesFacturation.map((m) => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </label>
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">Demande de provision</span>
+                        <select className="rig-saisie-champ__saisie" value={traitement.provision} onChange={(e) => changer('provision', e.target.value)}>
+                          <option value="">Non</option>
+                          <option value="1">Oui</option>
+                        </select>
+                      </label>
+                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                        <span className="rig-saisie-champ__libelle">{ChampsAcceptation.articles}</span>
+                        <textarea className="rig-saisie-champ__saisie" rows={3} value={valeurAcceptation('articles')}
+                                  onChange={(e) => changer('articles', e.target.value)} />
+                      </label>
+                    </>
+                  )}
                 </ZoneSaisir>
+                {traitement.etat === 'A' && s.id && (
+                  <p className="rig-eg-note" role={proposition?.refus ? 'alert' : 'note'}>
+                    {proposition === null ? 'Lecture de la facturation prévue…' : proposition.message}</p>
+                )}
                 <div style={{ padding: 'var(--rig-esp-2) 0' }}>
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(s)}>Valider</button>
                 </div>

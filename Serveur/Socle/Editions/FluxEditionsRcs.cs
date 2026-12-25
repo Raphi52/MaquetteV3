@@ -211,7 +211,7 @@ internal static partial class FluxEditionsRcs
         else if (d.IdDepot is { } idDepot)
             particulier = await ScalaireAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT FROM rcs.Depot WHERE Id = @p", idDepot, ct);
         else if (d.IdInscriptionRcs is { } idInsRcs)
-            particulier = (d.IdPassageCfe is { } idCfe ? await ScalaireAsync(cn, "SELECT PSSGC_NUM_LIAISON FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @p", idCfe, ct) + " / " : "")
+            particulier = (d.IdPassageCfe is { } idCfe ? await ScalaireAsync(cn, "SELECT NumeroLiaison FROM rcs.PassageCfe WHERE Id = @p", idCfe, ct) + " / " : "")
                           + await ScalaireAsync(cn, "SELECT NumeroChrono AS INSRC_NUM_CHRONO FROM rcs.InscriptionRegistre WHERE Id = @p", idInsRcs, ct);
         var facture = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ct, ("@n", d.Numero));
         etape.Operation("coordonnees").Ult("MailRCS", FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) CourrielRcs FROM ref.InformationGreffe", ct))?["CourrielRcs"]));

@@ -45,8 +45,8 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
 
     // La formalité validée, transmise par voie électronique, sans liasse, dont un évènement se transmet (« IMPO » : jamais).
     private const string SqlARediger = """
-        SELECT a.Id FROM rcs.Action a JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre
-        WHERE a.EtatAction = '2' AND p.PSSGC_EMISSION_EDI = 1 AND p.PSSGC_NUM_LIAISON LIKE 'G%' AND i.DateFormalite >= @depuis
+        SELECT a.Id FROM rcs.Action a JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre
+        WHERE a.EtatAction = '2' AND p.EstTransmisEdi = 1 AND p.NumeroLiaison LIKE 'G%' AND i.DateFormalite >= @depuis
           AND NOT EXISTS (SELECT 1 FROM v2.CFE_LIASSE_XML_FILE f WHERE f.LIAFILE_ID_ACTRC = a.Id)
           AND EXISTS (SELECT 1 FROM rcs.EvenementRegistre e JOIN edi.EquivalenceCode n ON n.Partenaire = 'NfeaiEmission' AND n.Liste = 'rcs.TypeEvenementRegistre' AND n.CodeGreffe = e.TypeEvenement
                       WHERE e.IdAction = a.Id AND n.CodePartenaire <> 'IMPO')
@@ -147,10 +147,10 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
         int action, fichier;
         bool jamaisEnvoyee;
         await using (var lire = new SqlCommand("""
-            SELECT f.LIAFILE_XML, RTRIM(x.LIAXML_DESTINATAIRE), ISNULL(RTRIM(p.PSSGC_NUM_LIAISON), ''), ISNULL(d.NumeroGestion, ''), ISNULL(f.LIAFILE_LISTE_CODE_EVT, ''), f.LIAFILE_ID_ACTRC, f.LIAFILE_ID_LIAFILE,
+            SELECT f.LIAFILE_XML, RTRIM(x.LIAXML_DESTINATAIRE), ISNULL(RTRIM(p.NumeroLiaison), ''), ISNULL(d.NumeroGestion, ''), ISNULL(f.LIAFILE_LISTE_CODE_EVT, ''), f.LIAFILE_ID_ACTRC, f.LIAFILE_ID_LIAFILE,
                 CASE WHEN x.LIAXML_DATE_ENVOI IS NULL THEN 1 ELSE 0 END
             FROM v2.CFE_LIASSE_XML x JOIN v2.CFE_LIASSE_XML_FILE f ON f.LIAFILE_ID_LIAFILE = x.LIAXML_ID_LIAFILE JOIN rcs.Action a ON a.Id = f.LIAFILE_ID_ACTRC
-            LEFT JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe LEFT JOIN rcs.Dossier d ON d.Id = a.IdDossier WHERE x.LIAXML_ID_LIAXML = @id;
+            LEFT JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Dossier d ON d.Id = a.IdDossier WHERE x.LIAXML_ID_LIAXML = @id;
             """, baseGreffe))
         {
             lire.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });

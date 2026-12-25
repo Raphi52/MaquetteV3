@@ -17,6 +17,7 @@
     <!-- Completer la copie de dev ecrit une ligne comme le transfert l'aurait ecrite (Outils/Repetition/CompleterCopie.cs) : memes noms, memes
          identifiants de correspondance (Recopie/Catalogue.cs, Sql), sans en faire une seconde version. -->
     <InternalsVisibleTo Include="EchangesCheck" />
+    <InternalsVisibleTo Include="SocleSupervisionCheck" />
     <InternalsVisibleTo Include="RigV3.Repetition" />
     <InternalsVisibleTo Include="EditionsCheck" />
     <InternalsVisibleTo Include="EditionsImpressionCheck" />

@@ -63,7 +63,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     /// detache pas (ActionRcs.cs:798-836) : une action qu'elles citent ne se supprime pas.</summary>
     private static readonly (string Table, string Colonne, string Libelle)[] CitentAction =
     [
-        ("rcs.Mention", "IdAction", "une mention"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_ACTRC", "une demande au casier judiciaire"),
+        ("rcs.Mention", "IdAction", "une mention"), ("rcs.DemandeCasier", "IdAction", "une demande au casier judiciaire"),
         // Le modele neuf tient par une cle ce que RIG v2 laissait orphelin : ce qu'une action a inscrit ou ferme au registre.
         ("rcs.Etablissement", "IdActionOuverture", "un établissement"), ("rcs.Etablissement", "IdActionFermeture", "un établissement"),
         ("rcs.NomDomaine", "IdAction", "un nom de domaine"), ("rcs.Dirigeant", "IdAction", "un dirigeant"),
@@ -72,13 +72,13 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         ("rcs.PatrimoineAffecte", "IdActionDebut", "une affectation de patrimoine"),
         ("rcs.PatrimoineAffecte", "IdActionFin", "une affectation de patrimoine"),
         ("v2.NOTIFICATION_RCS", "NTFRC_ID_ACTRC", "une notification"), ("v2.NOTIFICATION_RCS_XML", "NTFXML_ID_ACTRC", "une notification"),
-        ("v2.PROCEDURE_JUGE_RCS", "PRJRC_ID_ACTRC", "une procédure du juge"),
+        ("rcs.SaisineJuge", "IdAction", "une procédure du juge"),
     ];
 
     /// <summary>Ce qu'ActionRcs.Delete detache avant de supprimer l'action (ActionRcs.cs:800-834).</summary>
     private static readonly (string Table, string Colonne)[] Detachees =
     [
-        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("rcs.EvenementRegistre", "IdAction"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
+        ("v2.DEMANDE", "DMND_ID_ACTRC"), ("rcs.EvenementRegistre", "IdAction"), ("rcs.Note", "IdAction"),
         ("rcs.Diligence", "IdActionRcs"), ("rcs.Divergence", "IdAction"),
     ];
 

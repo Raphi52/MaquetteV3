@@ -124,8 +124,8 @@ public sealed class InpiOffice(CatalogueGreffes catalogue, BaseRig commune, Jour
         {
             Mof => $"SELECT d.Id FROM rcs.Dossier d WHERE d.EtatInpi = '{Attente}' AND d.TypeRcs IN ({TypesRcs}) ORDER BY d.Id",
             Rof => $"""
-                SELECT DISTINCT i.Id FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
-                WHERE i.EtatEnvoiInpi = '{Attente}' AND i.TypeInscription = 'R' AND p.PSSGC_TYPE_LIASSE_CFE = 'O' AND d.TypeRcs IN ({TypesRcs}) ORDER BY i.Id
+                SELECT DISTINCT i.Id FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
+                WHERE i.EtatEnvoiInpi = '{Attente}' AND i.TypeInscription = 'R' AND p.TypeLiasse = 'O' AND d.TypeRcs IN ({TypesRcs}) ORDER BY i.Id
                 """,
             Lrof => $"""
                 SELECT DISTINCT i.Id FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier d ON d.Id = a.IdDossier
@@ -150,9 +150,9 @@ public sealed class InpiOffice(CatalogueGreffes catalogue, BaseRig commune, Jour
         // InscriptionsRcs (par date et numéro de chrono) des formalités d'office, puis OrderByDescending(date), qui garde cet ordre à date égale ; la date d'effet du PREMIER évènement.
         var lues = await LireAsync(baseGreffe, """
             SELECT i.DateFormalite, m.EstDiffusable, m.Texte, m.DateMention, e.Un, e.DateEffet
-            FROM rcs.Action a JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe LEFT JOIN rcs.Mention m ON m.IdAction = a.Id
+            FROM rcs.Action a JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Mention m ON m.IdAction = a.Id
             OUTER APPLY (SELECT TOP (1) 1 Un, x.DateEffet FROM rcs.EvenementRegistre x WHERE x.IdAction = a.Id ORDER BY x.Ordre, x.Id) e
-            WHERE a.IdDossier = @id AND p.PSSGC_TYPE_LIASSE_CFE = 'O' ORDER BY i.DateFormalite DESC, i.NumeroChrono, m.Ordre, m.Id
+            WHERE a.IdDossier = @id AND p.TypeLiasse = 'O' ORDER BY i.DateFormalite DESC, i.NumeroChrono, m.Ordre, m.Id
             """, dossier, ct);
         if (dossiers is not [var d]) throw new InvalidDataException("dossier introuvable.");
         var siren = ExigerSiren(d["Siren"] as string);
@@ -209,8 +209,8 @@ public sealed class InpiOffice(CatalogueGreffes catalogue, BaseRig commune, Jour
         }
         // L'INPI doit recevoir la radiation avant sa levée, et la levée avant la radiation suivante.
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (1) x.NumeroChrono, x.DateFormalite FROM rcs.Action a JOIN rcs.InscriptionRegistre x ON x.Id = a.IdInscriptionRegistre JOIN v2.PASSAGE_CFE p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
-            WHERE a.IdDossier = @d AND p.PSSGC_TYPE_LIASSE_CFE = 'O' AND x.EtatEnvoiInpi = '{Attente}' AND d.TypeRcs IN ({TypesRcs}) AND x.DateFormalite < @le
+            SELECT TOP (1) x.NumeroChrono, x.DateFormalite FROM rcs.Action a JOIN rcs.InscriptionRegistre x ON x.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe JOIN rcs.Dossier d ON d.Id = a.IdDossier
+            WHERE a.IdDossier = @d AND p.TypeLiasse = 'O' AND x.EtatEnvoiInpi = '{Attente}' AND d.TypeRcs IN ({TypesRcs}) AND x.DateFormalite < @le
               AND {(levee ? "x.TypeInscription = 'R'" : "x.TypeInscription = 'M' AND EXISTS (SELECT 1 FROM rcs.Mention m WHERE m.IdAction = a.Id AND m.TypeMention = 'MORAP')")} ORDER BY x.DateFormalite, x.NumeroChrono
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@d", (int)i["Dossier"]!);

@@ -1,0 +1,41 @@
+# Les refus de EcrivainSurveillancesRecues (PROC_INS_S), qui n'ecrivent rien ; leurs jumeaux acceptes sont dans Jeux/Apres/PROC_INS_S.gestes (la demande d'un lot decalerait les numeros
+# que les jeux suivants attendent). Messages : frmDebiteurs.vb, VerifierElementObligatoire.
+# 1. Accepter sans choisir l'entreprise. Jumeau : Apres, bloc 1.
+geste: Agir Enregistrer la décision
+ids: S1104101
+valeur: Décision › Décision = Acceptée
+resultat: refuse
+erreur: Débiteur › Entreprise retenue = Un débiteur doit être sélectionné dans la liste ou la case « Nouvelle entreprise » cochée
+---
+# 2. Rejeter sans motif. Jumeau : Apres, bloc 4.
+geste: Agir Enregistrer la décision
+ids: S1104104
+valeur: Décision › Décision = Rejetée
+resultat: refuse
+erreur: Décision › Motif de rejet = Le motif du rejet doit être renseigné
+---
+# 3. Une nouvelle entreprise sans civilite. Jumeau : Apres, bloc 3.
+geste: Agir Enregistrer la décision
+ids: S1104103
+valeur: Décision › Décision = Acceptée
+valeur: Débiteur › Nouvelle entreprise = oui
+valeur: Débiteur › Civilité = ND
+resultat: refuse
+erreur: Débiteur › Civilité = La civilité doit être renseignée
+erreur: Débiteur › Patronyme = Le patronyme doit être renseigné
+erreur: Débiteur › Prénoms = Le prénom doit être renseigné
+---
+# 4. Un lot emis ne se decide plus.
+geste: Agir Enregistrer la décision
+ids: S1104107
+valeur: Décision › Décision = Rejetée
+valeur: Décision › Motif de rejet = 14
+resultat: refuse
+message: Le lot 90000004 est émis : ses surveillances ne se modifient plus.
+---
+# 5. Valider un lot a traiter et un lot deja valide : chaque lot rouge a son motif, rien n'est ecrit. Jumeau : Apres, bloc 5.
+geste: Agir Valider le lot dans RIG
+ids: L1104001,L1104003
+resultat: refuse
+erreur: ligne L1104001 = Le lot 90000001 a encore des surveillances à traiter.
+erreur: ligne L1104003 = Le lot 90000003 est déjà validé.

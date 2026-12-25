@@ -240,12 +240,20 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Créance Transitoire");
         if (idInstance is not int id || await Ligne("""
-                SELECT c.CRTRA_ID_CRTRA, c.CRTRA_LIEU_CONTEST_CREANCE, c.CRTRA_OBSERVATIONS, c.CRTRA_REFERENCES_CR, c.CRTRA_REF_MAND, c.CRTRA_NATURE_CHIRO, c.CRTRA_NATURE_CONTESTATION
+                SELECT c.CRTRA_ID_CRTRA, c.CRTRA_LIEU_CONTEST_CREANCE, c.CRTRA_OBSERVATIONS, c.CRTRA_REFERENCES_CR, c.CRTRA_REF_MAND, c.CRTRA_NATURE_CHIRO, c.CRTRA_NATURE_CONTESTATION,
+                       c.CRTRA_DATE_INSERTION_RIG, c.CRTRA_DATE_CREATION, c.CRTRA_REJETE, c.CRTRA_TOTAL_DECLARE, c.CRTRA_NATURE_CREANCE_ADM, c.CRTRA_NATURE_NONECHU, c.CRTRA_NATURE_PRIVI, c.CRTRA_NATURE_PROVI
                 FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS c ON c.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_INSTN = @i
                 """, ("@i", id)) is not { } c) return;
-        etape.Operation("Créance Transitoire").Ult("chemin de consultation", T(c, "CRTRA_ID_CRTRA")).Ult("LIEU_CONTEST_CREANCE : lieu contestation", T(c, "CRTRA_LIEU_CONTEST_CREANCE"))
-            .Ult("OBSERVATIONS : observations", T(c, "CRTRA_OBSERVATIONS")).Ult("Références créancier", T(c, "CRTRA_REFERENCES_CR")).Ult("Références mandataire", T(c, "CRTRA_REF_MAND"))
-            .Ult("Nature créance chirographaire", T(c, "CRTRA_NATURE_CHIRO")).Ult("Nature contestation", T(c, "CRTRA_NATURE_CONTESTATION"));
+        // La convocation du creancier (LOT2_CCREAN_CONV_CRE, 4 296 recommandes depuis 2025) imprime les deux montants : la V3 les laissait vides (tirage du 24/12/2026).
+        string Clair(string colonne) => c[colonne] is DateTime d ? DateClaire(d) : "";
+        string Somme(string colonne) => c[colonne] is decimal m ? m.ToString("### ### ### ##0.00 €", FluxModelesHtml.Fr) : "";
+        etape.Operation("Créance Transitoire").Ult("chemin de consultation", T(c, "CRTRA_ID_CRTRA")).Ult("ID_CRTRA : id créance transitoire", T(c, "CRTRA_ID_CRTRA"))
+            .Ult("Date insertion RIG", Clair("CRTRA_DATE_INSERTION_RIG")).Ult("Date import", Clair("CRTRA_DATE_CREATION")).Ult("LIEU_CONTEST_CREANCE : lieu contestation", T(c, "CRTRA_LIEU_CONTEST_CREANCE"))
+            .Ult("OBSERVATIONS : observations", T(c, "CRTRA_OBSERVATIONS")).Ult("REJETE : montant contesté", Somme("CRTRA_REJETE"))
+            .Ult("TOTAL_DECLARE : montant déclaré", Somme("CRTRA_TOTAL_DECLARE")).Ult("Références créancier", T(c, "CRTRA_REFERENCES_CR")).Ult("Références mandataire", T(c, "CRTRA_REF_MAND"))
+            .Ult("Nature créance chirographaire", T(c, "CRTRA_NATURE_CHIRO")).Ult("Nature contestation", T(c, "CRTRA_NATURE_CONTESTATION"))
+            .Ult("Nature créance admise", T(c, "CRTRA_NATURE_CREANCE_ADM")).Ult("Nature créance non échu", T(c, "CRTRA_NATURE_NONECHU")).Ult("Nature créance privilégié", T(c, "CRTRA_NATURE_PRIVI"))
+            .Ult("Nature créance provisionnelle", T(c, "CRTRA_NATURE_PROVI")).Ult("Mnt declaré total", Somme("CRTRA_TOTAL_DECLARE"));
     }
 
     /// <summary>Etape « Calendrier de procédure » (2JC, EDIT_CAL) : une operation par etape du calendrier de l'instance.</summary>
@@ -266,6 +274,8 @@ internal sealed partial class ExtractionJudiciaire
     public async Task ChiffresPcAsync(int? idEntite, string etape = "Chiffres PC", string colonne = "CHFPC_ID_PRCLL")
     {
         var c = idEntite is int id ? await Ligne($"SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE {colonne} = @p ORDER BY CHFPC_ID_CHFFP", ("@p", id)) : null;
+        // Une prevention sans chiffres : l'etape seule, sans operation (fiche 4448347 de RIG_DEV).
+        if (c is null && colonne == "CHFPC_ID_PREVE") { Flux.Etape(etape); return; }
         Flux.Etape(etape).Operation(etape).Ult("ID_CHFFP : ID Chiffre PC", T(c, "CHFPC_ID_CHFFP")).Ult("Chiffre affaire", Montant(c, "CHFPC_CHIFFRE_AFFAIRE"))
             .Ult("Salaries ouverture", T(c, "CHFPC_SALARIES_OUVERTURE")).Ult("Salarie plan", T(c, "CHFPC_SALARIES_PLAN")).Ult("Age entreprise", T(c, "CHFPC_AGE_ENTREPRISE"))
             .Ult("Total Actif Declare", Montant(c, "CHFPC_ACTIF_DECLARE")).Ult("Total Passif Declare", Montant(c, "CHFPC_DECLARE_TOTAL"))

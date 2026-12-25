@@ -169,8 +169,6 @@ internal static partial class RejouerFormalite
             return 2;
         }
         await RemettreAsync(v2, v3, dossier);
-        // Les casiers d'essais du jeu partage dont l'action a disparu au reimport : ils pointeraient l'action que ce rejeu cree.
-        await ExecuterSqlAsync(v3, "UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ID_ACTRC = NULL WHERE CSRJD_ID_ACTRC > (SELECT MAX(Id) FROM rcs.Action)");
         _suivantes = await RemonterAsync(v2, v3, d, dossier);
         // Les anciennes valeurs, dans le texte des mentions de RIG v2.
         var mentions = (await Q("SELECT MNTOB_CODE_MENTION, OBSRC_TEXTE_MENTION, MNTOB_DIFFUSABLE FROM dbo.MENTION_OBSERVATION JOIN dbo.OBSERVATION_RCS ON OBSRC_ID_OBSRC = MNTOB_ID_OBSRC WHERE MNTOB_ID_ACTRC = @a"))

@@ -1115,28 +1115,27 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var (ordre, infogreffe) = await RangsAsync();
             var domicile = await AdresseAsync(geste, "", "", d.Voie, "", d.CodePostal, d.Commune, ct, d.PaysDomicile);
             if (d.Fonction == FonctionLiquidateur) domicileLiquidateur ??= domicile;
-            await NommerAsync(geste, PersonnesRcs.Physique, EtatCivil(d.Civilite, d.Nom, d.Prenoms, d.NomUsage, d.Naissance, d.Lieu, d.Departement, d.Pays, d.Nationalite, d.Piece),
+            var idDirigeant = await NommerAsync(geste, PersonnesRcs.Physique, EtatCivil(d.Civilite, d.Nom, d.Prenoms, d.NomUsage, d.Naissance, d.Lieu, d.Departement, d.Pays, d.Nationalite, d.Piece),
                 new Dictionary<string, object?>
                 {
                     ["IdAdresse"] = domicile, ["IdDossier"] = dossier.Id, ["IdAction"] = idAction, ["Ordre"] = ordre, ["Fonction"] = d.Fonction,
                     ["DateEntree"] = d.Entree ?? effetPersonnes, ["DateEffetModification"] = d.Entree ?? effetPersonnes, ["ModificationCfe"] = d.Interne ? "X" : "N", ["NumeroInfogreffe"] = infogreffe,
                 }, ct);
-            var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
             // Seulement une fonction que RIG v2 interroge (R_FONCTIONDI_SAISIE_CASIER : un gérant oui, un associé non), comme l'immatriculation.
-            if (colCasier.Contains("CSRJD_ID_ACTRC") && await EcrivainImmatriculation.AuCasierAsync(geste, d.Fonction, ct))
+            if (await EcrivainImmatriculation.AuCasierAsync(geste, d.Fonction, ct))
             {
                 var (numero, r5) = await NumeroAsync(geste, "RCJN", jour.Year, ct);
                 if (numero is null) return IssueGeste.Refuser(r5!);
                 numerosCasier.Add(numero);
-                await InsererAsync(geste, "v2.CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", Present(colCasier, new Dictionary<string, object?>
+                await CasiersRcs.CreerAsync(geste, await CasiersRcs.DuDirigeantAsync(geste, idDirigeant, ct), new Dictionary<string, object?>
                 {
-                    ["CSRJD_ID_ACTRC"] = idAction, ["CSRJD_NUM_ORDRE"] = (short)1, ["CSRJD_SEXE"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
-                    ["CSRJD_PATRONYME"] = d.Nom, ["CSRJD_PRENOMS_ETAT_CIVIL"] = d.Prenoms, ["CSRJD_NOM_USAGE"] = d.NomUsage ?? d.Nom,
-                    ["CSRJD_DATE_NAISSANCE"] = d.Naissance, ["CSRJD_DATE_NAISS_FORCEE"] = false, ["CSRJD_LIEU_NAISSANCE"] = d.Lieu,
-                    ["CSRJD_DEPARTEMENT_NAISS"] = d.Departement, ["CSRJD_PAYS"] = d.Pays, ["CSRJD_NOM_PERE"] = d.Nom, ["CSRJD_ETAT_CJN"] = "1",
-                    ["CSRJD_ETAT_INFO"] = "1", ["CSRJD_NATIONALITE"] = d.Nationalite, ["CSRJD_NUM_CHRONO"] = numero,
-                    ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant, ["CSRJD_CODE_MOTIF"] = "IRC",
-                }), ct);
+                    ["IdAction"] = idAction, ["Ordre"] = (short)1, ["Sexe"] = d.Civilite.StartsWith("MR", StringComparison.Ordinal) || d.Civilite == "M." ? "M" : "F",
+                    ["Patronyme"] = d.Nom, ["Prenoms"] = d.Prenoms, ["NomUsage"] = d.NomUsage ?? d.Nom,
+                    ["DateNaissance"] = d.Naissance, ["LieuNaissance"] = d.Lieu,
+                    ["DepartementNaissance"] = d.Departement, ["PaysNaissance"] = d.Pays, ["NomPere"] = d.Nom, ["Etat"] = "1",
+                    ["Nationalite"] = d.Nationalite, ["Numero"] = numero,
+                    ["CreeLe"] = geste.Maintenant, ["Registre"] = "IRC",
+                }, ct);
             }
             if (d.Interne) continue;
             var fonctionEcrite = await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction;

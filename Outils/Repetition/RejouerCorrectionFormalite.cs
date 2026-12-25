@@ -121,7 +121,7 @@ internal static partial class RejouerFormalite
 
             // L'AVANT : chaque champ modifiable altere.
             var actes = f.Cle(TDepot) is { } dep ? await LireAsync(v3, "SELECT Id, EtatInpi, EtatInpiDonnees FROM rcs.ActeDepose WHERE IdDepot = @d", ("@d", dep)) : [];
-            var inpiLibre = f.Texte(TPassage, "PSSGC_CFE") != "J" && actes.All(a => T(a, "EtatInpi") is "" or "0" or "1" && T(a, "EtatInpiDonnees") is "" or "0" or "1");
+            var inpiLibre = f.Texte(TPassage, "CentreFormalites") != "J" && actes.All(a => T(a, "EtatInpi") is "" or "0" or "1" && T(a, "EtatInpiDonnees") is "" or "0" or "1");
             foreach (var c in Champs.Where(c => !c.Lecture && f.Tables.ContainsKey(c.Table) && (suite.Length == 0 || c.Table is not (TBodacc or TTexte))))
             {
                 if (c.Colonne == "EstEnvoyeInpi" && !inpiLibre) { intouches.Add("rcs.Depot.EstEnvoyeInpi"); continue; }
@@ -164,7 +164,7 @@ internal static partial class RejouerFormalite
                 if (sessionDe == Suspendu) Poser(Annonce, Envoi, Suspendre);
                 if (sessionDe == ApresSuspension) Poser(Annonce, Envoi, Renvoyer);
             }
-            if (f.Cle(TPassage) is { } cfe) await Alterer(TPassage, Cles[TPassage], cfe, "PSSGC_DATE_MAJ", f.Valeur(TPassage, "PSSGC_DATE_MAJ"), new DateTime(2000, 1, 1));
+            if (f.Cle(TPassage) is { } cfe) await Alterer(TPassage, Cles[TPassage], cfe, "ModifieLe", f.Valeur(TPassage, "ModifieLe"), new DateTime(2000, 1, 1));
 
             // LE GESTE.
             using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };

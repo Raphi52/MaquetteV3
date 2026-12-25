@@ -22,9 +22,9 @@ internal sealed class EcrivainRetoursCasier : IEcrivainEcran
         var erreurs = new List<ChampEnErreur>();
         foreach (var texte in geste.Demande.Ids.Distinct(StringComparer.Ordinal))
         {
-            await using var r = await geste.LireAsync("SELECT CSRJD_ETAT_CJN, CSRJD_CODE_MOTIF FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = @i AND CSRJD_RETOUR_CJN IS NOT NULL AND CSRJD_ETAT_CJN IN ('2', '3', '8')", ct,
+            await using var r = await geste.LireAsync("SELECT Etat, Registre FROM rcs.DemandeCasier WHERE Id = @i AND RecueLe IS NOT NULL AND Etat IN ('2', '3', '8')", ct,
                 new Microsoft.Data.SqlClient.SqlParameter("@i", CriteresConsultation.Entier(texte) ?? 0));
-            if (await r.ReadAsync(ct)) casiers.Add((CriteresConsultation.Entier(texte)!.Value, FormeLigne.Texte(r, "CSRJD_ETAT_CJN").Trim(), FormeLigne.Texte(r, "CSRJD_CODE_MOTIF").Trim()));
+            if (await r.ReadAsync(ct)) casiers.Add((CriteresConsultation.Entier(texte)!.Value, FormeLigne.Texte(r, "Etat").Trim(), FormeLigne.Texte(r, "Registre").Trim()));
             else erreurs.Add(IssueGeste.Ligne(texte, "Ce casier n'est pas revenu du casier national."));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
