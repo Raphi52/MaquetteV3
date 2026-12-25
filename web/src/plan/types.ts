@@ -369,7 +369,21 @@ export interface ChampEcranVue {
   sansTotal?: boolean
   /** colonnes : les titres d'une liste editable (ListeEditable, ChampEcran.Colonnes) ; absent sinon. */
   colonnes?: string[]
+  /** Ce qu'une ligne deja inscrite au dossier peut remplir dans cette liste (ChampEcran.Inscrits), les listes de codes de ses colonnes et du champ, et ses reglages (Pont/EcransGeneres/Descripteur.cs). */
+  inscrits?: GesteInscritVue[]
+  listesColonnes?: Record<string, string>
+  listeDeCodes?: string | null
+  cocheSelon?: string | null
+  ajouter?: string | null
+  ligneNeuve?: Record<string, string>
+  colonnesEnPlus?: string[]
 }
+/** Ce qui peut arriver a une ligne inscrite : « Part », « Déménage » (GesteInscrit). remplit : par colonne, « @nom » une donnee qui la designe, « ~capital » une donnee que l'agent corrige, sinon une valeur telle quelle. */
+export interface GesteInscritVue { source: string; libelle: string; remplit: Record<string, string>; coche?: string | null; cumule?: string | null; si?: string[] | null; demande?: string[] | null }
+/** Ce qui est inscrit au dossier d'une saisie, et ses listes de codes (Contrats/EcransGeneres/ChoixEcran.cs). */
+export interface InscritVue { qualite: string; nom: string; detail: string; donnees: Record<string, string> }
+export interface CodeVue { code: string; libelle: string }
+export interface ChoixEcranVue { dossier: string | null; motif?: string | null; inscrits: Record<string, InscritVue[]>; listes: Record<string, CodeVue[]> }
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }
 /** Une etape (Saisie) ou une section (les autres formes). */

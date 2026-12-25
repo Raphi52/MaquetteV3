@@ -161,7 +161,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampGestion = "Numéro de gestion",
                           ChampDste = "Modification des dirigeants (DSTE)", ChampTssep = "Transfert du siège (TSSEP)", ChampCapi = "Modification du capital (CAPI)",
-                          ChampNouveau = "Nouveau dirigeant", ChampAsci = "Modification des associés (ASCI)", ChampAutresNouveaux = "Autres nouveaux dirigeants", ChampEffetDirigeants = "Date d'effet, si elle diffère", ChampAutresDomiciles = "Autres dirigeants qui déménagent",
+                          ChampNouveau = "Nouveau dirigeant", ChampAsci = "Modification des associés (ASCI)", ChampAutresNouveaux = "Nouveaux dirigeants", ChampEffetDirigeants = "Date d'effet, si elle diffère", ChampAutresDomiciles = "Dirigeants qui déménagent",
                           ChampEffet = "Date d'effet", ChampPartants = "Dirigeants qui partent", ChampFonction = "Fonction", ChampCivilite = "Civilité",
                           ChampNom = "Nom", ChampPrenoms = "Prénoms", ChampNomUsage = "Nom d'usage", ChampNaissance = "Date de naissance",
                           ChampLieu = "Lieu de naissance", ChampDepartement = "Département de naissance", ChampPays = "Pays de naissance",
@@ -204,13 +204,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
     internal const string ChampIdentites = "Dirigeants dont l'identité change", ColonneNouveauNom = "Nouveau nom", ColonneNouveauxPrenoms = "Nouveaux prénoms", ColonneNouvelUsage = "Nouveau nom d'usage", ColonneNouvelleForme = "Nouvelle forme juridique";
     private static readonly string[] ChampsDomiciliation = [ChampStatutLocal, ChampDomiciliataire, ChampSirenDomiciliataire, ChampGreffeDomiciliataire, ChampDateDomiciliation];
-    private static readonly (string Libelle, string Code)[] StatutsLocal =
+    internal static readonly (string Libelle, string Code)[] StatutsLocal =
         [("Contrat de domiciliation", "D"), ("Au domicile du représentant", "R"), ("Provisoirement au domicile du représentant", "P"), ("Siège d'une société du même groupe", "G"), ("Jouissance privative", "J")];
 
     /// <summary>L'étape « Actes déposés » (2RACT, lot 56, 12/12/2026) : les pièces du dépôt d'actes, une ligne de grille chacune -- son abrégé
     /// (ABREGE_PIECE : STMJ statuts mis à jour, AGE procès-verbal d'assemblée extraordinaire, DASU décision de l'associé unique…) et la date de
     /// l'acte, facultative comme dans RIG v2 (ACTE_DEPOSE de RIG_DEV : STMJ sans date, DASU « du 08/09/2025 »).</summary>
-    internal const string EtapeActes = "Actes déposés", ChampActes = "Actes déposés", ColonnePiece = "Pièce", ColonneDateActe = "Date de l'acte", ColonneNatureActe = "Nature", ColonneFormePiece = "Forme";
+    internal const string EtapeActes = "Actes déposés", ChampActes = "Actes déposés", ColonnePiece = "Pièce", ColonneDateActe = "Date de l'acte", ColonneNatureActe = "Nature", ColonneFormePiece = "Forme", ColonneIntitule = "Intitulé";
 
     /// <summary>La plus longue dénomination que la fiche entreprise garde (ENTREPRISE.ENTRP_DESIGNATION, varchar(512) ; rcs.Identite.Denomination).</summary>
     private const int LongueurDenomination = 512;
@@ -463,6 +463,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         // 4. DSTE : les dirigeants qui partent, ceux qui changent de fonction, le nouveau dirigeant.
         var partants = new List<DirigeantInscrit>();
+        // La date de départ propre à une personne (28 demandes sur 2 574 depuis le 01/09/2025 en ont plusieurs : 6899224) ; sans elle, celle de la modification.
+        var departs = new Dictionary<int, DateTime>();
         var changements = new List<(DirigeantInscrit Dirigeant, string Fonction, bool Interne)>();
         var cumuls = new List<Cumul>();
         var identites = new List<NouvelleIdentite>();
@@ -494,8 +496,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     continue;
                 }
                 if (await DesignerAsync(EtapeDirigeants, ChampPartants, ligne[ChampFonction], ligne[ChampNom], "part", ligne[ChampPrenoms]) is not { } partant) continue;
-                if (partants.Any(p => p.Id == partant.Id)) Rouge(EtapeDirigeants, ChampPartants, $"Ligne {ligne.Rang} : {ligne[ChampFonction]} {ligne[ChampNom]} est saisi deux fois.");
-                else partants.Add(partant);
+                if (partants.Any(p => p.Id == partant.Id)) { Rouge(EtapeDirigeants, ChampPartants, $"Ligne {ligne.Rang} : {ligne[ChampFonction]} {ligne[ChampNom]} est saisi deux fois."); continue; }
+                if (ligne[ColonneDepart].Length > 0)
+                {
+                    if (ListeSaisie.Date(ligne[ColonneDepart]) is not { } depart || depart > jour) { Rouge(EtapeDirigeants, ChampPartants, $"Ligne {ligne.Rang} : « {ligne[ColonneDepart]} » n'est pas une date de départ (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
+                    departs[partant.Id] = depart;
+                }
+                partants.Add(partant);
             }
             // Le dirigeant qui change de fonction (« fonction ; nom ; nouvelle fonction ») : le gérant qui devient liquidateur d'une dissolution.
             // Une ligne de grille par dirigeant qui change de fonction : sa fonction et son nom inscrits, sa nouvelle fonction.
@@ -636,6 +643,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var beneficiaires = await LireBeneficiairesAsync(geste, dossier, arrivants, jour, erreurs, avertissements, ct);
         var observations = await EcrivainImmatriculation.LireObservationsAsync(geste, EtapeAutres, S(EtapeAutres, ChampObservations), erreurs, ct);
         var autres = await LireAutresAsync(geste, dossier, jour, [.. coches, .. societe.Evenements.Select(e => e.Code)], erreurs, ct);
+        var historiques = autres.Where(a => a.Historique is not null).DistinctBy(a => a.Code).ToDictionary(a => a.Code, a => a.Historique!.Value);
         var diffusions = autres.Where(a => a.Diffusee is not null).DistinctBy(a => a.Code).ToDictionary(a => a.Code, a => a.Diffusee);
         var precisions = autres.Where(a => a.Precise).ToDictionary(a => a.Code);
 
@@ -840,6 +848,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // 6g. Les actes déposés (2RACT), une ligne de grille chacun : la pièce connue de ABREGE_PIECE (combo ultAbregePiece, comme le dépôt
         // d'actes : DepotsRcsV2.PieceExisteAsync), la date de l'acte facultative mais lisible et pas après le jour. Leur description est celle
         // de RIG v2 : le libellé développé de la pièce, suivi de « du <date> » quand elle est datée (RIG_DEV, dépôt A2025/012461 : « Décision(s) de
+        // L'agent de RIG v2 peut le corriger (6817525 : « Décision(s) de l'actionnaire du 21/10/2024 ») : la colonne « Intitulé », inscrite telle quelle.
         // l'associé unique   du 08/09/2025 », R_ABREGEPIEC_DEVELOPPE_EDIT gardé tel quel, ses blancs compris ; A2026/004028 : « Statuts mis à jour »).
         var actes = new List<(string Piece, DateTime? Date, string Description, string? Nature, string? Forme)>();
         foreach (var l in ListeSaisie.Lire(S(EtapeActes, ChampActes), EtapeActes, ChampActes, erreurs))
@@ -862,7 +871,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 }
                 dateActe = lue;
             }
-            actes.Add((piece, dateActe, dateActe is { } da ? $"{developpe} du {da:dd/MM/yyyy}" : developpe, NulSiVide(l[ColonneNatureActe].ToUpperInvariant()), NulSiVide(l[ColonneFormePiece].ToUpperInvariant())));
+            actes.Add((piece, dateActe, l[ColonneIntitule].Length > 0 ? l[ColonneIntitule] : dateActe is { } da ? $"{developpe} du {da:dd/MM/yyyy}" : developpe, NulSiVide(l[ColonneNatureActe].ToUpperInvariant()), NulSiVide(l[ColonneFormePiece].ToUpperInvariant())));
         }
         if (actes.Count > 99) Rouge(EtapeActes, ChampActes, $"{actes.Count} actes : un dépôt de RIG v2 en porte 99 au plus (OPE_ACTE_DEPOSE.cs:9).");
 
@@ -1066,7 +1075,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // Un dirigeant qui s'en va, par départ (« P ») ou changement de fonction (« F ») : sa ligne close, à la suite des clos.
         Task CloreAsync(DirigeantInscrit d, string codeCfe) => geste.EcrireAsync(
             "UPDATE rcs.Dirigeant SET EstSupprime = 1, IdAction = @action, DateFin = @effet, ModificationCfe = @cfe, Ordre = @rang WHERE Id = @id", ct,
-            new SqlParameter("@action", idAction), new SqlParameter("@effet", effetPersonnes!.Value), new SqlParameter("@cfe", codeCfe), new SqlParameter("@rang", rangsClos[d.Id]), new SqlParameter("@id", d.Id));
+            new SqlParameter("@action", idAction), new SqlParameter("@effet", departs.TryGetValue(d.Id, out var sonDepart) ? sonDepart : effetPersonnes!.Value), new SqlParameter("@cfe", codeCfe), new SqlParameter("@rang", rangsClos[d.Id]), new SqlParameter("@id", d.Id));
         // Les représentants permanents qui changent : ceux qui partent se lisent sur l'ancienne ligne de leur société, ceux qui arrivent sur celle qui reste.
         async Task<string> RepresentantsDeAsync(int societe, bool partent, bool arrivent) => representants.FirstOrDefault(r => r.Societe.Id == societe) is { } r
             ? await TexteRepresentantsAsync(geste, partent ? r.Partants.Select(p => p.Qui) : [], arrivent ? r.Nouveaux : [], ct) : "";
@@ -1337,7 +1346,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             ["[ADR_SIEGE_ANC]"] = tssep ? await UneLigneAsync(siegeActuel?.IdAdresse) : "", ["[ADR_SIEGE]"] = await UneLigneAsync(nouveauSiege),
             ["[ADR_LIQUIDATION]"] = await UneLigneAsync(adresseLiquidation), ["[JAL_DISSOLUTION]"] = diss ? await JournalEcritAsync(geste, journal, dateJal, ct) : "",
             ["[DENO_ANC]"] = inscritDeno.Denomination, ["[DENO]"] = nouvelleDenomination,
-        }, ct, societe.Jetons);
+        }, ct, societe.Jetons, historiques);
         int? idActionBe = beneficiaires is null ? null : await EcrireBeneficiairesAsync(geste, dossier, demande, beneficiaires, idAction, textes.Count + 1, arrivee.Value, textes[0].Effet, jour, ct);
         if (idActionBe == idAction) idActionBe = null;
 
@@ -1707,6 +1716,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (b.LettresSimples > 0) { yield return new("21-BEDIV", b.LettresSimples) { TraiterCodeTitre = false }; yield return new("21-1", b.LettresSimples); yield return new("801", b.LettresSimples); }
         if (b.LettresRecommandees > 0) { yield return new("21-BEDIVLR", b.LettresRecommandees) { TraiterCodeTitre = false }; yield return new("21-1", b.LettresRecommandees); yield return new("806", b.LettresRecommandees); }
     }
+
+    /// <summary>La case que coche une modification de cette fonction : les associés d'une société civile (ASCI), les commissaires aux comptes (CAC), sinon les dirigeants (DSTE).</summary>
+    internal static string CasePour(string fonction, bool civile) => Commissaire(fonction) ? ChampCac : civile && fonction is "ASSO" or "ASCP" ? ChampAsci : ChampDste;
+
+    /// <summary>Les évènements de « Autres évènements », et ceux d'un établissement : ce que l'écran propose.</summary>
+    internal static string[] CodesAutres => [.. SansDonnee, .. Automatiques, .. Evenements.Select(e => e.Code)];
+    internal static string[] CodesEtablissement => [.. EvenementsEtablissement.Keys];
 
     /// <summary>Un commissaire aux comptes (CC, CCT titulaire, CCS suppléant).</summary>
     private static bool Commissaire(string fonction) => fonction is "CC" or "CCT" or "CCS";

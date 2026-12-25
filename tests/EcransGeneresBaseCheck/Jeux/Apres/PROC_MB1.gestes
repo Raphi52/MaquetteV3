@@ -306,7 +306,7 @@ valeur: Demande reçue › N° de la demande = D2632000914
 valeur: Évènements › Date d'effet = 2026-12-01
 valeur: Dirigeants › Modification des associés (ASCI) = true
 valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "ASSO", "Nom": "ROUX", "Prénoms": "Anne"}, {"Fonction": "ASSO", "Nom": "HOLDING IOTA"}]
-valeur: Dirigeants › Autres nouveaux dirigeants = [{"Fonction": "ASSO", "Civilité": "MME", "Nom": "blanc", "Prénoms": "Zoé Marie", "Date de naissance": "02/02/1990", "Lieu de naissance": "Lyon", "Domicile — voie": "2 rue des Lilas", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}, {"Fonction": "ASSO", "Civilité": "MR", "Nom": "blanc", "Prénoms": "Luc", "Date de naissance": "03/03/1992", "Lieu de naissance": "Lyon", "Domicile — voie": "2 rue des Lilas", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}]
+valeur: Dirigeants › Nouveaux dirigeants = [{"Fonction": "ASSO", "Civilité": "MME", "Nom": "blanc", "Prénoms": "Zoé Marie", "Date de naissance": "02/02/1990", "Lieu de naissance": "Lyon", "Domicile — voie": "2 rue des Lilas", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}, {"Fonction": "ASSO", "Civilité": "MR", "Nom": "blanc", "Prénoms": "Luc", "Date de naissance": "03/03/1992", "Lieu de naissance": "Lyon", "Domicile — voie": "2 rue des Lilas", "Domicile — code postal": "38000", "Domicile — commune": "Grenoble"}]
 valeur: Autres évènements › Autres évènements = [{"Évènement": "cpar"}, {"Évènement": "MSTA", "Date d'effet": "02/12/2026"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
@@ -349,7 +349,7 @@ valeur: Évènements › Date d'effet = 2026-12-10
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Dirigeants › Fonctions ajoutées à un dirigeant = [{"Fonction": "ASSO", "Nom": "blanc", "Prénoms": "Luc", "Fonction ajoutée": "geran"}]
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
-valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "ASSO", "Nom": "BLANC", "Prénoms": "Zoé Marie", "N° de voie": "5 bis", "Voie": "Via Roma", "Commune": "Torino", "Pays": "Italie"}]
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "ASSO", "Nom": "BLANC", "Prénoms": "Zoé Marie", "N° de voie": "5 bis", "Voie": "Via Roma", "Commune": "Torino", "Pays": "Italie"}]
 valeur: Autres évènements › Observations au registre = [{"Mention": "OBS", "Texte": "Carence de la gérance."}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
@@ -415,7 +415,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000921
 valeur: Évènements › Date d'effet = 2026-12-13
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
-valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "MB1 HOLDING", "Voie": "9 rue du Holding", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "MB1 HOLDING", "Voie": "9 rue du Holding", "Code postal": "38000", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200921 => Modification relative aux dirigeants/modification du représentant permanent de président MB1 HOLDING Sté par actions simplifiée /à compter du 13/12/2026

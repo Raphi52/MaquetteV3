@@ -129,7 +129,8 @@ internal sealed partial class EcrivainModificationRcs
             if (codes.FirstOrDefault(c => !EvenementsEtablissement.ContainsKey(c)) is { } inconnu)
             { RougeLigne($"« {inconnu} » n'est pas un évènement d'établissement que la V3 inscrit : {string.Join(", ", EvenementsEtablissement.Keys)}."); continue; }
             if (codes.Length > 1 && codes.FirstOrDefault(c => c is "OETSC" or "FETS" or "DACR" or "TSSM") is { } seul) { RougeLigne($"« {seul} » se saisit seul sur sa ligne."); continue; }
-            if (codes.SelectMany(c => EvenementsEtablissement[c]).Distinct().Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
+            // La même activité que la société : elle ne se ressaisit pas (6873917, un début d'activité).
+            if (codes.SelectMany(c => EvenementsEtablissement[c]).Distinct().Where(c => l[c].Length == 0 && !(c == ColonneActivite && codes[0] == "DACR" && Coche(l[ColonneMemeActivite].ToLowerInvariant()))).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
             if (l[ChampCodePostal].Length > 0 && !(l[ChampCodePostal].Length == 5 && l[ChampCodePostal].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampCodePostal]} » n'est pas un code postal : cinq chiffres."); continue; }
             if (l[ChampNic].Length > 0 && !(l[ChampNic].Length == 5 && l[ChampNic].All(char.IsAsciiDigit))) { RougeLigne($"« {l[ChampNic]} » n'est pas un NIC : cinq chiffres."); continue; }
             if (await PersonnesRcs.TypeVoieInconnuAsync(geste, l[ChampTypeVoie], ct) is { } voieInconnue) { RougeLigne(voieInconnue); continue; }
@@ -237,18 +238,16 @@ internal sealed partial class EcrivainModificationRcs
             ["TypeAdresse"] = type switch { "SPM" => "ASM", "EPM" => "AEPM", _ => "AEC" }, ["EstSupprime"] = true, ["DateFin"] = geste.Maintenant, ["Ordre"] = rang,
             ["IdActionFermeture"] = idAction, ["Etat"] = etat, ["Destination"] = destination,
         });
-        // Un secondaire modifie garde son rang (la rue renommee de 7007068).
-        if (etat == "M" && type is not ("SPM" or "EPM")) valeurs.Remove("Ordre");
         await MettreAJourAsync(geste, "rcs.Etablissement", "Id", id, valeurs, ct);
     }
 
-    /// <summary>L'activite recopiee pour l'etablissement qui remplace le ferme. Recue du guichet unique, elle ne reprend ni permanence, ni resume, ni lieu d'exercice (6992586, 7014028, 6982274) ; hors guichet, elle est gardee telle
+    /// <summary>L'activite recopiee pour l'etablissement qui remplace le ferme. Recue du guichet unique, elle ne reprend ni permanence, ni resume, ni lieu d'exercice, meme ecrit a la main (6992586, 7014028, 6982274, 6801578) ; hors guichet, elle est gardee telle
     /// quelle (7014068, 7029348). Le transfert du siege et une activite changee lui retirent la nature declaree avant (7004193, 6989879) ; une activite changee, son ancienne date de debut.</summary>
     private static async Task<Dictionary<string, object?>> ActiviteRecopieeAsync(GesteEnCours geste, int? ancienne, bool inpi, bool civile, bool transfertSiege, Dictionary<string, object?> change, CancellationToken ct)
     {
         var changee = change.ContainsKey("ActiviteDeclaree");
         var valeurs = new Dictionary<string, object?>();
-        if (inpi) (valeurs["EstPermanente"], valeurs["Resume"], valeurs["AutreNature"], valeurs["LieuExercice"]) = (false, null, null, null);
+        if (inpi) (valeurs["EstPermanente"], valeurs["Resume"], valeurs["AutreNature"], valeurs["LieuExercice"], valeurs["AutreLieuExercice"]) = (false, null, null, null, null);
         // Hors guichet, le resume d'une societe commerciale est refait : ses 140 premiers caracteres (7026476, 7014068) ; pas celui d'une civile (7029348).
         else if (!civile && (change.GetValueOrDefault("ActiviteDeclaree") as string ?? await ActiviteAsync(geste, ancienne, ct)) is { } declaree) valeurs["Resume"] = declaree.Length > 140 ? declaree[..140] : declaree;
         if (changee || (inpi && transfertSiege)) valeurs["NatureActivite"] = null;
@@ -270,6 +269,8 @@ internal sealed partial class EcrivainModificationRcs
         };
         // Le domiciliataire d'avant, et le greffe ou il est inscrit, restent a l'ancienne adresse (6980710).
         if (transfere) (valeurs["Domiciliataire"], valeurs["SirenDomiciliataire"], valeurs["RcsDomiciliataire"], valeurs["DateDomiciliation"], valeurs["GreffeDomiciliataire"], valeurs["DateFinDerogation"]) = (null, null, null, null, null, null);
+        // Un secondaire recopie reste commercial, ou non, comme avant (34 sur 34).
+        if (type is not ("SPM" or "EPM")) valeurs.Remove("EstCommercial");
         if (type == "SPM") (valeurs["AvecSalarie"], valeurs["SansSalarie"], valeurs["OrigineFonds"]) = (false, false, null);
         return valeurs;
     }
@@ -366,7 +367,7 @@ internal sealed partial class EcrivainModificationRcs
                     ["EstCommercial"] = !dossier.Civile, ["CodeGreffe"] = await BodaccV2.CodeGreffeAsync(geste, ct),
                     ["CodeAdresseBodacc"] = principal ? null : "CPL", ["EstPremierEnFrance"] = false,
                 }, ct);
-                await EtablissementsRcs.AjouterActiviteAsync(geste, dossier.Id, ouvert, new Dictionary<string, object?>
+                if (l.Activite.Length > 0) await EtablissementsRcs.AjouterActiviteAsync(geste, dossier.Id, ouvert, new Dictionary<string, object?>
                 {
                     ["ActiviteDeclaree"] = l.Activite, ["EstAmbulante"] = false, ["EstForaine"] = false, ["EstReglementee"] = false, ["EstPermanente"] = false, ["EstSaisonniere"] = false,
                     ["CodeNaf"] = NulSiVide(l.Naf), ["NatureActivite"] = l.Nature == Retiree ? null : NulSiVide(l.Nature),
@@ -433,6 +434,8 @@ internal sealed partial class EcrivainModificationRcs
                 remplace["Categorie"] = l.Adresse is { } visee && actifs.FirstOrDefault(e => e.Type == (vise.Type == "SPM" ? "EPM" : "SPM")) is { } autre && await MemeAdresseAsync(geste, autre.IdAdresse, visee, ct) ? "SEP"
                     : vise.Type == "SPM" ? "S" : "EP";
             if (l.Domiciliation is not null) Domicilier(remplace, l.Domiciliation);
+            // L'adjonction d'activite d'un secondaire d'une societe civile le dit deja connu (6661751, 6841849) ; d'une commerciale, non (12 sur 13).
+            if (dossier.Civile && l.Codes.Contains("AACTS")) remplace["EstDejaConnu"] = true;
             if (l.Codes.Contains("TETS")) (remplace["EstDejaConnu"], remplace["EstActiviteIdentique"]) = (true, false);
             remplace = Present(colonnes, remplace);
             var changeActivite = new Dictionary<string, object?>();
@@ -470,9 +473,9 @@ internal sealed partial class EcrivainModificationRcs
     {
         if (!(await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct)).Contains("EstActiviteIdentique")) return;
         await geste.EcrireAsync($"""
-            UPDATE e SET EstActiviteIdentique = 0 FROM rcs.Etablissement AS e JOIN rcs.Activite AS sienne ON sienne.IdEtablissement = e.Id
-            JOIN rcs.Activite AS objet ON objet.IdDossier = e.IdDossier AND objet.Niveau = N'{EtablissementsRcs.Inscrit}'
-            WHERE e.IdDossier = @d AND e.EstSupprime = 0 AND e.EstActiviteIdentique = 1 AND sienne.ActiviteDeclaree <> objet.ActiviteDeclaree
+            UPDATE rcs.Etablissement SET EstActiviteIdentique = 0 WHERE IdDossier = @d AND EstSupprime = 0 AND EstActiviteIdentique = 1
+              AND EXISTS (SELECT 1 FROM rcs.Activite AS sienne JOIN rcs.Activite AS objet ON objet.IdDossier = @d AND objet.Niveau = N'{EtablissementsRcs.Inscrit}'
+                          WHERE sienne.IdEtablissement = rcs.Etablissement.Id AND sienne.ActiviteDeclaree <> objet.ActiviteDeclaree)
             """, ct, new SqlParameter("@d", dossier));
     }
 

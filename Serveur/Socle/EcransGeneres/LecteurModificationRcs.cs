@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Les marches 3 a 9 sont les sections des evenements (Dirigeants, Nouveau siege, Capital du lot 32 ; Adresse d'un dirigeant, Cessation
 /// d'activite, Dissolution, Denomination du lot 44) : facultatives, une MB1 ne remplit que celles de ses evenements.
 /// </summary>
-internal sealed class LecteurModificationRcs : ILecteurEcran
+internal sealed class LecteurModificationRcs : IChoixEcran
 {
     public string Procedure => "PROC_MB1";
 
@@ -54,6 +54,30 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+
+    /// <summary>Ce que l'agent choisit au lieu de le retaper : les dirigeants, representants, etablissements et beneficiaires inscrits au dossier de la demande, et les codes de RIG v2 a leur libelle.</summary>
+    public async Task<ChoixEcran> LireChoixAsync(SqlConnection baseGreffe, string demande, string dossier, CancellationToken ct)
+    {
+        var listes = await InscritsDuDossier.ListesAsync(baseGreffe, ct);
+        listes["evenements"] = await InscritsDuDossier.EvenementsAsync(baseGreffe, EcrivainModificationRcs.CodesAutres, ct);
+        listes["evenementsEtablissement"] = await InscritsDuDossier.EvenementsAsync(baseGreffe, EcrivainModificationRcs.CodesEtablissement, ct);
+        listes["mentions"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, Libelle FROM rcs.TypeMention WHERE EstActif = 1 ORDER BY 2", ct);
+        listes["monnaies"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), Libelle) FROM ref.Monnaie WHERE EstActif = 1 ORDER BY 2", ct);
+        listes["locaux"] = [.. EcrivainModificationRcs.StatutsLocal.Select(s => new CodeAChoisir(s.Code, s.Libelle))];
+        listes["modes"] = [new("directe", "Directe"), new("indivision", "Indivision"), new("personne morale", "Par une personne morale")];
+        listes["detentions"] = [new("pleine propriété", "Pleine propriété"), new("nue-propriété", "Nue-propriété"), new("usufruit", "Usufruit")];
+        if (demande.Length + dossier.Length == 0 || await InscritsDuDossier.DossierAsync(baseGreffe, demande, dossier, ct) is not { } trouve)
+            return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+        string caseDe(string fonction) => EcrivainModificationRcs.CasePour(fonction, trouve.Type.StartsWith('D'));
+        listes["cases"] = [.. listes["fonctions"].Select(f => new CodeAChoisir(f.Code, caseDe(f.Code)))];
+        return new ChoixEcran(trouve.Nom, new Dictionary<string, InscritAuDossier[]>
+        {
+            [InscritsDuDossier.Dirigeants] = await InscritsDuDossier.DirigeantsAsync(baseGreffe, trouve.Id, caseDe, ct),
+            [InscritsDuDossier.Representants] = await InscritsDuDossier.RepresentantsAsync(baseGreffe, trouve.Id, caseDe, ct),
+            [InscritsDuDossier.Etablissements] = await InscritsDuDossier.EtablissementsAsync(baseGreffe, trouve.Id, ct),
+            [InscritsDuDossier.Beneficiaires] = await InscritsDuDossier.BeneficiairesAsync(baseGreffe, trouve.Id, ct),
+        }, listes);
+    }
 
     /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
     /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 16e
@@ -86,6 +110,8 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
         return new LigneLue(nom, precisions, LecteurImmatriculation.Origine(FormeLigne.Texte(r, "DMND_NUM_LIAISON")), etat, faites)
         {
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
+            // Ouvrir une demande a saisir pose son numero : l'agent ne le recopie pas.
+            Saisies = etat is "AFaire" or "EnCours" ? new Dictionary<string, string> { [GesteEcran.Cle(EcrivainModificationRcs.EtapeDemande, EcrivainModificationRcs.ChampDemande)] = FormeLigne.Texte(r, "DMND_NUM_DEMANDE") } : new Dictionary<string, string>(),
         };
     }
 

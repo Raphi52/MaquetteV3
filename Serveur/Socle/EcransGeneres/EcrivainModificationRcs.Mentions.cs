@@ -23,7 +23,7 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>L'etape des evenements sans donnee : une ligne de grille chacun, sa date d'effet (vide : celle de la modification) et le texte de sa
     /// mention (vide : celui du code).</summary>
     internal const string EtapeAutres = "Autres évènements", ChampAutres = "Autres évènements", ColonneEvenement = "Évènement", ColonneDateEffet = "Date d'effet",
-                          ColonneTexteMention = "Texte de la mention", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)",
+                          ColonneTexteMention = "Texte de la mention", ColonneDiffusee = "Diffusée sur l'extrait (oui ou non)", ColonneHistorique = "Diffusée dans l'historique (oui ou non)",
                           ChampObservations = EcrivainImmatriculation.ChampObservations;
 
     /// <summary>Les evenements que la modification inscrit sans rien changer au dossier : statuts, cessions et transmissions de parts, apports, pertes,
@@ -32,7 +32,7 @@ internal sealed partial class EcrivainModificationRcs
 
     /// <summary>Un evenement a inscrire : son code, sa date d'effet, son texte saisi (null : celui du code) ; <paramref name="Precise"/> : la ligne
     /// ne fait que donner sa date et son texte a un evenement saisi dans son etape.</summary>
-    private sealed record AutreEvenement(string Code, DateTime? Effet, string? Texte, bool Precise = false, bool? Diffusee = null);
+    private sealed record AutreEvenement(string Code, DateTime? Effet, string? Texte, bool Precise = false, bool? Diffusee = null, bool? Historique = null);
 
     private static async Task<List<AutreEvenement>> LireAutresAsync(GesteEnCours geste, DossierModifie dossier, DateTime jour, HashSet<string> saisis, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
@@ -68,7 +68,10 @@ internal sealed partial class EcrivainModificationRcs
             }
             bool? diffusee = l[ColonneDiffusee].ToLowerInvariant() switch { "" => null, "oui" => true, "non" => false, _ => null };
             if (diffusee is null && l[ColonneDiffusee].Length > 0) { Rouge($"« {l[ColonneDiffusee]} » : la mention est diffusée sur l'extrait, « oui » ou « non »."); continue; }
-            autres.Add(new AutreEvenement(code, effet, texte, precise, diffusee));
+            // L'agent de RIG v2 retire souvent de l'historique le déménagement d'une personne dont l'adresse devient confidentielle (16 DOMID sur les 51 accompagnés d'une OCDOM depuis le 01/11/2025).
+            bool? historique = l[ColonneHistorique].ToLowerInvariant() switch { "oui" => true, "non" => false, _ => null };
+            if (historique is null && l[ColonneHistorique].Length > 0) { Rouge($"« {l[ColonneHistorique]} » : la mention est diffusée dans l'historique, « oui » ou « non »."); continue; }
+            autres.Add(new AutreEvenement(code, effet, texte, precise, diffusee, historique));
         }
         return autres;
     }
@@ -155,7 +158,7 @@ internal sealed partial class EcrivainModificationRcs
     /// </summary>
     private static async Task EcrireMentionsAsync(GesteEnCours geste, int idDossier, int idAction, string chrono, DateTime jour,
         IEnumerable<(string Code, DateTime Effet, string? Texte, bool? Diffusee)> evenements, IReadOnlyDictionary<string, string> jetons, CancellationToken ct,
-        IReadOnlyDictionary<string, Dictionary<string, string>>? parEvenement = null)
+        IReadOnlyDictionary<string, Dictionary<string, string>>? parEvenement = null, IReadOnlyDictionary<string, bool>? historiques = null)
     {
         short rang;
         await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) FROM rcs.Mention WHERE IdDossier = @d", ct, new SqlParameter("@d", idDossier)))
@@ -173,7 +176,7 @@ internal sealed partial class EcrivainModificationRcs
             await geste.InsererAsync("rcs.Mention", "Id", Present(colonnes, new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = string.IsNullOrWhiteSpace(texte) ? null : texte, ["EstDiffusable"] = diffusee ?? kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
-                ["TypeMention"] = code, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historique, ["EstArticle60AEnvoyer"] = true,
+                ["TypeMention"] = code, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historiques is not null && historiques.TryGetValue(code, out var choisi) ? choisi : historique, ["EstArticle60AEnvoyer"] = true,
             }), ct);
         }
     }

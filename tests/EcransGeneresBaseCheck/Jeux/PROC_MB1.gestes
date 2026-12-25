@@ -518,8 +518,8 @@ valeur: Nouveau siège › Code postal = 38000
 valeur: Nouveau siège › Commune = Grenoble
 valeur: Nouveau siège › Domiciliataire = BUREAUX DELTA
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
-valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "GERAN", "Nom": "X", "Voie": "Via Roma 5", "Commune": "Torino", "Pays": "Atlantide"}]
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "GERAN", "Nom": "X", "Voie": "Via Roma 5", "Commune": "Torino", "Pays": "Atlantide"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Nouveau siège › SIREN du domiciliataire = Le SIREN du domiciliataire est obligatoire.
-erreur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = Ligne 1 : le pays « Atlantide » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.
+erreur: Adresse d'un dirigeant › Dirigeants qui déménagent = Ligne 1 : le pays « Atlantide » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.
