@@ -24,7 +24,7 @@ internal static class DirigeantsV2
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
                                        Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA",
-                                       DateTime? Entree = null, bool Interne = false);
+                                       DateTime? Entree = null, bool Interne = false, bool SansEntree = false, DateTime? Effet = null);
 
     /// <summary>La date d'entrée, facultative, d'un dirigeant personne morale (rcs.Dirigeant.DateEntree) ; vide : la date d'effet commune.</summary>
     internal const string ColonneEntree = "Date d'entrée";
@@ -107,11 +107,12 @@ internal static class DirigeantsV2
                 else { Rouge($"le rang « {l[ColonneRang]} » doit être un nombre (1 pour le premier dirigeant)."); refusee = true; }
             }
             DateTime? entree = null;
-            if (l[ColonneEntree].Length > 0 && (entree = ListeSaisie.Date(l[ColonneEntree])) is null) { Rouge($"« {l[ColonneEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); refusee = true; }
+            if (l["Date d'effet"].Length > 0 && ListeSaisie.Date(l["Date d'effet"]) is null) { Rouge($"« {l["Date d'effet"]} » n'est pas une date d'effet (jj/mm/aaaa)."); refusee = true; }
+            if (l[ColonneEntree].Length > 0 && l[ColonneEntree] != "-" && (entree = ListeSaisie.Date(l[ColonneEntree])) is null) { Rouge($"« {l[ColonneEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); refusee = true; }
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree, l["Correction interne (oui)"].Equals("oui", StringComparison.OrdinalIgnoreCase)));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree, l["Correction interne (oui)"].Equals("oui", StringComparison.OrdinalIgnoreCase), l[ColonneEntree] == "-", ListeSaisie.Date(l["Date d'effet"])));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
@@ -170,7 +171,7 @@ internal static class DirigeantsV2
         }, new Dictionary<string, object?>
         {
             ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct, pm.Pays), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
-            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = pm.Entree ?? effet, ["DateEffetModification"] = pm.Entree ?? effet,
+            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = pm.SansEntree ? null : pm.Entree ?? effet, ["DateEffetModification"] = pm.Effet ?? (pm.SansEntree ? null : pm.Entree ?? effet),
             ["EstAdresseOccultee"] = occultee, ["CodeGreffe"] = pm.Greffe,
         }, ct);
         if (pm.Representant is { } rp) await EcrireRepresentantAsync(geste, idDirigeant, rp, null, ct);

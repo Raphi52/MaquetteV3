@@ -451,7 +451,14 @@ internal sealed partial class EcrivainModificationRcs
             if (l.Domiciliation is not null) Domicilier(remplace, l.Domiciliation);
             // L'adjonction d'activite d'un secondaire d'une societe civile le dit deja connu (6661751, 6841849) ; d'une commerciale, non (12 sur 13).
             if (dossier.Civile && l.Codes.Contains("AACTS")) remplace["EstDejaConnu"] = true;
-            if (l.Codes.Contains("TETS")) (remplace["EstDejaConnu"], remplace["EstActiviteIdentique"]) = (true, false);
+            // Un principal transféré là où la société a un secondaire le remplace : déjà connu ; ailleurs, non, et « même activité que la société » suit sauf réponse de l'agent (31 TETS depuis le 01/09/2025 ; 6930893).
+            if (l.Codes.Contains("TETS"))
+            {
+                var chezUnSecondaire = l.Nic.Length > 0 && actifs.Any(e => e.Id != vise.Id && e.Type is not ("SPM" or "EPM") && e.Nic == l.Nic);
+                remplace["EstDejaConnu"] = chezUnSecondaire;
+                if (l.MemeActiviteDite is { } dite) remplace["EstActiviteIdentique"] = dite;
+                else if (chezUnSecondaire) remplace["EstActiviteIdentique"] = false;
+            }
             remplace = Present(colonnes, remplace);
             var changeActivite = new Dictionary<string, object?>();
             if (l.Codes.Any(c => c is "AACT" or "SACT" or "AACTS")) changeActivite["ActiviteDeclaree"] = l.Activite;

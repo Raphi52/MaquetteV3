@@ -319,10 +319,12 @@ internal static partial class RejouerFormalite
             {
                 var inseres = (await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND ISNULL(DRGNT_SUPPRIME, 0) = 0")).Where(x => x["DRGNT_ID_ACTRC"] is int sienne && _suivantes.Contains(sienne) && T(x, "DRGNT_MODIF_DIRIGEANT_CFE") is "N" or "Z" or "C")
                     .Select(x => Convert.ToInt32(x["DRGNT_NUM_ORDRE"] ?? 0, CultureInfo.InvariantCulture)).ToList();
+                var trisFonctions = (await LireAsync(v2, "SELECT R_FONCTIONDI_VALEUR AS Code, R_FONCTIONDI_ORDRE_TRI AS Tri FROM dbo.FONCTION_DIRIGEANT")).ToDictionary(x => T(x, "Code"), x => Convert.ToInt32(x["Tri"] ?? 32000, CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase);
+                int TriDe(Dictionary<string, object?> x) => trisFonctions.GetValueOrDefault(T(x, "DRGNT_FONCTION_DIRIGEANT"), 32000);
                 // Ceux qu'une demande suivante a fait partir etaient au-dessus des arrives, plus recents (6822828, 6787201) ; ceux qui ont change de fonction gardent la place de leur copie.
-                var partisDepuis = (await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND DRGNT_SUPPRIME = 1 AND DRGNT_MODIF_DIRIGEANT_CFE IN ('P', 'F')")).Where(x => x["DRGNT_ID_ACTRC"] is int sienne && _suivantes.Contains(sienne)).Select(x => Convert.ToInt32(x["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture)).ToList();
+                var partisDepuis = (await Q("SELECT * FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND DRGNT_SUPPRIME = 1 AND DRGNT_MODIF_DIRIGEANT_CFE IN ('P', 'F')")).Where(x => x["DRGNT_ID_ACTRC"] is int sienne && _suivantes.Contains(sienne)).Select(x => (Id: Convert.ToInt32(x["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture), Tri: TriDe(x))).ToList();
                 foreach (var x in avant.Where(x => x["DRGNT_NUM_ORDRE"] is not null))
-                    if (Convert.ToInt32(x["DRGNT_NUM_ORDRE"], CultureInfo.InvariantCulture) is < 100_000 and var rang) x["DRGNT_NUM_ORDRE"] = rang - inseres.Count(n => n < rang) + partisDepuis.Count(p => p < Convert.ToInt32(x["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture));
+                    if (Convert.ToInt32(x["DRGNT_NUM_ORDRE"], CultureInfo.InvariantCulture) is < 100_000 and var rang) x["DRGNT_NUM_ORDRE"] = rang - inseres.Count(n => n < rang) + partisDepuis.Count(p => p.Id < Convert.ToInt32(x["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture) && p.Tri <= TriDe(x));
             }
             // Une personne entree par cette action, qu'une demande suivante a reprise a son compte : saisie, elle n'a plus de ligne a elle dans RIG v2.
             if (t.Nom is "DIRIGEANT" or "DIRIGEANT_PP" or "DIRIGEANT_PM" or "CASIER_JUDICIAIRE" && reprises.Count > 0 && avant.Count < apres.Count)
@@ -410,6 +412,7 @@ internal static partial class RejouerFormalite
         "ACTVT_ACTIVITE_DECLAREE" or "ETBLS_ACTIVITE_IDEM" when _activiteDAlors is not null => "l'activite a ete corrigee dans RIG v2 apres la validation : l'annonce et la mention gardent celle d'alors",
         // Le nouveau texte est celui que RIG v2 livre depuis (122 MORCA sur 122 entre le 01/09/2025 et le 25/03/2026 portent l'ancien).
         "OBSRC_TEXTE_MENTION" when T(ligneV2, "OBSRC_TEXTE_MENTION").TrimEnd('.') is "Suppression de la mention d'office cessation activité et/ou radiation" && v3.StartsWith("Suppression de la mention d'office de", StringComparison.Ordinal) => "le texte par defaut de la mention a change dans RIG v2 depuis la demande",
+        "OBSRC_TEXTE_MENTION" when T(ligneV2, "OBSRC_TEXTE_MENTION").StartsWith("Mention d'office rapportant la radiation d'office à compter du", StringComparison.Ordinal) && v3.StartsWith("Mention d'office rapportant la radiation d'office en application", StringComparison.Ordinal) => "le texte par defaut de la mention a change dans RIG v2 depuis la demande (103 MORAP sur 103 portent l'ancien)",
         // Un etablissement ferme porte le rang suivant des fermes ; RIG v2 en saute parfois (25 fois sur 225), sans qu'aucune ligne ait porte le rang saute.
         "DRGNT_NUM_ORDRE" when Convert.ToInt32(ligneV2[colonne] ?? 0, CultureInfo.InvariantCulture) is > 100_000 and var saut && Convert.ToInt32(ligneV3[colonne] ?? 0, CultureInfo.InvariantCulture) is > 100_000 and var place && place < saut && !_rangsPartis.Contains(place)
             => "RIG v2 a saute un rang de dirigeant parti, qu'aucune ligne du dossier ne porte",
@@ -433,7 +436,7 @@ internal static partial class RejouerFormalite
     /// <summary>Ce que RIG v2 compose lui-meme dans une mention, par jeton du texte par defaut (ULT_CMPMNTOBS.cls : TexteDirigeantPP et PM, TexteRepresentantPM, AdresseDirigeant, TexteOccultation).</summary>
     private static readonly Dictionary<string, string[]> Composees = new()
     {
-        ["[TEXTE_DIRIGEANT]"] = [@"\S devient (?!:)", @"\S n'est plus ", "^modification de la désignation d'un dirigeant", "^modification du représentant permanent de", "^Départ du représentant", "^Ajout du représentant", "^devient : "],
+        ["[TEXTE_DIRIGEANT]"] = [@"\S\s+devient (?!:)", @"\S\s+n'est plus ", "^modification de la désignation d'un dirigeant", "^modification du représentant permanent de", "^Départ du représentant", "^Ajout du représentant", "^devient : "],
         ["[DIRI_ADR_MOD]"] = ["^Ancienne Adresse :", "^Nouvelle Adresse :"], ["[TEXTE_OCCULTATION]"] = ["^Occultation de l'adresse"],
     };
 
@@ -458,8 +461,14 @@ internal static partial class RejouerFormalite
     {
         var qui = nom[3..].Trim();
         if (!ligne.Contains(qui, StringComparison.OrdinalIgnoreCase)) return false;
-        return !Regex.IsMatch(ligne, @"\S (devient (?!:)|n'est plus )") || nom.StartsWith("PM", StringComparison.Ordinal) || ligne.TrimStart().StartsWith(qui, StringComparison.OrdinalIgnoreCase);
+        // Une parenthese apres la fonction, RIG v2 n'en compose pas : « n'est plus Associe (regularisation formalite F25/026771) » (6859763).
+        if (Regex.IsMatch(ligne, @"(devient|n'est plus) [^(]*\(")) return false;
+        return !Regex.IsMatch(ligne, @"\S\s+(devient (?!:)|n'est plus )") || nom.StartsWith("PM", StringComparison.Ordinal) || ligne.TrimStart().StartsWith(qui, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>La date d'entree (« - » : aucune) et la date d'effet quand elle en differe.</summary>
+    private static (string Entree, string Effet) EntreeEtEffet(Dictionary<string, object?> g) =>
+        (g["DRGNT_DATE_ENTREE"] is DateTime entree ? JourFr(entree) : "-", g["DRGNT_DATE_EFFET_MODIF"] is DateTime effet && !Equals(effet, g["DRGNT_DATE_ENTREE"]) ? JourFr(effet) : "");
 
     /// <summary>L'ancienne adresse d'une personne dans la mention ; nommee deux fois (deux fonctions a deux adresses, 6942101), la suivante a chaque fois.</summary>
     private static Match AdresseDAvant(int deja, string adresses, string motif)
@@ -585,7 +594,8 @@ internal static partial class RejouerFormalite
                     var anciennes = fermes.Where(f => f.Nom == nom && f.Prenoms == prenoms).ToList();
                     var ancienne = anciennes.FirstOrDefault(f => f.Fonction == T(g, "DRGNT_ANC_FONCTION_DIRIGEANT")) is { Fonction: { } } juste ? juste : anciennes[0];
                     fermes.Remove(ancienne);
-                    changent.Add(new() { ["Fonction"] = ancienne.Fonction, ["Nom"] = nom, ["Prénoms"] = prenoms, ["Nouvelle fonction"] = fonction, ["Correction interne (oui)"] = modification == "X" ? "oui" : "" });
+                    changent.Add(new() { ["Fonction"] = ancienne.Fonction, ["Nom"] = nom, ["Prénoms"] = prenoms, ["Nouvelle fonction"] = fonction, ["Correction interne (oui)"] = modification == "X" ? "oui" : "",
+                        ["Date d'effet"] = g["DRGNT_DATE_EFFET_MODIF"] is DateTime sonEffet && sonEffet != effet ? JourFr(sonEffet) : "" });
                     if (coches.Overlaps(["DOMID", "RUEDI"]) && lignes.FirstOrDefault(x => T(x, "DRGNT_MODIF_DIRIGEANT_CFE") == "F" && T(x, "Qui") == T(g, "Qui")) is { } close && !Equals(close["DRGNT_ID_ADRBS"], g["DRGNT_ID_ADRBS"]))
                         demenagent.Add(Demenagement(ancienne.Fonction, nom, prenoms, a, "", modification == "X"));
                     await RetirerAsync(v3, id);
@@ -600,7 +610,7 @@ internal static partial class RejouerFormalite
                     var ligne = new Dictionary<string, string> { ["Fonction"] = fonction, ["Domicile — pays"] = Pays(a), ["Correction interne (oui)"] = modification == "X" ? "oui" : "" };
                     Identite(ligne, "", pp, "DRGPP");
                     ligne["Date de la pièce"] = JourFr(pp["DRGPP_DATE_PIECE_IDENT"]);
-                    ligne["Date d'entrée"] = JourFr(g["DRGNT_DATE_ENTREE"]);
+                    (ligne["Date d'entrée"], ligne["Date d'effet"]) = EntreeEtEffet(g);
                     ligne["Date de naissance"] = JourFr(pp["DRGPP_DATE_NAISSANCE"]);
                     (ligne["Domicile — voie"], ligne["Domicile — code postal"], ligne["Domicile — commune"]) = (Voie(a), T(a, "ADRBS_CODE_POSTAL"), CommuneDe(a));
                     nouveaux.Add(ligne);
@@ -608,7 +618,7 @@ internal static partial class RejouerFormalite
                     break;
                 case "N" or "X" when pm is not null && (modification == "N" || neufs.Contains(id)):
                     morales.Add(new() { ["Correction interne (oui)"] = modification == "X" ? "oui" : "", ["Fonction"] = fonction, ["Dénomination"] = nom, ["Forme juridique"] = T(pm!, "DRGPM_FORME_JURIDIQUE_UTI"), ["SIREN"] = T(pm!, "DRGPM_NUM_SIREN"), ["Greffe"] = T(pm!, "DRGPM_CODE_GREFFE"),
-                        ["Siège — voie"] = Voie(a), ["Siège — code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Siège — commune"] = CommuneDe(a), ["Siège — pays"] = Pays(a), ["Date d'entrée"] = JourFr(g["DRGNT_DATE_ENTREE"]) });
+                        ["Siège — voie"] = Voie(a), ["Siège — code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Siège — commune"] = CommuneDe(a), ["Siège — pays"] = Pays(a), ["Date d'entrée"] = EntreeEtEffet(g).Entree, ["Date d'effet"] = EntreeEtEffet(g).Effet });
                     if ((await LireAsync(v2, "SELECT * FROM dbo.REPRESENTANT_PM WHERE RPPM_ID_DRGPM = @x AND ISNULL(RPPM_SUPPRIME, 0) = 0 ORDER BY RPPM_NUM_ORDRE", ("@x", pm!["DRGPM_ID_DRGPM"]))).FirstOrDefault() is { } rep)
                     {
                         var ra = await AdresseAsync(v2, rep["RPPM_ID_ADRBS"]);
@@ -881,7 +891,7 @@ internal static partial class RejouerFormalite
                 async Task<string> NatureAsync(Dictionary<string, object?> x) => T((await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", x["ETBLS_ID_ACTVT"]))).FirstOrDefault() ?? [], "ACTVT_NATURE_ACTIVITES");
                 if (!entier && l.GetValueOrDefault("Nature de l'activité", "").Length == 0 && await NatureAsync(n) is var nature && ancien is not null && nature != await NatureAsync(ancien)) l["Nature de l'activité"] = nature.Length > 0 ? nature : "-";
             }
-            if (liste.Any(c => c is "AACT" or "SACT") && T(n, "ETBLS_TYPE_ADRESSE") == "EPM" && _activiteDAlors is null) l["Même activité que la société (oui ou non)"] = Vrai(n["ETBLS_ACTIVITE_IDEM"]) ? "oui" : "non";
+            if (liste.Any(c => c is "AACT" or "SACT" or "TETS") && T(n, "ETBLS_TYPE_ADRESSE") == "EPM" && _activiteDAlors is null) l["Même activité que la société (oui ou non)"] = Vrai(n["ETBLS_ACTIVITE_IDEM"]) ? "oui" : "non";
             if (!entier && T(n, "ETBLS_TYPE_ADRESSE") != "SPM" && ancien is not null && Vrai(n["ETBLS_PRESENCE_SALARIE_OUI"]) != Vrai(ancien["ETBLS_PRESENCE_SALARIE_OUI"])) l["Salariés (oui ou non)"] = Vrai(n["ETBLS_PRESENCE_SALARIE_OUI"]) ? "oui" : "non";
             string Change(string colonne) => T(n, colonne) is var v && v == T(ancien ?? [], colonne) && !entier ? "" : v.Length > 0 ? v : entier ? "" : "-";
             l["Enseigne"] = liste.Contains("ENSE") ? T(n, "ETBLS_ENSEIGNE") is { Length: > 0 } enseigne ? enseigne : "-" : Change("ETBLS_ENSEIGNE");
@@ -914,6 +924,7 @@ internal static partial class RejouerFormalite
             var quitte = anciens.FirstOrDefault(x => Ouvert(x) == "EPM") ?? anciens.FirstOrDefault(x => Ouvert(x) == "SPM") ?? [];
             s[e + "Devenir de l'ancien établissement"] = T(quitte, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", "SEC" => "Devient un établissement secondaire", _ => "" };
             if (restant is not null) s[e + "NIC de l'ancien établissement"] = T(restant, "ETBLS_NIC");
+            if (principal is not null) s[e + "Emploie des salariés"] = Vrai(principal["ETBLS_PRESENCE_SALARIE_OUI"]) ? "Oui" : Vrai(principal["ETBLS_PRESENCE_SALARIE_NON"]) ? "Non" : "Sans réponse";
             if (principal is not null) s[e + "Même activité que la société"] = Vrai(principal["ETBLS_ACTIVITE_IDEM"]) ? "Oui" : "Non";
             s[e + "Avant la voie (lieu-dit, bâtiment)"] = Avant(a);
             if (principal is not null && anciens.FirstOrDefault(x => Ouvert(x) == "EPM") is { } emmene)

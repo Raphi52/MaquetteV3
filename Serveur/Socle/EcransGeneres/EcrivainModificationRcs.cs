@@ -199,7 +199,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     internal const string ChampStatutLocal = "Occupation du local", ChampDomiciliataire = "Domiciliataire", ChampSirenDomiciliataire = "SIREN du domiciliataire", ChampDateDomiciliation = "Date de domiciliation", ChampGreffeDomiciliataire = "Greffe du domiciliataire";
     /// <summary>Ce que le transfert du siège change aussi à l'établissement principal qu'il emmène (ETB_PCPEC).</summary>
     internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF",
-                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société";
+                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société", ChampSalariesSiege = "Emploie des salariés";
     /// <summary>Les autres greffes à prévenir, où la société a un établissement (47 et 49 par greffe, ANOTIF_1_IMP : 20 demandes de 2026, au choix de l'agent).</summary>
     internal const string ChampNotifies = "Autres greffes à notifier (nombre)";
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
@@ -233,7 +233,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
          ChampDomVoie, ChampDomCp, ChampDomCommune, ChampDomPays, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampEntree];
 
-    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege];
+    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege, ChampSalariesSiege];
     private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
     /// <summary>Une adresse saisie : la nouvelle adresse d'un dirigeant (DOMID), l'autre adresse de liquidation (DISS).</summary>
     private static readonly string[] ChampsAdresse = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ColonnePaysAdresse, ColonneAvantVoie];
@@ -336,7 +336,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Le nouveau dirigeant personne physique saisi (RDIR_1S, RDPP_1C, RCJU_1C).</summary>
     private sealed record NouveauDirigeant(string Fonction, string Civilite, string Nom, string Prenoms, string? NomUsage, DateTime Naissance, string Lieu,
                                            string? Departement, string? Pays, string? Nationalite, string Voie, string CodePostal, string Commune,
-                                           EcrivainImmatriculation.PieceIdentite? Piece, DateTime? Entree, string PaysDomicile = "FRA", bool Interne = false);
+                                           EcrivainImmatriculation.PieceIdentite? Piece, DateTime? Entree, string PaysDomicile = "FRA", bool Interne = false, bool SansEntree = false, DateTime? Effet = null);
 
     /// <summary>Le dirigeant dont l'identité change, et ses nouvelles valeurs (vide : inchangée).</summary>
     private sealed record NouvelleIdentite(DirigeantInscrit Dirigeant, string Nom, string Prenoms, string Usage, string Forme);
@@ -470,6 +470,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // La date de départ propre à une personne (28 demandes sur 2 574 depuis le 01/09/2025 en ont plusieurs : 6899224) ; sans elle, celle de la modification.
         var departs = new Dictionary<int, DateTime>();
         var changements = new List<(DirigeantInscrit Dirigeant, string Fonction, bool Interne)>();
+        // La date d'effet propre à celui qui change de fonction (34 sur 1 153 depuis le 01/09/2025) ; vide : la date commune.
+        var effetsChangement = new Dictionary<int, DateTime>();
         var cumuls = new List<Cumul>();
         var identites = new List<NouvelleIdentite>();
         var rangsChoisis = new List<(string Fonction, string Nom, string Prenoms, int Rang)>();
@@ -532,7 +534,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     Rouge(EtapeDirigeants, ChampChangements, $"{ligne} : ce dirigeant part (« {ChampPartants} ») ; il ne change pas aussi de fonction.");
                 else if (changements.Any(c => c.Dirigeant.Id == change.Id))
                     Rouge(EtapeDirigeants, ChampChangements, $"{ligne} : ce dirigeant change déjà de fonction sur une autre ligne.");
-                else if (RangChoisi(l, ChampChangements, nouvelle)) changements.Add((change, nouvelle, Coche(l[ColonneInterne].ToLowerInvariant())));
+                else if (l[ChampEffet].Length > 0 && (ListeSaisie.Date(l[ChampEffet]) is not { } sonEffet || sonEffet > jour))
+                    Rouge(EtapeDirigeants, ChampChangements, $"{ligne} : « {l[ChampEffet]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour.");
+                else if (RangChoisi(l, ChampChangements, nouvelle))
+                {
+                    if (ListeSaisie.Date(l[ChampEffet]) is { } effetPropre) effetsChangement[change.Id] = effetPropre;
+                    changements.Add((change, nouvelle, Coche(l[ColonneInterne].ToLowerInvariant())));
+                }
             }
             // Le nouveau dirigeant se saisit case « Nouveau dirigeant » cochée (ses champs ne s'affichent qu'alors) ; un champ rempli sans elle
             // serait ignoré.
@@ -589,11 +597,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 var (piece, _, erreurPiece) = EcrivainImmatriculation.LirePiece(l[ChampPiece], l[ChampPieceDate], l[ChampPieceNumero], ListeSaisie.Date, jour);
                 if (erreurPiece is not null) { RougeAutre(erreurPiece); continue; }
                 var entree = ListeSaisie.Date(l[ChampEntree]);
-                if (entree is null && l[ChampEntree].Length > 0) { RougeAutre($"« {l[ChampEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); continue; }
+                // « - » : il est là depuis longtemps, sa date d'entrée n'est pas dite (29 arrivées sur 1 221 depuis le 01/09/2025).
+                if (entree is null && l[ChampEntree].Length > 0 && l[ChampEntree] != Retiree) { RougeAutre($"« {l[ChampEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); continue; }
+                if (l[ChampEffet].Length > 0 && (ListeSaisie.Date(l[ChampEffet]) is not { } sonEffet || sonEffet > jour)) { RougeAutre($"« {l[ChampEffet]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
                 if (!RangChoisi(l, ChampAutresNouveaux, l[ChampFonction].ToUpperInvariant())) continue;
                 nouveaux.Add(new NouveauDirigeant(l[ChampFonction].ToUpperInvariant(), l[ChampCivilite].ToUpperInvariant(), l[ChampNom].ToUpperInvariant(), l[ChampPrenoms],
                     NulSiVide(l[ChampNomUsage]), nee, l[ChampLieu], NulSiVide(l[ChampDepartement]), NulSiVide(l[ChampPays].ToUpperInvariant()),
-                    NulSiVide(l[ChampNationalite].ToUpperInvariant()), l[ChampDomVoie], l[ChampDomCp], l[ChampDomCommune], piece, entree, domPays, Coche(l[ColonneInterne].ToLowerInvariant())));
+                    NulSiVide(l[ChampNationalite].ToUpperInvariant()), l[ChampDomVoie], l[ChampDomCp], l[ChampDomCommune], piece, entree, domPays, Coche(l[ColonneInterne].ToLowerInvariant()), l[ChampEntree] == Retiree, ListeSaisie.Date(l[ChampEffet])));
             }
             // Une société dirigeante peut changer de siège sous le seul évènement des dirigeants (6990781, 6944744) : sa nouvelle adresse suffit.
             var demenageAussi = ChampsDomicile.Append(ChampAutresDomiciles).Any(c => S(EtapeDomicile, c).Length > 0);
@@ -1129,7 +1139,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var idCopie = await CopierAsync(geste, "rcs.Dirigeant", "Id", ancien.Id, new Dictionary<string, object?>
             {
                 ["Fonction"] = fonctionNouvelle, ["AncienneFonction"] = ancien.Fonction, ["Ordre"] = rangsAvant.TryGetValue(ancien.Id, out var sonRang) && sonRang is > 0 and < 100_000 ? sonRang : suivant,
-                ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null, ["ModificationCfe"] = interne ? "X" : "Z", ["DateEffetModification"] = effetPersonnes, ["IdAction"] = idAction,
+                ["DateEntree"] = null, ["EstSupprime"] = false, ["DateFin"] = null, ["ModificationCfe"] = interne ? "X" : "Z", ["DateEffetModification"] = effetsChangement.TryGetValue(ancien.Id, out var effetPropre) ? effetPropre : effetPersonnes, ["IdAction"] = idAction,
                 ["NumeroInfogreffe"] = infogreffeZ, ["CodeGreffe"] = await GreffeRecopieAsync(geste, ancien, ct),
                 // Les réponses de l'ancien mandat ne suivent pas la personne (246 « Z » sur 246 dont l'ancienne ligne était de direction).
                 ["EstDirection"] = false, ["EstOrganeCollegial"] = false, ["EstAssocie"] = false,
@@ -1153,7 +1163,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 new Dictionary<string, object?>
                 {
                     ["IdAdresse"] = domicile, ["IdDossier"] = dossier.Id, ["IdAction"] = idAction, ["Ordre"] = ordre, ["Fonction"] = d.Fonction,
-                    ["DateEntree"] = d.Entree ?? effetPersonnes, ["DateEffetModification"] = d.Entree ?? effetPersonnes, ["ModificationCfe"] = d.Interne ? "X" : "N", ["NumeroInfogreffe"] = infogreffe,
+                    ["DateEntree"] = d.SansEntree ? null : d.Entree ?? effetPersonnes, ["DateEffetModification"] = d.Effet ?? (d.SansEntree ? null : d.Entree ?? effetPersonnes), ["ModificationCfe"] = d.Interne ? "X" : "N", ["NumeroInfogreffe"] = infogreffe,
                 }, ct);
             // Seulement une fonction que RIG v2 interroge (R_FONCTIONDI_SAISIE_CASIER : un gérant oui, un associé non), comme l'immatriculation.
             if (await EcrivainImmatriculation.AuCasierAsync(geste, d.Fonction, ct))
@@ -1295,6 +1305,12 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     if (S(EtapeSiege, ChampOrigineSiege).Length == 0) remplace["OrigineFonds"] = await OrigineFondsAsync(geste, repris.Id, ct);
                     if (S(EtapeSiege, ChampMemeActiviteSiege).Length == 0) remplace["EstActiviteIdentique"] = await ValeurEtablissementAsync(geste, repris.Id, "EstActiviteIdentique", ct);
                     remplace.TryAdd("Categorie", "SEP");
+                }
+                if (ancien.Type != "SPM")
+                {
+                    // Un mode d'exploitation jamais dit devient « D » (direct) avec l'origine du fonds, sinon il reste vide (19 et 9 fois depuis le 01/09/2025 ; 6857021, 6977565).
+                    if (remplace["OrigineFonds"] is not null && NulSiVide(Lu(await ValeurEtablissementAsync(geste, repris?.Id ?? ancien.Id, "ModeExploitation", ct))) is null) remplace["ModeExploitation"] = "D";
+                    if (S(EtapeSiege, ChampSalariesSiege) is { Length: > 0 } salaries) (remplace["AvecSalarie"], remplace["SansSalarie"]) = (salaries == "Oui", salaries == "Non");
                 }
                 var modele = repris?.IdActivite ?? ancien.IdActivite;
                 await CopierEtablissementAsync(geste, repris?.Id ?? ancien.Id, remplace, ancien.Type == "SPM" ? null : modele,

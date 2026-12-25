@@ -407,7 +407,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date d'effet, si elle diffère"),
                     // Les grilles (lot 56, 12/12/2026) : leurs colonnes, au mot près d'EcrivainModificationRcs et de DirigeantsV2.
                     Champ.ListeEditable("Dirigeants qui partent", "Fonction", "Nom", "Prénoms", "Date de départ") with { Inscrits = [new("dirigeants", "Part", Personne) { Coche = "@case", Demande = [] }] },
-                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Prénoms", "Nouvelle fonction", "Rang", "Correction interne (oui)") with { Inscrits = [new("dirigeants", "Change de fonction", Personne) { Coche = "@case", Demande = ["Nouvelle fonction"] }] },
+                    Champ.ListeEditable("Dirigeants qui changent de fonction", "Fonction", "Nom", "Prénoms", "Nouvelle fonction", "Date d'effet", "Rang", "Correction interne (oui)") with { Inscrits = [new("dirigeants", "Change de fonction", Personne) { Coche = "@case", Demande = ["Nouvelle fonction"] }] },
                     // « C » de DRGNT_MODIF_DIRIGEANT_CFE : l'associé nommé gérant, qui reste associé (11 % des MD1).
                     Champ.ListeEditable("Fonctions ajoutées à un dirigeant", "Fonction", "Nom", "Prénoms", "Fonction ajoutée", "Date d'effet", "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Rang", "Correction interne (oui)") with { Inscrits = [new("dirigeants", "Prend une fonction de plus", Personne) { Coche = "@case", Demande = ["Fonction ajoutée"] }] },
                     Champ.ListeEditable("Dirigeants dont l'identité change", "Fonction", "Nom", "Prénoms", "Nouveau nom", "Nouveaux prénoms", "Nouveau nom d'usage", "Nouvelle forme juridique") with { Inscrits = [new("dirigeants", "Change de nom", Personne) { Coche = "@case" }] },
@@ -421,9 +421,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     // Ceux qui arrivent : une fiche chacun (les champs « Nouveau dirigeant » d'avant le lot 16 doublaient cette liste ; l'écrivain les lit encore).
                     Champ.ListeEditable("Nouveaux dirigeants", "Fonction", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance",
                         "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays",
-                        "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter un dirigeant", ColonnesEnPlus = ["Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Rang", "Correction interne (oui)"] },
+                        "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Date d'effet", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter un dirigeant", ColonnesEnPlus = ["Pièce d'identité", "Date de la pièce", "N° de la pièce", "Date d'entrée", "Date d'effet", "Rang", "Correction interne (oui)"] },
                     Champ.ListeEditable("Nouveaux dirigeants personnes morales", "Fonction", "Dénomination", "Forme juridique", "SIREN", "Greffe", "Siège — voie",
-                        "Siège — code postal", "Siège — commune", "Siège — pays", "Date d'entrée", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Date d'entrée", "Rang", "Correction interne (oui)"] },
+                        "Siège — code postal", "Siège — commune", "Siège — pays", "Date d'entrée", "Date d'effet", "Rang", "Correction interne (oui)") with { CocheSelon = "Fonction", Ajouter = "Ajouter une société dirigeante", ColonnesEnPlus = ["Date d'entrée", "Date d'effet", "Rang", "Correction interne (oui)"] },
                     Champ.ListeEditable("Représentants permanents", "Dirigeant personne morale n°", "Civilité", "Nom", "Prénoms", "Date de naissance",
                         "Lieu de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune") with { Ajouter = "Ajouter le représentant d'une société dirigeante" }),
                 // ETB_SIEGE et ETB_PCPEC : le nouveau siège (SPM) et l'établissement principal (EPM) à la même adresse ; l'ancien passe ASM et AEPM.
@@ -449,6 +449,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Nature de l'activité") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Liste("Même activité que la société", "Oui", "Non") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Liste("Emploie des salariés", "Oui", "Non", "Sans réponse") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     // ETBLS_DESTINATION_ETBLS_CFE de l'ancien : vide, il est fermé.
                     Champ.Liste("Devenir de l'ancien établissement", "Fermé", "Supprimé", "Vendu", "Devient un établissement secondaire", "Autre") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("NIC de l'ancien établissement") with { VisibleSi = "Transfert du siège (TSSEP)" }),
