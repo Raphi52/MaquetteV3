@@ -45,6 +45,9 @@ public static class ModelesLotUn
         ["DASL_1_IMP"] = "DASL",
         ["7CNO_2_IMP"] = "7CNO",
         ["7CNO_3_IMP"] = "7CNO",
+        ["7CNO_4_IMP"] = "7CNO",
+        ["7CNO_5_IMP"] = "7CNO",
+        ["CNIRC_1_IMP"] = "CNIRC",
     };
 
     /// <summary>Les modeles des editions a la demande (lot 24 du plan-9ec7f16d) et leur libelle dans RIG v2 (MODELE_LI_EDITION, MODELE_DOCUMENT) ; leurs donnees : FluxEditionsALaDemande.cs.
