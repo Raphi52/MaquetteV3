@@ -227,15 +227,22 @@ internal static class EditionsEvenement
         var ajoutes = choisis.Where(c => !Coche(c)).ToList();
         foreach (var e in editions)
         {
-            foreach (var d in e.Destinataires.Where(d => d.ParDefaut == "1" && !choisis.Any(c => Meme(d, c)))) d.ParDefaut = "0";
-            if (e.Cible is { } cible && !choisis.Any(c => Meme(cible, c))) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
+            // La lettre et son imprime partagent les memes destinataires : chacun les siens.
+            for (var k = 0; k < e.Destinataires.Count; k++) e.Destinataires[k] = e.Destinataires[k].Copie();
+            var ecarte = EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")) ? EditionsEvenementV2.Destinataire.SansImprime : EditionsEvenementV2.Destinataire.ImprimeSeul;
+            bool Garde(EditionsEvenementV2.Destinataire d) => choisis.Any(c => Meme(d, c) && c.Volet != ecarte);
+            foreach (var d in e.Destinataires.Where(d => d.ParDefaut == "1" && !Garde(d))) d.ParDefaut = "0";
+            if (e.Cible is { } cible && !Garde(cible)) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
         }
         if (ajoutes.Count == 0) return [];
         var ordinaires = editions.Where(e => e.Cible is null && !e.Coffre && !e.Courriels && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "" or "LS").ToList();
+        // Un seul courrier, et il part en recommande : le destinataire s'y ajoute (6612791, la notification d'ouverture a l'avocat).
+        if (ordinaires.Count == 0 && editions.Where(e => !EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", ""))).ToList() is { Count: > 0 } courriers
+            && courriers.DistinctBy(e => e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")).Count() == 1 && courriers.Find(e => e.Cible is null) is { } seul) ordinaires = [seul];
         if (ordinaires.Count != 1) return [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")];
         foreach (var a in ajoutes)
-            if (ordinaires[0].Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) present.ParDefaut = "1";
-            else { var copie = a.Copie(); copie.ParDefaut = "1"; ordinaires[0].Destinataires.Insert(0, copie); }
+            if (ordinaires[0].Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) (present.ParDefaut, present.CoffreOuvert) = ("1", a.NomCoffre.Length > 0);
+            else { var copie = a.Copie(); (copie.ParDefaut, copie.CoffreOuvert) = ("1", a.NomCoffre.Length > 0); ordinaires[0].Destinataires.Insert(0, copie); }
         return [];
     }
 

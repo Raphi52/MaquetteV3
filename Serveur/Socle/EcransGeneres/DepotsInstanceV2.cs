@@ -72,8 +72,22 @@ internal static class DepotsInstanceV2
     {
         if (saisie.Length == 0) return (null, null);
         if (saisie.Equals(AucunDestinataire, StringComparison.OrdinalIgnoreCase)) return ([], null);
-        var (retenus, refus) = Retenir(await liste(), saisie, deQuoi);
-        return (retenus, refus);
+        var (lignes, volets) = (new List<string>(), new List<string>());
+        foreach (var ligne in DepotsPcV2.Lignes(saisie))
+        {
+            var volet = new[] { EditionsEvenementV2.Destinataire.SansImprime, EditionsEvenementV2.Destinataire.ImprimeSeul }.FirstOrDefault(v => ligne.EndsWith(" " + v, StringComparison.OrdinalIgnoreCase)) ?? "";
+            lignes.Add(volet.Length == 0 ? ligne : ligne[..^volet.Length].Trim());
+            volets.Add(volet);
+        }
+        var destinataires = await liste();
+        var retenus = new List<EditionsEvenementV2.Destinataire>();
+        for (var k = 0; k < lignes.Count; k++)
+        {
+            var (lus, refus) = Retenir(destinataires, lignes[k], deQuoi);
+            if (lus is null) return (null, refus);
+            foreach (var d in lus) { var copie = d.Copie(); copie.Volet = volets[k]; retenus.Add(copie); }
+        }
+        return (retenus, null);
     }
 
     /// <summary>La piece numerisee d'un evenement neuf, controlee avant toute ecriture : le document et ses destinataires.</summary>

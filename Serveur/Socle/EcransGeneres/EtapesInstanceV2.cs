@@ -340,6 +340,7 @@ internal static partial class EtapesInstanceV2
     {
         if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct) is not { } edition) return false;
         if (!codeCoffre) edition.Colonnes.Remove("DMNED_CODE_CFECP");
+        edition.Colonnes["DMNED_TYPE_DOCUMENT"] = null; // meme quand le reglage en porte un (ORDO_ADM_CREANCE « NOTIF ») : 0 sur 14 en MJUD dans RIG_DEV depuis 2025
         // Apres le parametre d'edition, comme RIG v2 (CreateDemandeEdition l'applique, puis :485 pose DMNED_IMPRESSION) : le parametre
         // IMPRESSION du reglage (« 1 » pour ORDO_JC1 et ORDO_JC1_DR de RIG_DEV) ne doit pas reprendre la main (DeposerAsync l'ecrit en dernier).
         if (await SigneEnDematerialiseAsync(geste, juge, typeInstance, ct))
@@ -1379,11 +1380,6 @@ internal static partial class EtapesInstanceV2
             erreurs.Add(Erreur(S, ChampEditionDecision, $"Le type de décision {type} n'a pas d'ordonnance à éditer (TYPE_DECISION, paramètre d'édition)."));
             return;
         }
-        if (editionDecision == EditionCodeBarre && !lu.Piece)
-        {
-            erreurs.Add(Erreur(S, ChampEditionDecision, $"Le type de décision {type} ne porte pas de pièce numérisée : RIG v2 n'a pas de code barre à éditer."));
-            return;
-        }
         if (relancer && lu.ParametreEdition.Length == 0)
         {
             erreurs.Add(Erreur(S, ChampRelancerEditions, $"Le type de décision {type} n'a pas d'édition (TYPE_DECISION, paramètre d'édition) : rien à relancer."));
@@ -1444,7 +1440,8 @@ internal static partial class EtapesInstanceV2
             var maj = new Dictionary<string, object?>
             {
                 ["DCJDC_DECISION_PUBLIQUE"] = lu.Publique ?? false, ["DCJDC_DEBAT_PUBLIC"] = lu.DebatPublic ?? false,
-                ["DCJDC_AVEC_PIECE_NUMERISE"] = lu.Piece, ["DCJDC_NATURE_DOC_GED"] = lu.Piece ? lu.Nature : null,
+                ["DCJDC_AVEC_PIECE_NUMERISE"] = lu.Piece || editionDecision == EditionCodeBarre, // l'agent coche la piece d'un type qui n'en porte pas d'office : OPMAND, 107 fois en MJUD dans RIG_DEV depuis 2025
+                ["DCJDC_NATURE_DOC_GED"] = lu.Piece ? lu.Nature : null,
                 ["DCJDC_TYPE_DEPOSANT_GED"] = lu.Piece ? lu.Deposant : null, ["DCJDC_NOM_DEPOSANT_GED"] = lu.Piece ? lu.NomDeposant : null,
                 ["DCJDC_RESSORT"] = ressort.Length > 0 ? ressort : lu.Ressort ?? "0", ["DCJDC_AVANT_DIRE_DROIT"] = lu.AvantDireDroit ?? "0", ["DCJDC_CONTRADICTOIRE"] = lu.Contradictoire ?? "0",
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge, ["DCJDC_ID_GRASS"] = greffier,

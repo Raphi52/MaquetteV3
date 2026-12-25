@@ -94,6 +94,11 @@ internal static class EditionsEvenementV2
         /// a chaque fois (736 sur 736), 3801_CCREAN_CONV_MDJ (« LS ») jamais (416 sur 416). Lot 38 du plan-9ec7f16d.</summary>
         public bool CoffreOuvert { get; set; }
 
+        /// <summary>Pour un courrier recommande, ce que l'agent garde a ce destinataire : <see cref="SansImprime"/> (la lettre sans l'imprime de La Poste), <see cref="ImprimeSeul"/>, ou les deux (vide).
+        /// RIG v2 les coche separement (lot 38 du plan-9ec7f16d).</summary>
+        public string Volet { get; set; } = "";
+        internal const string SansImprime = "sans imprimé", ImprimeSeul = "imprimé seul";
+
         /// <summary>Le document interne (CreateEntiteXMLDestinataireDocumentInterne, DestinatairesEditionsLot2.cs:136-153).</summary>
         public bool EstDocumentInterne => Code.Length == 0 && Valeur.Length == 0 && Libelle.Length == 0 && Adresse.Length == 0;
 

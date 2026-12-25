@@ -261,7 +261,11 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapesInstanceV2.SectionEvenements, EtapesInstanceV2.ChampCodeEvenement, refusArticles!));
             articlesEvenements.AddRange(articlesEvenements.Count == 0 ? articles : articles.Select(a => a with { Commentaire = null }));
         }
-        facturer |= articlesEvenements.Count > 0;
+        // « Rien à facturer » (OPE_FACTU_JUD, le choix de l'agent) : l'evenement s'enregistre sans son article (RIG_DEV : COOJC, article 807).
+        var rienAFacturer = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation) == FacturationV2.ModeRien;
+        if (rienAFacturer && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0)
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation, "« Rien à facturer » avec des articles saisis : videz les articles, ou choisissez « Facturer » ou « Tarifer ».");
+        facturer = !rienAFacturer && (facturer || articlesEvenements.Count > 0);
         // Le courrier divers (lot 42), controle avant toute ecriture (son champ en rouge).
         var courriers = new List<CourrierJudiciairePcV2.CourrierPrevu>();
         foreach (var ligne in CourrierJudiciairePcV2.Lignes(geste))
@@ -315,8 +319,8 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         // Le mode de facturation (ULTGroupRadioModeFactu ; reglages MJUD_ ou MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE et _DIVERS, OPE_FACTU_JUD.cs:356-385) : « Facturer », ou « Tarifer » -- les
         // articles restent sur l'affaire, sans facture, et la facture finale les reprend. Vide : le reglage « T » tarife, tout autre facture les articles saisis.
         var modeSaisi = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation);
-        if (modeSaisi.Length > 0 && modeSaisi is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
-            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation, $"« {modeSaisi} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        if (modeSaisi.Length > 0 && modeSaisi is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer or FacturationV2.ModeRien))
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation, $"« {modeSaisi} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} », « {FacturationV2.ModeTarifer} » ou « {FacturationV2.ModeRien} ».");
         var tarifer = preparation is not null && (modeSaisi.Length > 0 ? modeSaisi == FacturationV2.ModeTarifer
             : await CreationPcV2.ParametreAsync(geste, $"{codeProcessus}_TYPE_FACTURATION_CLIENT_{(preparation.Client.Type == "C" ? "EN_COMPTE" : "DIVERS")}", ct) == "T");
         var impressionSaisie = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampImpressionFacture);

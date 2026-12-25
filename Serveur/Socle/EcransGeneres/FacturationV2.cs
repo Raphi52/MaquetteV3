@@ -112,7 +112,7 @@ internal static class FacturationV2
 
     /// <summary>Le mode du tableau de facturation (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157 : « Facturer », « Tarifer » ;
     /// titre de son erreur « Mode de Facturation », OPE_FACTU_GESTCOM.cs:950), pour un écran qui l'offre (PROC_MESIN, lot 16).</summary>
-    internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer";
+    internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer", ModeRien = "Rien à facturer";
 
     /// <summary>L'impression de la facture, que l'agent coche ou decoche au tableau des editions de RIG v2 (RIG_DEV, factures MJUD des ordonnances depuis 2025 : 896 non imprimees, 762 imprimees).
     /// Vide : la regle de RIG v2 (OPE_FACTU_JUD.cs:478-499).</summary>
@@ -667,8 +667,12 @@ internal static class FacturationV2
                 var corriges = new List<(string Code, int Quantite)>();
                 foreach (var (c, q) in a.Composition) corriges.Add((await CorrespondanceAsync(geste, c, dateReference, ct) ?? c, q));
                 var composition = (await CompositionAsync(geste, article.Id, ct)).Select(c => (Code: c.Item1, Quantite: a.Quantite * c.Item2)).ToList();
-                var finale = composition.Select(c => corriges.FindIndex(x => x.Code == c.Code) is >= 0 and var k ? corriges[k] : c)
-                    .Concat(corriges.Where(x => !composition.Any(c => c.Code == x.Code))).Where(c => c.Quantite != 0).ToList();
+                var finale = new List<(string Code, int Quantite)>();
+                foreach (var c in composition)
+                    if (corriges.FindIndex(x => x.Code == c.Code) is >= 0 and var k) { finale.Add(corriges[k]); corriges.RemoveAt(k); } else finale.Add(c);
+                // Le reste s'ajoute : un article hors de la composition, ou le meme une seconde fois (RIG_DEV, facture de la demande 6674752 : deux notifications sous un titre).
+                finale.AddRange(corriges);
+                finale.RemoveAll(c => c.Quantite == 0);
                 foreach (var (codeComposant, quantite) in finale)
                     if (await ArticlesTarifaires.ArticleAsync(geste, codeComposant, ct) is { } composant && !(boiteAuGreffe && FraisPostal(codeComposant)))
                         lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, quantite, null, a.NumDemande), codeComposant,
@@ -1761,7 +1765,7 @@ internal static class FacturationV2
             if (int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
             if (valeur is not ("D" or "F" or "I")) return (null, $"nomme « {valeur} », un destinataire que la V3 ne compte pas pour une instance");
             await using var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM (SELECT DISTINCT ISNULL(PRT_DESIGNATION, ''), ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
+                SELECT COUNT(*) FROM (SELECT DISTINCT ISNULL(PRT_DESIGNATION, '') AS D, ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
                                       WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q) AS x
                 """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@q", valeur));
             await r.ReadAsync(ct);

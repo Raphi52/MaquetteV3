@@ -58,8 +58,12 @@ internal static partial class RejouerFormalite
             valeurs[GesteEcran.Cle("Événements", "Destinataires des éditions")] = await GardesAsync(v2, d, evenement);
             if (await Lie("2J") is { } travail && (await LireAsync(v2, "SELECT INSTN_NUM_ROLE AS r FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", travail))).SingleOrDefault() is { } deTravail)
                 valeurs[GesteEcran.Cle("Instances liées", "Instance à ouvrir")] = T(deTravail, "r");
-            if (await Lie("2U") is { } idJal && (await LireAsync(v2, "SELECT PBLCT_TEXTE_JAL AS t, PBLCT_DESTINATAIRE AS j FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT = @u", ("@u", idJal))).SingleOrDefault() is { } jal)
+            if (await PubliciteDeAsync(evenement["EVNPR_ID_EVNPR"]) is { } jal)
+            {
+                // Le journal choisi ce jour-la, sorti de la liste depuis (« ES »).
+                await ExecuterSqlAsync(v3, "UPDATE v2.DESTINATAIRE_INSTITUTIONNEL SET DTINS_ACTIF = 1 WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = @j", ("@j", jal["j"]));
                 (valeurs[GesteEcran.Cle("Événements", "Journal d'annonces légales")], valeurs[GesteEcran.Cle("Événements", "Texte de la publicité JAL")]) = (T(jal, "j"), T(jal, "t"));
+            }
             quoi = $"{(autres.Length > 0 ? $"{autres.Split('\n').Length} autre(s) evenement(s) + " : "")}evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}";
         }
         else if (await CourriersAsync(v2, d, "PROC_COLL") is { Length: > 0 } courriers)
@@ -114,7 +118,7 @@ internal static partial class RejouerFormalite
                 Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
                 Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
                 Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
-                FactureDuGeste(), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
+                FactureDuGeste(), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE, ARTUT_QUANTITE"),
             ], jour, sortie);
             ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
         }

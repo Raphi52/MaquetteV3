@@ -46,6 +46,8 @@ public static partial class PreparationDonneesDev
         var instances = $"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2J' AND d.DSSDM_ID_DMND IN ({ids})";
         var decisions = $"SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_ID_INSTN IN ({instances})";
         var integrees = $"SELECT DMND_NUM_INDICATIF FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids}) UNION SELECT LEFT(DMND_LES_NUMEROS, 10) FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids})";
+        static IEnumerable<(string, string)> Acteurs(string procedures) => new[] { ("DIRIGEANT_PC", "DRGPC"), ("GERER_PC", "GRRPC"), ("ENTOURAGE_PC", "ERGPC"), ("INTERVENANT_PC", "INTRP"), ("ETRE_JUGE_COMM", "ETJCM") }
+            .Select(t => (t.Item1, $"{t.Item2}_ID_PRCLL IN ({procedures})"));
         (string Table, string Filtre)[] tables =
         [
             ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({ids})"),
@@ -66,8 +68,12 @@ public static partial class PreparationDonneesDev
             ("PROCEDURE_COLLECTIVE", $"PRCLL_NUM_PC IN ({integrees})"), ("CREANCE_PC", $"CRNPC_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))"),
             ("CREANCE_TRANSITOIRE", $"CRTRA_NUM_PC IN ({integrees})"),
             // Les acteurs de la procedure : la demande d'un LOT ne la lie pas (sans 2P), et sans son dirigeant la V3 ne pouvait pas le convoquer (6909990, lot 37 du plan-9ec7f16d).
-            .. new[] { ("DIRIGEANT_PC", "DRGPC"), ("GERER_PC", "GRRPC"), ("ENTOURAGE_PC", "ERGPC"), ("INTERVENANT_PC", "INTRP"), ("ETRE_JUGE_COMM", "ETJCM") }
-                .Select(t => (t.Item1, $"{t.Item2}_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))")),
+            .. Acteurs($"SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees})"),
+            // La procedure d'une affaire modifiee : ses controleurs et ses dirigeants recoivent les courriers (6778899, lot 38 du plan-9ec7f16d). Deux lectures, jamais un « OR » : RIG_DEV y passait plus d'une heure.
+            .. Acteurs($"SELECT i.INSTN_ID_PRCLL FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_PRCLL IS NOT NULL AND i.INSTN_ID_INSTN IN ({instances})"),
+            .. Acteurs($"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2P' AND d.DSSDM_ID_DMND IN ({ids})"),
+            // L'avocat a qui la demande a ecrit, meme s'il n'est plus celui de la partie (lot 38 du plan-9ec7f16d).
+            ("MANDATAIRE", $"MNDTR_ID_MNDTR IN (SELECT TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) FROM dbo.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'PART[_]P%' AND DMNED_ID_DMND IN ({ids}))"),
             ("AUDIENCE_CABINET", $"AUDNC_ID_ADNC IN (SELECT CRTRA_ID_CAB FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CAB IS NOT NULL AND CRTRA_NUM_PC IN ({integrees}))"),
             ("NOTE_PROCEDURE", $"NTPRC_ID_INSTN IN ({instances})"), ("REPONSE_DEFENDEUR", $"RPNDF_ID_INSTN IN ({instances})"),
             ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"), ("ARTICLE_UTILISE", $"ARTUT_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({ids}))"),

@@ -55,6 +55,8 @@ internal static partial class RejouerFormalite
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
             Saisir("Décision judiciaire", "Juge", T(decision, "JUG_ABREGE"));
             Saisir("Décision judiciaire", "Ressort", T(decision, "DCJDC_RESSORT"));
+            // Le sens general, quand le type ne le donne pas : l'agent l'a choisi.
+            if ((await LireAsync(v2, "SELECT 1 AS n FROM dbo.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t AND R_TYPEDECISI_ACCEPTE IS NULL", ("@t", decision["DCJDC_TYPE_DECISION"]))).Count > 0) Saisir("Décision judiciaire", "Sens général", T(decision, "DCJDC_SENS_GENERAL"));
             var sienne = await LireAsync(v2, "SELECT DMNED_CODE_MAQUETTE AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'", ("@d", d["DMND_ID_DMND"]));
             Saisir("Décision judiciaire", "Édition de la décision", sienne.Count == 0 ? "Aucune" : T(sienne[0], "m").Contains("CODE_BARRE", StringComparison.Ordinal) ? "Code barre" : "Ordonnance");
             gestes.Add($"decision {T(decision, "DCJDC_TYPE_DECISION")}");
@@ -68,7 +70,7 @@ internal static partial class RejouerFormalite
         if (deLaProcedure.Length > 0) { Saisir("Événements", "Événements de la procédure", deLaProcedure); gestes.Add($"evenement(s) de la procedure : {string.Join(", ", deLaProcedure.Split('\n').Select(l => l.Split(' ')[0]))}"); }
         // Le depot sans certificat : la demande n'en porte aucun lien (100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT), son evenement si.
         if (depot is null && evenement is not null) depot = await DepotDeAsync(evenement["EVNPR_ID_EVNPR"]);
-        await RemettreAvantAsync(v2, v3, d, decision is null ? "" : T(decision, "DCJDC_TYPE_DECISION"), i["INSTN_ID_PRCLL"], sortie);
+        await RemettreAvantAsync(v2, v3, d, decision is null ? "" : T(decision, "DCJDC_TYPE_DECISION"), i["INSTN_ID_PRCLL"], sortie, instance);
         if (evenement is not null)
         {
             await MettreDeCoteAsync(v3, evenement);
@@ -98,7 +100,8 @@ internal static partial class RejouerFormalite
             Saisir("Facturation", "Impression de la facture", await ImpressionAsync(v2, d));
             gestes.Add($"{(facture is null ? "articles tarifes, sans facture :" : "facture de")} {articles.Count} article(s)");
         }
-        if (await CourriersAsync(v2, d, "INSTANCE", "PROC_COLL") is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
+        else if (evenement is not null) Saisir("Facturation", "Mode de facturation", "Rien à facturer");
+        if (await CourriersAsync(v2, d, "INSTANCE", "PROC_COLL", T(evenement ?? [], "EVNPR_CODE_EVE_PRO")) is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
         if (await PiecesAsync(v2, d) is { Length: > 0 } pieces) { Saisir("Courrier", "Pièces à envoyer", pieces); gestes.Add("piece(s) de la GED"); }
         if (gestes.Count == 0)
         {
@@ -133,7 +136,7 @@ internal static partial class RejouerFormalite
             Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
             Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
             FactureDuGeste(),
-            Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "CASE WHEN ARTUT_CODE_ARTICLE LIKE '__-%' THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_ID_ARTUT"),
+            Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "CASE WHEN ARTUT_CODE_ARTICLE LIKE '__-%' THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_QUANTITE, ARTUT_ID_ARTUT"),
         ], jour, sortie);
         if (decision is not null)
         {
