@@ -132,9 +132,9 @@ internal static class BancDocuments
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
-                R_TYPEINSCRI_PARIS varchar(16) NULL);
-            INSERT INTO v2.TYPE_INSCRIPTION VALUES ('N', 'Nantissement fonds de commerce', '01'), ('V', 'Privilège de vendeur', '02'),
+            INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
+                ('N', 'Nantissement fonds de commerce', '01'),
+                ('V', 'Privilège de vendeur', '02'),
                 ('D', 'Déclaration de créance', '20');
             CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
                 PRMED_RECTO_VERSO bit NOT NULL, PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL,
@@ -165,9 +165,6 @@ internal static class BancDocuments
                 DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL,
                 -- NOT NULL SANS le DEFAULT ((0)) de RIG_DEV, comme la base V3 de dev (mesure au bureau cache le 03/12/2026 : « Cannot insert the value NULL »).
                 DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
-            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3180601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
@@ -182,9 +179,6 @@ internal static class BancDocuments
                 PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
             INSERT INTO v2.PARAMETRE_LIGNE_EDITION VALUES (1, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS'), (2, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS_LETTRE'),
                 (3, 'AUTRE', 'EFORMA1_3_IMP', 'RCS'), (4, 'REQUI', 'ACNF_1_IMP', NULL);
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
-                DBEND_DESIGNATION varchar(128) NULL, DBEND_NUM_SIREN varchar(10) NULL, DBEND_DENOMINATION varchar(max) NULL);
-            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             -- La recherche du debiteur par l'ecran (celle de « Réquisitions », LectureEntreprisesRequi.cs) : procedures collectives, date de travail.
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
@@ -222,21 +216,23 @@ internal static class BancDocuments
                 (3180001, 3180001, 'B1', '2019B18001', '418000001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
                 (3180002, 3180002, 'B1', '2021B18002', '418000002', '20210601', 'C', 0, '20210601', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            SET IDENTITY_INSERT rec.Inscription ON;
-            INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
-                (3180901, '2020N00001', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),
-                (3180902, '2020N00002', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),
-                (3180903, '2021N00003', 'N', 0, '20210101', NULL, 0, 'C', '20210101'),
-                (3180904, '2021D00004', 'D', 0, '20210101', NULL, 0, 'C', '20210101'),
-                (3180905, '2021N00005', 'N', 0, '20210101', NULL, 0, 'C', '20210101');
-            SET IDENTITY_INSERT rec.Inscription OFF;
-            INSERT INTO v2.DEBITEUR_END VALUES
-                (3181001, 3180001, 3180901, 3180801, 'ALPHA DESIGNATION', '418000001', 'ALPHA DEBITEUR'),
-                (3181002, 3180001, 3180902, 3180803, 'ALPHA AILLEURS', '418000001', NULL),
-                (3181003, 3180002, 3180903, 3180802, 'BETA DESIGNATION', '418000002', NULL),
-                (3181004, 3180002, 3180904, 3180803, 'BETA AILLEURS', '418000002', NULL),
-                (3181005, 3180002, 3180905, 3180803, 'BETA RADIEE', '418000002', NULL);
-            INSERT INTO v2.RADIATION_TOTALE VALUES (3181101, 3180905, '20220101');
+            SET IDENTITY_INSERT rcs.Surete ON;
+            INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES
+                (3180901, '2020N00001', 'N', 0, '20200101', NULL, 0, '20200101'),
+                (3180902, '2020N00002', 'N', 0, '20200101', NULL, 0, '20200101'),
+                (3180903, '2021N00003', 'N', 0, '20210101', NULL, 0, '20210101'),
+                (3180904, '2021D00004', 'D', 0, '20210101', NULL, 0, '20210101'),
+                (3180905, '2021N00005', 'N', 0, '20210101', NULL, 0, '20210101');
+            SET IDENTITY_INSERT rcs.Surete OFF;
+            INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Denomination, Qualite, Ordre) VALUES
+                (3181001, 3180001, 3180901, 3180801, 'ALPHA DESIGNATION', '418000001', 'ALPHA DEBITEUR', 'Debiteur', 1),
+                (3181002, 3180001, 3180902, 3180803, 'ALPHA AILLEURS', '418000001', NULL, 'Debiteur', 1),
+                (3181003, 3180002, 3180903, 3180802, 'BETA DESIGNATION', '418000002', NULL, 'Debiteur', 1),
+                (3181004, 3180002, 3180904, 3180803, 'BETA AILLEURS', '418000002', NULL, 'Debiteur', 1),
+                (3181005, 3180002, 3180905, 3180803, 'BETA RADIEE', '418000002', NULL, 'Debiteur', 1);
+            SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+            INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Nature, Ordre) VALUES (3181101, 3180905, '20220101', 'Radiation', 1);
+            SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
             """);
         await Sql(BancAutomate.SchemaCertificats);
         await Sql("INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CERTIF_NON_RCS_RSAC_ACTIF','Certificats RCS et RSAC','1')");
@@ -309,9 +305,9 @@ internal static class BancDocuments
             WHERE w.CMDWB_ID_CMDWB = {id} AND p.PSDVR_NOM_VARIABLE = 'AUTRES INSCRIPTIONS'
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
-            SELECT CONCAT(ISNULL(CAST(k.CMDEND_ID_DBEND AS varchar(10)), '(null)'), '|', ISNULL(CAST(k.CMDEND_ID_ADRBS_CONCERNANT AS varchar(10)), '(null)'), '|',
-                          (SELECT e.DMNED_LIBELLE_SOURCE FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = k.CMDEND_ID_DMND AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'))
-            FROM v2.COMMANDE_ETAT_ENDETTEMENT AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.CMDEND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id}
+            SELECT CONCAT(ISNULL(CAST(k.IdPartieSurete AS varchar(10)), '(null)'), '|', ISNULL(CAST(k.IdAdresse AS varchar(10)), '(null)'), '|',
+                          (SELECT e.DMNED_LIBELLE_SOURCE FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = k.IdDemande AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'))
+            FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
             """);
 
         // Une lettre ne suffit jamais (NéoRIG 75b5223b3, DocumentsValidation.RienADelivrer).
@@ -629,9 +625,9 @@ internal static class BancDocuments
             (await Voir(piece with { Version=origine.Version, Textes=["Ancienne adresse"] })).Refus is not null &&
             await Ecrit()==avant, $"greffe, dossier, textes actifs par type, adresse corrigée et ancienne version refusée ({vuePiece.Refus})");
         var modifiee = piece with { Version=vuePiece.Version, Textes=["Corrigé & <script>test</script>"] };
-        await Sql("UPDATE v2.INSCRIPTION_PARAMETRE SET INEDTP_PARAM_VALEUR='Mention révisée' WHERE INEDTP_PARAM_VALEUR='Mention N'");
+        await Sql("UPDATE rcs.ReglageSurete SET Valeur='Mention révisée' WHERE Valeur='Mention N'");
         var perimee = await Voir(modifiee);
-        await Sql("UPDATE v2.INSCRIPTION_PARAMETRE SET INEDTP_PARAM_VALEUR='Mention N' WHERE INEDTP_PARAM_VALEUR='Mention révisée'");
+        await Sql("UPDATE rcs.ReglageSurete SET Valeur='Mention N' WHERE Valeur='Mention révisée'");
         Exiger(perimee is { Refus:not null, Html:null } && await Ecrit()==avant,
             "texte légal changé après ouverture : contrôle obsolète refusé");
         var controle = await Voir(modifiee);
@@ -719,10 +715,10 @@ internal static class BancDocuments
             PRMED_DE_VILLE_MAJ varchar(80),PRMED_ABREGE_MIN varchar(80),PRMED_ABREGE_MAJ varchar(80),PRMED_ADRESSE_MIN varchar(80),
             PRMED_ADRESSE_MAJ varchar(80),PRMED_TELEPHONE varchar(80),PRMED_TELECOPIE varchar(80));
         INSERT v2.PARAM_EDITIONS(PRMED_NOM_MIN) VALUES ('Greffe du banc');
-        CREATE TABLE v2.INSCRIPTION_PARAMETRE (INEDTP_TYPE_INSCRIPTION varchar(5), INEDTP_PARAM_NOM varchar(80),
-            INEDTP_PARAM_DATE_ACTIVATION datetime, INEDTP_PARAM_VALEUR varchar(max));
-        INSERT v2.INSCRIPTION_PARAMETRE VALUES (NULL,'EditionTexteLegaux','20200101','Mention commune'),
-            ('N','25','20210101','Mention N'), ('N','25','20990101','Future');
+        INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, DateActivation, Valeur) VALUES
+            (NULL, 'EditionTexteLegaux', '20200101', 'Mention commune'),
+            ('N', '25', '20210101', 'Mention N'),
+            ('N', '25', '20990101', 'Future');
         ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(64) NULL;
         CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY,GDRG_NUM_DOCUMENT varchar(64),
             GDRG_FICHIER varbinary(max),GDRG_NOM_FICHIER varchar(128),GDRG_EXTENSION varchar(12),

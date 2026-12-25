@@ -150,9 +150,9 @@ internal static partial class BancAutomate
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
-                R_TYPEINSCRI_PARIS varchar(16) NULL);
-            INSERT INTO v2.TYPE_INSCRIPTION VALUES ('N', 'Nantissement fonds de commerce', '01'), ('V', 'Privilège de vendeur', '02');
+            INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
+                ('N', 'Nantissement fonds de commerce', '01'),
+                ('V', 'Privilège de vendeur', '02');
             CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
                 PRMED_RECTO_VERSO bit NOT NULL, PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL,
                 PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_TYPE_PAPIER varchar(10) NULL);
@@ -180,18 +180,12 @@ internal static partial class BancAutomate
                 DMEEE_TYPE varchar(40) NOT NULL, DMEEE_SUJET varchar(200) NOT NULL, DMEEE_CORPS varchar(4000) NOT NULL, DMEEE_FROM varchar(200) NULL,
                 DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
                 DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
-            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
             INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1);
             CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
                 PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
-                DBEND_DESIGNATION varchar(128) NULL, DBEND_NUM_SIREN varchar(10) NULL, DBEND_DENOMINATION varchar(max) NULL);
-            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
@@ -226,11 +220,10 @@ internal static partial class BancAutomate
                 (3190004, 3190004, 'B1', '2021B19004', '419000004', '20210312', 'C', 0, '20210312', '1', 0, 0, 0, 0, 0),
                 (3190005, 3190005, 'B1', '2022B19005', '419000005', '20220312', 'C', 0, '20220312', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            SET IDENTITY_INSERT rec.Inscription ON;
-            INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
-                (3190901, '2020N19001', 'N', 0, '20200101', NULL, 0, 'C', '20200101');
-            SET IDENTITY_INSERT rec.Inscription OFF;
-            INSERT INTO v2.DEBITEUR_END VALUES (3191001, 3190001, 3190901, 3190801, 'ALPHA DESIGNATION', '419000001', 'ALPHA DEBITEUR');
+            SET IDENTITY_INSERT rcs.Surete ON;
+            INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES (3190901, '2020N19001', 'N', 0, '20200101', NULL, 0, '20200101');
+            SET IDENTITY_INSERT rcs.Surete OFF;
+            INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Denomination, Qualite, Ordre) VALUES (3191001, 3190001, 3190901, 3190801, 'ALPHA DESIGNATION', '419000001', 'ALPHA DEBITEUR', 'Debiteur', 1);
             INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_RPRTR, PRCLL_NON_DIFFUSABLE, PRCLL_ID_NINSC, PRCLL_ETAT_PC, PRCLL_CODE_CLOTURE) VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
             """);
         await Sql(SchemaCertificats);
@@ -447,8 +440,8 @@ internal static partial class BancAutomate
             WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY e.DMNED_ID_DMNED
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
-            SELECT CONCAT(k.CMDEND_TYPE_INS_CMND, '|', k.CMDEND_ORIGINE, '|', k.CMDEND_ETAT_TRAITEMENT, '|', ISNULL(CAST(k.CMDEND_ID_ENTRP AS varchar(10)), '-'))
-            FROM v2.COMMANDE_ETAT_ENDETTEMENT AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.CMDEND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id}
+            SELECT CONCAT(k.TypesSurete, '|', UPPER(k.Objet), '|', k.Etat, '|', ISNULL(CAST(k.IdIdentite AS varchar(10)), '-'))
+            FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         var (demandeAuto, demandeAgent) = (await Demande(3190401), await Demande(3190409));
         var (editionsAuto, editionsAgent) = (await Editions(3190401), await Editions(3190409));

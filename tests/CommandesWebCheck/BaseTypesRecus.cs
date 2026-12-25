@@ -117,7 +117,7 @@ internal static class BancTypesRecus
                     SELECT 0 o, 0 i, CONCAT('DEM ', DMND_ETAT_DEMANDE, ' ', DMND_EN_COURS, ' ', IIF(DMND_ID_DSRCS IS NULL, 0, 1), IIF(DMND_ID_UTLST IS NULL, 0, 1), IIF(DMND_ID_ARRV IS NULL, 0, 1), ' ', IIF(DMND_CODE_PROSS = 'CMD_WEB', 1, 0)) l FROM v2.DEMANDE WHERE DMND_ID_DMND = @d
                     UNION ALL SELECT 1, LGEDT_ID_LGEDT, CONCAT('LIG ', LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, ' ', LGEDT_NOMBRE, ' ', LGEDT_IMP_BAC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d
                     UNION ALL SELECT 2, DMNED_ID_DMNED, CONCAT('EDT ', DMNED_CODE_MAQUETTE, ' ', DMNED_CODE_PROCESSUS, ' ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d
-                    UNION ALL SELECT 3, CMDEND_ID_CMDEND, CONCAT('ETA ', CMDEND_TYPE_INS_CMND, ' ', CMDEND_ORIGINE, ' ', CMDEND_ETAT_TRAITEMENT) FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = @d) t ORDER BY o, i
+                    UNION ALL SELECT 3, Id, CONCAT('ETA ', TypesSurete, ' ', UPPER(Objet), ' ', Etat) FROM rcs.CommandeEtatSurete WHERE IdDemande = @d) t ORDER BY o, i
                     """, ("@id", id))).Select(l => (string)l[0])];
             });
             Exiger(lue, $"{type} : ouverte, lue par l'écran dans la base");
