@@ -39,7 +39,8 @@ public sealed class ReglesEquivalences : IReglesImport
 
     public IEnumerable<TableImport> Tables => Emises.Select(e => (E: e, Partenaire: Nfeai)).Concat(Recues.Select(e => (E: e, Partenaire: Inscriptions))).Select(x => Regle(x.E, x.Partenaire));
 
-    private static TableImport Regle((string Table, string Code, string Norme, string Liste) e, string partenaire) => ReglesPersonnes.Regle("edi.EquivalenceCode", e.Table, new OrigineV2(e.Table, e.Code,
+    // Une meme liste V2 sert a deux partenaires : l'etiquette (TableV2) les distingue, la source reste la table (OrigineV2).
+    private static TableImport Regle((string Table, string Code, string Norme, string Liste) e, string partenaire) => ReglesPersonnes.Regle("edi.EquivalenceCode", partenaire == Nfeai ? e.Table : $"{e.Table} ({partenaire})", new OrigineV2(e.Table, e.Code,
         [
             new("", "Partenaire", Conversion.Constante(partenaire)), new("", "Liste", Conversion.Constante(e.Liste)), new(e.Code, "CodeGreffe"), new(e.Norme, "CodePartenaire"),
         ]) { EstComplement = true, Filtre = $"{e.Norme} <> ''" });

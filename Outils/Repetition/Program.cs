@@ -257,7 +257,7 @@ switch (args.FirstOrDefault())
             Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, pas celui de tous ({PreparationDonneesDev.FichierParDefaut}).");
             return 2;
         }
-        var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11"),
+        var jeuLots = await JeuDeCopie.CasAsync(depart, RejouerFormalite.LotsAcopier(Opt("factures") is { } nf ? int.Parse(nf, CultureInfo.InvariantCulture) : 20, Opt("graine") ?? "lot11", Opt("demandes")),
             Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
             Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierLots, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None);
         // Les adresses et les entreprises des lots vivent au modele neuf (rcs.*) : celles que la copie vient de recevoir y entrent, sans toucher aux autres.
@@ -266,7 +266,7 @@ switch (args.FirstOrDefault())
         return 0;
     }
     case "rejouer-lots" when Opt("serveur") is { Length: > 0 } serveurLots && Opt("fichier") is { Length: > 0 } jeuDesLots:
-        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out);
+        return await RejouerFormalite.LotsAsync(serveurLots, jeuDesLots, Opt("factures") is { } nl ? int.Parse(nl, CultureInfo.InvariantCulture) : 100, Opt("graine") ?? "lot11", Console.Out, Opt("reception"));
     case "supprimer-demandes" when Opt("fichier") is { Length: > 0 } fichierFini:
     {
         // Les trois bases et le fichier d'un jeu fait par demandes-a-soi, une fois lu : jamais le jeu de tous, seulement les bases de ce poste a son prefixe.
