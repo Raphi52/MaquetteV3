@@ -93,13 +93,14 @@ public sealed class DomaineRadiations : IDomaineEcrans
             Valider = "Radier d'office",
             Rang = 1,
             Etats = EtatsOffice("Radiée"),
-            Groupes = ["Guichet", "Guichet unique (INPI)"],
+            // La liste annuelle de l'INSEE (lot 30 du plan-9ec7f16d) : cochée puis radiée « Par lot », ou retirée.
+            Groupes = ["Micro-entrepreneurs (INSEE)", "Guichet", "Guichet unique (INPI)"],
             Marches =
             [
                 Marche("Dossier RCS", "Le dossier à radier. Pour une radiation demandée par le greffe du siège, le numéro de la notification reçue (D…) suffit : elle porte son dossier. Un dossier déjà radié est refusé.", false,
                     "Numéro de gestion", "N° de la notification reçue"),
-                Marche("Formalité", "Le motif donne l'évènement et la mention au registre. Le dossier est radié au jour du geste. Le texte vide est celui du motif ; un texte à compléter vous est rendu ici.", true,
-                    Champ.Liste("Motif", "ROSS — organisme de sécurité sociale (L. 613-4)", "RO442 — cessation depuis plus de 3 mois (R. 123-136)", "RO43 — dissolution depuis plus de 3 ans (R. 123-131)",
+                Marche("Formalité", "Le motif donne l'évènement et la mention au registre. Le dossier est radié au jour du geste. Le texte vide est celui du motif ; un texte à compléter vous est rendu ici. Un micro-entrepreneur de la liste de l'INSEE se radie sous le motif ROSS, à la date d'effet de la liste ; ROSS-NON l'en retire sans le radier.", true,
+                    Champ.Liste("Motif", "ROSS — organisme de sécurité sociale (L. 613-4)", "ROSS-NON — ne pas radier : retirer de la liste de l'INSEE", "RO442 — cessation depuis plus de 3 mois (R. 123-136)", "RO43 — dissolution depuis plus de 3 ans (R. 123-131)",
                         "RO421 — cessation depuis plus de 2 ans (R. 123-130)", "RO42 — personne physique cessée depuis plus d'un an (R. 123-129)", "RO42X — sans activité depuis plus de 2 ans (R. 123-130)",
                         "ROREG — dossier non régularisé depuis plus d'un mois (R. 123-136-1)", "ROBE — bénéficiaires effectifs non déclarés (L. 561-47)", "ROBED — divergence de bénéficiaires non régularisée (L. 561-47-1)",
                         "RAUTR — autre radiation d'office", "RATSS — notification : transfert du siège", "RATEP — notification : transfert du principal établissement", "RAFU — notification : fusion",
@@ -111,8 +112,8 @@ public sealed class DomaineRadiations : IDomaineEcrans
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Date("Date de réception"),
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
             ],
-            ChampsParLigne = ["Dossier RCS › Numéro de gestion"],
-            Lignes = LignesOffice("radiée d'office"),
+            ChampsParLigne = ["Dossier RCS › Numéro de gestion", "Formalité › Date d'effet"],
+            Lignes = [Ligne("PETIT Sandrine", "Dossier 2021 A 00318 · SIREN 512 345 678 · Sortie du dispositif micro-entrepreneur suite à chiffre d'affaires nul · effet au 31/12/2025 · liste reçue le 19/02/2026", "Micro-entrepreneurs (INSEE)", "AFaire"), .. LignesOffice("radiée d'office")],
         },
         // MOF « Mention d'office au RCS » : 1 134 saisies par un agent depuis 2025, dont 1 073 cessations (CES40).
         new DescripteurEcran

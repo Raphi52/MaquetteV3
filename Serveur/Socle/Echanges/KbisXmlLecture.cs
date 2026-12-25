@@ -133,6 +133,9 @@ internal sealed class ListesKbis
 internal sealed partial class DossierKbis
 {
     public required LigneKbis Dossier { get; init; }
+    /// <summary>Infogreffe n'a pas dit si la societe existe deja : le Kbis part sans EUID, jamais avec un EUID qui en contredirait un autre.</summary>
+    public bool EuidSuspendu { get; private set; }
+    internal DossierKbis SansEuid() { EuidSuspendu = true; return this; }
     public LigneKbis? Morale { get; init; }
     public LigneKbis? Physique { get; init; }
     public LigneKbis? Activite { get; init; }

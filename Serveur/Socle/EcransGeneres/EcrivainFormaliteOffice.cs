@@ -74,6 +74,9 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
                 : await EcrivainModificationRcs.Radiation.DeciderNotificationAsync(geste, numeroRecu, S(EtapeDossier, ChampGestion), ct);
         }
 
+        // 0 bis. Un micro-entrepreneur de la liste de l'INSEE que l'agent ne radie pas (« Supprimer ROSS ») : son avis est écarté, rien d'autre ne change.
+        if (S(EtapeFormalite, ChampMotif).Split(' ', 2)[0] == RetraitInsee && Procedure == "PROC_ROF") return await RetirerAsync(geste, S(EtapeDossier, ChampGestion).Replace(" ", "", StringComparison.Ordinal), ct);
+
         // 1. Le motif, la date d'effet, le dossier (saisi, ou celui de la notification reçue).
         var code = S(EtapeFormalite, ChampMotif).Split(' ', 2)[0];
         var motif = Motifs.FirstOrDefault(m => m.Code == code);
@@ -182,6 +185,9 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
             if (enAttente is { } repondu) await ReclamationRefusV2.ReceptionAsync(geste, repondu, reception!.Value, survenus: true, ct);
         }
 
+        // L'avis traité ne propose plus le dossier (PROC_ROFSURV.cs:442-447).
+        if (urssaf) await FormaliteOfficeV2.EcarterAvisUrssafAsync(geste, dossier.Id, ct);
+
         // Le dossier. Une cessation d'office n'a que CES40 et MOREG ; une radiation reprend la cessation que l'agent saisit, si le dossier n'en a pas.
         var cesse = motif.Code is FormaliteOfficeV2.CodeCessation or "MOREG";
         var sets = new List<string> { "ModifieLe = @j", "DateMajInfogreffe = @j", "DateMajIntergreffe = @j" };
@@ -213,6 +219,24 @@ internal abstract class EcrivainFormaliteOffice : IEcrivainEcran
         return IssueGeste.Ecrit(message, [idDemande.Value.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("dossier", $"la {quoi.ToLowerInvariant()} du dossier {lisible}", dossier.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Demande = numero, Motif = motif.Code, f.Chrono, f.Arrivee, f.Liaison, Effet = FormeLigne.Date(effet), Etablissements = fermes, Texte = texte }));
+    }
+
+    /// <summary>Le motif « ne pas radier » de la liste de l'INSEE.</summary>
+    internal const string RetraitInsee = "ROSS-NON";
+
+    private static async Task<IssueGeste> RetirerAsync(GesteEnCours geste, string gestion, CancellationToken ct)
+    {
+        if (gestion.Length == 0) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, Obligatoire(ChampGestion)));
+        int id;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(NumeroGestion, ' ', '') = @g ORDER BY Id", ct, new SqlParameter("@g", gestion)))
+        {
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, DepotsRcsV2.Introuvable(gestion)));
+            id = r.GetInt32(0);
+        }
+        if (await FormaliteOfficeV2.AvisUrssafAsync(geste, id, ct) is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, $"Le dossier {FormeLigne.NumeroGestion(gestion)} n'est pas dans la liste de l'INSEE."));
+        if (await FormaliteOfficeV2.EcarterAvisUrssafAsync(geste, id, ct) == 0) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, $"Le dossier {FormeLigne.NumeroGestion(gestion)} est déjà retiré de la liste de l'INSEE."));
+        return IssueGeste.Ecrit($"Dossier {FormeLigne.NumeroGestion(gestion)} retiré de la liste de l'INSEE : il n'est pas radié.", [id.ToString(CultureInfo.InvariantCulture)],
+            new TraceGeste("dossier", $"le dossier {FormeLigne.NumeroGestion(gestion)}, retiré de la liste des micro-entrepreneurs de l'INSEE", id.ToString(CultureInfo.InvariantCulture), "a modifie", new { ARadier = true }, new { ARadier = false }));
     }
 
     internal const string Ry = "RY", Orias = "MORIA", Terme = "MOTER";

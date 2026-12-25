@@ -41,6 +41,7 @@ internal static partial class BancInfogreffe
         await rig.OpenAsync();
         // Le Kbis ne lit que la base du greffe : il passe avant la base commune, longue a preparer.
         if (partie is null or "kbis") await KbisAsync(rig);
+        if (partie is null or "euid") await EuidAsync(rig);
         if (partie is null or "kbis" or "envoi")
         {
             await ZipsKbisAsync(edi, schemas);
@@ -60,6 +61,8 @@ internal static partial class BancInfogreffe
         try
         {
             if (partie == "site") { await SiteWebAsync(edi, cn); return; }
+            if (partie is null or "euid") await AlertesAsync(rig, cn, commune.Connexion, racine);
+            if (partie == "euid") return;
             if (partie == "envoi") { await CircuitKbisAsync(edi, rig, cn, commune.Connexion, schemas, sortie); return; }
             await IndexAsync(edi, rig, cn, bg, schemas);
             await DecisionsAsync(edi, schemas);

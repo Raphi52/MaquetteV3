@@ -118,7 +118,8 @@ public sealed class EchangesInfogreffe(CatalogueGreffes catalogue, BaseRig commu
             else if (element.Charge == ChargeAccuser) Deposes(await TransmissionsInfogreffe.AccuserAsync(cn, commune.OuvrirAsync, greffe, codes, Schemas, sortie, Maintenant, ct));
             else if (element.Charge == ChargeComposer)
             {
-                var bilan = await TransmissionsInfogreffe.ComposerKbisAsync(baseGreffe, greffe, Kbis(), Schemas, Maintenant, ct);
+                using var euid = RechercheEuidInfogreffe.Depuis(configuration);
+                var bilan = await TransmissionsInfogreffe.ComposerKbisAsync(baseGreffe, greffe, Kbis(), Schemas, Maintenant, ct, euid);
                 composes[greffe] = Maintenant().Date;
                 log.LogInformation("Kbis, greffe {Greffe} : {Examines} dossiers examinés, {Nouveaux} Kbis nouveaux, {Inchanges} inchangés, {Invalides} refusés par le schéma", greffe, bilan.Examines, bilan.Nouveaux, bilan.Inchanges, bilan.Invalides);
                 erreurs.AddRange(bilan.Erreurs);

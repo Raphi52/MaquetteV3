@@ -389,6 +389,7 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                     new Dictionary<string, string> { ["[DATE_EFFET]"] = effetTexte, ["[DATE_DISSOLUTION]"] = jourTexte }, processus,
                     r.MentionOffice ? "M" : "R", true, r.CodeEvenement, effet, !ross, FormaliteOfficeV2.Correspondance.Dossier) { SecondeMention = avis?.Motif }, d, ct);
                 if (f is null) return IssueGeste.Refuser(refusFormalite!);
+                if (ross) await FormaliteOfficeV2.EcarterAvisUrssafAsync(geste, d.Id, ct);
                 var (fin, refusFin) = await FormaliteOfficeV2.FinirRadiationAsync(geste, d, f, r.MentionOffice, numeroDemande!, ct);
                 if (fin is null) return IssueGeste.Refuser(refusFin!);
                 var (relance, avertissementRelance) = await RelanceRadiationAsync(geste, d, nature, r.Nature.DivergenceBe, ct);

@@ -109,6 +109,9 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<DemandesControlePieces>(services);
         // Lot 31 : la lecture du coffre-fort où les mandataires déposent, éteinte par défaut (CoffreMandataires.cs).
         Planifier<CoffreMandataires>(services);
+        // Lot 30 du plan-9ec7f16d : les liasses rejetees par l'INSEE et sa liste annuelle des micro-entrepreneurs, eteints par defaut (InseeRejetsLiasses.cs, InseeListeAnnuelle.cs).
+        Planifier<EchangeInsee>(services);
+        Planifier<EchangeSiteWeb>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }
