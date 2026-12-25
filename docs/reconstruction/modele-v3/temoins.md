@@ -144,6 +144,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_GESTDATE/fiches/{id} | * | `sections[].champs[]` | 1 | « Éditer les états d'endettement en attente » : une case de plus dans les dates de travail, reprise de RIG v2 (lot 25 du plan-9ec7f16d) | lot 27 |
 | GET /ecrans-generes/{greffe}/PROC_DCA/lignes | * | `lignes[].precisions` | 43 | la ligne d'un dépôt de comptes dit la confidentialité que le déposant demande, comme RIG v2 (74c17712, lot 35 du plan-9ec7f16d) ; le reste de la ligne est le même | lot 27 |
 | GET /ecrans-generes/{greffe}/PROC_ORDOSIGN/lignes | * | `lignes[].saisies.Date de décision` | 64 | chaque ordonnance à signer propose sa date de décision, comme RIG v2 (a16e5739, lot 36 du plan-9ec7f16d) ; le reste de la ligne est le même | lot 27 |
+| GET /ecrans-generes/{greffe}/PROC_MJUD/fiches/{id} | * | `sections[].champs[]` | 12 | « Greffe d'immatriculation » : un champ de plus, vide, dans la saisie d'une partie, comme RIG v2 (968fbcd5, lot 34 du plan-9ec7f16d) ; le reste de la fiche est le même | lot 27 |
+| GET /ecrans-generes/{greffe}/PROC_XAFF/fiches/{id} | * | `sections[].champs[]` | 12 | « Greffe d'immatriculation » : un champ de plus, vide, dans la saisie d'une partie, comme RIG v2 (968fbcd5, lot 34 du plan-9ec7f16d) ; le reste de la fiche est le même | lot 27 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

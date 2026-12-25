@@ -330,3 +330,20 @@ Une action et une inscription visaient déjà leur passage et leur registre par 
   formalités auraient été à certifier une seconde fois.
 - **La copie de développement** suit maintenant le registre de chaque inscription (`Outils/Repetition/DonneesDev.cs`) : elle n'en avait que 200 sur les 1 081 que ses inscriptions citent.
 - **Le centre de formalités et le type de liasse** restent des codes en texte jusqu'au lot 24 ; l'inscription de sûretés d'une note, un numéro jusqu'au lot 28.
+
+### Le contrôle
+
+Joué le 24 et le 25/12/2026, casier compris, sur le code réuni avec `main` (lots 28, 31, 34, 35 et 36 du plan-9ec7f16d).
+
+| Contrôle | Résultat |
+|---|---|
+| Import, copie de développement du jour | 0 rejet, 0 écart, valeurs comprises : registre 17 tables et 241 contrôles, casier 47 tables et 892 contrôles |
+| `compiler.ps1`, LecturesV2Check, ModeleV3Check, ImportCheck | verts, code 0. Plafonds : « dossiers RCS » 326 → 322, « éditions et échanges » 360 → 350 |
+| EcransGeneresBaseCheck (14 594 contrôles), EcransMainBaseCheck (775), CommandesWebCheck (827) | verts, code 0 |
+| TemoinsCheck | vert, code 0 : 2 076 réponses comparées ; les changements voulus sont dans `temoins.md` |
+| EditionsCheck, face aux documents de RIG v2 | 2 224 sur 2 227. Un état d'endettement (pagination de Word) est redevenu vert au second passage, 148 sur 148. Restent 2 contrôles, **dus à l'écran du poste** : voir dessous |
+| EchangesCheck : INPI, guichet, Infogreffe, dématérialisation, notifications | verts, code 0 |
+
+**Les deux contrôles de la lettre recommandée 4427122.** Le logo y mesure 247,15 points au lieu de 246,75. Word arrondit une image au pixel de l'écran de la session Windows ; une connexion à
+distance depuis un téléphone (24/12, 23 h 30) l'a laissée à 192 points par pouce, au lieu de 96. Le code d'avant ces sous-groupes donne le même écart ce soir, et le contrôle était vert dans une
+autre copie à 22 h 09. Il se rejoue depuis une session à 96 points par pouce.
