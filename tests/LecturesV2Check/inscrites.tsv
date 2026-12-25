@@ -916,3 +916,15 @@ Serveur/Socle/Exploitation/ExercicesManquants.cs	CODE_SOLUTION	1	plan-30d57fd7 l
 Serveur/Socle/Exploitation/ExercicesManquants.cs	PROCEDURE_COLLECTIVE	4	plan-30d57fd7 lot 7	traitements de nuit
 Serveur/Socle/Exploitation/PvNonDepot.cs	EVENEMENT_PROCEDURE	1	plan-30d57fd7 lot 7	traitements de nuit
 Serveur/Socle/Exploitation/PvNonDepot.cs	INSTANCE	2	plan-30d57fd7 lot 7	traitements de nuit
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DEMANDE	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DOSSIER_DEMANDE	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	CODE_EVE_PRO	2	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DEPOT_PC	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	EVENEMENT_PROCEDURE	3	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/AutresEvenementsPcV2.cs	CODE_EVE_PRO	2	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/EcrivainInstanceJudiciaire.cs	INSTANCE	4	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/PiecesAffaireV2.cs	INSTANCE	4	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/PiecesAffaireV2.cs	VIDIGED_INDEX	4	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/LecteurInstanceJudiciaire.cs	PREVENTION	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/LecteurInstanceJudiciaire.cs	PROCEDURE_COLLECTIVE	1	lot 38	plan-9ec7f16d lot 38
+Serveur/Socle/EcransGeneres/EcrivainProceduresCollectives.cs	FACTURE	2	lot 38	plan-9ec7f16d lot 38

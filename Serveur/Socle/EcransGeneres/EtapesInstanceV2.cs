@@ -150,10 +150,10 @@ internal static partial class EtapesInstanceV2
                           ChampPourLe = "Pour le", ChampAuPlusTot = "Au plus tôt le", ChampAuPlusTard = "Au plus tard le",
                           ChampAuteurEvenement = "Auteur", ChampTexteEvenement = "Texte", ChampSupprimerEvenement = "Supprimer l'événement", ChampAutresEvenements = "Autres événements survenus";
 
-    /// <summary>Le depot, la piece et les editions d'un evenement que le geste rend survenu (DepotsInstanceV2, lot 38 du plan-9ec7f16d).</summary>
-    /// <summary>Les evenements de la procedure ajoutes depuis l'instance, et les textes que l'agent leur donne (AutresEvenementsPcV2).</summary>
-    private static readonly string[] TextesProcedure = [AutresEvenementsPcV2.ChampDeLInstance, MentionsOfficeV2.ChampTexte, DepotsPcV2.ChampJournal, DepotsPcV2.ChampTexteJal];
+    /// <summary>Les evenements de la procedure ajoutes depuis l'instance, et les textes que l'agent leur donne (AutresEvenementsPcV2) ; PROC_XAFF, qui ne s'ouvre pas depuis une procedure, ne les a pas.</summary>
+    internal static readonly string[] TextesProcedure = [AutresEvenementsPcV2.ChampDeLInstance, MentionsOfficeV2.ChampTexte, DepotsPcV2.ChampJournal, DepotsPcV2.ChampTexteJal];
 
+    /// <summary>Le depot, la piece et les editions d'un evenement que le geste rend survenu (DepotsInstanceV2, lot 38 du plan-9ec7f16d).</summary>
     private static readonly string[] SuitesEvenement = [DepotsInstanceV2.ChampDestinatairesEditions, DepotsPcV2.ChampCategorie, DepotsPcV2.ChampSansCertificat, DepotsInstanceV2.ChampDestinatairesCertificat, DepotsInstanceV2.ChampPiece,
                                                         DepotsInstanceV2.ChampDestinatairesPiece];
 
@@ -2254,7 +2254,7 @@ internal static partial class EtapesInstanceV2
     /// <summary>Les six sections de la fiche de l'instance <paramref name="i"/> ; <paramref name="modifiable"/> : sans verrou.</summary>
     internal static async Task<SectionFiche[]> SectionsAsync(SqlConnection cn, Cible i, DateTime maintenant, bool modifiable, CancellationToken ct)
     {
-        ChampFiche[] Saisie(string section) => [.. Saisissables[section].Select(c => new ChampFiche(c, Cases.Contains(c) ? FormeLigne.Case(false) : "")
+        ChampFiche[] Saisie(string section) => [.. Saisissables[section].Where(c => !i.Xaff || !TextesProcedure.Contains(c)).Select(c => new ChampFiche(c, Cases.Contains(c) ? FormeLigne.Case(false) : "")
         {
             Modifiable = modifiable && (section != SectionAppels || i.TypeInstance is not ("IP" or "DD")),
         })];
