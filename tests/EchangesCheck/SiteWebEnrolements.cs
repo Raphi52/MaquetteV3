@@ -176,3 +176,128 @@ internal static partial class BancJudiciaire
                 await Lire(b.Greffe, "IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = @t AND Annee = @y) INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (@t, @y, 'AC', 2, '', 6, 1)", ("@t", type), ("@y", annee));
     }
 }
+
+// Section « ... », LES LISTES VENDUES ET LES DATES RENDUES AU SITE (Serveur\Socle\Echanges\SiteWebListes.cs), lot 30 :
+//   les trente listes de RIG v2 (six par delai) refaites au 24/03/2026, dernier jour vivant de RIG_DEV, et comparees ligne a ligne aux requetes de TMS_SWLG_LISTE_ENTRP jouees sur RIG_DEV ; puis les
+//   dates de depart de vraies commandes du site, rendues a une base du site jetable.
+internal static partial class BancJudiciaire
+{
+    private static async Task ListesSiteAsync(Banc commun, Action<bool, string> exigerBrut)
+    {
+        void Exiger(bool ok, string quoi) => exigerBrut(ok, "Listes du site : " + quoi);
+        var le = new DateTime(2026, 3, 24, 5, 0, 0);
+        await using var baseListes = await BaseJetable.CreerAsync("SiteListes");
+        await using var g = new SqlConnection(baseListes.Connexion);
+        await g.OpenAsync();
+        using var b = new Banc(commun.Rig, commun.Commune, g, commun.ChaineCommune, baseListes.Connexion, Directory.CreateTempSubdirectory("rigv3-listes-").FullName);
+        foreach (var s in new[] { "v2", "rcs", "ref", "soc" }) await Lire(g, $"CREATE SCHEMA {s}");
+        const string nes = "DSSRC_DATE_IMMAT >= '20250320'";
+        foreach (var (sql, table) in new[]
+        {
+            ($"SELECT DSSRC_ID_DSRCS Id, DSSRC_NUM_GESTION NumeroGestion, DSSRC_DATE_IMMAT DateImmatriculation, DSSRC_SIREN Siren, DSSRC_ID_RPRTR IdIdentite FROM DOSSIER_RCS WHERE {nes}", "rcs.Dossier"),
+            ($"SELECT INSPM_ID_DSRCS IdDossier, INSPM_DENOMINATION_USAGE Denomination FROM INSCRIT_PM JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = INSPM_ID_DSRCS WHERE {nes}", "rcs.InscritMoral"),
+            ($"SELECT INSPP_ID_DSRCS IdDossier, INSPP_CIVILITE Civilite, INSPP_PATRONYME Patronyme, INSPP_PRENOMS_ETAT_CIVIL Prenoms, INSPP_ID_ADRBS IdAdresseDomicile FROM INSCRIT_PP JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = INSPP_ID_DSRCS WHERE {nes}", "rcs.InscritPhysique"),
+            ("SELECT ENTRP_ID_RPRTR Id, ENTRP_ID_ADRBS IdAdresse, ENTRP_SIREN SirenDeclare FROM ENTREPRISE", "rcs.Identite"),
+            ("SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite FROM ADRESSE_BASE", "rcs.Adresse"),
+            ("SELECT R_TYPEVOIE_VALEUR Code, R_TYPEVOIE_LIBELLE_ECRAN Libelle FROM TYPE_VOIE", "ref.TypeVoie"), ("SELECT R_CODENAF_VALEUR Code, R_CODENAF_LIBELLE_ECRAN LibelleEcran FROM CODE_NAF", "ref.CodeNaf"),
+            ($"SELECT DRGNT_ID_DSRCS IdDossier, DRGNT_NUM_ORDRE Ordre, CONVERT(bit, 1) EstPhysique, DRGNT_FONCTION_DIRIGEANT Fonction, DRGPP_CIVILITE Civilite, DRGPP_PATRONYME Patronyme, DRGPP_PRENOMS_ETAT_CIVIL Prenoms FROM DIRIGEANT JOIN DIRIGEANT_PP ON DRGPP_ID_DRGNT = DRGNT_ID_DRGNT JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = DRGNT_ID_DSRCS WHERE {nes}", "rcs.DirigeantNomme"),
+            ($"SELECT ACTVT_ID_DSRCS IdDossier, 'Inscrit' Niveau, ACTVT_CODE_NAF CodeNaf FROM ACTIVITE JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = ACTVT_ID_DSRCS WHERE {nes}", "rcs.Activite"),
+            ("SELECT PARAM_CODE Code, PARAM_VALEUR Valeur FROM PARAMETRAGE WHERE PARAM_CODE = 'WEB_LISTES_DELAIS'", "soc.Reglage"),
+        }) await Copier(b, sql, table);
+        foreach (var t in new[] { "PROCEDURE_COLLECTIVE", "GERER_PC", "MANDATAIRE_PC", "ETRE_JUGE_COMM", "JUGE", "TYPE_PC", "CODE_SOLUTION", "CODE_CLOTURE" }) await Copier(b, "SELECT * FROM dbo." + t, "v2." + t);
+
+        var delais = await ListesSiteWeb.DelaisAsync(g, default);
+        var listes = await ListesSiteWeb.FaireAsync(g, Greffe, delais, le, default);
+        // Les requetes de RIG v2 (liste.txt du lot : TMS_SWLG_LISTE_ENTRP, m_CreerFichier*), sans leur mise en page.
+        const string adresse = "ADRBS_NUM_VOIE + ' ' + R_TYPEVOIE_LIBELLE_ECRAN + ' ' + ADRBS_NOM_VOIE, ADRBS_CODE_POSTAL, ADRBS_LOCALITE_POSTALE, ACTVT_CODE_NAF, R_CODENAF_LIBELLE_ECRAN";
+        static string Mandataire(string f) => $"(SELECT top 1 IsNull(MNDPC_CIVILITE,'') + ' ' + IsNull(MNDPC_NOM,'') + ' ' + IsNull(MNDPC_COMPLEMENT_NOM,'') + ' ' + LTRIM(IsNull(ADRBS_NUM_VOIE,'') + ' ' + IsNull(ADRBS_TYPE_VOIE,'') + ' ' + IsNull(ADRBS_NOM_VOIE,'') + ' ' + IsNull(ADRBS_CODE_POSTAL,'') + ' ' + IsNull(ADRBS_LOCALITE_POSTALE,'')) FROM GERER_PC INNER JOIN MANDATAIRE_PC ON GRRPC_ID_MNDPC = MNDPC_ID_MNDPC LEFT OUTER JOIN ADRESSE_BASE ON MNDPC_ID_ADRBS = ADRBS_ID_ADRBS WHERE GRRPC_FONCTION_PC in ({f}) AND GRRPC_ID_PRCLL = PC.PRCLL_ID_PRCLL ORDER BY GRRPC_NUM_ORDRE)";
+        const string juge = "(SELECT top 1 IsNull(JUG_CIVILITE,'') + ' ' + IsNull(JUG_NOM,'') + ' ' + IsNull(JUG_PRENOM,'') FROM ETRE_JUGE_COMM INNER JOIN JUGE ON ETJCM_ID_JUG = JUG_ID_JUG WHERE ETJCM_FONCTION_PC = 'JCT' AND ETJCM_ID_PRCLL = PC.PRCLL_ID_PRCLL)";
+        static string Pc(string dates, string choix, string borne, bool organes = true) => $"""
+            SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, ENTRP_SIREN, LTRIM(IsNull(ADRBS_NUM_VOIE,'') + ' ' + IsNull(ADRBS_TYPE_VOIE,'') + ' ' + IsNull(ADRBS_NOM_VOIE,'')), IsNull(ADRBS_CODE_POSTAL,''), IsNull(ADRBS_LOCALITE_POSTALE,''), R_TYPEPC_LIBELLE_ECRAN, {dates},
+                R_CODESOLUTI_LIBELLE_ECRAN, PRCLL_DATE_SOLUTION, R_CODECLOTUR_LIBELLE_ECRAN, PRCLL_DATE_CLOTURE{(organes ? $", {Mandataire("'CEP'")}, {Mandataire("'ADJ'")}, {Mandataire("'LIQ','LQJ','RDC','MDJ'")}, {juge}" : "")}
+            FROM PROCEDURE_COLLECTIVE PC LEFT OUTER JOIN ENTREPRISE ON PRCLL_ID_RPRTR = ENTRP_ID_RPRTR LEFT OUTER JOIN TYPE_PC ON PRCLL_TYPE_PC = R_TYPEPC_VALEUR LEFT OUTER JOIN CODE_SOLUTION ON PRCLL_CODE_SOLUTION = R_CODESOLUTI_VALEUR
+                LEFT OUTER JOIN CODE_CLOTURE ON PRCLL_CODE_CLOTURE = R_CODECLOTUR_VALEUR LEFT OUTER JOIN ADRESSE_BASE ON PRCLL_ID_ADRBS = ADRBS_ID_ADRBS
+            WHERE {choix} AND PRCLL_EXTERIEUR = 0 AND {borne} >= @depuis AND {borne} <= @jusque
+            """;
+        const string redressement = "(PRCLL_CODE_SOLUTION IS NULL OR PRCLL_CODE_SOLUTION NOT LIKE 'LIJI%')";
+        var requetes = new Dictionary<string, string[]>
+        {
+            ["ENTC"] = [
+                $"SELECT DSSRC_NUM_GESTION, DSSRC_DATE_IMMAT, INSPM_DENOMINATION_USAGE, DSSRC_SIREN, {adresse}, DRGPP_CIVILITE + ' ' + DRGPP_PATRONYME + ' ' + DRGPP_PRENOMS_ETAT_CIVIL, DRGNT_FONCTION_DIRIGEANT FROM DIRIGEANT INNER JOIN DOSSIER_RCS INNER JOIN INSCRIT_PM ON DSSRC_ID_DSRCS = INSPM_ID_DSRCS INNER JOIN ENTREPRISE ON DSSRC_ID_RPRTR = ENTRP_ID_RPRTR INNER JOIN ADRESSE_BASE ON ENTRP_ID_ADRBS = ADRBS_ID_ADRBS INNER JOIN TYPE_VOIE ON ADRBS_TYPE_VOIE = R_TYPEVOIE_VALEUR ON DRGNT_ID_DSRCS = DSSRC_ID_DSRCS INNER JOIN DIRIGEANT_PP ON DRGNT_ID_DRGNT = DRGPP_ID_DRGNT LEFT OUTER JOIN CODE_NAF INNER JOIN ACTIVITE ON R_CODENAF_VALEUR = ACTVT_CODE_NAF ON DSSRC_ID_DSRCS = ACTVT_ID_DSRCS WHERE DRGNT_NUM_ORDRE = 1 AND DSSRC_DATE_IMMAT >= @depuis",
+                $"SELECT DSSRC_NUM_GESTION, DSSRC_DATE_IMMAT, INSPP_CIVILITE + ' ' + INSPP_PATRONYME + ' ' + INSPP_PRENOMS_ETAT_CIVIL, DSSRC_SIREN, {adresse} FROM DOSSIER_RCS INNER JOIN ENTREPRISE ON DSSRC_ID_RPRTR = ENTRP_ID_RPRTR INNER JOIN ADRESSE_BASE ON ENTRP_ID_ADRBS = ADRBS_ID_ADRBS INNER JOIN TYPE_VOIE ON ADRBS_TYPE_VOIE = R_TYPEVOIE_VALEUR INNER JOIN INSCRIT_PP ON DSSRC_ID_DSRCS = INSPP_ID_DSRCS AND ADRBS_ID_ADRBS = INSPP_ID_ADRBS LEFT OUTER JOIN CODE_NAF INNER JOIN ACTIVITE ON R_CODENAF_VALEUR = ACTVT_CODE_NAF ON DSSRC_ID_DSRCS = ACTVT_ID_DSRCS WHERE DSSRC_DATE_IMMAT >= @depuis"],
+            ["REDJ"] = [Pc("PRCLL_DATE_OUVERTURE", redressement, "PRCLL_DATE_OUVERTURE")], ["SAUV"] = [Pc("PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_OUVERTURE", redressement, "PRCLL_DATE_SAUVEGARDE")],
+            ["LIQJ"] = [Pc("PRCLL_DATE_OUVERTURE", "(PRCLL_CODE_SOLUTION LIKE 'LIJI%' OR PRCLL_CODE_SOLUTION LIKE 'LJ%')", "PRCLL_DATE_SOLUTION")],
+            ["PLAN"] = [Pc("PRCLL_DATE_OUVERTURE", "(PRCLL_CODE_SOLUTION LIKE 'CS%' OR PRCLL_CODE_SOLUTION LIKE 'CT%' OR PRCLL_CODE_SOLUTION LIKE 'PLSAU%')", "PRCLL_DATE_SOLUTION")],
+            ["CLOT"] = [Pc("PRCLL_DATE_OUVERTURE", "PRCLL_CODE_CLOTURE IS NOT NULL", "PRCLL_DATE_CLOTURE", organes: false)],
+        };
+        var (egales, lignes, lignesV2, ecarts) = (0, 0, 0, new List<string>());
+        for (var k = 0; k < listes.Count; k++)
+        {
+            var (liste, delai) = (listes[k], delais[k / 6]);
+            var cellules = Regex.Matches(System.Text.CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(liste.Contenu), "C;Y([0-9]+);X([0-9]+);K\"(.*?)\"\r\n", RegexOptions.Singleline)
+                .GroupBy(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).OrderBy(x => x.Key).Select(x => string.Join('|', x.Select(m => m.Groups[3].Value.Replace(";;", ";")))).ToList();
+            var ecrites = cellules.Where(c => c is not ("Sociétés" or "Commerçants") && !c.StartsWith("Numéro|Date|", StringComparison.Ordinal) && !c.StartsWith("Procédure|", StringComparison.Ordinal)).ToList();
+            var attendues = new List<string>();
+            foreach (var sql in requetes[liste.Article[..4]])
+            {
+                await using var cmd = new SqlCommand(sql, b.Rig) { CommandTimeout = 300 };
+                cmd.Parameters.AddWithValue("@depuis", le.Date.AddDays(-delai));
+                cmd.Parameters.AddWithValue("@jusque", le.Date.AddDays(1).AddSeconds(-1));
+                await using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                    attendues.Add(string.Join('|', Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "" : r[i] is DateTime d ? d.ToString(d.TimeOfDay == TimeSpan.Zero ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : Convert.ToString(r[i], CultureInfo.InvariantCulture)!.Trim())));
+            }
+            lignes += ecrites.Count;
+            lignesV2 += attendues.Count;
+            if (liste.Nombre == attendues.Count && ecrites.Order(StringComparer.Ordinal).SequenceEqual(attendues.Order(StringComparer.Ordinal))) egales++;
+            else ecarts.Add($"{liste.Article} : {ecrites.Count} lignes contre {attendues.Count}, {attendues.Except(ecrites).Count()} manquantes" + (Environment.GetEnvironmentVariable("RIGV3_BANC_VALEURS") == "1" ? $" « {attendues.Except(ecrites).FirstOrDefault()} » / « {ecrites.Except(attendues).FirstOrDefault()} »" : ""));
+        }
+        foreach (var e in ecarts.Take(8)) Console.WriteLine("       " + e);
+        Exiger(listes.Count == 30 && lignes > 1000 && ecarts.Count == 0, $"{egales}/{listes.Count} listes du 24/03/2026 comme les requêtes de RIG v2 ({lignes} lignes, {lignesV2} dans RIG v2)");
+        Exiger(listes[0].Nom == "Greffe_3801_Dernieres-Entreprises-Creees_J-7_24-03-2026_05_00_00.csv" && listes.Select(l => l.Article).Distinct().Count() == 30 && listes.Any(l => l.Article == "REDJ6M") && listes.Any(l => l.Article == "CLOT1A") && listes[0].Article == "ENTC07",
+            "les articles et les noms de fichier sont ceux que le site vend (ENTC07, REDJ6M, CLOT1A)");
+
+        // --- Mises en vente une fois par jour.
+        await using var baseSite = await BaseJetable.CreerAsync("SiteVente");
+        await using var site = new SqlConnection(baseSite.Connexion);
+        await site.OpenAsync();
+        await Lire(site, """
+            CREATE TABLE FICHIERENTREPRISE (ID numeric(18,0) IDENTITY, IDArticle char(6) NOT NULL, Nom varchar(150) NOT NULL, Libelle varchar(200), NBEntreprise int NOT NULL, DateCreation datetime NOT NULL DEFAULT GETDATE());
+            CREATE TABLE COMMANDEARTICLE (ID numeric(18,0) IDENTITY, IDCommande numeric(18,0), DateEdition datetime, DateAffranchissement datetime, RIG_NUM_DEMANDE varchar(50));
+            """);
+        var avant = await ListesSiteWeb.FaitesAsync(site, DateTime.Now, default);
+        await ListesSiteWeb.DeposerAsync(site, b.Dossier, listes, default);
+        Exiger(!avant && await ListesSiteWeb.FaitesAsync(site, DateTime.Now, default) && Directory.GetFiles(b.Dossier).Length == 30 && (int)(await Lire(site, "SELECT COUNT(*) n FROM FICHIERENTREPRISE"))[0]["n"]! == 30, "trente fichiers déposés et trente articles en vente, une seule fois par jour");
+
+        // --- Les dates de depart de vraies commandes du site, les sept derniers jours d'expedition de RIG_DEV.
+        var dernier = (DateTime)(await Lire(b.Rig, "SELECT MAX(LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT) m FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_TEXTE_PARAMETRE LIKE '%SL-GTC3801-%'"))[0]["m"]!;
+        var jour = dernier.Date.AddDays(1);
+        await Copier(b, $"SELECT * FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_PLIEUSE_DATE_IMPRESSION BETWEEN '{jour.AddDays(-20):yyyyMMdd}' AND '{jour:yyyyMMdd}'", "v2.LIGNE_EDITION");
+        await Copier(b, "SELECT TOP (0) * FROM DEMANDE_EDITION", "v2.DEMANDE_EDITION");
+        await Copier(b, "SELECT DMND_ID_DMND, DMND_NUM_DEMANDE FROM DEMANDE WHERE DMND_ID_DMND IN (" + string.Join(',', (await Lire(g, "SELECT DISTINCT LGEDT_ID_DMND d FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND IS NOT NULL")).Select(l => l["d"])) + ")", "v2.DEMANDE");
+        var parties = (await Lire(g, "SELECT CONVERT(varchar(max), LGEDT_TEXTE_PARAMETRE) p, LGEDT_PLIEUSE_DATE_IMPRESSION i, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT a, (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = LGEDT_ID_DMND) n FROM v2.LIGNE_EDITION"))
+            .Select(l => (Commande: Regex.Match((string)l["p"]!, "REFERENCE=SL-GTC3801-([0-9]+)").Groups[1].Value, I: l["i"] as DateTime?, A: l["a"] as DateTime?, N: l["n"])).Where(p => p.Commande.Length > 0).ToList();
+        foreach (var c in parties.Select(p => p.Commande).Distinct()) await Lire(site, "INSERT INTO COMMANDEARTICLE (IDCommande) VALUES (@c)", ("@c", c));
+        var dejaRendue = parties.First(p => p.A > jour.AddDays(-DatesSiteWeb.Jours)).Commande;
+        await Lire(site, "UPDATE COMMANDEARTICLE SET DateAffranchissement = '20200101' WHERE IDCommande = @c", ("@c", dejaRendue));
+        var rendus = await DatesSiteWeb.RendreAsync(site, g, Greffe, jour, default);
+        var recentes = parties.Where(p => p.I > jour.AddDays(-DatesSiteWeb.Jours) || p.A > jour.AddDays(-DatesSiteWeb.Jours)).ToList();
+        var justes = 0;
+        foreach (var p in recentes.DistinctBy(p => p.Commande))
+        {
+            var a = (await Lire(site, "SELECT DateEdition i, DateAffranchissement a, RIG_NUM_DEMANDE n FROM COMMANDEARTICLE WHERE IDCommande = @c", ("@c", p.Commande)))[0];
+            var memes = recentes.Where(x => x.Commande == p.Commande).ToList();
+            if (memes.Any(x => Equals(a["i"], x.I)) && (p.Commande == dejaRendue ? a["a"] is DateTime { Year: 2020 } : memes.Any(x => Equals(a["a"], x.A))) && memes.Any(x => Convert.ToString(a["n"], CultureInfo.InvariantCulture)!.Trim() == Convert.ToString(x.N, CultureInfo.InvariantCulture)!.Trim())) justes++;
+        }
+        var commandes = recentes.Select(p => p.Commande).Distinct().Count();
+        var vides = (int)(await Lire(site, "SELECT COUNT(*) n FROM COMMANDEARTICLE WHERE DateEdition IS NULL AND DateAffranchissement IS NULL"))[0]["n"]!;
+        Exiger(commandes >= 10 && justes == commandes && vides == parties.Select(p => p.Commande).Distinct().Count() - commandes && await DatesSiteWeb.RendreAsync(site, g, Greffe, jour, default) == 0,
+            $"{justes}/{commandes} commandes parties en sept jours : dates et numéro de demande rendus au client ({rendus} articles), une date déjà rendue gardée, {vides} plus anciennes laissées, rien au second passage");
+        // Les deux semaines d'avant, jouees a leur date : les autres commandes recoivent les leurs.
+        foreach (var semaine in new[] { 7, 14 }) await DatesSiteWeb.RendreAsync(site, g, Greffe, jour.AddDays(-semaine), default);
+        var datees = 0;
+        foreach (var c in parties.GroupBy(p => p.Commande))
+            if ((await Lire(site, "SELECT DateEdition i FROM COMMANDEARTICLE WHERE IDCommande = @c", ("@c", c.Key)))[0]["i"] is DateTime i && c.Any(p => p.I == i)) datees++;
+        Exiger(datees >= Tirage && datees == parties.Select(p => p.Commande).Distinct().Count(), $"sur trois semaines, {datees}/{parties.Select(p => p.Commande).Distinct().Count()} commandes ont leur vraie date d'impression");
+    }
+}

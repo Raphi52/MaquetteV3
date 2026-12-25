@@ -111,6 +111,7 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<CoffreMandataires>(services);
         // Lot 30 du plan-9ec7f16d : les liasses rejetees par l'INSEE et sa liste annuelle des micro-entrepreneurs, eteints par defaut (InseeRejetsLiasses.cs, InseeListeAnnuelle.cs).
         Planifier<EchangeInsee>(services);
+        Planifier<EchangeSiteWeb>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }
