@@ -84,7 +84,102 @@ internal static class LignesEnPlace
             var connues = await ConnuesAsync(v3, null, r, catalogue[r.Table.Cible], ct);
             if (prises.Count(k => !connues.Contains(k)) is > 0 and var nouvelles) aCompleter[r] = nouvelles;
         }
+        foreach (var r in importees.Where(r => catalogue.ContainsKey(r.Table.Cible)))
+            if (await FonduesArriveesAsync(v2, v3, r, catalogue[r.Table.Cible], ct) is > 0 and var fondues) aCompleter[r] = aCompleter.GetValueOrDefault(r) + fondues;
         return aCompleter;
+    }
+
+    // ------------------------------------------------------------------------------------------------ La ligne gardee qui arrive apres la ligne reunie
+
+    /// <summary>
+    /// LA LIGNE GARDEE ARRIVE APRES LA LIGNE REUNIE (lot 28 du plan-ed72ac5b, 25/12/2026) : la formalite d'une mention, la fiche d'une societe dirigeante, ajoutees a la copie quand la mention ou la
+    /// dirigeante est deja importee pour elle-meme. Un import neuf n'en aurait fait qu'une ligne : celle en place devient donc celle qui arrive, sous le meme numero V3 ; ce que l'autre source
+    /// donnait seule reprend sa valeur par defaut, et <see cref="MoteurImport"/> remplit ce qui est vide. Rend les cles V2 des lignes ainsi prises. A jouer avant d'ecrire celles de <paramref name="r"/>.
+    /// </summary>
+    public static async Task<HashSet<string>> AdopterAsync(SqlConnection v2, SqlConnection cn, SqlTransaction tx, RegleImport r, IEnumerable<RegleImport> toutes, TableV3 t, CancellationToken ct)
+    {
+        var adoptees = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string>? connues = null;
+        foreach (var x in toutes.Where(x => x != r && string.Equals(x.Table.Cible, r.Table.Cible, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (x.Table.Origine!.Reunions.Where(u => u.TableV2Gardee == r.Table.TableV2).ToList() is not { Count: > 0 } reunions) continue;
+            var siennes = r.Table.Origine!.Colonnes.Select(c => c.V3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var parDefaut = string.Concat(x.Table.Origine.Colonnes.Where(c => !siennes.Contains(c.V3)).Select(c => $", {SqlNom.Q(c.V3)} = DEFAULT"));
+            var seules = await PorteesAsync(cn, tx, x, t, ct);
+            foreach (var u in reunions)
+            {
+                var sql = $"SELECT CAST(u.IdReunie AS nvarchar(400)), CAST(u.IdGardee AS nvarchar(400)) FROM ({u.SourceV2}) AS u (IdReunie, IdGardee) WHERE u.IdGardee IS NOT NULL ORDER BY u.IdReunie";
+                LectureV2.ExigerLecture(sql);
+                var paires = new List<(string Reunie, string Gardee)>();
+                await using (var lire = new SqlCommand(sql, v2) { CommandTimeout = 0 })
+                await using (var l = await lire.ExecuteReaderAsync(ct))
+                    while (await l.ReadAsync(ct)) if (seules.Contains(l.GetString(0))) paires.Add((l.GetString(0), l.GetString(1)));
+                if (paires.Count == 0) continue;
+                connues ??= await ConnuesAsync(cn, tx, r, t, ct);
+                foreach (var (reunie, gardee) in paires.Where(p => !connues.Contains(p.Gardee)))
+                {
+                    if (!adoptees.Add(gardee)) continue;   // une seconde ligne reunie a la meme reste ce qu'elle est
+                    await using var cmd = Commande(cn, tx, $"""
+                        UPDATE {t.NomSql} SET TableV2 = @source, IdV2 = @gardee{parDefaut} WHERE TableV2 = @autre AND IdV2 = @reunie;
+                        DELETE FROM imp.Correspondance WHERE TableV3 = @cible AND TableV2 = @autre AND IdV2 = @reunie;
+                        INSERT INTO imp.Correspondance (TableV3, TableV2, IdV2, IdV3, Sort, Raison)
+                        SELECT @cible, @autre, @reunie, {SqlNom.Q(t.ClePrimaire!)}, N'Reunie', @raison FROM {t.NomSql} WHERE TableV2 = @source AND IdV2 = @gardee;
+                        """, r);
+                    cmd.Parameters.AddWithValue("@autre", x.Table.TableV2!);
+                    cmd.Parameters.AddWithValue("@reunie", reunie);
+                    cmd.Parameters.AddWithValue("@gardee", gardee);
+                    cmd.Parameters.AddWithValue("@raison", u.Raison);
+                    await cmd.ExecuteNonQueryAsync(ct);
+                }
+            }
+        }
+        return adoptees;
+    }
+
+    // ------------------------------------------------------------------------------------------------ Une ligne fondue qui arrive apres la sienne
+
+    /// <summary>
+    /// UNE LIGNE FONDUE (<see cref="TableFondue"/>) ARRIVEE DANS LA V2 APRES LA LIGNE QUI LA PREND : le capital d'une societe deja importee sans lui. Les lignes en place dont tout ce que cette
+    /// table donne est vide attendent la leur ; <see cref="MoteurImport"/> n'ecrit que ces colonnes-la, et seulement quand la V2 en donne une. Une valeur posee par un agent n'est jamais touchee.
+    ///
+    /// fix-ok: cause mesuree le 25/12/2026 (lot 28 du plan-ed72ac5b) : la copie avait la societe du dossier 1977B00240, son CAPITAL est arrive ensuite ; « deja la », donc ignoree sans un mot,
+    /// et le Kbis n'avait plus de ligne « Capital social ».
+    /// </summary>
+    public static async Task<List<(IReadOnlyList<string> Colonnes, HashSet<string> SansElle)>> EnAttenteAsync(SqlConnection v3, SqlTransaction? tx, RegleImport r, TableV3 t, CancellationToken ct)
+    {
+        var enAttente = new List<(IReadOnlyList<string>, HashSet<string>)>();
+        foreach (var colonnes in ColonnesFondues(r, t))
+            enAttente.Add((colonnes, await ClesAsync(Commande(v3, tx, $"SELECT CAST(e.{t.SqlReprise} AS nvarchar(400)) FROM {t.NomSql} AS e WHERE {t.Importees(r.Table.TableV2 is not null, "e.")} " +
+                                                                      $"AND {string.Join(" AND ", colonnes.Select(c => $"e.{SqlNom.Q(c)} IS NULL"))};", r), ct)));
+        return enAttente;
+    }
+
+    /// <summary>Les lignes en place dont la V2 donne maintenant la ligne fondue.</summary>
+    private static async Task<int> FonduesArriveesAsync(SqlConnection v2, SqlConnection v3, RegleImport r, TableV3 t, CancellationToken ct)
+    {
+        var arrivees = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (colonnes, sansElle) in await EnAttenteAsync(v3, null, r, t, ct))
+        {
+            var sql = $"SELECT CAST(s.{t.SqlReprise} AS nvarchar(400)) FROM ({r.Table.Source}) AS s WHERE {string.Join(" OR ", colonnes.Select(c => $"s.{SqlNom.Q(c)} IS NOT NULL"))}";
+            LectureV2.ExigerLecture(sql);
+            sansElle.IntersectWith(await ClesAsync(new SqlCommand(sql, v2) { CommandTimeout = 0 }, ct));
+            arrivees.UnionWith(sansElle);
+        }
+        return arrivees.Count;
+    }
+
+    /// <summary>Par table fondue, les colonnes neuves qu'elle seule donne (reconnues au prefixe de sa cle) et qui peuvent etre vides.</summary>
+    private static IEnumerable<IReadOnlyList<string>> ColonnesFondues(RegleImport r, TableV3 t)
+    {
+        static string Prefixe(string cle) => cle[..(cle.IndexOf('_') + 1)];
+        var o = r.Table.Origine!;
+        foreach (var fondue in o.Jointes)
+        {
+            bool Donne(ColonneReprise c) => $"{c.V2} {c.Conversion?.Expression}" is var lue && lue.Contains(Prefixe(fondue.Cle), StringComparison.OrdinalIgnoreCase)
+                                            && !lue.Contains(Prefixe(o.Cle), StringComparison.OrdinalIgnoreCase);
+            var colonnes = o.Colonnes.Where(c => Donne(c) && t.Colonne(c.V3) is { Nulle: true }).Select(c => c.V3).ToList();
+            if (colonnes.Count > 0) yield return colonnes;
+        }
     }
 
     /// <summary>Les lignes V2 de cette table qui n'ont plus de ligne V3 : importees puis supprimees, ou deja ecartees parce qu'elles en visaient une.</summary>

@@ -408,7 +408,7 @@ public sealed class ReglesSuretes : IReglesImport
             ColonnesEcartees = EcartsDeListe.Ecarter("FMEDT_",
                 (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_DOC VIDI_TAILLE_DOC_PJ VIDI_EXTENSION VIDI_SOURCE"),
                 ("traitement de nuit et suivi de RIG v2 : 10 formalites sur 230 891, qu'aucun ecran de la V3 ne lit", "TRAITEMENT_SURV DATE_TRAITEMENT_SURV IS_DEMAT DATE_CREATION NOM_UTILISATEUR_CREATION")),
-        }, LiensFormalite) with { Numeros = [new("NumeroRegistre", $"SELECT CASE WHEN f.FMEDT_ID_MNMRG IS NOT NULL THEN m.MNMRG_NUM_REGISTRE WHEN f.FMEDT_ID_RDTTL IS NOT NULL THEN r.RDTTL_NUM_REGISTRE ELSE f.FMEDT_NUM_REGISTRE END " +
+        }, LiensFormalite) with { Adopte = true, Numeros = [new("NumeroRegistre", $"SELECT CASE WHEN f.FMEDT_ID_MNMRG IS NOT NULL THEN m.MNMRG_NUM_REGISTRE WHEN f.FMEDT_ID_RDTTL IS NOT NULL THEN r.RDTTL_NUM_REGISTRE ELSE f.FMEDT_NUM_REGISTRE END " +
             $"FROM dbo.{Formalite} AS f LEFT JOIN dbo.{Mention} AS m ON m.{CleMention} = f.FMEDT_ID_MNMRG LEFT JOIN dbo.{Radiation} AS r ON r.{CleRadiation} = f.FMEDT_ID_RDTTL")] };
 
     private static Reunion DansSaFormalite(string cle, string lien) => new($"SELECT fmx.{lien} AS IdReunie, MIN(fmx.FMEDT_ID_FMEDT) AS IdGardee FROM dbo.{Formalite} AS fmx WHERE fmx.{lien} IS NOT NULL " +

@@ -133,7 +133,7 @@ public sealed class ReglesPersonnes : IReglesImport
                 new("ENTRP_SIREN", "Siren", new Conversion("le SIREN valide, a la fiche qui le porte pour cette personne", "CASE WHEN elu.Id IS NOT NULL THEN {0} END") { Vides = "elu.Id IS NULL" }),
             ]) { Reunions = [MemeSiren], Jointure = $"LEFT JOIN ({Elues}) AS elu ON elu.Id = ENTRP_ID_RPRTR" };
             return new TableImport("rcs.Personne", $"SELECT ENTRP_ID_RPRTR AS IdV2, {Colonnes(origine.Colonnes)} FROM {origine.De} WHERE {origine.Ecrites}",
-                                   $"SELECT COUNT(*) FROM dbo.ENTREPRISE WHERE {origine.Ecrites}") { TableV2 = "ENTREPRISE", Origine = origine, ApporteDesSocietes = true };
+                                   $"SELECT COUNT(*) FROM dbo.ENTREPRISE WHERE {origine.Ecrites}") { TableV2 = "ENTREPRISE", Origine = origine, Adopte = true };
         }
     }
 

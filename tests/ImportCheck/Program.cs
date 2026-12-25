@@ -54,9 +54,9 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      ajoutee reste un ecart. Un numero V2 pris par une ligne creee en V3, une fiche ajoutee pour une personne deja la, une adresse hier ecartee.
 //   R. --refaire alors que des lignes creees en dev visent des lignes importees (un pays, une personne) : elles sont gardees et reecrites sur place.
 //   S. Une table fondue dans une autre (TableFondue, lot 26) : ses colonnes et ses lignes comptent comme les siennes. Contre-epreuves : une ligne qui ne rejoint
-//      personne, une colonne laissee de cote. Un lien pose apres coup : une table importee hier vise une table qui arrive aujourd'hui ; ce qu'un agent a pose reste.
+//      personne, une colonne laissee de cote. Une ligne fondue arrivee apres la sienne la complete (lot 28). Un lien pose apres coup : une table importee hier vise une table qui arrive aujourd'hui ; ce qu'un agent a pose reste.
 //   T. Une societe deja connue comme dirigeante, dont la fiche arrive ensuite (rcs.Personne, lot 28) : sa personne devient celle de la fiche ; sous un autre nom, elle rend le SIREN.
-//      Contre-epreuve : la source ne le dit pas (ApporteDesSocietes), le SIREN est refuse deux fois, l'import aussi.
+//      Une carte deja la, dont l'enveloppe qui la porte arrive ensuite (la mention et sa formalite) : une seule ligne, ce que l'agent y a ecrit reste, ce qui etait vide se remplit.
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -989,6 +989,16 @@ if (code != 0) Console.WriteLine(sortie);
 await Executer(v3.Connexion, "INSERT INTO fon.Guide (Nom) VALUES (N'Zoe'); UPDATE fon.Visite SET IdGuide = SCOPE_IDENTITY() WHERE IdV2 = 2;");
 var apresCoup = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fon", Villas(jardin), aujourdHui, guides)] });
 var guidees = await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(v.IdV2, ':', g.Nom), ',') WITHIN GROUP (ORDER BY v.IdV2) FROM fon.Visite AS v LEFT JOIN fon.Guide AS g ON g.Id = v.IdGuide;");
+// Un jardin arrive apres sa villa ; la surface qu'un agent a posee sur une autre reste la sienne.
+await Executer(v2.Connexion, "INSERT INTO dbo.VILLA (VIL_ID, VIL_NOM) VALUES (3, 'Les Buis'), (4, 'Les Ifs');");
+Domaine VillasGuidees() => new("fon", Villas(jardin), aujourdHui, guides);
+var sansJardin = await Nouveaux(VillasGuidees());
+await Executer(v3.Connexion, "UPDATE fon.Villa SET Surface = 77 WHERE IdV2 = 4;");
+await Executer(v2.Connexion, "INSERT INTO dbo.JARDIN (JAR_ID, JAR_VILLA, JAR_SURFACE) VALUES (30, 3, 45), (40, 4, 60);");
+var avecJardin = await Nouveaux(VillasGuidees());
+var surfaces = await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(IdV2, ':', Surface), ',') WITHIN GROUP (ORDER BY IdV2) FROM fon.Villa;");
+Exiger(sansJardin.Etat == "Fini" && avecJardin.Etat == "Fini" && surfaces == "1:300,2:120,3:45,4:77",
+       $"S. un jardin arrive apres sa villa la complete ; la surface posee par un agent reste ({sansJardin.Etat}, {avecJardin.Etat} {avecJardin.Motif} : {surfaces})");
 Exiger(apresCoup.Etat == "Fini" && guidees == "1:Anne,2:Zoe,3:",
        $"S. les guides arrives apres les visites : la visite 1 retrouve le sien, la visite 2 garde celui que l'agent lui a donne ({apresCoup.Etat}, {apresCoup.Motif} : {guidees})");
 
@@ -1002,14 +1012,14 @@ await Executer(v2.Connexion, """
 const string dirigeeConnue = "SELECT DE_ID AS IdReunie, FE_ID AS IdGardee FROM dbo.DIRIGE JOIN dbo.FICHEE ON FE_SIREN = DE_SIREN AND FE_NOM = DE_NOM";
 var societe = new ColonneReprise("", "Nature", Conversion.Constante("Morale"));
 TableImport Lue(string cible, OrigineV2 o, string ou) => new(cible, $"SELECT {o.ExpressionCle} AS IdV2, {Lues(o)} FROM {o.De} WHERE {ou}", $"SELECT COUNT(*) FROM {o.De} WHERE {ou}") { Origine = o, TableV2 = o.Table };
-TableImport Fiches(bool dite = true) => Lue("rcs.Personne", new OrigineV2("FICHEE", "FE_ID", [societe, new("FE_SIREN", "Siren")]) { ColonnesEcartees = [new("FE_NOM", "dans rcs.Identite", ColonneEcartee.Toutes)] }, "1 = 1")
-    with { ApporteDesSocietes = dite };
+var fichesE = Lue("rcs.Personne", new OrigineV2("FICHEE", "FE_ID", [societe, new("FE_SIREN", "Siren")]) { ColonnesEcartees = [new("FE_NOM", "dans rcs.Identite", ColonneEcartee.Toutes)] }, "1 = 1")
+    with { Adopte = true };
 var dirigees = Lue("rcs.Personne", new OrigineV2("DIRIGE", "DE_ID",
     [
         societe, new("", "EstEntreprise", new Conversion("connue par sa seule fonction", "CAST(0 AS bit)")),
         new("DE_SIREN", "Siren", new Conversion("le SIREN, si aucune fiche ne le porte", "CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN) THEN {0} END") { Vides = "EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN)" }),
     ]) { Reunions = [new(dirigeeConnue, "le SIREN et le nom d'une fiche") { TableV2Gardee = "FICHEE" }], ColonnesEcartees = [new("DE_NOM", "dans rcs.Identite", ColonneEcartee.Toutes)] },
-    "NOT EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN AND FE_NOM = DE_NOM)") with { ApporteDesSocietes = true };
+    "NOT EXISTS (SELECT 1 FROM dbo.FICHEE WHERE FE_SIREN = DE_SIREN AND FE_NOM = DE_NOM)") with { Adopte = true };
 var nomsFiches = Lue("rcs.Identite", new OrigineV2("FICHEE", "FE_ID", [new("FE_ID", "IdPersonne"), new("FE_NOM", "Denomination")]) { EstComplement = true }, "1 = 1")
     with { Liens = [new LienImport("IdPersonne", "SELECT FE_ID, FE_ID FROM dbo.FICHEE") { TableV2Visee = "FICHEE" }] };
 var nomsDirigees = Lue("rcs.Identite", new OrigineV2("DIRIGE", "DE_ID",
@@ -1018,7 +1028,7 @@ var nomsDirigees = Lue("rcs.Identite", new OrigineV2("DIRIGE", "DE_ID",
         new("", "EstCourante", new Conversion("le nom de sa personne, sauf si une fiche le donne", "CAST(CASE WHEN reu.IdReunie IS NULL THEN 1 ELSE 0 END AS bit)")),
     ]) { EstComplement = true, Jointure = $"LEFT JOIN ({dirigeeConnue}) AS reu ON reu.IdReunie = DE_ID" }, "1 = 1")
     with { Liens = [new LienImport("IdPersonne", "SELECT DE_ID, DE_ID FROM dbo.DIRIGE") { TableV2Visee = "DIRIGE" }] };
-Domaine Societes(bool dite = true) => new("rcs", Fiches(dite), dirigees, nomsFiches, nomsDirigees);
+Domaine Societes() => new("rcs", fichesE, dirigees, nomsFiches, nomsDirigees);
 // La personne, son SIREN, si elle est a la recherche des entreprises ; et sous chaque nom : la personne qui le porte, s'il est courant.
 const string EtatSocietes = """
     SELECT CONCAT((SELECT STRING_AGG(CONCAT(TableV2, IdV2, ':', ISNULL(Siren, '-'), ':', EstEntreprise), ', ') WITHIN GROUP (ORDER BY TableV2 DESC, IdV2) FROM rcs.Personne WHERE TableV2 IN (N'FICHEE', N'DIRIGE')), ' / ',
@@ -1032,9 +1042,6 @@ Exiger(code == 0 && avantFiches == "FICHEE1:552100554:1, DIRIGE10:732829320:0, D
        $"T. premier import : code {code} ; {avantFiches}");
 if (code != 0) Console.WriteLine(sortie);
 await Executer(v2.Connexion, "INSERT INTO dbo.FICHEE VALUES (2, '732829320', 'Beta'), (3, '542065479', 'Delta');");
-var sansReprise = await Nouveaux(Societes(dite: false));
-Exiger(sansReprise.Etat == "Ecart" && await Texte(v3.Connexion, EtatSocietes) == avantFiches, $"T. contre-epreuve « la source ne dit pas qu'elle apporte des societes » : ROUGE ({sansReprise.Etat}), rien ne change");
-rouges.Add("SIREN porte par une personne en place");
 var fichesArrivees = await Nouveaux(Societes());
 var apresFiches = await Texte(v3.Connexion, EtatSocietes);
 Exiger(fichesArrivees.Etat == "Fini" && apresFiches == "FICHEE1:552100554:1, FICHEE2:732829320:1, FICHEE3:542065479:1, DIRIGE11:-:0 / FICHEE1=FICHEE1:1, FICHEE2=FICHEE2:1, FICHEE3=FICHEE3:1, DIRIGE10=FICHEE2:0, DIRIGE11=DIRIGE11:1, DIRIGE12=FICHEE1:0 / "
@@ -1043,6 +1050,33 @@ Exiger(fichesArrivees.Etat == "Fini" && apresFiches == "FICHEE1:552100554:1, FIC
        $"T. la dirigeante Beta garde son numero et devient la societe de sa fiche ; Gamma, d'un autre nom que la fiche, rend le SIREN ({fichesArrivees.Etat}, {fichesArrivees.Motif}) : {apresFiches}");
 var rienDeNeuf = await Nouveaux(Societes());
 Exiger(rienDeNeuf.Etat == "Fini" && await Texte(v3.Connexion, EtatSocietes) == apresFiches, $"T. le passage suivant ne change rien ({rienDeNeuf.Etat})");
+
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.CARTE (CAR_ID int NOT NULL PRIMARY KEY, CAR_TEXTE varchar(20) NOT NULL);
+    CREATE TABLE dbo.ENVELOPPE (ENV_ID int NOT NULL PRIMARY KEY, ENV_CARTE int NULL, ENV_TIMBRE varchar(20) NULL);
+    INSERT INTO dbo.CARTE VALUES (1, 'Bonjour'), (2, 'Merci');
+    INSERT INTO dbo.ENVELOPPE VALUES (10, 1, 'rouge');
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA adp;");
+await Executer(v3.Connexion, """
+    CREATE TABLE adp.Pli (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Pli PRIMARY KEY, TableV2 nvarchar(128) NULL, IdV2 int NULL, Texte nvarchar(20) NULL, Timbre nvarchar(20) NULL);
+    CREATE UNIQUE INDEX UX_Pli_IdV2 ON adp.Pli (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+var enveloppes = Lue("adp.Pli", new OrigineV2("ENVELOPPE", "ENV_ID", [new("", "Texte", new Conversion("celui de sa carte", "car.CAR_TEXTE")), new("ENV_TIMBRE", "Timbre")])
+    { Jointure = "LEFT JOIN dbo.CARTE AS car ON car.CAR_ID = ENV_CARTE", Jointes = [new TableFondue("CARTE", "CAR_ID", "CAR_ID = ENV_CARTE") { Seules = new("1 = 1", "une carte sans enveloppe a sa ligne a elle") }],
+      ColonnesEcartees = [new("ENV_CARTE", "la meme ligne", ColonneEcartee.Toutes)] }, "1 = 1") with { Adopte = true };
+var cartes = Lue("adp.Pli", new OrigineV2("CARTE", "CAR_ID", [new("CAR_TEXTE", "Texte")]) { Reunions = [new("SELECT ENV_CARTE AS IdReunie, ENV_ID AS IdGardee FROM dbo.ENVELOPPE WHERE ENV_CARTE IS NOT NULL", "dans son enveloppe") { TableV2Gardee = "ENVELOPPE" }] },
+    "CAR_ID NOT IN (SELECT ENV_CARTE FROM dbo.ENVELOPPE WHERE ENV_CARTE IS NOT NULL)");
+const string Plis = "SELECT STRING_AGG(CONCAT(Id, ' ', TableV2, IdV2, ':', Texte, ':', Timbre), ', ') WITHIN GROUP (ORDER BY Id) FROM adp.Pli;";
+(code, sortie) = await Essai([new Domaine("adp", enveloppes, cartes)]);
+if (code != 0) Console.WriteLine(sortie);
+var plisAvant = await Texte(v3.Connexion, Plis);
+await Executer(v3.Connexion, "UPDATE adp.Pli SET Texte = N'Merci bien' WHERE TableV2 = N'CARTE' AND IdV2 = 2;");
+await Executer(v2.Connexion, "INSERT INTO dbo.ENVELOPPE VALUES (20, 2, 'vert');");
+var enveloppee = await Nouveaux(new Domaine("adp", enveloppes, cartes));
+var plisApres = await Texte(v3.Connexion, Plis);
+Exiger(code == 0 && plisAvant == "1 CARTE2:Merci:, 3 ENVELOPPE10:Bonjour:rouge" && enveloppee.Etat == "Fini" && plisApres == "1 ENVELOPPE20:Merci bien:vert, 3 ENVELOPPE10:Bonjour:rouge",
+       $"T. la carte deja la devient celle de son enveloppe, son texte corrige reste ({code}, {enveloppee.Etat}, {enveloppee.Motif}) : {plisAvant} / {plisApres}");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
