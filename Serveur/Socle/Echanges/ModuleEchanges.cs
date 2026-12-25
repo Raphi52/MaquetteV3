@@ -103,6 +103,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EchangeArchivageDepots>(services);
         // Lot 6 du plan-30d57fd7 : les chiffres clés des comptes annuels reçus d'Infogreffe, éteints par défaut (ChiffresClesRecus.cs).
         Planifier<EchangeChiffresCles>(services);
+        // Lot 6 du plan-30d57fd7 : le registre national des gels des avoirs, téléchargé la nuit, éteint par défaut (GelAvoirsRecu.cs).
+        Planifier<EchangeGelAvoirs>(services);
         // Lot 31 : la demande de contrôle d'une pièce au lecteur automatique d'Amitel, éteinte par défaut (DemandesControlePieces.cs).
         Planifier<DemandesControlePieces>(services);
         // Lot 31 : la lecture du coffre-fort où les mandataires déposent, éteinte par défaut (CoffreMandataires.cs).

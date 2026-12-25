@@ -45,6 +45,7 @@ internal static partial class BancDemat
         await InscriptionsFabriqueesAsync(cn, cxEdi, edi, bg, exiger);
         await ChiffresFabriquesAsync(cxEdi, cn, edi, bg, exiger);
         await ArchivageFabriqueAsync(cn, bg, exiger);
+        await GelAvoirsAsync(cxEdi, edi, exiger);
         await EteintsAsync(cxEdi, cn, exiger);
     }
 
@@ -179,16 +180,54 @@ internal static partial class BancDemat
         finally { if (Directory.Exists(pieces)) Directory.Delete(pieces, true); }
     }
 
-    /// <summary>Les trois échanges de ce lot, sans un réglage : aucun greffe actif, rien n'est dû, rien n'est écrit.</summary>
+    /// <summary>Le service du Trésor joué par une doublure locale : une publication neuve, la même encore, un registre illisible, puis une nouvelle.</summary>
+    private static async Task GelAvoirsAsync(string cxEdi, SqlConnection edi, Action<bool, string> exiger)
+    {
+        var ecoute = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        ecoute.Start();
+        var port = ((System.Net.IPEndPoint)ecoute.LocalEndpoint).Port;
+        ecoute.Stop();
+        using var service = new System.Net.HttpListener();
+        service.Prefixes.Add($"http://127.0.0.1:{port}/");
+        service.Start();
+        var (date, registre, telecharges) = ("\"2026-01-30T11:42:02.123\"", """{"Publications":{"DatePublication":"x","PublicationDetail":[{"IdRegistre":1},{"IdRegistre":2}]}}""", 0);
+        var sert = Task.Run(async () =>
+        {
+            while (service.IsListening)
+            {
+                System.Net.HttpListenerContext c;
+                try { c = await service.GetContextAsync(); } catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException) { return; }
+                if (c.Request.Url!.AbsolutePath == "/registre") telecharges++;
+                var octets = Encoding.UTF8.GetBytes(c.Request.Url.AbsolutePath == "/date" ? date : registre);
+                await c.Response.OutputStream.WriteAsync(octets);
+                c.Response.Close();
+            }
+        });
+        Task<string?> Passer() => EchangeGelAvoirs.TelechargerAsync(edi, Greffe, $"http://127.0.0.1:{port}/date", $"http://127.0.0.1:{port}/registre", "essai", () => DateTime.Now, default);
+        async Task<string> Dernier() => (string)(await Lignes(cxEdi, "SELECT TOP (1) CONCAT(Etat, '|', Reference) r FROM edi.FluxEntrant WHERE CodeEdi = 'GEL_AVOIRS' ORDER BY Id DESC")).Single()["r"]!;
+        var premier = await Passer();
+        var garde = await Dernier();
+        await Passer();
+        exiger(premier is null && garde == "2|DatePublication=30/01/2026 11:42:02;Publications=2" && telecharges == 1, $"gel des avoirs : registre gardé avec sa date et ses publications, rien de neuf ne se retélécharge pas ({garde})");
+        (date, registre) = ("2026-02-13T10:00:00", "pas du json");
+        var casse = await Passer();
+        registre = """{"Publications":{"PublicationDetail":[{"IdRegistre":1}]}}""";
+        var repris = await Passer();
+        exiger(casse is not null && casse.Contains("registre du gel des avoirs n'a pas pu") && repris is null && await Dernier() == "2|DatePublication=13/02/2026 10:00:00;Publications=1", "gel des avoirs : un registre illisible est dit et n'efface rien, la publication est reprise au passage suivant");
+        service.Stop();
+        await sert;
+    }
+
+    /// <summary>Les échanges de ce lot, sans un réglage : aucun greffe actif, rien n'est dû, rien n'est écrit.</summary>
     private static async Task EteintsAsync(string cxEdi, string cn, Action<bool, string> exiger)
     {
         var vide = new ConfigurationBuilder().Build();
         var (baseRig, supervision) = (new BaseRig(cxEdi), new ReglagesSupervision());
         var (catalogue, journal) = (new CatalogueGreffes(baseRig, vide), new JournalErreurs(baseRig, Microsoft.Extensions.Logging.Abstractions.NullLogger<JournalErreurs>.Instance));
         EchangePlanifie[] echanges = [new EchangeInscriptions(catalogue, baseRig, new DistributeurNumeros(), journal, supervision, vide), new EchangeArchivageDepots(catalogue, baseRig, journal, supervision, vide),
-            new EchangeChiffresCles(catalogue, baseRig, journal, supervision, vide)];
+            new EchangeChiffresCles(catalogue, baseRig, journal, supervision, vide), new EchangeGelAvoirs(catalogue, baseRig, journal, supervision, vide)];
         var avant = await Combien(cxEdi, "edi.FluxEntrant");
         foreach (var e in echanges) await e.TraiterAsync(new ElementFile(1, e.Nom, Greffe, "integrer", 0), default);
-        exiger(echanges.All(e => !e.EstActif(Greffe)) && await Combien(cxEdi, "edi.FluxEntrant") == avant, "éteints par défaut : inscriptions, archivage et chiffres clés, aucun greffe actif sans réglage");
+        exiger(echanges.All(e => !e.EstActif(Greffe)) && await Combien(cxEdi, "edi.FluxEntrant") == avant, "éteints par défaut : inscriptions, archivage, chiffres clés et gel des avoirs, aucun greffe actif sans réglage");
     }
 }
