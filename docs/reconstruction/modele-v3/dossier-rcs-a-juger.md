@@ -26,7 +26,7 @@ RIG v2 montre ces informations par le Kbis. Les deux documents sont produits au 
 
 | Différence visible | Pourquoi |
 |---|---|
-| « Greffe … de Ville Amitel Dev » → « Greffe … de Grenoble », en tête, en pied et après le SIREN | Réglage du poste RIG v2 de développement (greffe 9995). En production, RIG v2 écrit aussi Grenoble |
+| « Greffe … de Ville Amitel Dev » → « Greffe … de Grenoble », en tête, en pied et après le SIREN | Réglage du poste RIG v2 de développement (greffe 9995). Les Kbis que RIG v2 a imprimés sous le vrai greffe (3801) portent Grenoble, et `EditionsCheck` les compare déjà |
 | L'adresse du greffe paraît sous son nom | Le greffe de développement de RIG v2 n'en a pas |
 | Les longs textes ne sont plus alignés à droite, et quelques lignes se coupent un mot plus tôt ou plus tard | Mise en page de la V3, déjà ainsi avant ce chantier. Les pages commencent et finissent au même endroit |
 
