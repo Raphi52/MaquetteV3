@@ -863,3 +863,10 @@ Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	FORMALITE_ENDETTEMENT	1	plan-30d5
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	GED_RIG	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/InscriptionsRecues.cs	TYPE_INSCRIPTION	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	TYPE_PJ_CREFO	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE_GED_ANNEXES	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
+Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_MOTIF_REJET	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
