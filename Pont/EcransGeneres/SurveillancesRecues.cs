@@ -40,7 +40,7 @@ public sealed class DomaineSurveillancesRecues : IDomaineEcrans
             Lignes =
             [
                 L("00900101", "ORGANISME EXEMPLE", "02/03/2026", 3, 0, 0, ATraiter), L("00900102", "ORGANISME EXEMPLE", "02/03/2026", 1, 1, 0, ATraiter), L("00900103", "RENSEIGNEMENT FICTIF", "27/02/2026", 0, 4, 1, Traite),
-                L("00900104", "ORGANISME EXEMPLE", "26/02/2026", 0, 2, 0, Valide),
+                L("00900104", "ORGANISME EXEMPLE", "26/02/2026", 0, 2, 0, Valide), L("00900105", "RENSEIGNEMENT FICTIF", "20/02/2026", 0, 3, 0, Valide), L("00900106", "ORGANISME EXEMPLE", "18/02/2026", 0, 1, 1, Emis),
             ],
         },
     ];
