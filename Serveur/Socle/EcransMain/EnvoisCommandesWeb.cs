@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     l'adresse retenue donnent le débiteur et l'adresse de la commande d'état et le nom de la source ; une inscription d'un type commandé
 ///     à une AUTRE adresse pose la pseudo-variable. L'adresse retenue est celle du SIÈGE de l'entreprise (rcs.Identite.IdAdresse), la
 ///     seule que le rapprochement de la V3 montre (LectureEntreprisesRequi.cs:41-48, l'adresse du REQUI) ; les inscriptions sont celles
-///     de la V3 (rec.Inscription), leurs débiteurs et radiations ceux de RIG v2 (v2.DEBITEUR_END, v2.RADIATION_TOTALE).
+///     de la V3 (rcs.Surete), dont l'entreprise est débitrice (rcs.PartieSurete), radiations comprises (rcs.FormaliteSurete).
 /// </summary>
 // fix-ok: fichier neuf (lot 2 du plan-d8defb72) ; les retouches successives suivent le banc CommandesWebCheck, section 7 (BaseDocuments.cs).
 public static class EnvoisCommandesWeb
@@ -117,8 +117,7 @@ public static class EnvoisCommandesWeb
         var presentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var r = await lire("""
             SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID('v2') AND o.type IN ('U', 'V', 'SN')
-              AND o.name IN ('PARAMETRE_LIGNE_EDITION', 'IMPRIMANTE_PS', 'LOT', 'GROUPE_IMPRESSION', 'DEMANDE_EDITION_EMAIL', 'DEBITEUR_END',
-                             'RADIATION_TOTALE')
+              AND o.name IN ('PARAMETRE_LIGNE_EDITION', 'IMPRIMANTE_PS', 'LOT', 'GROUPE_IMPRESSION', 'DEMANDE_EDITION_EMAIL')
             """);
         while (await r.ReadAsync(ct)) presentes.Add(r.GetString(0));
         return presentes;
@@ -360,25 +359,19 @@ public static class EnvoisCommandesWeb
                                                          int? adresseCommandee = null)
     {
         Task<SqlDataReader> lire(string sql, params SqlParameter[] p) => geste.LireAsync(sql, ct, p);
-        var tables = await TablesAsync(lire, ct);
         int? adresse;
         await using (var r = await lire("SELECT IdAdresse FROM rcs.Identite WHERE Id = @e", new SqlParameter("@e", entreprise)))
             adresse = adresseCommandee ?? (await r.ReadAsync(ct) && r["IdAdresse"] is int a ? a : null);
-        if (!tables.Contains("DEBITEUR_END")) return new(null, adresse, null, false);
-        var radiation = tables.Contains("RADIATION_TOTALE")
-            ? "AND NOT EXISTS (SELECT 1 FROM v2.RADIATION_TOTALE AS x WHERE x.RDTTL_ID_INSCR = i.Id AND x.RDTTL_DATE_RADIATION <= @maintenant)" : "";
         var enVigueur = new List<(int Debiteur, int? Adresse, string? Denomination, string? Designation, string Numero, string Type)>();
         await using (var r = await lire($"""
-            SELECT b.DBEND_ID_DBEND, b.DBEND_ID_ADRBS, b.DBEND_DENOMINATION, b.DBEND_DESIGNATION, i.NumeroInscription, i.TypeInscription
-            FROM v2.DEBITEUR_END AS b JOIN rec.Inscription AS i ON i.Id = b.DBEND_ID_INSCR
-            WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@e")} AND i.DateDiffusion <= @maintenant AND (i.DatePeremption IS NULL OR i.DatePeremption >= @maintenant)
-              {radiation}
-            ORDER BY i.NumeroInscription, b.DBEND_ID_DBEND
+            SELECT b.Id, b.IdAdresse, b.Denomination, b.Designation, i.NumeroInscription, i.TypeSurete
+            FROM rcs.PartieSureteNommee AS b JOIN rcs.Surete AS i ON i.Id = b.IdSurete
+            WHERE b.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("b.IdIdentite", "@e")} AND i.DateDiffusion <= @maintenant AND (i.DatePeremption IS NULL OR i.DatePeremption >= @maintenant)
+              AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'Radiation' AND x.DateEffet <= @maintenant)
+            ORDER BY i.NumeroInscription, b.Id
             """, new SqlParameter("@e", entreprise), new SqlParameter("@maintenant", geste.Maintenant)))
             while (await r.ReadAsync(ct))
-                enVigueur.Add((Convert.ToInt32(r["DBEND_ID_DBEND"], CultureInfo.InvariantCulture), r["DBEND_ID_ADRBS"] as int?,
-                               r["DBEND_DENOMINATION"] as string, r["DBEND_DESIGNATION"] as string, FormeLigne.Texte(r, "NumeroInscription"),
-                               FormeLigne.Texte(r, "TypeInscription").Trim()));
+                enVigueur.Add((r.GetInt32(0), r["IdAdresse"] as int?, r["Denomination"] as string, r["Designation"] as string, FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete")));
         var aLAdresse = enVigueur.Where(i => adresse is { } a && i.Adresse == a).ToList();
         var numeros = aLAdresse.Select(i => i.Numero).ToHashSet(StringComparer.Ordinal);
         var ailleurs = enVigueur.Any(i => i.Adresse != adresse && !numeros.Contains(i.Numero) && types.Contains(i.Type, StringComparer.OrdinalIgnoreCase));

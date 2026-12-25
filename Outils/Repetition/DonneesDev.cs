@@ -1490,6 +1490,9 @@ public static partial class PreparationDonneesDev
             new("HORS_RESSORT", ["HRRSS_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // Le registre scelle d'une inscription, sans cle lui aussi : la V3 en a une (rcs.InscriptionRegistre.IdRegistreAuthentique, meme lot).
             new("INSCRIPTION_RCS", ["INSRC_ID_RGAUT"], "REGISTRE_AUTHENTIQUE", ["RGAUT_ID_RGAUT"]),
+            // L'adresse d'un creancier et celle d'un creancier du repertoire, sans cle elles aussi : la V3 en a une (rcs.PartieSurete, rcs.Identite, lot 28).
+            new("CREANCIER", ["CREND_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            new("CREANCIER_REPERTO", ["CRRPR_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
         ],
         Enfants =
         [

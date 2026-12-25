@@ -310,15 +310,10 @@ internal static partial class FluxEditionsRcs
     {
         if (d["DMND_ID_INSCR"] is not int idInscription || d["DMND_ID_FMEDT"] is not int idFormalite
             || await FluxModelesHtml.LigneAsync(cn, """
-                SELECT i.NumeroInscription, i.DateInscription, t.R_TYPEINSCRI_DEVELOPPE_EDIT AS Type, c.MontantTotal AS Montant, c.Monnaie AS Monnaie
-                FROM rec.Inscription AS i LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.TypeInscription LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance
-                WHERE i.Id = @i
+                SELECT i.NumeroInscription, i.DateInscription, t.LibelleDeveloppe AS Type, i.MontantTotal AS Montant, i.Monnaie
+                FROM rcs.Surete AS i JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete WHERE i.Id = @i
                 """, ct, ("@i", idInscription)) is not { } inscription
-            || await FluxModelesHtml.LigneAsync(cn, """
-                SELECT f.FMEDT_ID_INSCR, f.FMEDT_ID_MNMRG, m.MNMRG_DATE, m.MNMRG_TEXTE_MENTION, f.FMEDT_ID_RDTTL, r.RDTTL_DATE_RADIATION
-                FROM v2.FORMALITE_ENDETTEMENT AS f LEFT JOIN v2.MENTION_MARGINALE AS m ON m.MNMRG_ID_MNMRG = f.FMEDT_ID_MNMRG LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_RDTTL = f.FMEDT_ID_RDTTL
-                WHERE f.FMEDT_ID_FMEDT = @f
-                """, ct, ("@f", idFormalite)) is not { } formalite) return false;
+            || await FluxModelesHtml.LigneAsync(cn, "SELECT Nature, DateEffet, Texte FROM rcs.FormaliteSurete WHERE Id = @f", ct, ("@f", idFormalite)) is not { } formalite) return false;
         string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
         var g = await GreffeAsync(cn, ct);
         // NINS3LI : l'annee, le type et le rang sur trois lignes ; CONTROLEUR : « L.Cr », la premiere lettre du prenom et les deux premieres du nom.
@@ -333,25 +328,26 @@ internal static partial class FluxEditionsRcs
 
         // 0SICIVPM : une societe n'a pas de civilite ; 7CDS et 7CDA : la forme simplifiee de la civilite, la forme abregee de la forme juridique.
         var debiteur = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) DBEND_CIVILITE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_FORME_JURIDIQUE_UTI FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i ORDER BY DBEND_NUM_ORDRE, DBEND_ID_DBEND
+            SELECT TOP (1) Civilite, Designation, Denomination, FormeJuridique FROM rcs.PartieSureteNommee WHERE IdSurete = @i AND Qualite = N'Debiteur' ORDER BY Ordre, Id
             """, ct, ("@i", idInscription));
         string B(string c) => FluxModelesHtml.Texte(debiteur?[c]).Trim();
         flux.Etape("caractéristiques du débiteur", false).Operation("identité débiteur")
-            .Ult("civilité", B("DBEND_CIVILITE") is "MR" or "MLLE" or "MME" or "ME" ? await FluxModelesHtml.DeveloppeAsync(cn, "CIVILITE", "CIVILITE", B("DBEND_CIVILITE"), ct, "SIMPLIFIE_EDIT") : "")
-            .Ult("désignation du débiteur", B("DBEND_DESIGNATION")).Ult("dénomination", B("DBEND_DENOMINATION"))
-            .Ult("forme juridique", await FluxModelesHtml.DeveloppeAsync(cn, "FORME_JURIDIQUE_UTI", "FORMEJURID", B("DBEND_FORME_JURIDIQUE_UTI"), ct, "ABREGE_EDIT"));
+            .Ult("civilité", B("Civilite") is "MR" or "MLLE" or "MME" or "ME" ? await FluxModelesHtml.DeveloppeAsync(cn, "CIVILITE", "CIVILITE", B("Civilite"), ct, "SIMPLIFIE_EDIT") : "")
+            .Ult("désignation du débiteur", B("Designation")).Ult("dénomination", B("Denomination"))
+            .Ult("forme juridique", await FluxModelesHtml.DeveloppeAsync(cn, "FORME_JURIDIQUE_UTI", "FORMEJURID", B("FormeJuridique"), ct, "ABREGE_EDIT"));
 
         // Une operation n'est la que si la formalite porte son objet (0IDLE6) : l'inscription (avec son bien et son montant), la mention ou la radiation.
         var actes = flux.Etape("Formalite endettement", false);
         var id = idFormalite.ToString(CultureInfo.InvariantCulture);
         actes.Operation("Formalite endettement").Ult("Num", id).Ult("code barre", $"AB{g.Code}I{id}");
-        if (formalite["FMEDT_ID_MNMRG"] is int)
-            actes.Operation("Mention en marge").Ult("Date mention", FluxModelesHtml.Texte(formalite["MNMRG_DATE"])).Ult("Titre mention", FluxModelesHtml.Texte(formalite["MNMRG_TEXTE_MENTION"]));
+        var nature = FluxModelesHtml.Texte(formalite["Nature"]);
+        if (nature == "Mention")
+            actes.Operation("Mention en marge").Ult("Date mention", FluxModelesHtml.Texte(formalite["DateEffet"])).Ult("Titre mention", FluxModelesHtml.Texte(formalite["Texte"]));
         // Le modele lit « Radiation totale », que le processus nomme « texte radiation » : cette ligne reste vide chez RIG v2 aussi.
-        if (formalite["FMEDT_ID_RDTTL"] is int) actes.Operation("Radiation").Ult("Date radiation", FluxModelesHtml.Texte(formalite["RDTTL_DATE_RADIATION"]));
-        if (formalite["FMEDT_ID_INSCR"] is not int) return true;
+        if (nature == "Radiation") actes.Operation("Radiation").Ult("Date radiation", FluxModelesHtml.Texte(formalite["DateEffet"]));
+        if (nature != "Inscription") return true;
         actes.Operation("Inscription").Ult("type inscription", FluxModelesHtml.Texte(inscription["Type"])).Ult("date d'inscription", FluxModelesHtml.Texte(inscription["DateInscription"]));
-        if (int.TryParse(await ScalaireAsync(cn, "SELECT TOP (1) BNCNC_ID_ADRBS FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @p ORDER BY BNCNC_ID_BNCNC", idInscription, ct), out var idAdresse))
+        if (int.TryParse(await ScalaireAsync(cn, "SELECT TOP (1) IdAdresse FROM rcs.BienGreve WHERE IdSurete = @p ORDER BY Id", idInscription, ct), out var idAdresse))
             actes.Operation("Adresse bien").Ult("ETIQUETTE ADRESSE", await EtiquetteAsync(cn, idAdresse, ct));
         // 7MNC : un montant de plus de trois caracteres avec ses milliers et ses centimes (« 1 235,00 »), un plus court tel quel (« 100 »).
         if (inscription["Montant"] is decimal montant)

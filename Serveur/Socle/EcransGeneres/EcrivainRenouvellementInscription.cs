@@ -45,7 +45,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         var choix = await EcrivainMentionsEnMarge.LireDecisionAsync(geste, d, erreurs, ct, Renouveler);
         if (choix.Decide)
             return erreurs.Count > 0 ? IssueGeste.Refuser([.. erreurs]) : await EcrivainMentionsEnMarge.DeciderAsync(geste, d with { SourceNeuve = true }, choix.Decision, choix.Motif!, choix.Recommande, choix.Reception, ct);
-        var changements = await ContenuInscriptionV2.ControlerAsync(geste, i.Id, i.IdCreance, Listes, erreurs, ct);
+        var changements = await ContenuInscriptionV2.ControlerAsync(geste, i.Id, Listes, erreurs, ct);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
@@ -77,22 +77,20 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         if (numero is null) return IssueGeste.Refuser(refusNumero!);
         var (registre, refusRegistre) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, travail.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
-        var (neuve, creance, copies) = await CopierAsync(geste, i, type, numero, registre, travail, peremption, ct);
-        if (creance is null && changements.Any(c => c.Liste == ContenuInscriptionV2.Creance)) creance = await ContenuInscriptionV2.CreanceNeuveAsync(geste, neuve, ct);
-        if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, neuve, creance, travail, copies, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
+        var (neuve, copies) = await CopierAsync(geste, i, type, numero, registre, travail, peremption, ct);
+        if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, neuve, travail, copies, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
         if (type == EcrivainInscriptionsEndettement.TypeNantissementParts) await EmettriceAsync(geste, neuve, ct);
         if (await EcrivainInscriptionsEndettement.MentionRenouvellementAsync(geste, neuve, "REN2", $"Cette inscription renouvelle celle prise le {FormeLigne.Date(i.Date)} sous le numéro {i.Numero}", travail, ct) is { } refus2) return IssueGeste.Refuser(refus2);
         if (await EcrivainInscriptionsEndettement.MentionRenouvellementAsync(geste, i.Id, "REN1", $"Cette inscription est renouvelée par celle prise le {FormeLigne.Date(travail)} sous le numéro {numero}", travail, ct) is { } refus1) return IssueGeste.Refuser(refus1);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, neuve, travail, ct);
-        await geste.EcrireAsync("UPDATE rec.Inscription SET Renouvelable = 0, DateMaj = @jour WHERE Id = @i", ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@i", i.Id));
+        await SuretesRcs.ToucherAsync(geste, i.Id, ct, nonRenouvelable: true);
         await DemandeInscriptionV2.RadierAsync(geste, i, travail, Caducite, ct);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, i.Id, travail, ct);
         if (choix is { Reception: { } recue, Evenement: { } evenement }) await ReclamationRefusV2.ReceptionAsync(geste, evenement, recue, true, ct);
 
         int? formalite = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.FMEDT_ID_FMEDT FROM v2.MENTION_MARGINALE AS m JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG
-            WHERE m.MNMRG_ID_INSCR = @i AND m.MNMRG_TYPE_MMA = 'REN2' ORDER BY m.MNMRG_ID_MNMRG
+            SELECT TOP (1) Id FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention' AND TypeMention = 'REN2' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", neuve)))
             if (await r.ReadAsync(ct)) formalite = r.GetInt32(0);
         var (designation, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, neuve, ct);
@@ -119,66 +117,54 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         if (i.Type is "K" or "O") return EcrivainInscriptionsEndettement.TypeGage;
         if (i.Type == "Y") return EcrivainInscriptionsEndettement.TypeNantissementParts;
         if (i.Type != EcrivainInscriptionsEndettement.TypeGage) return i.Type;
-        await using var r = await geste.LireAsync("SELECT COUNT(*), MAX(BNCNC_TYPE_CATEGORIE_BIEN) FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @i", ct, new SqlParameter("@i", i.Id));
+        await using var r = await geste.LireAsync("SELECT COUNT(*), MAX(CategorieBien) FROM rcs.BienGreve WHERE IdSurete = @i", ct, new SqlParameter("@i", i.Id));
         return await r.ReadAsync(ct) && r.GetInt32(0) == 1 && !r.IsDBNull(1) && r.GetString(1).Trim() == EcrivainInscriptionsEndettement.CategoriePartsSociales
             ? EcrivainInscriptionsEndettement.TypeNantissementParts : i.Type;
     }
 
-    /// <summary>La copie de l'inscription et de ce qu'elle porte (Inscription.DupliquerInscription). Rend la nouvelle, sa créance, et la copie de chaque ligne.</summary>
-    private static async Task<(int Neuve, int? Creance, Dictionary<(string, int), int> Copies)> CopierAsync(GesteEnCours geste, DemandeInscriptionV2.Inscription i, string type, string numero, string registre,
+    /// <summary>La copie de l'inscription et de ce qu'elle porte (Inscription.DupliquerInscription). Rend la nouvelle, et la copie de chaque ligne.</summary>
+    private static async Task<(int Neuve, Dictionary<(string, int), int> Copies)> CopierAsync(GesteEnCours geste, DemandeInscriptionV2.Inscription i, string type, string numero, string registre,
         DateTime travail, DateTime? peremption, CancellationToken ct)
     {
-        int? creance = i.IdCreance is { } ancienne && await ContenuInscriptionV2.CopierAsync(geste, "rec.Creance", "Id", "Id = @i", ancienne, [], ct) is [var (_, copie)] ? copie : null;
-        var neuve = (await ContenuInscriptionV2.CopierAsync(geste, "rec.Inscription", "Id", "Id = @i", i.Id, new()
+        var valeurs = new Dictionary<string, object?>
         {
-            ["IdCreance"] = creance, ["IdInscriptionPrecedente"] = i.Id, ["NumeroInscription"] = numero, ["NumeroRegistre"] = registre, ["TypeInscription"] = type, ["DateInscription"] = travail,
-            ["DateEffet"] = travail, ["DateDiffusion"] = travail, ["DatePeremption"] = peremption, ["DateMaj"] = geste.Maintenant.Date,
-        }, ct))[0].Copie;
+            ["IdSuretePrecedente"] = i.Id, ["NumeroInscription"] = numero, ["NumeroRegistre"] = registre, ["TypeSurete"] = type, ["DateInscription"] = travail,
+            ["DateEffet"] = travail, ["DateDiffusion"] = travail, ["DatePeremption"] = peremption, ["ModifieeLe"] = geste.Maintenant.Date,
+        };
+        // Ses clauses de warrant ne se copient pas (en-tête).
+        foreach (var c in ContenuInscriptionV2.Warrant.Colonnes) valeurs[c.Nom] = c.Nature == ContenuInscriptionV2.Nature.Case && c.Nom != ContenuInscriptionV2.Warrant.Presence ? false : null;
+        var neuve = (await ContenuInscriptionV2.CopierAsync(geste, "rcs.Surete", "Id = @i", i.Id, valeurs, ct))[0].Copie;
         var copies = new Dictionary<(string, int), int>();
-        async Task<List<(int Ancienne, int Copie)>> ListeAsync(string table, string cle, string filtre, int id, Dictionary<string, object?> changees)
+        async Task<List<(int Ancienne, int Copie)>> ListeAsync(string table, string filtre, int id, Dictionary<string, object?> changees)
         {
-            var lignes = await ContenuInscriptionV2.CopierAsync(geste, table, cle, filtre, id, changees, ct);
+            var lignes = await ContenuInscriptionV2.CopierAsync(geste, table, filtre, id, changees, ct);
             foreach (var (avant, apres) in lignes) copies[(table, avant)] = apres;
             return lignes;
         }
-        foreach (var (_, creancier) in await ListeAsync("v2.CREANCIER", "CREND_ID_CREND", "CREND_ID_INSCR = @i", i.Id, new() { ["CREND_ID_INSCR"] = neuve }))
-        {
-            int? domicile = null;
-            await using (var r = await geste.LireAsync("SELECT CREND_ID_DMCEL FROM v2.CREANCIER WHERE CREND_ID_CREND = @c", ct, new SqlParameter("@c", creancier)))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) domicile = r.GetInt32(0);
-            if (domicile is { } dom && await ContenuInscriptionV2.CopierAsync(geste, "v2.DOMICILE_ELU", "DMCEL_ID_DMCEL", "DMCEL_ID_DMCEL = @i", dom, [], ct) is [var (_, domicileCopie)])
-                await geste.EcrireAsync("UPDATE v2.CREANCIER SET CREND_ID_DMCEL = @d WHERE CREND_ID_CREND = @c", ct, new SqlParameter("@d", domicileCopie), new SqlParameter("@c", creancier));
-        }
-        await ListeAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", "DBEND_ID_INSCR = @i", i.Id, new() { ["DBEND_ID_INSCR"] = neuve, ["DBEND_ID_MNMRG"] = null });
+        // Les parties gardent leur identité : un nom ne se modifie jamais, celui que l'agent corrige sur la copie en fait une nouvelle.
+        await ListeAsync("rcs.PartieSurete", $"IdSurete = @i AND Qualite IN (N'{SuretesRcs.Creancier}', N'{SuretesRcs.Debiteur}', N'{SuretesRcs.SocieteEmettrice}')", i.Id, new() { ["IdSurete"] = neuve });
         // L'acte copié n'annexe plus de certificat de dépôt au bordereau : la case se recoche à chaque saisie (mesuré : vrai sur 67807, faux sur sa copie 74180).
-        await ListeAsync("v2.ACTE_ENDETTEMENT", "ACEND_ID_ACEND", "ACEND_ID_INSCR = @i", i.Id,
-            new() { ["ACEND_ID_INSCR"] = neuve, ["ACEND_ID_RDTTL"] = null, ["ACEND_ID_MNMRG"] = null, ["ACEND_CERTIFICAT_DEPOT"] = false });
-        foreach (var (avant, apres) in await ListeAsync("v2.BIEN_CONCERNE", "BNCNC_ID_BNCNC", "BNCNC_ID_INSCR = @i", i.Id, new() { ["BNCNC_ID_INSCR"] = neuve }))
-            await ListeAsync("v2.PARTS_NANTIES", "PRTNA_ID_PRTNA", "PRTNA_ID_BNCNC = @i", avant, new() { ["PRTNA_ID_BNCNC"] = apres });
-        await ListeAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", "MNMRG_ID_INSCR = @i", i.Id, new() { ["MNMRG_ID_INSCR"] = neuve, ["MNMRG_ID_BNCNC"] = null, ["MNMRG_ID_CNEND"] = null });
-        await ListeAsync("rcs.Note", "Id", "IdInscription = @i AND EstDiffusable = 1", i.Id, new() { ["IdInscription"] = neuve });
-        return (neuve, creance, copies);
+        await ListeAsync("rcs.ActeSurete", "IdSurete = @i", i.Id, new() { ["IdSurete"] = neuve, ["IdFormalite"] = null, ["AvecCertificatDepot"] = false });
+        foreach (var (avant, apres) in await ListeAsync("rcs.BienGreve", "IdSurete = @i", i.Id, new() { ["IdSurete"] = neuve }))
+            await ListeAsync("rcs.PartsNanties", "IdBienGreve = @i", avant, new() { ["IdBienGreve"] = apres });
+        // Les mentions copiées ne sont pas encore passées au registre, et leurs fichiers restent à l'ancienne.
+        await ListeAsync("rcs.FormaliteSurete", $"IdSurete = @i AND Nature = N'{SuretesRcs.Mention}'", i.Id,
+            new() { ["IdSurete"] = neuve, ["DateFormalite"] = null, ["GuidDocument"] = null, ["PagesDocument"] = null, ["GuidPieces"] = null, ["PagesPieces"] = null });
+        await ListeAsync("rcs.Note", "IdSurete = @i AND EstDiffusable = 1", i.Id, new() { ["IdSurete"] = neuve });
+        return (neuve, copies);
     }
 
-    /// <summary>Un nantissement de parts nomme la société ÉMETTRICE sur chaque débiteur qui n'en a pas, depuis les parts du premier bien (FT 17851, Inscription.cs:1815-1833).</summary>
+    /// <summary>Un nantissement de parts nomme la société ÉMETTRICE quand l'inscription n'en a pas, depuis les parts du premier bien (FT 17851, Inscription.cs:1815-1833, qui l'écrivait à chaque débiteur).</summary>
     private static async Task EmettriceAsync(GesteEnCours geste, int neuve, CancellationToken ct)
     {
         string? siren = null, denomination = null;
         int? dossier = null;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) p.PRTNA_SIREN, p.PRTNA_DENOMINATION, (SELECT MAX(d.Id) FROM rcs.Dossier AS d WHERE d.Siren = p.PRTNA_SIREN) AS IdDossier
-            FROM (SELECT TOP (1) BNCNC_ID_BNCNC FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @i ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC) AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC
-            ORDER BY p.PRTNA_ID_PRTNA
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) p.Siren, p.Denomination, (SELECT MAX(d.Id) FROM rcs.Dossier AS d WHERE d.Siren = p.Siren) AS IdDossier
+            FROM (SELECT TOP (1) Id FROM rcs.BienGreve WHERE IdSurete = @i ORDER BY Ordre, Id) AS b JOIN {SuretesRcs.PartsNanties} AS p ON p.IdBienGreve = b.Id
+            WHERE NOT EXISTS (SELECT 1 FROM rcs.PartieSurete AS e WHERE e.IdSurete = @i AND e.Qualite = N'{SuretesRcs.SocieteEmettrice}') ORDER BY p.Id
             """, ct, new SqlParameter("@i", neuve)))
-            if (await r.ReadAsync(ct)) (siren, denomination, dossier) = (FormeLigne.Texte(r, "PRTNA_SIREN"), FormeLigne.Texte(r, "PRTNA_DENOMINATION"), r["IdDossier"] is int x ? x : null);
-        if (siren is null) return;
-        var sans = new List<int>();
-        await using (var r = await geste.LireAsync("SELECT DBEND_ID_DBEND FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i AND DBEND_ID_EMTTR IS NULL ORDER BY DBEND_ID_DBEND", ct, new SqlParameter("@i", neuve)))
-            while (await r.ReadAsync(ct)) sans.Add(r.GetInt32(0));
-        foreach (var debiteur in sans)
-        {
-            var id = await geste.InsererAsync("v2.EMETTRICE", "EMTTC_ID_EMTTR", new Dictionary<string, object?> { ["EMTTC_SIREN"] = siren, ["EMTTC_TEXTE_EMETTRICE"] = denomination, ["EMTTC_ID_DSRCS"] = dossier }, ct);
-            await geste.EcrireAsync("UPDATE v2.DEBITEUR_END SET DBEND_ID_EMTTR = @e WHERE DBEND_ID_DBEND = @d", ct, new SqlParameter("@e", id), new SqlParameter("@d", debiteur));
-        }
+            if (await r.ReadAsync(ct)) (siren, denomination, dossier) = (FormeLigne.Texte(r, "Siren"), FormeLigne.Texte(r, "Denomination"), r["IdDossier"] is int x ? x : null);
+        if (siren is not null) await EcrivainInscriptionsEndettement.EcrireEmettriceAsync(geste, neuve, siren, denomination, dossier, ct);
     }
 }

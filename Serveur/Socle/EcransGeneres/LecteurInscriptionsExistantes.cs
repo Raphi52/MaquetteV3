@@ -21,14 +21,14 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero, CritereDebiteur, CritereSiren, CritereCreancier];
 
-    private const string Debiteur = "(SELECT TOP (1) COALESCE(NULLIF(b.DBEND_DENOMINATION, ''), b.DBEND_DESIGNATION) FROM v2.DEBITEUR_END AS b WHERE b.DBEND_ID_INSCR = i.Id ORDER BY b.DBEND_NUM_ORDRE, b.DBEND_ID_DBEND)";
-    private const string Creancier = "(SELECT TOP (1) c.CREND_NOM FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = i.Id ORDER BY c.CREND_NUM_ORDRE, c.CREND_ID_CREND)";
+    private const string Debiteur = "(SELECT TOP (1) COALESCE(NULLIF(b.Denomination, ''), b.Designation) FROM rcs.PartieSureteNommee AS b WHERE b.IdSurete = i.Id AND b.Qualite = N'Debiteur' ORDER BY b.Ordre, b.Id)";
+    private const string Creancier = "(SELECT TOP (1) c.Denomination FROM rcs.PartieSureteNommee AS c WHERE c.IdSurete = i.Id AND c.Qualite = N'Creancier' ORDER BY c.Ordre, c.Id)";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) CONCAT('D', d.DMND_ID_DMND) AS Cle, d.DMND_NOM, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, e.R_ETATDEMAND_LIBELLE_ECRAN, i.NumeroInscription, i.TypeInscription,
+            SELECT TOP (@plafond) CONCAT('D', d.DMND_ID_DMND) AS Cle, d.DMND_NOM, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, e.R_ETATDEMAND_LIBELLE_ECRAN, i.NumeroInscription, i.TypeSurete,
                    COUNT(*) OVER () AS Total
-            FROM v2.DEMANDE AS d JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
+            FROM v2.DEMANDE AS d JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
             WHERE d.DMND_CODE_PROSS = @p AND d.DMND_ETAT_DEMANDE NOT IN ('X', 'T')
             ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 0 ELSE 1 END, d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
             """, Demande, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@p", processus));
@@ -43,9 +43,9 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
             filtres.Add(filtre);
             parametres.Add(new SqlParameter(nom, FormeLigne.Contient(valeur)));
         }
-        const string debiteur = "i.Id IN (SELECT b.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS b WHERE b.DBEND_DENOMINATION LIKE {0} OR b.DBEND_DESIGNATION LIKE {0} OR b.DBEND_PATRONYME LIKE {0})";
-        const string siren = "i.Id IN (SELECT b.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS b WHERE b.DBEND_NUM_SIREN LIKE {0})";
-        const string creancier = "i.Id IN (SELECT c.CREND_ID_INSCR FROM v2.CREANCIER AS c WHERE c.CREND_NOM LIKE {0})";
+        const string debiteur = "i.Id IN (SELECT b.IdSurete FROM rcs.PartieSureteNommee AS b WHERE b.Qualite = N'Debiteur' AND (b.Denomination LIKE {0} OR b.Designation LIKE {0} OR b.Patronyme LIKE {0}))";
+        const string siren = "i.Id IN (SELECT b.IdSurete FROM rcs.PartieSureteNommee AS b WHERE b.Qualite = N'Debiteur' AND b.Siren LIKE {0})";
+        const string creancier = "i.Id IN (SELECT c.IdSurete FROM rcs.PartieSureteNommee AS c WHERE c.Qualite = N'Creancier' AND c.Denomination LIKE {0})";
         string Avec(string filtre, string nom) => string.Format(CultureInfo.InvariantCulture, filtre, nom);
         Filtrer(recherche.Texte, "@texte", $"(i.NumeroInscription LIKE @texte OR {Avec(debiteur, "@texte")} OR {Avec(siren, "@texte")} OR {Avec(creancier, "@texte")})");
         Filtrer(recherche.Critere(CritereNumero), "@numero", "i.NumeroInscription LIKE @numero");
@@ -54,21 +54,21 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
         Filtrer(recherche.Critere(CritereCreancier), "@creancier", Avec(creancier, "@creancier"));
         if (filtres.Count == 0) return LireAsync(baseGreffe, aujourdhui, plafond, ct);
         return LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) CONCAT('I', i.Id) AS Cle, i.NumeroInscription, i.TypeInscription, i.DateInscription, i.DatePeremption, {Debiteur} AS Debiteur, {Creancier} AS Creancier,
-                   (SELECT MAX(t.RDTTL_DATE_RADIATION) FROM v2.RADIATION_TOTALE AS t WHERE t.RDTTL_ID_INSCR = i.Id) AS Radiee, COUNT(*) OVER () AS Total
-            FROM rec.Inscription AS i WHERE {string.Join(" AND ", filtres)} ORDER BY i.DateInscription DESC, i.Id DESC
+            SELECT TOP (@plafond) CONCAT('I', i.Id) AS Cle, i.NumeroInscription, i.TypeSurete, i.DateInscription, i.DatePeremption, {Debiteur} AS Debiteur, {Creancier} AS Creancier,
+                   (SELECT MAX(t.DateEffet) FROM rcs.FormaliteSurete AS t WHERE t.IdSurete = i.Id AND t.Nature = N'Radiation') AS Radiee, COUNT(*) OVER () AS Total
+            FROM rcs.Surete AS i WHERE {string.Join(" AND ", filtres)} ORDER BY i.DateInscription DESC, i.Id DESC
             """, Inscription, ct, [.. parametres]);
     }
 
     private static LigneLue Demande(SqlDataReader r) => new(
         FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nom ? nom : $"Inscription {FormeLigne.Texte(r, "NumeroInscription")}",
-        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeInscription"), $"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} du {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
+        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeSurete"), $"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} du {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
             FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN").ToLowerInvariant()),
         GroupeDemandes, LecteurMentionsEnMarge.Etat(FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), false), []) { Id = FormeLigne.Texte(r, "Cle") };
 
     private static LigneLue Inscription(SqlDataReader r) => new(
         FormeLigne.Texte(r, "Debiteur") is { Length: > 0 } nom ? nom : "Sans débiteur",
-        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeInscription"), $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}",
+        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeSurete"), $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}",
             FormeLigne.DateDe(r, "DatePeremption") is { } p ? $"jusqu'au {FormeLigne.Date(p)}" : null, FormeLigne.Texte(r, "Creancier"), FormeLigne.DateDe(r, "Radiee") is { } x ? $"radiée le {FormeLigne.Date(x)}" : null),
         GroupeInscriptions, "AFaire", []) { Id = FormeLigne.Texte(r, "Cle") };
 
@@ -77,13 +77,12 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
         if (id.Length < 2 || id[0] is not ('I' or 'D') || !int.TryParse(id[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         var filtre = id[0] == 'I' ? "i.Id = @n" : "i.Id = (SELECT DMND_ID_INSCR FROM v2.DEMANDE WHERE DMND_ID_DMND = @n)";
         int inscription;
-        int? creance;
         string nom, etat = "", libelle = "";
-        await using (var r = await LectureV2.LireAsync(baseGreffe, $"SELECT i.Id, i.IdCreance, i.NumeroInscription, i.TypeInscription, {Debiteur} AS Debiteur FROM rec.Inscription AS i WHERE {filtre}", ct, new SqlParameter("@n", n)))
+        await using (var r = await LectureV2.LireAsync(baseGreffe, $"SELECT i.Id, i.NumeroInscription, i.TypeSurete, {Debiteur} AS Debiteur FROM rcs.Surete AS i WHERE {filtre}", ct, new SqlParameter("@n", n)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            (inscription, creance) = (r.GetInt32(0), r["IdCreance"] is int c ? c : null);
-            nom = $"Inscription {FormeLigne.Texte(r, "NumeroInscription")} ({FormeLigne.Texte(r, "TypeInscription")}) · {FormeLigne.Texte(r, "Debiteur")}";
+            inscription = r.GetInt32(0);
+            nom = $"Inscription {FormeLigne.Texte(r, "NumeroInscription")} ({FormeLigne.Texte(r, "TypeSurete")}) · {FormeLigne.Texte(r, "Debiteur")}";
         }
         if (id[0] == 'D')
             await using (var r = await LectureV2.LireAsync(baseGreffe, """
@@ -92,15 +91,15 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
                 if (await r.ReadAsync(ct)) (etat, libelle) = (FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN"));
         var ouverte = etat is not ("V" or "T" or "O");
         (DateTime? Date, string Texte) radiation = (null, "");
-        await using (var r = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) RDTTL_DATE_RADIATION, RDTTL_TEXTE_RADIATION FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i", ct, new SqlParameter("@i", inscription)))
-            if (await r.ReadAsync(ct)) radiation = (r.GetDateTime(0), FormeLigne.Texte(r, "RDTTL_TEXTE_RADIATION"));
-        return new FicheEcran(Procedure, id, nom, [.. await SectionsAsync(baseGreffe, inscription, creance, ouverte, radiation, ct)])
+        await using (var r = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) DateEffet, Texte FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation' ORDER BY Ordre", ct, new SqlParameter("@i", inscription)))
+            if (await r.ReadAsync(ct)) radiation = (r.IsDBNull(0) ? null : r.GetDateTime(0), FormeLigne.Texte(r, "Texte"));
+        return new FicheEcran(Procedure, id, nom, [.. await SectionsAsync(baseGreffe, inscription, ouverte, radiation, ct)])
         {
             LectureSeule = !ouverte, Motif = ouverte ? null : $"Cette demande est close (« {libelle} ») : elle se relit. Cherchez l'inscription pour une nouvelle demande.",
         };
     }
 
-    private protected abstract Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, int? creance, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct);
+    private protected abstract Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct);
 
     private protected static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
 
@@ -117,7 +116,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
 /// <summary>« Radier une inscription » : l'inscription en lecture (ETP_RECAP_INSCRIPTION), l'acte et le texte de la radiation, la décision.</summary>
 internal sealed class LecteurRadiationInscription() : LecteurInscriptionsExistantes("PROC_RADINS", EcrivainRadiationInscription.Processus)
 {
-    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, int? creance, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
+    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
     [
         new SectionFiche(EcrivainRadiationInscription.SectionRadiation,
         [
@@ -125,7 +124,7 @@ internal sealed class LecteurRadiationInscription() : LecteurInscriptionsExistan
             M(EcrivainRadiationInscription.ChampTexte, radiation.Texte, ouverte && radiation.Date is null), new("Radiée le", FormeLigne.Date(radiation.Date)),
         ]),
         .. Decision(ouverte, SansLettreEnvoi, SansFacture, EcrivainRadiationInscription.SansCertificat, SansBordereau, SansLettreDecision, SansLettreRecommandee),
-        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, creance, false,
+        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, false,
             [ContenuInscriptionV2.Inscription, ContenuInscriptionV2.Creance, ContenuInscriptionV2.Creanciers, ContenuInscriptionV2.Debiteurs, ContenuInscriptionV2.Biens, ContenuInscriptionV2.Mentions, ContenuInscriptionV2.Commentaires], ct),
     ];
 }
@@ -133,20 +132,20 @@ internal sealed class LecteurRadiationInscription() : LecteurInscriptionsExistan
 /// <summary>« Renouveler une inscription » : ce que la copie portera, à corriger avant de renouveler, puis la décision.</summary>
 internal sealed class LecteurRenouvellementInscription() : LecteurInscriptionsExistantes("PROC_REN", EcrivainRenouvellementInscription.Processus)
 {
-    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, int? creance, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
+    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
     [
         .. Decision(ouverte, SansLettreEnvoi, SansFacture, EcrivainMentionsEnMarge.SansCertificat, SansBordereau, SansLettreDecision, SansLettreRecommandee),
-        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, creance, false, [ContenuInscriptionV2.Inscription], ct),
-        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, creance, ouverte, EcrivainRenouvellementInscription.Listes, ct),
+        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, false, [ContenuInscriptionV2.Inscription], ct),
+        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, ouverte, EcrivainRenouvellementInscription.Listes, ct),
     ];
 }
 
 /// <summary>« Corriger une inscription » : tout ce qu'elle porte, et sa radiation.</summary>
 internal sealed class LecteurCorrectionInscription() : LecteurInscriptionsExistantes("PROC_XINS", EcrivainCorrectionInscription.Processus)
 {
-    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, int? creance, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
+    private protected override async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int inscription, bool ouverte, (DateTime? Date, string Texte) radiation, CancellationToken ct) =>
     [
-        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, creance, ouverte, ContenuInscriptionV2.Toutes, ct),
+        .. await ContenuInscriptionV2.SectionsAsync(cn, inscription, ouverte, ContenuInscriptionV2.Toutes, ct),
         new SectionFiche(EcrivainCorrectionInscription.SectionRadiation,
         [
             M(EcrivainCorrectionInscription.ChampDate, FormeLigne.DateFiche(radiation.Date), ouverte), M(EcrivainCorrectionInscription.ChampTexte, radiation.Texte, ouverte),

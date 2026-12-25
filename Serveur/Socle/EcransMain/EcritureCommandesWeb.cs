@@ -537,11 +537,10 @@ public static partial class EcritureCommandesWeb
                     ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = EnvoisCommandesWeb.AutresInscriptions,
                     ["PSDVR_VALEUR_VARIABLE"] = EnvoisCommandesWeb.ValeurAutresInscriptions,
                 }, ct);
-            var commande = await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
+            var commande = await geste.InsererAsync("rcs.CommandeEtatSurete", "Id", new Dictionary<string, object?>
             {
-                ["CMDEND_ID_DMND"] = v.Demande, ["CMDEND_TYPE_INS_CMND"] = string.Join(",", etat.Types), ["CMDEND_KBIS"] = false,
-                ["CMDEND_CERTIF_NON_FAILLITE"] = false, ["CMDEND_ETAT_TRAITEMENT"] = "4", ["CMDEND_ORIGINE"] = "ENTREPRISE",
-                ["CMDEND_ID_ENTRP"] = entreprise, ["CMDEND_ID_DBEND"] = debiteur.Id, ["CMDEND_ID_ADRBS_CONCERNANT"] = debiteur.Adresse,
+                ["IdDemande"] = v.Demande, ["Objet"] = "Entreprise", ["TypesSurete"] = string.Join(",", etat.Types), ["Etat"] = "4",
+                ["IdIdentite"] = entreprise, ["IdPartieSurete"] = debiteur.Id, ["IdAdresse"] = debiteur.Adresse,
             }, ct);
             await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(LibelleEtat, parametre!.TypeGeneration), LibelleEtat,
                 "CMD_ETAT_END", EditionsV2.Texte(commande), sortie.File, imprimante, ct, Entete(v, destinataire, etat.Exemplaires, parametre.RectoVerso,

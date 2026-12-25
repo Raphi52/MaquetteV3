@@ -30,14 +30,13 @@ public static class PiecesRequi
         SELECT ad.Id, p.NumeroDepot, p.DateDepot, UPPER(p.CategorieDepot) AS Categorie, x.DateCloture, ad.TypeActe, ad.DateActe, ad.EstCommandable, ad.NombrePages,
                COALESCE(NULLIF(LTRIM(RTRIM(ad.Description)), ''), t.Libelle, ad.TypeActe) AS Libelle, CASE WHEN ad.GuidDocument IS NULL THEN 0 ELSE 1 END AS Numerise,
                MAX(CASE WHEN ad.GuidDocument IS NULL THEN 0 ELSE 1 END) OVER (PARTITION BY p.Id) AS DepotNumerise,
-               p.EstConfidentiel, p.EstPresentationSimplifiee, p.EstResultatConfidentiel, ISNULL(rne.R_ABREGEPIEC_CONFIDENTIEL_RNE, 0) AS Rne, d.TypeRcs, ISNULL(d.EstEirl, 0) AS EstEirl
+               p.EstConfidentiel, p.EstPresentationSimplifiee, p.EstResultatConfidentiel, ISNULL(t.EstConfidentielRne, 0) AS Rne, d.TypeRcs, ISNULL(d.EstEirl, 0) AS EstEirl
         FROM rcs.Action AS a
         JOIN rcs.Depot AS p ON p.Id = a.IdDepot
         JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
         LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
         LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
         LEFT JOIN rcs.TypeActe AS t ON t.Code = ad.TypeActe
-        LEFT JOIN v2.ABREGE_PIECE AS rne ON rne.R_ABREGEPIEC_VALEUR = ad.TypeActe
         WHERE a.{(nonInscrit ? "IdNonInscrit" : "IdDossier")} = @id AND p.NumeroDepotRemplace IS NULL AND UPPER(p.CategorieDepot) IN ('A', 'D', 'E', 'F', 'N', {Bilans})
         """;
 
@@ -122,7 +121,7 @@ public static class PiecesRequi
         var navires = new List<NavireRequiLu>();
         if (d.Texte.Trim().Length == 0) return new([]);
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT TOP (50) NumeroEnregistrement, Nom FROM rec.Bateau
+            SELECT TOP (50) NumeroEnregistrement, Nom FROM rcs.Navire
             WHERE EstDerniere = 1 AND NumeroEnregistrement <> '' AND (NumeroEnregistrement = @t OR Nom COLLATE SQL_Latin1_General_CP1_CI_AI LIKE '%' + @t + '%') ORDER BY Nom, NumeroEnregistrement
             """, ct, new SqlParameter("@t", System.Data.SqlDbType.VarChar, 70) { Value = d.Texte.Trim() });
         while (await r.ReadAsync(ct)) navires.Add(new(Chaine(r, "NumeroEnregistrement"), Chaine(r, "Nom")));
@@ -223,7 +222,7 @@ public static class PiecesRequi
     /// <summary>Le navire d'un numéro d'enregistrement (Bateau.GetLastBateauByNumEnr).</summary>
     internal static async Task<(int Id, string Nom)?> LireNavireAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) Id, Nom FROM rec.Bateau WHERE NumeroEnregistrement = @n AND EstDerniere = 1 ORDER BY Id DESC", ct, new SqlParameter("@n", numero));
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id, Nom FROM rcs.Navire WHERE NumeroEnregistrement = @n AND EstDerniere = 1 ORDER BY Id DESC", ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), FormeLigne.Texte(r, "Nom").Trim()) : null;
     }
 }

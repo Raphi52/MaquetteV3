@@ -80,8 +80,7 @@ public static class LectureCommandesWeb
     /// passages de l'automate), le dossier retenu par la demande et sa fiche (son nom). Une base de banc peut n'avoir ni l'un ni
     /// l'autre.</summary>
     private const string Sonde = """
-        SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, OBJECT_ID('v2.TYPE_INSCRIPTION') AS Types,
-               COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
+        SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
                          AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
@@ -104,7 +103,7 @@ public static class LectureCommandesWeb
     private const string EnAttenteEnvoi = "c.CMDWB_ETAT='V' AND EXISTS (SELECT 1 FROM rec.EditionCommandeWeb a WHERE a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND)";
 
     /// <summary>Ce que la sonde a trouvé dans la base.</summary>
-    private sealed record Portee(bool Flux, bool Types, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Correction);
+    private sealed record Portee(bool Flux, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Correction);
 
     /// <summary>Les commandes de la base qui répondent à <paramref name="filtre"/> (une condition sur <c>c</c>), dans l'ordre
     /// <paramref name="ordre"/>, au plus @plafond quand <paramref name="plafonnee"/> ; Total : toutes celles du filtre.</summary>
@@ -296,7 +295,7 @@ public static class LectureCommandesWeb
     {
         await using var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct);
         await s.ReadAsync(ct);
-        return new Portee(s["Flux"] is not DBNull, s["Types"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
+        return new Portee(s["Flux"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
                           s["NonInscrits"] is not DBNull, s["Correction"] is not DBNull);
     }
 
@@ -333,7 +332,7 @@ public static class LectureCommandesWeb
                                                               List<(CommandeWebLue Ligne, FluxCommandeWeb Flux, int? Demande)> lues, CancellationToken ct,
                                                               IReadOnlyDictionary<string, string>? autresGreffes = null)
     {
-        var referentiel = b.Types && lues.Any(l => l.Flux.TypesPrivilege.Count > 0) ? await ReferentielAsync(baseGreffe, ct) : [];
+        var referentiel = lues.Any(l => l.Flux.TypesPrivilege.Count > 0) ? await ReferentielAsync(baseGreffe, ct) : [];
         var demandes = lues.Where(l => l.Ligne.Etat == "V" && l.Demande is not null).Select(l => l.Demande!.Value).Distinct().ToArray();
         var editions = demandes.Length > 0 ? await EditionsAsync(baseGreffe, demandes, ct) : new Dictionary<int, List<EditionCommandeLue>>();
         return [.. lues.Select(l => l.Ligne with
@@ -466,16 +465,12 @@ public static class LectureCommandesWeb
             => texte.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal);
     }
 
-    /// <summary>Le référentiel TYPE_INSCRIPTION : (code reçu, code RIG, libellé d'écran), une requête.</summary>
+    /// <summary>Le référentiel des types de sûreté : (code reçu, code RIG, libellé d'écran), une requête.</summary>
     private static async Task<List<(string Paris, string Valeur, string Libelle)>> ReferentielAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
         var lignes = new List<(string, string, string)>();
-        await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT R_TYPEINSCRI_PARIS, R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_PARIS IS NOT NULL
-            """, ct);
-        while (await r.ReadAsync(ct))
-            lignes.Add((FormeLigne.Texte(r, "R_TYPEINSCRI_PARIS").Trim(), FormeLigne.Texte(r, "R_TYPEINSCRI_VALEUR").Trim(),
-                        FormeLigne.Texte(r, "R_TYPEINSCRI_LIBELLE_ECRAN").Trim()));
+        await using var r = await LectureV2.LireAsync(baseGreffe, "SELECT CodeCommandeWeb, Code, Libelle FROM rcs.TypeSurete WHERE CodeCommandeWeb IS NOT NULL", ct);
+        while (await r.ReadAsync(ct)) lignes.Add((r.GetString(0).Trim(), r.GetString(1), FormeLigne.Texte(r, "Libelle").Trim()));
         return lignes;
     }
 

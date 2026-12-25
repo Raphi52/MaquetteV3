@@ -337,7 +337,7 @@ internal static class ChampsPcV2
                     return (null, Rouge(ChampPatrimoineEi, $"« {ChampPatrimoineEi} » ne se saisit que pour une entreprise individuelle : {p.EnMots} n'en est pas une."));
                 if (nouvelle is null)
                     return (null, Rouge(ChampPatrimoineEi, $"« {ChampPatrimoineEi} » est obligatoire : il était renseigné ({l.PatrimoineEi})."));
-                if (await RefusListeAsync(geste, ListeDeCodes.V2("v2.TYPE_PATRIMOINE_EI", "R_TYPEPATEI"), nouvelle, ChampPatrimoineEi, "un type de patrimoine EI", ct) is { } refus) return (null, refus);
+                if (await RefusListeAsync(geste, ListeDeCodes.Referentiel("TYPE_PATRIMOINE_EI"), nouvelle, ChampPatrimoineEi, "un type de patrimoine EI", ct) is { } refus) return (null, refus);
                 Changer(ChampPatrimoineEi, "PRCLL_TYPE_PATRIMOINE_EI", nouvelle, l.PatrimoineEi ?? "", nouvelle);
             }
         }

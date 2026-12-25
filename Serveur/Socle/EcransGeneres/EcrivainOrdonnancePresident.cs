@@ -580,8 +580,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRAGE_OP_RCS')", ct) is null or DBNull) return null;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(p.R_PARAMOPRCS_CODES_TARIF_DEPOT_RCS, '') FROM v2.CODE_EVENEMENT_RCS AS e
-            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = e.R_CODEEVENEM_PARAMETRE_OP_RCS WHERE e.R_CODEEVENEM_VALEUR = @e
+            SELECT ISNULL(p.R_PARAMOPRCS_CODES_TARIF_DEPOT_RCS, '') FROM rcs.TypeEvenementRegistre AS e
+            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = e.ParametreOperation WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenementRcs));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }

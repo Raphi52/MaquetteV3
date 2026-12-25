@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class DemandeInscriptionV2
 {
-    internal sealed record Inscription(int Id, string Numero, string Type, DateTime Date, DateTime? Peremption, bool Renouvelable, bool Bateau, string? Registre, int? IdCreance);
+    internal sealed record Inscription(int Id, string Numero, string Type, DateTime Date, DateTime? Peremption, bool Renouvelable, bool Bateau, string? Registre);
 
     /// <summary>L'inscription visée et la demande décidée (Id 0 : à créer).</summary>
     internal sealed record Cible(Inscription Inscription, EcrivainMentionsEnMarge.Demande Demande);
@@ -37,8 +37,8 @@ internal static class DemandeInscriptionV2
         // Le chemin des bateaux (hypothèques maritimes et fluviales) suit l'état de transmission à la blockchain : la V3 ne le reprend pour aucune inscription.
         if (i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
         var debiteur = "";
-        await using (var r = await geste.LireAsync("SELECT TOP (1) COALESCE(NULLIF(DBEND_DENOMINATION, ''), DBEND_DESIGNATION, '') AS Nom FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i ORDER BY DBEND_NUM_ORDRE, DBEND_ID_DBEND",
-                         ct, new SqlParameter("@i", i.Id)))
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) COALESCE(NULLIF(Denomination, ''), Designation, '') AS Nom FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct,
+                         new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) debiteur = FormeLigne.Texte(r, "Nom");
         return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero, false) { Processus = processus, Quoi = quoi }), null);
     }
@@ -46,11 +46,11 @@ internal static class DemandeInscriptionV2
     private static async Task<Inscription?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT Id, NumeroInscription, TypeInscription, DateInscription, DatePeremption, Renouvelable, IdBateau, NumeroRegistre, IdCreance FROM rec.Inscription WITH (UPDLOCK, HOLDLOCK) WHERE Id = @i
+            SELECT Id, NumeroInscription, TypeSurete, DateInscription, DatePeremption, EstRenouvelable, IdNavire, NumeroRegistre FROM rcs.Surete WITH (UPDLOCK, HOLDLOCK) WHERE Id = @i
             """, ct, new SqlParameter("@i", id));
         if (!await r.ReadAsync(ct)) return null;
-        return new Inscription(id, FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeInscription"), r.GetDateTime(3), r.IsDBNull(4) ? null : r.GetDateTime(4), r["Renouvelable"] is true,
-            r["IdBateau"] is not DBNull, FormeLigne.Texte(r, "NumeroRegistre") is { Length: > 0 } registre ? registre : null, r["IdCreance"] is int c ? c : null);
+        return new Inscription(id, FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"), r.GetDateTime(3), r.IsDBNull(4) ? null : r.GetDateTime(4), r["EstRenouvelable"] is true,
+            r["IdNavire"] is not DBNull, FormeLigne.Texte(r, "NumeroRegistre") is { Length: > 0 } registre ? registre : null);
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ internal static class DemandeInscriptionV2
             if (await r.ReadAsync(ct)) return $"Une demande est en cours sur cette inscription : {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} ({FormeLigne.Texte(r, "DMND_CODE_PROSS")}).";
         if (ouverte && c.Demande.Etat != "N")
         {
-            await using (var r = await geste.LireAsync("SELECT TOP (1) RDTTL_DATE_RADIATION FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i", ct, new SqlParameter("@i", c.Inscription.Id)))
+            await using (var r = await geste.LireAsync($"SELECT TOP (1) DateEffet FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Radiation}' ORDER BY Ordre", ct, new SqlParameter("@i", c.Inscription.Id)))
                 if (await r.ReadAsync(ct)) return $"Inscription radiée le {FormeLigne.Date(r.GetDateTime(0))}.";
             DateTime? fraicheur = null;
             await using (var r = await geste.LireAsync("SELECT DateFraicheur FROM ref.DateTravail WHERE Code = 'WINS' AND EstActif = 1", ct))
@@ -72,20 +72,14 @@ internal static class DemandeInscriptionV2
             if (c.Inscription.Peremption is { } p && fraicheur > p) return $"Inscription périmée le {FormeLigne.Date(p)}.";
         }
         if (!renouvelable) return null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) DateInscription, NumeroInscription FROM rec.Inscription WHERE IdInscriptionPrecedente = @i ORDER BY Id DESC", ct, new SqlParameter("@i", c.Inscription.Id)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) DateInscription, NumeroInscription FROM rcs.Surete WHERE IdSuretePrecedente = @i ORDER BY Id DESC", ct, new SqlParameter("@i", c.Inscription.Id)))
             if (await r.ReadAsync(ct)) return $"Inscription déjà renouvelée le {FormeLigne.Date(r.GetDateTime(0))} sous le numéro {FormeLigne.Texte(r, "NumeroInscription")}.";
         return c.Inscription.Renouvelable ? null : "Inscription non renouvelable.";
     }
 
-    /// <summary>L'inscription radiée : sa radiation sous le registre de l'inscription (Inscription.Sauve l'impose à la radiation, Inscription.cs:1784-1790), et sa formalité. Rend (radiation, formalité).</summary>
-    internal static async Task<(int Radiation, int Formalite)> RadierAsync(GesteEnCours geste, Inscription i, DateTime travail, string? texte, CancellationToken ct)
-    {
-        var radiation = await geste.InsererAsync("v2.RADIATION_TOTALE", "RDTTL_ID_RDTTL", new Dictionary<string, object?>
-        {
-            ["RDTTL_ID_INSCR"] = i.Id, ["RDTTL_DATE_RADIATION"] = travail, ["RDTTL_TEXTE_RADIATION"] = texte, ["RDTTL_NUM_REGISTRE"] = i.Registre,
-        }, ct);
-        return (radiation, await ContenuInscriptionV2.FormaliteAsync(geste, "FMEDT_ID_RDTTL", radiation, travail, i.Registre, ct));
-    }
+    /// <summary>L'inscription radiée : sa radiation passe au registre sous le numéro de l'inscription (Inscription.Sauve l'impose à la radiation, Inscription.cs:1784-1790). Rend son identifiant.</summary>
+    internal static Task<int> RadierAsync(GesteEnCours geste, Inscription i, DateTime travail, string? texte, CancellationToken ct)
+        => SuretesRcs.AjouterFormaliteAsync(geste, i.Id, SuretesRcs.Radiation, travail, i.Registre, ct, effet: travail, texte: texte);
 
     /// <summary>La demande validée, créée si elle ne l'est pas : son inscription, son numéro indicatif, son nom, ses numéros, sa formalité, sa date.</summary>
     internal static async Task<(CreationV2.DemandeCreee? Demande, string? Refus)> ValiderAsync(GesteEnCours geste, EcrivainMentionsEnMarge.Demande d, string nom, int idInscription, string indicatif,

@@ -19,121 +19,134 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class ContenuInscriptionV2
 {
-    internal enum Nature { Texte, Date, Montant, Entier, Case, Voie, CodePostal, Ville, Domicile }
+    internal enum Nature { Texte, Date, Montant, Entier, Case, Voie, CodePostal, Ville }
 
     /// <summary>Une colonne : son titre à l'écran, sa colonne dans la base (pour une adresse : la clé étrangère qui la porte), sa nature.</summary>
     internal sealed record Colonne(string Titre, string Nom, Nature Nature = Nature.Texte)
     {
-        /// <summary>La table et la colonne des codes admis (« v2.TYPE_MMA.R_TYPEMMA_VALEUR »).</summary>
+        /// <summary>La liste des codes admis (« rcs.TypeMentionSurete »).</summary>
         public string? Reference { get; init; }
+        /// <summary>Les seules valeurs admises, quand elles ne sont dans aucune liste de la base.</summary>
+        public string[] Admises { get; init; } = [];
         public bool Requise { get; init; }
         public bool Adresse => Nature is Nature.Voie or Nature.CodePostal or Nature.Ville;
     }
 
-    /// <summary>Une liste (ou, avec <see cref="Simple"/>, une section de champs) : sa table, sa clé, la colonne qui la rattache.</summary>
-    internal sealed record Liste(string Section, string Champ, string Table, string Cle, string Lien, Colonne[] Colonnes)
+    /// <summary>Une liste (ou, avec <see cref="Simple"/>, une section de champs) : sa table (ou la vue qui la rend avec les noms, <see cref="PersonnesRcs"/>) et la colonne qui la rattache.</summary>
+    internal sealed record Liste(string Section, string Champ, string Table, string Lien, Colonne[] Colonnes)
     {
         public bool Simple { get; init; }
-        /// <summary>Le numéro d'ordre des lignes ; une ligne neuve prend le suivant.</summary>
-        public string? Ordre { get; init; }
+        /// <summary>Les lignes ont un numéro d'ordre (Ordre) ; une ligne neuve prend le suivant.</summary>
+        public bool Ordonnee { get; init; }
+        /// <summary>La valeur qui met une ligne dans cette liste : la qualité d'une partie, la nature d'un passage au registre.</summary>
+        public (string Colonne, string Valeur)? Selon { get; init; }
+        /// <summary>Au plus une par inscription, SUR la ligne de l'inscription (sa créance, ses clauses de warrant) : la colonne qui, vide, dit qu'elle n'en a pas.</summary>
+        public string? Presence { get; init; }
         /// <summary>Vrai : RIG v2 renumérote toute la liste à chaque enregistrement (créanciers et biens, Inscription.cs:1754-1782), pas les débiteurs.</summary>
         public bool Renumerote { get; init; }
         /// <summary>Les valeurs d'une ligne neuve que l'écran ne montre pas (colonnes obligatoires de la table).</summary>
         public (string Colonne, object Valeur)[] Defauts { get; init; } = [];
-        public string? Filtre { get; init; }
+        /// <summary>Les lignes de l'inscription « @i ».</summary>
+        public string Filtre => (Selon, Presence) switch
+        {
+            _ when this == Parts => "IdBienGreve IN (SELECT b.Id FROM rcs.BienGreve AS b WHERE b.IdSurete = @i)",
+            ({ } s, _) => $"{Lien} = @i AND {s.Colonne} = N'{s.Valeur}'", (_, { } p) => $"{Lien} = @i AND {p} IS NOT NULL", _ => $"{Lien} = @i",
+        };
+        /// <summary>La table qui s'écrit.</summary>
+        public string Ecrite => PersonnesRcs.TableDe(Table);
         public string[] Titres => [.. Colonnes.Select(c => c.Titre)];
     }
 
-    private const string DomicileElu = "CREND_ID_DMCEL", AdresseDomicile = "DMCEL_ID_ADRBS";
+    private const string AdresseDomicile = "IdAdresseDomicileElu";
 
-    internal static readonly Liste Inscription = new("Inscription", "", "rec.Inscription", "Id", "Id",
+    internal static readonly Liste Inscription = new("Inscription", "", "rcs.Surete", "Id",
     [
         new("Date d'inscription", "DateInscription", Nature.Date) { Requise = true }, new("Date de péremption", "DatePeremption", Nature.Date), new("Date d'effet", "DateEffet", Nature.Date),
-        new("Date de diffusion", "DateDiffusion", Nature.Date) { Requise = true }, new("Par transfert", "ParTransfert", Nature.Case), new("Renouvelable", "Renouvelable", Nature.Case),
+        new("Date de diffusion", "DateDiffusion", Nature.Date) { Requise = true }, new("Par transfert", "EstParTransfert", Nature.Case), new("Renouvelable", "EstRenouvelable", Nature.Case),
     ]) { Simple = true };
 
-    internal static readonly Liste Creance = new("Créance", "", "rec.Creance", "Id", "Id",
+    internal static readonly Liste Creance = new("Créance", "", "rcs.Surete", "Id",
     [
-        new("Montant total", "MontantTotal", Nature.Montant), new("Monnaie", "Monnaie"), new("Montant principal", "MontantPrincipal", Nature.Montant), new("Montant des accessoires", "MontantAccessoires", Nature.Montant),
+        new("Montant total", "MontantTotal", Nature.Montant), new("Monnaie", "Monnaie") { Reference = "ref.Monnaie" }, new("Montant principal", "MontantPrincipal", Nature.Montant),
+        new("Montant des accessoires", "MontantAccessoires", Nature.Montant),
         new("Taux d'intérêt", "TauxInteret"), new("Date d'expiration", "DateExpiration", Nature.Date), new("Date d'échéance", "DateEcheance", Nature.Date), new("Durée", "Duree"),
-        new("Sauf mémoire", "SaufMemoire", Nature.Case), new("Créances futures", "CreancesFutures"), new("Article 244", "Article244", Nature.Case),
-        new("Dispositions particulières", "DispositionsParticulieres", Nature.Case), new("Choses fongibles aliénables", "AlienableChosesFongibles", Nature.Case),
-        new("Parts sociales aliénables", "AlienablePartsSociales", Nature.Case), new("Action résolutoire", "ActionResolutoire", Nature.Case), new("Pacte commissoire", "PacteCommissoire", Nature.Case),
-        new("Marque, brevet, dessin, modèle", "MarqueBrevetDessinModele", Nature.Case),
-    ]) { Simple = true };
+        new("Sauf mémoire", "EstSaufMemoire", Nature.Case), new("Créances futures", "CreancesFutures"), new("Article 244", "AvecArticle244", Nature.Case),
+        new("Dispositions particulières", "AvecDispositionsParticulieres", Nature.Case), new("Choses fongibles aliénables", "SontChosesAlienables", Nature.Case),
+        new("Parts sociales aliénables", "SontPartsAlienables", Nature.Case), new("Action résolutoire", "AvecActionResolutoire", Nature.Case), new("Pacte commissoire", "AvecPacteCommissoire", Nature.Case),
+        new("Marque, brevet, dessin, modèle", "AvecProprieteIndustrielle", Nature.Case),
+    ]) { Simple = true, Presence = "EstLiquide", Defauts = [("EstLiquide", true)] };
 
-    internal static readonly Liste Creanciers = new("Créanciers", "Créanciers", "v2.CREANCIER", "CREND_ID_CREND", "CREND_ID_INSCR",
+    internal static readonly Liste Creanciers = new("Créanciers", "Créanciers", SuretesRcs.Parties, "IdSurete",
     [
-        new("Civilité", "CREND_CIVILITE") { Reference = "ref.Civilite.Code" }, new("Nom", "CREND_NOM") { Requise = true }, new("Prénoms", "CREND_PRENOMS"), new("Nom d'usage", "CREND_NOM_USAGE"),
-        new("Forme juridique", "CREND_FORME_JURIDIQUE_UTI"), new("SIREN", "CREND_NUM_SIREN"), new("Ville du RCS", "CREND_RCS_VILLE"),
-        new("Adresse", "CREND_ID_ADRBS", Nature.Voie), new("Code postal", "CREND_ID_ADRBS", Nature.CodePostal), new("Ville", "CREND_ID_ADRBS", Nature.Ville),
-        new("Résolution", "CREND_RESOLUTION", Nature.Case), new("Domicile élu", "DMCEL_TEXTE", Nature.Domicile),
+        new("Civilité", "Civilite") { Reference = "ref.Civilite" }, new("Nom", "Denomination") { Requise = true }, new("Prénoms", "Prenoms"), new("Nom d'usage", "NomUsage"),
+        new("Forme juridique", "FormeJuridique") { Reference = "ref.FormeJuridique" }, new("SIREN", "Siren"), new("Ville du RCS", "CodeGreffe"),
+        new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
+        new("Résolution", "AvecResolution", Nature.Case), new("Domicile élu", "DomicileElu"),
         new("Adresse du domicile élu", AdresseDomicile, Nature.Voie), new("Code postal du domicile élu", AdresseDomicile, Nature.CodePostal), new("Ville du domicile élu", AdresseDomicile, Nature.Ville),
-    ]) { Ordre = "CREND_NUM_ORDRE", Renumerote = true, Defauts = [("CREND_SUBROGE", false), ("CREND_RESOLUTION", false), ("CREND_CIVILITE", "PM")] };
+    ]) { Ordonnee = true, Renumerote = true, Selon = ("Qualite", SuretesRcs.Creancier), Defauts = [("Civilite", "PM")] };
 
-    internal static readonly Liste Debiteurs = new("Débiteurs", "Débiteurs", "v2.DEBITEUR_END", "DBEND_ID_DBEND", "DBEND_ID_INSCR",
+    internal static readonly Liste Debiteurs = new("Débiteurs", "Débiteurs", SuretesRcs.Parties, "IdSurete",
     [
-        new("SIREN", "DBEND_NUM_SIREN"), new("Civilité", "DBEND_CIVILITE") { Reference = "ref.Civilite.Code" }, new("Dénomination", "DBEND_DENOMINATION"), new("Désignation", "DBEND_DESIGNATION"),
-        new("Patronyme", "DBEND_PATRONYME"), new("Prénoms", "DBEND_PRENOMS"),
-        new("Adresse", "DBEND_ID_ADRBS", Nature.Voie), new("Code postal", "DBEND_ID_ADRBS", Nature.CodePostal), new("Ville", "DBEND_ID_ADRBS", Nature.Ville),
-        new("Date de naissance", "DBEND_DATE_NAISSANCE", Nature.Date), new("Lieu de naissance", "DBEND_LIEU_NAISSANCE"), new("Département de naissance", "DBEND_DEPARTEMENT_NAISS"),
-        new("Pays de naissance", "DBEND_PAYS"), new("Nationalité", "DBEND_NATIONALITE"), new("Matricule employeur", "DBEND_NUM_MATRICULE_EMPLOYEUR"),
-    ]) { Ordre = "DBEND_NUM_ORDRE" };
+        new("SIREN", "Siren"), new("Civilité", "Civilite") { Reference = "ref.Civilite" }, new("Dénomination", "Denomination"), new("Désignation", "Designation"),
+        new("Patronyme", "Patronyme"), new("Prénoms", "Prenoms"),
+        new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
+        new("Date de naissance", "DateNaissance", Nature.Date), new("Lieu de naissance", "LieuNaissance"), new("Département de naissance", "DepartementNaissance"),
+        new("Pays de naissance", "PaysNaissance") { Reference = "ref.Pays" }, new("Nationalité", "Nationalite") { Reference = "ref.Nationalite" }, new("Matricule employeur", "MatriculeEmployeur"),
+    ]) { Ordonnee = true, Selon = ("Qualite", SuretesRcs.Debiteur) };
 
-    internal static readonly Liste Biens = new("Biens concernés", "Biens concernés", "v2.BIEN_CONCERNE", "BNCNC_ID_BNCNC", "BNCNC_ID_INSCR",
+    internal static readonly Liste Biens = new("Biens concernés", "Biens concernés", "rcs.BienGreve", "IdSurete",
     [
-        new("Catégorie", "BNCNC_TYPE_CATEGORIE_BIEN") { Reference = "v2.TYPE_CATEGORIE_BIEN.R_TYPECATEGO_VALEUR" }, new("Description", "BNCNC_DESCRIPTION"), new("Type de bien", "BNCNC_TYPE_BIEN"),
-        new("Quantité", "BNCNC_NOMBRE", Nature.Entier), new("Qualité", "BNCNC_QUALITE"), new("Valeur", "BNCNC_VALEUR", Nature.Montant), new("Marque", "BNCNC_MARQUE"), new("Numéro de série", "BNCNC_NUMERO_SERIE"),
-        new("Immatriculation", "BNCNC_NUM_IMMAT"), new("Gardien", "BNCNC_GARDIEN"), new("Désignation du contrat", "BNCNC_DESIGNATION_CONTRAT"), new("Autres éléments", "BNCNC_AUTRES_ELEMENTS"),
-        new("Prix du matériel", "BNCNC_PRIX_MATERIEL", Nature.Montant), new("Prix des marchandises", "BNCNC_PRIX_MARCHANDISE", Nature.Montant),
-        new("Prix des éléments incorporels", "BNCNC_PRIX_ELEMENT_INCORPOREL", Nature.Montant), new("Prix total", "BNCNC_PRIX_TOTAL", Nature.Montant),
-        new("Adresse", "BNCNC_ID_ADRBS", Nature.Voie), new("Code postal", "BNCNC_ID_ADRBS", Nature.CodePostal), new("Ville", "BNCNC_ID_ADRBS", Nature.Ville),
-        new("Déplaçable", "BNCNC_DEPLACEMENT", Nature.Case), new("Facture annexée", "BNCNC_FACT_ANNEXEE", Nature.Case), new("Diminution des stocks", "BNCNC_DIMINUTION_PART_STOCKS", Nature.Case),
-    ])
-    { Ordre = "BNCNC_NUM_ORDRE", Renumerote = true, Defauts = [("BNCNC_SAISIE_PARTIELLE", false), ("BNCNC_DEPLACEMENT", false), ("BNCNC_FACT_ANNEXEE", false), ("BNCNC_DIMINUTION_PART_STOCKS", false)] };
+        new("Catégorie", "CategorieBien") { Reference = "rcs.CategorieBien" }, new("Description", "Description"), new("Type de bien", "TypeBien") { Reference = "rcs.TypeBien" },
+        new("Quantité", "Nombre", Nature.Entier), new("Qualité", "Qualite"), new("Valeur", "Valeur", Nature.Montant), new("Marque", "Marque"), new("Numéro de série", "NumeroSerie"),
+        new("Immatriculation", "NumeroImmatriculation"), new("Gardien", "Gardien"), new("Désignation du contrat", "DesignationContrat"), new("Autres éléments", "AutresElements"),
+        new("Prix du matériel", "PrixMateriel", Nature.Montant), new("Prix des marchandises", "PrixMarchandise", Nature.Montant),
+        new("Prix des éléments incorporels", "PrixElementIncorporel", Nature.Montant), new("Prix total", "PrixTotal", Nature.Montant),
+        new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
+        new("Déplaçable", "EstDeplacable", Nature.Case), new("Facture annexée", "AvecFactureAnnexee", Nature.Case), new("Diminution des stocks", "AvecDiminutionStocks", Nature.Case),
+    ]) { Ordonnee = true, Renumerote = true };
 
     /// <summary>Les parts nanties d'un bien de catégorie 12 : elles se corrigent ; une ligne neuve se rattache au premier bien de l'inscription.</summary>
-    internal static readonly Liste Parts = new("Biens concernés", "Parts nanties", "v2.PARTS_NANTIES", "PRTNA_ID_PRTNA", "PRTNA_ID_BNCNC",
+    internal static readonly Liste Parts = new("Biens concernés", "Parts nanties", SuretesRcs.PartsNanties, "IdBienGreve",
     [
-        new("SIREN", "PRTNA_SIREN"), new("Dénomination", "PRTNA_DENOMINATION") { Requise = true }, new("Forme juridique", "PRTNA_FORME_JURIDIQUE_UTI"), new("Code greffe", "PRTNA_CODE_GREFFE"),
-        new("Nombre de parts", "PRTNA_NOMBRE", Nature.Entier), new("Valeur nominale", "PRTNA_VALEUR_NOMINALE", Nature.Montant), new("Monnaie", "PRTNA_MONNAIE"), new("Numéros des parts", "PRTNA_NUM_PARTS"),
-        new("Créancier agréé", "PRTNA_CREANCIER_AGREE", Nature.Case),
-        new("Adresse", "PRTNA_ID_ADRBS", Nature.Voie), new("Code postal", "PRTNA_ID_ADRBS", Nature.CodePostal), new("Ville", "PRTNA_ID_ADRBS", Nature.Ville),
-    ])
-    { Defauts = [("PRTNA_CREANCIER_AGREE", false)], Filtre = "x.PRTNA_ID_BNCNC IN (SELECT BNCNC_ID_BNCNC FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @i)" };
-
-    internal static readonly Liste Actes = new("Actes", "Actes d'endettement", "v2.ACTE_ENDETTEMENT", "ACEND_ID_ACEND", "ACEND_ID_INSCR",
-    [
-        new("Code de l'acte", "ACEND_CODE_ACTE_END") { Reference = "v2.CODE_ACTE_END.R_CODEACTEEN_VALEUR", Requise = true }, new("Date de l'acte", "ACEND_DATE_ACTE", Nature.Date),
-        new("Désignation", "ACEND_DESIGNATION"), new("Auteur", "ACEND_AUTEUR"), new("Localisation de l'auteur", "ACEND_LOCALISATION_AUTEUR"),
-        new("Date d'enregistrement", "ACEND_DATE_ENREGISTREMENT", Nature.Date), new("Lieu d'enregistrement", "ACEND_LIEU_ENREGISTREMENT"), new("Réponse à l'impayé", "ACEND_REPONSE_IMPAYE"),
-        new("Durée de validité", "ACEND_DUREE_VALIDITE"),
-    ]) { Defauts = [("ACEND_ETAT_EDIT_C", false), ("ACEND_CERTIFICAT_DEPOT", false)] };
-
-    internal static readonly Liste Mentions = new("Mentions et commentaires", "Mentions marginales", "v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", "MNMRG_ID_INSCR",
-    [
-        new("Type de mention", "MNMRG_TYPE_MMA") { Reference = "v2.TYPE_MMA.R_TYPEMMA_VALEUR", Requise = true }, new("Texte de la mention", "MNMRG_TEXTE_MENTION") { Requise = true },
-        new("Date de la mention", "MNMRG_DATE", Nature.Date), new("Ne pas éditer dans le certificat", "MNMRG_ETAT_EDIT_C", Nature.Case),
-    ]) { Defauts = [("MNMRG_ETAT_EDIT_C", false)] };
-
-    internal static readonly Liste Commentaires = new("Mentions et commentaires", "Commentaires", "rcs.Note", "Id", "IdInscription",
-        [new("Commentaire", "Texte") { Requise = true }, new("Publiable", "EstDiffusable", Nature.Case)]) { Defauts = [("EstDiffusable", false)] };
-
-    internal static readonly Liste Acteurs = new("Acteurs et warrant", "Acteurs", "v2.ACTEUR_INSCRIPTION", "ACTINS_ID_ACTINS", "ACTINS_ID_INSCR",
-    [
-        new("Civilité", "ACTINS_CIVILITE") { Reference = "ref.Civilite.Code" }, new("Raison sociale", "ACTINS_DENOMINATION"), new("Patronyme", "ACTINS_PATRONYME"), new("Prénoms", "ACTINS_PRENOMS"),
-        new("Nom d'usage", "ACTINS_NOM_USAGE"), new("Forme juridique", "ACTINS_FORME_JURIDIQUE_UTI"), new("SIREN", "ACTINS_NUM_SIREN"), new("Ville du RCS", "ACTINS_RCS_VILLE"),
-        new("Numéro de dépôt", "ACTINS_NUM_DEPOT"), new("Date de dépôt", "ACTINS_DATE_DEPOT", Nature.Date),
-        new("Adresse", "ACTINS_ID_ADRBS", Nature.Voie), new("Code postal", "ACTINS_ID_ADRBS", Nature.CodePostal), new("Ville", "ACTINS_ID_ADRBS", Nature.Ville),
+        new("SIREN", "Siren"), new("Dénomination", "Denomination") { Requise = true }, new("Forme juridique", "FormeJuridique") { Reference = "ref.FormeJuridique" }, new("Code greffe", "CodeGreffe"),
+        new("Nombre de parts", "Nombre", Nature.Entier), new("Valeur nominale", "ValeurNominale", Nature.Montant), new("Monnaie", "Monnaie") { Reference = "ref.Monnaie" }, new("Numéros des parts", "Numeros"),
+        new("Créancier agréé", "EstCreancierAgree", Nature.Case),
+        new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
     ]);
 
-    internal static readonly Liste Warrant = new("Acteurs et warrant", "Warrant", "v2.WARRANT", "WARRAN_ID_WARRAN", "WARRAN_ID_INSCR",
+    internal static readonly Liste Actes = new("Actes", "Actes d'endettement", "rcs.ActeSurete", "IdSurete",
     [
-        new("Qualité du débiteur", "WARRAN_QUALITE_DEBITEUR"), new("Propriétaire avisé", "WARRAN_IS_AVIS", Nature.Case), new("Date d'envoi du recommandé", "WARRAN_DATE_ENVOI_LRAR", Nature.Date),
-        new("Date d'opposition", "WARRAN_DATE_OPPOSITION", Nature.Date), new("Dispense à l'escompteur", "WARRAN_DISPENSE_A_ESCOMPTE", Nature.Case), new("Numéro d'ordre attribué", "WARRAN_NUM_ORDRE_ATTRIB", Nature.Case),
-        new("Acceptation de la garde", "WARRAN_ACCEPTATION_GARDE", Nature.Case), new("Interdiction d'aliéner", "WARRAN_INTERDICTION_ALIENER", Nature.Case), new("Par transfert", "WARRAN_IS_TRANSFERT", Nature.Case),
-        new("Numéro initial", "WARRAN_NUM_INITIAL"), new("Date initiale", "WARRAN_DATE_INITIAL", Nature.Date), new("Lieu initial", "WARRAN_LIEU_INITIAL"),
-    ]) { Defauts = [("WARRAN_IS_AVIS", false), ("WARRAN_DISPENSE_A_ESCOMPTE", false)] };
+        new("Code de l'acte", "TypeActe") { Reference = "rcs.TypeActeSurete", Requise = true }, new("Date de l'acte", "DateActe", Nature.Date),
+        new("Désignation", "Designation"), new("Auteur", "Auteur"), new("Localisation de l'auteur", "LocalisationAuteur"),
+        new("Date d'enregistrement", "DateEnregistrement", Nature.Date), new("Lieu d'enregistrement", "LieuEnregistrement"), new("Réponse à l'impayé", "ReponseImpaye"),
+        new("Durée de validité", "DureeValidite"),
+    ]);
+
+    internal static readonly Liste Mentions = new("Mentions et commentaires", "Mentions marginales", "rcs.FormaliteSurete", "IdSurete",
+    [
+        new("Type de mention", "TypeMention") { Reference = "rcs.TypeMentionSurete", Requise = true }, new("Texte de la mention", "Texte") { Requise = true },
+        new("Date de la mention", "DateEffet", Nature.Date), new("Ne pas éditer dans le certificat", "EstEditee", Nature.Case),
+    ]) { Ordonnee = true, Selon = ("Nature", SuretesRcs.Mention) };
+
+    internal static readonly Liste Commentaires = new("Mentions et commentaires", "Commentaires", "rcs.Note", "IdSurete",
+        [new("Commentaire", "Texte") { Requise = true }, new("Publiable", "EstDiffusable", Nature.Case)]) { Defauts = [("EstDiffusable", false)] };
+
+    internal static readonly Liste Acteurs = new("Acteurs et warrant", "Acteurs", SuretesRcs.Parties, "IdSurete",
+    [
+        new("Civilité", "Civilite") { Reference = "ref.Civilite" }, new("Raison sociale", "Denomination"), new("Patronyme", "Patronyme"), new("Prénoms", "Prenoms"),
+        new("Nom d'usage", "NomUsage"), new("Forme juridique", "FormeJuridique") { Reference = "ref.FormeJuridique" }, new("SIREN", "Siren"), new("Ville du RCS", "CodeGreffe"),
+        new("Numéro de dépôt", "NumeroDepot"), new("Date de dépôt", "DateDepot", Nature.Date),
+        new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
+    ]) { Ordonnee = true, Selon = ("Qualite", SuretesRcs.AutreActeur) };
+
+    internal static readonly Liste Warrant = new("Acteurs et warrant", "Warrant", "rcs.Surete", "Id",
+    [
+        new("Qualité du débiteur", "QualiteDebiteur") { Admises = ["PROPRIETAIRE", "LOCAT_SANS_AVIS", "LOCAT_AVEC_AVIS"] }, new("Propriétaire avisé", "EstProprietaireAvise", Nature.Case),
+        new("Date d'envoi du recommandé", "DateEnvoiRecommande", Nature.Date),
+        new("Date d'opposition", "DateOpposition", Nature.Date), new("Dispense à l'escompteur", "EstDispenseEscompteur", Nature.Case), new("Numéro d'ordre attribué", "AvecNumeroOrdre", Nature.Case),
+        new("Acceptation de la garde", "EstGardeAcceptee", Nature.Case), new("Interdiction d'aliéner", "EstAlienationInterdite", Nature.Case), new("Par transfert", "EstWarrantTransfere", Nature.Case),
+        new("Numéro initial", "NumeroInitial"), new("Date initiale", "DateInitiale", Nature.Date), new("Lieu initial", "LieuInitial"),
+    ]) { Presence = "EstProprietaireAvise", Defauts = [("EstProprietaireAvise", false)] };
 
     /// <summary>Tout ce qui se corrige, dans l'ordre d'écriture : les biens avant leurs parts.</summary>
     internal static readonly Liste[] Toutes = [Inscription, Creance, Creanciers, Debiteurs, Biens, Parts, Actes, Mentions, Commentaires, Acteurs, Warrant];
@@ -143,44 +156,27 @@ internal static class ContenuInscriptionV2
     /// <summary>Une ligne lue : son identifiant et ses cellules au format de l'écran, par titre.</summary>
     internal sealed record Rangee(int Id, Dictionary<string, string> Cellules);
 
-    /// <summary>Les lignes de la liste, dans l'ordre de RIG v2 ; pour la créance, <paramref name="id"/> est celui de la créance. Vide si la base n'a pas la table.</summary>
-    internal static async Task<List<Rangee>> LireAsync(SqlConnection cn, SqlTransaction? tx, Liste liste, int id, CancellationToken ct)
+    /// <summary>Les lignes de la liste, dans l'ordre de RIG v2.</summary>
+    internal static async Task<List<Rangee>> LireAsync(SqlConnection cn, SqlTransaction? tx, Liste liste, int idInscription, CancellationToken ct)
     {
-        var tailles = await TaillesAsync(cn, tx, liste.Table, ct);
-        if (tailles.Count == 0) return [];
-        var colonnes = liste.Colonnes.Where(c => c.Nature == Nature.Domicile || c.Nom == AdresseDomicile || tailles.ContainsKey(c.Nom)).ToArray();
-        var domicile = colonnes.Any(c => c.Nature == Nature.Domicile) && (await TaillesAsync(cn, tx, "v2.DOMICILE_ELU", ct)).Count > 0;
-        if (!domicile) colonnes = [.. colonnes.Where(c => c.Nature != Nature.Domicile && c.Nom != AdresseDomicile)];
-        var champs = new List<string> { $"x.{liste.Cle}" };
-        var jointures = new List<string>();
-        if (domicile) jointures.Add($"LEFT JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = x.{DomicileElu}");
-        for (var i = 0; i < colonnes.Length; i++)
+        var champs = liste.Colonnes.Select(c => c.Nature switch
         {
-            var c = colonnes[i];
-            var alias = $"a_{c.Nom}";
-            champs.Add(c.Nature switch
-            {
-                Nature.Voie => $"LTRIM(RTRIM(CONCAT({alias}.NumeroVoie + ' ', {alias}.ComplementNumero + ' ', {alias}.TypeVoie + ' ', {alias}.NomVoie)))",
-                Nature.CodePostal => $"{alias}.CodePostal", Nature.Ville => $"{alias}.Localite", Nature.Domicile => "d.DMCEL_TEXTE", _ => $"x.{c.Nom}",
-            });
-            if (c.Nature == Nature.Voie) jointures.Add($"LEFT JOIN rcs.Adresse AS {alias} ON {alias}.Id = {(c.Nom == AdresseDomicile ? "d" : "x")}.{c.Nom}");
-        }
-        var sql = $"SELECT {string.Join(", ", champs)} FROM {liste.Table} AS x {string.Join(" ", jointures)} WHERE {liste.Filtre ?? $"x.{liste.Lien} = @i"} ORDER BY " +
-                  (liste.Ordre is { } o && tailles.ContainsKey(o) ? $"x.{o}, " : "") + $"x.{liste.Cle}";
+            Nature.Voie => $"LTRIM(RTRIM(CONCAT(a_{c.Nom}.NumeroVoie + ' ', a_{c.Nom}.ComplementNumero + ' ', a_{c.Nom}.TypeVoie + ' ', a_{c.Nom}.NomVoie)))",
+            Nature.CodePostal => $"a_{c.Nom}.CodePostal", Nature.Ville => $"a_{c.Nom}.Localite", _ => $"x.{c.Nom}",
+        });
+        var adresses = liste.Colonnes.Where(c => c.Nature == Nature.Voie).Select(c => $"LEFT JOIN rcs.Adresse AS a_{c.Nom} ON a_{c.Nom}.Id = x.{c.Nom}");
+        var sql = $"SELECT x.Id, {string.Join(", ", champs)} FROM (SELECT * FROM {liste.Table} WHERE {liste.Filtre}) AS x {string.Join(" ", adresses)} ORDER BY {(liste.Ordonnee ? "x.Ordre, " : "")}x.Id";
         var lignes = new List<Rangee>();
         await using var cmd = new SqlCommand(sql, cn, tx);
-        cmd.Parameters.AddWithValue("@i", id);
+        cmd.Parameters.AddWithValue("@i", idInscription);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-        {
-            var cellules = liste.Colonnes.ToDictionary(c => c.Titre, _ => "", StringComparer.Ordinal);
-            for (var i = 0; i < colonnes.Length; i++) cellules[colonnes[i].Titre] = Texte(r.IsDBNull(i + 1) ? null : r.GetValue(i + 1), liste.Simple);
-            lignes.Add(new Rangee(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), cellules));
-        }
+            lignes.Add(new Rangee(r.GetInt32(0), liste.Colonnes.Select((c, i) => (c.Titre, Valeur: Texte(r.IsDBNull(i + 1) ? null : r.GetValue(i + 1), liste.Simple)))
+                .ToDictionary(c => c.Titre, c => c.Valeur, StringComparer.Ordinal)));
         return lignes;
     }
 
-    /// <summary>La longueur admise de chaque colonne de la table (0 : sans limite) ; vide si la table n'existe pas.</summary>
+    /// <summary>La longueur admise de chaque colonne de la table (0 : sans limite).</summary>
     private static async Task<Dictionary<string, int>> TaillesAsync(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
     {
         var tailles = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -211,13 +207,13 @@ internal static class ContenuInscriptionV2
     }), Json);
 
     /// <summary>Les sections d'une fiche, remplies depuis la base ; <paramref name="modifiable"/> : l'écran les laisse corriger.</summary>
-    internal static async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int idInscription, int? idCreance, bool modifiable, IReadOnlyCollection<Liste> listes, CancellationToken ct)
+    internal static async Task<List<SectionFiche>> SectionsAsync(SqlConnection cn, int idInscription, bool modifiable, IReadOnlyCollection<Liste> listes, CancellationToken ct)
     {
         var sections = new Dictionary<string, List<ChampFiche>>();
         foreach (var liste in listes)
         {
             var champs = sections.TryGetValue(liste.Section, out var deja) ? deja : sections[liste.Section] = [];
-            var lignes = await LireAsync(cn, null, liste, liste == Creance ? idCreance ?? 0 : idInscription, ct);
+            var lignes = await LireAsync(cn, null, liste, idInscription, ct);
             if (liste.Simple) champs.AddRange(liste.Colonnes.Select(c => new ChampFiche(c.Titre, lignes.FirstOrDefault()?.Cellules[c.Titre] ?? "") { Modifiable = modifiable }));
             else champs.Add(new ChampFiche(liste.Champ, Ecrire(lignes)) { Modifiable = modifiable });
         }
@@ -236,15 +232,16 @@ internal static class ContenuInscriptionV2
     internal sealed record Changement(Liste Liste, List<LigneChangee> Lignes, List<int> Supprimees);
 
     /// <summary>Ce que l'agent a changé, contrôlé en entier AVANT la première écriture : chaque erreur nomme sa ligne et sa colonne.</summary>
-    internal static async Task<List<Changement>> ControlerAsync(GesteEnCours geste, int idInscription, int? idCreance, IReadOnlyCollection<Liste> listes, List<ChampEnErreur> erreurs, CancellationToken ct)
+    internal static async Task<List<Changement>> ControlerAsync(GesteEnCours geste, int idInscription, IReadOnlyCollection<Liste> listes, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         var changements = new List<Changement>();
         foreach (var liste in listes)
         {
             var saisies = Saisies(geste, liste, erreurs);
             if (saisies is null) continue;
-            var lues = await LireAsync(geste.Base, geste.Transaction, liste, liste == Creance ? idCreance ?? 0 : idInscription, ct);
+            var lues = await LireAsync(geste.Base, geste.Transaction, liste, idInscription, ct);
             if (liste.Simple) saisies = [(lues.FirstOrDefault()?.Id, saisies[0].Cellules)];
+            else if (liste.Presence is not null && saisies.Count > 1) erreurs.Add(IssueGeste.Champ(liste.Section, liste.Champ, $"Une inscription n'a qu'un {liste.Champ.ToLowerInvariant()}."));
             var tailles = await TaillesAsync(geste.Base, geste.Transaction, liste.Table, ct);
             var lignes = new List<LigneChangee>();
             for (var n = 0; n < saisies.Count; n++)
@@ -265,14 +262,15 @@ internal static class ContenuInscriptionV2
                     // Une valeur non changée ne se contrôle pas : une ancienne ligne de RIG v2 peut porter un code disparu.
                     if (avant is not null && Equals(Lire(c, avant.Cellules[c.Titre]).Valeur, objet) || avant is null && objet is null or false) continue;
                     if (c.Reference is { } reference && valeur.Length > 0 && !await CodeAsync(geste, reference, valeur, ct)) { Erreur(c, $"« {c.Titre} » : {valeur} n'est pas un code du greffe."); continue; }
+                    if (c.Admises.Length > 0 && valeur.Length > 0 && !c.Admises.Contains(valeur, StringComparer.Ordinal)) { Erreur(c, $"« {c.Titre} » : {valeur} n'est pas l'une des valeurs admises ({string.Join(", ", c.Admises)})."); continue; }
                     var max = c.Nature switch { Nature.CodePostal => 10, Nature.Ville => 50, _ => tailles.GetValueOrDefault(c.Nom) };
                     if (objet is string t && max > 0 && t.Length > max) { Erreur(c, $"« {c.Titre} » : {max} caractères au plus."); continue; }
                     if (c.Titre == "SIREN" && valeur.Length > 0 && !(valeur.Length == 9 && valeur.All(char.IsAsciiDigit))) { Erreur(c, $"« SIREN » : {valeur} n'a pas neuf chiffres."); continue; }
                     ligne.Cellules[c.Titre] = valeur;
-                    if (!c.Adresse && c.Nature != Nature.Domicile) ligne.Colonnes[c.Nom] = objet;
+                    if (!c.Adresse) ligne.Colonnes[c.Nom] = objet;
                 }
                 // Une adresse changée est écrite entière : ses trois parties, corrigées ou non.
-                foreach (var c in liste.Colonnes.Where(c => c.Adresse || c.Nature == Nature.Domicile)) ligne.Cellules.TryAdd("=" + c.Titre, cellules.GetValueOrDefault(c.Titre, "").Trim());
+                foreach (var c in liste.Colonnes.Where(c => c.Adresse)) ligne.Cellules.TryAdd("=" + c.Titre, cellules.GetValueOrDefault(c.Titre, "").Trim());
                 if (liste == Debiteurs && id is null)
                 {
                     var siren = cellules.GetValueOrDefault("SIREN", "").Trim();
@@ -336,8 +334,7 @@ internal static class ContenuInscriptionV2
 
     private static async Task<bool> CodeAsync(GesteEnCours geste, string reference, string valeur, CancellationToken ct)
     {
-        var coupe = reference.LastIndexOf('.');
-        await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {reference[..coupe]} WHERE {reference[(coupe + 1)..]} = @v", ct, new SqlParameter("@v", valeur));
+        await using var r = await geste.LireAsync($"SELECT 1 FROM {reference} WHERE Code = @v", ct, new SqlParameter("@v", valeur));
         return await r.ReadAsync(ct);
     }
 
@@ -345,165 +342,140 @@ internal static class ContenuInscriptionV2
 
     /// <summary>Écrit les changements sur l'inscription ; <paramref name="copies"/> : pour un renouvellement, l'identifiant de la copie de chaque ligne lue sur l'ancienne. Rend un refus de
     /// numérotation, ou null.</summary>
-    internal static async Task<string?> AppliquerAsync(GesteEnCours geste, IEnumerable<Changement> changements, int idInscription, int? idCreance, DateTime travail,
+    internal static async Task<string?> AppliquerAsync(GesteEnCours geste, IEnumerable<Changement> changements, int idInscription, DateTime travail,
         IReadOnlyDictionary<(string Table, int Id), int>? copies, CancellationToken ct)
     {
         foreach (var (liste, lignes, supprimees) in changements)
         {
-            int Copie(int id) => copies is null ? id : copies.TryGetValue((liste.Table, id), out var copie) ? copie : 0;
+            int Copie(int id) => copies is null ? id : copies.TryGetValue((liste.Ecrite, id), out var copie) ? copie : 0;
             foreach (var id in supprimees.Select(Copie).Where(i => i != 0)) await SupprimerAsync(geste, liste, id, ct);
             foreach (var ligne in lignes)
             {
-                var cible = liste.Simple ? (liste == Creance ? idCreance : idInscription) : ligne.Id is { } id ? Copie(id) : null;
+                var surLInscription = liste.Simple || liste.Presence is not null;
+                int? cible = surLInscription ? idInscription : ligne.Id is { } id ? Copie(id) : null;
                 if (cible == 0) continue;
-                await AdressesAsync(geste, liste, ligne, cible, ct);
+                await AdressesAsync(geste, liste, ligne, ct);
                 if (cible is { } existante)
                 {
                     if (ligne.Colonnes.Count == 0) continue;
+                    if (surLInscription && ligne.Id is null) foreach (var (nom, valeur) in liste.Defauts) ligne.Colonnes.TryAdd(nom, valeur);
+                    if (liste.Table != liste.Ecrite) { await PersonnesRcs.ChangerRoleAsync(geste, liste.Table, existante, ligne.Colonnes, ct); continue; }
                     var noms = ligne.Colonnes.Keys.ToArray();
-                    await geste.EcrireAsync($"UPDATE {liste.Table} SET {string.Join(", ", noms.Select((n, i) => $"{n} = @p{i}"))} WHERE {liste.Cle} = @id", ct,
+                    await geste.EcrireAsync($"UPDATE {liste.Table} SET {string.Join(", ", noms.Select((n, i) => $"{n} = @p{i}"))} WHERE Id = @id", ct,
                         [.. noms.Select((n, i) => new SqlParameter($"@p{i}", ligne.Colonnes[n] ?? DBNull.Value)), new SqlParameter("@id", existante)]);
                     continue;
                 }
                 if (await AjouterAsync(geste, liste, ligne, idInscription, travail, ct) is { } refus) return refus;
             }
-            if (liste is { Ordre: { } ordre, Renumerote: true })
+            if (liste.Renumerote)
                 await geste.EcrireAsync($"""
-                    UPDATE {liste.Table} SET {ordre} = r.Rang FROM {liste.Table}
-                    JOIN (SELECT {liste.Cle} AS Cle, ROW_NUMBER() OVER (ORDER BY {ordre}, {liste.Cle}) AS Rang FROM {liste.Table} WHERE {liste.Lien} = @i) AS r ON r.Cle = {liste.Table}.{liste.Cle}
-                    WHERE {ordre} <> r.Rang
+                    UPDATE {liste.Ecrite} SET Ordre = r.Rang FROM {liste.Ecrite} AS x
+                    JOIN (SELECT Id AS Cle, ROW_NUMBER() OVER (ORDER BY Ordre, Id) AS Rang FROM {liste.Ecrite} WHERE {liste.Filtre}) AS r ON r.Cle = x.Id
+                    WHERE ISNULL(x.Ordre, 0) <> r.Rang
                     """, ct, new SqlParameter("@i", idInscription));
         }
         return null;
     }
 
-    /// <summary>Une créance vide, rattachée à une inscription qui n'en a pas : l'agent lui en saisit une.</summary>
-    internal static async Task<int> CreanceNeuveAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
+    /// <summary>Les adresses d'une ligne : une adresse changée est écrite neuve, et sa clé mise dans la ligne.</summary>
+    private static async Task AdressesAsync(GesteEnCours geste, Liste liste, LigneChangee ligne, CancellationToken ct)
     {
-        var creance = await EcrivainInscriptionsEndettement.EcrireCreanceAsync(geste, null, null, null, ct);
-        await geste.EcrireAsync("UPDATE rec.Inscription SET IdCreance = @c WHERE Id = @i", ct, new SqlParameter("@c", creance), new SqlParameter("@i", idInscription));
-        return creance;
-    }
-
-    /// <summary>Les adresses et le domicile élu d'une ligne : une adresse changée est écrite neuve, et sa clé mise dans la ligne.</summary>
-    private static async Task AdressesAsync(GesteEnCours geste, Liste liste, LigneChangee ligne, int? cible, CancellationToken ct)
-    {
-        async Task<int?> AdresseAsync(string cle)
+        foreach (var cle in liste.Colonnes.Where(c => c.Nature == Nature.Voie).Select(c => c.Nom))
         {
+            if (!liste.Colonnes.Any(c => c.Nom == cle && ligne.Cellules.ContainsKey(c.Titre))) continue;
             string Lue(Nature nature) => ligne.Cellules.GetValueOrDefault("=" + liste.Colonnes.First(c => c.Nom == cle && c.Nature == nature).Titre, "");
             var a = new FacturationV2.AdresseSaisie(Lue(Nature.Voie), Lue(Nature.CodePostal), Lue(Nature.Ville));
-            return (a.NomVoie + a.CodePostal + a.Localite).Length == 0 ? null : await FacturationV2.InsererAdresseAsync(geste, a, ct);
+            ligne.Colonnes[cle] = (a.NomVoie + a.CodePostal + a.Localite).Length == 0 ? null : await FacturationV2.InsererAdresseAsync(geste, a, ct);
         }
-        bool Change(string cle) => liste.Colonnes.Any(c => c.Nom == cle && ligne.Cellules.ContainsKey(c.Titre));
-        foreach (var cle in liste.Colonnes.Where(c => c.Nature == Nature.Voie && c.Nom != AdresseDomicile).Select(c => c.Nom))
-            if (Change(cle)) ligne.Colonnes[cle] = await AdresseAsync(cle);
-        if (liste != Creanciers || !Change("DMCEL_TEXTE") && !Change(AdresseDomicile)) return;
-        var texte = ligne.Cellules.GetValueOrDefault("=Domicile élu", "");
-        int? adresse;
-        if (Change(AdresseDomicile)) adresse = await AdresseAsync(AdresseDomicile);
-        else
-        {
-            await using var r = await geste.LireAsync("SELECT d.DMCEL_ID_ADRBS FROM v2.CREANCIER AS c JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = c.CREND_ID_DMCEL WHERE c.CREND_ID_CREND = @c", ct,
-                new SqlParameter("@c", (object?)cible ?? DBNull.Value));
-            adresse = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
-        }
-        ligne.Colonnes[DomicileElu] = texte.Length == 0 && adresse is null ? null : await geste.InsererAsync("v2.DOMICILE_ELU", "DMCEL_ID_DMCEL",
-            new Dictionary<string, object?> { ["DMCEL_TEXTE"] = texte.Length > 0 ? texte : null, ["DMCEL_ID_ADRBS"] = adresse }, ct);
     }
 
     private static async Task<string?> AjouterAsync(GesteEnCours geste, Liste liste, LigneChangee ligne, int idInscription, DateTime travail, CancellationToken ct)
     {
         if (ligne.Dossier is { } dossier)
         {
-            var neuf = await EcrivainInscriptionsEndettement.EcrireDebiteurAsync(geste, idInscription, await SuivantAsync(geste, liste, idInscription, ct), dossier, null, ct);
-            return neuf > 0 ? null : "débiteur non écrit";
+            await EcrivainInscriptionsEndettement.EcrireDebiteurAsync(geste, idInscription, await SuivantAsync(geste, liste, idInscription, ct), dossier, ct);
+            return null;
         }
         var valeurs = liste.Defauts.ToDictionary(d => d.Colonne, d => (object?)d.Valeur);
         foreach (var (nom, valeur) in ligne.Colonnes) valeurs[nom] = valeur;
         valeurs[liste.Lien] = idInscription;
-        if (liste.Ordre is { } ordre) valeurs[ordre] = await SuivantAsync(geste, liste, idInscription, ct);
+        if (liste.Ordonnee) valeurs["Ordre"] = await SuivantAsync(geste, liste, idInscription, ct);
+        if (liste.Selon is { } selon) valeurs[selon.Colonne] = selon.Valeur;
         if (liste == Parts)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) BNCNC_ID_BNCNC FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @i ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC", ct, new SqlParameter("@i", idInscription));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.BienGreve WHERE IdSurete = @i ORDER BY Ordre, Id", ct, new SqlParameter("@i", idInscription));
             if (!await r.ReadAsync(ct)) return "Des parts nanties se rattachent à un bien : ajoutez d'abord le bien concerné.";
             valeurs[liste.Lien] = r.GetInt32(0);
         }
         if (liste == Mentions)
         {
-            // Une mention neuve prend la date de travail et un numéro de registre « EAR » de son année (Inscription.cs:1838-1843) ; sa formalité vient avec AssurerFormalitesAsync.
-            var date = valeurs.GetValueOrDefault("MNMRG_DATE") as DateTime? ?? travail;
+            // Une mention neuve prend la date de travail et un numéro de registre « EAR » de son année (Inscription.cs:1838-1843) ; AssurerFormalitesAsync la passe au registre.
+            var date = valeurs.GetValueOrDefault("DateEffet") as DateTime? ?? travail;
             var (registre, refus) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, date.Year, ct);
             if (registre is null) return refus;
-            (valeurs["MNMRG_DATE"], valeurs["MNMRG_NUM_REGISTRE"]) = (date, registre);
+            (valeurs["DateEffet"], valeurs["NumeroRegistre"]) = (date, registre);
         }
         if (liste == Commentaires)
         {
-            await using var r = await geste.LireAsync("SELECT DateInscription FROM rec.Inscription WHERE Id = @i", ct, new SqlParameter("@i", idInscription));
+            await using var r = await geste.LireAsync("SELECT DateInscription FROM rcs.Surete WHERE Id = @i", ct, new SqlParameter("@i", idInscription));
             valeurs["EcriteLe"] = await r.ReadAsync(ct) ? r.GetDateTime(0) : travail;
         }
-        await geste.InsererAsync(liste.Table, liste.Cle, valeurs, ct);
+        if (liste.Table != liste.Ecrite) await PersonnesRcs.AjouterRoleAsync(geste, liste.Table, valeurs, ct);
+        else await geste.InsererAsync(liste.Table, "Id", valeurs, ct);
         return null;
     }
 
-    private static async Task<short> SuivantAsync(GesteEnCours geste, Liste liste, int idInscription, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync($"SELECT ISNULL(MAX({liste.Ordre}), 0) + 1 FROM {liste.Table} WHERE {liste.Lien} = @i", ct, new SqlParameter("@i", idInscription));
-        return await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)1;
-    }
+    private static Task<int> SuivantAsync(GesteEnCours geste, Liste liste, int idInscription, CancellationToken ct) => SuretesRcs.SuivantAsync(geste, liste.Ecrite, liste.Filtre, idInscription, ct);
 
     private static async Task SupprimerAsync(GesteEnCours geste, Liste liste, int id, CancellationToken ct)
     {
-        var p = new SqlParameter("@id", id);
-        if (liste == Mentions) await geste.EcrireAsync("DELETE FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_MNMRG = @id", ct, new SqlParameter("@id", id));
-        if (liste == Biens) await geste.EcrireAsync("DELETE FROM v2.PARTS_NANTIES WHERE PRTNA_ID_BNCNC = @id", ct, new SqlParameter("@id", id));
-        await geste.EcrireAsync($"DELETE FROM {liste.Table} WHERE {liste.Cle} = @id", ct, p);
+        if (liste == Mentions) { await SuretesRcs.RetirerFormaliteAsync(geste, id, ct); return; }
+        if (liste.Presence is not null)
+        {
+            // Les clauses du warrant sont sur la ligne de l'inscription : elles se vident.
+            await geste.EcrireAsync($"UPDATE {liste.Table} SET {string.Join(", ", liste.Colonnes.Select(c => $"{c.Nom} = {(c.Nature == Nature.Case && c.Nom != liste.Presence ? "0" : "NULL")}"))} WHERE Id = @id", ct,
+                new SqlParameter("@id", id));
+            return;
+        }
+        if (liste == Biens) await geste.EcrireAsync("DELETE FROM rcs.PartsNanties WHERE IdBienGreve = @id", ct, new SqlParameter("@id", id));
+        if (liste == Debiteurs) await geste.EcrireAsync("UPDATE rcs.CommandeEtatSurete SET IdPartieSurete = NULL WHERE IdPartieSurete = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync($"DELETE FROM {liste.Ecrite} WHERE Id = @id", ct, new SqlParameter("@id", id));
     }
 
     /// <summary>
-    /// Chaque mention de l'inscription, puis l'inscription, a sa FORMALITÉ : RIG v2 crée à l'enregistrement celle qui manque (OPEGS_MENTION_MARGINALE.cs:163-168, OPEG_INSCRIPTION), à la date de
+    /// Chaque mention de l'inscription, puis l'inscription, passe au REGISTRE : RIG v2 crée à l'enregistrement la formalité qui manque (OPEGS_MENTION_MARGINALE.cs:163-168, OPEG_INSCRIPTION), à la date de
     /// travail et sous le registre de ce qu'elle couvre. Mesuré sur le renouvellement 6671600 : 226282 à 226285 les mentions, 226286 l'inscription.
     /// </summary>
     internal static async Task AssurerFormalitesAsync(GesteEnCours geste, int idInscription, DateTime travail, CancellationToken ct)
     {
-        var manquantes = new List<(int Mention, string? Registre)>();
-        await using (var r = await geste.LireAsync("""
-            SELECT m.MNMRG_ID_MNMRG, m.MNMRG_NUM_REGISTRE FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = @i
-              AND NOT EXISTS (SELECT 1 FROM v2.FORMALITE_ENDETTEMENT AS f WHERE f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG) ORDER BY m.MNMRG_ID_MNMRG
+        await geste.EcrireAsync($"UPDATE rcs.FormaliteSurete SET DateFormalite = @d WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Mention}' AND DateFormalite IS NULL", ct,
+            new SqlParameter("@d", travail.Date), new SqlParameter("@i", idInscription));
+        string? registre;
+        await using (var r = await geste.LireAsync($"""
+            SELECT s.NumeroRegistre FROM rcs.Surete AS s WHERE s.Id = @i AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS f WHERE f.IdSurete = s.Id AND f.Nature = N'{SuretesRcs.Inscription}')
             """, ct, new SqlParameter("@i", idInscription)))
-            while (await r.ReadAsync(ct)) manquantes.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1)));
-        foreach (var (mention, registre) in manquantes) await FormaliteAsync(geste, "FMEDT_ID_MNMRG", mention, travail, registre, ct);
-        string? registreInscription = null;
-        var manque = false;
-        await using (var r = await geste.LireAsync("""
-            SELECT i.NumeroRegistre FROM rec.Inscription AS i WHERE i.Id = @i AND NOT EXISTS (SELECT 1 FROM v2.FORMALITE_ENDETTEMENT AS f WHERE f.FMEDT_ID_INSCR = i.Id)
-            """, ct, new SqlParameter("@i", idInscription)))
-            if (await r.ReadAsync(ct)) (manque, registreInscription) = (true, r.IsDBNull(0) ? null : r.GetString(0));
-        if (manque) await FormaliteAsync(geste, "FMEDT_ID_INSCR", idInscription, travail, registreInscription, ct);
+        {
+            if (!await r.ReadAsync(ct)) return;
+            registre = r.IsDBNull(0) ? null : r.GetString(0);
+        }
+        await SuretesRcs.AjouterFormaliteAsync(geste, idInscription, SuretesRcs.Inscription, travail, registre, ct);
     }
 
-    /// <summary>Une formalité rattachée à une inscription, une mention ou une radiation (<paramref name="lien"/>).</summary>
-    internal static Task<int> FormaliteAsync(GesteEnCours geste, string lien, int id, DateTime date, string? registre, CancellationToken ct)
-        => geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
-        {
-            [lien] = id, ["FMEDT_DATE_FORMALITE"] = date, ["FMEDT_NUM_REGISTRE"] = registre, ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
-        }, ct);
-
-    /// <summary>Copie les lignes de <paramref name="table"/> que <paramref name="filtre"/> garde, avec <paramref name="changees"/> par-dessus ; rend l'identifiant de chaque copie.</summary>
-    internal static async Task<List<(int Ancienne, int Copie)>> CopierAsync(GesteEnCours geste, string table, string cle, string filtre, int id, Dictionary<string, object?> changees, CancellationToken ct)
+    /// <summary>Copie les lignes de <paramref name="table"/> que <paramref name="filtre"/> garde, avec <paramref name="changees"/> par-dessus ; rend l'identifiant de chaque copie. Une copie ne vient pas
+    /// de RIG v2 : elle n'a pas l'ancien numéro de sa source.</summary>
+    internal static async Task<List<(int Ancienne, int Copie)>> CopierAsync(GesteEnCours geste, string table, string filtre, int id, Dictionary<string, object?> changees, CancellationToken ct)
     {
         var lignes = new List<(int Id, Dictionary<string, object?> Valeurs)>();
-        await using (var r = await geste.LireAsync($"SELECT * FROM {table} WHERE {filtre} ORDER BY {cle}", ct, new SqlParameter("@i", id)))
+        await using (var r = await geste.LireAsync($"SELECT * FROM {table} WHERE {filtre} ORDER BY Id", ct, new SqlParameter("@i", id)))
             while (await r.ReadAsync(ct))
             {
                 var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < r.FieldCount; i++) if (!r.GetName(i).Equals(cle, StringComparison.OrdinalIgnoreCase) && !r.IsDBNull(i)) valeurs[r.GetName(i)] = r.GetValue(i);
-                // Une base réduite (un banc) n'a pas toutes les colonnes de RIG v2 : seules celles que la table porte.
-                var portees = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var (nom, valeur) in changees.Where(c => portees.Contains(c.Key))) valeurs[nom] = valeur;
-                lignes.Add((Convert.ToInt32(r[cle], CultureInfo.InvariantCulture), valeurs));
+                for (var i = 0; i < r.FieldCount; i++) if (r.GetName(i) is not ("Id" or "IdV2" or "TableV2") && !r.IsDBNull(i)) valeurs[r.GetName(i)] = r.GetValue(i);
+                foreach (var (nom, valeur) in changees) valeurs[nom] = valeur;
+                lignes.Add(((int)r["Id"], valeurs));
             }
         var copies = new List<(int, int)>();
-        foreach (var (ancienne, valeurs) in lignes) copies.Add((ancienne, await geste.InsererAsync(table, cle, valeurs, ct)));
+        foreach (var (ancienne, valeurs) in lignes) copies.Add((ancienne, await geste.InsererAsync(table, "Id", valeurs, ct)));
         return copies;
     }
 }

@@ -16,12 +16,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     bouton « Rechercher » ouvre la recherche d'entreprise par nom (OPE_ENTREE_VGED_NUMERO.cs:76-107) : le critere
 ///     « Dénomination » la reprend (LIKE sur la denomination de la fiche rcs.Identite, ou du non-inscrit).
 ///   - L'entree par inscription de privilege (OPE_ENTREE_VGED_INSCRIPTION, proc_vdossier.md:349-369) : l'inscription -> les
-///     dossiers des entreprises de ses debiteurs (Inscription.DossiersRCS, RigMetier\Inscription\Inscription.cs:1172-1184 :
-///     DEBITEUR_END.DBEND_ID_INSCR, DBEND_ID_RPRTR -> DOSSIER_RCS), plusieurs dossiers se choisissant dans une liste
+///     dossiers des entreprises de ses debiteurs (Inscription.DossiersRCS, RigMetier\Inscription\Inscription.cs:1172-1184), plusieurs dossiers se choisissant dans une liste
 ///     (OPE_SELECT_DOSSIERRCS) -- ici, la liste des resultats.
 ///   Non repris (nommes) : le numero de liaison, le chrono de formalite, le bordereau de requisition et le numero d'instance.
 ///   Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse, ACTION_RCS =
-///   rcs.Action, INSCRIPTION = rec.Inscription (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
+///   rcs.Action, INSCRIPTION = rcs.Surete et ses parties ; la demande, v2.* telle quelle.
 ///
 /// LA LISTE A L'OUVERTURE : AUCUNE, comme RIG v2, qui ouvre sur la saisie du numero (OPE_ENTREE_VGED_NUMERO, proc_vdossier.md:314).
 /// fix-ok: controle final du lot 6 (27/11/2026) -- une liste « mis a jour aujourd'hui » s'y affichait, sans source V2 (regle du
@@ -142,8 +141,8 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereInscription) is { } inscription)
         {
             // Les dossiers des entreprises des debiteurs de l'inscription (Inscription.DossiersRCS) ; ni non-inscrit ni demande.
-            dossier.Add("EXISTS (SELECT 1 FROM rec.Inscription AS i JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id " +
-                        $"WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdIdentite")})");
+            dossier.Add("EXISTS (SELECT 1 FROM rcs.Surete AS i JOIN rcs.PartieSurete AS b ON b.IdSurete = i.Id AND b.Qualite = N'Debiteur' " +
+                        $"WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND {PersonnesRcs.MemePersonne("b.IdIdentite", "s.IdIdentite")})");
             nonInscrit.Add("1 = 0");
             demande.Add("1 = 0");
             parametres.Add(new SqlParameter("@inscription", CriteresConsultation.Numero(inscription)));
@@ -220,10 +219,9 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         """;
 
     private static readonly string Inscriptions = $"""
-        SELECT DISTINCT i.NumeroInscription, i.TypeInscription, i.DateInscription, i.DatePeremption
-        FROM rec.Inscription AS i
-        JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
-        WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@entreprise")}
+        SELECT DISTINCT i.NumeroInscription, i.TypeSurete, i.DateInscription, i.DatePeremption
+        FROM rcs.Surete AS i JOIN rcs.PartieSurete AS b ON b.IdSurete = i.Id AND b.Qualite = N'Debiteur'
+        WHERE {PersonnesRcs.MemePersonne("b.IdIdentite", "@entreprise")}
         ORDER BY i.DateInscription DESC, i.NumeroInscription DESC
         """;
 
@@ -277,7 +275,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                   FormeLigne.Texte(r, "EtatAction")], ct, new SqlParameter("@id", n));
         var inscriptions = entreprise is { } ent
             ? await CriteresConsultation.SousListeAsync(baseGreffe, Inscriptions,
-                r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeInscription"),
+                r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"),
                       FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), FormeLigne.Date(FormeLigne.DateDe(r, "DatePeremption"))],
                 ct, new SqlParameter("@entreprise", ent))
             : [];

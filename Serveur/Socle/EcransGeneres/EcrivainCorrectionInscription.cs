@@ -29,7 +29,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         if (await DemandeInscriptionV2.RefusEntreeAsync(geste, cible, false, false, ct) is { } entree) return IssueGeste.Refuser(entree);
 
         var erreurs = new List<ChampEnErreur>();
-        var changements = await ContenuInscriptionV2.ControlerAsync(geste, i.Id, i.IdCreance, ContenuInscriptionV2.Toutes, erreurs, ct);
+        var changements = await ContenuInscriptionV2.ControlerAsync(geste, i.Id, ContenuInscriptionV2.Toutes, erreurs, ct);
         var radiation = await RadiationAsync(geste, i, erreurs, ct);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
@@ -43,14 +43,12 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         if (parametres is null) return refusEdition!;
 
         // ---------------------------------------------------------------- Écritures (aucun contrôle après).
-        var creance = i.IdCreance;
-        if (creance is null && changements.Any(c => c.Liste == ContenuInscriptionV2.Creance)) creance = await ContenuInscriptionV2.CreanceNeuveAsync(geste, i.Id, ct);
-        if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, i.Id, creance, travail, null, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
+        if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, i.Id, travail, null, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
         if (radiation.Action is { } action) await action();
-        await geste.EcrireAsync("UPDATE rec.Inscription SET DateMaj = @jour WHERE Id = @i", ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@i", i.Id));
+        await SuretesRcs.ToucherAsync(geste, i.Id, ct);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, i.Id, travail, ct);
         int? formalite = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) FMEDT_ID_FMEDT FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_INSCR = @i ORDER BY FMEDT_ID_FMEDT", ct, new SqlParameter("@i", i.Id)))
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) Id FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Inscription}' ORDER BY Id", ct, new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) formalite = r.GetInt32(0);
         var (designation, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, i.Id, ct);
         var (demande, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, d, $"{designation} ({EcrivainInscriptionsEndettement.ProcessusDuType(i.Type)})", i.Id, i.Numero, i.Registre, formalite, ct);
@@ -75,18 +73,13 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         int? existante = null;
         DateTime? date = null;
         var texte = "";
-        await using (var r = await geste.LireAsync("SELECT TOP (1) RDTTL_ID_RDTTL, RDTTL_DATE_RADIATION, RDTTL_TEXTE_RADIATION FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i", ct, new SqlParameter("@i", i.Id)))
-            if (await r.ReadAsync(ct)) (existante, date, texte) = (r.GetInt32(0), r.GetDateTime(1), FormeLigne.Texte(r, "RDTTL_TEXTE_RADIATION"));
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) Id, DateEffet, Texte FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Radiation}' ORDER BY Ordre", ct, new SqlParameter("@i", i.Id)))
+            if (await r.ReadAsync(ct)) (existante, date, texte) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1), FormeLigne.Texte(r, "Texte"));
         var (dateSaisie, texteSaisi) = (geste.Valeur(SectionRadiation, ChampDate)?.Trim(), geste.Valeur(SectionRadiation, ChampTexte)?.Trim());
         if (DemandeInscriptionV2.Coche(geste.Valeur(SectionRadiation, ChampSupprimer)))
         {
             if (existante is null) erreurs.Add(IssueGeste.Champ(SectionRadiation, ChampSupprimer, "Cette inscription n'est pas radiée."));
-            return (async () =>
-            {
-                await geste.EcrireAsync("DELETE FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_RDTTL = @r", ct, new SqlParameter("@r", existante));
-                await geste.EcrireAsync("UPDATE v2.ACTE_ENDETTEMENT SET ACEND_ID_RDTTL = NULL WHERE ACEND_ID_RDTTL = @r", ct, new SqlParameter("@r", existante));
-                await geste.EcrireAsync("DELETE FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_RDTTL = @r", ct, new SqlParameter("@r", existante));
-            }, "radiation retirée");
+            return (() => SuretesRcs.RetirerFormaliteAsync(geste, existante!.Value, ct), "radiation retirée");
         }
         if (dateSaisie is null && texteSaisi is null) return (null, null);
         if (dateSaisie is not null)
@@ -104,7 +97,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
             return (null, null);
         }
         if (existante is { } id)
-            return (() => geste.EcrireAsync("UPDATE v2.RADIATION_TOTALE SET RDTTL_DATE_RADIATION = @d, RDTTL_TEXTE_RADIATION = @t, RDTTL_NUM_REGISTRE = @n WHERE RDTTL_ID_RDTTL = @r", ct,
+            return (() => geste.EcrireAsync("UPDATE rcs.FormaliteSurete SET DateEffet = @d, Texte = @t, NumeroRegistre = @n WHERE Id = @r", ct,
                 new SqlParameter("@d", date.Value), new SqlParameter("@t", texte.Length > 0 ? texte : DBNull.Value), new SqlParameter("@n", (object?)i.Registre ?? DBNull.Value), new SqlParameter("@r", id)), "radiation");
         return (async () => await DemandeInscriptionV2.RadierAsync(geste, i, date.Value, texte.Length > 0 ? texte : null, ct), "radiation posée");
     }

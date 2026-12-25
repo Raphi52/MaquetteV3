@@ -59,12 +59,11 @@ public static class LectureEntreprisesRequi
                CASE WHEN NULLIF(LTRIM(RTRIM(e.Denomination)), '') IS NULL THEN 'PP' ELSE 'PM' END AS Personne,
                LTRIM(RTRIM(CONCAT(a.NumeroVoie, ' ', a.TypeVoie, ' ', a.NomVoie))) AS Adresse, a.CodePostal, a.Localite,
                CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie, COUNT(*) OVER () AS Total, a.Id AS IdAdresse,
-               (SELECT COUNT(*) FROM rec.Inscription AS i
-                JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
-                LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
-                WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdIdentite")} AND (a.Id IS NULL OR b.DBEND_ID_ADRBS = a.Id)
+               (SELECT COUNT(*) FROM rcs.Surete AS i JOIN rcs.PartieSurete AS b ON b.IdSurete = i.Id AND b.Qualite = N'Debiteur'
+                LEFT JOIN rcs.FormaliteSurete AS r ON r.IdSurete = i.Id AND r.Nature = N'Radiation'
+                WHERE {PersonnesRcs.MemePersonne("b.IdIdentite", "s.IdIdentite")} AND (a.Id IS NULL OR b.IdAdresse = a.Id)
                   AND (i.DatePeremption >= f.Jour OR i.DatePeremption IS NULL) AND i.DateDiffusion <= f.Jour
-                  AND (r.RDTTL_ID_RDTTL IS NULL OR r.RDTTL_DATE_RADIATION > f.Jour)) AS NbInscriptions,
+                  AND (r.Id IS NULL OR r.DateEffet > f.Jour)) AS NbInscriptions,
                CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdIdentite")}) >= 2 THEN 1
                     WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
                                  LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE

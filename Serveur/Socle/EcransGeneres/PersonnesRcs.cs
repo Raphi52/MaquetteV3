@@ -18,7 +18,7 @@ internal static class PersonnesRcs
 
     /// <summary>
     /// La condition SQL « ces deux identites sont la meme personne ». Une dette, une procedure ou une partie garde l'identite de sa date ; le dossier vise la
-    /// courante. Les comparer par leur numero (« b.DBEND_ID_RPRTR = d.IdEntreprise ») perdait toutes les dettes d'une societe des qu'elle changeait de nom.
+    /// courante. Les comparer par leur numero (« p.IdIdentite = d.IdIdentite ») perdait toutes les dettes d'une societe des qu'elle changeait de nom.
     /// </summary>
     /// <param name="colonne">La colonne cherchee (un index sert) ; <paramref name="connue"/> : l'identite dont on part, une colonne ou un parametre.</param>
     public static string MemePersonne(string colonne, string connue)
@@ -195,6 +195,9 @@ internal static class PersonnesRcs
         ["rcs.RepresentantNomme"] = new("rcs.RepresentantPermanent", "Id", "IdIdentite"),
         ["rcs.BeneficiaireNomme"] = new("rcs.BeneficiaireEffectif", "Id", "IdIdentite"),
         ["rcs.EntourageNomme"] = new("rcs.Entourage", "Id", "IdIdentite"),
+        ["rcs.PartieSureteNommee"] = new("rcs.PartieSurete", "Id", "IdIdentite"),
+        ["rcs.PartsNantiesNommees"] = new("rcs.PartsNanties", "Id", "IdIdentite"),
+        ["rcs.ContratAppuiNomme"] = new("rcs.ContratAppui", "Id", "IdIdentiteResponsable"),
         ["rcs.SituationNommee"] = new("rcs.SituationMatrimoniale", "Id", "IdIdentiteConjoint"),
     };
 
@@ -220,6 +223,47 @@ internal static class PersonnesRcs
             {(role.EstInscrit ? $"UPDATE rcs.Dossier SET IdIdentite = @nouvelle WHERE IdIdentite = @id AND Id = (SELECT IdDossier FROM {role.Table} WHERE {role.Cle} = @ligne);" : "")}
             SELECT @nouvelle;
             """, ct, [new("@ligne", ligne), new("@jour", jour.Date), .. Parametres(changements)]);
+    }
+
+    /// <summary>Une ligne de plus dans un role (une partie d'une surete, des parts nanties), <paramref name="valeurs"/> aux noms des colonnes de sa vue : celles du nom font une identite,
+    /// les autres vont dans la table du role.</summary>
+    /// <param name="connue">L'identite d'une personne que la base connait : c'est elle, sous le nom que le role ecrit ; son nom courant ne change pas. Null : <see cref="CreerAsync"/>.</param>
+    public static async Task<int> AjouterRoleAsync(GesteEnCours geste, string vue, Dictionary<string, object?> valeurs, CancellationToken ct, int? connue = null)
+    {
+        var (nom, propres) = Separer(vue, valeurs);
+        var role = Roles[vue];
+        var morale = nom.GetValueOrDefault("Civilite") is "PM" || nom.GetValueOrDefault("Denomination") is string { Length: > 0 } && nom.GetValueOrDefault("Civilite") is null;
+        int? personne = null;
+        if (connue is { } c)
+            await using (var r = await geste.LireAsync("SELECT IdPersonne FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", c)))
+                if (await r.ReadAsync(ct)) personne = r.GetInt32(0);
+        propres[role.Identite] = personne is { } p ? await AjouterAsync(geste, p, nom, ct, courante: false) : await CreerAsync(geste, morale ? Morale : Physique, nom, ct, entreprise: false);
+        return await geste.InsererAsync(role.Table, role.Cle, propres, ct);
+    }
+
+    /// <summary>Une ligne d'un role est corrigee, <paramref name="valeurs"/> aux noms des colonnes de sa vue. Un nom corrige est une identite de plus, qui ne devient le nom courant de la
+    /// personne que si l'ancienne l'etait : le nom d'un debiteur sur une inscription n'est pas celui de l'entreprise.</summary>
+    public static async Task ChangerRoleAsync(GesteEnCours geste, string vue, int ligne, Dictionary<string, object?> valeurs, CancellationToken ct)
+    {
+        var (nom, propres) = Separer(vue, valeurs);
+        var role = Roles[vue];
+        if (nom.Count > 0)
+        {
+            int identite;
+            await using (var r = await geste.LireAsync($"SELECT {role.Identite} FROM {role.Table} WHERE {role.Cle} = @l", ct, new SqlParameter("@l", ligne)))
+                identite = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"{role.Table} {ligne.ToString(CultureInfo.InvariantCulture)} introuvable.");
+            propres[role.Identite] = await ChangerAsync(geste, identite, nom, ct, courante: null);
+        }
+        if (propres.Count == 0) return;
+        await geste.EcrireAsync($"UPDATE {role.Table} SET {string.Join(", ", propres.Keys.Select(c => $"{c} = @{c}"))} WHERE {role.Cle} = @ligne", ct,
+            [.. Parametres(propres), new SqlParameter("@ligne", ligne)]);
+    }
+
+    /// <summary>Les valeurs d'un role, partagees entre son nom (aux colonnes de rcs.Identite) et ce qui est a lui. Les vues disent « Siren » le SIREN declare.</summary>
+    private static (Dictionary<string, object?> Nom, Dictionary<string, object?> Propres) Separer(string vue, Dictionary<string, object?> valeurs)
+    {
+        bool DuNom(string c) => c == "Siren" || SurIdentite(vue, c);
+        return (valeurs.Where(v => DuNom(v.Key)).ToDictionary(v => v.Key == "Siren" ? "SirenDeclare" : v.Key, v => v.Value), valeurs.Where(v => !DuNom(v.Key)).ToDictionary(v => v.Key, v => v.Value));
     }
 
     /// <summary>Une colonne d'une vue de role qui vient de l'identite. L'adresse est celle du role.</summary>

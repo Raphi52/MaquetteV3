@@ -45,14 +45,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la facturation (FacturationV2.PreparerAsync, lot 3, sans dossier RCS) : le client à facturer, ses articles tarifés, l'encaissement.
 ///
 /// CE QUI S'ÉCRIT (Inscription.Sauve, Inscription.cs:1700-1890, dans cet ordre) :
-///   - la CRÉANCE (CREANCE_END, fiche rec.Creance) : liquide et évaluée, la monnaie (EUR, XPF à Papeete : Inscription.DeviseParDefaut,
+///   - la CRÉANCE, sur la ligne de l'inscription : liquide et évaluée, la monnaie (EUR, XPF à Papeete : Inscription.DeviseParDefaut,
 ///     Inscription.cs:1202-1205), le montant total, la date d'expiration, les cases à faux (valeurs de RIG_DEV pour une saisie simple) ;
-///   - l'INSCRIPTION (INSCRIPTION, fiche rec.Inscription) : la créance, le numéro d'inscription de la série du type (TypeNumeroMetier) et
+///   - l'INSCRIPTION (rcs.Surete) : le numéro d'inscription de la série du type (TypeNumeroMetier) et
 ///     le numéro de registre de la série « EAR » de l'année de l'inscription (Numerotation.Generer, Inscription.cs:1727-1732 -- num.Attribuer
 ///     dans la transaction), le type, la date d'inscription, la date d'effet (la même), la date de péremption (+ NbAnneeDeValidite ans et
 ///     NbMoisDeValidite mois ; aucune si les deux sont nuls), la date de diffusion (+ NbMoisAvantDiffusion mois et NbJoursAvantDiffusion
-///     jours), renouvelable (IsRenouvelable), état info « 1 », état VAX « 0101 » (OPE_TYPE_INSCRIPTION.cs:51-58 ; son état de transmission
-///     « M » est une colonne propre à RIG v2, que la remontée d'une fiche créée par la V3 pose à « N » : FichesV3.cs:207-208),
+///     jours), renouvelable (IsRenouvelable), sans les états de saisie et de transmission de RIG v2 (OPE_TYPE_INSCRIPTION.cs:51-58), que la V3 ne garde pas,
 ///     date de mise à jour du jour (Inscription.cs:1735), l'inscription renouvelée ;
 ///   - le RENOUVELLEMENT (Inscription.RenouvelerInscription, Inscription.cs:1392-1418, enregistré après la nouvelle par OPEG_INSCRIPTION.cs:
 ///     249-268) : la mention en marge « REN2 » de la nouvelle (« Cette inscription renouvelle celle prise le jj/mm/aaaa sous le numéro N »),
@@ -372,14 +371,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         ["Y"] = "INS_NJSCD", ["Z"] = "INS_NJSC", ["Q"] = "INS_HM",
     };
 
-    /// <summary>InscriptionParametre.GetOldParamName (InscriptionParametre.cs:193-240) : la colonne de TYPE_INSCRIPTION d'où viennent les
-    /// paramètres, lue quand INSCRIPTION_PARAMETRE n'a aucune ligne pour le paramètre.</summary>
+    /// <summary>InscriptionParametre.GetOldParamName (InscriptionParametre.cs:193-240) : la colonne de rcs.TypeSurete d'où viennent les
+    /// réglages, lue quand rcs.ReglageSurete n'a aucune ligne pour le réglage.</summary>
     private static readonly IReadOnlyDictionary<string, string> ColonnesOrigine = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["TypeNumeroMetier"] = "R_TYPEINSCRI_FILE_NUMERO", ["NbAnneeDeValidite"] = "R_TYPEINSCRI_VALIDITE_ANNEES",
-        ["NbMoisDeValidite"] = "R_TYPEINSCRI_VALIDITE_MOIS", ["NbMoisAvantDiffusion"] = "R_TYPEINSCRI_MOIS_AVANT_DIFFUS",
-        ["NbJoursAvantDiffusion"] = "R_TYPEINSCRI_JOURS_AVANT_DIFFU", ["FacturerFraisPostaux"] = "R_TYPEINSCRI_AJOUT_FRAIS_POSTAUX",
-        ["IsRenouvelable"] = "R_TYPEINSCRI_RENOUVELABLE", ["IsObliCreEndMontant"] = "R_TYPEINSCRI_MONTANT_OBLIGATOIRE",
+        ["TypeNumeroMetier"] = "SerieNumero", ["NbAnneeDeValidite"] = "ValiditeAnnees", ["NbMoisDeValidite"] = "ValiditeMois", ["NbMoisAvantDiffusion"] = "MoisAvantDiffusion",
+        ["NbJoursAvantDiffusion"] = "JoursAvantDiffusion", ["FacturerFraisPostaux"] = "AvecFraisPostaux", ["IsRenouvelable"] = "EstRenouvelable", ["IsObliCreEndMontant"] = "EstMontantObligatoire",
     };
 
     // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : l'ancienne liste disait l'acte et le poids non repris, et « RIG v2 ne propose pas le
@@ -577,13 +574,18 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (nomCreancier.Length > 512) erreurs.Add(IssueGeste.Champ(Creancier, ChampNom, $"« {ChampNom} » : 512 caractères au plus (CREND_NOM)."));
         if (S(Creancier, ChampForme).Length > 10)
             erreurs.Add(IssueGeste.Champ(Creancier, ChampForme, $"« {ChampForme} » : 10 caractères au plus (CREND_FORME_JURIDIQUE_UTI)."));
+        else if (await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ChampForme, S(Creancier, ChampForme), ct) is { } refusForme) erreurs.Add(IssueGeste.Champ(Creancier, ChampForme, refusForme));
         if (sirenCreancier.Length > 0 && (sirenCreancier.Length != 9 || !sirenCreancier.All(char.IsAsciiDigit)))
             erreurs.Add(IssueGeste.Champ(Creancier, ChampSirenCreancier, $"« {ChampSirenCreancier} » : 9 chiffres ({S(Creancier, ChampSirenCreancier)})."));
         // La ville du RCS de chaque créancier : un greffe de la liste de RIG v2 (ULT_COMBO_CODE_GREFFE, MetierValeurInexistanteErreur : OPE_CREANCIER.Designer.cs:182).
         if (await VilleRcsRefuseeAsync(geste, S(Creancier, ChampVilleRcs), ct) is { } refusVille) erreurs.Add(IssueGeste.Champ(Creancier, ChampVilleRcs, refusVille));
         foreach (var autre in autresCreanciers)
+        {
             if (await VilleRcsRefuseeAsync(geste, autre.VilleRcs ?? "", ct) is { } refusVilleAutre)
                 erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {autre.Rang} : {refusVilleAutre}"));
+            if (autre.Forme is { Length: <= 10 } && await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ColForme, autre.Forme, ct) is { } refusFormeAutre)
+                erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {autre.Rang} : {refusFormeAutre}"));
+        }
 
         // Le warrant (RIG v2 : OPE_WARRANT ; visible selon le paramètre EtatWarrant du type, OPEG_INSCRIPTION.cs:396) : lu et contrôlé ici, avant écriture.
         var warrantVisible = type is not null && await ParametreAsync(geste, type.Code, "EtatWarrant", dateInscription, ct) is "1" or "2" or "3" or "4";
@@ -910,35 +912,32 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var (registre, refusRegistre) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, dateInscription.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
 
-        var idCreance = await EcrireCreanceAsync(geste, monnaie, montant, expiration, ct);
         var idInscription = await EcrireInscriptionAsync(geste, new InscriptionAEcrire(t.Code, numeroInscription, registre, dateInscription, peremption, diffusion, renouvelable)
-            { IdCreance = idCreance, IdPrecedente = precedente?.Id }, ct);
+            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant }, ct);
 
-        // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : CREND_NUM_ORDRE 1, 2, 3...) : chacun son adresse (ADRESSE_BASE), son
-        // domicile élu et sa ligne CREANCIER. L'adresse saisie écrite ici sert aussi au client divers qui la reprend (une seule ADRESSE_BASE, comme RIG v2 où le
-        // client du créancier pointe CREND_ID_ADRBS, ETP_FACTU_INS.cs:105-120).
+        // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : 1, 2, 3...) : chacun son adresse et son domicile élu. L'adresse saisie écrite ici
+        // sert aussi au client divers qui la reprend (une seule, comme RIG v2 où le client du créancier pointe CREND_ID_ADRBS, ETP_FACTU_INS.cs:105-120).
         var adressesEcrites = new Dictionary<FacturationV2.AdresseSaisie, int>();
         var creanciers = new List<CreancierSaisi> { PremierCreancier(geste) };
         creanciers.AddRange(autresCreanciers);
         for (var i = 0; i < creanciers.Count; i++)
-            await EcrireCreancierAsync(geste, idInscription, (short)(i + 1), creanciers[i], adressesEcrites, ct);
-        // Les BIENS CONCERNÉS (Inscription.cs:1771-1782 : BNCNC_NUM_ORDRE 1, 2...) : la désignation saisie, puis un bien de catégorie 12 par société dont les parts
-        // sont nanties, chacun suivi de sa ligne PARTS_NANTIES (BienConcerne.Sauve, BienConcerne.cs:58-65).
-        short ordreBien = 0;
+            await EcrireCreancierAsync(geste, idInscription, i + 1, creanciers[i], adressesEcrites, ct);
+        // Les BIENS CONCERNÉS (Inscription.cs:1771-1782 : 1, 2...) : la désignation saisie, puis un bien de catégorie 12 par société dont les parts
+        // sont nanties, chacun suivi de ses parts (BienConcerne.Sauve, BienConcerne.cs:58-65).
+        var ordreBien = 0;
         if (S(Bien, ChampBien) is { Length: > 0 } bien)
             await EcrireBienAsync(geste, idInscription, ++ordreBien, bien, null, ct);
         foreach (var part in parts)
         {
             var idBien = await EcrireBienAsync(geste, idInscription, ++ordreBien, part.Description, CategoriePartsSociales, ct);
-            await geste.InsererAsync("v2.PARTS_NANTIES", "PRTNA_ID_PRTNA", new Dictionary<string, object?>
+            await PersonnesRcs.AjouterRoleAsync(geste, SuretesRcs.PartsNanties, new Dictionary<string, object?>
             {
-                ["PRTNA_ID_BNCNC"] = idBien, ["PRTNA_ID_ADRBS"] = part.IdAdresse, ["PRTNA_SIREN"] = Vide(part.Siren), ["PRTNA_CODE_GREFFE"] = part.CodeGreffe,
-                ["PRTNA_DENOMINATION"] = part.Denomination, ["PRTNA_FORME_JURIDIQUE_UTI"] = part.Forme, ["PRTNA_NOMBRE"] = part.Nombre,
-                ["PRTNA_VALEUR_NOMINALE"] = part.ValeurNominale, ["PRTNA_MONNAIE"] = part.Monnaie, ["PRTNA_NUM_PARTS"] = part.Numeros,
-                ["PRTNA_CREANCIER_AGREE"] = part.CreancierAgree,
+                ["IdBienGreve"] = idBien, ["IdAdresse"] = part.IdAdresse, ["Siren"] = Vide(part.Siren), ["CodeGreffe"] = part.CodeGreffe,
+                ["Denomination"] = part.Denomination, ["FormeJuridique"] = part.Forme, ["Nombre"] = part.Nombre,
+                ["ValeurNominale"] = part.ValeurNominale, ["Monnaie"] = Vide(part.Monnaie), ["Numeros"] = part.Numeros, ["EstCreancierAgree"] = part.CreancierAgree,
             }, ct);
         }
-        // Le débiteur HORS RCS nouveau : son adresse et son entreprise du répertoire, sans dossier RCS, écrites avant DEBITEUR_END qui la
+        // Le débiteur HORS RCS nouveau : son adresse et son entreprise du répertoire, sans dossier RCS, écrites avant la partie qui la
         // désigne (DebiteurEnd.Sauve sauve l'entreprise puis son identifiant, DebiteurEnd.cs:440-456).
         int? idEntrepriseCreee = null;
         if (deb.Nouveau)
@@ -958,32 +957,24 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             deb = deb with { IdEntreprise = idEntreprise, IdAdresse = idAdresseDebiteur, Nouveau = false };
         }
 
-        // Les DÉBITEURS, dans l'ordre (Inscription.cs:1803-1838 : DBEND_NUM_ORDRE 1, 2...), écrits à la validation seule ; d'un nantissement de parts (NP), chacun
-        // avec sa société ÉMETTRICE, la première dont les parts sont nanties (FT 17851, Inscription.cs:1815-1833 ; écrite avant lui, DebiteurEnd.cs:453-456).
+        // Les DÉBITEURS, dans l'ordre (Inscription.cs:1803-1838 : 1, 2...), écrits à la validation seule ; d'un nantissement de parts (NP), la société ÉMETTRICE, la
+        // première dont les parts sont nanties (FT 17851, Inscription.cs:1815-1833, qui la réécrivait à chaque débiteur).
         var debiteurs = new List<DossierDebiteur> { deb };
         debiteurs.AddRange(autresDebiteurs.Select(a => a.Dossier));
-        var emettrice = t.Code == TypeNantissementParts ? parts.FirstOrDefault() : null;
         var idsDebiteurs = new List<int>();
         for (var i = 0; i < debiteurs.Count; i++)
-            idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, (short)(i + 1), debiteurs[i], emettrice, ct));
+            idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, i + 1, debiteurs[i], ct));
+        var emettrice = t.Code == TypeNantissementParts ? parts.FirstOrDefault() : null;
+        if (emettrice is not null)
+            await EcrireEmettriceAsync(geste, idInscription, emettrice.Siren, emettrice.Denomination, emettrice.IdDossier, ct);
         var idDebiteurEnd = idsDebiteurs[0];
         // L'acteur de l'inscription (Inscription.Sauve, Inscription.cs:1864-1873), avec son adresse.
         if (acteur is not null) await EcrireActeurAsync(geste, idInscription, acteur, adressesEcrites, ct);
-        // Le warrant de l'inscription (RIG v2 : Inscription.Sauve, Inscription.cs:1876-1881 ; WARRANT.WARRAN_ID_INSCR = l'inscription).
-        if (warrant is not null)
-            await geste.InsererAsync("v2.WARRANT", "WARRAN_ID_WARRAN", new Dictionary<string, object?>
-            {
-                ["WARRAN_IS_AVIS"] = warrant.Avis, ["WARRAN_DISPENSE_A_ESCOMPTE"] = warrant.Dispense, ["WARRAN_QUALITE_DEBITEUR"] = Vide(warrant.Qualite),
-                ["WARRAN_DATE_ENVOI_LRAR"] = warrant.EnvoiLrar, ["WARRAN_DATE_OPPOSITION"] = warrant.Opposition, ["WARRAN_ID_INSCR"] = idInscription,
-                ["WARRAN_IS_TRANSFERT"] = warrant.Transfert, ["WARRAN_NUM_INITIAL"] = Vide(warrant.NumInitial), ["WARRAN_DATE_INITIAL"] = warrant.DateInitial,
-                ["WARRAN_LIEU_INITIAL"] = Vide(warrant.LieuInitial), ["WARRAN_NUM_ORDRE_ATTRIB"] = warrant.NumOrdre,
-                ["WARRAN_ACCEPTATION_GARDE"] = warrant.Garde, ["WARRAN_INTERDICTION_ALIENER"] = warrant.Interdiction,
-            }, ct);
-        // Les ACTES de l'inscription (ACTE_ENDETTEMENT, Inscription.cs:1793-1800), écrits avec elle : ceux projetés des pièces RSM d'abord, puis l'acte de l'étape
+        // Les ACTES de l'inscription (Inscription.cs:1793-1800), écrits avec elle : ceux projetés des pièces RSM d'abord, puis l'acte de l'étape
         // et les actes suivants (PROC_CINS._ReconcilierActesRsm, PROC_CINS.cs:528-545 : les actes sans pièce sont gardés en fin de liste).
         foreach (var a in actesProjetes.Concat(acte is null ? [] : [acte]).Concat(autresActes))
             await EcrireActeAsync(geste, idInscription, a, ct);
-        var idFormalite = await EcrireFormaliteAsync(geste, idInscription, dateInscription, registre, "0", ct);
+        var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, idInscription, SuretesRcs.Inscription, dateInscription, registre, ct);
 
         // Le renouvellement (en-tête) : la mention REN2 de la nouvelle, puis l'ancienne non renouvelable, radiée, et sa mention REN1.
         if (precedente is not null)
@@ -991,13 +982,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             var refusMention = await MentionRenouvellementAsync(geste, idInscription, "REN2",
                 $"Cette inscription renouvelle celle prise le {FormeLigne.Date(precedente.DateInscription)} sous le numéro {precedente.Numero}", dateInscription, ct);
             if (refusMention is not null) return IssueGeste.Refuser(refusMention);
-            await geste.EcrireAsync("UPDATE rec.Inscription SET Renouvelable = 0, DateMaj = @jour WHERE Id = @id", ct,
-                new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@id", precedente.Id));
-            await geste.InsererAsync("v2.RADIATION_TOTALE", "RDTTL_ID_RDTTL", new Dictionary<string, object?>
-            {
-                ["RDTTL_ID_INSCR"] = precedente.Id, ["RDTTL_DATE_RADIATION"] = dateInscription, ["RDTTL_NUM_REGISTRE"] = precedente.Registre,
-                ["RDTTL_TEXTE_RADIATION"] = null,
-            }, ct);
+            await SuretesRcs.ToucherAsync(geste, precedente.Id, ct, nonRenouvelable: true);
+            await SuretesRcs.AjouterFormaliteAsync(geste, precedente.Id, SuretesRcs.Radiation, null, precedente.Registre, ct, effet: dateInscription);
             refusMention = await MentionRenouvellementAsync(geste, precedente.Id, "REN1",
                 $"Cette inscription est renouvelée par celle prise le {FormeLigne.Date(dateInscription)} sous le numéro {numeroInscription}", dateInscription, ct);
             if (refusMention is not null) return IssueGeste.Refuser(refusMention);
@@ -1006,29 +992,20 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // La mention saisie avec l'inscription (RIG v2 : Inscription.Sauve, région MENTIONS MARGINALES, Inscription.cs:1844 ; la formalité de chaque mention
         // neuve, OPEGS_MENTION_MARGINALE.cs:150-168). Sa date, saisie ou vide : la date de travail WINS ; son numéro de registre EAR de l'année ; sa formalité
         // à la date de travail ; « ne pas éditer dans le certificat » décoché, comme l'écran des mentions en marge (EcrivainMentionsEnMarge). Le commentaire :
-        // une ligne ZONE_NOTE à la date de l'inscription, publiable si la case l'est (région COMMENTAIRES, Inscription.cs:1883 ; OPE_COMMENTAIRE.cs:30).
-        // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 et :1883 écrivent MENTION_MARGINALE et ZONE_NOTE avec l'inscription.
+        // une note à la date de l'inscription, publiable si la case l'est (région COMMENTAIRES, Inscription.cs:1883 ; OPE_COMMENTAIRE.cs:30).
+        // fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : Inscription.cs:1844 et :1883 écrivent la mention et la note avec l'inscription.
         if (mention is { Type: not null, Texte: not null })
         {
             var dateDeTravail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
             var dateMention = mention.Date ?? dateDeTravail;
             var (registreMention, refusRegistreMention) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, dateMention.Year, ct);
             if (registreMention is null) return IssueGeste.Refuser(refusRegistreMention!);
-            var idMention = await geste.InsererAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", new Dictionary<string, object?>
-            {
-                ["MNMRG_ID_INSCR"] = idInscription, ["MNMRG_DATE"] = dateMention, ["MNMRG_TYPE_MMA"] = mention.Type, ["MNMRG_TEXTE_MENTION"] = mention.Texte,
-                ["MNMRG_NUM_REGISTRE"] = registreMention, ["MNMRG_ETAT_EDIT_C"] = false,
-            }, ct);
-            await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
-            {
-                ["FMEDT_ID_MNMRG"] = idMention, ["FMEDT_DATE_FORMALITE"] = dateDeTravail, ["FMEDT_NUM_REGISTRE"] = registreMention,
-                ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
-            }, ct);
+            await SuretesRcs.AjouterFormaliteAsync(geste, idInscription, SuretesRcs.Mention, dateDeTravail, registreMention, ct, dateMention, mention.Texte, mention.Type);
         }
         if (mention?.Commentaire is { } texteCommentaire)
             await geste.InsererAsync("rcs.Note", "Id", new Dictionary<string, object?>
             {
-                ["IdInscription"] = idInscription, ["EcriteLe"] = dateInscription, ["Texte"] = texteCommentaire, ["EstDiffusable"] = mention.Publiable,
+                ["IdSurete"] = idInscription, ["EcriteLe"] = dateInscription, ["Texte"] = texteCommentaire, ["EstDiffusable"] = mention.Publiable,
             }, ct);
 
         // La demande CINS validée (PROC_CINS.cs:205-213) et ce que Demande.CreateDemande écrit avec elle ; la demande en réclamation reprise
@@ -1164,12 +1141,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             }, ct);
         foreach (var (debiteurCommande, idDebiteurCommande, c) in commandes)
         {
-            var idCommande = await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
+            var idCommande = await geste.InsererAsync("rcs.CommandeEtatSurete", "Id", new Dictionary<string, object?>
             {
-                ["CMDEND_ID_DMND"] = demande.Id, ["CMDEND_TYPE_INS_CMND"] = c.Types.Length > 0 ? string.Join(",", c.Types) : t.Code, ["CMDEND_KBIS"] = c.Kbis,
-                ["CMDEND_CERTIF_NON_FAILLITE"] = c.Certificat, ["CMDEND_ETAT_TRAITEMENT"] = EtatEnAttente, ["CMDEND_ORIGINE"] = "ENTREPRISE",
-                ["CMDEND_ID_ENTRP"] = debiteurCommande.IdEntreprise, ["CMDEND_ID_DBEND"] = idDebiteurCommande, ["CMDEND_ID_ADRBS_DBEND"] = debiteurCommande.IdAdresse,
-                ["CMDEND_ID_INEDT"] = idInscription, ["CMDEND_NUMERO_FACTURE"] = facture.Numero ?? string.Empty,
+                ["IdDemande"] = demande.Id, ["TypesSurete"] = c.Types.Length > 0 ? string.Join(",", c.Types) : t.Code, ["AvecKbis"] = c.Kbis,
+                ["AvecCertificatNonFaillite"] = c.Certificat, ["Etat"] = EtatEnAttente, ["Objet"] = "Entreprise", ["IdIdentite"] = debiteurCommande.IdEntreprise,
+                ["IdPartieSurete"] = idDebiteurCommande, ["IdSurete"] = idInscription, ["NumeroFacture"] = facture.Numero,
             }, ct);
             commandesEcrites.Add(new TraceGeste("dossier", $"la commande d'état d'endettement de {debiteurCommande.Designation}", idCommande.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Kbis = c.Kbis, CertificatNonFaillite = c.Certificat, Facture = facture.Numero, Etat = "En attente" }));
@@ -1403,7 +1379,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Le warrant saisi (RIG v2 : la table WARRANT, RigBaseGreffe/GREFFE/WARRANT.cs ; écrit par Inscription.Sauve, Inscription.cs:1876-1881).
     /// Qualite : sa valeur de WARRAN_QUALITE_DEBITEUR (« » sans qualité). Les « » des champs texte sont absents (Vide à l'écriture).</summary>
-    private sealed record WarrantSaisi(string Qualite, bool Avis, DateTime? EnvoiLrar, DateTime? Opposition, bool NumOrdre, bool Dispense, bool Garde,
+    internal sealed record WarrantSaisi(string Qualite, bool Avis, DateTime? EnvoiLrar, DateTime? Opposition, bool NumOrdre, bool Dispense, bool Garde,
                                        bool Interdiction, bool Transfert, string NumInitial, DateTime? DateInitial, string LieuInitial);
 
     /// <summary>Le libellé saisi de la qualité du débiteur -> sa valeur de WARRAN_QUALITE_DEBITEUR (Warrant.QualitesDebiteur, Warrant.cs:12-33).</summary>
@@ -1542,6 +1518,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                       (ChampCiviliteActeur, 7, "ACTINS_CIVILITE"), (ChampFormeActeur, 10, "ACTINS_FORME_JURIDIQUE_UTI"),
                                                       (ChampNumeroDepot, 32, "ACTINS_NUM_DEPOT") })
             if (Saisi(champ).Length > max) Rouge(champ, $"« {champ} » : {max} caractères au plus ({colonne}).");
+            else if (champ == ChampFormeActeur && await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", champ, Saisi(champ), ct) is { } refusForme) Rouge(champ, refusForme);
+            else if (champ == ChampCiviliteActeur && await HorsListeAsync(geste, "CIVILITE", champ, Saisi(champ), ct) is { } refusCivilite) Rouge(champ, refusCivilite);
         // Les zones que le greffe masque (0) ou exige (1, 3) : EtatActInsSiren, EtatActInsVilleRcs, EtatActInsAdresse, EtatActInsNumDepot, EtatActInsDateDepot.
         foreach (var (champ, parametre) in new[] { (ChampSirenActeur, "EtatActInsSiren"), (ChampVilleRcsActeur, "EtatActInsVilleRcs"), (ChampAdresseActeur, "EtatActInsAdresse"),
                                                    (ChampNumeroDepot, "EtatActInsNumDepot"), (ChampDateDepot, "EtatActInsDateDepot") })
@@ -1566,8 +1544,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             adresse.Length > 0 ? new FacturationV2.AdresseSaisie(adresse, codePostal, ville.ToUpperInvariant()) : null, Vide(Saisi(ChampNumeroDepot)), dateDepot);
     }
 
-    /// <summary>L'acteur écrit (ActeurInscription.Sauve dans Inscription.Sauve, Inscription.cs:1864-1873) : son adresse (rcs.Adresse) et sa ligne ACTEUR_INSCRIPTION -- la
-    /// raison sociale (ACTINS_DENOMINATION) d'une personne morale, le patronyme, les prénoms, le nom d'usage et la civilité d'une personne physique (comme les
+    /// <summary>L'acteur écrit (ActeurInscription.Sauve dans Inscription.Sauve, Inscription.cs:1864-1873) : son adresse et sa partie -- la
+    /// raison sociale d'une personne morale, le patronyme, les prénoms, le nom d'usage et la civilité d'une personne physique (comme les
     /// trois acteurs de la copie de RIG_DEV : deux PM sans civilité, un PP « ME ») ; sans désignation ni type d'acteur, que RIG v2 ne pose pas.</summary>
     private static async Task EcrireActeurAsync(GesteEnCours geste, int idInscription, ActeurSaisi a, Dictionary<FacturationV2.AdresseSaisie, int> adressesEcrites,
                                                 CancellationToken ct)
@@ -1578,12 +1556,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             idAdresse = adressesEcrites.TryGetValue(adresse, out var deja) ? deja : await FacturationV2.InsererAdresseAsync(geste, adresse, ct);
             adressesEcrites.TryAdd(adresse, idAdresse.Value);
         }
-        await geste.InsererAsync("v2.ACTEUR_INSCRIPTION", "ACTINS_ID_ACTINS", new Dictionary<string, object?>
+        await SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.AutreActeur, new Dictionary<string, object?>
         {
-            ["ACTINS_ID_INSCR"] = idInscription, ["ACTINS_CIVILITE"] = a.Civilite, ["ACTINS_PATRONYME"] = a.Physique ? a.Nom : null, ["ACTINS_PRENOMS"] = a.Prenoms,
-            ["ACTINS_NOM_USAGE"] = a.NomUsage, ["ACTINS_DENOMINATION"] = a.Physique ? null : a.Nom, ["ACTINS_FORME_JURIDIQUE_UTI"] = a.Forme,
-            ["ACTINS_NUM_SIREN"] = a.Siren, ["ACTINS_RCS_VILLE"] = a.VilleRcs, ["ACTINS_ID_ADRBS"] = idAdresse, ["ACTINS_NUM_DEPOT"] = a.NumeroDepot,
-            ["ACTINS_DATE_DEPOT"] = a.DateDepot,
+            ["Civilite"] = a.Civilite, ["Patronyme"] = a.Physique ? a.Nom : null, ["Prenoms"] = a.Prenoms, ["NomUsage"] = a.NomUsage, ["Denomination"] = a.Physique ? null : a.Nom,
+            ["FormeJuridique"] = a.Forme, ["Siren"] = a.Siren, ["CodeGreffe"] = a.VilleRcs, ["IdAdresse"] = idAdresse, ["NumeroDepot"] = a.NumeroDepot, ["DateDepot"] = a.DateDepot,
         }, ct);
     }
 
@@ -1657,7 +1633,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (type.Length > 0)
         {
             string? texteParDefaut = null;
-            await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_VALEUR, R_TYPEMMA_TEXTE_PAR_DEFAUT FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct,
+            await using (var r = await geste.LireAsync("SELECT Code, TexteParDefaut FROM rcs.TypeMentionSurete WHERE Code = @t", ct,
                              new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct)) (typeValide, texteParDefaut) = (type, r.IsDBNull(1) ? null : r.GetString(1).Trim());
             if (typeValide is null)
@@ -1705,18 +1681,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var auteurExige = false;
         // Un acte de RADIATION (PROC_RADINS, OPE_ACTE_ENDETTEMENT.cs:75-84) se choisit parmi les actes que le type admet pour radier.
         await using (var r = await geste.LireAsync($"""
-            SELECT c.R_CODEACTEEN_VALEUR, c.R_CODEACTEEN_DATE_PIECE_OBLIG, c.R_CODEACTEEN_TEXTE_PAR_DEFAUT, p.CPBTA_COMPATIBLE_AUTEUR
-            FROM v2.CODE_ACTE_END AS c
-            JOIN v2.COMPATIBILITE_TYPEINS_ACTEEND AS p ON p.CPBTA_CODE_ACTE_ENDETTEMENT = c.R_CODEACTEEN_VALEUR
-            WHERE c.R_CODEACTEEN_VALEUR = @c AND p.CPBTA_TYPE_INSCRIPTION = @t AND p.{(radiation ? "CPBTA_COMPATIBLE_RAD" : "CPBTA_COMPATIBLE_INS")} = 1
+            SELECT c.Code, c.EstDateObligatoire, c.TexteParDefaut, p.EstAuteurObligatoire FROM rcs.TypeActeSurete AS c JOIN rcs.ActeParTypeSurete AS p ON p.TypeActe = c.Code
+            WHERE c.Code = @c AND p.TypeSurete = @t AND p.{(radiation ? "EstAdmisRadiation" : "EstAdmisInscription")} = 1
             """, ct, new SqlParameter("@c", code), new SqlParameter("@t", type)))
         {
             if (await r.ReadAsync(ct))
             {
-                codeTable = r.GetString(0).Trim();
-                dateExigee = !r.IsDBNull(1) && r.GetBoolean(1);
+                (codeTable, dateExigee, auteurExige) = (r.GetString(0), r.GetBoolean(1), r.GetBoolean(3));
                 designation = r.IsDBNull(2) ? null : Vide(r.GetString(2).Trim());
-                auteurExige = !r.IsDBNull(3) && r.GetBoolean(3);
             }
         }
         if (codeTable is null)
@@ -1756,21 +1728,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return new ActeSaisi(codeTable, dateActe, Vide(auteur), Vide(localisation), dateEnregistrement, Vide(lieu), Vide(reponse), Vide(duree), designation);
     }
 
-    /// <summary>La ligne ACTE_ENDETTEMENT de l'inscription (ActeEndettement.cs) : ses dates, son auteur, sa réponse à l'impayé, sa durée de validité ; d'un acte
-    /// projeté d'une pièce RSM, son lien ACEND_ID_DMCOPJ (ActeEndettement.cs:46-54). Le certificat de dépôt et l'état d'édition restent à faux : les éditions de
-    /// l'acte ne sont pas reprises. Renvoie l'identifiant de la ligne.</summary>
+    /// <summary>L'acte de l'inscription (ActeEndettement.cs) : ses dates, son auteur, sa réponse à l'impayé, sa durée de validité ; d'un acte projeté d'une pièce RSM, cette pièce
+    /// (ActeEndettement.cs:46-54) ; d'une radiation, son passage au registre. Le certificat de dépôt reste à faux : les éditions de l'acte ne sont pas reprises. Renvoie son identifiant.</summary>
     internal static Task<int> EcrireActeAsync(GesteEnCours geste, int idInscription, ActeSaisi a, CancellationToken ct, int? idRadiation = null)
     {
-        var colonnes = new Dictionary<string, object?>
+        return geste.InsererAsync("rcs.ActeSurete", "Id", new Dictionary<string, object?>
         {
-            ["ACEND_ID_INSCR"] = idInscription, ["ACEND_CODE_ACTE_END"] = a.Code, ["ACEND_DATE_ACTE"] = a.DateActe, ["ACEND_AUTEUR"] = a.Auteur,
-            ["ACEND_LOCALISATION_AUTEUR"] = a.Localisation, ["ACEND_DATE_ENREGISTREMENT"] = a.DateEnregistrement, ["ACEND_LIEU_ENREGISTREMENT"] = a.LieuEnregistrement,
-            ["ACEND_REPONSE_IMPAYE"] = a.ReponseImpaye, ["ACEND_DUREE_VALIDITE"] = a.Duree, ["ACEND_DESIGNATION"] = a.Designation,
-            ["ACEND_ETAT_EDIT_C"] = false, ["ACEND_CERTIFICAT_DEPOT"] = false,
-        };
-        if (a.IdPiece is { } piece) colonnes["ACEND_ID_DMCOPJ"] = piece;
-        if (idRadiation is { } rad) colonnes["ACEND_ID_RDTTL"] = rad;
-        return geste.InsererAsync("v2.ACTE_ENDETTEMENT", "ACEND_ID_ACEND", colonnes, ct);
+            ["IdSurete"] = idInscription, ["IdFormalite"] = idRadiation, ["TypeActe"] = a.Code, ["DateActe"] = a.DateActe, ["Auteur"] = a.Auteur, ["LocalisationAuteur"] = a.Localisation,
+            ["DateEnregistrement"] = a.DateEnregistrement, ["LieuEnregistrement"] = a.LieuEnregistrement, ["ReponseImpaye"] = a.ReponseImpaye, ["DureeValidite"] = a.Duree,
+            ["Designation"] = a.Designation, ["IdPieceDemat"] = a.IdPiece,
+        }, ct);
     }
 
     // ------------------------------------------------------------ LES LIGNES RÉPÉTÉES (lot 38) : créanciers, débiteurs, actes et parts nanties
@@ -1865,7 +1832,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Un créancier écrit (Creancier.Sauve dans Inscription.Sauve, Inscription.cs:1754-1768) : son adresse (rcs.Adresse, ADRESSE_BASE), son domicile élu
     /// (DOMICILE_ELU : le texte saisi, la ligne, le code postal et la localité de son adresse) et sa ligne CREANCIER d'ordre <paramref name="ordre"/>, non
     /// subrogée, sans résolution, civilité PM. L'adresse écrite est notée dans <paramref name="adressesEcrites"/> : le client divers qui la reprend la partage.</summary>
-    private static async Task EcrireCreancierAsync(GesteEnCours geste, int idInscription, short ordre, CreancierSaisi c,
+    private static async Task EcrireCreancierAsync(GesteEnCours geste, int idInscription, int ordre, CreancierSaisi c,
                                                    Dictionary<FacturationV2.AdresseSaisie, int> adressesEcrites, CancellationToken ct)
     {
         int? idAdresse = null;
@@ -1874,19 +1841,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             idAdresse = await FacturationV2.InsererAdresseAsync(geste, a, ct);
             adressesEcrites.TryAdd(a, idAdresse.Value);
         }
-        int? idDomicile = null;
-        if (c.Domicile is { } domicile)
-            idDomicile = await geste.InsererAsync("v2.DOMICILE_ELU", "DMCEL_ID_DMCEL", new Dictionary<string, object?>
-            {
-                ["DMCEL_TEXTE"] = domicile, ["DMCEL_LIGNE_ADRESSE_1"] = c.Adresse?.NomVoie, ["DMCEL_CODE_POSTAL"] = Vide(c.Adresse?.CodePostal ?? ""),
-                ["DMCEL_LOCALITE_POSTALE"] = Vide(c.Adresse?.Localite ?? ""), ["DMCEL_ID_ADRBS"] = idAdresse,
-            }, ct);
-        await geste.InsererAsync("v2.CREANCIER", "CREND_ID_CREND", new Dictionary<string, object?>
+        await SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Creancier, new Dictionary<string, object?>
         {
-            ["CREND_ID_INSCR"] = idInscription, ["CREND_ID_DMCEL"] = idDomicile, ["CREND_ID_ADRBS"] = idAdresse, ["CREND_NUM_ORDRE"] = ordre,
-            ["CREND_SUBROGE"] = false, ["CREND_CIVILITE"] = "PM", ["CREND_NOM"] = c.Nom, ["CREND_RESOLUTION"] = false,
-            ["CREND_FORME_JURIDIQUE_UTI"] = c.Forme, ["CREND_NUM_SIREN"] = c.Siren, ["CREND_RCS_VILLE"] = c.VilleRcs,
-        }, ct);
+            ["Civilite"] = "PM", ["Denomination"] = c.Nom, ["FormeJuridique"] = c.Forme, ["Siren"] = c.Siren, ["CodeGreffe"] = c.VilleRcs, ["IdAdresse"] = idAdresse,
+            ["DomicileElu"] = c.Domicile, ["IdAdresseDomicileElu"] = c.Domicile is null ? null : idAdresse,
+        }, ct, ordre);
     }
 
     /// <summary>La commande d'état d'un débiteur (OPEG_DEBITEUR.InfosCommande, OPEG_DEBITEUR.cs:672-680) : le Kbis, le certificat de non-faillite, les types
@@ -1949,82 +1908,60 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return debiteurs;
     }
 
-    /// <summary>Un débiteur écrit (DebiteurEnd.Sauve, Inscription.cs:1803-1838) : sa ligne DEBITEUR_END d'ordre <paramref name="ordre"/> -- le répertorié, son
-    /// adresse, sa civilité, sa forme, sa dénomination ou son patronyme et ses prénoms, son SIREN -- et, d'un nantissement de parts, sa société ÉMETTRICE
-    /// (EMETTRICE : le SIREN et la dénomination de <paramref name="emettrice"/>, son dossier RCS ; FT 17851, Inscription.cs:1815-1833) écrite avant lui
-    /// (DebiteurEnd.cs:453-456). Renvoie l'identifiant de la ligne DEBITEUR_END.</summary>
-    internal static async Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, short ordre, DossierDebiteur d, PartSaisie? emettrice,
-                                                       CancellationToken ct)
+    /// <summary>Un débiteur écrit (DebiteurEnd.Sauve, Inscription.cs:1803-1838), au rang <paramref name="ordre"/> : l'entreprise du répertoire, sous la civilité, la forme, la dénomination ou le
+    /// patronyme et les prénoms, et le SIREN que l'inscription lui donne, à son adresse. Renvoie l'identifiant de la partie.</summary>
+    internal static Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, int ordre, DossierDebiteur d, CancellationToken ct)
     {
-        int? idEmettrice = null;
-        if (emettrice is not null)
-            idEmettrice = await geste.InsererAsync("v2.EMETTRICE", "EMTTC_ID_EMTTR", new Dictionary<string, object?>
-            {
-                // EMTTC_SIREN est NOT NULL (RigBaseGreffe\GREFFE\EMETTRICE.cs:80) : le SIREN des parts, vide à Papeete, comme RIG v2 le recopie.
-                ["EMTTC_SIREN"] = emettrice.Siren, ["EMTTC_TEXTE_EMETTRICE"] = emettrice.Denomination, ["EMTTC_ID_DSRCS"] = emettrice.IdDossier,
-            }, ct);
         var pm = d.Patronyme.Length == 0;
-        var colonnes = new Dictionary<string, object?>
+        return SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Debiteur, new Dictionary<string, object?>
         {
-            ["DBEND_ID_RPRTR"] = d.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = d.IdAdresse, ["DBEND_NUM_ORDRE"] = ordre,
-            ["DBEND_CIVILITE"] = d.Civilite.Length > 0 ? d.Civilite : pm ? "PM" : null, ["DBEND_DATE_NAISS_FORCEE"] = false,
-            ["DBEND_FORME_JURIDIQUE_UTI"] = Vide(d.FormeJuridique), ["DBEND_DENOMINATION"] = pm ? Vide(d.Denomination) : null,
-            ["DBEND_PATRONYME"] = pm ? null : d.Patronyme, ["DBEND_PRENOMS"] = pm ? null : Vide(d.Prenom), ["DBEND_NUM_SIREN"] = Vide(d.Siren),
-        };
-        if (idEmettrice is { } id) colonnes["DBEND_ID_EMTTR"] = id;
-        return await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", colonnes, ct);
+            ["IdAdresse"] = d.IdAdresse, ["Civilite"] = d.Civilite.Length > 0 ? d.Civilite : pm ? "PM" : null, ["FormeJuridique"] = Vide(d.FormeJuridique),
+            ["Denomination"] = pm ? Vide(d.Denomination) : null, ["Patronyme"] = pm ? null : d.Patronyme, ["Prenoms"] = pm ? null : Vide(d.Prenom), ["Siren"] = Vide(d.Siren),
+        }, ct, ordre, connue: d.IdEntreprise);
     }
 
-    /// <summary>La CRÉANCE d'une inscription (CREANCE_END) : la même ligne pour une inscription saisie (CINS, CINSM) et pour une inscription reçue en masse
-    /// (INS_M : EcrivainInscriptionsMasse).</summary>
-    internal static Task<int> EcrireCreanceAsync(GesteEnCours geste, string? monnaie, decimal? montant, DateTime? expiration, CancellationToken ct)
-        => geste.InsererAsync("rec.Creance", "Id", new Dictionary<string, object?>
-        {
-            ["LiquideEvaluee"] = true, ["Monnaie"] = monnaie, ["MontantTotal"] = montant, ["DateExpiration"] = expiration, ["SaufMemoire"] = false,
-            ["Article244"] = false, ["DispositionsParticulieres"] = false, ["AlienableChosesFongibles"] = false, ["AlienablePartsSociales"] = false,
-            ["ActionResolutoire"] = false, ["PacteCommissoire"] = false, ["MarqueBrevetDessinModele"] = false,
-        }, ct);
+    /// <summary>La société ÉMETTRICE des parts nanties d'une inscription (FT 17851, Inscription.cs:1815-1833), et son dossier s'il est au greffe.</summary>
+    internal static Task<int> EcrireEmettriceAsync(GesteEnCours geste, int idInscription, string siren, string? denomination, int? idDossier, CancellationToken ct)
+        => SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.SocieteEmettrice,
+            new Dictionary<string, object?> { ["Civilite"] = "PM", ["Denomination"] = denomination, ["Siren"] = Vide(siren), ["IdDossier"] = idDossier }, ct);
+
+    /// <summary>La créance d'une inscription neuve ; liquide et évaluée, comme RIG v2 la crée.</summary>
+    internal sealed record CreanceAEcrire(string? Monnaie, decimal? Montant, DateTime? Expiration);
 
     /// <summary>Ce qu'une inscription neuve porte ; sa date d'effet est sa date d'inscription.</summary>
     internal sealed record InscriptionAEcrire(string Type, string Numero, string Registre, DateTime Date, DateTime? Peremption, DateTime? Diffusion, bool Renouvelable)
     {
-        public int? IdCreance { get; init; }
+        public CreanceAEcrire? Creance { get; init; }
         public int? IdPrecedente { get; init; }
+        public WarrantSaisi? Warrant { get; init; }
     }
 
-    /// <summary>L'INSCRIPTION elle-même (INSCRIPTION), saisie ou reçue en masse.</summary>
+    /// <summary>L'INSCRIPTION elle-même, saisie (CINS, CINSM) ou reçue en masse (INS_M : EcrivainInscriptionsMasse), avec sa créance et ses clauses de warrant.</summary>
     internal static Task<int> EcrireInscriptionAsync(GesteEnCours geste, InscriptionAEcrire i, CancellationToken ct)
-        => geste.InsererAsync("rec.Inscription", "Id", new Dictionary<string, object?>
-        {
-            ["IdCreance"] = i.IdCreance, ["IdInscriptionPrecedente"] = i.IdPrecedente, ["NumeroInscription"] = i.Numero, ["TypeInscription"] = i.Type,
-            ["ParTransfert"] = false, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
-            ["Renouvelable"] = i.Renouvelable, ["EtatInfo"] = "1", ["DateDiffusion"] = i.Diffusion, ["EtatVax"] = "0101", ["DateMaj"] = geste.Maintenant.Date,
-            ["NumeroRegistre"] = i.Registre,
-        }, ct);
-
-    /// <summary>La FORMALITÉ d'une inscription (FORMALITE_ENDETTEMENT), à sa date et sous son numéro de registre ; <paramref name="archivage"/> : « 0 » rien à archiver,
-    /// « 1 » le bordereau est à archiver.</summary>
-    internal static Task<int> EcrireFormaliteAsync(GesteEnCours geste, int idInscription, DateTime date, string registre, string archivage, CancellationToken ct)
-        => geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
-        {
-            ["FMEDT_ID_INSCR"] = idInscription, ["FMEDT_DATE_FORMALITE"] = date, ["FMEDT_NUM_REGISTRE"] = registre,
-            ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = archivage,
-        }, ct);
-
-    /// <summary>Un bien concerné écrit (BienConcerne.Sauve, Inscription.cs:1771-1782) : sa description, sa catégorie (12 pour des parts sociales), son ordre,
-    /// les cases à faux (saisie partielle, déplacement, facture annexée, diminution des stocks). Renvoie l'identifiant de la ligne BIEN_CONCERNE.</summary>
-    internal static Task<int> EcrireBienAsync(GesteEnCours geste, int idInscription, short? ordre, string description, string? categorie, CancellationToken ct)
     {
-        var colonnes = new Dictionary<string, object?>
+        var valeurs = new Dictionary<string, object?>
         {
-            ["BNCNC_ID_INSCR"] = idInscription, ["BNCNC_DESCRIPTION"] = description, ["BNCNC_SAISIE_PARTIELLE"] = false, ["BNCNC_DEPLACEMENT"] = false,
-            ["BNCNC_FACT_ANNEXEE"] = false, ["BNCNC_DIMINUTION_PART_STOCKS"] = false, ["BNCNC_NUM_ORDRE"] = ordre,
+            ["IdSuretePrecedente"] = i.IdPrecedente, ["NumeroInscription"] = i.Numero, ["TypeSurete"] = i.Type, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
+            ["EstRenouvelable"] = i.Renouvelable, ["DateDiffusion"] = i.Diffusion, ["ModifieeLe"] = geste.Maintenant.Date, ["NumeroRegistre"] = i.Registre,
         };
-        if (categorie is not null) colonnes["BNCNC_TYPE_CATEGORIE_BIEN"] = categorie;
-        return geste.InsererAsync("v2.BIEN_CONCERNE", "BNCNC_ID_BNCNC", colonnes, ct);
+        if (i.Creance is { } c) (valeurs["EstLiquide"], valeurs["Monnaie"], valeurs["MontantTotal"], valeurs["DateExpiration"]) = (true, Vide(c.Monnaie ?? ""), c.Montant, c.Expiration);
+        if (i.Warrant is { } w)
+            foreach (var (colonne, valeur) in new (string, object?)[]
+                     {
+                         ("EstProprietaireAvise", w.Avis), ("EstDispenseEscompteur", w.Dispense), ("QualiteDebiteur", Vide(w.Qualite)), ("DateEnvoiRecommande", w.EnvoiLrar), ("DateOpposition", w.Opposition),
+                         ("EstWarrantTransfere", w.Transfert), ("NumeroInitial", Vide(w.NumInitial)), ("DateInitiale", w.DateInitial), ("LieuInitial", Vide(w.LieuInitial)), ("AvecNumeroOrdre", w.NumOrdre),
+                         ("EstGardeAcceptee", w.Garde), ("EstAlienationInterdite", w.Interdiction),
+                     })
+                valeurs[colonne] = valeur;
+        return geste.InsererAsync("rcs.Surete", "Id", valeurs, ct);
     }
 
-    /// <summary>Une société dont les parts sont nanties, telle que PARTS_NANTIES l'écrit (Parts_Nanties.Create_Parts_Nanties, Parts_Nanties.cs:83-104), avec la
+    /// <summary>Un bien concerné écrit (BienConcerne.Sauve, Inscription.cs:1771-1782) : sa description, sa catégorie (12 pour des parts sociales), son ordre. Renvoie son identifiant.</summary>
+    internal static Task<int> EcrireBienAsync(GesteEnCours geste, int idInscription, int? ordre, string description, string? categorie, CancellationToken ct)
+        => geste.InsererAsync("rcs.BienGreve", "Id",
+            new Dictionary<string, object?> { ["IdSurete"] = idInscription, ["Description"] = description, ["Ordre"] = ordre, ["CategorieBien"] = categorie }, ct);
+
+    /// <summary>Une société dont les parts sont nanties, telle que RIG v2 l'écrit (Parts_Nanties.Create_Parts_Nanties, Parts_Nanties.cs:83-104), avec la
     /// description de son bien (« Parts sociales de la SARL X », OPEG_BIEN_CONCERNE.SetDescriptionBienConcernePartsSociales, :208-226) et son dossier RCS.</summary>
     internal sealed record PartSaisie(string Siren, string? CodeGreffe, string Denomination, string? Forme, int? IdAdresse, string? Nombre, decimal? ValeurNominale,
                                      string Monnaie, string? Numeros, bool CreancierAgree, int? IdDossier, string Description);
@@ -2080,6 +2017,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 Refus($"« {ColDenomination} » est obligatoire : {(siren.Length > 0 ? $"aucun dossier RCS ne porte le SIREN {siren}, " : "")}saisissez la dénomination de la société.");
             if (denomination.Length > 256) Refus($"« {ColDenomination} » : 256 caractères au plus (PRTNA_DENOMINATION).");
             if (forme.Length > 10) Refus($"« {ColForme} » : 10 caractères au plus (PRTNA_FORME_JURIDIQUE_UTI).");
+            else if (await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ColForme, forme, ct) is { } refusForme) Refus(refusForme);
             if (codeGreffe?.Length > 4) Refus($"« {ColCodeGreffe} » : 4 caractères au plus (PRTNA_CODE_GREFFE).");
             if (l[ColNombreParts].Length > 64) Refus($"« {ColNombreParts} » : 64 caractères au plus (PRTNA_NOMBRE).");
             if (l[ColNumerosParts].Length > 64) Refus($"« {ColNumerosParts} » : 64 caractères au plus (PRTNA_NUM_PARTS).");
@@ -2093,6 +2031,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             }
             var monnaie = l[ColMonnaie].Length > 0 ? l[ColMonnaie].ToUpperInvariant() : monnaieParDefaut;
             if (monnaie.Length > 3) Refus($"« {ColMonnaie} » : un code de 3 lettres (PRTNA_MONNAIE).");
+            else if (await HorsListeAsync(geste, "MONNAIE", ColMonnaie, monnaie, ct) is { } refusMonnaie) Refus(refusMonnaie);
             var agree = CaseSaisie(l[ColCreancierAgree]);
             if (agree is null) Refus($"« {ColCreancierAgree} » : « oui » ou « non » ({l[ColCreancierAgree]}).");
             if (erreurs.Count > avant) continue;
@@ -2103,6 +2042,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         return parts;
     }
+
+    /// <summary>Un code tapé hors de sa liste (« SARLX ») : le refus à montrer ; null s'il y est, ou s'il est vide. RIG v2 l'acceptait ; la base de la V3 ne peut plus en porter un.</summary>
+    private static async Task<string?> HorsListeAsync(GesteEnCours geste, string liste, string champ, string code, CancellationToken ct)
+        => code.Length > 0 && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel(liste), code, ct) ? $"« {champ} » : {code} n'est pas un code de la liste du greffe." : null;
 
     /// <summary>L'abrégé d'édition de la forme juridique (FORME_JURIDIQUE_UTI.LibelleAbrege, la « SARL » de « Parts sociales de la SARL X »,
     /// OPEG_BIEN_CONCERNE.cs:211-216) ; null sans table, sans colonne ou sans abrégé.</summary>
@@ -2200,11 +2143,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             Refus($"La formalité RSM de la demande {numero} est une {typeFormalite} : seule une {FormaliteInscriptionRsm} crée une inscription.");
             return null;
         }
-        if (categorie.Length > 0 && type is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_INSCRIPTION", "R_TYPEINSCRI_NATIONAL", ct))
+        if (categorie.Length > 0 && type is not null)
         {
             string? typeRsm = null;
-            await using (var r = await geste.LireAsync("SELECT TOP (1) RTRIM(R_TYPEINSCRI_VALEUR) FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_NATIONAL = @c", ct,
-                             new SqlParameter("@c", categorie)))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM rcs.TypeSurete WHERE CodeNational = @c", ct, new SqlParameter("@c", categorie)))
                 if (await r.ReadAsync(ct)) typeRsm = r.GetString(0);
             if (typeRsm is not null && typeRsm != type.Code)
                 erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"La formalité RSM {numero} porte une inscription de type {typeRsm} (catégorie de sûreté {categorie}) : " +
@@ -2230,17 +2172,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 // Le « Contains » de RIG v2 sur « ;liste; » : par CHARINDEX (un « _ » du type serait un joker de LIKE), le « ; » en paramètre (la garde de lecture
                 // refuse tout « ; » dans le texte d'une requête, LectureV2.cs:23).
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) RTRIM(R_CODEACTEEN_VALEUR), R_CODEACTEEN_TEXTE_PAR_DEFAUT FROM v2.CODE_ACTE_END
-                    WHERE CHARINDEX(@s + @p + @s, @s + R_CODEACTEEN_TYPEPJCREF_VALEUR + @s) > 0 ORDER BY R_CODEACTEEN_VALEUR
+                    SELECT TOP (1) Code, TexteParDefaut FROM rcs.TypeActeSurete WHERE CHARINDEX(@s + @p + @s, @s + TypesPiece + @s) > 0 ORDER BY Code
                     """, ct, new SqlParameter("@p", typePiece), new SqlParameter("@s", ";")))
                     if (await r.ReadAsync(ct)) (nature, designation) = (r.GetString(0), r.IsDBNull(1) ? null : Vide(r.GetString(1).Trim()));
                 if (nature is null) continue;
                 if (nature != ActeIndetermine)
                 {
-                    await using var r = await geste.LireAsync("""
-                        SELECT 1 FROM v2.COMPATIBILITE_TYPEINS_ACTEEND
-                        WHERE CPBTA_TYPE_INSCRIPTION = @t AND CPBTA_CODE_ACTE_ENDETTEMENT = @c AND CPBTA_COMPATIBLE_INS = 1
-                        """, ct, new SqlParameter("@t", type.Code), new SqlParameter("@c", nature));
+                    await using var r = await geste.LireAsync("SELECT 1 FROM rcs.ActeParTypeSurete WHERE TypeSurete = @t AND TypeActe = @c AND EstAdmisInscription = 1", ct, new SqlParameter("@t", type.Code), new SqlParameter("@c", nature));
                     if (!await r.ReadAsync(ct)) continue;
                 }
                 actes.Add(new ActeSaisi(nature, datePiece, null, null, null, null, null, null, designation, idPiece));
@@ -2522,7 +2460,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<(int Nombre, DateTime? Premiere)> InscriptionsDuLotAsync(GesteEnCours geste, int idMere, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*), MIN(i.DateInscription) FROM v2.DEMANDE AS d JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
+            SELECT COUNT(*), MIN(i.DateInscription) FROM v2.DEMANDE AS d JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
             WHERE d.DMND_ID_DMND_MERE = @m AND d.DMND_CODE_PROSS = @code
             """, ct, new SqlParameter("@m", idMere), new SqlParameter("@code", CodeProcessus));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1)) : (0, null);
@@ -2758,7 +2696,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return !await c.ReadAsync(ct);
     }
 
-    /// <summary>L'inscription à renouveler, lue comme la grille de RIG v2 la filtre (GetInscriptionsDuTresorARenouveler, Inscription.cs:1365-1386).</summary>
+    /// <summary>L'inscription à renouveler, lue comme la grille de RIG v2 la filtre (GetInscriptionsDuTresorARenouveler, Inscription.cs:1365-1386) ; <c>Debiteurs</c> : toutes les identités de ses
+    /// débiteurs, pour qu'une entreprise qui a changé de nom reste la sienne.</summary>
     private sealed record Renouvelee(int Id, string Numero, string Type, DateTime DateInscription, DateTime? Peremption, bool Renouvelable, bool Radiee,
                                      string? Registre, int[] Debiteurs);
 
@@ -2770,25 +2709,27 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         DateTime? peremption;
         bool renouvelable;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id, TypeInscription, DateInscription, DatePeremption, Renouvelable, NumeroRegistre FROM rec.Inscription
+            SELECT TOP (1) Id, TypeSurete, DateInscription, DatePeremption, EstRenouvelable, NumeroRegistre FROM rcs.Surete
             WHERE NumeroInscription = @n ORDER BY Id DESC
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;
             id = r.GetInt32(0);
-            type = FormeLigne.Texte(r, "TypeInscription");
+            type = FormeLigne.Texte(r, "TypeSurete");
             date = r["DateInscription"] is DateTime d ? d : default;
             peremption = r["DatePeremption"] is DateTime p ? p : null;
-            renouvelable = r["Renouvelable"] is true;
+            renouvelable = r["EstRenouvelable"] is true;
             registre = FormeLigne.Texte(r, "NumeroRegistre");
         }
         bool radiee;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @id", ct, new SqlParameter("@id", id)))
+        await using (var r = await geste.LireAsync($"SELECT COUNT(*) FROM rcs.FormaliteSurete WHERE IdSurete = @id AND Nature = N'{SuretesRcs.Radiation}'", ct, new SqlParameter("@id", id)))
             radiee = await r.ReadAsync(ct) && Convert.ToInt32(r[0], CultureInfo.InvariantCulture) > 0;
         var debiteurs = new List<int>();
-        await using (var r = await geste.LireAsync("SELECT DBEND_ID_RPRTR FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @id AND DBEND_ID_RPRTR IS NOT NULL", ct,
-                         new SqlParameter("@id", id)))
-            while (await r.ReadAsync(ct)) debiteurs.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
+        await using (var r = await geste.LireAsync($"""
+            SELECT n.Id FROM rcs.PartieSurete AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite JOIN rcs.Identite AS n ON n.IdPersonne = i.IdPersonne
+            WHERE p.IdSurete = @id AND p.Qualite = N'{SuretesRcs.Debiteur}'
+            """, ct, new SqlParameter("@id", id)))
+            while (await r.ReadAsync(ct)) debiteurs.Add(r.GetInt32(0));
         return new Renouvelee(id, numero, type, date, peremption, renouvelable, radiee, registre.Length > 0 ? registre : null, [.. debiteurs]);
     }
 
@@ -2800,20 +2741,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         var (registre, refus) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, date.Year, ct);
         if (registre is null) return refus;
-        await geste.InsererAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", new Dictionary<string, object?>
-        {
-            ["MNMRG_ID_INSCR"] = idInscription, ["MNMRG_DATE"] = date, ["MNMRG_TYPE_MMA"] = typeMention, ["MNMRG_TEXTE_MENTION"] = texte,
-            ["MNMRG_NUM_REGISTRE"] = registre, ["MNMRG_ETAT_EDIT_C"] = true,
-        }, ct);
+        await SuretesRcs.AjouterFormaliteAsync(geste, idInscription, SuretesRcs.Mention, null, registre, ct, date, texte, typeMention, editee: true);
         return null;
     }
 
-    /// <summary>Le type et son libellé (TYPE_INSCRIPTION).</summary>
+    /// <summary>Le type et son libellé (rcs.TypeSurete).</summary>
     private static async Task<TypeLu?> TypeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_TYPEINSCRI_LIBELLE_ECRAN FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = @t", ct,
-            new SqlParameter("@t", code));
-        return await r.ReadAsync(ct) ? new TypeLu(code, FormeLigne.Texte(r, "R_TYPEINSCRI_LIBELLE_ECRAN")) : null;
+        await using var r = await geste.LireAsync("SELECT Libelle FROM rcs.TypeSurete WHERE Code = @t", ct, new SqlParameter("@t", code));
+        return await r.ReadAsync(ct) ? new TypeLu(code, FormeLigne.Texte(r, "Libelle")) : null;
     }
 
     /// <summary>
@@ -2839,22 +2775,18 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>
     /// Le paramètre <paramref name="nom"/> du type <paramref name="type"/> (Inscription.parametre.cs:1564-1590) : la ligne du type activée au plus
-    /// tard à <paramref name="date"/>, sinon celle du défaut (type vide) ; sans aucune ligne pour ce paramètre (table absente ou coupée, comme sur la
-    /// copie de dev), sa colonne d'origine dans TYPE_INSCRIPTION (GetOldParamName). Null : aucun.
+    /// tard à <paramref name="date"/>, sinon celle du défaut (type vide) ; sans aucune ligne pour ce réglage, sa valeur d'origine sur le type
+    /// (GetOldParamName). Null : aucun.
     /// </summary>
     internal static async Task<string?> ParametreAsync(GesteEnCours geste, string type, string nom, DateTime date, CancellationToken ct)
     {
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.INSCRIPTION_PARAMETRE", ct))
-        {
-            await using var r = await geste.LireAsync("""
-                SELECT TOP (1) INEDTP_PARAM_VALEUR FROM v2.INSCRIPTION_PARAMETRE
-                WHERE INEDTP_PARAM_NOM = @n AND (INEDTP_TYPE_INSCRIPTION = @t OR INEDTP_TYPE_INSCRIPTION IS NULL) AND INEDTP_PARAM_DATE_ACTIVATION <= @d
-                ORDER BY CASE WHEN INEDTP_TYPE_INSCRIPTION IS NULL THEN 1 ELSE 0 END, INEDTP_PARAM_DATE_ACTIVATION DESC
-                """, ct, new SqlParameter("@n", nom), new SqlParameter("@t", type), new SqlParameter("@d", date));
-            if (await r.ReadAsync(ct)) return r.IsDBNull(0) ? null : r.GetString(0).Trim();
-        }
-        if (!ColonnesOrigine.TryGetValue(nom, out var colonne) || !await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_INSCRIPTION", colonne, ct)) return null;
-        await using var o = await geste.LireAsync($"SELECT {colonne} FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = @t", ct, new SqlParameter("@t", type));
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) Valeur FROM rcs.ReglageSurete WHERE Nom = @n AND (TypeSurete = @t OR TypeSurete IS NULL) AND DateActivation <= @d
+            ORDER BY CASE WHEN TypeSurete IS NULL THEN 1 ELSE 0 END, DateActivation DESC
+            """, ct, new SqlParameter("@n", nom), new SqlParameter("@t", type), new SqlParameter("@d", date)))
+            if (await r.ReadAsync(ct)) return r.GetString(0).Trim();
+        if (!ColonnesOrigine.TryGetValue(nom, out var colonne)) return null;
+        await using var o = await geste.LireAsync($"SELECT {colonne} FROM rcs.TypeSurete WHERE Code = @t", ct, new SqlParameter("@t", type));
         if (!await o.ReadAsync(ct) || o.IsDBNull(0)) return null;
         return o.GetValue(0) switch { bool b => b ? "1" : "0", var v => Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim() };
     }
@@ -2868,7 +2800,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static async Task EcrireChoixParDefautAsync(GesteEnCours geste, int idDemande, string type, int idInscription, CancellationToken ct)
     {
         var debiteurs = new List<(int, CommandeSaisie?, string)>();
-        await using (var r = await geste.LireAsync("SELECT DBEND_NUM_ORDRE FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i ORDER BY DBEND_NUM_ORDRE, DBEND_ID_DBEND", ct, new SqlParameter("@i", idInscription)))
+        await using (var r = await geste.LireAsync($"SELECT Ordre FROM rcs.PartieSurete WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct, new SqlParameter("@i", idInscription)))
             while (await r.ReadAsync(ct)) debiteurs.Add((Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), null, ""));
         await EcrireTexteParametreAsync(geste, idDemande, TexteParametre(EditionsDemandees.Aucune, false, true, type, debiteurs), ct);
     }

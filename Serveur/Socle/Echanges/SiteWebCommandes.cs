@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Serialization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -262,9 +263,9 @@ public static class CommandesSiteWeb
     /// <summary>EtatEndettement : le debiteur connu du greffe (le plus recent de son entreprise), sinon l'entreprise telle que le client l'a trouvee sur le site.</summary>
     private static async Task<PrivilegeInfogreffe> PrivilegeAsync(SqlConnection cn, string greffe, Article a, string[] files, string[] categories, CancellationToken ct)
     {
-        var debiteur = await LireAsync(cn, """
-            SELECT TOP (1) d.DBEND_NUM_SIREN, ISNULL(d.DBEND_DENOMINATION, d.DBEND_DESIGNATION) AS Nom, RTRIM(d.DBEND_CODE_GREFFE) AS Greffe FROM v2.DEBITEUR_TRANSCOD_NUMDEB AS t
-            JOIN v2.DEBITEUR_END AS d ON d.DBEND_ID_RPRTR = t.DEB_TRSCOD_ID_ENTRP WHERE t.DEB_TRSCOD_ID_TRSCOD = @id ORDER BY d.DBEND_ID_DBEND DESC
+        var debiteur = await LireAsync(cn, $"""
+            SELECT TOP (1) d.Siren, ISNULL(d.Denomination, d.Designation) AS Nom, d.CodeGreffe AS Greffe FROM v2.DEBITEUR_TRANSCOD_NUMDEB AS t
+            JOIN rcs.PartieSureteNommee AS d ON d.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "t.DEB_TRSCOD_ID_ENTRP")} WHERE t.DEB_TRSCOD_ID_TRSCOD = @id ORDER BY d.Id DESC
             """, a.Debiteur, ct);
         var adresse = await AdresseAsync(cn, a.Adresse, ct);
         if (debiteur is not null)
@@ -274,7 +275,7 @@ public static class CommandesSiteWeb
         }
         return new PrivilegeInfogreffe
         {
-            codeGreffe = greffe, siren = debiteur is null ? a.Siren : Texte(debiteur, "DBEND_NUM_SIREN"), numeroDebiteur = debiteur is null ? "" : a.Debiteur.ToString("00000000", C),
+            codeGreffe = greffe, siren = debiteur is null ? a.Siren : Texte(debiteur, "Siren"), numeroDebiteur = debiteur is null ? "" : a.Debiteur.ToString("00000000", C),
             nomDenoRequisition = debiteur is null ? a.Denomination : Texte(debiteur, "Nom"), adresseRequisition = adresse ?? new AdresseRequisitionInfogreffe { adresse = "", codePostal = "", bureauDistributeur = "" },
             typePrivilege = files, categorieBienGage = categories,
         };

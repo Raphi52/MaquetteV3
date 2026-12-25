@@ -101,27 +101,20 @@ public static class LecturePiecesDossier
         ORDER BY x.PSSDT_ID_PSSDT
         """;
 
-    private static readonly string DebiteurDe = $"(SELECT b.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS b WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@entreprise")})";
+    private static readonly string DebiteurDe = $"(SELECT b.IdSurete FROM rcs.PartieSurete AS b WHERE b.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("b.IdIdentite", "@entreprise")})";
 
     private static readonly string RequeteInscriptions = $"""
-        SELECT i.Id, i.NumeroInscription, i.DateInscription FROM rec.Inscription AS i
+        SELECT i.Id, i.NumeroInscription, i.DateInscription FROM rcs.Surete AS i
         WHERE i.Id IN {DebiteurDe}
         ORDER BY i.DateInscription DESC, i.Id DESC
         """;
 
     // Les formalites d'endettement : celle de l'inscription (Rang 0), de ses mentions en marge (1), de sa radiation (2). Objet : ce qu'elle vise.
     private static readonly string FormalitesEndettement = $"""
-        SELECT f.FMEDT_ID_FMEDT, 0 AS Rang, i.Id AS IdInscription, i.Id AS Objet, i.DateInscription AS DateObjet, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE, f.FMEDT_VIDI_GUID_PJ, f.FMEDT_VIDI_NB_PAGE_PJ
-        FROM rec.Inscription AS i JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_INSCR = i.Id AND f.FMEDT_ID_MNMRG IS NULL AND f.FMEDT_ID_RDTTL IS NULL
-        WHERE i.Id IN {DebiteurDe}
-        UNION ALL
-        SELECT f.FMEDT_ID_FMEDT, 1, m.MNMRG_ID_INSCR, m.MNMRG_ID_MNMRG, m.MNMRG_DATE, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE, f.FMEDT_VIDI_GUID_PJ, f.FMEDT_VIDI_NB_PAGE_PJ
-        FROM v2.MENTION_MARGINALE AS m JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG
-        WHERE m.MNMRG_ID_INSCR IN {DebiteurDe}
-        UNION ALL
-        SELECT f.FMEDT_ID_FMEDT, 2, r.RDTTL_ID_INSCR, r.RDTTL_ID_RDTTL, r.RDTTL_DATE_RADIATION, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE, f.FMEDT_VIDI_GUID_PJ, f.FMEDT_VIDI_NB_PAGE_PJ
-        FROM v2.RADIATION_TOTALE AS r JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_RDTTL = r.RDTTL_ID_RDTTL
-        WHERE r.RDTTL_ID_INSCR IN {DebiteurDe}
+        SELECT f.Id, CASE f.Nature WHEN N'Inscription' THEN 0 WHEN N'Mention' THEN 1 ELSE 2 END AS Rang, f.IdSurete, CASE WHEN f.Nature = N'Inscription' THEN f.IdSurete ELSE f.Id END AS Objet,
+               ISNULL(f.DateEffet, i.DateInscription) AS DateObjet, f.GuidDocument, f.PagesDocument, f.GuidPieces, f.PagesPieces
+        FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete
+        WHERE f.IdSurete IN {DebiteurDe} AND f.DateFormalite IS NOT NULL
         """;
 
     private static readonly string RequeteAnnexesInscriptions = $"""
@@ -131,7 +124,7 @@ public static class LecturePiecesDossier
         UNION ALL
         SELECT y.FMEGA_ID_FMEGA, y.FMEGA_ID_FMEDT, 1, y.FMEGA_DATE_PIECE, y.FMEGA_VIDI_GUID, y.FMEGA_VIDI_NB_PAGE
         FROM v2.FORMALITE_ENDETTEMENT_GED_ANNEXES AS y
-        WHERE y.FMEGA_ID_FMEDT IN (SELECT n.FMEDT_ID_FMEDT FROM ({FormalitesEndettement}) AS n)
+        WHERE y.FMEGA_ID_FMEDT IN (SELECT n.Id FROM ({FormalitesEndettement}) AS n)
         ORDER BY DeFormalite, Id
         """;
 
@@ -301,17 +294,17 @@ public static class LecturePiecesDossier
         await PourChaque(RequeteAnnexesInscriptions, r
             => annexes.Add((Entier(r, "Objet"), Entier(r, "DeFormalite") == 1, Entier(r, "Id"), FormeLigne.DateDe(r, "DatePiece"), Numerise(r, "Guid", "Pages"))));
         var visees = new HashSet<(int, int)>();
-        await PourChaque(FormalitesEndettement + "\nORDER BY Rang, Objet, FMEDT_ID_FMEDT", r =>
+        await PourChaque(FormalitesEndettement + "\nORDER BY Rang, Objet, Id", r =>
         {
-            var (f, rang, objet, du) = (Entier(r, "FMEDT_ID_FMEDT"), Entier(r, "Rang"), Entier(r, "Objet"), FormeLigne.DateDe(r, "DateObjet"));
-            if (!visees.Add((rang, objet)) || !lesInscriptions.TryGetValue(Entier(r, "IdInscription"), out var chemise)) return;
+            var (f, rang, objet, du) = (Entier(r, "Id"), Entier(r, "Rang"), Entier(r, "Objet"), FormeLigne.DateDe(r, "DateObjet"));
+            if (!visees.Add((rang, objet)) || !lesInscriptions.TryGetValue(Entier(r, "IdSurete"), out var chemise)) return;
             if (rang > 0)
             {
                 var titre = (rang == 1 ? "Mention en marge du " : "Radiation du ") + FormeLigne.Date(du);
                 chemise = chemise.Ranger(new Chemise((rang == 1 ? "mention-" : "radiation-") + objet, titre, du, titre));
             }
-            chemise.Ranger($"endettement-{f}", "Formalité endettement", null, Numerise(r, "FMEDT_VIDI_GUID", "FMEDT_VIDI_NB_PAGE"));
-            if (r["FMEDT_VIDI_GUID_PJ"] is Guid) chemise.Ranger($"endettement-{f}-justificatif", JustificatifNonDiffusable, null, Numerise(r, "FMEDT_VIDI_GUID_PJ", "FMEDT_VIDI_NB_PAGE_PJ"));
+            chemise.Ranger($"endettement-{f}", "Formalité endettement", null, Numerise(r, "GuidDocument", "PagesDocument"));
+            if (r["GuidPieces"] is Guid) chemise.Ranger($"endettement-{f}-justificatif", JustificatifNonDiffusable, null, Numerise(r, "GuidPieces", "PagesPieces"));
             foreach (var x in annexes.Where(x => x.DeFormalite ? x.Objet == f : rang == 0 && x.Objet == objet))
                 chemise.Ranger((x.DeFormalite ? "annexe-endettement-" : "annexe-inscription-") + x.Id, x.DeFormalite ? "Annexe formalité endettement" : "Annexe inscription", x.Du, x.Document);
         });

@@ -211,7 +211,7 @@ internal static partial class MentionsOfficeV2
             exterieure ? await NomGreffeExterieurAsync(geste, juridiction, ct) : await DepotsPcV2.GreffeNomAsync(geste, ct),
             await DebiteursAsync(geste, idPc, ct), DebiteursAjoutes: [],
             await EiAsync(geste, dossier, nonInscrit, ct), patrimoine,
-            patrimoine.Length == 0 ? null : await DeveloppeAsync(geste, "v2.TYPE_PATRIMOINE_EI", "R_TYPEPATEI", patrimoine, ct, "_TEXTE_DE_LOI"));
+            patrimoine.Length == 0 ? null : await Valeur(geste, "SELECT TexteDeLoi FROM rcs.TypePatrimoine WHERE Code = @v", patrimoine, ct));
         return new PcMof(numero, nom, exterieure, await TribunalAsync(geste, exterieure, juridiction, ct), dossier, nonInscrit, entreprise, cessation,
             solution, cloture, codeSolution, nonDiffusable, ouverte, nomPrincipal, autres, await NumeroGestionAsync(geste, dossier, ct), rm,
             await OrganesAsync(geste, organes, ct), await JugesAsync(geste, juges, ct), FinPo: null, balises);

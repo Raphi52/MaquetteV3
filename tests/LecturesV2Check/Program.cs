@@ -266,18 +266,21 @@ partial class Program
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
     /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
     /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé), 537 depuis le lot 18, 536 à la réunion du plan-78e3a1ea, 340, 326 puis 322 avec le lot 27 (24/12/2026 : les établissements, leurs activités, l'entourage et l'origine du fonds, RCS-010 ; les demandes de casier et les interdictions de gérer, RCS-011 ; les passages au centre de formalités, les notes et les registres scellés, RCS-012, qui font aussi passer « éditions et échanges » de 360 à 350), 386 depuis le lot 26 (23/12/2026 : les inscrits, les non-inscrits, les dirigeants, les bénéficiaires et leurs divergences, RCS-006 à RCS-009, DOC-001) : le dossier, les passages au registre, les dépôts, les exercices,
-    /// les événements et les mentions sont dans rcs (RCS-005) ; le reste du domaine est à migrer (docs/reconstruction/modele-v3/registre.md § 7).
-    /// Procédures collectives et audiences : 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
+    /// les événements et les mentions sont dans rcs (RCS-005). 259 depuis le lot 28 (25/12/2026 : les sûretés, le contrat d'appui, les pièces par forme, RCS-013) : il n'y reste que le guichet
+    /// (la demande, l'affaire, l'arrivée et leur suite, lots 19 et 29 : docs/reconstruction/modele-v3/registre.md § 7). Ce lot a aussi rangé sept tables sous le domaine de leur table cible
+    /// (modele-cible.tsv) : DEBITEUR_AUTRE, AUTRE_CHIFFRE et CODE_CHIFFRE aux procédures collectives (10 lectures : 737 -> 747), BRIS_NOTIF, DEBITEUR_TRANSCOD_NUMDEB, CODE_MOTIF_INPI et
+    /// DIVERGENCE_DEMAT aux échanges (1 lecture : 347 -> 348) : les mêmes lectures, comptées ailleurs.
+    /// Procédures collectives et audiences : 747 avec ces trois tables, 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; le reste du domaine est à
     /// migrer (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 322,
-        ["procédures collectives et audiences"] = 740,
+        ["dossiers RCS"] = 259,
+        ["procédures collectives et audiences"] = 747,
         ["facturation"] = 349,
-        ["éditions et échanges"] = 350,
+        ["éditions et échanges"] = 348,
         ["documents"] = 81,
         [NonReprise] = 0,
     };

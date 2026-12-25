@@ -95,16 +95,16 @@ internal static class InscriptionsMasseV2
             }
         var recues = new List<Recue>();
         await using (var r = await LectureV2.LireAsync(cn, tx, $"""
-            SELECT i.*, t.R_TYPEINSCRI_LIBELLE_ECRAN, t.R_TYPEINSCRI_DEVELOPPE_EDIT, m.IMREJ_LIBELLE, dm.DMND_NUM_DEMANDE
-            FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.IMINS_TYPE_INSCRIPTION
+            SELECT i.*, t.Libelle AS LibelleType, t.LibelleDeveloppe AS DeveloppeType, m.IMREJ_LIBELLE, dm.DMND_NUM_DEMANDE
+            FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION
             LEFT JOIN v2.EDI_IM_MOTIF_REJET AS m ON m.IMREJ_VALEUR = TRY_CONVERT(numeric(18, 0), i.IMINS_MOTIF_REJET)
             LEFT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = i.IMINS_ID_DMND WHERE {filtre} ORDER BY i.IMINS_NUMERO_EDI, i.IMINS_ID_IMINS
             """, ct, Liste(ids)))
             while (await r.ReadAsync(ct))
             {
                 var id = Convert.ToInt32(r["IMINS_ID_IMINS"], CultureInfo.InvariantCulture);
-                recues.Add(new Recue(id, Convert.ToInt32(r["IMINS_ID_IMLOT"], CultureInfo.InvariantCulture), T(r, "IMINS_NUMERO_EDI"), T(r, "IMINS_TYPE_INSCRIPTION"), T(r, "R_TYPEINSCRI_LIBELLE_ECRAN"),
-                    T(r, "R_TYPEINSCRI_DEVELOPPE_EDIT"), D(r, "IMINS_DATE_INSCRIPTION"), D(r, "IMINS_DATE_EXPIRATION"), T(r, "IMINS_ETAT_TRAITEMENT"), T(r, "IMINS_MOTIF_REJET"), T(r, "IMREJ_LIBELLE"),
+                recues.Add(new Recue(id, Convert.ToInt32(r["IMINS_ID_IMLOT"], CultureInfo.InvariantCulture), T(r, "IMINS_NUMERO_EDI"), T(r, "IMINS_TYPE_INSCRIPTION"), T(r, "LibelleType"),
+                    T(r, "DeveloppeType"), D(r, "IMINS_DATE_INSCRIPTION"), D(r, "IMINS_DATE_EXPIRATION"), T(r, "IMINS_ETAT_TRAITEMENT"), T(r, "IMINS_MOTIF_REJET"), T(r, "IMREJ_LIBELLE"),
                     T(r, "IMINS_DESCRIPTION_BIEN"), r["IMINS_MONTANT_TOTAL"] is decimal m ? m : null, T(r, "IMINS_MONNAIE"), D(r, "IMINS_DATE_COMMENTAIRE"), T(r, "IMINS_TEXTE_COMMENTAIRE"),
                     r["IMINS_COMMENTAIRE_PUBLIABLE"] is true, T(r, "IMINS_REFERENCE_CONTRAT"), T(r, "IMINS_NUM_INSCRIPTION"), T(r, "DMND_NUM_DEMANDE"))
                     { Debiteurs = debiteurs.TryGetValue(id, out var siens) ? [.. siens] : [] });

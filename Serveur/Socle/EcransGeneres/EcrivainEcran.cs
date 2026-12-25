@@ -390,11 +390,11 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     }
 
     /// <summary>Range la ligne <paramref name="id"/> de <paramref name="table"/> dans les lignes supprimees (soc.LigneSupprimee : son contenu entier, l'agent, l'instant) avant que
-    /// le geste la retire -- ce que RIG v2 fait d'une audience (AUDIENCE_CABINET_SUPPRIMEE). Une porte d'un geste vers soc.*, qui n'ouvre que ce rangement.</summary>
+    /// le geste la retire -- ce que RIG v2 fait d'une audience (AUDIENCE_CABINET_SUPPRIMEE), d'un depot et de ses actes (DEPOT_RCS_HISTO, ACTE_DEPOSE_HISTO). Une porte d'un geste vers soc.*, qui n'ouvre que ce rangement.</summary>
     public async Task RangerSupprimeeAsync(string table, int id, CancellationToken ct)
     {
         ArreterSiVerification();
-        if (table is not "pcol.Audience") throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
+        if (table is not ("pcol.Audience" or "rcs.Depot" or "rcs.ActeDepose")) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
         await using var ranger = new SqlCommand($"""
             INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)
             SELECT @t, a.Id, (SELECT x.* FROM {table} AS x WHERE x.Id = a.Id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @par, @le FROM {table} AS a WHERE a.Id = @id

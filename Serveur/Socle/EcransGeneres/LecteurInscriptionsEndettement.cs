@@ -27,15 +27,13 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
     private static string Requete(bool rsm) => $"""
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_ID_DMND_MERE,
-               i.NumeroInscription, i.TypeInscription, i.DateInscription, i.DatePeremption, c.MontantTotal, c.Monnaie,
-               db.DBEND_DENOMINATION, db.DBEND_PATRONYME, db.DBEND_PRENOMS, db.DBEND_NUM_SIREN,
+               i.NumeroInscription, i.TypeSurete, i.DateInscription, i.DatePeremption, i.MontantTotal, i.Monnaie,
+               db.Denomination, db.Patronyme, db.Prenoms, db.Siren,
                {(rsm ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMAT_RSM AS m WHERE m.DMTRSM_ID_DMND = d.DMND_ID_DMND) THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Rsm,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
-        LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance
-        OUTER APPLY (SELECT TOP (1) x.DBEND_DENOMINATION, x.DBEND_PATRONYME, x.DBEND_PRENOMS, x.DBEND_NUM_SIREN
-                     FROM v2.DEBITEUR_END AS x WHERE x.DBEND_ID_INSCR = i.Id ORDER BY x.DBEND_NUM_ORDRE, x.DBEND_ID_DBEND) AS db
+        LEFT JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
+        OUTER APPLY (SELECT TOP (1) x.Denomination, x.Patronyme, x.Prenoms, x.Siren FROM rcs.PartieSureteNommee AS x WHERE x.IdSurete = i.Id AND x.Qualite = N'Debiteur' ORDER BY x.Ordre, x.Id) AS db
         WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 2
@@ -61,10 +59,10 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
             "O" => ("Rejetee", [0, 1]),
             _ => ("EnCours", [0]),
         };
-        var denomination = FormeLigne.Texte(r, "DBEND_DENOMINATION");
+        var denomination = FormeLigne.Texte(r, "Denomination");
         var designation = denomination.Length > 0 ? denomination
-                        : FormeLigne.Joindre(FormeLigne.Texte(r, "DBEND_PATRONYME"), FormeLigne.Texte(r, "DBEND_PRENOMS")).Replace(" · ", " ", StringComparison.Ordinal);
-        var siren = FormeLigne.Siren(FormeLigne.Texte(r, "DBEND_NUM_SIREN"));
+                        : FormeLigne.Joindre(FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms")).Replace(" · ", " ", StringComparison.Ordinal);
+        var siren = FormeLigne.Siren(FormeLigne.Texte(r, "Siren"));
         var nomDemande = FormeLigne.Texte(r, "DMND_NOM");
         var nom = designation.Length > 0 ? FormeLigne.Joindre(designation, siren.Length > 0 ? $"SIREN {siren}" : null)
                 : nomDemande.Length > 0 ? nomDemande : $"Demande n° {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}";

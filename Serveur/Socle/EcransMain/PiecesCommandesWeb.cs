@@ -185,14 +185,10 @@ public static partial class EcritureCommandesWeb
         {
             ["ENTRP_DESIGNATION"] = p.Designation, ["ENTRP_SIREN"] = p.Siren
         }));
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_PARAMETRE", ct)).Contains("INEDTP_PARAM_NOM"))
-            return blocs;
         await using var r = await geste.LireAsync("""
-            SELECT NULLIF(TRIM(INEDTP_TYPE_INSCRIPTION),''), TRIM(INEDTP_PARAM_NOM), INEDTP_PARAM_VALEUR
-            FROM v2.INSCRIPTION_PARAMETRE WITH (HOLDLOCK)
-            WHERE INEDTP_PARAM_DATE_ACTIVATION<=@jour AND INEDTP_PARAM_NOM IN
-                ('EditionTexteLegaux','25','EditionTitre','23','EditionTexteParticulier','24')
-            ORDER BY INEDTP_PARAM_DATE_ACTIVATION DESC
+            SELECT TypeSurete, Nom, Valeur FROM rcs.ReglageSurete WITH (HOLDLOCK)
+            WHERE DateActivation<=@jour AND Nom IN ('EditionTexteLegaux','25','EditionTitre','23','EditionTexteParticulier','24')
+            ORDER BY DateActivation DESC
             """, ct, new SqlParameter("@jour", geste.Maintenant));
         var parametres = new Dictionary<(string Type,string Champ),string>();
         while (await r.ReadAsync(ct))
