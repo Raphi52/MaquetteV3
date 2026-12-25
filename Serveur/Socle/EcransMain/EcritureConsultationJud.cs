@@ -43,7 +43,7 @@ internal static class EcritureConsultationJud
     /// <summary>Les gestes ecrits : tout autre type est refuse par la route (GesteFaitMain, rien d'ecrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Enregistrer];
 
-    internal static async Task<IssueGeste> JouerAsync(GesteEnCours geste, Func<int, CancellationToken, Task<AvocatsAcceptation.Assignation?>> lireAssignation, CancellationToken ct)
+    internal static async Task<IssueGeste> JouerAsync(GesteEnCours geste, Func<int, CancellationToken, Task<IReadOnlyList<AvocatsAcceptation.Assignation>>> lirePieces, ILogger journal, CancellationToken ct)
     {
         if (geste.Demande.Ids is not [var texte] || !int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return IssueGeste.Refuser("Choisissez un enrôlement de la liste.");
@@ -65,7 +65,7 @@ internal static class EcritureConsultationJud
 
         var etat = (geste.Valeur(TraitementEnrolement.Section, TraitementEnrolement.Etat) ?? "").Trim();
         if (etat.Length == 0) return IssueGeste.Refuser(Obligatoire(TraitementEnrolement.Etat));
-        if (etat == "A") return await AcceptationEnrolement.AccepterAsync(geste, id, lireAssignation, ct);
+        if (etat == "A") return await AcceptationEnrolement.AccepterAsync(geste, id, lirePieces, journal, ct);
         if (etat != "R") return IssueGeste.Refuser($"« {etat} » n'est pas un état de traitement de la liste (A Accepté, R Refusé).");
         var type = (geste.Valeur(TraitementEnrolement.Section, TraitementEnrolement.TypeRejet) ?? "").Trim();
         if (type.Length == 0) return IssueGeste.Refuser(Obligatoire(TraitementEnrolement.TypeRejet));

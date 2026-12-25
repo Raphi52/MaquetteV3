@@ -819,8 +819,20 @@ internal static partial class MentionsOfficeV2
         var reglageRadie = await CreationPcV2.ParametreAsync(geste, ReglageRadie, ct);
 
         if (p.Mention && p.Code.TypeMention == "S" && p.Suppression is { } parametre)
+        {
+            // Comme RIG v2 l'enregistre (RIG_DEV, demande 6809705) : le processus et la maquette du reglage, au document interne, le numero de la procedure, « code - date (EP n° ordre) ».
+            var reglage = await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct);
+            object? P(string cle) => reglage?.Parametres.GetValueOrDefault(cle, "").Trim() is { Length: > 0 } v ? v : null;
+            var ordre = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUM_ORDRE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", idEvenement));
             suppression = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, "", "EVT_PROC", numeroSource, null, null, ct,
-                new Dictionary<string, object?> { ["DMNED_IS_NON_SUPPRESSIBLE"] = true });
+                new Dictionary<string, object?>
+                {
+                    ["DMNED_IS_NON_SUPPRESSIBLE"] = true, ["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS"), ["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE"),
+                    ["DMNED_LIBELLE_SOURCE"] = $"{p.Code.Code} - {date:dd/MM/yyyy} (EP {(ordre is null or DBNull ? "sans n° ordre" : $"n° {ordre}")})", ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE",
+                    ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_LES_NUMEROS"] = numeroPc, ["DMNED_ENVOI_AU_COFFRE"] = false,
+                    ["DMNED_NOMBRE_EXEMPLAIRE"] = int.TryParse(P("NOMBRE_EXEMPLAIRES") as string, out var exemplaires) ? exemplaires : 1,
+                });
+        }
         else if (p.Mention)
         {
             var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EDI_MOF", ct);

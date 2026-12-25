@@ -301,3 +301,82 @@ RigV3.Repetition demandes-a-soi --judiciaires --demandes <ids> --fichier <jeu a 
 - RIG v2 choisit les destinataires au tableau des éditions, avant l'enregistrement ; la V3 le fait par trois choix avant l'intégration, puis au tableau des éditions en attente (un liquidateur, la file).
 - **Limite** : un lot de 149 contestations s'intègre en 53 s (plus de 5 min avant ce lot), mais l'application n'attend une réponse que 30 s. Au-delà d'environ 85 contestations elle dit « Résultat inconnu » alors que l'intégration aboutit ; 5 à 10 lots sur 589 depuis 2025.
 - Non repris : une admission à l'état 6 ou sur une procédure ouverte avant le 15/02/2009 (RIG v2 crée une instance) est refusée, avec son motif.
+
+## MPC et MJUD repris (lot 38, plan-9ec7f16d, 25/12/2026, conv-3178)
+
+Demandes de RIG_DEV validées avant le 25/03/2026, rejouées par la route de l'écran. Une base à soi, remise à neuf avant chaque rejeu. « Sans écart » compte les écarts excusés ci-dessous.
+
+| Tirage | Quand | MPC | MJUD |
+|---|---|---:|---:|
+| Lot 33, avant ce lot | 24/12/2026 | 0/20 | 14/20 |
+| Neuf, graine `lot38` | premier passage | 15/20 | 18/20 |
+| Neuf, graine `lot38b` | premier passage | 16/20 | 16/20 |
+| Neuf, graine `lot38c` | premier passage | 16/20 | 20/20 |
+| **Neuf, graine `lot38d`** | **25/12/2026, 8 h 48, premier passage, avant toute retouche** | **19/20 (95 %), dont 9 excusées** | **19/20 (95 %), dont 3 excusées** |
+| `lot38d`, rejoué | code final, main réuni | 19/20 | 19/20 |
+| Lot 33, rejoué | code final, main réuni | 20/20, dont 10 excusées | 20/20, dont 4 excusées |
+
+Les trois premiers tirages ont trouvé de vrais défauts, corrigés ensuite : ils ne comptent plus. `lot38d`, tiré après, fait foi. Sans aucune excuse, il donne 50 % (MPC) et 80 % (MJUD).
+Le choix des destinataires fait par l'agent est ressaisi depuis la demande d'origine, comme il l'a fait à l'écran. Sans cette ressaisie (`RIGV3_REJEU_SANS_CHOIX=1`) : MPC 16/20, MJUD 19/20.
+
+**Règle de tirage MJUD** (`--geste-connu`) : ne sont tirées que les demandes qui disent ce que l'agent a fait, c'est-à-dire liées à une décision (2W), un évènement (2V) ou un dépôt (2D), ou portant un article. Une modification de partie, d'appel ou de note ne laisse aucune trace de l'ancienne valeur : rien ne permet de la rejouer.
+
+```
+RigV3.Repetition tirer-demandes --codes MPC  --nombre 20 --avant 2026-03-25 --graine lot38d --exclure ecrans.md,tirages-lot33.md,<les tirages precedents>
+RigV3.Repetition tirer-demandes --codes MJUD --nombre 20 --avant 2026-03-25 --graine lot38d --geste-connu --exclure ecrans.md,tirages-lot33.md,<les tirages precedents>
+RigV3.Repetition demandes-a-soi --judiciaires --demandes <ids> --fichier <jeu a soi>
+RigV3.Repetition rejouer-procedure | rejouer-affaire --demandes <ids> --serveur <url> --fichier <jeu a soi>
+```
+
+- `lot38` MPC : 6799437, 6691827, 6638331, 6536038, 6906751, 6656654, 6809705, 6817860, 6684781, 6626369, 6961583, 6992397, 6730904, 6727227, 6569195, 6676134, 6765530, 6886598, 6557292, 6576144.
+- `lot38` MJUD : 6841161, 6779575, 6904860, 6610774, 6923037, 6696122, 6806965, 6792519, 6670466, 6741820, 6917650, 6947221, 6690702, 6799403, 6917483, 6799373, 6869977, 6947500, 6581809, 6742395.
+- `lot38b` MPC : 7003623, 6718456, 6978626, 6778899, 6763924, 7027016, 6615208, 6991112, 6934621, 6723411, 6893031, 6963696, 6699896, 6745693, 6727714, 6920785, 6626390, 6827083, 6705659, 6819669.
+- `lot38b` MJUD : 6581471, 6557707, 6922985, 6878943, 6773472, 6895843, 6914725, 6922417, 6674752, 6652276, 6798877, 6609363, 6905094, 7012477, 6670525, 6903559, 6989970, 6914665, 6579355, 6646278.
+- `lot38c` MPC : 6553396, 6722704, 6617294, 6820080, 6874919, 6704779, 6749089, 6849436, 6858078, 6667167, 7001840, 6851073, 6694228, 6646305, 6717240, 6579695, 6534175, 6541573, 6956718, 6944995.
+- `lot38c` MJUD : 6928712, 6989500, 6917742, 6553490, 6783696, 6572144, 6788946, 6583826, 6814852, 6886029, 6863660, 6629889, 6878968, 6827193, 6608012, 6878747, 6966296, 6780092, 6832388, 6935041.
+- `lot38d` MPC : 6989750, 6573797, 6581309, 6945463, 6679329, 6532191, 6703428, 6817732, 6898145, 6557768, 6551287, 6661214, 7001613, 6811524, 6824111, 6796904, 7020277, 6862789, 6913413, 7027028.
+- `lot38d` MJUD : 6923693, 6623293, 6799463, 6615594, 6791116, 6670473, 6547537, 6681787, 7010134, 6611135, 6859212, 6945961, 6583030, 6905851, 6682675, 7009455, 6555452, 6969804, 6861736, 6930784.
+
+### Défauts corrigés, avec leur jeu rouge puis vert (Jeux/Apres/PROC_MPC et PROC_MJUD)
+
+Rouge : les mêmes jeux sur le main d'avant (e7a2717a), 95 échecs, dont 7 dus aux seuls numéros du banc partiel. Vert : le banc entier.
+
+1. **P1** — une affaire ouverte depuis sa procédure sort une demande MPC, au rôle de l'affaire et au numéro de la procédure (MJUD, blocs 73 à 80).
+2. **P2** — un évènement « avec dépôt » sur une affaire crée le dépôt et son certificat (MJUD 73 à 75).
+3. **P3** — auteur et texte de l'évènement, texte de la mention d'office et de l'annonce légale (MPC 194, 195).
+4. **P4, P5** — chaque modification a sa demande, datée et avec son arrivée, même sans facture ni édition (MPC 1 à 4, 12, 14, 18, 33).
+5. **P6** — « Rien à facturer » (MPC 193, MJUD 89).
+6. **P7** — un code avec annonce légale est accepté : la publicité est posée, rien n'est envoyé (MPC 25).
+7. **J2** — articles tarifés sans facture, repris par la facture finale ; débours au montant libre (MJUD 84, 85).
+8. **J3** — la demande est reliée à l'évènement, au dépôt et à la décision ; plus de placet en trop (MJUD 73).
+9. **Destinataires** des éditions et des certificats au choix, plusieurs évènements à la fois, pièces numérisées de l'affaire jointes (MJUD 76 à 83, MPC 195 à 197).
+10. **Article compté par demandeur** : erreur technique (MJUD 88).
+
+Aussi : la « Correction d'instance » (PROC_XAFF), qui partage ces rubriques, montre les mêmes champs d'évènement et de décision.
+
+### Écarts excusés, un par un
+
+- **Coordonnées ou nom changés depuis** (la V3 lit la fiche d'aujourd'hui) : lot 33 MPC 6882427, 6984175, 6764065 (courriel), 6782896 (procureur), 6620385 (adresse), 6986905, 6698807 (nom), 6817694 (civilité) ; `lot38d` MPC 6679329, 6551287, 6913413 (courriel), 6817732 (civilité).
+- **Nombre d'exemplaires, impression ou envoi, réglés autrement depuis** : lot 33 MPC 6882427, 6984175, 6620385, 6698807, MJUD 6814768 ; `lot38d` MPC 6573797, 6679329, 6551287, 6913413.
+- **Édition XML de la version du moment** : lot 33 MPC 6817694, 6606738, 6815233, MJUD 6970777, 6947302 ; `lot38d` MPC 6581309 (et coffre), 6532191, 6898145, 6817732, MJUD 7010134, 6969804.
+- **Procédure ouverte après la demande** : lot 33 MPC 6606738 ; `lot38d` MPC 7020277.
+- **Article facturé par une autre demande, un autre jour** : lot 33 MJUD 6633873 ; `lot38d` MJUD 6682675.
+
+### Écarts restants de `lot38d`
+
+- MPC 6862789 : le libellé source de la « Fiche Président » porte le nom de l'affaire en plus de celui de la procédure.
+- MJUD 6615594 : quatre articles facturés trois mois plus tard ; la V3 les a facturés le jour même.
+
+### L'écran, comparé à celui de RIG v2
+
+- Joué à l'écran : procédure 2022RJ0288, affaire 2022JC01646 cochée dans « Instances liées », évènement 4DREQJC du 24/12/2026 : dépôt DIV2026/00887, certificat DEPOT_INS au document interne, une demande MPC validée. La fiche dit « cette modification s'enregistre au nom de la procédure ».
+- Même contenu saisissable que RIG v2 : code, date, auteur, texte, catégorie de dépôt, certificat, destinataires, pièce.
+- **Différence** : RIG v2 coche les destinataires et les évènements dans des tableaux ; la V3 les fait taper, une ligne chacun (code et date), sans liste où choisir. C'est complet mais moins commode.
+
+### Non repris (rares)
+
+- L'édition « Suppr. EP » quand un évènement est supprimé depuis une affaire (39 MPC sur 14 328).
+- Un destinataire libre au tableau des éditions ; un créancier absent de la liste de l'affaire.
+- Le débours placé en colonne BODACC (7027969) ; « Me » devant l'avocat facturé.
+- Le mandataire d'une mission déjà finie (6649916, 7029940).
+- Le courriel type PROV ajouté à la main ; plusieurs évènements à courriers distincts avec un destinataire ajouté ; le casier judiciaire dans « Autres évènements survenus ».

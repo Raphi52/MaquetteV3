@@ -41,11 +41,12 @@ internal static partial class BancJudiciaire
                 {
                     HttpListenerContext c;
                     try { c = await _ecoute.GetContextAsync(); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
-                    using var lecteur = new StreamReader(c.Request.InputStream, Encoding.ASCII);
+                    using var lecteur = new StreamReader(c.Request.InputStream, Encoding.UTF8);
                     var requete = $"{c.Request.HttpMethod} {c.Request.RawUrl} | {c.Request.Headers["X-AUTH-USERNAME"]} | {c.Request.ContentType?.Split(';')[0]} | {await lecteur.ReadToEndAsync()}";
                     lock (Requetes) Requetes.Add(requete);
                     var (code, corps) = Repondre(requete);
                     c.Response.StatusCode = code;
+                    c.Response.ContentType = "application/json";
                     if (code != 204) await c.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(corps));
                     c.Response.Close();
                 }

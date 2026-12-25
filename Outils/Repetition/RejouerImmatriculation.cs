@@ -68,7 +68,8 @@ internal static partial class RejouerFormalite
         {
             var ttc = N(f, "FACTU_MONTANT_TTC");
             if (ttc != 0) f["FACTU_MONTANT_TVA"] = "TAUX " + Math.Round(N(f, "FACTU_MONTANT_TVA") / ttc, 1).ToString(CultureInfo.InvariantCulture);
-            if (Math.Abs(ttc - total) <= 0.03m) f["FACTU_MONTANT_TTC"] = "SOMME DES LIGNES";
+            if (Math.Abs(ttc - total) <= Math.Max(0.03m, articles.Count * 0.005m)) // un demi-centime d'arrondi par ligne (6722119 : 0,04 sur 31 lignes)
+                f["FACTU_MONTANT_TTC"] = "SOMME DES LIGNES";
         }
         foreach (var a in articles)
         {

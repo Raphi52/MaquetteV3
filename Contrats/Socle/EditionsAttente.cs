@@ -105,15 +105,16 @@ public sealed record AjoutEditionAttente(string Destinataire, int Modele, string
 /// Ce qui change sur l'édition <paramref name="Id"/> (<see cref="EditionAttenteLue.Id"/>) ; null = inchangé. Impression : la case et le
 /// nombre d'exemplaires (plus de 0), l'imprimante et le lot (la file différée ; vide = émission directe). Coffre-fort, courriel : la case
 /// et sa cible (nom du coffre, adresses séparées par « ; »). <paramref name="ModeleCourriel"/> : le modèle de courriel choisi, un
-/// <see cref="ModeleCourrielEdition.Type"/> des modèles du greffe (vide : aucun). Tribunal digital : la case seule, que l'écriture refuse de
-/// changer (une ligne à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi). <paramref name="ModeEnvoi"/> (plan-b3a40c25 lot 3) : le
+/// <see cref="ModeleCourrielEdition.Type"/> des modèles du greffe (vide : aucun). Tribunal digital : la case, et
+/// <paramref name="NatureTribunal"/>, la nature du document pour le portail (une <see cref="NatureTribunalDigital.Valeur"/>) ; cochée, le serveur demande
+/// d'abord à l'annuaire si le destinataire y a un compte (EditionTribunalDigital.cs). <paramref name="ModeEnvoi"/> (plan-b3a40c25 lot 3) : le
 /// mode d'envoi postal, « simple », « lr » ou « lrar » ; celui que la lecture rend (<see cref="ImpressionAttente.ModeEnvoi"/>) n'est pas un
 /// changement, un autre est refusé (<see cref="ModeEnvoiEdition.Fige"/>).
 /// </summary>
 public sealed record ChangementEditionAttente(int Id, bool? Impression = null, int? Exemplaires = null, string? Imprimante = null,
                                               string? Lot = null, bool? CoffreFort = null, string? NomCoffreFort = null, bool? Courriel = null,
                                               string? AdresseCourriel = null, bool? TribunalDigital = null, string? ModeleCourriel = null,
-                                              string? ModeEnvoi = null);
+                                              string? ModeEnvoi = null, string? NatureTribunal = null);
 
 /// <summary>
 /// LE MODE D'ENVOI POSTAL d'une édition en attente (plan-b3a40c25 lot 3) : RIG v2 le pose à la création de l'édition et ne le change jamais
@@ -141,12 +142,23 @@ public static class ModeEnvoiEdition
 /// (idem, demande du 09/12/2026) : les imprimantes du greffe que <paramref name="Imprimantes"/> ne propose pas, avec la raison, que le menu
 /// montre en rouge sans les laisser choisir ; null d'un serveur qui ne les lit pas encore. <paramref name="ModelesCourriel"/> (idem, demande
 /// du 10/12/2026) : les modèles de courriel que le tableau des éditions de RIG v2 propose (LecteurEditionsAttente.ModelesCourrielAsync),
-/// la liste « modèle » de la colonne Courriel ; null d'un serveur qui ne les lit pas encore.
+/// la liste « modèle » de la colonne Courriel ; null d'un serveur qui ne les lit pas encore. <paramref name="NaturesTribunal"/> (lot 29 du
+/// plan-9ec7f16d) : les natures de document du Tribunal digital, la liste de sa colonne ; null : l'annuaire n'est pas branché, la case reste figée.
 /// </summary>
 public sealed record EditionsAttenteLues(string Numero, bool Rattachee, EditionAttenteLue[] Lignes, int Total, string? Motif,
                                          string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null,
                                          DestinataireProposable[]? DestinatairesProposables = null, DocumentProposable[]? DocumentsProposables = null,
-                                         ImprimanteEcartee[]? ImprimantesEcartees = null, ModeleCourrielEdition[]? ModelesCourriel = null);
+                                         ImprimanteEcartee[]? ImprimantesEcartees = null, ModeleCourrielEdition[]? ModelesCourriel = null,
+                                         NatureTribunalDigital[]? NaturesTribunal = null);
+
+/// <summary>Une nature de document du Tribunal digital (v2.TRIBUNAL_DIGITAL_NATURE_DOC) : son code et son libellé.</summary>
+public sealed record NatureTribunalDigital(string Valeur, string Libelle);
+
+/// <summary>Destiner une édition au Tribunal digital : pourquoi la case est figée quand l'annuaire des comptes n'est pas branché (EditionsAttenteLues.NaturesTribunal null).</summary>
+public static class TribunalDigitalEdition
+{
+    public const string SansAnnuaire = "L'annuaire du Tribunal digital n'est pas branché pour ce greffe : une édition ne peut pas y être destinée.";
+}
 
 /// <summary>Un modèle de courriel du greffe (v2.EMAIL_MODEL) : son type (EMAILMOD_TYPE, ce que l'édition porte en DMNED_EMAIL_TYPE et
 /// que le batch d'envoi relit) et son libellé d'écran (EMAILMOD_LIBELLE_ECRAN, vide s'il n'en a pas).</summary>

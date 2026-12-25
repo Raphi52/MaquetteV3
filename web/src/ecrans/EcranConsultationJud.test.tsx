@@ -299,15 +299,17 @@ describe('EcranConsultationJud : sélection multiple', () => {
   it('accepte une affaire de la base : la proposition du serveur remplit les champs, ce que l\'agent change part avec « Valider »', async () => {
     const enBase = { mode: 'serveur', message: null, total: 1, lignes: [
       { affaire: 'R0001', denomination: 'Demande D0001', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2025-03-12', traitement: null, nbPieces: null, anomalies: null, motifRejet: '', xml: null, dossier: '', id: '1640002' },
+      { affaire: 'R0002', denomination: 'Demande D0002', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2025-03-13', traitement: null, nbPieces: null, anomalies: null, motifRejet: '', xml: null, dossier: '', id: '1640003' },
     ] }
     const cle = (champ: string) => `Saisie de la demande › ${champ}`
     const accepter = vi.fn((_id: unknown, saisie: unknown, verifier: unknown) => verifier
       ? { fait: false, controlesPasses: true, message: 'Frais tarifés de 42,80 € TTC pour CABINET BANC.', sansEcrivain: false, ids: [],
-          propositions: { [cle('Code affaire')]: '01', [cle('Nature affaire')]: '50A', [cle('Client à facturer')]: 'WWBANC', [cle('Mode de facturation')]: 'Tarifer', [cle('Articles')]: '24-JGT x 1' } }
+          propositions: { [cle('Code affaire')]: '01', [cle('Nature affaire')]: '50A', [cle('Client à facturer')]: 'WWBANC', [cle('Mode de facturation')]: 'Tarifer', [cle('Articles')]: '24-JGT x 1', [cle("Date de l'acte")]: '2025-03-10', [cle("Déposant de l'assignation")]: 'BANC' } }
       : { fait: true, message: `Accepté (${JSON.stringify(saisie)})`, sansEcrivain: false, ids: ['1640002'] })
     const { container } = await ouvrir(vi.fn(), enBase, null, {
       'EcranConsultationJud.Xml': () => ({ mode: 'serveur', xml: '<x/>', message: null, anomalies: '' }), 'EcranConsultationJud.Accepter': accepter })
-    fireEvent.click(rangees(container)[0]!)
+    const ouvrirAffaire = (nom: string) => fireEvent.click(rangees(container).find((r) => r.textContent!.includes(nom))!)
+    ouvrirAffaire('R0001')
     expect(accepter).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Etat traitement'), { target: { value: 'A' } })
     await vi.waitFor(() => expect((screen.getByLabelText('Articles') as HTMLTextAreaElement).value).toBe('24-JGT x 1'))
@@ -315,11 +317,20 @@ describe('EcranConsultationJud : sélection multiple', () => {
     expect((screen.getByLabelText('Mode de facturation') as HTMLSelectElement).value).toBe('Tarifer')
     expect(screen.getByText('Frais tarifés de 42,80 € TTC pour CABINET BANC.')).toBeTruthy()
 
+    expect([(screen.getByLabelText("Date de l'acte") as HTMLInputElement).value, (screen.getByLabelText("Déposant de l'assignation") as HTMLInputElement).value]).toEqual(['2025-03-10', 'BANC'])
+
+    // Ce qui est saisi pour une affaire ne passe pas a la suivante : son client et sa date d'acte seraient ceux d'un autre.
+    ouvrirAffaire('R0002')
+    fireEvent.change(screen.getByLabelText('Client à facturer'), { target: { value: 'AUTRE' } })
+    fireEvent.change(screen.getByLabelText("Date de l'acte"), { target: { value: '2025-01-01' } })
+    ouvrirAffaire('R0001')
+    await vi.waitFor(() => expect((screen.getByLabelText('Client à facturer') as HTMLInputElement).value).toBe('WWBANC'))
+    fireEvent.change(screen.getByLabelText("Date de l'acte"), { target: { value: '2025-03-01' } })
     fireEvent.change(screen.getByLabelText('Mode de facturation'), { target: { value: 'Facturer' } })
     fireEvent.change(screen.getByLabelText('Demande de provision'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     await vi.waitFor(() => expect(accepter).toHaveBeenCalledWith('1640002',
-      { code: '', nature: '', client: '', mode: 'Facturer', articles: '', provision: true }, false))
+      { code: '', nature: '', client: '', mode: 'Facturer', articles: '', provision: true, dateActe: '2025-03-01', deposant: '' }, false))
   })
 
   it('« Traiter » en lot : confirmé, il écrit la saisie de la demande sur chaque cochée en attente, puis relit', async () => {

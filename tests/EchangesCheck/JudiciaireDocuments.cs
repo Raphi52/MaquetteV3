@@ -24,6 +24,28 @@ using RigV3.Serveur.Socle.Supervision;
 //   E. les accuses de reception que le greffe renvoie (avocats, saisines, retours) : memes octets que RIG v2.
 internal static partial class BancJudiciaire
 {
+    /// <summary>Un courrier Word sans version PDF (tous ceux que RIG_DEV destine au portail). RIG_DEV ne garde aucun PDF tire d'un Word, mais RIG v2 y a compte les pages de chacun :
+    /// vingt courriers d'une page et vingt de plusieurs, tires au sort ; le PDF de la V3 a le meme nombre de pages et porte du texte.</summary>
+    private static async Task WordAsync(Banc b, Action<bool, string> exiger)
+    {
+        async Task<List<Dictionary<string, object?>>> Tirer(string pages) => await Lire(b.Rig, $"""
+            SELECT TOP ({Tirage}) GDRG_ID_GED_RIG i, GDRG_FICHIER f, GDRG_NOM_FICHIER n, GDRG_NB_PAGE p FROM GED_RIG WHERE GDRG_NUM_DOCUMENT IN
+              (SELECT TOP (20000) DMNED_NUM_DOCUMENT_EDITION FROM DEMANDE_EDITION WHERE DMNED_NUM_DOCUMENT_EDITION <> '' ORDER BY DMNED_ID_DMNED DESC)
+              AND GDRG_EXTENSION = 'doc' AND GDRG_FICHIER IS NOT NULL AND GDRG_NB_PAGE {pages} ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), GDRG_ID_GED_RIG))
+            """);
+        List<Dictionary<string, object?>> tires = [.. await Tirer("= 1"), .. await Tirer("> 1")];
+        var (memes, ecarts) = (0, new List<string>());
+        foreach (var t in tires)
+            try
+            {
+                using var pdf = UglyToad.PdfPig.PdfDocument.Open(await DocumentsTribunalDigital.PdfDuDocumentAsync((byte[])t["f"]!, (string)t["n"]!, null, default));
+                var (voulues, lettres) = (Convert.ToInt32(t["p"], CultureInfo.InvariantCulture), pdf.GetPages().Sum(p => p.Letters.Count));
+                if (pdf.NumberOfPages == voulues && lettres > 100) memes++; else ecarts.Add($"{t["i"]} ({voulues} et {pdf.NumberOfPages} pages, {lettres} lettres)");
+            }
+            catch (InvalidDataException e) { ecarts.Add($"{t["i"]} : {e.Message}"); }
+        exiger(tires.Count == 2 * Tirage && memes == tires.Count, $"{memes}/{tires.Count} documents Word tirés au sort donnent un PDF au nombre de pages compté par RIG v2" + (ecarts.Count == 0 ? "" : " ; " + string.Join(" ; ", ecarts.Take(12))));
+    }
+
     private static async Task DocumentsAsync(Banc b, Action<bool, string> exigerBrut)
     {
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Documents au tribunal digital : " + quoi);
@@ -118,7 +140,8 @@ internal static partial class BancJudiciaire
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = NULL");
         await Copier(b, "SELECT TOP (0) * FROM dbo.TRIBUNAL_DIGITAL_ENVOI", "v2.TRIBUNAL_DIGITAL_ENVOI");
         await Copier(b, $"SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT DMNED_NUM_DOCUMENT_EDITION FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({td}))", "v2.GED_RIG");
-        await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE)", ("@p", PdfFabrique));
+        await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE) WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL", ("@p", PdfFabrique));
+        await WordAsync(b, Exiger);
         var attendus = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL"))[0]["n"]!;
         var (reception, sortie) = (Path.Combine(b.Dossier, "trid-recus"), Path.Combine(b.Dossier, "trid-sortie"));
         Directory.CreateDirectory(reception);

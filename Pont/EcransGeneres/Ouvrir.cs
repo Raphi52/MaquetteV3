@@ -57,7 +57,8 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                     "Chambre", "Heure", "Type de classement", "Heure d'appel", Champ.Zone("Commentaire pour l'audience"), Champ.Case("Supprimer l'appel")),
                 Marche("Décision judiciaire", "Les décisions de l'instance, modifiables par leur n° (type, date prévue, sens général) ; une autre décision s'ajoute quand l'instance en a déjà une, avec sa pièce numérisée si son type en porte (n° d'un document numérisé de la base). Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision par son n°.", false,
                     Champ.Tableau("Décisions judiciaires"), Champ.Tableau("Voies de recours"), "N° de la décision", "Type de décision",
-                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Pièce numérisée", "Type de recours",
+                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", "Ressort", Champ.Case("Relancer les éditions"),
+                    Champ.Liste("Édition de la décision", "Ordonnance", "Code barre", "Aucune"), "Pièce numérisée", "Type de recours",
                     "Juridiction extérieure", "Qualifiant juridiction", "Code de l'acte du recours", Champ.Date("Date de l'acte du recours"),
                     "Auteur de l'acte", "Texte sur l'acte", Champ.Date("Réception du recours"), Champ.Date("Envoi du recours"),
                     Champ.Date("Décision du recours"), "Sens général du recours", Champ.Zone("Texte sur le recours"), Champ.Case("Supprimer la décision")),
@@ -69,7 +70,9 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Marche("Événements", "Un événement à la fois : code et date pour un survenu (futur lié et éditions suivent) ; « Pour le », « Au plus tôt le » ou « Au plus tard le » pour un futur ; le n° d'un futur et une date pour le dire survenu ; le n° et la case pour supprimer.", false,
                     Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs"), "N° de l'événement", "Code évènement de procédure", Champ.Date("Date"),
                     Champ.Date("Pour le"), Champ.Date("Au plus tôt le"), Champ.Date("Au plus tard le"), "Auteur", Champ.Zone("Texte"),
-                    Champ.Case("Supprimer l'événement")),
+                    Champ.Zone("Destinataires des éditions"), Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"),
+                    Champ.Zone("Destinataires du certificat"), Champ.Texte("Pièce numérisée"), Champ.Zone("Destinataires de la pièce"),
+                    Champ.Zone("Autres événements survenus"), Champ.Case("Supprimer l'événement")),
             ],
             Lignes =
             [
