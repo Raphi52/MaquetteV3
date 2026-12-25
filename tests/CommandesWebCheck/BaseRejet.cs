@@ -183,7 +183,7 @@ internal static class BancRejet
             """);
         Task<string> Demande(int id) => Valeur($"""
             SELECT CONCAT(Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '(null)'), '|', ISNULL(NomAgent, '(null)'),
-                          '|', ISNULL(CAST(IdCompte AS varchar(10)), '(null)'))
+                          '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte) AS varchar(10)), '(null)'))
             FROM rcs.DemandeLiee WHERE Id = {id}
             """);
         Task<string> Journal() => Valeur("SELECT COUNT(*) FROM soc.Journal");

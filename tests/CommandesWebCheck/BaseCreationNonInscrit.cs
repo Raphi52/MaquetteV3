@@ -207,8 +207,8 @@ internal static class BancCreationNonInscrit
             WHERE t.IdDossier = {id}
             """);
         var demande = await Valeur("""
-            SELECT STRING_AGG(CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', Nom, '|', IdCompte), ' / ')
-            FROM rcs.DemandeLiee
+            SELECT STRING_AGG(CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', d.Nom, '|', k.IdV2), ' / ')
+            FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
             """);
         var journal = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE Verbe = 'a cree' AND Objet = 'le non-inscrit 2025NI00263' AND IdObjet = '{id}'");
         Exiger(cree.Statut == HttpStatusCode.OK && cree.R is { Fait: true, Message: "Non-inscrit créé." }

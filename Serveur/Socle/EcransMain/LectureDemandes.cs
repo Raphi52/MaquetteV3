@@ -176,7 +176,7 @@ public static class LectureDemandes
     {
         var etats = new List<(string, string)>();
         await using var lu = await LectureV2.LireAsync(cn,
-            $"SELECT Code, Libelle FROM {DemandesRcs.Etats}", ct);
+            $"SELECT e.Code, e.Libelle FROM {DemandesRcs.Etats} AS e", ct);
         while (await lu.ReadAsync(ct)) etats.Add((Chaine(lu, "Code"), Chaine(lu, "Libelle")));
         return etats;
     }

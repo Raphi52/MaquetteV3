@@ -152,10 +152,6 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(vide.Blocs.Where(x => x.Lignes.Length > 0).Select(x => x.Table).SequenceEqual(["DOSSIER_RCS"]), "un dossier sans rien d'autre : trente blocs vides, rien d'inventé");
         exiger(await Lire("2026B09999") is null, "un numéro que la base n'a pas : aucune information");
 
-        // Même structure que la table de Program.cs pour les verrous et les tâches de l'accueil.
-        await ExecuterAsync(cn, """
-            """);
-
         // ---- La route, au nom d'un agent admis.
         var serveur = new SqlConnectionStringBuilder(b.Connexion);
         await using (var commune = await OuvrirAsync(connexionCommune))

@@ -83,7 +83,7 @@ internal static class BancVolume
     private sealed class Table
     {
         public required string V2 { get; init; }
-        public required string Nom { get; init; }          // « v2.DEMANDE », « rec.DossierRcs »
+        public required string Nom { get; init; }          // « rcs.Demande », « rec.DossierRcs »
         public required string Cle { get; init; }
         public required string Code { get; init; }
         public required long Cible { get; init; }
@@ -384,7 +384,7 @@ internal static class BancVolume
                     expressions.Add($"CASE WHEN s.[{c.Nom}] IS NULL OR LEN(s.[{c.Nom}]) < 4 OR {copie} = 0 OR {copie} > 99 THEN s.[{c.Nom}] " +
                                     $"ELSE 'Z' + RIGHT('0' + CONVERT(varchar(3), {copie}), 2) + SUBSTRING(s.[{c.Nom}], 4, 100) END");
                 }
-                else if (t.Nom == "v2.DEMANDE" && c.Nom == "IdCompte")
+                else if (t.Nom == "rcs.Demande" && c.Nom == "IdCompte")
                     // Les comptes ne sont pas copies : la demande d'un agent va, dans la copie k, a un agent fictif (-k). Sinon chacun aurait
                     // 525 fois ses demandes de la copie de dev (RIG_DEV : 847 pour arthur.lepley, 1 420 pour BENIER, 18/12/2026).
                     expressions.Add($"CASE WHEN s.[{c.Nom}] IS NULL THEN NULL ELSE -k.n END");

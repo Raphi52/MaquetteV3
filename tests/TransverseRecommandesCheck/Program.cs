@@ -121,8 +121,6 @@ await Sql("""
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
-    CREATE TABLE rcs.ModeArrivee (Code varchar(5) NOT NULL PRIMARY KEY, Libelle varchar(35) NOT NULL,
-        R_MODEARRIVE_SYNONYME varchar(16) NOT NULL, R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL);
     INSERT INTO rcs.ModeArrivee VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),

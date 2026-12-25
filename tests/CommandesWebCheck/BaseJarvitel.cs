@@ -237,7 +237,7 @@ internal static class BancJarvitel
         // Sa demande de reception (deja close par la reception de RIG v2) : le rejet la lit (RejetCommandesWeb.cs), sans elle il refuse.
         await Sql("""
             INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES ('DMD3195408', 'EDI reception 8', 'Q', 0, 'CMD_WEB');
-            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = SCOPE_IDENTITY() WHERE CMDWB_ID_CMDWB = 3195408;
+            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande) WHERE CMDWB_ID_CMDWB = 3195408;
             """);
 
         await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
@@ -462,7 +462,7 @@ internal static class BancJarvitel
             $"l'ecran Commandes web ouvert se relit apres l'ecriture de Jarvitel, onglet, pilule et commande ouverte gardes "
             + $"(avant : {Vu(ecranAvant)} ; relu : {Vu(ecranRelu)})");
         var auteurs = await Lignes("""
-            SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.NomAgent, '|', ISNULL(CAST(d.IdCompte AS varchar(10)), '-'), '|', d.IdDossier)
+            SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.NomAgent, '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = d.IdCompte) AS varchar(10)), '-'), '|', d.IdDossier)
             FROM v2.COMMANDE_WEB AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
             """);
         Exiger(auteurs.SequenceEqual([$"3195401|{SessionAgent.NomAgent}|{IdV2Agent}|3195001", $"3195402|{SessionAgent.NomAgent}|{IdV2Agent}|3195002"]),

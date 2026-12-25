@@ -19,10 +19,8 @@ public sealed class SondeArrivee : ISondeEcran
 
     public string? Jeu => """
         IF OBJECT_ID('rcs.ModeArrivee') IS NULL
-            CREATE TABLE rcs.ModeArrivee (Code varchar(5) NOT NULL PRIMARY KEY, Libelle varchar(35) NOT NULL,
-                R_MODEARRIVE_SYNONYME varchar(16) NOT NULL, R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL);
-        IF COL_LENGTH('rcs.ModeArrivee', 'R_MODEARRIVE_UTILISABLE_SAISIE') IS NULL
-            ALTER TABLE rcs.ModeArrivee ADD R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL DEFAULT (1);
+        IF COL_LENGTH('rcs.ModeArrivee', 'EstActif') IS NULL
+            ALTER TABLE rcs.ModeArrivee ADD EstActif bit NOT NULL DEFAULT (1);
         IF OBJECT_ID('v2.ARRIVEE') IS NULL
             CREATE TABLE v2.ARRIVEE (ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL, ARRV_DATEHEURE datetime NULL,
                 ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
@@ -41,10 +39,10 @@ public sealed class SondeArrivee : ISondeEcran
             VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
         EXEC sp_executesql N'
         IF NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee WHERE Code = ''PTT'')
-            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, R_MODEARRIVE_UTILISABLE_SAISIE)
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, EstActif)
             VALUES (''PTT'', ''Courrier'', ''PTT'', 1);
         IF NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee WHERE Code = ''AUT'')
-            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, R_MODEARRIVE_UTILISABLE_SAISIE)
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, EstActif)
             VALUES (''AUT'', ''Autre'', ''AUT'', 1);';
         """;
 

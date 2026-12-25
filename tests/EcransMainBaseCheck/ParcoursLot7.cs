@@ -24,7 +24,7 @@ using RigV3Desktop.Pont;
 // les gestes ecrivent, aux types de RIG_DEV.
 //
 // L'ENTREE QUI REND CHAQUE SECTION ROUGE si l'ecriture etait fausse (vu rouge, defaut reinjecte, compte rendu du lot 7) :
-//   A. le mode « L7N » (R_MODEARRIVE_UTILISABLE_SAISIE = 0) : sans le filtre de ULT_COMBO_MODE_ARRIVEE, il serait enregistre ;
+//   A. le mode « L7N » (EstActif = 0) : sans le filtre de ULT_COMBO_MODE_ARRIVEE, il serait enregistre ;
 //   B. la demande L7 3700012, PAS en cours : sans la garde de OPE_RESULTATS.cs:818, elle serait « supprimee » et journalisee ;
 //   C. la commande 3700402, DEJA en attente (T) : sans la regle de TraitementCommandeWeb.Verifier, elle serait remise en attente.
 //      Valider : la meme 3700402 SANS dossier retenu -- sans TransitionsCommandeWeb.VerifierCible, elle serait validee sur rien ; et
@@ -223,11 +223,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     private async Task ArriveeAsync()
     {
         await Sql("""
-            IF COL_LENGTH('rcs.ModeArrivee', 'R_MODEARRIVE_UTILISABLE_SAISIE') IS NULL
-                ALTER TABLE rcs.ModeArrivee ADD R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL DEFAULT (1);
-            """);
-        await Sql("""
-            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_UTILISABLE_SAISIE) VALUES ('L7N', 'Hors saisie', 0);
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, EstActif) VALUES ('L7N', 'Hors saisie', 0);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD')
                 INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
                 VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);

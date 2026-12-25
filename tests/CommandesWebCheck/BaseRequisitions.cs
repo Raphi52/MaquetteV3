@@ -62,10 +62,10 @@ internal static partial class BancRequisitions
         SELECT 1 o, CAST(CMMDE_ID_CMMDE AS bigint) i, CONCAT('CMD ', CMMDE_TYPE, ' ', CMMDE_QTE, ' ', CMMDE_GUICHET) l FROM v2.COMMANDE WHERE CMMDE_ID_DMND = @d
         UNION ALL SELECT 2, ARTUT_ID_ARTUT, CONCAT('ART ', ARTUT_CODE_ARTICLE, ' ', ARTUT_QUANTITE, ' ', CAST(ARTUT_PRIX_UHT AS decimal(9,2)), ' ', CAST(ARTUT_MONTANT_TTC AS decimal(9,2)), ' ', IIF(ARTUT_ID_TITRE_LIE IS NULL, 0, 1)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n
         UNION ALL SELECT 3, 0, CONCAT('FAC ', CAST(FACTU_MONTANT_TTC AS decimal(9,2)), ' ', CAST(FACTU_MONTANT_TVA AS decimal(9,2)), ' F') FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n
-        UNION ALL SELECT 4, IIF(CodeFonction = 'REQUI', 0, 1) * CAST(100000000 AS bigint) + LGEDT_ID_LGEDT, CONCAT('LIG ', CodeFonction, ' ', LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, ' ', LGEDT_NOMBRE, ' ', LGEDT_IMP_BAC, ' ', LGEDT_SCEAU, ' ', LGEDT_RECTO_VERSO, ' ', IIF(LGEDT_ID_INFDS IS NULL, 0, 1)) FROM v2.LIGNE_EDITION JOIN rcs.DemandeLiee ON Id = LGEDT_ID_DMND WHERE IdAffaire = @a
-        UNION ALL SELECT 5, 0, CONCAT('EDT ', CodeFonction, ' ', DMNED_CODE_MAQUETTE, ' ', DMNED_CODE_PROCESSUS, ' ', ISNULL(DMNED_CODE_ENTITE_SOURCE, '-'), ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_RECTO_VERSO) FROM v2.DEMANDE_EDITION JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE IdAffaire = @a
-        UNION ALL SELECT 6, Id, CONCAT('ETA ', TypesSurete, ' ', UPPER(Objet), ' ', Etat) FROM rcs.CommandeEtatSurete JOIN rcs.DemandeLiee ON Id = IdDemande WHERE IdAffaire = @a
-        UNION ALL SELECT 7, Id, CONCAT('DEM ', CodeFonction, ' ', Etat, ' ', EstEnCours, ' ', IIF(IdDossier IS NULL, 0, 1), IIF(DMND_ID_AUTRE IS NULL, 0, 1), IIF(IdCompte IS NULL, 0, 1), IIF(IdArrivee IS NULL, 0, 1), ' ', (SELECT COUNT(*) FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = Id)) FROM rcs.DemandeLiee WHERE IdAffaire = @a AND CodeFonction IN ('REQUI', 'LPLURI')
+        UNION ALL SELECT 4, IIF(CodeFonction = 'REQUI', 0, 1) * CAST(100000000 AS bigint) + LGEDT_ID_LGEDT, CONCAT('LIG ', CodeFonction, ' ', LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, ' ', LGEDT_NOMBRE, ' ', LGEDT_IMP_BAC, ' ', LGEDT_SCEAU, ' ', LGEDT_RECTO_VERSO, ' ', IIF(LGEDT_ID_INFDS IS NULL, 0, 1)) FROM v2.LIGNE_EDITION JOIN rcs.Demande AS d ON d.Id = LGEDT_ID_DMND WHERE IdAffaire = @a
+        UNION ALL SELECT 5, 0, CONCAT('EDT ', CodeFonction, ' ', DMNED_CODE_MAQUETTE, ' ', DMNED_CODE_PROCESSUS, ' ', ISNULL(DMNED_CODE_ENTITE_SOURCE, '-'), ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_RECTO_VERSO) FROM v2.DEMANDE_EDITION JOIN rcs.Demande AS d ON d.Id = DMNED_ID_DMND WHERE IdAffaire = @a
+        UNION ALL SELECT 6, e.Id, CONCAT('ETA ', e.TypesSurete, ' ', UPPER(e.Objet), ' ', e.Etat) FROM rcs.CommandeEtatSurete AS e JOIN rcs.Demande AS d ON d.Id = e.IdDemande WHERE d.IdAffaire = @a
+        UNION ALL SELECT 7, Id, CONCAT('DEM ', CodeFonction, ' ', Etat, ' ', EstEnCours, ' ', IIF(IdDossier IS NULL, 0, 1), IIF(IdEntreprise IS NULL, 0, 1), IIF(IdCompte IS NULL, 0, 1), IIF(IdArrivee IS NULL, 0, 1), ' ', (SELECT COUNT(*) FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = Id)) FROM rcs.DemandeLiee WHERE IdAffaire = @a AND CodeFonction IN ('REQUI', 'LPLURI')
         ) t ORDER BY o, i, l
         """;
 
@@ -115,9 +115,9 @@ internal static partial class BancRequisitions
 
     /// <summary>La demande LDEC qu'une REQUI de décisions a ouverte, au format des témoins.</summary>
     private const string ExportLdec = """
-        SELECT CONCAT('LDE ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_TYPE_DOCUMENT, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_RECTO_VERSO, ' ', Etat, ' ', EstEnCours, ' ', Nature)
-        FROM rcs.DemandeLiee JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = Id JOIN jeu.DemandeObjet ON IdDemande = Id
-        WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'LDEC') ORDER BY DMNED_ID_DMNED
+        SELECT CONCAT('LDE ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_TYPE_DOCUMENT, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_RECTO_VERSO, ' ', d.Etat, ' ', d.EstEnCours, ' ', IIF(o.Nature = 'Instance', 'DECISION_JUD', o.Nature))
+        FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id
+        WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LDEC') ORDER BY DMNED_ID_DMNED
         """;
 
     /// <summary>Un acte déposé au dossier, le temps de la transaction, que son code de document (CODE_DOCUMENT) désigne : numérisé ou non, statuts, bilan complet ou autre.</summary>

@@ -189,7 +189,7 @@ internal static class LectureDemande
     internal static async Task<Dictionary<string, string>> EtatsAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         var etats = new Dictionary<string, string>(StringComparer.Ordinal);
-        await using var cmd = new SqlCommand($"SELECT Code, Libelle FROM {DemandesRcs.Etats}", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT e.Code, e.Libelle FROM {DemandesRcs.Etats} AS e", cn, tx);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) etats[Texte(r, "Code")] = Texte(r, "Libelle");
         return etats;

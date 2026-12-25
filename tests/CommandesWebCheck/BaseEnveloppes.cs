@@ -55,11 +55,9 @@ internal static class BancEnveloppes
                 (5,'9321','IG','REF1','R'),(6,'9321','IG','REF1','V'),(7,'9321','IG','REF1','V'),
                 (8,'9321','SL','REF1','V'),(9,'9322','IG','REF1','V'),(10,'9321','IG','ref1','V'),
                 (11,'9321','MAN','REF1','V')) t(n,g,o,ref,etat);
-        SET IDENTITY_INSERT v2.DEMANDE ON;
         INSERT INTO jeu.Demande (Id,NumeroDemande,Etat,EstEnCours,CodeFonction,IdDossier,NumeroIndicatif)
             SELECT CMDWB_ID_DMND,CONCAT('D',CMDWB_ID_DMND),'V',0,'CMD_WEB',d.Id,d.NumeroGestion
             FROM v2.COMMANDE_WEB CROSS JOIN rcs.Dossier d;
-        SET IDENTITY_INSERT v2.DEMANDE OFF;
         INSERT v2.DEMANDE_EDITION (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
         """;
 

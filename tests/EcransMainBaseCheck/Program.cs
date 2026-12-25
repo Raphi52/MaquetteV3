@@ -110,7 +110,6 @@ await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
-    CREATE TABLE rcs.ModeArrivee (Code varchar(5) NOT NULL PRIMARY KEY, Libelle varchar(35) NOT NULL);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NULL,
         ARRV_CASE_COURRIER varchar(10) NULL);
@@ -155,7 +154,6 @@ await Sql("""
     SET IDENTITY_INSERT rec.Client OFF;
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('DCA', 'Depot des comptes annuels', 'DLL'), ('IMMAT', 'Immatriculation', 'EXE'),
         ('ANCIEN', 'Procedure VB6', 'PROCVB6'), ('XFONC', 'Une fonction', 'FONC'), ('VBFONC', 'Une fonction VB6', 'FONCVB6');
-    INSERT INTO v2.ETAT_DEMANDE VALUES ('Q', 'Qualifiée'), ('A', 'Arrivée'), ('I', 'Interrompue'), ('V', 'Validée'), ('N', 'Réclamation');
     INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'RL');
     UPDATE ref.FormeJuridique SET Libelle = 'Société à responsabilité limitée', AbregeFrancais = 'SARL' WHERE Code = 'RL';
     """);
@@ -164,13 +162,13 @@ await Sql("""
 
 async Task Demande(int id, string nom, string? indicatif, string etat, bool enCours, string? code, int? dossier, int? agent,
                    DateTime? creee, DateTime? validee = null, int? arrivee = null, int? mere = null, string? libelle = null)
-    => await Sql("INSERT INTO v2.DEMANDE VALUES (@id, @d, @u, @ar, @m, @n, @nom, @ind, @e, @ec, @c, @lib, @cr, @va);",
+    => await Sql("INSERT INTO jeu.Demande (Id, IdDossier, IdCompte, IdArrivee, IdDemandeMere, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction, LibelleEcran, CreeLe, ValideeLe) " +
+                 "VALUES (@id, @d, (SELECT Id FROM soc.Compte WHERE IdV2 = @u), @ar, @m, @n, @nom, @ind, @e, @ec, @c, @lib, @cr, @va);",
         ("@id", id), ("@d", dossier), ("@u", agent), ("@ar", arrivee), ("@m", mere), ("@n", id.ToString()), ("@nom", nom), ("@ind", indicatif),
         ("@e", etat), ("@ec", enCours), ("@c", code), ("@lib", libelle), ("@cr", creee), ("@va", validee));
 await Demande(2700010, "Depot des comptes 2025 - ALPHA BASE", "2019B27001", "V", false, "DCA", 2700001, 2700002, jour.AddDays(-10).AddHours(9), jour.AddDays(-2));
 await Demande(2700011, "Immatriculation - BETA BASE", "2021B27002", "Q", true, "IMMAT", 2700002, null, jour.AddDays(-1).AddHours(23));
 await Demande(2700012, "Modification - GAMMA BASE", null, "A", false, "IMMAT", null, null, jour.AddDays(-3).AddHours(14));
-await Demande(2700013, "Pieces manquantes - DELTA BASE", null, "Y", false, "DCA", null, null, jour.AddDays(-4));   // « En attente pieces »
 await Demande(2700014, "Reclamation - EPSILON BASE", null, "N", false, "DCA", null, null, jour.AddDays(-5));
 await Sql("""
     INSERT INTO v2.FACTURE VALUES ('F270001', '2700010', 2700001, @j9), ('F270002', '2700010', 2700002, @j2), ('F270003', '2700011', 2700001, @j1);
@@ -189,7 +187,7 @@ string Numeros(IEnumerable<DemandeLue> l) => string.Join(",", l.Select(d => d.Nu
 
 var toutes = await Demandes();
 Exiger(Numeros(toutes.Lignes) == "2700014,2700012,2700011,2700010" && toutes.Total == 4,
-    $"demandes : la plus recente en tete (Id decroissant), « En attente pieces » (Y) jamais montree ({Numeros(toutes.Lignes)}, total {toutes.Total})");
+    $"demandes : la plus recente en tete (Id decroissant) ({Numeros(toutes.Lignes)}, total {toutes.Total})");
 var d10 = toutes.Lignes.Single(d => d.Numero == "2700010");
 Exiger(d10 is { Siren: "412700001", Dossier: "2019B27001", Etat: "Validée", TraitementLibelle: "Depot des comptes annuels", Utilisateur: "DUPONT Marie",
                 Client: "BETA CONSEIL (BCONS)", EnCours: false } && d10.Creation == jour.AddDays(-10).AddHours(9) && d10.Validation == jour.AddDays(-2),
@@ -197,9 +195,9 @@ Exiger(d10 is { Siren: "412700001", Dossier: "2019B27001", Etat: "Validée", Tra
 var d11 = toutes.Lignes.Single(d => d.Numero == "2700011");
 Exiger(d11 is { Client: "M. CABINET ALPHA Jean (CALPHA)", Utilisateur: "", EnCours: true }, $"client « civilite nom prenom (abrege) » (MetierProcDemande.cs:93-100), sans agent : vide ({d11.Client})");
 Exiger(toutes.Lignes.Single(d => d.Numero == "2700012") is { Client: "", Siren: "", Dossier: "" }, "une demande sans facture ni dossier : client, Siren et dossier vides");
-// RIG v2 lit ETAT_DEMANDE SANS tri (OPE_ETATS_DMD.cs:63) : l'ordre de la table, que SQL ne garantit pas. Le banc controle
+// Les dix etats du modele neuf (DemandesRcs.Etats, la liste fermee de rcs.Demande.Etat). RIG v2 les lit SANS tri (OPE_ETATS_DMD.cs:63) : le banc controle
 // l'ensemble, et « Traitement EDI » apres (:70).
-Exiger(toutes.Etats[..^1].Order().SequenceEqual(new[] { "Qualifiée", "Arrivée", "Interrompue", "Validée", "Réclamation" }.Order())
+Exiger(toutes.Etats[..^1].Order().SequenceEqual(new[] { "Qualifiée", "Arrivée", "Interrompue", "Validée", "Réclamation", "Terminée", "En attente", "Réservée", "Refus", "Supprimé" }.Order())
        && toutes.Etats[^1] == LectureDemandes.EtatTraitementEdi,
     $"etats proposes : ETAT_DEMANDE, puis « Traitement EDI » (OPE_ETATS_DMD.cs:63-70) ({string.Join(", ", toutes.Etats)})");
 Exiger(toutes.Traitements.SequenceEqual(["ANCIEN", "DCA", "IMMAT"]) && toutes.LibellesTraitements.SequenceEqual(["Procedure VB6", "Depot des comptes annuels", "Immatriculation"]),
@@ -234,7 +232,7 @@ Exiger(Numeros(deux.Lignes) == "2700014,2700012" && deux.Total == 4, $"plafond :
 // ============================================================ 1b. ARRIVEES (LectureArrivees.cs)
 
 await Sql("""
-    INSERT INTO rcs.ModeArrivee VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
+    INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
     INSERT INTO v2.ARRIVEE VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
                                   (2700102, 'A27000102', 'EDI', @j2, 'INFOGREFFE', 'LIASSE-27', 0, ''),
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
@@ -549,7 +547,7 @@ await Sql("""
         (1530201, 'D1530201', 'V', 0, 'MJUD', 1530101), (1530202, 'D1530202', 'V', 0, 'MJUD', 1530102),
         (1530203, 'D1530203', 'Q', 1, 'MJUD', NULL);
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN) VALUES ('F1530201', 'D1530201', 2700001), ('F1530202', 'D1530202', NULL);
-    INSERT INTO v2.DOSSIER_DEMANDE VALUES (1530251, 1530203, '2J', '1530002');
+    INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES (1530251, 1530203, 'Instance', '1530002');
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
@@ -1189,8 +1187,8 @@ await Sql("""
         (1909504, 'D1909504', 'Instance - VERROU SANS OBJET', 'B9V04', 'Q', 1, 'MJUD', '20261101', 'agent.tiers'),
         (1909505, 'D1909505', 'Instance - VERROU VALIDE', 'B9V05', 'V', 0, 'MJUD', '20261101', 'agent.tiers'),
         (1909506, 'D1909506', 'Instance - VERROU DELTA', NULL, 'W', 0, 'MJUD', '20261104', 'Agent.Tiers');
-    INSERT INTO v2.DOSSIER_DEMANDE VALUES (1909551, 1909501, '2J', '1909601'), (1909552, 1909502, '2J', '1909602'),
-        (1909553, 1909503, '2J', '1909603'), (1909555, 1909505, '2J', '1909605'), (1909556, 1909506, '2J', '1909606');
+    INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES (1909551, 1909501, 'Instance', '1909601'), (1909552, 1909502, 'Instance', '1909602'),
+        (1909553, 1909503, 'Instance', '1909603'), (1909555, 1909505, 'Instance', '1909605'), (1909556, 1909506, 'Instance', '1909606');
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
@@ -1200,8 +1198,8 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(miens.Select(v => v.Demande).SequenceEqual(["D1909501", "D1909502", "D1909503", "D1909506"]) && verrous.Total == verrous.Lignes.Length,
         $"verrous : en cours ou W/I/N ET un objet lie, du plus ancien au plus recent ; 1909504 (sans objet) et 1909505 (validee) ecartees ({string.Join(",", miens.Select(v => v.Demande))})");
     Exiger(miens[0] is { Dossier: "B9V01", Etat: "En cours", Utilisateur: "agent.tiers", Traitement: "MJUD" } && miens[0].Creation == new DateTime(2026, 11, 1)
-           && miens[1].Etat == "Interrompue" && miens[2].Etat == "Réclamation" && miens[3] is { Etat: "W", Dossier: "" },
-        "verrous : « En cours » si EstEnCours, sinon le libelle de ETAT_DEMANDE (le code s'il n'en a pas) ; qui la tient : NomAgent");
+           && miens[1].Etat == "Interrompue" && miens[2].Etat == "Réclamation" && miens[3] is { Etat: "En attente", Dossier: "" },
+        "verrous : « En cours » si EstEnCours, sinon le libelle de l'etat ; qui la tient : NomAgent");
     var un = await LectureVerrous.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == verrous.Total, $"verrous : plafond 1 -> une ligne, total {verrous.Total} ({un.Total})");
 }
@@ -1260,21 +1258,21 @@ Exiger(EcranVerrous.EstAMoi("RIGAPP19/banc.moi", "banc.moi", null) && EcranVerro
 // modification, creee il y a 16 jours. Jumeaux ecartes : 07 reclamation creee il y a 40 jours mais MODIFIEE hier, 08 validee, 09 refusee,
 // 10 en attente, 11 qualifiee d'il y a deux ans, 12 qualifiee d'un AUTRE agent. Sans agent : 13 et 14 ; ecartees : 15 commande web, 16 vieille.
 await Sql("""
-    DECLARE @j datetime = CONVERT(date, SYSDATETIME());
+    DECLARE @j datetime = CONVERT(date, SYSDATETIME()), @moi int = (SELECT Id FROM soc.Compte WHERE IdV2 = 2700001), @autre int = (SELECT Id FROM soc.Compte WHERE IdV2 = 2700002);
     INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction, IdCompte,
         CreeLe, ModifieeLe) VALUES
-        (1910001, 'D1910001', 'TACHE QUALIFIEE', 'T01', 'Q', 0, 'DCA', 2700001, DATEADD(day, -3, @j), DATEADD(day, -1, @j)),
-        (1910002, 'D1910002', 'TACHE ARRIVEE', NULL, 'A', 0, 'INCONNU', 2700001, DATEADD(day, -2, @j), NULL),
-        (1910003, 'D1910003', 'TACHE EN COURS', 'T03', 'V', 1, 'IMMAT', 2700001, DATEADD(day, -1, @j), NULL),
-        (1910004, 'D1910004', 'TACHE INTERROMPUE', 'T04', 'I', 0, 'IMMAT', 2700001, DATEADD(day, -60, @j), DATEADD(day, -10, @j)),
-        (1910005, 'D1910005', 'TACHE RECLAMEE', 'T05', 'N', 0, 'DCA', 2700001, DATEADD(day, -90, @j), DATEADD(day, -20, @j)),
-        (1910006, 'D1910006', 'TACHE RECLAMEE V3', 'T06', 'N', 0, 'DCA', 2700001, DATEADD(day, -16, @j), NULL),
-        (1910007, 'D1910007', 'RECLAMEE HIER', 'T07', 'N', 0, 'DCA', 2700001, DATEADD(day, -40, @j), DATEADD(day, -1, @j)),
-        (1910008, 'D1910008', 'VALIDEE', 'T08', 'V', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
-        (1910009, 'D1910009', 'REFUSEE', 'T09', 'O', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
-        (1910010, 'D1910010', 'EN ATTENTE', 'T10', 'W', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
-        (1910011, 'D1910011', 'OUBLIEE', 'T11', 'Q', 0, 'DCA', 2700001, DATEADD(day, -700, @j), NULL),
-        (1910012, 'D1910012', 'D UN AUTRE', 'T12', 'Q', 0, 'DCA', 2700002, DATEADD(day, -3, @j), NULL),
+        (1910001, 'D1910001', 'TACHE QUALIFIEE', 'T01', 'Q', 0, 'DCA', @moi, DATEADD(day, -3, @j), DATEADD(day, -1, @j)),
+        (1910002, 'D1910002', 'TACHE ARRIVEE', NULL, 'A', 0, 'INCONNU', @moi, DATEADD(day, -2, @j), NULL),
+        (1910003, 'D1910003', 'TACHE EN COURS', 'T03', 'V', 1, 'IMMAT', @moi, DATEADD(day, -1, @j), NULL),
+        (1910004, 'D1910004', 'TACHE INTERROMPUE', 'T04', 'I', 0, 'IMMAT', @moi, DATEADD(day, -60, @j), DATEADD(day, -10, @j)),
+        (1910005, 'D1910005', 'TACHE RECLAMEE', 'T05', 'N', 0, 'DCA', @moi, DATEADD(day, -90, @j), DATEADD(day, -20, @j)),
+        (1910006, 'D1910006', 'TACHE RECLAMEE V3', 'T06', 'N', 0, 'DCA', @moi, DATEADD(day, -16, @j), NULL),
+        (1910007, 'D1910007', 'RECLAMEE HIER', 'T07', 'N', 0, 'DCA', @moi, DATEADD(day, -40, @j), DATEADD(day, -1, @j)),
+        (1910008, 'D1910008', 'VALIDEE', 'T08', 'V', 0, 'DCA', @moi, DATEADD(day, -3, @j), NULL),
+        (1910009, 'D1910009', 'REFUSEE', 'T09', 'O', 0, 'DCA', @moi, DATEADD(day, -3, @j), NULL),
+        (1910010, 'D1910010', 'EN ATTENTE', 'T10', 'W', 0, 'DCA', @moi, DATEADD(day, -3, @j), NULL),
+        (1910011, 'D1910011', 'OUBLIEE', 'T11', 'Q', 0, 'DCA', @moi, DATEADD(day, -700, @j), NULL),
+        (1910012, 'D1910012', 'D UN AUTRE', 'T12', 'Q', 0, 'DCA', @autre, DATEADD(day, -3, @j), NULL),
         (1910013, 'D1910013', 'DE PERSONNE 1', 'T13', 'A', 0, 'DCA', NULL, DATEADD(day, -14, @j), NULL),
         (1910014, 'D1910014', 'DE PERSONNE 2', 'T14', 'Q', 0, NULL, NULL, DATEADD(day, -5, @j), NULL),
         (1910015, 'D1910015', 'COMMANDE WEB', NULL, 'Q', 0, 'CMD_WEB', NULL, DATEADD(day, -30, @j), NULL),

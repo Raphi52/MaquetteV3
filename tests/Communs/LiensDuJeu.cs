@@ -186,7 +186,7 @@ internal static class LiensDuJeu
         IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
         DECLARE @o nvarchar(max), @v nvarchar(max), @d nvarchar(max), @x nvarchar(max), @u nvarchar(max), @s nvarchar(max);
         -- Une ligne par sorte d'objet : sa nature, son role, sa colonne dans la vue ; IdNonInscrit accepte le numero V2 du non-inscrit.
-        SELECT @o = STRING_AGG(CAST(N'SELECT l.Id AS IdDemande, N''' + o.Nature + N''' AS Nature, N''' + o.Role + N''' AS Role, ' + o.Valeur + N' AS Valeur FROM inserted AS l' AS nvarchar(max)), N' UNION ALL ')
+        SELECT @o = STRING_AGG(CAST(N'SELECT l.Id AS IdDemande, N''' + o.Nature + N''' AS Nature, N''' + o.Role + N''' AS Role, ' + o.Valeur + N' AS Valeur FROM #l AS l' AS nvarchar(max)), N' UNION ALL ')
         FROM (VALUES (N'Dossier', N'Principal', N'l.IdDossier'), (N'NonInscrit', N'Principal', N'ISNULL((SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = l.IdNonInscrit), l.IdNonInscrit)'),
             (N'Action', N'Principal', N'l.IdAction'), (N'Action', N'Secondaire', N'l.IdActionSecondaire'), (N'Surete', N'Principal', N'l.IdSurete'), (N'FormaliteSurete', N'Principal', N'l.IdFormaliteSurete'),
             (N'DemandeCasier', N'Principal', N'l.IdDemandeCasier'), (N'Entreprise', N'Principal', N'l.IdEntreprise'), (N'Demande', N'Principal', N'l.IdDemandeVisee')) AS o (Nature, Role, Valeur);
@@ -210,19 +210,23 @@ internal static class LiensDuJeu
             INSERT INTO @o ' + @o + N';
             DELETE o FROM rcs.DemandeObjet AS o JOIN @o AS v ON v.IdDemande = o.IdDemande AND v.Nature = o.Nature AND v.Role = o.Role;
             INSERT INTO jeu.DemandeObjet (IdDemande, Nature, Role, Valeur) SELECT IdDemande, Nature, Role, Valeur FROM @o WHERE Valeur IS NOT NULL;
-            DELETE k FROM rcs.LienDemande AS k JOIN inserted AS l ON l.Id = k.IdDemande;
-            INSERT INTO rcs.LienDemande (IdDemande, IdDemandeOrigine, Nature) SELECT l.Id, l.IdDemandeMere, N''Fille'' FROM inserted AS l WHERE l.IdDemandeMere IS NOT NULL
-            UNION ALL SELECT l.Id, l.IdDemandeBloquante, N''Bloquante'' FROM inserted AS l WHERE l.IdDemandeBloquante IS NOT NULL;';
+            DELETE k FROM rcs.LienDemande AS k JOIN #l AS l ON l.Id = k.IdDemande;
+            INSERT INTO rcs.LienDemande (IdDemande, IdDemandeOrigine, Nature) SELECT l.Id, l.IdDemandeMere, N''Fille'' FROM #l AS l WHERE l.IdDemandeMere IS NOT NULL
+            UNION ALL SELECT l.Id, l.IdDemandeBloquante, N''Bloquante'' FROM #l AS l WHERE l.IdDemandeBloquante IS NOT NULL;';
         SET @s = N'CREATE TRIGGER jeu.PoserDemande ON jeu.Demande INSTEAD OF INSERT AS
             SET NOCOUNT ON;
-            IF EXISTS (SELECT 1 FROM inserted WHERE Id IS NULL) THROW 51000, N''jeu.Demande : une demande se pose sous son numero (Id)'', 1;
+            SELECT * INTO #l FROM inserted;
+            -- Sans numero : le suivant de la table.
+            DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM rcs.Demande);
+            UPDATE #l SET @n = Id = @n + 1 WHERE Id IS NULL;
             SET IDENTITY_INSERT rcs.Demande ON;
-            INSERT INTO rcs.Demande (' + @d + N') SELECT ' + @x + N' FROM inserted AS l;
+            INSERT INTO rcs.Demande (' + @d + N') SELECT ' + @x + N' FROM #l AS l;
             SET IDENTITY_INSERT rcs.Demande OFF;' + @o;
         EXEC (@s);
         SET @s = N'CREATE TRIGGER jeu.CorrigerDemande ON jeu.Demande INSTEAD OF UPDATE AS
             SET NOCOUNT ON;
-            UPDATE d SET ' + @u + N' FROM rcs.Demande AS d JOIN inserted AS l ON l.Id = d.Id;' + @o;
+            SELECT * INTO #l FROM inserted;
+            UPDATE d SET ' + @u + N' FROM rcs.Demande AS d JOIN #l AS l ON l.Id = d.Id;' + @o;
         EXEC (@s);
         """;
 

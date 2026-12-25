@@ -425,7 +425,7 @@ internal static partial class BancAutomate
             FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Auteur(int id) => Valeur($"""
-            SELECT CONCAT(d.NomAgent, '|', ISNULL(CAST(d.IdCompte AS varchar(10)), '-'))
+            SELECT CONCAT(d.NomAgent, '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = d.IdCompte) AS varchar(10)), '-'))
             FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<List<string>> Editions(int id) => Lignes($"""

@@ -311,7 +311,7 @@ internal static class BancGuichet
         Task<string> Demande(int id) => Valeur($"""
             SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '-'), '|',
                           ISNULL(CAST(IdAffaire AS varchar(10)), '-'), '|', ISNULL(CAST(IdDossier AS varchar(10)), '-'), '|',
-                          ISNULL(NumeroIndicatif, '-'), '|', ISNULL(CAST(DMND_ID_AUTRE AS varchar(10)), '-'), '|', ISNULL(CAST(IdCompte AS varchar(10)), '-'))
+                          ISNULL(NumeroIndicatif, '-'), '|', ISNULL(CAST(IdEntreprise AS varchar(10)), '-'), '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte) AS varchar(10)), '-'))
             FROM rcs.DemandeLiee WHERE Id = {id}
             """);
         Task<string> Compter(string table) => Valeur($"SELECT COUNT(*) FROM {table}");
@@ -422,9 +422,9 @@ internal static class BancGuichet
         var facture = new ClientChoisiGuichet(3190701, "R-12", "Me X");
         async Task RefusValider(string quoi, int affichee, DossierGuichet[] dossiers, ClientsGuichet? clients, string message)
         {
-            var avant = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("v2.DEMANDE"));
+            var avant = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             var (s, r) = await Valider(affichee, dossiers, clients);
-            var apres = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("v2.DEMANDE"));
+            var apres = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             Exiger(s == HttpStatusCode.UnprocessableEntity && r.Message == message && avant == apres,
                 $"valider, {quoi} : refusé au mot près de NéoRIG, rien d'écrit (lu : {(int)s} « {r.Message} »)");
         }
