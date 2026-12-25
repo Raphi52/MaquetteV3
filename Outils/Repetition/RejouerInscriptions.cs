@@ -55,15 +55,15 @@ internal static partial class RejouerFormalite
         Pareil("DEMANDE_EDITION", "DMNED_ID_DMND = @d AND ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%' AND ISNULL(DMNED_CODE_ENTITE_SOURCE, '') <> 'FACTURE'", "DMNED_LIBELLE_DOCUMENT, DMNED_ID_DMNED"),
         Pareil("ACTE_ENDETTEMENT", "ACEND_ID_INSCR = @i", "ACEND_ID_ACEND"), Pareil("MENTION_MARGINALE", "MNMRG_ID_INSCR = @i", "MNMRG_DATE, MNMRG_TYPE_MMA, MNMRG_ID_MNMRG"),
         Pareil("RADIATION_TOTALE", "RDTTL_ID_INSCR = @i", "RDTTL_ID_RDTTL"),
-        ("PARTS_NANTIES", "SELECT p.* FROM dbo.PARTS_NANTIES AS p JOIN dbo.BIEN_CONCERNE ON BNCNC_ID_BNCNC = PRTNA_ID_BNCNC WHERE BNCNC_ID_INSCR = @i ORDER BY PRTNA_ID_PRTNA", "SELECT p.* FROM v2.PARTS_NANTIES AS p JOIN v2.BIEN_CONCERNE ON BNCNC_ID_BNCNC = PRTNA_ID_BNCNC WHERE BNCNC_ID_INSCR = @i ORDER BY PRTNA_ID_PRTNA", ""),
-        ("DOMICILE_ELU", "SELECT DMCEL_TEXTE, DMCEL_ID_ADRBS FROM dbo.DOMICILE_ELU JOIN dbo.CREANCIER ON CREND_ID_DMCEL = DMCEL_ID_DMCEL WHERE CREND_ID_INSCR = @i ORDER BY CREND_NUM_ORDRE", "SELECT DMCEL_TEXTE, DMCEL_ID_ADRBS FROM v2.DOMICILE_ELU JOIN v2.CREANCIER ON CREND_ID_DMCEL = DMCEL_ID_DMCEL WHERE CREND_ID_INSCR = @i ORDER BY CREND_NUM_ORDRE", ""),
-        ("FORMALITE_LIEE", string.Format(CultureInfo.InvariantCulture, FormalitesLiees, "dbo"), string.Format(CultureInfo.InvariantCulture, FormalitesLiees, "v2"), ""),
+        ("PARTS_NANTIES", "SELECT p.* FROM dbo.PARTS_NANTIES AS p JOIN dbo.BIEN_CONCERNE ON BNCNC_ID_BNCNC = PRTNA_ID_BNCNC WHERE BNCNC_ID_INSCR = @i ORDER BY PRTNA_ID_PRTNA", $"SELECT PARTS_NANTIES.* FROM {Cote("PARTS_NANTIES")} JOIN {Cote("BIEN_CONCERNE")} ON BNCNC_ID_BNCNC = PRTNA_ID_BNCNC WHERE BNCNC_ID_INSCR = @i ORDER BY PRTNA_ID_PRTNA", ""),
+        ("DOMICILE_ELU", "SELECT DMCEL_TEXTE, DMCEL_ID_ADRBS FROM dbo.DOMICILE_ELU JOIN dbo.CREANCIER ON CREND_ID_DMCEL = DMCEL_ID_DMCEL WHERE CREND_ID_INSCR = @i ORDER BY CREND_NUM_ORDRE", $"SELECT DMCEL_TEXTE, DMCEL_ID_ADRBS FROM {Cote("DOMICILE_ELU")} JOIN {Cote("CREANCIER")} ON CREND_ID_DMCEL = DMCEL_ID_DMCEL WHERE CREND_ID_INSCR = @i ORDER BY CREND_NUM_ORDRE", ""),
+        ("FORMALITE_LIEE", Tableaux.Replace(FormalitesLiees, m => "dbo." + m.Groups[1].Value), Tableaux.Replace(FormalitesLiees, m => Cote(m.Groups[1].Value)), ""),
     ];
 
     /// <summary>La formalite de la demande, celles des mentions et de la radiation.</summary>
     private const string FormalitesLiees = """
-        SELECT f.*, IIF(d.DMND_ID_DMND IS NULL, 0, 1) AS DE_LA_DEMANDE FROM {0}.FORMALITE_ENDETTEMENT AS f LEFT JOIN {0}.DEMANDE AS d ON d.DMND_ID_DMND = @d AND d.DMND_ID_FMEDT = f.FMEDT_ID_FMEDT
-        WHERE FMEDT_ID_RDTTL IN (SELECT RDTTL_ID_RDTTL FROM {0}.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i) OR FMEDT_ID_MNMRG IN (SELECT MNMRG_ID_MNMRG FROM {0}.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i)
+        SELECT FORMALITE_ENDETTEMENT.*, IIF(EXISTS (SELECT 1 FROM {DEMANDE} WHERE DMND_ID_DMND = @d AND DMND_ID_FMEDT = FMEDT_ID_FMEDT), 1, 0) AS DE_LA_DEMANDE FROM {FORMALITE_ENDETTEMENT}
+        WHERE FMEDT_ID_RDTTL IN (SELECT RDTTL_ID_RDTTL FROM {RADIATION_TOTALE} WHERE RDTTL_ID_INSCR = @i) OR FMEDT_ID_MNMRG IN (SELECT MNMRG_ID_MNMRG FROM {MENTION_MARGINALE} WHERE MNMRG_ID_INSCR = @i)
         ORDER BY FMEDT_ID_FMEDT
         """;
 
@@ -188,9 +188,8 @@ internal static partial class RejouerFormalite
     }
 
     private static Task DefaireRadiationAsync(SqlConnection v3, int inscription) => ExecuterSqlAsync(v3, """
-        DELETE FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_RDTTL IN (SELECT RDTTL_ID_RDTTL FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i);
-        DELETE FROM v2.ACTE_ENDETTEMENT WHERE ACEND_ID_RDTTL IN (SELECT RDTTL_ID_RDTTL FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i);
-        DELETE FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i;
+        DELETE FROM rcs.ActeSurete WHERE IdFormalite IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation');
+        DELETE FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation';
         """, ("@i", inscription));
 
     /// <summary>Le renouvellement defait sur l'ancienne, et ce que l'agent avait corrige de la copie. Rend l'ancienne et la date de travail.</summary>
@@ -200,18 +199,15 @@ internal static partial class RejouerFormalite
         var ancienne = (int)i["INEDT_ID_INSCR_INSCRIPTION_PRE"]!;
         await DefaireRadiationAsync(v3, ancienne);
         await ExecuterSqlAsync(v3, """
-            DELETE FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_MNMRG IN (SELECT MNMRG_ID_MNMRG FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @o AND MNMRG_TYPE_MMA = 'REN1');
-            DELETE FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @o AND MNMRG_TYPE_MMA = 'REN1';
-            UPDATE rec.Inscription SET Renouvelable = 1 WHERE Id = @o;
-            UPDATE rec.Inscription SET IdInscriptionPrecedente = NULL WHERE IdInscriptionPrecedente = @o;
+            DELETE FROM rcs.FormaliteSurete WHERE IdSurete = @o AND TypeMention = 'REN1';
+            UPDATE rcs.Surete SET EstRenouvelable = 1 WHERE Id = @o;
+            UPDATE rcs.Surete SET IdSuretePrecedente = NULL WHERE IdSuretePrecedente = @o;
             """, ("@o", ancienne));
         s["Décision › Décision"] = "Renouveler";
-        async Task<int?> CreanceDe(int x) => (await LireAsync(v3, "SELECT IdCreance AS C FROM rec.Inscription WHERE Id = @i", ("@i", x))).Single()["C"] as int?;
         foreach (var liste in EcrivainRenouvellementInscription.Listes)
         {
-            var creance = liste == ContenuInscriptionV2.Creance;
-            var avant = await ContenuInscriptionV2.LireAsync(v3, null, liste, creance ? await CreanceDe(ancienne) ?? 0 : ancienne, CancellationToken.None);
-            var apres = await ContenuInscriptionV2.LireAsync(v3, null, liste, creance ? await CreanceDe(neuve) ?? 0 : neuve, CancellationToken.None);
+            var avant = await ContenuInscriptionV2.LireAsync(v3, null, liste, ancienne, CancellationToken.None);
+            var apres = await ContenuInscriptionV2.LireAsync(v3, null, liste, neuve, CancellationToken.None);
             // La derniere mention REN2 de la nouvelle vient du renouvellement lui-meme ; un commentaire non publiable de l'ancienne ne passe pas.
             if (liste == ContenuInscriptionV2.Mentions && apres.Count > 0) apres.Remove(apres.Last(m => m.Cellules["Type de mention"] == "REN2"));
             if (liste == ContenuInscriptionV2.Commentaires) avant = [.. avant.Where(c => c.Cellules["Publiable"] == "oui")];
@@ -240,36 +236,36 @@ internal static partial class RejouerFormalite
         // La mention REN1 qu'un renouvellement rejoue avant cette correction vient de poser sur la meme inscription : ce n'est pas l'etat de RIG v2.
         var registres = JsonSerializer.Serialize((await LireAsync(v2, "SELECT MNMRG_NUM_REGISTRE AS R FROM dbo.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i", ("@i", inscription))).Select(m => T(m, "R")));
         await ExecuterSqlAsync(v3, """
-            DELETE FROM v2.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_MNMRG IN (SELECT MNMRG_ID_MNMRG FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i AND ISNULL(MNMRG_NUM_REGISTRE, '') NOT IN (SELECT value FROM OPENJSON(@r)));
-            DELETE FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i AND ISNULL(MNMRG_NUM_REGISTRE, '') NOT IN (SELECT value FROM OPENJSON(@r));
+            DELETE FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention' AND ISNULL(NumeroRegistre, '') NOT IN (SELECT value FROM OPENJSON(@r));
             """, ("@i", inscription), ("@r", registres));
-        // Une mention dont l'identifiant etait deja pris dans la base V3 du jeu (un essai d'un autre lot) n'a pas ete copiee : elle entre sous un identifiant neuf.
-        foreach (var m in await LireAsync(v2, "SELECT * FROM dbo.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i ORDER BY MNMRG_ID_MNMRG", ("@i", inscription)))
+        // ... et celle de RIG v2, que ce rejeu avait defaite, revient avec son numero.
+        foreach (var m in await LireAsync(v2, "SELECT m.*, f.FMEDT_DATE_FORMALITE FROM dbo.MENTION_MARGINALE AS m LEFT JOIN dbo.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG WHERE MNMRG_ID_INSCR = @i ORDER BY MNMRG_ID_MNMRG", ("@i", inscription)))
             await ExecuterSqlAsync(v3, """
-                IF NOT EXISTS (SELECT 1 FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @i AND MNMRG_NUM_REGISTRE = @r)
-                    INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TYPE_MMA, MNMRG_TEXTE_MENTION, MNMRG_NUM_REGISTRE, MNMRG_ETAT_EDIT_C) VALUES (@i, @d, @t, @x, @r, @e)
-                """, ("@i", inscription), ("@r", m["MNMRG_NUM_REGISTRE"]), ("@d", m["MNMRG_DATE"]), ("@t", m["MNMRG_TYPE_MMA"]), ("@x", m["MNMRG_TEXTE_MENTION"]), ("@e", m["MNMRG_ETAT_EDIT_C"]));
-        var creance = (await LireAsync(v3, "SELECT IdCreance AS C FROM rec.Inscription WHERE Id = @i", ("@i", inscription))).Single()["C"] as int?;
+                IF NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention' AND NumeroRegistre = @r)
+                    INSERT INTO rcs.FormaliteSurete (IdSurete, Nature, Ordre, DateFormalite, DateEffet, TypeMention, Texte, NumeroRegistre, EstEditee)
+                    SELECT @i, N'Mention', ISNULL(MAX(Ordre), 0) + 1, @f, @d, @t, @x, @r, @e FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention'
+                """, ("@i", inscription), ("@r", m["MNMRG_NUM_REGISTRE"]), ("@f", m["FMEDT_DATE_FORMALITE"]), ("@d", m["MNMRG_DATE"]), ("@t", m["MNMRG_TYPE_MMA"]), ("@x", m["MNMRG_TEXTE_MENTION"]), ("@e", m["MNMRG_ETAT_EDIT_C"]));
         var bonnes = new List<(ContenuInscriptionV2.Liste Liste, List<ContenuInscriptionV2.Rangee> Lignes)>();
-        foreach (var liste in ContenuInscriptionV2.Toutes) bonnes.Add((liste, await ContenuInscriptionV2.LireAsync(v3, null, liste, liste == ContenuInscriptionV2.Creance ? creance ?? 0 : inscription, CancellationToken.None)));
-        var radiation = (await LireAsync(v3, "SELECT * FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @i", ("@i", inscription))).SingleOrDefault();
+        foreach (var liste in ContenuInscriptionV2.Toutes) bonnes.Add((liste, await ContenuInscriptionV2.LireAsync(v3, null, liste, inscription, CancellationToken.None)));
+        var radiation = (await LireAsync(v3, "SELECT DateEffet, Texte FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation'", ("@i", inscription))).SingleOrDefault();
         await ExecuterSqlAsync(v3, """
-            UPDATE rec.Inscription SET DateInscription = DATEADD(day, -3, DateInscription), DatePeremption = DATEADD(day, -3, DatePeremption), DateEffet = NULL, Renouvelable = 1 - Renouvelable WHERE Id = @i;
-            UPDATE rec.Creance SET MontantTotal = ISNULL(MontantTotal, 0) + 1000, Monnaie = 'USD', DateExpiration = '19990101' WHERE Id = @c;
-            UPDATE v2.CREANCIER SET CREND_NOM = 'CREANCIER ABIME', CREND_NUM_SIREN = NULL, CREND_FORME_JURIDIQUE_UTI = 'ZZ', CREND_RCS_VILLE = NULL WHERE CREND_ID_INSCR = @i;
-            UPDATE v2.DEBITEUR_END SET DBEND_DENOMINATION = 'DEBITEUR ABIME', DBEND_DESIGNATION = NULL, DBEND_NUM_SIREN = NULL WHERE DBEND_ID_INSCR = @i;
-            UPDATE v2.BIEN_CONCERNE SET BNCNC_DESCRIPTION = 'BIEN ABIME', BNCNC_VALEUR = 1 WHERE BNCNC_ID_INSCR = @i;
-            UPDATE v2.ACTE_ENDETTEMENT SET ACEND_DATE_ACTE = '19990101', ACEND_AUTEUR = 'AUTEUR ABIME' WHERE ACEND_ID_INSCR = @i;
-            UPDATE v2.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = 'MENTION ABIMEE' WHERE MNMRG_ID_INSCR = @i;
-            """, ("@i", inscription), ("@c", creance ?? 0));
+            UPDATE rcs.Surete SET DateInscription = DATEADD(day, -3, DateInscription), DatePeremption = DATEADD(day, -3, DatePeremption), DateEffet = NULL, EstRenouvelable = 1 - EstRenouvelable WHERE Id = @i;
+            UPDATE rcs.Surete SET MontantTotal = ISNULL(MontantTotal, 0) + 1000, Monnaie = 'USD', DateExpiration = '19990101' WHERE Id = @i AND EstLiquide IS NOT NULL;
+            UPDATE i SET Denomination = IIF(p.Qualite = N'Debiteur', N'DEBITEUR ABIME', N'CREANCIER ABIME'), SirenDeclare = NULL, FormeJuridique = IIF(p.Qualite = N'Debiteur', FormeJuridique, NULL)
+                FROM rcs.Identite AS i JOIN rcs.PartieSurete AS p ON p.IdIdentite = i.Id WHERE p.IdSurete = @i AND p.Qualite IN (N'Debiteur', N'Creancier') AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.IdIdentite = i.Id);
+            UPDATE rcs.PartieSurete SET Designation = NULL, CodeGreffe = IIF(Qualite = N'Debiteur', CodeGreffe, NULL) WHERE IdSurete = @i AND Qualite IN (N'Debiteur', N'Creancier');
+            UPDATE rcs.BienGreve SET Description = 'BIEN ABIME', Valeur = 1 WHERE IdSurete = @i;
+            UPDATE rcs.ActeSurete SET DateActe = '19990101', Auteur = 'AUTEUR ABIME' WHERE IdSurete = @i;
+            UPDATE rcs.FormaliteSurete SET Texte = 'MENTION ABIMEE' WHERE IdSurete = @i AND Nature = N'Mention';
+            """, ("@i", inscription));
         foreach (var (liste, lignes) in bonnes)
         {
             if (liste.Simple) { foreach (var c in liste.Colonnes.Where(_ => lignes.Count > 0)) s[$"{liste.Section} › {c.Titre}"] = lignes[0].Cellules[c.Titre]; continue; }
             if (lignes.Count > 0) s[$"{liste.Section} › {liste.Champ}"] = Lignes(lignes.Select(l => ((int?)l.Id, l.Cellules)));
         }
         if (radiation is null) return jour;
-        await ExecuterSqlAsync(v3, "UPDATE v2.RADIATION_TOTALE SET RDTTL_TEXTE_RADIATION = 'RADIATION ABIMEE', RDTTL_DATE_RADIATION = '19990101' WHERE RDTTL_ID_INSCR = @i", ("@i", inscription));
-        (s["Radiation › Date de la radiation"], s["Radiation › Texte de la radiation"]) = (Iso(radiation["RDTTL_DATE_RADIATION"]), T(radiation, "RDTTL_TEXTE_RADIATION"));
+        await ExecuterSqlAsync(v3, "UPDATE rcs.FormaliteSurete SET Texte = 'RADIATION ABIMEE', DateEffet = '19990101' WHERE IdSurete = @i AND Nature = N'Radiation'", ("@i", inscription));
+        (s["Radiation › Date de la radiation"], s["Radiation › Texte de la radiation"]) = (Iso(radiation["DateEffet"]), T(radiation, "Texte"));
         return jour;
     }
 
@@ -280,6 +276,9 @@ internal static partial class RejouerFormalite
         if (articles.Count == 0) { s["Facturation › Ne pas facturer"] = "oui"; return; }
         var courrier = code == "REN" ? T(articles[0], "C").EndsWith('C') : articles.Any(a => T(a, "C") is "801" or "802");
         if (!courrier) s["Facturation › Sans frais postaux"] = "oui";
+        // Une base V3 sans les parametres de COMMUN_RIG (la copie de dev n'a pas cette base, REC-016) ne sait pas calculer l'article : l'agent le saisit, celui que RIG v2 a facture.
+        if (Convert.ToInt32((await LireAsync(v3, "SELECT COUNT(*) AS N FROM commun.RIG_PARAMETRE WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'")).Single()["N"], CultureInfo.InvariantCulture) == 0)
+            s["Facturation › Articles"] = string.Join('\n', articles.Where(a => a["L"] is null && T(a, "C") is not ("801" or "802")).Select(a => T(a, "C")));
         // RIG v2 refuse un client en sommeil : il etait donc actif ce jour-la.
         await ExecuterSqlAsync(v3, "UPDATE rec.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
         var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM rec.Client AS c WHERE c.Id = (SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();

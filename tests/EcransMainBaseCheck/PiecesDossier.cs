@@ -49,11 +49,6 @@ internal static class BancPieces
         CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL, R_CODEMODELE_VDAS bit NOT NULL);
         CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_NOM_DESTINATAIRE varchar(255) NULL);
         CREATE TABLE v2.CATEGORIE_VGED (CTGVG_NOM_CAT_VGED varchar(100) NOT NULL PRIMARY KEY, CTGVG_NOM_DOSSIER varchar(100) NULL, CTGVG_GROUPE varchar(100) NULL);
-        CREATE TABLE v2.DEBITEUR_END (DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
-        CREATE TABLE v2.MENTION_MARGINALE (MNMRG_ID_MNMRG int NOT NULL PRIMARY KEY, MNMRG_ID_INSCR int NOT NULL, MNMRG_DATE datetime NULL);
-        CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NOT NULL, RDTTL_DATE_RADIATION datetime NOT NULL);
-        CREATE TABLE v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT int NOT NULL PRIMARY KEY, FMEDT_ID_INSCR int NULL, FMEDT_ID_MNMRG int NULL, FMEDT_ID_RDTTL int NULL, FMEDT_VIDI_GUID uniqueidentifier NULL,
-            FMEDT_VIDI_NB_PAGE int NULL, FMEDT_VIDI_GUID_PJ uniqueidentifier NULL, FMEDT_VIDI_NB_PAGE_PJ int NULL);
         CREATE TABLE v2.INSCRIPTION_GED_ANNEXES (INSGA_ID_INSGA int NOT NULL PRIMARY KEY, INSGA_ID_INSCR int NOT NULL, INSGA_DATE_PIECE datetime NULL, INSGA_VIDI_GUID uniqueidentifier NULL, INSGA_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.FORMALITE_ENDETTEMENT_GED_ANNEXES (FMEGA_ID_FMEGA int NOT NULL PRIMARY KEY, FMEGA_ID_FMEDT int NOT NULL, FMEGA_DATE_PIECE datetime NULL, FMEGA_VIDI_GUID uniqueidentifier NULL, FMEGA_VIDI_NB_PAGE int NULL);
         """;
@@ -134,14 +129,18 @@ internal static class BancPieces
         ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
         EXEC (N'UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_MAQUETTE = ''ECOURRIER_1_IMP'' WHERE DMNED_ID_DMNED = 204');
 
-        SET IDENTITY_INSERT rec.Inscription ON;
-        INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
-            (80, '24/00080', 'PRS', 0, '20240501', 0, 'C', '20240501'), (81, '25/00081', 'PRS', 0, '20250101', 0, 'C', '20250101'), (82, '26/00082', 'PRS', 0, '20260101', 0, 'C', '20260101');
-        SET IDENTITY_INSERT rec.Inscription OFF;
-        INSERT INTO v2.DEBITEUR_END VALUES (1, 80), (1, 80), (1, 81), (1, NULL), (2, 82);   -- débitrice deux fois : montrée une
-        INSERT INTO v2.MENTION_MARGINALE VALUES (95, 80, '20240601'), (99, 82, '20260201');
-        INSERT INTO v2.RADIATION_TOTALE VALUES (96, 81, '20250901');
-        INSERT INTO v2.FORMALITE_ENDETTEMENT VALUES (90, 80, NULL, NULL, @g, 2, @g, 1), (91, 80, 95, NULL, @g, 3, NULL, NULL), (92, NULL, NULL, 96, NULL, NULL, NULL, NULL), (93, 82, NULL, NULL, @g, 1, NULL, NULL);
+        INSERT INTO rcs.TypeSurete (Code) SELECT 'PRS' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = 'PRS');
+        SET IDENTITY_INSERT rcs.Surete ON;
+        INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion) VALUES
+            (80, '24/00080', 'PRS', 0, '20240501', 0, '20240501'), (81, '25/00081', 'PRS', 0, '20250101', 0, '20250101'), (82, '26/00082', 'PRS', 0, '20260101', 0, '20260101');
+        SET IDENTITY_INSERT rcs.Surete OFF;
+        INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (1, 1, 80, 'Debiteur', 1), (2, 1, 80, 'Debiteur', 2), (3, 1, 81, 'Debiteur', 1), (4, 2, 82, 'Debiteur', 1);   -- débitrice deux fois : montrée une
+        -- La mention et la radiation du registre SONT leur formalité (RCS-013) ; la mention 99 n'y est pas encore passée : aucune pièce.
+        SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+        INSERT INTO rcs.FormaliteSurete (Id, IdSurete, Nature, Ordre, DateFormalite, DateEffet, GuidDocument, PagesDocument, GuidPieces, PagesPieces) VALUES
+            (90, 80, 'Inscription', 1, '20240501', NULL, @g, 2, @g, 1), (91, 80, 'Mention', 1, '20240601', '20240601', @g, 3, NULL, NULL), (92, 81, 'Radiation', 1, '20250901', '20250901', NULL, NULL, NULL, NULL),
+            (93, 82, 'Inscription', 1, '20260101', NULL, @g, 1, NULL, NULL), (99, 82, 'Mention', 1, NULL, '20260201', NULL, NULL, NULL, NULL);
+        SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
         INSERT INTO v2.INSCRIPTION_GED_ANNEXES VALUES (97, 80, NULL, @g, 1), (197, 82, NULL, @g, 1);
         INSERT INTO v2.FORMALITE_ENDETTEMENT_GED_ANNEXES VALUES (98, 91, '20240602', @g, 1), (198, 93, NULL, @g, 1);
         """;
@@ -209,13 +208,13 @@ internal static class BancPieces
         ("inscriptions", "celles dont l'entreprise est débitrice, une fois chacune ; la mention et la radiation, chacune avec ses documents", """
             inscriptions | Inscriptions privilèges
               inscription-81 | Inscription n°25/00081 | 01/01/2025
-                radiation-96 | Radiation du 01/09/2025 | 01/09/2025
+                radiation-92 | Radiation du 01/09/2025 | 01/09/2025
                   endettement-92 | Formalité endettement | 01/09/2025 | NonNumerise
               inscription-80 | Inscription n°24/00080 | 01/05/2024
                 endettement-90 | Formalité endettement | 01/05/2024 | VidiGed | 2 p.
                 endettement-90-justificatif | Pièce justificative non diffusable | 01/05/2024 | VidiGed | 1 p.
                 annexe-inscription-97 | Annexe inscription | 01/05/2024 | VidiGed | 1 p.
-                mention-95 | Mention en marge du 01/06/2024 | 01/06/2024
+                mention-91 | Mention en marge du 01/06/2024 | 01/06/2024
                   endettement-91 | Formalité endettement | 01/06/2024 | VidiGed | 3 p.
                   annexe-endettement-98 | Annexe formalité endettement | 02/06/2024 | VidiGed | 1 p.
                 inscription-80-editions | Éditions

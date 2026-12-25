@@ -234,7 +234,7 @@ public static class DocumentsTribunalDigital
         "DEPOT_PC" => ("SELECT TOP (1) DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @v", true),
         "BODACC" => ("SELECT TOP (1) BDCCR_ID_EVNPR FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @v", true),
         "PUBLICITE" => ("SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v", true),
-        "CJ" => ("SELECT TOP (1) CSRJD_ID_EVNPR FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_NUMERO_SOURCE = @v", true),
+        "CJ" => ("SELECT TOP (1) IdEvenement FROM rcs.DemandeCasier WHERE NumeroSource = @v", true),
         _ => null,
     };
 

@@ -26,7 +26,7 @@ internal sealed record JaugeV2(string Code, string Libelle, string Depuis, strin
 ///     tranches (formalités, inscriptions, réquisitions) ou 4 (DCA, radiations) (_SetRanges :225-286) ;
 ///   - sous les formalités et les DCA, « Réclamations : n / Refus : n » du jour : sorties en « n » et en « o » (Update :537-556,
 ///     _ExecuteRequeteSqlFormalitesReclamees :333-376, _ExecuteRequeteSqlDcaReclames :377-392).
-/// NOMS DE LA BASE V3 : ACTION_RCS est la fiche rcs.Action, INSCRIPTION la fiche rec.Inscription (Serveur/Recopie/FichesV3.cs), aux
+/// NOMS DE LA BASE V3 : ACTION_RCS est la fiche rcs.Action, INSCRIPTION la table rcs.Surete, aux
 /// identifiants de RIG v2 ; UTILISATEUR est soc.Compte (IdV2). PARAMETRAGE est soc.Reglage.
 ///
 /// HORS DÉLAI (pas de RIG v2) : les demandes que le greffe doit encore traiter (états A, Q, I, W ; créées depuis
@@ -61,12 +61,12 @@ public static class ChiffresDuGreffe
             WHERE l.LRPGN_HEURE_FIN >= @jour AND d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT')
             """),
         new(FamillesChiffres.Inscriptions, "Inscriptions / Modifications / Renouvellements", $"""
-            FROM rec.Inscription AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
+            FROM rcs.Surete AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
             INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
             WHERE {Validees} AND (d.DMND_CODE_PROSS LIKE 'ins_%' OR d.DMND_CODE_PROSS IN ('CINS', 'MMA', 'REN'))
             """, "MAXVALUE_ONLYUSER_GRAPH_INSCR_PRIVILEGES", 180, "MAXVALUE_GRAPH_INSCR_PRIVILEGES", 40, 5),
         new(FamillesChiffres.Radiations, "Radiations", $"""
-            FROM rec.Inscription AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
+            FROM rcs.Surete AS i INNER JOIN v2.DEMANDE AS d ON i.Id = d.DMND_ID_INSCR
             INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
             WHERE {Validees} AND d.DMND_CODE_PROSS LIKE 'rad%'
             """, "MAXVALUE_ONLYUSER_GRAPH_RMI", 100, "MAXVALUE_GRAPH_RMI", 10, 4),

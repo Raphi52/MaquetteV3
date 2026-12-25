@@ -26,26 +26,20 @@ internal static class EtatsEndettementLiberes
     private const string Recapitulatif = "LOT2_RECAP_INS_1_IMP", Etat = "LOT2_ETAT_END_RSM", EtatNavire = "LOT2_ETAT_END_BATEAU", Kbis = "LOT1_KBISXML_1_PDF", NonFaillite = "LOT2_CERT_NON_FAILLI";
 
     private const string Liberees = """
-        FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN rec.Inscription AS i ON i.Id = c.CMDEND_ID_INEDT
-        WHERE c.CMDEND_ETAT_TRAITEMENT = '1' AND i.DateDiffusion <= @fraicheur
+        FROM rcs.CommandeEtatSurete AS c JOIN rcs.Surete AS i ON i.Id = c.IdSurete
+        WHERE c.Etat = N'1' AND i.DateDiffusion <= @fraicheur
         """;
 
     /// <summary>Le nombre de commandes en attente que <paramref name="fraicheur"/> libere.</summary>
     internal static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction? tx, DateTime? fraicheur, CancellationToken ct)
     {
-        if (fraicheur is not { } jour || !await ExisteAsync(cn, tx, ct)) return 0;
+        if (fraicheur is not { } jour) return 0;
         await using var cmd = new SqlCommand($"SELECT COUNT(*) {Liberees}", cn, tx);
         cmd.Parameters.AddWithValue("@fraicheur", jour);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
-    private static async Task<bool> ExisteAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT OBJECT_ID('v2.COMMANDE_ETAT_ENDETTEMENT')", cn, tx);
-        return await cmd.ExecuteScalarAsync(ct) is not (null or DBNull);
-    }
-
-    private sealed record Commande(int Id, int Demande, string Types, bool Kbis, bool NonFaillite, string Origine, string Navire, int? Entreprise, int? AdresseDebiteur, int Inscription,
+    private sealed record Commande(int Id, int Demande, string Types, bool Kbis, bool NonFaillite, bool SurNavire, string Navire, int? Entreprise, int? Debiteur, int Inscription,
                                    string NumeroInscription, string Facture);
 
     /// <summary>Edite les etats liberes ; rend la phrase du message (vide sans commande), les traces, les demandes ecrites, ou un refus de numerotation.</summary>
@@ -55,14 +49,12 @@ internal static class EtatsEndettementLiberes
         if (await CompterAsync(geste.Base, geste.Transaction, fraicheur, ct) == 0) return ("", [], [], null);
         var commandes = new List<Commande>();
         await using (var r = await geste.LireAsync($"""
-            SELECT c.CMDEND_ID_CMDEND, c.CMDEND_ID_DMND, c.CMDEND_TYPE_INS_CMND, c.CMDEND_KBIS, c.CMDEND_CERTIF_NON_FAILLITE, c.CMDEND_ORIGINE, c.CMDEND_NUM_ENR_BTEAU, c.CMDEND_ID_ENTRP,
-                   c.CMDEND_ID_ADRBS_DBEND, i.Id AS Inscription, i.NumeroInscription, c.CMDEND_NUMERO_FACTURE {Liberees} ORDER BY c.CMDEND_ID_CMDEND
+            SELECT c.Id, c.IdDemande, c.TypesSurete, c.AvecKbis, c.AvecCertificatNonFaillite, c.Objet, c.NumeroNavire, c.IdIdentite, c.IdPartieSurete, c.IdSurete, i.NumeroInscription, c.NumeroFacture
+            {Liberees} ORDER BY c.Id
             """, ct, new SqlParameter("@fraicheur", fraicheur!.Value)))
             while (await r.ReadAsync(ct))
-                commandes.Add(new Commande(Convert.ToInt32(r["CMDEND_ID_CMDEND"], CultureInfo.InvariantCulture), Convert.ToInt32(r["CMDEND_ID_DMND"], CultureInfo.InvariantCulture),
-                    FormeLigne.Texte(r, "CMDEND_TYPE_INS_CMND"), r["CMDEND_KBIS"] is true, r["CMDEND_CERTIF_NON_FAILLITE"] is true, FormeLigne.Texte(r, "CMDEND_ORIGINE").Trim(),
-                    FormeLigne.Texte(r, "CMDEND_NUM_ENR_BTEAU").Trim(), r["CMDEND_ID_ENTRP"] as int?, r["CMDEND_ID_ADRBS_DBEND"] as int?, Convert.ToInt32(r["Inscription"], CultureInfo.InvariantCulture),
-                    FormeLigne.Texte(r, "NumeroInscription").Trim(), FormeLigne.Texte(r, "CMDEND_NUMERO_FACTURE").Trim()));
+                commandes.Add(new Commande((int)r["Id"], (int)r["IdDemande"], FormeLigne.Texte(r, "TypesSurete"), r["AvecKbis"] is true, r["AvecCertificatNonFaillite"] is true, FormeLigne.Texte(r, "Objet") == "Navire",
+                    FormeLigne.Texte(r, "NumeroNavire").Trim(), r["IdIdentite"] as int?, r["IdPartieSurete"] as int?, (int)r["IdSurete"], FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "NumeroFacture").Trim()));
 
         // Les maquettes du greffe. RIG v2 se passe du certificat de non-faillite quand le greffe ne l'a pas (:283-284) ; les autres sont necessaires.
         var avecRecapitulatif = await EcritureCommandesWeb.ReglageAsync(geste, "GESTDATE_EDIT_LETTRE_ENVOI", ct) == "1";
@@ -77,7 +69,7 @@ internal static class EtatsEndettementLiberes
         var (traces, demandes, enAttente) = (new List<TraceGeste>(), new List<int>(), new List<string>());
         foreach (var c in commandes)
         {
-            var etat = c.Origine == "BATEAU" ? EtatNavire : Etat;
+            var etat = c.SurNavire ? EtatNavire : Etat;
             var debiteur = await DebiteurAsync(geste, c, ct);
             var (dossier, gestion, designation) = await DossierAsync(geste, c.Entreprise, ct);
             var types = c.Types.Split(',', StringSplitOptions.RemoveEmptyEntries).Length > 0;
@@ -105,14 +97,14 @@ internal static class EtatsEndettementLiberes
             {
                 if (avecRecapitulatif) editions.Add(Prevue(Recapitulatif, creee, debiteur.Nom, "INSCRIPTION", c.Inscription, "Récapitulatif de l'état d'inscriptions"));
                 // L'etat est une edition de la demande de l'inscription, pas de la LPLURI (:404).
-                editions.Add(Prevue(etat, c.Demande, null, "CMD_ETAT_END", c.Id, $"Editer un état d'inscriptions - {(c.Origine == "BATEAU" ? c.Navire : debiteur.Nom ?? designation)}"));
+                editions.Add(Prevue(etat, c.Demande, null, "CMD_ETAT_END", c.Id, $"Editer un état d'inscriptions - {(c.SurNavire ? c.Navire : debiteur.Nom ?? designation)}"));
             }
             if (dossier is { } d)
             {
                 if (c.Kbis) editions.Add(Prevue(Kbis, creee, gestion, "DOSSIER_RCS", d, null));
                 if (c.NonFaillite && parametres.ContainsKey(NonFaillite)) editions.Add(Prevue(NonFaillite, creee, gestion, "DOSSIER_RCS", d, null));
             }
-            await geste.EcrireAsync($"UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_ETAT_TRAITEMENT = '{Valide}' WHERE CMDEND_ID_CMDEND = @c AND CMDEND_ETAT_TRAITEMENT = '{EnAttente}'", ct, new SqlParameter("@c", c.Id));
+            await geste.EcrireAsync($"UPDATE rcs.CommandeEtatSurete SET Etat = N'{Valide}' WHERE Id = @c AND Etat = N'{EnAttente}'", ct, new SqlParameter("@c", c.Id));
             demandes.Add(c.Demande);
             traces.Add(new TraceGeste("dossier", $"la commande d'état d'endettement de l'inscription {c.NumeroInscription}", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Etat = "En attente" }, new { Etat = "Validée", Demande = creee }));
@@ -126,14 +118,15 @@ internal static class EtatsEndettementLiberes
         return (message, traces, [.. demandes.Distinct()], null);
     }
 
-    /// <summary>Le debiteur de la commande : celui de l'inscription a son adresse et de son entreprise, sinon le premier (:203-205) ; son nom (DenoOuDesi).</summary>
+    /// <summary>Le debiteur de la commande : celui qu'elle nomme, sinon celui de l'inscription qui est son entreprise, sinon le premier (:203-205) ; son nom (DenoOuDesi) et le nom courant de l'entreprise.</summary>
     private static async Task<(int? Entreprise, string? Nom)> DebiteurAsync(GesteEnCours geste, Commande c, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT TOP (1) DBEND_ID_RPRTR, COALESCE(NULLIF(DBEND_DENOMINATION, ''), DBEND_DESIGNATION) AS Nom FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i
-            ORDER BY CASE WHEN DBEND_ID_ADRBS = @a AND DBEND_ID_RPRTR = @e THEN 0 ELSE 1 END, DBEND_ID_DBEND
-            """, ct, new SqlParameter("@i", c.Inscription), new SqlParameter("@a", (object?)c.AdresseDebiteur ?? DBNull.Value), new SqlParameter("@e", (object?)c.Entreprise ?? DBNull.Value));
-        return await r.ReadAsync(ct) ? (r["DBEND_ID_RPRTR"] as int?, FormeLigne.Texte(r, "Nom").Trim() is { Length: > 0 } nom ? nom : null) : (null, null);
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS Entreprise, COALESCE(NULLIF(p.Denomination, ''), p.Designation) AS Nom
+            FROM {SuretesRcs.Parties} AS p WHERE p.IdSurete = @i AND p.Qualite = N'{SuretesRcs.Debiteur}'
+            ORDER BY CASE WHEN p.Id = @p THEN 0 WHEN {PersonnesRcs.MemePersonne("p.IdIdentite", "@e")} THEN 1 ELSE 2 END, p.Id
+            """, ct, new SqlParameter("@i", c.Inscription), new SqlParameter("@p", (object?)c.Debiteur ?? DBNull.Value), new SqlParameter("@e", (object?)c.Entreprise ?? DBNull.Value));
+        return await r.ReadAsync(ct) ? (r["Entreprise"] as int?, FormeLigne.Texte(r, "Nom").Trim() is { Length: > 0 } nom ? nom : null) : (null, null);
     }
 
     /// <summary>Le dernier dossier de l'entreprise (GetDossierRCSLastByEntreprise : la derniere immatriculation), sinon son non-inscrit, pour sa seule designation.</summary>

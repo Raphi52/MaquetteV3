@@ -2,8 +2,9 @@
 
 Lot 18 du plan-ed72ac5b, 22/12/2026. Migration `RCS-005`, import `Serveur/Import/ReglesRegistre.cs`.
 
-**Il reste les sûretés** (lot 28). Le dossier et tout ce qu'un passage au registre porte sont au nouveau modèle, comme les établissements (§ 8), les demandes de casier
-(§ 9), les passages au centre de formalités, les notes et les registres scellés (§ 10), livrés par le lot 27. Le détail de ce qui reste est au § 7.
+**Le registre est entier** depuis le lot 28 : dossiers et passages au registre (§ 1 à 7), établissements (§ 8), casier (§ 9), passages au centre de formalités, notes et registres
+scellés (§ 10, lot 27), sûretés (§ 11). Dans « dossiers RCS », il ne reste que le guichet (lots 19 et 29). Les écrans d'un dossier entier, avant et après, sont à juger dans
+[`dossier-rcs-a-juger.md`](dossier-rcs-a-juger.md).
 
 ## 1. Ce qui change, en clair
 
@@ -155,18 +156,13 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 
 ## 7. Ce qui reste
 
-D'après `modele-cible.tsv` :
+**Le guichet**, lots 19 et 29 : `DEMANDE`, `ARRIVEE`, `ETAPE`, `OPERATION`, `COMMANDE`, les événements attendus et leurs motifs. Rien d'autre du domaine « dossiers RCS » ne se lit encore dans `v2`.
 
-| Sujet | Tables V2 | Lectures |
-|---|---|---:|
-| Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
+**Sans lecteur, et dans aucun lot** : `PASSAGE_CFE_COR` (5 454 lignes, les corrections de liasse que RIG v2 a renvoyées), `DEMEURE_RCS`, `COMPATIBILITE_FJUR_FDIR`, et la table `rcs.Repertoire` du
+modèle cible. Aucun écran de la V3 ne les lit.
 
-Les sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
-
-**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`), que la fiche « Informations du dossier » lit encore dans `v2` ; `PASSAGE_CFE_COR` (5 454 lignes,
-`rcs.CorrectionCfe`), les corrections de liasse que RIG v2 a renvoyées : aucun écran de la V3 ne les lit.
-
-Hors du lot 18, le domaine « dossiers RCS » garde aussi le guichet (lot 19). Les inscrits, dirigeants, bénéficiaires et non-inscrits sont finis (lot 26).
+**Sept tables étaient rangées dans « dossiers RCS » à tort** ; `inventaire.md` les a remises dans leur domaine : `DEBITEUR_AUTRE`, `AUTRE_CHIFFRE` et `CODE_CHIFFRE` aux procédures collectives ;
+`BRIS_NOTIF`, `DEBITEUR_TRANSCOD_NUMDEB`, `CODE_MOTIF_INPI` et `DIVERGENCE_DEMAT` aux éditions et échanges.
 
 ## 8. Les établissements et ce qui s'y exerce
 
@@ -329,7 +325,7 @@ Une action et une inscription visaient déjà leur passage et leur registre par 
 - **Un registre scellé garde ses formalités.** La purge des demandes abandonnées retire l'édition d'un registre, plus le registre lui-même s'il a certifié une formalité. RIG v2 l'effaçait : ses
   formalités auraient été à certifier une seconde fois.
 - **La copie de développement** suit maintenant le registre de chaque inscription (`Outils/Repetition/DonneesDev.cs`) : elle n'en avait que 200 sur les 1 081 que ses inscriptions citent.
-- **Le centre de formalités et le type de liasse** restent des codes en texte jusqu'au lot 24 ; l'inscription de sûretés d'une note, un numéro jusqu'au lot 28.
+- **Le centre de formalités et le type de liasse** restent des codes en texte jusqu'au lot 24.
 
 ### Le contrôle
 
@@ -347,3 +343,105 @@ Joué le 24 et le 25/12/2026, casier compris, sur le code réuni avec `main` (lo
 **Les deux contrôles de la lettre recommandée 4427122.** Le logo y mesure 247,15 points au lieu de 246,75. Word arrondit une image au pixel de l'écran de la session Windows ; une connexion à
 distance depuis un téléphone (24/12, 23 h 30) l'a laissée à 192 points par pouce, au lieu de 96. Le code d'avant ces sous-groupes donne le même écart ce soir, et le contrôle était vert dans une
 autre copie à 22 h 09. Il se rejoue depuis une session à 96 points par pouce.
+
+## 11. Les sûretés
+
+Lot 28 du plan-ed72ac5b, 25/12/2026. Migration `RCS-013`, import `Serveur/Import/ReglesSuretes.cs`, écriture `Serveur/Socle/EcransGeneres/SuretesRcs.cs`.
+
+| Table | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.Surete` | une inscription, **avec** la créance qu'elle garantit et les clauses du warrant | `INSCRIPTION`, `CREANCE_END`, `WARRANT` | 258 707 |
+| `rcs.PartieSurete` | qui y est partie : débiteur, créancier (et son domicile élu), société émettrice, autre acteur | `DEBITEUR_END`, `CREANCIER`, `DOMICILE_ELU`, `EMETTRICE`, `ACTEUR_INSCRIPTION` | 265 186 débiteurs |
+| `rcs.FormaliteSurete` | un passage au registre : l'inscription, **une mention et son texte**, une radiation | `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE` | 230 891 |
+| `rcs.BienGreve`, `rcs.PartsNanties` | un bien donné en garantie ; un lot de parts nanties | `BIEN_CONCERNE`, `PARTS_NANTIES` | |
+| `rcs.ActeSurete` | l'acte présenté à l'appui | `ACTE_ENDETTEMENT` | |
+| `rcs.CommandeEtatSurete` | un état d'endettement commandé | `COMMANDE_ETAT_ENDETTEMENT` | |
+| `rcs.Navire`, `rcs.CoproprieteNavire`, `rcs.ContratAppui` | le bateau grevé, ses copropriétaires, le contrat d'appui | `BATEAU`, `COPROPRIETE_BATEAU`, `CONTRAT_APPUI` | |
+| Listes et réglages | `TypeSurete`, `TypeMentionSurete`, `TypeActeSurete`, `CategorieBien`, `TypeBien`, `ReglageSurete`, `ActeParTypeSurete`, `PieceParForme`, `TypeRegistre`, `TypePatrimoine` | dix listes de RIG v2 | |
+
+### Ce qui change pour l'agent
+
+- **Une dette se retrouve par la personne**, plus par le numéro de fiche. Une société qui a deux fiches, ou qui a changé de nom, montre toutes ses dettes : à l'écran, sur l'état d'endettement et
+  dans les réquisitions. RIG v2 perdait celles de l'autre fiche.
+- **Un code absent de sa liste est refusé en rouge** : forme juridique, monnaie, pays, nationalité, civilité, type de bien, qualité du débiteur d'un warrant. RIG v2 l'enregistrait.
+- **Un seul warrant par inscription** : aucune n'en a deux dans RIG_DEV.
+- **« À retransmettre »** : corriger une entreprise ne marque plus une de ses inscriptions (`INEDT_ETAT_VAX`), que plus rien ne lisait. Les envois ont leur suivi (`edi.Transmission`, lot 24).
+
+### Lire et écrire
+
+- **Lire un nom** : `rcs.PartieSureteNommee` et `rcs.PartsNantiesNommees`. Relier une dette à un dossier : `PersonnesRcs.MemePersonne`, jamais une égalité de numéros.
+- **Écrire** : `SuretesRcs` (une partie, une formalité, son retrait), `PersonnesRcs.AjouterRoleAsync` pour le nom, jamais la table. `rcs.Note.IdSurete` remplace `IdInscription`.
+- **Savoir si l'inscription est passée au registre** : `SuretesRcs.PasseInscription`. RIG v2 n'écrivait parfois qu'une formalité pour l'inscription et sa mention du même jour (613).
+- **Un jeu d'essai** pose une partie par `jeu.PartieSurete` ; sa colonne `IdEntreprise` dit de quelle entreprise elle est.
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 25/12/2026) | Décidé |
+|---|---|
+| 193 710 créances, chacune à une seule inscription | Sur la ligne de l'inscription ; les 65 000 autres n'en ont pas, et le disent (`EstLiquide` vide) |
+| Une mention et sa formalité vont par deux, une pour une | Une seule ligne ; la mention pas encore passée au registre n'a pas de date de formalité |
+| 613 formalités couvrent l'inscription **et** sa mention, 611 le même jour | Une ligne de mention, qui vaut aussi passage de l'inscription |
+| 15 159 actes d'avant 2023 ne sont rattachés qu'à la radiation | Gardés tels quels ; retirer la radiation rend l'acte à l'inscription |
+| 36 040 domiciles élus n'ont ni texte ni adresse | Non repris : rien à dire |
+| L'état d'archivage du bordereau vaut 0 sur 181 921 formalités, 1, 2 ou 6 sur le reste | Repris (`EtatArchivage`) : le rangement des bordereaux reçus, arrivé avec le lot 6 du plan-30d57fd7, le lit |
+| `AVOIR_INSCRIPTION` : « cette table n'est plus utilisée » (RIG v2, `Inscription.cs:1662`) | Archivée |
+| Le nom du conjoint d'un débiteur (lots reçus), les dates de lot, l'état de transmission | Non repris : aucun lecteur |
+
+### Un défaut de l'import, trouvé par l'état d'endettement
+
+L'état ne disait plus « Renouvelle l'inscription n° … ». **Refaire un import effaçait les liens d'une table vers elle-même** : chaque domaine refait vidait ceux que le précédent venait de poser, après
+son contrôle, donc sans un écart au rapport. Corrigé dans `MoteurImport.Ordonner`, tenu par `ImportCheck` (partie I). Un premier import, sans `--refaire`, n'a jamais été touché.
+
+### Trois défauts des bases complétées après coup
+
+Une base de développement reçoit des lignes de RIG v2 après son premier import. L'ordre d'arrivée changeait alors le résultat. Un import neuf n'a jamais été touché.
+
+| Ce qui arrivait après | Avant | Maintenant |
+|---|---|---|
+| La fiche d'une société déjà connue comme dirigeante | Import refusé : deux personnes pour un SIREN. Les données ajoutées par le lot 27 du plan-9ec7f16d auraient bloqué tous les postes au démarrage suivant (corrigé sur `main` le jour même) | La personne en place devient celle de la fiche, sous le même numéro ; d'un autre nom, elle lui rend le SIREN |
+| La formalité d'une mention ou d'une radiation | Deux lignes pour une | La ligne en place prend sa formalité (18 fois sur le dossier 1977B00240) |
+| Le capital d'une société | Ignoré, sans un mot : le Kbis n'avait plus sa ligne « Capital social » | La ligne en place est complétée ; une valeur posée par un agent reste |
+
+`LignesEnPlace.AdopterAsync`, `LignesEnPlace.EnAttenteAsync` et `SocietesArrivees` ; `ImportCheck`, parties S et T, rouge sans chacun d'eux.
+
+### Des demandes réelles rejouées contre RIG v2
+
+`RigV3.Repetition rejouer-inscriptions`, tirage au sort depuis 2025, comparaison ligne à ligne de tout ce que RIG v2 avait écrit.
+
+| | Rejouées | Écarts sur les sûretés |
+|---|---:|---|
+| Radiations | 22 | aucun |
+| Renouvellements | 21 | 1 : le greffe du débiteur, choisi par l'agent de RIG v2 et que l'écran de la V3 ne demande pas (déjà vrai avant ce lot) |
+| Corrections | 27 | aucun ; 2 hors sûretés : une édition cochée par l'agent, les prénoms du créancier dans l'adresse d'un courrier (déjà vrais avant ce lot) |
+
+Les lots d'inscriptions reçus des partenaires (`INS_M`), mêmes règles, `RigV3.Repetition rejouer-lots`, sur un jeu neuf :
+
+| | Rejoués | Identiques |
+|---|---:|---:|
+| Inscriptions | 125 | 125 |
+| Validations | 45 | 45 |
+| Facturations | 6 | 6 |
+
+2 lots n'ont pas été comparés : un agent les a repris dans RIG v2 depuis. L'entreprise que l'agent avait choisie est dans la liste proposée 122 fois sur 122.
+
+Les articles des factures ont été saisis d'après RIG v2 : la copie de développement n'a pas les paramètres communs qui les calculent (`commun.RIG_PARAMETRE`, REC-016). Leur calcul n'est donc pas prouvé
+ici ; `EcransGeneresBaseCheck` le couvre.
+
+### Le contrôle
+
+25/12/2026, sur le code réuni avec `main`.
+
+| Contrôle | Résultat |
+|---|---|
+| `compiler.ps1` | code 0, l'application, le serveur et les écrans |
+| Import d'un jeu neuf, et d'un jeu complété après coup | code 0, 0 rejet, 0 écart |
+| LecturesV2Check | vert ; « dossiers RCS » : 259 lectures (322 avant), 20 tables, toutes du guichet (lots 19 et 29) |
+| ModeleV3Check, SansV2Check, ImportCheck | verts |
+| EcransGeneresBaseCheck, EcransMainBaseCheck, CommandesWebCheck | verts |
+| EditionsCheck, en entier | vert, 2 643 contrôles : l'état d'endettement est identique à celui de RIG v2, champ par champ et mot à mot |
+| Réponses témoins | vert : 2 214 réponses, 12 valeurs changées exprès (le numéro interne d'une mention) |
+| EchangesCheck | 756 contrôles sans un échec, puis les parties réelles une par une : reçus, dépôts, inscriptions, notifications, mandataires, divergences, coffre, connecteur, Infogreffe, judiciaire (112) |
+| TransverseAccueilCheck, TransverseEntreprisesAgentsCheck | verts |
+
+**Non terminé** : les retours réels de l'INPI, dans EchangesCheck. Le banc y lit la base d'échanges de RIG v2 sur SQL-DEV, plusieurs millions de lignes ; coupé après 40 minutes sans un échec. Cette partie ne lit
+aucune table de ce lot.

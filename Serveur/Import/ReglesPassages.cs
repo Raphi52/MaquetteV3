@@ -83,7 +83,7 @@ public sealed class ReglesPassages : IReglesImport
         { ColonnesEcartees = EcartsDeListe.Ecarter("NDSRC_", (Saisie, "ETAT_INFO")) }, ("IdDossier", "DOSSIER_RCS"));
 
     private static TableImport NotesSurete => ReglesPersonnes.Regle("rcs.Note", SureteV2, new OrigineV2(SureteV2, "ZNNT_ID_ZNNT",
-        [new("ZNNT_ID_INSCR", "IdInscription"), new("ZNNT_DATE", "EcriteLe"), new("ZNNT_TEXTE", "Texte"), new("ZNNT_PUBLIABLE", "EstDiffusable")]));
+        [new("ZNNT_ID_INSCR", "IdSurete"), new("ZNNT_DATE", "EcriteLe"), new("ZNNT_TEXTE", "Texte"), new("ZNNT_PUBLIABLE", "EstDiffusable")]), ("IdSurete", null));
 
     // ------------------------------------------------------------------------------------------------ Le juge, les pieces par defaut, les registres scelles
 
@@ -140,8 +140,8 @@ public static class Passages
             { Filtre = "f.IdAction IS NOT NULL" },
         NoteDossier = new("NOTE_DOSSIER_RCS", "Note", "NDSRC_ID_NDSRC_", Sous("NDSRC_", [("ID_NDSRC_", "Id"), ("ID_DSRCS", "IdDossier"), ("NUM_ORDRE", "Ordre"), ("TEXTE_NOTE", "Texte")]))
             { Filtre = "f.IdDossier IS NOT NULL" },
-        NoteSurete = new("ZONE_NOTE", "Note", "ZNNT_ID_ZNNT", Sous("ZNNT_", [("ID_ZNNT", "Id"), ("ID_INSCR", "IdInscription"), ("DATE", "EcriteLe"), ("TEXTE", "Texte"), ("PUBLIABLE", "EstDiffusable")]))
-            { Filtre = "f.IdInscription IS NOT NULL" },
+        NoteSurete = new("ZONE_NOTE", "Note", "ZNNT_ID_ZNNT", Sous("ZNNT_", [("ID_ZNNT", "Id"), ("ID_INSCR", "IdSurete"), ("DATE", "EcriteLe"), ("TEXTE", "Texte"), ("PUBLIABLE", "EstDiffusable")]))
+            { Filtre = "f.IdSurete IS NOT NULL" },
         Saisine = new("PROCEDURE_JUGE_RCS", "SaisineJuge", "PRJRC_ID_PRJRC", Sous("PRJRC_",
         [
             ("ID_PRJRC", "Id"), ("ID_ACTRC", "IdAction"), ("NUM_ORDRE", "Ordre"), ("ETAT_JUGE_RCS", "Etat"), ("DATE_JUGE", "DateJuge"), ("DATE_PARQUET", "DateParquet"), ("DATE", "DateDecision"),

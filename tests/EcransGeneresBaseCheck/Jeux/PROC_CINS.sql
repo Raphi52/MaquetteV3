@@ -1,67 +1,11 @@
 -- Jeu de LecteurInscriptionsEndettement et EcrivainInscriptionsEndettement (« Inscriptions d'endettement », PROC_CINS), lot 13 du plan-0b5d53ce
--- (03/12/2026). Identifiants 1 313 xxx. Tables aux colonnes de RIG_DEV (SQL-DEV\DEV, lues le 03/12/2026), creees si absentes, completees
--- sinon ; lignes par sp_executesql. L'inscription et sa creance sont les fiches reprises rec.Inscription et rec.Creance (migrations,
--- Serveur/Recopie/FichesV3.cs:175, :196). DEBITEUR_END, BIEN_CONCERNE et FORMALITE_ENDETTEMENT sont aussi creees par PROC_MMA.sql et
--- PROC_VDOSSIER.sql, joues APRES ce jeu (ordre des noms) et qui ne les completent pas toutes : ce jeu les cree avec LEURS colonnes (le piege
--- de DEBITEUR_END, PROC_MMA.sql:60-62), puis ajoute les siennes. Les inscriptions des gestes sont datees de 2025 : leurs series (ELM, EAR
--- 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.
-IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
-    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_ORDRE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_ORDRE smallint NOT NULL DEFAULT 1;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DESIGNATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DESIGNATION varchar(128) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DENOMINATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DENOMINATION varchar(max) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_SIREN') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_SIREN varchar(10) NULL;
--- Lot 28 (05/12/2026) : la commande d'etat d'endettement (OPEG_DEBITEUR.cs:672-680, CommandeEtatEndettement.cs:173-192, colonnes de RIG_DEV) et
--- la pseudo-variable DATE_CERTIFICAT (PseudoVariable.cs:18-20) ; les colonnes que la commande web n'a pas (son jeu CommandesWebCheck) sont ajoutees.
-IF OBJECT_ID(N'v2.COMMANDE_ETAT_ENDETTEMENT') IS NULL
-    CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-        CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-        CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
-IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_ID_ADRBS_DBEND') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_ID_ADRBS_DBEND int NULL;
-IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_ID_INEDT') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_ID_INEDT int NULL;
-IF COL_LENGTH('v2.COMMANDE_ETAT_ENDETTEMENT', 'CMDEND_NUMERO_FACTURE') IS NULL ALTER TABLE v2.COMMANDE_ETAT_ENDETTEMENT ADD CMDEND_NUMERO_FACTURE varchar(20) NULL;
+-- (03/12/2026). Identifiants 1 313 xxx. Tables de RIG v2 aux colonnes de RIG_DEV (SQL-DEV\DEV, lues le 03/12/2026), creees si absentes, completees
+-- sinon ; lignes par sp_executesql. L'inscription, sa creance, ses parties, ses biens, ses actes et ses reglages sont les tables rcs.* du modele neuf (RCS-013). Les inscriptions des
+-- gestes sont datees de 2025 : leurs series (ELM, EAR 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.
+-- La pseudo-variable DATE_CERTIFICAT de la commande d'état d'endettement (PseudoVariable.cs:18-20).
 IF OBJECT_ID(N'v2.PSEUDO_VARIABLE') IS NULL
     CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
         PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(255) NULL);
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_CIVILITE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_CIVILITE varchar(7) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_ADRBS') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_ADRBS int NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DATE_NAISS_FORCEE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DATE_NAISS_FORCEE bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_FORME_JURIDIQUE_UTI varchar(5) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_PATRONYME') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_PATRONYME varchar(255) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_PRENOMS') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_PRENOMS varchar(255) NULL;
-IF OBJECT_ID(N'v2.BIEN_CONCERNE') IS NULL
-    CREATE TABLE v2.BIEN_CONCERNE (BNCNC_ID_BNCNC int NOT NULL PRIMARY KEY, BNCNC_ID_INSCR int NULL, BNCNC_NUM_ORDRE smallint NULL,
-        BNCNC_TYPE_BIEN varchar(3) NULL, BNCNC_TYPE_CATEGORIE_BIEN varchar(5) NULL, BNCNC_DESCRIPTION varchar(max) NULL,
-        BNCNC_NOMBRE varchar(10) NULL, BNCNC_VALEUR money NULL);
-IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_SAISIE_PARTIELLE') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_SAISIE_PARTIELLE bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_DEPLACEMENT') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_DEPLACEMENT bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_FACT_ANNEXEE') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_FACT_ANNEXEE bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_DIMINUTION_PART_STOCKS') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_DIMINUTION_PART_STOCKS bit NOT NULL DEFAULT 0;
-IF OBJECT_ID(N'v2.FORMALITE_ENDETTEMENT') IS NULL
-    CREATE TABLE v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT int NOT NULL PRIMARY KEY, FMEDT_ID_INSCR int NULL, FMEDT_ID_MNMRG int NULL,
-        FMEDT_DATE_FORMALITE datetime NOT NULL, FMEDT_NUM_REGISTRE varchar(10) NULL, FMEDT_TRAITEMENT_SURV bit NOT NULL DEFAULT 0,
-        FMEDT_IS_DEMAT bit NOT NULL DEFAULT 0, FMEDT_VIDI_ARCHIVAGE_ETAT varchar(2) NOT NULL DEFAULT 0);
-IF OBJECT_ID(N'v2.CREANCIER') IS NULL
-    CREATE TABLE v2.CREANCIER (CREND_ID_CREND int NOT NULL PRIMARY KEY, CREND_ID_CRRPR int NULL, CREND_ID_INSCR int NULL, CREND_ID_DMCEL int NULL,
-        CREND_ID_ADRBS int NULL, CREND_NUM_ORDRE smallint NOT NULL, CREND_SUBROGE bit NOT NULL, CREND_CIVILITE varchar(7) NULL,
-        CREND_NOM varchar(255) NULL, CREND_RESOLUTION bit NOT NULL, CREND_FORME_JURIDIQUE_UTI varchar(5) NULL, CREND_NUM_SIREN varchar(9) NULL,
-        CREND_RCS_VILLE varchar(4) NULL);
-IF OBJECT_ID(N'v2.DOMICILE_ELU') IS NULL
-    CREATE TABLE v2.DOMICILE_ELU (DMCEL_ID_DMCEL int NOT NULL PRIMARY KEY, DMCEL_TEXTE varchar(255) NULL, DMCEL_LIGNE_ADRESSE_1 varchar(255) NULL,
-        DMCEL_LIGNE_ADRESSE_2 varchar(255) NULL, DMCEL_CODE_POSTAL varchar(10) NULL, DMCEL_LOCALITE_POSTALE varchar(70) NULL, DMCEL_ID_ADRBS int NULL);
-IF OBJECT_ID(N'v2.TYPE_INSCRIPTION') IS NULL
-    CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_TYPEINSCRI_FILE_NUMERO varchar(5) NULL, R_TYPEINSCRI_VALIDITE_ANNEES smallint NULL, R_TYPEINSCRI_RENOUVELABLE bit NULL,
-        R_TYPEINSCRI_MONTANT_OBLIGATOIRE bit NULL, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER1 varchar(32) NULL,
-        R_TYPEINSCRI_ARTICLE_INS_PALIER2 varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER3 varchar(32) NULL, R_TYPEINSCRI_ARTICLE_INS_PALIER4 varchar(32) NULL,
-        R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER varchar(32) NULL);
--- La colonne que la sonde des commandes web du parcours complet lit et remplit (tests/ParcoursCompletCheck/Sondes/CommandesWeb.cs:79-86) :
--- elle ne cree TYPE_INSCRIPTION que si elle manque. fix-ok: mesure le 03/12/2026 (ParcoursCompletCheck) -- « Invalid column name
--- 'R_TYPEINSCRI_PARIS' » quand ce jeu creait la table sans elle.
-IF COL_LENGTH('v2.TYPE_INSCRIPTION', 'R_TYPEINSCRI_PARIS') IS NULL ALTER TABLE v2.TYPE_INSCRIPTION ADD R_TYPEINSCRI_PARIS varchar(16) NULL;
-IF OBJECT_ID(N'v2.INSCRIPTION_PARAMETRE') IS NULL
-    CREATE TABLE v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP int NOT NULL PRIMARY KEY, INEDTP_TYPE_INSCRIPTION varchar(5) NULL,
-        INEDTP_PARAM_NOM varchar(50) NOT NULL, INEDTP_PARAM_VALEUR varchar(max) NULL, INEDTP_PARAM_DATE_ACTIVATION datetime NOT NULL);
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_INSCR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_INSCR int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_FMEDT') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_FMEDT int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
@@ -90,25 +34,10 @@ IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TA
 -- Le renouvellement d'une inscription du Tresor (blocs 11 a 15 des gestes) : ses mentions en marge et la radiation de l'ancienne, aux
 -- colonnes de RIG_DEV. MENTION_MARGINALE est aussi creee par PROC_MMA.sql (joue apres, qui la complete) ; RADIATION_TOTALE par la sonde
 -- des requisitions du parcours complet (tests/ParcoursCompletCheck/Sondes/Requisitions.cs:34-36, si elle manque), avec la meme cle IDENTITY.
-IF OBJECT_ID(N'v2.MENTION_MARGINALE') IS NULL
-    CREATE TABLE v2.MENTION_MARGINALE (MNMRG_ID_MNMRG int NOT NULL PRIMARY KEY, MNMRG_ID_INSCR int NULL, MNMRG_DATE datetime NULL,
-        MNMRG_TEXTE_MENTION varchar(max) NULL, MNMRG_TYPE_MMA varchar(5) NULL, MNMRG_NUM_REGISTRE varchar(10) NULL, MNMRG_ETAT_EDIT_C bit NOT NULL DEFAULT 0);
 -- fix-ok: extension (lot 28, 05/12/2026) -- cause mesuree : Inscription.cs:1883 ecrit le commentaire de l inscription dans ZONE_NOTE (colonnes
 -- de RigBaseGreffe/GREFFE/ZONE_NOTE.cs : ZNNT_ID_ZNNT identite, ZNNT_DATE datetime NOT NULL, ZNNT_PUBLIABLE bit NOT NULL) ; le banc n avait pas la table.
-IF OBJECT_ID(N'v2.RADIATION_TOTALE') IS NULL
-    CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_INSCR int NOT NULL, RDTTL_DATE_RADIATION datetime NOT NULL, RDTTL_TEXTE_RADIATION varchar(max) NULL,
-        RDTTL_NUM_REGISTRE varchar(10) NULL, RDTTL_ID_RDTTL int IDENTITY(1313901, 1) NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.RADIATION_TOTALE', 'RDTTL_TEXTE_RADIATION') IS NULL ALTER TABLE v2.RADIATION_TOTALE ADD RDTTL_TEXTE_RADIATION varchar(max) NULL;
-IF COL_LENGTH('v2.RADIATION_TOTALE', 'RDTTL_NUM_REGISTRE') IS NULL ALTER TABLE v2.RADIATION_TOTALE ADD RDTTL_NUM_REGISTRE varchar(10) NULL;
 -- fix-ok: extension (lot 28, 05/12/2026) -- cause mesurée : grep de ce fichier avant ajout, 0 occurrence de WARRANT ni d''EtatWarrant ; le banc n''avait ni
 -- la table du warrant (RigBaseGreffe/GREFFE/WARRANT.cs) ni le paramètre qui la rend visible (InscriptionParametre.cs:539).
--- Le WARRANT de l''inscription (RIG v2 : RigBaseGreffe/GREFFE/WARRANT.cs, les 13 colonnes WARRAN_* de son mapping ; WARRAN_ID_INSCR = rec.Inscription.Id).
-IF OBJECT_ID(N'v2.WARRANT') IS NULL
-    CREATE TABLE v2.WARRANT (WARRAN_ID_WARRAN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, WARRAN_IS_AVIS bit NOT NULL DEFAULT 0,
-        WARRAN_DISPENSE_A_ESCOMPTE bit NOT NULL DEFAULT 0, WARRAN_QUALITE_DEBITEUR varchar(24) NULL, WARRAN_DATE_ENVOI_LRAR datetime NULL,
-        WARRAN_DATE_OPPOSITION datetime NULL, WARRAN_ID_INSCR int NOT NULL, WARRAN_IS_TRANSFERT bit NULL, WARRAN_NUM_INITIAL varchar(32) NULL,
-        WARRAN_DATE_INITIAL datetime NULL, WARRAN_LIEU_INITIAL varchar(128) NULL, WARRAN_NUM_ORDRE_ATTRIB bit NULL,
-        WARRAN_ACCEPTATION_GARDE bit NULL, WARRAN_INTERDICTION_ALIENER bit NULL);
 
 EXEC sp_executesql N'
 -- Les parametres d''edition des inscriptions, aux colonnes de RIG_DEV (PARAMETRE_EDITION lue le 03/12/2026) ; LRAR_RCS est de PROC_DCA.sql.
@@ -139,40 +68,48 @@ INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1313714, ''24-PNRET'', ''26-PNRET'', ''20260302'', ''R-PNRET'', 6);
 
--- Les types d''inscription et leurs articles, aux valeurs de RIG_DEV (TYPE_INSCRIPTION lue le 03/12/2026) ; H, maritime, est refuse par la V3.
-INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
-    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1,
-    R_TYPEINSCRI_ARTICLE_INS_PALIER2, R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
-SELECT v.* FROM (VALUES
-    (''L'', ''Location'', ''ELM'', 5, 1, 0, ''16-PNLM'', NULL, NULL, NULL, NULL, NULL),
-    (''N'', ''Nantissement fonds de commerce'', ''EFC'', 10, 1, 1, NULL, ''16-PNFC1'', ''16-PNFC1'', ''16-PNFC2'', ''16-PNFC3'', NULL),
-    (''H'', ''Hypothèque fluviale'', ''EHF'', 10, 1, 1, NULL, ''16-PNHF1'', ''16-PNHF1'', ''16-PNHF2'', ''16-PNHF2'', NULL),
+-- Les types d''inscription, aux valeurs de RIG_DEV (lues le 03/12/2026 ; leurs articles sont dans commun.RIG_PARAMETRE) ; H, maritime, est refuse par la V3.
+INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
+SELECT v.a, v.b, v.c, v.d, v.e, v.f FROM (VALUES
+    (''L'', ''Location'', ''ELM'', 5, 1, 0),
+    (''N'', ''Nantissement fonds de commerce'', ''EFC'', 10, 1, 1),
+    (''H'', ''Hypothèque fluviale'', ''EHF'', 10, 1, 1),
     -- Le type W (warrant) : VALEURS DE BANC (libellé de l''écran, série, durée) non lues dans RIG_DEV (interdit) : à reconfirmer au lot 17 ;
     -- son article n''est pas semé, la saisie le donne (« Facturation › Articles »).
-    (''W'', ''Warrant'', ''EWA'', 5, 1, 0, NULL, NULL, NULL, NULL, NULL, NULL))
-    AS v (a, b, c, d, e, f, g, h, i, j, k, l)
-WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = v.a);
+    (''W'', ''Warrant'', ''EWA'', 5, 1, 0))
+    AS v (a, b, c, d, e, f)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS t WHERE t.Code = v.a);
 
 -- Les parametres d''inscription de RIG_DEV (INSCRIPTION_PARAMETRE lue le 03/12/2026) : le defaut et la location ; le nantissement n''a pas de
--- ligne pour IsObliCreEndMontant ici, qui se lit donc dans la colonne d''origine R_TYPEINSCRI_MONTANT_OBLIGATOIRE (montant exige).
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
-    (1313801, NULL, ''TypeNumeroMetier'', ''EFA'', ''18000101''), (1313802, ''L'', ''TypeNumeroMetier'', ''ELM'', ''18000101''),
-    (1313803, NULL, ''NbAnneeDeValidite'', ''5'', ''18000101''), (1313804, NULL, ''NbMoisDeValidite'', '''', ''18000101''),
-    (1313805, ''L'', ''NbMoisDeValidite'', ''0'', ''18000101''), (1313806, NULL, ''NbMoisAvantDiffusion'', ''0'', ''18000101''),
-    (1313807, NULL, ''NbJoursAvantDiffusion'', ''0'', ''18000101''), (1313808, NULL, ''IsRenouvelable'', ''1'', ''18000101''),
-    (1313809, NULL, ''FacturerFraisPostaux'', ''1'', ''18000101''), (1313810, ''L'', ''FacturerFraisPostaux'', ''0'', ''18000101''),
-    (1313811, ''L'', ''IsObliCreEndMontant'', ''0'', ''18000101''), (1313812, NULL, ''IsObliCreancierAdresse'', ''1'', ''18000101''),
+-- ligne pour IsObliCreEndMontant ici, qui se lit donc dans la colonne d''origine EstMontantObligatoire (montant exige).
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
+    (NULL, ''TypeNumeroMetier'', ''EFA'', ''18000101''),
+    (''L'', ''TypeNumeroMetier'', ''ELM'', ''18000101''),
+    (NULL, ''NbAnneeDeValidite'', ''5'', ''18000101''),
+    (NULL, ''NbMoisDeValidite'', '''', ''18000101''),
+    (''L'', ''NbMoisDeValidite'', ''0'', ''18000101''),
+    (NULL, ''NbMoisAvantDiffusion'', ''0'', ''18000101''),
+    (NULL, ''NbJoursAvantDiffusion'', ''0'', ''18000101''),
+    (NULL, ''IsRenouvelable'', ''1'', ''18000101''),
+    (NULL, ''FacturerFraisPostaux'', ''1'', ''18000101''),
+    (''L'', ''FacturerFraisPostaux'', ''0'', ''18000101''),
+    (''L'', ''IsObliCreEndMontant'', ''0'', ''18000101''),
+    (NULL, ''IsObliCreancierAdresse'', ''1'', ''18000101''),
 -- Le paramètre EtatWarrant des types à warrant (W, WA) : VALEURS DE BANC (2 = visible, non obligatoire ; RIG v2 : EtatWarrant, InscriptionParametre.cs:539).
 -- Non lues dans RIG_DEV (interdit) : à reconfirmer au lot 17. Un type sans ligne (L) n''a pas l''étape warrant.
-    (1314001, ''W'', ''EtatWarrant'', ''2'', ''18000101''), (1314002, ''WA'', ''EtatWarrant'', ''2'', ''18000101''),
-    (1314003, ''W'', ''TypeNumeroMetier'', ''EWA'', ''18000101'');
+    (''W'', ''EtatWarrant'', ''2'', ''18000101''), (''WA'', ''EtatWarrant'', ''2'', ''18000101''),
+    (''W'', ''TypeNumeroMetier'', ''EWA'', ''18000101'');
+
+-- Les deux mentions qu''un renouvellement écrit (TYPE_MMA de RIG_DEV : REN1 sur l''ancienne, REN2 sur la nouvelle).
+INSERT INTO rcs.TypeMentionSurete (Code, Libelle) SELECT v.a, v.b FROM (VALUES (''REN1'', ''Précision est renouvelée''), (''REN2'', ''Précision renouvelle'')) AS v (a, b)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMentionSurete AS t WHERE t.Code = v.a);
 
 -- Le debiteur : PEAC LOCATAIRE, dossier 2013B13301 ; son entreprise, son adresse.
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (1313501, ''6 avenue du Banc'', ''38000'', ''GRENOBLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
-INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SARL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SARL''), (''SA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1313301, ''Morale'');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -187,19 +124,15 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Trois inscriptions deja saisies (lues par la liste) : 1313101 location validee seule, 1313102 credit-bail d''une saisie en masse (demande
 -- mere 1313200), 1313103 nantissement en reclamation (sans inscription encore).
-SET IDENTITY_INSERT rec.Creance ON;
-INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
-    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES
-    (1313151, 1, ''EUR'', 72512.78, 0, 0, 0, 0, 0, 0, 0, 0), (1313152, 1, ''EUR'', 15000.00, 0, 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.Creance OFF;
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
-    (1313101, 1313151, ''2026L000101'', ''L'', 0, ''20260323'', ''20310323'', 1, ''1'', ''20260323''),
-    (1313102, 1313152, ''2026C000201'', ''C'', 0, ''20260320'', ''20310320'', 1, ''1'', ''20260320'');
-SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
-    (1313161, 1313301, 1313101, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010''),
-    (1313162, NULL, 1313102, 1, ''PM'', ''CREDIT PRENEUR'', ''513133020'');
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES
+    (1313101, ''2026L000101'', ''L'', 0, ''20260323'', ''20310323'', 1, ''20260323''),
+    (1313102, ''2026C000201'', ''C'', 0, ''20260320'', ''20310320'', 1, ''20260320'');
+SET IDENTITY_INSERT rcs.Surete OFF;
+UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''EUR'', MontantTotal = CASE Id WHEN 1313101 THEN 72512.78 ELSE 15000 END WHERE Id IN (1313101, 1313102);
+INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Ordre, Civilite, Denomination, Siren, Qualite) VALUES
+    (1313161, 1313301, 1313101, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'', ''Debiteur''),
+    (1313162, NULL, 1313102, 1, ''PM'', ''CREDIT PRENEUR'', ''513133020'', ''Debiteur'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION,
     DMND_DATE_VALIDATION, DMND_ID_DMND_MERE) VALUES
     (1313201, ''D2601313201'', ''V'', ''CINS'', 0, 1313101, ''LOCATAIRE DU BANC (513133010) (INS_LM)'', ''20260323'', ''20260323'', NULL),
@@ -231,12 +164,13 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EAR'' AND Annee = 2025)
 -- comme 2025T000001 de RIG_DEV), 4 ans, montant facultatif ; sa colonne d''article de renouvellement vaut 16-PNPTRE, comme dans RIG_DEV, que
 -- RIG v2 ne lit plus (ancien traitement, PROC_CINS.cs:412-413) : il facture 24-PNPTRS (titre, « Subrogation d''une inscription de tresor »)
 -- et sa composition 24-86 a 2,13 HT (D2501401438 et D2401801021 de RIG_DEV, lus le 04/12/2026), l''article que l''agent saisit au bloc 14.
-INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
-    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
-SELECT ''T'', ''Privilège du trésor'', ''EPT'', 4, 1, 0, ''16-PNPT'', ''16-PNPTRE'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_VALEUR = ''T'');
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
-    (1313813, ''T'', ''TypeNumeroMetier'', ''EPT'', ''18000101''), (1313814, ''T'', ''NbAnneeDeValidite'', ''4'', ''18000101''),
-    (1313815, ''T'', ''NbMoisDeValidite'', ''0'', ''18000101''), (1313816, ''T'', ''IsObliCreEndMontant'', ''0'', ''18000101'');
+INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
+SELECT ''T'', ''Privilège du trésor'', ''EPT'', 4, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = ''T'');
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
+    (''T'', ''TypeNumeroMetier'', ''EPT'', ''18000101''),
+    (''T'', ''NbAnneeDeValidite'', ''4'', ''18000101''),
+    (''T'', ''NbMoisDeValidite'', ''0'', ''18000101''),
+    (''T'', ''IsObliCreEndMontant'', ''0'', ''18000101'');
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EPT'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EPT'', 2025, ''ALC'', 4, ''T'', 6, 1);
 INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
@@ -250,58 +184,38 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 
 -- L''inscription du Tresor a renouveler (comme 2024T000016 de RIG_DEV, renouvelee par D2501401439) : prise contre LOCATAIRE DU BANC,
 -- renouvelable, perimee le 15/01/2027, non radiee ; son registre 23e0000101 sera celui de sa radiation.
-SET IDENTITY_INSERT rec.Creance ON;
-INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
-    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES (1313153, 1, ''EUR'', 1234.56, 0, 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.Creance OFF;
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdCreance, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo,
-    DateDiffusion, NumeroRegistre, DateMaj) VALUES (1313104, 1313153, ''2023T000101'', ''T'', 0, ''20230115'', ''20270115'', 1, ''1'', ''20230115'', ''23e0000101'', ''20230115'');
-SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_CIVILITE, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
-    (1313163, 1313301, 1313104, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'');';
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion, NumeroRegistre, ModifieeLe) VALUES (1313104, ''2023T000101'', ''T'', 0, ''20230115'', ''20270115'', 1, ''20230115'', ''23e0000101'', ''20230115'');
+SET IDENTITY_INSERT rcs.Surete OFF;
+UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''EUR'', MontantTotal = 1234.56 WHERE Id = 1313104;
+INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Ordre, Civilite, Denomination, Siren, Qualite) VALUES (1313163, 1313301, 1313104, 1, ''PM'', ''LOCATAIRE DU BANC'', ''513133010'', ''Debiteur'');';
 
 -- L'acte d'endettement (lot 28, 05/12/2026 ; OPE_ACTE_ENDETTEMENT.cs) : les tables ACTE_ENDETTEMENT, CODE_ACTE_END et COMPATIBILITE_TYPEINS_ACTEEND, aux colonnes
 -- des classes generees de RIG v2 (RigBaseGreffe\GREFFE\ACTE_ENDETTEMENT.cs, CODE_ACTE_END.cs, COMPATIBILITE_TYPEINS_ACTEEND.cs). Aucun jeu ne les creait : la lecture
 -- de l'acte echouait sur une table absente. Les codes du banc (NOT, SSP, CPT) sont des donnees de test, pas des lectures de RIG_DEV.
-IF OBJECT_ID(N'v2.ACTE_ENDETTEMENT') IS NULL
-    CREATE TABLE v2.ACTE_ENDETTEMENT (ACEND_ID_ACEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ACEND_ID_MNMRG int NULL, ACEND_ID_RDTTL int NULL,
-        ACEND_ID_INSCR int NULL, ACEND_ID_DMCOPJ int NULL, ACEND_DATE_ACTE datetime NULL, ACEND_AUTEUR varchar(128) NULL, ACEND_QUALIF_PROFESSION varchar(5) NULL,
-        ACEND_LOCALISATION_AUTEUR varchar(128) NULL, ACEND_LIEU_ENREGISTREMENT varchar(35) NULL, ACEND_DATE_ENREGISTREMENT datetime NULL,
-        ACEND_REFERENCES_ENREGIST varchar(35) NULL, ACEND_REPONSE_IMPAYE varchar(35) NULL, ACEND_CODE_ACTE_END varchar(5) NULL,
-        ACEND_DESIGNATION varchar(max) NULL, ACEND_ETAT_EDIT_C bit NOT NULL DEFAULT 0, ACEND_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0,
-        ACEND_DUREE_VALIDITE varchar(2) NULL);
-IF OBJECT_ID(N'v2.CODE_ACTE_END') IS NULL
-    CREATE TABLE v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEACTEEN_LIBELLE_ECRAN varchar(60) NULL,
-        R_CODEACTEEN_SYNONYME varchar(16) NULL, R_CODEACTEEN_TEXTE_PAR_DEFAUT varchar(max) NULL, R_CODEACTEEN_DATE_PIECE_OBLIG bit NOT NULL DEFAULT 0,
-        R_CODEACTEEN_CERTIFICAT_DEPOT bit NOT NULL DEFAULT 0, R_CODEACTEEN_CATEGORIE varchar(3) NULL);
-IF OBJECT_ID(N'v2.COMPATIBILITE_TYPEINS_ACTEEND') IS NULL
-    CREATE TABLE v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_ID_CPBTA_COMPATIBILITE_TYPEINS_ACTEEND int IDENTITY(1, 1) NOT NULL PRIMARY KEY,
-        CPBTA_TYPE_INSCRIPTION varchar(5) NOT NULL, CPBTA_CODE_ACTE_ENDETTEMENT varchar(5) NOT NULL, CPBTA_COMPATIBLE_INS bit NULL,
-        CPBTA_COMPATIBLE_RAD bit NULL, CPBTA_COMPATIBLE_AUTEUR bit NULL);
 -- Donnees du banc : NOT (acte notarie : date obligatoire, auteur exige pour L), SSP (sous seing prive : ni date ni auteur), CPT (contrat, compatible avec aucun type
 -- ici). Le type E exige un acte (EtatActeEnd = 1), L en accepte un (2). Le type E est ajoute : sa péremption part de la date de l'acte.
 EXEC sp_executesql N'
-INSERT INTO v2.CODE_ACTE_END (R_CODEACTEEN_VALEUR, R_CODEACTEEN_LIBELLE_ECRAN, R_CODEACTEEN_SYNONYME, R_CODEACTEEN_TEXTE_PAR_DEFAUT, R_CODEACTEEN_DATE_PIECE_OBLIG, R_CODEACTEEN_CERTIFICAT_DEPOT, R_CODEACTEEN_CATEGORIE)
-SELECT v.Valeur, v.Libelle, v.Valeur, v.Texte, v.DateOblig, 0, ''ACT'' FROM (VALUES (''NOT'', ''Acte notarié'', ''acte notarié de prêt'', 1), (''SSP'', ''Acte sous seing privé'', ''acte sous seing privé'', 0), (''CPT'', ''Contrat de prêt'', ''contrat de prêt'', 0))
+INSERT INTO rcs.TypeActeSurete (Code, Libelle, TexteParDefaut, EstDateObligatoire)
+SELECT v.Valeur, v.Libelle, v.Texte, v.DateOblig FROM (VALUES (''NOT'', ''Acte notarié'', ''acte notarié de prêt'', 1), (''SSP'', ''Acte sous seing privé'', ''acte sous seing privé'', 0), (''CPT'', ''Contrat de prêt'', ''contrat de prêt'', 0))
     AS v (Valeur, Libelle, Texte, DateOblig)
-WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_END AS c WHERE c.R_CODEACTEEN_VALEUR = v.Valeur);
-INSERT INTO v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_TYPE_INSCRIPTION, CPBTA_CODE_ACTE_ENDETTEMENT, CPBTA_COMPATIBLE_INS, CPBTA_COMPATIBLE_RAD, CPBTA_COMPATIBLE_AUTEUR)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActeSurete AS c WHERE c.Code = v.Valeur);
+INSERT INTO rcs.ActeParTypeSurete (TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation, EstAuteurObligatoire)
 SELECT v.TypeIns, v.Code, v.Ins, 0, v.Auteur FROM (VALUES (''L'', ''NOT'', 1, 1), (''L'', ''SSP'', 1, 0), (''L'', ''CPT'', 0, 0), (''E'', ''SSP'', 1, 0))
     AS v (TypeIns, Code, Ins, Auteur)
-WHERE NOT EXISTS (SELECT 1 FROM v2.COMPATIBILITE_TYPEINS_ACTEEND AS p WHERE p.CPBTA_TYPE_INSCRIPTION = v.TypeIns AND p.CPBTA_CODE_ACTE_ENDETTEMENT = v.Code);';
+WHERE NOT EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeSurete = v.TypeIns AND p.TypeActe = v.Code);';
 -- Le type E (« Certificat de non paiement ») : absent du jeu ; sa série EFE et son compteur 2025.
 EXEC sp_executesql N'
-INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES,
-    R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE, R_TYPEINSCRI_ARTICLE_INS_SANS_PALIER, R_TYPEINSCRI_ARTICLE_INS_PALIER1,
-    R_TYPEINSCRI_ARTICLE_INS_PALIER2, R_TYPEINSCRI_ARTICLE_INS_PALIER3, R_TYPEINSCRI_ARTICLE_INS_PALIER4, R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER)
-SELECT ''E'', ''Certificat de non paiement'', ''EFE'', 5, 0, 0, ''16-PNLM'', NULL, NULL, NULL, NULL, NULL
-WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = ''E'');
+INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
+SELECT ''E'', ''Certificat de non paiement'', ''EFE'', 5, 0, 0
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS t WHERE t.Code = ''E'');
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFE'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EFE'', 2025, ''ALC'', 4, ''E'', 6, 1);';
 -- Les paramètres du type : l'acte visible (2) pour L, obligatoire (1) pour E ; la série de E.
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
-    (1313960, 'L', 'EtatActeEnd', '2', '18000101'), (1313961, 'E', 'EtatActeEnd', '1', '18000101'), (1313962, 'E', 'TypeNumeroMetier', 'EFE', '18000101');
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
+    ('L', 'EtatActeEnd', '2', '18000101'),
+    ('E', 'EtatActeEnd', '1', '18000101'),
+    ('E', 'TypeNumeroMetier', 'EFE', '18000101');
 
 -- Les reglages du poids des inscriptions (lot 28, 07/12/2026 ; PROC_CINS.cs:984-1007) : feuilles admises par enveloppe, valeurs de BANC (non lues sur RIG_DEV).
 -- 2 feuilles dans une enveloppe DL -> 15 g -> 801 (Article.GetArticleCourrierByPoids, Article.cs:350-362).
@@ -358,17 +272,6 @@ EXEC('INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, Ordre) VAL
 -- LOT 38 (09/12/2026) : plusieurs créanciers et débiteurs, actes multiples, parts nanties, formalité RSM. Les valeurs « de RIG_DEV » sont LUES le 09/12/2026 dans
 -- la copie de dev de RIG_DEV (base rigv3_rep_RIGDEV_v3_20261204_110028, 127.0.0.1,14330), pas dans RIG_DEV ; les autres sont des valeurs de BANC.
 -- Les tables, aux colonnes des classes générées de RIG v2 (RigBaseGreffe\GREFFE\PARTS_NANTIES.cs, EMETTRICE.cs, DEMAT_RSM, DEMAT_CREFO_PJ ; types lus dans la copie).
-IF OBJECT_ID(N'v2.PARTS_NANTIES') IS NULL
-    CREATE TABLE v2.PARTS_NANTIES (PRTNA_ID_PRTNA int IDENTITY(1313601, 1) NOT NULL PRIMARY KEY, PRTNA_ID_BNCNC int NULL, PRTNA_ID_ADRBS int NULL,
-        PRTNA_ID_SSADR_X int NULL, PRTNA_SIREN varchar(9) NULL, PRTNA_CODE_GREFFE varchar(4) NULL, PRTNA_DENOMINATION varchar(256) NULL,
-        PRTNA_FORME_JURIDIQUE_UTI varchar(10) NULL, PRTNA_NOMBRE varchar(64) NULL, PRTNA_VALEUR_NOMINALE money NULL, PRTNA_MONNAIE varchar(3) NULL,
-        PRTNA_NUM_PARTS varchar(64) NULL, PRTNA_CREANCIER_AGREE bit NOT NULL);
-IF OBJECT_ID(N'v2.EMETTRICE') IS NULL
-    CREATE TABLE v2.EMETTRICE (EMTTC_ID_EMTTR int IDENTITY(1313621, 1) NOT NULL PRIMARY KEY, EMTTC_ID_DSRCS int NULL, EMTTC_SIREN varchar(9) NOT NULL,
-        EMTTC_TEXTE_EMETTRICE varchar(255) NULL);
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_ID_EMTTR') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_ID_EMTTR int NULL;
-IF COL_LENGTH('v2.BIEN_CONCERNE', 'BNCNC_TYPE_CATEGORIE_BIEN') IS NULL ALTER TABLE v2.BIEN_CONCERNE ADD BNCNC_TYPE_CATEGORIE_BIEN varchar(5) NULL;
-IF COL_LENGTH('v2.ACTE_ENDETTEMENT', 'ACEND_ID_DMCOPJ') IS NULL ALTER TABLE v2.ACTE_ENDETTEMENT ADD ACEND_ID_DMCOPJ int NULL;
 IF OBJECT_ID(N'v2.DEMAT_RSM') IS NULL
     CREATE TABLE v2.DEMAT_RSM (DMTRSM_ID_DMTRSM int NOT NULL PRIMARY KEY, DMTRSM_ID_DMND int NULL, DMTRSM_UUID_FORMALITE varchar(36) NULL,
         DMTRSM_NUM_INFOGREFFE varchar(32) NULL, DMTRSM_CODE_GREFFE varchar(8) NULL, DMTRSM_TYPE_FORMALITE varchar(32) NULL, DMTRSM_CATEGORIE_SURETE varchar(2) NULL,
@@ -381,35 +284,34 @@ IF OBJECT_ID(N'v2.DEMAT_CREFO_PJ') IS NULL
 IF COL_LENGTH('v2.DEMAT_CREFO_PJ', 'DMCOPJ_ID_DMTRSM') IS NULL ALTER TABLE v2.DEMAT_CREFO_PJ ADD DMCOPJ_ID_DMTRSM int NULL;
 IF OBJECT_ID(N'v2.TYPE_PJ_CREFO') IS NULL
     CREATE TABLE v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_TYPEPJCREF_LIBELLE_ECRAN varchar(100) NULL, R_TYPEPJCREF_CATEG_PJ varchar(20) NULL);
-IF COL_LENGTH('v2.CODE_ACTE_END', 'R_CODEACTEEN_TYPEPJCREF_VALEUR') IS NULL ALTER TABLE v2.CODE_ACTE_END ADD R_CODEACTEEN_TYPEPJCREF_VALEUR varchar(max) NULL;
-IF COL_LENGTH('v2.TYPE_INSCRIPTION', 'R_TYPEINSCRI_NATIONAL') IS NULL ALTER TABLE v2.TYPE_INSCRIPTION ADD R_TYPEINSCRI_NATIONAL varchar(2) NULL;
 -- Le gage (G, « Gage sans dépossession », série EGD, 5 ans, sans article dans ses colonnes) et le nantissement de parts (NP, série ENPS), et les codes nationaux
--- des types (R_TYPEINSCRI_NATIONAL : L = CL, G = GD, NP = NP, T = TR), de RIG_DEV. Les paramètres : G admet PLUSIEURS actes, obligatoires (EtatActeEnd 3), le
--- bien est exigé par défaut (EtatBienCon 1) -- de RIG_DEV ; la série de NP (ENPS, de sa colonne R_TYPEINSCRI_FILE_NUMERO) est posée en paramètre : valeur de banc.
-EXEC('INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES, R_TYPEINSCRI_RENOUVELABLE,
-    R_TYPEINSCRI_MONTANT_OBLIGATOIRE) SELECT v.a, v.b, v.c, 5, 1, 0 FROM (VALUES (''G'', ''Gage sans dépossession'', ''EGD''),
-    (''NP'', ''Nantissements de parts de sociétés'', ''ENPS'')) AS v (a, b, c) WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = v.a);
-UPDATE v2.TYPE_INSCRIPTION SET R_TYPEINSCRI_NATIONAL = CASE R_TYPEINSCRI_VALEUR WHEN ''L'' THEN ''CL'' WHEN ''G'' THEN ''GD'' WHEN ''NP'' THEN ''NP'' WHEN ''T'' THEN ''TR'' END
-    WHERE R_TYPEINSCRI_VALEUR IN (''L'', ''G'', ''NP'', ''T'');');
--- Le code que la commande web envoie (typePrivilege) pour chacun des types de ce jeu : R_TYPEINSCRI_PARIS, aux valeurs de RIG_DEV (lues le 17/12/2026).
+-- des types (CodeNational : L = CL, G = GD, NP = NP, T = TR), de RIG_DEV. Les paramètres : G admet PLUSIEURS actes, obligatoires (EtatActeEnd 3), le
+-- bien est exigé par défaut (EtatBienCon 1) -- de RIG_DEV ; la série de NP (ENPS, de sa colonne SerieNumero) est posée en paramètre : valeur de banc.
+EXEC('INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire) SELECT v.a, v.b, v.c, 5, 1, 0 FROM (VALUES (''G'', ''Gage sans dépossession'', ''EGD''),
+    (''NP'', ''Nantissements de parts de sociétés'', ''ENPS'')) AS v (a, b, c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS t WHERE t.Code = v.a);
+UPDATE rcs.TypeSurete SET CodeNational = CASE Code WHEN ''L'' THEN ''CL'' WHEN ''G'' THEN ''GD'' WHEN ''NP'' THEN ''NP'' WHEN ''T'' THEN ''TR'' END
+    WHERE Code IN (''L'', ''G'', ''NP'', ''T'');');
+-- Le code que la commande web envoie (typePrivilege) pour chacun des types de ce jeu : CodeCommandeWeb, aux valeurs de RIG_DEV (lues le 17/12/2026).
 -- Cause mesuree (conv-2688) : sans lui, la sonde des commandes web du parcours complet, qui ne cree un type que s'il manque, trouvait « N » deja la mais
 -- sans code : son « 01 » restait sans case.
-EXEC('UPDATE v2.TYPE_INSCRIPTION SET R_TYPEINSCRI_PARIS = v.p
+EXEC('UPDATE rcs.TypeSurete SET CodeCommandeWeb = v.p
       FROM (VALUES (''N'', ''01''), (''T'', ''04''), (''E'', ''06''), (''W'', ''08''), (''L'', ''17''), (''H'', ''24''), (''G'', ''27''), (''NP'', ''38'')) AS v (t, p)
-      WHERE R_TYPEINSCRI_VALEUR = v.t AND R_TYPEINSCRI_PARIS IS NULL;');
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
-    (1313970, 'G', 'TypeNumeroMetier', 'EGD', '18000101'), (1313971, 'G', 'EtatActeEnd', '3', '18000101'), (1313972, NULL, 'EtatBienCon', '1', '18000101'),
-    (1313973, 'NP', 'TypeNumeroMetier', 'ENPS', '18000101');
+      WHERE Code = v.t AND CodeCommandeWeb IS NULL;');
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
+    ('G', 'TypeNumeroMetier', 'EGD', '18000101'),
+    ('G', 'EtatActeEnd', '3', '18000101'),
+    (NULL, 'EtatBienCon', '1', '18000101'),
+    ('NP', 'TypeNumeroMetier', 'ENPS', '18000101');
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'EGD' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('EGD', 2025, 'ALC', 4, 'G', 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ENPS' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ENPS', 2025, 'ALC', 4, 'NP', 5, 1);
 -- Les actes du gage et du NP (valeurs de banc, sur les codes NOT et SSP du banc) ; la nature SSP projette les pièces « ABR-ASSP » et « RSM-CESSION_SSP »
--- (R_CODEACTEEN_TYPEPJCREF_VALEUR de SSP, de RIG_DEV).
-EXEC('INSERT INTO v2.COMPATIBILITE_TYPEINS_ACTEEND (CPBTA_TYPE_INSCRIPTION, CPBTA_CODE_ACTE_ENDETTEMENT, CPBTA_COMPATIBLE_INS, CPBTA_COMPATIBLE_RAD, CPBTA_COMPATIBLE_AUTEUR)
+-- (TypesPiece de SSP, de RIG_DEV).
+EXEC('INSERT INTO rcs.ActeParTypeSurete (TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation, EstAuteurObligatoire)
     SELECT v.TypeIns, v.Code, 1, 0, v.Auteur FROM (VALUES (''G'', ''NOT'', 1), (''G'', ''SSP'', 0), (''NP'', ''SSP'', 0)) AS v (TypeIns, Code, Auteur)
-    WHERE NOT EXISTS (SELECT 1 FROM v2.COMPATIBILITE_TYPEINS_ACTEEND AS p WHERE p.CPBTA_TYPE_INSCRIPTION = v.TypeIns AND p.CPBTA_CODE_ACTE_ENDETTEMENT = v.Code);
-UPDATE v2.CODE_ACTE_END SET R_CODEACTEEN_TYPEPJCREF_VALEUR = '';ABR-ASSP;RSM-CESSION_SSP;'' WHERE R_CODEACTEEN_VALEUR = ''SSP'';
+    WHERE NOT EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeSurete = v.TypeIns AND p.TypeActe = v.Code);
+UPDATE rcs.TypeActeSurete SET TypesPiece = '';ABR-ASSP;RSM-CESSION_SSP;'' WHERE Code = ''SSP'';
 INSERT INTO v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_LIBELLE_ECRAN, R_TYPEPJCREF_CATEG_PJ) SELECT v.a, v.b, v.c FROM (VALUES
     (''RSM-CESSION_SSP'', ''Acte de cession sous seing privé'', ''2-ACTE''), (''ABR-ASSP'', ''Acte sous seing privé'', ''2-ACTE''),
     (''RSM-BORDEREAU'', ''Bordereau de la formalité (banc)'', ''3-JUSTIF'')) AS v (a, b, c)
@@ -476,11 +378,6 @@ INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STR
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNFC2'', 3, ''TypeInscr=N;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNFC3'', 4, ''TypeInscr=N;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNPT'', 0, ''TypeInscr=T;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE'');
-IF OBJECT_ID(N''v2.ACTEUR_INSCRIPTION'') IS NULL
-    CREATE TABLE v2.ACTEUR_INSCRIPTION (ACTINS_ID_ACTINS int NOT NULL PRIMARY KEY, ACTINS_CIVILITE varchar(7) NULL, ACTINS_PATRONYME varchar(70) NULL,
-        ACTINS_NOM_USAGE varchar(70) NULL, ACTINS_PRENOMS varchar(64) NULL, ACTINS_DESIGNATION varchar(128) NULL, ACTINS_DENOMINATION varchar(max) NULL,
-        ACTINS_FORME_JURIDIQUE_UTI varchar(10) NULL, ACTINS_NUM_SIREN varchar(10) NULL, ACTINS_DATE_DEPOT datetime NULL, ACTINS_NUM_DEPOT varchar(32) NULL,
-        ACTINS_TYPE_ACTEUR varchar(64) NULL, ACTINS_ID_ADRBS int NULL, ACTINS_ID_INSCR int NOT NULL, ACTINS_RCS_VILLE varchar(4) NULL);
 IF OBJECT_ID(N''v2.DEMAT_MAJFO'') IS NULL
     CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_SENS varchar(1) NOT NULL,
         MAJFO_DATE_CREATION datetime NOT NULL, MAJFO_NUM_ORDRE smallint NOT NULL, MAJFO_ID_DMND int NULL, MAJFO_ID_INSRC int NULL, MAJFO_ID_EVATDT int NULL,
@@ -495,5 +392,4 @@ IF OBJECT_ID(N''v2.DEMAT_RSM_LOG'') IS NULL
         DMTLOG_CODE_EVENEMENT varchar(40) NULL, DMTLOG_AUTEUR_EVENEMENT varchar(64) NULL, DMTLOG_DATE_EVENEMENT datetime NOT NULL, DMTLOG_DATE_CREATION datetime NOT NULL,
         DMTLOG_ETAT_DEMANDE varchar(1) NULL, DMTLOG_ID_UTLST int NULL);';
 EXEC sp_executesql N'
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
-    (1315201, ''W'', ''EtatActIns'', ''2'', ''18000101'');';
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES (''W'', ''EtatActIns'', ''2'', ''18000101'');';

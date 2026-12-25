@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Reglages;
 
 namespace RigV3.Serveur.Socle.Editions;
@@ -20,8 +21,9 @@ namespace RigV3.Serveur.Socle.Editions;
 /// chaque méthode ci-dessous nomme la sienne. La V3 écrit TOUTES leurs ULT, pas seulement celles que les modèles lisent. Comme DOCUMENT.AddEtape
 /// (RigEditionLot2\OutilsGeneral\FluxDonnees.cs:22-35), une ULT vide n'est pas écrite ; une opération sans ULT, si.
 ///
-/// Les entités dans la base V3 : l'inscription et sa créance (rec.Inscription, rec.Creance), le bateau (rec.Bateau), l'entreprise (rcs.Identite, même
-/// numéro qu'ENTREPRISE), son dossier (rcs.Dossier), les adresses (rcs.Adresse) ; le reste est encore dans v2.* jusqu'au passage de leur domaine.
+/// Les entités dans la base V3 : l'inscription, sa créance et ses clauses de warrant (rcs.Surete, une ligne), ses parties avec leur nom à sa date (rcs.PartieSureteNommee), ses
+/// passages au registre (rcs.FormaliteSurete : ses mentions, sa radiation), le bateau (rcs.Navire), l'entreprise (rcs.Identite), son dossier (rcs.Dossier), les adresses (rcs.Adresse).
+/// Les ULT gardent les noms de RIG v2 : ses modèles les lisent.
 ///
 /// Ce que RIG v2 ÉCRIT en même temps qu'il extrait (les mentions marquées éditées, la date de l'état commandé) est à part :
 /// <see cref="ApresProductionAsync"/>, appelé quand le document est rangé. Une extraction seule ne change rien à la base.
@@ -96,19 +98,19 @@ internal sealed partial class FluxInscriptions
             {
                 // CaracteristiquesDuBien.cs : l'étape est écrite pour chaque bien, l'opération seulement s'il est décrit, adressé ou classé.
                 var etape = x.Etape("caractéristiques bien concerne");
-                if (!b.Vide("BNCNC_DESCRIPTION") || !b.Vide("BNCNC_ID_ADRBS") || !b.Vide("BNCNC_TYPE_CATEGORIE_BIEN")) await x.BienAsync(etape, b);
+                if (!b.Vide("Description") || !b.Vide("IdAdresse") || !b.Vide("CategorieBien")) await x.BienAsync(etape, b);
             }
             foreach (var a in contenu.Actes) x.Acte(x.Etape("caractéristiques acte endettement"), a);
-            foreach (var m in contenu.Mentions.Where(m => !m.B("MNMRG_ETAT_EDIT_C"))) Mention(x.Etape("caractéristiques mention marginale"), m);
+            foreach (var m in contenu.Mentions.Where(m => !m.B("EstEditee"))) Mention(x.Etape("caractéristiques mention marginale"), m);
             if (contenu.Radiation is { } radiation)
-                x.Etape("caractéristiques radiation").Operation("RADIATION_TOTALE").Ult("RDTTL_DATE_RADIATION", radiation.D("RDTTL_DATE_RADIATION"))
-                    .Ult("RDTTL_TEXTE_RADIATION", radiation.T("RDTTL_TEXTE_RADIATION"));
+                x.Etape("caractéristiques radiation").Operation("RADIATION_TOTALE").Ult("RDTTL_DATE_RADIATION", radiation.D("DateEffet"))
+                    .Ult("RDTTL_TEXTE_RADIATION", radiation.T("Texte"));
             if (contenu.Warrant is { } warrant) x.Warrant(x.Etape("caractéristiques warrant"), warrant, contenu.Inscription);
         }
         await x.TexteLettreAsync(demande, principale, enBase);
         await x.EvenementAttenduAsync(demande);
         if (enBase is not null && e.Maquette == "LOT2_RECEPISSE_INS")
-            await x.CompositionAsync(enBase.T("TypeInscription"), false, fraicheur, enBase, true, true, false);
+            await x.CompositionAsync(enBase.T("TypeSurete"), false, fraicheur, enBase, true, true, false);
         return SansVides(x._flux.Document);
     }
 
@@ -120,21 +122,21 @@ internal sealed partial class FluxInscriptions
         if (e.IdDemande is not { } idDemande || await x.DemandeAsync(idDemande) is not { } demande || await x.CommandeAsync() is not { } commande) return null;
         await x.PreparerAsync();
         var (_, fraicheur) = await DatesTravail.EnVigueurAsync(cn, null, "WINS", maintenant, ct);
-        var date = commande["CMDEND_DATE_EDITION"] as DateTime? ?? fraicheur;
-        string[] types = commande.T("CMDEND_TYPE_INS_CMND").ToUpper(FluxModelesHtml.Fr).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var date = commande["DateEdition"] as DateTime? ?? fraicheur;
+        string[] types = commande.T("TypesSurete").ToUpper(FluxModelesHtml.Fr).Split(',', StringSplitOptions.RemoveEmptyEntries);
 
         Ligne? bateau = null, entreprise = null;
         List<Ligne> inscriptions = [];
-        if (commande.T("CMDEND_ORIGINE") == "BATEAU")
+        if (commande.T("Objet") == "Navire")
         {
-            bateau = await x.UneAsync("SELECT TOP (1) * FROM rec.Bateau WHERE NumeroEnregistrement = @p ORDER BY Id DESC", commande.T("CMDEND_NUM_ENR_BTEAU"));
+            bateau = await x.UneAsync("SELECT TOP (1) * FROM rcs.Navire WHERE NumeroEnregistrement = @p ORDER BY Id DESC", commande.T("NumeroNavire"));
             inscriptions = await x.LignesAsync($"""
-                SELECT i.* FROM rec.Inscription AS i WHERE {EnVigueur} AND EXISTS (SELECT 1 FROM rec.Bateau AS b WHERE b.Id = i.IdBateau AND b.NumeroEnregistrement = @p)
-                  AND EXISTS (SELECT 1 FROM v2.DEBITEUR_END AS d JOIN rcs.Adresse AS a ON a.Id = d.DBEND_ID_ADRBS WHERE d.DBEND_ID_INSCR = i.Id)
+                SELECT i.* FROM rcs.Surete AS i WHERE {EnVigueur} AND EXISTS (SELECT 1 FROM rcs.Navire AS b WHERE b.Id = i.IdNavire AND b.NumeroEnregistrement = @p)
+                  AND EXISTS (SELECT 1 FROM rcs.PartieSurete AS d WHERE d.IdSurete = i.Id AND d.Qualite = N'Debiteur' AND d.IdAdresse IS NOT NULL)
                 ORDER BY i.Id
-                """, commande.T("CMDEND_NUM_ENR_BTEAU"), ("@date", date));
+                """, commande.T("NumeroNavire"), ("@date", date));
         }
-        else if (commande.T("CMDEND_ORIGINE") == "ENTREPRISE" && commande["CMDEND_ID_ENTRP"] is int idEntreprise)
+        else if (commande.T("Objet") == "Entreprise" && commande["IdIdentite"] is int idEntreprise)
         {
             entreprise = await x.UneAsync("SELECT * FROM rcs.Identite WHERE Id = @p", idEntreprise);
             inscriptions = await x.InscriptionsEntrepriseAsync(idEntreprise, types, date);
@@ -145,14 +147,14 @@ internal sealed partial class FluxInscriptions
         foreach (var t in types) parType.Add((t, []));
         foreach (var i in inscriptions.OrderBy(i => i.Date("DateInscription")))
         {
-            var type = i.T("TypeInscription");
-            if (type == "G" && (await x.BiensAsync(i.N("Id"))).FirstOrDefault()?.T("BNCNC_TYPE_CATEGORIE_BIEN") == "12") type = "NP";
+            var type = i.T("TypeSurete");
+            if (type == "G" && (await x.BiensAsync(i.N("Id"))).FirstOrDefault()?.T("CategorieBien") == "12") type = "NP";
             // Un type qui n'est pas commandé (un bateau les rend tous) n'est pas écrit.
             parType.FirstOrDefault(p => p.Type == type).Inscriptions?.Add(i);
         }
 
         // PlugIn_E_ETAT_ENDETTEMENT refuse l'état d'un bateau ou d'une entreprise introuvable.
-        if (commande.T("CMDEND_ORIGINE") is "BATEAU" && bateau is null || commande.T("CMDEND_ORIGINE") is "ENTREPRISE" && entreprise is null) return null;
+        if (commande.T("Objet") is "Navire" && bateau is null || commande.T("Objet") is "Entreprise" && entreprise is null) return null;
         await x.EnteteEtatAsync(fraicheur, bateau, entreprise, commande);
         await x.DestinataireAsync(demande);
         foreach (var (type, liste) in parType)
@@ -177,7 +179,7 @@ internal sealed partial class FluxInscriptions
         var etape = x._flux.Etape("inscription IM");
         var rejet = await x.UneAsync("SELECT * FROM v2.EDI_IM_MOTIF_REJET WHERE IMREJ_VALEUR = TRY_CONVERT(numeric(18, 0), @p)", i.T("IMINS_MOTIF_REJET"));
         etape.Operation("inscription IM").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("num EDI", i.T("IMINS_NUMERO_EDI"))
-            .Ult("type inscription", (await x.TypeAsync(i.T("IMINS_TYPE_INSCRIPTION")))?.T("R_TYPEINSCRI_DEVELOPPE_EDIT"))
+            .Ult("type inscription", (await x.TypeAsync(i.T("IMINS_TYPE_INSCRIPTION")))?.T("LibelleDeveloppe"))
             .Ult("num inscription", i.T("IMINS_NUM_INSCRIPTION")).Ult("date inscription", i.DOuVide("IMINS_DATE_INSCRIPTION"))
             .Ult("références", i.T("IMINS_REFERENCE_CONTRAT") is { Length: > 0 } r ? "références : " + r : "").Ult("code motif rejet", i.T("IMINS_MOTIF_REJET"))
             .Ult("3E3 - EDI_IM_MOTIF_REJET", rejet?.T("IMREJ_VALEUR").Trim()).Ult("libellé motif rejet", rejet?.T("IMREJ_LIBELLE"));
@@ -232,9 +234,9 @@ internal sealed partial class FluxInscriptions
     /// <summary>
     /// Ce que RIG v2 écrit en extrayant ces documents, fait par la V3 une fois le document rangé (<see cref="ProductionV3"/>), pour les seules éditions de ces
     /// deux processus :
-    ///   - ALL_INSCRIPTIONS_LOT2 : les mentions de l'inscription sont marquées éditées (MNMRG_ETAT_EDIT_C) avec la DERNIÈRE édition de ce processus dans son groupe
+    ///   - ALL_INSCRIPTIONS_LOT2 : les mentions de l'inscription sont marquées éditées avec la DERNIÈRE édition de ce processus dans son groupe
     ///     (PlugIn_E_ALL_INSCRIPTIONS_LOT2.cs, FT 17849) : le certificat de la mention suivante ne les reprend pas ;
-    ///   - ETAT_ENDETTEMENT : la commande sans date d'état prend la date de fraîcheur du jour (CMDEND_DATE_EDITION) : une réédition rend le même état.
+    ///   - ETAT_ENDETTEMENT : la commande sans date d'état prend la date de fraîcheur du jour : une réédition rend le même état.
     /// </summary>
     public static async Task ApresProductionAsync(SqlConnection cn, int idEdition, DateTime maintenant, CancellationToken ct)
     {
@@ -242,23 +244,23 @@ internal sealed partial class FluxInscriptions
         var x = new FluxInscriptions(cn, e, "", maintenant, ct);
         if (e.Processus.Equals("ALL_INSCRIPTIONS_LOT2", StringComparison.OrdinalIgnoreCase))
             await x.EcrireAsync("""
-                UPDATE m SET MNMRG_ETAT_EDIT_C = 1
-                FROM v2.MENTION_MARGINALE AS m JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = m.MNMRG_ID_INSCR
+                UPDATE m SET EstEditee = 1
+                FROM rcs.FormaliteSurete AS m JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = m.IdSurete
                 JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-                WHERE e.DMNED_ID_DMNED = @p AND ISNULL(m.MNMRG_ETAT_EDIT_C, 0) = 0
+                WHERE e.DMNED_ID_DMNED = @p AND m.Nature = N'Mention' AND m.EstEditee = 0
                   AND ISNULL(e.DMNED_NUM_ORDRE_GROUPE, 0) = (SELECT MAX(ISNULL(g.DMNED_NUM_ORDRE_GROUPE, 0)) FROM v2.DEMANDE_EDITION AS g
                                                              WHERE g.DMNED_NUM_GROUPE = e.DMNED_NUM_GROUPE AND g.DMNED_CODE_PROCESSUS = e.DMNED_CODE_PROCESSUS)
                 """, idEdition);
-        else if (e.Processus.Equals("ETAT_ENDETTEMENT", StringComparison.OrdinalIgnoreCase) && await x.CommandeAsync() is { } commande && commande.Vide("CMDEND_DATE_EDITION"))
-            await x.EcrireAsync("UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_DATE_EDITION = @date WHERE CMDEND_ID_CMDEND = @p AND CMDEND_DATE_EDITION IS NULL",
-                commande.N("CMDEND_ID_CMDEND"), ("@date", (await DatesTravail.EnVigueurAsync(cn, null, "WINS", maintenant, ct)).Fraicheur));
+        else if (e.Processus.Equals("ETAT_ENDETTEMENT", StringComparison.OrdinalIgnoreCase) && await x.CommandeAsync() is { } commande && commande.Vide("DateEdition"))
+            await x.EcrireAsync("UPDATE rcs.CommandeEtatSurete SET DateEdition = @date WHERE Id = @p AND DateEdition IS NULL",
+                commande.N("Id"), ("@date", (await DatesTravail.EnVigueurAsync(cn, null, "WINS", maintenant, ct)).Fraicheur));
     }
 
     // ------------------------------------------------------------------------------------------------------------- ENTITÉS
 
     private async Task PreparerAsync()
     {
-        _reglages = await LignesAsync("SELECT * FROM v2.INSCRIPTION_PARAMETRE ORDER BY INEDTP_PARAM_DATE_ACTIVATION DESC, INEDTP_ID_INEDTP");
+        _reglages = await LignesAsync("SELECT TypeSurete, Nom, Valeur, DateActivation FROM rcs.ReglageSurete ORDER BY DateActivation DESC, Id");
         var greffe = await UneAsync("SELECT * FROM ref.Greffe WHERE Code = @p", await GreffeEditions.CodeGreffeAsync(_cn, _ct));
         (_greffeConnu, _greffe) = (greffe is not null, greffe ?? new([]));
         _coordonnees = await UneAsync("""
@@ -276,51 +278,50 @@ internal sealed partial class FluxInscriptions
                ? await UneAsync("SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @p AND DMND_CODE_PROSS = 'CINS' ORDER BY DMND_DATE_MODIFICATION DESC, DMND_ID_DMND", affaire)
                : null;
 
-    private Task<Ligne?> InscriptionLigneAsync(int id) => UneAsync("SELECT * FROM rec.Inscription WHERE Id = @p", id);
+    private Task<Ligne?> InscriptionLigneAsync(int id) => UneAsync("SELECT * FROM rcs.Surete WHERE Id = @p", id);
 
-    private async Task<Ligne?> CreanceAsync(Ligne inscription) => inscription["IdCreance"] is int id ? await UneAsync("SELECT * FROM rec.Creance WHERE Id = @p", id) : null;
+    /// <summary>Sa créance et ses clauses de warrant sont sur la ligne de l'inscription ; null : elle n'en a pas.</summary>
+    private static Ligne? CreanceDe(Ligne inscription) => inscription.Vide("EstLiquide") ? null : inscription;
+    private static Ligne? WarrantDe(Ligne inscription) => inscription.Vide("EstProprietaireAvise") ? null : inscription;
 
-    private Task<List<Ligne>> CreanciersAsync(int inscription) => LignesAsync("SELECT * FROM v2.CREANCIER WHERE CREND_ID_INSCR = @p ORDER BY CREND_NUM_ORDRE, CREND_ID_CREND", inscription);
+    private Task<List<Ligne>> CreanciersAsync(int inscription) => LignesAsync("SELECT * FROM rcs.PartieSureteNommee WHERE IdSurete = @p AND Qualite = N'Creancier' ORDER BY Ordre, Id", inscription);
 
     private Task<List<Ligne>> DebiteursAsync(int inscription) => LignesAsync("""
-        SELECT d.*, (SELECT TOP (1) c.COPBT_PART FROM v2.COPROPRIETE_BATEAU AS c WHERE c.COPBT_ID_COPBT = d.DBEND_ID_COPBT) AS Part
-        FROM v2.DEBITEUR_END AS d WHERE d.DBEND_ID_INSCR = @p ORDER BY d.DBEND_ID_DBEND
+        SELECT d.*, c.Part FROM rcs.PartieSureteNommee AS d LEFT JOIN rcs.CoproprieteNavire AS c ON c.Id = d.IdCoproprieteNavire
+        WHERE d.IdSurete = @p AND d.Qualite = N'Debiteur' ORDER BY d.Id
         """, inscription);
 
-    private Task<List<Ligne>> BiensAsync(int inscription) => LignesAsync("SELECT * FROM v2.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @p ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC", inscription);
+    private Task<List<Ligne>> BiensAsync(int inscription) => LignesAsync("SELECT * FROM rcs.BienGreve WHERE IdSurete = @p ORDER BY Ordre, Id", inscription);
 
     private Task<List<Ligne>> ActesAsync(int inscription) => LignesAsync("""
-        SELECT a.*, c.R_CODEACTEEN_LIBELLE_ECRAN AS LibelleActe
-        FROM v2.ACTE_ENDETTEMENT AS a LEFT JOIN v2.CODE_ACTE_END AS c ON c.R_CODEACTEEN_VALEUR = a.ACEND_CODE_ACTE_END
-        WHERE a.ACEND_ID_INSCR = @p ORDER BY a.ACEND_ID_ACEND
+        SELECT a.*, c.Libelle AS LibelleActe FROM rcs.ActeSurete AS a JOIN rcs.TypeActeSurete AS c ON c.Code = a.TypeActe WHERE a.IdSurete = @p ORDER BY a.Id
         """, inscription);
 
-    private Task<List<Ligne>> MentionsAsync(int inscription) => LignesAsync("SELECT * FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_INSCR = @p ORDER BY MNMRG_ID_MNMRG", inscription);
-
-    private Task<Ligne?> WarrantAsync(int inscription) => UneAsync("SELECT TOP (1) * FROM v2.WARRANT WHERE WARRAN_ID_INSCR = @p ORDER BY WARRAN_ID_WARRAN", inscription);
+    private Task<List<Ligne>> MentionsAsync(int inscription) => LignesAsync("SELECT * FROM rcs.FormaliteSurete WHERE IdSurete = @p AND Nature = N'Mention' ORDER BY Ordre, Id", inscription);
 
     /// <summary>La commande de l'état : celle que l'édition nomme (source CMD_ETAT_END), sinon celle de la demande.</summary>
     private async Task<Ligne?> CommandeAsync()
         => _e.EntiteSource == "CMD_ETAT_END"
-            ? int.TryParse(_e.IdSource, CultureInfo.InvariantCulture, out var id) ? await UneAsync("SELECT * FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_CMDEND = @p", id) : null
-            : await UneAsync("SELECT TOP (1) * FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = @p ORDER BY CMDEND_ID_CMDEND", _e.IdDemande ?? 0);
+            ? int.TryParse(_e.IdSource, CultureInfo.InvariantCulture, out var id) ? await UneAsync("SELECT * FROM rcs.CommandeEtatSurete WHERE Id = @p", id) : null
+            : await UneAsync("SELECT TOP (1) * FROM rcs.CommandeEtatSurete WHERE IdDemande = @p ORDER BY Id", _e.IdDemande ?? 0);
 
     /// <summary>Une inscription i encore publiée à @date : ni périmée, ni radiée, diffusée.</summary>
     private const string EnVigueur = """
         (i.DatePeremption >= @date OR i.DatePeremption IS NULL) AND i.DateDiffusion <= @date
-        AND NOT EXISTS (SELECT 1 FROM v2.RADIATION_TOTALE AS r WHERE r.RDTTL_ID_INSCR = i.Id AND r.RDTTL_DATE_RADIATION <= @date)
+        AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS r WHERE r.IdSurete = i.Id AND r.Nature = N'Radiation' AND r.DateEffet <= @date)
         """;
 
     /// <summary>Entreprise.GetInscriptionsForEtatEndettement (_Dossier\Entreprise.cs:168-222) : les inscriptions en vigueur où l'entreprise est débitrice, des types
-    /// commandés ; avec un nantissement de parts (NP), aussi les gages de la catégorie 12.</summary>
+    /// commandés ; avec un nantissement de parts (NP), aussi les gages de la catégorie 12. L'entreprise est la PERSONNE du débiteur : une société qui a changé de nom garde ses dettes.</summary>
     private async Task<List<Ligne>> InscriptionsEntrepriseAsync(int entreprise, string[] types, DateTime date)
     {
-        const string debitrice = "FROM v2.DEBITEUR_END AS d JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR JOIN rcs.Adresse AS a ON a.Id = d.DBEND_ID_ADRBS WHERE d.DBEND_ID_RPRTR = @p AND " + EnVigueur;
+        var debitrice = "FROM rcs.PartieSurete AS d JOIN rcs.Surete AS i ON i.Id = d.IdSurete WHERE d.Qualite = N'Debiteur' AND d.IdAdresse IS NOT NULL AND " +
+                        PersonnesRcs.MemePersonne("d.IdIdentite", "@p") + " AND " + EnVigueur;
         var liste = (await LignesAsync($"SELECT i.* {debitrice} ORDER BY i.NumeroInscription", entreprise, ("@date", date)))
-            .Where(i => types.Contains(i.T("TypeInscription"), StringComparer.OrdinalIgnoreCase)).ToList();
+            .Where(i => types.Contains(i.T("TypeSurete"), StringComparer.OrdinalIgnoreCase)).ToList();
         if (types.Contains("NP"))
             foreach (var g in await LignesAsync($"""
-                SELECT i.* {debitrice} AND i.TypeInscription = 'G' AND EXISTS (SELECT 1 FROM v2.BIEN_CONCERNE AS b WHERE b.BNCNC_ID_INSCR = i.Id AND b.BNCNC_TYPE_CATEGORIE_BIEN = '12')
+                SELECT i.* {debitrice} AND i.TypeSurete = 'G' AND EXISTS (SELECT 1 FROM rcs.BienGreve AS b WHERE b.IdSurete = i.Id AND b.CategorieBien = '12')
                 ORDER BY i.NumeroInscription
                 """, entreprise, ("@date", date)))
                 if (liste.All(i => i.N("Id") != g.N("Id"))) liste.Add(g);
@@ -428,7 +429,7 @@ internal sealed partial class FluxInscriptions
         catch (XmlException) { return; }
         var type = Saisi(saisie, "ultTypeInscription", "OPE_TYPE_INSCRIPTION", null) ?? "";
         string[] designations = ["ultDesignationEntreprise", "ultDenomination", "ultDesignation"];
-        operation.Ult("LibelleTypeInscriptionInterrompue", (await TypeAsync(type))?.T("R_TYPEINSCRI_LIBELLE_ECRAN") ?? type)
+        operation.Ult("LibelleTypeInscriptionInterrompue", (await TypeAsync(type))?.T("Libelle") ?? type)
             .Ult("LibelleSirenDebiteurInterrompue", Saisi(saisie, "ultSiren", "OPEG_DEBITEUR", 1))
             .Ult("LibelleDenoDesiDebiteurInterrompue", designations.Select(d => Saisi(saisie, d, "OPEG_DEBITEUR", 1)).FirstOrDefault(d => !string.IsNullOrEmpty(d)));
     }
@@ -455,7 +456,7 @@ internal sealed partial class FluxInscriptions
         etape.Operation("nos références").Ult("'N° de demande :'", "N° de demande :").Ult("DMND_NUM_DEMANDE", demande.T("DMND_NUM_DEMANDE"))
             .Ult("'N° d'inscription :'", "N° d'inscription :").Ult("INEDT_NUM_INSCRIPTION", inscription?.T("NumeroInscription"))
             .Ult("INEDT_DATE_INSCRIPTION", inscription?.DOuVide("DateInscription"))
-            .Ult("INEDT_TYPE_INSCRIPTION", inscription is null ? "" : (await TypeAsync(inscription.T("TypeInscription")))?.T("R_TYPEINSCRI_DEVELOPPE_EDIT"))
+            .Ult("INEDT_TYPE_INSCRIPTION", inscription is null ? "" : (await TypeAsync(inscription.T("TypeSurete")))?.T("LibelleDeveloppe"))
             .Ult("'Facture n° :'", "Facture n° :").Ult("FACTU_NUMERO_FACTURE", facture?.T("FACTU_NUMERO_FACTURE")).Ult("FACTU_NUM_DEMANDE", facture?.T("FACTU_NUM_DEMANDE"))
             .Ult("DATE_ARRIVEE", action?.D("DateArrivee"));
         await InterlocuteurAsync(etape, demande, principale);
@@ -546,9 +547,9 @@ internal sealed partial class FluxInscriptions
         object? autre = null;
         if (siege is not null)
         {
-            var debiteur = commande["CMDEND_ID_DBEND"] is int id ? (await UneAsync("SELECT DBEND_ID_ADRBS FROM v2.DEBITEUR_END WHERE DBEND_ID_DBEND = @p", id))?["DBEND_ID_ADRBS"] : null;
+            var debiteur = commande["IdPartieSurete"] is int id ? (await UneAsync("SELECT IdAdresse FROM rcs.PartieSurete WHERE Id = @p", id))?["IdAdresse"] : null;
             if (debiteur is int d && d != siege) autre = d;
-            else if (commande["CMDEND_ID_ADRBS_CONCERNANT"] is int concernant && concernant != siege) autre = concernant;
+            else if (commande["IdAdresse"] is int concernant && concernant != siege) autre = concernant;
         }
         etape.Operation("Concernant").Ult("AnnoncerAdresseCommandeeSiDiffSiege", autre is null ? "" : "Réquisition concernant l'adresse : ")
             .Ult("AdresseCommandeeSiDiffSiege", await AdresseAsync(autre));
@@ -565,12 +566,12 @@ internal sealed partial class FluxInscriptions
             """;
         const string dernier = " ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC";
         var id = entreprise.N("Id");
-        var dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND d.IdIdentite = @p{dernier}", id);
+        var dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "@p")}{dernier}", id);
         if (dossier is not null && entreprise.T("SirenDeclare") is { Length: > 0 } siren) dossier = await UneAsync($"{dossierDe} WHERE d.Genre = 'Rcs' AND d.Siren = @p{dernier}", siren) ?? dossier;
         if (dossier is null)
-            return (await UneAsync("""
+            return (await UneAsync($"""
                 SELECT TOP (1) e.IdAdresse FROM rcs.Etablissement AS e
-                WHERE e.IdDossier = (SELECT TOP (1) n.IdDossier FROM rcs.NonInscrit AS n WHERE n.IdIdentite = @p ORDER BY n.Id DESC) ORDER BY e.Ordre, e.Id
+                WHERE e.IdDossier = (SELECT TOP (1) n.IdDossier FROM rcs.NonInscrit AS n WHERE {PersonnesRcs.MemePersonne("n.IdIdentite", "@p")} ORDER BY n.Id DESC) ORDER BY e.Ordre, e.Id
                 """, id))?["IdAdresse"] as int?;
 
         async Task<int?> Etablissement(string condition, string ordre = "Ordre, TypeAdresse DESC") => (await UneAsync(
@@ -611,24 +612,24 @@ internal sealed partial class FluxInscriptions
             var id = inscription.N("Id");
             var debiteurs = await DebiteursAsync(id);
             await InscriptionOperationAsync(etape, inscription, date, aLaDate);
-            if (inscription["IdBateau"] is int idBateau && await UneAsync("SELECT * FROM rec.Bateau WHERE Id = @p", idBateau) is { } bateau) Bateau(etape, bateau, debiteurs);
-            if (await CreanceAsync(inscription) is { } creance) Creance(etape, creance, inscription);
+            if (inscription["IdNavire"] is int idBateau && await UneAsync("SELECT * FROM rcs.Navire WHERE Id = @p", idBateau) is { } bateau) Bateau(etape, bateau, debiteurs);
+            if (CreanceDe(inscription) is { } creance) Creance(etape, creance, inscription);
             foreach (var a in await ActesAsync(id)) Acte(etape, a);
             foreach (var b in await BiensAsync(id))
             {
                 await BienAsync(etape, b);
-                if (await UneAsync("SELECT TOP (1) * FROM v2.PARTS_NANTIES WHERE PRTNA_ID_BNCNC = @p ORDER BY PRTNA_ID_PRTNA", b.N("BNCNC_ID_BNCNC")) is { } parts) await PartsAsync(etape, parts);
+                if (await UneAsync("SELECT TOP (1) * FROM rcs.PartsNantiesNommees WHERE IdBienGreve = @p ORDER BY Id", b.N("Id")) is { } parts) await PartsAsync(etape, parts);
             }
             foreach (var d in debiteurs) await DebiteurAsync(etape, d, true);
             var creanciers = await CreanciersAsync(id);
             foreach (var c in creanciers) await CreancierAsync(etape, c, true);
-            if (creanciers.FirstOrDefault() is { } premier && await DomicileAsync(premier) is { } domicile)
-                etape.Operation("DOMICILE_ELU").Ult("DMCEL_TEXTE", domicile.T("DMCEL_TEXTE")).Ult("DMCEL_ADRESSE", await AdresseAsync(domicile["DMCEL_ID_ADRBS"], "|"));
-            foreach (var m in (await MentionsAsync(id)).Where(m => !aLaDate || m.Date("MNMRG_DATE").Date <= date.Date)) Mention(etape, m);
-            if (await WarrantAsync(id) is { } warrant) Warrant(etape, warrant, inscription);
-            foreach (var a in await LignesAsync("SELECT * FROM v2.ACTEUR_INSCRIPTION WHERE ACTINS_ID_INSCR = @p ORDER BY ACTINS_ID_ACTINS", id)) await ActeurAsync(etape, type, a);
-            foreach (var z in await LignesAsync("SELECT Texte AS ZNNT_TEXTE, EstDiffusable AS ZNNT_PUBLIABLE FROM rcs.Note WHERE IdInscription = @p ORDER BY Id", id))
-                etape.Operation("ZONE_NOTE").Ult("ZNNT_TEXTE", z.T("ZNNT_TEXTE")).Ult("LibelleZoneNote", z.T("ZNNT_TEXTE") != "" && z.B("ZNNT_PUBLIABLE") ? z.T("ZNNT_TEXTE") + " | " : "");
+            if (creanciers.FirstOrDefault() is { } domicile && AvecDomicile(domicile))
+                etape.Operation("DOMICILE_ELU").Ult("DMCEL_TEXTE", domicile.T("DomicileElu")).Ult("DMCEL_ADRESSE", await AdresseAsync(domicile["IdAdresseDomicileElu"], "|"));
+            foreach (var m in (await MentionsAsync(id)).Where(m => !aLaDate || m.Date("DateEffet").Date <= date.Date)) Mention(etape, m);
+            if (WarrantDe(inscription) is { } warrant) Warrant(etape, warrant, inscription);
+            foreach (var a in await LignesAsync("SELECT * FROM rcs.PartieSureteNommee WHERE IdSurete = @p AND Qualite = N'Autre' ORDER BY Ordre, Id", id)) await ActeurAsync(etape, type, a);
+            foreach (var z in await LignesAsync("SELECT Texte, EstDiffusable FROM rcs.Note WHERE IdSurete = @p ORDER BY Id", id))
+                etape.Operation("ZONE_NOTE").Ult("ZNNT_TEXTE", z.T("Texte")).Ult("LibelleZoneNote", z.T("Texte") != "" && z.B("EstDiffusable") ? z.T("Texte") + " | " : "");
         }
         if (derniere && particulier != "") etape.Operation("TexteParticulier").Ult("TexteParticulier", particulier);
     }
@@ -643,10 +644,10 @@ internal sealed partial class FluxInscriptions
     {
         var o = etape.Operation("INSCRIPTION");
         if (i is null) return;
-        var renouvelee = i["IdInscriptionPrecedente"] is int idPrecedente ? await InscriptionLigneAsync(idPrecedente) : null;
-        var annoncer = (await MentionsAsync(i.N("Id"))).Any(m => !aLaDate || m.Date("MNMRG_DATE") <= fraicheur);
+        var renouvelee = i["IdSuretePrecedente"] is int idPrecedente ? await InscriptionLigneAsync(idPrecedente) : null;
+        var annoncer = (await MentionsAsync(i.N("Id"))).Any(m => !aLaDate || m.Date("DateEffet") <= fraicheur);
         var numero = i.T("NumeroInscription");
-        o.Ult("type inscription", (await TypeAsync(i.T("TypeInscription")))?.T("R_TYPEINSCRI_DEVELOPPE_EDIT")).Ult("INEDT_DATE_INSCRIPTION", i.DOuVide("DateInscription")).Ult("INEDT_DATE_EFFET", i.DOuVide("DateEffet"))
+        o.Ult("type inscription", (await TypeAsync(i.T("TypeSurete")))?.T("LibelleDeveloppe")).Ult("INEDT_DATE_INSCRIPTION", i.DOuVide("DateInscription")).Ult("INEDT_DATE_EFFET", i.DOuVide("DateEffet"))
             .Ult("Renouvellement", renouvelee is null ? "" : $"Renouvelle l’inscription n° {renouvelee.T("NumeroInscription")} du {renouvelee.D("DateInscription")}")
             .Ult("AnnoncerMentionsMarginales", annoncer ? "Mentions marginales :" : "").Ult("INEDT_NUM_INSCRIPTION", numero).Ult("'NumInscription'", numero == "" ? "" : "N° d'inscription : ");
     }
@@ -674,7 +675,7 @@ internal sealed partial class FluxInscriptions
         var taux = c.T("TauxInteret");
         if (!c.Vide("TauxInteret") && Regex.IsMatch(taux, @"^[-+]?\d*[.,]?\d*$", RegexOptions.CultureInvariant)) taux += " %";
         var (expiration, futures) = (c.DOuVide("DateExpiration"), c.T("CreancesFutures"));
-        var (article244, dispositions) = (c.B("Article244") ? "Oui" : "Non", c.B("DispositionsParticulieres") ? "Oui" : "Non");
+        var (article244, dispositions) = (c.B("AvecArticle244") ? "Oui" : "Non", c.B("AvecDispositionsParticulieres") ? "Oui" : "Non");
         string Montre(string reglage, string texte) => Reglage(inscription, reglage) is "1" or "2" or "3" or "4" ? texte : "";
         var o = etape.Operation("CREANCE_END").Ult("'montant garanti'", "montant garanti").Ult("'somme conservée'", "somme conservée : ").Ult("CNEND_MONTANT_TOTAL", montant)
             .Ult("CNEND_MONNAIE", c.T("Monnaie")).Ult("LibelleMontantMonnaie", Dit("Montant : ", montant, " " + c.T("Monnaie")))
@@ -687,12 +688,12 @@ internal sealed partial class FluxInscriptions
             .Ult("LibelleDispositionsParticulieres", Montre("EtatCreEndDisposPart", $"Existence d’autres dispositions particulières entre les parties : {dispositions}|"));
         foreach (var (colonne, ult, libelle, reglage, texte) in new[]
         {
-            ("AlienableChosesFongibles", "CNEND_ALIENABLE_CHOSES_FONGIBLES", "LibelleAlienableChoseFongible", "EtatCreEndAlienerFongible", "Faculté d’aliéner les choses fongibles (art.2342 c. civ.) |"),
-            ("DeplacableChosesFongibles", "CNEND_DEPLACABLE_CHOSES_FONGIBLES", "LibelleDeplacableChoseFongible", "EtatCreEndDeplaceFongible", "Possibilité de déplacer les choses fongibles gagées |"),
-            ("PacteCommissoire", "CNEND_PACTE_COMMISSOIRE", "LibellePacteCommissoire", "EtatCreEndExistePacteCom", "Existence d’un pacte commissoire |"),
-            ("ActionResolutoire", "CNEND_ACTION_RESOLUTOIRE", "LibelleActionResolutoire", "EtatCreEndActionResol", "Action résolutoire |"),
-            ("AlienablePartsSociales", "CNEND_ALIENABLE_PARTS_SOCIALES", "LibelleAlienablePartsSociales", "EtatCreEndAlienerParSoc", "Faculté d’aliéner les parts sociales |"),
-            ("MarqueBrevetDessinModele", "CNEND_MARQUE_BREVET_DESSIN_MODELE", "LibelleMarqueBrevetDessinModele", "EtatCreEndElementsPropInt", "Marque, brevet, dessin, modèle |"),
+            ("SontChosesAlienables", "CNEND_ALIENABLE_CHOSES_FONGIBLES", "LibelleAlienableChoseFongible", "EtatCreEndAlienerFongible", "Faculté d’aliéner les choses fongibles (art.2342 c. civ.) |"),
+            ("SontChosesDeplacables", "CNEND_DEPLACABLE_CHOSES_FONGIBLES", "LibelleDeplacableChoseFongible", "EtatCreEndDeplaceFongible", "Possibilité de déplacer les choses fongibles gagées |"),
+            ("AvecPacteCommissoire", "CNEND_PACTE_COMMISSOIRE", "LibellePacteCommissoire", "EtatCreEndExistePacteCom", "Existence d’un pacte commissoire |"),
+            ("AvecActionResolutoire", "CNEND_ACTION_RESOLUTOIRE", "LibelleActionResolutoire", "EtatCreEndActionResol", "Action résolutoire |"),
+            ("SontPartsAlienables", "CNEND_ALIENABLE_PARTS_SOCIALES", "LibelleAlienablePartsSociales", "EtatCreEndAlienerParSoc", "Faculté d’aliéner les parts sociales |"),
+            ("AvecProprieteIndustrielle", "CNEND_MARQUE_BREVET_DESSIN_MODELE", "LibelleMarqueBrevetDessinModele", "EtatCreEndElementsPropInt", "Marque, brevet, dessin, modèle |"),
         })
             if (c.B(colonne)) o.Ult(ult, "Oui").Ult(libelle, Montre(reglage, texte));
     }
@@ -701,31 +702,30 @@ internal sealed partial class FluxInscriptions
     private void Acte(FluxXml.Noeud etape, Ligne a)
     {
         var libelle = a.T("LibelleActe");
-        etape.Operation("ACTE_ENDETTEMENT").Ult("ACEND_DATE_ACTE", a.DOuVide("ACEND_DATE_ACTE")).Ult("CodeActe", libelle).Ult("LibCodeActe", libelle)
-            .Ult("LibelleCodeActeAndDate", a.Vide("LibelleActe") ? "" : libelle + Dit(" en date du ", a.DOuVide("ACEND_DATE_ACTE"), "") + ". ")
-            .Ult("LibelleAuteurDeLActe", a.Vide("ACEND_AUTEUR") ? "" : "Signé par " + a.T("ACEND_AUTEUR") + (a.Vide("ACEND_LOCALISATION_AUTEUR") ? "" : " à " + a.T("ACEND_LOCALISATION_AUTEUR")) + ". ")
-            .Ult("LibelleDureeValidite", a.Vide("ACEND_DUREE_VALIDITE") ? "" : $"Durée de validité (en année) : {a.T("ACEND_DUREE_VALIDITE")}. ");
+        etape.Operation("ACTE_ENDETTEMENT").Ult("ACEND_DATE_ACTE", a.DOuVide("DateActe")).Ult("CodeActe", libelle).Ult("LibCodeActe", libelle)
+            .Ult("LibelleCodeActeAndDate", a.Vide("LibelleActe") ? "" : libelle + Dit(" en date du ", a.DOuVide("DateActe"), "") + ". ")
+            .Ult("LibelleAuteurDeLActe", a.Vide("Auteur") ? "" : "Signé par " + a.T("Auteur") + (a.Vide("LocalisationAuteur") ? "" : " à " + a.T("LocalisationAuteur")) + ". ")
+            .Ult("LibelleDureeValidite", a.Vide("DureeValidite") ? "" : $"Durée de validité (en année) : {a.T("DureeValidite")}. ");
     }
 
     /// <summary>OPE_BIEN_CONCERNE.</summary>
     private async Task BienAsync(FluxXml.Noeud etape, Ligne b)
     {
-        var adresse = await AdresseAsync(b["BNCNC_ID_ADRBS"]);
-        var categorie = await ReferenceAsync("v2.TYPE_CATEGORIE_BIEN", "R_TYPECATEGO_VALEUR", b.T("BNCNC_TYPE_CATEGORIE_BIEN"));
-        var o = etape.Operation("BIEN_CONCERNE").Ult("'sur'", "sur").Ult("'bien concerné'", "bien concerné : ").Ult("'categorie'", "Catégorie : ").Ult("BNCNC_TYPE_BIEN", b.T("BNCNC_TYPE_BIEN"))
-            .Ult("BNCNC_TYPE_CATEGORIE_BIEN", categorie?.T("R_TYPECATEGO_LIBELLE_ECRAN")).Ult("'sis'", "sis").Ult("ETIQUETTE", adresse).Ult("BNCNC_ID_ADRBS", adresse).Ult("LibelleAdresse", Dit("Adresse : ", adresse))
-            .Ult("BNCNC_DESCRIPTION", b.T("BNCNC_DESCRIPTION")).Ult("LibelleDescription", Dit("Description : ", b.T("BNCNC_DESCRIPTION").Replace("\r\n", "|", StringComparison.Ordinal)));
-        foreach (var (colonne, libelle, dit) in new[]
+        var adresse = await AdresseAsync(b["IdAdresse"]);
+        var categorie = await ReferenceAsync("rcs.CategorieBien", "Code", b.T("CategorieBien"));
+        var o = etape.Operation("BIEN_CONCERNE").Ult("'sur'", "sur").Ult("'bien concerné'", "bien concerné : ").Ult("'categorie'", "Catégorie : ").Ult("BNCNC_TYPE_BIEN", b.T("TypeBien"))
+            .Ult("BNCNC_TYPE_CATEGORIE_BIEN", categorie?.T("Libelle")).Ult("'sis'", "sis").Ult("ETIQUETTE", adresse).Ult("BNCNC_ID_ADRBS", adresse).Ult("LibelleAdresse", Dit("Adresse : ", adresse))
+            .Ult("BNCNC_DESCRIPTION", b.T("Description")).Ult("LibelleDescription", Dit("Description : ", b.T("Description").Replace("\r\n", "|", StringComparison.Ordinal)));
+        foreach (var (colonne, ult, libelle, dit) in new[]
         {
-            ("BNCNC_DESIGNATION_CONTRAT", "LibelleDesignationContrat", "Désignation contrat : "), ("BNCNC_NOMBRE", "LibelleQuantite", "Quantité : "), ("BNCNC_QUALITE", "LibelleQualite", "Qualité : "),
-            ("BNCNC_MARQUE", "LibelleMarque", "Marque : "), ("BNCNC_NUMERO_SERIE", "LibelleNumSerie", "N° de série : "), ("BNCNC_NUM_IMMAT", "LibelleNumImmat", "N° d'immatriculation : "),
-            ("BNCNC_AUTRES_ELEMENTS", "LibelleAutresElements", "Autres éléments : "),
+            ("DesignationContrat", "BNCNC_DESIGNATION_CONTRAT", "LibelleDesignationContrat", "Désignation contrat : "), ("Nombre", "BNCNC_NOMBRE", "LibelleQuantite", "Quantité : "),
+            ("Qualite", "BNCNC_QUALITE", "LibelleQualite", "Qualité : "), ("Marque", "BNCNC_MARQUE", "LibelleMarque", "Marque : "), ("NumeroSerie", "BNCNC_NUMERO_SERIE", "LibelleNumSerie", "N° de série : "),
+            ("NumeroImmatriculation", "BNCNC_NUM_IMMAT", "LibelleNumImmat", "N° d'immatriculation : "), ("AutresElements", "BNCNC_AUTRES_ELEMENTS", "LibelleAutresElements", "Autres éléments : "),
         })
-            o.Ult(colonne, b.T(colonne)).Ult(libelle, Dit(dit, b.T(colonne)));
+            o.Ult(ult, b.T(colonne)).Ult(libelle, Dit(dit, b.T(colonne)));
         var prix = string.Concat(new[]
         {
-            ("BNCNC_PRIX_MATERIEL", "Prix du matériel : "), ("BNCNC_PRIX_MARCHANDISE", "Prix des marchandises : "), ("BNCNC_PRIX_ELEMENT_INCORPOREL", "Prix des éléments incorporels : "),
-            ("BNCNC_PRIX_TOTAL", "Prix total : "),
+            ("PrixMateriel", "Prix du matériel : "), ("PrixMarchandise", "Prix des marchandises : "), ("PrixElementIncorporel", "Prix des éléments incorporels : "), ("PrixTotal", "Prix total : "),
         }.Where(p => !b.Vide(p.Item1)).Select(p => p.Item2 + b.Nombre(p.Item1, "N2") + " Eur."));
         o.Ult("LibelleDifferentsPrix", Dit("", prix));
     }
@@ -733,88 +733,89 @@ internal sealed partial class FluxInscriptions
     /// <summary>OPE_PARTS_NANTIES.</summary>
     private async Task PartsAsync(FluxXml.Noeud etape, Ligne p)
     {
-        var siren = p.T("PRTNA_SIREN");
-        var greffe = await ReferenceAsync("ref.Greffe", "Code", p.T("PRTNA_CODE_GREFFE"));
-        var forme = await FormeJuridiqueAsync(p.T("PRTNA_FORME_JURIDIQUE_UTI")) ?? p.T("PRTNA_FORME_JURIDIQUE_UTI");
-        var adresse = await AdresseAsync(p["PRTNA_ID_ADRBS"]);
-        var valeur = p.Vide("PRTNA_VALEUR_NOMINALE") ? "" : p.Nombre("PRTNA_VALEUR_NOMINALE", "0.####");
+        var siren = p.T("Siren");
+        var greffe = await ReferenceAsync("ref.Greffe", "Code", p.T("CodeGreffe"));
+        var forme = await FormeJuridiqueAsync(p.T("FormeJuridique")) ?? p.T("FormeJuridique");
+        var adresse = await AdresseAsync(p["IdAdresse"]);
+        var valeur = p.Vide("ValeurNominale") ? "" : p.Nombre("ValeurNominale", "0.####");
         etape.Operation("PARTS_NANTIES").Ult("PRTNA_SIREN", siren).Ult("LibelleSiren", Dit("", siren, (greffe is null ? "" : " RCS " + greffe.T("Ville")) + "| "))
-            .Ult("PRTNA_DENOMINATION", p.T("PRTNA_DENOMINATION")).Ult("LibelleDenomination", Dit("Dénomination sociale : ", p.T("PRTNA_DENOMINATION")))
+            .Ult("PRTNA_DENOMINATION", p.T("Denomination")).Ult("LibelleDenomination", Dit("Dénomination sociale : ", p.T("Denomination")))
             .Ult("PRTNA_FORME_JURIDIQUE_UTI", forme).Ult("LibelleFormeJuridique", Dit("Forme Juridique : ", forme)).Ult("ETIQUETTE", adresse).Ult("LibelleAdresse", Dit("Adresse : ", adresse))
-            .Ult("PRTNA_NOMBRE", p.T("PRTNA_NOMBRE")).Ult("LibelleNombreParts", Dit("Nombre total de parts nanties : ", p.T("PRTNA_NOMBRE")))
-            .Ult("PRTNA_NUM_PARTS", p.T("PRTNA_NUM_PARTS")).Ult("LibelleNumerosParts", Dit("Numéros des parts : ", p.T("PRTNA_NUM_PARTS")))
-            .Ult("PRTNA_VALEUR_NOMINALE", valeur).Ult("LibelleValeurNominale", Dit("Valeur nominale : ", valeur)).Ult("PRTNA_MONNAIE", p.T("PRTNA_MONNAIE")).Ult("LibelleDevise", Dit("Devise : ", p.T("PRTNA_MONNAIE")))
-            .Ult("LibelleCreancierAgree", $"Le créancier nanti a été agréé par la société ou les associés : {(p.B("PRTNA_CREANCIER_AGREE") ? "Oui" : "Non")}|");
+            .Ult("PRTNA_NOMBRE", p.T("Nombre")).Ult("LibelleNombreParts", Dit("Nombre total de parts nanties : ", p.T("Nombre")))
+            .Ult("PRTNA_NUM_PARTS", p.T("Numeros")).Ult("LibelleNumerosParts", Dit("Numéros des parts : ", p.T("Numeros")))
+            .Ult("PRTNA_VALEUR_NOMINALE", valeur).Ult("LibelleValeurNominale", Dit("Valeur nominale : ", valeur)).Ult("PRTNA_MONNAIE", p.T("Monnaie")).Ult("LibelleDevise", Dit("Devise : ", p.T("Monnaie")))
+            .Ult("LibelleCreancierAgree", $"Le créancier nanti a été agréé par la société ou les associés : {(p.B("EstCreancierAgree") ? "Oui" : "Non")}|");
     }
 
     /// <summary>OPE_DEBITEUR_END ; <paramref name="selonNature"/> : l'opération DEBITEUR_END_PM ou DEBITEUR_END_PP de l'état, sinon DEBITEUR_END des lettres.</summary>
     private async Task DebiteurAsync(FluxXml.Noeud etape, Ligne d, bool selonNature)
     {
-        var pm = d.T("DBEND_CIVILITE") == "PM";
-        var forme = await FormeJuridiqueAsync(d.T("DBEND_FORME_JURIDIQUE_UTI"));
-        var o = etape.Operation(!selonNature ? "DEBITEUR_END" : pm ? "DEBITEUR_END_PM" : "DEBITEUR_END_PP").Ult("'séparateur'", d.N("DBEND_NUM_ORDRE") > 1 ? "/" : "")
-            .Ult("civilité", await CiviliteAsync(d.T("DBEND_CIVILITE")));
-        if (!selonNature || !pm) o.Ult("DBEND_PATRONYME", d.T("DBEND_PATRONYME")).Ult("DBEND_PRENOMS", d.T("DBEND_PRENOMS")).Ult("DBEND_DESIGNATION", d.T("DBEND_DESIGNATION"));
-        if (!selonNature || pm) o.Ult("DBEND_DENOMINATION", d.T("DBEND_DENOMINATION")).Ult("DBEND_FORME_JURIDIQUE_UTI", forme);
-        else o.Ult("DesignationDebiteurPP", d.Vide("DBEND_DESIGNATION") ? d.T("DBEND_PATRONYME") + " " + d.T("DBEND_PRENOMS") : d.T("DBEND_DESIGNATION"));
-        var siren = d.T("DBEND_NUM_SIREN");
+        var pm = d.T("Civilite") == "PM";
+        var forme = await FormeJuridiqueAsync(d.T("FormeJuridique"));
+        var o = etape.Operation(!selonNature ? "DEBITEUR_END" : pm ? "DEBITEUR_END_PM" : "DEBITEUR_END_PP").Ult("'séparateur'", d.N("Ordre") > 1 ? "/" : "")
+            .Ult("civilité", await CiviliteAsync(d.T("Civilite")));
+        if (!selonNature || !pm) o.Ult("DBEND_PATRONYME", d.T("Patronyme")).Ult("DBEND_PRENOMS", d.T("Prenoms")).Ult("DBEND_DESIGNATION", d.T("Designation"));
+        if (!selonNature || pm) o.Ult("DBEND_DENOMINATION", d.T("Denomination")).Ult("DBEND_FORME_JURIDIQUE_UTI", forme);
+        else o.Ult("DesignationDebiteurPP", d.Vide("Designation") ? d.T("Patronyme") + " " + d.T("Prenoms") : d.T("Designation"));
+        var siren = d.T("Siren");
         var ville = siren == "" ? "" : _greffe.T("Ville");
         var libelleVille = Dit("RCS (Ville) : ", ville);
         // Une entreprise non inscrite sans dossier n'a pas de RCS (17447).
-        if (libelleVille != "" && d["DBEND_ID_RPRTR"] is int entreprise && await UneAsync("""
-            SELECT 1 AS NonInscrite WHERE EXISTS (SELECT 1 FROM rcs.NonInscrit WHERE IdIdentite = @p) AND NOT EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND IdIdentite = @p)
+        if (libelleVille != "" && d["IdIdentite"] is int entreprise && await UneAsync($"""
+            SELECT 1 AS NonInscrite WHERE EXISTS (SELECT 1 FROM rcs.NonInscrit WHERE {PersonnesRcs.MemePersonne("IdIdentite", "@p")})
+              AND NOT EXISTS (SELECT 1 FROM rcs.Dossier WHERE Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("IdIdentite", "@p")})
             """, entreprise) is not null) libelleVille = "";
         var part = d["Part"] is { } p ? Convert.ToDecimal(p, CultureInfo.InvariantCulture).ToString(Montants) : "";
-        o.Ult("DBEND_SIGLE", d.T("DBEND_SIGLE")).Ult("DBEND_ID_ADRBS", await AdresseAsync(d["DBEND_ID_ADRBS"])).Ult("DBEND_RCS_VILLE", ville).Ult("LibelleRcsVille", libelleVille)
+        o.Ult("DBEND_SIGLE", d.T("Sigle")).Ult("DBEND_ID_ADRBS", await AdresseAsync(d["IdAdresse"])).Ult("DBEND_RCS_VILLE", ville).Ult("LibelleRcsVille", libelleVille)
             .Ult("DBEND_NUM_SIREN", siren).Ult("LibelleNumSiren", Dit("N° unique d’identification : ", siren, libelleVille == "" ? ".|" : ". "))
             .Ult("Fraction indivise", part).Ult("LibelleFractionIndiviseGrevee", Dit("Part de la fraction indivise grevée : ", part, "%|"))
-            .Ult("DBEND_NUM_MATRICULE_EMPLOYEUR", d.T("DBEND_NUM_MATRICULE_EMPLOYEUR")).Ult("LibelleNumMatriculeEmployeur", Dit("Numéro de matricule employeur : ", d.T("DBEND_NUM_MATRICULE_EMPLOYEUR"), ""));
+            .Ult("DBEND_NUM_MATRICULE_EMPLOYEUR", d.T("MatriculeEmployeur")).Ult("LibelleNumMatriculeEmployeur", Dit("Numéro de matricule employeur : ", d.T("MatriculeEmployeur"), ""));
     }
 
-    private async Task<Ligne?> DomicileAsync(Ligne creancier) => creancier["Domicile"] as Ligne ?? (creancier["CREND_ID_DMCEL"] is int id ? await UneAsync("SELECT * FROM v2.DOMICILE_ELU WHERE DMCEL_ID_DMCEL = @p", id) : null);
+    private static bool AvecDomicile(Ligne creancier) => !creancier.Vide("DomicileElu") || !creancier.Vide("IdAdresseDomicileElu");
 
     /// <summary>OPE_CREANCIER ; <paramref name="selonNature"/> comme <see cref="DebiteurAsync"/>.</summary>
     private async Task CreancierAsync(FluxXml.Noeud etape, Ligne c, bool selonNature)
     {
-        var pm = c.T("CREND_CIVILITE") == "PM";
-        var o = etape.Operation(!selonNature ? "CREANCIER" : pm ? "CREANCIER_PM" : "CREANCIER_PP").Ult("'séparateur'", c.N("CREND_NUM_ORDRE") > 1 ? "/" : "")
-            .Ult("civilité", await CiviliteAsync(c.T("CREND_CIVILITE"))).Ult("CREND_NOM", c.T("CREND_NOM"));
-        if (!selonNature || !pm) o.Ult("CREND_PRENOMS", c.T("CREND_PRENOMS")).Ult("CREND_NOM_USAGE", c.T("CREND_NOM_USAGE"));
-        if (!selonNature || pm) o.Ult("CREND_FORME_JURIDIQUE_UTI", await FormeJuridiqueAsync(c.T("CREND_FORME_JURIDIQUE_UTI")));
-        var ville = (await ReferenceAsync("ref.Greffe", "Code", c.T("CREND_RCS_VILLE")))?.T("Ville") ?? c.T("CREND_RCS_VILLE");
+        var pm = c.T("Civilite") == "PM";
+        var o = etape.Operation(!selonNature ? "CREANCIER" : pm ? "CREANCIER_PM" : "CREANCIER_PP").Ult("'séparateur'", c.N("Ordre") > 1 ? "/" : "")
+            .Ult("civilité", await CiviliteAsync(c.T("Civilite"))).Ult("CREND_NOM", c.T("Denomination"));
+        if (!selonNature || !pm) o.Ult("CREND_PRENOMS", c.T("Prenoms")).Ult("CREND_NOM_USAGE", c.T("NomUsage"));
+        if (!selonNature || pm) o.Ult("CREND_FORME_JURIDIQUE_UTI", await FormeJuridiqueAsync(c.T("FormeJuridique")));
+        var ville = (await ReferenceAsync("ref.Greffe", "Code", c.T("CodeGreffe")))?.T("Ville") ?? c.T("CodeGreffe");
         var elu = "";
-        if (await DomicileAsync(c) is { } domicile && (!domicile.Vide("DMCEL_TEXTE") || !domicile.Vide("DMCEL_ID_ADRBS")))
+        if (AvecDomicile(c))
         {
             elu = "Election de domicile du créancier :";
-            if (!domicile.Vide("DMCEL_TEXTE")) elu += " " + domicile.T("DMCEL_TEXTE").Trim() + (domicile.T("DMCEL_TEXTE").Trim().EndsWith('.') ? "" : ".");
-            if (!domicile.Vide("DMCEL_ID_ADRBS")) elu += " " + await AdresseAsync(domicile["DMCEL_ID_ADRBS"]);
+            if (!c.Vide("DomicileElu")) elu += " " + c.T("DomicileElu").Trim() + (c.T("DomicileElu").Trim().EndsWith('.') ? "" : ".");
+            if (!c.Vide("IdAdresseDomicileElu")) elu += " " + await AdresseAsync(c["IdAdresseDomicileElu"]);
         }
-        o.Ult("CREND_RCS_VILLE", ville).Ult("LibelleRcsVille", Dit("RCS (Ville) : ", ville)).Ult("CREND_NUM_SIREN", c.T("CREND_NUM_SIREN"))
-            .Ult("LibelleNumSiren", Dit("N° unique d’identification : ", c.T("CREND_NUM_SIREN"), ville == "" ? ".|" : ". ")).Ult("LibelleDomicileElu", elu)
-            .Ult("CREND_ID_ADRBS", await AdresseAsync(c["CREND_ID_ADRBS"]));
+        o.Ult("CREND_RCS_VILLE", ville).Ult("LibelleRcsVille", Dit("RCS (Ville) : ", ville)).Ult("CREND_NUM_SIREN", c.T("Siren"))
+            .Ult("LibelleNumSiren", Dit("N° unique d’identification : ", c.T("Siren"), ville == "" ? ".|" : ". ")).Ult("LibelleDomicileElu", elu)
+            .Ult("CREND_ID_ADRBS", await AdresseAsync(c["IdAdresse"]));
     }
 
     /// <summary>OPE_MENTION_MARGINALE.</summary>
     private static void Mention(FluxXml.Noeud etape, Ligne m)
-        => etape.Operation("MENTION_MARGINALE").Ult("'en date du'", "en date du").Ult("MNMRG_DATE", m.DOuVide("MNMRG_DATE")).Ult("MNMRG_TEXTE_MENTION", m.T("MNMRG_TEXTE_MENTION"));
+        => etape.Operation("MENTION_MARGINALE").Ult("'en date du'", "en date du").Ult("MNMRG_DATE", m.DOuVide("DateEffet")).Ult("MNMRG_TEXTE_MENTION", m.T("Texte"));
 
     /// <summary>OPE_WARRANT.</summary>
     private void Warrant(FluxXml.Noeud etape, Ligne w, Ligne inscription)
     {
         var visible = Reglage(inscription, "EtatWarrant") is "1" or "2" or "3" or "4";
-        var qualite = w.T("WARRAN_QUALITE_DEBITEUR").Trim() switch
+        var qualite = w.T("QualiteDebiteur").Trim() switch
         {
             "PROPRIETAIRE" => "Propriétaire usufruiter",
             "LOCAT_SANS_AVIS" => "Locataire sans avis au propriétaire",
             "LOCAT_AVEC_AVIS" => "Locataire avec avis au propriétaire",
             _ => "",
         };
-        var (dispense, avise, transfert) = (w.B("WARRAN_DISPENSE_A_ESCOMPTE"), w.B("WARRAN_IS_AVIS"), w.B("WARRAN_IS_TRANSFERT"));
-        var (ordre, garde, aliener) = (w.B("WARRAN_NUM_ORDRE_ATTRIB"), w.B("WARRAN_ACCEPTATION_GARDE"), w.B("WARRAN_INTERDICTION_ALIENER"));
-        var (lrar, opposition) = (w.DOuVide("WARRAN_DATE_ENVOI_LRAR"), w.DOuVide("WARRAN_DATE_OPPOSITION"));
-        var annoncer = visible && (transfert || dispense || avise || !w.Vide("WARRAN_QUALITE_DEBITEUR") || lrar != "" || opposition != "" || ordre || garde || aliener);
-        etape.Operation("WARRANT").Ult("WARRAN_NUM_INITIAL", w.T("WARRAN_NUM_INITIAL")).Ult("WARRAN_DATE_INITIAL", w.DOuVide("WARRAN_DATE_INITIAL")).Ult("WARRAN_LIEU_INITIAL", w.T("WARRAN_LIEU_INITIAL"))
-            .Ult("LibelleTransfertWA", !transfert ? "" : $"Inscription initiale numéro {w.T("WARRAN_NUM_INITIAL")} prise le {w.DOuVide("WARRAN_DATE_INITIAL")} à/au {w.T("WARRAN_LIEU_INITIAL")}.|")
+        var (dispense, avise, transfert) = (w.B("EstDispenseEscompteur"), w.B("EstProprietaireAvise"), w.B("EstWarrantTransfere"));
+        var (ordre, garde, aliener) = (w.B("AvecNumeroOrdre"), w.B("EstGardeAcceptee"), w.B("EstAlienationInterdite"));
+        var (lrar, opposition) = (w.DOuVide("DateEnvoiRecommande"), w.DOuVide("DateOpposition"));
+        var annoncer = visible && (transfert || dispense || avise || !w.Vide("QualiteDebiteur") || lrar != "" || opposition != "" || ordre || garde || aliener);
+        etape.Operation("WARRANT").Ult("WARRAN_NUM_INITIAL", w.T("NumeroInitial")).Ult("WARRAN_DATE_INITIAL", w.DOuVide("DateInitiale")).Ult("WARRAN_LIEU_INITIAL", w.T("LieuInitial"))
+            .Ult("LibelleTransfertWA", !transfert ? "" : $"Inscription initiale numéro {w.T("NumeroInitial")} prise le {w.DOuVide("DateInitiale")} à/au {w.T("LieuInitial")}.|")
             .Ult("WARRAN_DISPENSE_A_ESCOMPTE", dispense ? "Oui" : "Non").Ult("LibelleDispenseEscompteur", dispense && visible ? "Dispense à escompteur |" : "")
             .Ult("WARRAN_QUALITE_DEBITEUR", qualite).Ult("LibelleQualiteDebiteur", Dit("Qualité du débiteur : ", qualite, ".|"))
             .Ult("WARRAN_DATE_ENVOI_LRAR", lrar).Ult("LibelleDateEnvoiLrar", Dit("Envoi du LRAR le ", lrar, ".|")).Ult("WARRAN_DATE_OPPOSITION", opposition).Ult("LibelleDateOpposition", Dit("Opposition le ", opposition, ".|"))
@@ -838,16 +839,16 @@ internal sealed partial class FluxInscriptions
             "I" => "Identification de l'immeuble et du fonds de commerce aux fins d'hébergement y exploité :|",
             _ => "",
         };
-        var (depot, numero, code) = (a.DOuVide("ACTINS_DATE_DEPOT"), a.T("ACTINS_NUM_DEPOT"), a.T("ACTINS_FORME_JURIDIQUE_UTI"));
+        var (depot, numero, code) = (a.DOuVide("DateDepot"), a.T("NumeroDepot"), a.T("FormeJuridique"));
         // La forme juridique développée n'est suivie d'aucune espace dans RIG v2 (OPE_ACTEUR_INSCRIPTION.cs) ; un code inconnu, si.
-        var identification = a.T("ACTINS_DESIGNATION") != ""
-            ? (code == "" ? "" : await FormeJuridiqueAsync(code) ?? code + " ") + a.T("ACTINS_DESIGNATION")
-            : (a.T("ACTINS_NOM_USAGE") != "" ? a.T("ACTINS_NOM_USAGE") : a.T("ACTINS_PATRONYME")) + " " + a.T("ACTINS_PRENOMS");
+        var identification = a.T("Designation") != ""
+            ? (code == "" ? "" : await FormeJuridiqueAsync(code) ?? code + " ") + a.T("Designation")
+            : (a.T("NomUsage") != "" ? a.T("NomUsage") : a.T("Patronyme")) + " " + a.T("Prenoms");
         etape.Operation("ACTEUR_INSCRIPTION").Ult("'acteur inscription'", titre).Ult("ACTINS_DATE_DEPOT", depot)
             .Ult("LibelleDateDepot", Dit("Date du dépôt au greffe de l'acte de constitution de la société bénéficiaire : ", depot)).Ult("ACTINS_NUM_DEPOT", numero)
             .Ult("LibelleNumDepot", Dit("Numéro du dépôt au greffe de l'acte de constitution de la société bénéficiaire : ", numero))
-            .Ult("IdentificationSociete", identification + Dit(" .Siren : ", a.T("ACTINS_NUM_SIREN"), "") + "|")
-            .Ult("AdresseActeur", a.Vide("ACTINS_ID_ADRBS") ? "" : await AdresseAsync(a["ACTINS_ID_ADRBS"]) + "|");
+            .Ult("IdentificationSociete", identification + Dit(" .Siren : ", a.T("Siren"), "") + "|")
+            .Ult("AdresseActeur", a.Vide("IdAdresse") ? "" : await AdresseAsync(a["IdAdresse"]) + "|");
     }
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS
@@ -858,14 +859,14 @@ internal sealed partial class FluxInscriptions
     /// tous les types ; vide sans réglage.</summary>
     private string Reglage(string type, string nom, DateTime date)
     {
-        Ligne? Du(string t) => _reglages.FirstOrDefault(r => r.T("INEDTP_PARAM_NOM") == nom && r.T("INEDTP_TYPE_INSCRIPTION").Trim() == t && r.Date("INEDTP_PARAM_DATE_ACTIVATION") <= date);
-        return (Du(type) ?? Du(""))?.T("INEDTP_PARAM_VALEUR") ?? "";
+        Ligne? Du(string t) => _reglages.FirstOrDefault(r => r.T("Nom") == nom && r.T("TypeSurete").Trim() == t && r.Date("DateActivation") <= date);
+        return (Du(type) ?? Du(""))?.T("Valeur") ?? "";
     }
 
     /// <summary>Le réglage du type de l'inscription, à sa date.</summary>
-    private string Reglage(Ligne inscription, string nom) => Reglage(inscription.T("TypeInscription"), nom, inscription.Date("DateInscription"));
+    private string Reglage(Ligne inscription, string nom) => Reglage(inscription.T("TypeSurete"), nom, inscription.Date("DateInscription"));
 
-    private Task<Ligne?> TypeAsync(string code) => ReferenceAsync("v2.TYPE_INSCRIPTION", "R_TYPEINSCRI_VALEUR", code);
+    private Task<Ligne?> TypeAsync(string code) => ReferenceAsync("rcs.TypeSurete", "Code", code);
 
     /// <summary>ULT_TableDeRef.GetCiviliteNonPM : vide pour une société.</summary>
     private async Task<string> CiviliteAsync(string code) => await ReferenceAsync("ref.Civilite", "Code", code) is { } c && !c.B("EstToujoursPersonneMorale") ? c.T("LibelleEdition") : "";

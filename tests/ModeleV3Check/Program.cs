@@ -494,6 +494,8 @@ static class Refonte
             "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
+        // Lot 28 (RCS-013) : le navire grevé.
+        ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
     ];
 
     static Refonte()

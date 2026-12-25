@@ -67,7 +67,7 @@ internal sealed class ListesKbis
         ("Journal", "SELECT R_JOURNALANN_VALEUR AS Code, R_JOURNALANN_DEVELOPPE_EDIT AS Libelle FROM v2.JOURNAL_ANNONCES"),
         ("Fermeture", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleInfogreffe AS Libelle FROM rcs.DestinationEtablissement"),
         ("Arrivee", "SELECT R_MODEARRIVE_VALEUR AS Code, R_MODEARRIVE_INFOGREFFE AS Infogreffe FROM v2.MODE_ARRIVEE"),
-        ("Registre", "SELECT R_TYPEREGIST_VALEUR AS Code, R_TYPEREGIST_INFOGREFFE AS Infogreffe FROM v2.TYPE_REGISTRE"),
+        ("Registre", "SELECT Code, CodeInfogreffe AS Infogreffe FROM rcs.TypeRegistre"),
     ];
 
     public static async Task<ListesKbis> LireAsync(SqlConnection cn, CancellationToken ct)

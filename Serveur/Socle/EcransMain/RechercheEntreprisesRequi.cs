@@ -246,11 +246,11 @@ public static class RechercheEntreprisesRequi
                                   ROW_NUMBER() OVER (PARTITION BY f.Id, x.IdAdresse ORDER BY x.EstSupprime, x.Ordre) AS Rang, ISNULL(x.Ordre, 0) AS Ordre
                            FROM f JOIN rcs.Etablissement AS x ON x.IdDossier = f.Dossier LEFT JOIN ref.TypeAdresse AS c ON c.Code = x.TypeAdresse
                            WHERE x.IdAdresse IS NOT NULL AND x.IdAdresse <> ISNULL(f.Principale, 0) AND (@supprimes = 1 OR x.EstSupprime = 0)),
-                     b AS (SELECT DISTINCT f.Id, d.DBEND_ID_ADRBS AS Adresse FROM f JOIN v2.DEBITEUR_END AS d ON {PersonnesRcs.MemePersonne("d.DBEND_ID_RPRTR", "f.IdIdentite")}
-                           JOIN rec.Inscription AS i ON i.Id = d.DBEND_ID_INSCR LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
-                           WHERE d.DBEND_ID_ADRBS IS NOT NULL AND d.DBEND_ID_ADRBS <> ISNULL(f.Principale, 0) AND (i.DatePeremption >= GETDATE() OR i.DatePeremption IS NULL)
-                             AND (r.RDTTL_ID_RDTTL IS NULL OR r.RDTTL_DATE_RADIATION > GETDATE()) AND i.DateDiffusion <= GETDATE()
-                             AND NOT EXISTS (SELECT 1 FROM t WHERE t.Id = f.Id AND t.Adresse = d.DBEND_ID_ADRBS))
+                     b AS (SELECT DISTINCT f.Id, d.IdAdresse AS Adresse FROM f JOIN rcs.PartieSurete AS d ON d.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "f.IdIdentite")}
+                           JOIN rcs.Surete AS i ON i.Id = d.IdSurete LEFT JOIN rcs.FormaliteSurete AS r ON r.IdSurete = i.Id AND r.Nature = N'Radiation'
+                           WHERE d.IdAdresse IS NOT NULL AND d.IdAdresse <> ISNULL(f.Principale, 0) AND (i.DatePeremption >= GETDATE() OR i.DatePeremption IS NULL)
+                             AND (r.Id IS NULL OR r.DateEffet > GETDATE()) AND i.DateDiffusion <= GETDATE()
+                             AND NOT EXISTS (SELECT 1 FROM t WHERE t.Id = f.Id AND t.Adresse = d.IdAdresse))
                 SELECT Id, Adresse, Type, 0 AS Sorte, Ordre FROM t WHERE Rang = 1
                 UNION ALL SELECT Id, Adresse, 'Débiteur', 1, 0 FROM b
                 ORDER BY Id, Sorte, Ordre, Adresse

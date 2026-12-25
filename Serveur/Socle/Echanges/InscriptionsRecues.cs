@@ -379,7 +379,7 @@ public static class InscriptionsRecues
             await using (var r = await geste.LireAsync("SELECT Liste, CodeGreffe, CodePartenaire FROM edi.EquivalenceCode WHERE Partenaire = @p ORDER BY Liste, CodeGreffe", ct,
                              new SqlParameter("@p", ReglesEquivalences.Inscriptions)))
                 while (await r.ReadAsync(ct)) recus.Add((r.GetString(0), r.GetString(1).Trim(), r.GetString(2).Trim()));
-            await using (var r = await geste.LireAsync("SELECT R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_PARIS FROM v2.TYPE_INSCRIPTION WHERE R_TYPEINSCRI_PARIS <> '' ORDER BY R_TYPEINSCRI_VALEUR", ct))
+            await using (var r = await geste.LireAsync("SELECT Code, CodeCommandeWeb FROM rcs.TypeSurete WHERE CodeCommandeWeb <> '' ORDER BY Code", ct))
                 while (await r.ReadAsync(ct)) types.Add((r.GetString(0).Trim(), r.GetString(1).Trim()));
             if (recus.Count == 0)
                 throw new InvalidOperationException("Les codes des fichiers d'inscriptions (edi.EquivalenceCode, « InscriptionsRecues ») sont absents de la base du greffe : réimportez-la avant d'intégrer.");
@@ -511,26 +511,25 @@ public static class InscriptionsRecues
     {
         var lignes = new List<string>();
         await using var r = await LectureV2.LireAsync(baseGreffe, null, """
-            SELECT i.IMINS_NUMERO_EDI, i.IMINS_ETAT_TRAITEMENT AS Etat, i.IMINS_REFERENCE_CONTRAT, i.IMINS_MOTIF_REJET, t.R_TYPEINSCRI_PARIS,
+            SELECT i.IMINS_NUMERO_EDI, i.IMINS_ETAT_TRAITEMENT AS Etat, i.IMINS_REFERENCE_CONTRAT, i.IMINS_MOTIF_REJET, t.CodeCommandeWeb,
                 d.IMDEB_NUMERO_EDI, d.IMDEB_ACTIVITE, d.IMDEB_LIBELLE_FORME_JURI, f.CodePartenaire AS Forme,
-                CASE WHEN a.Oui = 1 THEN e.DBEND_NUM_SIREN ELSE d.IMDEB_NUM_SIREN END AS Siren, CASE WHEN a.Oui = 1 THEN e.DBEND_CIVILITE ELSE d.IMDEB_CIVILITE END AS Civilite,
-                CASE WHEN a.Oui = 1 THEN COALESCE(NULLIF(e.DBEND_DENOMINATION, ''), e.DBEND_PATRONYME) ELSE COALESCE(NULLIF(d.IMDEB_DENOMINATION, ''), d.IMDEB_PATRONYME) END AS Nom,
-                CASE WHEN a.Oui = 1 THEN e.DBEND_PRENOMS ELSE d.IMDEB_PRENOMS END AS Prenoms,
+                CASE WHEN a.Oui = 1 THEN e.Siren ELSE d.IMDEB_NUM_SIREN END AS Siren, CASE WHEN a.Oui = 1 THEN e.Civilite ELSE d.IMDEB_CIVILITE END AS Civilite,
+                CASE WHEN a.Oui = 1 THEN COALESCE(NULLIF(e.Denomination, ''), e.Patronyme) ELSE COALESCE(NULLIF(d.IMDEB_DENOMINATION, ''), d.IMDEB_PATRONYME) END AS Nom,
+                CASE WHEN a.Oui = 1 THEN e.Prenoms ELSE d.IMDEB_PRENOMS END AS Prenoms,
                 CASE WHEN a.Oui = 1 THEN n.NumeroInscription ELSE i.IMINS_NUM_INSCRIPTION END AS Numero, CASE WHEN a.Oui = 1 THEN n.DateInscription ELSE i.IMINS_DATE_INSCRIPTION END AS DateInscription,
-                CASE WHEN a.Oui = 1 THEN b.BNCNC_DESCRIPTION ELSE i.IMINS_DESCRIPTION_BIEN END AS Description,
-                CASE WHEN a.Oui = 1 THEN c.MontantTotal ELSE i.IMINS_MONTANT_TOTAL END AS Montant, CASE WHEN a.Oui = 1 THEN c.Monnaie ELSE i.IMINS_MONNAIE END AS Monnaie,
-                CASE WHEN a.Oui = 1 THEN c.DateExpiration ELSE i.IMINS_DATE_EXPIRATION END AS Expiration,
+                CASE WHEN a.Oui = 1 THEN b.Description ELSE i.IMINS_DESCRIPTION_BIEN END AS Description,
+                CASE WHEN a.Oui = 1 THEN n.MontantTotal ELSE i.IMINS_MONTANT_TOTAL END AS Montant, CASE WHEN a.Oui = 1 THEN n.Monnaie ELSE i.IMINS_MONNAIE END AS Monnaie,
+                CASE WHEN a.Oui = 1 THEN n.DateExpiration ELSE i.IMINS_DATE_EXPIRATION END AS Expiration,
                 x.PreAdresse, x.SuiteAdresse, x.NumeroVoie, x.ComplementNumero, COALESCE(x.TypeVoie, '') AS TypeVoie, x.NomVoie, x.CodePostal, x.Localite
             FROM v2.EDI_IM_INSCRIPTION AS i
             CROSS APPLY (SELECT CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'V' THEN 1 ELSE 0 END AS Oui) AS a
-            LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.IMINS_TYPE_INSCRIPTION
+            LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION
             OUTER APPLY (SELECT TOP (1) * FROM v2.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMINS = i.IMINS_ID_IMINS ORDER BY IMDEB_ID_IMDEB) AS d
-            OUTER APPLY (SELECT TOP (1) * FROM v2.DEBITEUR_END WHERE a.Oui = 1 AND DBEND_ID_INSCR = i.IMINS_ID_INSCR ORDER BY DBEND_ID_DBEND) AS e
-            OUTER APPLY (SELECT TOP (1) BNCNC_DESCRIPTION FROM v2.BIEN_CONCERNE WHERE a.Oui = 1 AND BNCNC_ID_INSCR = i.IMINS_ID_INSCR ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC) AS b
-            LEFT JOIN rec.Inscription AS n ON n.Id = i.IMINS_ID_INSCR
-            LEFT JOIN rec.Creance AS c ON c.Id = n.IdCreance
+            OUTER APPLY (SELECT TOP (1) * FROM rcs.PartieSureteNommee WHERE a.Oui = 1 AND Qualite = N'Debiteur' AND IdSurete = i.IMINS_ID_INSCR ORDER BY Id) AS e
+            OUTER APPLY (SELECT TOP (1) Description FROM rcs.BienGreve WHERE a.Oui = 1 AND IdSurete = i.IMINS_ID_INSCR ORDER BY Ordre, Id) AS b
+            LEFT JOIN rcs.Surete AS n ON n.Id = i.IMINS_ID_INSCR
             LEFT JOIN edi.EquivalenceCode AS f ON f.Partenaire = @p AND f.Liste = 'ref.FormeJuridique' AND f.CodeGreffe = NULLIF(d.IMDEB_FORME_JURIDIQUE_UTI, '')
-            LEFT JOIN rcs.Adresse AS x ON x.Id = CASE WHEN a.Oui = 1 THEN e.DBEND_ID_ADRBS ELSE d.IMDEB_ID_ADRBS END
+            LEFT JOIN rcs.Adresse AS x ON x.Id = CASE WHEN a.Oui = 1 THEN e.IdAdresse ELSE d.IMDEB_ID_ADRBS END
             WHERE i.IMINS_ID_IMLOT = @lot AND i.IMINS_ETAT_TRAITEMENT IN ('V', 'N') ORDER BY i.IMINS_ETAT_TRAITEMENT DESC, i.IMINS_ID_IMINS
             """, ct, new SqlParameter("@lot", idLot), new SqlParameter("@p", ReglesEquivalences.Inscriptions));
         while (await r.ReadAsync(ct))
@@ -543,7 +542,7 @@ public static class InscriptionsRecues
             lignes.Add(string.Concat("50", A(creancier, 8), N(numeroLot[1..], 15), N(T("IMINS_NUMERO_EDI"), 15), N(T("Siren") is { Length: > 0 } s ? s : "0", 9), N(greffe, 4), A(T("IMDEB_NUMERO_EDI"), 8),
                 A(T("IMINS_REFERENCE_CONTRAT"), 32), T("Civilite") == "PM" ? "B" : "A", A(T("Nom"), 64), A(T("Prenoms"), 64), A(T("PreAdresse") + " " + T("SuiteAdresse"), 38),
                 A(voie.Length > 0 ? voie + T("ComplementNumero") : "", 8), A(type == "R" ? "RUE" : type, 4), A(T("NomVoie"), 32), A("", 38), N(r["CodePostal"] is DBNull ? "" : T("CodePostal"), 5), A(T("Localite"), 32),
-                A("", 32), A(T("IMDEB_ACTIVITE"), 64), A(T("Forme"), 4), A(T("IMDEB_LIBELLE_FORME_JURI"), 92), "I", N(T("R_TYPEINSCRI_PARIS") is { Length: > 0 } p ? p : "0", 2),
+                A("", 32), A(T("IMDEB_ACTIVITE"), 64), A(T("Forme"), 4), A(T("IMDEB_LIBELLE_FORME_JURI"), 92), "I", N(T("CodeCommandeWeb") is { Length: > 0 } p ? p : "0", 2),
                 N(montant is { } m ? Centimes(m) : "0", 12), A(montant is null ? "" : T("Monnaie"), 3), N(D("Expiration"), 8), N(rejet.Length > 0 && T("Etat") == "V" ? "0" : D("DateInscription"), 8), A(T("Numero"), 20),
                 N("0", 8), A("", 20), A("", 1), N("0", 12), N(rejet.Length > 0 ? rejet : "0", 3), A(T("Description"), 1396), N("0", 8), A(facture, 30), A("", 457)));
         }

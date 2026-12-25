@@ -56,12 +56,8 @@ internal static class BancVolume
             ["IdPassageCfe"] = "PSSCF", ["IdInstance"] = "INSTN",
         }),
         ["ENTREPRISE"] = ("rcs.Identite", "RPRTR", new() { ["IdAdresse"] = "ADRBS" }),
-        ["INSCRIPTION"] = ("rec.Inscription", "INSCR", new()
-        {
-            ["IdProcedureCollective"] = "PRCLL", ["IdInscriptionPrecedente"] = "INSCR", ["IdAdresse"] = "ADRBS", ["IdCreance"] = "CNEND",
-        }),
+        ["INSCRIPTION"] = ("rcs.Surete", "INSCR", new() { ["IdSuretePrecedente"] = "INSCR" }),
         ["ADRESSE_BASE"] = ("rcs.Adresse", "ADRBS", new()),
-        ["CREANCE_END"] = ("rec.Creance", "CNEND", new()),
     };
 
     /// <summary>Les SIREN joints par valeur : la table, la colonne, et le code de la table dont la copie decide (null : la sienne).</summary>
@@ -72,7 +68,7 @@ internal static class BancVolume
     /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213
     /// (objection du juge du plan-000b8029). Dans la copie k, ses quatre premiers caractères deviennent « Z » et k sur trois chiffres.</summary>
     private static readonly (string Table, string Colonne)[] Numeros =
-        [("rcs.Dossier", "NumeroGestion"), ("rec.Inscription", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
+        [("rcs.Dossier", "NumeroGestion"), ("rcs.Surete", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
 
     private static readonly string[] Dossiers = ["2022B00004", "2022B00003", "2014B01417", "2026A00932", "1990B00687", "2021B01590"];
     private static readonly string[] Judiciaires = ["2023RJ0021", "2024G000001"];

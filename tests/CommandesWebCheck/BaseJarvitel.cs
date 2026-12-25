@@ -138,9 +138,9 @@ internal static class BancJarvitel
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
-                R_TYPEINSCRI_PARIS varchar(16) NULL);
-            INSERT INTO v2.TYPE_INSCRIPTION VALUES ('N', 'Nantissement fonds de commerce', '01'), ('V', 'Privilège de vendeur', '02');
+            INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
+                ('N', 'Nantissement fonds de commerce', '01'),
+                ('V', 'Privilège de vendeur', '02');
             CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
                 PRMED_RECTO_VERSO bit NOT NULL, PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL,
                 PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_TYPE_PAPIER varchar(10) NULL);
@@ -168,18 +168,12 @@ internal static class BancJarvitel
                 DMEEE_TYPE varchar(40) NOT NULL, DMEEE_SUJET varchar(200) NOT NULL, DMEEE_CORPS varchar(4000) NOT NULL, DMEEE_FROM varchar(200) NULL,
                 DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
                 DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
-            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3195601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3195701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
             INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1);
             CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
                 PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
-                DBEND_DESIGNATION varchar(128) NULL, DBEND_NUM_SIREN varchar(10) NULL, DBEND_DENOMINATION varchar(max) NULL);
-            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
@@ -217,14 +211,16 @@ internal static class BancJarvitel
                 (3195004, 3195004, 'B1', '2022B19504', '419500004', '20220312', 'C', 0, '20220312', '1', 0, 0, 0, 0, 0),
                 (3195005, 3195005, 'B1', '2023B19505', '419500005', '20230312', 'C', 0, '20230312', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            SET IDENTITY_INSERT rec.Inscription ON;
-            INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
-                (3195901, '2020N19501', 'N', 0, '20200101', NULL, 0, 'C', '20200101'), (3195902, '2020N19502', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),
-                (3195905, '2020N19505', 'N', 0, '20200101', NULL, 0, 'C', '20200101');
-            SET IDENTITY_INSERT rec.Inscription OFF;
-            INSERT INTO v2.DEBITEUR_END VALUES (3196001, 3195001, 3195901, 3195801, 'ALPHA DESIGNATION', '419500001', 'ALPHA DEBITEUR'),
-                (3196002, 3195002, 3195902, 3195802, 'BETA DESIGNATION', '419500002', 'BETA DEBITEUR'),
-                (3196005, 3195005, 3195905, 3195805, 'EPSILON DESIGNATION', '419500005', 'EPSILON DEBITEUR');
+            SET IDENTITY_INSERT rcs.Surete ON;
+            INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES
+                (3195901, '2020N19501', 'N', 0, '20200101', NULL, 0, '20200101'),
+                (3195902, '2020N19502', 'N', 0, '20200101', NULL, 0, '20200101'),
+                (3195905, '2020N19505', 'N', 0, '20200101', NULL, 0, '20200101');
+            SET IDENTITY_INSERT rcs.Surete OFF;
+            INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Denomination, Qualite, Ordre) VALUES
+                (3196001, 3195001, 3195901, 3195801, 'ALPHA DESIGNATION', '419500001', 'ALPHA DEBITEUR', 'Debiteur', 1),
+                (3196002, 3195002, 3195902, 3195802, 'BETA DESIGNATION', '419500002', 'BETA DEBITEUR', 'Debiteur', 1),
+                (3196005, 3195005, 3195905, 3195805, 'EPSILON DESIGNATION', '419500005', 'EPSILON DEBITEUR', 'Debiteur', 1);
             """);
         // Trois commandes recues AUJOURD'HUI (deux rapprochables, une ambigue), deux plus anciennes (une sans debiteur, une a mettre en
         // attente puis rejeter) ; une saisie au guichet et une commande en attente qu'aucun outil ne doit toucher.

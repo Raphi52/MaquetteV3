@@ -22,7 +22,7 @@ internal static partial class BancDemat
     {
         private const string Espace = "http://www.tibco.com/schemas/sesext-cfes-ws/Ressources/Schemas/Webservice/AccesCoffre/cfes_ws_acces_coffre.xsd";
         private static readonly XNamespace Soap = "http://schemas.xmlsoap.org/soap/envelope/", Ns = Espace;
-        private readonly HttpListener ecoute = new();
+        private HttpListener ecoute = new();
         public readonly List<XElement> Documents = [];
         public readonly HashSet<string> Lus = [];
         public readonly ConcurrentQueue<string> Appels = new();
@@ -36,7 +36,9 @@ internal static partial class BancDemat
         {
             for (var port = 21900; ; port++)
             {
-                try { ecoute.Prefixes.Clear(); ecoute.Prefixes.Add($"http://127.0.0.1:{port}/"); ecoute.Start(); Adresse = $"http://127.0.0.1:{port}/coffre"; break; }
+                // Un écouteur dont le port était pris est fermé pour de bon : le suivant en prend un neuf.
+                ecoute = new();
+                try { ecoute.Prefixes.Add($"http://127.0.0.1:{port}/"); ecoute.Start(); Adresse = $"http://127.0.0.1:{port}/coffre"; break; }
                 catch (HttpListenerException) when (port < 22000) { }
             }
             _ = Task.Run(async () => { while (ecoute.IsListening) { try { Repondre(await ecoute.GetContextAsync()); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException) { } } });

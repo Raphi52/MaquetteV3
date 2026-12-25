@@ -59,11 +59,11 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
         if (parametres is null) return refusEdition!;
 
         // ---------------------------------------------------------------- Écritures (aucun contrôle après).
-        var (radiation, formalite) = await DemandeInscriptionV2.RadierAsync(geste, i, travail, texte, ct);
+        var radiation = await DemandeInscriptionV2.RadierAsync(geste, i, travail, texte, ct);
         await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, i.Id, acte!, ct, radiation);
-        await geste.EcrireAsync("UPDATE rec.Inscription SET DateMaj = @jour WHERE Id = @i", ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@i", i.Id));
+        await SuretesRcs.ToucherAsync(geste, i.Id, ct);
         if (choix is { Reception: { } recue, Evenement: { } evenement }) await ReclamationRefusV2.ReceptionAsync(geste, evenement, recue, true, ct);
-        var (demande, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, d, d.Nom, i.Id, i.Numero, i.Registre, formalite, ct);
+        var (demande, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, d, d.Nom, i.Id, i.Numero, i.Registre, radiation, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         var (client, messageFacture, traces, refusEcriture) = await DemandeInscriptionV2.FacturerAsync(geste, facturation, demande, ct);
         if (refusEcriture is not null) return IssueGeste.Refuser(refusEcriture);

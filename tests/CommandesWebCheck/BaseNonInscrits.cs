@@ -56,11 +56,10 @@ internal static class BancNonInscrits
             SET IDENTITY_INSERT rcs.Identite OFF;
             INSERT INTO jeu.NonInscrit (Id, IdIdentite, Numero, IdAdresse) VALUES (3180001, 3186001, '2026NI00186', 3186001), (3186002, 3186002, '2026NI00187', NULL);
             INSERT INTO jeu.Etablissement (Id, IdNonInscrit, TypeAdresse, IdAdresse) VALUES (1, 3180001, 'NQS', 3186001);
-            SET IDENTITY_INSERT rec.Inscription ON;
-            INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion)
-                VALUES (3186901, '2022N00186', 'N', 0, '20220101', NULL, 0, 'C', '20220101');
-            SET IDENTITY_INSERT rec.Inscription OFF;
-            INSERT INTO v2.DEBITEUR_END VALUES (3186901, 3186001, 3186901, 3186001, 'GAMBIER CLEMENT', '527600017', NULL);
+            SET IDENTITY_INSERT rcs.Surete ON;
+            INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES (3186901, '2022N00186', 'N', 0, '20220101', NULL, 0, '20220101');
+            SET IDENTITY_INSERT rcs.Surete OFF;
+            INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Qualite, Ordre) VALUES (3186901, 3186001, 3186901, 3186001, 'GAMBIER CLEMENT', '527600017', 'Debiteur', 1);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_2_IMP', 'Certificat non faillite NI'), ('CNIRC_1_IMP', 'Certificat non inscrit RCS');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau', 'Sceau');
             
@@ -120,8 +119,8 @@ internal static class BancNonInscrits
                        WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
                 WHERE w.CMDWB_ID_CMDWB = {id}
                 """);
-            var etat = await valeur("SELECT CONCAT(k.CMDEND_ID_ENTRP, '|', k.CMDEND_TYPE_INS_CMND) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS k JOIN v2.COMMANDE_WEB AS w "
-                                    + "ON w.CMDWB_ID_DMND = k.CMDEND_ID_DMND WHERE w.CMDWB_ID_CMDWB = 3186101");
+            var etat = await valeur("SELECT CONCAT(k.IdIdentite, '|', k.TypesSurete) FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w "
+                                    + "ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = 3186101");
             Exiger(retenue is { Code: Numero } && validee.Message is { Severite: "succes" } m && m.Texte.Contains($"rattachée au non-inscrit {Numero} (demande ", StringComparison.Ordinal)
                    && await Demande(3186101) == $"(null)|{Numero}|V" && etat == "3186001|N"
                    && await Editions(3186101) == $"EFORMA1_3_IMP:-:- / LOT2_ETAT_END_RSM:CMD_ETAT_END:{Siren}",

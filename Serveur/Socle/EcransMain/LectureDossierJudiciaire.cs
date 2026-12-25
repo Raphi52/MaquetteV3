@@ -8,8 +8,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// UN NUMÉRO QUI N'EST PAS CELUI D'UN DOSSIER RCS : la procédure collective, l'instance ou l'inscription qui le porte, et ce que sa page montre.
-/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, INSCRIPTION = rec.Inscription,
-/// CREANCE_END = rec.Creance, ADRESSE_BASE = rcs.Adresse (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
+/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, INSCRIPTION et sa creance = rcs.Surete,
+/// ses debiteurs et ses creanciers = rcs.PartieSureteNommee, ses mentions et sa radiation = rcs.FormaliteSurete ; les autres tables, v2.* telles quelles.
 /// Plan-000b8029, lot 6, 17/12/2026.
 ///
 /// SOURCE (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier).
@@ -44,10 +44,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (PROC_VGED.cs:220-223) ; ici, le plus récent non radié, sinon le plus récent.
 ///
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes v2.PROCEDURE_COLLECTIVE.PRCLL_NUM_PC, v2.INSTANCE.INSTN_NUM_ROLE et .INSTN_ID_PRCLL,
-/// rec.Inscription.NumeroInscription, rcs.Dossier.IdEntreprise, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
+/// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
 /// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, v2.EVENEMENT_PROCEDURE.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
-/// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, v2.DEBITEUR_END.DBEND_ID_INSCR, v2.CREANCIER.CREND_ID_INSCR, v2.MENTION_MARGINALE.MNMRG_ID_INSCR,
-/// v2.RADIATION_TOTALE.RDTTL_ID_INSCR, v2.FORMALITE_ENDETTEMENT.FMEDT_ID_INSCR, .FMEDT_ID_MNMRG et .FMEDT_ID_RDTTL,
+/// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
 /// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, v2.DOSSIER_DEMANDE.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
 public static class LectureDossierJudiciaire
@@ -57,7 +56,7 @@ public static class LectureDossierJudiciaire
         SELECT TOP (1) n.Nature, n.Id FROM (
             SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.PRCLL_ID_PRCLL AS Id FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = @numero
             UNION ALL SELECT 2, 'instance', i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_NUM_ROLE = @numero
-            UNION ALL SELECT 3, 'inscription', s.Id FROM rec.Inscription AS s WHERE s.NumeroInscription = @numero) AS n
+            UNION ALL SELECT 3, 'inscription', s.Id FROM rcs.Surete AS s WHERE s.NumeroInscription = @numero) AS n
         ORDER BY n.Rang, n.Id DESC
         """;
 
@@ -180,58 +179,46 @@ public static class LectureDossierJudiciaire
         """;
 
     private const string RequeteInscription = """
-        SELECT i.Id, i.NumeroInscription, i.DateInscription, i.DateEffet, i.DatePeremption, t.R_TYPEINSCRI_LIBELLE_ECRAN AS Type,
-               c.MontantTotal, c.Monnaie, r.RDTTL_DATE_RADIATION
-        FROM rec.Inscription AS i
-        LEFT JOIN v2.TYPE_INSCRIPTION AS t ON t.R_TYPEINSCRI_VALEUR = i.TypeInscription
-        LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance
-        OUTER APPLY (SELECT TOP (1) x.RDTTL_DATE_RADIATION FROM v2.RADIATION_TOTALE AS x WHERE x.RDTTL_ID_INSCR = i.Id ORDER BY x.RDTTL_ID_RDTTL DESC) AS r
+        SELECT i.Id, i.NumeroInscription, i.DateInscription, i.DateEffet, i.DatePeremption, t.Libelle AS Type, i.MontantTotal, i.Monnaie,
+               (SELECT TOP (1) x.DateEffet FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'Radiation' ORDER BY x.Ordre DESC) AS DateRadiation
+        FROM rcs.Surete AS i JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete
         WHERE i.Id = @id
         """;
 
-    // Les débiteurs (DEBITEUR_END, Inscription.cs:521) et le dossier RCS de leur entreprise : le plus récent non radié, sinon le plus récent.
+    // Les débiteurs (Inscription.cs:521) et le dossier RCS de leur entreprise : le plus récent non radié, sinon le plus récent.
     private static readonly string RequeteDebiteurs = $"""
-        SELECT b.DBEND_ID_DBEND, COALESCE(NULLIF(LTRIM(RTRIM(b.DBEND_DENOMINATION)), ''), NULLIF(LTRIM(RTRIM(b.DBEND_DESIGNATION)), ''),
-                                          LTRIM(RTRIM(CONCAT(b.DBEND_PATRONYME, ' ', b.DBEND_PRENOMS)))) AS Nom,
-               b.DBEND_NUM_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
-        FROM v2.DEBITEUR_END AS b
-        OUTER APPLY (SELECT TOP (1) d.* FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "b.DBEND_ID_RPRTR")}
+        SELECT b.Id, COALESCE(NULLIF(LTRIM(RTRIM(b.Denomination)), ''), NULLIF(LTRIM(RTRIM(b.Designation)), ''), LTRIM(RTRIM(CONCAT(b.Patronyme, ' ', b.Prenoms)))) AS Nom,
+               b.Siren AS SirenDebiteur, s.NumeroGestion, s.Siren, {Designation} AS Designation
+        FROM rcs.PartieSureteNommee AS b
+        OUTER APPLY (SELECT TOP (1) d.* FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "b.IdIdentite")}
                      ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC) AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE b.DBEND_ID_INSCR = @id
-        ORDER BY b.DBEND_NUM_ORDRE, b.DBEND_ID_DBEND
+        WHERE b.IdSurete = @id AND b.Qualite = N'Debiteur'
+        ORDER BY b.Ordre, b.Id
         """;
 
-    // Les créanciers (CREANCIER par CREND_NUM_ORDRE, Inscription.cs:617).
+    // Les créanciers, dans leur ordre (Inscription.cs:617).
     private const string RequeteCreanciers = """
-        SELECT LTRIM(RTRIM(CONCAT(c.CREND_NOM, ' ', c.CREND_PRENOMS))) AS Nom
-        FROM v2.CREANCIER AS c
-        WHERE c.CREND_ID_INSCR = @id
-        ORDER BY c.CREND_NUM_ORDRE, c.CREND_ID_CREND
+        SELECT LTRIM(RTRIM(CONCAT(c.Denomination, ' ', c.Prenoms))) AS Nom
+        FROM rcs.PartieSureteNommee AS c
+        WHERE c.IdSurete = @id AND c.Qualite = N'Creancier'
+        ORDER BY c.Ordre, c.Id
         """;
 
     private const string RequeteMentions = """
-        SELECT m.MNMRG_ID_MNMRG, m.MNMRG_DATE, m.MNMRG_TYPE_MMA, t.R_TYPEMMA_LIBELLE_ECRAN AS Libelle, m.MNMRG_TEXTE_MENTION
-        FROM v2.MENTION_MARGINALE AS m
-        LEFT JOIN v2.TYPE_MMA AS t ON t.R_TYPEMMA_VALEUR = m.MNMRG_TYPE_MMA
-        WHERE m.MNMRG_ID_INSCR = @id
-        ORDER BY m.MNMRG_DATE DESC, m.MNMRG_ID_MNMRG DESC
+        SELECT m.Id, m.DateEffet, m.TypeMention, t.Libelle, m.Texte
+        FROM rcs.FormaliteSurete AS m
+        LEFT JOIN rcs.TypeMentionSurete AS t ON t.Code = m.TypeMention
+        WHERE m.IdSurete = @id AND m.Nature = N'Mention'
+        ORDER BY m.DateEffet DESC, m.Ordre DESC
         """;
 
     // Les formalités d'endettement de l'inscription (Rang 0), de ses mentions (1) et de sa radiation (2), et les annexes : les mêmes clés que la
     // branche « Inscriptions privilèges » d'un dossier (LecturePiecesDossier.cs).
     private const string RequeteEndettement = """
-        SELECT f.FMEDT_ID_FMEDT AS Id, 0 AS Rang, i.DateInscription AS Du, f.FMEDT_VIDI_GUID AS Guid, f.FMEDT_VIDI_NB_PAGE AS Pages
-        FROM rec.Inscription AS i JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_INSCR = i.Id AND f.FMEDT_ID_MNMRG IS NULL AND f.FMEDT_ID_RDTTL IS NULL
-        WHERE i.Id = @id
-        UNION ALL
-        SELECT f.FMEDT_ID_FMEDT, 1, m.MNMRG_DATE, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE
-        FROM v2.MENTION_MARGINALE AS m JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG
-        WHERE m.MNMRG_ID_INSCR = @id
-        UNION ALL
-        SELECT f.FMEDT_ID_FMEDT, 2, r.RDTTL_DATE_RADIATION, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE
-        FROM v2.RADIATION_TOTALE AS r JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_RDTTL = r.RDTTL_ID_RDTTL
-        WHERE r.RDTTL_ID_INSCR = @id
+        SELECT f.Id, CASE f.Nature WHEN N'Inscription' THEN 0 WHEN N'Mention' THEN 1 ELSE 2 END AS Rang, ISNULL(f.DateEffet, i.DateInscription) AS Du, f.GuidDocument AS Guid, f.PagesDocument AS Pages
+        FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete
+        WHERE f.IdSurete = @id AND f.DateFormalite IS NOT NULL
         UNION ALL
         SELECT x.INSGA_ID_INSGA, 3, x.INSGA_DATE_PIECE, x.INSGA_VIDI_GUID, x.INSGA_VIDI_NB_PAGE
         FROM v2.INSCRIPTION_GED_ANNEXES AS x
@@ -324,7 +311,7 @@ public static class LectureDossierJudiciaire
         var debiteurs = await LignesAsync(cn, RequeteDebiteurs, id, ct);
         var creanciers = await LignesAsync(cn, RequeteCreanciers, id, ct);
         var avecDossier = debiteurs.FirstOrDefault(x => x.T("NumeroGestion").Length > 0);
-        var (radiee, peremption) = (i.D("RDTTL_DATE_RADIATION"), i.D("DatePeremption"));
+        var (radiee, peremption) = (i.D("DateRadiation"), i.D("DatePeremption"));
         ChampAffaireLu[] champs =
         [
             new("Type d'inscription", Majuscule(i.T("Type"))),
@@ -336,8 +323,8 @@ public static class LectureDossierJudiciaire
             new("Créancier", string.Join(" ; ", creanciers.Select(x => x.T("Nom")).Where(x => x.Length > 0))),
             new("Radiation", Jour(radiee), true),
         ];
-        var mentions = (await LignesAsync(cn, RequeteMentions, id, ct)).Select(m => new EvenementLu($"mention-{m.N("MNMRG_ID_MNMRG")}", m.T("MNMRG_TYPE_MMA"),
-            m.T("Libelle") is { Length: > 0 } l ? Majuscule(l) : "Mention en marge", true, m.D("MNMRG_DATE"), null, null, null, m.T("MNMRG_TEXTE_MENTION")));
+        var mentions = (await LignesAsync(cn, RequeteMentions, id, ct)).Select(m => new EvenementLu($"mention-{m.N("Id")}", m.T("TypeMention"),
+            m.T("Libelle") is { Length: > 0 } l ? Majuscule(l) : "Mention en marge", true, m.D("DateEffet"), null, null, null, m.T("Texte")));
         var documents = (await LignesAsync(cn, RequeteEndettement, id, ct)).Select(f =>
         {
             var (cle, libelle) = f.N("Rang") switch
@@ -351,7 +338,7 @@ public static class LectureDossierJudiciaire
         });
         return new AffaireJudiciaireLue(NaturesAffaire.Inscription, id, i.T("NumeroInscription"), Majuscule(i.T("Type")),
             debiteurs.Select(x => x.T("Nom")).FirstOrDefault(x => x.Length > 0) ?? "",
-            avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : debiteurs.Select(x => x.T("DBEND_NUM_SIREN")).FirstOrDefault(x => x.Length > 0) ?? "",
+            avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : debiteurs.Select(x => x.T("SirenDebiteur")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")),
             radiee is not null ? $"radiée le {Jour(radiee)}" : peremption is { } fin && fin.Date < DateTime.Today ? $"périmée le {Jour(fin)}" : "",
             Remplis(champs), [], [.. mentions], [.. documents]);

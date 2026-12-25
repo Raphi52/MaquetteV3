@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
 /// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (v2.PROCEDURE_COLLECTIVE, v2.PREVENTION, v2.PARTIE, v2.DEBITEUR_END, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
+/// (v2.PROCEDURE_COLLECTIVE, v2.PREVENTION, v2.PARTIE) ou vise l'une de ses identités (rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
 /// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
 /// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
 ///
@@ -90,7 +90,7 @@ public static class LectureEntreprises
             await CompterAsync(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_RPRTR", id, ct),
             await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", id, ct),
             await CompterAsync(cn, tx, "PARTIE", "PRT_ID_RPRTR", id, ct),
-            await CompterAsync(cn, tx, "DEBITEUR_END", "DBEND_ID_RPRTR", id, ct),
+            await CompterIdentitesAsync(cn, tx, "rcs.PartieSurete WHERE Qualite = N'Debiteur'", id, ct),
             await CompterNonInscritsAsync(cn, tx, id, ct));
         // ULT_G0DISS.cls : deux dossiers, deux non-inscrits, ou un dossier et un non-inscrit.
         var dissociable = dossiers.Length + citations.NonInscrits >= 2;
@@ -153,9 +153,13 @@ public static class LectureEntreprises
     }
 
     /// <summary>Le nombre de non-inscrits de l'entreprise <paramref name="id"/>, sous n'importe lequel de ses noms.</summary>
-    internal static async Task<int> CompterNonInscritsAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+    internal static Task<int> CompterNonInscritsAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+        => CompterIdentitesAsync(cn, tx, "rcs.Dossier WHERE Genre = 'NonInscrit'", id, ct);
+
+    /// <summary>Le nombre de <paramref name="lignes"/> (une table du modèle neuf et sa condition) qui visent l'une des identités de l'entreprise <paramref name="id"/>.</summary>
+    private static async Task<int> CompterIdentitesAsync(SqlConnection cn, SqlTransaction? tx, string lignes, int id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM rcs.Dossier WHERE Genre = 'NonInscrit' AND {PersonnesRcs.MemePersonne("IdIdentite", "@id")};", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {lignes} AND {PersonnesRcs.MemePersonne("IdIdentite", "@id")};", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }

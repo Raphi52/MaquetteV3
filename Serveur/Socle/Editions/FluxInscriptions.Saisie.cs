@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -21,75 +22,75 @@ internal sealed partial class FluxInscriptions
 
     private static readonly Champ[] ChampsInscription =
     [
-        new("ultTypeInscription", "TypeInscription"), new("ultDateInscription", "DateInscription", Nature.Date), new("ultDateEffet", "DateEffet", Nature.Date),
+        new("ultTypeInscription", "TypeSurete"), new("ultDateInscription", "DateInscription", Nature.Date), new("ultDateEffet", "DateEffet", Nature.Date),
         new("ultDatePeremption", "DatePeremption", Nature.Date), new("ultDateDiffusion", "DateDiffusion", Nature.Date),
-        new("ultInscriptionParTransfert", "ParTransfert", Nature.Case), new("ultRenouvelable", "Renouvelable", Nature.Case),
+        new("ultInscriptionParTransfert", "EstParTransfert", Nature.Case), new("ultRenouvelable", "EstRenouvelable", Nature.Case),
     ];
 
     private static readonly Champ[] ChampsCreance =
     [
         new("ultMontantTotal", "MontantTotal", Nature.Montant), new("ultDevise", "Monnaie"), new("ultDateEcheance", "DateEcheance", Nature.Date),
-        new("ultDateExigibilite", "DateExpiration", Nature.Date), new("ultDateExpiration", "DateExpiration", Nature.Date), new("ultSaufMemoire", "SaufMemoire", Nature.Case),
+        new("ultDateExigibilite", "DateExpiration", Nature.Date), new("ultDateExpiration", "DateExpiration", Nature.Date), new("ultSaufMemoire", "EstSaufMemoire", Nature.Case),
         new("ultMontantTauxInteret", "TauxInteret"), new("ultCreancesFutures", "CreancesFutures"),
     ];
 
     private static readonly Champ[] ChampsClauses =
     [
-        new("ultArticle244", "Article244", Nature.Case), new("ultDispositionParticuliere", "DispositionsParticulieres", Nature.Case),
-        new("ultAlienableChosesFongibles", "AlienableChosesFongibles", Nature.Case), new("ultDeplacableChosesFongibles", "DeplacableChosesFongibles", Nature.Case),
-        new("ultPacteCommissoire", "PacteCommissoire", Nature.Case), new("ultActionResolutoire", "ActionResolutoire", Nature.Case),
-        new("ultAlienablePartsSociales", "AlienablePartsSociales", Nature.Case), new("ultMarqueBrevetDessinModele", "MarqueBrevetDessinModele", Nature.Case),
+        new("ultArticle244", "AvecArticle244", Nature.Case), new("ultDispositionParticuliere", "AvecDispositionsParticulieres", Nature.Case),
+        new("ultAlienableChosesFongibles", "SontChosesAlienables", Nature.Case), new("ultDeplacableChosesFongibles", "SontChosesDeplacables", Nature.Case),
+        new("ultPacteCommissoire", "AvecPacteCommissoire", Nature.Case), new("ultActionResolutoire", "AvecActionResolutoire", Nature.Case),
+        new("ultAlienablePartsSociales", "SontPartsAlienables", Nature.Case), new("ultMarqueBrevetDessinModele", "AvecProprieteIndustrielle", Nature.Case),
     ];
 
     private static readonly Champ[] ChampsCreancier =
     [
-        new("ultCivilite", "CREND_CIVILITE"), new("ultPatronyme", "CREND_NOM"), new("ultPrenoms", "CREND_PRENOMS"), new("ultNomUsage", "CREND_NOM_USAGE"),
-        new("ultFormeJuridique", "CREND_FORME_JURIDIQUE_UTI"), new("ultAdresse", "CREND_ID_ADRBS", Nature.Entier), new("ultSiren", "CREND_NUM_SIREN"), new("ultRcsVille", "CREND_RCS_VILLE"),
+        new("ultCivilite", "Civilite"), new("ultPatronyme", "Denomination"), new("ultPrenoms", "Prenoms"), new("ultNomUsage", "NomUsage"),
+        new("ultFormeJuridique", "FormeJuridique"), new("ultAdresse", "IdAdresse", Nature.Entier), new("ultSiren", "Siren"), new("ultRcsVille", "CodeGreffe"),
     ];
 
-    private static readonly Champ[] ChampsDomicile = [new("ultTexte", "DMCEL_TEXTE"), new("ultAdresse", "DMCEL_ID_ADRBS", Nature.Entier)];
+    private static readonly Champ[] ChampsDomicile = [new("ultTexte", "DomicileElu"), new("ultAdresse", "IdAdresseDomicileElu", Nature.Entier)];
 
     private static readonly Champ[] ChampsDebiteur =
     [
-        new("ultSiren", "DBEND_NUM_SIREN"), new("ultCivilite", "DBEND_CIVILITE"), new("ultDesignation", "DBEND_DESIGNATION"), new("ultDenomination", "DBEND_DENOMINATION"),
-        new("ultPrenom", "DBEND_PRENOMS"), new("ultPatronyme", "DBEND_PATRONYME"), new("ultAdresse", "DBEND_ID_ADRBS", Nature.Entier),
-        new("TextMatriculeEmployeur", "DBEND_NUM_MATRICULE_EMPLOYEUR"), new("ultIdEntreprise", "DBEND_ID_RPRTR", Nature.Entier),
+        new("ultSiren", "Siren"), new("ultCivilite", "Civilite"), new("ultDesignation", "Designation"), new("ultDenomination", "Denomination"),
+        new("ultPrenom", "Prenoms"), new("ultPatronyme", "Patronyme"), new("ultAdresse", "IdAdresse", Nature.Entier),
+        new("TextMatriculeEmployeur", "MatriculeEmployeur"), new("ultIdEntreprise", "IdIdentite", Nature.Entier),
     ];
 
     private static readonly Champ[] ChampsBien =
     [
-        new("ultSaisiePartielle", "BNCNC_SAISIE_PARTIELLE", Nature.Case), new("ultFactureAnnexee", "BNCNC_FACT_ANNEXEE", Nature.Case), new("ultTypeBien", "BNCNC_TYPE_BIEN"),
-        new("ultDescriptionBien", "BNCNC_DESCRIPTION"), new("ultAdresse", "BNCNC_ID_ADRBS", Nature.Entier), new("ultQualite", "BNCNC_QUALITE"), new("ultQuantite", "BNCNC_NOMBRE"),
-        new("ultTypeCategorieBien", "BNCNC_TYPE_CATEGORIE_BIEN"), new("ultGardien", "BNCNC_GARDIEN"), new("ultMarque", "BNCNC_MARQUE"), new("ultNumSerie", "BNCNC_NUMERO_SERIE"),
-        new("ultValeur", "BNCNC_VALEUR", Nature.Montant), new("ultDiminutionStockEngage", "BNCNC_DIMINUTION_PART_STOCKS", Nature.Case),
-        new("ultDeplacement", "BNCNC_DEPLACEMENT", Nature.Case), new("MontantElementIncorporel", "BNCNC_PRIX_ELEMENT_INCORPOREL", Nature.Montant),
-        new("MontantMarchandise", "BNCNC_PRIX_MARCHANDISE", Nature.Montant), new("MontantMateriel", "BNCNC_PRIX_MATERIEL", Nature.Montant),
-        new("MontantTotal", "BNCNC_PRIX_TOTAL", Nature.Montant), new("ultImmatriculationBien", "BNCNC_NUM_IMMAT"), new("ultDesignationContrat", "BNCNC_DESIGNATION_CONTRAT"),
-        new("ultAutresElements", "BNCNC_AUTRES_ELEMENTS"),
+        new("ultSaisiePartielle", "SaisiePartielle", Nature.Case), new("ultFactureAnnexee", "AvecFactureAnnexee", Nature.Case), new("ultTypeBien", "TypeBien"),
+        new("ultDescriptionBien", "Description"), new("ultAdresse", "IdAdresse", Nature.Entier), new("ultQualite", "Qualite"), new("ultQuantite", "Nombre"),
+        new("ultTypeCategorieBien", "CategorieBien"), new("ultGardien", "Gardien"), new("ultMarque", "Marque"), new("ultNumSerie", "NumeroSerie"),
+        new("ultValeur", "Valeur", Nature.Montant), new("ultDiminutionStockEngage", "AvecDiminutionStocks", Nature.Case),
+        new("ultDeplacement", "EstDeplacable", Nature.Case), new("MontantElementIncorporel", "PrixElementIncorporel", Nature.Montant),
+        new("MontantMarchandise", "PrixMarchandise", Nature.Montant), new("MontantMateriel", "PrixMateriel", Nature.Montant),
+        new("MontantTotal", "PrixTotal", Nature.Montant), new("ultImmatriculationBien", "NumeroImmatriculation"), new("ultDesignationContrat", "DesignationContrat"),
+        new("ultAutresElements", "AutresElements"),
     ];
 
     private static readonly Champ[] ChampsActe =
     [
-        new("ultCodeActe", "ACEND_CODE_ACTE_END"), new("ultDateActe", "ACEND_DATE_ACTE", Nature.Date), new("ultAuteurActe", "ACEND_AUTEUR"), new("ultReponseImpayeActe", "ACEND_REPONSE_IMPAYE"),
-        new("ultTextLocalisation", "ACEND_LOCALISATION_AUTEUR"), new("ultDateEnregistrement", "ACEND_DATE_ENREGISTREMENT", Nature.Date),
-        new("ultTextLieuEnregistrement", "ACEND_LIEU_ENREGISTREMENT"), new("IntDureeValidite", "ACEND_DUREE_VALIDITE"),
+        new("ultCodeActe", "TypeActe"), new("ultDateActe", "DateActe", Nature.Date), new("ultAuteurActe", "Auteur"), new("ultReponseImpayeActe", "ReponseImpaye"),
+        new("ultTextLocalisation", "LocalisationAuteur"), new("ultDateEnregistrement", "DateEnregistrement", Nature.Date),
+        new("ultTextLieuEnregistrement", "LieuEnregistrement"), new("IntDureeValidite", "DureeValidite"),
     ];
 
     private static readonly Champ[] ChampsWarrant =
     [
-        new("ultIsProprietaireAvise", "WARRAN_IS_AVIS", Nature.Case), new("ultDispenseAEscompteur", "WARRAN_DISPENSE_A_ESCOMPTE", Nature.Case), new("ultQualiteDebiteur", "WARRAN_QUALITE_DEBITEUR"),
-        new("ultDateEnvoiLRAR", "WARRAN_DATE_ENVOI_LRAR", Nature.Date), new("ultDateOpposition", "WARRAN_DATE_OPPOSITION", Nature.Date),
-        new("ultNumOrdreAvise", "WARRAN_NUM_ORDRE_ATTRIB", Nature.Case), new("ultAcceptationGarde", "WARRAN_ACCEPTATION_GARDE", Nature.Case),
-        new("ultInterdictionAlienerChoseFongible", "WARRAN_INTERDICTION_ALIENER", Nature.Case), new("ultCheckBoxParTransfert", "WARRAN_IS_TRANSFERT", Nature.Case),
-        new("ultTextNumOldIns", "WARRAN_NUM_INITIAL"), new("ultDateOldIns", "WARRAN_DATE_INITIAL", Nature.Date), new("ultTextOldLieuIns", "WARRAN_LIEU_INITIAL"),
+        new("ultIsProprietaireAvise", "EstProprietaireAvise", Nature.Case), new("ultDispenseAEscompteur", "EstDispenseEscompteur", Nature.Case), new("ultQualiteDebiteur", "QualiteDebiteur"),
+        new("ultDateEnvoiLRAR", "DateEnvoiRecommande", Nature.Date), new("ultDateOpposition", "DateOpposition", Nature.Date),
+        new("ultNumOrdreAvise", "AvecNumeroOrdre", Nature.Case), new("ultAcceptationGarde", "EstGardeAcceptee", Nature.Case),
+        new("ultInterdictionAlienerChoseFongible", "EstAlienationInterdite", Nature.Case), new("ultCheckBoxParTransfert", "EstWarrantTransfere", Nature.Case),
+        new("ultTextNumOldIns", "NumeroInitial"), new("ultDateOldIns", "DateInitiale", Nature.Date), new("ultTextOldLieuIns", "LieuInitial"),
     ];
 
     /// <summary>Ce que porte une inscription enregistrée.</summary>
     private async Task<Contenu> ContenuAsync(Ligne inscription)
     {
         var id = inscription.N("Id");
-        return new(inscription, await CreanceAsync(inscription), await CreanciersAsync(id), await DebiteursAsync(id), await BiensAsync(id), await ActesAsync(id), await MentionsAsync(id),
-            await UneAsync("SELECT TOP (1) * FROM v2.RADIATION_TOTALE WHERE RDTTL_ID_INSCR = @p ORDER BY RDTTL_ID_RDTTL", id), await WarrantAsync(id));
+        return new(inscription, CreanceDe(inscription), await CreanciersAsync(id), await DebiteursAsync(id), await BiensAsync(id), await ActesAsync(id), await MentionsAsync(id),
+            await UneAsync("SELECT TOP (1) * FROM rcs.FormaliteSurete WHERE IdSurete = @p AND Nature = N'Radiation' ORDER BY Ordre", id), WarrantDe(inscription));
     }
 
     /// <summary>L'inscription de la saisie interrompue de la demande ; null sans saisie lisible, ou sans type d'inscription.</summary>
@@ -116,9 +117,10 @@ internal sealed partial class FluxInscriptions
         foreach (var o in Saisies(saisie, "OPE_CREANCIER"))
         {
             var colonnes = Colonnes(o, ChampsCreancier);
-            if (string.IsNullOrWhiteSpace(colonnes.GetValueOrDefault("CREND_NOM") as string)) continue;
-            if (domicilie && o.Parent is { } groupe && Saisies(groupe, "OPE_DOMICILE_ELU").FirstOrDefault() is { } d) colonnes["Domicile"] = await DomicileSaisiAsync(d);
-            colonnes["CREND_NUM_ORDRE"] = creanciers.Count + 1;
+            if (string.IsNullOrWhiteSpace(colonnes.GetValueOrDefault("Denomination") as string)) continue;
+            if (domicilie && o.Parent is { } groupe && Saisies(groupe, "OPE_DOMICILE_ELU").FirstOrDefault() is { } d)
+                foreach (var (colonne, valeur) in await DomicileSaisiAsync(d)) colonnes[colonne] = valeur;
+            colonnes["Ordre"] = creanciers.Count + 1;
             creanciers.Add(new(colonnes));
         }
 
@@ -126,13 +128,13 @@ internal sealed partial class FluxInscriptions
         foreach (var o in Saisies(saisie, "OPEG_DEBITEUR"))
         {
             var colonnes = Colonnes(o, ChampsDebiteur);
-            if (!colonnes.ContainsKey("DBEND_DENOMINATION") && !colonnes.ContainsKey("DBEND_DESIGNATION"))
+            if (!colonnes.ContainsKey("Denomination") && !colonnes.ContainsKey("Designation"))
             {
-                if (!colonnes.TryGetValue("DBEND_PATRONYME", out var patronyme)) continue;
-                colonnes["DBEND_DESIGNATION"] = $"{patronyme} {colonnes.GetValueOrDefault("DBEND_PRENOMS")}".Trim();
+                if (!colonnes.TryGetValue("Patronyme", out var patronyme)) continue;
+                colonnes["Designation"] = $"{patronyme} {colonnes.GetValueOrDefault("Prenoms")}".Trim();
             }
-            if (colonnes.GetValueOrDefault("DBEND_ID_RPRTR") is int entreprise) colonnes["DBEND_FORME_JURIDIQUE_UTI"] = await FormeDebiteurAsync(entreprise);
-            colonnes["DBEND_NUM_ORDRE"] = debiteurs.Count + 1;
+            if (colonnes.GetValueOrDefault("IdIdentite") is int entreprise) colonnes["FormeJuridique"] = await FormeDebiteurAsync(entreprise);
+            colonnes["Ordre"] = debiteurs.Count + 1;
             debiteurs.Add(new(colonnes));
         }
 
@@ -140,7 +142,7 @@ internal sealed partial class FluxInscriptions
         foreach (var o in Saisies(saisie, "OPE_ACTE_ENDETTEMENT"))
             if (Colonnes(o, ChampsActe) is { Count: > 0 } colonnes)
             {
-                colonnes["LibelleActe"] = (await ReferenceAsync("v2.CODE_ACTE_END", "R_CODEACTEEN_VALEUR", colonnes.GetValueOrDefault("ACEND_CODE_ACTE_END") as string ?? ""))?["R_CODEACTEEN_LIBELLE_ECRAN"];
+                colonnes["LibelleActe"] = (await ReferenceAsync("rcs.TypeActeSurete", "Code", colonnes.GetValueOrDefault("TypeActe") as string ?? ""))?["Libelle"];
                 actes.Add(new(colonnes));
             }
 
@@ -149,21 +151,21 @@ internal sealed partial class FluxInscriptions
         return new(inscription, creance, creanciers, debiteurs, biens, actes, [], null, warrant);
     }
 
-    /// <summary>Le domicile élu saisi ; une adresse que la base n'a pas est ignorée, null s'il ne reste rien.</summary>
-    private async Task<Ligne?> DomicileSaisiAsync(XElement operation)
+    /// <summary>Le domicile élu saisi ; une adresse que la base n'a pas est ignorée.</summary>
+    private async Task<Dictionary<string, object?>> DomicileSaisiAsync(XElement operation)
     {
         var colonnes = Colonnes(operation, ChampsDomicile);
-        if (colonnes.TryGetValue("DMCEL_ID_ADRBS", out var adresse) && await UneAsync("SELECT Id FROM rcs.Adresse WHERE Id = @p", adresse) is null) colonnes.Remove("DMCEL_ID_ADRBS");
-        return colonnes.Count == 0 ? null : new(colonnes);
+        if (colonnes.TryGetValue("IdAdresseDomicileElu", out var adresse) && await UneAsync("SELECT Id FROM rcs.Adresse WHERE Id = @p", adresse) is null) colonnes.Remove("IdAdresseDomicileElu");
+        return colonnes;
     }
 
     /// <summary>La forme juridique du débiteur n'est pas saisie : celle de la société du dernier dossier de l'entreprise, à défaut de dossier celle du non-inscrit.</summary>
     private async Task<object?> FormeDebiteurAsync(int entreprise)
-        => await UneAsync("""
+        => await UneAsync($"""
             SELECT TOP (1) d.Id, (SELECT TOP (1) m.FormeJuridique FROM rcs.InscritMoral AS m WHERE m.IdDossier = d.Id) AS Forme
-            FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND d.IdIdentite = @p ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
+            FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "@p")} ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 1 ELSE 2 END, d.DateImmatriculation DESC
             """, entreprise) is { } dossier ? dossier["Forme"]
-           : (await UneAsync("SELECT TOP (1) FormeJuridique AS Forme FROM rcs.NonInscrit WHERE IdIdentite = @p ORDER BY Id", entreprise))?["Forme"];
+           : (await UneAsync($"SELECT TOP (1) FormeJuridique AS Forme FROM rcs.NonInscrit WHERE {PersonnesRcs.MemePersonne("IdIdentite", "@p")} ORDER BY Id", entreprise))?["Forme"];
 
     /// <summary>Les opérations de ce nom, sans celles que l'agent a supprimées à l'écran (elles, ou leur groupe).</summary>
     private static List<XElement> Saisies(XElement saisie, string operation)

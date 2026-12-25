@@ -162,35 +162,30 @@ internal sealed partial class EcrivainInscriptionsMasse
         var date = i.Date!.Value.Date;
         if (i.Etat is "V" or "R")
         {
-            int? idCreance = null;
-            if (i.Montant is not null || (i.Type == "R" && i.Expiration is not null))
-                idCreance = await EcrivainInscriptionsEndettement.EcrireCreanceAsync(geste, i.Montant is null ? null : i.Monnaie, i.Montant, i.Type is "C" or "L" or "R" ? i.Expiration : null, ct);
+            var creance = i.Montant is not null || (i.Type == "R" && i.Expiration is not null)
+                ? new EcrivainInscriptionsEndettement.CreanceAEcrire(i.Montant is null ? null : i.Monnaie, i.Montant, i.Type is "C" or "L" or "R" ? i.Expiration : null) : null;
             (numero, var refus) = await CreationV2.NumeroAsync(geste, regles.Serie, date.Year, ct);
             if (numero is null) return (null, refus);
             (registre, refus) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, date.Year, ct);
             if (registre is null) return (null, refus);
             idInscription = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(geste,
-                new(i.Type, numero, registre, date, date.AddMonths(regles.Mois).AddYears(regles.Annees), date, regles.Renouvelable) { IdCreance = idCreance }, ct);
-            idFormalite = await EcrivainInscriptionsEndettement.EcrireFormaliteAsync(geste, idInscription.Value, date, registre, "1", ct);
+                new(i.Type, numero, registre, date, date.AddMonths(regles.Mois).AddYears(regles.Annees), date, regles.Renouvelable) { Creance = creance }, ct);
+            idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, idInscription.Value, SuretesRcs.Inscription, date, registre, ct, aArchiver: true);
             if (i.Description.Length > 0) await EcrivainInscriptionsEndettement.EcrireBienAsync(geste, idInscription.Value, null, i.Description, null, ct);
             if (i.DateCommentaire is { } dateCommentaire && i.Commentaire.Length > 0)
                 await geste.InsererAsync("rcs.Note", "Id", new Dictionary<string, object?>
                 {
-                    ["IdInscription"] = idInscription, ["EcriteLe"] = dateCommentaire, ["Texte"] = i.Commentaire, ["EstDiffusable"] = i.Publiable,
+                    ["IdSurete"] = idInscription, ["EcriteLe"] = dateCommentaire, ["Texte"] = i.Commentaire, ["EstDiffusable"] = i.Publiable,
                 }, ct);
-            await geste.InsererAsync("v2.CREANCIER", "CREND_ID_CREND", new Dictionary<string, object?>
-            {
-                ["CREND_ID_INSCR"] = idInscription, ["CREND_ID_ADRBS"] = lot.AdresseCreancier, ["CREND_NUM_ORDRE"] = (short)1, ["CREND_SUBROGE"] = false, ["CREND_RESOLUTION"] = false,
-                ["CREND_CIVILITE"] = Vide(lot.CiviliteCreancier), ["CREND_NOM"] = lot.NomCreancier,
-            }, ct);
+            await SuretesRcs.AjouterPartieAsync(geste, idInscription.Value, SuretesRcs.Creancier,
+                new Dictionary<string, object?> { ["Civilite"] = Vide(lot.CiviliteCreancier), ["Denomination"] = lot.NomCreancier, ["IdAdresse"] = lot.AdresseCreancier }, ct);
             foreach (var d in i.Debiteurs)
             {
-                var idDebiteur = await geste.InsererAsync("v2.DEBITEUR_END", "DBEND_ID_DBEND", new Dictionary<string, object?>
+                var idDebiteur = await SuretesRcs.AjouterPartieAsync(geste, idInscription.Value, SuretesRcs.Debiteur, new Dictionary<string, object?>
                 {
-                    ["DBEND_ID_RPRTR"] = d.IdEntreprise, ["DBEND_ID_INSCR"] = idInscription, ["DBEND_ID_ADRBS"] = d.IdAdresse, ["DBEND_NUM_ORDRE"] = d.Ordre, ["DBEND_CIVILITE"] = Vide(d.Civilite),
-                    ["DBEND_DESIGNATION"] = Vide(d.Designation), ["DBEND_PATRONYME"] = Vide(d.Patronyme), ["DBEND_PRENOMS"] = Vide(d.Prenoms), ["DBEND_NOM_CONJOINT"] = Vide(d.NomConjoint),
-                    ["DBEND_DENOMINATION"] = Vide(d.Denomination), ["DBEND_NUM_SIREN"] = Vide(d.Siren), ["DBEND_DATE_NAISS_FORCEE"] = false,
-                }, ct);
+                    ["IdAdresse"] = d.IdAdresse, ["Civilite"] = Vide(d.Civilite), ["Designation"] = Vide(d.Designation), ["Patronyme"] = Vide(d.Patronyme), ["Prenoms"] = Vide(d.Prenoms),
+                    ["Denomination"] = Vide(d.Denomination), ["Siren"] = Vide(d.Siren),
+                }, ct, d.Ordre, connue: d.IdEntreprise);
                 await geste.EcrireAsync("UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_DBEND = @debiteur WHERE IMDEB_ID_IMDEB = @id", ct, new SqlParameter("@debiteur", idDebiteur), new SqlParameter("@id", d.Id));
             }
         }

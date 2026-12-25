@@ -32,6 +32,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["LIEU_EXERCICE_CFE"] = "rcs.LieuExercice", ["MODE_EXPLOITATION"] = "rcs.ModeExploitation", ["NATURE_ACTIVITES"] = "rcs.NatureActivite", ["ORIGINE_FONDS"] = "rcs.TypeOrigineFonds",
         ["ROLE_ENTOURAGE"] = "rcs.RoleEntourage",
         ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
+        ["CODE_ACTE_END"] = "rcs.TypeActeSurete", ["TYPE_BIEN"] = "rcs.TypeBien", ["TYPE_CATEGORIE_BIEN"] = "rcs.CategorieBien", ["TYPE_INSCRIPTION"] = "rcs.TypeSurete",
+        ["TYPE_MMA"] = "rcs.TypeMentionSurete", ["TYPE_PATRIMOINE_EI"] = "rcs.TypePatrimoine", ["TYPE_REGISTRE"] = "rcs.TypeRegistre",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
     };
 
@@ -53,6 +55,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
             ("5", "régularisation en cours"), ("6", "modification en cours"), ("7", "radiation en cours"), ("8", "pas de casier"), ("9", "terminer, à archiver")),
         // Une saisine du juge commis a la surveillance du registre (RCS-012).
         ["ETAT_JUGE_RCS"] = Fermee(("2", "à vérifier greffe"), ("3", "à communiquer juge"), ("5", "décision rendue"), ("6", "décision notifiée"), ("7", "appel formé"), ("8", "décision définitive"), ("9", "terminé")),
+        // Une piece attendue d'une forme juridique au depot des comptes, et le domaine de commerce d'un navire (RCS-013).
+        ["COMPATIBLE_DCA"] = Fermee(("0", "Jamais"), ("1", "Possible"), ("2", "Possible si CC"), ("3", "Possible si LIQ"), ("4", "Proposée"), ("5", "Proposée si CC"), ("6", "Obligatoire"), ("7", "Obligatoire (erreur)")),
+        ["TYPE_DOMAINE_COMMERCE_NAVIRE"] = Fermee(("AQUACULT", "Aquaculture"), ("COMMERCE", "Commerce"), ("NAVIREETAT", "Navire de l'état"), ("PECHE", "Pêche"), ("PLAISANCE", "Plaisance")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
 

@@ -72,7 +72,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("ACTE_DEPOSE", "ACTDP_ABREGE_PIECE")]),
+            HorsListe = new([new("ACTE_DEPOSE", "ACTDP_ABREGE_PIECE"), .. Suretes.TypesActe]),
             Ecartees = EcartsDeListe.Ecarter("R_ABREGEPIEC_",
                 (EcartsDeListe.AncienCode, "ISO AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.AideSaisie, "REC_AUTH REC_STOP REC_NIV EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX DATE_PIECE_OBLIG AUTEUR_PIECE_OBLI"),

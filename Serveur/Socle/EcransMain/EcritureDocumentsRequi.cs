@@ -100,7 +100,7 @@ internal static class EcritureDocumentsRequi
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) 1 FROM rcs.Adresse AS a WHERE a.Id = @a AND (EXISTS (SELECT 1 FROM rcs.Etablissement AS t WHERE t.IdAdresse = a.Id AND t.IdDossier = {EtablissementsRcs.Dossier(c.NonInscrit is not null, "@d")})
-                OR EXISTS (SELECT 1 FROM v2.DEBITEUR_END AS b WHERE b.DBEND_ID_ADRBS = a.Id AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@e")}))
+                OR EXISTS (SELECT 1 FROM rcs.PartieSurete AS b WHERE b.IdAdresse = a.Id AND b.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("b.IdIdentite", "@e")}))
             """, ct, new SqlParameter("@a", adresse), new SqlParameter("@d", c.Dossier ?? c.NonInscrit ?? 0), new SqlParameter("@e", c.Entreprise ?? 0));
         return await r.ReadAsync(ct);
     }
@@ -348,10 +348,9 @@ internal static class EcritureDocumentsRequi
     {
         const string Parametre = "LOT2_ETAT_END_BATEAU", Libelle = "Editer un état d'inscriptions - nouvelle génération";
         var p = await EcritureCommandesWeb.ParametreEtatAsync(geste, ct, Parametre) ?? new(EcritureCommandesWeb.GenerationEtat, "LOT2_ETAT_END_BATEAU_HM", "ETAT_ENDETTEMENT", "SECURISE", false);
-        var commande = await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
+        var commande = await geste.InsererAsync("rcs.CommandeEtatSurete", "Id", new Dictionary<string, object?>
         {
-            ["CMDEND_ID_DMND"] = demande, ["CMDEND_TYPE_INS_CMND"] = "Q,SM", ["CMDEND_KBIS"] = false, ["CMDEND_CERTIF_NON_FAILLITE"] = false,
-            ["CMDEND_ETAT_TRAITEMENT"] = "4", ["CMDEND_ORIGINE"] = "BATEAU", ["CMDEND_NUM_ENR_BTEAU"] = c.Navire,
+            ["IdDemande"] = demande, ["Objet"] = "Navire", ["TypesSurete"] = "Q,SM", ["Etat"] = "4", ["NumeroNavire"] = c.Navire,
         }, ct);
         await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(Libelle, p.TypeGeneration), Libelle, "CMD_ETAT_END", EditionsV2.Texte(commande), s.File, s.Imprimante, ct,
             new Dictionary<string, object?>
@@ -369,11 +368,10 @@ internal static class EcritureDocumentsRequi
                         ?? new(EcritureCommandesWeb.GenerationEtat, EcritureCommandesWeb.MaquetteEtatEndettement, "ETAT_ENDETTEMENT", "SECURISE", true);
         var debiteur = await EnvoisCommandesWeb.DebiteurAsync(geste, c.Cible.Entreprise!.Value, c.Codes, ct, c.Cible.Adresse);
         if (debiteur.AutresInscriptions) await VariableAsync(geste, demande, EnvoisCommandesWeb.AutresInscriptions, EnvoisCommandesWeb.ValeurAutresInscriptions, ct);
-        var commande = await geste.InsererAsync("v2.COMMANDE_ETAT_ENDETTEMENT", "CMDEND_ID_CMDEND", new Dictionary<string, object?>
+        var commande = await geste.InsererAsync("rcs.CommandeEtatSurete", "Id", new Dictionary<string, object?>
         {
-            ["CMDEND_ID_DMND"] = demande, ["CMDEND_TYPE_INS_CMND"] = string.Join(",", c.Codes), ["CMDEND_KBIS"] = false, ["CMDEND_CERTIF_NON_FAILLITE"] = false,
-            ["CMDEND_ETAT_TRAITEMENT"] = "4", ["CMDEND_ORIGINE"] = "ENTREPRISE", ["CMDEND_ID_ENTRP"] = c.Cible.Entreprise, ["CMDEND_ID_DBEND"] = debiteur.Id,
-            ["CMDEND_ID_ADRBS_CONCERNANT"] = debiteur.Adresse,
+            ["IdDemande"] = demande, ["Objet"] = "Entreprise", ["TypesSurete"] = string.Join(",", c.Codes), ["Etat"] = "4", ["IdIdentite"] = c.Cible.Entreprise,
+            ["IdPartieSurete"] = debiteur.Id, ["IdAdresse"] = debiteur.Adresse,
         }, ct);
         await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(EcritureCommandesWeb.LibelleEtat, parametre.TypeGeneration),
             EcritureCommandesWeb.LibelleEtat, "CMD_ETAT_END", EditionsV2.Texte(commande), s.File, s.Imprimante, ct,

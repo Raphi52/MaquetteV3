@@ -47,6 +47,20 @@ internal static partial class Programme
         new("dossier radie a mentions de procedure collective (LA PLACE AUX HERBES)", "2011B00953", "kbis", 1338842, "3801"),
     ];
 
+    /// <summary>« --kbis-de=1977B00240;C:\...\KBIS-9995-1339214.pdf;3801 » : un Kbis que RIG v2 vient d'imprimer (bouton « Extrait Kbis » de VGED ; il ne garde pas son PDF), compare mot a mot a celui
+    /// que la V3 compose de sa base, au meme instant, sous le greffe donne (docs\reconstruction\modele-v3\dossier-rcs-a-juger.md, 25/12/2026).</summary>
+    private static async Task KbisDeAsync(SqlConnection v3, string numero, string fichier, string greffe, string sortie)
+    {
+        var pdfV2 = await File.ReadAllBytesAsync(fichier);
+        var pdfV3 = await Kbis.PdfAsync(v3, numero, InstantPdf(pdfV2), CancellationToken.None, greffe, avecSceau: AvecImage(pdfV2));
+        Exiger(pdfV3 is not null, $"kbis {numero} : le dossier est dans la base V3");
+        if (pdfV3 is null) return;
+        await File.WriteAllBytesAsync(Path.Combine(sortie, $"kbis-{numero}-v2.pdf"), pdfV2);
+        await File.WriteAllBytesAsync(Path.Combine(sortie, $"kbis-{numero}-v3.pdf"), pdfV3);
+        Exiger(Pages(pdfV2) == Pages(pdfV3), $"kbis {numero} : meme nombre de pages ({Pages(pdfV2)} V2, {Pages(pdfV3)} V3) ; {sortie}");
+        ComparerMots($"kbis {numero}", MotsKbis(pdfV2), MotsKbis(pdfV3));
+    }
+
     private static async Task KbisAsync(SqlConnection v3, SqlConnection v2, string sortie)
     {
         Console.WriteLine();

@@ -58,7 +58,6 @@ internal static class GestesEntreprises
     public const string MessageNonDissociable = "DISSOCIATION IMPOSSIBLE : L'entreprise sélectionnée doit avoir au minimum deux dossiers, deux non inscrits ou un dossier et un non inscrit.";
     public const string AvertissementPrivileges = "Attention : les inscriptions de privilèges ne seront pas reportées sur la nouvelle entreprise.";
     public const string AvertissementParties = "Attention : les parties ne seront pas reportées sur la nouvelle entreprise.";
-    public const string EtatVaxARetransmettre = "0101";
 
     /// <summary>Les types de dossier que RIG v2 rapproche sans exiger la radiation (agents commerciaux, EIRL).</summary>
     private static readonly HashSet<string> SansRadiation = ["AC", "I1", "I2"];
@@ -96,11 +95,10 @@ internal static class GestesEntreprises
         var preventions = await ReporterV2Async(cn, tx, "PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
             $"{Citee("PREVE_ID_RPRTR")} OR PREVE_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
         var parties = await ReporterV2Async(cn, tx, "PARTIE", "PRT_ID_PRT", "PRT_ID_RPRTR", Citee("PRT_ID_RPRTR"), idAncienne, idGardee, ct);
-        var debiteurs = await ReporterV2Async(cn, tx, "DEBITEUR_END", "DBEND_ID_DBEND", "DBEND_ID_RPRTR", Citee("DBEND_ID_RPRTR"), idAncienne, idGardee, ct);
+        // Ses dettes visent ses identites, qui passent a la gardee avec elle (PersonnesRcs.ReunirAsync) : le journal les nomme.
+        var debiteurs = await LireAsync(cn, tx, $"SELECT Id FROM rcs.PartieSurete WHERE Qualite = N'Debiteur' AND {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
         var ediIs = await ReporterV2Async(cn, tx, "EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", "ISDEB_ID_RPRTR", Citee("ISDEB_ID_RPRTR"), idAncienne, idGardee, ct);
         var ediIm = await ReporterV2Async(cn, tx, "EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", "IMDEB_ID_RPRTR", Citee("IMDEB_ID_RPRTR"), idAncienne, idGardee, ct);
-        if (await LectureEntreprises.TableV2Async(cn, tx, "AVOIR_INSCRIPTION", ct))
-            await Executer(cn, tx, $"DELETE FROM v2.AVOIR_INSCRIPTION WHERE {Citee("X_AVINS_ID_RPRTR")} OR {PersonnesRcs.MemePersonne("X_AVINS_ID_RPRTR", "@gardee")};", idAncienne, idGardee, ct);
         var ligne = await LigneEntrepriseAsync(cn, tx, idAncienne, ct);
         await PersonnesRcs.ReunirAsync(cn, tx, idAncienne, idGardee, ct);
 
@@ -130,9 +128,7 @@ internal static class GestesEntreprises
 
         // ULT_DISS_VERIF.cls : ce qui reste sur l'ancienne entreprise, signalé sans refuser.
         var avertissements = new List<string>();
-        if (ancienne.Citations.DebiteursInscriptions > 0
-            || await LectureEntreprises.CompterAsync(cn, tx, "AVOIR_INSCRIPTION", "X_AVINS_ID_RPRTR", idAncienne, ct) > 0)
-            avertissements.Add(AvertissementPrivileges);
+        if (ancienne.Citations.DebiteursInscriptions > 0) avertissements.Add(AvertissementPrivileges);
         if (ancienne.Citations.Parties > 0) avertissements.Add(AvertissementParties);
 
         var objet = $"l'entreprise {identite.Denomination} dissociée de {Nom(ancienne)} (dossier {lu.Dossier.NumeroGestion})";
@@ -153,23 +149,9 @@ internal static class GestesEntreprises
         if (avantIdentite == apresIdentite) return new IssueEntreprise(true, null, avant.Id);   // rien n'a changé : rien n'est écrit
 
         var corrigee = await PersonnesRcs.CorrigerAsync(cn, tx, avant.Id, NatureDe(apresIdentite), Colonnes(apresIdentite), jour, ct);
-        // ULT_XENTREP.cls : « update inscription set inedt_etat_vax='0101' where inedt_id_inscr in (select top 1 dbend_id_inscr from
-        // debiteur_end where dbend_id_rprtr=...) » ; l'ordre, absent de RIG v2, est fixé ici par le numéro du débiteur.
-        int? inscription = null;
-        if (await LectureEntreprises.TableV2Async(cn, tx, "DEBITEUR_END", ct))
-        {
-            await using var vax = new SqlCommand($"""
-                DECLARE @ins int = (SELECT TOP (1) DBEND_ID_INSCR FROM v2.DEBITEUR_END WHERE {PersonnesRcs.MemePersonne("DBEND_ID_RPRTR", "@id")} AND DBEND_ID_INSCR IS NOT NULL
-                                    ORDER BY DBEND_ID_DBEND);
-                UPDATE rec.Inscription SET EtatVax = @etat WHERE Id = @ins;
-                SELECT CASE WHEN @@ROWCOUNT > 0 THEN @ins END;
-                """, cn, tx);
-            vax.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = corrigee });
-            vax.Parameters.Add(new SqlParameter("@etat", SqlDbType.VarChar, 4) { Value = EtatVaxARetransmettre });
-            inscription = await vax.ExecuteScalarAsync(ct) as int?;
-        }
+        // ULT_XENTREP.cls marquait aussi une inscription « a retransmettre » (INEDT_ETAT_VAX) : la V3 ne lit pas cet etat, les envois ont leur suivi (edi.Transmission, lot 24).
         return new IssueEntreprise(true, null, corrigee, "a modifie", $"l'entreprise {Nom(avant)}", corrigee.ToString(),
-            Avant: avantIdentite, Apres: new { identite = apresIdentite, inscriptionARetransmettre = inscription });
+            Avant: avantIdentite, Apres: new { identite = apresIdentite });
     }
 
     // ---------------------------------------------------------------- l'identité
@@ -249,14 +231,18 @@ internal static class GestesEntreprises
             ? await ReporterAsync(cn, tx, $"v2.[{table}]", cle, colonne, ou, ancienne, gardee, ct, autres)
             : [];
 
-    private static async Task<int[]> ReporterAsync(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
-                                                   int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
-    {
-        await using var cmd = new SqlCommand($"""
+    private static Task<int[]> ReporterAsync(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
+                                             int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
+        => LireAsync(cn, tx, $"""
             DECLARE @ids TABLE (Id int);
             UPDATE {table} SET [{colonne}] = @gardee OUTPUT INSERTED.[{cle}] INTO @ids WHERE {ou};
             SELECT Id FROM @ids ORDER BY Id;
-            """, cn, tx);
+            """, ancienne, gardee, ct, autres);
+
+    /// <summary>Les identifiants que rend <paramref name="sql"/>.</summary>
+    private static async Task<int[]> LireAsync(SqlConnection cn, SqlTransaction tx, string sql, int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
+    {
+        await using var cmd = new SqlCommand(sql, cn, tx);
         Parametres(cmd, ancienne, gardee, autres);
         var ids = new List<int>();
         await using var r = await cmd.ExecuteReaderAsync(ct);

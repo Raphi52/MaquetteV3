@@ -18,19 +18,17 @@ IF OBJECT_ID(N'v2.EDI_IM_DEBITEUR') IS NULL
 IF OBJECT_ID(N'v2.EDI_IM_MOTIF_REJET') IS NULL CREATE TABLE v2.EDI_IM_MOTIF_REJET (IMREJ_VALEUR numeric(18, 0) NOT NULL, IMREJ_LIBELLE varchar(50) NOT NULL);
 IF OBJECT_ID(N'v2.EDI_IM_TARIF') IS NULL
     CREATE TABLE v2.EDI_IM_TARIF (IMTRF_CODE_ARTICLE varchar(18) NOT NULL, IMTRF_TYPE_INSCRIPTION varchar(50) NOT NULL, IMTRF_COURRIER bit NULL, IMTRF_RENOUVELLEMENT bit NULL, IMTRF_INFERIEUR_SEUIL bit NULL);
-IF COL_LENGTH('v2.TYPE_INSCRIPTION', 'R_TYPEINSCRI_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.TYPE_INSCRIPTION ADD R_TYPEINSCRI_DEVELOPPE_EDIT varchar(255) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NOM_CONJOINT') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NOM_CONJOINT varchar(35) NULL;
 EXEC(N'
-INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_FILE_NUMERO, R_TYPEINSCRI_VALIDITE_ANNEES, R_TYPEINSCRI_RENOUVELABLE, R_TYPEINSCRI_MONTANT_OBLIGATOIRE)
+INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
     SELECT v.a, v.b, v.c, 5, 1, 0 FROM (VALUES (''L'', ''Location'', ''ELM''), (''C'', ''Crédit bail'', ''ECB''), (''R'', ''Réserve de propriété'', ''ERP''), (''S'', ''Sécurité sociale'', ''ESS'')) AS v (a, b, c)
-    WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = v.a);
-UPDATE v2.TYPE_INSCRIPTION SET R_TYPEINSCRI_DEVELOPPE_EDIT = ''Contrat du banc '' + R_TYPEINSCRI_VALEUR WHERE R_TYPEINSCRI_VALEUR IN (''L'', ''C'', ''R'', ''S'');
-INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION)
-    SELECT v.i, v.t, v.n, v.v, ''18000101'' FROM (VALUES (1101901, ''C'', ''TypeNumeroMetier'', ''ECB''), (1101902, ''R'', ''TypeNumeroMetier'', ''ERP''), (1101903, ''S'', ''TypeNumeroMetier'', ''ESS''), (1101904, ''S'', ''NbAnneeDeValidite'', ''2''),
+    WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS t WHERE t.Code = v.a);
+UPDATE rcs.TypeSurete SET LibelleDeveloppe = ''Contrat du banc '' + Code WHERE Code IN (''L'', ''C'', ''R'', ''S'');
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation)
+    SELECT v.t, v.n, v.v, ''18000101'' FROM (VALUES (1101901, ''C'', ''TypeNumeroMetier'', ''ECB''), (1101902, ''R'', ''TypeNumeroMetier'', ''ERP''), (1101903, ''S'', ''TypeNumeroMetier'', ''ESS''), (1101904, ''S'', ''NbAnneeDeValidite'', ''2''),
         (1101905, ''S'', ''NbMoisDeValidite'', ''6''), (1101906, ''S'', ''IsRenouvelable'', ''0''), (1101907, ''C'', ''NbAnneeDeValidite'', ''5''), (1101908, ''R'', ''NbAnneeDeValidite'', ''5''), (1101909, ''C'', ''IsRenouvelable'', ''1''),
         (1101910, ''L'', ''TypeNumeroMetier'', ''ELM''), (1101911, ''L'', ''NbAnneeDeValidite'', ''5''), (1101912, ''C'', ''IsObliCreEndMontant'', ''0''), (1101913, ''R'', ''IsObliCreEndMontant'', ''0''), (1101914, ''L'', ''IsObliCreEndMontant'', ''0''),
         (1101915, ''S'', ''IsObliCreEndMontant'', ''1'')) AS v (i, t, n, v)
-    WHERE NOT EXISTS (SELECT 1 FROM v2.INSCRIPTION_PARAMETRE AS p WHERE p.INEDTP_TYPE_INSCRIPTION = v.t AND p.INEDTP_PARAM_NOM = v.n);');
+    WHERE NOT EXISTS (SELECT 1 FROM rcs.ReglageSurete AS p WHERE p.TypeSurete = v.t AND p.Nom = v.n);');
 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut)
     SELECT v.t, a.a, 'ALC', 4, v.l, 6, 1 FROM (VALUES ('ELM', 'L'), ('ECB', 'C'), ('ERP', 'R'), ('ESS', 'S')) AS v (t, l) CROSS JOIN (VALUES (YEAR(@aujourdhui)), (YEAR(@aujourdhui) - 1)) AS a (a)
     WHERE NOT EXISTS (SELECT 1 FROM num.Compteur AS c WHERE c.Type = v.t AND c.Annee = a.a);

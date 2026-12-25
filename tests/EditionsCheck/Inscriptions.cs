@@ -47,14 +47,14 @@ internal static partial class Programme
         // Le lot de ce bordereau n'était pas encore facturé (il l'est sous 26-019110).
         [4430006] = ("UPDATE v2.EDI_IM_LOT SET IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT = (SELECT IMINS_ID_IMLOT FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = 90667)", ""),
         [4438074] = (DatesWins("20260324", "20260323"), ""),
-        // Une mention née en V3 (essai d'un autre banc) sur la même inscription : RIG_DEV n'a que la 13039.
+        // Une mention née en V3 (essai d'un autre banc) sur la même inscription : RIG_DEV n'a que la 13039 (sa formalité 235201 dans la V3).
         [4450578] = (MentionsV3, ""),
         [4450580] = (MentionsV3, ""),
         // Le motif de la réclamation, encore attendu ce jour-là, a été satisfait depuis.
         [4450577] = ("UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE MTFEV_ID_MTFEV = 397841", ""),
     };
 
-    private const string MentionsV3 = "UPDATE v2.MENTION_MARGINALE SET MNMRG_ID_INSCR = 170100 WHERE MNMRG_ID_INSCR = 245789 AND MNMRG_ID_MNMRG <> 13039";
+    private const string MentionsV3 = "UPDATE rcs.FormaliteSurete SET IdSurete = 170100 WHERE IdSurete = 245789 AND Nature = N'Mention' AND Id <> 235201";
 
     private static string DatesWins(string travail, string fraicheur)
         => $"UPDATE ref.DateTravail SET DateTravail = '{travail}', DateFraicheur = '{fraicheur}', EstAutomatique = 0, EstAutomatiqueFraicheur = 0 WHERE Code = 'WINS'";
@@ -106,7 +106,7 @@ internal static partial class Programme
     /// la date de fraîcheur, une commande datée garde la sienne.</summary>
     private static async Task ApresProductionInscriptionsAsync(SqlConnection v3)
     {
-        const string marquee = "SELECT CONVERT(int, ISNULL(MNMRG_ETAT_EDIT_C, 0)) FROM v2.MENTION_MARGINALE WHERE MNMRG_ID_MNMRG = 13039";
+        const string marquee = "SELECT CONVERT(int, EstEditee) FROM rcs.FormaliteSurete WHERE Id = 235201";
         await SqlAsync(v3, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE = 'BANC' WHERE DMNED_ID_DMNED IN (4450578, 4450580)");
         await FluxInscriptions.ApresProductionAsync(v3, 4450578, DateTime.Now, CancellationToken.None);
         var apresLettre = await ScalaireAsync(v3, marquee);
@@ -114,14 +114,14 @@ internal static partial class Programme
         var apresCertificat = await ScalaireAsync(v3, marquee);
         Exiger(apresLettre is 0 && apresCertificat is 1, $"mention certifiée : pas marquée éditée après la lettre ({apresLettre}), marquée après la dernière édition du groupe ({apresCertificat})");
 
-        const string commande = "FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4450403)";
+        const string commande = "FROM rcs.CommandeEtatSurete WHERE IdDemande = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4450403)";
         await SqlAsync(v3, DatesWins("20260324", "20260323"));
-        await SqlAsync(v3, $"UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_DATE_EDITION = '20260102' WHERE CMDEND_ID_CMDEND IN (SELECT CMDEND_ID_CMDEND {commande})");
+        await SqlAsync(v3, $"UPDATE rcs.CommandeEtatSurete SET DateEdition = '20260102' WHERE Id IN (SELECT Id {commande})");
         await FluxInscriptions.ApresProductionAsync(v3, 4450403, DateTime.Now, CancellationToken.None);
-        var datee = await ScalaireAsync(v3, $"SELECT CMDEND_DATE_EDITION {commande}");
-        await SqlAsync(v3, $"UPDATE v2.COMMANDE_ETAT_ENDETTEMENT SET CMDEND_DATE_EDITION = NULL WHERE CMDEND_ID_CMDEND IN (SELECT CMDEND_ID_CMDEND {commande})");
+        var datee = await ScalaireAsync(v3, $"SELECT DateEdition {commande}");
+        await SqlAsync(v3, $"UPDATE rcs.CommandeEtatSurete SET DateEdition = NULL WHERE Id IN (SELECT Id {commande})");
         await FluxInscriptions.ApresProductionAsync(v3, 4450403, DateTime.Now, CancellationToken.None);
-        var sansDate = await ScalaireAsync(v3, $"SELECT CMDEND_DATE_EDITION {commande}");
+        var sansDate = await ScalaireAsync(v3, $"SELECT DateEdition {commande}");
         Exiger(datee is DateTime d && d == new DateTime(2026, 1, 2) && sansDate is DateTime f && f == new DateTime(2026, 3, 23),
             $"état d'endettement : la commande datée garde sa date ({datee}), celle sans date prend la fraîcheur du jour ({sansDate})");
     }

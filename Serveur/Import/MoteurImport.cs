@@ -429,9 +429,11 @@ public static class MoteurImport
         if (refaire) voisins.AddRange([.. voisins.Select(v => (v.Vers, v.De))]);
         foreach (var enBoucle in Composantes(domaines, d => voisins.Where(v => v.De == d).Select(v => v.Vers)))
         {
-            var differes = arcs.Where(a => a.Cible == a.Visee).Select(a => (a.Cible, a.Colonne)).ToHashSet();
             var siennes = selection.Where(r => enBoucle.Contains(r.Domaine)).ToList();
             var cibles = siennes.Select(r => r.Table.Cible.ToLowerInvariant()).Distinct().ToList();
+            // fix-ok: cause mesuree le 25/12/2026 : les liens de TOUTES les tables vers elles-memes etaient a chaque groupe, et --refaire vide les liens d'un groupe avant de le retirer :
+            // « soc », refait apres « rcs », effacait rcs.Surete.IdSuretePrecedente (13 liens) que « rcs » venait de poser et de controler.
+            var differes = arcs.Where(a => a.Cible == a.Visee && cibles.Contains(a.Cible)).Select(a => (a.Cible, a.Colonne)).ToHashSet();
             var ordre = OrdonnerTables(cibles, arcs.Where(a => a.Cible != a.Visee).ToList(), differes, refus);
             // La source qui garde l'identifiant V2 passe la premiere : les autres recoivent ensuite des numeros libres.
             plan.Add(new Groupe(enBoucle, [.. ordre.SelectMany(c => siennes.Where(r => Egal(r.Table.Cible, c))
@@ -542,8 +544,11 @@ public static class MoteurImport
                 // Une ligne ecartee hier peut entrer aujourd'hui (une fiche ajoutee vise son adresse) : ses lignes ecartees se reinscrivent toutes, a la fin.
                 if (c.ACompleter.Contains(r)) await Correspondances.OublierAsync(cn, tx, r, ct, ecarteesSeules: true);
                 var t = c.Catalogue[r.Table.Cible];
-                if (r.Table.ApporteDesSocietes && c.ACompleter.Contains(r) && await SocietesArrivees.ReprendreAsync(c.Lecture, cn, tx, r, c.Toutes, t, ct) is { } reprises) c.Journal.Dire("societes", reprises);
-                var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, ct);
+                var adoptees = r.Table.Adopte && c.ACompleter.Contains(r) ? await LignesEnPlace.AdopterAsync(c.Lecture, cn, tx, r, c.Toutes, t, ct) : [];
+                var rendus = t.Nom == SocietesArrivees.Personnes && c.ACompleter.Contains(r) ? await SocietesArrivees.CederAsync(c.Lecture, cn, tx, r, t, adoptees, ct) : 0;
+                if (adoptees.Count + rendus > 0)
+                    c.Journal.Dire("deja la", $"{r.Table.Nom} : {adoptees.Count} ligne(s) d'une autre source deviennent les siennes{(rendus == 0 ? "" : $" ; {rendus} personne(s) d'un autre nom rendent leur SIREN")}");
+                var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, adoptees, ct);
                 enAttente.AddRange(differes);
                 if (t.Identite is not null) await RecalerAsync(c, cn, tx, r, t, ct);
                 await CodesAjoutesV2.EcrireAsync(cn, tx, t, c.Journal, ct);
@@ -785,7 +790,7 @@ public static class MoteurImport
     /// n'entre pas, et le journal le dit.
     /// </summary>
     private static async Task<(TableImportee, List<Rejet>, List<LienDiffere>)> EcrireTableAsync(Contexte c, Groupe g, SqlConnection cn, SqlTransaction tx, RegleImport r,
-                                                                                               CacheLiens liens, CancellationToken ct)
+                                                                                               CacheLiens liens, HashSet<string> adoptees, CancellationToken ct)
     {
         var chrono = Stopwatch.StartNew();
         var t = c.Catalogue[r.Table.Cible];
@@ -869,6 +874,9 @@ public static class MoteurImport
         async Task<bool> SuitAsync(LienImport l, CleV3 cle, string visee)
             => c.Options.SeulementNouveaux && (await liens.SupprimeesAsync(c.Catalogue[cle.Visee], l.TableV2Visee, ct)).Contains(visee);
 
+        // Les lignes en place qui attendent une ligne fondue (LignesEnPlace.EnAttenteAsync) : par table fondue, ses colonnes et les valeurs arrivees.
+        var fondues = (complete ? await LignesEnPlace.EnAttenteAsync(cn, tx, r, t, ct) : []).Select(f => (Index: f.Colonnes.Select(n => colonnes.FindIndex(c => Egal(c, n))).ToList(), f.SansElle, Arrivees: paquet.Clone())).ToList();
+        if (adoptees.Count > 0) fondues.Add(([.. Enumerable.Range(0, colonnes.Count).Where(i => i != iIdV2 && i != iId && t.Colonne(colonnes[i]) is { Nulle: true })], adoptees, paquet.Clone()));
         var valeurs = new object[colonnes.Count];
         while (await lecteur.ReadAsync(ct))
         {
@@ -876,7 +884,19 @@ public static class MoteurImport
             lecteur.GetValues(valeurs);
             if (valeurs[iIdV2] is DBNull) { Rejeter(null, $"{t.Reprise!.Nom} vide : la source ne donne pas la cle V2 de la ligne"); continue; }
             var idV2 = ValeurImport.Cle(valeurs[iIdV2])!;
-            if (complete && deja.Contains(idV2)) { dejaLa++; continue; }
+            if (complete && deja.Contains(idV2))
+            {
+                dejaLa++;
+                foreach (var f in fondues.Where(f => f.SansElle.Contains(idV2) && f.Index.Any(i => valeurs[i] is not DBNull)))
+                {
+                    var arrivee = f.Arrivees.NewRow();
+                    arrivee[iIdV2] = valeurs[iIdV2];
+                    foreach (var i in f.Index) arrivee[i] = valeurs[i];
+                    foreach (var (i, _, _, carte) in traduits.Where(l => f.Index.Contains(l.Index) && valeurs[l.Index] is not DBNull)) arrivee[i] = carte.GetValueOrDefault(ValeurImport.Cle(valeurs[i])!, DBNull.Value);
+                    f.Arrivees.Rows.Add(arrivee);
+                }
+                continue;
+            }
             string? motif = null;
             var suit = false;
             var vers = deja.Remove(idV2) ? gardees : iId >= 0 && valeurs[iId] is not DBNull && pris.Contains(Convert.ToInt64(valeurs[iId], System.Globalization.CultureInfo.InvariantCulture)) ? neufs : paquet;
@@ -908,6 +928,11 @@ public static class MoteurImport
             if (paquet.Rows.Count >= c.Options.TailleLot) await EcrireAsync(paquet, bulk);
         }
         ecrites += await ReecrireAsync(cn, tx, r, t, colonnes, gardees, ct);
+        foreach (var f in fondues.Where(f => f.Arrivees.Rows.Count > 0))
+        {
+            await ReecrireAsync(cn, tx, r, t, [.. f.Index.Select(i => colonnes[i])], f.Arrivees, ct, videsSeuls: true);
+            if (f.SansElle != adoptees) c.Journal.Dire("fondues", $"{r.Table.Nom} : {f.Arrivees.Rows.Count} ligne(s) deja la recoivent {string.Join(", ", f.Index.Select(i => colonnes[i]))}, arrive(s) ensuite dans la V2");
+        }
         await EcrireAsync(paquet, bulk);
         if (neufs.Rows.Count > 0) c.Journal.Dire("numeros", $"{r.Table.Nom} : {neufs.Rows.Count} ligne(s) dont une ligne creee dans la V3 a pris le numero : numero neuf, cle V2 gardee dans IdV2");
         await EcrireAsync(neufs, bulkNeufs);
@@ -934,7 +959,8 @@ public static class MoteurImport
     }
 
     /// <summary>Les lignes qu'un --refaire a gardees parce qu'une ligne creee dans la V3 les vise : leurs valeurs redeviennent celles de la V2, leur identifiant reste.</summary>
-    private static async Task<int> ReecrireAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, IReadOnlyList<string> colonnes, DataTable gardees, CancellationToken ct)
+    /// <param name="videsSeuls">Ne remplir que ce qui est vide : ce qu'un agent a pose reste.</param>
+    private static async Task<int> ReecrireAsync(SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, IReadOnlyList<string> colonnes, DataTable gardees, CancellationToken ct, bool videsSeuls = false)
     {
         if (gardees.Rows.Count == 0) return 0;
         var reecrites = colonnes.Where(n => n != t.Reprise!.Nom && n != t.Identite?.Nom).ToList();
@@ -951,7 +977,7 @@ public static class MoteurImport
             foreach (var n in reecrites.Prepend(t.Reprise!.Nom)) bulk.ColumnMappings.Add(n, n);
             await bulk.WriteToServerAsync(gardees, ct);
         }
-        await ExecuterAsync($"UPDATE e SET {string.Join(", ", reecrites.Select(n => $"e.{SqlNom.Q(n)} = g.{SqlNom.Q(n)}"))} FROM {t.NomSql} AS e JOIN #gardees AS g ON g.{t.SqlReprise} = e.{t.SqlReprise} " +
+        await ExecuterAsync($"UPDATE e SET {string.Join(", ", reecrites.Select(n => $"e.{SqlNom.Q(n)} = {(videsSeuls ? $"ISNULL(e.{SqlNom.Q(n)}, g.{SqlNom.Q(n)})" : $"g.{SqlNom.Q(n)}")}"))} FROM {t.NomSql} AS e JOIN #gardees AS g ON g.{t.SqlReprise} = e.{t.SqlReprise} " +
                             $"WHERE {(t with { CodesAjoutes = [] }).Importees(r.Table.TableV2 is not null, "e.")};", source: true);
         await ExecuterAsync("DROP TABLE #gardees;");
         return gardees.Rows.Count;

@@ -122,17 +122,16 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
                  (10, 9, 'B1', '2008B00010', '1'), (11, 10, 'B1', '2009B00011', '5'), (12, 2, 'B2', '2001B00012', '5'))
          AS v (Id, Ent, TypeRcs, Num, Etat);
     SET IDENTITY_INSERT rcs.Dossier OFF;
-    SET IDENTITY_INSERT rec.Inscription ON;
-    INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, EtatVax)
-    SELECT v.Id, CONCAT('I', v.Id), 'NANT', 0, '20200101', 0, 'A', '20200101', '0000' FROM (VALUES (61), (62), (63), (64)) AS v (Id);
-    SET IDENTITY_INSERT rec.Inscription OFF;
+    INSERT INTO rcs.TypeSurete (Code) VALUES ('NANT');
+    SET IDENTITY_INSERT rcs.Surete ON;
+    INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion)
+    SELECT v.Id, CONCAT('I', v.Id), 'NANT', 0, '20200101', 0, '20200101' FROM (VALUES (61), (62), (63), (64)) AS v (Id);
+    SET IDENTITY_INSERT rcs.Surete OFF;
 
     -- Ce qui cite les entreprises, reste dans sa copie telle quelle (v2.*), aux types de RIG_DEV.
     CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_ID_RPRTR int NOT NULL);
     CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_ID_DSRCS int NULL, PREVE_ID_RPRTR int NULL);
     CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_RPRTR int NULL, PRT_ID_DSRCS int NULL);
-    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
-    CREATE TABLE v2.AVOIR_INSCRIPTION (X_AVINS_ID_INSCR int NOT NULL, X_AVINS_ID_RPRTR int NOT NULL);
     CREATE TABLE v2.EDI_IS_DEBITEUR (ISDEB_ID_ISDEB int NOT NULL PRIMARY KEY, ISDEB_ID_RPRTR int NULL);
     CREATE TABLE v2.EDI_IM_DEBITEUR (IMDEB_ID_IMDEB int NOT NULL PRIMARY KEY, IMDEB_ID_RPRTR int NULL);
     -- ALPHA BANC (2) : rapprochee de ALPHA BANC SAS (1). La PC 22 et la prevention 32 la citent sans citer de dossier ; la PC 26 cite
@@ -140,9 +139,8 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
     INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (21, 2, 2), (22, NULL, 2), (23, 8, 7), (24, 7, 7), (25, 8, 1), (26, 12, 3);
     INSERT INTO v2.PREVENTION VALUES (31, 2, 2), (32, NULL, 2), (33, 1, 1);
     INSERT INTO v2.PARTIE VALUES (41, 2, NULL), (42, 1, NULL), (43, 7, NULL);
-    INSERT INTO v2.DEBITEUR_END VALUES (51, 2, 61), (52, 7, 62), (53, 9, 63), (54, 9, 64);
+    INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (51, 2, 61, 'Debiteur', 1), (52, 7, 62, 'Debiteur', 1), (53, 9, 63, 'Debiteur', 1), (54, 9, 64, 'Debiteur', 1);
     INSERT INTO jeu.NonInscrit (Id, IdIdentite) VALUES (91, 10);
-    INSERT INTO v2.AVOIR_INSCRIPTION VALUES (61, 2), (62, 1), (64, 9);
     INSERT INTO v2.EDI_IS_DEBITEUR VALUES (71, 2), (72, 1);
     INSERT INTO v2.EDI_IM_DEBITEUR VALUES (81, 2);
 
@@ -281,11 +279,9 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
            && await V3("SELECT STRING_AGG(CONCAT(PREVE_ID_PREVE, ':', PREVE_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PREVE_ID_PREVE) FROM v2.PREVENTION") == "31:1,32:1,33:1",
            "TRA-015 CA03 : ses procedures collectives et preventions (par son dossier ou par elle) passent sur ALPHA BANC SAS ; les autres ne bougent pas");
     Exiger(await V3("SELECT CONCAT((SELECT PRT_ID_RPRTR FROM v2.PARTIE WHERE PRT_ID_PRT = 41), '/', (SELECT PRT_ID_RPRTR FROM v2.PARTIE WHERE PRT_ID_PRT = 43), '/', " +
-                    "(SELECT DBEND_ID_RPRTR FROM v2.DEBITEUR_END WHERE DBEND_ID_DBEND = 51), '/', (SELECT ISDEB_ID_RPRTR FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISDEB = 71), '/', " +
+                    "(SELECT i.IdPersonne FROM rcs.PartieSurete AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Id = 51), '/', (SELECT ISDEB_ID_RPRTR FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISDEB = 71), '/', " +
                     "(SELECT IMDEB_ID_RPRTR FROM v2.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMDEB = 81))") == "1/7/1/1/1",
            "TRA-015 CA03 : sa partie, son debiteur d'inscription et ses debiteurs EDI passent sur ALPHA BANC SAS ; la partie de ZETA ne bouge pas");
-    Exiger(await V3("SELECT STRING_AGG(CONCAT(X_AVINS_ID_INSCR, ':', X_AVINS_ID_RPRTR), ',') FROM v2.AVOIR_INSCRIPTION") == "64:9",
-           "TRA-015 CA03 : AVOIR_INSCRIPTION est vide pour les deux entreprises (Avoir_Inscription de RIG v2), celle de THETA reste");
     var ligne = await V3("SELECT TOP (1) CONCAT(Verbe, ' | ', Objet, ' | ', IdObjet, ' | ', Agent, ' | ', Ecran, ' | ', Avant) FROM soc.Journal WHERE Famille = 'entreprise' ORDER BY Id DESC");
     Exiger(int.Parse(await Journal(), CultureInfo.InvariantCulture) == journal + 1 && ligne.StartsWith("a supprime | l'entreprise ALPHA BANC (2001B00002, 2001B00012) rapprochée de ALPHA BANC SAS")
            && ligne.Contains("| 2 | Agent BANC | Banc |") && ligne.Contains("\"Denomination\":\"ALPHA BANC\"") && ligne.Contains("\"parties\":[41]")
@@ -318,7 +314,7 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
     Exiger(r!.Avertissements.SequenceEqual(["Attention : les inscriptions de privilèges ne seront pas reportées sur la nouvelle entreprise.",
                                             "Attention : les parties ne seront pas reportées sur la nouvelle entreprise."])
            && await V3("SELECT PRT_ID_RPRTR FROM v2.PARTIE WHERE PRT_ID_PRT = 43") == "7"
-           && await V3("SELECT DBEND_ID_RPRTR FROM v2.DEBITEUR_END WHERE DBEND_ID_DBEND = 52") == "7",
+           && await V3("SELECT i.IdPersonne FROM rcs.PartieSurete AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Id = 52") == "7",
            $"TRA-015 CA04 : les parties et les privileges restent sur ZETA, signales comme dans RIG v2 ({string.Join(" | ", r.Avertissements)})");
     Exiger(await V3("SELECT TOP (1) CONCAT(Verbe, '|', IdObjet) FROM soc.Journal WHERE Famille = 'entreprise' ORDER BY Id DESC") == $"a cree|{nouvelle}",
            "TRA-015 CA04 : la dissociation va au journal des gestes (la nouvelle entreprise creee)");
@@ -372,11 +368,9 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
     Exiger(await Nom(9) == "9|THETA BANC|0" && await EntrepriseDu(10) == ok?.Entreprise?.Id.ToString(CultureInfo.InvariantCulture) && relue?.Id == ok?.Entreprise?.Id
            && await V3("SELECT CONCAT(Siren, '|', (SELECT COUNT(*) FROM rcs.Identite WHERE IdPersonne = 9 AND EstCourante = 1)) FROM rcs.Personne WHERE Id = 9") == "812345676|1",
            "TRA-015 CA05 : l'ancien nom reste ecrit tel quel, le dossier vise le nouveau, la personne prend le SIREN corrige ; l'ancien numero mene a la fiche corrigee");
-    Exiger(await V3("SELECT STRING_AGG(CONCAT(Id, ':', EtatVax), ',') WITHIN GROUP (ORDER BY Id) FROM rec.Inscription WHERE Id IN (63, 64)") == "63:0101,64:0000",
-           "TRA-015 CA05 : l'inscription de son PREMIER debiteur repasse a l'etat VAX 0101 (a retransmettre), l'autre non");
     var ligne = await V3("SELECT TOP (1) CONCAT(Verbe, '|', Objet, '|', Avant, '|', Apres) FROM soc.Journal WHERE Famille = 'entreprise' ORDER BY Id DESC");
     Exiger(ligne.StartsWith("a modifie|l'entreprise THETA BANC (2008B00010)|") && ligne.Contains("\"denomination\":\"THETA BANC\"")
-           && ligne.Contains("\"denomination\":\"THETA BANC SA\"") && ligne.Contains("\"inscriptionARetransmettre\":63"),
+           && ligne.Contains("\"denomination\":\"THETA BANC SA\""),
            $"TRA-015 CA05 : la correction va au journal avec l'identite avant et apres ({ligne[..Math.Min(ligne.Length, 200)]})");
     var avant = await Journal();
     var (cMeme, rMeme, _) = await Corriger(Theta(sigle: new string('S', 128)));

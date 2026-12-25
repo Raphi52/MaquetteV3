@@ -207,7 +207,7 @@ internal static partial class FluxEditionsRcs
         // GetOpeDemande : l'inscription, sinon le depot, sinon l'inscription RCS (precedee de la liaison CFE) ; la facture de la demande.
         var particulier = "";
         if (d.IdInscription is { } idIns)
-            particulier = await ScalaireAsync(cn, "SELECT NumeroInscription FROM rec.Inscription WHERE Id = @p", idIns, ct);
+            particulier = await ScalaireAsync(cn, "SELECT NumeroInscription FROM rcs.Surete WHERE Id = @p", idIns, ct);
         else if (d.IdDepot is { } idDepot)
             particulier = await ScalaireAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT FROM rcs.Depot WHERE Id = @p", idDepot, ct);
         else if (d.IdInscriptionRcs is { } idInsRcs)

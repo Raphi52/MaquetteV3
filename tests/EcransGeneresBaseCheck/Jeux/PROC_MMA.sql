@@ -1,12 +1,7 @@
 -- Jeu de LecteurMentionsEnMarge (« Mentions en marge », PROC_MMA), lot 3 du plan « RIG v3 100 % fonctionnel » (plan-676a4b19).
 -- Identifiants 1 317 xxx. Tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 26/11/2026), creees si
 -- absentes, completees sinon ; lignes par sp_executesql (voir PROC_MJUD.sql). Les gestes : PROC_MMA.gestes (EcrivainMentionsEnMarge,
--- lot 6 du plan « RIG v3 complet », 28/11/2026 ; ses tables en fin de fichier, identifiants 3 600 xxx). L'inscription est la fiche reprise rec.Inscription
--- (migrations, Serveur/Recopie/FichesV3.cs:196) : la base V3 n'a pas de v2.INSCRIPTION. fix-ok: mesure le 26/11/2026 sur la
--- copie de dev (serveur 5231, journal) -- « Invalid object name 'v2.INSCRIPTION' » ; ce jeu creait la table que la V3 n'a pas.
-IF OBJECT_ID(N'v2.MENTION_MARGINALE') IS NULL
-    CREATE TABLE v2.MENTION_MARGINALE (MNMRG_ID_MNMRG int NOT NULL PRIMARY KEY, MNMRG_ID_INSCR int NULL, MNMRG_DATE datetime NULL,
-        MNMRG_TEXTE_MENTION varchar(max) NULL);
+-- lot 6 du plan « RIG v3 complet », 28/11/2026 ; ses tables en fin de fichier, identifiants 3 600 xxx). L'inscription et ce qu'elle porte sont dans rcs.* (RCS-013).
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_INSCR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_INSCR int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
@@ -20,21 +15,16 @@ SELECT v.Valeur, v.Libelle FROM (VALUES (''A'', ''Arrivée''), (''Q'', ''Qualifi
                                        (''O'', ''Refus''), (''W'', ''En attente''), (''T'', ''Terminée'')) AS v (Valeur, Libelle)
 WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMANDE AS e WHERE e.R_ETATDEMAND_VALEUR = v.Valeur);
 
--- Les creances (rec.Creance, CREANCE_END ; lot 12 du plan-0b5d53ce, 04/12/2026) : le montant qui fixe le palier de l''article d''une
--- mention (Inscription.cs:1209-1218), lu par la fiche et dit par la proposition d''articles -- 1317051 en euros (2026-13701), 1317053 en
--- dollars (2026-13703 : hors de la monnaie du greffe, premier palier) ; les autres inscriptions n''en ont pas.
-SET IDENTITY_INSERT rec.Creance ON;
-INSERT INTO rec.Creance (Id, LiquideEvaluee, Monnaie, MontantTotal, SaufMemoire, Article244, DispositionsParticulieres, AlienableChosesFongibles,
-    AlienablePartsSociales, ActionResolutoire, PacteCommissoire, MarqueBrevetDessinModele) VALUES
-    (1317051, 1, ''EUR'', 72512.78, 0, 0, 0, 0, 0, 0, 0, 0), (1317053, 1, ''USD'', 1000.00, 0, 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.Creance OFF;
+-- Les creances (lot 12 du plan-0b5d53ce, 04/12/2026) : le montant qui fixe le palier de l''article d''une mention (Inscription.cs:1209-1218), lu par la fiche et dit par la proposition
+-- d''articles -- 2026-13701 en euros, 2026-13703 en dollars (hors de la monnaie du greffe, premier palier) ; les autres inscriptions n''en ont pas.
 
--- Les inscriptions : 1317001 sans bateau, 1317002 maritime (IdBateau, l''INEDT_ID_BTEAU de la V2).
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
-    (1317001, NULL, ''2026-13701'', ''V'', 0, ''20260101'', 0, ''C'', ''20260101'', 1317051),
-    (1317002, 1317901, ''2026-13702'', ''N'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL);
-SET IDENTITY_INSERT rec.Inscription OFF;
+-- Les inscriptions : 1317001 sans bateau, 1317002 maritime (IdNavire).
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, IdNavire, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion) VALUES
+    (1317001, NULL, ''2026-13701'', ''V'', 0, ''20260101'', 0, ''20260101''),
+    (1317002, 1317901, ''2026-13702'', ''N'', 0, ''20260101'', 0, ''20260101'');
+SET IDENTITY_INSERT rcs.Surete OFF;
+UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''EUR'', MontantTotal = 72512.78 WHERE Id = 1317001;
 
 -- Les demandes. MMA validee (V), refusee (O), en reclamation (N), arrivee (A), en cours de saisie (Q, en cours). Ecartees :
 -- 1317106 (processus MJUD, meme inscription) -- jumeau retenu 1317101 ; 1317107 (MMA sans inscription) -- jumeau retenu 1317101.
@@ -56,70 +46,50 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     (1317110, ''26017000010'', ''A'', ''MMA'', 0, 1317001, ''MMA sur l''''inscription 2026-13701'', ''20260302'');
 
 -- Les mentions de 1317001 : la plus recente est celle que la fiche lit.
-INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION) VALUES
-    (1317201, 1317001, ''20260310'', ''Mention du banc lot 3''), (1317202, 1317001, ''20250101'', ''Ancienne mention'');';
+SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Texte, Nature, Ordre) VALUES
+    (3600201, 1317001, ''20260310'', ''Mention du banc lot 3'', ''Mention'', 1),
+    (1317202, 1317001, ''20250101'', ''Ancienne mention'', ''Mention'', 2);
+SET IDENTITY_INSERT rcs.FormaliteSurete OFF;';
 
 -- ============================================================ LES GESTES (EcrivainMentionsEnMarge, lot 6 du plan « RIG v3 complet »)
 -- Ce que Valider lit et ecrit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV et ses valeurs par defaut, lus le
 -- 28/11/2026) : la mention (type, numero de registre, « ne pas editer dans le certificat »), sa formalite, les types de mention, les
 -- debiteurs de l'inscription, la demande (sa formalite, ses numeros, sa date de validation).
-IF COL_LENGTH('v2.MENTION_MARGINALE', 'MNMRG_TYPE_MMA') IS NULL ALTER TABLE v2.MENTION_MARGINALE ADD MNMRG_TYPE_MMA varchar(5) NULL;
-IF COL_LENGTH('v2.MENTION_MARGINALE', 'MNMRG_NUM_REGISTRE') IS NULL ALTER TABLE v2.MENTION_MARGINALE ADD MNMRG_NUM_REGISTRE varchar(10) NULL;
-IF COL_LENGTH('v2.MENTION_MARGINALE', 'MNMRG_ETAT_EDIT_C') IS NULL ALTER TABLE v2.MENTION_MARGINALE ADD MNMRG_ETAT_EDIT_C bit NOT NULL DEFAULT 0;
-IF OBJECT_ID(N'v2.FORMALITE_ENDETTEMENT') IS NULL
-    CREATE TABLE v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT int NOT NULL PRIMARY KEY, FMEDT_ID_INSCR int NULL, FMEDT_ID_MNMRG int NULL,
-        FMEDT_DATE_FORMALITE datetime NOT NULL, FMEDT_NUM_REGISTRE varchar(10) NULL, FMEDT_TRAITEMENT_SURV bit NOT NULL DEFAULT 0,
-        FMEDT_IS_DEMAT bit NOT NULL DEFAULT 0, FMEDT_VIDI_ARCHIVAGE_ETAT varchar(2) NOT NULL DEFAULT 0);
-IF OBJECT_ID(N'v2.TYPE_MMA') IS NULL
-    CREATE TABLE v2.TYPE_MMA (R_TYPEMMA_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEMMA_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_TYPEMMA_ISO varchar(20) NOT NULL, R_TYPEMMA_SYNONYME varchar(16) NOT NULL);
--- DEBITEUR_END est partagee : PROC_VDOSSIER.sql (joue apres ce jeu) la cree aussi, avec DBEND_ID_RPRTR, et ne complete pas une
--- table deja la. Ce jeu la cree donc avec les colonnes des deux, et ajoute les siennes a une table creee par un autre. fix-ok: mesure
--- le 28/11/2026 (EcransGeneresBaseCheck) -- creee ici sans DBEND_ID_RPRTR, « jeu PROC_VDOSSIER.sql : Invalid column name 'DBEND_ID_RPRTR' ».
-IF OBJECT_ID(N'v2.DEBITEUR_END') IS NULL
-    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL);
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_ORDRE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_ORDRE smallint NOT NULL DEFAULT 1;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DESIGNATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DESIGNATION varchar(128) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_DENOMINATION') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_DENOMINATION varchar(max) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_NUM_SIREN') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_NUM_SIREN varchar(10) NULL;
-IF COL_LENGTH('v2.DEBITEUR_END', 'DBEND_CIVILITE') IS NULL ALTER TABLE v2.DEBITEUR_END ADD DBEND_CIVILITE varchar(7) NULL;
 -- Les biens concernes de l'inscription (BIEN_CONCERNE, RigDatabase\dbo\Tables\BIEN_CONCERNE.sql), lus par la fiche (lot 17).
 -- fix-ok: ajouts de donnees de test, pas un correctif -- mesure le 28/11/2026 (EcransGeneresBaseCheck) : les fiches PROC_MMA 1317103 /
 -- 1317104 et PROC_CHM 1400102 / 1400107 rendaient « absent » pour Bateau, Débiteurs et biens, Paramètres, Nouveau juge et Décision.
-IF OBJECT_ID(N'v2.BIEN_CONCERNE') IS NULL
-    CREATE TABLE v2.BIEN_CONCERNE (BNCNC_ID_BNCNC int NOT NULL PRIMARY KEY, BNCNC_ID_INSCR int NULL, BNCNC_NUM_ORDRE smallint NULL,
-        BNCNC_TYPE_BIEN varchar(3) NULL, BNCNC_TYPE_CATEGORIE_BIEN varchar(5) NULL, BNCNC_DESCRIPTION varchar(max) NULL,
-        BNCNC_NOMBRE varchar(10) NULL, BNCNC_VALEUR money NULL);
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_FMEDT') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_FMEDT int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_LES_NUMEROS varchar(128) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_VALIDATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_VALIDATION datetime NULL;
 
 EXEC sp_executesql N'
 -- Deux types de mention de RIG_DEV (TYPE_MMA lue le 28/11/2026).
-INSERT INTO v2.TYPE_MMA (R_TYPEMMA_VALEUR, R_TYPEMMA_LIBELLE_ECRAN, R_TYPEMMA_ISO, R_TYPEMMA_SYNONYME)
-SELECT v.Valeur, v.Libelle, v.Valeur, v.Valeur FROM (VALUES (''ADR'', ''Changement d''''adresse''), (''CONS'', ''Mention de contestation (simple)''))
+INSERT INTO rcs.TypeMentionSurete (Code, Libelle)
+SELECT v.Valeur, v.Libelle FROM (VALUES (''ADR'', ''Changement d''''adresse''), (''CONS'', ''Mention de contestation (simple)''))
     AS v (Valeur, Libelle)
-WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = v.Valeur);
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMentionSurete AS t WHERE t.Code = v.Valeur);
 
 -- Les debiteurs de l''inscription 1317001 : une societe avec son SIREN (le premier : ses numeros vont a la demande), une personne
 -- sans denomination ni SIREN (sa designation).
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
-    (3600101, 1317001, 1, ''ALPHA BANC'', ''Alpha Banc SARL'', ''123456789''), (3600102, 1317001, 2, ''Paul MARTIN'', NULL, NULL);
-UPDATE v2.DEBITEUR_END SET DBEND_CIVILITE = ''SARL'' WHERE DBEND_ID_DBEND = 3600101;
+INSERT INTO jeu.PartieSurete (Id, IdSurete, Ordre, Civilite, Designation, Denomination, Siren, Qualite) VALUES
+    (3600101, 1317001, 1, ''SARL'', ''ALPHA BANC'', ''Alpha Banc SARL'', ''123456789'', ''Debiteur''),
+    (3600102, 1317001, 2, NULL, ''Paul MARTIN'', NULL, NULL, ''Debiteur'');
 
 -- Les biens concernes de 1317001 (fiche, lot 17) : la V2 les lit par numero d''ordre (Inscription.cs:752), pas par identifiant --
 -- 3600152 (ordre 1) passe devant 3600151 (ordre 2).
-INSERT INTO v2.BIEN_CONCERNE (BNCNC_ID_BNCNC, BNCNC_ID_INSCR, BNCNC_NUM_ORDRE, BNCNC_TYPE_BIEN, BNCNC_TYPE_CATEGORIE_BIEN, BNCNC_DESCRIPTION,
-    BNCNC_NOMBRE, BNCNC_VALEUR) VALUES
+SET IDENTITY_INSERT rcs.BienGreve ON;
+INSERT INTO rcs.BienGreve (Id, IdSurete, Ordre, TypeBien, CategorieBien, Description, Nombre, Valeur) VALUES
     (3600151, 1317001, 2, ''MAT'', ''OUT'', ''Tour numerique du banc'', ''2'', 18000),
     (3600152, 1317001, 1, ''FDC'', ''FC'', ''Fonds de commerce du banc'', ''1'', 150000.5);
+SET IDENTITY_INSERT rcs.BienGreve OFF;
 
--- Le bateau de l''inscription maritime 1317002 (rec.Bateau, REC-014), lu par la fiche (lot 17). Pas un navire (EstNavire = 0) : il
+-- Le bateau de l''inscription maritime 1317002 (rcs.Navire), lu par la fiche (lot 17). Pas un navire (EstNavire = 0) : il
 -- n''entre pas dans la liste de « Navires » (PROC_RECHERCHE_BATEAU.sql, qui ne lit que les navires).
-SET IDENTITY_INSERT rec.Bateau ON;
-INSERT INTO rec.Bateau (Id, Abrege, Nom, NumeroEnregistrement, Port, EstDerniere, EstNavire, DateImmatriculation, LieuImmatriculation, Proprietaire)
+SET IDENTITY_INSERT rcs.Navire ON;
+INSERT INTO rcs.Navire (Id, Abrege, Nom, NumeroEnregistrement, Port, EstDerniere, EstNavire, DateImmatriculation, LieuImmatriculation, Proprietaire)
     VALUES (1317901, ''L17BAT'', ''L17 MOUETTE'', ''137901'', ''LR'', 1, 0, ''20200615'', ''La Rochelle'', ''ARMEMENT DU BANC'');
-SET IDENTITY_INSERT rec.Bateau OFF;
+SET IDENTITY_INSERT rcs.Navire OFF;
 
 -- La serie du numero de registre des mentions (EAR) en 2026, a la structure de RIG_DEV (num.Compteur de la copie de dev, lu le
 -- 28/11/2026 : ALC, annee sur 2, lettre « e », 7 chiffres).
@@ -209,23 +179,18 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_ATTE
 -- articles et correspondances de RIG_DEV (ARTICLE, ARTICLE_COMPOSITION, ARTICLE_CORRESP lus le 04/12/2026 : 26-PNVFMMC = 802 + 26-101 ;
 -- 21-98 -> 24-98 -> 26-98, regroupement R-327) ; le parametre d'edition du certificat de mention en marge (LOT2_CMMA_1_IMP de RIG_DEV).
 -- LETTRE_ENVOI_ENDETTE, LOT2_FACTURE et LOT1_BORDACTE_1_IMP sont de PROC_CINS.sql, ARTICLE_CORRESP_PERIODE (periodes 5 et 6) de PROC_DCA.sql.
-IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_CONTESTATION') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_CONTESTATION bit NULL;
-IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_SUBROGATION') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_SUBROGATION bit NULL;
-IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_RAD_PARTIEL') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_RAD_PARTIEL bit NULL;
-IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_RENOUVELLEMENT') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_RENOUVELLEMENT bit NULL;
 EXEC sp_executesql N'
-UPDATE v2.TYPE_MMA SET R_TYPEMMA_CONTESTATION = 1, R_TYPEMMA_SUBROGATION = 0, R_TYPEMMA_RAD_PARTIEL = 0, R_TYPEMMA_RENOUVELLEMENT = 0
-WHERE R_TYPEMMA_VALEUR = ''CONS'';
-UPDATE v2.TYPE_MMA SET R_TYPEMMA_RENOUVELLEMENT = 0 WHERE R_TYPEMMA_VALEUR = ''ADR'';
+UPDATE rcs.TypeMentionSurete SET EstContestation = 1, EstSubrogation = 0, EstRadiationPartielle = 0, EstRenouvellement = 0
+WHERE Code = ''CONS'';
+UPDATE rcs.TypeMentionSurete SET EstRenouvellement = 0 WHERE Code = ''ADR'';
 
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (3600311, ''12 quai du Banc'', ''69002'', ''LYON'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;
-INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION)
-    VALUES (3600301, 1317001, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0);
+INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civilite, Denomination, AvecResolution, Qualite) VALUES (3600301, 1317001, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0, ''Creancier'');
 
-UPDATE v2.MENTION_MARGINALE SET MNMRG_TYPE_MMA = ''ADR'' WHERE MNMRG_ID_MNMRG = 1317201;
-INSERT INTO v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT, FMEDT_ID_MNMRG, FMEDT_DATE_FORMALITE, FMEDT_NUM_REGISTRE) VALUES (3600201, 1317201, ''20260310'', ''26e0000901'');
+UPDATE rcs.FormaliteSurete SET TypeMention = ''ADR'' WHERE Id = 3600201;
+UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260310'', NumeroRegistre = ''26e0000901'' WHERE Id = 3600201;
 UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600201, DMND_DATE_VALIDATION = ''20260310'' WHERE DMND_ID_DMND = 1317101;
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
     ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
@@ -263,31 +228,33 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CMMA
 --   - G : 26-PNGDMMC (TI = 802 + 26-101) pour un bien corporel, 26-PNSCMMC pour des parts sociales (categorie 12, incorporelle,
 --     TYPE_CATEGORIE_BIEN.cs:15-20) : 2026-13705 (1317005, un bien de categorie 1 « Animaux »), sa mention validee 1317114 facturee
 --     24-PNGDMMC, 24-98, et la demande a valider 1317115 ; 2026-13704 (1317004, des parts sociales), jamais facturee, la demande 1317113.
--- TYPE_CATEGORIE_BIEN aux types de RIG_DEV (R_TYPECATEGO_VALEUR varchar(3), LIBELLE_ECRAN varchar(35), ABREGE_EDIT varchar(5)), creee si
+-- TYPE_CATEGORIE_BIEN aux types de RIG_DEV (Code varchar(3), LIBELLE_ECRAN varchar(35), ABREGE_EDIT varchar(5)), creee si
 -- absente ; chaque inscription a un debiteur (le commentaire de l'article le nomme) et un premier creancier (le client propose ; celui de 2026-13705 a son nom : le client divers du bloc 24 ne lui est pas propose).
-IF OBJECT_ID(N'v2.TYPE_CATEGORIE_BIEN') IS NULL
-    CREATE TABLE v2.TYPE_CATEGORIE_BIEN (R_TYPECATEGO_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_TYPECATEGO_LIBELLE_ECRAN varchar(35) NULL,
-        R_TYPECATEGO_ABREGE_EDIT varchar(5) NULL);
 EXEC sp_executesql N'
-INSERT INTO v2.TYPE_CATEGORIE_BIEN (R_TYPECATEGO_VALEUR, R_TYPECATEGO_LIBELLE_ECRAN, R_TYPECATEGO_ABREGE_EDIT)
+INSERT INTO rcs.CategorieBien (Code, Libelle, LibelleAbrege)
 SELECT v.Valeur, v.Libelle, v.Abrege FROM (VALUES (''1'', ''Animaux'', ''ANM''), (''12'', ''Parts sociales'', ''PS'')) AS v (Valeur, Libelle, Abrege)
-WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_CATEGORIE_BIEN AS c WHERE c.R_TYPECATEGO_VALEUR = v.Valeur);
+WHERE NOT EXISTS (SELECT 1 FROM rcs.CategorieBien AS c WHERE c.Code = v.Valeur);
 
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
-    (1317003, NULL, ''2026-13703'', ''O'', 0, ''20260101'', 0, ''C'', ''20260101'', 1317053),
-    (1317004, NULL, ''2026-13704'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL),
-    (1317005, NULL, ''2026-13705'', ''G'', 0, ''20260101'', 0, ''C'', ''20260101'', NULL);
-SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
-    (3600111, 1317003, 1, ''OMEGA BANC'', ''Omega Banc SAS'', ''987654321''), (3600112, 1317004, 1, ''GAMMA BANC'', ''Gamma Banc SAS'', ''987654322''),
-    (3600113, 1317005, 1, ''DELTA BANC'', ''Delta Banc SAS'', ''987654323'');
-INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION) VALUES
-    (3600302, 1317003, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0), (3600303, 1317004, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0),
-    (3600304, 1317005, 3600311, 1, 0, ''PM'', ''BANQUE DELTA MMA'', 0);
-INSERT INTO v2.BIEN_CONCERNE (BNCNC_ID_BNCNC, BNCNC_ID_INSCR, BNCNC_NUM_ORDRE, BNCNC_TYPE_BIEN, BNCNC_TYPE_CATEGORIE_BIEN, BNCNC_DESCRIPTION,
-    BNCNC_NOMBRE, BNCNC_VALEUR) VALUES
-    (3600161, 1317004, 1, ''PS'', ''12'', ''Parts sociales du banc'', ''100'', 5000), (3600162, 1317005, 1, ''ANI'', ''1'', ''Cheptel du banc'', ''12'', 9000);
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, IdNavire, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, EstRenouvelable, DateDiffusion) VALUES
+    (1317003, NULL, ''2026-13703'', ''O'', 0, ''20260101'', 0, ''20260101''),
+    (1317004, NULL, ''2026-13704'', ''G'', 0, ''20260101'', 0, ''20260101''),
+    (1317005, NULL, ''2026-13705'', ''G'', 0, ''20260101'', 0, ''20260101'');
+SET IDENTITY_INSERT rcs.Surete OFF;
+UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''USD'', MontantTotal = 1000 WHERE Id = 1317003;
+INSERT INTO jeu.PartieSurete (Id, IdSurete, Ordre, Designation, Denomination, Siren, Qualite) VALUES
+    (3600111, 1317003, 1, ''OMEGA BANC'', ''Omega Banc SAS'', ''987654321'', ''Debiteur''),
+    (3600112, 1317004, 1, ''GAMMA BANC'', ''Gamma Banc SAS'', ''987654322'', ''Debiteur''),
+    (3600113, 1317005, 1, ''DELTA BANC'', ''Delta Banc SAS'', ''987654323'', ''Debiteur'');
+INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civilite, Denomination, AvecResolution, Qualite) VALUES
+    (3600302, 1317003, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0, ''Creancier''),
+    (3600303, 1317004, 3600311, 1, 0, ''PM'', ''CREDIT DU BANC MMA'', 0, ''Creancier''),
+    (3600304, 1317005, 3600311, 1, 0, ''PM'', ''BANQUE DELTA MMA'', 0, ''Creancier'');
+SET IDENTITY_INSERT rcs.BienGreve ON;
+INSERT INTO rcs.BienGreve (Id, IdSurete, Ordre, TypeBien, CategorieBien, Description, Nombre, Valeur) VALUES
+    (3600161, 1317004, 1, ''PS'', ''12'', ''Parts sociales du banc'', ''100'', 5000),
+    (3600162, 1317005, 1, ''ANI'', ''1'', ''Cheptel du banc'', ''12'', 9000);
+SET IDENTITY_INSERT rcs.BienGreve OFF;
 
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
     (1317111, ''26017000011'', ''V'', ''MMA'', 0, 1317003, ''MMA sur l''''inscription 2026-13703'', ''20260210''),
@@ -295,10 +262,12 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
     (1317113, ''26017000013'', ''A'', ''MMA'', 0, 1317004, ''MMA sur l''''inscription 2026-13704'', ''20260211''),
     (1317114, ''26017000014'', ''V'', ''MMA'', 0, 1317005, ''MMA sur l''''inscription 2026-13705'', ''20260210''),
     (1317115, ''26017000015'', ''A'', ''MMA'', 0, 1317005, ''MMA sur l''''inscription 2026-13705'', ''20260211'');
-INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION, MNMRG_TYPE_MMA) VALUES
-    (1317211, 1317003, ''20260210'', ''Mention du banc O'', ''ADR''), (1317214, 1317005, ''20260210'', ''Mention du banc G'', ''ADR'');
-INSERT INTO v2.FORMALITE_ENDETTEMENT (FMEDT_ID_FMEDT, FMEDT_ID_MNMRG, FMEDT_DATE_FORMALITE, FMEDT_NUM_REGISTRE) VALUES
-    (3600211, 1317211, ''20260210'', ''26e0000911''), (3600214, 1317214, ''20260210'', ''26e0000914'');
+SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Texte, TypeMention, Nature, Ordre) VALUES
+    (3600211, 1317003, ''20260210'', ''Mention du banc O'', ''ADR'', ''Mention'', 1),
+    (3600214, 1317005, ''20260210'', ''Mention du banc G'', ''ADR'', ''Mention'', 1);
+SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
+UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260210'', NumeroRegistre = CASE Id WHEN 3600211 THEN ''26e0000911'' ELSE ''26e0000914'' END WHERE Id IN (3600211, 3600214);
 UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600211, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317111;
 UPDATE v2.DEMANDE SET DMND_ID_FMEDT = 3600214, DMND_DATE_VALIDATION = ''20260210'' WHERE DMND_ID_DMND = 1317114;
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
@@ -324,14 +293,12 @@ INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS
 -- 24-PNVFMM et 24-PNFCMMC (titres a 0 de la copie de RIG_DEV, lue le 09/12/2026 : 24-PNVFMM = 24-101 ; 24-PNFCMMC = 802 + 24-101).
 -- La peremption NJD (PROC_MMA.cs:272-286) : 2026-13706 (N, perime le 01/01/2031), sa demande 1317116 ; 2026-13707 (N, une NJD deja inscrite le
 -- 01/01/2025), sa demande 1317117 -- le jumeau qui ne recalcule pas. Le type NJD et NJP de TYPE_MMA, a leurs textes par defaut de RIG_DEV.
-IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_TEXTE_PAR_DEFAUT') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_TEXTE_PAR_DEFAUT varchar(max) NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.TYPE_MMA (R_TYPEMMA_VALEUR, R_TYPEMMA_LIBELLE_ECRAN, R_TYPEMMA_ISO, R_TYPEMMA_SYNONYME, R_TYPEMMA_TEXTE_PAR_DEFAUT, R_TYPEMMA_CONTESTATION,
-    R_TYPEMMA_SUBROGATION, R_TYPEMMA_RAD_PARTIEL, R_TYPEMMA_RENOUVELLEMENT)
-SELECT v.Valeur, v.Libelle, v.Valeur, v.Valeur, v.Texte, 0, 0, 0, 0 FROM (VALUES
+INSERT INTO rcs.TypeMentionSurete (Code, Libelle, TexteParDefaut, EstContestation, EstSubrogation, EstRadiationPartielle, EstRenouvellement)
+SELECT v.Valeur, v.Libelle, v.Texte, 0, 0, 0, 0 FROM (VALUES
     (''NJP'', ''Précision  judiciaire provisoire'', ''Inscription de nantissement judiciaire provisoire''),
     (''NJD'', ''Précision nant judiciaire définitif'', ''Nantissement judiciaire provisoire signifié au Débiteur le *. Inscription de nantissement judiciaire définitif suivant *'')) AS v (Valeur, Libelle, Texte)
-WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = v.Valeur);
+WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMentionSurete AS t WHERE t.Code = v.Valeur);
 
 INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STRING, PARAM_VALEUR_INT, PARAM_VALEUR_TEXT, PARAM_TYPE) VALUES
     (''BORNE_PALIER_1'', NULL, NULL, 7800, NULL, ''INSCRIPTION_BORNE_PALIER''), (''BORNE_PALIER_2'', NULL, NULL, 20800, NULL, ''INSCRIPTION_BORNE_PALIER''),
@@ -350,20 +317,23 @@ INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, A
 INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
     (3600531, 3600503, 1), (3600532, 3600508, 1), (3600532, 3600503, 1);
 
-SET IDENTITY_INSERT rec.Inscription ON;
-INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
-    (1317006, NULL, ''2026-13706'', ''N'', 0, ''20260101'', ''20310101'', 0, ''C'', ''20260101'', NULL),
-    (1317007, NULL, ''2026-13707'', ''N'', 0, ''20250101'', ''20300101'', 0, ''C'', ''20250101'', NULL);
-SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
-    (3600116, 1317006, 1, ''EPSILON BANC'', ''Epsilon Banc SARL'', ''987654326''), (3600117, 1317007, 1, ''ZETA BANC'', ''Zeta Banc SARL'', ''987654327'');
-INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION) VALUES
-    (3600306, 1317006, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0), (3600307, 1317007, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0);
+SET IDENTITY_INSERT rcs.Surete ON;
+INSERT INTO rcs.Surete (Id, IdNavire, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES
+    (1317006, NULL, ''2026-13706'', ''N'', 0, ''20260101'', ''20310101'', 0, ''20260101''),
+    (1317007, NULL, ''2026-13707'', ''N'', 0, ''20250101'', ''20300101'', 0, ''20250101'');
+SET IDENTITY_INSERT rcs.Surete OFF;
+INSERT INTO jeu.PartieSurete (Id, IdSurete, Ordre, Designation, Denomination, Siren, Qualite) VALUES
+    (3600116, 1317006, 1, ''EPSILON BANC'', ''Epsilon Banc SARL'', ''987654326'', ''Debiteur''),
+    (3600117, 1317007, 1, ''ZETA BANC'', ''Zeta Banc SARL'', ''987654327'', ''Debiteur'');
+INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civilite, Denomination, AvecResolution, Qualite) VALUES
+    (3600306, 1317006, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0, ''Creancier''),
+    (3600307, 1317007, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0, ''Creancier'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
     (1317116, ''26017000016'', ''A'', ''MMA'', 0, 1317006, ''MMA sur l''''inscription 2026-13706'', ''20260202''),
     (1317117, ''26017000017'', ''A'', ''MMA'', 0, 1317007, ''MMA sur l''''inscription 2026-13707'', ''20260201'');
-INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION, MNMRG_TYPE_MMA) VALUES
-    (1317217, 1317007, ''20250101'', ''Nantissement judiciaire definitif du banc'', ''NJD'');';
+SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Texte, TypeMention, Nature, Ordre) VALUES (1317217, 1317007, ''20250101'', ''Nantissement judiciaire definitif du banc'', ''NJD'', ''Mention'', 1);
+SET IDENTITY_INSERT rcs.FormaliteSurete OFF;';
 
 -- ============================================================ LOT 39 : CE QUE LES GESTES DE PROC_CINS LISENT EN PLUS (joues apres tous les .sql)
 -- Ici et non dans PROC_CINS.sql : ARTICLE_CORRESP et ses periodes sont posees par PROC_DCA.sql, joue apres PROC_CINS.sql. Valeurs de la copie de RIG_DEV

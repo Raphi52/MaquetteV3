@@ -38,12 +38,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      maritimes (Inscription.IsInscriptionBlockchain, Inscription.cs:876-879 ; PROC_MMA.cs:122-131), que la V3 ne reprend pas.
 ///
 /// CE QUI S'ECRIT (Valider, DoSauveAfterEtape PROC_MMA.cs:114-139 et Inscription.Sauve, Inscription.cs:1829-1846) :
-///   - la MENTION (v2.MENTION_MARGINALE) : l'inscription, le type, le texte, la date saisie ou, vide, la date de travail des
+///   - la MENTION (rcs.FormaliteSurete, Nature = Mention) : l'inscription, le type, le texte, la date saisie ou, vide, la date de travail des
 ///     inscriptions « WINS » (Inscription.cs:1838-1839 ; le jour si la base n'en a pas), le numero de registre de la serie « EAR » de
 ///     son annee (Numerotation.Generer, :1841-1842 -- num.Attribuer dans la transaction du geste), « ne pas editer dans le
-///     certificat » decoche (MNMRG_ETAT_EDIT_C, defaut de RIG_DEV) ;
-///   - sa FORMALITE (v2.FORMALITE_ENDETTEMENT), une par mention neuve (OPEGS_MENTION_MARGINALE.cs:163-168) : la date de travail, la
-///     mention et son numero de registre (MentionMarginale.Sauve, MentionMarginale.cs:232-240) ;
+///     certificat » decoche ; et son passage au registre, a la date de travail, sous ce numero (la formalite que RIG v2 ecrit a part,
+///     OPEGS_MENTION_MARGINALE.cs:163-168, MentionMarginale.cs:232-240) : une seule ligne ;
 ///   - la DEMANDE (v2.DEMANDE) validee : etat V, plus en cours, date de validation ; son nom suivi de « - » et des debiteurs
 ///     (DesignationDebiteursSansCivilite : denomination ou designation, et « (SIREN) », separes par « / », Inscription.cs:571-578) ;
 ///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138) ;
@@ -199,8 +198,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         string? libelleType = null;
         if (type.Length > 0)
         {
-            await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_LIBELLE_ECRAN FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct, new SqlParameter("@t", type)))
-                if (await r.ReadAsync(ct)) libelleType = FormeLigne.Texte(r, "R_TYPEMMA_LIBELLE_ECRAN");
+            await using (var r = await geste.LireAsync("SELECT Libelle FROM rcs.TypeMentionSurete WHERE Code = @t", ct, new SqlParameter("@t", type)))
+                if (await r.ReadAsync(ct)) libelleType = FormeLigne.Texte(r, "Libelle");
             if (libelleType is null)
                 erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, $"« {ChampType} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
         }
@@ -264,19 +263,10 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var dateMention = date ?? travail;
         var (registre, refusNumero) = await CreationV2.NumeroAsync(geste, SerieRegistre, dateMention.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusNumero!);
-        var idMention = await geste.InsererAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", new Dictionary<string, object?>
-        {
-            ["MNMRG_ID_INSCR"] = d.IdInscription, ["MNMRG_DATE"] = dateMention, ["MNMRG_TYPE_MMA"] = type, ["MNMRG_TEXTE_MENTION"] = texte,
-            ["MNMRG_NUM_REGISTRE"] = registre, ["MNMRG_ETAT_EDIT_C"] = false,
-        }, ct);
-        var idFormalite = await geste.InsererAsync("v2.FORMALITE_ENDETTEMENT", "FMEDT_ID_FMEDT", new Dictionary<string, object?>
-        {
-            ["FMEDT_ID_MNMRG"] = idMention, ["FMEDT_DATE_FORMALITE"] = travail, ["FMEDT_NUM_REGISTRE"] = registre,
-            ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
-        }, ct);
+        var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, d.IdInscription, SuretesRcs.Mention, travail, registre, ct, dateMention, texte, type);
         // L'inscription enregistree avec sa mention (Inscription.Sauve, PROC_MMA.cs:139) : sa date de mise a jour du jour (Inscription.cs:1748-1749) et,
         // pour une mention NJD, sa nouvelle date de peremption (7 bis).
-        await geste.EcrireAsync($"UPDATE rec.Inscription SET DateMaj = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
+        await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@peremption", (object?)peremption?.Nouvelle ?? DBNull.Value),
             new SqlParameter("@i", d.IdInscription));
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
@@ -387,42 +377,35 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     {
         // La formalite du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis RP, SUB, CO, REN, le dernier coche gagnant).
         const string Formalite = """
-            CASE WHEN t.R_TYPEMMA_RENOUVELLEMENT = 1 THEN 'REN' WHEN t.R_TYPEMMA_CONTESTATION = 1 THEN 'CO' WHEN t.R_TYPEMMA_SUBROGATION = 1 THEN 'SUB'
-                 WHEN t.R_TYPEMMA_RAD_PARTIEL = 1 THEN 'RP' ELSE 'MM' END
+            CASE WHEN t.EstRenouvellement = 1 THEN 'REN' WHEN t.EstContestation = 1 THEN 'CO' WHEN t.EstSubrogation = 1 THEN 'SUB'
+                 WHEN t.EstRadiationPartielle = 1 THEN 'RP' ELSE 'MM' END
             """;
         // Le meuble de l'inscription i (Inscription.cs:1231-1246) : pour G et NP seulement, d'un SEUL bien concerne (sinon RIG v2 ne rend aucun
         // article) ; incorporel = categorie 12 (parts sociales) ou abrege d'edition 9 (TYPE_CATEGORIE_BIEN.IsIncorporel, TYPE_CATEGORIE_BIEN.cs:15-20) ;
         // sans categorie connue, un G est corporel et un NP n'a pas d'article. '' hors G et NP ; NULL : pas d'article.
-        var categories = await DemandeClotureeV2.TableAsync(geste, "v2.TYPE_CATEGORIE_BIEN", ct);
-        string Categorie(string condition) => categories
-            ? "EXISTS (SELECT 1 FROM v2.BIEN_CONCERNE AS b JOIN v2.TYPE_CATEGORIE_BIEN AS c ON c.R_TYPECATEGO_VALEUR = b.BNCNC_TYPE_CATEGORIE_BIEN " +
-              $"WHERE b.BNCNC_ID_INSCR = i.Id{condition})"
-            : "1 = 0";
-        var meuble = $"""
-            CASE WHEN ISNULL(@type, RTRIM(i.TypeInscription)) NOT IN ('G', 'NP') THEN ''
-                 WHEN (SELECT COUNT(*) FROM v2.BIEN_CONCERNE AS b WHERE b.BNCNC_ID_INSCR = i.Id) <> 1 THEN NULL
-                 WHEN {Categorie(" AND (c.R_TYPECATEGO_VALEUR = '12' OR c.R_TYPECATEGO_ABREGE_EDIT = '9')")} THEN 'Incorporel'
-                 WHEN {Categorie("")} OR ISNULL(@type, RTRIM(i.TypeInscription)) = 'G' THEN 'Corporel'
+        const string Meuble = """
+            CASE WHEN ISNULL(@type, i.TypeSurete) NOT IN ('G', 'NP') THEN ''
+                 WHEN (SELECT COUNT(*) FROM rcs.BienGreve AS b WHERE b.IdSurete = i.Id) <> 1 THEN NULL
+                 WHEN EXISTS (SELECT 1 FROM rcs.BienGreve AS b JOIN rcs.CategorieBien AS c ON c.Code = b.CategorieBien WHERE b.IdSurete = i.Id AND (c.Code = '12' OR c.LibelleAbrege = '9')) THEN 'Incorporel'
+                 WHEN EXISTS (SELECT 1 FROM rcs.BienGreve AS b WHERE b.IdSurete = i.Id AND b.CategorieBien IS NOT NULL) OR ISNULL(@type, i.TypeSurete) = 'G' THEN 'Corporel'
                  ELSE NULL END
             """;
         string typeInscription = "", formalite = "MM", monnaie = "";
         string? cle = null;
         decimal? montant = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(@type, ISNULL(RTRIM(i.TypeInscription), '')) AS TypeInscription, {meuble} AS Meuble,
-                   (SELECT {Formalite} FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = @mention) AS Formalite,
-                   c.MontantTotal AS MontantCreance, ISNULL(RTRIM(c.Monnaie), '') AS MonnaieCreance
-            FROM rec.Inscription AS i LEFT JOIN rec.Creance AS c ON c.Id = i.IdCreance WHERE i.Id = @i
+            SELECT ISNULL(@type, i.TypeSurete) AS TypeSurete, {Meuble} AS Meuble, (SELECT {Formalite} FROM rcs.TypeMentionSurete AS t WHERE t.Code = @mention) AS Formalite, i.MontantTotal, i.Monnaie
+            FROM rcs.Surete AS i WHERE i.Id = @i
             """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@mention", (object?)typeMention ?? DBNull.Value),
                          new SqlParameter("@type", System.Data.SqlDbType.VarChar, 5) { Value = (object?)typeForce ?? DBNull.Value }))
             if (await r.ReadAsync(ct))
             {
-                typeInscription = FormeLigne.Texte(r, "TypeInscription");
+                typeInscription = FormeLigne.Texte(r, "TypeSurete");
                 cle = r.IsDBNull(r.GetOrdinal("Meuble")) ? null : FormeLigne.Texte(r, "Meuble");
                 if (FormeLigne.Texte(r, "Formalite") is { Length: > 0 } f) formalite = f;
                 formalite = formaliteForcee ?? formalite;
-                if (r["MontantCreance"] is decimal montantLu) montant = montantLu;
-                monnaie = FormeLigne.Texte(r, "MonnaieCreance");
+                if (r["MontantTotal"] is decimal montantLu) montant = montantLu;
+                monnaie = FormeLigne.Texte(r, "Monnaie");
             }
         if (cle is null)
             return (null, $"RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de catégorie connue " +
@@ -464,14 +447,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         DateTime? ancienne = null;
         bool njdAnterieure;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(RTRIM(i.TypeInscription), '') AS TypeInscription, i.DateInscription, i.DatePeremption,
-                   CASE WHEN EXISTS (SELECT 1 FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = i.Id AND m.MNMRG_TYPE_MMA = 'NJD'
-                                     AND m.MNMRG_DATE < @travail) THEN 1 ELSE 0 END AS NjdAnterieure
-            FROM rec.Inscription AS i WHERE i.Id = @i
+            SELECT i.TypeSurete, i.DateInscription, i.DatePeremption,
+                   CASE WHEN EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS m WHERE m.IdSurete = i.Id AND m.TypeMention = 'NJD' AND m.DateEffet < @travail) THEN 1 ELSE 0 END AS NjdAnterieure
+            FROM rcs.Surete AS i WHERE i.Id = @i
             """, ct, new SqlParameter("@i", d.IdInscription), new SqlParameter("@travail", travail)))
         {
             if (!await r.ReadAsync(ct)) return (null, null);
-            typeInscription = FormeLigne.Texte(r, "TypeInscription");
+            typeInscription = FormeLigne.Texte(r, "TypeSurete");
             if (r["DateInscription"] is DateTime di) dateInscription = di;
             if (r["DatePeremption"] is DateTime dp) ancienne = dp;
             njdAnterieure = Convert.ToInt32(r["NjdAnterieure"], CultureInfo.InvariantCulture) == 1;
@@ -494,13 +476,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     {
         string civilite, nom;
         int adresse;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(RTRIM(CREND_CIVILITE), '') AS Civ, ISNULL(RTRIM(CREND_NOM), '') AS Nom, CREND_ID_ADRBS
-            FROM v2.CREANCIER WHERE CREND_ID_INSCR = @i AND CREND_NUM_ORDRE = 1 AND CREND_ID_ADRBS IS NOT NULL ORDER BY CREND_ID_CREND
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) Civilite, Denomination, IdAdresse FROM {SuretesRcs.Parties}
+            WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Creancier}' AND Ordre = 1 AND IdAdresse IS NOT NULL ORDER BY Id
             """, ct, new SqlParameter("@i", idInscription)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            (civilite, nom, adresse) = (FormeLigne.Texte(r, "Civ"), FormeLigne.Texte(r, "Nom"), Convert.ToInt32(r["CREND_ID_ADRBS"], CultureInfo.InvariantCulture));
+            (civilite, nom, adresse) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"), (int)r["IdAdresse"]);
         }
         return await FacturationV2.ClientDiversAsync(geste, civilite, nom, null, adresse, ct);
     }
@@ -668,16 +650,16 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN, i.Id AS IdInscription,
-                   i.NumeroInscription, i.IdBateau
+                   i.NumeroInscription, i.IdNavire
             FROM v2.DEMANDE AS d WITH (UPDLOCK, HOLDLOCK)
-            JOIN rec.Inscription AS i WITH (UPDLOCK) ON i.Id = d.DMND_ID_INSCR
+            JOIN rcs.Surete AS i WITH (UPDLOCK) ON i.Id = d.DMND_ID_INSCR
             LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
             WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS = 'MMA'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Demande(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"),
             FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN"), Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture),
-            FormeLigne.Texte(r, "NumeroInscription"), r["IdBateau"] is not DBNull);
+            FormeLigne.Texte(r, "NumeroInscription"), r["IdNavire"] is not DBNull);
     }
 
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>
@@ -691,20 +673,18 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>DesignationDebiteursSansCivilite (Inscription.cs:571-578) et le SIREN du PREMIER debiteur, vide s'il n'en a pas
     /// (DebiteursEnd.FirstOrDefault()?.DBEND_NUM_SIREN, PROC_MMA.cs:120). La V2 lit les debiteurs sans ORDER BY (Inscription.cs:521) :
-    /// l'ordre de la cle, DBEND_ID_DBEND.</summary>
+    /// l'ordre de la cle.</summary>
     internal static async Task<(string Designation, string? Siren)> DebiteursAsync(GesteEnCours geste, int idInscription, CancellationToken ct)
     {
         var morceaux = new List<string>();
         string? siren = null;
-        await using var r = await geste.LireAsync("""
-            SELECT DBEND_DENOMINATION, DBEND_DESIGNATION, DBEND_NUM_SIREN FROM v2.DEBITEUR_END WHERE DBEND_ID_INSCR = @i ORDER BY DBEND_ID_DBEND
-            """, ct, new SqlParameter("@i", idInscription));
+        await using var r = await geste.LireAsync($"SELECT Denomination, Designation, Siren FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Id", ct, new SqlParameter("@i", idInscription));
         while (await r.ReadAsync(ct))
         {
-            var denomination = FormeLigne.Texte(r, "DBEND_DENOMINATION");
-            var numero = FormeLigne.Texte(r, "DBEND_NUM_SIREN");
+            var denomination = FormeLigne.Texte(r, "Denomination");
+            var numero = FormeLigne.Texte(r, "Siren");
             if (morceaux.Count == 0) siren = numero.Length > 0 ? numero : null;
-            morceaux.Add((denomination.Length > 0 ? denomination : FormeLigne.Texte(r, "DBEND_DESIGNATION")) + (numero.Length > 0 ? $" ({numero})" : ""));
+            morceaux.Add((denomination.Length > 0 ? denomination : FormeLigne.Texte(r, "Designation")) + (numero.Length > 0 ? $" ({numero})" : ""));
         }
         return (string.Join(" / ", morceaux), siren);
     }

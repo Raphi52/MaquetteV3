@@ -1013,8 +1013,6 @@ await Sql("""
     ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(255) NULL, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL, PRCLL_ID_NINSC int NULL,
         PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL;
     CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
-    CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL);
-    CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
     """);
 await Sql("""
     INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur) VALUES ('WBANC', '20260630', '20260630');
@@ -1045,22 +1043,32 @@ await Sql("""
     -- REQUI ALPHA SARL (1643001, siege 1643001) : 101 sans peremption, 102 perimee plus tard, 106 radiee APRES la fraicheur
     -- comptent (3) ; 103 diffusee apres la fraicheur, 104 perimee avant, 105 radiee avant, 107 a une autre adresse, non.
     -- PCBANC DEUX PC (1643104, sans adresse) : 108, a n'importe quelle adresse, compte (1).
-    SET IDENTITY_INSERT rec.Inscription ON;
-    INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable,
-        EtatInfo, DateDiffusion) VALUES
-        (1643101, 'B64310101', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260101'),
-        (1643102, 'B64310102', 'PRIV', 0, '20260101', '20300101', 0, 'C', '20260101'),
-        (1643103, 'B64310103', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260801'),
-        (1643104, 'B64310104', 'PRIV', 0, '20250101', '20260301', 0, 'C', '20250101'),
-        (1643105, 'B64310105', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260101'),
-        (1643106, 'B64310106', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260101'),
-        (1643107, 'B64310107', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260101'),
-        (1643108, 'B64310108', 'PRIV', 0, '20260101', NULL, 0, 'C', '20260101');
-    SET IDENTITY_INSERT rec.Inscription OFF;
-    INSERT INTO v2.DEBITEUR_END VALUES (1643101, 1643001, 1643101, 1643001), (1643102, 1643001, 1643102, 1643001),
-        (1643103, 1643001, 1643103, 1643001), (1643104, 1643001, 1643104, 1643001), (1643105, 1643001, 1643105, 1643001),
-        (1643106, 1643001, 1643106, 1643001), (1643107, 1643001, 1643107, 1643002), (1643108, 1643104, 1643108, 1643001);
-    INSERT INTO v2.RADIATION_TOTALE VALUES (1643105, 1643105, '20260501'), (1643106, 1643106, '20260901');
+    INSERT INTO rcs.TypeSurete (Code) SELECT 'PRIV' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = 'PRIV');
+    SET IDENTITY_INSERT rcs.Surete ON;
+    INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES
+        (1643101, 'B64310101', 'PRIV', 0, '20260101', NULL, 0, '20260101'),
+        (1643102, 'B64310102', 'PRIV', 0, '20260101', '20300101', 0, '20260101'),
+        (1643103, 'B64310103', 'PRIV', 0, '20260101', NULL, 0, '20260801'),
+        (1643104, 'B64310104', 'PRIV', 0, '20250101', '20260301', 0, '20250101'),
+        (1643105, 'B64310105', 'PRIV', 0, '20260101', NULL, 0, '20260101'),
+        (1643106, 'B64310106', 'PRIV', 0, '20260101', NULL, 0, '20260101'),
+        (1643107, 'B64310107', 'PRIV', 0, '20260101', NULL, 0, '20260101'),
+        (1643108, 'B64310108', 'PRIV', 0, '20260101', NULL, 0, '20260101');
+    SET IDENTITY_INSERT rcs.Surete OFF;
+    INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Qualite, Ordre) VALUES
+        (1643101, 1643001, 1643101, 1643001, 'Debiteur', 1),
+        (1643102, 1643001, 1643102, 1643001, 'Debiteur', 1),
+        (1643103, 1643001, 1643103, 1643001, 'Debiteur', 1),
+        (1643104, 1643001, 1643104, 1643001, 'Debiteur', 1),
+        (1643105, 1643001, 1643105, 1643001, 'Debiteur', 1),
+        (1643106, 1643001, 1643106, 1643001, 'Debiteur', 1),
+        (1643107, 1643001, 1643107, 1643002, 'Debiteur', 1),
+        (1643108, 1643104, 1643108, 1643001, 'Debiteur', 1);
+    SET IDENTITY_INSERT rcs.FormaliteSurete ON;
+    INSERT INTO rcs.FormaliteSurete (Id, IdSurete, DateEffet, Nature, Ordre) VALUES
+        (1643105, 1643105, '20260501', 'Radiation', 1),
+        (1643106, 1643106, '20260901', 'Radiation', 1);
+    SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
     -- PC : REQUI ALPHA SARL une PC diffusable (bloque) ; DEUX PC deux PC non diffusables (bloque : « 2 PC ») ; NON DIFFUSABLE
     -- sans non-inscrit, CLOTURE ARRET (arret de diffusion), ETAT N : ne bloquent pas ; NON DIFFUSABLE NI (avec non-inscrit) bloque.
     INSERT INTO v2.CODE_CLOTURE VALUES ('CLBAN', 1);

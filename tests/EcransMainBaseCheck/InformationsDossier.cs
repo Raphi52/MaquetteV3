@@ -190,9 +190,13 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await CircuitAsync(cn);
 
         // ---- Une base à qui il manque une table et une colonne : la fiche le dit, au lieu de champs vides « à saisir ».
-        await ExecuterAsync(cn, "DROP TABLE v2.TNS; ALTER TABLE v2.CONTRAT_APPUI DROP COLUMN COAPP_RESILIATION;");
-        var (_, incomplete) = ToutLire((await Lire("2014B00001"))!);
-        exiger(incomplete.Absents.SequenceEqual(["Contrat d'appui : Résiliation", "Travailleur non salarié"]), $"une table et une colonne que la base n'a pas se nomment ({string.Join(", ", incomplete.Absents)})");
+        string[] absents = [];
+        foreach (var manque in new[] { "ALTER TABLE v2.TNS DROP COLUMN TNS_MSA;", "DROP TABLE v2.TNS;" })
+        {
+            await ExecuterAsync(cn, manque);
+            absents = [.. absents, .. ToutLire((await Lire("2014B00001"))!).Vue.Absents];
+        }
+        exiger(absents.SequenceEqual(["Travailleur non salarié : Msa", "Travailleur non salarié"]), $"une colonne, puis une table, que la base n'a pas se nomment ({string.Join(", ", absents)})");
     }
 
     private async Task CircuitAsync(SqlConnection cn)

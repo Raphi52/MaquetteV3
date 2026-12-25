@@ -149,14 +149,12 @@ internal static partial class FluxEditionsRcs
             }
             etape.Operation("éditer identité non inscrit").Ult("N°non inscrit", V("NumeroNi")).Ult("dénomination", V("DenominationNi")).Ult("adresse siège", d["IdAdresseNi"] is int ni ? await EtiquetteAsync(cn, ni, ct) : "");
             foreach (var a in await LignesAsync(cn, """
-                SELECT t.R_ABREGEPIEC_DEVELOPPE_EDIT AS Piece, a.ACTDP_ABREGE_PIECE AS Code, a.ACTDP_NOMBRE AS Nombre
-                FROM v2.ACTE_DEPOSE AS a LEFT JOIN v2.ABREGE_PIECE AS t ON t.R_ABREGEPIEC_VALEUR = a.ACTDP_ABREGE_PIECE WHERE a.ACTDP_ID_DPTRC = @d ORDER BY a.ACTDP_NUM_ORDRE, a.ACTDP_ID_ACDPS
+                SELECT t.LibelleDeveloppe AS Piece, a.TypeActe AS Code, a.Nombre FROM rcs.ActeDepose AS a LEFT JOIN rcs.TypeActe AS t ON t.Code = a.TypeActe WHERE a.IdDepot = @d ORDER BY a.Ordre, a.Id
                 """, ct, ("@d", d["Id"])))
                 etape.Operation("editer les actes déposés").Ult("'A été reçu en dépôt :'", FluxModelesHtml.Texte(a["Code"]).Trim().Length > 0 ? "A été reçu en dépôt :" : "")
                     .Ult("abrégé de la pièce", FluxModelesHtml.Texte(a["Piece"])).Ult("nombre d'exemplaires", Exemplaires(a["Nombre"]));
             foreach (var o in await LignesAsync(cn, """
-                SELECT e.EVNRC_TEXTE_EVENEMENT AS Texte, t.LibelleDeveloppe AS Libelle FROM v2.EVENEMENT_RCS AS e LEFT JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.EVNRC_CODE_EVENEMENT_RCS
-                WHERE e.EVNRC_ID_ACTRC = @a ORDER BY e.EVNRC_NUM_ORDRE, e.EVNRC_ID_EVNRC
+                SELECT e.Texte, t.LibelleDeveloppe AS Libelle FROM rcs.EvenementRegistre AS e LEFT JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.TypeEvenement WHERE e.IdAction = @a ORDER BY e.Ordre, e.Id
                 """, ct, ("@a", d["IdAction"])))
             {
                 // 0PRECNUL : le libelle du code quand l'evenement n'a pas de texte.

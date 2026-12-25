@@ -133,9 +133,6 @@ internal static class BancGuichet
                 DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_LOT varchar(255) NULL,
                 DMNED_NUM_GROUPE varchar(40) NULL, DMNED_IMPRESSION bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
                 DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL);
-            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(3180601, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL, CMDEND_CERTIF_NON_FAILLITE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
@@ -161,8 +158,6 @@ internal static class BancGuichet
                 FACTU_LOCALITE_POSTALE_FACTURATION varchar(255) NULL, FACTU_PAYS_FACTURATION varchar(3) NULL, FACTU_MONTANT_TVA money NULL,
                 FACTU_NIVEAU_RELANCE tinyint NOT NULL DEFAULT (0));
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
-            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
-                DBEND_DENOMINATION varchar(255) NULL, DBEND_DESIGNATION varchar(255) NULL);
             -- fix-ok: cause mesuree : ce banc ne creait ni v2.ARRIVEE, ni v2.LIGNE_RAPP_GENE, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
                 ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
@@ -171,7 +166,6 @@ internal static class BancGuichet
                 LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
                 LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL);
             ALTER TABLE v2.DEMANDE ADD DMND_ID_ARRV int NULL;
-            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
@@ -489,7 +483,7 @@ internal static class BancGuichet
             """);
         Exiger(editions.SequenceEqual(["REQUI|EFORMA1_3_IMP|1|Jean MARTIN", "REQUI|FACT_3_IMP|1|Jean MARTIN", "LPLURI|LOT2_ETAT_END_RSM|2|Jean MARTIN",
                                        "LPLURI|ACNF_1_IMP|1|Jean MARTIN", "LPLURI|CNIRC_2_IMP|1|Jean MARTIN"])
-               && await Valeur($"SELECT CMDEND_TYPE_INS_CMND FROM v2.COMMANDE_ETAT_ENDETTEMENT WHERE CMDEND_ID_DMND = {lp1}") == "V",
+               && await Valeur($"SELECT TypesSurete FROM rcs.CommandeEtatSurete WHERE IdDemande = {lp1}") == "V",
             $"les documents de la saisie dans la file des éditions (lu : {string.Join(" ; ", editions)})");
         Exiger(await Commande(c1) == $"MAN-0042||V|2|419000001|ALPHA GUICHET SARL|CABINET GUICHET|{Greffe}|MAN|{IdV2Agent}"
                && await Commande(c2) == $"MAN-0042|2|V|5|419000002|BETA GUICHET SAS|CABINET GUICHET|{Greffe}|MAN|{IdV2Agent}",

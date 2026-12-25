@@ -17,7 +17,7 @@ internal sealed partial class EcrivainCorrectionFormalite
     /// <summary>Tout ce qui designe l'action et part avec elle, puis ce qui en empeche la suppression.</summary>
     private static readonly (string Table, string Colonne)[] Dependances =
     [
-        ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("rcs.DemandeCasier", "IdAction"), ("v2.JUSTIFICATIF_RCS", "PCRCS_ID_ACTRC"),
+        ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("rcs.DemandeCasier", "IdAction"),
         ("rcs.SaisineJuge", "IdAction"), ("rcs.Note", "IdAction"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC"),
     ];
 
@@ -88,48 +88,22 @@ internal sealed partial class EcrivainCorrectionFormalite
             if (f.Valeur(TDepot, "IdExercice") is { } exercice)
                 await using (var r = await geste.LireAsync("SELECT DateCloture FROM rcs.Exercice WHERE Id = @e", ct, new SqlParameter("@e", exercice)))
                     if (await r.ReadAsync(ct) && r[0] is DateTime d) cloture = $" (date de cloture : {FormeLigne.Date(d)})";
-            var histo = await HistoriserDepotAsync(geste, idDepot, ct);
+            // Le depot et ses actes gardes tels quels (ULT_7ROLLBACKH.cs : CopyDepottRcsInDepotHisto, CopyActesDeposesInActesDeposeHisto).
+            var actes = new List<int>();
+            await using (var r = await geste.LireAsync("SELECT Id FROM rcs.ActeDepose WHERE IdDepot = @d ORDER BY Id", ct, new SqlParameter("@d", idDepot)))
+                while (await r.ReadAsync(ct)) actes.Add(r.GetInt32(0));
+            await geste.RangerSupprimeeAsync("rcs.Depot", idDepot, ct);
+            foreach (var acte in actes) await geste.RangerSupprimeeAsync("rcs.ActeDepose", acte, ct);
             await Delier("IdDepot");
             await Effacer("rcs.ActeDepose", "IdDepot = @id", idDepot);
             await Effacer(TDepot, "Id = @id", idDepot);
             nom += $" - Suppression dépôt {numero}{cloture} {(libererDepot ? "avec" : "sans")} libération du numéro.";
-            if (histo) suites.Add("dépôt et actes gardés dans l'historique");
+            suites.Add("dépôt et actes gardés dans l'historique");
             if (libererDepot && SeriesDepot.TryGetValue(categorie, out var serie)) await Rendre(serie, numero, f.Valeur(TDepot, "DateDepot") as DateTime?);
         }
         if (!formalite) return nom;
         await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_ID_ACTRC = @a", ct, new SqlParameter("@a", action));
         await Effacer(TAction, "Id = @id", action);
         return nom;
-    }
-
-    /// <summary>Le depot et ses actes gardes tels quels (ULT_7ROLLBACKH.cs : CopyDepottRcsInDepotHisto, CopyActesDeposesInActesDeposeHisto) ; faux si la base n'a pas ces tables.</summary>
-    private static async Task<bool> HistoriserDepotAsync(GesteEnCours geste, int idDepot, CancellationToken ct)
-    {
-        if ((await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.DEPOT_RCS_HISTO", ct)).Count == 0) return false;
-        await HistoriserAsync(geste, "DEPOT_RCS", "v2.DEPOT_RCS_HISTO", "DPTRC_", "DPTRCH_", "Id", idDepot, ct);
-        await HistoriserAsync(geste, "ACTE_DEPOSE", "v2.ACTE_DEPOSE_HISTO", "ACTDP_", "ACTDPH_", "IdDepot", idDepot, ct);
-        return true;
-    }
-
-    /// <summary>Copie les lignes de <paramref name="table"/> dans sa table <paramref name="historique"/> : chaque colonne sous son nom V2 (la carte de l'import, Registre), au prefixe de l'historique. Une colonne
-    /// obligatoire que la V3 ne porte plus (l'etat de numerisation, un resultat confidentiel) prend le vide de son type.</summary>
-    private static async Task HistoriserAsync(GesteEnCours geste, string table, string historique, string prefixe, string prefixeHisto, string filtre, int cle, CancellationToken ct)
-    {
-        var carte = Import.Registre.Tables.Single(t => t.V2 == table);
-        var neuve = $"{prefixeHisto}ID_{prefixeHisto.TrimEnd('_')}";
-        var histo = new Dictionary<string, (bool Requise, string Type)>(StringComparer.OrdinalIgnoreCase);
-        await using (var r = await geste.LireAsync("SELECT c.name, c.is_nullable, y.name AS Genre FROM sys.columns AS c JOIN sys.types AS y ON y.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID(@t)", ct,
-                         new SqlParameter("@t", historique)))
-            while (await r.ReadAsync(ct)) histo[r.GetString(0)] = (!r.GetBoolean(1), r.GetString(2));
-        var lignes = new List<Dictionary<string, object?>>();
-        await using (var r = await geste.LireAsync($"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V3} AS {c.V2}"))} FROM {Import.Registre.Schema}.{carte.V3} WHERE {filtre} = @k ORDER BY Id", ct, new SqlParameter("@k", cle)))
-            while (await r.ReadAsync(ct))
-            {
-                var ligne = histo.Where(c => c.Value.Requise && c.Key != neuve).ToDictionary(c => c.Key, c => (object?)(c.Value.Type is "varchar" or "nvarchar" or "char" ? "" : 0), StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < r.FieldCount; i++)
-                    if (r.GetName(i).Replace(prefixe, prefixeHisto, StringComparison.Ordinal) is var nom && nom != neuve && histo.ContainsKey(nom) && !r.IsDBNull(i)) ligne[nom] = r.GetValue(i);
-                lignes.Add(ligne);
-            }
-        foreach (var ligne in lignes) await geste.InsererAsync(historique, neuve, ligne, ct);
     }
 }

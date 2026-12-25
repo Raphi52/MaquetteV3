@@ -77,14 +77,11 @@ public sealed class SondeCommandesWeb : ISondeEcran
         IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_CODE_GREFFE') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_CODE_GREFFE varchar(4) NULL;
         IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;
 
-        IF OBJECT_ID('v2.TYPE_INSCRIPTION') IS NULL
-            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
-                R_TYPEINSCRI_PARIS varchar(16) NULL);
-        INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE_ECRAN, R_TYPEINSCRI_PARIS)
+        INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb)
         SELECT t.v, t.l, t.p
         FROM (VALUES ('N', N'Nantissement fonds de commerce', '01'), ('V', N'Privilège de vendeur', '02'), ('Y', N'Nantissement parts sociales SCI', '10'),
                      ('Z', N'Nantissement judiciaire parts SCI', '10'), ('D', N'Déclaration de créance', '20'), ('M', N'Privilège de l''ANAEM', '29')) AS t(v, l, p)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS x WHERE x.R_TYPEINSCRI_VALEUR = t.v);
+        WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS x WHERE x.Code = t.v);
 
         IF OBJECT_ID('v2.PARAMETRE_EDITION') IS NULL
             CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
@@ -144,11 +141,6 @@ public sealed class SondeCommandesWeb : ISondeEcran
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRIMANTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IMPRIMANTE varchar(255) NULL;
 
-        IF OBJECT_ID('v2.COMMANDE_ETAT_ENDETTEMENT') IS NULL
-            CREATE TABLE v2.COMMANDE_ETAT_ENDETTEMENT (CMDEND_ID_CMDEND int IDENTITY(4900001, 1) NOT NULL PRIMARY KEY, CMDEND_ID_ENTRP int NULL,
-                CMDEND_ID_DMND int NOT NULL, CMDEND_TYPE_INS_CMND varchar(max) NOT NULL, CMDEND_KBIS bit NOT NULL, CMDEND_ETAT_TRAITEMENT varchar(2) NOT NULL,
-                CMDEND_ORIGINE varchar(50) NULL, CMDEND_ID_DBEND int NULL, CMDEND_ID_ADRBS_CONCERNANT int NULL,
-                CMDEND_CERTIF_NON_FAILLITE bit NOT NULL DEFAULT (0));
 
         EXEC sp_executesql N'
         INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
@@ -203,7 +195,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
         var etat = await ValiderAsync(c, IdEtat, "LOT2_ETAT_END_RSM", TypesAsync);
         if (etat is { Fait: false } or { Relu: false }) return etat;
         var types = await c.Valeur($"""
-            SELECT k.CMDEND_TYPE_INS_CMND FROM v2.COMMANDE_ETAT_ENDETTEMENT AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.CMDEND_ID_DMND
+            SELECT k.TypesSurete FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande
             WHERE w.CMDWB_ID_CMDWB = {IdEtat}
             """);
         var exemplaires = await c.Valeur($"""

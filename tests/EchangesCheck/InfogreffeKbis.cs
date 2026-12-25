@@ -86,9 +86,9 @@ internal static partial class BancInfogreffe
     {
         foreach (var schema in new[] { "ref", "rcs", "v2" }) await Sql(bg, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
-                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE" })
+                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE", "TYPE_REGISTRE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
-        foreach (var table in new[] { "JOURNAL_ANNONCES", "MODE_ARRIVEE", "TYPE_REGISTRE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
+        foreach (var table in new[] { "JOURNAL_ANNONCES", "MODE_ARRIVEE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
     }
 
     /// <summary>Les lignes de RIG_DEV de ces dossiers, sous les noms de la V3 : les cartes de l'import pour les tables et les vues, la table V2 pour celles qui y sont encore.</summary>
