@@ -68,7 +68,7 @@ public static partial class TransmissionsInfogreffe
     }
 
     /// <summary>Refait le Kbis de chaque dossier : un dossier en echec est dit et repris au passage suivant, il n'arrete pas les autres.</summary>
-    public static async Task<BilanKbisComposes> ComposerKbisAsync(SqlConnection baseGreffe, string greffe, ReglagesKbis reglages, string schemas, Func<DateTime> horloge, CancellationToken ct)
+    public static async Task<BilanKbisComposes> ComposerKbisAsync(SqlConnection baseGreffe, string greffe, ReglagesKbis reglages, string schemas, Func<DateTime> horloge, CancellationToken ct, IRechercheEuid? euid = null)
     {
         var dossiers = await KbisAComposerAsync(baseGreffe, horloge(), ct);
         var (nouveaux, inchanges, invalides, erreurs) = (0, 0, 0, new List<string>());
@@ -85,6 +85,7 @@ public static partial class TransmissionsInfogreffe
                     await tx.CommitAsync(ct);
                 }
                 if (await DossierKbis.LireAsync(baseGreffe, dossier, ct) is not { } tables) continue;
+                if (euid is not null) tables = await EuidDuSiege.PoserAsync(baseGreffe, tables, listes, greffe, reglages, euid, ct);
                 var texte = ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer(tables, listes, greffe, reglages));
                 var refus = DepotsInpi.Valider(Encoding.UTF8.GetBytes(PourInfogreffe(texte)), schema);
                 if (!await GarderAsync(baseGreffe, dossier, demande, texte, refus is null ? null : $"{greffe} - {tables.Dossier.T("NumeroGestion")} - le KBiX ne vérifie pas le schéma : \r\n{refus}", horloge(), ct)) inchanges++;

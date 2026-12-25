@@ -278,13 +278,13 @@ public static class Registre
             ("ACTDP_EDI_INFOGREFFE_Date_Compte_Rendu_Integration_GEIDE", "CompteRenduInfogreffeLe"),
             ("ACTDP_EDI_INFOGREFFE_Motif_Rejet_GEIDE", "MotifRejetInfogreffe"), ("ACTDP_EDI_INFOGREFFE_Image_ATransferer", "EstImageATransferer"),
             ("ACTDP_INPI_ETAT", "EtatInpi"), ("ACTDP_INPI_ETAT_DATA", "EtatInpiDonnees"), ("ACTDP_CMDWEB_FLUX_ID", "IdFluxCommandeWeb"),
-            ("ACTDP_CMDWEB_DATE", "CommandeWebLe"), ("ACTDP_NUM_INFOGREFFE", "NumeroInfogreffe"), ("ACTDP_ID_GED", "NumeroGed")
+            ("ACTDP_CMDWEB_DATE", "CommandeWebLe"), ("ACTDP_NUM_INFOGREFFE", "NumeroInfogreffe"), ("ACTDP_ID_GED", "NumeroGed"), ("ACTDP_CMDWEB_DATE_ALERTE", "AlerteCommandeWebLe")
         ])
         {
             Liens = ["IdDepot", "TypeActe", "FormePiece", "NatureActe"],
             Ecartees = EcartsDeListe.Ecarter("ACTDP_",
                 (Fichier, "SCAN BD_NUM_DATE_MAJ IDGEDEXTERNE VIDIGED_DateControleIndexEtPDF DateArchivage IDAminum PIECE_ISSUE_DEMAT ID_DMCOPJ"),
-                ("etat d'une saisie (piece, bilan, alerte de commande web) que la V3 deduit de ses dates", "ETAT ETAT_PIECE SAISIE_BILAN_SaisieTerminee CMDWEB_DATE_ALERTE"),
+                ("etat d'une saisie (piece, bilan) que la V3 deduit de ses dates", "ETAT ETAT_PIECE SAISIE_BILAN_SaisieTerminee"),
                 (Envoi, "SAISIE_BILAN_ATransfererOCR SAISIE_BILAN_DateMAJATransfererOCR SAISIE_BILAN_ATransfererADD SAISIE_BILAN_DateMAJATransfererADD")),
         },
         new("INSCRIPTION_RCS", "InscriptionRegistre", "INSRC_ID_INSRC",
