@@ -175,7 +175,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
     }
 
     /// <summary>Les entreprises du greffe qui ressemblent au debiteur : son SIREN, puis son nom si aucune ne le porte ; ou celles du texte cherche.</summary>
-    private static async Task<EntrepriseLue[]> EntreprisesAsync(SqlConnection cn, Debiteur d, string? cherche, CancellationToken ct)
+    internal static async Task<EntrepriseLue[]> EntreprisesAsync(SqlConnection cn, Debiteur d, string? cherche, CancellationToken ct)
     {
         async Task<EntrepriseLue[]> Q(string nom, string siren) => nom.Length + siren.Length == 0 ? []
             : (await LectureEntreprisesRequi.LireAsync(cn, new RechercheEntreprises(nom, siren, "", "", "", "", true, EntreprisesMax, NonInscrits: true, Moteur: true, TousEtablissements: true), ct)).Lignes;
@@ -185,7 +185,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
         return parSiren.Length > 0 ? parSiren : await Q(d.Denomination.Length > 0 ? d.Denomination : $"{d.Patronyme} {d.Prenoms}".Trim(), "");
     }
 
-    private static async Task<string> AdresseAsync(SqlConnection cn, int? id, CancellationToken ct) => id is null ? ""
+    internal static async Task<string> AdresseAsync(SqlConnection cn, int? id, CancellationToken ct) => id is null ? ""
         : await UneAsync(cn, $"SELECT LTRIM(CONCAT(NULLIF(RTRIM(CONCAT_WS(' ', NULLIF(NumeroVoie, ''), NULLIF(TypeVoie, ''), NULLIF(NomVoie, ''), NULLIF(SuiteAdresse, ''))), '') + ' · ', CodePostal, ' ', Localite)) FROM rcs.Adresse WHERE Id = {id.Value.ToString(CultureInfo.InvariantCulture)}", ct);
 
     private static async Task<string> UneAsync(SqlConnection cn, string sql, CancellationToken ct)
@@ -194,7 +194,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : "";
     }
 
-    private static async Task<string[][]> CodesAsync(SqlConnection cn, string sql, CancellationToken ct)
+    internal static async Task<string[][]> CodesAsync(SqlConnection cn, string sql, CancellationToken ct)
     {
         var codes = new List<string[]>();
         await using var r = await LectureV2.LireAsync(cn, sql, ct);

@@ -1,4 +1,5 @@
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Echanges;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -9,6 +10,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 internal sealed class ModuleConsultationJud : IModuleServeur
 {
     public void Brancher(IEndpointRouteBuilder routes)
-        => GesteFaitMain.Publier(routes, RoutesConsultationJud.Traiter, EcritureConsultationJud.Ecran, nameof(EcritureConsultationJud), EcritureConsultationJud.Gestes,
-            EcritureConsultationJud.JouerAsync);
+    {
+        var commune = routes.ServiceProvider.GetRequiredService<BaseRig>();
+        GesteFaitMain.PublierPourGreffe(routes, RoutesConsultationJud.Traiter, EcritureConsultationJud.Ecran, nameof(EcritureConsultationJud), EcritureConsultationJud.Gestes,
+            (geste, greffe, ct) => EcritureConsultationJud.JouerAsync(geste, async (id, jeton) =>
+            {
+                await using var cn = await commune.OuvrirAsync(jeton);
+                return await AvocatsAcceptation.AssignationRecueAsync(cn, greffe, id, jeton);
+            }, ct));
+    }
 }

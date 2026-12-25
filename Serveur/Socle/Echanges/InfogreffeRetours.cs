@@ -322,33 +322,37 @@ public static partial class TransmissionsInfogreffe
     // ================================================================================================= 4. ACCUSER
 
     /// <summary>EdiSortant.FichierAConstruireAR : les fichiers recus de ce greffe que personne n'a encore accuses.</summary>
-    public static async Task<IReadOnlyList<(int Id, string Edi, string Nom, DateTime Recu)>> SansAccuseAsync(SqlConnection commune, GreffeInfogreffe codes, CancellationToken ct)
+    public static async Task<IReadOnlyList<(int Id, string Edi, string Nom, DateTime Recu)>> SansAccuseAsync(SqlConnection commune, GreffeInfogreffe codes, CancellationToken ct,
+                                                                                                             IReadOnlyDictionary<string, TypeFichierInfogreffe>? types = null)
     {
         await using var cmd = Commande(commune, null, """
             SELECT Id, CodeEdi, Nom, CreeLe FROM edi.FichierEntrant
             WHERE CodeEdi IN (SELECT value FROM STRING_SPLIT(@edis, ',')) AND IdAccuseEnvoye IS NULL AND Nom LIKE @debut ORDER BY CreeLe, Id;
-            """, [("@edis", string.Join(',', Accuses.Keys)), ("@debut", $"C{codes.CodeClient}A{codes.CodeAbonne}L%")]);
+            """, [("@edis", string.Join(',', (types ?? Accuses).Keys)), ("@debut", $"C{codes.CodeClient}A{codes.CodeAbonne}L%")]);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var lus = new List<(int, string, string, DateTime)>();
         while (await r.ReadAsync(ct)) lus.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetDateTime(3)));
         return lus;
     }
 
-    /// <summary>ExteliaAREdiSortant.ConstruireFichier : un accuse FW_ARFIC par fichier recu, une seule fois, depose dans <paramref name="dossierSortie"/>.</summary>
+    /// <summary>ExteliaAREdiSortant.ConstruireFichier : un accuse FW_ARFIC par fichier recu, une seule fois, depose dans <paramref name="dossierSortie"/>. <paramref name="types"/> : les
+    /// fichiers accuses, ceux d'Infogreffe par defaut ; le type « ARGEN » a son propre message (DocapostAR).</summary>
     public static async Task<IReadOnlyList<FichierInfogreffeConstruit>> AccuserAsync(SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe, GreffeInfogreffe codes,
-                                                                                      string schemas, string dossierSortie, Func<DateTime> horloge, CancellationToken ct)
+                                                                                      string schemas, string dossierSortie, Func<DateTime> horloge, CancellationToken ct,
+                                                                                      IReadOnlyDictionary<string, TypeFichierInfogreffe>? types = null)
     {
         var fichiers = new List<FichierInfogreffeConstruit>();
-        foreach (var recu in await SansAccuseAsync(commune, codes, ct))
+        foreach (var recu in await SansAccuseAsync(commune, codes, ct, types))
         {
             ct.ThrowIfCancellationRequested();
-            var (type, le) = (Accuses[recu.Edi], horloge());
-            var octets = Document("FW_ARFIC", SchemaAccuse, [new("version", "V2008.01"), new("emetteur", codes.CodeClient + codes.CodeAbonne), new("destinataire", type.Destinataire),
+            var (type, le) = ((types ?? Accuses)[recu.Edi], horloge());
+            var generique = type.TypeFichier == "ARGEN";
+            var octets = Document(generique ? "ARGEN" : "FW_ARFIC", generique ? null : SchemaAccuse, [new("version", generique ? "V2014.01" : "V2008.01"), new("emetteur", codes.CodeClient + codes.CodeAbonne), new("destinataire", type.Destinataire),
                 new("dateHeureGenerationXml", le.ToString("s", C)), new("nomFichierRecu", recu.Nom), new("dateHeureFichierRecu", recu.Recu.ToString("s", C))]);
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             // Deux passages en meme temps : le second attend cette ligne, la trouve prise et ne fait rien.
             if (await ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET AccuseEnvoyeLe = @le WHERE Id = @id AND IdAccuseEnvoye IS NULL;", ct, ("@le", le), ("@id", recu.Id)) == 0) continue;
-            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", _ => (octets, Valider(octets, schemas, SchemaAccuse)), [], dossierSortie, le, ct,
+            fichiers.Add(await DeposerAsync(commune, tx, ouvrirCommune, greffe, codes, type, "xml", _ => (octets, Valider(octets, schemas, generique ? Path.Combine("EdiFluxGenerique", "argen.xsd") : SchemaAccuse)), [], dossierSortie, le, ct,
                 id => ExecuterAsync(commune, tx, "UPDATE edi.FichierEntrant SET IdAccuseEnvoye = @a WHERE Id = @id;", ct, ("@a", id), ("@id", recu.Id))));
         }
         return fichiers;

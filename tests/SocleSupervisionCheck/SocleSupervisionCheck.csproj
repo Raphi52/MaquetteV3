@@ -14,6 +14,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- Les traitements de nuit (lot 7 du plan-30d57fd7), rejoues sur de vrais jours de RIG_DEV (lecture seule). -->
+    <Compile Include="TraitementsDeNuit.cs" />
+    <Compile Include="../Communs/HorlogeBanc.cs" Link="Communs/HorlogeBanc.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" Link="Communs/LiensDuJeu.cs" />
     <!-- L'ecran « Supervision » et son client, joues contre le vrai serveur en memoire. -->
     <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
     <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />

@@ -44,6 +44,7 @@ internal static partial class BancInfogreffe
         if (partie is null or "kbis" or "envoi")
         {
             await ZipsKbisAsync(edi, schemas);
+            await ComptesClientsAsync(edi, rig, schemas);
             await NonInscritsAsync(edi, rig, schemas);
         }
         if (partie == "kbis") return;
@@ -337,7 +338,7 @@ internal static partial class BancInfogreffe
             var flux = new DataTable();
             foreach (var (c, t) in new[] { ("Id", typeof(int)), ("CodeEdi", typeof(string)), ("CodeGreffe", typeof(string)), ("Etat", typeof(int)), ("RigId", typeof(int)), ("IdFichier", typeof(int)), ("CreeLe", typeof(DateTime)), ("Type", typeof(string)) }) flux.Columns.Add(c, t);
             foreach (var x in await Lignes(edi, $"SELECT FLUSOR_ID_FLUSOR, FLUSOR_CODE_EDI, FLUSOR_RIG_ID, FLUSOR_DATE_CREATION FROM dbo.FLUX_SORTANT WHERE FLUSOR_ID_FICSOR = {f[0]}")) flux.Rows.Add(x[0], x[1], Greffe, 2, x[2] ?? DBNull.Value, f[0], x[3], "XML");
-            using var copie = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = "edi.FluxSortant" };
+            using var copie = new SqlBulkCopy(cn, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = "edi.FluxSortant", BulkCopyTimeout = 300 };
             foreach (DataColumn c in flux.Columns) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
             await copie.WriteToServerAsync(flux);
         }
@@ -550,6 +551,7 @@ internal static partial class BancInfogreffe
         var fiche = (await new CatalogueGreffes(commune, new ConfigurationBuilder().Build()).ListerAsync()).Single(f => f.Code == Greffe);
         var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
         DateTime Utc(int h) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(new DateTime(2026, 12, 22, h, 10, 0), DateTimeKind.Unspecified), paris);
+        await ClientsAsync(bg);
         async Task<string> Dues(EchangesInfogreffe s, int h) => string.Join(", ", await s.ChargesDuesAsync(fiche, Utc(h), default));
         async Task Jouer(EchangesInfogreffe s, params string[] charges) { foreach (var c in charges) await s.TraiterAsync(new ElementFile(1, EchangesInfogreffe.NomTraitement, Greffe, c, 0), default); }
         Task<object?> Erreurs() => Scalaire(cn, $"SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Programme = 'traitement {EchangesInfogreffe.NomTraitement}'");

@@ -21,7 +21,7 @@ namespace RigV3.Repetition;
 internal static partial class RejouerFormalite
 {
     /// <summary>Les cas a copier : les lots tires, ce qu'ils ont recu, et tout ce que RIG v2 a ecrit en les validant et en les facturant.</summary>
-    internal static CasCopie[] LotsAcopier(int factures, string graine)
+    internal static CasCopie[] LotsAcopier(int factures, string graine, string? choisies = null)
     {
         if (graine.Any(c => !char.IsAsciiLetterOrDigit(c))) throw new ArgumentException("--graine : lettres et chiffres seulement");
         var tirees = $"""
@@ -34,7 +34,9 @@ internal static partial class RejouerFormalite
             WHERE l.IMLOT_ID_DMND IS NOT NULL AND l.IMLOT_NUMERO_FACTURE <> '' AND l.IMLOT_DATE_ARRIVEE >= '20250101' GROUP BY l.IMLOT_ID_DMND, l.IMLOT_ID_IMLOT HAVING COUNT(*) BETWEEN 10 AND 60
             ORDER BY COUNT(DISTINCT i.IMINS_TYPE_INSCRIPTION) DESC, COUNT(DISTINCT i.IMINS_ETAT_TRAITEMENT) DESC, l.IMLOT_ID_IMLOT DESC
             """;
-        var facturations = $"SELECT D FROM ({tirees}) AS a UNION SELECT IMLOT_ID_DMND FROM ({melanges}) AS b";
+        // --demandes : ces facturations-la, et elles seules (les lots dont le fichier recu est garde).
+        var facturations = choisies is { Length: > 0 } nommees ? $"SELECT IMLOT_ID_DMND FROM dbo.EDI_IM_LOT WHERE IMLOT_ID_DMND IN ({string.Join(", ", nommees.Split(',').Select(d => int.Parse(d, CultureInfo.InvariantCulture)))})"
+            : $"SELECT D FROM ({tirees}) AS a UNION SELECT IMLOT_ID_DMND FROM ({melanges}) AS b";
         var lots = $"SELECT IMLOT_ID_IMLOT FROM dbo.EDI_IM_LOT WHERE IMLOT_ID_DMND IN ({facturations})";
         var recues = $"SELECT IMINS_ID_IMINS FROM dbo.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN ({lots})";
         var debiteurs = $"SELECT IMDEB_ID_RPRTR FROM dbo.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMINS IN ({recues}) AND IMDEB_ID_RPRTR IS NOT NULL";
@@ -109,7 +111,7 @@ internal static partial class RejouerFormalite
         if (colonne == "MNMRG_TEXTE_MENTION") return System.Text.RegularExpressions.Regex.Replace(T(new() { ["T"] = valeur }, "T").ReplaceLineEndings(" "), @"\b\d{4}[A-Z]{1,2}\d{5,6}\b", "9999X999999");
         // Le dossier d'une demande de validation : une des inscriptions du lot, la derniere que RIG v2 lisait, sans ordre (Inscriptions.cls, Charger). Compare au lot.
         if (colonne == "DSSDM_VALEUR_SEQUENCEUR")
-            return T((await LireAsync(cn, $"SELECT IMINS_ID_IMLOT AS L FROM {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = TRY_CONVERT(int, @x)", ("@x", valeur))).FirstOrDefault() ?? [], "L");
+            return T((await LireAsync(cn, $"SELECT IMLOT_NUMERO_EDI AS L FROM {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_INSCRIPTION JOIN {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_LOT ON IMLOT_ID_IMLOT = IMINS_ID_IMLOT WHERE IMINS_ID_IMINS = TRY_CONVERT(int, @x)", ("@x", valeur))).FirstOrDefault() ?? [], "L");
         var texte = System.Text.RegularExpressions.Regex.Replace(await NormaliserAsync(cn, schema, colonne, valeur, geste), " {2,}", " ");
         // La V3 range un texte vide la ou RIG v2 range le meme vide : deja egal ; les numeros gardent leur forme.
         return new[] { "NUM_INSCRIPTION", "NUM_REGISTRE", "PARAMETRE_GENERATION" }.Any(c => colonne.EndsWith(c, StringComparison.Ordinal)) ? string.Concat(texte.Select(c => char.IsAsciiDigit(c) ? '9' : c)) : texte;
@@ -168,7 +170,7 @@ internal static partial class RejouerFormalite
     }
 
     /// <summary>Rejoue les lots du jeu (toutes leurs facturations, au plus <paramref name="factures"/>) ; 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 jeu inutilisable.</summary>
-    internal static async Task<int> LotsAsync(string adresse, string fichier, int factures, string graine, TextWriter sortie)
+    internal static async Task<int> LotsAsync(string adresse, string fichier, int factures, string graine, TextWriter sortie, string? reception = null)
     {
         var jeu = JsonDocument.Parse(File.ReadAllText(fichier)).RootElement;
         var copie = new SqlConnectionStringBuilder(RigV3.Base.BaseJetable.ServeurDesBancs()) { InitialCatalog = jeu.GetProperty("copie").GetString()!, MultipleActiveResultSets = true };
@@ -202,6 +204,9 @@ internal static partial class RejouerFormalite
         {
             var lots = await LireAsync(v2, "SELECT * FROM dbo.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_ID_IMLOT", ("@d", facturation));
             var ids = $"[{string.Join(',', lots.Select(l => l["IMLOT_ID_IMLOT"]))}]";
+            (Dictionary<string, (int Id, int Adresse)> Inscriptions, Dictionary<string, int> Lots, bool Flux)? recu = null;
+            if (reception is not null) recu = await RecevoirLotsAsync(v2, v3, lots, reception, sortie);
+            else
             // Le lot tel que RIG v2 l'avait recu.
             await ExecuterSqlAsync(v3, """
                 UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_RPRTR = NULL, IMDEB_ID_DBEND = NULL WHERE IMDEB_ID_IMINS IN (SELECT IMINS_ID_IMINS FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l)));
@@ -213,9 +218,20 @@ internal static partial class RejouerFormalite
             {
                 var numero = T(lot, "IMLOT_NUMERO_EDI");
                 var recues = await LireAsync(v2, """
-                    SELECT i.*, d.*, m.IMREJ_LIBELLE FROM dbo.EDI_IM_INSCRIPTION AS i JOIN dbo.EDI_IM_DEBITEUR AS d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS AND d.IMDEB_NUM_ORDRE = 1
+                    SELECT i.*, d.*, m.IMREJ_LIBELLE, (SELECT MAX(IMORI_ID_ADRBS) FROM dbo.EDI_IM_ORIGINE WHERE IMORI_ID_IMINS = i.IMINS_ID_IMINS) AS ADRESSE_RECUE FROM dbo.EDI_IM_INSCRIPTION AS i JOIN dbo.EDI_IM_DEBITEUR AS d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS AND d.IMDEB_NUM_ORDRE = 1
                     LEFT JOIN dbo.EDI_IM_MOTIF_REJET AS m ON m.IMREJ_VALEUR = TRY_CONVERT(numeric(18, 0), i.IMINS_MOTIF_REJET) WHERE i.IMINS_ID_IMLOT = @l ORDER BY i.IMINS_ID_IMINS
                     """, ("@l", lot["IMLOT_ID_IMLOT"]));
+                if (recu is { } r3)
+                {
+                    lot["IMLOT_ID_IMLOT"] = r3.Lots[numero];
+                    foreach (var i in recues)
+                    {
+                        var neuve = r3.Inscriptions[T(i, "IMINS_NUMERO_EDI")];
+                        // L'agent avait garde l'adresse recue : c'est celle que la V3 vient d'ecrire. Une autre, choisie chez l'entreprise, garde son identifiant.
+                        if (Equals(i["IMDEB_ID_ADRBS"], i["ADRESSE_RECUE"])) i["IMDEB_ID_ADRBS"] = neuve.Adresse;
+                        i["IMINS_ID_IMINS"] = neuve.Id;
+                    }
+                }
                 foreach (var i in recues)
                 {
                     var id = "I" + T(i, "IMINS_ID_IMINS");

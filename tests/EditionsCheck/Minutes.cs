@@ -751,7 +751,7 @@ internal static partial class Programme
                 geste(word);
                 ok = true;
             }
-            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or MissingMemberException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
             {
                 Console.WriteLine($"       (Word : {e.Message})");
             }

@@ -30,7 +30,8 @@ using RigV3Desktop.Pont;
 //     une base « V2 » pour Le Puy 4302 (echecs de numerotation) ;
 //   - la session d'evenements des echecs, creee par le bloc MEME de Base\v2\bascule.sql (nom propre au banc) ;
 //   - une seconde base commune pour un serveur en production qui tourne seul (publication a intervalle regulier).
-// Il supprime tout en sortie (bases, session). Rien n'est lu ni ecrit sur SQL-DEV ni SQL-PROD.
+// Il supprime tout en sortie (bases, session). Rien n'est lu ni ecrit sur SQL-DEV ni SQL-PROD, sauf par les TRAITEMENTS DE NUIT
+// (TraitementsDeNuit.cs), qui comparent la V3 a ce que RIG v2 a fait : ils LISENT RIG_DEV et EDI_GREFFE_2025, et sont rouges sans eux.
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var migrations = Path.Combine(racine, "Base", "migrations");
 const string Amitel = @"AMITEL\banc.amitel";   // admis, marque Amitel : l'exploitation
@@ -52,6 +53,8 @@ void Exiger(bool ok, string quoi)
     if (!ok) echecs.Add(quoi);
 }
 void Reste(string quoi) => Console.WriteLine("RESTE : " + quoi);
+// « --nuit [facturation|journees|editions|exercices|pv [aaaammjj]] » : les seuls traitements de nuit (TraitementsDeNuit.cs), pour les mettre au point.
+if (args is ["--nuit", ..]) { await BancDeNuit.JouerAsync(racine, Exiger, args.Length > 1 ? args[1] : null, args.Length > 2 ? DateTime.ParseExact(args[2], "yyyyMMdd", null) : null); return echecs.Count == 0 ? 0 : 1; }
 async Task<T> Attendre<T>(Func<Task<T>> lire, Func<T, bool> fini, double secondes = 15)
 {
     var chrono = Stopwatch.StartNew();
@@ -562,6 +565,8 @@ finally
     SqlConnection.ClearAllPools();
 }
 
+await BancDeNuit.JouerAsync(racine, Exiger);
+
 Console.WriteLine();
 if (echecs.Count == 0)
 {
@@ -616,7 +621,7 @@ public sealed class TraitementDuBanc : ITraitementDeFond
 
 /// <summary>
 /// SOC-017 CA03, recherche statique : un « catch » qui attrape TOUT (sans type, Exception, ou un filtre « is not ») doit
-/// relancer, journaliser (Log…, EcrireAsync) ou repondre a l'appelant avec l'identifiant (RepondreAsync, Signaler…).
+/// relancer, journaliser (Log…, EcrireAsync ; le journal de l'import, JournalImport.TerminerAsync ; l'erreur gardee sur le flux recu, FluxEntrants.ModifierFluxAsync) ou repondre a l'appelant avec l'identifiant (RepondreAsync, Signaler…).
 /// Un catch d'un type precis est une decision du code (format illisible -> 400), pas un avalement.
 /// L'erreur peut aussi aller au journal par un detour, que la recherche SUIT jusqu'au journal au lieu de le croire sur un nom
 /// (lot 25 du plan-78e3a1ea, 21/12/2026 ; faux positifs EcrivainEcran.cs et AutomateCommandesWeb.cs nommes au lot 19) :
@@ -631,7 +636,7 @@ public static class Avalement
         @"\bcatch\b\s*(\((?<type>[^)]*)\))?\s*(when\s*\((?<quand>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\))?\s*\{",
         RegexOptions.CultureInvariant);
     private static readonly Regex Traite = new(
-        @"\bthrow\b|\.Log(Error|Critical|Warning)\s*\(|\bEcrireAsync\s*\(|\bRepondreAsync\s*\(|\bSignaler\w*Async\s*\(", RegexOptions.CultureInvariant);
+        @"\bthrow\b|\.Log(Error|Critical|Warning)\s*\(|\bEcrireAsync\s*\(|\bRepondreAsync\s*\(|\bSignaler\w*Async\s*\(|\bjournal\.TerminerAsync\s*\(|\bFluxEntrants\.ModifierFluxAsync\s*\(", RegexOptions.CultureInvariant);
     private static readonly Regex TypeEnglobant = new(@"\b(?:class|record|struct)\s+(?<t>\w+)", RegexOptions.CultureInvariant);
 
     public static List<string> Chercher(string chemin, string racine)

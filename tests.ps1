@@ -2,6 +2,7 @@
 #
 #   .\tests.ps1            # tout
 #   .\tests.ps1 Ged        # seulement les bancs dont le nom contient « Ged »
+#   .\tests.ps1 Ged,Kbis   # plusieurs noms ; un nom sans aucun banc rend la serie rouge
 #   .\tests.ps1 Node       # seulement les bancs node d'Outils/ (*.test.mjs, groupe NodeOutils)
 #   .\tests.ps1 -Detail    # affiche aussi les lignes OK de chaque banc
 #
@@ -12,7 +13,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$Filtre = '',
+    [string[]]$Filtre = @(),
     [switch]$Detail
 )
 
@@ -21,9 +22,14 @@ param(
 # CODE DE SORTIE qui decide, et le bilan final le reporte.
 $ErrorActionPreference = 'Continue'
 
+# fix-ok: cause mesuree (lot 29 du plan-9ec7f16d, 25/12/2026) -- « -Command ./tests.ps1 A,B » passait un tableau a un [string] : erreur de liaison, aucun banc joue,
+# $LASTEXITCODE vide, donc code 0. Une liste est maintenant un filtre comme un autre.
+$noms = @($Filtre | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+function Retenu([string]$banc) { -not $noms.Count -or @($noms | Where-Object { $banc -like "*$_*" }).Count -gt 0 }
+
 $bancs = Get-ChildItem -Path (Join-Path $PSScriptRoot 'tests') -Filter '*.csproj' -Recurse |
          Sort-Object Name
-if ($Filtre) { $bancs = $bancs | Where-Object { $_.BaseName -like "*$Filtre*" } }
+if ($noms.Count) { $bancs = $bancs | Where-Object { Retenu $_.BaseName } }
 # Aucun banc .NET retenu n'est plus un arret ici : le filtre peut viser le seul
 # banc web (« .\tests.ps1 Vitest »). Le controle « rien n'a tourne » est fait
 # apres la serie, sur les resultats reels.
@@ -82,7 +88,7 @@ foreach ($banc in $bancs) {
 # « WebVitest » (filtrable : .\tests.ps1 Vitest).
 $web = Join-Path $PSScriptRoot 'web'
 $nomWeb = 'WebVitest'
-if ((Test-Path (Join-Path $web 'package.json')) -and (-not $Filtre -or $nomWeb -like "*$Filtre*")) {
+if ((Test-Path (Join-Path $web 'package.json')) -and (Retenu $nomWeb)) {
     Write-Host ""
     Write-Host "=== $nomWeb" -ForegroundColor Cyan
     $debut = Get-Date
@@ -126,7 +132,7 @@ if ((Test-Path (Join-Path $web 'package.json')) -and (-not $Filtre -or $nomWeb -
 # TAP : son bilan (« # tests N », « # fail N ») est en ASCII, que ce fichier lu en ANSI sait relire.
 $nomNode = 'NodeOutils'
 $fichiersNode = @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Outils') -Filter '*.test.mjs' -Recurse | Sort-Object FullName)
-if ($fichiersNode.Count -and (-not $Filtre -or $nomNode -like "*$Filtre*")) {
+if ($fichiersNode.Count -and (Retenu $nomNode)) {
     Write-Host ""
     Write-Host "=== $nomNode" -ForegroundColor Cyan
     $debut = Get-Date
@@ -171,7 +177,7 @@ if ($fichiersNode.Count -and (-not $Filtre -or $nomNode -like "*$Filtre*")) {
 }
 
 if (-not $resultats) {
-    Write-Host "Aucun banc ne correspond au filtre '$Filtre'." -ForegroundColor Yellow
+    Write-Host "Aucun banc ne correspond au filtre '$($noms -join ', ')'." -ForegroundColor Yellow
     exit 1
 }
 
@@ -190,6 +196,11 @@ foreach ($r in $resultats) {
 }
 
 Write-Host ""
+$absents = @($noms | Where-Object { $n = $_; @($resultats | Where-Object { $_.Banc -like "*$n*" }).Count -eq 0 })
+if ($absents.Count) {
+    Write-Host "Aucun banc ne correspond a : $($absents -join ', ')." -ForegroundColor Red
+    exit 1
+}
 if ($rouges.Count -eq 0) {
     Write-Host "Tous les bancs sont VERTS." -ForegroundColor Green
     exit 0

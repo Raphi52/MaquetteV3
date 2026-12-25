@@ -106,7 +106,10 @@ internal static partial class Programme
 
     /// <summary>Un modele sur sa demande d'edition de reference : le XML de la V3 (base V3) contre celui de RIG v2, champ par champ, puis le document
     /// fabrique depuis ce XML contre celui de RIG v2, mot a mot.</summary>
-    private static async Task<ResultatProcessus> UnModeleProcessusAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
+    private static Task<ResultatProcessus> UnModeleProcessusAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
+        => AvecLignesDeRigDevAsync(v3, v2, l.Edition, () => UnModeleAsync(v3, v2, word, l, sortie));
+
+    private static async Task<ResultatProcessus> UnModeleAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
     {
         var e = await MoteurModelesHtml.EditionAsync(v3, l.Edition, CancellationToken.None);
         if (e is null) return new(false, false, 0, 0, "demande d'édition absente de la base V3 (copie de dev : .\\donnees-dev.ps1 -Completer)");
@@ -118,7 +121,17 @@ internal static partial class Programme
         if (m is null) return new(false, false, 0, 0, "modèle absent de la base V3");
 
         // 1. Le XML, a la minute ou RIG v2 a range le sien.
-        var fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, await DateFluxV2Async(v2, l.Edition));
+        // LOT2_OJRCS nomme le tribunal : son edition de reference date d'avant le nouveau type du greffe d'essai (GreffeDuJourAsync), et celles d'apres n'ont aucune donnee. Le type
+        // d'alors ne tient que le temps de l'extraction, dans une transaction annulee ; le tirage le pose lui-meme.
+        var dateFlux = await DateFluxV2Async(v2, l.Edition);
+        var typeDAlors = ArgumentTirage is null && l.Modele == "LOT2_OJRCS";
+        XmlDocument? fluxV3;
+        try
+        {
+            if (typeDAlors) await GreffeDuJourAsync(v3, dateFlux);
+            fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, dateFlux);
+        }
+        finally { if (typeDAlors) await ExecuterV3Async(v3, "IF @@TRANCOUNT > 0 ROLLBACK"); }
         if (fluxV3 is null) return new(false, false, 0, 0, $"pas d'extracteur V3 pour le processus {e.Processus}");
         var champsV2 = Champs(m, fluxV2);
         var champsV3 = Champs(m, fluxV3);
@@ -126,15 +139,18 @@ internal static partial class Programme
         var xmlEgal = ecarts.Count == 0;
 
         // 2. Le document, depuis le XML de la V3 et le contexte de la base V3.
-        var c = await MoteurModelesHtml.ContexteAsync(v3, e, await DateDocumentV2Async(v2, e2!.NumeroDocument!), CancellationToken.None);
-        var docV3 = MoteurModelesHtml.Fabriquer(m, fluxV3, c);
+        // RIG v2 l'a fait avec la version Word du modele (MQTT_USE_DOCX) : la V3 aussi, et sa mise en page se compare (DocumentsWordLot2.cs).
+        var date = await DateDocumentV2Async(v2, e2!.NumeroDocument!);
+        // Hors tirage, un modele que l'application garde en .html (absent de ModelesWord.Repris, editions.md nomme son ecart) se compare mot a mot dans cette version, celle qu'elle imprime.
+        var docx = m.Souple && (ArgumentTirage is not null || ModelesWord.Repris.Contains(l.Modele)) && await EstVersionWordAsync(v2, e2.NumeroDocument!) ? await ModelesWord.DocumentAsync(v3, e, fluxV3, date, CancellationToken.None) : null;
+        var (octetsV3, extension) = docx is not null ? (docx, ".docx") : (MoteurModelesHtml.Fabriquer(m, fluxV3, await MoteurModelesHtml.ContexteAsync(v3, e, date, CancellationToken.None)).Octets, ".doc");
         var texteV2 = word.Lire(docV2, ".doc");
         var imagesV2 = word.Images;
-        var texteV3 = word.Lire(docV3.Octets, ".doc");
+        var texteV3 = word.Lire(octetsV3, extension);
         if (texteV2 is null || texteV3 is null)
         {
             var illisible = Path.Combine(sortie, $"{NomSur(l.Modele)}-{l.Edition}-{(texteV2 is null ? "v2" : "v3")}.doc");
-            await File.WriteAllBytesAsync(illisible, texteV2 is null ? docV2 : docV3.Octets);
+            await File.WriteAllBytesAsync(illisible, texteV2 is null ? docV2 : octetsV3);
             return new(xmlEgal, false, champsV2.Count, 0, $"Word ne lit pas le document de {(texteV2 is null ? "RIG v2" : "la V3")} ({illisible})");
         }
         var (manquent, deTrop, total) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
@@ -147,13 +163,18 @@ internal static partial class Programme
                        + (imagesV2 == word.Images ? "" : $" ; images {imagesV2} V2, {word.Images} V3"));
             var dossier = Path.Combine(sortie, "serie-processus");
             Directory.CreateDirectory(dossier);
-            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.doc"), docV3.Octets);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3{extension}"), octetsV3);
             await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v2.doc"), docV2);
             await File.WriteAllLinesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v2.txt"), texteV2);
             await File.WriteAllLinesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.txt"), texteV3);
             fluxV3.Save(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.xml"));
         }
-        return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots" : string.Join(" ; ", ecarts.Take(5)));
+        else if (docx is not null && EcartsDeMiseEnPage(word, docV2, docx, Path.Combine(sortie, "word"), $"{NomSur(l.Modele)}-{l.Edition}") is { Count: > 0 } page)
+        {
+            documentEgal = false;
+            ecarts.AddRange(page);
+        }
+        return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots{(docx is null ? "" : ", version Word")}" : string.Join(" ; ", ecarts.Take(5)));
     }
 
     /// <summary>Un code de modele en nom de fichier (« 3801_FICHE_CON/MAH »).</summary>

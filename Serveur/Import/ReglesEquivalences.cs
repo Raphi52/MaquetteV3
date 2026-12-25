@@ -10,6 +10,15 @@ public sealed class ReglesEquivalences : IReglesImport
     /// <summary>« NfeaiEmission » : la norme des liasses, du greffe vers les organismes.</summary>
     public const string Nfeai = "NfeaiEmission";
 
+    /// <summary>« InscriptionsRecues » : les codes des fichiers d'inscriptions et de surveillances recus (Socle/Echanges/InscriptionsRecues.cs), plusieurs separes par « ; ».</summary>
+    public const string Inscriptions = "InscriptionsRecues";
+
+    private static readonly (string Table, string Code, string Norme, string Liste)[] Recues =
+    [
+        ("TYPE_VOIE", "R_TYPEVOIE_VALEUR", "R_TYPEVOIE_INS_M_INS_S", "ref.TypeVoie"),
+        ("FORME_JURIDIQUE_UTI", "R_FORMEJURID_VALEUR", "R_FORMEJURID_EXPERIAN", "ref.FormeJuridique"),
+    ];
+
     /// <summary>La table V2, son code, celui de la norme, et la liste du modele neuf qui porte le code du greffe.</summary>
     private static readonly (string Table, string Code, string Norme, string Liste)[] Emises =
     [
@@ -28,10 +37,13 @@ public sealed class ReglesEquivalences : IReglesImport
 
     public string Domaine => "edi";
 
-    public IEnumerable<TableImport> Tables => Emises.Select(e => ReglesPersonnes.Regle("edi.EquivalenceCode", e.Table, new OrigineV2(e.Table, e.Code,
+    public IEnumerable<TableImport> Tables => Emises.Select(e => (E: e, Partenaire: Nfeai)).Concat(Recues.Select(e => (E: e, Partenaire: Inscriptions))).Select(x => Regle(x.E, x.Partenaire));
+
+    // Une meme liste V2 sert a deux partenaires : l'etiquette (TableV2) les distingue, la source reste la table (OrigineV2).
+    private static TableImport Regle((string Table, string Code, string Norme, string Liste) e, string partenaire) => ReglesPersonnes.Regle("edi.EquivalenceCode", partenaire == Nfeai ? e.Table : $"{e.Table} ({partenaire})", new OrigineV2(e.Table, e.Code,
         [
-            new("", "Partenaire", Conversion.Constante(Nfeai)), new("", "Liste", Conversion.Constante(e.Liste)), new(e.Code, "CodeGreffe"), new(e.Norme, "CodePartenaire"),
-        ]) { EstComplement = true, Filtre = $"{e.Norme} <> ''" }));
+            new("", "Partenaire", Conversion.Constante(partenaire)), new("", "Liste", Conversion.Constante(e.Liste)), new(e.Code, "CodeGreffe"), new(e.Norme, "CodePartenaire"),
+        ]) { EstComplement = true, Filtre = $"{e.Norme} <> ''" });
 }
 
 /// <summary>Les organismes d'une commune (ref.CommuneOrganisme, REF-115) : COMMUNE.R_COMMUNE_CFE_*.</summary>
