@@ -89,6 +89,10 @@ internal static class EditionsEvenementV2
         /// <summary>CODE_DEPOT_COFFRE : le code de depot d'un envoi « CFEC(code) » (DEMAT_CFEC_PARAMETRAGE.CFECP_CODE, :3372-3385) ; il donne
         /// DMNED_CODE_CFECP a l'edition au coffre (:3446-3448). Null : absent de la liste.</summary>
         public string? CodeDepotCoffre { get; set; }
+        /// <summary>Le coffre-fort est actif sans que la maquette le demande : un destinataire SANS mode d'envoi (« MDJ;LIQ ») qui a un coffre y recoit aussi l'edition, imprimee
+        /// (ENTITE.ICoffreFortIsActif, DestinatairesEditionsLot2.cs:489-496) ; « MDJ,LS » l'exclut. RIG_DEV : 3801_JC_CONV_GAL et 3801_DEMANDAVISMJ (sans mode) au coffre
+        /// a chaque fois (736 sur 736), 3801_CCREAN_CONV_MDJ (« LS ») jamais (416 sur 416). Lot 38 du plan-9ec7f16d.</summary>
+        public bool CoffreOuvert { get; set; }
 
         /// <summary>Le document interne (CreateEntiteXMLDestinataireDocumentInterne, DestinatairesEditionsLot2.cs:136-153).</summary>
         public bool EstDocumentInterne => Code.Length == 0 && Valeur.Length == 0 && Libelle.Length == 0 && Adresse.Length == 0;
@@ -99,7 +103,7 @@ internal static class EditionsEvenementV2
         public Destinataire AvecCode(string code) => new()
         {
             ParDefaut = ParDefaut, Code = code, Valeur = Valeur, Libelle = Libelle, Adresse = Adresse, Email = Email, NomCoffre = NomCoffre, Cle = Cle,
-            Pays = Pays, EtrangerParAmitel = EtrangerParAmitel, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre,
+            Pays = Pays, EtrangerParAmitel = EtrangerParAmitel, Reference = Reference, BoiteInterne = BoiteInterne, Libentite = Libentite, ModeleMail = ModeleMail, CodeDepotCoffre = CodeDepotCoffre, CoffreOuvert = CoffreOuvert,
         };
     }
 
@@ -392,6 +396,7 @@ internal static class EditionsEvenementV2
             }
             if (Specifiques(x, type) is not { } specifiques)
                 return new($"Le destinataire « {type} » de l'édition {codeEdition}", $"le destinataire « {ligne.Trim()} » de l'édition {codeEdition}");
+            if (morceaux.Length == 1) foreach (var e in specifiques) e.CoffreOuvert = e.NomCoffre.Length > 0;
             foreach (var envoi in mode.Split('-'))
             {
                 switch (envoi)
@@ -774,6 +779,18 @@ internal static class EditionsEvenementV2
         var liste = new List<Destinataire>(mode) { new() { ParDefaut = "0" } };
         liste.AddRange(parents.Select(e => e.Copie()));
         return liste;
+    }
+
+    /// <summary>La nature du depot au coffre quand ni la maquette ni le reglage n'en donnent (« COURRIER » : OPE_DESTINATAIRE.cs:274 ; RIG_DEV, tous les courriers d'evenement au coffre).</summary>
+    internal const string NatureCoffreParDefaut = "COURRIER";
+
+    /// <summary>L'edition decoupee va-t-elle au coffre de son destinataire : par sa maquette (« CFEC »), ou d'office (<see cref="Destinataire.CoffreOuvert"/>). Pose alors sa nature si elle manque.
+    /// Rien ne part : c'est l'edition, comme le tableau des editions de RIG v2 l'enregistre.</summary>
+    internal static void OuvrirCoffre(Edition e)
+    {
+        if (e.Cible is not { NomCoffre.Length: > 0 } cible || !(e.Coffre || cible.CoffreOuvert)) return;
+        e.Coffre = true;
+        if (e.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP") is not string { Length: > 0 }) e.Colonnes["DMNED_CODE_CFECP"] = NatureCoffreParDefaut;
     }
 
     private static void Ajouter(List<Destinataire> dans, IEnumerable<Destinataire> quoi)

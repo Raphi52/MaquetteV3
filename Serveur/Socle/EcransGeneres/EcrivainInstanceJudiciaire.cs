@@ -111,9 +111,18 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         // 1. L'instance, verrouillee en ecriture jusqu'a la fin de la transaction.
-        if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+        if (geste.Demande.Ids is not [var idFiche] || !DeLaProcedure(idFiche, out var n, out var parProcedure)
             || await LireInstanceAsync(geste.Base, geste.Transaction, n, ct) is not { } i)
             return IssueGeste.Refuser($"Instance introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+        var id = n.ToString(CultureInfo.InvariantCulture);
+        // 1 bis. Ouverte depuis sa procedure (PROC_MPC.cs:140-151 : MPC sur une instance) : la demande sera celle de la procedure, qui se verrouille aussi.
+        var procedure = parProcedure ? await ProcedureDeLInstanceAsync(geste, n, ct) : null;
+        if (parProcedure && procedure is null)
+            return IssueGeste.Refuser($"L'instance {i.Role} n'est plus liée à une procédure collective ni à une prévention : rouvrez-la par « Modifier une instance ».");
+        if (procedure is { } deLaPc && await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, deLaPc.Pc ? "Procédure collective" : "Prévention",
+                deLaPc.Pc ? LecteurProceduresCollectives.SequenceurPc : LecteurProceduresCollectives.SequenceurPrevention, deLaPc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrouProcedure)
+            return IssueGeste.Refuser(verrouProcedure);
+        var codeProcessus = procedure is null ? CodeProcessus : procedure.Pc ? EcrivainProceduresCollectives.CodeProcessus : EcrivainProceduresCollectives.CodeProcessusPrevention;
 
         var mjud = (await EtapesMjudV2.InstanceAsync(geste.Base, geste.Transaction, n, ct))!;
 
@@ -254,9 +263,14 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         }
         facturer |= articlesEvenements.Count > 0;
         // Le courrier divers (lot 42), controle avant toute ecriture (son champ en rouge).
-        var (courrier, refusCourrier) = await EtapesMjudV2.PreparerCourrierAsync(geste, mjud, ct);
-        if (refusCourrier is not null) return refusCourrier;
-        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courrier is null && reprise is null
+        var courriers = new List<CourrierJudiciairePcV2.CourrierPrevu>();
+        foreach (var ligne in CourrierJudiciairePcV2.Lignes(geste))
+        {
+            var (courrier, refusCourrier) = await EtapesMjudV2.PreparerCourrierAsync(geste, mjud, ct, ligne);
+            if (refusCourrier is not null) return refusCourrier;
+            if (courrier is not null) courriers.Add(courrier);
+        }
+        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courriers.Count == 0 && reprise is null
             && tribunal is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
 
@@ -271,11 +285,24 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                 return FacturationV2.Erreur(FacturationV2.ChampArticles,
                     "une instance ne calcule d'articles que pour un événement survenu qui en porte : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).");
             var propose = (await FacturationV2.ClientInstanceAsync(geste, n, ct, recopier: false)).Client;
-            var (prep, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articlesEvenements, saisine ?? geste.Maintenant.Date,
-                                                                         inpi: false, ct, clientPropose: propose);
+            // Ouverte depuis sa procedure, c'est le compte de la procedure que RIG v2 propose (PROC_MPC.cs:474-478).
+            var (prep, refusFacture) = await FacturationV2.PreparerAsync(geste, null, codeProcessus, articlesEvenements, saisine ?? geste.Maintenant.Date,
+                                                                         inpi: false, ct, clientPropose: procedure?.IdClient is null ? propose : null, clientParDefaut: procedure?.IdClient);
             if (prep is null) return refusFacture!;
             preparation = prep;
         }
+        // Le mode de facturation (ULTGroupRadioModeFactu ; reglages MJUD_ ou MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE et _DIVERS, OPE_FACTU_JUD.cs:356-385) : « Facturer », ou « Tarifer » -- les
+        // articles restent sur l'affaire, sans facture, et la facture finale les reprend. Vide : le reglage « T » tarife, tout autre facture les articles saisis.
+        var modeSaisi = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation);
+        if (modeSaisi.Length > 0 && modeSaisi is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation, $"« {modeSaisi} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        var tarifer = preparation is not null && (modeSaisi.Length > 0 ? modeSaisi == FacturationV2.ModeTarifer
+            : await CreationPcV2.ParametreAsync(geste, $"{codeProcessus}_TYPE_FACTURATION_CLIENT_{(preparation.Client.Type == "C" ? "EN_COMPTE" : "DIVERS")}", ct) == "T");
+        var impressionSaisie = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampImpressionFacture);
+        if (impressionSaisie.Length > 0 && impressionSaisie is not (FacturationV2.ImprimerFacture or FacturationV2.NePasImprimerFacture))
+            return FacturationV2.Erreur(FacturationV2.ChampImpressionFacture, $"« {FacturationV2.ImprimerFacture} » ou « {FacturationV2.NePasImprimerFacture} ».");
+        if (tarifer && impressionSaisie.Length > 0)
+            return FacturationV2.Erreur(FacturationV2.ChampImpressionFacture, "des articles tarifés n'ont pas encore de facture à imprimer : videz ce champ, ou choisissez « Facturer ».");
 
         // Ecriture, comme Instance.Sauve (SauvegardeInstanceV2).
         var affectations = new List<string>();
@@ -311,9 +338,22 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         else
             (demande, refusDemande) = reprise is not null
                 ? await EtapesMjudV2.ValiderRepriseAsync(geste, reprise, decision.Reception!.Value, ct)
-                : await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, n, numerosAvecProcedure: false,
+                : await SauvegardeInstanceV2.DemandeInstanceAsync(geste, codeProcessus, n, numerosAvecProcedure: procedure is not null,
                     SauvegardeInstanceV2.NomDemande.Parties, ct); // MJUD : le nom des parties (ETP_INFO_DEMANDE.cs:42, :61), pas le nom courant
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
+        // RIG v2 enregistre aussi la procedure (MPC charge ses etapes et la sauve) : son etat, son type et ses mots directeurs sont recalcules.
+        if (procedure is { } sauvee && reprise is null && tribunal is null)
+        {
+            if (sauvee.Pc)
+            {
+                // « role repertoire » puis le numero de la procedure DEUX fois : Instance.Demande_LesNumeros le porte deja, PROC_MPC.cs:140-143 l'ajoute encore (RIG_DEV, toutes les demandes MPC d'une instance).
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(DMND_LES_NUMEROS + ' ' + @n, 128) WHERE DMND_ID_DMND = @d", ct,
+                    new SqlParameter("@n", sauvee.Numero), new SqlParameter("@d", demande.Id));
+                await EcrivainProceduresCollectives.RecalculerAsync(geste, sauvee, ct);
+                await MotsDirecteursV2.GenererPcAsync(geste, sauvee.Id, ct);
+            }
+            else await MotsDirecteursV2.GenererPreventionAsync(geste, sauvee.Id, ct);
+        }
 
         var traces = new List<TraceGeste>();
         if (changes.Count > 0)
@@ -325,11 +365,11 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         if (tribunal is not null) traces.AddRange(tracesTribunal);
         else
             traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), reprise is null ? "a cree" : "a modifie",
-                reprise is null ? null : new { Etat = "N" }, new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
+                reprise is null ? null : new { Etat = "N" }, new { Numero = demande.Numero, Processus = codeProcessus, Etat = "V", Instance = i.Role }));
         // Le courrier divers, edite sur la demande (lot 42).
-        (string Precision, TraceGeste Trace)? courrierEcrit = courrier is null ? null
-            : await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct);
-        if (courrierEcrit is { } ce) traces.Add(ce.Trace);
+        var courriersEcrits = new List<(string Precision, TraceGeste Trace)>();
+        foreach (var courrier in courriers) courriersEcrits.Add(await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct));
+        traces.AddRange(courriersEcrits.Select(c => c.Trace));
 
         // La facture de la demande (le mode « Facturer » impose, PROC_MJUD.cs:82-85), dans l'affaire de l'instance.
         string? facture = null;
@@ -345,17 +385,30 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             {
                 Lignes = [.. preparation.Lignes.Select((l, k) => k == 0 && l.Commentaire is null ? l with { Commentaire = commentaire } : l)],
             };
-            var (ecrite, idClientCree, refusEcrite) = await FacturationV2.EcrireAsync(geste, commentee,
-                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
+            var aFacturer = new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire);
+            if (tarifer)
+            {
+                var (tarification, idClientTarife) = await FacturationV2.TarifierAsync(geste, commentee, aFacturer, ct);
+                facture = tarification.Message();
+                traces.AddRange(tarification.Traces(idClientTarife));
+            }
+            else
+            {
+            var (ecrite, idClientCree, refusEcrite) = await FacturationV2.EcrireAsync(geste, commentee, aFacturer, ct);
             if (ecrite is null) return IssueGeste.Refuser(refusEcrite!);
             // RefClient = le numero de role (OPE_FACTU_GESTCOM.cs:1048-1055 ; Instance.NumeroRole, :75).
             if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
                 await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @v WHERE FACTU_NUMERO_FACTURE = @f", ct,
                     new SqlParameter("@v", i.Role), new SqlParameter("@f", ecrite.Facture.Numero));
+            // L'impression : au compte d'un client en compte, pour l'instance d'une procedure, le parametre du greffe decide (OPE_FACTU_JUD.cs:481-496 ; RIG_DEV : 1 600 factures non imprimees sur 1 602) ;
+            // sinon elle s'imprime ; l'agent peut choisir.
+            var imprimer = impressionSaisie.Length > 0 ? impressionSaisie == FacturationV2.ImprimerFacture
+                : commentee.Client.Type != "C" || await ProcedureDeLInstanceAsync(geste, n, ct) is null || await EcrivainProceduresCollectives.ImprimerAuCompteAsync(geste, ct);
             var edition = await FacturationV2.EditionFactureInstanceAsync(geste, n, demande.Id, demande.Numero, ecrite.Facture.Numero,
-                idClientCree ?? commentee.Client.Id, commentee.Client, ct);
+                idClientCree ?? commentee.Client.Id, commentee.Client, ct, imprimer);
             facture = $"{ecrite.Message()} ; {edition}";
             traces.AddRange(ecrite.Traces(idClientCree));
+            }
         }
 
         var champs = string.Join(", ", Colonnes.Where(c => changes.ContainsKey(c.Champ)).Select(c => $"« {c.Champ} »"));
@@ -368,12 +421,33 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                        : reprise is null ? $"demande {demande.Numero} validée"
                        : $"demande {demande.Numero} reprise et validée (réponse reçue le {decision.Reception!.Value:dd/MM/yyyy}, motifs survenus)");
         precisions.AddRange(editions);
-        if (courrierEcrit is { } cp) precisions.Add(cp.Precision);
+        precisions.AddRange(courriersEcrits.Select(c => c.Precision));
         if (facture is not null) precisions.Add(facture);
-        return IssueGeste.Ecrit($"Instance {i.Role} enregistrée dans la base du greffe : {string.Join(" ; ", precisions)}. {NonRepris}", [id], [.. traces]);
+        return IssueGeste.Ecrit($"Instance {i.Role} enregistrée dans la base du greffe : {string.Join(" ; ", precisions)}. {NonRepris}", [idFiche], [.. traces]);
     }
 
     private const string CodeProcessus = "MJUD";
+
+    /// <summary>La marque d'une instance ouverte DEPUIS SA PROCEDURE (« 491548@MPC », EcrivainProceduresCollectives) : meme fiche, mais la demande est une modification de la procedure
+    /// (MPC, MODPR pour une prevention), comme RIG v2 quand MPC s'ouvre sur une instance (PROC_MPC.cs:140-151, :194-306 ; 9 283 des 14 318 demandes MPC depuis 2025). Lot 38, plan-9ec7f16d.</summary>
+    internal const string MarqueProcedure = "@MPC";
+
+    /// <summary>L'identifiant d'une ligne ou d'une fiche : l'instance, et si elle est ouverte depuis sa procedure.</summary>
+    internal static bool DeLaProcedure(string id, out int instance, out bool parProcedure)
+    {
+        parProcedure = id.EndsWith(MarqueProcedure, StringComparison.Ordinal);
+        return int.TryParse(parProcedure ? id[..^MarqueProcedure.Length] : id, NumberStyles.None, CultureInfo.InvariantCulture, out instance);
+    }
+
+    /// <summary>La procedure collective, sinon la prevention de l'instance, verrouillee jusqu'a la fin du geste ; null sans elle.</summary>
+    private static async Task<LecteurProceduresCollectives.ProcedureLue?> ProcedureDeLInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        foreach (var (colonne, prefixe) in new[] { ("INSTN_ID_PRCLL", "P-"), ("INSTN_ID_PREVE", "R-") })
+            if (col.Contains(colonne) && await RelancesRsurv.Scalaire(geste, $"SELECT {colonne} FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int id)
+                return await LecteurProceduresCollectives.LireProcedureAsync(geste.Base, geste.Transaction, prefixe + id.ToString(CultureInfo.InvariantCulture), ct);
+        return null;
+    }
 
     /// <summary>Ce que l'ecran ne fait pas encore de PROC_MJUD (voir NON REPRIS), repete a chaque correction enregistree.</summary>
     internal const string NonRepris = "Non repris par la V3 : au coffre-fort, " +

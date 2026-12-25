@@ -11,6 +11,8 @@ namespace RigV3.Repetition;
 /// CE QUE RIG v2 GARDE DU GESTE : la demande, et ce qu'elle nomme -- la decision ajoutee (2W), l'evenement ajoute (2V), les articles, les editions. Il ne garde ni l'ancienne valeur d'un champ,
 /// ni la trace d'une partie corrigee. L'outil rejoue donc ce que la demande nomme ; quand elle ne nomme rien, il corrige la note de l'affaire (alteree d'abord dans la V3, puis ressaisie telle que
 /// RIG v2 l'a laissee) : la demande et l'instance ecrites par toute modification se comparent, pas le champ que l'agent a touche ce jour-la.
+/// CE QUE L'AGENT A CHOISI AU TABLEAU DES EDITIONS ET A LA FACTURATION est relu sur ce que RIG v2 a enregistre et ressaisi dans les champs de l'ecran (lot 38 du plan-9ec7f16d) : le code-barre a la
+/// place de l'ordonnance, le ressort, l'impression de la facture, les articles tarifes sans facture, la composition d'un titre, les destinataires du certificat et de la piece, les courriers.
 /// L'AVANT : la decision et l'evenement de la demande sont mis de cote (rattaches a une autre instance), les demandes en cours de l'instance fermees.
 /// </summary>
 internal static partial class RejouerFormalite
@@ -51,30 +53,43 @@ internal static partial class RejouerFormalite
             Saisir("Décision judiciaire", "Type de décision", T(decision, "DCJDC_TYPE_DECISION"));
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
             Saisir("Décision judiciaire", "Juge", T(decision, "JUG_ABREGE"));
+            Saisir("Décision judiciaire", "Ressort", T(decision, "DCJDC_RESSORT"));
+            var sienne = await LireAsync(v2, "SELECT DMNED_CODE_MAQUETTE AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'", ("@d", d["DMND_ID_DMND"]));
+            Saisir("Décision judiciaire", "Édition de la décision", sienne.Count == 0 ? "Aucune" : T(sienne[0], "m").Contains("CODE_BARRE", StringComparison.Ordinal) ? "Code barre" : "Ordonnance");
             gestes.Add($"decision {T(decision, "DCJDC_TYPE_DECISION")}");
         }
         // L'evenement ajoute, celui de la demande ou celui de son depot.
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
-        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int? ?? await EvenementDeLaPieceAsync(v2, d)) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
         if (evenement is not null)
         {
             await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE EVNPR_ID_EVNPR = @e", ("@i", instance), ("@e", evenement["EVNPR_ID_EVNPR"]));
             Saisir("Événements", "Code évènement de procédure", T(evenement, "EVNPR_CODE_EVE_PRO"));
             Saisir("Événements", "Date", Decalee(evenement["EVNPR_DATE"], jour));
             Saisir("Événements", "Auteur", T(evenement, "EVNPR_AUTEUR"));
-            Saisir("Événements", "Texte", T(evenement, "EVNPR_TEXTE"));
+            Saisir("Événements", "Texte", TexteAuJour(evenement, jour));
+            if (depot is not null)
+            {
+                Saisir("Événements", "Catégorie de dépôt", (await LireAsync(v2, "SELECT R_CODEEVEPRO_CATEGORIE_DEPOT_INS AS c FROM dbo.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ("@c", evenement["EVNPR_CODE_EVE_PRO"]))).Any(c => T(c, "c").Length > 0) ? "" : T(depot, "DPTPC_CATEGORIE_DEPOT"));
+                Saisir("Événements", "Destinataires du certificat", await DestinatairesAsync(v2, d, "DEPOT_PC"));
+            }
+            var piece = await PieceASaisirAsync(v2, v3, d);
+            Saisir("Événements", "Pièce numérisée", piece.Numero);
+            Saisir("Événements", "Destinataires de la pièce", piece.Destinataires);
             gestes.Add($"evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}");
         }
         // Les articles, au code de la periode d'aujourd'hui ; un article compose par un titre vient avec lui.
         var articles = await LireAsync(v2, "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
         if (articles.Count > 0)
         {
-            Saisir("Facturation", "Articles", string.Join("\n", articles.Where(a => a["ARTUT_ID_TITRE_LIE"] is null or 0).Select(a =>
-                (T(a, "ARTUT_CODE_ARTICLE") is ['2', '4', '-', .. var suite] ? "26-" + suite : T(a, "ARTUT_CODE_ARTICLE")) + $" x {T(a, "ARTUT_QUANTITE")}" + (T(a, "ARTUT_COMMENTAIRE") is { Length: > 0 } c ? $" · commentaire : {c}" : ""))));
+            Saisir("Facturation", "Articles", await ArticlesASaisirAsync(v3, articles, sortie));
             var facture = (await LireAsync(v2, "SELECT FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).FirstOrDefault();
             Saisir("Facturation", "Client à facturer", await ClientDuJeuAsync(v3, facture?["FACTU_ID_CLIEN"], sortie));
-            gestes.Add($"facture de {articles.Count} article(s)");
+            Saisir("Facturation", "Mode de facturation", facture is null ? "Tarifer" : "Facturer");
+            Saisir("Facturation", "Impression de la facture", await ImpressionAsync(v2, d));
+            gestes.Add($"{(facture is null ? "articles tarifes, sans facture :" : "facture de")} {articles.Count} article(s)");
         }
+        if (await CourriersAsync(v2, d, "INSTANCE") is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
         if (gestes.Count == 0)
         {
             // La note ne se modifie que sur ces types d'instance (InstanceLue.Modifiables) ; la date de saisine, sur tous.
@@ -93,7 +108,7 @@ internal static partial class RejouerFormalite
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
-        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_MJUD"), new GesteEcran(TypeGeste.Enregistrer, [instance!.Value.ToString(CultureInfo.InvariantCulture)], valeurs), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_MJUD"), new GesteEcran(TypeGeste.Enregistrer, [instance!.Value.ToString(CultureInfo.InvariantCulture) + (code == "MPC" ? "@MPC" : "")], valeurs), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
         sortie.WriteLine($"{code} {idDemande} (instance {T(i, "INSTN_NUM_ROLE")}, {string.Join(" + ", gestes)}, validee le {jour:dd/MM/yyyy}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
@@ -101,6 +116,7 @@ internal static partial class RejouerFormalite
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  {code} {idDemande} : REFUSEE par la V3"); return 1; }
         if (neuve is null) { sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); sortie.WriteLine($"  {code} {idDemande} : 1 ecart(s)"); return 4; }
 
+        using var excuses = await ExcuserAffaireAsync(v3, d, jour);
         var ecarts = await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
@@ -128,10 +144,14 @@ internal static partial class RejouerFormalite
     {
         var neufs = await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR > @e AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO = @c", ("@e", borne["e"]), ("@c", evenement["EVNPR_CODE_EVE_PRO"]));
         foreach (var c in ApresIntegration) evenement.Remove(c);
+        // Le texte cite la date de l'evenement : la meme des deux cotes, au decalage pres.
+        foreach (var x in neufs.Append(evenement)) if (x["EVNPR_DATE"] is DateTime dite && x["EVNPR_TEXTE"] is string cite) x["EVNPR_TEXTE"] = cite.Replace(dite.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "DATE", StringComparison.Ordinal);
         foreach (var x in neufs.Append(evenement)) if (x["EVNPR_DATE"] is DateTime p) x["EVNPR_DATE"] = $"JOUR{(p.Date - (x == evenement ? jour : DateTime.Today)).Days:+0;-0;+0}";
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", [evenement], neufs, sortie);
         if (depot is null) return ecarts;
         var depots = await LireAsync(v3, "SELECT * FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC > @p", ("@p", borne["p"]));
+        // Un service les pose ensuite : l'envoi a Experian.
+        foreach (var c in new[] { "DPTPC_TOP_EXPERIAN", "DPTPC_DATE_EXPERIAN" }) depot.Remove(c);
         foreach (var x in depots.Append(depot)) if (x["DPTPC_DATE"] is DateTime p) x["DPTPC_DATE"] = $"JOUR{(p.Date - (x == depot ? jour : DateTime.Today)).Days:+0;-0;+0}";
         return ecarts + await ComparerLignesAsync(v2, v3, jour, "DEPOT_PC", [depot], depots, sortie);
     }

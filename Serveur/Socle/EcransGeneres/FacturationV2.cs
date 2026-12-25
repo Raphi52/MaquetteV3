@@ -67,6 +67,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// facture CE champ, qui remplace alors tous les articles calculés, frais des refus compris : de chaque ligne sont lus le code et la
 /// quantité (avant le premier « · » ; le « x » de la quantité est entouré de blancs, un X du code n'en est pas un) et le commentaire
 /// (après « · commentaire : ») ; seules les fins de ligne séparent les articles ; les lignes « ↳ » sont refaites d'après leur titre.
+/// Une ligne « = code x quantité » sous un titre corrige sa composition (lot 38 du plan-9ec7f16d : ArticleDemande.Composition).
 /// Vide, ce sont les articles calculés. Le message du geste les nomme.
 /// LE CLIENT PROPOSÉ est le premier de la liste de RIG v2 (RefreshListeClient, OPE_FACTU_RCS.cs:128-154) : le client du dernier dépôt
 /// facturé (DernierClientAsync, avec son client d'expédition -- celui de la demande, sinon le destinataire de sa première édition,
@@ -113,6 +114,13 @@ internal static class FacturationV2
     /// titre de son erreur « Mode de Facturation », OPE_FACTU_GESTCOM.cs:950), pour un écran qui l'offre (PROC_MESIN, lot 16).</summary>
     internal const string ChampModeFacturation = "Mode de facturation", ModeFacturer = "Facturer", ModeTarifer = "Tarifer";
 
+    /// <summary>L'impression de la facture, que l'agent coche ou decoche au tableau des editions de RIG v2 (RIG_DEV, factures MJUD des ordonnances depuis 2025 : 896 non imprimees, 762 imprimees).
+    /// Vide : la regle de RIG v2 (OPE_FACTU_JUD.cs:478-499).</summary>
+    internal const string ChampImpressionFacture = "Impression de la facture", ImprimerFacture = "Imprimer", NePasImprimerFacture = "Ne pas imprimer";
+
+    /// <summary>« Rien à facturer » : la modification d'une procedure hors forfait sans aucun article (1 675 des 2 481 demandes MPC de RIG_DEV depuis 2025).</summary>
+    internal const string ChampRienAFacturer = "Rien à facturer";
+
     /// <summary>Le paramètre d'édition du reçu de l'encaissement et son libellé (PROC_FACTURE.cs:313, CreateDemandeEditionByParametreGeneration
     /// (…, "recu_prov", "Reçu de provision", "ENCAISSEMENT", ENCMT_GUID)).</summary>
     internal const string ParametreRecu = "recu_prov", LibelleRecu = "Reçu de provision";
@@ -136,6 +144,10 @@ internal static class FacturationV2
         /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
         /// Les articles saisis le gardent vrai : leurs lignes « ↳ » ne sont pas relues, la composition est refaite d'apres le titre (en-tete).</summary>
         public bool TraiterCodeTitre { get; init; } = true;
+
+        /// <summary>La composition du titre corrigee par l'agent (« = code x quantité » sous le titre) : la quantite de chaque article compose, 0 pour le retirer, un code de plus pour l'ajouter.
+        /// RIG v2 laisse modifier ces lignes au tableau de facturation : le nombre de notifications d'une ordonnance (902) y est mis a la main. Lot 38 du plan-9ec7f16d.</summary>
+        public IReadOnlyList<(string Code, int Quantite)> Composition { get; init; } = [];
 
         /// <summary>Vrai : une TAXE que le moteur VB6 de RIG v2 facture sans prix HT, ses seules charges au TTC -- la taxe BODACC 833 d'une
         /// modification RCS (lot 32 du plan-0b5d53ce) : 33 948 lignes 833 sur 33 948 de RIG_DEV depuis 2020 à 0 HT (116 TTC, sa charge B630),
@@ -555,6 +567,8 @@ internal static class FacturationV2
     /// <summary>Le code et la quantité d'une ligne de « Articles » (ce qui précède son premier « · ») : « code », « code x quantité » (le « x »
     /// entre deux blancs) ou « code×quantité ». Un X DANS le code n'est pas un séparateur : RIG_DEV a 61 codes actifs qui en portent un
     /// (26-REFX, 26-OPTAXE, 26-GREFEX...).</summary>
+    internal const char Corrige = '=';
+
     private static readonly Regex CodeQuantite = new(@"^(?<code>[^\s×·]+)(?:(?:\s+[xX]\s+|\s*×\s*)(?<quantite>[+-]?\d+))?$", RegexOptions.CultureInvariant);
 
     /// <summary>Les articles tapés dans un champ « Articles » (le tableau de facturation tel que l'agent le voit) : une ligne par article,
@@ -568,11 +582,18 @@ internal static class FacturationV2
         foreach (var ligne in texte.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (ligne.StartsWith(Compose, StringComparison.Ordinal)) continue;
-            var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
+            var corrige = ligne[0] == Corrige;
+            if (corrige && saisis.Count == 0) return (null, $"la ligne « {ligne} » corrige la composition d'un titre : écrivez d'abord le titre, au-dessus.");
+            var m = CodeQuantite.Match(ligne.TrimStart(Corrige).Split(" · ", 2)[0].Trim());
             var quantite = 1;
             if (!m.Success || (m.Groups["quantite"].Success
                                && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
                 return (null, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).");
+            if (corrige)
+            {
+                saisis[^1] = saisis[^1] with { Composition = [.. saisis[^1].Composition, (m.Groups["code"].Value, quantite)] };
+                continue;
+            }
             var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
             var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
             saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
@@ -626,10 +647,18 @@ internal static class FacturationV2
             // ArticleData.TraiterCodeTitre (vrai par défaut) : le titre est suivi de sa composition, chaque composant à sa version en
             // vigueur, en quantité × celle du titre (Facture.cs:721-731 ; Article.LitComposition, Article.cs:136-149).
             if (article.Type == "TI" && a.TraiterCodeTitre)
-                foreach (var (codeComposant, quantite) in await CompositionAsync(geste, article.Id, ct))
+            {
+                // Les corrections de l'agent, au code de la periode : elles remplacent la quantite calculee (0 : retire), puis s'ajoutent.
+                var corriges = new List<(string Code, int Quantite)>();
+                foreach (var (c, q) in a.Composition) corriges.Add((await CorrespondanceAsync(geste, c, dateReference, ct) ?? c, q));
+                var composition = (await CompositionAsync(geste, article.Id, ct)).Select(c => (Code: c.Item1, Quantite: a.Quantite * c.Item2)).ToList();
+                var finale = composition.Select(c => corriges.FindIndex(x => x.Code == c.Code) is >= 0 and var k ? corriges[k] : c)
+                    .Concat(corriges.Where(x => !composition.Any(c => c.Code == x.Code))).Where(c => c.Quantite != 0).ToList();
+                foreach (var (codeComposant, quantite) in finale)
                     if (await ArticlesTarifaires.ArticleAsync(geste, codeComposant, ct) is { } composant && !(boiteAuGreffe && FraisPostal(codeComposant)))
-                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, a.Quantite * quantite, null, a.NumDemande), codeComposant,
+                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, quantite, null, a.NumDemande), codeComposant,
                                                        composant, ct) with { Composant = true });
+            }
         }
         return (lignes, ignores, null);
     }
@@ -1885,7 +1914,7 @@ internal static class FacturationV2
     /// compte rendu ; sans le reglage dans la base du greffe, aucune edition, comme RIG v2.
     /// </summary>
     internal static async Task<string> EditionFactureInstanceAsync(GesteEnCours geste, int idInstance, int idDemande, string numeroDemande,
-        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct)
+        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct, bool imprimer = true)
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
@@ -1903,11 +1932,11 @@ internal static class FacturationV2
         var e = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
-            LibelleImpose = "Facture", Impression = true, SansListeDestinataires = true, LibelleSource = nomDemande,
+            LibelleImpose = "Facture", Impression = imprimer, SansListeDestinataires = true, LibelleSource = nomDemande,
         };
         e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
         e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
-        e.Colonnes["DMNED_IMPRESSION"] = true;
+        e.Colonnes["DMNED_IMPRESSION"] = imprimer;
         e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
         e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = null;
         e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = id.ToString(CultureInfo.InvariantCulture);

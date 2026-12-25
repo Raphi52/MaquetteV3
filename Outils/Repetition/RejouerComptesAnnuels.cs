@@ -326,7 +326,7 @@ internal static partial class RejouerFormalite
     /// <summary>Dit l'ecart, ou son excuse ; rend 1 pour un ecart, 0 pour une excuse.</summary>
     private static int Compter(TextWriter sortie, string quoi, string c, string p, string q, Dictionary<string, object?> ligne)
     {
-        if (_excuse?.Raison(c, p, q, ligne) is not { } raison) { sortie.WriteLine($"  ECART {quoi}.{c} : V2 « {p} », V3 « {q} »"); return 1; }
+        if ((_excuse?.Raison(c, p, q, ligne) ?? _excuserAffaire?.Invoke(c, p, q, ligne)) is not { } raison) { sortie.WriteLine($"  ECART {quoi}.{c} : V2 « {p} », V3 « {q} »"); return 1; }
         _excusesComptes++;
         sortie.WriteLine($"  EXCUSE {quoi}.{c} : V2 « {p} », V3 « {q} » -- {raison}");
         return 0;
@@ -409,6 +409,8 @@ internal static partial class RejouerFormalite
         // Un depot de comptes : les editions qu'un agent a refaites une demi-heure ou plus apres la validation (« Reprise d'édition ») ne sont pas celles du geste.
         if (_excuse is not null && nees.RemoveAll(e => e["DMNED_DATE_CREATION"] is DateTime cree && cree > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).AddMinutes(30)) is > 0 and var refaites)
             sortie.WriteLine($"  {refaites} edition(s) refaite(s) apres coup par un agent, hors du geste");
+        // La piece archivee : le batch de RIG v2 a repointe l'edition de VIDI_IDX_TMP_OCR vers VIDIGED_INDEX (TraitementDiffereOCR.cs:390-500).
+        foreach (var archivee in nees.Where(e => T(e, "DMNED_CODE_ENTITE_SOURCE") == "VIDIGED_INDEX")) (archivee["DMNED_CODE_ENTITE_SOURCE"], archivee["DMNED_VALEUR_ID_SOURCE"]) = ("VIDI_IDX_TMP_OCR", "");
         var neuves = await LignesAsync(v3, "* FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ordre, ecrite);
         var ecarts = 0;
         static string Nom(Dictionary<string, object?> e) => $"{T(e, "DMNED_CODE_PROCESSUS")} {T(e, "DMNED_LIBELLE_DOCUMENT")}";

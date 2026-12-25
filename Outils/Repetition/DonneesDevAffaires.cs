@@ -61,6 +61,8 @@ public static partial class PreparationDonneesDev
             ("VIDIGED_INDEX", $"VGIDX_LIBELLE IN (SELECT DMNED_LIBELLE_DOCUMENT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'GEDJUD_EDITION' AND DMND_ID_DMND IN ({ids})))"),
             // ORDOSIGN : la piece numerisee de chaque decision, que la signature joint a ses courriers. INTCREA : la procedure que la demande nomme, sa creance recue et ses creances (lot 33 du plan-9ec7f16d).
             ("VIDIGED_INDEX", $"VGIDX_ID_DCJDC IN ({decisions})"),
+            // La piece numerisee qu'une modification d'affaire a envoyee : elle nomme l'evenement que l'agent a ajoute (lot 38 du plan-9ec7f16d).
+            ("VIDIGED_INDEX", $"VGIDX_ID_VGIDX IN (SELECT TRY_CONVERT(int, DMNED_VALEUR_ID_SOURCE) FROM dbo.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND DMNED_ID_DMND IN ({ids}))"),
             ("PROCEDURE_COLLECTIVE", $"PRCLL_NUM_PC IN ({integrees})"), ("CREANCE_PC", $"CRNPC_ID_PRCLL IN (SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN ({integrees}))"),
             ("CREANCE_TRANSITOIRE", $"CRTRA_NUM_PC IN ({integrees})"),
             // Les acteurs de la procedure : la demande d'un LOT ne la lie pas (sans 2P), et sans son dirigeant la V3 ne pouvait pas le convoquer (6909990, lot 37 du plan-9ec7f16d).

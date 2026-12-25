@@ -255,7 +255,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     /// </summary>
     internal static readonly string[] ChampsFacturation =
         [FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode,
-         FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
+         FacturationV2.ChampMontant, FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampModeFacturation, FacturationV2.ChampImpressionFacture];
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereRole, CritereNom];
 
@@ -442,11 +442,27 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         };
     }
 
+    /// <summary>D'ou l'agent a ouvert la fiche : sa procedure (la demande sera MPC), vide depuis la liste des instances.</summary>
+    internal const string ChampOuverteDepuis = "Ouverte depuis la procédure";
+
+    private static async Task<string> ProcedureDeAsync(SqlConnection cn, int instance, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT COALESCE(p.PRCLL_NUM_PC, r.PREVE_NUM_PRV, '') FROM v2.INSTANCE AS i LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+            LEFT JOIN v2.PREVENTION AS r ON r.PREVE_ID_PREVE = i.INSTN_ID_PREVE WHERE i.INSTN_ID_INSTN = @i
+            """;
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@i", instance);
+        return await cmd.ExecuteScalarAsync(ct) is string { Length: > 0 } numero ? $"{numero.Trim()} : cette modification s'enregistre au nom de la procédure" : "";
+    }
+
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
-        if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
+        // « 491548@MPC » : l'instance ouverte depuis sa procedure ; sa demande sera celle de la procedure (EcrivainInstanceJudiciaire.MarqueProcedure).
+        if (!EcrivainInstanceJudiciaire.DeLaProcedure(id, out var n, out var parProcedure)) return null;
         if (await LireInstanceAsync(baseGreffe, null, n, ct) is not { } i) return null;
-        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct);
+        var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, n.ToString(CultureInfo.InvariantCulture), ct);
         // La demande MJUD reclamee de l'instance la verrouille (RIG v2) ; seule l'etape « Réclamation ou refus » reste saisissable, pour la
         // reprendre (lot 42 du plan-0b5d53ce, EtapesMjudV2).
         var reprise = verrou is null ? null : await EtapesMjudV2.DemandeReclameeAsync(baseGreffe, null, n, ct);
@@ -460,6 +476,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             Champ(ChampActe, i.Acte), Champ(ChampDateActe, FormeLigne.DateFiche(i.DateActe)), Champ(ChampSaisine, FormeLigne.DateFiche(i.Saisine)),
             Champ(ChampEnrolement, FormeLigne.DateFiche(i.Enrolement)), Champ(ChampDelivrance, i.Delivrance),
             Champ(ChampIpEuropeenne, FormeLigne.Case(i.IpEuropeenne)), Champ(ChampNote, i.Note ?? ""),
+            new(ChampOuverteDepuis, parProcedure ? await ProcedureDeAsync(baseGreffe, n, ct) : ""),
         ]);
         // Les six sous-listes saisissables (lot 42 du plan-0b5d53ce) : EtapesInstanceV2.SectionsAsync.
         var etapes = await EtapesInstanceV2.SectionsAsync(baseGreffe, new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: false),
@@ -494,7 +511,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
              [
                  new(CourrierJudiciairePcV2.ChampModeles, "") { Colonnes = ["Code", "Courrier", "Destinataire"], Lignes = await EtapesMjudV2.LignesModelesAsync(baseGreffe, mjud, ct) },
                  .. new[] { CourrierJudiciairePcV2.ChampCourrier, CourrierJudiciairePcV2.ChampDestinataire, CourrierJudiciairePcV2.ChampDesignationAutre,
-                            CourrierJudiciairePcV2.ChampAdresseAutre, CourrierJudiciairePcV2.ChampCourrielAutre }
+                            CourrierJudiciairePcV2.ChampAdresseAutre, CourrierJudiciairePcV2.ChampCourrielAutre, CourrierJudiciairePcV2.ChampAutresCourriers }
                      .Select(c => new ChampFiche(c, "") { Modifiable = verrou is null }),
              ]),
              // La reclamation (lot 42 ; ETP_RECLAM_REFUS) : « Réclamer » et son motif ; la date de reception pour reprendre la demande reclamee.

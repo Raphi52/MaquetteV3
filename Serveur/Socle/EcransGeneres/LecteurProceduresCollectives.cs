@@ -77,6 +77,9 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string SectionEvenements = "Événements", ChampEvenementSurvenu = "Code de l'évènement survenu",
                           ChampDateEvenement = "Date de l'évènement survenu", ChampEvenementsAVenir = "Évènements à venir";
 
+    /// <summary>L'auteur et le texte de l'évènement survenu ajouté (ULTAuteur, ULTTBTexteEvePro : OPE_EVENEMENT.cs:245-250) ; vides, le texte du code. Lot 38 du plan-9ec7f16d.</summary>
+    internal const string ChampAuteurSurvenu = "Auteur de l'évènement survenu", ChampTexteSurvenu = "Texte de l'évènement survenu";
+
     /// <summary>Le tableau « Événements de la procédure » de la section Événements : les évènements survenus et à venir de la PC ou de la prévention
     /// (v2.EVENEMENT_PROCEDURE, EVNPR_ID_PRCLL / EVNPR_ID_PREVE), ceux que la saisie ajoute (EcrireSurvenuAsync, EcrireAVenirAsync). Repris du commit
     /// a5d2531e (lignée autowin/lot30-mpc-7539), que cette lignée n'avait pas reçu : sans cette section, l'écran ne proposait ni l'évènement
@@ -561,12 +564,19 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                     Choix = EvenementsSaisisPcV2.ChampNumero },
                 new(ChampEvenementSurvenu, "") { Modifiable = motif is null },
                 new(ChampDateEvenement, "") { Modifiable = motif is null },
+                new(ChampAuteurSurvenu, "") { Modifiable = motif is null },
+                new(ChampTexteSurvenu, "") { Modifiable = motif is null },
+                new(DepotsInstanceV2.ChampPiece, "") { Modifiable = motif is null },
+                new(DepotsInstanceV2.ChampDestinatairesPiece, "") { Modifiable = motif is null },
+                new(DepotsPcV2.ChampJournal, "") { Modifiable = motif is null },
+                new(DepotsPcV2.ChampTexteJal, "") { Modifiable = motif is null },
                 new(ChampEvenementsAVenir, "") { Modifiable = motif is null },
                 // Le dépôt de l'évènement survenu ajouté (lot 30 du 09/12/2026, OPE_DEPOT) : la catégorie quand le code n'en impose pas, le certificat,
                 // le déposant de la pièce numérisée (les champs du dépôt d'un évènement PC, DepotsPcV2).
                 new(DepotsPcV2.ChampCategorie, "") { Modifiable = motif is null },
                 new(DepotsPcV2.ChampSansCertificat, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(DepotsPcV2.ChampDeposant, "") { Modifiable = motif is null },
+                new(DepotsInstanceV2.ChampDestinatairesCertificat, "") { Modifiable = motif is null },
                 new(EvenementsSaisisPcV2.ChampNumero, "") { Modifiable = motif is null },
                 new(EvenementsSaisisPcV2.ChampNouvelleDate, "") { Modifiable = motif is null },
                 new(EvenementsSaisisPcV2.ChampRecalculer, FormeLigne.Case(false)) { Modifiable = motif is null },
@@ -602,6 +612,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(CourrierJudiciairePcV2.ChampDesignationAutre, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampAdresseAutre, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampCourrielAutre, "") { Modifiable = motif is null },
+                new(CourrierJudiciairePcV2.ChampAutresCourriers, "") { Modifiable = motif is null },
             ]),
             // Les établissements de la PC ou de la prévention (lot 30 du 08/12/2026 ; lot 48 du 10/12/2026 : tous les champs de l'étape, l'ajout, l'effacement) :
             // le tableau, dont la ligne COCHÉE désigne l'établissement à modifier (Choix), puis ses saisies (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).
@@ -679,7 +690,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             [
                 new(ChampFacturation, p.Facturable ? p.InfoFacturable : $"Non facturée : {p.PourquoiPasFacturee}."),
                 Saisie(FacturationV2.ChampModeFacturation), Saisie(FacturationV2.ChampClient), Saisie(FacturationV2.ChampExpedition),
-                Saisie(ChampTiersPayeurFacture), Saisie(FacturationV2.ChampArticles), Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant),
+                Saisie(FacturationV2.ChampRienAFacturer), Saisie(FacturationV2.ChampImpressionFacture), Saisie(ChampTiersPayeurFacture), Saisie(FacturationV2.ChampArticles), Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant),
                 Saisie(FacturationV2.ChampBanque), Saisie(FacturationV2.ChampPayeur), Saisie(FacturationV2.ChampRecu),
             ]),
         ])

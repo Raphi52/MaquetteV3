@@ -16,14 +16,17 @@ internal static class Tirage
     /// les demandes nees ensuite sont des essais, et reprennent des numeros deja servis. <paramref name="graine"/> change le tirage ; <paramref name="dejaCitees"/>
     /// (les numeros lus dans l'inventaire) n'y entrent pas : une demande sur laquelle l'ecran a ete mis au point ne le prouve plus. <paramref name="sansMere"/> : celles qu'un agent a saisies,
     /// pas celles qu'une autre demande a creees (une ordonnance nee d'une injonction en masse). <paramref name="horsAffaire"/> : un code affaire qui nait d'un autre ecran (IPCADSO).
-    /// <paramref name="nom"/> : celles dont le nom commence ainsi (les contestations d'INTCREA).</summary>
+    /// <paramref name="nom"/> : celles dont le nom commence ainsi (les contestations d'INTCREA). <paramref name="gesteConnu"/> (lot 38 du plan-9ec7f16d, 25/12/2026) : celles qui disent ce que
+    /// l'agent a change, LA REGLE : la demande nomme une decision (2W), un evenement (2V) ou un depot (2D), ou porte un article. Les autres (8 des 20 MJUD du lot 33) ne laissent rejouer qu'une
+    /// valeur neutre : elles prouvent la demande creee, pas le geste.</summary>
     internal static async Task DemandesAsync(string source, IReadOnlyCollection<string> codes, int nombre, DateTime depuis, string poste, TextWriter sortie,
-                                             DateTime? avant = null, string graine = "", IReadOnlyCollection<int>? dejaCitees = null, bool sansMere = false, string? horsAffaire = null, string nom = "")
+                                             DateTime? avant = null, string graine = "", IReadOnlyCollection<int>? dejaCitees = null, bool sansMere = false, string? horsAffaire = null, string nom = "", bool gesteConnu = false)
     {
         await using var cn = new SqlConnection(source);
         await cn.OpenAsync();
         var filtre = "DMND_CODE_PROSS = @c AND DMND_DATE_CREATION >= @d AND DMND_DATE_CREATION < @a AND DMND_NOM_UTILISATEUR LIKE @u" + (sansMere ? " AND ISNULL(DMND_ID_DMND_MERE, 0) = 0" : "")
-            + (horsAffaire is null ? "" : " AND NOT EXISTS (SELECT 1 FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE = DMND_NUM_INDICATIF AND INSTN_CODE_AFFAIRE = @h)") + (nom.Length > 0 ? " AND DMND_NOM LIKE @nom" : "");
+            + (horsAffaire is null ? "" : " AND NOT EXISTS (SELECT 1 FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE = DMND_NUM_INDICATIF AND INSTN_CODE_AFFAIRE = @h)") + (nom.Length > 0 ? " AND DMND_NOM LIKE @nom" : "")
+            + (gesteConnu ? " AND (EXISTS (SELECT 1 FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR IN ('2W', '2V', '2D')) OR EXISTS (SELECT 1 FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = DMND_NUM_DEMANDE))" : "");
         foreach (var code in codes)
         {
             (string, object?)[] p = [("@c", code), ("@d", depuis), ("@a", avant ?? new DateTime(9999, 1, 1)), ("@u", poste + "%"), ("@nom", nom + "%"), .. horsAffaire is null ? Array.Empty<(string, object?)>() : [("@h", horsAffaire)]];

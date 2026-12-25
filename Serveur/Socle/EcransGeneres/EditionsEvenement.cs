@@ -133,6 +133,7 @@ internal static class EditionsEvenement
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
             e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+            EditionsEvenementV2.OuvrirCoffre(e);
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande,
                 e.Parametres.GetValueOrDefault("CODE_ENTITE_SOURCE") == "INSTANCE" ? numeros : numerosEvenement, e, ct);
             editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
@@ -202,6 +203,7 @@ internal static class EditionsEvenement
             foreach (var e in decoupees)
             {
                 e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                                    // comme CreerAsync : le tableau des editions les groupe toutes
+                EditionsEvenementV2.OuvrirCoffre(e);
                 await EditionsEvenementV2.EcrireParDestinataireAsync(geste, d.Id, d.Numero, role, e, ct);
                 editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
             }
@@ -223,6 +225,14 @@ internal static class EditionsEvenement
     }
 
     /// <summary>Le numero de la procedure collective puis de la prevention de l'instance, « » sans elles (ou dans une base de banc qui n'a pas leurs numeros).</summary>
+    /// <summary>Les numeros d'une edition nee d'un evenement de l'instance : « role procedure repertoire » (voir CreerAsync).</summary>
+    internal static async Task<string> NumerosAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
+    {
+        var repertoire = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
+            ? await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) as string : null;
+        return string.Join(" ", new[] { role, await NumeroProcedureAsync(geste, idInstance, ct), repertoire?.Trim() }.Where(n => !string.IsNullOrEmpty(n)));
+    }
+
     private static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var numeros = new List<string>();

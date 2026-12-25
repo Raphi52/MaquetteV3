@@ -123,7 +123,13 @@ internal static partial class EtapesInstanceV2
 
     internal const string ChampNumDecision = "N° de la décision", ChampTypeDecision = "Type de décision", ChampDatePrevue = "Date prévue",
                           ChampSensGeneral = "Sens général", ChampJuge = "Juge", ChampGreffier = "Greffier",
-                          ChampRelancerEditions = "Relancer les éditions", ChampSupprimerDecision = "Supprimer la décision";
+                          ChampRelancerEditions = "Relancer les éditions", ChampSupprimerDecision = "Supprimer la décision",
+                          ChampRessort = "Ressort", ChampEditionDecision = "Édition de la décision";
+
+    /// <summary>L'edition d'une decision neuve (la case « Éditer le code barre », ULTChBEditCodeBarre, OPE_PREP_DECISION.cs:475-490, et le tableau des editions) : l'ordonnance du type, le seul
+    /// code-barre de numerisation quand l'ordonnance est fournie signee, ou aucune. Vide : l'ordonnance si le type en a une, sinon le code-barre s'il porte une piece numerisee (:860).
+    /// RIG_DEV depuis 2025 : 1 492 des 1 492 decisions prises dans MPC sortent le code-barre, 181 d'entre elles sur un type qui a une ordonnance (OJC.ACC, JCTRESACC). Lot 38, plan-9ec7f16d.</summary>
+    internal const string EditionOrdonnance = "Ordonnance", EditionCodeBarre = "Code barre", EditionAucune = "Aucune";
     /// <summary>La piece scannee d'une decision neuve (OPE_SCAN, « Import. » : le n° d'un document oceriser, lot 60 du plan-0b5d53ce).</summary>
     internal const string ChampPieceDecision = "Pièce numérisée";
     // La voie de recours d'une decision (OPE_VOIE_RECOURS, titres d'OPE_VOIE_RECOURS.Designer.cs:89-187).
@@ -144,6 +150,10 @@ internal static partial class EtapesInstanceV2
                           ChampPourLe = "Pour le", ChampAuPlusTot = "Au plus tôt le", ChampAuPlusTard = "Au plus tard le",
                           ChampAuteurEvenement = "Auteur", ChampTexteEvenement = "Texte", ChampSupprimerEvenement = "Supprimer l'événement";
 
+    /// <summary>Le depot, la piece et les editions d'un evenement que le geste rend survenu (DepotsInstanceV2, lot 38 du plan-9ec7f16d).</summary>
+    private static readonly string[] SuitesEvenement = [DepotsPcV2.ChampCategorie, DepotsPcV2.ChampSansCertificat, DepotsInstanceV2.ChampDestinatairesCertificat, DepotsInstanceV2.ChampPiece,
+                                                        DepotsInstanceV2.ChampDestinatairesPiece];
+
     /// <summary>Les champs saisissables de chaque section, dans l'ordre de la fiche.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> Saisissables = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -154,7 +164,7 @@ internal static partial class EtapesInstanceV2
                             ChampReferencesAvocat, ChampGreffePartie, ChampCopieDecision, ChampRepertorier, ChampRepertorierAvocat, ChampSupprimerPartie],
         [SectionAppels] = [ChampNumAppel, ChampDateAudience, ChampChambre, ChampHeure, ChampTypeClassement, ChampHeureAppel, ChampCommentaireAudience,
                            ChampSupprimerAppel],
-        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRelancerEditions, ChampPieceDecision,
+        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRessort, ChampRelancerEditions, ChampEditionDecision, ChampPieceDecision,
                              ChampTypeRecours, ChampJuridictionExterieure, ChampQualifJuridiction, ChampCodeActeRecours, ChampDateActeRecours,
                              ChampAuteurActe, ChampTexteActe, ChampReceptionRecours, ChampEnvoiRecours, ChampDateDecisionRecours, ChampSensRecours,
                              ChampTexteRecours, ChampSupprimerDecision],
@@ -162,11 +172,11 @@ internal static partial class EtapesInstanceV2
                          ChampTexteLibre, ChampTexteDemande, ChampSupprimerChef],
         [SectionCalendrier] = [ChampCalendrier, ChampPointDepart, ChampSupprimerCalendrier],
         [SectionEvenements] = [ChampNumEvenement, ChampCodeEvenement, ChampDateEvenement, ChampPourLe, ChampAuPlusTot, ChampAuPlusTard,
-                               ChampAuteurEvenement, ChampTexteEvenement, ChampSupprimerEvenement],
+                               ChampAuteurEvenement, ChampTexteEvenement, .. SuitesEvenement, ChampSupprimerEvenement],
     };
 
     private static readonly HashSet<string> Cases = [ChampCopieDecision, ChampRepertorierAvocat, ChampRelancerEditions, ChampSupprimerPartie, ChampSupprimerAppel, ChampSupprimerDecision, ChampSupprimerChef,
-                                                     ChampSupprimerCalendrier, ChampSupprimerEvenement];
+                                                     ChampSupprimerCalendrier, ChampSupprimerEvenement, DepotsPcV2.ChampSansCertificat];
 
     /// <summary>L'instance saisie : ce que les etapes lisent d'elle. <paramref name="Xaff"/> : PROC_XAFF (pas d'ajout de partie).</summary>
     internal sealed record Cible(int Id, string Role, string TypeInstance, string CodeAffaire, bool Xaff);
@@ -223,6 +233,12 @@ internal static partial class EtapesInstanceV2
         internal readonly List<int> DecisionsCreees = [];
         /// <summary>Les decisions neuves avec leur piece scannee (lot 60) : leur numero source et le document.</summary>
         internal readonly List<(string Role, string NumeroSource, EcrivainSuiviIp.DocumentScanne Document)> PiecesDecisions = [];
+        /// <summary>Les decisions neuves dont le geste n'edite que le code-barre (lot 38 du plan-9ec7f16d) : leur type, numero source et libelle.</summary>
+        internal readonly List<(string Type, string NumeroSource, string Libelle)> CodesBarresDecisions = [];
+        /// <summary>Ce qui s'ecrit sur la demande, apres les editions de l'evenement : son certificat de depot, sa piece numerisee (DepotsInstanceV2).</summary>
+        internal readonly List<Func<GesteEnCours, int, string, List<string>, CancellationToken, Task>> SuitesEvenements = [];
+        /// <summary>Les evenements survenus qui ont une piece a numeriser et aucun document joint : leur code-barre s'edite (EvenementProcedure._GetEditionsCodeBarre, :3172-3215).</summary>
+        internal readonly HashSet<int> ANumeriser = [];
     }
 
     /// <summary>
@@ -281,12 +297,20 @@ internal static partial class EtapesInstanceV2
         var deposees = 0;
         foreach (var (type, source, juge, typeInstance) in ecrits.DecisionsNeuves)
             if (await EditionDecisionAsync(geste, idDemande, numeroDemande, type, source, juge, typeInstance, ct)) deposees++;
+        foreach (var (type, source, libelle) in ecrits.CodesBarresDecisions)
+            if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct, ("CODE_BARRE_DJ", libelle)) is { } codeBarre)
+            {
+                await DeposerDecisionAsync(geste, idDemande, numeroDemande, source, codeBarre, ct);
+                precisions.Add("code barre de numérisation de la décision");
+            }
         if (deposees > 0) precisions.Add($"{deposees} édition{(deposees > 1 ? "s" : "")} de décision");
         foreach (var (role, source, doc) in ecrits.PiecesDecisions) precisions.Add(await PieceDecisionAsync(geste, idDemande, role, source, doc, ct));
         var bilans = new List<EditionsEvenement.Bilan>();
         foreach (var id in ecrits.EvenementsSurvenus)
-            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct));
+            bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct, codeBarre: ecrits.ANumeriser.Contains(id)));
         if (bilans.Any(b => b.Editions.Count > 0 || b.NonRepris.Count > 0)) precisions.Add(EditionsEvenement.Message(bilans).TrimEnd('.'));
+        foreach (var suite in ecrits.SuitesEvenements) await suite(geste, idDemande, numeroDemande, precisions, ct);
+        await DepotsInstanceV2.LierAuxSourcesAsync(geste, idDemande, ct);
         return precisions;
     }
 
@@ -305,6 +329,12 @@ internal static partial class EtapesInstanceV2
             edition.Impression = false;
             if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
         }
+        await DeposerDecisionAsync(geste, idDemande, numeroDemande, source, edition, ct);
+        return true;
+    }
+
+    private static async Task DeposerDecisionAsync(GesteEnCours geste, int idDemande, string numeroDemande, string source, EditionsEvenementV2.Edition edition, CancellationToken ct)
+    {
         // Une edition par destinataire coche, comme celles des evenements de la meme demande (EditionsEvenement.CreerAsync ;
         // DecouperDemandeEditionParDestinataire) : la decision n'en coche qu'un, le document interne -- RIG_DEV, D2606900627 : une edition,
         // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
@@ -315,7 +345,6 @@ internal static partial class EtapesInstanceV2
         edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                              // comme les editions d'evenement (EditionsEvenement.CreerAsync)
         foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, role ?? "", parDestinataire, ct);
-        return true;
     }
 
     /// <summary>Le sequenceur d'une decision judiciaire sur sa demande (DICO_CHEMIN de RIG_DEV : DECISION_JUDICIAIRE -> 2W).</summary>
@@ -1311,11 +1340,30 @@ internal static partial class EtapesInstanceV2
                 piece = doc;
             }
         }
+        // Le ressort (ultCBRessort, OPE_PREP_DECISION.cs:309), un chiffre ; vide, celui du type (:865-869).
+        var ressort = Code(s.GetValueOrDefault(ChampRessort, ""));
+        if (ressort.Length > 0 && !(ressort.Length == 1 && char.IsAsciiDigit(ressort[0])))
+            erreurs.Add(Erreur(S, ChampRessort, $"« {ChampRessort} » : « {ressort} » n'est pas un code de ressort (un chiffre)."));
+        var editionDecision = s.GetValueOrDefault(ChampEditionDecision, "").Trim();
+        if (editionDecision.Length > 0 && editionDecision is not (EditionOrdonnance or EditionCodeBarre or EditionAucune))
+            erreurs.Add(Erreur(S, ChampEditionDecision, $"« {ChampEditionDecision} » : « {EditionOrdonnance} », « {EditionCodeBarre} » ou « {EditionAucune} »."));
+        else if (editionDecision.Length > 0 && cible is not null)
+            erreurs.Add(Erreur(S, ChampEditionDecision, $"« {ChampEditionDecision} » vaut pour une décision neuve ; pour une décision existante, cochez « {ChampRelancerEditions} »."));
         var recours = await RecoursAsync(geste, i, cible, rang, s, erreurs, ct);
         if (erreurs.Count > n0 || lu is null) return;
         if (piece is not null && !lu.Piece)
         {
             erreurs.Add(Erreur(S, ChampPieceDecision, $"Le type de décision {type} ne porte pas de pièce numérisée (TYPE_DECISION) : RIG v2 n'offre pas la numérisation pour ce type."));
+            return;
+        }
+        if (editionDecision == EditionOrdonnance && lu.ParametreEdition.Length == 0)
+        {
+            erreurs.Add(Erreur(S, ChampEditionDecision, $"Le type de décision {type} n'a pas d'ordonnance à éditer (TYPE_DECISION, paramètre d'édition)."));
+            return;
+        }
+        if (editionDecision == EditionCodeBarre && !lu.Piece)
+        {
+            erreurs.Add(Erreur(S, ChampEditionDecision, $"Le type de décision {type} ne porte pas de pièce numérisée : RIG v2 n'a pas de code barre à éditer."));
             return;
         }
         if (relancer && lu.ParametreEdition.Length == 0)
@@ -1337,13 +1385,14 @@ internal static partial class EtapesInstanceV2
                     + "Vous devez annuler la validation greffe pour pouvoir changer le type de décision à l'aide du processus REDA."));
                 return;
             }
-            var change = !(cible.Type == type && cible.DatePrevue == datePrevue && cible.Sens == sens && cible.Juge == juge && cible.Greffier == greffier);
+            var change = ressort.Length > 0 || !(cible.Type == type && cible.DatePrevue == datePrevue && cible.Sens == sens && cible.Juge == juge && cible.Greffier == greffier);
             if (!change && !relancer && recours is null) return;
             var maj = new Dictionary<string, object?>
             {
                 ["DCJDC_TYPE_DECISION"] = type, ["DCJDC_DATE_PREVUE"] = datePrevue, ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge,
                 ["DCJDC_ID_GRASS"] = greffier,
             };
+            if (ressort.Length > 0) maj["DCJDC_RESSORT"] = ressort;
             if (cible.Type != type)
             {
                 // Un autre type change la publicite (:807-809).
@@ -1379,7 +1428,7 @@ internal static partial class EtapesInstanceV2
                 ["DCJDC_DECISION_PUBLIQUE"] = lu.Publique ?? false, ["DCJDC_DEBAT_PUBLIC"] = lu.DebatPublic ?? false,
                 ["DCJDC_AVEC_PIECE_NUMERISE"] = lu.Piece, ["DCJDC_NATURE_DOC_GED"] = lu.Piece ? lu.Nature : null,
                 ["DCJDC_TYPE_DEPOSANT_GED"] = lu.Piece ? lu.Deposant : null, ["DCJDC_NOM_DEPOSANT_GED"] = lu.Piece ? lu.NomDeposant : null,
-                ["DCJDC_RESSORT"] = lu.Ressort ?? "0", ["DCJDC_AVANT_DIRE_DROIT"] = lu.AvantDireDroit ?? "0", ["DCJDC_CONTRADICTOIRE"] = lu.Contradictoire ?? "0",
+                ["DCJDC_RESSORT"] = ressort.Length > 0 ? ressort : lu.Ressort ?? "0", ["DCJDC_AVANT_DIRE_DROIT"] = lu.AvantDireDroit ?? "0", ["DCJDC_CONTRADICTOIRE"] = lu.Contradictoire ?? "0",
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge, ["DCJDC_ID_GRASS"] = greffier,
                 // Le compteur « copies facturées aux intervenants » lie a la decision (nbCopieFactInterv, OPE_PREP_DECISION.cs:301-302), 0 par
                 // defaut : RIG_DEV, 6 290 des 6 313 decisions des ordonnances KCC7 depuis 2025 a 0 (lot 3 du plan-2e5c5f29).
@@ -1390,7 +1439,10 @@ internal static partial class EtapesInstanceV2
             // Avec sa piece scannee, la decision n'a pas son edition calculee : la piece la remplace (DoGenererLesDemandesEditions,
             // OPE_PREP_DECISION.cs:475, :496-516), posee apres la demande (EditionsAsync).
             if (piece is not null) e.PiecesDecisions.Add((role, creee.NumeroSource, piece));
-            else e.DecisionsNeuves.Add((type, creee.NumeroSource, juge, i.TypeInstance));
+            else if (editionDecision == EditionCodeBarre || (editionDecision.Length == 0 && lu.ParametreEdition.Length == 0 && lu.Piece && i.TypeInstance != "IP"))
+                e.CodesBarresDecisions.Add((type, creee.NumeroSource,
+                    $"Code barre de numérisation (Décision : {type}{(datePrevue is { } p ? $" du {p.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}" : "")})"));
+            else if (editionDecision != EditionAucune) e.DecisionsNeuves.Add((type, creee.NumeroSource, juge, i.TypeInstance));
             e.Precisions.Add($"décision {type} ajoutée{(datePrevue is null ? "" : $", prévue le {FormeLigne.Date(datePrevue)}")}{(mesureLiee is null ? "" : $", mesure {mesureLiee} jointe")}");
             e.Traces.AddRange(creee.Traces);
         });
@@ -1943,6 +1995,18 @@ internal static partial class EtapesInstanceV2
         else if (cible is null && !await ExisteAsync(geste, "v2.CODE_EVE_PRO", "R_CODEEVEPRO_VALEUR", code, ct, "R_CODEEVEPRO_UTILISABLE_SAISIE"))
             erreurs.Add(Erreur(S, ChampCodeEvenement, $"« {ChampCodeEvenement} » : « {code} » n'est pas un événement de procédure proposé à la saisie (table CODE_EVE_PRO)."));
         if (erreurs.Count > n0) return;
+        // Ce que l'evenement que le geste rend SURVENU porte en plus : son depot, son certificat, sa piece numerisee (DepotsInstanceV2) ; controle avant toute ecriture.
+        Func<GesteEnCours, Ecrits, int, DateTime, CancellationToken, Task>? suites = null;
+        if (date is { } jourSurvenu && cible?.Survenu != true)
+        {
+            suites = await SuitesEvenementAsync(geste, i, s, code, jourSurvenu, erreurs, ct);
+            if (erreurs.Count > n0) return;
+        }
+        else if (SuitesEvenement.FirstOrDefault(c => s.GetValueOrDefault(c, "").Length > 0 && (!Cases.Contains(c) || Coche(s, c))) is { } orpheline)
+        {
+            erreurs.Add(Erreur(S, orpheline, $"« {orpheline} » suit un événement que le geste rend survenu : saisissez son code et sa « Date », ou videz ce champ."));
+            return;
+        }
 
         if (cible is null)
         {
@@ -1964,6 +2028,7 @@ internal static partial class EtapesInstanceV2
                     var eve = await EvenementsProcedureV2.SurvenuAsync(g, i.Id, code, d, avecFutur: true, c);
                     if (auteur.Length > 0 || texte.Length > 0) await MettreAJourAsync(g, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", eve.IdSurvenu, zonesTexte, c);
                     e.EvenementsSurvenus.Add(eve.IdSurvenu);
+                    if (suites is not null) await suites(g, e, eve.IdSurvenu, d, c);
                     e.Precisions.Add($"événement {code} du {FormeLigne.Date(d)} ajouté{(eve.CodeFutur is null ? "" : $" avec son futur {eve.CodeFutur}")}");
                     e.Traces.Add(new("affaire", $"l'événement {code} de l'instance {role}", eve.IdSurvenu.ToString(CultureInfo.InvariantCulture), "a cree", null,
                         new { Code = code, Survenu = true, Date = FormeLigne.DateFiche(d), Futur = eve.CodeFutur, IdFutur = eve.IdFutur }));
@@ -1987,6 +2052,7 @@ internal static partial class EtapesInstanceV2
                 var futur = await EvenementsProcedureV2.PasserEnSurvenuAsync(g, cible.Id, i.Id, cible.Code, source, passage, creerFutur: true, c);
                 if (auteur != cible.Auteur || texte != cible.Texte) await MettreAJourAsync(g, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", cible.Id, zonesTexte, c);
                 e.EvenementsSurvenus.Add(cible.Id);
+                if (suites is not null) await suites(g, e, cible.Id, passage, c);
                 e.Precisions.Add($"événement n° {rang} ({cible.Code}) survenu le {FormeLigne.Date(passage)}{(futur is null ? "" : $", futur {futur.Value.Code} créé")}");
                 e.Traces.Add(new("affaire", $"l'événement n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { cible.Code, Survenu = false }, new { cible.Code, Survenu = true, Date = FormeLigne.DateFiche(passage), Futur = futur?.Code }));
@@ -2011,6 +2077,81 @@ internal static partial class EtapesInstanceV2
                 new { Date = FormeLigne.DateFiche(cible.Date), PourLe = FormeLigne.DateFiche(cible.Fixe), AuPlusTot = FormeLigne.DateFiche(cible.Mini), AuPlusTard = FormeLigne.DateFiche(cible.Maxi), cible.Auteur },
                 new { Date = FormeLigne.DateFiche(date), PourLe = FormeLigne.DateFiche(fixe), AuPlusTot = FormeLigne.DateFiche(mini), AuPlusTard = FormeLigne.DateFiche(maxi), Auteur = auteur }));
         });
+    }
+
+    /// <summary>
+    /// LES SUITES D'UN EVENEMENT SURVENU D'UNE INSTANCE (lot 38 du plan-9ec7f16d ; OPE_DEPOT.cs:174-276, OPE_EVENEMENT.cs:109-133) : son depot si son code depose sur une instance -- la categorie du code
+    /// ou celle de l'agent, la date de l'evenement jamais apres aujourd'hui, le numero de la serie, le certificat DEPOT_INS au document interne ou aux destinataires choisis --, sa piece numerisee, et a
+    /// defaut de piece le code-barre a coller sur le document. Tout se controle ici ; rend ce qui s'ecrira, ou null apres une erreur.
+    /// </summary>
+    private static async Task<Func<GesteEnCours, Ecrits, int, DateTime, CancellationToken, Task>?> SuitesEvenementAsync(GesteEnCours geste, Cible i, Dictionary<string, string> s, string code, DateTime date,
+        List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        const string S = SectionEvenements;
+        string V(string champ) => s.GetValueOrDefault(champ, "").Trim();
+        bool Faute(string champ, string message) { erreurs.Add(Erreur(S, champ, message)); return true; }
+        List<EditionsEvenementV2.Destinataire>? lue = null;
+        async Task<List<EditionsEvenementV2.Destinataire>> Liste()
+            => lue ??= await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(i.Id, i.Role, null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct);
+        var depot = await DepotsInstanceV2.CodeAsync(geste, code, ct);
+        EditionsV2.ParametreEdition? certificat = null;
+        IReadOnlyList<EditionsEvenementV2.Destinataire> destinataires = [new() { ParDefaut = "1" }];
+        if (depot is null)
+        {
+            foreach (var champ in new[] { DepotsPcV2.ChampCategorie, DepotsInstanceV2.ChampDestinatairesCertificat })
+                if (V(champ).Length > 0 && Faute(champ, $"Le code {code} ne dépose rien sur une affaire (CODE_EVE_PRO) : videz « {champ} ».")) return null;
+        }
+        else
+        {
+            var (choisi, refusCategorie) = await DepotsPcV2.CategorieAsync(geste, depot, V(DepotsPcV2.ChampCategorie), ct);
+            if (choisi is null) { Faute(DepotsPcV2.ChampCategorie, refusCategorie!); return null; }
+            depot = choisi;
+            if (depot.SerieDepot is null) { Faute(DepotsPcV2.ChampCategorie, $"La catégorie de dépôt « {depot.Categorie} » du code « {code} » n'a pas de série de numéros dans la base du greffe."); return null; }
+            if (date.Date > geste.Maintenant.Date) { Faute(ChampDateEvenement, $"Le code {code} dépose l'événement à sa date : elle ne peut pas être postérieure à aujourd'hui."); return null; }
+            var prevention = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_ID_PREVE")
+                             && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)) is not (null or DBNull);
+            var (parametre, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, S, depot, ct, prevention ? DepotsInstanceV2.ParametreInstancePrevention : DepotsInstanceV2.ParametreInstance);
+            if (refusCertificat is IssueGeste.Refus { Erreurs: var fautifs }) { erreurs.AddRange(fautifs); return null; }
+            certificat = parametre;
+            if (V(DepotsInstanceV2.ChampDestinatairesCertificat) is { Length: > 0 } saisis)
+            {
+                if (certificat is null) { Faute(DepotsInstanceV2.ChampDestinatairesCertificat, $"Sans certificat de dépôt, personne ne le reçoit : videz ce champ, ou décochez « {DepotsPcV2.ChampSansCertificat} »."); return null; }
+                var (retenus, refus) = DepotsInstanceV2.Retenir(await Liste(), saisis, $"de l'instance {i.Role}");
+                if (retenus is null) { Faute(DepotsInstanceV2.ChampDestinatairesCertificat, refus!); return null; }
+                destinataires = retenus;
+            }
+        }
+        var (piece, champPiece, refusPiece) = await DepotsInstanceV2.PieceAsync(geste, V(DepotsInstanceV2.ChampPiece), V(DepotsInstanceV2.ChampDestinatairesPiece), Liste, $"de l'instance {i.Role}", ct);
+        if (refusPiece is not null) { Faute(champPiece!, refusPiece); return null; }
+        var role = i.Role;
+        var idInstance = i.Id;
+        return async (g, e, idEvenement, jour, c) =>
+        {
+            var numeros = await EditionsEvenement.NumerosAsync(g, idInstance, role, c);
+            if (depot is not null)
+            {
+                var (numero, refusNumero) = await CreationV2.NumeroAsync(g, depot.SerieDepot!, jour.Year, c);
+                if (numero is null) throw new InvalidOperationException(refusNumero);
+                var (idDepot, source) = await DepotsPcV2.EcrireDepotPcAsync(g, idEvenement, numero, depot.Categorie, jour, c);
+                e.Precisions.Add($"son dépôt n° {numero}");
+                e.Traces.Add(new("affaire", $"le dépôt {numero} de l'événement {code}", idDepot.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { Numero = numero, depot.Categorie, Date = FormeLigne.DateFiche(jour), Instance = role }));
+                if (certificat is not null)
+                    e.SuitesEvenements.Add(async (g2, idDemande, numeroDemande, precisions, c2) =>
+                    {
+                        foreach (var d in destinataires)
+                            await DepotsPcV2.EcrireCertificatAsync(g2, certificat, new DepotsPcV2.DepotEcrit(idEvenement, idDepot, numero, idDemande, numeroDemande, 0, source, null, null), c2,
+                                autre: d.EstDocumentInterne ? null : d, titre: certificat.Code == DepotsInstanceV2.ParametreInstance ? "Certificat de dépôt" : "Certificat de dépôt d'instance de prévention", numeros: numeros);
+                        precisions.Add($"certificat du dépôt {numero}");
+                    });
+            }
+            if (piece is not null)
+                e.SuitesEvenements.Add(async (g2, idDemande, _, precisions, c2) =>
+                    precisions.Add(await DepotsInstanceV2.EcrirePieceAsync(g2, idDemande, idEvenement, code, jour, role, "l'instance", piece, c2, numeros)));
+            else if ((await RelancesRsurv.ColonnesAsync(g, "v2.EVENEMENT_PROCEDURE", c)).Contains("EVNPR_AVEC_PIECE_NUMERISE")
+                     && await RelancesRsurv.Scalaire(g, "SELECT EVNPR_AVEC_PIECE_NUMERISE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", c, new SqlParameter("@e", idEvenement)) is true)
+                e.ANumeriser.Add(idEvenement);
+        };
     }
 
     /// <summary>Un evenement FUTUR saisi (EvenementProcedure.CreateEvenementProcedure, survenu faux : type et piece du code, numero source, numero

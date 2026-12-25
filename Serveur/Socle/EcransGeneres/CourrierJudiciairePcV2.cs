@@ -49,7 +49,17 @@ internal static class CourrierJudiciairePcV2
     [
         GesteEcran.Cle(Section, ChampCourrier), GesteEcran.Cle(Section, ChampDestinataire), GesteEcran.Cle(Section, ChampDesignationAutre),
         GesteEcran.Cle(Section, ChampAdresseAutre), GesteEcran.Cle(Section, ChampCourrielAutre),
+        GesteEcran.Cle(Section, ChampAutresCourriers),
     ];
+
+    /// <summary>Les courriers de plus de la meme modification (l'etape « Courrier Divers » se repete dans RIG v2 ; RIG_DEV depuis 2025 : 438 des 659 demandes MPC d'une instance avec courrier en ont
+    /// plusieurs, la fiche d'instance et le PV d'audience) : une ligne par courrier, « CODE » ou « CODE ; destinataire ». Lot 38 du plan-9ec7f16d.</summary>
+    internal const string ChampAutresCourriers = "Autres courriers";
+
+    /// <summary>Le courrier principal (null : celui des champs) puis chaque ligne des autres.</summary>
+    internal static IEnumerable<(string Code, string Destinataire)?> Lignes(GesteEnCours geste)
+        => (geste.Valeur(Section, ChampAutresCourriers) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.Split(';', 2, StringSplitOptions.TrimEntries)).Select(l => ((string, string)?)(l[0], l.Length > 1 ? l[1] : "")).Prepend(null);
 
     /// <summary>Le courrier prévu, contrôlé avant toute écriture : le modèle, son paramètre d'édition, son destinataire (null : le document interne) et
     /// la source de l'édition (l'entité et son numéro source).</summary>
@@ -77,15 +87,20 @@ internal static class CourrierJudiciairePcV2
     /// destinataire, obligatoire (Designer:84), est « DI » pour un modèle sans destinataire, et sinon « DI » ou un destinataire de la liste de la PC ou
     /// de la prévention (« CODE », « CODE/valeur »). Rend (null, null) quand rien n'est saisi.
     /// </summary>
-    internal static async Task<(CourrierPrevu? Prevu, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, ProcedureLue p, CancellationToken ct)
+    internal static async Task<(CourrierPrevu? Prevu, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, ProcedureLue p, CancellationToken ct,
+        (string Code, string Destinataire)? ligne = null)
     {
-        var code = (geste.Valeur(Section, ChampCourrier) ?? "").Trim();
-        var destinataire = (geste.Valeur(Section, ChampDestinataire) ?? "").Trim();
+        // Une ligne de « Autres courriers » : son code et son destinataire, ses fautes sur ce champ.
+        IssueGeste Rouge(string champ, string message) => CourrierJudiciairePcV2.Rouge(ligne is null ? champ : ChampAutresCourriers, message);
+        var code = ligne?.Code ?? (geste.Valeur(Section, ChampCourrier) ?? "").Trim();
+        var destinataire = ligne?.Destinataire ?? (geste.Valeur(Section, ChampDestinataire) ?? "").Trim();
+        if (ligne is not null && destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase))
+            return (null, Rouge(ChampAutresCourriers, $"« {Autre} » (désignation et adresse libres) se saisit au premier courrier : inversez les deux."));
         var designationAutre = (geste.Valeur(Section, ChampDesignationAutre) ?? "").Trim();
         var adresseAutre = (geste.Valeur(Section, ChampAdresseAutre) ?? "").Trim();
         var courrielAutre = (geste.Valeur(Section, ChampCourrielAutre) ?? "").Trim();
         // Les champs du destinataire « AUTRE » ne sont visibles que pour lui (:214-218) : saisis pour un autre destinataire, ils passent en rouge.
-        if (!destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase)
+        if (ligne is null && !destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase)
             && new[] { (ChampDesignationAutre, designationAutre), (ChampAdresseAutre, adresseAutre), (ChampCourrielAutre, courrielAutre) }
                 .FirstOrDefault(c => c.Item2.Length > 0) is { Item1: { } champAutre })
             return (null, Rouge(champAutre, $"« {champAutre} » ne vaut que pour le destinataire « {Autre} » (RIG v2 : « Autre destinataire ») : videz-le, " +
