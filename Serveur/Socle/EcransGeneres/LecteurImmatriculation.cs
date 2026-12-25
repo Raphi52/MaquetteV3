@@ -233,7 +233,7 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
                  d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
         """;
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+    public virtual Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*codes*/", string.Join(", ", codes.Select((_, i) => $"@code{i}")), StringComparison.Ordinal), Ligne, ct,
             [new SqlParameter("@plafond", plafond), .. codes.Select((c, i) => new SqlParameter($"@code{i}", c))]);
 

@@ -20,7 +20,11 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 
 /// <summary>Un courriel a envoyer ; <paramref name="A"/> : ses adresses quand la donnee les fixe (le journal d'une annonce).</summary>
-public sealed record CourrielEchange(DestinataireEchange Vers, string Sujet, string Texte, string? A = null);
+public sealed record CourrielEchange(DestinataireEchange Vers, string Sujet, string Texte, string? A = null)
+{
+    /// <summary>Les fichiers joints (les liasses rejetees par l'INSEE).</summary>
+    public IReadOnlyList<PieceCourriel> Pieces { get; init; } = [];
+}
 
 public enum DestinataireEchange { Greffe, Assistance, Journal }
 
@@ -188,7 +192,7 @@ public static class CourrielsEchanges
             var html = WebUtility.HtmlEncode(c.Texte).Replace("\r\n", "<br />", StringComparison.Ordinal);
             try
             {
-                var envoi = await service.EnvoyerComposeAsync(greffe, new CourrielCompose("ECHANGE_" + section, adresses.Expediteur, a, c.Sujet, c.Texte, html, Origine: "EDI", Agent: MessagesExtelia.AgentEdi), ct);
+                var envoi = await service.EnvoyerComposeAsync(greffe, new CourrielCompose("ECHANGE_" + section, adresses.Expediteur, a, c.Sujet, c.Texte, html, Origine: "EDI", Agent: MessagesExtelia.AgentEdi) { Pieces = c.Pieces }, ct);
                 if (envoi.Erreur is { } erreur) rates.Add($"Courriel « {c.Sujet} » non envoyé : {erreur}");
             }
             catch (Exception e) when (e is SqlException or IOException or InvalidOperationException) { rates.Add($"Courriel « {c.Sujet} » non envoyé : {e.Message}"); }
