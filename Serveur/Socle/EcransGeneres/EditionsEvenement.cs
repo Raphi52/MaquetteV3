@@ -123,14 +123,14 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
 
-        var sansEdition = Choisir(calcul.Editions, choisis);
+        var (choisies, sansEdition) = Choisir(calcul.Editions, choisis);
         // GenererLesNumeros (DemandeEdition.cs:1494-1530) : « role repertoire » pour une source INSTANCE ; pour l'evenement, le numero de sa PC et de sa prevention entre les
         // deux (RIG_DEV : « 2025F01629 2025RJ0280 2025013051 » sur les MJUDS, EPENATTENTE et ORDOSIGN d'une instance de procedure).
         var numeros = repertoire is null ? role : $"{role} {repertoire}";
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
+        foreach (var e in EditionsEvenementV2.Decouper(choisies).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
@@ -197,9 +197,9 @@ internal static class EditionsEvenement
         foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
-        var sansEdition = Choisir(calcul.Editions, choisis);
+        var (choisies, sansEdition) = Choisir(calcul.Editions, choisis);
         var editions = new List<string>();
-        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e)).ToList();
+        var decoupees = EditionsEvenementV2.Decouper(choisies).Where(e => e.Cible?.Code != Ecarte && !EditionsEvenementV2.ImprimeInutile(e)).ToList();
         if (decoupees.Count > 0)
         {
             if (await demande() is not { } d) return Bilan.Vide;
@@ -219,31 +219,31 @@ internal static class EditionsEvenement
     /// l'edition ordinaire (ni coffre, ni courriel, ni recommande) quand l'evenement n'en a qu'une : la demande de provision (PROVPC, reglee au debiteur) part ainsi a son avocat ou au liquidateur, 170 fois
     /// dans RIG_DEV depuis 2025. A plusieurs editions, laquelle ne se devine pas : le destinataire est nomme dans le message. Null : le reglage tel quel.
     /// </summary>
-    private static List<string> Choisir(IReadOnlyList<EditionsEvenementV2.Edition> editions, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis)
+    private static (IReadOnlyList<EditionsEvenementV2.Edition> Editions, List<string> SansEdition) Choisir(IReadOnlyList<EditionsEvenementV2.Edition> calculees, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis)
     {
-        if (choisis is null) return [];
+        if (choisis is null) return (calculees, []);
+        // La lettre et son imprime de La Poste partagent la meme liste : chacun la sienne.
+        var editions = calculees.Select(e => e.Copie()).ToList();
         static bool Meme(EditionsEvenementV2.Destinataire a, EditionsEvenementV2.Destinataire b) => a.EstDocumentInterne ? b.EstDocumentInterne : a.Code == b.Code && a.Valeur == b.Valeur;
         bool Coche(EditionsEvenementV2.Destinataire c) => editions.Any(e => e.Cible is { } cible ? Meme(cible, c) : e.Destinataires.Any(d => d.ParDefaut == "1" && Meme(d, c)));
         var ajoutes = choisis.Where(c => !Coche(c)).ToList();
         foreach (var e in editions)
         {
-            // La lettre et son imprime partagent les memes destinataires : chacun les siens.
-            for (var k = 0; k < e.Destinataires.Count; k++) e.Destinataires[k] = e.Destinataires[k].Copie();
             var ecarte = EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")) ? EditionsEvenementV2.Destinataire.SansImprime : EditionsEvenementV2.Destinataire.ImprimeSeul;
             bool Garde(EditionsEvenementV2.Destinataire d) => choisis.Any(c => Meme(d, c) && c.Volet != ecarte);
             foreach (var d in e.Destinataires.Where(d => d.ParDefaut == "1" && !Garde(d))) d.ParDefaut = "0";
             if (e.Cible is { } cible && !Garde(cible)) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
         }
-        if (ajoutes.Count == 0) return [];
+        if (ajoutes.Count == 0) return (editions, []);
         var ordinaires = editions.Where(e => e.Cible is null && !e.Coffre && !e.Courriels && e.Parametres.GetValueOrDefault("MODE_ENVOI", "") is "" or "LS").ToList();
         // Un seul courrier, et il part en recommande : le destinataire s'y ajoute (6612791, la notification d'ouverture a l'avocat).
         if (ordinaires.Count == 0 && editions.Where(e => !EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", ""))).ToList() is { Count: > 0 } courriers
             && courriers.DistinctBy(e => e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")).Count() == 1 && courriers.Find(e => e.Cible is null) is { } seul) ordinaires = [seul];
-        if (ordinaires.Count != 1) return [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")];
+        if (ordinaires.Count != 1) return (editions, [.. ajoutes.Select(a => $"le destinataire « {(a.EstDocumentInterne ? "DI" : a.Code)} », qu'aucune édition de l'événement ne propose")]);
         foreach (var a in ajoutes)
             if (ordinaires[0].Destinataires.FirstOrDefault(d => Meme(d, a)) is { } present) (present.ParDefaut, present.CoffreOuvert) = ("1", a.NomCoffre.Length > 0);
             else { var copie = a.Copie(); (copie.ParDefaut, copie.CoffreOuvert) = ("1", a.NomCoffre.Length > 0); ordinaires[0].Destinataires.Insert(0, copie); }
-        return [];
+        return (editions, []);
     }
 
     /// <summary>Le code d'une edition deja adressee que l'agent a retiree : jamais ecrite.</summary>
