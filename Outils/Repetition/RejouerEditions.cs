@@ -44,6 +44,17 @@ internal static partial class RejouerFormalite
         Meme("INFO_DESTINATAIRE", "", "INFDS_ID_INFDS") with { V2 = DestinataireEtFile("dbo"), V3 = DestinataireEtFile("v2") },
     ];
 
+    /// <summary>Le registre des procedures collectives : pas de ligne « lot 1 », sa demande d'edition porte la requete et le titre. Se retirent : le numero de demande ; DMNED_IMPRESSION, que
+    /// l'apercu remplit apres le geste (vrai si et seulement si l'agent a imprime : 49 et 37 des 86 demandes depuis 2025) ; le nombre de procedures du titre, verifie a part (NombreDePcAsync). Les dates perdent leurs
+    /// barres : celle du jour de la demande, sinon, se masque.</summary>
+    private static string RegistrePc(string s) => $"""
+        e.DMNED_CODE_MAQUETTE, e.DMNED_TYPE_GENERATION, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_MEDIA, e.DMNED_LOT, e.DMNED_ETAT_EMISSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_PAPIER_TRAME, e.DMNED_TYPE_PAPIER,
+        e.DMNED_AGRAFAGE, e.DMNED_RECTO_VERSO, e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_GROUPAGE_AUTOMATIQUE, e.DMNED_RESUME, e.DMNED_READ_ONLY, e.DMNED_ENVOI_PAR_MAIL,
+        STUFF(x.P, CHARINDEX('Listedes', x.P) + 8, CHARINDEX('proc', x.P, CHARINDEX('Listedes', x.P)) - CHARINDEX('Listedes', x.P) - 8, '') AS PARAMETRES
+        FROM {s}.DEMANDE_EDITION AS e JOIN {s}.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+        CROSS APPLY (SELECT REPLACE(REPLACE(REPLACE(REPLACE(CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), d.DMND_NUM_DEMANDE, ''), ' ', ''), '&gt;', '>'), '/', '') AS P) AS x WHERE e.DMNED_ID_DMND = @d
+        """;
+
     private static Table Collection() => new("COLLECTION", Requete("dbo"), Requete("v2"), "LIBELLE");
     private static string Requete(string s) => $"LEFT(CLLCT_LIBELLE_ECRAN, 5) AS LIBELLE, CLLCT_LIBELLE, CLLCT_DATE_CREATION FROM {s}.COLLECTION WHERE CLLCT_ID_CLLCT = (SELECT DMND_ID_AUTRE FROM {s}.DEMANDE WHERE DMND_ID_DMND = @d)";
 
@@ -68,6 +79,7 @@ internal static partial class RejouerFormalite
     private static Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions => new()
     {
         ["REGR"] = ("PROC_REGR", "REGR", TablesRegistre), ["BODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["LBODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["TRCJNRET"] = ("PROC_TRCJNRET", "TRCJNRET", TablesEdition),
+        ["LISTEPC"] = ("PROC_LISTEPC", "LISTEPC", [.. TablesEdition, new("DEMANDE_EDITION", RegistrePc("dbo"), RegistrePc("v2"), "DMNED_CODE_MAQUETTE")]),
         // Le courrier vide passe par la route des courriers d'un dossier, pas par un ecran genere.
         ["COURRIER"] = ("", "COURRIER", TablesEdition),
     };
@@ -126,6 +138,7 @@ internal static partial class RejouerFormalite
             var geste = code switch
             {
                 "REGR" => await GesteRegistreAsync(v2, v3, d, modeles, sortie),
+                "LISTEPC" => await GesteRegistrePcAsync(v2, v3, d, sortie),
                 "TRCJNRET" => await GesteCasierAsync(v2, v3, d, modeles[0], sortie),
                 _ => await GesteParutionAsync(v2, v3, d, code, sortie),
             };
@@ -135,9 +148,15 @@ internal static partial class RejouerFormalite
             var r = reponse.IsSuccessStatusCode ? JsonSerializer.Deserialize<ResultatGeste>(texte, json) : null;
             if (r is not { Fait: true }) { sortie.WriteLine($"  REFUSE par la V3 ({(int)reponse.StatusCode}) : {Regex.Unescape(texte)}"); refusees++; pire = Math.Max(pire, 1); continue; }
             sortie.WriteLine("  " + r.Message);
+            if (code == "LISTEPC" && await NombreDePcAsync(v2, id) is var attendu && !r.Message.Contains($" : {attendu} procédure(s)", StringComparison.Ordinal))
+            {
+                sortie.WriteLine($"  ECART : la requete de RIG v2 rend aujourd'hui {attendu} procedure(s)");
+                pire = Math.Max(pire, 4);
+                continue;
+            }
             // Le geste peut poser plusieurs demandes (les reponses et les agents commerciaux sans casier) : celle du meme modele.
-            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND l.LGEDT_CODE_MODELE_DOC = @m", ("@m", modeles[0]))).SingleOrDefault();
-            if (ecrite is null) { sortie.WriteLine($"  ECART : aucune demande {modeles[0]} posee par la V3"); pire = Math.Max(pire, 4); continue; }
+            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM v2.DEMANDE AS d LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND ISNULL(l.LGEDT_CODE_MODELE_DOC, '') = @m", ("@m", modeles.FirstOrDefault() ?? ""))).SingleOrDefault();
+            if (ecrite is null) { sortie.WriteLine($"  ECART : aucune demande {modeles.FirstOrDefault() ?? code} posee par la V3"); pire = Math.Max(pire, 4); continue; }
             var (bonnes, total) = await ComparerGuichetAsync(v2, v3, d, ecrite, e.Tables, sortie);
             sortie.WriteLine($"  {bonnes} ligne(s) identique(s) sur {total}");
             (identiques, comparees) = (identiques + bonnes, comparees + total);
@@ -156,6 +175,10 @@ internal static partial class RejouerFormalite
         var veille = Jour(((DateTime)d["DMND_DATE_CREATION"]!).AddDays(-1));
         if (modeles.Contains("LCHRORC_1_IMP")) return Geste("Registre chronologique", ("Étendue › Date de début", veille));
         if (modeles.Contains("PDAS_1_IMP")) return Geste("Registre des dépôts d'actes", ("Étendue › Date de début", veille));
+        if (modeles.Contains("PDCA_1_IMP")) return Geste("Registre des dépôts de comptes", ("Étendue › Date de début", veille));
+        // Les arrivees des formalites : le nom de la demande dit ses dates.
+        if (modeles.Contains("LRDADF_1_IMP") && Regex.Match(T(d, "DMND_NOM"), @"du (\d\d)/(\d\d)/(\d{4}) au (\d\d)/(\d\d)/(\d{4})") is { Success: true } m)
+            return Geste("Registre des arrivées des formalités", ("Étendue › Date de début", $"{m.Groups[3]}-{m.Groups[2]}-{m.Groups[1]}"), ("Étendue › Date de fin", $"{m.Groups[6]}-{m.Groups[5]}-{m.Groups[4]}"));
         if (!modeles.Contains("LCHRORC_3_IMP")) { sortie.WriteLine("  ce registre n'est pas dans la V3"); return null; }
         var r = (await LireAsync(v2, "SELECT r.* FROM dbo.REGISTRE_AUTHENTIQUE AS r JOIN dbo.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.RGAUT_ID_LGEDT WHERE l.LGEDT_ID_DMND = @d", ("@d", d["DMND_ID_DMND"]))).SingleOrDefault();
         if (r is null) { sortie.WriteLine("  RIG v2 n'a plus le registre de cette demande"); return null; }
@@ -189,6 +212,54 @@ internal static partial class RejouerFormalite
                 """, ("@i", f["i"]), ("@n", f["n"]), ("@t", f["t"]), ("@j", f["j"]), ("@libre", f["libre"]), ("@s", f["rcs"]));
         sortie.WriteLine($"  {formalites.Count} formalite(s) dans la periode, registre {T(r, "RGAUT_NUM_REGISTRE")}");
         return Geste("Registre des formalités certifié", ("Étendue › Date de fin", Jour(fin)));
+    }
+
+    /// <summary>Combien de procedures la requete de RIG v2, rejouee telle quelle, rend aujourd'hui : des procedures ont ete corrigees depuis la demande, le nombre de son titre ne se compare plus.</summary>
+    private static async Task<int> NombreDePcAsync(SqlConnection v2, int demande)
+    {
+        var parametre = (await LireAsync(v2, "SELECT CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS p FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", demande))).Single();
+        return (await LireAsync(v2, (string?)System.Xml.Linq.XElement.Parse(T(parametre, "p")).Attribute("SQL") ?? "")).Count;
+    }
+
+    /// <summary>Le registre des procedures collectives : le meme choix, lu dans la requete de RIG v2, sur ses procedures (la copie du jeu n'en a qu'une partie).</summary>
+    private static async Task<GesteEcran?> GesteRegistrePcAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, TextWriter sortie)
+    {
+        var parametre = (await LireAsync(v2, "SELECT CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS p FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", d["DMND_ID_DMND"]))).SingleOrDefault();
+        string P(string cle) => (string?)System.Xml.Linq.XElement.Parse(T(parametre!, "p")).Attribute(cle) ?? "";
+        // Le titre dit les dates et le type ; la requete, l'organe.
+        if (parametre is null || Regex.Match(P("TITREETAT"), @"collectives du (\d\d/\d\d/\d{4}) au (\d\d/\d\d/\d{4}).* - (.+?)\s*$", RegexOptions.Singleline) is not { Success: true } m)
+        {
+            sortie.WriteLine("  cette recherche n'est pas dans la V3");
+            return null;
+        }
+        DateTime Jour(int n) => DateTime.ParseExact(m.Groups[n].Value, "dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var organe = Regex.Match(P("SQL"), @"Fonction_PC = '(\w+)'( OR)?.*?_ABREGE = '((?:[^']|'')*)'", RegexOptions.Singleline);
+        var c = (Type: m.Groups[3].Value, Du: Jour(1), Au: Jour(2), Fonction: !organe.Success ? "" : organe.Groups[2].Success ? "RDC-MDJ-LIQ" : organe.Groups[1].Value, Abrege: organe.Groups[3].Value.Replace("''", "'", StringComparison.Ordinal));
+        // Toutes les procedures qui ont une date dans la periode, avec leurs organes : la V3 y choisit elle-meme.
+        string[] dates = ["OUVERTURE", "SOLUTION", "SAUVEGARDE", "CLOTURE", "RETABL_PROF", "TRAITEMENT_SORTIE_CRISE"];
+        var periode = string.Join(" OR ", dates.Select(x => $"PRCLL_DATE_{x} BETWEEN @du AND @au"));
+        var pc = $"SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}";
+        (string, object?)[] bornes = [("@du", c.Du), ("@au", c.Au)];
+        await ApporterAsync(v2, v3, "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", periode, bornes);
+        await ApporterAsync(v2, v3, "JUGE", "JUG_ID_JUG", $"JUG_ID_JUG IN (SELECT ETJCM_ID_JUG FROM dbo.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL IN ({pc}))", bornes);
+        await ApporterAsync(v2, v3, "MANDATAIRE_PC", "MNDPC_ID_MNDPC", $"MNDPC_ID_MNDPC IN (SELECT GRRPC_ID_MNDPC FROM dbo.GERER_PC WHERE GRRPC_ID_PRCLL IN ({pc}))", bornes);
+        await ApporterAsync(v2, v3, "ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", $"ETJCM_ID_PRCLL IN ({pc})", bornes);
+        await ApporterAsync(v2, v3, "GERER_PC", "GRRPC_ID_GRRPC", $"GRRPC_ID_PRCLL IN ({pc})", bornes);
+        var evenements = c.Type switch
+        {
+            "Tous" => "Tous les événements", "Clôture" => "Clôtures", "RJ-LIJI" => "Ouvertures en redressement ou liquidation", "LJ" => "Liquidations après redressement", "RJ-LIJI-LJ" => "Ouvertures et liquidations",
+            "RJ-LIJI-LJ-PLAN" => "Ouvertures, liquidations et plans", "Plans" => "Plans", "Sauvegarde" => "Sauvegardes", "RJ-LIJI-SAUV" => "Ouvertures et sauvegardes", "Rétablissement professionnel" => "Rétablissements professionnels", _ => "Traitements de sortie de crise",
+        };
+        var valeurs = new Dictionary<string, string>
+        {
+            ["Procédures › Événements"] = evenements, ["Procédures › Date de début"] = c.Du.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["Procédures › Date de fin"] = c.Au.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        };
+        if (c.Fonction.Length > 0)
+        {
+            valeurs["Juge ou mandataire › Fonction"] = c.Fonction switch { "JCT" => "Juge-commissaire titulaire", "JCS" => "Juge-commissaire suppléant", "ADJ" => "Administrateur judiciaire", "CEP" => "Commissaire à l'exécution du plan", "COP" => "Commissaire-priseur", _ => "Mandataire ou liquidateur" };
+            valeurs["Juge ou mandataire › Nom ou abrégé"] = c.Abrege;
+        }
+        return new GesteEcran(TypeGeste.Creer, [], valeurs);
     }
 
     /// <summary>Les annonces : celle de l'action du certificat ; pour la liste, celles des certificats que le service a poses a sa suite.</summary>

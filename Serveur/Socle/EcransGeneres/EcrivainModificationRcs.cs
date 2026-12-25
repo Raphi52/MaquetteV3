@@ -1543,8 +1543,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var idAction = demande.IdAction;
         if (idAction is null)
         {
-            var (numero, refusNumero) = await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
-            if (numero is null) return IssueGeste.Refuser(refusNumero!);
+            // Un avis prealable n'a pas de numero d'arrivee au registre (0 des 250 depuis 2025).
+            var (numero, refusNumero) = demande.Code == AvisPrealable.Code ? (null, null) : await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
+            if (refusNumero is not null) return IssueGeste.Refuser(refusNumero!);
             numArrivee = numero;
             idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
@@ -1630,8 +1631,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
-        var laquelle = gratuite || Radiation.Processus.ContainsKey(demande.Code) ? "radiation" : "modification";
-        var message = $"{quoi} de la {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination} {(refus ? "enregistré" : "enregistrée")} " +
+        var laquelle = gratuite || Radiation.Processus.ContainsKey(demande.Code) ? "de la radiation" : demande.Code == AvisPrealable.Code ? "de l'avis préalable" : "de la modification";
+        var message = $"{quoi} {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination} {(refus ? "enregistré" : "enregistrée")} " +
                       $"dans la base du greffe : demande {demande.Numero} {(refus ? "refusée" : attente ? "en attente" : "en réclamation")}" +
                       (numArrivee is null ? "" : $", arrivée {numArrivee}") + $", motif {motif!.Code} : {motif.Texte}" +
                       (facture is not null ? $" ; {facture.Message()}" : gratuite ? " ; gratuite" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
@@ -1641,7 +1642,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                       "";
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
-            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de la {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}",
+            new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} {laquelle} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}",
                 demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null, new Dictionary<string, string>
                 {
                     ["Demande"] = demande.Numero, ["État"] = etat, ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
@@ -1709,7 +1710,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         => (await ActifsAsync(geste, dossier, ct)).FirstOrDefault(e => e.Type == "EPM") is { } principal ? NulSiVide(Lu(await ValeurEtablissementAsync(geste, principal.Id, "NomCommercial", ct))) : null;
 
     /// <summary>La demande reçue de numéro <paramref name="numero"/>, verrouillée pour le geste ; null et le refus sinon.</summary>
-    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false)
+    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false, bool avis = false)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
@@ -1720,10 +1721,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
         if (radiation && !Radiation.Processus.ContainsKey(code))
             return (null, $"La demande {numero} est une formalité « {code} », pas une radiation sur demande ({string.Join(", ", Radiation.Processus.Keys)}).");
-        if (!radiation && !notification && !Processus.ContainsKey(code))
+        if (avis && code != AvisPrealable.Code) return (null, $"La demande {numero} est une formalité « {code} », pas un avis préalable ({AvisPrealable.Code}).");
+        if (!radiation && !notification && !avis && !Processus.ContainsKey(code))
             return (null, $"La demande {numero} est une formalité « {code} », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).");
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : {(radiation ? "le dossier est radié" : "sa modification est inscrite")}.");
+        if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : {(radiation ? "le dossier est radié" : avis ? "son annonce est préparée" : "sa modification est inscrite")}.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
         if (etat == "X") return (null, $"La demande {numero} est supprimée.");
         var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
@@ -1750,7 +1752,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             return (null, gestion.Length > 0 ? DepotsRcsV2.Introuvable(gestion) : $"Le dossier {demande.IdDossier} de la demande {demande.Numero} est introuvable.");
         if (demande.IdDossier is { } porte && porte != dossier.Id)
             return (null, $"La demande {demande.Numero} porte un autre dossier : videz le numéro de gestion, ou saisissez celui de la demande.");
-        if (demande.Code == EcrivainFormaliteOffice.Ry) return (dossier, null);
+        if (demande.Code is EcrivainFormaliteOffice.Ry or AvisPrealable.Code) return (dossier, null);
         if (Radiation.Processus.TryGetValue(demande.Code, out var radiation))
             return radiation.Type == dossier.TypeRcs ? (dossier, null)
                 : (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} radie {radiation.Libelle} ({radiation.Type}).");

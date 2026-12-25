@@ -28,9 +28,11 @@ internal static partial class Programme
         // Les registres certifies de 2022 a 2024 du partage viennent d'une autre base d'essai (numeros « G9995… ») : leurs formalites ne sont pas dans RIG_DEV.
         // Le seul registre chronologique non certifie du partage (6514231_LCHRORC_1_IMP, 01/02/2021) aussi : son F20/018304 est la 2020D00902 au 01/12/2020 ; celui de RIG_DEV, la 2018B01811 au 15/10/2020.
         // Ses lignes et son modele sont ceux du registre certifie, compare ci-dessus ; la demande REGR reste « partiel ».
+        new(@"D21032\D2103200053\6514278_CORRINT_1_IMP", "CORRINT_1_IMP"), new(@"D21258\D2125800006\6518415_CORRINT_1_IMP", "CORRINT_1_IMP"), new(@"D21258\D2125800008\6518417_CORRINT_1_IMP", "CORRINT_1_IMP"),
+        new(@"D21309\D2130900017\6519116_LRDADF_1_IMP", "LRDADF_1_IMP"),
         new(@"D20259\D2025900060\6476241_PDAS_1_IMP", "PDAS_1_IMP", 10),
         new(@"D20281\D2028101082\6502293_ABODCP_1_IMP", "ABODCP_1_IMP"), new(@"D20286\D2028600454\6506673_ABODCP_1_IMP", "ABODCP_1_IMP", 1), new(@"D20286\D2028600454\6506672_EFORMA1_1_IMP", "EFORMA1_1_IMP", DuModele: "d'Amitel dev"),
-        // Les courriers vides : l'agent en ecrit le corps dans Word ; dans les deux derniers, il avait decoche la ville, le greffier et la formule (choix de l'agent, que RIG v2 ne garde pas ailleurs).
+        // Les courriers vides : l'agent en ecrit le corps dans Word ; dans les deux derniers, il avait decoche la ville, le greffier et la formule (les cases du courrier vide).
         new(@"D20288\D2028800327\6509869_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"), new(@"D10116\D1011600427\2372225_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"), new(@"D19024\D1902400091\6512458_ECOURRIER_1_IMP", "ECOURRIER_1_IMP"),
         new(@"D20282\D2028201181\6504432_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20286\D2028601374\6507718_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"), new(@"D20288\D2028800717\6510400_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP"),
         new(@"D26201\D2620100155\8687478_ACJNREPONS_1_IMP", "ACJNREPONS_1_IMP", 15), new(@"D26201\D2620100058\8687450_ACSCJN_1_IMP", "ACSCJN_1_IMP", 1),
@@ -116,6 +118,13 @@ internal static partial class Programme
             actions = $"SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS JOIN dbo.INSCRIPTION_RCS ON INSRC_ID_INSRC = ACTRC_ID_INSRC WHERE INSRC_DATE_FORMALITE > '{Sql(du)}' AND INSRC_DATE_FORMALITE < DATEADD(second, 1, '{Sql(au)}')";
             parametres = $"REGISTRE=\"{registre}\"";
         }
+        else if (r.Modele == "CORRINT_1_IMP") parametres = $"REGISTRE=\"{registre}\"";
+        else if (r.Modele == "LRDADF_1_IMP")
+        {
+            var (du, au) = (Lire(ValeursMot(mot, "DateDebut")[0]), Lire(ValeursMot(mot, "DateFin")[0]));
+            actions = $"SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_DATE_ARRIVEE >= '{Sql(du)}' AND ACTRC_DATE_ARRIVEE <= '{Sql(au)}' AND ACTRC_CODE_PROSS IN (SELECT CTGR_REFERENCE FROM dbo.CATEGORIE WHERE CTGR_REGISTRE_ARRIVEE = 1)";
+            parametres = $"DU=\"{du:yyyy-MM-dd}\" AU=\"{au:yyyy-MM-dd}\"";
+        }
         else if (r.Modele == "LCHRORC_1_IMP")
         {
             // Ses bornes ne sont pas dans ses donnees : du premier au dernier de ses numeros.
@@ -146,7 +155,8 @@ internal static partial class Programme
         {
             // Le courrier d'un dossier, sans formalite : une action de ce dossier sert a amener ses donnees.
             actions = $"SELECT TOP (1) ACTRC_ID_ACTRC FROM dbo.ACTION_RCS JOIN dbo.DOSSIER_RCS ON DSSRC_ID_DSRCS = ACTRC_ID_DSRCS WHERE DSSRC_NUM_GESTION = '{ValeursMot(mot, "N° de gestion")[0]}' ORDER BY ACTRC_ID_ACTRC DESC";
-            parametres = "";
+            // Ce que l'agent avait decoche dans RIG v2 : absent de ses donnees.
+            parametres = $"SANS=\"{string.Join(",", new[] { ("villeDate", "Ville, le date"), ("greffier", "Le Greffier du Tribunal..."), ("politesse", "Politesse simplifiée"), ("sceau", "Sceau") }.Where(e => ValeursMot(mot, e.Item2).Length == 0).Select(e => e.Item1))}\"";
         }
         else
         {
@@ -187,10 +197,10 @@ internal static partial class Programme
         (string Table, string Requete)[] tables =
         [
             ("rcs.Action", $"SELECT ACTRC_ID_ACTRC AS Id, ACTRC_ID_DSRCS AS IdDossier, ACTRC_ID_DPTRC AS IdDepot, ACTRC_ID_BDCRC AS IdAnnonceBodacc, ACTRC_ID_INSRC AS IdInscriptionRegistre, ACTRC_ID_PSSCF AS IdPassageCfe, ACTRC_ID_NINSC AS IdNonInscrit, "
-                           + $"ACTRC_ID_INSTN AS IdInstance, ACTRC_DATE_ARRIVEE AS DateArrivee, ACTRC_CODE_PROSS AS CodeProcessus FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions})"),
+                           + $"ACTRC_ID_INSTN AS IdInstance, ACTRC_DATE_ARRIVEE AS DateArrivee, ACTRC_NUM_ARRIVEE AS NumeroArrivee, ACTRC_CODE_PROSS AS CodeProcessus FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions})"),
             ("rcs.InscriptionRegistre", $"SELECT INSRC_ID_INSRC AS Id, INSRC_NUM_CHRONO AS NumeroChrono, INSRC_TYPE_INS_RCS AS TypeInscription, INSRC_DATE_FORMALITE AS DateFormalite, {registre} AS IdRegistreAuthentique FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_INSRC IN ({inscriptions})"),
             ("rcs.Dossier", $"SELECT DSSRC_ID_DSRCS AS Id, DSSRC_TYPE_RCS AS TypeRcs, DSSRC_NUM_GESTION AS NumeroGestion, DSSRC_SIREN AS Siren, DSSRC_SIREN_PROVISOIRE AS EstSirenProvisoire FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers})"),
-            ("rcs.Depot", $"SELECT DPTRC_ID_DPTRC AS Id, DPTRC_NUM_DEPOT AS NumeroDepot, DPTRC_DATE AS DateDepot, DPTRC_CATEGORIE_DEPOT AS CategorieDepot FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots})"),
+            ("rcs.Depot", $"SELECT DPTRC_ID_DPTRC AS Id, DPTRC_NUM_DEPOT AS NumeroDepot, DPTRC_DATE AS DateDepot, DPTRC_CATEGORIE_DEPOT AS CategorieDepot, DPTRC_ID_EXRCC AS IdExercice FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots})"),
             ("rcs.Adresse", "SELECT ADRBS_ID_ADRBS AS Id, ADRBS_PRE_ADRESSE AS PreAdresse, ADRBS_NUM_VOIE AS NumeroVoie, ADRBS_COMPLEMENT_NO AS ComplementNumero, ADRBS_TYPE_VOIE AS TypeVoie, ADRBS_NOM_VOIE AS NomVoie, ADRBS_SUITE_ADRESSE AS SuiteAdresse, ADRBS_BOITE_POSTALE AS BoitePostale, "
                             + $"ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite, ADRBS_CEDEX AS Cedex, ADRBS_DIVISION_TERRIT AS DivisionTerritoriale, ADRBS_PAYS AS Pays FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN ({adresses}) "
                             + $"OR ADRBS_ID_ADRBS IN (SELECT BDCRCX_ID_ADRBS_EP FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = {annonce})"),
@@ -214,7 +224,11 @@ internal static partial class Programme
             ("v2.INFO_DESTINATAIRE", "SELECT * FROM dbo.INFO_DESTINATAIRE WHERE 1 = 0"), ("v2.LIGNE_EDITION", "SELECT TOP (0) LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE FROM dbo.LIGNE_EDITION"),
             ("rcs.RegistreAuthentique", "SELECT TOP (0) RGAUT_ID_RGAUT AS Id, RGAUT_NUM_REGISTRE AS Numero, RGAUT_DATE_MIN AS Du, RGAUT_DATE_MAX AS Au FROM dbo.REGISTRE_AUTHENTIQUE"),
             ("v2.DEMANDE_EDITION", "SELECT TOP (0) DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION"),
-            ("soc.Compte", "SELECT UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
+            ("rcs.Exercice", "SELECT TOP (0) EXRCC_ID_EXRCC AS Id, EXRCC_DATE_CLOTURE AS DateCloture FROM dbo.EXERCICE"), ("v2.ETAT_DEMANDE", "SELECT R_ETATDEMAND_VALEUR, R_ETATDEMAND_SIMPLIFIE_EDIT FROM dbo.ETAT_DEMANDE"),
+            ("v2.EVENEMENT_ATTENDU", $"SELECT EVNAT_ID_EVNAT, EVNAT_ID_DMND FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({demandes})"),
+            ("v2.EVENEMENT_ATTENDU_DETAIL", $"SELECT * FROM dbo.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({demandes}))"),
+            ("v2.KBIS_XML", "SELECT TOP (0) * FROM dbo.KBIS_XML"), ("v2.LIGNE_RAPP_GENE", "SELECT TOP (0) * FROM dbo.LIGNE_RAPP_GENE"), ("v2.MODELE_PROCESSUS", "SELECT MDPRC_CODE_PROSS, MDPRC_TYPE_REGISTRE FROM dbo.MODELE_PROCESSUS"),
+            ("soc.Compte", "SELECT UTLST_ID_UTLST AS Id, UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
         ];
         // Les nomenclatures et ce que lit la fusion : telles que la base V3 de dev les porte.
         string[] deLaV3 = ["ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "rec.TypeDemande", "rec.Correspondance", "soc.Reglage", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION"];
@@ -235,6 +249,7 @@ internal static partial class Programme
         if (date.Year < 2026) await Jouer("UPDATE ref.Greffe SET TypeGreffe = N'C'");
         if (r.Modele == "LCHRORC_3_IMP")
             await Jouer($"INSERT INTO rcs.RegistreAuthentique (Id, Numero, Du, Au) VALUES ({registre}, '{ValeursMot(mot, "NumRegistre")[0]}', '{Sql(Lire(ValeursMot(mot, "DateDebut")[0]))}', '{Sql(Lire(ValeursMot(mot, "DateFin")[0]))}')");
+        if (r.Modele == "CORRINT_1_IMP") await PoserCorrectionsAsync(cn, registre, mot);
         var idDemande = 0;
         if (r.Modele == "EFORMA1_1_IMP")
         {
@@ -258,14 +273,7 @@ internal static partial class Programme
 
         var e = new ModelesLotUn.Edition(1, idDemande, r.Modele, r.Modele, "", "", null, "", null);
         if (await ModelesLotUn.FluxAsync(cn, e, date, default) is not { } flux) { Exiger(false, $"{titre} : la V3 extrait ses données"); return; }
-        // Les lignes du courrier vide que l'agent avait decochees : absentes des donnees de RIG v2.
-        if (r.Modele == "ECOURRIER_1_IMP")
-            foreach (var u in flux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Where(u => u.GetAttribute("LIBELLE") is "Ville, le date" or "Le Greffier du Tribunal..." or "Politesse simplifiée" or "Sceau"
-                         && ValeursMot(mot, u.GetAttribute("LIBELLE")).Length == 0).ToList())
-            {
-                Console.WriteLine($"INFO  : {titre} : « {u.GetAttribute("LIBELLE")} » decoche par l'agent dans RIG v2");
-                u.ParentNode!.RemoveChild(u);
-            }
+        if (r.Modele == "LRDADF_1_IMP") ReprendreArrivees(flux, mot, titre);
         var (evolutions, detail) = ReprendreEvolutions(flux, mot);
         if (evolutions > 0) Console.WriteLine($"INFO  : {titre} : {evolutions} valeur(s) changée(s) dans RIG_DEV depuis l'impression ({detail})");
         else if (detail.Length > 0) Console.WriteLine($"INFO  : {titre}{detail}");
@@ -296,7 +304,7 @@ internal static partial class Programme
         Exiger(ecart.Length == 0, $"{titre} : document de la V3 = document de RIG v2 mot à mot ({mots} mots){(ecart.Length == 0 ? "" : " -- " + ecart[..Math.Min(900, ecart.Length)])}");
         // La contre-epreuve : une donnee changee se voit.
         var faux = (System.Xml.XmlDocument)flux.CloneNode(true);
-        var champ = faux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Last(u => u.GetAttribute("LIBELLE") is "N° de gestion en cours" or "Date de parution" or "N° de demande" or "num chrono" or "Identifiant AC" or "N° de gestion");
+        var champ = faux.SelectNodes("//ULT")!.Cast<System.Xml.XmlElement>().Last(u => u.GetAttribute("LIBELLE") is "N° de gestion en cours" or "Date de parution" or "N° de demande" or "num chrono" or "Identifiant AC" or "N° de gestion" or "num gestion" or "Gestion");
         champ.SetAttribute("VALEUR", "99Z99");
         Exiger((await Comparer(faux, false)).Ecart.Contains("99Z99", StringComparison.Ordinal), $"{titre} : contre-épreuve, le champ [{champ.GetAttribute("LIBELLE")}] changé se voit");
     }

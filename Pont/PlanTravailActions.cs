@@ -288,7 +288,7 @@ public sealed partial class SessionPlanTravail
     /// ECRIT le courrier <paramref name="code"/> d'un dossier du greffe par le serveur : la colonne du document l'ouvre tout de suite (« Écriture
     /// du courrier… »), puis montre son PDF, ou le refus du serveur. Un courrier que la V3 produit et qui a un destinataire passe d'abord par la
     /// fenetre « Écrire » (lot 24, OuvrirSaisieCourrier) : son destinataire, son canal et, par courriel, son adresse et son modele. Un document
-    /// interne s'ecrit au clic ; un modele que la V3 ne produit pas aussi, et le serveur dit pourquoi.
+    /// interne s'ecrit au clic ; le courrier vide y choisit ce qu'il porte (lot 39 du plan-9ec7f16d) ; un modele que la V3 ne produit pas aussi, et le serveur dit pourquoi.
     /// </summary>
     private void EcrireCourrierDuGreffe(DossierDuGreffe reel, string code)
     {
@@ -297,7 +297,7 @@ public sealed partial class SessionPlanTravail
         if (Base() is not (var serveur, var greffe) || greffe != reel.Greffe
             || CourriersLus.GetValueOrDefault(reel.Greffe + "|" + reel.Affaire.Numero) is not { } proposes
             || proposes.Modeles.FirstOrDefault(m => m.Code == code) is not { } modele) return;
-        if (modele.AvecDestinataire && modele.NonProduit is null)
+        if ((modele.AvecDestinataire || EstVide(modele)) && modele.NonProduit is null)
         {
             OuvrirSaisieCourrier(reel, proposes, modele);
             return;
@@ -373,6 +373,19 @@ public sealed partial class SessionPlanTravail
         OuvrirSaisieCourrier(s.Reel, s.Proposes, s.Modele);
     }
 
+    private static bool EstVide(ModeleCourrierLu modele) => modele.Code == RoutesCourriers.CodeCourrierVide;
+
+    /// <summary>Les elements du courrier vide que l'agent a decoches (champ « sans », separes par « , »).</summary>
+    private static string[] Retires(SaisieCourrier s) => s["sans"].Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Une case du courrier vide change.</summary>
+    private void CocherElementCourrier(string code)
+    {
+        if (CourrierEnSaisie is not { } s || !RoutesCourriers.ElementsCourrierVide.Any(e => e.Code == code)) return;
+        var retires = Retires(s);
+        ChangerSaisieCourrier("sans", string.Join(',', RoutesCourriers.ElementsCourrierVide.Select(e => e.Code).Where(c => retires.Contains(c) != (c == code))));
+    }
+
     /// <summary>Un champ de la fenetre « Écrire » change (gestes « courrier… » de la page).</summary>
     private void ChangerSaisieCourrier(string champ, string valeur)
     {
@@ -389,6 +402,11 @@ public sealed partial class SessionPlanTravail
             || Base() is not (var serveur, var greffe) || greffe != s.Reel.Greffe) return;
         CourrierEnSaisie = null;
         GarderCourrier(s, parti: true);
+        if (EstVide(s.Modele))
+        {
+            LancerEcritureCourrier(serveur, greffe, s.Reel, s.Modele, new DemandeCourrier(s.Proposes.Entite, s.Proposes.IdSource, s.Modele.Code) { Sans = Retires(s) }, s);
+            return;
+        }
         var courriel = s["canal"] == RoutesCourriers.CanalCourriel;
         LancerEcritureCourrier(serveur, greffe, s.Reel, s.Modele, new DemandeCourrier(s.Proposes.Entite, s.Proposes.IdSource, s.Modele.Code,
             s["destinataire"], s["adresse"], s.Modele.Libre ? s["texte"] : null, s["canal"], courriel ? s["courriel"] : null, courriel ? s["modeleCourriel"] : null), s);
@@ -398,7 +416,11 @@ public sealed partial class SessionPlanTravail
     private EcritureCourrierVue? VueEcritureCourrier()
         => CourrierEnSaisie is { } s
             ? new EcritureCourrierVue(s.Numero, s.Modele.Libelle, s.Proposes.Dossier, s.Modele.Libre, s["destinataire"], s["adresse"], s["texte"], s["canal"],
-                                      s["courriel"], s["modeleCourriel"], s.Proposes.ModelesCourriel ?? []) { Reprise = s.Reprise }
+                                      s["courriel"], s["modeleCourriel"], s.Proposes.ModelesCourriel ?? [])
+            {
+                Reprise = s.Reprise,
+                Elements = !EstVide(s.Modele) ? null : [.. RoutesCourriers.ElementsCourrierVide.Select(e => new ElementCourrierVue(e.Code, e.Libelle, !Retires(s).Contains(e.Code)))],
+            }
             : null;
 
     /// <summary>Le courrier part au serveur : la colonne du document l'ouvre (« Écriture du courrier… »), puis montre son PDF ou le refus. Un courrier créé dans
@@ -408,7 +430,7 @@ public sealed partial class SessionPlanTravail
                                         SaisieCourrier? saisie = null)
     {
         var cle = $"courrier-{++CourriersEcrits}";
-        var extension = modele.Neuf || modele.Code == RoutesCourriers.CodeCourrierVide ? "doc" : "pdf";
+        var extension = modele.Neuf || EstVide(modele) ? "doc" : "pdf";
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
         {
             Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = extension.ToUpperInvariant(), Pages = 0, Cle = cle,

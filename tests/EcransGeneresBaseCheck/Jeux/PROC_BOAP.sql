@@ -1,0 +1,4 @@
+-- « Avis préalable au BODACC » (BOAP de RIG v2, lot 39 du plan-9ec7f16d, 25/12/2026) : un avis validé, un avis en réclamation. Les gestes : Apres/PROC_BOAP.gestes.
+EXEC sp_executesql N'
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION, DMND_EN_COURS) VALUES
+    (3930001, ''D2600393001'', ''PM FONDS VALIDE'', ''V'', ''BOAP'', ''20260102'', ''20260103'', 0), (3930002, ''D2600393002'', ''PM FONDS RECLAME'', ''N'', ''BOAP'', ''20260104'', NULL, 0);';

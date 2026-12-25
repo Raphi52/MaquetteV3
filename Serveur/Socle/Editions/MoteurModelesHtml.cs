@@ -318,7 +318,9 @@ public static class MoteurModelesHtml
     private static string Valeur(XmlNode ult)
     {
         var v = ult.Attributes?["VALEUR"]?.Value;
-        return string.IsNullOrEmpty(v) ? "" : FiltrerValeur(v);
+        if (string.IsNullOrEmpty(v)) return "";
+        v = FiltrerValeur(v);
+        return ult.Attributes?["GRAS"] is null ? v : v.Replace("&lt;b&gt;", "<b>", StringComparison.Ordinal).Replace("&lt;/b&gt;", "</b>", StringComparison.Ordinal);
     }
 
     /// <summary>FusionRig.fusionUlt (FusionOld\FusionRig.cs:132-172) : les ULT de la <paramref name="skip"/>-ieme operation de ce nom, dans la
@@ -891,6 +893,18 @@ public static class MoteurModelesHtml
         catch (XmlException) { }
         return p;
     }
+
+    /// <summary>modOutils.bas, XML2Text (RIG_CliSerL_Edition) : les marques que RIG v2 posait dans ses parametres d'edition jusqu'en 2008, ses noms a lui compris (« &amp;eaigu; »), dans son ordre.</summary>
+    private static readonly (string De, string En)[] MarquesAnciennes =
+    [
+        ("&crlf;", "\r\n"), ("&cedille;", "ç"), ("&itrema;", "ï"), ("&etrema;", "ë"), ("&eaigu;", "é"), ("&eacute;", "é"), ("&egrave;", "è"), ("&icirconflexe;", "î"), ("&ecirconflexe;", "ê"), ("&agrave;", "à"),
+        ("&acirconflexe;", "â"), ("&ugrave;", "ù"), ("&micro;", "µ"), ("&livre;", "£"), ("&pourcent;", "%"), ("&degre;", "°"), ("&nbsp;", " "), ("&tab;", "\t"), ("&cr;", "\r"), ("&lf;", "\n"),
+        ("&quot;", "\""), ("&aquot;", "\""), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&"),
+    ];
+
+    /// <summary>Un parametre d'edition tel que l'agent le lit : les marques des demandes d'avant 2009 rendues a leur lettre.</summary>
+    public static string TexteDeParametre(string valeur)
+        => valeur.Contains('&', StringComparison.Ordinal) ? MarquesAnciennes.Aggregate(valeur, (t, m) => t.Replace(m.De, m.En, StringComparison.Ordinal)) : valeur;
 
     /// <summary>
     /// Le DOCUMENT de l'edition <paramref name="id"/> fabrique par la V3 depuis sa base : son modele (v2.MAQUETTE), ses donnees (le XML que

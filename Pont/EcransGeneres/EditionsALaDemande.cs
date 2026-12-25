@@ -14,11 +14,11 @@ public sealed class DomaineEditionsALaDemande : IDomaineEcrans
             Valider = "Éditer le registre",
             Rang = 1,
             Etats = EtatsEcran.Trois("À éditer", "Commencé", "Édité"),
-            Groupes = ["Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Autre registre"],
+            Groupes = ["Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités", "Autre registre"],
             Marches =
             [
                 new("Registre", "Le registre chronologique liste les formalités ; le registre certifié leur donne en plus un numéro de registre définitif.", true,
-                    [Champ.Liste("Registre à éditer", "Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié").Requis()]),
+                    [Champ.Liste("Registre à éditer", "Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités").Requis()]),
                 new("Étendue", "Des dates (une seule suffit pour un jour) ou des numéros. Le registre certifié commence à la fin du précédent : choisissez seulement sa date de fin.", true,
                     ["Date de début", "Date de fin", "Du n°", "Au n°"]),
             ],
@@ -30,6 +30,40 @@ public sealed class DomaineEditionsALaDemande : IDomaineEcrans
                 Ligne("registre chrono", "demande D2606400012 · édité le 05/03/2026", "Registre chronologique", "Validee", 0, 1),
                 Ligne("registre des dépôts d'actes", "demande D2606400013 · édité le 05/03/2026", "Registre des dépôts d'actes", "Validee", 0, 1),
                 Ligne("registre chrono", "demande D2606300009 · commencé le 04/03/2026", "Registre chronologique", "EnCours", 0),
+            ],
+        },
+        new DescripteurEcran
+        {
+            Code = "PROC_LISTEPC", Titre = "Registre des procédures collectives", Sujet = "registres",
+            Forme = FormeEcran.Saisie, ParLot = false,
+            Recherche = "Rechercher un registre édité, un numéro de demande…",
+            Criteres = ["N° de demande", "Date d'édition"],
+            Valider = "Éditer le registre",
+            Rang = 1,
+            Etats = EtatsEcran.Trois("À éditer", "Commencé", "Édité"),
+            Groupes = ["Registre édité", "Registre commencé"],
+            Marches =
+            [
+                new("Procédures", "Le registre liste les procédures qui ont un de ces événements entre les deux dates. Une seule date suffit pour un jour.", true,
+                    [
+                        Champ.Liste("Événements", "Tous les événements", "Clôtures", "Ouvertures en redressement ou liquidation", "Liquidations après redressement", "Ouvertures et liquidations", "Ouvertures, liquidations et plans",
+                                    "Plans", "Sauvegardes", "Ouvertures et sauvegardes", "Rétablissements professionnels", "Traitements de sortie de crise").Requis(),
+                        Champ.Date("Date de début").Requis(), "Date de fin",
+                    ]),
+                new("Juge ou mandataire", "Laissez vide pour toutes les procédures ; sinon, celles de cette personne, tant qu'elle est en mission.", false,
+                    [
+                        Champ.Liste("Fonction", "Juge-commissaire titulaire", "Juge-commissaire suppléant", "Administrateur judiciaire", "Mandataire ou liquidateur", "Commissaire à l'exécution du plan", "Commissaire-priseur"),
+                        "Nom ou abrégé",
+                    ]),
+            ],
+            Lignes =
+            [
+                Ligne("Liste des 12 procédures collectives du 25/02/2026 au 03/03/2026 - Tous", "demande D2606500030 · édité le 06/03/2026", "Registre édité", "Validee", 0, 1),
+                Ligne("Liste des 4 procédures collectives du 03/03/2026 au 03/03/2026 - Clôture", "demande D2606400022 · édité le 05/03/2026", "Registre édité", "Validee", 0, 1),
+                Ligne("Liste des 2 procédures collectives du 02/03/2026 au 02/03/2026 - Clôture", "demande D2606300019 · édité le 04/03/2026", "Registre édité", "Validee", 0, 1),
+                Ligne("Liste des 17 procédures collectives du 18/02/2026 au 24/02/2026 - Tous", "demande D2605800031 · édité le 27/02/2026", "Registre édité", "Validee", 0, 1),
+                Ligne("Liste des 6 procédures collectives du 24/02/2026 au 24/02/2026 - Clôture", "demande D2605700014 · édité le 26/02/2026", "Registre édité", "Validee", 0, 1),
+                Ligne("Registre des procédures collectives", "demande D2606300011 · commencé le 04/03/2026", "Registre commencé", "EnCours", 0),
             ],
         },
         new DescripteurEcran

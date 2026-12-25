@@ -44,3 +44,26 @@ valeur: Registre › Registre à éditer = Registre des formalités certifié
 valeur: Étendue › Date de fin = 2000-01-01
 resultat: refuse
 erreur: Étendue › Date de fin = Aucune formalité à certifier jusqu'au 01/01/2000 : le registre est déjà certifié jusque-là.
+---
+# Le registre certifie d'avant a ses deux documents : les formalites et les corrections internes (CORRINT_1, lot 39).
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des dépôts de comptes
+valeur: Étendue › Date de début = 2026-06-01
+resultat: fait
+contient: Registre des dépôts de comptes du 01/06/2026 édité, demande 
+controle: SELECT CONCAT(d.DMND_NOM, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') GROUP BY d.DMND_ID_DMND, d.DMND_NOM => registre des dépôts de comptes|PDCA_1_IMP 4|1
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ' ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR' AND DMND_NOM LIKE 'Registre des formalités certifié%') => LCHRORC_3_IMP CORRINT_1_IMP
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des arrivées des formalités
+valeur: Étendue › Du n° = F99/974001
+resultat: refuse
+erreur: Étendue › Du n° = Le registre des arrivées des formalités s'édite par dates d'arrivée.
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre des arrivées des formalités
+valeur: Étendue › Date de début = 2026-06-01
+valeur: Étendue › Date de fin = 2026-06-03
+resultat: fait
+contient: Registre des arrivées des formalités du 01/06/2026 au 03/06/2026 édité, demande 
+controle: SELECT CONCAT(d.DMND_NOM, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REGR') GROUP BY d.DMND_ID_DMND, d.DMND_NOM => Registre des arrivées des formalités : du 01/06/2026 au 03/06/2026|LRDADF_1_IMP 14|1

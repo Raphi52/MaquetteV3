@@ -1,0 +1,63 @@
+# « Registre des procédures collectives » (EcrivainRegistreDesPc, RegistreDesPc ; donnees : Apres/PROC_LISTEPC.sql).
+geste: Creer
+resultat: refuse
+erreur: Procédures › Événements = Choisissez les événements à lister.
+erreur: Procédures › Date de début = Choisissez la date de début.
+---
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1999-03-31
+valeur: Procédures › Date de fin = 1999-03-01
+resultat: refuse
+erreur: Procédures › Date de fin = La date de fin est avant la date de début.
+---
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1997-03-01
+resultat: refuse
+erreur: Procédures › Date de début = Aucune procédure collective du 01/03/1997 pour ce choix.
+---
+# Mars 1999 : l'ouverture et la cloture ; ni la procedure exterieure, ni celle d'avril.
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1999-03-01
+valeur: Procédures › Date de fin = 1999-03-31
+resultat: fait
+contient: Registre des procédures collectives du 01/03/1999 au 31/03/1999 édité : 2 procédure(s), demande 
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 69), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 2 procédures collectives du 01/03/1999 au 31/03/1999 - Tous|0
+---
+# Une seule date : ce jour.
+geste: Creer
+valeur: Procédures › Événements = Clôtures
+valeur: Procédures › Date de début = 1999-03-10
+resultat: fait
+contient: Registre des procédures collectives du 10/03/1999 édité : 1 procédure(s), demande 
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 72), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 10/03/1999 au 10/03/1999 - Clôture|0
+---
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1999-03-01
+valeur: Procédures › Date de fin = 1999-03-31
+valeur: Juge ou mandataire › Fonction = Juge-commissaire titulaire
+resultat: refuse
+erreur: Juge ou mandataire › Nom ou abrégé = Indiquez le juge ou le mandataire.
+---
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1999-03-01
+valeur: Procédures › Date de fin = 1999-03-31
+valeur: Juge ou mandataire › Fonction = Juge-commissaire titulaire
+valeur: Juge ou mandataire › Nom ou abrégé = MARTEL
+resultat: refuse
+erreur: Juge ou mandataire › Nom ou abrégé = Plusieurs personnes répondent, indiquez l'abrégé : MAR392A (Mme MARTEL), MAR392B (Mr MARTEL).
+---
+# Le juge en mission dans la premiere ; sa mission dans la deuxieme est finie.
+geste: Creer
+valeur: Procédures › Événements = Tous les événements
+valeur: Procédures › Date de début = 1999-03-01
+valeur: Procédures › Date de fin = 1999-03-31
+valeur: Juge ou mandataire › Fonction = Juge-commissaire titulaire
+valeur: Juge ou mandataire › Nom ou abrégé = duroc
+resultat: fait
+contient: édité : 1 procédure(s), demande 
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 112), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 01/03/1999 au 31/03/1999 pour Mr DUROC (juge-commissaire titulaire) - Tous|0

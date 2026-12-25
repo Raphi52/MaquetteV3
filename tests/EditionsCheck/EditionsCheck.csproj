@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="RegistrePc.cs" />
     <Compile Include="CourrierLrar.cs" />
     <Compile Include="ImprimeLrar.cs" />
     <Compile Include="MinutesRedaction.cs" />
@@ -28,6 +29,8 @@
     <Compile Include="Prevention.cs" />
     <Compile Include="Reclamations.cs" />
     <Compile Include="EditionsALaDemande.cs" />
+    <Compile Include="CorrectionsInternes.cs" />
+    <Compile Include="ArriveesFormalites.cs" />
     <Compile Include="DocumentsCommande.cs" />
     <Compile Include="DocumentsRequisition.cs" />
     <Compile Include="Inscriptions.cs" />

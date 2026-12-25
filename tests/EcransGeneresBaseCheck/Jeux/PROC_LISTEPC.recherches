@@ -1,0 +1,8 @@
+# La recherche se fait dans toute la base : le numero de demande, puis un mot du titre du registre.
+critere: N° de demande = D2600392002
+lignes:
+Registre des procédures collectives | demande D2600392002 · commencé le 02/01/2026 | Registre commencé | EnCours | [0]
+---
+critere: Date d'édition = 2026-01-03
+lignes:
+Liste des 2 procédures collectives du 02/01/2026 au 02/01/2026 - Clôture | demande D2600392001 · édité le 03/01/2026 | Registre édité | Validee | [0,1]

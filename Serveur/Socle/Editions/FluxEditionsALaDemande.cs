@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static partial class FluxEditionsRcs
 {
     /// <summary>Les parametres d'une edition a la demande.</summary>
-    internal const string ParamRegistre = "REGISTRE", ParamDu = "DU", ParamAu = "AU", ParamDuNumero = "DU_NUMERO", ParamAuNumero = "AU_NUMERO", ParamBodacc = "BODACC", ParamCasiers = "CASIERS";
+    internal const string ParamRegistre = "REGISTRE", ParamDu = "DU", ParamAu = "AU", ParamDuNumero = "DU_NUMERO", ParamAuNumero = "AU_NUMERO", ParamBodacc = "BODACC", ParamCasiers = "CASIERS", ParamSans = "SANS";
 
     private const string SirenAttendu = "Numéro de SIREN en cours d'attribution";
 
@@ -28,10 +28,13 @@ internal static partial class FluxEditionsRcs
         var fait = e.Maquette switch
         {
             "LCHRORC_1_IMP" or "LCHRORC_3_IMP" => await ChronologiqueAsync(flux, cn, p, ct),
-            "PDAS_1_IMP" => await DepotsActesAsync(flux, cn, p, ct),
+            "CORRINT_1_IMP" => await CorrectionsInternesAsync(flux, cn, p, ct),
+            "PDAS_1_IMP" => await DepotsAsync(flux, cn, p, comptes: false, ct),
+            "PDCA_1_IMP" => await DepotsAsync(flux, cn, p, comptes: true, ct),
+            "LRDADF_1_IMP" => await ArriveesFormalitesAsync(flux, cn, p, ct),
             "ABODCP_1_IMP" => await CertificatParutionAsync(flux, cn, p, ct),
             "EFORMA1_1_IMP" => await LettreDEnvoiAsync(flux, cn, e, ct),
-            "ECOURRIER_1_IMP" => await CourrierVideAsync(flux, cn, e, ct),
+            "ECOURRIER_1_IMP" => await CourrierVideAsync(flux, cn, e, p, ct),
             "LBODCP_1_IMP" => await ListeParutionsAsync(flux, cn, p, ct),
             "ACJNREPONS_1_IMP" or "ACJNREJET_1_IMP" or "ACSCJN_1_IMP" => await RetourCasierAsync(flux, cn, e.Maquette, p, ct),
             _ => false,
@@ -114,30 +117,32 @@ internal static partial class FluxEditionsRcs
         return true;
     }
 
-    /// <summary>PDAS : un proces-verbal par depot d'actes (categories A, P, D, E et F : la condition 6RDAS_1 de RIG v2 ; pas les comptes), au numero de depot croissant, avec ses actes et ce qu'ils constatent.</summary>
-    private static async Task<bool> DepotsActesAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    /// <summary>PDAS : un proces-verbal par depot d'actes (categories A, P, D, E et F : la condition 6RDAS_1 de RIG v2 ; pas les comptes), au numero de depot croissant, avec ses actes et ce qu'ils constatent.
+    /// PDCA : les depots de comptes (categorie B, 6RDCA_1), avec la date de cloture de leur exercice.</summary>
+    private static async Task<bool> DepotsAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, bool comptes, CancellationToken ct)
     {
+        var collecte = comptes ? "Collecte des données" : "Collecte des donnees PDAS";
         var parDates = Date(p, ParamDu) is not null;
         if (!parDates && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var depots = await LignesAsync(cn, $"""
             SELECT d.Id, d.DateDepot, d.NumeroDepot, a.Id AS IdAction, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, s.Siren, pm.Denomination, fj.LibelleDeveloppe AS Forme,
                    pp.Patronyme, pp.Prenoms, pp.NomUsage, siege.IdAdresse,
-                   ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.IdAdresse AS IdAdresseNi
+                   x.DateCloture, ni.Numero AS NumeroNi, ni.Denomination AS DenominationNi, siegeNi.IdAdresse AS IdAdresseNi
             FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = s.Id
             OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = s.Id AND x.TypeAdresse IN ('SPM', 'EPP', 'APA') ORDER BY x.Id) AS siege
-            LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = a.IdNonInscrit
+            LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = a.IdNonInscrit LEFT JOIN rcs.Exercice AS x ON x.Id = d.IdExercice
             OUTER APPLY (SELECT TOP (1) x.IdAdresse FROM rcs.Etablissement AS x WHERE x.IdDossier = ni.IdDossier ORDER BY x.Id) AS siegeNi
-            WHERE d.CategorieDepot IN ('A', 'P', 'D', 'E', 'F') AND {(parDates ? "d.DateDepot >= @du AND d.DateDepot < DATEADD(day, 1, @au)" : "d.NumeroDepot BETWEEN @n1 AND @n2")}
+            WHERE d.CategorieDepot IN ({(comptes ? "'B'" : "'A', 'P', 'D', 'E', 'F'")}) AND {(parDates ? "d.DateDepot >= @du AND d.DateDepot < DATEADD(day, 1, @au)" : "d.NumeroDepot BETWEEN @n1 AND @n2")}
             ORDER BY d.NumeroDepot, a.Id
             """, ct, ("@du", Date(p, ParamDu)), ("@au", Date(p, ParamAu)), ("@n1", p.GetValueOrDefault(ParamDuNumero)), ("@n2", p.GetValueOrDefault(ParamAuNumero)));
-        if (depots.Count == 0) flux.Etape("Collecte des donnees PDAS", false);
+        if (depots.Count == 0) flux.Etape(collecte, false);
         foreach (var d in depots)
         {
             string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
-            var etape = flux.Etape("Collecte des donnees PDAS", false);
+            var etape = flux.Etape(collecte, false);
             etape.Operation("référence dépôt d'acte").Ult("date du dépôt", Jour(d["DateDepot"])).Ult("N° de dépôt d'acte", V("NumeroDepot"));
             if (d["IdDossier"] is int)
             {
@@ -147,12 +152,13 @@ internal static partial class FluxEditionsRcs
                     .Ult("annoncer nom d'usage", V("NomUsage").Length > 0 ? " Nom d'usage :" : "").Ult("nom usage", V("NomUsage"))
                     .Ult("adresse siège", d["IdAdresse"] is int siege ? await EtiquetteAsync(cn, siege, ct) : "");
             }
-            etape.Operation("éditer identité non inscrit").Ult("N°non inscrit", V("NumeroNi")).Ult("dénomination", V("DenominationNi")).Ult("adresse siège", d["IdAdresseNi"] is int ni ? await EtiquetteAsync(cn, ni, ct) : "");
+            if (!comptes) etape.Operation("éditer identité non inscrit").Ult("N°non inscrit", V("NumeroNi")).Ult("dénomination", V("DenominationNi")).Ult("adresse siège", d["IdAdresseNi"] is int ni ? await EtiquetteAsync(cn, ni, ct) : "");
             foreach (var a in await LignesAsync(cn, """
                 SELECT t.LibelleDeveloppe AS Piece, a.TypeActe AS Code, a.Nombre FROM rcs.ActeDepose AS a LEFT JOIN rcs.TypeActe AS t ON t.Code = a.TypeActe WHERE a.IdDepot = @d ORDER BY a.Ordre, a.Id
                 """, ct, ("@d", d["Id"])))
                 etape.Operation("editer les actes déposés").Ult("'A été reçu en dépôt :'", FluxModelesHtml.Texte(a["Code"]).Trim().Length > 0 ? "A été reçu en dépôt :" : "")
-                    .Ult("abrégé de la pièce", FluxModelesHtml.Texte(a["Piece"])).Ult("nombre d'exemplaires", Exemplaires(a["Nombre"]));
+                    .Ult("abrégé de la pièce", FluxModelesHtml.Texte(a["Piece"])).Ult("nombre d'exemplaires", Exemplaires(a["Nombre"]))
+                    .Ult("§ date cloture", comptes && Jour(d["DateCloture"]) is { Length: > 0 } cloture ? $"(date de clôture : {cloture})" : "");
             foreach (var o in await LignesAsync(cn, """
                 SELECT e.Texte, t.LibelleDeveloppe AS Libelle FROM rcs.EvenementRegistre AS e LEFT JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.TypeEvenement WHERE e.IdAction = @a ORDER BY e.Ordre, e.Id
                 """, ct, ("@a", d["IdAction"])))
@@ -297,9 +303,9 @@ internal static partial class FluxEditionsRcs
 
     // ------------------------------------------------------------------------------------------------------------- LE COURRIER VIDE (COURRIER)
 
-    /// <summary>ECOURRIER_1 : le courrier d'un dossier RCS dont l'agent ecrit le corps dans Word. RIG v2 propose de decocher la ville et la date, le greffier, la formule et le sceau (toutes cochees au
-    /// depart, RCOURRIE) ; la V3 les met toutes, l'agent retire dans Word celle qu'il ne veut pas. L'adresse est celle du dossier (RCHDS1, §PHRASE).</summary>
-    private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
+    /// <summary>ECOURRIER_1 : le courrier d'un dossier RCS dont l'agent ecrit le corps dans Word. La ville et la date, le greffier, la formule et le sceau y sont, sauf ceux qu'il a
+    /// decoches (<see cref="ParamSans"/>). L'adresse est celle du dossier (RCHDS1, §PHRASE).</summary>
+    private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, IReadOnlyDictionary<string, string> p, CancellationToken ct)
     {
         var q = await FluxModelesHtml.LigneAsync(cn, """
             SELECT d.DMND_ID_DSRCS AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM v2.DEMANDE AS d LEFT JOIN soc.Compte AS k ON k.IdV2 = d.DMND_ID_UTLST
@@ -323,8 +329,10 @@ internal static partial class FluxEditionsRcs
         var nom = dossier.Pp ? Phrase(P("Code"), P("NomUsage"), P("Prenom")) : dossier.Denomination;
         var adresse = await AdresseEtiquetteAsync(cn, dossier.Id, "EstSupprime = 0 AND TypeAdresse IN ('EPP', 'SPM', 'HRP', 'HRM', 'APA')", false, ct);
         var politesse = await ScalaireTexteAsync(cn, "SELECT TOP (1) PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", dossier.Pp && P("Code").Length > 0 ? P("Code") : "PM"));
-        flux.Etape("Courrier vide", false).Operation("Courrier vide").Ult("adresse destinataire", nom + "|" + adresse).Ult("Ville, le date", "(VilleMin), le (Date)")
-            .Ult("Le Greffier du Tribunal...", "Le Greffier du Tribunal de Commerce (De NomMin)").Ult("Politesse simplifiée", politesse).Ult("Sceau", "(Sceau)");
+        var sans = (p.GetValueOrDefault(ParamSans) ?? "").Split(',');
+        string Si(string element, string valeur) => sans.Contains(element) ? "" : valeur;
+        flux.Etape("Courrier vide", false).Operation("Courrier vide").Ult("adresse destinataire", nom + "|" + adresse).Ult("Ville, le date", Si("villeDate", "(VilleMin), le (Date)"))
+            .Ult("Le Greffier du Tribunal...", Si("greffier", "Le Greffier du Tribunal de Commerce (De NomMin)")).Ult("Politesse simplifiée", Si("politesse", politesse)).Ult("Sceau", Si("sceau", "(Sceau)"));
         flux.Etape("Adresse du greffe en cours", false).Operation("Adresse greffe").Ult("adresse greffe", Regex.Replace(g.AdresseGreffe, @"\|{2,}", "|"));
         return true;
     }

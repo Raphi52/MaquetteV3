@@ -517,6 +517,69 @@ internal static class BodaccV2
         return id;
     }
 
+    /// <summary>Un avis prealable (BOAP, etape 4RBOAP ; lot 39 du plan-9ec7f16d, 25/12/2026) : A0002 pour une personne morale, A0001 pour une personne physique, au tarif du type ; la categorie dit une personne morale ou
+    /// physique et un etablissement principal ou non (16 et 5 des 21 annonces tirees au sort). L'inscrit, son siege et son capital viennent du dossier.</summary>
+    internal static async Task<(Annonce? Annonce, string? Refus)> AvisPrealableAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, bool physique, bool principal, CancellationToken ct)
+    {
+        var type = physique ? "A0001" : "A0002";
+        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
+        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
+        var annonce = new Annonce(type, null, null, null, "", (physique ? "VPPA" : "VPMA") + (principal ? "C" : "S"), "", null, null, null, null, null) { Oppositions = "" };
+        if (types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Contains("R_CODETARIFB_MONTANT") && tarifs.Contains("R_CODETARIFB_MONNAIE"))
+            await using (var r = await geste.LireAsync("""
+                SELECT RTRIM(t.R_CODETARIFB_VALEUR) AS Tarif, t.R_CODETARIFB_MONTANT AS Montant, RTRIM(t.R_CODETARIFB_MONNAIE) AS Monnaie FROM v2.TYPE_BODACC AS b
+                JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS WHERE b.R_TYPEBODACC_VALEUR = @t
+                """, ct, new SqlParameter("@t", type)))
+                if (await r.ReadAsync(ct))
+                    annonce = annonce with { Cout = r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture), Monnaie = Opt(r, "Monnaie"), Tarif = Opt(r, "Tarif") };
+        var (complete, refus) = await CompleterDossierAsync(geste, dossier, annonce, ct);
+        if (complete is null) return (null, refus);
+        if (physique) return (complete with { Denomination = null, Forme = null, Sigle = null }, null);
+        // Une immatriculation secondaire s'annonce sous le greffe de son siege (BDCRCX_CODE_GREFFE de l'avis 732576 : 9201, HORS_RESSORT).
+        if (dossier.TypeRcs.EndsWith('2'))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) RTRIM(CodeGreffe) AS CodeGreffe FROM rcs.ImmatriculationExterieure WHERE IdDossier = @d AND EstSupprimee = 0 AND EstAncienSiege = 0 ORDER BY Ordre, Id", ct, new SqlParameter("@d", dossier.Id)))
+                if (await r.ReadAsync(ct) && Opt(r, "CodeGreffe") is { } siege) complete = complete with { CodeGreffe = siege };
+        var (montant, monnaie) = await CapitalAsync(geste, dossier.Id, ct);
+        return (complete with { Capital = montant, MonnaieCapital = montant is null ? null : monnaie }, null);
+    }
+
+    /// <summary>L'ancien proprietaire d'un fonds vendu (le detail « PPRO »).</summary>
+    internal sealed record PrecedentProprietaire(bool Morale, string? Denomination, string? Patronyme, string? Prenoms, string? Usage, string? Siren, string? Greffe, string? Gestion);
+
+    /// <summary>Le fonds qu'annonce un avis prealable ; <paramref name="Patronyme"/> et la suite : l'acheteur commercant.</summary>
+    internal sealed record FondsAchete(string Activite, DateTime? Debut, int IdAdresse, string Qualite, string Journal, DateTime Parution, string Origine, string Oppositions, string Descriptif,
+                                       string? Patronyme, string? Prenoms, string? Usage, PrecedentProprietaire Ancien);
+
+    /// <summary>ECRIT un avis prealable : l'en-tete, prealable et numerote ; le detail de l'acheteur et du fonds ; l'ancien proprietaire ; le lien de l'action. Rend l'id de l'annonce.</summary>
+    internal static async Task<int> EcrireAvisPrealableAsync(GesteEnCours geste, Annonce a, int idAction, string numeroAvis, FondsAchete f, CancellationToken ct)
+    {
+        var id = await EnteteAsync(geste, a, false, ct);
+        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+        await geste.EcrireAsync($"UPDATE v2.BODACC SET BDCCR_BODACC_PREALABLE = 1{(entete.Contains("BDCCR_NUM_AP") ? ", BDCCR_NUM_AP = @n" : "")} WHERE BDCCR_ID_BDCRC = @b", ct, new SqlParameter("@n", numeroAvis), new SqlParameter("@b", id));
+        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        if (detail.Count > 0)
+        {
+            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            {
+                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination, ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle,
+                ["BDCRCX_MONTANT"] = a.Capital, ["BDCRCX_MONNAIE"] = a.MonnaieCapital, ["BDCRCX_VARIABLE"] = false, ["BDCRCX_ACTIVITE_DECLAREE"] = f.Activite, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege, ["BDCRCX_ID_ADRBS_EP"] = f.IdAdresse,
+                ["BDCRCX_TYPE_ADRESSE"] = f.Qualite, ["BDCRCX_PATRONYME"] = f.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = f.Prenoms, ["BDCRCX_NOM_USAGE"] = f.Usage, ["BDCRCX_DESCRIPTIF"] = f.Descriptif, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = f.Debut,
+                ["BDCRCX_RADIATION"] = false, ["BDCRCX_JOURNAL_TITRE"] = f.Journal, ["BDCRCX_JOURNAL_DATE"] = f.Parution, ["BDCRCX_ORIGINE_FONDS"] = f.Origine, ["BDCRCX_OPPOSITIONS"] = f.Oppositions, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie,
+                ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
+            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+                await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+                {
+                    ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "PPRO", ["BDCRCXD_SIREN"] = f.Ancien.Siren, ["BDCRCXD_CODE_GREFFE"] = f.Ancien.Greffe, ["BDCRCXD_NON_INSCRIT"] = false,
+                    ["BDCRCXD_DENOMINATION_USAGE"] = f.Ancien.Denomination, ["BDCRCXD_PATRONYME"] = f.Ancien.Patronyme, ["BDCRCXD_PRENOMS"] = f.Ancien.Prenoms, ["BDCRCXD_NOM_USAGE"] = f.Ancien.Usage, ["BDCRCXD_PM"] = f.Ancien.Morale,
+                    ["BDCRCXD_STATUT_RCS"] = f.Ancien.Gestion is { Length: > 4 } g && char.IsLetter(g[4]) ? g[4..5] : null, ["BDCRCXD_NUM_GESTION"] = f.Ancien.Gestion,
+                }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", idAction));
+        return id;
+    }
+
     /// <summary>
     /// ECRIT l'annonce d'une MODIFICATION (le type BODACC des evenements, B0003 « MODIF » pour DSTE, TSSEP et CAPI dans RIG_DEV) : l'en-tete
     /// v2.BODACC, le detail v2.BODACC_RCS_XML (statut, denomination, forme, sigle, descriptif, categorie, code greffe ; le capital s'il est

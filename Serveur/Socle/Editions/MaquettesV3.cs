@@ -59,6 +59,8 @@ public static class MaquettesV3
            ?? await DocumentsCommande.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // La liste des depots PC crees en masse, LDEPPCM (ListeDepotsPc, meme lot).
            ?? await ListeDepotsPc.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           // Le registre des procedures collectives, LOT2_REG_PC (RegistreDesPc, lot 39 du plan-9ec7f16d).
+           ?? await RegistreDesPc.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // L'acte numerise qu'une commande delivre, ACTE_1_PDF (ActeNumerise, meme lot).
            ?? await ActeNumerise.DocumentAsync(baseGreffe, idEdition, ct)
            // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
@@ -79,6 +81,7 @@ public static class MaquettesV3
             .. await EtatsCommande.FabricablesAsync(baseGreffe, ids, ct),
             .. await DocumentsCommande.FabricablesAsync(baseGreffe, ids, ct),
             .. await ListeDepotsPc.FabricablesAsync(baseGreffe, ids, ct),
+            .. await RegistreDesPc.FabricablesAsync(baseGreffe, ids, ct),
             .. await ActeNumerise.FabricablesAsync(baseGreffe, ids, ct),
             .. await LettreEnvoiReda.FabricablesAsync(baseGreffe, ids, ct),
             .. await Kbis.FabricablesAsync(baseGreffe, ids, ct),

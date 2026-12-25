@@ -9,7 +9,8 @@ internal sealed class LecteurRegistresRcs : IRechercheEcran
     public string Procedure => "PROC_REGR";
 
     internal const string CritereDemande = "N° de demande", CritereJour = "Date d'édition";
-    internal const string Chronologique = "Registre chronologique", Depots = "Registre des dépôts d'actes", Certifie = "Registre des formalités certifié", Autre = "Autre registre";
+    internal const string Chronologique = "Registre chronologique", Depots = "Registre des dépôts d'actes", Certifie = "Registre des formalités certifié",
+        Comptes = "Registre des dépôts de comptes", Arrivees = "Registre des arrivées des formalités", Autre = "Autre registre";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande, CritereJour];
 
@@ -37,7 +38,8 @@ internal sealed class LecteurRegistresRcs : IRechercheEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var modeles = FormeLigne.Texte(r, "Modeles");
-        var groupe = modeles.Contains("LCHRORC_3", StringComparison.Ordinal) ? Certifie : modeles.Contains("LCHRORC_1", StringComparison.Ordinal) ? Chronologique : modeles.Contains("PDAS_1", StringComparison.Ordinal) ? Depots : Autre;
+        var groupe = modeles.Contains("LCHRORC_3", StringComparison.Ordinal) ? Certifie : modeles.Contains("LCHRORC_1", StringComparison.Ordinal) ? Chronologique : modeles.Contains("PDAS_1", StringComparison.Ordinal) ? Depots
+            : modeles.Contains("PDCA_1", StringComparison.Ordinal) ? Comptes : modeles.Contains("LRDADF_1", StringComparison.Ordinal) ? Arrivees : Autre;
         var validee = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE") == "V";
         return new LigneLue(FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nom ? nom : groupe,
             FormeLigne.Joindre($"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}", $"{(validee ? "édité" : "commencé")} le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}", FormeLigne.Texte(r, "DMND_NOM_UTILISATEUR").Split('/')[^1]),

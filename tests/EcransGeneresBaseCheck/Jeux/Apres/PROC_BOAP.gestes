@@ -1,0 +1,171 @@
+# « Avis préalable au BODACC » (EcrivainAvisPrealable.cs ; données : Apres/PROC_BOAP.sql). Ce qui manque est nommé, rien n'est écrit.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2026B39301
+resultat: refuse
+---
+# La date et le bureau d'enregistrement vont ensemble ; un journal inconnu.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2026B39301
+valeur: Fonds acheté › Qualité = Établissement complémentaire
+valeur: Fonds acheté › N° de voie = 14
+valeur: Fonds acheté › Voie = Cours Lafayette
+valeur: Fonds acheté › Code postal = 38000
+valeur: Fonds acheté › Commune = GRENOBLE
+valeur: Fonds acheté › Activité = Boulangerie, pâtisserie.
+valeur: Fonds acheté › Début d'activité = 2026-11-02
+valeur: Vente › Nature de l'acte = Acte sous seing privé
+valeur: Vente › Date de l'acte = 2026-10-30
+valeur: Vente › Prix = 60 000
+valeur: Vente › Enregistré à = GRENOBLE
+valeur: Vente › Dossier d'enregistrement = 2026 00001 REF 3804P03
+valeur: Vente › Oppositions = Étude de Maître DROIT, 1 rue des Lois 38000 GRENOBLE
+valeur: Vente › Journal d'annonces légales = GAZETTE IMAGINAIRE
+valeur: Vente › Date de parution = 2026-11-13
+valeur: Ancien propriétaire › Civilité = Société
+valeur: Ancien propriétaire › Dénomination = FOURNIL ANCIEN
+valeur: Ancien propriétaire › SIREN = 435293352
+valeur: Ancien propriétaire › Code du greffe = 3801
+valeur: Ancien propriétaire › Numéro de gestion = 2001 B 00411
+valeur: Ancien propriétaire › N° de voie = 14
+valeur: Ancien propriétaire › Voie = Cours Lafayette
+valeur: Ancien propriétaire › Code postal = 38000
+valeur: Ancien propriétaire › Commune = GRENOBLE
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Vente › Enregistré le = Le bureau d'enregistrement et la date vont ensemble.
+erreur: Vente › Journal d'annonces légales = « GAZETTE IMAGINAIRE » n'est pas un journal du greffe (JOURNAL_ANNONCES) : son code (AG) ou son nom.
+---
+# La demande d'une autre formalité.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2639300013
+resultat: refuse
+erreur: Demande reçue › N° de la demande = La demande D2639300013 est une formalité « MB1 », pas un avis préalable (BOAP).
+---
+# Une société, sans demande : le geste l'ouvre. Le fonds naît au rang 1 malgré l'établissement principal ; l'annonce est composée ; la facture est au rang 1.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2026B39301
+valeur: Fonds acheté › Qualité = Établissement complémentaire
+valeur: Fonds acheté › N° de voie = 14
+valeur: Fonds acheté › Voie = Cours Lafayette
+valeur: Fonds acheté › Code postal = 38000
+valeur: Fonds acheté › Commune = GRENOBLE
+valeur: Fonds acheté › Activité = Boulangerie, pâtisserie.
+valeur: Fonds acheté › Début d'activité = 2026-11-02
+valeur: Vente › Nature de l'acte = Acte sous seing privé
+valeur: Vente › Date de l'acte = 2026-10-30
+valeur: Vente › Prix = 60 000
+valeur: Vente › Enregistré à = GRENOBLE
+valeur: Vente › Enregistré le = 2026-11-05
+valeur: Vente › Dossier d'enregistrement = 2026 00001 REF 3804P03
+valeur: Vente › Oppositions = Étude de Maître DROIT, 1 rue des Lois 38000 GRENOBLE
+valeur: Vente › Journal d'annonces légales = AG
+valeur: Vente › Date de parution = 2026-11-13
+valeur: Ancien propriétaire › Civilité = Société
+valeur: Ancien propriétaire › Dénomination = FOURNIL ANCIEN
+valeur: Ancien propriétaire › SIREN = 435293352
+valeur: Ancien propriétaire › Code du greffe = 3801
+valeur: Ancien propriétaire › Numéro de gestion = 2001 B 00411
+valeur: Ancien propriétaire › N° de voie = 14
+valeur: Ancien propriétaire › Voie = Cours Lafayette
+valeur: Ancien propriétaire › Code postal = 38000
+valeur: Ancien propriétaire › Commune = GRENOBLE
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Avis préalable enregistré
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', a.EtatAction, '|', ISNULL(a.NumeroArrivee, 'aucun')) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => V|PM AVIS ALPHA|2026B39301|2|aucun
+controle: SELECT CONCAT(e.TypeAdresse, ' ', e.Ordre, ' ', e.CodeAdresseBodacc, '|', v.ActiviteDeclaree, '|', o.NatureActe, ' ', CONVERT(int, o.Montant), ' ', o.JournalAnnonces, ' ', CONVERT(int, o.ABodaccPrealable), '|', n.Role, ' ', ISNULL(n.NumeroGestion, '-')) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.Id = (SELECT MAX(x.Id) FROM rcs.Etablissement AS x WHERE x.IdDossier = d.DMND_ID_DSRCS) JOIN rcs.Activite AS v ON v.IdEtablissement = e.Id JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id JOIN rcs.Entourage AS n ON n.Id = o.IdEntourage WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => NQ 1 CPL|Boulangerie, pâtisserie.|SSP 60000 AG 1|PPRO 2001B00411
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', CONVERT(int, b.BDCCR_BODACC_PREALABLE), '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_ORIGINE_FONDS, '|', t.BDCRCXD_TYPE_DETAIL, ' ', ISNULL(t.BDCRCXD_STATUT_RCS, '-'), '|', x.BDCRCX_DESCRIPTIF) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN v2.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => A0002|1|VPMAS|Etablissement complémentaire acquis par achat au prix stipulé de 60000 EUR|PPRO B|Acte sous seing privé en date du 30/10/2026 enregistré au Service de l'Enregistrement de GRENOBLE le 05/11/2026, Dossier 2026 00001 REF 3804P03 Adresse de l'ancien propriétaire : 14 Cours Lafayette 38000 GRENOBLE. Adresse du nouveau propriétaire : 5 Place du Siège 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => 26-BOAPx1, 26-140x1, 26-902x1, 801x1|FACT_3_IMP 1
+---
+# Un commerçant, d'une commerçante : l'annonce A0001, à son domicile.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2026A39302
+valeur: Fonds acheté › Qualité = Établissement principal
+valeur: Fonds acheté › N° de voie = 14
+valeur: Fonds acheté › Voie = Cours Lafayette
+valeur: Fonds acheté › Code postal = 38000
+valeur: Fonds acheté › Commune = GRENOBLE
+valeur: Fonds acheté › Activité = Boulangerie, pâtisserie.
+valeur: Fonds acheté › Début d'activité = 2026-11-02
+valeur: Vente › Nature de l'acte = Acte authentique
+valeur: Vente › Date de l'acte = 2026-10-30
+valeur: Vente › Prix = 60 000
+valeur: Vente › Oppositions = Étude de Maître DROIT, 1 rue des Lois 38000 GRENOBLE
+valeur: Vente › Journal d'annonces légales = AG
+valeur: Vente › Date de parution = 2026-11-13
+valeur: Ancien propriétaire › Civilité = Madame
+valeur: Ancien propriétaire › SIREN = 435293352
+valeur: Ancien propriétaire › Code du greffe = 3801
+valeur: Ancien propriétaire › N° de voie = 14
+valeur: Ancien propriétaire › Voie = Cours Lafayette
+valeur: Ancien propriétaire › Code postal = 38000
+valeur: Ancien propriétaire › Commune = GRENOBLE
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Ancien propriétaire › Nom de naissance = MICHEZ
+valeur: Ancien propriétaire › Prénoms = Carole
+valeur: Ancien propriétaire › Nom d'usage = SCAGLIA
+resultat: fait
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', a.EtatAction, '|', ISNULL(a.NumeroArrivee, 'aucun')) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => V|MR AVISBETA Luc|2026A39302|2|aucun
+controle: SELECT CONCAT(e.TypeAdresse, ' ', e.Ordre, ' ', e.CodeAdresseBodacc, '|', v.ActiviteDeclaree, '|', o.NatureActe, ' ', CONVERT(int, o.Montant), ' ', o.JournalAnnonces, ' ', CONVERT(int, o.ABodaccPrealable), '|', n.Role, ' ', ISNULL(n.NumeroGestion, '-')) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.Id = (SELECT MAX(x.Id) FROM rcs.Etablissement AS x WHERE x.IdDossier = d.DMND_ID_DSRCS) JOIN rcs.Activite AS v ON v.IdEtablissement = e.Id JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id JOIN rcs.Entourage AS n ON n.Id = o.IdEntourage WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => NQ 1 PRI|Boulangerie, pâtisserie.|AUT 60000 AG 1|PPRO -
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', CONVERT(int, b.BDCCR_BODACC_PREALABLE), '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_ORIGINE_FONDS, '|', t.BDCRCXD_TYPE_DETAIL, ' ', ISNULL(t.BDCRCXD_STATUT_RCS, '-'), '|', x.BDCRCX_DESCRIPTIF) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN v2.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => A0001|1|VPPAC|Etablissement principal acquis par achat au prix stipulé de 60000 EUR|PPRO -|Acte Authentique en date du 30/10/2026. Adresse de l'ancien propriétaire : 14 Cours Lafayette 38000 GRENOBLE. Adresse du nouveau propriétaire : 9 Place du Domicile 38600 FONTAINE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BOAP') => 26-BOAPx1, 26-140x1, 26-902x1, 801x1|FACT_3_IMP 1
+---
+# La réclamation : rien n'est annoncé, aucun fonds.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2639300011
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = L'acte enregistré manque.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Réclamation de l'avis préalable du dossier
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', a.EtatAction, '|', ISNULL(a.NumeroArrivee, 'aucun'), '|', ISNULL(CONVERT(varchar(12), a.IdAnnonceBodacc), 'sans annonce'), '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3930011 => N|1|aucun|sans annonce|ARECLAREJ_9_IMP 1
+---
+# Sa réponse : la réclamation facturée, l'action à l'état 1.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2026B39301
+valeur: Fonds acheté › Qualité = Établissement complémentaire
+valeur: Fonds acheté › N° de voie = 14
+valeur: Fonds acheté › Voie = Cours Lafayette
+valeur: Fonds acheté › Code postal = 38000
+valeur: Fonds acheté › Commune = GRENOBLE
+valeur: Fonds acheté › Activité = Boulangerie, pâtisserie.
+valeur: Fonds acheté › Début d'activité = 2026-11-02
+valeur: Vente › Nature de l'acte = Acte sous seing privé
+valeur: Vente › Date de l'acte = 2026-10-30
+valeur: Vente › Prix = 60 000
+valeur: Vente › Enregistré à = GRENOBLE
+valeur: Vente › Enregistré le = 2026-11-05
+valeur: Vente › Dossier d'enregistrement = 2026 00001 REF 3804P03
+valeur: Vente › Oppositions = Étude de Maître DROIT, 1 rue des Lois 38000 GRENOBLE
+valeur: Vente › Journal d'annonces légales = AG
+valeur: Vente › Date de parution = 2026-11-13
+valeur: Ancien propriétaire › Civilité = Société
+valeur: Ancien propriétaire › Dénomination = FOURNIL ANCIEN
+valeur: Ancien propriétaire › SIREN = 435293352
+valeur: Ancien propriétaire › Code du greffe = 3801
+valeur: Ancien propriétaire › Numéro de gestion = 2001 B 00411
+valeur: Ancien propriétaire › N° de voie = 14
+valeur: Ancien propriétaire › Voie = Cours Lafayette
+valeur: Ancien propriétaire › Code postal = 38000
+valeur: Ancien propriétaire › Commune = GRENOBLE
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Demande reçue › N° de la demande = D2639300011
+valeur: Réclamation ou refus › Date de réception = {J-1:saisie}
+resultat: fait
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', a.EtatAction, '|', ISNULL(a.NumeroArrivee, 'aucun')) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3930011 => V|PM AVIS ALPHA|2026B39301|1|aucun
+controle: SELECT CONCAT(e.TypeAdresse, ' ', e.Ordre, ' ', e.CodeAdresseBodacc, '|', v.ActiviteDeclaree, '|', o.NatureActe, ' ', CONVERT(int, o.Montant), ' ', o.JournalAnnonces, ' ', CONVERT(int, o.ABodaccPrealable), '|', n.Role, ' ', ISNULL(n.NumeroGestion, '-')) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.Id = (SELECT MAX(x.Id) FROM rcs.Etablissement AS x WHERE x.IdDossier = d.DMND_ID_DSRCS) JOIN rcs.Activite AS v ON v.IdEtablissement = e.Id JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id JOIN rcs.Entourage AS n ON n.Id = o.IdEntourage WHERE d.DMND_ID_DMND = 3930011 => NQ 1 CPL|Boulangerie, pâtisserie.|SSP 60000 AG 1|PPRO 2001B00411
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', CONVERT(int, b.BDCCR_BODACC_PREALABLE), '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_ORIGINE_FONDS, '|', t.BDCRCXD_TYPE_DETAIL, ' ', ISNULL(t.BDCRCXD_STATUT_RCS, '-'), '|', x.BDCRCX_DESCRIPTIF) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN v2.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE d.DMND_ID_DMND = 3930011 => A0002|1|VPMAS|Etablissement complémentaire acquis par achat au prix stipulé de 60000 EUR|PPRO B|Acte sous seing privé en date du 30/10/2026 enregistré au Service de l'Enregistrement de GRENOBLE le 05/11/2026, Dossier 2026 00001 REF 3804P03 Adresse de l'ancien propriétaire : 14 Cours Lafayette 38000 GRENOBLE. Adresse du nouveau propriétaire : 5 Place du Siège 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 3930011 => 26-BOAPx1, 26-140x1, 26-902x1, 801x1, 26-RCREJx1, 26-1x1, 801x1|ARECLAREJ_9_IMP 1, FACT_3_IMP 1
+---
+# Le refus direct : la notification, le recommandé et la facture ; ni fonds ni annonce.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2639300012
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = L'acte enregistré manque.
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+resultat: fait
+contient: Refus de l'avis préalable du dossier
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(12), a.IdAnnonceBodacc), 'sans annonce'), '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = d.DMND_ID_DMND), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3930012 => O|sans annonce|ARECLARET_24_IMP 5, ILRARRET_1_IMP 7, FACT_3_IMP 8|1

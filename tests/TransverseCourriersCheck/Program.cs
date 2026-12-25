@@ -809,6 +809,10 @@ internal static class Banc
         exiger(avecVide?.Modeles.Select(m => m.Code).SequenceEqual([RoutesCourriers.CodeCourrierVide, "COURRIER_DIV"]) == true && s11 == HttpStatusCode.OK
                && lu11 == "COURRIER|V|3950201|2020B09002|BANC RCS|ECOURRIER_1_IMP|1||ECOURRIER_1_IMP",
                $"TRA-013 CA11 : le courrier vide est proposé en tête et s'écrit sans destinataire : demande COURRIER du dossier, ligne ECOURRIER_1 et son document ({lu11} ; « {r11?.Message ?? c11} »{(s11 == HttpStatusCode.OK ? "" : " ; " + await Valeur(b.Commune.Connexion, "SELECT TOP (1) Message FROM soc.ErreurTechnique ORDER BY Id DESC"))})");
+        // Lot 39 : les cases que l'agent decoche suivent la demande d'edition, d'ou le document les lit ; un code inconnu ne s'y ecrit pas.
+        var (_, sansSceau) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", RoutesCourriers.CodeCourrierVide) { Sans = ["sceau", "villeDate", "autre"] });
+        var retires = await Valeur(b.Greffe.Connexion, "SELECT MAX(CONVERT(nvarchar(200), DMNED_PARAMETRE_GENERATION)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", Resultat(sansSceau)?.Ids.FirstOrDefault() ?? "0"));
+        exiger(retires == "<PARAMETRES SANS=\"villeDate,sceau\" />", $"TRA-013 CA11 : le courrier vide sans la ville ni le sceau garde les cases décochées ({retires} ; {Resultat(sansSceau)?.Message ?? sansSceau})");
         await Valeur(b.Greffe.Connexion, "DELETE FROM edi.ModeleLotUn WHERE Origine = 'banc'; SELECT 1");
 
         // CA09 : le CANAL. Les modeles de courriel du greffe sont proposes (sans ceux d'Amitel pour un autre agent) ; par courriel, les regles du

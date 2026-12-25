@@ -24,8 +24,12 @@ public sealed class DocumentPdf : IDisposable
     private readonly PdfDocument _doc = new();
     private XGraphics? _gfx;
 
-    public DocumentPdf(string titre, string sujet)
+    private readonly bool _couche;
+
+    /// <param name="couche">A4 paysage.</param>
+    public DocumentPdf(string titre, string sujet, bool couche = false)
     {
+        _couche = couche;
         _doc.Info.Title = titre;
         _doc.Info.Subject = sujet;
         _doc.Info.Creator = "RIG v3";
@@ -41,8 +45,8 @@ public sealed class DocumentPdf : IDisposable
     {
         _gfx?.Dispose();
         var page = _doc.AddPage();
-        page.Width = XUnit.FromPoint(Largeur);
-        page.Height = XUnit.FromPoint(Hauteur);
+        page.Width = XUnit.FromPoint(_couche ? Hauteur : Largeur);
+        page.Height = XUnit.FromPoint(_couche ? Largeur : Hauteur);
         _gfx = XGraphics.FromPdfPage(page);
     }
 
