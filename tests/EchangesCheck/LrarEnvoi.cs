@@ -50,6 +50,50 @@ internal static class BancEnvoiLrar
               +(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
               +(SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ETAT_EDT='E')
             """) == 0;
+        // Deux préparations ensemble, et une lettre validée entre les deux : la seconde la numérote pendant que la première remet ses plis au centre.
+        // La numérotation écrivait v2.LRAR_INFOS puis v2.DEMANDE_EDITION, la remise prend les deux dans l'ordre inverse : SQL Server en tuait une
+        // (interblocage 1205, vu une fois sur cinq le 25/12/2026, conv-3144). Chaque étape est retenue à son tour, le croisement est donc certain.
+        async Task DeuxPreparationsAsync()
+        {
+            await Sql("""
+                INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(95,'D95','TEST','20200101',95,95,NULL),(96,'D96','TEST','20200101',96,96,NULL);
+                INSERT v2.DEMANDE_EDITION VALUES(951,95,'AMIJUD','G','P',1,64,'TEST N','RUE N',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
+                """);
+            async Task Attendent(int nombre, int? retenuesPar = null)
+            {
+                for (var essai = 0; essai < 300; essai++)
+                {
+                    if (await Nombre($"SELECT COUNT(*) FROM sys.dm_exec_requests WHERE database_id=DB_ID() AND blocking_session_id{(retenuesPar is { } session ? $"={session}" : "<>0")}") >= nombre) return;
+                    await Task.Delay(100);
+                }
+                throw new InvalidOperationException($"LRAR : {nombre} préparation(s) attendue(s) en attente, jamais vue(s).");
+            }
+            async Task<SqlTransaction> Retenir(SqlConnection porte, string sql)
+            {
+                await porte.OpenAsync();
+                var tx = (SqlTransaction)await porte.BeginTransactionAsync();
+                await using var cmd = new SqlCommand(sql, porte, tx);
+                await cmd.ExecuteNonQueryAsync();
+                return tx;
+            }
+            await using var entree = new SqlConnection(baseTest.Connexion);
+            await using var composition = new SqlConnection(baseTest.Connexion);
+            await using var avantRemise = await Retenir(entree, "EXEC sys.sp_getapplock @Resource='IMPORT_PLIEUSE',@LockMode='Exclusive',@LockOwner='Transaction'");
+            await using var pendantRemise = await Retenir(composition, "SELECT TOP (0) 1 FROM rec.AnnexeOrdonnance WITH (TABLOCKX,HOLDLOCK)");
+            var premiere = Passer();
+            await Attendent(1, entree.ServerProcessId);
+            await Sql("INSERT v2.DEMANDE_EDITION VALUES(961,96,'AMIJUD',NULL,'C',1,64,'TEST O','RUE O',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL)");
+            await avantRemise.RollbackAsync();
+            await Attendent(1, composition.ServerProcessId);
+            var seconde = Passer();
+            await Attendent(2);
+            await pendantRemise.RollbackAsync();
+            var lu = "";
+            try { await Task.WhenAll(premiere, seconde); } catch (SqlException e) { lu = $"erreur {e.Number}"; }
+            exiger(lu == "" && (await premiere).Recus + (await seconde).Recus == 1
+                && await Nombre("SELECT COUNT(*) FROM v2.DEMANDE_EDITION JOIN v2.LRAR_INFOS ON LRARI_NUM_LRAR=DMNED_NUM_LRAR WHERE DMNED_ID_DMNED=951 AND DMNED_PHASE_TRAITEMENT='E' AND LRARI_ID_ENVELOPPE IS NOT NULL OR DMNED_ID_DMNED=961 AND DMNED_NUM_LRAR='EDT0000000961' AND LRARI_ID_ENVELOPPE IS NULL") == 2,
+                $"LRAR : une lettre validée pendant la remise, deux préparations ensemble, aucun interblocage{(lu == "" ? "" : $" ({lu})")}");
+        }
         var a = Pdf(3);
         var b = Pdf(1);
         await Sql(Tables);
@@ -240,6 +284,7 @@ internal static class BancEnvoiLrar
         exiger((await Passer()).Recus == 3 && separes.Select(p => $"{p.Numero}:{string.Join('+', p.Ids)}").Order().SequenceEqual(["EDT0000000931:931+932", "EDT0000000933:933", "EDT0000000941:941"])
             && await Nombre("SELECT COUNT(*) FROM v2.LRAR_INFOS JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=LRARI_ID_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000931' AND IFIC_FICHIER_ID IN (931,932)") == 2,
             "LRAR : deux ordonnances du même jour pour la même personne font deux plis, comme la V2");
+        await DeuxPreparationsAsync();
         await Sql("UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_TEXT='AFFAIRE_DOSSIER_RCS' WHERE PARAM_VALEUR_STRING='AMIJUD'");
         // fix-ok: TOP(1) laissait 6 des 7 PDF AMIJUD de la copie enrichie sans comparaison.
         // Une pièce par recommandé, remise en P séparément des pièces historiques indisponibles.
