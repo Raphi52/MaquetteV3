@@ -75,6 +75,7 @@ internal static class DepotsInstanceV2
         var (lignes, volets) = (new List<string>(), new List<string>());
         foreach (var ligne in DepotsPcV2.Lignes(saisie))
         {
+            if (ligne.Equals(EditionsEvenementV2.Destinataire.CodeBarre, StringComparison.OrdinalIgnoreCase)) { lignes.Add("DI"); volets.Add(EditionsEvenementV2.Destinataire.CodeBarre); continue; }
             var volet = new[] { EditionsEvenementV2.Destinataire.SansImprime, EditionsEvenementV2.Destinataire.ImprimeSeul }.FirstOrDefault(v => ligne.EndsWith(" " + v, StringComparison.OrdinalIgnoreCase)) ?? "";
             lignes.Add(volet.Length == 0 ? ligne : ligne[..^volet.Length].Trim());
             volets.Add(volet);

@@ -99,6 +99,9 @@ internal static class EditionsEvenementV2
         public string Volet { get; set; } = "";
         internal const string SansImprime = "sans imprimé", ImprimeSeul = "imprimé seul";
 
+        /// <summary>« Code barre » au document interne : le seul code barre a coller sur la piece, que l'agent coche meme pour un code qui n'en porte pas (RIG_DEV : CONVARA, VCONFP, NGFRJ, PVAUDPC...).</summary>
+        internal const string CodeBarre = "code barre";
+
         /// <summary>Le document interne (CreateEntiteXMLDestinataireDocumentInterne, DestinatairesEditionsLot2.cs:136-153).</summary>
         public bool EstDocumentInterne => Code.Length == 0 && Valeur.Length == 0 && Libelle.Length == 0 && Adresse.Length == 0;
 
@@ -1750,6 +1753,10 @@ internal static class EditionsEvenementV2
         ligne["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;                                      // DemandeEdition.cs:3300
         ligne["DMNED_ENVOI_AU_COFFRE"] = e.Coffre;
         ligne["DMNED_ENVOI_PAR_MAIL"] = e.Courriels;
+        // Le sujet et le corps du modele du greffe, comme le tableau des editions les pose (TreeviewDestinataire.ModeleEmail) ; rien ne part ici. Lot 38 du plan-9ec7f16d.
+        if (e.Courriels && e.Colonnes.GetValueOrDefault("DMNED_EMAIL_TYPE") is string { Length: > 0 } typeModele && (await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)) is var modeles && modeles.Contains("EMAILMOD_SUJET") && modeles.Contains("EMAILMOD_CORPS"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) EMAILMOD_SUJET, CONVERT(varchar(max), EMAILMOD_CORPS) AS Corps FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @t", ct, new SqlParameter("@t", typeModele)))
+                if (await r.ReadAsync(ct)) (ligne["DMNED_EMAIL_SUJET"], ligne["DMNED_EMAIL_CORPS"]) = (Nul(FormeLigne.Texte(r, "EMAILMOD_SUJET")), Nul(FormeLigne.Texte(r, "Corps")));
         ligne["DMNED_LOT"] = e.Lot;
         ligne["DMNED_TYPE_PAPIER"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
         ligne["DMNED_TYPE_GENERATION"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");

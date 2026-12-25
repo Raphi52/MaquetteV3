@@ -280,6 +280,10 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         if (pieces is null) return refusPieces!;
         // Les evenements de la PROCEDURE, dans la meme demande (AutresEvenementsPcV2) : seulement quand l'instance est ouverte depuis elle.
         var saisieProcedure = (geste.Valeur(EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance) ?? "").Trim();
+        string TexteEvenement(string champ) => (geste.Valeur(EtapesInstanceV2.SectionEvenements, champ) ?? "").Trim();
+        if (saisieProcedure.Length == 0 && new[] { MentionsOfficeV2.ChampTexte, DepotsPcV2.ChampJournal, DepotsPcV2.ChampTexteJal }.FirstOrDefault(c => TexteEvenement(c).Length > 0) is { } sansObjet)
+            return IssueGeste.Refuser($"« {sansObjet} » accompagne un évènement de la procédure : saisissez-le dans « {AutresEvenementsPcV2.ChampDeLInstance} », ou videz ce texte.",
+                [IssueGeste.Champ(EtapesInstanceV2.SectionEvenements, sansObjet, $"saisissez d'abord l'évènement dans « {AutresEvenementsPcV2.ChampDeLInstance} ».")]);
         if (saisieProcedure.Length > 0 && procedure is null)
             return IssueGeste.Refuser($"« {AutresEvenementsPcV2.ChampDeLInstance} » : ouvrez l'instance depuis sa procédure (« Instances liées ») pour y ajouter un évènement de la procédure.",
                 [IssueGeste.Champ(EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance, "ouvrez l'instance depuis sa procédure.")]);
@@ -291,7 +295,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             var (prevus, refusEvenements) = await AutresEvenementsPcV2.PreparerAsync(geste, EtapesInstanceV2.SectionEvenements, AutresEvenementsPcV2.ChampDeLInstance, pcDeTravail, !procedure!.Pc, saisieProcedure,
                 async () => [.. procedure.Pc ? await EditionsEvenementV2.ListePcAsync(geste, procedure.Id, ct) : await EditionsEvenementV2.ListePreventionAsync(geste, procedure.Id, ct),
                              .. (await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(n, i.Role, null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct)).Where(d => d.Code.StartsWith("PART_", StringComparison.Ordinal))],
-                $"de {procedure.EnMots}", ct);
+                $"de {procedure.EnMots}", ct, TexteEvenement(MentionsOfficeV2.ChampTexte), TexteEvenement(DepotsPcV2.ChampJournal), TexteEvenement(DepotsPcV2.ChampTexteJal));
             if (prevus is null) return refusEvenements!;
             evenementsProcedure = prevus;
         }

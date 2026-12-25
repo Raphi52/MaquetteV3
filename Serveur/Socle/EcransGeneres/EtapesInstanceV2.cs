@@ -151,6 +151,9 @@ internal static partial class EtapesInstanceV2
                           ChampAuteurEvenement = "Auteur", ChampTexteEvenement = "Texte", ChampSupprimerEvenement = "Supprimer l'événement", ChampAutresEvenements = "Autres événements survenus";
 
     /// <summary>Le depot, la piece et les editions d'un evenement que le geste rend survenu (DepotsInstanceV2, lot 38 du plan-9ec7f16d).</summary>
+    /// <summary>Les evenements de la procedure ajoutes depuis l'instance, et les textes que l'agent leur donne (AutresEvenementsPcV2).</summary>
+    private static readonly string[] TextesProcedure = [AutresEvenementsPcV2.ChampDeLInstance, MentionsOfficeV2.ChampTexte, DepotsPcV2.ChampJournal, DepotsPcV2.ChampTexteJal];
+
     private static readonly string[] SuitesEvenement = [DepotsInstanceV2.ChampDestinatairesEditions, DepotsPcV2.ChampCategorie, DepotsPcV2.ChampSansCertificat, DepotsInstanceV2.ChampDestinatairesCertificat, DepotsInstanceV2.ChampPiece,
                                                         DepotsInstanceV2.ChampDestinatairesPiece];
 
@@ -172,7 +175,7 @@ internal static partial class EtapesInstanceV2
                          ChampTexteLibre, ChampTexteDemande, ChampSupprimerChef],
         [SectionCalendrier] = [ChampCalendrier, ChampPointDepart, ChampSupprimerCalendrier],
         [SectionEvenements] = [ChampNumEvenement, ChampCodeEvenement, ChampDateEvenement, ChampPourLe, ChampAuPlusTot, ChampAuPlusTard,
-                               ChampAuteurEvenement, ChampTexteEvenement, .. SuitesEvenement, ChampAutresEvenements, AutresEvenementsPcV2.ChampDeLInstance, ChampSupprimerEvenement],
+                               ChampAuteurEvenement, ChampTexteEvenement, .. SuitesEvenement, ChampAutresEvenements, .. TextesProcedure, ChampSupprimerEvenement],
     };
 
     private static readonly HashSet<string> Cases = [ChampCopieDecision, ChampRepertorierAvocat, ChampRelancerEditions, ChampSupprimerPartie, ChampSupprimerAppel, ChampSupprimerDecision, ChampSupprimerChef,
@@ -259,7 +262,7 @@ internal static partial class EtapesInstanceV2
         if (saisies.TryGetValue(SectionCalendrier, out var k)) await CalendrierAsync(geste, i, k, plan, erreurs, ct);
         if (saisies.TryGetValue(SectionEvenements, out var e))
         {
-            await EvenementAsync(geste, i, e.Where(x => x.Key is not (ChampAutresEvenements or AutresEvenementsPcV2.ChampDeLInstance)).ToDictionary(x => x.Key, x => x.Value), plan, erreurs, ct);
+            await EvenementAsync(geste, i, e.Where(x => x.Key != ChampAutresEvenements && !TextesProcedure.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), plan, erreurs, ct);
             // Les autres evenements survenus du meme enregistrement (OPE_EVENEMENT en accepte autant que l'agent veut ; RIG_DEV : 2CONCEC et 2CONCECDEB ensemble, 4 % des MPC), une ligne chacun :
             // « code date ; destinataire ; destinataire » (sans destinataire : ceux du reglage). Lot 38 du plan-9ec7f16d.
             foreach (var ligne in AutresEvenementsPcV2.Lignes(e.GetValueOrDefault(ChampAutresEvenements, "")))
@@ -267,7 +270,7 @@ internal static partial class EtapesInstanceV2
                 var fautes = new List<ChampEnErreur>();
                 if (AutresEvenementsPcV2.Ligne(ligne) is not { } l) fautes.Add(Erreur(SectionEvenements, ChampAutresEvenements, AutresEvenementsPcV2.FormeAttendue));
                 else await EvenementAsync(geste, i, new Dictionary<string, string>(StringComparer.Ordinal)
-                    { [ChampCodeEvenement] = l.Code, [ChampDateEvenement] = l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), [DepotsPcV2.ChampCategorie] = l.Categorie, [DepotsInstanceV2.ChampDestinatairesEditions] = l.Destinataires }, plan, fautes, ct);
+                    { [ChampCodeEvenement] = l.Code, [ChampDateEvenement] = l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), [DepotsPcV2.ChampCategorie] = l.Categorie, [DepotsInstanceV2.ChampDestinatairesEditions] = l.Destinataires, [DepotsInstanceV2.ChampDestinatairesCertificat] = l.Certificat }, plan, fautes, ct);
                 erreurs.AddRange(fautes.Select(f => Erreur(SectionEvenements, ChampAutresEvenements, $"« {ChampAutresEvenements} », ligne « {ligne} » : {f.Message}")));
             }
         }

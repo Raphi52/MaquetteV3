@@ -55,6 +55,7 @@ internal static partial class RejouerFormalite
                     valeurs[GesteEcran.Cle("Événements", "Catégorie de dépôt")] = T(depot, "DPTPC_CATEGORIE_DEPOT");
                 await CertificatAsync(v2, d, depot, (champ, valeur) => valeurs[GesteEcran.Cle("Événements", champ)] = valeur);
             }
+            valeurs[GesteEcran.Cle("Événements", "Texte de la mention d'office")] = T(evenement, "EVNPR_TEXTE_NARRATIF");
             valeurs[GesteEcran.Cle("Événements", "Destinataires des éditions")] = await GardesAsync(v2, d, evenement);
             if (await Lie("2J") is { } travail && (await LireAsync(v2, "SELECT INSTN_NUM_ROLE AS r FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", travail))).SingleOrDefault() is { } deTravail)
                 valeurs[GesteEcran.Cle("Instances liées", "Instance à ouvrir")] = T(deTravail, "r");
@@ -108,7 +109,7 @@ internal static partial class RejouerFormalite
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  MPC {idDemande} : REFUSEE par la V3"); return 1; }
         var ecarts = 0;
-        using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour);
+        using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour, pc: pc);
         var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MPC' ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
         if (neuve is null) { ecarts++; sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); }
         else

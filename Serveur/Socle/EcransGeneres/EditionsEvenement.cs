@@ -117,7 +117,7 @@ internal static class EditionsEvenement
         };
         var evenement = new EditionsEvenementV2.Evenement(code, source ?? "", date, ordre, AvecPieceNumerisee: false) { Id = idEvenement };
         var calcul = await EditionsEvenementV2.CalculerAsync(geste, instance, evenement, "", ct,
-            new EditionsEvenementV2.Acteurs(Parties: true, remplacants, codeBarre), toutOuRien: false);
+            new EditionsEvenementV2.Acteurs(Parties: true, remplacants, codeBarre || choisis?.Any(c => c.Volet == EditionsEvenementV2.Destinataire.CodeBarre) == true), toutOuRien: false);
         // Le tableau des editions met au document interne une edition sans destinataire coche (le code-barre ; RIG_DEV, en tete).
         foreach (var e in calcul.Editions.Where(e => e.Cible is null && !e.Destinataires.Any(d => d.ParDefaut == "1")))
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
@@ -230,7 +230,8 @@ internal static class EditionsEvenement
         foreach (var e in editions)
         {
             var ecarte = EditionsEvenementV2.ImprimePoste(e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "")) ? EditionsEvenementV2.Destinataire.SansImprime : EditionsEvenementV2.Destinataire.ImprimeSeul;
-            bool Garde(EditionsEvenementV2.Destinataire d) => choisis.Any(c => Meme(d, c) && c.Volet != ecarte);
+            var estCodeBarre = e.Parametres.GetValueOrDefault("CODE_MAQUETTE", "").EndsWith("CODE_BARRE", StringComparison.OrdinalIgnoreCase);
+            bool Garde(EditionsEvenementV2.Destinataire d) => choisis.Any(c => Meme(d, c) && c.Volet != ecarte && (estCodeBarre || c.Volet != EditionsEvenementV2.Destinataire.CodeBarre));
             foreach (var d in e.Destinataires.Where(d => d.ParDefaut == "1" && !Garde(d))) d.ParDefaut = "0";
             if (e.Cible is { } cible && !Garde(cible)) e.Cible = new() { ParDefaut = "0", Code = Ecarte };
         }

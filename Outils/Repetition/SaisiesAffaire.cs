@@ -41,10 +41,13 @@ internal static partial class RejouerFormalite
     private static async Task<string> ChoisisAsync(SqlConnection v2, Dictionary<string, object?> d, object? numero)
         => string.Join("\n", (await LireAsync(v2, """
             SELECT ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '') AS c, ISNULL(DMNED_VALEUR_ID_DESTINATAIRE, '') AS v, MAX(CASE WHEN DMNED_CODE_MAQUETTE LIKE '%[_]JLR%' THEN 1 ELSE 0 END) AS imprime,
-                   MAX(CASE WHEN DMNED_CODE_MAQUETTE LIKE '%[_]JLR%' THEN 0 ELSE 1 END) AS lettre, MAX(CASE WHEN DMNED_LIBELLE_DOCUMENT LIKE '%- LR%' AND DMNED_CODE_MAQUETTE NOT LIKE '%[_]JLR%' THEN 1 ELSE 0 END) AS recommande
+                   MAX(CASE WHEN DMNED_CODE_MAQUETTE LIKE '%[_]JLR%' THEN 0 ELSE 1 END) AS lettre, MAX(CASE WHEN DMNED_CODE_MAQUETTE LIKE '%[_]CODE[_]BARRE' THEN 0 ELSE 1 END) AS autre, MAX(CASE WHEN DMNED_CODE_MAQUETTE LIKE '%[_]CODE[_]BARRE' THEN 1 ELSE 0 END) AS barre,
+                   MAX(CASE WHEN DMNED_LIBELLE_DOCUMENT LIKE '%- LR%' AND DMNED_CODE_MAQUETTE NOT LIKE '%[_]JLR%' THEN 1 ELSE 0 END) AS recommande
             FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND DMNED_VALEUR_ID_SOURCE = @n
             GROUP BY DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE ORDER BY MIN(DMNED_ID_DMNED)
-            """, ("@d", d["DMND_ID_DMND"]), ("@n", numero ?? ""))).Select(x => Destinataire(x) + (Equals(x["lettre"], 0) ? " imprimé seul" : Equals(x["recommande"], 1) && Equals(x["imprime"], 0) ? " sans imprimé" : "")));
+            """, ("@d", d["DMND_ID_DMND"]), ("@n", numero ?? ""))).SelectMany(x => Destinataire(x) != "DI" || Equals(x["barre"], 0) ? new[] { Avec(x) } : Equals(x["autre"], 0) ? ["Code barre"] : ["DI", "Code barre"]));
+
+    private static string Avec(Dictionary<string, object?> x) => Destinataire(x) + (Equals(x["lettre"], 0) ? " imprimé seul" : Equals(x["recommande"], 1) && Equals(x["imprime"], 0) ? " sans imprimé" : "");
 
     /// <summary>Le certificat du depot : ses destinataires, ou « Aucun » quand la demande n'en a pas.</summary>
     private static async Task CertificatAsync(SqlConnection v2, Dictionary<string, object?> d, Dictionary<string, object?> depot, Action<string, string> saisir)
@@ -108,6 +111,12 @@ internal static partial class RejouerFormalite
             // La categorie, quand le code n'en impose pas.
             var categorie = await DepotDeAsync(e["EVNPR_ID_EVNPR"]) is { } depot && !(await LireAsync(rigDev, $"SELECT {(deLInstance ? "R_CODEEVEPRO_CATEGORIE_DEPOT_INS" : "R_CODEEVEPRO_CATEGORIE_DEPOT")} AS c FROM dbo.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ("@c", e["EVNPR_CODE_EVE_PRO"]))).Any(c => T(c, "c").Length > 0)
                 ? " " + T(depot, "DPTPC_CATEGORIE_DEPOT") : "";
+            if (await DepotDeAsync(e["EVNPR_ID_EVNPR"]) is { } sien)
+            {
+                var recus = (await DestinatairesAsync(rigDev, d, "DEPOT_PC", sien["DPTPC_NUMERO_SOURCE"])).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                if (gardes.Count == 0) gardes.Add("Aucun");
+                gardes.AddRange(recus.Length == 0 ? ["certificat aucun"] : recus.Select(r => "certificat " + r));
+            }
             lignes.Add($"{T(e, "EVNPR_CODE_EVE_PRO")} {date:dd/MM/yyyy}{categorie} ; {(gardes.Count == 0 ? "Aucun" : string.Join(" ; ", gardes))}");
         }
         return string.Join("\n", lignes);
@@ -249,7 +258,7 @@ internal static partial class RejouerFormalite
     ///   - le numero de la procedure, ouverte apres la demande ; le type de la decision, change depuis (le libelle du code barre en nomme un autre que la decision d'aujourd'hui) ;
     ///   - « PM » devant le nom du client facture : sa civilite a ete videe depuis dans la base, la V3 lit celle d'aujourd'hui.
     /// </summary>
-    private static async Task<IDisposable> ExcuserAffaireAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, DateTime jour, int? instance = null)
+    private static async Task<IDisposable> ExcuserAffaireAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, DateTime jour, int? instance = null, int? pc = null)
     {
         await using var source = new SqlConnection(Source);
         await source.OpenAsync();
@@ -257,14 +266,20 @@ internal static partial class RejouerFormalite
             SELECT DISTINCT x.DMND_NOM AS n FROM dbo.DOSSIER_DEMANDE AS l JOIN dbo.DEMANDE AS x ON x.DMND_ID_DMND = l.DSSDM_ID_DMND
             WHERE l.DSSDM_CODE_SEQUENCEUR = '2J' AND l.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i) AND x.DMND_ID_DMND > @d
             """, ("@i", instance), ("@d", d["DMND_ID_DMND"]))).Select(x => T(x, "n")).Where(n => !n.Equals(T(d, "DMND_NOM"), StringComparison.OrdinalIgnoreCase)).ToList();
-        var pcDepuis = instance is not null && (await LireAsync(v2, "SELECT 1 AS n FROM dbo.INSTANCE JOIN dbo.PROCEDURE_COLLECTIVE ON PRCLL_ID_PRCLL = INSTN_ID_PRCLL WHERE INSTN_ID_INSTN = @i AND PRCLL_DATE_OUVERTURE > @j", ("@i", instance), ("@j", jour))).Count > 0;
-        bool SansPc(string p, string q) => pcDepuis && System.Text.RegularExpressions.Regex.Replace(q, @" 9+RJ9+", "") == p.Trim();
+        var pcDepuis = (await LireAsync(v2, "SELECT 1 AS n FROM dbo.PROCEDURE_COLLECTIVE WHERE (PRCLL_ID_PRCLL = @p OR PRCLL_ID_PRCLL IN (SELECT INSTN_ID_PRCLL FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @i)) AND PRCLL_DATE_OUVERTURE > @j", ("@i", instance ?? 0), ("@p", pc ?? 0), ("@j", jour))).Count > 0;
+        bool SansPc(string p, string q) => pcDepuis && System.Text.RegularExpressions.Regex.Replace(q, @" ?9+(RJ|LJ|EX)9+", "").Trim() == p.Trim();
         var factureeApres = (await LireAsync(v2, $"SELECT 1 AS n FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n AND {FactureeApres}", ("@n", d["DMND_NUM_DEMANDE"]))).Count > 0;
+        // Le libelle que portait la version de l'article ce jour-la.
+        var libelles = (await LireAsync(source, "SELECT DISTINCT a.ARTCL_LIBELLE AS l FROM dbo.ARTICLE_UTILISE JOIN dbo.ARTICLE AS a ON a.ARTCL_CODE_ARTICLE_RIG = ARTUT_CODE_ARTICLE WHERE ARTUT_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).Select(x => T(x, "l")).Where(l => l.Length > 0).ToList();
         var factureeAilleurs = (await LireAsync(source, "SELECT 1 AS n FROM dbo.ARTICLE_UTILISE JOIN dbo.FACTURE ON FACTU_NUMERO_FACTURE = ARTUT_NUMERO_FACTURE WHERE ARTUT_NUM_DEMANDE = @n AND FACTU_NUM_DEMANDE <> @n", ("@n", d["DMND_NUM_DEMANDE"]))).Count > 0;
         _excuserEdition = async (colonne, nee, ecrite) =>
         {
             await using var rigDev = new SqlConnection(Source);
             await rigDev.OpenAsync();
+            if (colonne == "DMNED_LIBELLE_SOURCE" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "DECI_JUDICIAIRE" && T(ecrite, colonne) == "Décision judiciaire")
+                return "le libelle dependait du cache de l'agent (DemandeEdition.cs:3387-3390)";
+            if (colonne == "DMNED_ENVOI_PAR_MAIL" && Vrai(ecrite[colonne]) && T(nee, "DMNED_EMAIL_TYPE").Length > 0) return "remis a 0 par l'envoi (RIG_DEV : 0 sur 273 demandes de provision par courriel)";
+            if (colonne == "DMNED_TYPE_PAPIER" && T(nee, "DMNED_CODE_MAQUETTE").EndsWith("_JLRAR", StringComparison.Ordinal) && T(ecrite, colonne) == "LRAR") return "papier du poste de l'agent, le reglage est celui de la V3 (RIG_DEV : 1 571 imprimes sur 1 796)";
             // GetLibelleSource (DemandeEdition.cs:3370-3395) : le n° du depot s'il est deja dans le cache de l'agent, sinon le libelle de l'entite, « Dépôt PC » (RIG_DEV : 5 484 certificats sur 5 531).
             if (colonne == "DMNED_LIBELLE_SOURCE" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "DEPOT_PC" && T(nee, "DMNED_LIBELLE_DOCUMENT").EndsWith(" - " + T(nee, colonne), StringComparison.Ordinal) && T(ecrite, colonne) == "Dépôt PC")
                 return "le libelle dependait du cache de l'agent (DemandeEdition.cs:3387-3390)";
@@ -285,10 +300,11 @@ internal static partial class RejouerFormalite
             "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && jour < new DateTime(2026, 3, 9) => "RIG v2 range le XML des factures depuis le 09/03/2026",
             "FACTU_DESIGNATION_FACTURATION" when sansCivilite && p == "PM " + q => "la civilite du client a ete videe depuis",
             "FACTU_DATE_DEMANDE_TPG" when q.Length == 0 && DateTime.TryParse(p, CultureInfo.InvariantCulture, out var tpg) && tpg.Date > jour => "demande de taxe faite apres la validation",
+            "ARTUT_LIBELLE" when libelles.Contains(p) => "libelle de l'article change avec sa version",
             "ARTUT_NUMERO_FACTURE" when q.Length == 0 && factureeAilleurs => "article tarife ici, facture par une autre demande",
             "DMND_FACTURE" when factureeApres => "facturee un autre jour, sans article de cette demande",
             "DMND_NOM" when nomsDepuis.Contains(q, StringComparer.OrdinalIgnoreCase) => "une partie de l'affaire a change de nom depuis",
-            "DMND_LES_NUMEROS" when SansPc(p, q) => "procedure ouverte apres la demande",
+            "DMND_LES_NUMEROS" or "DMND_NUM_INDICATIF" when SansPc(p, q) => "procedure ouverte apres la demande",
             _ => null,
         };
         return new FinDesExcuses();

@@ -17,17 +17,21 @@ internal static class AutresEvenementsPcV2
     /// <summary>Le champ de la fiche de la procedure, et celui de la fiche d'une instance ouverte depuis elle.</summary>
     internal const string Champ = "Autres évènements survenus", ChampDeLInstance = "Événements de la procédure";
 
-    internal sealed record Prevu(DepotsPcV2.CodeAvecDepot Code, DateTime Date, IReadOnlyList<EditionsEvenementV2.Destinataire>? Choisis, EditionsV2.ParametreEdition? Certificat,
+    internal sealed record Prevu(DepotsPcV2.CodeAvecDepot Code, DateTime Date, IReadOnlyList<EditionsEvenementV2.Destinataire>? Choisis, EditionsV2.ParametreEdition? Certificat, IReadOnlyList<EditionsEvenementV2.Destinataire> AuCertificat,
         DepotsPcV2.AnnoncePc? Annonce, DepotsPcV2.PubliciteJal? Publicite, MentionsOfficeV2.PcMof? Pc, MentionsOfficeV2.Prevue? Mention);
 
     /// <summary>« code jj/mm/aaaa [catégorie de dépôt] ; destinataires » lu ; null si la ligne n'a pas cette forme.</summary>
-    internal static (string Code, DateTime Date, string Categorie, string Destinataires)? Ligne(string ligne)
+    internal static (string Code, DateTime Date, string Categorie, string Destinataires, string Certificat)? Ligne(string ligne)
     {
         var morceaux = ligne.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var tete = morceaux.Length == 0 ? [] : morceaux[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return tete.Length is 2 or 3 && DateTime.TryParseExact(tete[1], "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var le)
-            ? (tete[0].ToUpperInvariant(), le, tete.Length == 3 ? tete[2].ToUpperInvariant() : "", string.Join('\n', morceaux.Skip(1))) : null;
+            ? (tete[0].ToUpperInvariant(), le, tete.Length == 3 ? tete[2].ToUpperInvariant() : "", string.Join('\n', morceaux.Skip(1).Where(m => !m.StartsWith(PrefixeCertificat, StringComparison.OrdinalIgnoreCase))),
+               string.Join('\n', morceaux.Skip(1).Where(m => m.StartsWith(PrefixeCertificat, StringComparison.OrdinalIgnoreCase)).Select(m => m[PrefixeCertificat.Length..].Trim()))) : null;
     }
+
+    /// <summary>« certificat MDJ », « certificat aucun » : qui recoit le certificat de depot de la ligne ; sans ce morceau, le document interne.</summary>
+    private const string PrefixeCertificat = "certificat ";
 
     internal const string FormeAttendue = "attendu : le code, la date, la catégorie du dépôt si le code n'en impose pas, puis les destinataires (« EXTGRF 25/12/2026 DIV ; DI »).";
 
@@ -35,7 +39,7 @@ internal static class AutresEvenementsPcV2
 
     /// <summary>Controle toutes les lignes avant la premiere ecriture ; le refus nomme la ligne, le champ en rouge.</summary>
     internal static async Task<(List<Prevu>? Prevus, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, string etape, string champ, DepotsPcV2.Pc pc, bool prevention, string? saisie,
-        Func<Task<List<EditionsEvenementV2.Destinataire>>> liste, string deQuoi, CancellationToken ct)
+        Func<Task<List<EditionsEvenementV2.Destinataire>>> liste, string deQuoi, CancellationToken ct, string texteMention = "", string journal = "", string texteJal = "")
     {
         var prevus = new List<Prevu>();
         foreach (var ligne in Lignes(saisie))
@@ -45,6 +49,7 @@ internal static class AutresEvenementsPcV2
             if (await DepotsPcV2.CodeAsync(geste, l.Code, ct, avecDepot: false) is not { } code) return Rouge(DepotsPcV2.CodeNonPropose(l.Code));
             if (await AvecCasierAsync(geste, l.Code, ct)) return Rouge($"le code {l.Code} porte un casier judiciaire : saisissez-le comme évènement principal, depuis la fiche de la procédure.");
             EditionsV2.ParametreEdition? certificat = null;
+            IReadOnlyList<EditionsEvenementV2.Destinataire> auCertificat = [new() { ParDefaut = "1" }];
             if (code.AvecDepot)
             {
                 var (retenue, refusCategorie) = await DepotsPcV2.CategorieAsync(geste, code, l.Categorie, ct);
@@ -54,10 +59,13 @@ internal static class AutresEvenementsPcV2
                 if (l.Date > geste.Maintenant.Date) return Rouge("le dépôt se fait à la date de l'évènement : elle ne peut pas être postérieure à aujourd'hui.");
                 (certificat, var refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, etape, code, ct, prevention ? DepotsPcV2.ParametreCertificatPrevention : DepotsPcV2.ParametreCertificat, demande: true);
                 if (refusCertificat is not null) return (null, refusCertificat);
+                var (lus, refusLus) = await DepotsInstanceV2.ChoisisAsync(l.Certificat, liste, deQuoi);
+                if (refusLus is not null) return Rouge(refusLus);
+                if (lus is not null) auCertificat = lus;
             }
             var (annonce, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, pc, code, etape, champ, ct, prevention: prevention);
             if (refusAnnonce is not null) return (null, refusAnnonce);
-            var (publicite, refusPublicite) = await DepotsPcV2.PubliciteJalAsync(geste, pc, code, prevention, l.Date, etape, "", "", ct);
+            var (publicite, refusPublicite) = await DepotsPcV2.PubliciteJalAsync(geste, pc, code, prevention, l.Date, etape, journal, texteJal, ct);
             if (refusPublicite is not null) return (null, refusPublicite);
             var (choisis, refusChoix) = await DepotsInstanceV2.ChoisisAsync(l.Destinataires, liste, deQuoi);
             if (refusChoix is not null) return Rouge(refusChoix);
@@ -66,9 +74,11 @@ internal static class AutresEvenementsPcV2
             if (mof is not null)
             {
                 (mention, var refusMention) = await MentionsOfficeV2.PreparerAsync(geste, mof, l.Code, l.Date, "", etape, ct, champ);
+                // Le texte de l'agent : sur le seul evenement qui porte une mention.
+                if ((mention is not null || refusMention is not null) && texteMention.Length > 0) (mention, refusMention) = await MentionsOfficeV2.PreparerAsync(geste, mof, l.Code, l.Date, texteMention, etape, ct);
                 if (refusMention is not null) return (null, refusMention);
             }
-            prevus.Add(new(code, l.Date, choisis, certificat, annonce, publicite, mof, mention));
+            prevus.Add(new(code, l.Date, choisis, certificat, auCertificat, annonce, publicite, mof, mention));
         }
         return (prevus, null);
     }
@@ -95,8 +105,8 @@ internal static class AutresEvenementsPcV2
                 var (idDepot, source) = await DepotsPcV2.EcrireDepotPcAsync(geste, survenu.Id, numero, e.Code.Categorie, e.Date, ct);
                 traces.Add(new("affaire", $"le dépôt {numero} de l'évènement {e.Code.Code}", idDepot.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Numero = numero, e.Code.Categorie }));
                 if (e.Certificat is not null)
-                    await DepotsPcV2.EcrireCertificatAsync(geste, e.Certificat, new DepotsPcV2.DepotEcrit(survenu.Id, idDepot, numero, idDemande, numeroDemande, 0, source, survenu.IdFutur, survenu.CodeFutur, survenu.NumeroSource),
-                        ct, prevention: prevention, numeros: pc.Numero);
+                    foreach (var d in e.AuCertificat) await DepotsPcV2.EcrireCertificatAsync(geste, e.Certificat, new DepotsPcV2.DepotEcrit(survenu.Id, idDepot, numero, idDemande, numeroDemande, 0, source, survenu.IdFutur, survenu.CodeFutur, survenu.NumeroSource),
+                        ct, prevention: prevention, autre: d.EstDocumentInterne ? null : d, numeros: pc.Numero);
                 libelle += $", son dépôt n° {numero}";
             }
             if (e.Annonce is not null)

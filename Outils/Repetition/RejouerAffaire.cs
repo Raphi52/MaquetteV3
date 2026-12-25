@@ -64,6 +64,15 @@ internal static partial class RejouerFormalite
         // L'evenement ajoute, celui de la demande ou celui de son depot.
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
         var evenements = await EvenementsAsync(d, i["INSTN_ID_PRCLL"] as int?);
+        // Le texte que l'agent a donne a la mention et a la publicite d'un evenement de la procedure.
+        foreach (var e in evenements.Where(e => e["EVNPR_ID_INSTN"] is null))
+        {
+            Saisir("Événements", "Texte de la mention d'office", T(e, "EVNPR_TEXTE_NARRATIF"));
+            if (await PubliciteDeAsync(e["EVNPR_ID_EVNPR"]) is not { } jal) continue;
+            await ExecuterSqlAsync(v3, "UPDATE v2.DESTINATAIRE_INSTITUTIONNEL SET DTINS_ACTIF = 1 WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = @j", ("@j", jal["j"]));
+            Saisir("Événements", "Journal d'annonces légales", T(jal, "j"));
+            Saisir("Événements", "Texte de la publicité JAL", T(jal, "t"));
+        }
         var evenement = Principal(evenements, await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?, deLInstance: true);
         if (depot is not null && !Equals(depot["DPTPC_ID_EVNPR"], evenement?["EVNPR_ID_EVNPR"])) depot = null;
         var deLaProcedure = await AutresEvenementsAsync(v3, d, evenements, deLInstance: false, jour);
@@ -146,7 +155,7 @@ internal static partial class RejouerFormalite
             foreach (var x in neuves.Append(decision)) if (x["DCJDC_DATE_PREVUE"] is DateTime p) x["DCJDC_DATE_PREVUE"] = $"JOUR{(p.Date - (x == decision ? jour : DateTime.Today)).Days:+0;-0;+0}";
             ecarts += await ComparerLignesAsync(v2, v3, jour, "DECISION_JUDICIAIRE", [decision], neuves, sortie);
         }
-        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie, autres.Length > 0);
+        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie, autres.Length > 0 || deLaProcedure.Length > 0);
         ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
         sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
