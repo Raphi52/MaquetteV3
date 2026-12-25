@@ -31,6 +31,7 @@
     <Compile Include="InpiInscriptions.cs" />
     <Compile Include="InscriptionsRecues.cs" />
     <Compile Include="ArchivageDepotsRecus.cs" />
+    <Compile Include="ChiffresClesRecus.cs" />
     <Compile Include="Divergences.cs" />
     <Compile Include="OracleV2/ReceptionFormalites.cs" />
     <!-- Compiler les seuls blocs locaux du guichet unique avec le compilateur du SDK du banc. -->

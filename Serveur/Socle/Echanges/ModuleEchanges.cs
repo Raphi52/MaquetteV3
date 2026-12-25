@@ -101,6 +101,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EchangeInscriptions>(services);
         // Lot 6 du plan-30d57fd7 : les dépôts reçus rangés dans la GED du dossier, éteint par défaut (ArchivageDepotsRecus.cs).
         Planifier<EchangeArchivageDepots>(services);
+        // Lot 6 du plan-30d57fd7 : les chiffres clés des comptes annuels reçus d'Infogreffe, éteints par défaut (ChiffresClesRecus.cs).
+        Planifier<EchangeChiffresCles>(services);
         // Transport eteint : personne ne lit d'accuse, une annonce deposee attend sans etre confirmee (EnvoiAnnoncesBodacc).
         if (ReglagesTransport.Depuis(configuration).Actif) services.AddSingleton<ILecteurResultatsCft, LecteurAccusesTransport>();
     }
