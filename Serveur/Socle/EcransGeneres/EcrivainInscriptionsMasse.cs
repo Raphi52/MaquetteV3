@@ -54,7 +54,7 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
     };
 
     /// <summary>L'entreprise du greffe qui est le debiteur : celle d'un dossier (« D12 »), d'un non-inscrit (« N12 »), ou l'identite deja retenue (« E12 »).</summary>
-    private static async Task<int?> EntrepriseAsync(GesteEnCours geste, string choix, CancellationToken ct)
+    internal static async Task<int?> EntrepriseAsync(GesteEnCours geste, string choix, CancellationToken ct)
     {
         if (choix.Length < 2 || !int.TryParse(choix.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
         var sql = choix[0] switch
@@ -189,9 +189,9 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
                 new { Decision = decision, Motif = motif, Entreprise = entreprise, Commentaire = commentaire }));
     }
 
-    /// <summary>« Nouvelle entreprise » (EdiImNouvelleEntreprise.sql) : l'entreprise, son non-inscrit principal de type TRIN sous un numero RGNI neuf, son etablissement.</summary>
-    private static async Task<(int? Id, string? Refus)> CreerEntrepriseAsync(GesteEnCours geste, string siren, string civilite, string denomination, string patronyme, string prenoms,
-        string nomUsage, string forme, int adresse, CancellationToken ct)
+    /// <summary>« Nouvelle entreprise » (EdiImNouvelleEntreprise.sql, et EdiIsNouvelleEntreprise.sql : <paramref name="motif"/> « INS_S ») : l'entreprise, son non-inscrit principal sous un numero RGNI neuf, son etablissement.</summary>
+    internal static async Task<(int? Id, string? Refus)> CreerEntrepriseAsync(GesteEnCours geste, string siren, string civilite, string denomination, string patronyme, string prenoms,
+        string nomUsage, string forme, int adresse, CancellationToken ct, string motif = "TRIN")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "RGNI", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
@@ -205,7 +205,7 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         // Au modele neuf (RCS-007) : le nom, la civilite et la forme sont ceux de la personne ; le dossier garde le numero, le SIREN et le motif.
         var nonInscrit = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
         {
-            ["Genre"] = "NonInscrit", ["IdIdentite"] = entreprise, ["NumeroGestion"] = numero, ["Siren"] = Vide(siren), ["MotifNonInscrit"] = "TRIN", ["EstPrincipal"] = true, ["ModifieLe"] = geste.Maintenant,
+            ["Genre"] = "NonInscrit", ["IdIdentite"] = entreprise, ["NumeroGestion"] = numero, ["Siren"] = Vide(siren), ["MotifNonInscrit"] = motif, ["EstPrincipal"] = true, ["ModifieLe"] = geste.Maintenant,
         }, ct);
         await PersonnesRcs.InscrireAsync(geste, pm ? "rcs.DossierMorale" : "rcs.DossierPhysique", nonInscrit, [], ct);
         await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>

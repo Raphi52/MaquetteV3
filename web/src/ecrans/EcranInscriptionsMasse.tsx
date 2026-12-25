@@ -5,6 +5,8 @@
 //
 // AU CLAVIER : ↑ ↓ choisissent l'entreprise (des boutons radio), Alt+A accepte, Alt+R rejette, Ctrl+Entrée enregistre et passe a la suivante. La derniere
 // decision prise, le lot se valide dans RIG (la question de RIG v2) ; valide, l'ecran enchaine sur le lot suivant si le greffe l'a regle (IM_AFFICHER_LOT_SUIVANT).
+// LES SURVEILLANCES RECUES (INS_S, lot 6 du plan-30d57fd7) ont le meme controle et les memes rubriques (SurveillancesRecues.cs), sans bordereau, sans commentaire et sans bien : ce que le
+// descripteur n'a pas ne se montre pas, et les mots changent (MOTS).
 // LA SAISIE COMMENCEE est gardee par inscription (useBrouillon), l'endroit ou l'agent en etait aussi (useRepere).
 import { useEffect, useRef, useState } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
@@ -19,6 +21,10 @@ const DEBITEUR = 'Débiteur', DECISION = 'Décision', LOT = 'Lot', RECUE = 'Insc
 const ACCEPTEE = 'Acceptée', REJETEE = 'Rejetée'
 const DECIDER = 'Enregistrer la décision', VALIDER = 'Valider le lot dans RIG', IMPRIMER = 'Imprimer les bordereaux'
 
+/** Le mot de chaque ecran pour ce que le lot contient. */
+const motDe = (d: DescripteurEcranVue) => d.code === 'PROC_INS_S' ? 'surveillance' : 'inscription'
+const aLeChamp = (d: DescripteurEcranVue, section: string, libelle: string) => d.sections.some((s) => s.titre === section && s.champs.some((c) => c.libelle === libelle))
+
 const ligneDe = (id: string, groupe: string): LigneTenue => ({ i: -1, id, groupe, nom: '', precisions: '', etat: '', faites: [] })
 const tableau = (fiche: FicheVue | null, section: string, libelle: string): string[][] => champLu(fiche, section, libelle)?.lignes ?? []
 
@@ -28,7 +34,7 @@ export function EcranInscriptionsMasse({ descripteur: d }: { descripteur: Descri
 }
 
 function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvrir: (id: string | null) => void }) {
-  const groupe = d.groupes[0]!
+  const groupe = d.groupes[0]!, mot = motDe(d)
   const { vue, lignes, relire: relireListe } = useLignes(d)
   const { fiche: vueFiche, relire } = useFiche(d, ligneDe(id, groupe), vue)
   // Pendant une relecture, le lot deja lu reste a l'ecran.
@@ -77,12 +83,12 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
             <div className="rig-kicker">Lot {valeur('N° lot')}</div>
             <h2 className="rig-insm__creancier">{valeur('Créancier')}</h2>
             <p className="rig-insm__faits">
-              Arrivé le {champLot("Date d'arrivée")} · date de travail {champLot('Date de travail')}
+              Arrivé le {champLot("Date d'arrivée")}{valeur('Date de travail') && <> · date de travail {champLot('Date de travail')}</>}
               {valeur('N° facture') && <> · facture {valeur('N° facture')}</>}
             </p>
             <PointEtat teinte={etat ? teinteEtat(etatDe(d, etat)) : 'gris'}>{valeur('État')}</PointEtat>
             <p className="rig-insm__reste" aria-live="polite">
-              {fige ? `${recues.length} inscription${recues.length > 1 ? 's' : ''}` : `Il reste ${restantes} inscription${restantes > 1 ? 's' : ''} à traiter sur ${recues.length}`}
+              {fige ? `${recues.length} ${mot}${recues.length > 1 ? 's' : ''}` : `Il reste ${restantes} ${mot}${restantes > 1 ? 's' : ''} à traiter sur ${recues.length}`}
             </p>
             <ul className="rig-insm__recues">
               {recues.map((l) => (
@@ -97,8 +103,8 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
             </ul>
             <div className="rig-insm__gestes">
               {!fige && <button ref={validation} type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={!aValider || enCours !== null} onClick={() => void valider()}
-                                title={aValider ? 'Crée les inscriptions, leurs demandes et leurs bordereaux' : 'Décidez d’abord de toutes les inscriptions du lot'}>{VALIDER}</button>}
-              <button type="button" className="rig-lm-outil" disabled={enCours !== null} onClick={() => void surLeLot(IMPRIMER, [id])}>Imprimer le lot</button>
+                                title={aValider ? mot === 'inscription' ? 'Crée les inscriptions, leurs demandes et leurs bordereaux' : 'Enregistre la demande du lot' : `Décidez d’abord de toutes les ${mot}s du lot`}>{VALIDER}</button>}
+              {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={enCours !== null} onClick={() => void surLeLot(IMPRIMER, [id])}>Imprimer le lot</button>}
               {enCours && <EnCours>{enCours}…</EnCours>}
             </div>
           </>
@@ -134,7 +140,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
   d: DescripteurEcranVue; id: string; fige: boolean; occupe: boolean; imprimer: () => void
   decider: (valeurs: Saisies) => Promise<Parameters<typeof erreursDeChamps>[0]>
 }) {
-  const groupe = d.groupes[0]!
+  const groupe = d.groupes[0]!, mot = motDe(d)
   const { vue } = useLignes(d)
   // Les mots cherches a la place du nom recu (« I34|carrefour ») ; vides, le SIREN puis le nom du debiteur.
   const [mots, poserMots] = useRepere(`recherche ${id}`, '')
@@ -198,13 +204,13 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
       <div className="rig-insm__defile">
       <header className="rig-insm__entete">
         <div>
-          <div className="rig-kicker">Inscription n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</div>
+          <div className="rig-kicker">{mot === 'inscription' ? 'Inscription' : 'Surveillance'} n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</div>
           <h2>{fiche.nom.split(' · ').slice(1).join(' · ')}</h2>
         </div>
-        <button type="button" className="rig-lm-outil" disabled={occupe} onClick={imprimer}>Imprimer son bordereau</button>
+        {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={imprimer}>Imprimer son bordereau</button>}
       </header>
       <dl className="rig-insm__recu">
-        {['Montant', "Date d'expiration", 'Référence du contrat', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
+        {['Montant', "Date d'expiration", 'Référence du contrat', 'SIREN reçu', 'Demandée le', 'Référence du client', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
           <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{l === 'Montant' ? montantRecu(lu(RECUE, l), lu(RECUE, 'Monnaie')) : enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
         ))}
       </dl>
@@ -224,10 +230,10 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
           <ChampSaisie champ={{ ...champ(DECISION, 'Motif de rejet'), type: 'Liste', obligatoire: true, options: tableau(fiche, 'Listes', 'Motifs de rejet').map((l) => l[0]!) }} valeur={v(DECISION, 'Motif de rejet')}
                        lecture={fige} erreur={rouges.erreurs[cleChamp(DECISION, 'Motif de rejet')]} changer={(x) => poser(DECISION, { 'Motif de rejet': x })} />
         )}
-        <details open={v(DECISION, 'Commentaire') !== '' || undefined}>
+        {aLeChamp(d, DECISION, 'Commentaire') && <details open={v(DECISION, 'Commentaire') !== '' || undefined}>
           <summary>Commentaire</summary>
           <div className="rig-insm__champs">{['Commentaire', 'Date du commentaire', 'Publiable'].map((l) => saisie(DECISION, l))}</div>
-        </details>
+        </details>}
       </fieldset>
 
       {!rejet && (
@@ -242,7 +248,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
           <div ref={choix} role="radiogroup" aria-label="Entreprise retenue" className={`rig-insm__entreprises${erreurEntreprise ? ' rig-insm__entreprises--erreur' : ''}`} aria-invalid={!!erreurEntreprise || undefined}>
             {entreprises.map((e, k) => (
               <label key={`${e.cle} ${e.idAdresse}`} className={k === choisie ? 'rig-insm__choisi' : undefined}>
-                <input type="radio" name={`entreprise-${id}`} checked={k === choisie} onChange={() => { poserLigne(k); poser(DEBITEUR, { 'Entreprise retenue': e.cle, 'Nouvelle entreprise': '' }) }} />
+                <input type="radio" name={`entreprise-${id}`} checked={k === choisie} onChange={() => { poserLigne(k); poser(DEBITEUR, { 'Entreprise retenue': e.cle, 'Nouvelle entreprise': '', ...(mot === 'surveillance' && e.idAdresse !== '' ? { 'Adresse retenue': e.idAdresse } : {}) }) }} />
                 <span><b>{e.nom}</b>{e.nature && <> [{e.nature}]</>}<br />{e.adresse}</span>
                 <span className={e.siren !== '' && e.siren !== v(DEBITEUR, 'SIREN') ? 'rig-insm__alerte' : undefined}>{e.siren || 'sans SIREN'}<br />{e.numero}</span>
                 <span>{e.inscriptions !== '' && `${e.inscriptions} inscription${Number(e.inscriptions) > 1 ? 's' : ''}`}
@@ -258,20 +264,20 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
             )}
           </div>
           {erreurEntreprise && <span className="rig-saisie-champ__erreur" role="alert">{erreurEntreprise}</span>}
-          {(autreNom || autreAdresse) && !fige && (
+          {(autreNom || autreAdresse) && !fige && mot === 'inscription' && (
             <div className="rig-insm__ecarts" role="note">
               L’entreprise choisie n’a pas {autreNom && autreAdresse ? 'le même nom ni la même adresse' : autreNom ? 'le même nom' : 'la même adresse'} que l’inscription reçue.
               {autreNom && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, entreprise!.physique ? { Désignation: entreprise!.nom } : { Dénomination: entreprise!.nom, Civilité: 'PM' })}>Reprendre son nom</button>}
               {autreAdresse && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, { 'Adresse retenue': entreprise!.idAdresse })}>Reprendre son adresse</button>}
             </div>
           )}
-          <p className="rig-insm__adresse">Adresse écrite dans l’inscription : <b>{adresse || 'aucune'}</b></p>
+          <p className="rig-insm__adresse">{mot === 'inscription' ? 'Adresse écrite dans l’inscription' : 'Adresse surveillée'} : <b>{adresse || 'aucune'}</b></p>
           {rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')] && <span className="rig-saisie-champ__erreur" role="alert">{rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')]}</span>}
-          <div className="rig-insm__champs">
+          {(mot === 'inscription' || nouvelle) && <div className="rig-insm__champs">
             <ChampSaisie champ={{ ...champ(DEBITEUR, 'Civilité'), type: 'Liste', options: tableau(fiche, 'Listes', 'Civilités').map((l) => l[0]!) }} valeur={v(DEBITEUR, 'Civilité')} lecture={fige}
                          erreur={rouges.erreurs[cleChamp(DEBITEUR, 'Civilité')]} changer={(x) => poser(DEBITEUR, { Civilité: x })} />
-            {(pm ? ['Dénomination', 'SIREN', 'Forme juridique', 'Activité'] : ['Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Activité']).map((l) => saisie(DEBITEUR, l))}
-          </div>
+            {(pm ? ['Dénomination', 'SIREN', 'Forme juridique', 'Activité'] : ['Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Activité']).filter((l) => aLeChamp(d, DEBITEUR, l)).map((l) => saisie(DEBITEUR, l))}
+          </div>}
         </fieldset>
       )}
 
