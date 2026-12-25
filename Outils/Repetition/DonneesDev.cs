@@ -599,11 +599,28 @@ public static partial class PreparationDonneesDev
 
     /// <summary>Le dossier de <see cref="DossierDuDebiteur"/> en entier : sa ligne, puis les cas de <see cref="DossierEntier"/> sur lui.</summary>
     private static CasCopie[] DossierDuDebiteurEntier()
-        => [new("dossier du debiteur de l'inscription temoin", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossierDuDebiteur})", 5),
+        => EnEntier("dossier du debiteur de l'inscription temoin", DossierDuDebiteur);
+
+    /// <summary>Le dossier de docs/reconstruction/modele-v3/dossier-rcs-a-juger.md (HYDROKARST, 1977B00240 ; lot 28 du plan-ed72ac5b, 25/12/2026), que l'utilisateur rouvre dans l'application :
+    /// 8 dirigeants, 13 etablissements, 132 actions. Ses 158 inscriptions et ses etats d'endettement viennent d'<see cref="InscriptionsDeReference"/>, qui n'amenait que sa ligne et ses etablissements ;
+    /// ici, les 162 formalites de ces inscriptions, qui portent leurs documents, et ses editions d'avant 2017 (LIGNE_EDITION, 1 000 lignes environ).</summary>
+    private static CasCopie[] DossierAJuger()
+    {
+        const string inscriptions = "SELECT b.DBEND_ID_INSCR FROM dbo.DEBITEUR_END AS b WHERE b.DBEND_ID_RPRTR = (SELECT e.DSSRC_ID_RPRTR FROM dbo.DOSSIER_RCS AS e WHERE e.DSSRC_NUM_GESTION = '1977B00240')";
+        return [.. EnEntier("dossier RCS a juger", "SELECT s.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS s WHERE s.DSSRC_NUM_GESTION = '1977B00240'"),
+            new("dossier RCS a juger : LIGNE_EDITION", "LIGNE_EDITION", "LGEDT_ID_DMND IN (SELECT d.DMND_ID_DMND FROM dbo.DEMANDE AS d WHERE d.DMND_ID_DSRCS = " +
+                "(SELECT s.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS s WHERE s.DSSRC_NUM_GESTION = '1977B00240'))", 2000),
+            new("dossier RCS a juger : FORMALITE_ENDETTEMENT", "FORMALITE_ENDETTEMENT", $"FMEDT_ID_INSCR IN ({inscriptions}) " +
+                $"OR FMEDT_ID_MNMRG IN (SELECT m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR IN ({inscriptions})) " +
+                $"OR FMEDT_ID_RDTTL IN (SELECT r.RDTTL_ID_RDTTL FROM dbo.RADIATION_TOTALE AS r WHERE r.RDTTL_ID_INSCR IN ({inscriptions}))", 500)];
+    }
+
+    private static CasCopie[] EnEntier(string nom, string dossiers)
+        => [new(nom, "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})", 5),
             .. DossierEntier().Select(c => c with
             {
-                Nom = c.Nom.Replace("dossier des taches", "dossier du debiteur de l'inscription temoin", StringComparison.Ordinal),
-                Filtre = c.Filtre.Replace(GrappeCopie.Marque, DossierDuDebiteur, StringComparison.Ordinal),
+                Nom = c.Nom.Replace("dossier des taches", nom, StringComparison.Ordinal),
+                Filtre = c.Filtre.Replace(GrappeCopie.Marque, dossiers, StringComparison.Ordinal),
             })];
 
     /// <summary>La procedure collective des demandes INTCREA et DEPPC de la base de dev, et l'inscription de sa demande MMA.</summary>
@@ -1632,6 +1649,7 @@ public static partial class PreparationDonneesDev
             .. PublicitesDeLAudienceDu24Mars(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
+            .. DossierAJuger(),
             .. OrdonnancesPresidentAFacturer(),
             .. OrdonnancesEtResultatsDeReference(),
             .. ContestationsJugeCommissaireACabinet(),
