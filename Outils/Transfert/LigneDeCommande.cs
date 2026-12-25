@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using RigV3.Base;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 
 namespace RigV3.Transfert;
@@ -124,7 +125,7 @@ public static class LigneDeCommande
             case "pieces" when Option("v3") is { } v3 && Option("greffe") is { Length: > 0 } greffe:
             {
                 // Les pieces numerisees de RIG v2 copiees de sa GED (VidiGED, bases au catalogue commun.VIDIGED_BASE de la base V3) dans la
-                // GED de la base V3 (Serveur/Recopie/ReprisePiecesNumerisees.cs ; lot 1 du plan-e7d4ca9f) : la V3 ne les lit plus que la.
+                // GED de la base V3 (Serveur/Import/ImportPiecesNumerisees.cs ; lot 1 du plan-e7d4ca9f) : la V3 ne les lit plus que la.
                 if (!options.ContainsKey("exploitation") && !BaseJetable.EstServeurLocal(v3))
                 {
                     sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(v3).DataSource} n'est pas le serveur de ce poste (--exploitation chez Amitel).");
@@ -132,10 +133,11 @@ public static class LigneDeCommande
                 }
                 await using var cn = new SqlConnection(v3);
                 await cn.OpenAsync(ct);
-                var bilan = await ReprisePiecesNumerisees.ReprendreAsync(cn, greffe, ct);
+                var bilan = await ImportPiecesNumerisees.ReprendreAsync(cn, greffe, ct);
                 sortie.WriteLine($"Pieces numerisees de {cn.Database} (greffe {greffe}) : {bilan.Ajoutees} copiees et relues, {bilan.DejaPresentes} deja en GED, " +
-                                 $"{bilan.Absentes.Count} absentes de la GED de RIG v2, {bilan.Refus.Count} refus");
+                                 $"{bilan.Absentes.Count} absentes de la GED de RIG v2, {bilan.Illisibles.Count} illisibles, {bilan.Refus.Count} refus");
                 foreach (var a in bilan.Absentes) sortie.WriteLine($"  absente : {a}");
+                foreach (var i in bilan.Illisibles) sortie.WriteLine($"  illisible : {i}");
                 foreach (var r in bilan.Refus) sortie.WriteLine($"  REFUS : {r}");
                 return bilan.SansEcart ? 0 : 1;
             }

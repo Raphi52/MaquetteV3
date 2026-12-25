@@ -148,6 +148,29 @@ public static class RepriseCommune
         return new(bilan);
     }
 
+    /// <summary>Les deux tables sans lesquelles un greffe ne peut pas passer : les parametres de ses echanges, et ou sont ses pieces numerisees.</summary>
+    public static IReadOnlyList<string> Indispensables { get; } = ["RIG_PARAMETRE", "VIDIGED_BASE"];
+
+    /// <summary>AVANT le passage d'un greffe (Outils/Passage), sans rien ecrire : ce qui manque a la base commune reglee pour le reprendre ; vide : rien.</summary>
+    public static async Task<IReadOnlyList<string>> VerifierSourceAsync(SourcesCommunes sources, string greffe, CancellationToken ct = default)
+    {
+        if (sources.Commun is null) return [$"aucune base commune de RIG v2 reglee ({SourcesCommunes.ReglageCommun})"];
+        try
+        {
+            await using var cn = new SqlConnection(new SqlConnectionStringBuilder(sources.Commun) { ApplicationIntent = ApplicationIntent.ReadOnly }.ConnectionString);
+            await cn.OpenAsync(ct);
+            var manques = new List<string>();
+            foreach (var t in Indispensables)
+                if ((await ColonnesAsync(cn, null, "dbo", t, ct)).Count == 0) manques.Add($"dbo.{t} absente de {NomSource(sources.Commun)}");
+            if (manques.Count > 0) return manques;
+            await LectureCommune.LireEchangesAsync(cn, greffe, source: true, null, ct);
+            return [];
+        }
+        // Une erreur de connexion peut citer le compte : seul le numero SQL se publie.
+        catch (SqlException e) { return [$"base commune de RIG v2 ({SourcesCommunes.ReglageCommun}) illisible : erreur SQL {e.Number}"]; }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException) { return [e.Message]; }
+    }
+
     /// <summary>Les seules lignes REC-016 du greffe, figees avant le transfert, sans la chaine de connexion.</summary>
     public sealed class Echanges
     {

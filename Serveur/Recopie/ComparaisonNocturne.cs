@@ -50,7 +50,7 @@ public sealed class ComparaisonNocturne(CatalogueGreffes catalogue, JournalErreu
 
     public async Task<IReadOnlyList<string>> ChargesDuesAsync(FicheGreffe greffe, DateTime maintenantUtc, CancellationToken ct)
     {
-        if (greffe.BaseV3CreeeLe is null) return [];
+        if (greffe.BaseV3CreeeLe is null || greffe.ArchiveLe is not null) return [];   // un greffe passe n'a plus rien a comparer : sa base V2 est une archive (SOC-208)
         var tz = TimeZoneInfo.FindSystemTimeZoneById(greffe.Fuseau ?? "Romance Standard Time");
         var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(maintenantUtc, DateTimeKind.Utc), tz);
         if (local.TimeOfDay < heure || local.TimeOfDay >= ouverture) return [];

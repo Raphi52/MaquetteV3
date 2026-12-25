@@ -731,7 +731,7 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
     await using (var cnReprise = new SqlConnection(greffe.Connexion))
     {
         await cnReprise.OpenAsync();
-        var reprise = await RigV3.Serveur.Recopie.ReprisePiecesNumerisees.ReprendreAsync(cnReprise, Greffe, CancellationToken.None);
+        var reprise = await RigV3.Serveur.Import.ImportPiecesNumerisees.ReprendreAsync(cnReprise, Greffe, CancellationToken.None);
         var relus = new List<string>();
         foreach (var d in documentsVidiged)
             if ((await PiecesNumerisees.LireAsync(cnReprise, null, Guid.Parse(d.Guid), CancellationToken.None)).Fichier is { } f && f.AsSpan().SequenceEqual(d.Octets))

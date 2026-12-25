@@ -985,7 +985,7 @@ Mesuré le 2026-11-22 : avant cette lecture, 497 liens orphelins pendant la bêt
 | Critère | Ce qui manque | Où |
 |---|---|---|
 | REC-007 CA07 sur la copie d'un greffe bêta (un mois d'affaires simulées) | **joué sur RIG_DEV** le 2026-11-23 (`RigV3.Repetition retour`, ci-dessus : 35 180 demandes rendues en 52 min 47 s, contrôle de nuit à 0) ; reste la copie d'un **vrai greffe bêta** (Le Puy, Chartres, Vienne) : remise au changement de base, et il faut `VIEW DEFINITION` sur la base du greffe (la copie le refuse sans lui : `tests/CopieCheck`) | au changement de base |
-| REC-007 dans l'outil du passage | `RigV3.Passage retour` (`Outils\Passage\MoteurPassage.cs`, `RevenirAsync`) joue `retour.sql` ; le retour des affaires se lance par sa route, avant | lot 13 / 17 |
+| REC-007 dans l'outil du passage | retiré le 25/12/2026 : le passage est à sens unique (`socle-exploitation.md`), `RigV3.Passage retour` n'existe plus ; `retour.sql` part avec la recopie | lot 13 / 17 |
 | REC-007 T04 (procédure de retour : préavis, fenêtre, communication) | écrite par l'exploitation d'Amitel | exploitation |
 | REC-009 T05 (comptage sur les 40 bases) | les bases des greffes ne se lisent pas d'ici sans accord | répétition REC-008 (lot 18) |
 | « Ouvrir dans l'ancien RIG » depuis l'historique | le geste existe dans la recherche d'affaires (lot 3) ; l'historique le dit en texte | écran |

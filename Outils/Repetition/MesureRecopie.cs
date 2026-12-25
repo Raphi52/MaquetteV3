@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.Data.SqlClient;
-using RigV3.Passage;
 using RigV3.Serveur.Recopie;
 
 namespace RigV3.Repetition;

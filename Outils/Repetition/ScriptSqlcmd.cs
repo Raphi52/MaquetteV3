@@ -2,11 +2,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
-namespace RigV3.Passage;
+namespace RigV3.Repetition;
 
 /// <summary>
 /// Joue un script ecrit pour sqlcmd (Base\v2\bascule.sql, retour.sql, fin-de-beta.sql) comme sqlcmd le ferait,
-/// pour que le passage lance LES scripts du lot 7 et non une copie, sans dependre du client sqlcmd du poste
+/// pour que la repetition du retour et la mesure de la recopie lancent LES scripts du lot 7 et non une copie (le passage d'un greffe, a sens unique, n'en joue plus
+/// aucun depuis le 25/12/2026), sans dependre du client sqlcmd du poste
 /// (absent des serveurs, et refuse par le garde-fou des agents) : variables « $(Nom) », inclusions « :r fichier »,
 /// « :on error exit », lots coupes par « GO », tous joues sur UNE connexion (une transaction ouverte dans un lot
 /// court sur les suivants). Toute autre commande « : » est refusee plutot qu'ignoree. Une erreur arrete le script :

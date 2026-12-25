@@ -54,7 +54,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         string.IsNullOrWhiteSpace(configuration[CleAuthentification]) ? AuthentificationParDefaut : configuration[CleAuthentification]!;
 
     private const string Colonnes =
-        "CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, PassageLocal, ModifiePar, ModifieLe";
+        "CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, PassageLocal, ModifiePar, ModifieLe, ArchiveLe";
 
     /// <summary>Nom de la base V3 d'un greffe, deduit de sa base V2 (SOC-008 CA01) :
     /// RIG_AMIENS -> RIGV3_AMIENS ; un autre nom recoit le suffixe « _V3 ».</summary>
@@ -169,6 +169,27 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
             new SqlParameter("@v", System.Data.SqlDbType.NVarChar, 128) { Value = baseV3 }, ct);
     }
 
+    /// <summary>
+    /// OUVRE LE GREFFE AUX AGENTS (Outils/Passage) : sa date de passage si elle manquait, sa base V3 creee, sa base RIG v2 en archive -- en UNE ecriture : le greffe est
+    /// passe, ou il ne l'est pas. Un greffe deja passe, ou dont la date au catalogue n'est pas <paramref name="passageLocal"/>, est refuse.
+    /// </summary>
+    public async Task<FicheGreffe> OuvrirAuxAgentsAsync(string code, DateTime passageLocal, string auteur, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(auteur);
+        await using var cn = await commune.OuvrirAsync(ct);
+        await using var cmd = new SqlCommand("""
+            UPDATE soc.Greffe SET PassageLocal = @p, BaseV3CreeeLe = ISNULL(BaseV3CreeeLe, SYSDATETIME()), ArchiveLe = SYSDATETIME(), ModifiePar = @a, ModifieLe = SYSDATETIME()
+            WHERE CodeGreffe = @c AND ArchiveLe IS NULL AND (PassageLocal IS NULL OR PassageLocal = @p);
+            """, cn);
+        cmd.Parameters.Add(new SqlParameter("@p", System.Data.SqlDbType.DateTime2) { Value = DateTime.SpecifyKind(passageLocal, DateTimeKind.Unspecified) });
+        cmd.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.NVarChar, 128) { Value = auteur });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 20) { Value = code });
+        // Le declencheur soc.TR_Greffe_Regles ecrit l'historique sous SET NOCOUNT ON : le compte rendu est celui de cette mise a jour.
+        if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+            throw new InvalidOperationException($"Le greffe {code} n'est pas ouvert : il est deja passe, ou le catalogue porte une autre date de passage que {passageLocal:yyyy-MM-dd HH:mm}.");
+        return (await LireAsync(cn, null, code, ct))!;
+    }
+
     private static async Task ModifierAsync(SqlConnection cn, SqlTransaction? tx, string code, string auteur, string affectation,
                                             SqlParameter valeur, CancellationToken ct)
     {
@@ -243,7 +264,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
             PassageLocal: passage,
             PassageFait: passage is { } p && fuseau is not null && Fuseaux.MaintenantLocal(fuseau) >= p,
             ModifiePar: r.GetString(10),
-            ModifieLe: r.GetDateTime(11));
+            ModifieLe: r.GetDateTime(11)) { ArchiveLe = r.IsDBNull(12) ? null : r.GetDateTime(12) };
     }
 }
 

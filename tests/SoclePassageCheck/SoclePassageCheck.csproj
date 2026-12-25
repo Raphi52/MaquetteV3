@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Banc du lot 13 du plan de reconstruction, phase 2 (SOC-019, SOC-022, SOC-024, SOC-025, SOC-026) : le passage d'un
-       greffe joue de bout en bout par l'outil Outils/Passage sur des bases jetables (chaines, transfert, bascule,
-       controles, catalogue, retour), le plan du jour J, trois repetitions generales comparees, les criteres de la
+       greffe joue de bout en bout par l'outil Outils/Passage sur des bases jetables (feu, import, archive, coupure et
+       relance, echecs), le plan du jour J, trois repetitions generales comparees, les criteres de la
        beta, le suivi de certification, le comptage des agents a former et les supports de formation tires des ecrans.
        Il lui faut le SQL Server du poste (docker compose up -d) et la lecture de RIG_DEV (SQL-DEV\DEV, compte Windows ;
        autre serveur : RIGV3_RIG_DEV). En tete de Program.cs : ce que chaque controle prouve. -->
@@ -18,6 +18,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="SupportsFormation.cs" />
+    <Compile Include="EntreesFabriquees.cs" />
     <!-- La base V2 jetable tiree de RIG_DEV : celle du banc du transfert (lot 7), pas une seconde. -->
     <Compile Include="../RecopieTransfertCheck/ExtraitRigDev.cs" Link="ExtraitRigDev.cs" />
     <!-- Les ecrans de la V3 d'ou se tirent les supports de formation (SOC-026) : le menu, le catalogue des ecrans portes,

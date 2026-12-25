@@ -67,7 +67,7 @@ Bisections jouées dans une copie séparée sur main, de `ee802df2` (réunion du
 ### SocleIdentiteCheck : le choix à faire, et par qui
 
 Constat (commandes de ce lot) :
-- `grep -rln VIDB_PWD Serveur Pont Metier Contrats Outils Lanceur` → un seul lecteur : `Serveur\Recopie\ReprisePiecesNumerisees.cs:166`
+- `grep -rln VIDB_PWD Serveur Pont Metier Contrats Outils Lanceur` → un seul lecteur : `Serveur\Import\ImportPiecesNumerisees.cs`
   (`CatalogueAsync`, mot de passe déchiffré à la clé de RIG v2). Il n'est appelé que par la commande du jour J
   `RigV3.Transfert pieces --v3 … --greffe … --exploitation` (`Outils\Transfert\LigneDeCommande.cs:127`) et par deux bancs.
 - À l'exécution, la V3 ne lit plus VidiGED : `Serveur\Socle\EcransGeneres\TitreExecutoireV2.cs` ne cite le catalogue qu'en commentaire

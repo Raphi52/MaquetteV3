@@ -13,8 +13,8 @@ using RigV3.Base;
 //   2. LA COPIE DE RIG_DEV (Docker du poste, base nommée par la clé « copie » de %LOCALAPPDATA%\RigV3\donnees-dev.json, lecture seule) :
 //      chacune de ses tables est à l'inventaire. Une table apparue dans RIG v2 doit être rangée avant d'arriver dans le code.
 //   3. LES LECTURES : une lecture est un couple (fichier, table) où le code -- commentaires retirés -- nomme v2.<TABLE> (ou [v2].[TABLE]),
-//      dans tout le C# du dépôt hors tests/, Outils/ et Serveur/Recopie/ (la recopie et les outils de reprise lisent la V2 par nature ;
-//      le lot 10 les retire). Leur nombre par domaine ne dépasse pas le plafond du domaine (Plafonds ci-dessous) : aucune nouvelle
+//      dans tout le C# du dépôt hors tests/, Outils/ et Serveur/Recopie/ et la reprise des pièces (Serveur/Import/ImportPiecesNumerisees.cs) : la recopie et les
+//      outils de reprise lisent la V2 par nature, le lot 10 retire la recopie. Leur nombre par domaine ne dépasse pas le plafond du domaine (Plafonds ci-dessous) : aucune nouvelle
 //      lecture de l'ancienne organisation. Un domaine qui en retire baisse son plafond dans la même livraison (le banc dit à combien).
 //      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (inscrites.tsv) : elle ne
 //      compte pas dans le plafond, qui ne bouge pas, et ne laisse de place à aucune autre. Retirée du code, elle se retire de la liste.
@@ -297,6 +297,10 @@ partial class Program
 /// <summary>Le relevé des lectures du schéma v2 dans le code du dépôt.</summary>
 sealed class Lectures
 {
+    /// <summary>La reprise des pieces numerisees, sortie de Serveur/Recopie/ pour lui survivre (lot 8 du plan-30d57fd7, 25/12/2026) : comme avant son deplacement, elle lit RIG v2 par nature
+    /// et remplit la GED de la V3 la ou les ecrans la lisent, eux comptes ici. Elle changera de table avec eux (GED_RIG vers doc.Piece, lot 9 du plan-ed72ac5b).</summary>
+    const string ReprisePieces = "Serveur/Import/ImportPiecesNumerisees.cs";
+
     public Dictionary<string, HashSet<string>> Lecteurs { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, int> Dynamiques { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, HashSet<string>> Inconnus { get; } = new(StringComparer.Ordinal);
@@ -313,7 +317,7 @@ sealed class Lectures
     private static bool HorsChamp(string relatif)
     {
         var parties = relatif.Split('/');
-        if (parties[0] is "tests" or "Outils" or "web" or "docs" || relatif.StartsWith("Serveur/Recopie/", StringComparison.Ordinal)) return true;
+        if (parties[0] is "tests" or "Outils" or "web" or "docs" || relatif.StartsWith("Serveur/Recopie/", StringComparison.Ordinal) || relatif == ReprisePieces) return true;
         return parties.Any(p => p is "bin" or "obj" or "node_modules" || p.StartsWith("binverif", StringComparison.Ordinal));
     }
 

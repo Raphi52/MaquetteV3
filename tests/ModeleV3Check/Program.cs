@@ -444,6 +444,12 @@ static class Refonte
     /// <summary>R14 -- les colonnes qu'aucun code ne nomme avec leur table, gardées quand même, chacune avec sa raison.</summary>
     public static readonly Dictionary<string, string> ColonnesInscrites = new(StringComparer.OrdinalIgnoreCase)
     {
+        // Ce que le passage d'un greffe a deja fait (SOC-208) : ecrit et relu par l'outil du passage (Outils/Passage/Etapes.cs), que ce releve ne lit pas (Serveur, Pont, Metier).
+        ["soc.PassageEtape.Etape"] = "l'etape : cle, relue par Outils/Passage pour reprendre un passage coupe",
+        ["soc.PassageEtape.Empreinte"] = "l'etat de RIG v2 que l'etape a lu : relu par Outils/Passage pour voir s'il a change",
+        ["soc.PassageEtape.DebutLe"] = "trace du passage, posee par la base (DEFAULT)",
+        ["soc.PassageEtape.FiniLe"] = "trace du passage pour l'exploitant : vide, l'etape a ete coupee",
+        ["soc.PassageEtape.Detail"] = "trace du passage pour l'exploitant : ce que l'etape a constate",
         ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
         ["edi.ModeleLotUn.ReprisLe"] = "date de reprise du modèle, posée par la base (DEFAULT) : trace de l'import",
         ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",

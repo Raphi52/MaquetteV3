@@ -47,6 +47,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Affaires | Enrôlement judiciaire | mettre l'affaire au rôle | `PROC_CJUD` | dans la V3 |
 | Affaires | Modifier une instance | parties, dates, événements, décision | `PROC_MJUD` | a venir |
 | Affaires | Mesure provisoire | inscrire une mesure en instance | `PROC_MESIN` | a venir |
+| Affaires | Nouvelle ordonnance présidentielle | une requête au président | `PROC_OPE` | a venir |
 | Affaires | Documents judiciaires | la GED du judiciaire | `PROC_GEDJUD` | dans la V3 |
 | Audiences | Rôles et cabinets | organiser les audiences à venir | `PROC_GESTAUDS` | dans la V3 |
 | Audiences | Composition | qui siège ce jour-là | `PROC_COMPO` | a venir |
@@ -68,7 +69,6 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Procédures collectives | Procédure collective | corriger une PC ou prévention | `PROC_MPC` | a venir |
 | Procédures collectives | Changer le juge-commissaire | en masse, dans toutes ses PC | `PROC_CHM` | a venir |
 | Procédures collectives | Intégrer des créances | reprise en lot | `PROC_INTEGCREANCE` | a venir |
-| Procédures collectives | Ordonnances du juge-commissaire | admissions de créances, une à une | `PROC_MJUD` | a venir |
 | Injonctions de payer | Injonction de payer | créer une IP | `PROC_IPE` | a venir |
 | Injonctions de payer | Injonctions de payer | les IP en attente | `PROC_SURVIP` | a venir |
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
@@ -99,7 +99,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une créance | corriger une déclaration | `PROC_MODCREANCE` | a venir |
 
-## Tous les métiers — 126 entrée(s) communes (courrier, documents, comptabilité, réglages)
+## Tous les métiers — 146 entrée(s) communes (courrier, documents, comptabilité, réglages)
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
@@ -112,15 +112,34 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Dossiers RCS | Immatriculation secondaire d'une société | l'établissement d'une société d'un autre greffe | `PROC_IMMATSEC` | a venir |
 | Dossiers RCS | Immatriculation d'un agent commercial | le registre des agents commerciaux | `PROC_IMMATAC` | a venir |
 | Dossiers RCS | Rapprocher des entreprises | doublons à fusionner, dossiers à séparer | `PROC_RCS_RAPP` | a venir |
+| Dossiers RCS | Étiquettes des déclarations | une étiquette par inscription du jour | `PROC_RETIQ1` | dans la V3 |
+| DCA | Relances des surveillances | choisir les dossiers à relancer | `PROC_RSURV` | a venir |
+| DCA | Injonctions des surveillances | choisir les dossiers à enjoindre | `PROC_ISURV` | a venir |
 | DAS | Actes numérisés | ce que le scanner a produit | `PROC_ACTES_NUM` | dans la V3 |
+| DAS | Paraphe des livres | registres cotés et numérotés | `PROC_PARAPH` | a venir |
+| DAS | Dépôts reçus au coffre-fort | documents des mandataires | `PROC_DCOFFRE` | a venir |
 | Surveillances | Console des surveillances | relancer et enjoindre par lot | `PROC_SURV` | a venir |
 | Surveillances | Retour de notification démat | LRAR électroniques revenus | `PROC_RNSURVDEMAT` | a venir |
 | Surveillances | Correction du casier judiciaire | rejets du casier national | `PROC_CJRECT` | a venir |
+| Surveillances | Radiation d'une entreprise | commerçant, société, agent commercial | `PROC_RADIATION` | a venir |
+| Surveillances | Radiation d'office | d'office, ou sur notification | `PROC_ROF` | a venir |
+| Surveillances | Mention d'office | cessation, terme, régularisation | `PROC_MOF` | a venir |
+| Surveillances | Mentions d'office du tribunal | ce que les jugements demandent | `PROC_EDI_MOF` | a venir |
+| Surveillances | Correction d'une formalité | annonce, évènements, mentions, dépôt | `PROC_XACTION` | a venir |
+| Registres et parutions | Registres du RCS | chronologique, dépôts, certifié | `PROC_REGR` | a venir |
+| Registres et parutions | Parutions au BODACC | certificats de parution des ventes | `PROC_BODCP` | a venir |
+| Registres et parutions | Retours du casier judiciaire | les listes des bulletins revenus | `PROC_TRCJNRET` | a venir |
 | Affaires | Tribunal digital | ce qui vient du portail | `PROC_VTRID` | a venir |
 | Décisions | Publicités en attente | publier ce que le délibéré a rendu | `PROC_EPENATTENTE` | a venir |
 | Décisions | Éditions différées | ce qui partira plus tard | `PROC_EDT_DIFF` | a venir |
 | Procédures collectives | Clôture | fermer une affaire terminée | `PROC_CLOT` | dans la V3 |
-| Injonctions de payer | Inscriptions d'endettement | saisir une inscription ou un lot | `PROC_CINS` | a venir |
+| Procédures collectives | Ordonnances du juge-commissaire | contestations de créances, en série | `PROC_ORDOJC` | a venir |
+| Endettement | Inscriptions d'endettement | saisir une inscription ou un lot | `PROC_CINS` | a venir |
+| Endettement | Inscriptions en masse | contrôler et valider les lots reçus | `PROC_INS_M` | a venir |
+| Endettement | Surveillances reçues | accepter ou rejeter les demandes de surveillance | `PROC_INS_S` | a venir |
+| Endettement | Radier une inscription | radiation totale sur un acte | `PROC_RADINS` | a venir |
+| Endettement | Renouveler une inscription | avant sa péremption | `PROC_REN` | a venir |
+| Endettement | Corriger une inscription | tout son contenu, sa radiation | `PROC_XINS` | a venir |
 | Suivis | Notifications | échanges entre greffes | `PROC_VNOTIF` | a venir |
 | Suivis | Demandes FNIG | alimenter le fichier des interdits | `PROC_FNIG` | a venir |
 | Suivis | Retours LRAR | accusés de réception | `PROC_RETOURLRAR` | a venir |
@@ -225,6 +244,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Recherche (Ctrl K) | Actualités | les messages de l'accueil | `PROC_ACTUALITES` | dans la V3 |
 | Recherche (Ctrl K) | Premiers pas | les gestes principaux de la V3 | `PROC_PREMIERS_PAS` | dans la V3 |
 | Recherche (Ctrl K) | Ancienne touche, nouvelle touche | les raccourcis de l'ancien RIG | `PROC_TOUCHES` | dans la V3 |
+| Recherche (Ctrl K) | Modèles de courriers | modifier un courrier sans Word | `PROC_MODELES_COURRIERS` | dans la V3 |
 | Recherche (Ctrl K) | Dates de travail | la date du greffe | `PROC_GESTDATE` | a venir |
 | Recherche (Ctrl K) | Paramètres | le scanner de l'agent | `PROC_PARAMETRES` | dans la V3 |
 | Recherche (Ctrl K) | Impressions | files, lots, imprimantes, en attente | `PROC_IMPRESSIONS` | dans la V3 |

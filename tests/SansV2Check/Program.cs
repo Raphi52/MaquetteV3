@@ -11,6 +11,7 @@ using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Courriels;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -92,9 +93,9 @@ Exiger(cheminKbis.All(c => lignesKbis.Any(l => l.Rel == c)) && fautesKbis.Count 
 
 // LES PIECES NUMERISEES SANS LA GED DE RIG v2 (lot 1 du plan-e7d4ca9f, 21/12/2026). Les 10 endroits P1 de dependances-v2.md qui passaient par
 // VidiGED ne l'ouvrent plus : aucune ligne de code n'y nomme son catalogue (VIDIGED_BASE, VIDB_*), ses tables (FORMAT_DOCUMENT, CD.CHEMIN)
-// ni son lecteur (ReprisePiecesNumerisees, seul dans Serveur/Recopie/) ; chacun passe par la GED de la base V3 (sa marque). La preuve en
+// ni son lecteur (ImportPiecesNumerisees, seul dans Serveur/Import/) ; chacun passe par la GED de la base V3 (sa marque). La preuve en
 // marche, base de la GED de RIG v2 SUPPRIMEE, est la section 6.
-var ouvreVidiged = new Regex(@"\bVIDIGED_BASE\b|\bVIDB_[A-Z_]+|\bFORMAT_DOCUMENT\b|\bCD\.CHEMIN\b|ReprisePiecesNumerisees|ApplicationName\s*=\s*""Vidiged""",
+var ouvreVidiged = new Regex(@"\bVIDIGED_BASE\b|\bVIDB_[A-Z_]+|\bFORMAT_DOCUMENT\b|\bCD\.CHEMIN\b|ImportPiecesNumerisees|ApplicationName\s*=\s*""Vidiged""",
                              RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 (string Fichier, string Marque)[] endroitsVidiged =
 [
@@ -483,7 +484,7 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
     await using (var cnVg = new SqlConnection(vidiged.Connexion))
     {
         await cnVg.OpenAsync();
-        foreach (var d in documents) deRigV2[d.Guid] = (await ReprisePiecesNumerisees.LireAsync(cnVg, d.Guid, CancellationToken.None)).Fichier ?? [];
+        foreach (var d in documents) deRigV2[d.Guid] = (await ImportPiecesNumerisees.LireAsync(cnVg, d.Guid, CancellationToken.None)).Fichier ?? [];
     }
     Exiger(documents.All(d => deRigV2[d.Guid].AsSpan().SequenceEqual(d.Octets)),
         "VidiGED (prealable) : la base de banc rend les trois PDF tels que RIG v2 les lit (OFFSET + 71, LONGUEUR - 1)");
@@ -521,12 +522,12 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
     await File.WriteAllBytesAsync(Path.Combine(exportDepot, Greffe, "DEPOT", $"{acteDepot:D}.pdf"), deRigV2[acteDepot]);
 
     // La reprise (seul endroit de la V3 qui lit VidiGED), puis la COUPURE : la base supprimee, le support efface.
-    ReprisePiecesNumerisees.Bilan reprise;
+    ImportPiecesNumerisees.Bilan reprise;
     ReprisePiecesDepot.Bilan repriseDepot;
     await using (var cn = new SqlConnection(greffe.Connexion))
     {
         await cn.OpenAsync();
-        reprise = await ReprisePiecesNumerisees.ReprendreAsync(cn, Greffe, CancellationToken.None);
+        reprise = await ImportPiecesNumerisees.ReprendreAsync(cn, Greffe, CancellationToken.None);
         repriseDepot = await ReprisePiecesDepot.ReprendreAsync(cn, Greffe, exportDepot, CancellationToken.None);
     }
     Exiger(reprise is { Ajoutees: 2, Refus.Count: 0 } && reprise.Absentes.SequenceEqual([$"JUDICIAIRE {nonRepris:D}"]) && repriseDepot.Ajoutees == 1,

@@ -154,7 +154,7 @@ public sealed class RecopieContinue(CatalogueGreffes catalogue, IConfiguration c
             try
             {
                 // Seuls les greffes dont la base V3 existe (SOC-008) : un greffe pas encore passe n'a rien a recopier.
-                foreach (var g in (await catalogue.ListerAsync(stoppingToken)).Where(g => g.BaseV3CreeeLe is not null && !string.IsNullOrWhiteSpace(g.BaseV3)))
+                foreach (var g in (await catalogue.ListerAsync(stoppingToken)).Where(g => g.BaseV3CreeeLe is not null && g.ArchiveLe is null && !string.IsNullOrWhiteSpace(g.BaseV3)))
                     await PasserGreffeAsync(g.Code, catalogue.ConnexionBase(g.Serveur, g.BaseV3), g.BaseV2, seuil, stoppingToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)

@@ -11,9 +11,10 @@ public sealed record LignePlan(string Code, string Nom, string Vague, string Fus
                                DateTime HeureParis);
 
 /// <summary>
-/// LE PLAN DU JOUR J (SOC-024 CA01, T01) : les greffes hors beta passent le meme jour, chacun a l'ouverture de SA
-/// journee, a son heure locale (fuseau du catalogue, SOC-007). Les greffes beta sont deja passes (SOC-022) : ils
-/// sont listes a part, sans heure. Un greffe sans fuseau n'a pas d'heure : il est refuse (il faut le saisir avant).
+/// LE PLAN D'UN JOUR DE PASSAGE (SOC-024 CA01, T01) : les greffes qui passent ce jour-la (tous ceux qui travaillent encore dans
+/// RIG v2, ou ceux qu'on nomme : la decision du 21/12/2026 est greffe par greffe), chacun a l'ouverture de SA journee, a son heure
+/// locale (fuseau du catalogue, SOC-007). Les greffes deja passes (base RIG v2 en archive) sont listes a part, sans heure. Un
+/// greffe sans fuseau n'a pas d'heure : il est refuse (il faut le saisir avant).
 /// L'heure d'ouverture est celle des fenetres de livraison (Outils\Livraison\sites.json, « ouverture.debut »,
 /// SOC-010 T04, hypothese a valider) : une seule valeur pour les deux.
 /// </summary>
@@ -32,7 +33,7 @@ public static class PlanJourJ
         var paris = TimeZoneInfo.FindSystemTimeZoneById(RigV3.Serveur.Socle.Greffes.Fuseaux.Metropole);
         var passages = new List<LignePlan>();
         var sansFuseau = new List<string>();
-        foreach (var f in liste.Where(f => !f.EstBeta))
+        foreach (var f in liste.Where(f => f.ArchiveLe is null))
         {
             if (f.Fuseau is null) { sansFuseau.Add($"{f.Code} {f.Nom}"); continue; }
             var local = jour.ToDateTime(ouverture, DateTimeKind.Unspecified);
@@ -41,7 +42,7 @@ public static class PlanJourJ
                                        TimeZoneInfo.ConvertTimeFromUtc(utc, paris)));
         }
         return new Plan(jour, ouverture, [.. passages.OrderBy(p => p.PassageUtc).ThenBy(p => p.Code, StringComparer.Ordinal)],
-                        [.. liste.Where(f => f.EstBeta).OrderBy(f => f.Code, StringComparer.Ordinal)], sansFuseau);
+                        [.. liste.Where(f => f.ArchiveLe is not null).OrderBy(f => f.Code, StringComparer.Ordinal)], sansFuseau);
     }
 
     public static string Texte(Plan p)
@@ -49,12 +50,12 @@ public static class PlanJourJ
         var s = new StringBuilder();
         s.AppendLine($"Jour J {p.Jour:yyyy-MM-dd} : {p.Passages.Count} greffe(s) a l'ouverture de leur journee ({p.Ouverture:HH\\:mm} heure locale), " +
                      $"{p.Passages.Count(l => l.Vague == Metropole)} de metropole, {p.Passages.Count(l => l.Vague == OutreMer)} d'outre-mer ; " +
-                     $"{p.DejaPasses.Count} beta deja passe(s).");
+                     $"{p.DejaPasses.Count} deja passe(s).");
         s.AppendLine($"  {"greffe",-6} {"nom",-26} {"vague",-10} {"heure locale",-17} {"UTC",-17} {"heure de Paris",-17} fuseau");
         foreach (var l in p.Passages)
             s.AppendLine($"  {l.Code,-6} {Couper(l.Nom, 26),-26} {l.Vague,-10} {l.PassageLocal:yyyy-MM-dd HH:mm}  {l.PassageUtc:yyyy-MM-dd HH:mm}  " +
                          $"{l.HeureParis:yyyy-MM-dd HH:mm}  {l.Fuseau}");
-        foreach (var f in p.DejaPasses) s.AppendLine($"  {f.Code,-6} {Couper(f.Nom, 26),-26} beta       deja passe en beta (SOC-022)");
+        foreach (var f in p.DejaPasses) s.AppendLine($"  {f.Code,-6} {Couper(f.Nom, 26),-26} deja passe, base RIG v2 en archive depuis le {f.ArchiveLe:yyyy-MM-dd HH:mm}");
         foreach (var x in p.SansFuseau) s.AppendLine($"  REFUS : {x} n'a pas de fuseau au catalogue : pas d'heure de passage");
         return s.ToString();
     }
@@ -79,8 +80,8 @@ public sealed class RapportRepetition
 
 /// <summary>
 /// LA REPETITION GENERALE (SOC-025 T02) et LE JOUR J (SOC-024 T02) : chaque greffe du plan passe, l'un apres l'autre,
-/// dans l'ordre de leurs heures (UTC). Un echec sur un greffe ne touche pas les autres (CA03) : son passage revient
-/// a la V2 et le suivant part. Avec <c>AuxHeures</c>, chaque passage attend l'heure de son greffe moins l'avance
+/// dans l'ordre de leurs heures (UTC). Un echec sur un greffe ne touche pas les autres (CA03) : il reste dans RIG v2
+/// et le suivant part. Avec <c>AuxHeures</c>, chaque passage attend l'heure de son greffe moins l'avance
 /// donnee (derniere repetition, « aux heures du jour J », SOC-025 CA03) ; sinon ils s'enchainent.
 /// Une repetition ne s'ecrit que sur des copies (CA06) : une instance de production est refusee avant tout passage.
 /// </summary>
@@ -127,6 +128,8 @@ public static class MoteurRepetition
             var options = o.Passage(ligne) with
             {
                 PassageLocal = ligne.PassageLocal,
+                // Une repetition porte sur des copies : une table que rien n'importe encore y est une reserve ; le jour J, un refus.
+                Essai = o.EstRepetition,
                 EchecSimule = o.EchecsSimules.GetValueOrDefault(ligne.Code),
                 FichierRapport = o.DossierRapports is null ? null : Path.Combine(o.DossierRapports, $"passage-{ligne.Code}.json"),
             };

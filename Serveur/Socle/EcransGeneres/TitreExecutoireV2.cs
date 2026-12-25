@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      requete CD / FORMAT_DOCUMENT / DOCUMENT / CODE_FORMAT_DOCUMENT du GUID (les non detruits d'abord, la ligne dont l'extension est
 ///      celle du fichier source), et le fichier du support CD.CHEMIN lu a OFFSET + 71 sur LONGUEUR - 1 octets ; une ligne compressee ou
 ///      illisible : null (« je ne connais pas la compression ») -- DANS LA V3 (lot 1 du plan-e7d4ca9f) : ce lecteur n'est plus que dans la
-///      reprise (Serveur/Recopie/ReprisePiecesNumerisees.cs, qui copie le PDF dans v2.GED_RIG de la base V3) ; au geste, le PDF est relu
+///      reprise (Serveur/Import/ImportPiecesNumerisees.cs, qui copie le PDF dans v2.GED_RIG de la base V3) ; au geste, le PDF est relu
 ///      dans la GED de la base V3 par son GUID (PiecesNumerisees), aucune base de la GED de RIG v2 n'est ouverte ;
 ///   3. LA FORMULE ET LE SCEAU (AmiAsposePdf.TagPdfAllPage, AmiDLL\AmiAspose\AmiAsposePdf.Tag.cs:52-330, iTextSharp) : sur la page de
 ///      l'ordonnance, le texte en pied a gauche (marge 6 mm, Arial demande mais non enregistre dans iTextSharp : Times Roman,
@@ -292,7 +292,7 @@ internal static class TitreExecutoireV2
     /// <summary>Le PDF de l'ordonnance numerisee <paramref name="guid"/>, lu dans la GED de la base V3 (PiecesNumerisees, la copie que la
     /// reprise des pieces numerisees y a posee) : (octets, -, -), ou (null, absent, -) s'il n'y est pas -- RIG v2 traite alors l'IP sans
     /// titre (FichierNonTrouve) --, ou (null, -, refus) si sa copie est illisible ou n'est pas un PDF. La V3 n'ouvre aucune base de la GED
-    /// de RIG v2 (lot 1 du plan-e7d4ca9f) ; le lecteur de RIG v2 est repris dans Serveur/Recopie/ReprisePiecesNumerisees.cs.</summary>
+    /// de RIG v2 (lot 1 du plan-e7d4ca9f) ; le lecteur de RIG v2 est repris dans Serveur/Import/ImportPiecesNumerisees.cs.</summary>
     internal static async Task<(byte[]? Pdf, bool Absent, string? Refus)> LirePdfAsync(GesteEnCours geste, string guid, CancellationToken ct)
     {
         if (!Guid.TryParse(guid, out var id)) return (null, true, null);
