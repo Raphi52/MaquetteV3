@@ -79,12 +79,16 @@ internal static class AvocatsAcceptation
     }
 
     /// <summary>AmiAsposePdf.MergeFiles : plusieurs PDF n'en font qu'un, dans leur ordre. Une piece qui n'est pas un PDF lisible : toutes restent separees, aucune ne se perd.</summary>
-    internal static IReadOnlyList<Assignation> Reunir(IReadOnlyList<Assignation> pieces)
+    internal static IReadOnlyList<Assignation> Reunir(IReadOnlyList<Assignation> pieces, ILogger journal)
     {
         if (pieces.Count < 2) return pieces;
         try { return [new Assignation(pieces[0].Nom, DematComptesAnnuels.AssemblerPdf([.. pieces.Select(p => p.Contenu)]))]; }
         // PDFsharp leve une Exception nue sur un PDF abime ou protege.
-        catch (Exception e) when (e is not OutOfMemoryException) { return pieces; }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            journal.LogWarning(e, "Pièces d'un avocat : {Nombre} fichiers non réunis, l'un est illisible ; classés séparément", pieces.Count);
+            return pieces;
+        }
     }
 
     // ================================================================================================= AVANT D'ECRIRE
@@ -240,7 +244,7 @@ internal static class AvocatsAcceptation
         else
         {
             var libelle = $"{instance.NumRole}-{p.Nature}-{p.Avocat.Abrege}-{recueLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}";
-            var aClasser = Reunir(pieces);
+            var aClasser = Reunir(pieces, journal);
             foreach (var piece in aClasser)
             {
                 var (id, lisible) = await ClasserAsync(geste, p, instance.Id, idPorteur!.Value, libelle, recueLe, piece, journal, ct);

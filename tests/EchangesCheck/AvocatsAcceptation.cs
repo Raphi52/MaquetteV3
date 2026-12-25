@@ -84,12 +84,12 @@ internal static partial class BancJudiciaire
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Suites de l'acceptation : " + quoi);
         // Jumeau : trois pieces font un document de trois pages, dans l'ordre ; une piece illisible, et elles restent trois.
         AvocatsAcceptation.Assignation Une(string nom, byte[] octets) => new(nom, octets);
-        var reunies = AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", PdfFabrique), Une("c.pdf", PdfFabrique)]);
-        Exiger(reunies.Count == 1 && AvocatsAcceptation.Mesurer(reunies[0].Contenu, "pdf", NullLogger.Instance).Pages == 3, "trois PDF reçus n'en font qu'un, de trois pages");
-        Exiger(AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", "%PDF-1.4 tronque"u8.ToArray())]).Count == 2, "un PDF abîmé parmi deux : les deux pièces sont gardées, séparées");
         var journal = new JournalTenu();
+        var reunies = AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", PdfFabrique), Une("c.pdf", PdfFabrique)], NullLogger.Instance);
+        Exiger(reunies.Count == 1 && AvocatsAcceptation.Mesurer(reunies[0].Contenu, "pdf", NullLogger.Instance).Pages == 3, "trois PDF reçus n'en font qu'un, de trois pages");
+        Exiger(AvocatsAcceptation.Reunir([Une("a.pdf", PdfFabrique), Une("b.pdf", "%PDF-1.4 tronque"u8.ToArray())], journal).Count == 2, "un PDF abîmé parmi deux : les deux pièces sont gardées, séparées");
         Exiger(AvocatsAcceptation.Mesurer(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 tronque"), "pdf", journal) == (null, null, null) && AvocatsAcceptation.Mesurer(PdfFabrique, "pdf", NullLogger.Instance).Pages == 1, "une assignation dont le PDF est tronqué se classe sans ses mesures, au lieu d'arrêter l'acceptation");
-        Exiger(journal.Lignes == 1, "ce PDF illisible est écrit au journal des erreurs");
+        Exiger(journal.Lignes == 2, "ces deux échecs (réunir, mesurer) sont écrits au journal des erreurs");
         static string V(object? v) => v switch { null or DBNull => "", DateTime d => d.ToString("s", CultureInfo.InvariantCulture), decimal or double or float => Convert.ToDecimal(v, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture), bool x => x ? "1" : "0", _ => Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() };
         static string Net(string v) => Regex.Replace(System.Net.WebUtility.HtmlDecode(v), @"\s+", " ").Trim();
         var haut = nombre == 0 ? "" : $"TOP ({nombre})";

@@ -394,12 +394,13 @@ Exiger(sansDossier is InvalidOperationException e1 && e1.Message.Contains(EnvoiA
 // Une seule porte vers l'exterieur, demandee par le lot 15 du plan-9ec7f16d : l'API de l'INPI (InpiConnecteur.cs), fermee par defaut. Sa section (ConnecteurAsync) exige zero appel
 // sans reglage. Le lot 31 en ajoute une seconde, le coffre-fort des mandataires (CoffreMandataires.cs), fermee par defaut elle aussi ; CoffreAsync exige le meme zero appel.
 // Le lot 6 du plan-30d57fd7 en ajoute une troisieme, en lecture seule : le registre public des gels des avoirs (GelAvoirsRecu.cs), fermee par defaut ; EteintsAsync exige qu'eteint il ne fasse rien.
+// Le lot 29 du plan-9ec7f16d en ajoute une quatrieme, en lecture seule : l'annuaire des comptes du Tribunal digital (AnnuaireIdenum.cs), fermee par defaut ; JudiciaireAnnuaire.cs exige zero appel sans reglage.
 // Tout autre fichier qui en ouvrirait une rougit ici.
 var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
 var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echanges"), "*.cs")
     .Concat(Directory.GetFiles(dossierTemoin, "*.cs")).Append(sourceV2)
-    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
-Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires et du registre des gels, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
+    .Where(f => Path.GetFileName(f) is not ("InpiConnecteur.cs" or "CoffreMandataires.cs" or "GelAvoirsRecu.cs" or "AnnuaireIdenum.cs") && reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges hors du connecteur de l'INPI, du coffre-fort des mandataires, du registre des gels et de l'annuaire du Tribunal digital, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
 if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 
