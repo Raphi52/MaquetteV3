@@ -449,7 +449,7 @@ public sealed class ReglesSuretes : IReglesImport
             new("CMDEND_ID_ENTRP", "IdIdentite"), new("CMDEND_ID_DBEND", "IdPartieSurete"), new("CMDEND_ID_INEDT", "IdSurete"), new("CMDEND_NUM_ENR_BTEAU", "NumeroNavire"),
             new("CMDEND_ID_ADRBS_CONCERNANT", "IdAdresse"), new("CMDEND_TYPE_INS_CMND", "TypesSurete"), new("CMDEND_KBIS", "AvecKbis"), new("CMDEND_CERTIF_NON_FAILLITE", "AvecCertificatNonFaillite"),
             new("CMDEND_ETAT_TRAITEMENT", "Etat"), new("CMDEND_DATE_EDITION", "DateEdition"), new("CMDEND_NUMERO_FACTURE", "NumeroFacture"),
-        ]), ("IdIdentite", "ENTREPRISE"), ("IdPartieSurete", Debiteur), ("IdSurete", null), ("IdAdresse", "ADRESSE_BASE"));
+        ]), ("IdDemande", null), ("IdIdentite", "ENTREPRISE"), ("IdPartieSurete", Debiteur), ("IdSurete", null), ("IdAdresse", "ADRESSE_BASE"));
 
     // ------------------------------------------------------------------------------------------------ Le contrat d'appui
 
@@ -475,6 +475,12 @@ public sealed class ReglesSuretes : IReglesImport
 /// </summary>
 public static class Suretes
 {
+    /// <summary>La condition SQL « cette formalite passe l'INSCRIPTION au registre » (SuretesRcs.PasseInscription dit pourquoi). Ecrite ici : ce dossier ne depend
+    /// pas du reste du serveur, Outils/Reecriture le lie seul.</summary>
+    internal static string PasseInscription(string f)
+        => $"({f}.Nature = N'Inscription' OR {f}.Nature = N'Mention' AND {f}.DateFormalite = (SELECT sur.DateInscription FROM rcs.Surete AS sur WHERE sur.Id = {f}.IdSurete) " +
+           $"AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS ins WHERE ins.IdSurete = {f}.IdSurete AND ins.Nature = N'Inscription'))";
+
     /// <summary>Les codes que ces tables portent hors de leur liste (187 formes juridiques de debiteurs dans RIG_DEV) : la liste les gagne, inactifs.</summary>
     internal static readonly CodePorte[]
         Civilites = [Porte("DEBITEUR_END", "DBEND_CIVILITE"), Porte("CREANCIER", "CREND_CIVILITE"), Porte("CREANCIER_REPERTO", "CRRPR_CIVILITE"), Porte("ACTEUR_INSCRIPTION", "ACTINS_CIVILITE"), Porte("COPROPRIETE_BATEAU", "COPBT_CIVILITE")],
@@ -627,7 +633,7 @@ public static class Suretes
             Filtre = "f.DateFormalite IS NOT NULL",
             Rendues = new()
             {
-                ["FMEDT_ID_INSCR"] = $"CASE WHEN {Socle.EcransGeneres.SuretesRcs.PasseInscription("f")} THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
+                ["FMEDT_ID_INSCR"] = $"CASE WHEN {PasseInscription("f")} THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
                 ["FMEDT_ID_RDTTL"] = "CASE WHEN f.Nature = N'Radiation' THEN f.Id END",
             },
         },

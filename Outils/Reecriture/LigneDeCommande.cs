@@ -27,7 +27,8 @@ public static class LigneDeCommande
             if (tables.Length == 0) { sortie.WriteLine($"Aucune table du domaine « {options.GetValueOrDefault("domaine")} » dans la correspondance (Serveur/Import, ModeleNeuf.Tables)."); return 3; }
             var cible = Correspondance.LireModeleCible(modeleCible);
             if (cible is null) sortie.WriteLine($"Modèle cible absent ({modeleCible}) : découpages et fusions sont lus dans la seule carte de l'import.");
-            correspondance = Correspondance.De(ModeleNeuf.Tables, tables, Correspondance.LireMigrations(migrations), cible);
+            var neuves = Correspondance.LireMigrations(migrations);
+            correspondance = Correspondance.De(ModeleNeuf.Tables, tables, neuves, cible, Correspondance.LireVues(migrations, neuves));
         }
         catch (ArgumentException e) { sortie.WriteLine(e.Message); return 3; }
 

@@ -86,6 +86,7 @@ public sealed class AnalyseSql(Correspondance correspondance)
         script.Accept(liaison);
         r.Refus.AddRange(liaison.Refus.Select(x => (x.Ou.StartOffset, x.Raison)));
 
+        VuesOuTables(liaison, r);
         Tables(liaison, r);
         Colonnes(liaison, r, contexte);
         Metadonnees(script, liaison, r);
@@ -107,6 +108,25 @@ public sealed class AnalyseSql(Correspondance correspondance)
     }
 
     // ------------------------------------------------------------ Les tables
+
+    /// <summary>Une table que la carte lit par une vue (<see cref="TableVisee.Base"/>) : la vue si la requête lit une colonne qu'elle seule rend, sinon la table elle-même. Une instruction qui
+    /// écrit, ou qui choisit ses lignes à écrire, par une telle colonne se refait à la main.</summary>
+    private static void VuesOuTables(Liaison liaison, ResultatSql r)
+    {
+        foreach (var s in liaison.Sources.Where(s => s.Table?.Base is not null).ToList())
+        {
+            var (vue, table) = (s.Table!, s.Table!.Base!);
+            var siennes = liaison.Lectures.Where(l => l.Source?.Rang == s.Rang && l.Source.Table == vue).ToList();
+            var liee = siennes.FirstOrDefault(l => table.ColonneV3(l.Colonne) is null);
+            if (liee is not null && !liaison.Cibles.Contains(s.Rang)) continue;
+            if (liee is not null) r.Refus.Add((liee.Noeud.StartOffset, $"{liee.Colonne} n'est pas une colonne de {table.Cible} : l'objet s'écrit à part"));
+            foreach (var x in siennes.Select(l => l.Source!).Append(s).Distinct()) x.Table = table;
+        }
+        for (var i = 0; i < liaison.CiblesNommees.Count; i++)
+            if (liaison.CiblesNommees[i] is { Table.Base: { } b } c) liaison.CiblesNommees[i] = (c.Nom, b);
+        for (var i = 0; i < liaison.Insertions.Count; i++)
+            if (liaison.Insertions[i] is { Table.Base: { } b } c) liaison.Insertions[i] = (c.Insertion, b);
+    }
 
     private static Correction Remplacer(Identifier premier, Identifier dernier, string par)
         => new(premier.StartOffset, dernier.StartOffset + dernier.FragmentLength - premier.StartOffset, par);
