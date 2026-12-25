@@ -513,5 +513,5 @@ valeur: Nouveau siège › NIC de l'ancien établissement = 00044
 valeur: Établissements › Établissements modifiés = [{"Évènements": "FETS", "Établissement": "99999", "Devenir s'il ferme": "perdu"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Nouveau siège › NIC de l'ancien établissement = L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.
 erreur: Établissements › Établissements modifiés = Ligne 1 : « perdu » : l'établissement est fermé, supprimé, vendu ou autre.
+erreur: Nouveau siège › NIC de l'ancien établissement = L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.

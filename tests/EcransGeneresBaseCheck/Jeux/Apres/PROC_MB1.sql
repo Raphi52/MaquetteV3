@@ -6,6 +6,10 @@ EXEC sp_executesql N'
 UPDATE rcs.Etablissement SET StatutLocal = ''D'', Domiciliataire = ''ANCIEN DOMICILIATAIRE'', SirenDomiciliataire = ''320094105'' WHERE Id = 3200921;
 INSERT INTO ref.Pays (Code, Libelle, EstCee) SELECT ''ITA'', N''Italie'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''ITA'');
 UPDATE ref.Pays SET Libelle = N''Italie'' WHERE Code = ''ITA'';
+INSERT INTO rcs.DestinationEtablissement (Code, Libelle) SELECT ''SEC'', N''Devient établissement secondaire'' WHERE NOT EXISTS (SELECT 1 FROM rcs.DestinationEtablissement WHERE Code = ''SEC'');
+INSERT INTO rcs.EtatEtablissement (Code, Libelle) SELECT c.Code, c.Code FROM (VALUES (''C''), (''S'')) AS c (Code) WHERE NOT EXISTS (SELECT 1 FROM rcs.EtatEtablissement AS x WHERE x.Code = c.Code);
+INSERT INTO rcs.ModeExploitation (Code, Libelle) SELECT ''D'', N''Exploitation directe'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');
+INSERT INTO rcs.CategorieEtablissement (Code, Libelle) SELECT c.Code, c.Code FROM (VALUES (''SEP''), (''EP''), (''S''), (''ES'')) AS c (Code) WHERE NOT EXISTS (SELECT 1 FROM rcs.CategorieEtablissement AS x WHERE x.Code = c.Code);
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleEdition, LibelleDeveloppe, AgregatInfogreffe) SELECT ''OBS'', ''O'', 1, 1, ''1'', ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''OBS'')';
 UPDATE rcs.TypeMention SET TexteParDefaut = N'Adresse personnelle confidentielle :[TEXTE_OCCULTATION]' WHERE Code = 'OCDOM' AND TexteParDefaut IS NULL;
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_DSRCS, DMND_EN_COURS) VALUES

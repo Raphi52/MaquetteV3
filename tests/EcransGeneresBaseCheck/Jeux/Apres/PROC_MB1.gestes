@@ -438,7 +438,7 @@ valeur: Nouveau siège › Emploie des salariés = Oui
 valeur: Nouveau siège › Même activité que la société = Non
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', e.Nic, '|', RTRIM(e.Categorie), '|', RTRIM(e.Etat), '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.Id) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE d.DMND_ID_DMND = 3200924 => SPM|00055|||rue du Depart,EPM|00055|||rue du Depart,EC|00044|ES|C|cours des Essais
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', e.Nic, '|', RTRIM(e.Categorie), '|', RTRIM(e.Etat), '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.Id) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE d.DMND_ID_DMND = 3200924 => SPM|00055|||rue du Depart,EPM|00055|SEP||rue du Depart,EC|00044|ES|C|cours des Essais
 controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Destination)), ',') WITHIN GROUP (ORDER BY e.Id) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200924 => ASM|SEC,AEPM|SEC
 controle: SELECT CONCAT(CAST(e.AvecSalarie AS int), CAST(e.SansSalarie AS int), CAST(e.EstActiviteIdentique AS int)) FROM v2.DEMANDE AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.DMND_ID_ACTRC AND e.TypeAdresse = 'EPM' WHERE d.DMND_ID_DMND = 3200924 => 100
 ---
@@ -467,4 +467,4 @@ valeur: Autres évènements › Autres évènements = [{"Évènement": "MACTM", 
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT STRING_AGG(m.TypeMention, ',') FROM v2.DEMANDE AS d JOIN rcs.Mention AS m ON m.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200926 => DSTE
-controle: SELECT CONCAT(ISNULL(CONVERT(char(10), g.DateEntree, 103), 'non dite'), '|', CONVERT(char(10), g.DateEffetModification, 103)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200926 => non dite|05/12/2026
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), g.DateEntree, 103), 'aucune'), '|', CONVERT(char(10), g.DateEffetModification, 103)) FROM v2.DEMANDE AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200926 => aucune|05/12/2026
