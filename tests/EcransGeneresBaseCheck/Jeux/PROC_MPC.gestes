@@ -25,8 +25,8 @@ geste: Enregistrer
 ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-01-20
 resultat: refuse
-erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
-message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »), ou cochez « Rien à facturer ».
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »), ou cochez « Rien à facturer ».
 ---
 # 4. Une date d'ouverture illisible (« 03/03/2026 ») passe en rouge au champ ; rien n'est ecrit. La date valide d'une PC s'ecrit et relance son forfait :
 #    blocs 45 a 49 d'Apres/PROC_MPC.gestes (OPE_PROCEDURE_COLLECTIVE.cs:141-165 ; la prevention garde sa date d'ouverture, bloc 12).
@@ -72,140 +72,8 @@ valeur: Procédure › Date d'ouverture = 2026-04-01
 resultat: refuse
 message: L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.
 ---
-# 10. PC AU FORFAIT (jamais facturee, PROC_MPC.cs:483-484) : la date de cessation s'ecrit. Comme ProcedureCollective.Sauve :
-#     compteur vide -> 1, date de mise a jour ; registre des metiers et juridiction exterieure gardes (cases cochees), etat info
-#     « 2 » garde, etat et type recalcules identiques (« 1 »). La ligne passe « Modifiée » (journal des gestes).
-#     Ses MOTS DIRECTEURS, regeneres a la validation (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : la PC n'en avait pas, l'enregistrement est
-#     cree (MotsDirecteursPcV2.cs) -- le numero (NP), le SIREN et la designation de l'entreprise 1 (SE, DE), le nom d'affaire sans dossier
-#     RCS (NA) et sa chaine unique ; ses dates = celles de la PC, une date vide NULL. Ses JUGES (JU + nom complet, ajoute par la fixture
-#     du juge JCS) y entrent aussi : RIG v2 ProcedureCollective.cs:5728-5729 (ListeJuges_PC), V3 MotsDirecteursPcV2.cs:63. Preuve : retire
-#     en reinjection (if (false)), le banc echoue ici et sur PROC_NPC bloc 11, PROC_DEP blocs 14 et 20, et sur le RIG_DEV de 2025RJ0700 (07/12/2026).
-geste: Enregistrer
-ids: P-1316106
-valeur: Procédure › Date de cessation des paiements = 2026-02-20
-resultat: fait
-message: PC 2027P16106 enregistrée dans la base du greffe : « Date de cessation des paiements ».
-fiche: P-1316106
-Procédure › Date de cessation des paiements = 2026-02-20
-Procédure › Date d'ouverture = 2026-03-03
-controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 AND PRCLL_DATE_CESS_PAIEMENT = '20260220' AND PRCLL_COMPTEUR_MAJ = 1 AND PRCLL_DATE_MAJ > '20250101' AND PRCLL_DEPARTEMENT_RM = '62' AND PRCLL_NUM_RM = 'RM6' AND PRCLL_JURIDICTION_EXTERIEURE = 'JUREX' AND PRCLL_ETAT_INFO = '2' AND PRCLL_ETAT_PC = '1' AND PRCLL_TYPE_PC = '1' => 1
-controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
-controle: SELECT CONVERT(varchar(5), PRCLL_NOMBRE_ETABLISSEMENT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 2
-controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => NP2027p16106 SE412000001 DEalpha DEbanc DEsarl NAmpc NAzeta NAmpczeta JUjuge JUbanc|20260303|-|-|-|-|-
----
-# 11. PC hors forfait mais NON facturee (client en compte, reglage « N ») : ecrite. Comme DoPreparerSauvegarde puis Sauve :
-#     registre des metiers et juridiction exterieure vides (cases decochees), etat 9 -> 1 et type 0 -> 1 (recalcules), etat
-#     info 3 -> 2, compteur 4 -> 5, acte vide copie de l'instance de PC 1316303 (MAJActeSaisine). Ses MOTS DIRECTEURS existants
-#     (1316702, PROC_MPC.sql) : leurs mots gardes, les nouveaux ajoutes une fois, les six dates reecrites (une date vide NULL), sa date
-#     d'audience 1316711 supprimee (ProcedureCollective.EnregistrerMotDirecteur :5716-5752).
-geste: Enregistrer
-ids: P-1316103
-valeur: Procédure › Date de cessation des paiements = 2026-01-31
-resultat: fait
-message: PC 2027P16103 enregistrée dans la base du greffe : « Date de cessation des paiements ».
-fiche: P-1316103
-Procédure › Date de cessation des paiements = 2026-01-31
-controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 AND PRCLL_DATE_CESS_PAIEMENT = '20260131' AND PRCLL_ETAT_PC = '1' AND PRCLL_TYPE_PC = '1' AND PRCLL_ETAT_INFO = '2' AND PRCLL_COMPTEUR_MAJ = 5 AND PRCLL_DEPARTEMENT_RM IS NULL AND PRCLL_NUM_RM IS NULL AND PRCLL_RM_DEPENDANT IS NULL AND PRCLL_JURIDICTION_EXTERIEURE IS NULL AND PRCLL_CODE_ACTE_PROCE = 'ASS' AND PRCLL_DATE_ACTE = '20260205' => 1
-controle: SELECT MDPCI_MOTS + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SOL2, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_CLOT, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_MDPCI = 1316702 => NP2027p16103 NAancien SE412000001 DEalpha DEbanc DEsarl NAmpc NAgamma NAmpcgamma|20260210|-|-|-|-|-
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316103 => 1
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE WHERE MDAUD_ID_MDPCI = 1316702 => 0
----
-# 12. Prevention (jamais facturee, PROC_MPC.cs:501-502) : la date d'ouverture s'ecrit. Comme Prevention.Sauve : compteur 2 -> 3,
-#     date de mise a jour, acte vide copie de la premiere instance 1316302 ; puis ses mots directeurs (Prevention.GenererMotDirecteur,
-#     MotsDirecteursPcV2.cs) : ses mots gardes, les nouveaux ajoutes une fois, l'ouverture, la solution (vide : NULL, comme les 30 761
-#     enregistrements de RIG_DEV, aucun au 01/01/1800 -- DBObject.cs:577-580) et la cloture reecrites. La liste relue : les trois lignes ecrites
-#     (blocs 10 a 12) passent « Modifiée » (journal des gestes) ; 1316103 a son type recalcule (0 -> redressement judiciaire).
-geste: Enregistrer
-ids: R-1316201
-valeur: Procédure › Date d'ouverture = 2026-01-20
-resultat: fait
-message: Prévention 2027V16201 enregistrée dans la base du greffe : « Date d'ouverture ».
-lignes:
-PC VERROUILLEE GAMMA | PC L12PC0003 · ouverte le 04/01/2016 · bloquée par la demande 26220000401 | Procédure collective (PC) | EnAttente | []
-PC CREANCES BETA | PC L12PC0002 · ouverte le 01/06/2005 | Procédure collective (PC) | AFaire | []
-PC CREANCES ALPHA | PC L12PC0001 · redressement judiciaire · ouverte le 10/03/2015 | Procédure collective (PC) | AFaire | []
-MPC LIJI | PC 2027P16173 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
-MPC LJ TARDIVE | PC 2027P16172 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
-MPC OUVERTURE | PC 2027P16171 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
-MPC THETA | PC 2027P16108 · redressement judiciaire · ouverte le 05/03/2026 | Procédure collective (PC) | AFaire | []
-MPC ETA | PC 2027P16107 · redressement judiciaire · ouverte le 04/03/2026 | Procédure collective (PC) | AFaire | []
-MPC ZETA | PC 2027P16106 · redressement judiciaire · ouverte le 03/03/2026 | Procédure collective (PC) | Validee | []
-MPC EPSILON | PC 2027P16105 · redressement judiciaire · ouverte le 02/03/2026 | Procédure collective (PC) | AFaire | []
-MPC DELTA | PC 2027P16104 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
-MPC GAMMA | PC 2027P16103 · redressement judiciaire · ouverte le 10/02/2026 | Procédure collective (PC) | Validee | []
-MPC BETA | PC 2027P16102 · liquidation judiciaire après RJ | Procédure collective (PC) | Validee | []
-MPC ALPHA | PC 2027P16101 · redressement judiciaire · ouverte le 10/01/2026 · bloquée par la demande 27016000001 | Procédure collective (PC) | EnAttente | []
-OFFICE GAMMA | PC 2026RJ9123 | Procédure collective (PC) | AFaire | []
-OFFICE Bruno | PC 2026RJ9122 | Procédure collective (PC) | AFaire | []
-OFFICE ALPHA | PC 2026RJ9121 | Procédure collective (PC) | AFaire | []
-ISSAS SOMMEIL | PC 2026RJ7409 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-HAUBAN BOIS | PC 2026RJ7408 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-GREEMENT FOURNITURES | PC 2026RJ7407 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-FOC COMMERCE | PC 2026RJ7406 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-ECOUTE CONSEIL | PC 2026RJ7405 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-DRISSE HABITAT | PC 2026RJ7404 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-CORDAGE SERVICES | PC 2026RJ7403 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-BALISE TRANSPORTS | PC 2026RJ7402 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-ANCRE BATIMENT | PC 2026RJ7401 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
-PC n° 2026PC4532 | PC 2026PC4532 | Procédure collective (PC) | AFaire | []
-PC n° 2026PC4531 | PC 2026PC4531 | Procédure collective (PC) | AFaire | []
-COURRIER PC | PC 2026PC2020 · ouverte le 02/02/2026 | Procédure collective (PC) | AFaire | []
-PC n° 2026PC0045 | PC 2026PC0045 | Procédure collective (PC) | AFaire | []
-PC MD BETA | PC 2026P13112 | Procédure collective (PC) | AFaire | []
-PC MD ALPHA | PC 2026P13111 | Procédure collective (PC) | AFaire | []
-PC n° 2026P00213 | PC 2026P00213 | Procédure collective (PC) | AFaire | []
-PC n° 2026P00212 | PC 2026P00212 | Procédure collective (PC) | AFaire | []
-PC n° 2026P00211 | PC 2026P00211 | Procédure collective (PC) | AFaire | []
-PC DU BANC OS20 | PC 2026OS0601 | Procédure collective (PC) | AFaire | []
-PC BANC PASSAGE PC | PC 1990P19502 | Procédure collective (PC) | AFaire | []
-PC BANC COMPTE PC | PC 1990P19501 | Procédure collective (PC) | AFaire | []
-CHM LAMBDA | PC 1990P14111 | Procédure collective (PC) | AFaire | []
-CHM KAPPA | PC 1990P14110 | Procédure collective (PC) | AFaire | []
-CHM IOTA | PC 1990P14109 | Procédure collective (PC) | AFaire | []
-CHM THETA | PC 1990P14108 | Procédure collective (PC) | AFaire | []
-CHM ETA | PC 1990P14107 | Procédure collective (PC) | AFaire | []
-CHM ZETA | PC 1990P14106 | Procédure collective (PC) | AFaire | []
-CHM EPSILON | PC 1990P14105 | Procédure collective (PC) | AFaire | []
-CHM DELTA | PC 1990P14104 | Procédure collective (PC) | AFaire | []
-CHM GAMMA | PC 1990P14103 | Procédure collective (PC) | AFaire | []
-CHM BETA | PC 1990P14102 | Procédure collective (PC) | AFaire | []
-CHM ALPHA | PC 1990P14101 | Procédure collective (PC) | AFaire | []
-PC n° 3 |  | Procédure collective (PC) | AFaire | []
-PC n° 2 |  | Procédure collective (PC) | AFaire | []
-PC n° 1 |  | Procédure collective (PC) | AFaire | []
-MPC PRV ETA | Prévention 2027V16203 · mandat ad hoc | Prévention (PRV) | AFaire | []
-MPC PRV DELTA | Prévention 2027V16202 · prévention · bloquée par la demande 27016000003 | Prévention (PRV) | EnAttente | []
-MPC PRV GAMMA | Prévention 2027V16201 · prévention · ouverte le 20/01/2026 | Prévention (PRV) | Validee | []
-PRV MD GAMMA | Prévention 2026V13121 | Prévention (PRV) | AFaire | []
-PREVENTION DU BANC OS20 | Prévention 2026PV0160 | Prévention (PRV) | AFaire | []
-XLIEN PRV ALPHA | Prévention 1990V14201 | Prévention (PRV) | AFaire | []
-fiche: R-1316201
-Procédure › Date d'ouverture = 2026-01-20
-controle: SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE = '20260120' AND PREVE_COMPTEUR_MAJ = 3 AND PREVE_DATE_MAJ > '20250101' AND PREVE_CODE_ACTE_PROCE = 'REQ' AND PREVE_DATE_ACTE = '20260112' => 1
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_MDPCI = 1316701 AND MDPCI_PCDATE_OUV = '20260120' AND MDPCI_PCDATE_SOL IS NULL AND MDPCI_PCDATE_CLOT = '20260630' => 1
-controle: SELECT MDPCI_MOTS FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_MDPCI = 1316701 => NV2027V16201 PAgamma NV2027v16201 NAmpc NAprv NAgamma PAmpc PAprv PAmpcprv PAmpcprvgamma PAprvgamma
-controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'R-1316201' => 1
----
-# 13. La date d'ouverture videe (le champ n'est pas obligatoire) : la date des mots directeurs devient NULL. RIG v2 y range le
-#     01/01/1800 de ToShortDateString, que DBDateTime tient pour nul (Valeur, DBObject.cs:577-580 ; ToSQL « null », :538-540) :
-#     0 date au 01/01/1800 sur les 30 761 enregistrements de PC et de prevention de RIG_DEV (mesure du 04/12/2026).
-geste: Enregistrer
-ids: R-1316201
-valeur: Procédure › Date d'ouverture =
-resultat: fait
-message: Prévention 2027V16201 enregistrée dans la base du greffe : « Date d'ouverture ».
-fiche: R-1316201
-Procédure › Date d'ouverture =
-controle: SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE IS NULL AND PREVE_COMPTEUR_MAJ = 4 => 1
-controle: SELECT COUNT(*) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_MDPCI = 1316701 AND MDPCI_PCDATE_OUV IS NULL => 1
----
-# 14. La meme valeur que la base : rien a enregistrer, rien de trace.
-geste: Enregistrer
-ids: R-1316201
-valeur: Procédure › Date d'ouverture =
-resultat: refuse
-message: Aucun champ n'est modifié : la prévention 2027V16201 garde ses valeurs.
----
+# Les blocs 10 a 14 (une date enregistree, sans facture) sont au debut de Jeux/Apres/PROC_MPC.gestes depuis le lot 38 du plan-9ec7f16d : toute modification cree sa demande MPC, comme RIG v2,
+# et quatre demandes de plus ici decaleraient les numeros que les jeux suivants attendent.
 # 15. Une PC absente de la base.
 geste: Enregistrer
 ids: P-9999999
@@ -217,7 +85,7 @@ message: Procédure collective introuvable dans la base du greffe (P-9999999).
 # tous les autres : ils ecrivent une demande et une facture de plus.
 # fix-ok: cause mesuree au banc du 05/12/2026 -- ces blocs decalaient les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC dans la sortie du banc).
 # 18. Jumeau de la facturation : PC 1316103, client en compte, reglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE = « N » : la modification n'est pas
-#     facturee (PROC_MPC.cs:482-500) ; des articles saisis passent en rouge sur Facturation, rien n'est ecrit (la date reste 2026-01-31).
+#     facturee (PROC_MPC.cs:482-500) ; des articles saisis passent en rouge sur Facturation, rien n'est ecrit (la date reste vide).
 geste: Enregistrer
 ids: P-1316103
 valeur: Procédure › Date de cessation des paiements = 2026-02-01
@@ -225,7 +93,7 @@ valeur: Facturation › Articles = 21-42
 resultat: refuse
 erreur: Facturation › Articles = Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
 message: Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
-controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 => 20260131
+controle: SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), 'vide') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 => vide
 ---
 # 19. Jumeau : PC AU FORFAIT (1316106), jamais facturee (PROC_MPC.cs:483-484) : des articles passent en rouge sur Facturation.
 geste: Enregistrer
