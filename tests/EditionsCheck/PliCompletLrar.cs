@@ -119,16 +119,16 @@ internal static partial class Programme
         // fix-ok: la facture n'est pas celle de la demande ORDOSIGN, mais de la demande MPC antérieure.
         await using var sources = new SqlCommand("""
             SELECT x.VGIDX_GUID_DOCUMENT, x.VGIDX_ID_VGIDX, x.VGIDX_NB_PAGES, i.INSTN_NUMERO_SOURCE,
-                   origine.DMND_NUM_DEMANDE, CONCAT(i.INSTN_NUM_ROLE+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),
+                   origine.NumeroDemande, CONCAT(i.INSTN_NUM_ROLE+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),
                    (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE a WHERE a.ARTUT_NUMERO_FACTURE=f.FACTU_NUMERO_FACTURE)
-            FROM v2.DEMANDE l JOIN v2.DEMANDE origine ON origine.DMND_ID_AFFRE=l.DMND_ID_AFFRE
-            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.DMND_NUM_DEMANDE
+            FROM rcs.Demande l JOIN rcs.Demande origine ON origine.IdAffaire=l.IdAffaire
+            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
             JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_NUMERO_SOURCE=@source
             JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.EVNPR_ID_INSTN
             JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.INSTN_ID_INSTN
             JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.DCJDC_ID_DCJDC
-            LEFT JOIN soc.Compte u ON u.IdV2=l.DMND_ID_UTLST
-            WHERE l.DMND_ID_DMND=@id AND x.VGIDX_ID_VGIDX=278395 AND origine.DMND_ID_DMND=7023433
+            LEFT JOIN soc.Compte u ON u.Id=l.IdCompte
+            WHERE l.Id=@id AND x.VGIDX_ID_VGIDX=278395 AND origine.Id=7023433
             """, cn);
         sources.Parameters.AddWithValue("@source", e.IdSource);
         sources.Parameters.AddWithValue("@id", e.IdDemande!.Value);

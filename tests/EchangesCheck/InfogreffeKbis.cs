@@ -86,9 +86,11 @@ internal static partial class BancInfogreffe
     {
         foreach (var schema in new[] { "ref", "rcs", "v2" }) await Sql(bg, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
-                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE", "TYPE_REGISTRE" })
+                     "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE", "TYPE_REGISTRE", "MODE_ARRIVEE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
-        foreach (var table in new[] { "JOURNAL_ANNONCES", "MODE_ARRIVEE" }) await RecopierAsync(rig, $"SELECT * FROM dbo.{table}", bg, "v2." + table);
+        await RecopierAsync(rig, "SELECT * FROM dbo.JOURNAL_ANNONCES", bg, "v2.JOURNAL_ANNONCES");
+        // La copie met tout texte en nvarchar(max) : trier les communes demandait 427 Mo d'un coup au serveur partage (369 disponibles le 25/12/2026), la lecture expirait et faisait attendre les autres.
+        foreach (var colonne in new[] { "Nom", "NomMinuscule", "CodePostal", "CodeInsee", "CodeGreffe", "Departement" }) await Sql(bg, $"ALTER TABLE ref.Commune ALTER COLUMN {colonne} nvarchar(100) NULL");
     }
 
     /// <summary>Les lignes de RIG_DEV de ces dossiers, sous les noms de la V3 : les cartes de l'import pour les tables et les vues, la table V2 pour celles qui y sont encore.</summary>
@@ -161,8 +163,8 @@ internal static partial class BancInfogreffe
             "LEFT JOIN dbo.INSCRIT_PM AS m ON m.INSPM_ID_INSPM = ENTRG_ID_INSPM AND m.INSPM_ID_DSRCS IN ({0}) " +
             $"OUTER APPLY (SELECT TOP (1) x.IdDossier FROM (SELECT MTFND_ID_ENTRG AS Qui, IdDossier FROM {mutations} UNION ALL SELECT LOI56_ID_ENTRG, IdDossier FROM {locations}) AS x WHERE x.Qui = ENTRG_ID_ENTRG) AS f " +
             "WHERE COALESCE(e.IdDossier, b.IdDossier, m.INSPM_ID_DSRCS, f.IdDossier) IS NOT NULL"), bg, "rcs.EntourageNomme");
-        await RecopierAsync(rig, De($"SELECT DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_ARRV, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION, DMND_CODE_PROSS FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions})"), bg, "v2.DEMANDE");
-        await RecopierAsync(rig, $"SELECT ARRV_ID_ARRV, ARRV_MODE_ARRIVEE FROM dbo.ARRIVEE WHERE ARRV_ID_ARRV IN ({Ids(await Entiers(bg, "SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_ARRV IS NOT NULL"))})", bg, "v2.ARRIVEE");
+        await RecopierAsync(rig, De($"SELECT DMND_ID_DMND AS Id, DMND_ID_ACTRC AS IdAction, DMND_ID_ARRV AS IdArrivee, DMND_ID_DSRCS AS IdDossier, DMND_ETAT_DEMANDE AS Etat, DMND_DATE_VALIDATION AS ValideeLe, DMND_CODE_PROSS AS CodeFonction FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({actions})"), bg, "rcs.DemandeLiee");
+        await RecopierAsync(rig, $"SELECT ARRV_ID_ARRV, ARRV_MODE_ARRIVEE FROM dbo.ARRIVEE WHERE ARRV_ID_ARRV IN ({Ids(await Entiers(bg, "SELECT IdArrivee FROM rcs.DemandeLiee WHERE IdArrivee IS NOT NULL"))})", bg, "v2.ARRIVEE");
         var adresses = Ids(await Entiers(bg, "SELECT IdAdresseDomicile FROM rcs.InscritPhysique UNION SELECT IdAdresse FROM rcs.DirigeantNomme UNION SELECT IdAdresse FROM rcs.RepresentantNomme UNION SELECT IdAdresse FROM rcs.SituationNommee UNION SELECT IdAdresse FROM rcs.BeneficiaireNomme UNION " +
             "SELECT IdAdresseGestion FROM rcs.BeneficiaireNomme UNION SELECT IdAdresse FROM rcs.Etablissement UNION SELECT IdAdresse FROM rcs.EntourageNomme UNION SELECT IdAdresse FROM rcs.ImmatriculationExterieure UNION SELECT IdAdresse FROM rcs.PatrimoineAffecte"));
         await RecopierAsync(rig, $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({adresses})", bg, "rcs.Adresse");

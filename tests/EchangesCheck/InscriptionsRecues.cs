@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
@@ -49,7 +50,7 @@ internal static partial class BancDemat
     }
 
     private static Task ViderRecuesAsync(string edi, string cn) => Task.WhenAll(Jouer(edi, "DELETE FROM edi.FluxEntrant; DELETE FROM edi.FichierEntrant; DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant;"),
-        Jouer(cn, string.Concat(TablesRecues.Select(t => $"DELETE FROM v2.{t};")) + TablesInscrites));
+        Jouer(cn, string.Concat(TablesRecues.Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")) + TablesInscrites));
 
     /// <summary>La ligne du fichier refaite depuis le XML du flux de RIG v2 : chaque champ à sa place, complété comme il l'était.</summary>
     private static string LigneRefaite(XElement x, ChampFixe[] champs, int longueur)
@@ -142,7 +143,7 @@ internal static partial class BancDemat
         await ComparerRecusAsync(cn, erreurs.Count, exiger);
 
         async Task<string> Compte() => string.Join(" ", (await Task.WhenAll(new[] { "EDI_IM_LOT", "EDI_IM_INSCRIPTION", "EDI_IM_DEBITEUR", "EDI_IM_ORIGINE", "EDI_IM_CREANCIER", "EDI_IS_LOT", "EDI_IS_DEBITEUR" }
-            .Select(async t => $"{t}={await Scalaire(cn, $"SELECT COUNT(*) FROM v2.{t}")}"))).Append($"adresses={await Scalaire(cn, "SELECT COUNT(*) FROM rcs.Adresse")}"));
+            .Select(async t => $"{t}={await Scalaire(cn, $"SELECT COUNT(*) FROM {LiensDuJeu.CibleDe("v2." + t)}")}"))).Append($"adresses={await Scalaire(cn, "SELECT COUNT(*) FROM rcs.Adresse")}"));
         var avant = await Compte();
         var (refus, reprises) = (0, 0);
         foreach (var f in await Lignes(cxEdi, "SELECT CodeEdi e, Nom n, Contenu x FROM edi.FichierEntrant ORDER BY Id"))
@@ -205,7 +206,7 @@ internal static partial class BancDemat
     /// <summary>Les lots traités tels que RIG_DEV les a : leurs lignes reçues, et ce que RIG v2 a inscrit (inscription, créance, débiteur, bien, adresse).</summary>
     private static async Task ChargerLotsTraitesAsync(string cn, string ids)
     {
-        await Jouer(cn, string.Concat(TablesRecues.Where(t => t.StartsWith("EDI_IM")).Select(t => $"DELETE FROM v2.{t};")) + TablesInscrites);
+        await Jouer(cn, string.Concat(TablesRecues.Where(t => t.StartsWith("EDI_IM")).Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")) + TablesInscrites);
         var inscriptions = $"SELECT IMINS_ID_INSCR FROM dbo.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN ({ids})";
         foreach (var (t, filtre) in new[]
                  {

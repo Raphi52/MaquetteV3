@@ -678,7 +678,7 @@ internal static class BancBodacc
                     SELECT r.BRDRC_ID_BRDRC,r.BRDRC_NUMERO_BORDEREAU,r.BRDRC_TYPE_BODACC,r.BRDRC_NOMBRE,r.BRDRC_DONNEES_XML,
                            b.BDCCR_FLUX_XML,b.BDCCR_IDENTIFIANT_CLIENT,b.BDCCR_ETAT_BODACC,b.BDCCR_ETAT_XML,r.BRDRC_ETAT_XML,m.DMND_CODE_PROSS
                     FROM v2.BODACC b JOIN v2.BORDEREAU r ON r.BRDRC_ID_BRDRC=b.BDCCR_ID_BRDRC AND r.BRDRC_NUMERO_BORDEREAU=b.BDCCR_NUM_BORDEREAU
-                    JOIN v2.DEMANDE m ON m.DMND_ID_DMND=r.BRDRC_ID_DMND WHERE b.BDCCR_ID_BDCRC={id}
+                    JOIN jeu.DemandeV2 m ON m.DMND_ID_DMND=r.BRDRC_ID_DMND WHERE b.BDCCR_ID_BDCRC={id}
                     """);
                 var judiciaire = bord == "A_PCL";
                 var famille = AnnoncesBodacc.Familles.Single(f => f.TypesBordereau.Contains(bord));
@@ -1413,6 +1413,7 @@ internal static class BancBodacc
     /// <paramref name="tableCible"/> : memes colonnes, memes types, identite comprise, sans contrainte.</summary>
     internal static async Task CopierStructure(string source, string table, string cible, string tableCible)
     {
+        if (LiensDuJeu.CibleDe(tableCible) != tableCible) { await LiensDuJeu.DemandesDUnExtraitAsync(cible); return; }
         var colonnes = await Lignes(source, $"""
             SELECT c.name, t.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity
             FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID('{table}') ORDER BY c.column_id
@@ -1439,6 +1440,7 @@ internal static class BancBodacc
     /// <paramref name="tableCible"/>, sur les colonnes communes.</summary>
     internal static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
+        tableCible = LiensDuJeu.CibleDe(tableCible);
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND is_computed = 0")).Select(l => (string)l[0]!)];   // une colonne calculee (rcs.Dossier.NumeroNonInscrit) ne s'ecrit pas
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");

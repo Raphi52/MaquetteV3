@@ -184,8 +184,8 @@ internal static partial class Programme
         Exiger(fait is { Fait: true, Editions: [{ IdEdition: > 0 }] } && await Minutes() == avant + 1, $"{prefixe} : une minute de plus au tableau des éditions ({fait.Message})");
         if (fait.Editions is not [{ IdEdition: var edition }]) return;
         var ligne = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);
-        var demande = await LigneAsync(cn, "v2.DEMANDE", "DMND_ID_DMND", ligne!["DMNED_ID_DMND"]!);
-        var dossier = await LigneAsync(cn, "v2.DOSSIER_DEMANDE", "DSSDM_ID_DMND", ligne["DMNED_ID_DMND"]!);
+        var demande = await LigneAsync(cn, "jeu.DemandeV2", "DMND_ID_DMND", ligne!["DMNED_ID_DMND"]!);
+        var dossier = await LigneAsync(cn, "jeu.DossierDemandeV2", "DSSDM_ID_DMND", ligne["DMNED_ID_DMND"]!);
         Exiger((string)demande!["DMND_CODE_PROSS"]! == "REDA" && (string)demande["DMND_ETAT_DEMANDE"]! == "V" && Regex.IsMatch((string)demande["DMND_LES_NUMEROS"]!, @"^\S+ \S+")
                && ((string)dossier!["DSSDM_CODE_SEQUENCEUR"]!).Trim() == "2J",
             $"{prefixe} : sur une demande REDA validée de l'instance, rôle et minute dans ses numéros (« {demande["DMND_LES_NUMEROS"]} »)");

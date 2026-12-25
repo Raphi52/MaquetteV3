@@ -1306,7 +1306,7 @@ namespace RIG.METIER
     public sealed class Demande
     {
         public DBInt DMND_ID_DMND_DEMANDE { get; } = new DBInt();
-        public DBString CodeFonction { get; } = new DBString();
+        public DBString DMND_CODE_PROSS { get; } = new DBString();
         public ActionRcs ActionRCS => throw new NotSupportedException();
         public ActionRcs ActionRcsFormaliteBE => throw new NotSupportedException();
     }

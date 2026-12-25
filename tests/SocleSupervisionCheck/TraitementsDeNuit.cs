@@ -246,7 +246,7 @@ internal static class BancDeNuit
         async Task Comparer(string quoi, string requete, int mini)
         {
             var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, requete, "dbo.", $"INSTN_ID_INSTN {filtre} AND"))).Select(Cle).ToList();
-            var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, requete, "v2.", "").Replace("v2.DEMANDE ", "jeu.DemandeV2 ", StringComparison.Ordinal))).Select(Cle).ToList();
+            var v3 = (await m.Lire(m.Base, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, requete, "v2.", "")))).Select(Cle).ToList();
             var (n, dit) = Ecarts(v2, v3);
             exiger(v2.Count >= mini && n == 0, $"{quoi} : {v2.Count} de RIG v2, {v3.Count} de la V3, {n} écart{(dit.Length > 1500 ? dit[..1500] : dit)}");
         }

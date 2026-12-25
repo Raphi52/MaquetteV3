@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
@@ -29,8 +30,10 @@ internal static partial class BancLrar
             """, ("@graine", graine), ("@n", parModele))).Select(l => (((string)l[0]!).Trim(), (int)l[1]!, (int)l[2]!, ((string)l[3]!).Trim()))];
 
     /// <summary>Les lignes de RIG_DEV absentes de la copie, colonnes communes, telles quelles.</summary>
-    private static async Task CompleterAsync(string cn, string table, string cle, string filtre)
+    private static async Task CompleterAsync(string cn, string table, string cle, string filtre, string? vue = null)
     {
+        var cible = vue ?? $"v2.[{table}]";
+        if (vue is not null) await LiensDuJeu.DemandesDUnExtraitAsync(cn);
         await using var v3 = new SqlConnection(cn);
         await v3.OpenAsync();
         async Task<List<string>> Colonnes(SqlConnection c, string objet)
@@ -44,10 +47,10 @@ internal static partial class BancLrar
         }
         await using var v2 = new SqlConnection(Dev("RIG_DEV"));
         await v2.OpenAsync();
-        var communes = (await Colonnes(v2, "dbo." + table)).Intersect(await Colonnes(v3, "v2." + table), StringComparer.OrdinalIgnoreCase).ToList();
-        if (communes.Count == 0) { Console.WriteLine($"  note : v2.{table} n'existe plus dans la base V3, rien a completer"); return; }
+        var communes = (await Colonnes(v2, "dbo." + table)).Intersect(await Colonnes(v3, cible), StringComparer.OrdinalIgnoreCase).ToList();
+        if (communes.Count == 0) { Console.WriteLine($"  note : {cible} n'existe plus dans la base V3, rien a completer"); return; }
         var liste = string.Join(", ", communes.Select(c => $"[{c}]"));
-        await using (var cmd = new SqlCommand($"SELECT {liste} INTO #a FROM v2.[{table}] WHERE 1 = 0 UNION ALL SELECT {liste} FROM v2.[{table}] WHERE 1 = 0;", v3)) await cmd.ExecuteNonQueryAsync();
+        await using (var cmd = new SqlCommand($"SELECT {liste} INTO #a FROM {cible} WHERE 1 = 0 UNION ALL SELECT {liste} FROM {cible} WHERE 1 = 0;", v3)) await cmd.ExecuteNonQueryAsync();
         await using (var lire = new SqlCommand($"SELECT {liste} FROM dbo.[{table}] WHERE {filtre}", v2) { CommandTimeout = 300 })
         await using (var r = await lire.ExecuteReaderAsync())
         {
@@ -57,9 +60,9 @@ internal static partial class BancLrar
         }
         await using var poser = new SqlCommand($"""
             DECLARE @i bit = ISNULL((SELECT 1 FROM sys.identity_columns WHERE object_id = OBJECT_ID('v2.{table}')), 0);
-            IF @i = 1 SET IDENTITY_INSERT v2.[{table}] ON;
-            INSERT v2.[{table}] ({liste}) SELECT {liste} FROM #a a WHERE NOT EXISTS (SELECT 1 FROM v2.[{table}] t WHERE t.[{cle}] = a.[{cle}]);
-            IF @i = 1 SET IDENTITY_INSERT v2.[{table}] OFF;
+            IF @i = 1 SET IDENTITY_INSERT {cible} ON;
+            INSERT {cible} ({liste}) SELECT {liste} FROM #a a WHERE NOT EXISTS (SELECT 1 FROM {cible} t WHERE t.[{cle}] = a.[{cle}]);
+            IF @i = 1 SET IDENTITY_INSERT {cible} OFF;
             """, v3) { CommandTimeout = 300 };
         await poser.ExecuteNonQueryAsync();
     }
@@ -101,7 +104,7 @@ internal static partial class BancLrar
         {
             await CompleterAsync(cn, "DEMANDE_EDITION", "DMNED_ID_DMNED", $"DMNED_ID_DMND IN ({demandes}) AND {pieces}");
             await CompleterAsync(cn, "VIDIGED_INDEX", "VGIDX_ID_VGIDX", $"VGIDX_ID_VGIDX IN ({annexes})");
-            await CompleterAsync(cn, "DEMANDE", "Id", $"NumeroDemande IN ({facturees})");
+            await CompleterAsync(cn, "DEMANDE", "DMND_ID_DMND", $"DMND_NUM_DEMANDE IN ({facturees})", "jeu.DemandeV2");
             await CompleterAsync(cn, "FACTURE", "FACTU_NUMERO_FACTURE", $"FACTU_NUM_DEMANDE IN ({facturees})");
             await CompleterAsync(cn, "ARTICLE_UTILISE", "ARTUT_ID_ARTUT", $"ARTUT_NUMERO_FACTURE IN ({factures})");
             await CompleterAsync(cn, "CLIENT", "CLIEN_ID_CLIEN", $"CLIEN_ID_CLIEN IN ({clients})");

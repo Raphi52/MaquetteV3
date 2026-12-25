@@ -103,12 +103,12 @@ internal static partial class BancDemat
         var idsControles = string.Join(",", controles.Select(c => (int)c["id"]!));
         var termines = await Lignes(copieV3, $"""
             SELECT TOP (10) c.DMCTLPJ_ID_DMCTLPJ FROM v2.DEMAT_PJ_CONTROLE AS c JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = c.DMCTLPJ_ID_DEMAT
-            JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE c.DMCTLPJ_ETAT_TRAITEMENT = '{DematControlePieces.Termine}' ORDER BY 1
+            JOIN rcs.Demande AS m ON m.Id = l.DMTLCF_ID_DMND WHERE c.DMCTLPJ_ETAT_TRAITEMENT = '{DematControlePieces.Termine}' ORDER BY 1
             """);
         var idsTous = idsControles + (termines.Count > 0 ? "," + string.Join(",", termines.Select(t => (int)t["DMCTLPJ_ID_DMCTLPJ"]!)) : "");
         await CopierLignes(copieV3, greffe.Connexion, "v2.DEMAT_PJ_CONTROLE", $"DMCTLPJ_ID_DMCTLPJ IN ({idsTous})");
         await CopierLignes(copieV3, greffe.Connexion, "v2.DEMAT_LIASSE_CFE", $"DMTLCF_ID_DMTLCF IN (SELECT DMCTLPJ_ID_DEMAT FROM v2.DEMAT_PJ_CONTROLE WHERE DMCTLPJ_ID_DMCTLPJ IN ({idsTous}))");
-        await CopierLignes(copieV3, greffe.Connexion, "v2.DEMANDE", $"DMND_ID_DMND IN (SELECT l.DMTLCF_ID_DMND FROM v2.DEMAT_LIASSE_CFE AS l JOIN v2.DEMAT_PJ_CONTROLE AS c ON c.DMCTLPJ_ID_DEMAT = l.DMTLCF_ID_DMTLCF WHERE c.DMCTLPJ_ID_DMCTLPJ IN ({idsTous}))");
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.DemandeLiee", $"Id IN (SELECT l.DMTLCF_ID_DMND FROM v2.DEMAT_LIASSE_CFE AS l JOIN v2.DEMAT_PJ_CONTROLE AS c ON c.DMCTLPJ_ID_DEMAT = l.DMTLCF_ID_DMTLCF WHERE c.DMCTLPJ_ID_DMCTLPJ IN ({idsTous}))", "jeu.Demande");
         await CopierLignes(copieV3, greffe.Connexion, "v2.DEMAT_CREFO_PJ", $"DMCOPJ_ID_DMCOPJ IN (SELECT DMCTLPJ_ID_DMCOPJ FROM v2.DEMAT_PJ_CONTROLE WHERE DMCTLPJ_ID_DMCTLPJ IN ({idsTous}))");
         var reponsesV2 = (await Lignes(copieV3, $"""
             SELECT DMCTLPJ_ID_DMCTLPJ, DMCTLPJ_ETAT_TRAITEMENT, DMCTLPJ_CODE_ERREUR, DMCTLPJ_MESSAGE_ERREUR, DMCTLPJ_RESULTAT FROM v2.DEMAT_PJ_CONTROLE
@@ -183,7 +183,7 @@ internal static partial class BancDemat
             SELECT d.*, m.DMND_NUM_DEMANDE, m.DMND_NOM, m.DMND_CODE_PROSS, m.DMND_NUM_INDICATIF, m.DMND_NUM_LIAISON, m.DMND_ARRIVEE_SAISIE,
                    m.DMND_ID_DSRCS, m.DMND_ETAT_DEMANDE, m.DMND_EN_COURS, m.DMND_ID_UTLST, m.DMND_NOM_UTILISATEUR, a.AFFRE_LIBELLE, a.AFFRE_INPI_MONTANT_TTC,
                    r.ARRV_MODE_ARRIVEE
-            FROM v2.DEMAT_DCA AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = m.DMND_ID_AFFRE
+            FROM v2.DEMAT_DCA AS d JOIN jeu.DemandeV2 AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = m.DMND_ID_AFFRE
             LEFT JOIN v2.ARRIVEE AS r ON r.ARRV_ID_ARRV = m.DMND_ID_ARRV
             """)).ToDictionary(d => (string)d["DMTDCA_IDREQUEST"]!);
         var fluxV3 = (await Lignes(commune.Connexion, $"SELECT Id, Etat, RigId, Reference, Erreur FROM edi.FluxEntrant WHERE CodeEdi = '{DematComptesAnnuels.CodeEdi}'"))
@@ -298,9 +298,9 @@ internal static partial class BancDemat
             "la réponse gardée est remise en forme comme la V2 actuelle (AmiJson.FormatJson puis RemoveEmptyLines : lignes jointes par « \\n », aucune ligne vide)");
 
         // --- 5. Un second passage ne refait rien ; refus et jumeaux.
-        var avant = await Scalaire(greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMAT_DCA))");
+        var avant = await Scalaire(greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeV2), '|', (SELECT COUNT(*) FROM v2.DEMAT_DCA))");
         var chargesSecond = await Passage();
-        exiger(chargesSecond == "" && (string?)await Scalaire(greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '|', (SELECT COUNT(*) FROM v2.DEMAT_DCA))") == (string?)avant,
+        exiger(chargesSecond == "" && (string?)await Scalaire(greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeV2), '|', (SELECT COUNT(*) FROM v2.DEMAT_DCA))") == (string?)avant,
             $"second passage : rien n'est dû, rien n'est réécrit ({avant})");
 
         // Le meme zip redepose : refuse (deja recu) et range dans « Rejetés » ; jumeau, le premier depot l'a ete.
@@ -337,8 +337,8 @@ internal static partial class BancDemat
         // Une mise a jour (INPI_DCA_MAJ, meme id INPI) : sur une demande validee, le flux est annule (motif de la V2) ; jumeau, sur une demande
         // encore qualifiee, elle est integree : une ligne DEMAT_MAJFO_DCA de plus, le dossier des pieces refait, aucune demande neuve.
         var idSecond = ((int)depots[1]["idRequest"]!).ToString(CultureInfo.InvariantCulture);
-        await Sql(greffe.Connexion, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = (SELECT DMTDCA_ID_DMND FROM v2.DEMAT_DCA WHERE DMTDCA_IDREQUEST = '{idPremier}')");
-        var demandesAvant = await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE");
+        await Sql(greffe.Connexion, $"UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = (SELECT DMTDCA_ID_DMND FROM v2.DEMAT_DCA WHERE DMTDCA_IDREQUEST = '{idPremier}')");
+        var demandesAvant = await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2");
         var boiteMaj = Directory.CreateDirectory(Path.Combine(reception, DematComptesAnnuels.CodeMaj)).FullName;
         var secondes = depots[1]["pieces"]!.AsArray().Select(p => p!.AsObject()).ToList();
         var zipSecond = ZipRecu((string)v2ParId[idSecond]["DMTDCA_XMLT"]!, secondes);
@@ -366,11 +366,11 @@ internal static partial class BancDemat
         var ligneMaj = (await Lignes(greffe.Connexion, $"SELECT * FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMTDCA = {idDcaSecond}")).SingleOrDefault();
         exiger((int)majQualifiee["Etat"]! == EtatsFluxEntrant.Integre && ligneMaj is not null && Convert.ToInt32(ligneMaj["MAJFO_NUM_ORDRE"]) == 2 && (string?)ligneMaj["MAJFO_EMETTEUR"] == "INPI"
                && !File.Exists(temoin) && Directory.GetFiles(dossierSecond).Length > 0 && Directory.GetDirectories(Path.Combine(pieces, Greffe), "*.avant-*").Length == 0
-               && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE"), demandesAvant),
+               && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2"), demandesAvant),
             $"INPI_DCA_MAJ : jumeau sur une demande qualifiée, une régularisation de rang 2, le dossier des pièces refait, aucune demande neuve ({majQualifiee["Erreur"]})");
         await Sql(commune.Connexion, $"UPDATE edi.FluxEntrant SET Etat = 1 WHERE Id = {majQualifiee["Id"]} OR (CodeEdi = 'INPI_DCA' AND Etat = 2)");
         await Passage();
-        exiger(await Regularisations() == 1 && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE"), demandesAvant)
+        exiger(await Regularisations() == 1 && Equals(await Scalaire(greffe.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2"), demandesAvant)
                && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxEntrant WHERE Etat = 1"))! == 0, "coupure entre les deux bases : dépôts et régularisation finis sans rien refaire");
         await RegularisationsReellesAsync(greffe.Connexion, exiger);
 
@@ -535,6 +535,7 @@ internal static partial class BancDemat
     /// nullite, identite ; ni cles etrangeres ni index), si elle n'y est pas.</summary>
     private static async Task CopierStructure(string source, string cible, string table)
     {
+        if (LiensDuJeu.CibleDe(table) != table) { await LiensDuJeu.DemandesDUnExtraitAsync(cible); return; }
         var colonnes = await Lignes(source, $"""
             SELECT c.name, t.name AS type, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity
             FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID('{table}') ORDER BY c.column_id
@@ -561,7 +562,7 @@ internal static partial class BancDemat
     /// <summary>Recopie les lignes de <paramref name="table"/> qui repondent a <paramref name="filtre"/>, colonnes communes, identites gardees.</summary>
     private static async Task CopierLignes(string source, string cible, string table, string filtre, string? tableCible = null)
     {
-        tableCible ??= table;
+        tableCible = LiensDuJeu.CibleDe(tableCible ?? table);
         static async Task<HashSet<string>> Colonnes(string cn, string table)
             => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
@@ -571,7 +572,7 @@ internal static partial class BancDemat
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
-        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
+        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | (tableCible.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
         foreach (var c in communes) copie.ColumnMappings.Add(c, c);
         await copie.WriteToServerAsync(r);
     }

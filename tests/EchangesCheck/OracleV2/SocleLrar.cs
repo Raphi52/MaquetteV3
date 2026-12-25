@@ -742,7 +742,7 @@ namespace RIG.METIER
         public DBString DMNED_CODE_MAQUETTE { get; } = new DBString();
         public DBInt DMNED_ID_DMND { get; } = new DBInt();
         public DemandeEdition Demande => this;
-        public DBString NumeroDemande => throw new NotSupportedException();
+        public DBString DMND_NUM_DEMANDE => throw new NotSupportedException();
         public object DestinataireTableau => null;
         public object CoffreFortTableau => null;
         public object TribunalTableau => null;

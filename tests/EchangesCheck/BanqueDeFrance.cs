@@ -141,7 +141,7 @@ internal static class BancBanqueDeFrance
         else
         {
             // Une vue (rcs.InscritMoral, rcs.NonInscrit...) ne s'ecrit pas : jeu.* du meme nom repartit la ligne (Communs/LiensDuJeu.cs). L'entreprise d'un dossier copie sans elle est posee vide.
-            var jeu = "jeu." + neuve.V3;
+            var jeu = table == "DEMANDE" ? "jeu.Demande" : "jeu." + neuve.V3;
             await B.Sql(v3, """
                 DECLARE @n TABLE (Id int);
                 INSERT INTO @n SELECT DISTINCT d.IdIdentite FROM rcs.Dossier AS d WHERE d.IdIdentite IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS i WHERE i.Id = d.IdIdentite);

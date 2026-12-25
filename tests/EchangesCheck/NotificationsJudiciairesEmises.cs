@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Socle.Echanges;
 
@@ -178,11 +179,12 @@ internal static partial class BancDemat
         await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables WHERE schema_id IN (SCHEMA_ID('rcs'), SCHEMA_ID('ref')); EXEC (@s);");
         foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION"))
         {
+            var cible = LiensDuJeu.CibleDe("v2." + t);
             await Jouer(cn, $"""
-                DELETE FROM v2.{t};
-                DECLARE @c nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(name)), N', ') FROM sys.columns WHERE object_id = OBJECT_ID('v2.{t}') AND is_computed = 0);
-                DECLARE @i bit = OBJECTPROPERTY(OBJECT_ID('v2.{t}'), 'TableHasIdentity');
-                DECLARE @s nvarchar(max) = CASE WHEN @i = 1 THEN N'SET IDENTITY_INSERT v2.{t} ON; ' ELSE N'' END + N'INSERT INTO v2.{t} (' + @c + N') SELECT ' + @c + N' FROM [{temoin}].dbo.{t};' + CASE WHEN @i = 1 THEN N' SET IDENTITY_INSERT v2.{t} OFF;' ELSE N'' END;
+                DELETE FROM {cible};
+                DECLARE @c nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(name)), N', ') FROM sys.columns WHERE object_id = OBJECT_ID('{cible}') AND is_computed = 0);
+                DECLARE @i bit = OBJECTPROPERTY(OBJECT_ID('{cible}'), 'TableHasIdentity');
+                DECLARE @s nvarchar(max) = CASE WHEN @i = 1 THEN N'SET IDENTITY_INSERT {cible} ON; ' ELSE N'' END + N'INSERT INTO {cible} (' + @c + N') SELECT ' + @c + N' FROM [{temoin}].dbo.{t};' + CASE WHEN @i = 1 THEN N' SET IDENTITY_INSERT {cible} OFF;' ELSE N'' END;
                 EXEC (@s);
                 """);
         }
@@ -261,7 +263,7 @@ internal static partial class BancDemat
             INSERT INTO v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL, ETBPC_CODE_GREFFE, ETBPC_TYPE_ADRESSE) VALUES (1, '9101', 'ESM');
             INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_CODE_MENTION, R_CODEEVEPRO_NOTIF_GREFFE_EXTERIEUR, R_CODEEVEPRO_AVEC_BODACC) VALUES ('1LJ', 'LJ', 1, 1);
             SET IDENTITY_INSERT v2.EVENEMENT_PROCEDURE ON; INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_MOF_ENREGISTRE) VALUES (1, 1, '1LJ', '20260205', 0), (2, 1, '1LJ', '20260206', 1); SET IDENTITY_INSERT v2.EVENEMENT_PROCEDURE OFF;
-            SET IDENTITY_INSERT v2.DEMANDE ON; INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_ID_DSRCS) VALUES (1, 'D2600100001', 'PC ESSAI', 'V', 1), (2, 'D2600100002', 'Notification ESSAI', 'V', 1); SET IDENTITY_INSERT v2.DEMANDE OFF;
+            INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_ID_DSRCS) VALUES (1, 'D2600100001', 'PC ESSAI', 'V', 1), (2, 'D2600100002', 'Notification ESSAI', 'V', 1); 
             SET IDENTITY_INSERT v2.NOTIFICATION_JUD_XML ON;
             INSERT INTO v2.NOTIFICATION_JUD_XML (NTFJUDXML_ID_NTFJUDXML, NTFJUDXML_ID_DMND, NTFJUDXML_ID_EVNPR, NTFJUDXML_ID_PRCLL, NTFJUDXML_ID_DSRCS, NTFJUDXML_CODE_GREFFE, NTFJUDXML_TYPE_NOTIFICATION, NTFJUDXML_TYPE_DESTINATAIRE, NTFJUDXML_CODE_EVE_PRO, NTFJUDXML_TEXTE_NARRATIF, NTFJUDXML_ETAT_TRAITMENT, NTFJUDXML_DATE_GENERATION, NTFJUDXML_ID_NTFJUDXML_SUPPR, NTFJUDXML_ID_EVNPR_SUPPR) VALUES
                 (1, 1, 1, 1, 1, '9101', 'PCL', 'SEC', '1LJ', 'Liquidation', '2', '20260205', NULL, NULL),

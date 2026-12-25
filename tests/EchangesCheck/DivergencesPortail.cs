@@ -164,7 +164,7 @@ internal static partial class BancDemat
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES (1, 1, 'B1', '2020B00001', '111111111', '20200101', 'X', GETDATE(), '1');
             SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO rcs.DossierMorale (IdDossier, IdIdentite) VALUES (1, 1);
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS) VALUES (50, 'D2600100001', 'DBEN');
+            INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS) VALUES (50, 'D2600100001', 'DBEN');
             INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_CODE_MAQUETTE) VALUES ('LOT2_REGUL_BE_47_1', 'REGUL_BE_47_1'), ('LOT2_REL_DIVBE_47', 'SURV_REL_DIVBE_47');
             """);
         async Task Poser(int id, string etat, string? motif, string type, int sansCourrier = 0, int statut = 0, string? lettre = null) => await Jouer(cn, $"""
@@ -221,7 +221,7 @@ internal static partial class BancDemat
 
     private static async Task ReponsesPortailReellesAsync(string cn, string edi, SqlConnection greffe, SqlConnection commune, Action<bool, string> exiger)
     {
-        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM v2.PARAMETRE_EDITION; DELETE FROM v2.DEMANDE;");
+        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM v2.PARAMETRE_EDITION; DELETE FROM jeu.DemandeV2;");
         await VerserAsync(cn, "rcs.TypeDivergence", "SELECT DIVREF_CODE_REFERENCE Code, DIVREF_LIBELLE Libelle, DIVREF_SYNONYME LibelleAbrege, DIVREF_NUM_ORDRE Ordre, DIVREF_ID_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_REFERENCE");
         await VerserAsync(cn, "rcs.MotifDivergence", "SELECT RTRIM(DIVTM_VALEUR) Code, DIVTM_LIBELLE_ECRAN Libelle, DIVTM_CODE_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_TYPE_MOTIF");
         await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47')", "v2.PARAMETRE_EDITION");
@@ -236,7 +236,7 @@ internal static partial class BancDemat
             // Le dossier et la divergence le jour de l'envoi (« terminée » seulement si elle l'était déjà).
             await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence;");
             await ChargerDivergenceAsync(cn, (int)v2["d"]!, id + 1, le, "");
-            await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {v2["q"]}", "v2.DEMANDE");
+            await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {v2["q"]}", "jeu.DemandeV2");
             await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION");
             await CopierLignes(RigDev, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMND = {v2["q"]}", "v2.DEMANDE_EDITION");
             await using (var poser = new SqlCommand("UPDATE rcs.Divergence SET IdAction = @a, IdDemande = @q, MotifDivergence = @m, CommentaireMotif = @c, EtatAvancement = @av, EstSansCourrier = @s, Statut = @st, EtatTraitement = 'AEnvoyer', DateTraitement = NULL WHERE Id = @id", greffe))

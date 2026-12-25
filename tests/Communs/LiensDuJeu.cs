@@ -34,7 +34,7 @@ internal static class LiensDuJeu
 
     private const string Inscrits = """
         IF OBJECT_ID(N'rcs.InscritMoral') IS NULL OR OBJECT_ID(N'jeu.InscritMoral') IS NOT NULL RETURN;
-        EXEC (N'CREATE SCHEMA jeu');
+        IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
         EXEC (N'CREATE SEQUENCE jeu.Numero AS int START WITH -1 INCREMENT BY -1');
         SELECT TOP (0) v.* INTO jeu.InscritMoral FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.InscritMoral AS v ON 1 = 0;
         SELECT TOP (0) v.* INTO jeu.InscritPhysique FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.InscritPhysique AS v ON 1 = 0;
@@ -202,7 +202,10 @@ internal static class LiensDuJeu
             SET NOCOUNT ON;
             INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, ' + @d + N') SELECT v.IdDemande, v.Nature, ISNULL(v.Role, N''Principal''), ' + @x + N' FROM inserted AS v;';
         EXEC (@s);
-        EXEC (N'CREATE VIEW jeu.Demande AS SELECT v.* FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeLiee AS v ON 1 = 1 WHERE v.Id IS NOT NULL;');
+        -- « + 0 » : une copie en bloc (SqlBulkCopy) refuse une vue dont une colonne est un IDENTITY.
+        SELECT @s = STRING_AGG(CAST(CASE c.name WHEN N'Id' THEN N'v.Id + 0 AS Id' ELSE N'v.' + c.name END AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.DemandeLiee');
+        SET @s = N'CREATE VIEW jeu.Demande AS SELECT ' + @s + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeLiee AS v ON 1 = 1 WHERE v.Id IS NOT NULL;';
+        EXEC (@s);
         SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @x = STRING_AGG(CAST(CASE WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name ELSE N'ISNULL(l.' + c.name + N', ' + CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' WHEN c.name = N'Etat' THEN N'''Q''' ELSE N'0' END + N')' END AS nvarchar(max)), N', '),
                @u = STRING_AGG(CAST(CASE WHEN c.name <> N'Id' THEN c.name + N' = l.' + c.name END AS nvarchar(max)), N', ')
         FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Demande') AND COL_LENGTH(N'rcs.DemandeLiee', c.name) IS NOT NULL;
@@ -298,6 +301,19 @@ internal static class LiensDuJeu
         await ExecuterAsync(connexion, Demandes);
         foreach (var ordre in DemandesSousNomsV2()) await ExecuterAsync(connexion, ordre);
     }
+
+    /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
+    public static async Task DemandesDUnExtraitAsync(string connexion)
+    {
+        await DemandesAsync(connexion);
+        await ExecuterAsync(connexion, "ALTER TABLE rcs.Demande NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.DemandeObjet NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.LienDemande NOCHECK CONSTRAINT ALL;");
+    }
+
+    /// <summary>Ou un banc pose une table V2 qui n'existe plus : les demandes et leurs objets vont dans leur vue (jeu.DemandeV2, jeu.DossierDemandeV2) ; toute autre reste elle-meme.</summary>
+    public static string CibleDe(string table) => table.ToUpperInvariant() switch { "V2.DEMANDE" => "jeu.DemandeV2", "V2.DOSSIER_DEMANDE" => "jeu.DossierDemandeV2", _ => table };
+
+    /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit les demandes dans leur vue.</summary>
+    public static string SurLesVues(string sql) => sql.Replace("v2.DEMANDE ", "jeu.DemandeV2 ", StringComparison.Ordinal).Replace("v2.DOSSIER_DEMANDE ", "jeu.DossierDemandeV2 ", StringComparison.Ordinal);
 
     /// <summary>
     /// LES DEMANDES SOUS LES NOMS DE RIG v2, pour un banc qui recopie des lignes de RIG_DEV ou compare la V3 a RIG v2 colonne par colonne : jeu.DemandeV2 (DMND_*) et

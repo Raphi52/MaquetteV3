@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -50,6 +51,7 @@ internal static partial class Programme
         {
             await using var cn = new SqlConnection(copie.Value.Connexion);
             await cn.OpenAsync();
+            await LiensDuJeu.DemandesDUnExtraitAsync(copie.Value.Connexion);
             foreach (var (quoi, edition, nom) in EditionsProduites) await ProduireAsync(cn, v2, quoi, edition, nom, sortie);
             await GesteMinuteRedactionAsync(cn);
         }
@@ -71,7 +73,7 @@ internal static partial class Programme
         // La copie de dev est partielle (copie bornee, donnees-dev.json « maxLignes ») : une edition (ou sa demande) qu'elle n'a pas y est recopiee de
         // RIG_DEV, telle quelle, comme Outils\Repetition\CompleterCopie.cs le ferait.
         if (!await ImporterAsync(cn, v2, "DEMANDE_EDITION", "DMNED_ID_DMNED", edition, prefixe)) return;
-        if (ligneV2["DMNED_ID_DMND"] is int demande && !await ImporterAsync(cn, v2, "DEMANDE", "Id", demande, prefixe)) return;
+        if (ligneV2["DMNED_ID_DMND"] is int demande && !await ImporterAsync(cn, v2, "DEMANDE", "DMND_ID_DMND", demande, prefixe)) return;
         // La copie : l'edition remise « a generer », comme le service d'edition de RIG v2 l'a prise.
         await Ecrire(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_PHASE_TRAITEMENT = 'C' WHERE DMNED_ID_DMNED = @e", edition);
         var avant = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);
@@ -151,20 +153,21 @@ internal static partial class Programme
     /// de la copie si elle n'y est pas (les colonnes communes, l'identite comprise). Faux et un echec nomme si elle ne s'y ecrit pas.</summary>
     private static async Task<bool> ImporterAsync(SqlConnection cn, SqlConnection v2, string table, string cle, int valeur, string prefixe)
     {
-        if (await LigneAsync(cn, $"v2.{table}", cle, valeur) is not null) return true;
+        var cible = LiensDuJeu.CibleDe($"v2.{table}");
+        if (await LigneAsync(cn, cible, cle, valeur) is not null) return true;
         var ligne = await LigneAsync(v2, $"dbo.{table}", cle, valeur);
         if (ligne is null) { Exiger(false, $"{prefixe} : RIG_DEV porte {table} {valeur}"); return false; }
         var colonnes = new List<string>();
         var identite = false;
         await using (var cmd = new SqlCommand("SELECT name, is_identity FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", cn))
         {
-            cmd.Parameters.AddWithValue("@t", $"v2.{table}");
+            cmd.Parameters.AddWithValue("@t", cible);
             await using var r = await cmd.ExecuteReaderAsync();
             while (await r.ReadAsync())
                 if (ligne.ContainsKey(r.GetString(0))) { colonnes.Add(r.GetString(0)); identite |= r.GetBoolean(1); }
         }
-        var sql = $"INSERT INTO v2.{table} ({string.Join(", ", colonnes)}) VALUES ({string.Join(", ", colonnes.Select((_, i) => $"@c{i}"))});";
-        if (identite) sql = $"SET IDENTITY_INSERT v2.{table} ON; {sql} SET IDENTITY_INSERT v2.{table} OFF;";
+        var sql = $"INSERT INTO {cible} ({string.Join(", ", colonnes)}) VALUES ({string.Join(", ", colonnes.Select((_, i) => $"@c{i}"))});";
+        if (identite) sql = $"SET IDENTITY_INSERT {cible} ON; {sql} SET IDENTITY_INSERT {cible} OFF;";
         await using (var cmd = new SqlCommand(sql, cn))
         {
             for (var i = 0; i < colonnes.Count; i++) cmd.Parameters.AddWithValue($"@c{i}", ligne[colonnes[i]] ?? DBNull.Value);

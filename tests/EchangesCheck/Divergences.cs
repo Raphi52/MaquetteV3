@@ -63,11 +63,11 @@ internal static partial class BancDemat
         var erreur = await Integrer("BEDIV_3801_10.zip", premier);
         Exiger(erreur == "" && await N(cn, "rcs.Divergence d JOIN rcs.DivergenceDetail t ON t.IdDivergence = d.Id WHERE d.IdDossier = 1 AND d.Statut = -1 AND d.Origine = 'Signalement' AND d.Emetteur = 'Infogreffe' AND d.EtatAvancement = 'Enregistre' AND t.TypeDivergence = 'BE_DIV_NOM' AND t.IdBeneficiaireEffectif = 5") == 1
             && await N(cn, "rcs.DivergenceRapport") == 0, "le signalement va au dossier vivant et au bénéficiaire, retrouvé sans accent ni tiret ; rien à dire au rapport " + erreur);
-        Exiger(await N(cn, "v2.DEMANDE q JOIN rcs.Divergence d ON d.IdDemande = q.DMND_ID_DMND AND q.DMND_ID_AUTRE = d.Id AND q.DMND_ID_ACTRC = d.IdAction WHERE q.DMND_CODE_PROSS = 'DBEN' AND q.DMND_ETAT_DEMANDE = 'Q' AND q.DMND_NOM = 'ESSAI SAS - Signalement n° 10 (BANQUE D''ESSAI 999999999)'") == 1,
+        Exiger(await N(cn, "jeu.DemandeV2 q JOIN rcs.Divergence d ON d.IdDemande = q.DMND_ID_DMND AND q.DMND_ID_ACTRC = d.IdAction WHERE q.DMND_CODE_PROSS = 'DBEN' AND q.DMND_ETAT_DEMANDE = 'Q' AND q.DMND_NOM = 'ESSAI SAS - Signalement n° 10 (BANQUE D''ESSAI 999999999)'") == 1,
             "sa demande DBEN qualifiée porte le nom de RIG v2");
         Exiger((await Lignes(cn, "SELECT p.TypePiece t, p.NomFichier n FROM doc.Piece p JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = p.GuidDocument AND g.GDRG_BASE_VIDIGED = 'BE_DIVERGENCE' WHERE p.EstDematerialisee = 1 AND p.NombrePages >= 1 ORDER BY p.Ordre")).Select(l => $"{l["t"]}:{l["n"]}")
             .SequenceEqual(["Synthese:Synthese_Signalement_Divergence_Be_10.pdf", "Justif:statuts.pdf", "Justif:photo.pdf"]), "la synthèse, puis les pièces, l'image comprise, en PDF dans la GED");
-        var demandes = await N(cn, "v2.DEMANDE");
+        var demandes = await N(cn, "jeu.DemandeV2");
         Exiger((await Integrer("BEDIV_3801_10.zip", premier)).Contains("déjà reçu"), "le même fichier est refusé");
         foreach (var (id, message, motif, quoi) in new (int, object, string, string)[]
         {
@@ -76,7 +76,7 @@ internal static partial class BancDemat
             (15, Message(15, "", "2", "A", "B"), "siren", "sans SIREN"), (16, Message(16, "111111111", "2", "A", "B", 1), "annoncée", "pièce annoncée absente"),
         })
             Exiger((await Integrer($"BEDIV_3801_{id}.zip", ZipDivergence(Json(message)))).Contains(motif), $"refusé et dit : {quoi}");
-        Exiger((await Integrer("BEDIV_3801_18.zip", ZipDivergence(Json(Message(17, "111111111", "2", "A", "B"))))).Contains("nom du fichier") && await N(cn, "v2.DEMANDE") == demandes && await N(cn, "rcs.Divergence") == 1, "aucun de ces refus n'a rien écrit dans le greffe");
+        Exiger((await Integrer("BEDIV_3801_18.zip", ZipDivergence(Json(Message(17, "111111111", "2", "A", "B"))))).Contains("nom du fichier") && await N(cn, "jeu.DemandeV2") == demandes && await N(cn, "rcs.Divergence") == 1, "aucun de ces refus n'a rien écrit dans le greffe");
         // Coupure : la base du greffe a validé, pas la base commune.
         await Jouer(edi, "UPDATE edi.FluxEntrant SET Etat = 1, RigId = NULL WHERE CodeEdi = 'BE_DIVERGENCE' AND Etat = 2");
         var reprise = await DivergencesBeneficiaires.IntegrerAsync(commune, greffe, Greffe, new DistributeurNumeros(), default);
@@ -87,7 +87,7 @@ internal static partial class BancDemat
         Exiger(await N(cn, "rcs.Divergence WHERE IdDossier = 3 AND Statut = -1") == 2 && await N(cn, "rcs.DivergenceRapport WHERE CodeRapport = 5") == 1 && await N(cn, "rcs.DivergenceRapport WHERE CodeRapport = 6") == 0, "seconde absence, la première pas encore étudiée : le rapport le dit, sans l'accepter");
         await Jouer(cn, "UPDATE rcs.Divergence SET Statut = 0, EtatAvancement = 'Accepte' WHERE IdDossier = 3");
         await Integrer("BEDIV_3801_22.zip", ZipDivergence(Json(Message(22, "333333333", "1", null, null))));
-        Exiger(await N(cn, "rcs.Divergence d JOIN v2.DEMANDE q ON q.DMND_ID_DMND = d.IdDemande WHERE d.IdDossier = 3 AND d.Statut = 2 AND d.EtatAvancement = 'Accepte' AND d.MotifDivergence = 'DPABSBE' AND d.EtatTraitement = 'AEnvoyer' AND q.DMND_ETAT_DEMANDE = 'V'") == 1,
+        Exiger(await N(cn, "rcs.Divergence d JOIN jeu.DemandeV2 q ON q.DMND_ID_DMND = d.IdDemande WHERE d.IdDossier = 3 AND d.Statut = 2 AND d.EtatAvancement = 'Accepte' AND d.MotifDivergence = 'DPABSBE' AND d.EtatTraitement = 'AEnvoyer' AND q.DMND_ETAT_DEMANDE = 'V'") == 1,
             "l'absence déjà portée est acceptée d'office et sa demande validée");
         Exiger(DivergencesBeneficiaires.Comparable("D'Évrard-Noël œ_1") == "d evrard noel  _1", "noms comparés comme RIG v2");
 
@@ -215,7 +215,7 @@ internal static partial class BancDemat
             else
             {
                 var id = (int)(await Scalaire(cn, "SELECT DIVDMT_ID_DIVER FROM v2.DIVERGENCE_DEMAT WHERE DIVDMT_NUM_DIV = '" + numero.Replace("'", "''") + "'"))!;
-                var v3 = (await Lignes(cn, $"SELECT d.*, t.IdBeneficiaireEffectif, t.NomSignale, t.TypeDivergence, q.DMND_NOM, q.DMND_NUM_INDICATIF, q.DMND_CODE_PROSS, a.CodeProcessus FROM rcs.Divergence d JOIN rcs.DivergenceDetail t ON t.IdDivergence = d.Id JOIN v2.DEMANDE q ON q.DMND_ID_DMND = d.IdDemande JOIN rcs.Action a ON a.Id = d.IdAction WHERE d.Id = {id}")).Single();
+                var v3 = (await Lignes(cn, $"SELECT d.*, t.IdBeneficiaireEffectif, t.NomSignale, t.TypeDivergence, q.DMND_NOM, q.DMND_NUM_INDICATIF, q.DMND_CODE_PROSS, a.CodeProcessus FROM rcs.Divergence d JOIN rcs.DivergenceDetail t ON t.IdDivergence = d.Id JOIN jeu.DemandeV2 q ON q.DMND_ID_DMND = d.IdDemande JOIN rcs.Action a ON a.Id = d.IdAction WHERE d.Id = {id}")).Single();
                 // Un bénéficiaire « non trouvé » (IsTrouve=0) mais rattaché l'a été ensuite par un agent : RIG v2 l'écrit vide à la réception.
                 foreach (var (colonne, attendu) in new[] { ("IdDossier", m["DIVER_ID_DSRCS"]), ("Demandeur", m["DIVER_DEMANDEUR"]), ("SirenDemandeur", m["DIVER_DEMANDEUR_SIREN"]), ("CourrielDemandeur", m["DIVER_DEMANDEUR_EMAIL"]), ("Description", m["DIVER_DEMANDEUR_DESCRIPTION"]),
                     ("Origine", m["DIVER_ORIGINE"]), ("Emetteur", m["DIVER_EMETTEUR"]), ("TypeDivergence", m["nature"]), ("IdBeneficiaireEffectif", ((string)m["signale"]!).Contains("IsTrouve=1") ? m["benef"] : null), ("NomSignale", m["signale"]), ("DMND_NOM", m["nomDemande"]), ("DMND_NUM_INDICATIF", m["gestion"]), ("DMND_CODE_PROSS", m["processus"]), ("CodeProcessus", m["processusAction"]) })
@@ -263,7 +263,7 @@ internal static partial class BancDemat
         var siren = (await Lignes(RigDev, $"SELECT DSSRC_SIREN s FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = {dossier}"))[0]["s"];
         var dossiers = await Lignes(RigDev, $"SELECT 0 id, 0 action_, 0 passage, DSSRC_ID_DSRCS dossier FROM dbo.DOSSIER_RCS WHERE DSSRC_SIREN = '{siren}'");
         await DossiersRegentAsync(cn, dossiers);
-        await Jouer(cn, "DELETE FROM v2.DEMANDE");
+        await Jouer(cn, "DELETE FROM jeu.DemandeV2");
         // Un bénéficiaire n'a pas de date de création : ses numéros se suivent, le plus grand déjà touché ce jour-là borne ceux qui existaient.
         await VerserAsync(cn, "rcs.Identite", $"SELECT -BENEF_ID_BENEF Id, -BENEF_ID_BENEF IdPersonne, BENEF_PATRONYME Patronyme, BENEF_NOM_USAGE NomUsage, BENEF_PRENOM_ETAT_CIVIL Prenoms FROM dbo.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_DSRCS = {dossier} AND BENEF_ID_BENEF <= (SELECT MAX(BENEF_ID_BENEF) FROM dbo.BENEFICIAIRE_EFFECTIF WHERE BENEF_DATE_MODIFICATION <= {jour})");
         await VerserAsync(cn, "rcs.BeneficiaireEffectif", $"SELECT BENEF_ID_BENEF Id, BENEF_ID_DSRCS IdDossier, -BENEF_ID_BENEF IdIdentite, CASE WHEN BENEF_DATE_MODIFICATION > {jour} THEN 0 ELSE BENEF_SUPPRIME END EstSupprime FROM dbo.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_DSRCS = {dossier} AND BENEF_ID_BENEF <= (SELECT MAX(BENEF_ID_BENEF) FROM dbo.BENEFICIAIRE_EFFECTIF WHERE BENEF_DATE_MODIFICATION <= {jour})");

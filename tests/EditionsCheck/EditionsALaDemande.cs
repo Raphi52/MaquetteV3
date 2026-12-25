@@ -200,7 +200,6 @@ internal static partial class Programme
             ("rcs.NonInscrit", $"SELECT NINSC_ID_NINSC AS Id, NINSC_ID_NINSC AS IdDossier, NINSC_NUM_NON_INSCRIT AS Numero, NINSC_DENOMINATION AS Denomination, NINSC_PM AS EstMorale, NINSC_CIVILITE AS Civilite, NINSC_PATRONYME AS Patronyme, NINSC_PRENOMS AS Prenoms, NINSC_NOM_USAGE AS NomUsage FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN ({nonInscrits})"), ("rcs.Etablissement", $"SELECT ETBLS_ID_ETBLS AS Id, ISNULL(ETBLS_ID_DSRCS, ETBLS_ID_NINSC) AS IdDossier, ETBLS_ID_ADRBS AS IdAdresse, ETBLS_TYPE_ADRESSE AS TypeAdresse, ETBLS_SUPPRIME AS EstSupprime FROM dbo.ETABLISSEMENT WHERE {etablissements}"),
             ("rcs.PassageCfe", $"SELECT PSSGC_ID_PSSCF AS Id, PSSGC_NUM_LIAISON AS NumeroLiaison FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({liasses})"),
             ("v2.INSTANCE", $"SELECT INSTN_ID_INSTN, INSTN_ID_AFFRE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})"),
-            ("v2.DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})"),
             ("v2.FACTURE", $"SELECT FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE IN ({numerosDemandes})"),
             ("v2.ARTICLE_UTILISE", $"SELECT ARTUT_ID_ARTUT, ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_AFFRE, ARTUT_ID_TITRE_LIE, ARTUT_CODE_ARTICLE, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_INPI, ARTUT_PRIX_UHT, ARTUT_QUANTITE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE IN ({numerosDemandes}) UNION SELECT ARTUT_ID_ARTUT, ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_AFFRE, ARTUT_ID_TITRE_LIE, ARTUT_CODE_ARTICLE, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_INPI, ARTUT_PRIX_UHT, ARTUT_QUANTITE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE IN ({toutesAffaires}) AND ARTUT_ID_AFFRE <> 0"),
             ("rcs.ActeDepose", $"SELECT ACTDP_ID_ACDPS AS Id, ACTDP_ID_DPTRC AS IdDepot, ACTDP_NUM_ORDRE AS Ordre, ACTDP_ABREGE_PIECE AS TypeActe, ACTDP_NOMBRE AS Nombre FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC IN ({depots})"),
@@ -214,7 +213,7 @@ internal static partial class Programme
             ("v2.INFO_DESTINATAIRE", "SELECT * FROM dbo.INFO_DESTINATAIRE WHERE 1 = 0"), ("v2.LIGNE_EDITION", "SELECT TOP (0) LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE FROM dbo.LIGNE_EDITION"),
             ("rcs.RegistreAuthentique", "SELECT TOP (0) RGAUT_ID_RGAUT AS Id, RGAUT_NUM_REGISTRE AS Numero, RGAUT_DATE_MIN AS Du, RGAUT_DATE_MAX AS Au FROM dbo.REGISTRE_AUTHENTIQUE"),
             ("v2.DEMANDE_EDITION", "SELECT TOP (0) DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION"),
-            ("soc.Compte", "SELECT UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
+            ("soc.Compte", "SELECT UTLST_ID_UTLST AS Id, UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
         ];
         // Les nomenclatures et ce que lit la fusion : telles que la base V3 de dev les porte.
         string[] deLaV3 = ["ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "rec.TypeDemande", "rec.Correspondance", "soc.Reglage", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION"];
@@ -223,6 +222,7 @@ internal static partial class Programme
         await cn.OpenAsync();
         foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
         foreach (var (table, requete) in tables) await RecopierAsync(v2, requete, cn, table);
+        await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
         // Un depot saisi apres l'impression du registre (A2020/007951, enregistre le lendemain a la date de la veille) n'y est pas.
         if (r.Modele == "PDAS_1_IMP")
             await new SqlCommand($"DELETE rcs.Depot WHERE NumeroDepot NOT IN ({string.Join(", ", ValeursMot(mot, "N° de dépôt d'acte").Select(n => $"'{n}'"))})", cn).ExecuteNonQueryAsync();
@@ -239,14 +239,14 @@ internal static partial class Programme
         if (r.Modele == "EFORMA1_1_IMP")
         {
             idDemande = 1;
-            await using (var cmd = new SqlCommand($"INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS, DMND_ID_UTLST, DMND_ID_CTGR, DMND_ID_ACTRC) SELECT 1, '{numeroDemande}', 'BODCP', (SELECT TOP (1) IdV2 FROM soc.Compte WHERE Nom = 'AMISERVICE'), 2218, {actions}; "
+            await using (var cmd = new SqlCommand($"INSERT INTO rcs.DemandeLiee (Id, NumeroDemande, CodeFonction, IdCompte, IdTypeDemande, IdAction) SELECT 1, '{numeroDemande}', 'BODCP', (SELECT TOP (1) IdV2 FROM soc.Compte WHERE Nom = 'AMISERVICE'), 2218, {actions}; "
                                                 + "INSERT INTO v2.LIGNE_EDITION (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE) VALUES (1, 1, 'EFORMA1_1_IMP', 1, 1), (2, 1, 'ABODCP_1_IMP', 1, 2)", cn))
                 await cmd.ExecuteNonQueryAsync();
         }
         if (r.Modele == "ECOURRIER_1_IMP")
         {
             idDemande = 1;
-            await using var cmd = new SqlCommand("INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS, DMND_ID_UTLST, DMND_ID_CTGR, DMND_ID_DSRCS) SELECT 1, @n, 'COURRIER', "
+            await using var cmd = new SqlCommand("INSERT INTO rcs.DemandeLiee (Id, NumeroDemande, CodeFonction, IdCompte, IdTypeDemande, IdDossier) SELECT 1, @n, 'COURRIER', "
                                                  + "(SELECT TOP (1) IdV2 FROM soc.Compte WHERE Prenom + ' ' + Nom = @i), 880, (SELECT TOP (1) Id FROM rcs.Dossier)", cn);
             cmd.Parameters.AddWithValue("@n", numeroDemande);
             cmd.Parameters.AddWithValue("@i", ValeursMot(mot, "interlocuteur").FirstOrDefault() ?? "");

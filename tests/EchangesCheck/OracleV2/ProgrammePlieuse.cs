@@ -38,8 +38,8 @@ public static class TemoinPlieuse
         Plis.Clear();
         Lettres.Clear();
         Demandes.Clear();
-        foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM rcs.DemandeLiee d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.IdCompte"))
-            Demandes.Add((int)r["Id"], new Demande(r));
+        foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM jeu.DemandeV2 d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.DMND_ID_UTLST"))
+            Demandes.Add((int)r["DMND_ID_DMND"], new Demande(r));
         foreach (var r in Lire("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IS NOT NULL"))
         {
             var ed = new DemandeEdition(r);
@@ -131,7 +131,7 @@ namespace RIG.SQL
         public static string MakeComparaisonIN(string champ, List<int> ids) => champ + " IN (" + string.Join(",", ids) + ")";
         public static List<T> GetListe<T>(string sql, string g, object parent, bool cache)
         {
-            var ids = Lire(sql.Replace("dbo.", "v2.")).Select(r => (int)r[0]).ToHashSet();
+            var ids = Lire(System.Text.RegularExpressions.Regex.Replace(sql.Replace("dbo.", "v2."), @"\bv2\.DEMANDE\b", "jeu.DemandeV2")).Select(r => (int)r[0]).ToHashSet();
             if (typeof(T) == typeof(Demande)) return ids.Select(id => Demandes[id]).Cast<T>().ToList();
             return Demandes.Values.SelectMany(d => d.DemandesEdition).Where(e => ids.Contains(e.Id)).Cast<T>().ToList();
         }
@@ -205,16 +205,16 @@ namespace RIG.METIER
     public class Demande(DataRow r) : SqlBase
     {
         public static bool UseCache;
-        public const string Select = "Id";
+        public const string Select = "DMND_ID_DMND";
         public string CodeGreffe => Greffe;
-        public Champ<int> DMND_ID_DMND_DEMANDE = new(r["Id"]), IdAffaire = new(r["IdAffaire"]), IdDossier = new(r["IdDossier"]);
-        public Champ<string> CodeFonction = new(r["CodeFonction"]), NumeroDemande = new(r["NumeroDemande"]),
-            NumeroIndicatif = new(r.Table.Columns.Contains("NumeroIndicatif") ? r["NumeroIndicatif"] : null);
-        public Champ<DateTime> ValideeLe = new(r["ValideeLe"]);
+        public Champ<int> DMND_ID_DMND_DEMANDE = new(r["DMND_ID_DMND"]), DMND_ID_AFFRE = new(r["DMND_ID_AFFRE"]), DMND_ID_DSRCS = new(r["DMND_ID_DSRCS"]);
+        public Champ<string> DMND_CODE_PROSS = new(r["DMND_CODE_PROSS"]), DMND_NUM_DEMANDE = new(r["DMND_NUM_DEMANDE"]),
+            DMND_NUM_INDICATIF = new(r.Table.Columns.Contains("DMND_NUM_INDICATIF") ? r["DMND_NUM_INDICATIF"] : null);
+        public Champ<DateTime> DMND_DATE_VALIDATION = new(r["DMND_DATE_VALIDATION"]);
         public List<DemandeEdition> DemandesEdition = new();
         public Utilisateur utilisateur = r.IsNull("UTLST_INITIALES") ? null : new() { UTLST_INITIALES = new(r["UTLST_INITIALES"]) };
         public static Demande GetDemande(int id, string g) => Demandes[id];
-        public static string ClauseSelect(int n, string where) => "SELECT Id FROM rcs.DemandeLiee " + where;
+        public static string ClauseSelect(int n, string where) => "SELECT DMND_ID_DMND FROM jeu.DemandeV2 " + where;
         public static List<Demande> GetListDemandes(string sql, string g) => GetListe<Demande>(sql, g, null, true);
     }
     public class Utilisateur { public Champ<string> UTLST_INITIALES; }
@@ -243,14 +243,14 @@ namespace RIG.METIER
             origine = "entite mere";
             string reference = EntiteMere != null ? EntiteMere.NumeroRole : "";
             Demande demande = this.Demande;
-            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.NumeroIndicatif.isNull == false)
+            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.DMND_NUM_INDICATIF.isNull == false)
             {
                 origine = "numero indicatif";
-                reference = demande.NumeroIndicatif.Valeur;
+                reference = demande.DMND_NUM_INDICATIF.Valeur;
             }
-            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.IdDossier.isNull == false)
+            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.DMND_ID_DSRCS.isNull == false)
             {
-                var gestion = Lire("SELECT NumeroGestion FROM rcs.Dossier WHERE Id=" + demande.IdDossier.Valeur).FirstOrDefault();
+                var gestion = Lire("SELECT NumeroGestion FROM rcs.Dossier WHERE Id=" + demande.DMND_ID_DSRCS.Valeur).FirstOrDefault();
                 if (gestion != null)
                 {
                     origine = "dossier RCS";
@@ -260,7 +260,7 @@ namespace RIG.METIER
             if (string.IsNullOrWhiteSpace(reference) && demande != null)
             {
                 origine = "numero de demande";
-                reference = demande.NumeroDemande.Valeur;
+                reference = demande.DMND_NUM_DEMANDE.Valeur;
             }
             if (reference == null) reference = "";
             return reference.Trim();

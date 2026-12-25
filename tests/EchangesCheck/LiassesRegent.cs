@@ -306,7 +306,8 @@ internal static partial class BancDemat
     private static async Task StructureV2Async(string cn, IEnumerable<string> tables)
     {
         await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2')");
-        foreach (var t in tables)
+        await LiensDuJeu.DemandesDUnExtraitAsync(cn);
+        foreach (var t in tables.Where(t => LiensDuJeu.CibleDe("v2." + t) == "v2." + t))
         {
             var colonnes = await Lignes(sourceRegent, $"SELECT COLUMN_NAME n, DATA_TYPE t, CHARACTER_MAXIMUM_LENGTH l, NUMERIC_PRECISION p, NUMERIC_SCALE s FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{t}' AND DATA_TYPE NOT IN ('image', 'timestamp') ORDER BY ORDINAL_POSITION");
             string Type(Dictionary<string, object?> c) => (string)c["t"]! switch
@@ -333,7 +334,7 @@ internal static partial class BancDemat
         string Ids(string c) => string.Join(",", lot.Select(l => l[c]).OfType<int>().Distinct());
         var (dossiers, actions, passages) = (Ids("dossier"), Ids("action_"), Ids("passage"));
         await Jouer(cn, "DELETE FROM rcs.Entourage; DELETE FROM rcs.OrigineFonds; DELETE FROM rcs.NomDomaine; DELETE FROM rcs.Activite; DELETE FROM rcs.Etablissement; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.PassageCfe; DELETE FROM rcs.DossierMorale; DELETE FROM rcs.DossierPhysique; DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;"
-            + string.Concat(new[] { "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML" }.Select(t => $"DELETE FROM v2.{t};")));
+            + string.Concat(new[] { "DEMANDE", "DEMAT_LIASSE_CFE", "CFE_LIASSE_XML" }.Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")));
         Task Copier(string t, string filtre) => CopierLignes(sourceRegent, cn, "dbo." + t, filtre, "v2." + t);
         // Le passage et son signataire, par la regle meme de l'import.
         await VerserAsync(cn, "rcs.PassageCfe", $"SELECT * FROM ({new ReglesPassages().Tables.Single(t => t.Cible == "rcs.PassageCfe").Source}) s WHERE s.Id IN ({passages})");

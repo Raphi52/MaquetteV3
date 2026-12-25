@@ -80,7 +80,7 @@ internal static partial class Programme
             // que le Word du poste lit (Pont/ApercuEditionPlan.cs, ConversionWord) -- son numero de demande y est imprime.
             var nonProduites = new List<(int Id, string Demande)>();
             await using (var cmd = new SqlCommand("""
-                SELECT TOP (5) de.DMNED_ID_DMNED, ISNULL(d.DMND_NUM_DEMANDE, '') FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+                SELECT TOP (5) de.DMNED_ID_DMNED, ISNULL(d.NumeroDemande, '') FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
                 WHERE de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL ORDER BY de.DMNED_ID_DMNED DESC
                 """, v3))
             {

@@ -97,11 +97,11 @@ internal static partial class Programme
         await using var jetable = await BaseJetable.CreerAsync("JugementsRecette");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
-        foreach (var schema in new[] { "v2", "ref" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
+        foreach (var schema in new[] { "v2", "ref", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{await ScalaireAsync(recette, "SELECT CODE_GREFFE_POURADRESSE FROM dbo.INFO_GREFFE")}'");
         await RecopierAsync(recette, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "v2.DEMANDE_EDITION");
-        await RecopierAsync(recette, $"SELECT DMND_ID_DMND, DMND_INTERROMPU FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)}))", cn, "v2.DEMANDE");
+        await RecopierDemandesAsync(recette, cn, $"DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)}))");
         await RecopierAsync(recette, "SELECT * FROM dbo.PARAM_EDITIONS", cn, "v2.PARAM_EDITIONS");
         await RecopierAsync(recette, "SELECT * FROM dbo.ELEMENT_FUSION", cn, "v2.ELEMENT_FUSION");
         await RecopierAsync(recette, $"SELECT * FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}'", cn, "v2.MAQUETTE");

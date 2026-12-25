@@ -90,8 +90,6 @@ internal static partial class Programme
     private static readonly (string Table, string Requete)[] SourcesImprime =
     [
         ("v2.DEMANDE_EDITION", "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0})"),
-        ("v2.DEMANDE", "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
-        ("v2.DOSSIER_DEMANDE", "SELECT * FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
         ("v2.EVENEMENT_PROCEDURE", "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
         ("v2.INSTANCE", "SELECT i.* FROM dbo.INSTANCE i WHERE i.INSTN_ID_INSTN IN (SELECT v.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE WHERE e.DMNED_ID_DMNED IN ({0}))"),
         ("v2.PROCEDURE_COLLECTIVE", "SELECT p.* FROM dbo.PROCEDURE_COLLECTIVE p WHERE p.PRCLL_ID_PRCLL IN (SELECT COALESCE(i.INSTN_ID_PRCLL, v.EVNPR_ID_PRCLL) FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE LEFT JOIN dbo.INSTANCE i ON i.INSTN_ID_INSTN = v.EVNPR_ID_INSTN WHERE e.DMNED_ID_DMNED IN ({0}))"),
@@ -131,9 +129,10 @@ internal static partial class Programme
             SELECT @sql += 'CREATE SYNONYM ' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ' FOR {baseV3}.' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ';'
             FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id = t.schema_id
             WHERE t.type IN ('U', 'V') AND s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec')
-              AND s.name + '.' + t.name NOT IN ({string.Join(", ", SourcesImprime.Select(x => $"'{x.Table}'"))});
+              AND s.name + '.' + t.name NOT IN ({string.Join(", ", SourcesImprime.Select(x => $"'{x.Table}'"))}, 'rcs.Demande', 'rcs.DemandeLiee', 'rcs.DemandeObjet');
             EXEC sp_executesql @sql;
             """, v3).ExecuteNonQueryAsync();
+        await RecopierDemandesAsync(v2, v3, $"DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", tires)}))");
         var m = (await MoteurModelesHtml.ModeleAsync(v3, Formulaire, default, MoteurModelesHtml.Origine))!;
         foreach (var id in tires)
         {

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
@@ -70,13 +71,13 @@ internal static partial class BancDemat
     private static async Task RegistreAsync(string cn, string demandes, bool toutVider)
     {
         await Jouer(cn, "DELETE FROM sed.DocumentGed; DELETE FROM v2.GED_RIG; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Action; DELETE FROM rcs.Depot; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM rcs.PassageCfe;"
-            + string.Concat(TablesArchivage.Where(t => t != "TYPE_PJ_CREFO").Select(t => $"DELETE FROM v2.{t};")));
+            + string.Concat(TablesArchivage.Where(t => t != "TYPE_PJ_CREFO").Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")));
         async Task Charger(string v2, string filtre)
         {
             var carte = ModeleNeuf.DeV2(v2)!;
             await VerserAsync(cn, carte.Cible, $"SELECT * FROM ({carte.SourceV2}) s WHERE s.{filtre}");
         }
-        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE", $"DMND_ID_DMND IN ({demandes})", "v2.DEMANDE");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE", $"DMND_ID_DMND IN ({demandes})", "jeu.DemandeV2");
         var actions = await IdsAsync($"SELECT DMND_ID_ACTRC FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}) AND DMND_ID_ACTRC IS NOT NULL UNION SELECT DMND_ID_ACTION_2 FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}) AND DMND_ID_ACTION_2 IS NOT NULL");
         async Task<string> Lies(string colonne) => await IdsAsync($"SELECT DISTINCT {colonne} FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions}) AND {colonne} IS NOT NULL");
         var depots = await Lies("ACTRC_ID_DPTRC");
@@ -297,10 +298,10 @@ internal static partial class BancDemat
             var (rang, nb) = (Convert.ToInt32(f["rang"]), Convert.ToInt32(f["nb"]));
             Poser(NotificationsGreffes.Reception, (int)f["id"]!, (string)f["nom"]!, rang < nb ? 1 : Math.Max(1, Convert.ToInt32(notifs.First(n => Equals(n["id"], f["id"]))["pj"]) - nb + 1), rang);
         }
-        await Jouer(cn, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
+        await Jouer(cn, $"UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
         var erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
         exiger(erreurs.Count == 0 && await Combien(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_ARCHIVAGE_ETAT IS NULL") == 1, $"notifications : celle dont la demande n'est pas validée attend ({string.Join(" | ", erreurs.Take(3))})");
-        await Jouer(cn, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
+        await Jouer(cn, $"UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
         var v3 = (await Lignes(cn, """
             SELECT n.DMTNTF_ID_DMTNTF id, c.Id passage, c.PagesLiasse bordereau, ISNULL(c.PagesPieces, 0) pj, c.EstDematerialise demat, CASE WHEN g.GDRG_ID_GED_RIG IS NULL THEN 0 ELSE 1 END g
@@ -348,7 +349,7 @@ internal static partial class BancDemat
         var racine = Path.Combine(pieces, "purge");
         async Task Cas(int id, string etat, int mois)
         {
-            await Jouer(cn, $"INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES ({id}, {id}); INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_DATE_MODIFICATION) VALUES ({id}, '{etat}', @d)", ("@d", LeArchivage.AddMonths(-mois)));
+            await Jouer(cn, $"INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES ({id}, {id}); INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_DATE_MODIFICATION) VALUES ({id}, '{etat}', @d)", ("@d", LeArchivage.AddMonths(-mois)));
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(racine, Greffe, id.ToString("D10", CultureInfo.InvariantCulture))).FullName, "a.pdf"), "x");
         }
         await Cas(1, "O", 7); await Cas(2, "O", 5); await Cas(3, "T", 4); await Cas(4, "V", 40); await Cas(5, "Q", 40);

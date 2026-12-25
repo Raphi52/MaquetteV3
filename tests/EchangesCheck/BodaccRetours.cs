@@ -238,7 +238,7 @@ internal static class BancRetoursBodacc
             SELECT d.DMND_ID_DMND, CONCAT('DEMANDE|', d.DMND_CODE_PROSS, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_ID_DSRCS, '|', d.DMND_ID_AUTRE, '|', d.DMND_ID_ACTRC, '|', CONVERT(int, d.DMND_ARRIVEE_SAISIE)),
                    CONCAT('LIGNE|', l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_SCEAU, '|', CONVERT(int, l.LGEDT_RECTO_VERSO), '|', CONVERT(int, l.LGEDT_DIFFERE), '|', l.LGEDT_TRANSMISSION, '|',
                           i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_TRANSMISSION, '|', REPLACE(REPLACE(ISNULL(i.INFDS_BLOC_ADRESSE, ''), CHAR(13), '\r'), CHAR(10), '\n'))
-            FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
+            FROM jeu.DemandeV2 AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
             WHERE d.DMND_CODE_PROSS IN ('LBODCP', 'BODCP') AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY d.DMND_ID_DMND, l.LGEDT_NUM_ORDRE
             """)).GroupBy(l => (int)l[0]!).Select(g => T(g.First()[1]) + "\n" + string.Join("\n", g.Select(l => T(l[2])))).Order(StringComparer.Ordinal).ToList();
         var differentes = demandes2.Except(demandes3).Concat(demandes3.Except(demandes2)).ToList();
@@ -254,7 +254,7 @@ internal static class BancRetoursBodacc
         exiger(await Dues(m, service, Greffe) == "" && Convert.ToInt32(await B.Scalaire(m.Commune.Connexion, "SELECT COUNT(*) FROM edi.FluxEntrant WHERE CodeEdi = 'BODACC_RETOUR'"), CultureInfo.InvariantCulture) == flux3.Count,
             "le meme fichier recu deux fois n'est pas repris : aucun avis, aucun certificat de plus");
         // Une annonce qui vient d'avoir son certificat (une annonce urgente sans formalite n'en a pas, dans la V2 non plus).
-        var avecCertificat = (int)(await B.Scalaire(m.V3.Connexion, "SELECT TOP (1) a.IdAnnonceBodacc FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_CODE_PROSS = 'BODCP' AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY 1"))!;
+        var avecCertificat = (int)(await B.Scalaire(m.V3.Connexion, "SELECT TOP (1) a.IdAnnonceBodacc FROM jeu.DemandeV2 AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_CODE_PROSS = 'BODCP' AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY 1"))!;
         var temoinPanne = vraies.First(l => (int)l[0]! == avecCertificat);
         await B.Sql(m.V3.Connexion, $"UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '2', BDCCR_NUM_PARUTION = NULL WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}");
         await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'ABSENTE'");
@@ -262,7 +262,7 @@ internal static class BancRetoursBodacc
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Greffe, "integrer");
         async Task<string> Etat() => T(await B.Scalaire(m.V3.Connexion, $"SELECT BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}"));
-        async Task<int> Certificats() => Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_DATE_CREATION >= CONVERT(date, GETDATE())"), CultureInfo.InvariantCulture);
+        async Task<int> Certificats() => Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_DATE_CREATION >= CONVERT(date, GETDATE())"), CultureInfo.InvariantCulture);
         var (panneEtat, panneCertificats, encore) = (await Etat(), await Certificats(), await Dues(m, service, Greffe));
         await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'BODCP'");
         await Traiter(service, Greffe, "integrer");

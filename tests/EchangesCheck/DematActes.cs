@@ -57,7 +57,7 @@ internal static partial class BancDemat
         var creation = ZipActe(Acte(7001), PiecesActe);
         var erreur = await Jouer(7001, creation);
         exiger(erreur == "" && await N("v2.DEMAT_DAS") == 1 && await N("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_DMTDAS IS NOT NULL") == 3 &&
-            await N("v2.DEMANDE WHERE DMND_CODE_PROSS='DAS' AND DMND_ETAT_DEMANDE='Q' AND DMND_NUM_LIAISON='A00000000001' AND DMND_ID_DSRCS IS NOT NULL") == 1, "INPI_DAS : une demande DAS qualifiée, reliée au dossier, et ses pièces " + erreur);
+            await N("jeu.DemandeV2 WHERE DMND_CODE_PROSS='DAS' AND DMND_ETAT_DEMANDE='Q' AND DMND_NUM_LIAISON='A00000000001' AND DMND_ID_DSRCS IS NOT NULL") == 1, "INPI_DAS : une demande DAS qualifiée, reliée au dossier, et ses pièces " + erreur);
         exiger((string?)await Scalaire(cn, "SELECT RTRIM(DMCOPJ_TYPE_PJ_CREFO) FROM v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_INPI='1' AND DMCOPJ_ID_DMTDAS IS NOT NULL") == "JUSTIF-T6", "INPI_DAS : la synthèse reste un justificatif");
         exiger((await Jouer(7001, creation)).Contains("déjà reçu") && await N("v2.DEMAT_DAS") == 1, "INPI_DAS : le même zip n'est pas repris");
         exiger((await Jouer(7002, ZipActe(Acte(7002), PiecesActe))).Contains("Numéro national", StringComparison.OrdinalIgnoreCase) && await N("v2.DEMAT_DAS") == 1, "INPI_DAS : autre dépôt au même numéro national refusé");
@@ -65,16 +65,16 @@ internal static partial class BancDemat
         exiger((await Jouer(7004, ZipActe(Acte(7004, "A00000000004", "G6901"), PiecesActe))).Contains("destination") &&
             (await Jouer(7004, ZipActe(Acte(7004, "A00000000004"), PiecesActe, "PJ_153"))).Contains("manquante") &&
             await Jouer(7004, ZipActe(Acte(7004, "A00000000004"), PiecesActe)) == "", "INPI_DAS : autre greffe et pièce manquante refusés, zip corrigé accepté");
-        exiger(await Jouer(7005, ZipActe(Acte(7005, "B00000000005"), PiecesActe)) == "" && await N("v2.DEMANDE WHERE DMND_CODE_PROSS='MB1' AND DMND_NUM_LIAISON='B00000000005'") == 1,
+        exiger(await Jouer(7005, ZipActe(Acte(7005, "B00000000005"), PiecesActe)) == "" && await N("jeu.DemandeV2 WHERE DMND_CODE_PROSS='MB1' AND DMND_NUM_LIAISON='B00000000005'") == 1,
             "INPI_DAS : une liasse « B » (occultation) ouvre une modification du dossier");
         var suite = ZipActe(Acte(7001), [.. PiecesActe, (4, "complement.pdf", "PJ_153", "", "2026-02-05")]);
         exiger(await Jouer(7001, suite, true) == "" && await N("v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTDAS IS NOT NULL AND MAJFO_NUM_ORDRE=2") == 1 &&
             await N("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_INPI='4' AND DMCOPJ_ETAT_INFOGREFFE='Nouvelle'") == 1, "INPI_DAS_MAJ : la même demande, une régularisation et la pièce neuve");
         await Sql(edi, "UPDATE edi.FluxEntrant SET Etat=1 WHERE CodeEdi IN ('INPI_DAS','INPI_DAS_MAJ') AND Etat=2");
-        var (demandes, majs) = (await N("v2.DEMANDE"), await N("v2.DEMAT_MAJFO"));
+        var (demandes, majs) = (await N("jeu.DemandeV2"), await N("v2.DEMAT_MAJFO"));
         await DematActes.IntegrerAsync(commune, greffe, Greffe, pieces, new DistributeurNumeros(), default);
-        exiger(await N("v2.DEMANDE") == demandes && await N("v2.DEMAT_MAJFO") == majs, "INPI_DAS : coupure entre les deux bases, rien n'est refait à la reprise");
-        await Sql(cn, "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE='V' WHERE DMND_NUM_LIAISON='A00000000003'");
+        exiger(await N("jeu.DemandeV2") == demandes && await N("v2.DEMAT_MAJFO") == majs, "INPI_DAS : coupure entre les deux bases, rien n'est refait à la reprise");
+        await Sql(cn, "UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE='V' WHERE DMND_NUM_LIAISON='A00000000003'");
         exiger((await Jouer(7003, ZipActe(Acte(7003, "A00000000003"), PiecesActe), true)).Contains("annulation") && await N("v2.DEMAT_MAJFO") == majs + 1 &&
             (int)(await Scalaire(edi, "SELECT TOP (1) Etat FROM edi.FluxEntrant ORDER BY Id DESC"))! == EtatsFluxEntrant.Annule, "INPI_DAS_MAJ : sur une demande validée, annulée mais gardée");
         exiger((await Jouer(7999, ZipActe(Acte(7999, "A00000007999"), PiecesActe), true)).Contains("sans dépôt d'origine"), "INPI_DAS_MAJ : sans dépôt d'origine, refusée");
@@ -160,7 +160,7 @@ internal static partial class BancDemat
         if (erreur != "") return ["refusé (" + erreur + ")"];
         var v3 = (await Lignes(cn, $"""
             SELECT s.*, RTRIM(d.DMND_CODE_PROSS) proc_, d.DMND_NUM_LIAISON liasse, d.DMND_NUM_INDICATIF gestion, a.AFFRE_LIBELLE libelle, a.AFFRE_INPI_MONTANT_TTC montant
-            FROM v2.DEMAT_DAS s JOIN v2.DEMANDE d ON d.DMND_ID_DMND = s.DMTDAS_ID_DMND JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE s.DMTDAS_IDREQUEST = '{req}'
+            FROM v2.DEMAT_DAS s JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = s.DMTDAS_ID_DMND JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE s.DMTDAS_IDREQUEST = '{req}'
             """)).Single();
         static string? Net(object? v) => v?.ToString()?.Replace("\r\n", "\n").TrimEnd() is { Length: > 0 } t ? t : null;
         // Les regularisations recues ensuite, dans l'ordre : la V3 rejoue chacune, le montant de l'affaire est celui de la derniere integree.
@@ -169,7 +169,7 @@ internal static partial class BancDemat
             if (await jouer(req, ZipActe(XElement.Parse((string)s["x"]!), Completer(catalogue)), true) is { Length: > 0 } refus) return ["régularisation refusée (" + refus + ")"];
         if (suites.Count > 0)
         {
-            v3["montant"] = await Scalaire(cn, $"SELECT a.AFFRE_INPI_MONTANT_TTC FROM v2.DEMANDE d JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_DMND = {v3["DMTDAS_ID_DMND"]}");
+            v3["montant"] = await Scalaire(cn, $"SELECT a.AFFRE_INPI_MONTANT_TTC FROM jeu.DemandeV2 d JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_DMND = {v3["DMTDAS_ID_DMND"]}");
             var ordres = await Lignes(cn, $"SELECT MAJFO_NUM_ORDRE ordre, MAJFO_XML_TECHNIQUE x FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTDAS = {v3["DMTDAS_ID_DMTDAS"]} ORDER BY MAJFO_NUM_ORDRE");
             if (!ordres.Select(o => Convert.ToInt32(o["ordre"])).SequenceEqual(suites.Select(s => Convert.ToInt32(s["ordre"])))
                 || !ordres.Zip(suites).All(p => XNode.DeepEquals(XElement.Parse((string)p.First["x"]!), XElement.Parse((string)p.Second["x"]!)))) return ["régularisations"];
