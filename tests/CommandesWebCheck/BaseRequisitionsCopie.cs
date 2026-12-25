@@ -85,7 +85,7 @@ internal static partial class BancRequisitions
                 foreach (var e in await V2("SELECT LGEDT_CODE_MODELE_DOC, CAST(LGEDT_NOMBRE AS int), LGEDT_TEXTE_PARAMETRE FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT", ("@d", l[0])))
                     if (Champs.TryGetValue((string)e[0], out var champ)) valeurs[C(champ)] = e[1].ToString()!;
                     else if ((string)e[0] == "ACTE_1_PDF" && ((string)e[2]).Split("guidFormaliteVidiged=") is [_, var liasse])
-                        pieces.Add(new("FORM", (int)e[1], (await LireAsync("SELECT PSSGC_ID_PSSCF FROM v2.PASSAGE_CFE WHERE PSSGC_VIDI_GUID_LIASSE = @g", ("@g", Guid.Parse(liasse.Split(';')[0])))).Select(x => (int)x[0]).FirstOrDefault()));
+                        pieces.Add(new("FORM", (int)e[1], (await LireAsync("SELECT Id FROM rcs.PassageCfe WHERE GuidLiasse = @g", ("@g", Guid.Parse(liasse.Split(';')[0])))).Select(x => (int)x[0]).FirstOrDefault()));
                     else if ((string)e[0] == "ACTE_1_PDF") pieces.Add(new("ACTE", (int)e[1], int.Parse(((string)e[2]).Split('=')[1].TrimEnd(';'))));
                     else if ((string)e[0] == "ADCANEG_1_IMP") pieces.Add(new("NONDCA", (int)e[1], Cloture: "01/01/1980"));
                     // Un bordereau sans copie : l'acte n'est pas numérisé, seule la facture le nomme.

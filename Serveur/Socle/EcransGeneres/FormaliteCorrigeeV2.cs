@@ -36,13 +36,13 @@ internal static class FormaliteCorrigeeV2
         public bool Requis { get; init; }
     }
 
-    internal const string TDemande = "v2.DEMANDE", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "v2.PASSAGE_CFE", TBodacc = "v2.BODACC",
+    internal const string TDemande = "v2.DEMANDE", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "rcs.PassageCfe", TBodacc = "v2.BODACC",
         TTexte = "v2.BODACC_RCS_XML", TDepot = "rcs.Depot";
 
     /// <summary>La cle de chaque table, et la colonne de l'action (alias a) ou de la demande qui y mene.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Cles = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [TDemande] = "DMND_ID_DMND", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "PSSGC_ID_PSSCF", [TBodacc] = "BDCCR_ID_BDCRC", [TTexte] = "BDCRCX_ID_BDCRCX", [TDepot] = "Id",
+        [TDemande] = "DMND_ID_DMND", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "Id", [TBodacc] = "BDCCR_ID_BDCRC", [TTexte] = "BDCRCX_ID_BDCRCX", [TDepot] = "Id",
     };
 
     internal static readonly Champ[] Champs =
@@ -58,10 +58,10 @@ internal static class FormaliteCorrigeeV2
         new(Inscription, "N° de formalité", TInscription, "NumeroChrono") { Lecture = true }, new(Inscription, "Type d'inscription", TInscription, "TypeInscription", Liste: "TYPE_INS_RCS") { Requis = true },
         new(Inscription, "Date de la formalité", TInscription, "DateFormalite", Genre.Date) { Lecture = true }, new(Inscription, "Ne pas envoyer à l'INPI", TInscription, "EstEnvoyeeInpi", Genre.Case),
         // XRPASCFE (RCFE_1A).
-        new(Passage, "Centre de formalités", TPassage, "PSSGC_CFE", Liste: "CFE") { Requis = true }, new(Passage, "Type de liasse", TPassage, "PSSGC_TYPE_LIASSE_CFE", Liste: "TYPE_LIASSE_CFE"),
-        new(Passage, "N° de liaison", TPassage, "PSSGC_NUM_LIAISON"), new(Passage, "Date du CFE", TPassage, "PSSGC_DATE_CFE", Genre.Date),
-        new(Passage, "Passage direct", TPassage, "PSSGC_DIRECT", Genre.Case), new(Passage, "Chambre de commerce", TPassage, "PSSGC_CCI", Genre.Case),
-        new(Passage, "Chambre des métiers", TPassage, "PSSGC_RM", Genre.Case), new(Passage, "Chambre d'agriculture", TPassage, "PSSGC_CA", Genre.Case),
+        new(Passage, "Centre de formalités", TPassage, "CentreFormalites", Liste: "CFE") { Requis = true }, new(Passage, "Type de liasse", TPassage, "TypeLiasse", Liste: "TYPE_LIASSE_CFE"),
+        new(Passage, "N° de liaison", TPassage, "NumeroLiaison"), new(Passage, "Date du CFE", TPassage, "DateCfe", Genre.Date),
+        new(Passage, "Passage direct", TPassage, "EstDirect", Genre.Case), new(Passage, "Chambre de commerce", TPassage, "EstChambreCommerce", Genre.Case),
+        new(Passage, "Chambre des métiers", TPassage, "EstChambreMetiers", Genre.Case), new(Passage, "Chambre d'agriculture", TPassage, "EstChambreAgriculture", Genre.Case),
         // XRBODAC, XBODACC.
         new(Annonce, "Type d'annonce", TBodacc, "BDCCR_TYPE_ANNONCE") { Lecture = true }, new(Annonce, EtatAnnonce, TBodacc, "BDCCR_ETAT_BODACC") { Lecture = true },
         new(Annonce, NatureAnnonce, TBodacc, "BDCCR_TYPE_BODACC", Liste: "TYPE_BODACC") { Requis = true }, new(Annonce, Tarif, TBodacc, "BDCCR_TARIF_BO_APPLIQUE", Liste: "CODE_TARIF_BODACC"),

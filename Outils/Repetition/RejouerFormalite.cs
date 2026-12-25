@@ -248,7 +248,7 @@ internal static partial class RejouerFormalite
         s["Activité › Observations au registre"] = Grille((await Q("""
             SELECT m.MNTOB_CODE_MENTION, m.MNTOB_DIFFUSABLE, o.OBSRC_TEXTE_MENTION FROM dbo.MENTION_OBSERVATION AS m JOIN dbo.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC
             WHERE m.MNTOB_ID_ACTRC = @a AND m.MNTOB_CODE_MENTION IN ('AIRM', 'AAAAC', 'NODET', 'NODOM') ORDER BY m.MNTOB_NUM_ORDRE
-            """)).Select(m => new Dictionary<string, string> { ["Mention"] = T(m, "MNTOB_CODE_MENTION"), ["Texte"] = T(m, "OBSRC_TEXTE_MENTION"),
+            """)).Select(m => new Dictionary<string, string> { ["Mention"] = T(m, "MNTOB_CODE_MENTION"), ["Texte"] = T(m, "OBSRC_TEXTE_MENTION").Replace(_jourSource.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), DateTime.Today.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal),
                 ["Diffusée sur l'extrait (oui ou non)"] = Vrai(m["MNTOB_DIFFUSABLE"]) ? "oui" : "non" }).ToList());
         if (evenements.Overlaps(["CSACB", "CSACD"])) s["Siège et établissement › Société sans activité"] = "true";
         if (evenements.Contains("OCDOM")) s["Dirigeants › Domiciles des dirigeants confidentiels"] = "true";
@@ -279,6 +279,7 @@ internal static partial class RejouerFormalite
             s["Activité › Date de début de l'activité déclarée"] = Jour((await Q("SELECT ACTVT_DATE_DEBUT FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault()?["ACTVT_DATE_DEBUT"]);
             (s["Activité › Date de début de cette activité"], s["Dossier RCS › Date d'effet du dossier"]) = (Jour(activite.GetValueOrDefault("ACTVT_DATE_DEBUT")), Jour(rcs["DSSRC_DATE_EFFET"]));
         }
+        if (code == "A1_C" && Vrai(principal["ETBLS_AMBULANT"])) s[section + " › Commerçant ambulant"] = "true";
         s[section + " › Enseigne"] = T(principal, "ETBLS_ENSEIGNE");
         if (code != "B2")
         {
@@ -498,8 +499,6 @@ internal static partial class RejouerFormalite
             INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction)
             VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, @etat);
             SET @action = SCOPE_IDENTITY();
-            -- Le registre reimporte renumerote ses actions : un casier qu'un essai anterieur du jeu partage a laisse ne doit pas devenir celui de cette action.
-            DELETE FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = @action;
             """)}
             INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_ID_DSRCS,
                 DMND_EN_COURS, DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE, DMND_LIBELLE, DMND_LIBELLE_ECRAN)

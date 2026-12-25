@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE : le processus VB6 REGR (ses etapes et ses editions ne sont que dans la base : `RigV3.Repetition modele-processus REGR`). Trois registres font 864 demandes sur 878 depuis 2025 : le registre
 /// chronologique (LCHRORC_1), celui des depots d'actes (PDAS_1), celui des formalites certifie (LCHRORC_3 et les corrections internes, CORRINT_1).
 /// LE REGISTRE CERTIFIE commence a la fin du precedent : l'agent n'en choisit que la fin. Il prend le numero RGCH et ses formalites (EditionsALaDemande.CertifierAsync). La signature electronique du PDF
-/// (RCS\Exe\Signature, Oodrive) reste un geste a part, comme dans RIG v2 : RGAUT_DATE_CERTIFICAT vide.
+/// (RCS\Exe\Signature, Oodrive) reste un geste a part, comme dans RIG v2 : CertifieLe vide.
 /// NON REPRIS, nomme a l'ecran : le document des corrections internes (CORRINT_1), qui compare deux Kbis successifs ; sa ligne d'edition est posee. Les registres LCHRORC_4, LARRIRC_2, LRDADF_1, PDCA_1 et LDASHF_1
 /// (11 demandes depuis 2025) n'y sont pas.
 /// </summary>
@@ -87,7 +87,7 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
                 new("CORRINT_1_IMP", 16, "sceau-et-signature", []),
             ], ct);
         if (posee is null) return IssueGeste.Refuser(refusDemande!);
-        await geste.EcrireAsync("UPDATE v2.REGISTRE_AUTHENTIQUE SET RGAUT_ID_LGEDT = @l WHERE RGAUT_ID_RGAUT = @r", ct, new Microsoft.Data.SqlClient.SqlParameter("@l", posee.Lignes[0]), new Microsoft.Data.SqlClient.SqlParameter("@r", id));
+        await geste.EcrireAsync("UPDATE rcs.RegistreAuthentique SET IdLigneEdition = @l WHERE Id = @r", ct, new Microsoft.Data.SqlClient.SqlParameter("@l", posee.Lignes[0]), new Microsoft.Data.SqlClient.SqlParameter("@r", id));
         var avant = r.Anterieures > 0 ? $" {r.Anterieures} formalité(s) plus ancienne(s) ne sont dans aucun registre certifié." : "";
         var issue = (IssueGeste.Fait)await EditionsALaDemande.EcritAsync(geste, $"Registre n° {numero} certifié : {r.Formalites.Length} formalité(s), du {r.Premier} au {r.Dernier}, demande {posee.Numero} validée. "
             + "Le document des corrections internes, joint par RIG v2, n'est pas encore produit ici." + avant, [posee],

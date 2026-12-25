@@ -5,7 +5,9 @@ using System.Text;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Fnig;
@@ -58,10 +60,15 @@ internal static partial class BancJudiciaire
         await using var edi = new SqlConnection(Serveur + "EDI_GREFFE_2025");
         await edi.OpenAsync();
         var commune = new BaseRig(b.ChaineCommune);
+        await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
         await FnigAsync(b, edi, commune, racine, sourcesV2, (ok, quoi) => exigerBrut(ok, "FNIG : " + quoi));
         await EchuesAsync(b, edi, commune, (ok, quoi) => exigerBrut(ok, "Interdictions échues : " + quoi));
         await CasierAsync(b, edi, commune, (ok, quoi) => exigerBrut(ok, "Casier judiciaire : " + quoi));
     }
+
+    /// <summary>Les lignes d'une table de RIG_DEV sous leurs noms V3 (la carte de l'import) ; jeu.* pose le nom de chacune sur son identite (Communs/LiensDuJeu.cs).</summary>
+    private static Task PoserAsync(Banc b, CarteTable table, string filtre) =>
+        Copier(b, $"SELECT {string.Join(", ", table.NomsCorrigeables.Select(c => $"{c.Key} AS {c.Value}"))} FROM dbo.{table.V2} WHERE {filtre}", "jeu." + table.V3.Replace("Nommee", "", StringComparison.Ordinal));
 
     private static async Task FnigAsync(Banc b, SqlConnection edi, BaseRig commune, string racine, string sourcesV2, Action<bool, string> exiger)
     {
@@ -70,10 +77,10 @@ internal static partial class BancJudiciaire
         var configuration = Configuration(("Echanges:Fnig:Greffes", Greffe), ("Echanges:Fnig:Url", faux.Url));
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
         var filtre = $"CFNIG_DATE_CREATION >= '{Depuis}'";
-        await Copier(b, $"SELECT * FROM dbo.CASIER_JUDICIAIRE_FNIG WHERE {filtre}", "v2.CASIER_JUDICIAIRE_FNIG");
-        await Copier(b, $"SELECT * FROM dbo.CASIER_JUDICIAIRE_FNIG_ENTREPRISE WHERE CFNET_ID_CFNIG IN (SELECT CFNIG_ID_CFNIG FROM dbo.CASIER_JUDICIAIRE_FNIG WHERE {filtre})", "v2.CASIER_JUDICIAIRE_FNIG_ENTREPRISE");
-        var v2 = await Lire(b.Greffe, "SELECT CFNIG_ID_CFNIG i, CFNIG_ID_FNIG f FROM v2.CASIER_JUDICIAIRE_FNIG ORDER BY CFNIG_ID_CFNIG");
-        await Lire(b.Greffe, "UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ETAT_FNIG = 'AEnvoyer', CFNIG_DATE_ENVOI = NULL, CFNIG_ID_FNIG = NULL");
+        await PoserAsync(b, Casiers.Interdiction, filtre);
+        await PoserAsync(b, Casiers.Entreprise, $"CFNET_ID_CFNIG IN (SELECT CFNIG_ID_CFNIG FROM dbo.CASIER_JUDICIAIRE_FNIG WHERE {filtre})");
+        var v2 = await Lire(b.Greffe, "SELECT Id i, NumeroFnig f FROM rcs.InterdictionGerer ORDER BY Id");
+        await Lire(b.Greffe, "UPDATE rcs.InterdictionGerer SET Etat = 'AEnvoyer', EnvoyeeLe = NULL, NumeroFnig = NULL");
         exiger(await TourAsync(Echange(Configuration(("Echanges:Fnig:Url", faux.Url))), catalogue) == "" && faux.Requetes.Count == 0, "éteint par défaut : sans Echanges:Fnig:Greffes, rien n'est appelé");
         var avant = (await JournalAsync(b)).Count;
         await TourAsync(Echange(Configuration(("Echanges:Fnig:Greffes", Greffe))), catalogue);
@@ -102,7 +109,7 @@ internal static partial class BancJudiciaire
         var identiques = requetesV2.Zip(requetesV3).Count(p => p.First == p.Second);
         exiger(v2.Count >= 32 && requetesV3.Count == v2.Count && identiques == v2.Count, $"{identiques}/{v2.Count} demandes depuis 2025 : la même requête que RIG v2 (méthode, adresse, agent, corps), reçue par un faux service local"
             + (identiques == v2.Count ? "" : " ; premier écart : " + string.Join(" <> ", requetesV2.Zip(requetesV3).Where(p => p.First != p.Second).Take(1).Select(p => { var i = p.First.Zip(p.Second).TakeWhile(c => c.First == c.Second).Count(); return $"position {i}, « {p.First[i..Math.Min(i + 12, p.First.Length)]} » / « {p.Second[i..Math.Min(i + 12, p.Second.Length)]} »"; }))));
-        var etats = await Lire(b.Greffe, "SELECT CFNIG_ID_CFNIG i, CFNIG_ID_FNIG f, CFNIG_ETAT_FNIG e, CFNIG_ERREUR_ENVOI_FNIG m, CFNIG_DATE_ENVOI d FROM v2.CASIER_JUDICIAIRE_FNIG ORDER BY CFNIG_ID_CFNIG");
+        var etats = await Lire(b.Greffe, "SELECT Id i, NumeroFnig f, Etat e, ErreurEnvoi m, EnvoyeeLe d FROM rcs.InterdictionGerer ORDER BY Id");
         exiger(etats.Zip(v2).All(p => (string?)p.First["e"] == "Envoye" && Memes(p.First["f"], p.Second["f"]) && p.First["m"] is null && p.First["d"] is DateTime), "chaque demande porte son numéro national, à l'état « Envoye » que l'écran Demandes FNIG affiche");
         var archives = (await Lire(edi, $"SELECT FLUSOR_RIG_ID i, FLUSOR_REFERENCE r FROM FLUX_SORTANT WHERE FLUSOR_CODE_EDI = 'FNIG' AND FLUSOR_CODE_GREFFE = @g AND FLUSOR_DATE_CREATION >= '{Depuis}' AND FLUSOR_REFERENCE LIKE 'Ajout%' AND FLUSOR_ETAT = 2", ("@g", Greffe)));
         var references = (await Lire(b.Commune, "SELECT RigId i, Reference r FROM edi.FluxSortant WHERE CodeEdi = 'FNIG' AND Etat = 2")).ToDictionary(l => (int)l["i"]!, l => (string)l["r"]!);
@@ -111,7 +118,7 @@ internal static partial class BancJudiciaire
 
         // --- D. Une modification, une desactivation ; un refus du service, un champ manquant, un arret pendant l'appel.
         var (a, c) = ((int)v2[0]["i"]!, (int)v2[1]["i"]!);
-        await Lire(b.Greffe, "UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ETAT_FNIG = 'AEnvoyer', CFNIG_TYPE_DEMANDE_FNIG = 'Modification' WHERE CFNIG_ID_CFNIG = @a; UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ETAT_FNIG = 'AEnvoyer', CFNIG_TYPE_DEMANDE_FNIG = 'Desactivation', CFNIG_RAISON_ANNULATION = 'Décision infirmée & annulée' WHERE CFNIG_ID_CFNIG = @c", ("@a", a), ("@c", c));
+        await Lire(b.Greffe, "UPDATE rcs.InterdictionGerer SET Etat = 'AEnvoyer', TypeDemande = 'Modification' WHERE Id = @a; UPDATE rcs.InterdictionGerer SET Etat = 'AEnvoyer', TypeDemande = 'Desactivation', RaisonAnnulation = 'Décision infirmée & annulée' WHERE Id = @c", ("@a", a), ("@c", c));
         faux.Requetes.Clear();
         faux.Repondre = _ => (204, "");
         await TourAsync(echange, catalogue);
@@ -119,18 +126,18 @@ internal static partial class BancJudiciaire
         exiger(suites.Count == 2 && suites.SequenceEqual(await RigV2($"{a};Modification", $"{c};Desactivation")), $"une modification et une désactivation : les mêmes requêtes que RIG v2 ({string.Join(", ", suites.Select(s => s.Split(' ')[0]))})");
         async Task<(string Etat, string? Motif, int Appels)> Envoyer(string changement, (int, string) reponse)
         {
-            await Lire(b.Greffe, $"UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_ETAT_FNIG = 'AEnvoyer', CFNIG_TYPE_DEMANDE_FNIG = 'Ajout'{changement} WHERE CFNIG_ID_CFNIG = @a", ("@a", a));
+            await Lire(b.Greffe, $"UPDATE rcs.InterdictionGerer SET Etat = 'AEnvoyer', TypeDemande = 'Ajout'{changement} WHERE Id = @a", ("@a", a));
             faux.Requetes.Clear();
             faux.Repondre = _ => reponse;
             await TourAsync(echange, catalogue);
-            var l = (await Lire(b.Greffe, "SELECT CFNIG_ETAT_FNIG e, CFNIG_ERREUR_ENVOI_FNIG m FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = @a", ("@a", a)))[0];
+            var l = (await Lire(b.Greffe, "SELECT Etat e, ErreurEnvoi m FROM rcs.InterdictionGerer WHERE Id = @a", ("@a", a)))[0];
             return ((string)l["e"]!, l["m"] as string, faux.Requetes.Count);
         }
         var refuse = await Envoyer("", (400, "{\"errors\":{\"children\":{\"person\":{\"children\":{\"cityBirthplace\":{\"errors\":[\"Cette ville n'existe pas\"]}}}}}}"));
         exiger(refuse == ("Erreur", "cityBirthplace : Cette ville n'existe pas", 1), $"un jugement refusé par le FNIG : la demande passe en erreur avec son motif ({refuse.Etat}, {refuse.Motif})");
-        var incomplete = await Envoyer(", CFNIG_ADRESSE = NULL, CFNIG_VILLE = NULL", (201, "{\"id\":\"X\"}"));
+        var incomplete = await Envoyer(", Adresse = NULL, Ville = NULL", (201, "{\"id\":\"X\"}"));
         exiger(incomplete == ("Erreur", "Adresse non renseignée", 0), "une demande sans adresse n'est pas envoyée, au message de RIG v2");
-        var bonne = await Envoyer(", CFNIG_VILLE = 'GRENOBLE'", (201, "{\"id\":\"X\"}"));
+        var bonne = await Envoyer(", Ville = 'GRENOBLE'", (201, "{\"id\":\"X\"}"));
         exiger(bonne == ("Envoye", null, 1), "la même, complétée, part");
     }
 
@@ -190,7 +197,7 @@ internal static partial class BancJudiciaire
         var envoyes = await Lire(edi, "SELECT FLUSOR_ID_FLUSOR f, FLUSOR_DATE_CREATION d, FLUSOR_RIG_ID i, FLUSOR_FLUX x, FLUSOR_REFERENCE r, FLUSOR_ID_FICSOR s FROM FLUX_SORTANT WHERE FLUSOR_CODE_EDI = 'CASIER_JUD' AND FLUSOR_CODE_GREFFE = @g AND FLUSOR_FLUX IS NOT NULL AND FLUSOR_ETAT = 2 ORDER BY FLUSOR_ID_FLUSOR", ("@g", Greffe));
         var fichierV2 = Encoding.UTF8.GetString((byte[])(await Lire(edi, "SELECT FICSOR_FICHIER x FROM FICHIER_SORTANT WHERE FICSOR_ID_FICSOR = @i", ("@i", envoyes[0]["s"])))[0]["x"]!).Split("\r\n");
         var casiers = string.Join(",", envoyes.Select(e => e["i"]));
-        await Copier(b, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers})", "v2.CASIER_JUDICIAIRE");
+        await PoserAsync(b, Casiers.Demande, $"CSRJD_ID_CSRJD IN ({casiers})");
         await Copier(b, "SELECT R_CODEGREFFE_VALEUR Code, R_CODEGREFFE_CODE_CJN CodeCasierJudiciaire FROM dbo.CODE_GREFFE", "ref.Greffe");
         await Copier(b, "SELECT R_PAYS_VALEUR Code, R_PAYS_CODE_PAYS_NUM CodeNumerique FROM dbo.PAYS", "ref.Pays");
         await Lire(b.Greffe, "DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; DELETE FROM rcs.Action;");
@@ -199,10 +206,10 @@ internal static partial class BancJudiciaire
         // Ce qui a change depuis l'envoi : le dossier d'un agent commercial nait apres sa demande (712 des 713 demandes IRAC de l'archive n'en ont pas) ; une demande
         // rejetee puis corrigee est repartie plus tard, son casier n'est plus celui de ce fichier.
         foreach (var e in envoyes.Where(e => CasierJudiciaireNational.Lire((byte[])e["x"]!)["NumGestion"].Length == 0))
-            await Lire(b.Greffe, "UPDATE rcs.Action SET IdDossier = NULL WHERE Id = (SELECT CSRJD_ID_ACTRC FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = @i)", ("@i", e["i"]));
-        var dates = (await Lire(b.Greffe, "SELECT CSRJD_ID_CSRJD i, CSRJD_ENVOI_CJN d FROM v2.CASIER_JUDICIAIRE")).ToDictionary(l => (int)l["i"]!, l => l["d"] as DateTime?);
+            await Lire(b.Greffe, "UPDATE rcs.Action SET IdDossier = NULL WHERE Id = (SELECT IdAction FROM rcs.DemandeCasier WHERE Id = @i)", ("@i", e["i"]));
+        var dates = (await Lire(b.Greffe, "SELECT Id i, EnvoyeeLe d FROM rcs.DemandeCasier")).ToDictionary(l => (int)l["i"]!, l => l["d"] as DateTime?);
         var repartis = envoyes.Where(e => dates[(int)e["i"]!] is not { } d || Math.Abs((d - (DateTime)e["d"]!).TotalMinutes) > 5).Select(e => (int)e["i"]!).ToHashSet();
-        await Lire(b.Greffe, "UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = '1', CSRJD_ENVOI_CJN = NULL, CSRJD_RETOUR_CJN = NULL, CSRJD_CODE_REJET = NULL, CSRJD_DATE_RECEP_REJET = NULL");
+        await Lire(b.Greffe, "UPDATE rcs.DemandeCasier SET Etat = '1', EnvoyeeLe = NULL, RecueLe = NULL, CodesRejet = NULL, RejeteeLe = NULL");
         exiger(await TourAsync(Echange(Configuration((EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie))), catalogue) == "" && !Directory.Exists(sortie), "éteint par défaut : aucune demande ne part");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         var deposes = Directory.Exists(sortie) ? Directory.GetFiles(sortie) : [];
@@ -228,8 +235,8 @@ internal static partial class BancJudiciaire
         var retours = await Lire(edi, "SELECT FLUENT_RIG_ID i, FLUENT_DATE_RIG d, FLUENT_FLUX x, FLUENT_REFERENCE r FROM FLUX_ENTRANT WHERE FLUENT_CODE_EDI = 'CASIER_JUD' AND FLUENT_CODE_GREFFE = @g AND FLUENT_FLUX IS NOT NULL AND FLUENT_ETAT = 2 ORDER BY FLUENT_ID_FLUENT", ("@g", Greffe));
         var deja = envoyes.Select(e => (int)e["i"]!).ToHashSet();
         var autres = string.Join(",", retours.Select(r => (int)r["i"]!).Where(i => !deja.Contains(i)).Distinct().DefaultIfEmpty(0));
-        await Copier(b, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({autres})", "v2.CASIER_JUDICIAIRE");
-        await Lire(b.Greffe, "UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = '5', CSRJD_RETOUR_CJN = NULL, CSRJD_CODE_REJET = NULL, CSRJD_DATE_RECEP_REJET = NULL");
+        await PoserAsync(b, Casiers.Demande, $"CSRJD_ID_CSRJD IN ({autres})");
+        await Lire(b.Greffe, "UPDATE rcs.DemandeCasier SET Etat = '5', RecueLe = NULL, CodesRejet = NULL, RejeteeLe = NULL");
         await Lire(b.Commune, "DELETE FROM edi.FluxSortant WHERE CodeEdi = 'CASIER_JUD'");
         var (rejets, reponses) = (new List<string> { "1" + "0000-1".PadRight(12) + "02" + "00001" + "000000" }, new List<string> { "1".PadRight(440) });
         foreach (var r in retours)
@@ -255,8 +262,7 @@ internal static partial class BancJudiciaire
         var (bons, ecartsRetour, compares) = (0, new List<string>(), 0);
         foreach (var r in retours)
         {
-            const string sql = "CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = @i";
-            var (v2, v3) = ((await Lire(b.Rig, "SELECT CSRJD_ETAT_CJN e, CSRJD_CODE_REJET c, CSRJD_RETOUR_CJN d FROM " + sql, ("@i", r["i"])))[0], (await Lire(b.Greffe, "SELECT CSRJD_ETAT_CJN e, CSRJD_CODE_REJET c, CSRJD_RETOUR_CJN d FROM v2." + sql, ("@i", r["i"])))[0]);
+            var (v2, v3) = ((await Lire(b.Rig, "SELECT CSRJD_ETAT_CJN e, CSRJD_CODE_REJET c, CSRJD_RETOUR_CJN d FROM CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = @i", ("@i", r["i"])))[0], (await Lire(b.Greffe, "SELECT Etat e, CodesRejet c, RecueLe d FROM rcs.DemandeCasier WHERE Id = @i", ("@i", r["i"])))[0]);
             var recu = entrants.GetValueOrDefault((int)r["i"]!);
             var differents = new List<string>();
             // La trace de RIG v2 finit par la conclusion qu'elle a tiree : l'etat du casier en decoule (CasierJudiciaireEdiEntrant.cs:276-291).
@@ -279,10 +285,10 @@ internal static partial class BancJudiciaire
 
         // --- D. Une ligne inconnue au milieu, un fichier illisible, un fichier de demandes rejete en entier.
         var connu = (int)retours[0]["i"]!;
-        await Lire(b.Greffe, "UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = '5' WHERE CSRJD_ID_CSRJD = @i", ("@i", connu));
+        await Lire(b.Greffe, "UPDATE rcs.DemandeCasier SET Etat = '5' WHERE Id = @i", ("@i", connu));
         string Reponse(string identifiant) => ("2".PadRight(52) + identifiant.PadRight(32)).PadRight(415) + "1" + new string(' ', 24);
         var melange = await Deposer("melange", ["1".PadRight(440), Reponse($"{Greffe}-1-999"), Reponse($"{Greffe}-{connu}-{CasierJudiciaireNational.Lire((byte[])retours[0]["x"]!)["idFlusor"]}")]);
-        var etat = (string?)(await Lire(b.Greffe, "SELECT CSRJD_ETAT_CJN e FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = @i", ("@i", connu)))[0]["e"];
+        var etat = (string?)(await Lire(b.Greffe, "SELECT Etat e FROM rcs.DemandeCasier WHERE Id = @i", ("@i", connu)))[0]["e"];
         exiger(melange.Contains("ne correspond à aucune demande", StringComparison.Ordinal) && etat == "3", "une ligne inconnue est dite, l'autre réponse du fichier est intégrée (à communiquer au juge)");
         exiger((await Deposer("illisible", ["n'importe quoi", "x"])).Contains("n'a pas pu être déterminé", StringComparison.Ordinal), "un fichier d'une autre forme est refusé");
         var idFichier = (int)(await Lire(b.Commune, "SELECT TOP (1) Id FROM edi.FichierSortant WHERE CodeEdi = 'CASIER_JUD' ORDER BY Id DESC"))[0]["Id"]!;

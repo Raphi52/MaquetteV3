@@ -34,9 +34,6 @@ internal static class BancPieces
         CREATE TABLE v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA int NOT NULL PRIMARY KEY, ACRGA_ID_ACTRC int NOT NULL, ACRGA_DATE_CREATION datetime NOT NULL, ACRGA_LIBELLE_PIECE varchar(256) NOT NULL,
             ACRGA_DATE_PIECE datetime NULL, ACRGA_VIDI_GUID uniqueidentifier NULL, ACRGA_VIDI_NB_PAGE int NULL, ACRGA_TYPE_PIECE nvarchar(100) NULL);
         CREATE TABLE v2.TYPE_LIASSE_CFE (R_TYPELIASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPELIASSE_LIBELLE_ECRAN varchar(35) NOT NULL);
-        CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_NUM_LIAISON varchar(14) NOT NULL, PSSGC_NUM_LIAISON_OLD varchar(14) NULL, PSSGC_DATE_CFE datetime NULL,
-            PSSGC_TYPE_LIASSE_CFE varchar(5) NULL, PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL, PSSGC_VIDI_NB_PAGE_LIASSE int NULL, PSSGC_VIDI_GUID_LIASSE1 uniqueidentifier NULL,
-            PSSGC_VIDI_NB_PAGE_LIASSE1 int NULL, PSSGC_VIDI_GUID_PJ uniqueidentifier NULL, PSSGC_VIDI_NB_PAGE_PJ int NULL);
         CREATE TABLE v2.PASSAGE_CFE_GED_ANNEXES (PSSDT_ID_PSSDT int NOT NULL PRIMARY KEY, PSSDT_ID_PSSCF int NOT NULL, PSSDT_LIBELLE_PIECE varchar(256) NOT NULL, PSSDT_DATE_PIECE datetime NULL,
             PSSDT_VIDI_GUID uniqueidentifier NULL, PSSDT_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.BODACC (BDCCR_ID_BDCRC int NOT NULL PRIMARY KEY, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_URL_ANNONCE varchar(max) NULL);
@@ -97,8 +94,10 @@ internal static class BancPieces
         INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, DateFormalite, TypeInscription) VALUES (30, 'F26/000001', '20260110', 'M'), (31, 'F26/000002', '20260210', 'M'), (32, 'F26/000003', '20260310', 'M'), (33, 'F26/000004', '20260310', 'M'), (34, 'F26/000009', '20260910', 'M');
         SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
         INSERT INTO v2.TYPE_LIASSE_CFE VALUES ('M2', 'M2 - Modification');
-        INSERT INTO v2.PASSAGE_CFE VALUES (40, 'G380001', 'OLD0001', '20260109', 'M2', @g, 6, @g, 1, @g, 3), (41, 'G380002', NULL, NULL, 'M2', @g, 6, NULL, NULL, NULL, NULL),
-            (42, 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);
+        SET IDENTITY_INSERT rcs.PassageCfe ON;
+        INSERT INTO rcs.PassageCfe (Id, CentreFormalites, NumeroLiaison, AncienNumeroLiaison, DateCfe, TypeLiasse, GuidLiasse, PagesLiasse, GuidFeuillet1, PagesFeuillet1, GuidPieces, PagesPieces) VALUES (40, 'G', 'G380001', 'OLD0001', '20260109', 'M2', @g, 6, @g, 1, @g, 3), (41, 'G', 'G380002', NULL, NULL, 'M2', @g, 6, NULL, NULL, NULL, NULL),
+            (42, 'G', 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G', 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G', 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);
+        SET IDENTITY_INSERT rcs.PassageCfe OFF;
         INSERT INTO v2.PASSAGE_CFE_GED_ANNEXES VALUES (70, 40, 'Pouvoir', NULL, @g, 1), (71, 43, 'AUTRE annexe', NULL, @g, 1);
         INSERT INTO v2.BODACC VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
         SET IDENTITY_INSERT rcs.Action ON;

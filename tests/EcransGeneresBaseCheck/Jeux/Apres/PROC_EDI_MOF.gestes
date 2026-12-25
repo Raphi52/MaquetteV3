@@ -13,7 +13,7 @@ controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 
 controle: SELECT CONCAT(CONVERT(int, EDIMOF_XML_GENERE), CASE WHEN EDIMOF_DATE_EXTRACTION IS NULL THEN '-' ELSE '+' END) FROM v2.EDI_MOF WHERE EDIMOF_ID_EDIMOF = 9120001 => 1+
 controle: SELECT CONCAT(CONVERT(int, e.EVNPR_MOF_ENREGISTRE), CASE WHEN e.EVNPR_NUM_CHRONO_ROF = i.NumeroChrono THEN '+' ELSE '-' END) FROM v2.EVENEMENT_PROCEDURE AS e, rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE e.EVNPR_ID_EVNPR = 4120001 AND a.IdDossier = 9120001 => 1+
 controle: SELECT CONCAT(m.TypeMention, '|', CONVERT(char(8), m.DateJugement, 112), '|', m.DureeInterdiction, '|', d.EtatDossier, '|', i.TypeInscription, '|', ISNULL(i.EtatEnvoiInpi, '-')) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = 9120002 AND a.Id <> 9120008 => JIG|20260106|120|1|M|-
-controle: SELECT INFCF_OBSERV_DECLARANT FROM v2.INFO_CFE AS i JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_INFCF = i.INFCF_ID_INFCF JOIN rcs.Action AS a ON a.IdPassageCfe = p.PSSGC_ID_PSSCF WHERE a.IdDossier = 9120002 => Jugement prononçant une interdiction de gérer de 10 ans.
+controle: SELECT Observations FROM rcs.PassageCfe AS p JOIN rcs.Action AS a ON a.IdPassageCfe = p.Id WHERE a.IdDossier = 9120002 => Jugement prononçant une interdiction de gérer de 10 ans.
 ---
 # Une radiation demandée pour un dossier DÉJÀ radié devient une mention (_IsDossierRadie), inscrite de type R comme dans RIG v2 (7030038) : la date de radiation ne bouge pas, le texte n'est pas précédé de « Radiation suite au ».
 geste: Agir Inscrire au registre

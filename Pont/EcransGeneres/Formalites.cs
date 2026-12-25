@@ -234,7 +234,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Case("Conjoint commun en biens informé"), Champ.Date("Attestation d'information du conjoint, date"), Champ.Case("Dépôt gratuit à l'INPI")),
                 // ETB_PCPEC « établissement PRINCIPAL ou COMPLEMENTAIRE » : l'établissement principal EPP (création, exploitation directe).
                 Marche("Établissement principal", "L'adresse où s'exploite le fonds (création, exploitation directe) : vide, c'est le domicile (797 des 914 commerçants immatriculés en 2026 dans RIG v2). La date de début d'activité est obligatoire. Le NIC est celui que l'INSEE a donné à l'établissement, s'il est connu.", true,
-                    "Mention avant la voie", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", Champ.Date("Date de début d'activité").Requis(), Champ.Date("Date d'effet, si différente du début d'activité"), Champ.Case("Emploie des salariés"), "Enseigne", "NIC",
+                    "Mention avant la voie", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", Champ.Date("Date de début d'activité").Requis(), Champ.Date("Date d'effet, si différente du début d'activité"), Champ.Case("Emploie des salariés"), Champ.Case("Commerçant ambulant"), "Enseigne", "NIC",
                     Champ.Liste("Statut du local", "R — au domicile du représentant", "P — provisoirement au domicile du représentant", "D — contrat de domiciliation",
                         "J — jouissance privative du local", "G — siège d'une société du même groupe", "E — ambulant, ressortissant de l'Union européenne"),
                     "Domiciliataire", "SIREN du domiciliataire", Champ.Date("Date de domiciliation")),

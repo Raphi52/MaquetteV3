@@ -294,7 +294,7 @@ public static class Registre
             ("INSRC_INPI_IO_ETAT", "EtatEnvoiInpi"), ("INSRC_ID_RGAUT", "IdRegistreAuthentique")
         ])
         {
-            Liens = ["TypeInscription"],
+            Liens = ["TypeInscription", "IdRegistreAuthentique"],
             Ecartees = EcartsDeListe.Ecarter("INSRC_",
                 ("date d'effet au principal : 2 inscriptions sur 571 520, aucun ecran ne la lit", "DATE_EFFET_PPAL"),
                 (Saisie, "ETAT_INFO"),
@@ -309,7 +309,7 @@ public static class Registre
             ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction")
         ])
         {
-            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdNonInscrit"],
+            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit"],
             // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
             Rendues = new() { ["ACTRC_ID_NINSC"] = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdNonInscrit)" },
             Ecartees = EcartsDeListe.Ecarter("ACTRC_",

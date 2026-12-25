@@ -156,7 +156,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         foreach (var (avant, apres) in await ListeAsync("v2.BIEN_CONCERNE", "BNCNC_ID_BNCNC", "BNCNC_ID_INSCR = @i", i.Id, new() { ["BNCNC_ID_INSCR"] = neuve }))
             await ListeAsync("v2.PARTS_NANTIES", "PRTNA_ID_PRTNA", "PRTNA_ID_BNCNC = @i", avant, new() { ["PRTNA_ID_BNCNC"] = apres });
         await ListeAsync("v2.MENTION_MARGINALE", "MNMRG_ID_MNMRG", "MNMRG_ID_INSCR = @i", i.Id, new() { ["MNMRG_ID_INSCR"] = neuve, ["MNMRG_ID_BNCNC"] = null, ["MNMRG_ID_CNEND"] = null });
-        await ListeAsync("v2.ZONE_NOTE", "ZNNT_ID_ZNNT", "ZNNT_ID_INSCR = @i AND ZNNT_PUBLIABLE = 1", i.Id, new() { ["ZNNT_ID_INSCR"] = neuve });
+        await ListeAsync("rcs.Note", "Id", "IdInscription = @i AND EstDiffusable = 1", i.Id, new() { ["IdInscription"] = neuve });
         return (neuve, creance, copies);
     }
 

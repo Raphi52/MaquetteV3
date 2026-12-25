@@ -52,7 +52,7 @@ public static class Referentiels
         {
             EstListe = true,
             HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE"), new("INSCRIT_PP", "INSPP_CIVILITE"), new("NON_INSCRIT", "NINSC_CIVILITE"),
-                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites]),
+                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -77,14 +77,13 @@ public static class Referentiels
         [
             ("R_TYPEVOIE_VALEUR", "Code"), ("R_TYPEVOIE_LIBELLE_ECRAN", "Libelle"), ("R_TYPEVOIE_ABREGE_EDIT", "LibelleAbrege"),
             ("R_TYPEVOIE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_TYPEVOIE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_TYPEVOIE_UTILISABLE_SAISIE", "EstActif"),
-            ("R_TYPEVOIE_INFOGREFFE", "CodeInfogreffe")
+            ("R_TYPEVOIE_INFOGREFFE", "CodeInfogreffe"), ("R_TYPEVOIE_VALEUR_NFEAI_RECEP", "CodeNfeaiReception")
         ])
         {
             EstListe = true,
             HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEVOIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS INS_M_INS_S"),
-                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES ORIENTATION"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE")),
@@ -100,7 +99,7 @@ public static class Referentiels
             EstListe = true,
             HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS"), new("INSCRIT_PP", "INSPP_PAYS"), new("NON_INSCRIT", "NINSC_PAYS"),
                 new("DIRIGEANT_PP", "DRGPP_PAYS"), new("REPRESENTANT_PM", "RPPM_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS_2"), new("SITUATION_MATRIMO", "MTRMN_PAYS_3"),
-                .. Etablissements.Pays]),
+                .. Etablissements.Pays, .. Casiers.Pays]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),
@@ -167,7 +166,8 @@ public static class Referentiels
             ("R_FORMEJURID_COMPTA_C", "AComptaC"), ("R_FORMEJURID_VERIF_CAPITAL", "AVerificationCapital"), ("R_FORMEJURID_DCA_OBLIGATOIRE", "DcaObligatoire"),
             ("R_FORMEJURID_DELAI_TENUE_AGO_VARIABLE", "ADelaiTenueAgoVariable"), ("R_FORMEJURID_COMPA_PIECE", "CompatibilitePiece"),
             ("R_FORMEJURID_TYPE_BEN", "TypeBeneficiaire"), ("R_FORMEJURID_SIEGE_ETRANGER", "SiegeEtranger"),
-            ("R_FORMEJURID_VALEUR_NFEAI_RECEP", "CodeNfeaiReception"), ("R_FORMEJURID_INFOGREFFE", "CodeInfogreffe")
+            ("R_FORMEJURID_VALEUR_NFEAI_RECEP", "CodeNfeaiReception"), ("R_FORMEJURID_INFOGREFFE", "CodeInfogreffe"),
+            ("R_FORMEJURID_CAPITAL_VARIABLE", "EstCapitalVariable")
         ])
         {
             EstListe = true,
@@ -186,7 +186,7 @@ public static class Referentiels
                     """),
                 ("reglage d'un controle de RIG v2 qu'aucun ecran de la V3 ne fait par cette colonne",
                     """
-                    CAPITAL_VARIABLE BODACC_OUI BODACC_PUBLIER COMPTA_B COMPTA_D NANTIS SOCIETE_ELECTRICE CATEGORIE_JURIDIQUE SARL_GERANCE
+                    BODACC_OUI BODACC_PUBLIER COMPTA_B COMPTA_D NANTIS SOCIETE_ELECTRICE CATEGORIE_JURIDIQUE SARL_GERANCE
                     RCAC GREFFE_CFE DIRI_ENGAG_STE AGRICOLE ACTIONNAIRE_UNIQUE
                     """)),
         },
@@ -200,7 +200,7 @@ public static class Referentiels
             EstListe = true,
             HorsListe = new([new("INSCRIT_PP", "INSPP_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE_2"), new("NON_INSCRIT", "NINSC_NATIONALITE"),
                 new("DIRIGEANT_PP", "DRGPP_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE_2"), new("REPRESENTANT_PM", "RPPM_NATIONALITE"),
-                new("SITUATION_MATRIMO", "MTRMN_NATIONALITE"), .. Etablissements.Nationalites]),
+                new("SITUATION_MATRIMO", "MTRMN_NATIONALITE"), .. Etablissements.Nationalites, .. Casiers.Nationalites]),
             Ecartees = EcartsDeListe.Ecarter("R_NATIONALIT_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP VALEUR_NFEAI_EMIS"),

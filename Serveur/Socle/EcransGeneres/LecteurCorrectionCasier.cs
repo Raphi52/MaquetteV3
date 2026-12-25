@@ -31,32 +31,32 @@ internal sealed class LecteurCorrectionCasier : IRechercheEcran
 
     internal const string Rcs = "Inscrit au RCS", AgentCommercial = "Agent Commercial", SansRegistre = "Registre à saisir";
 
-    /// <summary>Le groupe d'un registre (CSRJD_CODE_MOTIF).</summary>
+    /// <summary>Le groupe d'un registre (Registre).</summary>
     internal static string Groupe(string codeMotif) => codeMotif switch { "IRC" => Rcs, "IRAC" => AgentCommercial, _ => SansRegistre };
 
     // Les libelles des codes rejet (ULT_R0CODANO.cls) et la derniere correction CJRECT validee du casier.
-    private const string Requete = """
+    private static readonly string Requete = """
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (
-        SELECT c.CSRJD_ID_CSRJD, c.CSRJD_NUM_CHRONO, c.CSRJD_PATRONYME, c.CSRJD_PRENOMS_ETAT_CIVIL, c.CSRJD_CODE_MOTIF, c.CSRJD_ETAT_CJN,
-               c.CSRJD_CODE_REJET, c.CSRJD_DATE_RECEP_REJET, cor.Corrige, ej.R_ETATCJN_LIBELLE_ECRAN AS EtatLibelle, rj.Libelles
-        FROM v2.CASIER_JUDICIAIRE AS c
+        SELECT c.Id, c.Numero, c.Patronyme, c.Prenoms, c.Registre, c.Etat,
+               c.CodesRejet, c.RejeteeLe, cor.Corrige, ej.Libelle AS EtatLibelle, rj.Libelles
+        FROM rcs.DemandeCasierNommee AS c
         OUTER APPLY (SELECT MAX(d.DMND_DATE_VALIDATION) AS Corrige FROM v2.DEMANDE AS d
-                     WHERE d.DMND_CODE_PROSS = 'CJRECT' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_AUTRE = c.CSRJD_ID_CSRJD) AS cor
-        OUTER APPLY (SELECT TOP (1) e.R_ETATCJN_LIBELLE_ECRAN FROM v2.ETAT_CJN AS e WHERE e.R_ETATCJN_VALEUR = c.CSRJD_ETAT_CJN) AS ej
-        OUTER APPLY (SELECT STRING_AGG(cr.R_CODEREJET_LIBELLE_ECRAN, ', ') WITHIN GROUP (ORDER BY cr.R_CODEREJET_VALEUR) AS Libelles
-                     FROM v2.CODE_REJET AS cr
-                     WHERE cr.R_CODEREJET_VALEUR <> '00'
-                       AND cr.R_CODEREJET_VALEUR IN (SUBSTRING(c.CSRJD_CODE_REJET, 1, 2), SUBSTRING(c.CSRJD_CODE_REJET, 3, 2),
-                                                     SUBSTRING(c.CSRJD_CODE_REJET, 5, 2), SUBSTRING(c.CSRJD_CODE_REJET, 7, 2),
-                                                     SUBSTRING(c.CSRJD_CODE_REJET, 9, 2))) AS rj
+                     WHERE d.DMND_CODE_PROSS = 'CJRECT' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_AUTRE = c.Id) AS cor
+        LEFT JOIN /*etats*/ AS ej ON ej.Code = c.Etat
+        OUTER APPLY (SELECT STRING_AGG(cr.Libelle, ', ') WITHIN GROUP (ORDER BY cr.Code) AS Libelles
+                     FROM rcs.MotifRejetCasier AS cr
+                     WHERE cr.Code <> '00'
+                       AND cr.Code IN (SUBSTRING(c.CodesRejet, 1, 2), SUBSTRING(c.CodesRejet, 3, 2),
+                                                     SUBSTRING(c.CodesRejet, 5, 2), SUBSTRING(c.CodesRejet, 7, 2),
+                                                     SUBSTRING(c.CodesRejet, 9, 2))) AS rj
         WHERE /*filtre*/
         ) AS l
-        ORDER BY CASE WHEN l.CSRJD_ETAT_CJN = '2' THEN 0 ELSE 1 END, l.CSRJD_DATE_RECEP_REJET DESC, l.Corrige DESC, l.CSRJD_ID_CSRJD DESC
-        """;
+        ORDER BY CASE WHEN l.Etat = '2' THEN 0 ELSE 1 END, l.RejeteeLe DESC, l.Corrige DESC, l.Id DESC
+        """.Replace("/*etats*/", ListeDeCodes.Fermees["ETAT_CJN"], StringComparison.Ordinal);
 
     // La file : les rejets, et les casiers corriges depuis trente jours.
-    private const string File = "(c.CSRJD_ETAT_CJN = '2' OR cor.Corrige >= DATEADD(DAY, -30, @aujourdhui))";
+    private const string File = "(c.Etat = '2' OR cor.Corrige >= DATEADD(DAY, -30, @aujourdhui))";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", File, StringComparison.Ordinal), Ligne, ct,
@@ -66,12 +66,12 @@ internal sealed class LecteurCorrectionCasier : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("c.CSRJD_NUM_CHRONO = @texteNumero OR c.CSRJD_PATRONYME LIKE @texte",
+            f.Ajouter("c.Numero = @texteNumero OR c.Patronyme LIKE @texte",
                 ("@texteNumero", NumeroCasier(recherche.Texte, aujourdhui) ?? recherche.Texte.Trim()), ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (recherche.Criteres.TryGetValue(CritereNumero, out var numero) && !string.IsNullOrWhiteSpace(numero))
-            f.Ajouter("c.CSRJD_NUM_CHRONO = @numero", ("@numero", NumeroCasier(numero, aujourdhui) ?? numero.Trim()));
+            f.Ajouter("c.Numero = @numero", ("@numero", NumeroCasier(numero, aujourdhui) ?? numero.Trim()));
         if (recherche.Criteres.TryGetValue(CriterePatronyme, out var patronyme) && !string.IsNullOrWhiteSpace(patronyme))
-            f.Ajouter("c.CSRJD_PATRONYME LIKE @patronyme", ("@patronyme", FormeLigne.Contient(patronyme)));
+            f.Ajouter("c.Patronyme LIKE @patronyme", ("@patronyme", FormeLigne.Contient(patronyme)));
         if (f.Vide) return LireAsync(baseGreffe, aujourdhui, plafond, ct);
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", "1 = 1" + f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
@@ -111,20 +111,20 @@ internal sealed class LecteurCorrectionCasier : IRechercheEcran
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var etat = FormeLigne.Texte(r, "CSRJD_ETAT_CJN");
-        var rejet = FormeLigne.DateDe(r, "CSRJD_DATE_RECEP_REJET");
+        var etat = FormeLigne.Texte(r, "Etat");
+        var rejet = FormeLigne.DateDe(r, "RejeteeLe");
         var corrige = FormeLigne.DateDe(r, "Corrige");
-        var motif = LibelleRejet(FormeLigne.Texte(r, "CSRJD_CODE_REJET"), FormeLigne.Texte(r, "Libelles"));
+        var motif = LibelleRejet(FormeLigne.Texte(r, "CodesRejet"), FormeLigne.Texte(r, "Libelles"));
         var (etatLigne, faites) = etat == "2"
             ? corrige is { } c && (rejet is null || c >= rejet) ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>())
             : corrige is not null ? ("Validee", new[] { 0, 1, 2, 4 }) : ("AFaire", Array.Empty<int>());
         var precisions = FormeLigne.Joindre(
-            FormeLigne.Texte(r, "CSRJD_NUM_CHRONO") is { Length: > 0 } chrono ? "Casier " + chrono : "Casier sans numéro",
+            FormeLigne.Texte(r, "Numero") is { Length: > 0 } chrono ? "Casier " + chrono : "Casier sans numéro",
             etat == "2" ? $"rejet du {FormeLigne.Date(rejet)}" + (motif.Length > 0 ? " : " + motif : "") : null,
             corrige is not null ? $"corrigé le {FormeLigne.Date(corrige)}" : null,
             etat == "2" ? null : FormeLigne.Texte(r, "EtatLibelle"));
-        return new LigneLue(FormeLigne.Joindre(FormeLigne.Texte(r, "CSRJD_PATRONYME"), FormeLigne.Texte(r, "CSRJD_PRENOMS_ETAT_CIVIL")).Replace(" · ", " ", StringComparison.Ordinal),
-                            precisions, Groupe(FormeLigne.Texte(r, "CSRJD_CODE_MOTIF")), etatLigne, faites)
-        { Id = FormeLigne.Texte(r, "CSRJD_ID_CSRJD") };
+        return new LigneLue(FormeLigne.Joindre(FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms")).Replace(" · ", " ", StringComparison.Ordinal),
+                            precisions, Groupe(FormeLigne.Texte(r, "Registre")), etatLigne, faites)
+        { Id = FormeLigne.Texte(r, "Id") };
     }
 }

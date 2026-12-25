@@ -47,13 +47,21 @@ internal static partial class RejouerFormalite
     private static Table Collection() => new("COLLECTION", Requete("dbo"), Requete("v2"), "LIBELLE");
     private static string Requete(string s) => $"LEFT(CLLCT_LIBELLE_ECRAN, 5) AS LIBELLE, CLLCT_LIBELLE, CLLCT_DATE_CREATION FROM {s}.COLLECTION WHERE CLLCT_ID_CLLCT = (SELECT DMND_ID_AUTRE FROM {s}.DEMANDE WHERE DMND_ID_DMND = @d)";
 
-    private static string Registre_(string s, string rattachees) => $"r.RGAUT_TYPE_REGISTRE, r.RGAUT_ETAT_REGISTRE, r.RGAUT_MIN AS PREMIER, r.RGAUT_MAX AS DERNIER, CONVERT(varchar(30), r.RGAUT_DATE_MIN, 121) AS DEBUT, CONVERT(varchar(30), r.RGAUT_DATE_MAX, 121) AS FIN, "
-        + $"LEN(r.RGAUT_NUM_REGISTRE) AS LONGUEUR_NUMERO, ({rattachees}) AS FORMALITES FROM {s}.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
+    private const string RegistreV2 = """
+        r.RGAUT_MIN AS PREMIER, r.RGAUT_MAX AS DERNIER, CONVERT(varchar(30), r.RGAUT_DATE_MIN, 121) AS DEBUT, CONVERT(varchar(30), r.RGAUT_DATE_MAX, 121) AS FIN, LEN(r.RGAUT_NUM_REGISTRE) AS LONGUEUR_NUMERO,
+        (SELECT COUNT(*) FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_RGAUT = r.RGAUT_ID_RGAUT) AS FORMALITES FROM dbo.REGISTRE_AUTHENTIQUE AS r
+        WHERE r.RGAUT_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)
+        """,
+        RegistreV3 = """
+        r.Premier AS PREMIER, r.Dernier AS DERNIER, CONVERT(varchar(30), r.Du, 121) AS DEBUT, CONVERT(varchar(30), r.Au, 121) AS FIN, LEN(r.Numero) AS LONGUEUR_NUMERO,
+        (SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE IdRegistreAuthentique = r.Id) AS FORMALITES FROM rcs.RegistreAuthentique AS r
+        WHERE r.IdLigneEdition IN (SELECT LGEDT_ID_LGEDT FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)
+        """;
 
     private static Table[] TablesRegistre =>
     [
         .. TablesEdition, Collection(),
-        new("REGISTRE_AUTHENTIQUE", Registre_("dbo", "SELECT COUNT(*) FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_RGAUT = r.RGAUT_ID_RGAUT"), Registre_("v2", "SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE IdRegistreAuthentique = r.RGAUT_ID_RGAUT"), "PREMIER"),
+        new("REGISTRE_AUTHENTIQUE", RegistreV2, RegistreV3, "PREMIER"),
     ];
 
     /// <summary>Le processus : l'ecran V3 qui le fait, son droit, ses tables.</summary>
@@ -152,8 +160,15 @@ internal static partial class RejouerFormalite
         var r = (await LireAsync(v2, "SELECT r.* FROM dbo.REGISTRE_AUTHENTIQUE AS r JOIN dbo.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.RGAUT_ID_LGEDT WHERE l.LGEDT_ID_DMND = @d", ("@d", d["DMND_ID_DMND"]))).SingleOrDefault();
         if (r is null) { sortie.WriteLine("  RIG v2 n'a plus le registre de cette demande"); return null; }
         var (debut, fin) = ((DateTime)r["RGAUT_DATE_MIN"]!, (DateTime)r["RGAUT_DATE_MAX"]!);
-        await ExecuterSqlAsync(v3, "DELETE FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_DATE_MAX >= @m; UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = -1 WHERE DateFormalite >= @m AND DateFormalite < @f AND IdRegistreAuthentique IS NULL", ("@m", debut), ("@f", fin.Date.AddDays(1)));
-        await ExecuterSqlAsync(v3, "INSERT INTO v2.REGISTRE_AUTHENTIQUE (RGAUT_TYPE_REGISTRE, RGAUT_ETAT_REGISTRE, RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX) VALUES ('F', '1', 'precedent', @m, @m)", ("@m", debut));
+        // Le registre « precedent » recoit les formalites des registres suivants, retires, et celles que la V3 ne doit pas certifier.
+        await ExecuterSqlAsync(v3, """
+            IF NOT EXISTS (SELECT 1 FROM rcs.RegistreAuthentique WHERE Numero = 'precedent') INSERT INTO rcs.RegistreAuthentique (Numero) VALUES ('precedent');
+            UPDATE rcs.RegistreAuthentique SET Du = @m, Au = @m WHERE Numero = 'precedent';
+            DECLARE @p int = (SELECT Id FROM rcs.RegistreAuthentique WHERE Numero = 'precedent');
+            UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = @p WHERE (DateFormalite >= @m AND DateFormalite < @f AND IdRegistreAuthentique IS NULL)
+                OR IdRegistreAuthentique IN (SELECT Id FROM rcs.RegistreAuthentique WHERE Au >= @m AND Id <> @p);
+            DELETE FROM rcs.RegistreAuthentique WHERE Au >= @m AND Id <> @p;
+            """, ("@m", debut), ("@f", fin.Date.AddDays(1)));
         // Les formalites de la periode, certifiees ou non par un autre registre ; leur dossier : un du jeu, du meme type (seul le type compte ici).
         var formalites = await LireAsync(v2, """
             SELECT i.INSRC_ID_INSRC AS i, i.INSRC_NUM_CHRONO AS n, i.INSRC_TYPE_INS_RCS AS t, CONVERT(varchar(30), i.INSRC_DATE_FORMALITE, 121) AS j, CASE WHEN i.INSRC_ID_RGAUT IS NULL OR i.INSRC_ID_RGAUT = @r THEN 1 ELSE 0 END AS libre, MIN(s.DSSRC_TYPE_RCS) AS rcs
@@ -162,11 +177,12 @@ internal static partial class RejouerFormalite
             """, ("@r", r["RGAUT_ID_RGAUT"]), ("@m", debut), ("@f", fin.Date.AddDays(1)));
         foreach (var f in formalites)
             await ExecuterSqlAsync(v3, """
-                IF EXISTS (SELECT 1 FROM rcs.InscriptionRegistre WHERE Id = @i) UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = CASE WHEN @libre = 1 THEN NULL ELSE -1 END WHERE Id = @i;
+                DECLARE @p int = (SELECT Id FROM rcs.RegistreAuthentique WHERE Numero = 'precedent');
+                IF EXISTS (SELECT 1 FROM rcs.InscriptionRegistre WHERE Id = @i) UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = CASE WHEN @libre = 0 THEN @p END WHERE Id = @i;
                 ELSE
                 BEGIN
                     SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
-                    INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, IdRegistreAuthentique) VALUES (@i, @n, @t, CONVERT(datetime, @j, 121), CASE WHEN @libre = 1 THEN NULL ELSE -1 END);
+                    INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, IdRegistreAuthentique) VALUES (@i, @n, @t, CONVERT(datetime, @j, 121), CASE WHEN @libre = 0 THEN @p END);
                     SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
                     INSERT INTO rcs.Action (CodeProcessus, EtatAction, IdInscriptionRegistre, IdDossier) SELECT 'REJEU', '3', @i, MIN(Id) FROM rcs.Dossier WHERE TypeRcs = @s;
                 END
@@ -207,9 +223,23 @@ internal static partial class RejouerFormalite
         var casiers = (await LireAsync(v2, $"SELECT CSRJD_ID_CSRJD AS i, CSRJD_CODE_MOTIF AS m FROM dbo.CASIER_JUDICIAIRE WHERE {revenus} ORDER BY CSRJD_ID_CSRJD", ("@j", d["DMND_DATE_CREATION"])))
             .Where(c => modele != "ACSCJN_1_IMP" || T(c, "m") == "IRAC").Take(modele == "ACJNREJET_1_IMP" ? 1 : int.MaxValue).ToList();
         if (casiers.Count == 0) { sortie.WriteLine("  aucun casier revenu retrouve"); return null; }
-        await ApporterAsync(v2, v3, "CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", revenus, ("@j", d["DMND_DATE_CREATION"]));
+        // Ceux que la copie du jeu n'a pas : la demande et le nom qu'elle a envoye. Son action seulement si la copie l'a.
+        foreach (var c in await LireAsync(v2, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE {revenus}", ("@j", d["DMND_DATE_CREATION"])))
+            await ExecuterSqlAsync(v3, """
+                IF NOT EXISTS (SELECT 1 FROM rcs.DemandeCasier WHERE Id = @i)
+                BEGIN
+                    INSERT INTO rcs.Personne (Nature, EstEntreprise) VALUES (N'Physique', 0);
+                    INSERT INTO rcs.Identite (IdPersonne, EstCourante, Patronyme, Prenoms) VALUES (SCOPE_IDENTITY(), 1, @nom, @prenoms);
+                    DECLARE @identite int = SCOPE_IDENTITY();
+                    SET IDENTITY_INSERT rcs.DemandeCasier ON;
+                    INSERT INTO rcs.DemandeCasier (Id, IdAction, IdIdentite, Numero, Registre, Etat, RecueLe, RejeteeLe, CodesRejet, LibelleRejet)
+                    VALUES (@i, (SELECT Id FROM rcs.Action WHERE Id = @a), @identite, @n, NULLIF(@m, ''), NULLIF(@e, ''), @le, @rejet, @codes, @libelle);
+                    SET IDENTITY_INSERT rcs.DemandeCasier OFF;
+                END
+                """, ("@i", c["CSRJD_ID_CSRJD"]), ("@a", c["CSRJD_ID_ACTRC"]), ("@nom", c["CSRJD_PATRONYME"]), ("@prenoms", c["CSRJD_PRENOMS_ETAT_CIVIL"]), ("@n", c["CSRJD_NUM_CHRONO"]), ("@m", c["CSRJD_CODE_MOTIF"]),
+                ("@e", c["CSRJD_ETAT_CJN"]), ("@le", c["CSRJD_RETOUR_CJN"]), ("@rejet", c["CSRJD_DATE_RECEP_REJET"]), ("@codes", c["CSRJD_CODE_REJET"]), ("@libelle", c["CSRJD_LIBELLE_REJET"]));
         var ids = casiers.Select(c => T(c, "i")).ToArray();
-        await ExecuterSqlAsync(v3, $"UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD IN ({string.Join(", ", ids)}) AND (@e = '2' OR CSRJD_ETAT_CJN NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
+        await ExecuterSqlAsync(v3, $"UPDATE rcs.DemandeCasier SET Etat = @e WHERE Id IN ({string.Join(", ", ids)}) AND (@e = '2' OR Etat NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
         sortie.WriteLine($"  {ids.Length} casier(s)");
         return new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Éditer les listes" };
     }

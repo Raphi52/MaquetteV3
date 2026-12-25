@@ -483,6 +483,11 @@ static class Refonte
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
         ("rcs.Activite", "le lieu d'exercice écrit en clair quand la liste n'a pas le bon (LieuExercice) : gardé avec lui par le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "AutreLieuExercice"),
         ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
+        // Lot 27 (RCS-012) : les passages au centre de formalités, les notes, les saisines du juge, les registres scellés.
+        ("rcs.SaisineJuge", "la décision du juge commis à la surveillance du registre (42 saisines dans RIG_DEV), gardée par le modèle cible (§ 4.3) : la V3 en lit l'existence, qui interdit de supprimer l'action ; aucun écran n'en montre encore le contenu",
+            "Ordre DateJuge DateParquet DateDecision NumeroDecision TypeDecision SensDecision EstCompetenceCivile"),
+        ("rcs.RegistreAuthentique", "qui a certifié le registre (3 174 sur 3 194 dans RIG_DEV) : trace d'un acte du greffier", "IdCompte"),
+        ("rcs.Note", "la note se montre-t-elle sur le premier extrait (29 729 oui dans RIG_DEV, à part de « diffusable ») : gardée avec elle ; aucun écran ne montre encore les notes d'une action", "EstDiffusablePremierExtrait"),
         ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",
             "IdDirigeant DateDepart ModifieLe PartCapital PartVotes CapitalDirectPlein CapitalDirectNu CapitalIndivision CapitalIndivisionPlein CapitalIndivisionNu CapitalSociete CapitalSocietePlein CapitalSocieteNu " +
             "VotesDirectPlein VotesDirectNu VotesDirectUsufruit VotesIndivision VotesIndivisionPlein VotesIndivisionNu VotesIndivisionUsufruit VotesSociete VotesSocietePlein VotesSocieteNu VotesSocieteUsufruit " +

@@ -274,14 +274,14 @@ internal static class EditionsALaDemande
         return new ACertifier(debut ?? prises.Min(f => f.Date), prises.Max(f => f.Date), numeros.FirstOrDefault() ?? "", numeros.LastOrDefault() ?? "", [.. prises.Select(f => f.Id)], toutes.Count - prises.Count);
     }
 
-    /// <summary>La certification : le numero RGCH, le registre (REGISTRE_AUTHENTIQUE), ses formalites rattachees.</summary>
+    /// <summary>La certification : le numero RGCH, le registre (rcs.RegistreAuthentique), ses formalites rattachees.</summary>
     internal static async Task<(int Id, string Numero, string? Refus)> CertifierAsync(GesteEnCours geste, ACertifier r, CancellationToken ct)
     {
         var n = await geste.AttribuerNumeroAsync(new DemandeNumero(RoutesRegistreChronologique.SerieRegistre), ct);
         if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero)) return (0, "", $"Le numéro du registre (série {RoutesRegistreChronologique.SerieRegistre}) n'est pas donné : {n.Message}");
-        var id = await geste.InsererAsync("v2.REGISTRE_AUTHENTIQUE", "RGAUT_ID_RGAUT", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("rcs.RegistreAuthentique", "Id", new Dictionary<string, object?>
         {
-            ["RGAUT_TYPE_REGISTRE"] = "F", ["RGAUT_ETAT_REGISTRE"] = "1", ["RGAUT_NUM_REGISTRE"] = n.Numero, ["RGAUT_MIN"] = r.Premier, ["RGAUT_MAX"] = r.Dernier, ["RGAUT_DATE_MIN"] = r.Debut, ["RGAUT_DATE_MAX"] = r.Fin,
+            ["Numero"] = n.Numero, ["Premier"] = r.Premier, ["Dernier"] = r.Dernier, ["Du"] = r.Debut, ["Au"] = r.Fin,
         }, ct);
         foreach (var lot in r.Formalites.Chunk(1000))
             await geste.EcrireAsync($"UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = @r WHERE Id IN ({string.Join(", ", lot)})", ct, new SqlParameter("@r", id));

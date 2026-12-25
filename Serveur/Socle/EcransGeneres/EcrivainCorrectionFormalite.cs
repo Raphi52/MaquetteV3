@@ -177,7 +177,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
                 await geste.EcrireAsync("UPDATE rcs.ActeDepose SET EtatInpi = @e, EtatInpiDonnees = @e WHERE IdDepot = @d AND EtatInpi = @avant", ct,
                     new SqlParameter("@e", etatInpi), new SqlParameter("@avant", etatInpi == "0" ? "1" : "0"), new SqlParameter("@d", f.Cle(TDepot)));
             if (f.Cle(TPassage) is { } passage)
-                await geste.EcrireAsync("UPDATE v2.PASSAGE_CFE SET PSSGC_DATE_MAJ = @jour WHERE PSSGC_ID_PSSCF = @id", ct, new SqlParameter("@jour", maintenant.Date), new SqlParameter("@id", passage));
+                await geste.EcrireAsync("UPDATE rcs.PassageCfe SET ModifieLe = @jour WHERE Id = @id", ct, new SqlParameter("@jour", maintenant.Date), new SqlParameter("@id", passage));
         }
 
         // 5. LA DEMANDE DU PASSAGE.
@@ -199,7 +199,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
             await LignesEditionV2.AjouterAsync(geste, idTrace, "KBISXML_1_PDF", 1, null, "sceau-et-signature", ct, 1, "SB", rectoVerso: true, idUtilisateur: agent, imprimer: false);
             suites.Add("extrait Kbis dans la file des éditions");
         }
-        if (sets.ContainsKey(TPassage) && f.Texte(TPassage, "PSSGC_CFE") != "J") suites.Add("la liasse XML du centre de formalités n'est pas refaite par la V3");
+        if (sets.ContainsKey(TPassage) && f.Texte(TPassage, "CentreFormalites") != "J") suites.Add("la liasse XML du centre de formalités n'est pas refaite par la V3");
         var quoi = numeros.Formalite.Length > 0 ? $"la formalité {numeros.Formalite}" : numeros.Depot.Length > 0 ? $"le dépôt {numeros.Depot}" : $"la formalité de la demande {f.Numero}";
         var message = supprimer ? $"{Majuscule(quoi)} est supprimée" : supprimerDepot ? $"Le dépôt {numeros.Depot} est supprimé" : apres.Count == 0 && suite.Length == 0 ? $"{Majuscule(quoi)} est enregistrée, sans changement" : $"{Majuscule(quoi)} est corrigée";
         return IssueGeste.Ecrit($"{message} dans la base du greffe, demande {trace} validée{(suites.Count == 0 ? "" : " ; " + string.Join(" ; ", suites))}.", [idTexte],
@@ -384,7 +384,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     {
         if (sets.GetValueOrDefault(TDepot) is not { } s || !s.TryGetValue("EstEnvoyeInpi", out var v)) return null;
         void Refuser(string message) => erreurs.Add(IssueGeste.Champ(Depot, NonTransmisDepot, message));
-        if (f.Texte(TPassage, "PSSGC_CFE") == "J")
+        if (f.Texte(TPassage, "CentreFormalites") == "J")
         {
             if (v is not true) Refuser("Un dépôt reçu de l'INPI ne lui est pas transmis : la case reste cochée.");
             return null;

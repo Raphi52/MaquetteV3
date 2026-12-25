@@ -15,10 +15,10 @@ namespace RigV3.Serveur.Socle.Echanges;
 internal static partial class AdresseCommandeInfogreffe
 {
     /// <summary>La commune et la voie du fichier postal. <paramref name="Repris"/> faux : la base n'a pas le fichier, la recherche se fait dans ses propres adresses.</summary>
-    private sealed record LecturePostale(bool Repris, string? Ville = null, string Insee = "", string Voie = "");
+    internal sealed record LecturePostale(bool Repris, string? Ville = null, string Insee = "", string Voie = "");
 
     /// <param name="paysReconnu">Un code de pays que le referentiel ignore (« RE ») : RIG v2 traite l'adresse comme francaise, sans rapprocher la ville (_GetAdresseLivraison).</param>
-    private static async Task<LecturePostale> FichierPostalAsync(GesteEnCours geste, string codePostal, string ville, bool paysReconnu, string type, string voie, CancellationToken ct)
+    internal static async Task<LecturePostale> FichierPostalAsync(GesteEnCours geste, string codePostal, string ville, bool paysReconnu, string type, string voie, CancellationToken ct)
     {
         var communes = new List<(string Nom, string Insee)>();
         await using (var r = await geste.LireAsync("SELECT Nom, CodeInsee FROM ref.CommunePostale WHERE CodePostal = @cp ORDER BY Nom, CodeInsee", ct, new SqlParameter("@cp", codePostal)))

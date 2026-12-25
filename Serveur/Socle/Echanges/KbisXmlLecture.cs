@@ -276,9 +276,9 @@ internal sealed partial class DossierKbis
                 FROM rcs.Mention WHERE IdDossier = @id AND NOT (EstDiffusable = 0 AND EstDiffusableHistorique = 0) ORDER BY Ordre, Id
                 """),
             Actions = await Lire("""
-                SELECT a.Id, a.IdDepot, a.IdInscriptionRegistre, i.NumeroChrono, i.DateFormalite, i.EstEnvoyeeInpi, i.Id AS IdInscription, p.PSSGC_ID_PSSCF AS IdPassage, p.PSSGC_NUM_LIAISON AS Liasse,
-                       p.PSSGC_NUM_LIAISON_OLD AS AncienneLiasse
-                FROM rcs.Action AS a LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
+                SELECT a.Id, a.IdDepot, a.IdInscriptionRegistre, i.NumeroChrono, i.DateFormalite, i.EstEnvoyeeInpi, i.Id AS IdInscription, p.Id AS IdPassage, p.NumeroLiaison AS Liasse,
+                       p.AncienNumeroLiaison AS AncienneLiasse
+                FROM rcs.Action AS a LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
                 WHERE a.IdDossier = @id ORDER BY i.DateFormalite, i.NumeroChrono
                 """),
             Evenements = await Lire($"SELECT Id, IdAction, TypeEvenement, DateEffet, Texte FROM rcs.EvenementRegistre WHERE IdAction IN ({DesActions}) ORDER BY Ordre"),

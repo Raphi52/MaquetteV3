@@ -35,32 +35,32 @@ public static class InterditsFnig
 
     public static async Task<bool> DemandesDuesAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ETAT_FNIG = @e", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM rcs.InterdictionGerer WHERE Etat = @e", baseGreffe);
         cmd.Parameters.AddWithValue("@e", AEnvoyer);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
     private sealed record Demande(IReadOnlyDictionary<string, object?> Champs)
     {
-        public string T(string colonne) => Champs["CFNIG_" + colonne] as string ?? "";
-        public DateTime? D(string colonne) => Champs["CFNIG_" + colonne] as DateTime?;
-        public int Id => (int)Champs["CFNIG_ID_CFNIG"]!;
-        public int? Casier => Champs["CFNIG_ID_CSRJD"] as int?;
+        public string T(string colonne) => Champs[colonne] as string ?? "";
+        public DateTime? D(string colonne) => Champs[colonne] as DateTime?;
+        public int Id => (int)Champs["Id"]!;
+        public int? Casier => Champs["IdDemandeCasier"] as int?;
     }
 
     /// <summary>Les controles de DataFnig(CasierJudiciaireFnig), a leurs messages ; la date de naissance en plus (RIG v2 declarerait une naissance en 1800).</summary>
     private static string? Refus(Demande d, TypeDemandeFnig type) => type switch
     {
-        TypeDemandeFnig.Desactivation when d.T("RAISON_ANNULATION").Length == 0 => "Aucune raison renseignée pour la désactivation",
-        TypeDemandeFnig.Desactivation => d.T("ID_FNIG").Length == 0 ? "Impossible de désactiver car l'idFnig n'est pas renseigné." : null,
-        _ when d.D("DATE_DEBUT_INTERDICTION") is null => "Problème de liaison d'évènement, La date de début d'interdiction n'est pas renseignée",
-        _ when d.D("DATE_FIN_INTERDICTION") is null => "Problème de liaison d'évènement, La date de fin d'interdiction n'est pas renseignée",
-        _ when string.IsNullOrWhiteSpace(d.T("UTILISATEUR")) => "Problème de liaison d'évènement, Le SID de l'utilisateur n'est pas renseignée",
-        _ when d.D("DATE_JUGEMENT") is null => "Problème de liaison d'évènement, La date de jugement n'est pas renseignée",
-        _ when string.IsNullOrWhiteSpace(d.T("TYPE_PROHIBITION")) => "Problème de liaison d'évènement, Le type de prohibition n'est pas renseignée",
-        _ when string.IsNullOrWhiteSpace(d.T("ADRESSE")) && string.IsNullOrWhiteSpace(d.T("VILLE")) => "Adresse non renseignée",
-        _ when d.D("DATE_NAISSANCE") is null => "La date de naissance n'est pas renseignée",
-        TypeDemandeFnig.Modification when d.T("ID_FNIG").Length == 0 => "Impossible de mettre à jour car l'idFnig n'est pas renseigné.",
+        TypeDemandeFnig.Desactivation when d.T("RaisonAnnulation").Length == 0 => "Aucune raison renseignée pour la désactivation",
+        TypeDemandeFnig.Desactivation => d.T("NumeroFnig").Length == 0 ? "Impossible de désactiver car l'idFnig n'est pas renseigné." : null,
+        _ when d.D("DateDebut") is null => "Problème de liaison d'évènement, La date de début d'interdiction n'est pas renseignée",
+        _ when d.D("DateFin") is null => "Problème de liaison d'évènement, La date de fin d'interdiction n'est pas renseignée",
+        _ when string.IsNullOrWhiteSpace(d.T("Utilisateur")) => "Problème de liaison d'évènement, Le SID de l'utilisateur n'est pas renseignée",
+        _ when d.D("DateJugement") is null => "Problème de liaison d'évènement, La date de jugement n'est pas renseignée",
+        _ when string.IsNullOrWhiteSpace(d.T("TypeProhibition")) => "Problème de liaison d'évènement, Le type de prohibition n'est pas renseignée",
+        _ when string.IsNullOrWhiteSpace(d.T("Adresse")) && string.IsNullOrWhiteSpace(d.T("Ville")) => "Adresse non renseignée",
+        _ when d.D("DateNaissance") is null => "La date de naissance n'est pas renseignée",
+        TypeDemandeFnig.Modification when d.T("NumeroFnig").Length == 0 => "Impossible de mettre à jour car l'idFnig n'est pas renseigné.",
         _ => null,
     };
 
@@ -70,23 +70,23 @@ public static class InterditsFnig
         var corps = new StringBuilder();
         void A(string cle, string? valeur) => corps.Append(HttpUtility.UrlEncode(cle, Encoding.UTF8)).Append('=').Append(HttpUtility.UrlEncode(valeur ?? "", Encoding.UTF8)).Append('&');
         static string Jour(DateTime? v) => v!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        A("date", Jour(d.D("DATE_JUGEMENT")));
-        A("prohibitionType", d.T("TYPE_PROHIBITION") == "FP" ? "FP" : "IG");
-        A("prohibitionStartDate", Jour(d.D("DATE_DEBUT_INTERDICTION")));
-        A("prohibitionEndDate", Jour(d.D("DATE_FIN_INTERDICTION")));
-        A("sanction", d.T("SANCTION"));
+        A("date", Jour(d.D("DateJugement")));
+        A("prohibitionType", d.T("TypeProhibition") == "FP" ? "FP" : "IG");
+        A("prohibitionStartDate", Jour(d.D("DateDebut")));
+        A("prohibitionEndDate", Jour(d.D("DateFin")));
+        A("sanction", d.T("Sanction"));
         for (var i = 0; i < entreprises.Count; i++)
-            foreach (var (champ, colonne) in new[] { ("siren", "SIREN"), ("corporateName", "DENOMINATION"), ("street", "ADRESSE"), ("zipCode", "CODE_POSTAL"), ("city", "VILLE"), ("country", "PAYS") })
-                A($"companies[{i}][{champ}]", entreprises[i]["CFNET_" + colonne] as string);
-        A("person[lastname]", d.T("NOM"));
-        A("person[usageLastname]", d.T("NOM_USAGE"));
-        A("person[firstnames]", d.T("PRENOM"));
-        var ne = d.D("DATE_NAISSANCE")!.Value;
+            foreach (var (champ, colonne) in new[] { ("siren", "Siren"), ("corporateName", "Denomination"), ("street", "Adresse"), ("zipCode", "CodePostal"), ("city", "Ville"), ("country", "Pays") })
+                A($"companies[{i}][{champ}]", entreprises[i][colonne] as string);
+        A("person[lastname]", d.T("Patronyme"));
+        A("person[usageLastname]", d.T("NomUsage"));
+        A("person[firstnames]", d.T("Prenoms"));
+        var ne = d.D("DateNaissance")!.Value;
         foreach (var (champ, v) in new[] { ("year", ne.Year), ("month", ne.Month), ("day", ne.Day) }) A($"person[birthday][{champ}]", v.ToString(CultureInfo.InvariantCulture));
-        foreach (var (champ, colonne) in new[] { ("countryBirthplace", "PAYS_NAISSANCE"), ("cityBirthplace", "LIEU_NAISSANCE"), ("nationality", "NATIONALITE"), ("firstAddressLine", "ADRESSE"),
-                     ("secondAddressLine", "SUITE_ADRESSE"), ("zipCode", "CODE_POSTAL"), ("city", "VILLE"), ("country", "PAYS") })
+        foreach (var (champ, colonne) in new[] { ("countryBirthplace", "PaysNaissance"), ("cityBirthplace", "LieuNaissance"), ("nationality", "Nationalite"), ("firstAddressLine", "Adresse"),
+                     ("secondAddressLine", "SuiteAdresse"), ("zipCode", "CodePostal"), ("city", "Ville"), ("country", "Pays") })
             A($"person[{champ}]", d.T(colonne));
-        A("jurisdiction", d.T("JURIDICTION"));
+        A("jurisdiction", d.T("Juridiction"));
         return corps.ToString();
     }
 
@@ -105,30 +105,30 @@ public static class InterditsFnig
     public static async Task<IReadOnlyList<string>> DeclarerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, string url, IConnecteurFnig connecteur, Func<DateTime> maintenant, CancellationToken ct)
     {
         var aDire = new List<string>();
-        foreach (var champs in await LireAsync(baseGreffe, "SELECT * FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ETAT_FNIG = @p ORDER BY CFNIG_ID_CFNIG", AEnvoyer, ct))
+        foreach (var champs in await LireAsync(baseGreffe, "SELECT * FROM rcs.InterdictionGererNommee WHERE Etat = @p ORDER BY Id", AEnvoyer, ct))
         {
             var d = new Demande(champs);
-            var idFnig = d.T("ID_FNIG");
-            var type = Enum.TryParse<TypeDemandeFnig>(d.T("TYPE_DEMANDE_FNIG"), out var lu) ? lu : (TypeDemandeFnig?)null;
-            var erreur = type is null ? $"Type de demande « {d.T("TYPE_DEMANDE_FNIG")} » non géré" : Refus(d, type.Value);
-            var reference = $"{d.T("TYPE_DEMANDE_FNIG")} | idCasierJudiciaire : {d.Casier ?? -1}";
+            var idFnig = d.T("NumeroFnig");
+            var type = Enum.TryParse<TypeDemandeFnig>(d.T("TypeDemande"), out var lu) ? lu : (TypeDemandeFnig?)null;
+            var erreur = type is null ? $"Type de demande « {d.T("TypeDemande")} » non géré" : Refus(d, type.Value);
+            var reference = $"{d.T("TypeDemande")} | idCasierJudiciaire : {d.Casier ?? -1}";
             if (erreur is null)
             {
                 // Prise avant l'appel : un arret pendant l'appel laisse la demande en erreur, jamais une seconde declaration du meme jugement.
                 if (!await EcrireAsync(baseGreffe, d, AEnvoyer, Erreur, idFnig, "Envoi interrompu : vérifiez au FNIG si la demande est passée avant de la renvoyer.", maintenant(), ct)) continue;
-                var corps = type == TypeDemandeFnig.Desactivation ? "cancellationReason=" + HttpUtility.UrlEncode(d.T("RAISON_ANNULATION"), Encoding.UTF8)
-                    : Corps(d, await LireAsync(baseGreffe, "SELECT * FROM v2.CASIER_JUDICIAIRE_FNIG_ENTREPRISE WHERE CFNET_ID_CFNIG = @p ORDER BY CFNET_ID_CFNET", d.Id, ct));
-                try { idFnig = await connecteur.DeclarerAsync(url, d.T("UTILISATEUR"), type!.Value, idFnig, corps, ct) ?? ""; }
+                var corps = type == TypeDemandeFnig.Desactivation ? "cancellationReason=" + HttpUtility.UrlEncode(d.T("RaisonAnnulation"), Encoding.UTF8)
+                    : Corps(d, await LireAsync(baseGreffe, "SELECT * FROM rcs.InterdictionEntrepriseNommee WHERE IdInterdictionGerer = @p ORDER BY Id", d.Id, ct));
+                try { idFnig = await connecteur.DeclarerAsync(url, d.T("Utilisateur"), type!.Value, idFnig, corps, ct) ?? ""; }
                 catch (InvalidOperationException e) { erreur = e.Message; }
                 static string Jour(DateTime? v) => v?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
-                reference = $"{type} | {d.T("TYPE_PROHIBITION")} | {d.T("NOM")} | {d.T("PRENOM")} | {Jour(d.D("DATE_DEBUT_INTERDICTION"))} | {Jour(d.D("DATE_FIN_INTERDICTION"))} ({(idFnig.Length == 0 ? "???" : idFnig)})";
+                reference = $"{type} | {d.T("TypeProhibition")} | {d.T("Patronyme")} | {d.T("Prenoms")} | {Jour(d.D("DateDebut"))} | {Jour(d.D("DateFin"))} ({(idFnig.Length == 0 ? "???" : idFnig)})";
             }
             var le = maintenant();
             // Le resultat s'ecrit meme si le service s'arrete : l'appel est deja fait.
             await EcrireAsync(baseGreffe, d, null, erreur is null ? Envoye : Erreur, idFnig, erreur, le, CancellationToken.None);
             if (d.Casier is { } casier)
             {
-                await using var cmd = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ID_FNIG = @f WHERE CSRJD_ID_CSRJD = @c", baseGreffe);
+                await using var cmd = new SqlCommand("UPDATE rcs.DemandeCasier SET NumeroFnig = @f WHERE Id = @c", baseGreffe);
                 cmd.Parameters.Add(new SqlParameter("@f", SqlDbType.VarChar, 16) { Value = idFnig.Length == 0 ? DBNull.Value : idFnig });
                 cmd.Parameters.AddWithValue("@c", casier);
                 await cmd.ExecuteNonQueryAsync(CancellationToken.None);
@@ -148,8 +148,8 @@ public static class InterditsFnig
     private static async Task<bool> EcrireAsync(SqlConnection cn, Demande d, string? attendu, string etat, string idFnig, string? erreur, DateTime le, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            UPDATE v2.CASIER_JUDICIAIRE_FNIG SET CFNIG_DATE_ENVOI = @le, CFNIG_ID_FNIG = @f, CFNIG_ETAT_FNIG = @e, CFNIG_ERREUR_ENVOI_FNIG = @m
-            WHERE CFNIG_ID_CFNIG = @id AND (@attendu IS NULL OR CFNIG_ETAT_FNIG = @attendu)
+            UPDATE rcs.InterdictionGerer SET EnvoyeeLe = @le, NumeroFnig = @f, Etat = @e, ErreurEnvoi = @m
+            WHERE Id = @id AND (@attendu IS NULL OR Etat = @attendu)
             """, cn);
         cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
         cmd.Parameters.Add(new SqlParameter("@f", SqlDbType.VarChar, 16) { Value = idFnig.Length == 0 ? DBNull.Value : idFnig });

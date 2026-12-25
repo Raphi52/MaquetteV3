@@ -174,9 +174,9 @@ internal sealed partial class EcrivainInscriptionsMasse
             idFormalite = await EcrivainInscriptionsEndettement.EcrireFormaliteAsync(geste, idInscription.Value, date, registre, "1", ct);
             if (i.Description.Length > 0) await EcrivainInscriptionsEndettement.EcrireBienAsync(geste, idInscription.Value, null, i.Description, null, ct);
             if (i.DateCommentaire is { } dateCommentaire && i.Commentaire.Length > 0)
-                await geste.InsererAsync("v2.ZONE_NOTE", "ZNNT_ID_ZNNT", new Dictionary<string, object?>
+                await geste.InsererAsync("rcs.Note", "Id", new Dictionary<string, object?>
                 {
-                    ["ZNNT_ID_INSCR"] = idInscription, ["ZNNT_DATE"] = dateCommentaire, ["ZNNT_TEXTE"] = i.Commentaire, ["ZNNT_PUBLIABLE"] = i.Publiable,
+                    ["IdInscription"] = idInscription, ["EcriteLe"] = dateCommentaire, ["Texte"] = i.Commentaire, ["EstDiffusable"] = i.Publiable,
                 }, ct);
             await geste.InsererAsync("v2.CREANCIER", "CREND_ID_CREND", new Dictionary<string, object?>
             {

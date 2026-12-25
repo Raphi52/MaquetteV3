@@ -6,7 +6,7 @@ valeur: Formalité › Date d'effet = 2026-01-14
 valeur: Formalité › Texte de la mention = Immatriculation au registre des intermédiaires en assurance sous le numéro : 26001234.
 resultat: fait
 controle: SELECT CONCAT(m.TypeMention, '|', e.TypeEvenement, '|', e.Texte, '|', d.EtatDossier) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.IdDossier = 9120004 => IORIA|MORIA|Immatriculation auprès de l'ORIAS du 14/01/2026|1
-controle: SELECT CONCAT(ISNULL(p.PSSGC_ID_INFCF, 0), '|', CONVERT(int, p.PSSGC_EMISSION_EDI)) FROM rcs.Action AS a JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE a.IdDossier = 9120004 => 0|0
+controle: SELECT CONCAT(IIF(p.Signataire IS NULL, 0, 1), '|', CONVERT(int, p.EstTransmisEdi)) FROM rcs.Action AS a JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe WHERE a.IdDossier = 9120004 => 0|0
 ---
 # CES40 (comme 7028237) : le dossier en cessation à la date d'effet, l'établissement principal fermé et supprimé, le siège gardé.
 geste: Creer

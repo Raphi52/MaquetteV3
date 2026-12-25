@@ -70,7 +70,7 @@ internal static partial class BancJudiciaire
             : t == typeof(byte) ? "tinyint" : t == typeof(long) ? "bigint" : t == typeof(decimal) ? "decimal(19, 4)" : t == typeof(double) ? "float" : t == typeof(Guid) ? "uniqueidentifier" : "varchar(max)";
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID(@t) AS i", ("@t", table)))[0]["i"] is null)
             await Lire(b.Greffe, $"CREATE TABLE {table} ({string.Join(", ", lignes.Columns.Cast<DataColumn>().Select(c => $"[{c.ColumnName}] {Type(c.DataType)} NULL"))})");
-        using var copie = new SqlBulkCopy(b.Greffe, SqlBulkCopyOptions.KeepIdentity, null) { DestinationTableName = table, BulkCopyTimeout = 600 };
+        using var copie = new SqlBulkCopy(b.Greffe, SqlBulkCopyOptions.KeepIdentity | (table.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = table, BulkCopyTimeout = 600 };
         foreach (DataColumn c in lignes.Columns) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
         await copie.WriteToServerAsync(lignes);
     }

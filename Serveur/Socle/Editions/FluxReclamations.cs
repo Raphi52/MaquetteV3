@@ -57,7 +57,7 @@ internal static partial class FluxEditionsRcs
                 : $"Dans le cadre de votre demande de dépôts des comptes annuels de l’exercice clos le {cloture}, il vous a été demandé par courrier en date du {reclamee.ToString("dd/MM/yyyy", FluxModelesHtml.Fr)} de fournir les renseignements ou pièces manquants suivants :");
         EtapeAttendu(flux, d, attendu ?? new Attendu("", "", "", null, 0m, 0m, []));
         // DetailArticles.OpeArticles : une liasse d'un centre de formalites (PSSGC_CFE autre que « G »), et l'immatriculation d'une societe (lot « 98M »).
-        var liasse = d.IdPassageCfe is { } idCfe ? (await ScalaireAsync(cn, "SELECT PSSGC_CFE FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @p", idCfe, ct)).Trim() : "";
+        var liasse = d.IdPassageCfe is { } idCfe ? (await ScalaireAsync(cn, "SELECT CentreFormalites FROM rcs.PassageCfe WHERE Id = @p", idCfe, ct)).Trim() : "";
         var boap = d.Processus == "BOAP";   // un depot d'acte : ni avis au centre de formalites, ni juge competent
         var duCentre = !boap && liasse is not ("" or "G");
         var immatriculation = duCentre && d.IdAction is { } idAction
@@ -378,7 +378,7 @@ internal static partial class FluxEditionsRcs
         private async Task<DateTime> ReferenceAsync(CancellationToken ct)
         {
             if (d["IdPassageCfe"] is not int cfe) return maintenant;
-            return (await FluxModelesHtml.LigneAsync(cn, "SELECT PSSGC_DATE_CFE FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @c", ct, ("@c", cfe)))?["PSSGC_DATE_CFE"] as DateTime? ?? d["DateArrivee"] as DateTime? ?? maintenant;
+            return (await FluxModelesHtml.LigneAsync(cn, "SELECT DateCfe FROM rcs.PassageCfe WHERE Id = @c", ct, ("@c", cfe)))?["DateCfe"] as DateTime? ?? d["DateArrivee"] as DateTime? ?? maintenant;
         }
 
         private async Task<(bool Existe, string Origine, bool Inpi)> DematAsync(CancellationToken ct)

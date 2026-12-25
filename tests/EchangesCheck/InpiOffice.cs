@@ -22,7 +22,6 @@ internal static partial class BancDemat
         var (edi, cn) = (commune.Connexion, greffe.Connexion);
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         var reelles = await ChoisirSourceAsync();
-        await StructureV2Async(cn, ["PASSAGE_CFE"]);
         await Jouer(cn, string.Concat(new[] { "rcs.Dossier", "rcs.Action", "rcs.InscriptionRegistre", "rcs.EvenementRegistre", "rcs.TypeEvenementRegistre", "rcs.Mention" }.Select(t => $"ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
         await using var baseGreffe = new SqlConnection(cn);
         await baseGreffe.OpenAsync();
@@ -32,7 +31,7 @@ internal static partial class BancDemat
         if (reelles) await OfficeReelAsync(cn, baseGreffe, exiger);
     }
 
-    private static async Task ViderOfficeAsync(string cn) => await Jouer(cn, "DELETE FROM rcs.Mention; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM rcs.TypeEvenementRegistre; DELETE FROM v2.PASSAGE_CFE;");
+    private static async Task ViderOfficeAsync(string cn) => await Jouer(cn, "DELETE FROM rcs.Mention; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM rcs.TypeEvenementRegistre; DELETE FROM rcs.PassageCfe;");
 
     private static async Task OfficeFabriqueAsync(string cn, string edi, SqlConnection greffe, SqlConnection commune, Action<bool, string> exiger)
     {
@@ -45,7 +44,9 @@ internal static partial class BancDemat
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier, EtatInpi, DateRadiation)
             VALUES (1, 1, 'B1', '2020B00001', '111111111', '20200101', 'X', '20260110', '5', 'AEnvoyer', '20260112'), (2, 2, 'B1', '2020B00002', '222222222', '20200101', 'X', '20260110', '1', NULL, NULL);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_TYPE_LIASSE_CFE) VALUES (10, 'O'), (20, 'O'), (30, 'O'), (40, 'M2');
+            SET IDENTITY_INSERT rcs.PassageCfe ON;
+            INSERT INTO rcs.PassageCfe (Id, CentreFormalites, TypeLiasse) VALUES (10, 'G', 'O'), (20, 'G', 'O'), (30, 'G', 'O'), (40, 'G', 'M2');
+            SET IDENTITY_INSERT rcs.PassageCfe OFF;
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
             INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite, EtatEnvoiInpi) VALUES (10, 'F26/000001', 'M', '20260110 08:00', NULL), (20, 'F26/000002', 'R', '20260112 09:30:05', 'AEnvoyer'),
                 (30, 'F26/000003', 'M', '20260113 10:00', 'AEnvoyer'), (40, 'F26/000004', 'M', '20260113 11:00', 'AEnvoyer');
@@ -150,7 +151,7 @@ internal static partial class BancDemat
         var masquees = new Dictionary<string, int>();
         foreach (var lot in envois.Chunk(300))
         {
-            await Jouer(cn, "DELETE FROM rcs.Mention; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM v2.PASSAGE_CFE;");
+            await Jouer(cn, "DELETE FROM rcs.Mention; DELETE FROM rcs.EvenementRegistre; DELETE FROM rcs.Action; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM rcs.PassageCfe;");
             string Rig(bool mof) => string.Join(",", lot.Where(e => (string)e["code"]! == InpiOffice.Mof == mof).Select(e => e["rig"]).Append(0));
             var dossiers = string.Join(",", (await Lignes(RigDev, $"SELECT DISTINCT ACTRC_ID_DSRCS d FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({Rig(true)}) OR ACTRC_ID_INSRC IN ({Rig(false)})")).Select(l => l["d"]));
             async Task Charger(string v2, string v3, string filtre)
@@ -164,7 +165,7 @@ internal static partial class BancDemat
             await Charger("ACTION_RCS", "rcs.Action", $"IdDossier IN ({dossiers})");
             await Charger("EVENEMENT_RCS", "rcs.EvenementRegistre", $"IdAction IN ({actions})");
             await Charger("MENTION_OBSERVATION", "rcs.Mention", $"IdDossier IN ({dossiers})");
-            await CopierLignes(RigDev, cn, "dbo.PASSAGE_CFE", $"PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))", "v2.PASSAGE_CFE");
+            await VerserAsync(cn, "rcs.PassageCfe", $"SELECT PSSGC_ID_PSSCF Id, PSSGC_CFE CentreFormalites, PSSGC_TYPE_LIASSE_CFE TypeLiasse FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))");
             await Jouer(cn, "UPDATE rcs.Dossier SET EtatInpi = NULL; UPDATE rcs.InscriptionRegistre SET EtatEnvoiInpi = NULL;");
             foreach (var e in lot.OrderByDescending(e => (DateTime)e["le"]!))
             {

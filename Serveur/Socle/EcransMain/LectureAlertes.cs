@@ -221,7 +221,7 @@ public static class LectureAlertes
         // ---- Surveillances
         new(279, $"""
             {DossiersEtMentions}
-            INNER JOIN rcs.Action AS r ON r.Id = rcs.Mention.IdAction INNER JOIN v2.PASSAGE_CFE ON PSSGC_ID_PSSCF = r.IdPassageCfe
+            INNER JOIN rcs.Action AS r ON r.Id = rcs.Mention.IdAction INNER JOIN rcs.PassageCfe AS f ON f.Id = r.IdPassageCfe
             WHERE s.DateRadiation IS NULL AND TypeMention IN ('AIRM', 'ASCS2') AND EstDiffusable = 1
               AND (DateMention < DATEADD(D, -30, CONVERT(date, GETDATE())) OR DateMention IS NULL)
             """),

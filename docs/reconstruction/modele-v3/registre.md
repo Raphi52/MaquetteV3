@@ -2,8 +2,8 @@
 
 Lot 18 du plan-ed72ac5b, 22/12/2026. Migration `RCS-005`, import `Serveur/Import/ReglesRegistre.cs`.
 
-**Le lot n'est pas fini.** Le dossier, tout ce qu'un passage au registre porte, et les établissements (§ 8, lot 27) sont au nouveau modèle. Les sûretés, les
-demandes de casier et les passages au CFE n'y sont pas encore. Le détail est au § 7.
+**Il reste les sûretés** (lot 28). Le dossier et tout ce qu'un passage au registre porte sont au nouveau modèle, comme les établissements (§ 8), les demandes de casier
+(§ 9), les passages au centre de formalités, les notes et les registres scellés (§ 10), livrés par le lot 27. Le détail de ce qui reste est au § 7.
 
 ## 1. Ce qui change, en clair
 
@@ -160,11 +160,11 @@ D'après `modele-cible.tsv` :
 | Sujet | Tables V2 | Lectures |
 |---|---|---:|
 | Sûretés | `INSCRIPTION`, `DEBITEUR_END`, `CREANCIER`, `ACTEUR_INSCRIPTION`, `DOMICILE_ELU`, `EMETTRICE`, `BIEN_CONCERNE`, `TYPE_CATEGORIE_BIEN`, `PARTS_NANTIES`, `WARRANT`, `ACTE_ENDETTEMENT`, `FORMALITE_ENDETTEMENT`, `MENTION_MARGINALE`, `RADIATION_TOTALE`, `COMMANDE_ETAT_ENDETTEMENT`, `INSCRIPTION_PARAMETRE`, `TYPE_INSCRIPTION`, `TYPE_MMA`, `CODE_ACTE_END`, `COMPATIBILITE_TYPEINS_ACTEEND` | 47 |
-| Casier, passages au CFE, notes, petites listes | `CASIER_JUDICIAIRE*`, `ETAT_CJN`, `CODE_REJET`, `PASSAGE_CFE`, `INFO_CFE`, `NOTE_ACTION_RCS`, `ZONE_NOTE`, `PROCEDURE_JUGE_RCS`, `ABREGE_PIECE_DEFAUT` | 27 |
 
 Les sûretés ne dépendent de rien d'autre et peuvent partir tout de suite.
 
-**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`). La fiche « Informations du dossier » le lit encore dans `v2`.
+**Dans aucun lot** : `CONTRAT_APPUI` (8 lignes, `rcs.ContratAppui` dans `modele-cible.tsv`), que la fiche « Informations du dossier » lit encore dans `v2` ; `PASSAGE_CFE_COR` (5 454 lignes,
+`rcs.CorrectionCfe`), les corrections de liasse que RIG v2 a renvoyées : aucun écran de la V3 ne les lit.
 
 Hors du lot 18, le domaine « dossiers RCS » garde aussi le guichet (lot 19). Les inscrits, dirigeants, bénéficiaires et non-inscrits sont finis (lot 26).
 
@@ -228,7 +228,7 @@ Rejoué le 24/12/2026 après la réunion avec `main` (c624061b).
 |---|---|
 | Import, copie de développement | 37 tables du registre, 756 contrôles, valeurs comprises, 0 rejet, 0 écart |
 | ImportCheck, ModeleV3Check, SansV2Check, ReecritureCheck, LecturesV2Check | verts, code 0. Plafond « dossiers RCS » : 386 → 340 |
-| EcransGeneresBaseCheck (14 343 contrôles), EcransMainBaseCheck (775) | verts, code 0 |
+| EcransGeneresBaseCheck (14 354 contrôles, lot 23 du plan-9ec7f16d réuni), EcransMainBaseCheck (775) | verts, code 0 |
 | TemoinsCheck | vert, code 0 : 2 076 réponses comparées. Seule la fiche « Informations du dossier » change : des colonnes qu'elle n'affiche pas, et le numéro de trois branches d'activité (`temoins.md`) |
 | Kbis XML d'Infogreffe, face à ceux que RIG v2 a envoyés | 96 sur 100 dossiers tirés au sort, 31 sur 32 non-inscrits, 4 824 sur 4 824 textes : les résultats de `main` |
 | Liasses de l'INPI, face à RIG v2 (`EchangesCheck --liasses 8`) | 276 sur 276, 43 types de formalité |
@@ -247,3 +247,103 @@ immatriculation hors ressort.
 
 **La base figée des témoins** date d'avant ce lot, et une immatriculation extérieure y cite une adresse que la copie n'avait pas suivie. `Outils/Temoins/JeuFige.cs` la complète à chaque
 passage : rien à refaire sur les postes.
+
+## 9. Les demandes au casier judiciaire et les interdictions de gérer
+
+Lot 27 du plan-ed72ac5b, 24/12/2026. Migration `RCS-011`, import `Serveur/Import/ReglesCasier.cs`, écriture `Serveur/Socle/EcransGeneres/CasiersRcs.cs`.
+
+RIG v2 recopie l'état civil d'un dirigeant sur chaque demande. Ici, la demande vise **l'identité envoyée**, qui ne change jamais. Corriger une demande lui donne une identité neuve, sur la
+même personne : l'ancien état civil reste lisible.
+
+| Table (son nom : la vue `…Nommee`) | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.DemandeCasier` | une demande au casier judiciaire national | `CASIER_JUDICIAIRE` | 173 812 |
+| `rcs.InterdictionGerer` | un jugement déclaré au fichier national des interdits de gérer (FNIG) | `CASIER_JUDICIAIRE_FNIG` | 583 |
+| `rcs.InterdictionEntreprise` | une entreprise que ce jugement vise | `CASIER_JUDICIAIRE_FNIG_ENTREPRISE` | 406 |
+| `rcs.MotifRejetCasier` | un motif de rejet | `CODE_REJET` | 39 |
+
+`ETAT_CJN` est une liste fermée (`ListeDeCodes.Fermees`, un CHECK).
+
+### Lire et écrire
+
+- **Lire** : `rcs.DemandeCasierNommee`. Une demande vient d'une formalité (`IdAction`) ou d'un évènement de procédure (`IdEvenement`), jamais des deux.
+- **Écrire** : `CasiersRcs.CreerAsync` et `CorrigerAsync`, jamais la table. Une demande faite pour un dirigeant ou un inscrit connu rejoint sa personne (`DuDirigeantAsync`, `DeLInscritAsync`).
+- **Les codes de rejet** restent collés deux à deux (« 3622000000 »), comme le casier national les rend.
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 24/12/2026) | Décidé |
+|---|---|
+| Rien ne dit de quel dirigeant parle une demande de RIG v2 | Chacune a sa personne : un nom qui se ressemble n'est pas une preuve |
+| 427 des 583 interdictions nomment leur demande | C'est la même personne |
+| 337 couples action et rang sont en double | Pas de clé métier : le rang ne garantit rien |
+| L'adresse, le pays et la nationalité d'une interdiction sont ceux que le FNIG a reçus | Gardés en texte, hors des listes du greffe |
+| Le libellé du rejet et le numéro de transmission servent aux retours du casier et à l'édition des rejets | Repris |
+| `ETAT_INFO`, naissance « forcée », numéros de lot, dates de communication au juge | Non repris, chacun avec sa raison (`ReglesCasier.cs`) |
+
+**À connaître.** Un évènement de procédure dont la demande de casier a servi à déclarer un interdit de gérer ne se supprime pas : l'écran le dit en rouge. La base de RIG v2 le refusait déjà, par
+une clé.
+
+### Le contrôle
+
+**Une demande de casier, avant et après.** Écran « Correction du casier judiciaire », même base, même application ; seul le serveur change. Les noms et les numéros sont masqués.
+
+| | Avant | Après | Points différents, onglets exceptés, sur 1 805 760 |
+|---|---|---|---:|
+| L'identité envoyée | ![avant](registre/avant-casier-identite.png) | ![après](registre/apres-casier-identite.png) | 63 : une nuance de couleur sur 255 |
+| Le registre et l'état de la demande | ![avant](registre/avant-casier-etat.png) | ![après](registre/apres-casier-etat.png) | 63 : une nuance de couleur sur 255 |
+
+La liste (74 points), la naissance (65) et la filiation (63) sont pareilles ; elles ne sont pas montrées, elles ne contiennent que des données personnelles.
+
+**Une correction d'essai n'est pas reprise.** Cette demande avait été corrigée dans RigV3 le 04/12 : registre, commune et arrondissement de naissance. RIG v2 ne l'a jamais reçue. L'import part
+de RIG v2, donc l'efface, comme au lot 18. Les trois valeurs ont été reposées à la main avant la capture. Sur la base de développement, 1 demande corrigée et 5 créées à l'essai sont concernées.
+
+## 10. Les passages au centre de formalités, les notes et les registres scellés
+
+Lot 27 du plan-ed72ac5b, 24/12/2026. Migration `RCS-012`, import `Serveur/Import/ReglesPassages.cs`.
+
+| Table | Une ligne = | Remplace | Lignes dans RIG_DEV |
+|---|---|---|---:|
+| `rcs.PassageCfe` | une liasse reçue, avec son signataire et l'adresse où lui répondre | `PASSAGE_CFE`, `INFO_CFE` | 523 103 |
+| `rcs.Note` | une note du greffe sur un dossier, une action **ou** une inscription de sûretés | `NOTE_DOSSIER_RCS`, `NOTE_ACTION_RCS`, `ZONE_NOTE` | 230 549 |
+| `rcs.RegistreAuthentique` | un registre chronologique scellé | `REGISTRE_AUTHENTIQUE` | 3 194 |
+| `rcs.PieceParDefaut` | une pièce déposée d'office avec un événement | `ABREGE_PIECE_DEFAUT` | 254 |
+| `rcs.SaisineJuge` | une saisine du juge commis à la surveillance du registre | `PROCEDURE_JUGE_RCS` | 42 |
+
+Une action et une inscription visaient déjà leur passage et leur registre par leur numéro de RIG v2, qui ne change pas : ce sont maintenant des clés, que la base vérifie.
+`ETAT_JUGE_RCS` est une liste fermée (`ListeDeCodes.Fermees`, un CHECK).
+
+### Ce que la mesure de RIG_DEV entier a décidé
+
+| Mesuré (lecture seule, 24/12/2026) | Décidé |
+|---|---|
+| 251 906 passages n'ont pas de signataire ; 7 762 signataires n'ont pas de passage | Le signataire est facultatif ; les seconds restent en archive : leur liasse n'existe plus |
+| Le SIREN de la liasse, le second téléphone, la télécopie et le signataire tiers servent aux liasses de l'INPI | Repris |
+| L'état d'un passage vaut « 0 » partout ; un registre a toujours le même type et le même état | Non repris |
+| La qualité du signataire est écrite en toutes lettres, et redite par quatre cases | Le texte seul ; 165 lignes n'ont que la case, qu'aucun écran ne lit |
+| 2 pièces par défaut sur 254 visent un événement que la liste n'a pas | Écartées : RIG v2 ne les propose jamais |
+| 230 549 notes, toutes rattachées | Une note a un seul objet au plus, la base le garantit |
+
+### À connaître
+
+- **Un registre scellé garde ses formalités.** La purge des demandes abandonnées retire l'édition d'un registre, plus le registre lui-même s'il a certifié une formalité. RIG v2 l'effaçait : ses
+  formalités auraient été à certifier une seconde fois.
+- **La copie de développement** suit maintenant le registre de chaque inscription (`Outils/Repetition/DonneesDev.cs`) : elle n'en avait que 200 sur les 1 081 que ses inscriptions citent.
+- **Le centre de formalités et le type de liasse** restent des codes en texte jusqu'au lot 24 ; l'inscription de sûretés d'une note, un numéro jusqu'au lot 28.
+
+### Le contrôle
+
+Joué le 24 et le 25/12/2026, casier compris, sur le code réuni avec `main` (lots 28, 31, 34, 35 et 36 du plan-9ec7f16d).
+
+| Contrôle | Résultat |
+|---|---|
+| Import, copie de développement du jour | 0 rejet, 0 écart, valeurs comprises : registre 17 tables et 241 contrôles, casier 47 tables et 892 contrôles |
+| `compiler.ps1`, LecturesV2Check, ModeleV3Check, ImportCheck | verts, code 0. Plafonds : « dossiers RCS » 326 → 322, « éditions et échanges » 360 → 350 |
+| EcransGeneresBaseCheck (14 594 contrôles), EcransMainBaseCheck (775), CommandesWebCheck (827) | verts, code 0 |
+| TemoinsCheck | vert, code 0 : 2 076 réponses comparées ; les changements voulus sont dans `temoins.md` |
+| EditionsCheck, face aux documents de RIG v2 | 2 224 sur 2 227. Un état d'endettement (pagination de Word) est redevenu vert au second passage, 148 sur 148. Restent 2 contrôles, **dus à l'écran du poste** : voir dessous |
+| EchangesCheck : INPI, guichet, Infogreffe, dématérialisation, notifications | verts, code 0 |
+
+**Les deux contrôles de la lettre recommandée 4427122.** Le logo y mesure 247,15 points au lieu de 246,75. Word arrondit une image au pixel de l'écran de la session Windows ; une connexion à
+distance depuis un téléphone (24/12, 23 h 30) l'a laissée à 192 points par pouce, au lieu de 96. Le code d'avant ces sous-groupes donne le même écart ce soir, et le contrôle était vert dans une
+autre copie à 22 h 09. Il se rejoue depuis une session à 96 points par pouce.

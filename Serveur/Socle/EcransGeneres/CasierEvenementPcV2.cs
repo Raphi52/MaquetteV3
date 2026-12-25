@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     :133, :156) ; né en France : le département de naissance est obligatoire, 97 et 98 ont trois chiffres, le lieu et le département s'accordent
 ///     (VerifierDepartementNaissance, :262-290) ; un département fait naître en France (ultTBDepartementNaissance_ChangementValeur, :300-307) ; le pays
 ///     et la nationalité sont des valeurs de PAYS et NATIONALITE ; la date de naissance se lit ;
-///   - L'ÉCRITURE (CasierJudiciaire.Sauve) : v2.CASIER_JUDICIAIRE lié à l'évènement (CSRJD_ID_EVNPR), rang 1 (CSRJD_NUM_ORDRE, ChangementNumOrdre
+///   - L'ÉCRITURE (CasierJudiciaire.Sauve) : rcs.DemandeCasier, CASIER_JUDICIAIRE dans RIG v2, lié à l'évènement (CSRJD_ID_EVNPR), rang 1 (CSRJD_NUM_ORDRE, ChangementNumOrdre
 ///     :370-381), état info « 1 », numéro source neuf, date et heure de création, date de naissance non forcée (CSRJD_DATE_NAISS_FORCEE = 0, comme les
 ///     casiers d'évènement de RIG_DEV : 141746, 146637, 152021). Ses éditions (maquettes « C » du code, source CJ) suivent par le calcul des éditions
 ///     de l'évènement (EditionsEvenementV2, :252-275). Sa suppression avec celle de l'évènement : EvenementsSaisisPcV2.
@@ -47,10 +47,10 @@ internal static class CasierEvenementPcV2
     /// <summary>Les champs de texte et leur colonne.</summary>
     private static readonly (string Champ, string Colonne)[] Textes =
     [
-        (ChampSexe, "CSRJD_SEXE"), (ChampPatronyme, "CSRJD_PATRONYME"), (ChampNomUsage, "CSRJD_NOM_USAGE"), (ChampPrenoms, "CSRJD_PRENOMS_ETAT_CIVIL"),
-        (ChampLieu, "CSRJD_LIEU_NAISSANCE"), (ChampArrondissement, "CSRJD_ARROND_NAISSANCE"), (ChampDepartement, "CSRJD_DEPARTEMENT_NAISS"),
-        (ChampPays, "CSRJD_PAYS"), (ChampNationalite, "CSRJD_NATIONALITE"), (ChampNomPere, "CSRJD_NOM_PERE"), (ChampPrenomsPere, "CSRJD_PRENOMS_PERE"),
-        (ChampNomMere, "CSRJD_NOM_MERE"), (ChampPrenomsMere, "CSRJD_PRENOMS_MERE"),
+        (ChampSexe, "Sexe"), (ChampPatronyme, "Patronyme"), (ChampNomUsage, "NomUsage"), (ChampPrenoms, "Prenoms"),
+        (ChampLieu, "LieuNaissance"), (ChampArrondissement, "ArrondissementNaissance"), (ChampDepartement, "DepartementNaissance"),
+        (ChampPays, "PaysNaissance"), (ChampNationalite, "Nationalite"), (ChampNomPere, "NomPere"), (ChampPrenomsPere, "PrenomsPere"),
+        (ChampNomMere, "NomMere"), (ChampPrenomsMere, "PrenomsMere"),
     ];
 
     internal static readonly string[] Saisies = [.. Textes.Select(t => GesteEcran.Cle(Section, t.Champ)), GesteEcran.Cle(Section, ChampNaissance)];
@@ -58,7 +58,7 @@ internal static class CasierEvenementPcV2
     /// <summary>Le casier prévu, contrôlé : ses colonnes (sans l'évènement) et le mode FNIG.</summary>
     internal sealed record CasierPrevu(Dictionary<string, object?> Colonnes, bool Fnig)
     {
-        public string Nom => $"{Colonnes.GetValueOrDefault("CSRJD_PATRONYME")} {Colonnes.GetValueOrDefault("CSRJD_PRENOMS_ETAT_CIVIL")}".Trim();
+        public string Nom => $"{Colonnes.GetValueOrDefault("Patronyme")} {Colonnes.GetValueOrDefault("Prenoms")}".Trim();
     }
 
     private static IssueGeste Rouge(string champ, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, champ, message)]);
@@ -75,9 +75,6 @@ internal static class CasierEvenementPcV2
     /// </summary>
     internal static async Task<(CasierPrevu? Prevu, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, ProcedureLue p, string code, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
-        if (!colonnes.Contains("CSRJD_ID_EVNPR"))
-            return (null, IssueGeste.Refuser($"La base du greffe n'a pas la table des casiers judiciaires (CASIER_JUDICIAIRE) : le code {code} ne peut pas y créer le casier de l'évènement."));
         var valeurs = p.Pc ? await ProposeAsync(geste, p.Id, ct) : [];
         foreach (var (champ, colonne) in Textes)
             if ((geste.Valeur(Section, champ) ?? "").Trim() is { Length: > 0 } saisi) valeurs[colonne] = saisi;
@@ -85,45 +82,45 @@ internal static class CasierEvenementPcV2
         {
             if (!DateTime.TryParseExact(texteNaissance, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var naissance))
                 return (null, Rouge(ChampNaissance, $"« {ChampNaissance} » : date illisible ({texteNaissance})."));
-            valeurs["CSRJD_DATE_NAISSANCE"] = naissance.Date;
+            valeurs["DateNaissance"] = naissance.Date;
         }
         string Texte(string colonne) => valeurs.GetValueOrDefault(colonne) is string s ? s.Trim() : "";
 
         // Les champs obligatoires (Designer :121, :133, :156).
-        var sexe = Texte("CSRJD_SEXE").ToUpperInvariant();
+        var sexe = Texte("Sexe").ToUpperInvariant();
         if (sexe.Length == 0) return (null, Rouge(ChampSexe, $"« {ChampSexe} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
-        if (sexe is not ("M" or "F")) return (null, Rouge(ChampSexe, $"« {ChampSexe} » : « M » ou « F » (pas « {Texte("CSRJD_SEXE")} »)."));
+        if (sexe is not ("M" or "F")) return (null, Rouge(ChampSexe, $"« {ChampSexe} » : « M » ou « F » (pas « {Texte("Sexe")} »)."));
         // La saisie de l'agent prend la valeur de la liste (« M », « F ») ; un sexe recopié d'un casier RCS reste tel quel (RecopierFromCasier, :294-325 :
         // « m » et « f » dans des casiers d'évènement de RIG_DEV, 108133 et 107824).
-        if ((geste.Valeur(Section, ChampSexe) ?? "").Trim().Length > 0) valeurs["CSRJD_SEXE"] = sexe;
-        if (Texte("CSRJD_PATRONYME").Length == 0) return (null, Rouge(ChampPatronyme, $"« {ChampPatronyme} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
-        if (Texte("CSRJD_PRENOMS_ETAT_CIVIL").Length == 0) return (null, Rouge(ChampPrenoms, $"« {ChampPrenoms} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
+        if ((geste.Valeur(Section, ChampSexe) ?? "").Trim().Length > 0) valeurs["Sexe"] = sexe;
+        if (Texte("Patronyme").Length == 0) return (null, Rouge(ChampPatronyme, $"« {ChampPatronyme} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
+        if (Texte("Prenoms").Length == 0) return (null, Rouge(ChampPrenoms, $"« {ChampPrenoms} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
 
         // Le département fait naître en France (:300-307) ; né en France : département obligatoire, 97/98 à trois chiffres, lieu et département accordés (:262-290).
-        var departement = Texte("CSRJD_DEPARTEMENT_NAISS");
-        if (departement.Length > 0) valeurs["CSRJD_PAYS"] = "FRA";
-        var pays = Texte("CSRJD_PAYS").ToUpperInvariant();
+        var departement = Texte("DepartementNaissance");
+        if (departement.Length > 0) valeurs["PaysNaissance"] = "FRA";
+        var pays = Texte("PaysNaissance").ToUpperInvariant();
         if (pays.Length > 0)
         {
-            valeurs["CSRJD_PAYS"] = pays;
+            valeurs["PaysNaissance"] = pays;
             if (await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("PAYS"), pays, ct))
                 return (null, Rouge(ChampPays, $"« {ChampPays} » : le pays « {pays} » n'existe pas dans la base du greffe (PAYS)."));
         }
-        if (pays.Length > 0 && pays != "FRA") { valeurs["CSRJD_DEPARTEMENT_NAISS"] = null; departement = ""; }
+        if (pays.Length > 0 && pays != "FRA") { valeurs["DepartementNaissance"] = null; departement = ""; }
         if (pays == "FRA")
         {
             if (departement.Length == 0)
                 return (null, Rouge(ChampDepartement, "Le département de naissance est obligatoire pour les personnes nées en France."));
             if (departement is "97" or "98")
                 return (null, Rouge(ChampDepartement, $"{departement} n'est pas un n° de département valide, compléter le n° avec un 3ème chiffre."));
-            var lieu = Texte("CSRJD_LIEU_NAISSANCE");
+            var lieu = Texte("LieuNaissance");
             if (lieu.Length > 0 && await DepotsPcV2.DepartementsCommuneAsync(geste, lieu.ToUpperInvariant(), ct) is { } departements
                 && !departements.Contains(departement, StringComparer.OrdinalIgnoreCase))
                 return (null, Rouge(ChampLieu, "Lieu de naissance et département incompatibles."));
         }
-        if (Texte("CSRJD_NATIONALITE").ToUpperInvariant() is { Length: > 0 } nationalite)
+        if (Texte("Nationalite").ToUpperInvariant() is { Length: > 0 } nationalite)
         {
-            valeurs["CSRJD_NATIONALITE"] = nationalite;
+            valeurs["Nationalite"] = nationalite;
             if (await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), nationalite, ct))
                 return (null, Rouge(ChampNationalite, $"« {ChampNationalite} » : la nationalité « {nationalite} » n'existe pas dans la base du greffe (NATIONALITE)."));
         }
@@ -132,32 +129,30 @@ internal static class CasierEvenementPcV2
         var fnig = Fnig(code);
         if (fnig)
         {
-            if (valeurs.GetValueOrDefault("CSRJD_DATE_NAISSANCE") is not DateTime)
+            if (valeurs.GetValueOrDefault("DateNaissance") is not DateTime)
                 return (null, Rouge(ChampNaissance, $"« {ChampNaissance} » est obligatoire pour un casier envoyé au FNIG (code {code})."));
             if (pays.Length == 0)
                 return (null, Rouge(ChampPays, $"« {ChampPays} » est obligatoire pour un casier envoyé au FNIG (code {code})."));
-            if (valeurs.GetValueOrDefault("CSRJD_ID_ADRBS") is not int)
+            if (valeurs.GetValueOrDefault("IdAdresse") is not int)
                 return (null, Rouge(ChampPatronyme, $"Un casier envoyé au FNIG (code {code}) exige l'adresse de la personne (RIG v2 : « Adresse », obligatoire) : la V3 la reprend " +
                                                     $"de l'inscrit ou du non-inscrit de {p.EnMots}, qui n'en a pas. Complétez son adresse, puis enregistrez l'évènement."));
-            valeurs["CSRJD_ETAT_FNIG"] = "AEnvoyer";
-            valeurs["CSRJD_ETAT_CJN"] = "1";
-            if (await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is { } utilisateur) valeurs["CSRJD_ID_UTLST"] = utilisateur;
+            valeurs["EtatFnig"] = "AEnvoyer";
+            valeurs["Etat"] = "1";
+            if (await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is { } utilisateur)
+                valeurs["IdCompte"] = await RelancesRsurv.Scalaire(geste, "SELECT Id FROM soc.Compte WHERE IdV2 = @u", ct, new SqlParameter("@u", utilisateur));
         }
-        valeurs.TryAdd("CSRJD_NUM_ORDRE", 1);
-        valeurs.TryAdd("CSRJD_ETAT_INFO", "1");
-        valeurs.TryAdd("CSRJD_DATE_NAISS_FORCEE", false);
-        return (new CasierPrevu(valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), fnig), null);
+        valeurs.TryAdd("Ordre", 1);
+        return (new CasierPrevu(valeurs, fnig), null);
     }
 
     /// <summary>ÉCRIT le casier prévu sur l'évènement <paramref name="idEvenement"/> (CasierJudiciaire.Sauve). Rend son id et sa trace.</summary>
     internal static async Task<(int Id, TraceGeste Trace)> EcrireAsync(GesteEnCours geste, CasierPrevu c, int idEvenement, string code, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
         var valeurs = new Dictionary<string, object?>(c.Colonnes)
         {
-            ["CSRJD_ID_EVNPR"] = idEvenement, ["CSRJD_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["CSRJD_DATE_HEURE_CREATION"] = geste.Maintenant,
+            ["IdEvenement"] = idEvenement, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["CreeLe"] = geste.Maintenant,
         };
-        var id = await geste.InsererAsync("v2.CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await CasiersRcs.CreerAsync(geste, null, valeurs, ct);
         return (id, new TraceGeste("affaire", $"le casier judiciaire de l'évènement {code}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Nom"] = c.Nom, ["FNIG"] = c.Fnig ? "à envoyer" : "non" }));
     }
@@ -183,23 +178,19 @@ internal static class CasierEvenementPcV2
         if (!inscritPp && nonInscrit is null) return propose;
 
         // Le premier casier d'une action RCS d'un dossier de l'entreprise (:186-193), recopié par RecopierFromCasier (:294-325).
-        string[] recopiees = ["CSRJD_NUM_ORDRE", "CSRJD_SEXE", "CSRJD_PATRONYME", "CSRJD_PRENOMS_ETAT_CIVIL", "CSRJD_NOM_USAGE", "CSRJD_DATE_NAISSANCE",
-                              "CSRJD_DATE_NAISS_FORCEE", "CSRJD_DATE_NAISSANCE_NC", "CSRJD_LIEU_NAISSANCE", "CSRJD_DEPARTEMENT_NAISS", "CSRJD_ARROND_NAISSANCE",
-                              "CSRJD_PAYS", "CSRJD_NOM_PERE", "CSRJD_PRENOMS_PERE", "CSRJD_NOM_MERE", "CSRJD_PRENOMS_MERE", "CSRJD_ETAT_INFO", "CSRJD_NATIONALITE"];
-        var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
-        if (colCasier.Contains("CSRJD_ID_ACTRC") && (await EditionsV2.ColonnesAsync(geste, "rcs.Action", ct)).Contains("IdDossier")
-            && (await EditionsV2.ColonnesAsync(geste, "rcs.Dossier", ct)).Contains("IdIdentite"))
+        string[] recopiees = ["Ordre", "Sexe", "Patronyme", "Prenoms", "NomUsage", "DateNaissance",
+                              "NaissanceNonControlee", "LieuNaissance", "DepartementNaissance", "ArrondissementNaissance",
+                              "PaysNaissance", "NomPere", "PrenomsPere", "NomMere", "PrenomsMere", "Nationalite"];
         {
-            var lues = recopiees.Where(colCasier.Contains).ToList();
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) {string.Join(", ", lues.Select(c => "c." + c))}
+                SELECT TOP (1) {string.Join(", ", recopiees.Select(c => "c." + c))}
                 FROM rcs.Dossier AS d JOIN rcs.Action AS a ON a.IdDossier = d.Id
-                JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = a.Id
-                WHERE d.IdIdentite = @e AND d.Genre = 'Rcs' ORDER BY c.CSRJD_ID_CSRJD
+                JOIN {CasiersRcs.Vue} AS c ON c.IdAction = a.Id
+                WHERE d.IdIdentite = @e AND d.Genre = 'Rcs' ORDER BY c.Id
                 """, ct, new SqlParameter("@e", entreprise));
             if (await r.ReadAsync(ct))
             {
-                foreach (var c in lues) propose[c] = r[c] is DBNull ? null : r[c] is string s ? s.Trim() : r[c];
+                foreach (var c in recopiees) propose[c] = r[c] is DBNull ? null : r[c] is string s ? s.Trim() : r[c];
                 return propose;
             }
         }
@@ -214,10 +205,10 @@ internal static class CasierEvenementPcV2
         var col = await EditionsV2.ColonnesAsync(geste, table, ct);
         var correspondance = new (string Source, string Cible)[]
         {
-            ("Patronyme", "CSRJD_PATRONYME"), ("NomUsage", "CSRJD_NOM_USAGE"), ("Prenoms", "CSRJD_PRENOMS_ETAT_CIVIL"), ("DateNaissance", "CSRJD_DATE_NAISSANCE"),
-            ("NaissanceNonControlee", "CSRJD_DATE_NAISSANCE_NC"), ("LieuNaissance", "CSRJD_LIEU_NAISSANCE"), ("DepartementNaissance", "CSRJD_DEPARTEMENT_NAISS"),
-            ("ArrondissementNaissance", "CSRJD_ARROND_NAISSANCE"), ("PaysNaissance", "CSRJD_PAYS"), ("Nationalite", "CSRJD_NATIONALITE"),
-            (cle == "IdDossier" ? "IdAdresseDomicile" : "IdAdresse", "CSRJD_ID_ADRBS"),
+            ("Patronyme", "Patronyme"), ("NomUsage", "NomUsage"), ("Prenoms", "Prenoms"), ("DateNaissance", "DateNaissance"),
+            ("NaissanceNonControlee", "NaissanceNonControlee"), ("LieuNaissance", "LieuNaissance"), ("DepartementNaissance", "DepartementNaissance"),
+            ("ArrondissementNaissance", "ArrondissementNaissance"), ("PaysNaissance", "PaysNaissance"), ("Nationalite", "Nationalite"),
+            (cle == "IdDossier" ? "IdAdresseDomicile" : "IdAdresse", "IdAdresse"),
         }.Where(c => col.Contains(c.Source)).ToList();
         var sexe = col.Contains("Civilite") && (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EstSexeMasculin")
             ? $"(SELECT TOP (1) CASE WHEN cv.EstSexeMasculin = 1 THEN 'M' WHEN cv.EstSexeFeminin = 1 THEN 'F' END FROM ref.Civilite AS cv WHERE cv.Code = x.Civilite)"
@@ -230,7 +221,7 @@ internal static class CasierEvenementPcV2
             {
                 foreach (var (source, cible) in correspondance)
                     if (r[source] is not DBNull) propose[cible] = r[source] is string s ? (s.Trim().Length > 0 ? s.Trim() : null) : r[source];
-                if (r["Sexe"] is string sx) propose["CSRJD_SEXE"] = sx;
+                if (r["Sexe"] is string sx) propose["Sexe"] = sx;
             }
         return propose;
     }

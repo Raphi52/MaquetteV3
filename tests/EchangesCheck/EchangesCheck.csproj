@@ -24,6 +24,9 @@
     <Compile Include="InpiConnecteur.cs" />
     <Compile Include="Notifications.cs" />
     <Compile Include="NotificationsEmises.cs" />
+    <Compile Include="NotificationsJudiciairesEmises.cs" />
+    <Compile Include="DemandesControle.cs" />
+    <Compile Include="CoffreMandataires.cs" />
     <Compile Include="DematMandataires.cs" />
     <Compile Include="InpiRetours.cs" />
     <Compile Include="InpiReponses.cs" />

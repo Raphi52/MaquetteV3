@@ -285,6 +285,10 @@ public sealed record DescripteurEcran
     /// quand la ligne se coche. Envoye avec le geste sous la cle « Libelle › id de la ligne » (GesteEcran.Cle). Lot 36 du plan-9ec7f16d.</summary>
     public ChampEcran[] SaisiesDeLigne { get; init; } = [];
 
+    /// <summary>Une <see cref="FormeEcran.File"/> : cocher une ligne coche aussi les SUIVANTES dont ce champ de <see cref="SaisiesDeLigne"/> a la même valeur de départ, sauf Ctrl enfoncé
+    /// (PROC_ORDOSIGN, OPE_LISTE_ORDONNANCES.cs:1532-1546 et :1699-1713 : la date de décision). Vide : une ligne à la fois. Lot 34 du plan-9ec7f16d.</summary>
+    public string CocherSuivantesDeMeme { get; init; } = "";
+
     /// <summary>Les gestes nommes par la fiche : actions en lot d'une File, gestes par affaire d'une Audience, outils
     /// d'un Document, d'un Etat ou d'une Consultation, boutons de confirmation d'une Operation (« Générer » ou « Supprimer le
     /// bordereau »), gestes du menu de ligne d'un Referentiel en plus de Modifier et Supprimer (« Dupliquer »). Vide : le

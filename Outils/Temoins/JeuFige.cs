@@ -82,6 +82,16 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 WHERE h.HRRSS_ID_ADRBS IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ADRESSE_BASE AS a WHERE a.ADRBS_ID_ADRBS = h.HRRSS_ID_ADRBS);
                 SET IDENTITY_INSERT dbo.ADRESSE_BASE OFF;
                 """, ct);
+            // Meme cause : une inscription y cite un registre scelle reste sur RIG_DEV (rcs.InscriptionRegistre.IdRegistreAuthentique est une cle depuis RCS-012). Un registre sans dates,
+            // que rien ne montre ni ne continue, le remplace (RIG v2 veut une ligne d'edition differente par registre : un numero negatif, qui n'en vise aucune).
+            await ExecuterAsync(bases.ConnexionCopie, """
+                ALTER TABLE dbo.REGISTRE_AUTHENTIQUE NOCHECK CONSTRAINT ALL;
+                SET IDENTITY_INSERT dbo.REGISTRE_AUTHENTIQUE ON;
+                INSERT dbo.REGISTRE_AUTHENTIQUE (RGAUT_ID_RGAUT, RGAUT_ID_LGEDT, RGAUT_TYPE_REGISTRE, RGAUT_ETAT_REGISTRE, RGAUT_NUM_REGISTRE)
+                SELECT DISTINCT i.INSRC_ID_RGAUT, -i.INSRC_ID_RGAUT, 'F', '1', CONCAT('X', i.INSRC_ID_RGAUT) FROM dbo.INSCRIPTION_RCS AS i
+                WHERE i.INSRC_ID_RGAUT IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_RGAUT = i.INSRC_ID_RGAUT);
+                SET IDENTITY_INSERT dbo.REGISTRE_AUTHENTIQUE OFF;
+                """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.
             await ExecuterAsync(bases.ConnexionV3, """

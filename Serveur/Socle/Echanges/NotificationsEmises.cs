@@ -17,10 +17,10 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// Chacune devient un flux et UN zip Extelia dans le dossier de sortie. RIEN N'EST ENVOYE, et la ligne du greffe reste « à envoyer » : c'est
 /// l'envoi reel qui la passera « envoyée » (RIG v2 la marque des l'extraction). Un flux deja prepare n'est pas prepare deux fois.
 /// Les pieces editees viennent de la GED du greffe : tant que la lettre (ou la facture) n'est pas produite, la notification attend et le dit.
-/// Les notifications JUDICIAIRES emises ne sont pas reprises. Table lue : v2.NOTIFICATION_RCS_XML et ses filles, que RIG v2 remplit encore.
+/// Les notifications judiciaires et nos reponses aux leurs suivent le meme chemin : NotificationsEmisesJudiciaires.cs.
 /// Eteint par defaut : <see cref="CleGreffes"/> vide.
 /// </summary>
-public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration)
+public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision, IConfiguration configuration)
     : ITraitementDeFond, ITachePlanifiee
 {
     public const string NomTraitement = "echanges-notifications", Charge = "preparer", CleGreffes = "Echanges:Notifications:Emission:Greffes",
@@ -74,6 +74,7 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
     public static async Task<IReadOnlyList<(string CodeEdi, int Id)>> APreparerAsync(SqlConnection greffe, SqlConnection commune, string codeGreffe, int delaiHeures, DateTime maintenant, CancellationToken ct)
     {
         var lignes = new List<(string, int)>();
+        var prets = await PretsAsync(commune, codeGreffe, ct);
         await using (var cmd = new SqlCommand("""
             SELECT @rcs, n.NTFXML_ID_NTFXML FROM v2.NOTIFICATION_RCS_XML n WHERE n.NTFXML_ETAT_TRAITMENT = @etat AND n.NTFXML_DATE_GENERATION <= DATEADD(hour, -@delai, @maintenant)
             UNION ALL SELECT @rep, d.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF = 'RCS' ORDER BY 1, 2
@@ -87,16 +88,33 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) lignes.Add((r.GetString(0), r.GetInt32(1)));
         }
-        if (lignes.Count == 0) return lignes;
+        await using (var cmd = new SqlCommand(JudiciairesAPreparer, greffe) { CommandTimeout = 120 })
+        {
+            cmd.Parameters.AddWithValue("@jud", NotificationsGreffes.Judiciaire);
+            cmd.Parameters.AddWithValue("@repjud", NotificationsReponses.Judiciaire);
+            cmd.Parameters.AddWithValue("@etat", AEnvoyer);
+            cmd.Parameters.AddWithValue("@maintenant", maintenant);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+                if (r.IsDBNull(2) || prets.Contains((r.GetString(0), r.GetInt32(2)))) lignes.Add((r.GetString(0), r.GetInt32(1)));
+        }
+        return [.. lignes.Where(l => !prets.Contains(l))];
+    }
+
+    /// <summary>Les lignes de ce greffe qui ont deja leur zip.</summary>
+    private static async Task<HashSet<(string CodeEdi, int Id)>> PretsAsync(SqlConnection commune, string codeGreffe, CancellationToken ct)
+    {
         var prets = new HashSet<(string, int)>();
-        await using var deja = new SqlCommand("SELECT CodeEdi, RigId FROM edi.FluxSortant WHERE CodeGreffe = @g AND CodeEdi IN (@rcs, @rep) AND Etat = @dans AND RigId IS NOT NULL", commune);
+        await using var deja = new SqlCommand("SELECT CodeEdi, RigId FROM edi.FluxSortant WHERE CodeGreffe = @g AND CodeEdi IN (@rcs, @rep, @jud, @repjud) AND Etat = @dans AND RigId IS NOT NULL", commune);
+        deja.Parameters.AddWithValue("@jud", NotificationsGreffes.Judiciaire);
+        deja.Parameters.AddWithValue("@repjud", NotificationsReponses.Judiciaire);
         deja.Parameters.AddWithValue("@g", codeGreffe);
         deja.Parameters.AddWithValue("@rcs", NotificationsGreffes.Rcs);
         deja.Parameters.AddWithValue("@rep", NotificationsReponses.Rcs);
         deja.Parameters.AddWithValue("@dans", EtatsFluxSortant.DansFichier);
         await using var p = await deja.ExecuteReaderAsync(ct);
         while (await p.ReadAsync(ct)) prets.Add((p.GetString(0), p.GetInt32(1)));
-        return [.. lignes.Where(l => !prets.Contains(l))];
+        return prets;
     }
 
     public static async Task<IReadOnlyList<string>> PreparerAsync(SqlConnection greffe, SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string codeGreffe,
@@ -104,25 +122,34 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
     {
         kbis ??= gestion => Kbis.PdfAsync(greffe, gestion, maintenant(), ct);
         var erreurs = new List<string>();
+        await CloturerSansEnvoiAsync(greffe, commune, codeGreffe, ct);
         foreach (var (codeEdi, id) in await APreparerAsync(greffe, commune, codeGreffe, delaiHeures, maintenant(), ct))
             try
             {
-                var reponse = codeEdi == NotificationsReponses.Rcs;
-                var (demande, dossier, refusee) = await DemandeAsync(greffe, id, reponse, ct);
-                var pieces = await PiecesAsync(greffe, demande, dossier, reponse, refusee, kbis, ct);
+                var (reponse, judiciaire) = (EstReponse(codeEdi), codeEdi is NotificationsGreffes.Judiciaire or NotificationsReponses.Judiciaire);
+                var (demande, dossier, refusee) = judiciaire && !reponse ? (0, null, false) : await DemandeAsync(greffe, id, reponse, ct);
+                var pieces = !judiciaire ? await PiecesAsync(greffe, demande, dossier, reponse, refusee, kbis, ct)
+                    : reponse ? await PiecesReponseJudiciaireAsync(greffe, id, refusee, kbis, ct) : await PiecesJudiciairesAsync(greffe, id, kbis, ct);
                 var numero = await DepotsInpi.GenererNumeroTransmissionAsync(ouvrirCommune, Transmission, codeGreffe, ct);
                 var le = maintenant();
                 string NomDe(string type, string extension) => DepotsInpi.NomExtelia(codes.Client, codes.Abonne, numero, le, type, -1, Plateforme, extension);
                 await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
                 var flux = await FluxSortants.EcrireAsync(commune, tx, codeEdi, codeGreffe, id, EtatsFluxSortant.Extrait, null, "XML", null, null, le, ct);
                 var nommees = pieces.Select((p, i) => (p, Nom: NomDe($"PIJTES{i + 2:D3}", "pdf"))).ToList();
-                var (corps, reference) = reponse ? await ReponseAsync(greffe, commune, tx, codeGreffe, id, refusee, [.. nommees.Select(n => (n.p.Type, n.Nom))], ct)
-                    : await NotificationAsync(greffe, codeGreffe, id, flux, [.. nommees.Select(n => (n.p.Type, n.Nom))], ct);
-                var xml = DematActes.Octets(Enveloppe(reponse ? "NI_ARREP" : "DEMAT_NOTIF_XML", codes, le, corps));
+                (string, string)[] joints = [.. nommees.Select(n => (n.p.Type, n.Nom))];
+                static (XElement, string) Texte((XElement Xml, ParametresV2 Reference) n) => (n.Xml, n.Reference.ToString());
+                var (corps, reference) = (judiciaire, reponse) switch
+                {
+                    (true, true) => await ReponseJudiciaireAsync(greffe, commune, tx, codeGreffe, id, refusee, joints, ct),
+                    (true, false) => await NotificationJudiciaireAsync(greffe, codeGreffe, id, flux, joints, ct),
+                    (false, true) => Texte(await ReponseAsync(greffe, commune, tx, codeGreffe, id, refusee, joints, ct)),
+                    _ => Texte(await NotificationAsync(greffe, codeGreffe, id, flux, joints, ct))
+                };
+                var xml = Octets(Enveloppe(reponse ? "NI_ARREP" : "DEMAT_NOTIF_XML", codes, le, corps));
                 await using (var maj = new SqlCommand("UPDATE edi.FluxSortant SET Flux = @x, Reference = @r WHERE Id = @f; DELETE FROM edi.PieceJointeSortant WHERE IdFlux = @f;", commune, tx))
                 {
                     maj.Parameters.AddWithValue("@x", xml);
-                    maj.Parameters.AddWithValue("@r", (object?)FluxEntrants.Couper(reference.ToString(), FluxEntrants.LongueurReference) ?? DBNull.Value);
+                    maj.Parameters.AddWithValue("@r", (object?)FluxEntrants.Couper(reference, FluxEntrants.LongueurReference) ?? DBNull.Value);
                     maj.Parameters.AddWithValue("@f", flux);
                     await maj.ExecuteNonQueryAsync(ct);
                 }
@@ -153,7 +180,7 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
             }
             catch (Exception e) when (e is InvalidDataException or InvalidOperationException or SqlException or IOException or UnauthorizedAccessException)
             {
-                erreurs.Add($"{(codeEdi == NotificationsReponses.Rcs ? "Réponse à la notification" : "Notification")} {id} : {(e is SqlException sql ? $"SQL {sql.Number}" : e.Message)}");
+                erreurs.Add($"{(EstReponse(codeEdi) ? "Réponse à la notification" : "Notification")} {(codeEdi is NotificationsGreffes.Judiciaire or NotificationsReponses.Judiciaire ? "judiciaire " : "")}{id} : {(e is SqlException sql ? $"SQL {sql.Number}" : e.Message)}");
             }
         return erreurs;
     }
@@ -203,6 +230,14 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
         => new(racine, new XAttribute(XNamespace.Xmlns + "xsd", Xsd), new XAttribute(XNamespace.Xmlns + "xsi", Xsi), new XElement("version", Version),
             new XElement("emetteur", codes.Client + codes.Abonne), new XElement("destinataire", Destinataire),
             new XElement("dateHeureGenerationXml", le.ToString("s", CultureInfo.InvariantCulture)), new XElement("commentaire", ""), notification);
+
+    /// <summary>Le XML en octets. RIG v2 ecrit nos reponses avec l'encodage dans la declaration, nos notifications sans (AmiSerialisation, relu dans EDI_GREFFE_2025).</summary>
+    internal static byte[] Octets(XElement racine)
+    {
+        foreach (var vide in racine.DescendantsAndSelf().Where(e => !e.IsEmpty && !e.HasElements && e.Value == "").ToList()) vide.RemoveAll();   // « <commentaire /> »
+        var octets = DematActes.Octets(racine);
+        return racine.Name == "NI_ARREP" ? octets : [.. "<?xml version=\"1.0\"?>"u8, .. octets.AsSpan(octets.AsSpan().IndexOf("?>"u8) + 2)];
+    }
 
     private static XElement? Si(string nom, string? valeur, int longueur = int.MaxValue)
         => string.IsNullOrEmpty(valeur) ? null : new XElement(nom, valeur.Length > longueur ? valeur[..longueur] : valeur);
@@ -291,7 +326,7 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
 
     /// <summary>NotificationXmlSESReponse.AddNotifCT : « T » traitee ou « R » refusee, avec la facture de la demande.</summary>
     internal static async Task<(XElement Xml, ParametresV2 Reference)> ReponseAsync(SqlConnection greffe, SqlConnection commune, SqlTransaction? tx, string codeGreffe, int id, bool refusee,
-        IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct)
+        IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct, string origine = NotificationsGreffes.Rcs)
     {
         var n = (await LireAsync(greffe, """
             SELECT n.*, d.DMND_NOM, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC FROM v2.DEMAT_NOTIF n JOIN v2.DEMANDE d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND
@@ -299,7 +334,7 @@ public sealed class NotificationsEmises(CatalogueGreffes catalogue, BaseRig comm
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
         var destinataire = NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? "");
         // La notification d'origine doit etre celle de ce greffe : on ne repond pas a la place d'un autre (NotificationReponseExtraireRig).
-        var recue = (await LireAsync(commune, "SELECT Flux FROM edi.FluxEntrant WHERE CodeEdi = 'NOTIFICATIONS_RCS' AND Etat = 2 AND RigId = @id AND CodeGreffe = '" + codeGreffe.Replace("'", "''") + "'", id, ct, tx)).FirstOrDefault()?["Flux"] as byte[]
+        var recue = (await LireAsync(commune, $"SELECT Flux FROM edi.FluxEntrant WHERE CodeEdi = '{origine}' AND Etat = 2 AND RigId = @id AND CodeGreffe = '" + codeGreffe.Replace("'", "''") + "'", id, ct, tx)).FirstOrDefault()?["Flux"] as byte[]
             ?? throw new InvalidDataException("le flux reçu de la notification initiale est introuvable (reçue par RIG v2 ?).");
         if (XElement.Load(new MemoryStream(recue)).Element("notification")?.Element("identificationNotification")?.Element("codeGreffeEmetteur")?.Value is var emetteur && emetteur != destinataire)
             throw new InvalidDataException($"le greffe émetteur de la notification initiale ({emetteur}) n'est pas le destinataire de la réponse ({destinataire}).");

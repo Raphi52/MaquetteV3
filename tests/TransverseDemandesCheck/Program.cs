@@ -109,9 +109,6 @@ await Sql("""
         EVATDT_ETAT_DEMANDE varchar(1) NULL, EVATDT_DATE_RECEPTION datetime NULL);
     CREATE TABLE v2.MOTIF_EVENEMENT (MTFEV_ID_EVNAT int NULL, MTFEV_CODE_MOTIF varchar(10) NOT NULL, MTFEV_NUM_ORDRE smallint NOT NULL, MTFEV_TEXTE_MOTIF varchar(max) NULL,
         MTFEV_ETAT_SURVENU bit NOT NULL, MTFEV_ID_MTFEV int IDENTITY(1, 1) NOT NULL PRIMARY KEY);
-    CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PSSGC_CFE varchar(5) NOT NULL, PSSGC_NUM_LIAISON varchar(20) NOT NULL,
-        PSSGC_DATE_CFE datetime NULL, PSSGC_ETAT_CFE varchar(5) NOT NULL, PSSGC_DIRECT bit NOT NULL, PSSGC_RM bit NULL, PSSGC_CCI bit NULL, PSSGC_CA bit NULL,
-        PSSGC_EMISSION_EDI bit NULL, PSSGC_IS_DEMAT bit NOT NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ORIGINE varchar(20) NOT NULL, DMTLCF_CODE_EMETTEUR varchar(8) NULL,
         DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
         DMTLCF_XML_COMPLEMENT varchar(max) NULL);
@@ -440,15 +437,15 @@ var qualifiee = await Corriger(new CorrectionDemande("D2600000101", (await Fiche
 Exiger(qualifiee.R is { Fait: true } && await Trace("MDEMANDE", "D2600000101") == "D2600000101|V|1|0|0|RIG v3/banc.agent|101|validee|PTT|affaire|1V",
     $"MDEMANDE : le passage laisse sa demande, validee, nommee de la demande corrigee, comme D2630100040 de RIG_DEV ({await Trace("MDEMANDE", "D2600000101")} ; {qualifiee.R?.Message})");
 Exiger(await Val("""
-           SELECT CONCAT_WS('|', d.DMND_NOM_UTILISATEUR, s.NumeroGestion, a.NumeroArrivee, CONVERT(char(10), a.DateArrivee, 103), a.CodeProcessus, a.EtatAction, p.PSSGC_CFE,
-                  p.PSSGC_NUM_LIAISON, p.PSSGC_ETAT_CFE, p.PSSGC_DIRECT)
+           SELECT CONCAT_WS('|', d.DMND_NOM_UTILISATEUR, s.NumeroGestion, a.NumeroArrivee, CONVERT(char(10), a.DateArrivee, 103), a.CodeProcessus, a.EtatAction, p.CentreFormalites,
+                  p.NumeroLiaison, p.EstDirect)
            FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
-           LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_NUM_DEMANDE = 'D2600000101'
-           """) == "RIG v3/banc.agent/Processus:MDEMANDE|2026D00001|26r000001|01/03/2026|MD1|2|J|J00254412182|0|0",
+           LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe WHERE d.DMND_NUM_DEMANDE = 'D2600000101'
+           """) == "RIG v3/banc.agent/Processus:MDEMANDE|2026D00001|26r000001|01/03/2026|MD1|2|J|J00254412182|0",
     "MDEMANDE : une demande du registre recoit son dossier, son action (numero d'arrivee, processus, etat 2) et son passage CFE (0CTGR, 5NUM_RA1, passage 568551)");
 await Demande("D2600000102", "Facture hors registre", "Q", false, "IMMAT", null, 101, 15);
 var horsRegistre = await Corriger(new CorrectionDemande("D2600000102", (await Fiche("D2600000102")).Empreinte, Liaison: "J00254412183"));
-Exiger(horsRegistre.R is { Fait: true } && await Val("SELECT COUNT(*) FROM v2.PASSAGE_CFE") == "1" && await Val("SELECT COUNT(DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000102'") == "0",
+Exiger(horsRegistre.R is { Fait: true } && await Val("SELECT COUNT(*) FROM rcs.PassageCfe") == "1" && await Val("SELECT COUNT(DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000102'") == "0",
     "MDEMANDE (jumeau) : une demande hors du registre n'a ni action ni passage CFE");
 
 await Demande("D2600000103", "Validee facturee", "V", false, "MB1", null, 101, 16, validee: new DateTime(2026, 3, 2));

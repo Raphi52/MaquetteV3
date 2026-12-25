@@ -10,7 +10,7 @@ using RigV3.Serveur.Socle.Supervision;
 namespace RigV3.Serveur.Socle.Echanges;
 
 // LE CASIER JUDICIAIRE NATIONAL (lot 17 du plan-9ec7f16d). SOURCE (RIG v2) : Edi\DLL\EdiMetier\EdiCasierJudiciaire (EDI « CASIER_JUD »), l'extrait B2 des inscrits.
-//   DEMANDE : chaque casier a envoyer (CSRJD_ETAT_CJN = '1', hors evenement de procedure) devient une ligne a largeur fixe (403 caracteres) d'un fichier
+//   DEMANDE : chaque casier a envoyer (Etat = '1', hors evenement de procedure) devient une ligne a largeur fixe (403 caracteres) d'un fichier
 //   « NCJ-TF-B2_<date>_INTERGREFFE » ; RETOUR : un fichier de rejets (lignes de 413) ou de reponses (440) dit pour chaque demande : rejetee, neant, a communiquer au juge.
 // ECARTS : RIG v2 reunit tous les greffes dans un fichier du soir, la V3 en fait un par greffe (meme format, l'en-tete compte ses lignes) ; les trois listes
 // papier (reponses, rejets, agents commerciaux sans casier, processus TRCJNRET) ne sont PAS editees ; les initiales de l'agent apres le service manquent (elles
@@ -49,7 +49,7 @@ public static class CasierJudiciaireNational
 
     public static async Task<bool> DemandesDuesAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_EVNPR IS NULL AND CSRJD_ETAT_CJN = @e", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM rcs.DemandeCasier WHERE IdEvenement IS NULL AND Etat = @e", baseGreffe);
         cmd.Parameters.AddWithValue("@e", AEnvoyer);
         return await cmd.ExecuteScalarAsync(ct) is not null || (await FluxSortants.AReunirAsync(commune, null, CodeEdi, [greffe], ct)).Count > 0;
     }
@@ -66,26 +66,25 @@ public static class CasierJudiciaireNational
     {
         await using var cmd = new SqlCommand("""
             SELECT c.*, d.NumeroGestion, d.TypeRcs, g.CodeCasierJudiciaire AS Demandeur, p.CodeNumerique AS Pays
-            FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN rcs.Action AS a ON a.Id = c.CSRJD_ID_ACTRC LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
-            LEFT JOIN ref.Greffe AS g ON g.Code = @g LEFT JOIN ref.Pays AS p ON p.Code = c.CSRJD_PAYS
-            WHERE c.CSRJD_ID_CSRJD = @id
+            FROM rcs.DemandeCasierNommee AS c LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            LEFT JOIN ref.Greffe AS g ON g.Code = @g LEFT JOIN ref.Pays AS p ON p.Code = c.PaysNaissance
+            WHERE c.Id = @id
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@id", casier);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         string T(string colonne) => r[colonne] is DBNull ? "" : Convert.ToString(r[colonne], CultureInfo.InvariantCulture)!;
-        string C(string colonne) => T("CSRJD_" + colonne);
-        var motif = C("CODE_MOTIF") is { Length: > 0 } m ? m : "IRC";
+        var motif = T("Registre") is { Length: > 0 } m ? m : "IRC";
         return new Dictionary<string, string>
         {
-            ["IdCasierJudiciaire"] = casier.ToString(CultureInfo.InvariantCulture), ["IdentifiantDemandeur"] = T("Demandeur"), ["NumGestion"] = T("NumeroGestion"), ["TypeRC"] = T("TypeRcs"), ["NumChrono"] = C("NUM_CHRONO"),
-            ["Service"] = motif switch { "IRC" => "REGISTRE DU COMMERCE", "IRAC" => "AGENTS COMMERCIAUX", _ => "INCONNU" }, ["CodeMotifDemande"] = motif, ["NomPatronymique"] = C("PATRONYME"),
-            ["Prenoms"] = C("PRENOMS_ETAT_CIVIL"), ["NomUsageOuEpouse"] = C("NOM_USAGE"),
+            ["IdCasierJudiciaire"] = casier.ToString(CultureInfo.InvariantCulture), ["IdentifiantDemandeur"] = T("Demandeur"), ["NumGestion"] = T("NumeroGestion"), ["TypeRC"] = T("TypeRcs"), ["NumChrono"] = T("Numero"),
+            ["Service"] = motif switch { "IRC" => "REGISTRE DU COMMERCE", "IRAC" => "AGENTS COMMERCIAUX", _ => "INCONNU" }, ["CodeMotifDemande"] = motif, ["NomPatronymique"] = T("Patronyme"),
+            ["Prenoms"] = T("Prenoms"), ["NomUsageOuEpouse"] = T("NomUsage"),
             // La date nulle de RIG v2 (DBDateTime.ValeurNull).
-            ["DateNaissance"] = (r["CSRJD_DATE_NAISSANCE"] as DateTime? ?? new DateTime(1800, 1, 1)).ToString("s", CultureInfo.InvariantCulture), ["DateNaissanceNc"] = C("DATE_NAISSANCE_NC"),
-            ["VilleEtrangere"] = C("NATIONALITE") is "" or "FRA" ? "" : C("LIEU_NAISSANCE"), ["CodeINSEE"] = C("COM_INSEE"), ["CodeISOPaysNaissance"] = C("PAYS") == "FRA" ? "000" : T("Pays"), ["Sexe"] = C("SEXE"),
-            ["NomPere"] = C("NOM_PERE"), ["PrenomPere"] = C("PRENOMS_PERE"), ["NomMere"] = C("NOM_MERE"), ["PrenomMere"] = C("PRENOMS_MERE"), ["CodeAnomalie"] = "", ["LibelleAnomalie"] = "", ["Reponse"] = "",
+            ["DateNaissance"] = (r["DateNaissance"] as DateTime? ?? new DateTime(1800, 1, 1)).ToString("s", CultureInfo.InvariantCulture), ["DateNaissanceNc"] = T("NaissanceNonControlee"),
+            ["VilleEtrangere"] = T("Nationalite") is "" or "FRA" ? "" : T("LieuNaissance"), ["CodeINSEE"] = T("CommuneNaissance"), ["CodeISOPaysNaissance"] = T("PaysNaissance") == "FRA" ? "000" : T("Pays"), ["Sexe"] = T("Sexe"),
+            ["NomPere"] = T("NomPere"), ["PrenomPere"] = T("PrenomsPere"), ["NomMere"] = T("NomMere"), ["PrenomMere"] = T("PrenomsMere"), ["CodeAnomalie"] = "", ["LibelleAnomalie"] = "", ["Reponse"] = "",
             ["idFlusor"] = idFlux.ToString(CultureInfo.InvariantCulture),
         };
     }
@@ -124,7 +123,7 @@ public static class CasierJudiciaireNational
     public static async Task<(string? Chemin, int Demandes)> PreparerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, string? idfCft, string dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
     {
         var casiers = new List<int>();
-        await using (var cmd = new SqlCommand("SELECT CSRJD_ID_CSRJD FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_EVNPR IS NULL AND CSRJD_ETAT_CJN = @e ORDER BY CSRJD_ID_CSRJD", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT Id FROM rcs.DemandeCasier WHERE IdEvenement IS NULL AND Etat = @e ORDER BY Id", baseGreffe))
         {
             cmd.Parameters.AddWithValue("@e", AEnvoyer);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -139,7 +138,7 @@ public static class CasierJudiciaireNational
             var flux = await ComposerAsync(baseGreffe, greffe, casier, idFlux, ct) ?? throw new InvalidOperationException($"Impossible de charger le casier judiciaire d'id {casier} sur le greffe {greffe}");
             if (flux["IdentifiantDemandeur"].Length == 0) throw new InvalidOperationException($"Le greffe {greffe} n'a pas de code au casier judiciaire (ref.Greffe.CodeCasierJudiciaire) : aucune demande ne part.");
             await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, casier, EtatsFluxSortant.Extrait, Ecrire(flux), "XML", Reference(flux), null, le, ct);
-            await using (var maj = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_ENVOI_CJN = @le, CSRJD_ETAT_CJN = @e WHERE CSRJD_ID_CSRJD = @id", baseGreffe))
+            await using (var maj = new SqlCommand("UPDATE rcs.DemandeCasier SET EnvoyeeLe = @le, Etat = @e WHERE Id = @id", baseGreffe))
             {
                 maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
                 maj.Parameters.AddWithValue("@e", EnCours);
@@ -251,7 +250,7 @@ public static class CasierJudiciaireNational
             var le = maintenant();
             var f = Lire(flux.Flux ?? []);
             var (etat, dit) = f["CodeAnomalie"].Length > 0 ? (AVerifierGreffe, "Rejet") : f["Reponse"] == "0" ? (Neant, "Néant") : (ACommuniquerJuge, "A communiquer juge");
-            await using var cmd = new SqlCommand("UPDATE v2.CASIER_JUDICIAIRE SET CSRJD_RETOUR_CJN = @le, CSRJD_ETAT_CJN = @e, CSRJD_CODE_REJET = @c, CSRJD_DATE_RECEP_REJET = @r WHERE CSRJD_ID_CSRJD = @id", baseGreffe);
+            await using var cmd = new SqlCommand("UPDATE rcs.DemandeCasier SET RecueLe = @le, Etat = @e, CodesRejet = @c, RejeteeLe = @r WHERE Id = @id", baseGreffe);
             cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
             cmd.Parameters.AddWithValue("@e", etat);
             cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 10) { Value = etat == AVerifierGreffe ? f["CodeAnomalie"] : DBNull.Value });

@@ -72,7 +72,7 @@ async Task<int> Cloner(string chaine, string table, string cle, int modele, int?
 var regles = ReglesTransfert.Decouvrir().Regles;
 // Les listes de codes du modele neuf, en entier comme dans un vrai jeu : tronquees, une ligne qui porte un code absent serait un ecart de l'import (4 bis).
 var listes = ModeleNeuf.Tables.Where(t => t.EstListe || t.Schema == "ref").Select(t => t.V2).ToList();
-var entieres = regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE").Concat(listes).ToList();
+var entieres = regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE").Append("REGISTRE_AUTHENTIQUE").Concat(listes).ToList();   // le registre : une inscription le vise sans cle dans RIG v2, l'extrait et la copie reduite ne le suivent pas
 const string Dossiers = "SELECT TOP (60) ACTRC_ID_DSRCS FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IS NOT NULL AND ACTRC_ID_DPTRC IS NOT NULL GROUP BY ACTRC_ID_DSRCS " +
                         "HAVING COUNT(*) BETWEEN 12 AND 20 ORDER BY ACTRC_ID_DSRCS";
 var extraits = ExtraitRigDev.Completer(new Dictionary<string, string>
@@ -104,7 +104,7 @@ var dossierRapport = Path.Combine(Path.GetTempPath(), "rigv3-completer-" + Guid.
 var rep = (await Repetition.RepeterAsync(new OptionsRepetition
 {
     Sources = [source.Connexion], DossierRapport = dossierRapport, DossierMigrations = migrations, MaxLignes = 100,
-    TablesEntieres = [.. PreparationDonneesDev.TablesDuSocle(), .. listes], Garder = true,
+    TablesEntieres = [.. PreparationDonneesDev.TablesDuSocle(), "REGISTRE_AUTHENTIQUE", .. listes], Garder = true,
 })).Bases.Single();
 string Chaine(string nom) => new SqlConnectionStringBuilder(source.Connexion) { InitialCatalog = nom }.ConnectionString;
 try

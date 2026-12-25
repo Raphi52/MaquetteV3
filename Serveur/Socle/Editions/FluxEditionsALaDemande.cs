@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// d'envoi et sa liste (BODCP, LBODCP), les listes de retour du casier judiciaire (TRCJNRET). Modeles « lot 1 » du greffe (<see cref="ModelesLotUn"/>).
 /// Les champs de RIG v2 : la definition des processus VB6 (LCHRORC, PDAS, ABODCP, EFORMA1 ; `RigV3.Repetition modele-processus`) et leurs ULT (VB6\Bin Ult), ou le greffon C# qui ecrit le
 /// fichier « .mot » (EdiMetier\EdiBodacc\BodaccEdiEntrant.cs, EdiCasierJudiciaire\CasierJudiciaireEdiEntrant.cs). Ne sont ecrits que les champs que les modeles impriment.
-/// CE QUE L'EDITION COUVRE est dans ses parametres (DMNED_PARAMETRE_GENERATION), pas dans SELECTION et ELEMENT_ID, que la V3 ne reprend pas : REGISTRE (REGISTRE_AUTHENTIQUE), DU et AU
+/// CE QUE L'EDITION COUVRE est dans ses parametres (DMNED_PARAMETRE_GENERATION), pas dans SELECTION et ELEMENT_ID, que la V3 ne reprend pas : REGISTRE (rcs.RegistreAuthentique), DU et AU
 /// (jours inclus) ou DU_NUMERO et AU_NUMERO, BODACC, CASIERS.
 /// </summary>
 internal static partial class FluxEditionsRcs
@@ -71,12 +71,12 @@ internal static partial class FluxEditionsRcs
         if (registre is null && Date(p, ParamDu) is null && string.IsNullOrEmpty(p.GetValueOrDefault(ParamDuNumero))) return false;
         var formalites = await LignesAsync(cn, $"""
             SELECT i.DateFormalite, i.TypeInscription, i.NumeroChrono, u.Util, pp.Patronyme, pp.Prenoms, pm.Denomination,
-                   fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.PSSGC_NUM_LIAISON AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
+                   fj.AbregeFrancais AS Forme, d.NumeroGestion, d.Siren, c.NumeroLiaison AS Liaison, a.CodeProcessus, COALESCE(m1.B, m2.B, m3.B) AS Bodacc, COALESCE(m1.I, m2.I, m3.I) AS Inpi, COALESCE(m1.E, m2.E, m3.E) AS Emol
             FROM rcs.InscriptionRegistre AS i JOIN rcs.Action AS a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.FormeJuridique
-            LEFT JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
+            LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM v2.DEMANDE AS x JOIN soc.Compte AS k ON k.IdV2 = x.DMND_ID_UTLST
                          WHERE x.DMND_ID_ACTRC = a.Id AND x.DMND_CODE_PROSS = a.CodeProcessus ORDER BY x.DMND_ID_DMND) AS u
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
@@ -98,10 +98,10 @@ internal static partial class FluxEditionsRcs
         etape.Operation("titres").Ult("Mt total BODACC", Total("Bodacc")).Ult("Mt Total INPI", Total("Inpi")).Ult("Mt Total Emol", Total("Emol"));
         if (registre is { } id)
         {
-            var r = await FluxModelesHtml.LigneAsync(cn, "SELECT RGAUT_NUM_REGISTRE, RGAUT_DATE_MIN, RGAUT_DATE_MAX FROM v2.REGISTRE_AUTHENTIQUE WHERE RGAUT_ID_RGAUT = @i", ct, ("@i", id));
+            var r = await FluxModelesHtml.LigneAsync(cn, "SELECT Numero, Du, Au FROM rcs.RegistreAuthentique WHERE Id = @i", ct, ("@i", id));
             if (r is null) return false;
             string Instant(string c) => r[c] is DateTime d ? d.ToString("dd/MM/yyyy HH:mm:ss", FluxModelesHtml.Fr) : "";
-            etape.Operation("Certireg").Ult("NumRegistre", FluxModelesHtml.Texte(r["RGAUT_NUM_REGISTRE"]).Trim()).Ult("DateDebut", Instant("RGAUT_DATE_MIN")).Ult("DateFin", Instant("RGAUT_DATE_MAX"));
+            etape.Operation("Certireg").Ult("NumRegistre", FluxModelesHtml.Texte(r["Numero"]).Trim()).Ult("DateDebut", Instant("Du")).Ult("DateFin", Instant("Au"));
         }
         foreach (var f in formalites)
         {
@@ -337,38 +337,38 @@ internal static partial class FluxEditionsRcs
     // ------------------------------------------------------------------------------------------------------------- LE RETOUR DU CASIER JUDICIAIRE (TRCJNRET)
 
     /// <summary>Les trois listes de CasierJudiciaireEdiEntrant : les reponses (ACJNREPONS), les rejets (ACJNREJET), les bulletins « néant » des agents commerciaux (ACSCJN).
-    /// Ce que RIG v2 lit dans le flux recu du casier national, la V3 le lit dans la demande de casier qu'il a mise a jour (CASIER_JUDICIAIRE).</summary>
+    /// Ce que RIG v2 lit dans le flux recu du casier national, la V3 le lit dans la demande de casier qu'il a mise a jour (rcs.DemandeCasier).</summary>
     private static async Task<bool> RetourCasierAsync(FluxXml flux, SqlConnection cn, string maquette, IReadOnlyDictionary<string, string> p, CancellationToken ct)
     {
         var ids = Identifiants(p, ParamCasiers);
         if (ids.Length == 0) return false;
         var greffe = await GreffeEditions.CodeGreffeAsync(cn, ct);
         var casiers = (await LignesAsync(cn, $"""
-            SELECT c.*, d.NumeroGestion FROM v2.CASIER_JUDICIAIRE AS c LEFT JOIN rcs.Action AS a ON a.Id = c.CSRJD_ID_ACTRC LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE c.CSRJD_ID_CSRJD IN ({string.Join(", ", ids)})
-            """, ct)).ToDictionary(c => (int)c["CSRJD_ID_CSRJD"]!);
+            SELECT c.*, d.NumeroGestion FROM rcs.DemandeCasierNommee AS c LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE c.Id IN ({string.Join(", ", ids)})
+            """, ct)).ToDictionary(c => (int)c["Id"]!);
         var etapeAc = maquette == "ACSCJN_1_IMP" ? flux.Etape("AC sans casier", false) : null;
         foreach (var c in ids.Where(casiers.ContainsKey).Select(i => casiers[i]))
         {
-            string V(string col) => FluxModelesHtml.Texte(c["CSRJD_" + col]).Trim();
+            string V(string col) => FluxModelesHtml.Texte(c[col]).Trim();
             var gestion = FluxModelesHtml.Texte(c["NumeroGestion"]).Trim();
             switch (maquette)
             {
                 case "ACJNREPONS_1_IMP":
-                    flux.Etape("réponses du CJN", false).Operation("réponses du casier").Ult("identifiant", gestion).Ult("num chrono", V("NUM_CHRONO")).Ult("patronyme", V("PATRONYME")).Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
-                        .Ult("date retour CJN", Jour(c["CSRJD_RETOUR_CJN"])).Ult("libelle état_cjn", V("ETAT_CJN") == CasierNeant ? "casier \"néant\"" : "casier \"à communiquer juge");
+                    flux.Etape("réponses du CJN", false).Operation("réponses du casier").Ult("identifiant", gestion).Ult("num chrono", V("Numero")).Ult("patronyme", V("Patronyme")).Ult("prénoms", V("Prenoms"))
+                        .Ult("date retour CJN", Jour(c["RecueLe"])).Ult("libelle état_cjn", V("Etat") == CasierNeant ? "casier \"néant\"" : "casier \"à communiquer juge");
                     break;
                 case "ACJNREJET_1_IMP":
-                    flux.Etape("demandes rejetees", false).Operation("demandes rejetees").Ult("identifiant", gestion).Ult("patronyme", V("PATRONYME")).Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
-                        .Ult("date réception rejet", Jour(c["CSRJD_DATE_RECEP_REJET"])).Ult("code rejet", V("LIBELLE_REJET"));
+                    flux.Etape("demandes rejetees", false).Operation("demandes rejetees").Ult("identifiant", gestion).Ult("patronyme", V("Patronyme")).Ult("prénoms", V("Prenoms"))
+                        .Ult("date réception rejet", Jour(c["RejeteeLe"])).Ult("code rejet", V("LibelleRejet"));
                     break;
                 default:
-                    etapeAc!.Operation("Identité de l'agent commercial").Ult("Identifiant AC", V("NUM_CHRONO")).Ult("'nom'", "Nom :").Ult("patronyme", V("PATRONYME")).Ult("'prénom'", "Prénom :").Ult("prénoms", V("PRENOMS_ETAT_CIVIL"))
-                        .Ult("'nom d'usage'", "Nom d'usage :").Ult("nom d'usage", V("NOM_USAGE")).Ult("'date naissance'", "Né").Ult("'date naissance'", "née").Ult("'le'", "le").Ult("date naissance", Jour(c["CSRJD_DATE_NAISSANCE"]))
-                        .Ult("'lieu naissance'", "à").Ult("lieu de naissance", V("LIEU_NAISSANCE")).Ult("arrondissement", V("ARROND_NAISSANCE")).Ult("département", V("DEPARTEMENT_NAISS")).Ult("pays", V("PAYS"))
-                        .Ult("'nom père'", "Nom père :").Ult("nom du père", V("NOM_PERE")).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", V("PRENOMS_PERE"))
-                        .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", V("NOM_MERE")).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", V("PRENOMS_MERE"))
+                    etapeAc!.Operation("Identité de l'agent commercial").Ult("Identifiant AC", V("Numero")).Ult("'nom'", "Nom :").Ult("patronyme", V("Patronyme")).Ult("'prénom'", "Prénom :").Ult("prénoms", V("Prenoms"))
+                        .Ult("'nom d'usage'", "Nom d'usage :").Ult("nom d'usage", V("NomUsage")).Ult("'date naissance'", "Né").Ult("'date naissance'", "née").Ult("'le'", "le").Ult("date naissance", Jour(c["DateNaissance"]))
+                        .Ult("'lieu naissance'", "à").Ult("lieu de naissance", V("LieuNaissance")).Ult("arrondissement", V("ArrondissementNaissance")).Ult("département", V("DepartementNaissance")).Ult("pays", V("PaysNaissance"))
+                        .Ult("'nom père'", "Nom père :").Ult("nom du père", V("NomPere")).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", V("PrenomsPere"))
+                        .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", V("NomMere")).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", V("PrenomsMere"))
                         .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
-                        .Ult("Référence casier", $"{greffe}-{V("ID_CSRJD")}-{V("ID_TRANSMISSION")}".TrimEnd('-')).Ult("néant", "NEANT");
+                        .Ult("Référence casier", $"{greffe}-{V("Id")}-{V("NumeroTransmission")}".TrimEnd('-')).Ult("néant", "NEANT");
                     break;
             }
         }

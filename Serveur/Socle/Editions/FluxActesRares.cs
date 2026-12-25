@@ -125,7 +125,7 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CJ", maintenant, ct);
         var (instance, pc) = (x.Tete("2J"), x.Tete("2P"));
-        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) CSRJD_ID_CSRJD FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_NUMERO_SOURCE = @s", "J", "CJ"), instance);
+        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) Id FROM rcs.DemandeCasier WHERE NumeroSource = @s", "J", "CJ"), instance);
         await FluxActesJudiciaires.ProcedureAsync(x, pc);
         await x.InstanceAsync(instance, ecriteSansInstance: true);
         await x.DestinataireAsync();
