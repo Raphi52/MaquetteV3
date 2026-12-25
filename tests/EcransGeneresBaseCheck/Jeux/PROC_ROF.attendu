@@ -1,4 +1,6 @@
 # La notification reçue de PROC_EDI_MOF.sql, parmi les ROF des autres jeux ; la RY supprimée 9120007 n'est pas une ligne.
+# La liste annuelle de l'INSEE, en tête ; ses trois refus sont dits dans PROC_ROF.sql.
+MICRO Paul | Dossier 2019 A 91301 · SIREN 913 011 101 · Sortie du dispositif · effet au 31/12/2025 · liste reçue le 19/02/2026 | Micro-entrepreneurs (INSEE) | AFaire | []
 ALPHA BANC SARL | Dossier 2001 B 00001 · SIREN 412 000 001 · reçue le {J-1} | Guichet | AFaire | []
 OFFICE ZETA | Dossier 2017 B 91206 · sur notification · reçue le {J-3} | Guichet | AFaire | []
 BANC ROF 16 | Dossier 2001 B 00016 · reçue le {J-3} | Guichet | AFaire | []

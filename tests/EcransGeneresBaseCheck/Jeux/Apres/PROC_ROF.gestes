@@ -62,3 +62,19 @@ valeur: Formalité › Date d'effet = 2025-11-30
 resultat: fait
 controle: SELECT STRING_AGG(CONCAT(m.TypeMention, ' ', m.Ordre, ' ', CONVERT(int, m.EstDiffusable), CASE WHEN m.Texte = 'Radiation notifiee par un avis de test.' THEN ' avis' ELSE '' END), ', ') WITHIN GROUP (ORDER BY m.Ordre) FROM rcs.Mention AS m WHERE m.IdDossier = 9120111 => ROSS 1 1, ROSS 2 0 avis
 controle: SELECT CONCAT(ISNULL(e.Texte, '-'), '|', d.EtatDossier, '|', CASE WHEN m.DMND_DATE_MODIFICATION IS NULL THEN '-' ELSE 'datee' END) FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.Dossier AS d ON d.Id = a.IdDossier JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = a.Id WHERE a.IdDossier = 9120111 => -|5|datee
+# L'avis traité ne propose plus le dossier (PROC_ROFSURV.cs:442-447) ; l'avis d'un autre évènement ne bouge pas.
+controle: SELECT STRING_AGG(CONCAT(AVSIR_EVENEMENT, ' ', CONVERT(int, AVSIR_INHIBE_EVENEMENT)), ', ') WITHIN GROUP (ORDER BY AVSIR_ID_AVSIR) FROM v2.AVISIR WHERE AVSIR_SIREN = '912011102' => 90P 1, 90P 1, 51P 0
+---
+# « Supprimer ROSS » de RIG v2 : un micro-entrepreneur de la liste de l'INSEE que l'agent ne radie pas (187 des 505 de la liste de février 2026).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2019 A 91301
+valeur: Formalité › Motif = ROSS-NON — ne pas radier : retirer de la liste de l'INSEE
+resultat: fait
+controle: SELECT CONCAT(CONVERT(int, a.AVSIR_INHIBE_EVENEMENT), '|', d.EtatDossier, '|', ISNULL(CONVERT(varchar(8), d.DateRadiation, 112), '-'), '|', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = d.Id)) FROM v2.AVISIR AS a JOIN rcs.Dossier AS d ON d.Siren = a.AVSIR_SIREN WHERE a.AVSIR_ID_AVSIR = 9130001 => 1|1|-|0
+---
+# Une seconde fois : refusé, comme un dossier hors de la liste.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2019 A 91301
+valeur: Formalité › Motif = ROSS-NON — ne pas radier : retirer de la liste de l'INSEE
+resultat: refuse
+erreur: Dossier RCS › Numéro de gestion = Le dossier 2019 A 91301 est déjà retiré de la liste de l'INSEE.

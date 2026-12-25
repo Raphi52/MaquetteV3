@@ -936,3 +936,8 @@ Serveur/Socle/EcransGeneres/EcrivainProceduresCollectives.cs	FACTURE	2	lot 38	pl
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION_TRIBUNAL_DIGITAL	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	TRIBUNAL_DIGITAL_NATURE_DOC	1	lot 29	plan-9ec7f16d lot 29
+Serveur/Socle/Echanges/InseeListeAnnuelle.cs	AVISIR	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE
+Serveur/Socle/EcransGeneres/LecteurFormalitesOffice.cs	AVISIR	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	CFE_LIASSE_XML	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	CFE_LIASSE_XML_FILE	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
+Serveur/Socle/Echanges/InseeRejetsLiasses.cs	PASSAGE_CFE_COR	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE

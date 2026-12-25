@@ -16,8 +16,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// 19/02/2026, évènement 90P, sans numéro de transmission ni code greffe, que le flux quotidien (arrêté le 22/03/2024) écrivait toujours.
 /// CE QUE LA V3 FAIT, sur le même fichier (classeur .xlsx ou texte séparé) déposé dans « Echanges:Insee:DossierListesAnnuelles » :
 ///   - un avis 90P par SIREN qui a au greffe un dossier NON RADIÉ, comme RIG v2 (3801, liste de juillet 2026 : 503 des 503 SIREN qui y ont un dossier vivant) ;
-///   - un dossier immatriculé APRÈS la date de radiation de la liste (l'entrepreneur s'est réimmatriculé) reçoit son avis déjà écarté : 57 des 59 cas de la liste de 2025 ;
-///   - une liasse déjà reçue pour ce SIREN n'est pas reprise : la liste de juin et celle de juillet se recoupent.
+///   - un dossier immatriculé APRÈS la date de radiation de la liste (l'entrepreneur s'est réimmatriculé) reçoit son avis déjà écarté, comme RIG v2 (18 sur 18 dans la liste de 2025) ;
+///   - une liasse déjà reçue pour ce SIREN n'est pas reprise, ni la même sortie sous un autre numéro : une liste corrigée n'ajoute aucun double.
 /// L'AGENT la traite dans « Radiation d'office » (LecteurRadiationsOffice) : il coche, radie (motif ROSS), ou retire de la liste ce qu'il ne radie pas.
 /// </summary>
 public static class ListeAnnuelleInsee
