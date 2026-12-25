@@ -14,7 +14,7 @@ using RigV3.Serveur.Socle.Echanges;
 /// </summary>
 internal static partial class BancDemat
 {
-    private static readonly string[] TablesArchivage = ["DEMAT_DCA", "DEMAT_DAS", "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "PASSAGE_CFE", "DEMANDE", "FORMALITE_ENDETTEMENT", "EDI_IM_INSCRIPTION",
+    private static readonly string[] TablesArchivage = ["DEMAT_DCA", "DEMAT_DAS", "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "DEMANDE", "EDI_IM_INSCRIPTION",
         "DEMANDE_EDITION", "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS", "DEMAT_NOTIF_CT", "DEMAT_NOTIF_CT_FICHIERS", "PASSAGE_CFE_GED_ANNEXES"];
 
     private static readonly DateTime LeArchivage = new(2026, 12, 25, 9, 0, 0);
@@ -41,7 +41,7 @@ internal static partial class BancDemat
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY, GDRG_NUM_DOCUMENT varchar(50), GDRG_GUID_VIDIGED uniqueidentifier, GDRG_BASE_VIDIGED varchar(20), GDRG_EXTENSION varchar(10), GDRG_NOM_FICHIER varchar(255),
                 GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max), GDRG_DATE_FICHIER_PDF datetime, GDRG_REFERENCE varchar(255), GDRG_LOGIN_NT_ARCHIVAGE varchar(80), GDRG_DATE_ARCHIVAGE datetime);
             ALTER TABLE rcs.Depot NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.ActeDepose NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Dossier NOCHECK CONSTRAINT ALL;
-            ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rec.Inscription NOCHECK CONSTRAINT ALL;
+            ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.PassageCfe NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Surete NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.FormaliteSurete NOCHECK CONSTRAINT ALL;
             """);
         await CopierLignes(sourceRegent, cn, "dbo.TYPE_PJ_CREFO", "1 = 1", "v2.TYPE_PJ_CREFO");
         await using var bg = new SqlConnection(cn);
@@ -69,7 +69,7 @@ internal static partial class BancDemat
     /// <summary>Le dépôt (rcs.*) de ces demandes ; les actes que l'archivage remplira sont vidés.</summary>
     private static async Task RegistreAsync(string cn, string demandes, bool toutVider)
     {
-        await Jouer(cn, "DELETE FROM sed.DocumentGed; DELETE FROM v2.GED_RIG; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Action; DELETE FROM rcs.Depot; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier;"
+        await Jouer(cn, "DELETE FROM sed.DocumentGed; DELETE FROM v2.GED_RIG; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Action; DELETE FROM rcs.Depot; DELETE FROM rcs.InscriptionRegistre; DELETE FROM rcs.Dossier; DELETE FROM rcs.PassageCfe;"
             + string.Concat(TablesArchivage.Where(t => t != "TYPE_PJ_CREFO").Select(t => $"DELETE FROM v2.{t};")));
         async Task Charger(string v2, string filtre)
         {
@@ -85,14 +85,13 @@ internal static partial class BancDemat
         await Charger("DEPOT_RCS", $"Id IN ({depots})");
         await Charger("ACTION_RCS", $"Id IN ({actions})");
         await Charger("ACTE_DEPOSE", $"IdDepot IN ({depots})");
-        await CopierLignes(sourceRegent, cn, "dbo.PASSAGE_CFE", $"PSSGC_ID_PSSCF IN ({await Lies("ACTRC_ID_PSSCF")})", "v2.PASSAGE_CFE");
+        await Charger("PASSAGE_CFE", $"Id IN ({await Lies("ACTRC_ID_PSSCF")})");
         var recus = toutVider ? "0" : await IdsAsync($"SELECT ACTDP_ID_ACDPS FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC IN ({depots}) AND ACTDP_ID_DMCOPJ IS NOT NULL");
         await Jouer(cn, $"""
             UPDATE rcs.ActeDepose SET GuidDocument = NULL, NombrePages = NULL, TailleDocument = NULL, EmpreinteMd5 = NULL, EstCommandable = 0, EtatInfogreffe = NULL, EtatInpi = NULL, NumeroGed = NULL,
                 EstImageATransferer = 0, AvecPageGarde = 0 WHERE {(toutVider ? "1 = 1" : $"Id IN ({recus})")};
             UPDATE rcs.Depot SET GuidBordereauMandataire = NULL, NombrePages = NULL;
-            UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_LIASSE = NULL, PSSGC_VIDI_NB_PAGE_LIASSE = NULL, PSSGC_VIDI_GUID_LIASSE1 = NULL, PSSGC_VIDI_NB_PAGE_LIASSE1 = NULL, PSSGC_VIDI_GUID_PJ = NULL,
-                PSSGC_VIDI_NB_PAGE_PJ = NULL, PSSGC_ENVOI_LIASSE1_ETAT = CASE WHEN PSSGC_ENVOI_LIASSE1_ETAT = 10 THEN 10 END, PSSGC_VIDI_DATE_ARCHIVAGE = NULL;
+            UPDATE rcs.PassageCfe SET GuidLiasse = NULL, PagesLiasse = NULL, GuidFeuillet1 = NULL, PagesFeuillet1 = NULL, GuidPieces = NULL, PagesPieces = NULL;
             """);
     }
 
@@ -202,9 +201,11 @@ internal static partial class BancDemat
             """);
         var actes = await Lignes(sourceRegent, $"{ActesV2} WHERE a.ACTDP_ID_DPTRC IN ({string.Join(",", demats.Select(d => d["depot"]).OfType<int>().Append(0))}) AND a.ACTDP_ID_DMCOPJ IS NOT NULL");
         const string Passages = """
-            SELECT PSSGC_ID_PSSCF id, PSSGC_VIDI_NB_PAGE_LIASSE1 l1, PSSGC_VIDI_NB_PAGE_LIASSE l2, PSSGC_VIDI_NB_PAGE_PJ pj, PSSGC_IS_DEMAT demat, PSSGC_ENVOI_LIASSE1_ETAT etat,
+            SELECT PSSGC_ID_PSSCF id, PSSGC_VIDI_NB_PAGE_LIASSE1 l1, PSSGC_VIDI_NB_PAGE_LIASSE l2, PSSGC_VIDI_NB_PAGE_PJ pj, PSSGC_IS_DEMAT demat,
                 CASE WHEN PSSGC_VIDI_GUID_LIASSE1 IS NULL THEN 0 ELSE 1 END g1, CASE WHEN PSSGC_VIDI_GUID_LIASSE IS NULL THEN 0 ELSE 1 END g2, CASE WHEN PSSGC_VIDI_GUID_PJ IS NULL THEN 0 ELSE 1 END g3
             FROM
+            """, PassagesV3 = """
+            SELECT Id id, PagesFeuillet1 l1, PagesLiasse l2, PagesPieces pj, EstDematerialise demat, IIF(GuidFeuillet1 IS NULL, 0, 1) g1, IIF(GuidLiasse IS NULL, 0, 1) g2, IIF(GuidPieces IS NULL, 0, 1) g3 FROM rcs.PassageCfe
             """;
         var passages = (await Lignes(sourceRegent, $"{Passages} dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN ({string.Join(",", demats.SelectMany(d => new[] { d["passage"], d["passage2"] }).OfType<int>().Append(0))})")).ToDictionary(l => (int)l["id"]!);
 
@@ -258,8 +259,8 @@ internal static partial class BancDemat
         Ecarts($"{titre}, {demats.Count} dépôts, les actes et leur document", actes.Count, ecarts, exiger);
         if (liasse)
         {
-            var v3 = (await Lignes(cn, $"{Passages} v2.PASSAGE_CFE")).ToDictionary(l => (int)l["id"]!);
-            static string Dit(Dictionary<string, object?> l) => $"feuillet 1 {l["g1"]}/{l["l1"]}, liasse {l["g2"]}/{l["l2"]}, justificatifs {l["g3"]}/{l["pj"]}, état {l["etat"]}";
+            var v3 = (await Lignes(cn, PassagesV3)).ToDictionary(l => (int)l["id"]!);
+            static string Dit(Dictionary<string, object?> l) => $"feuillet 1 {l["g1"]}/{l["l1"]}, liasse {l["g2"]}/{l["l2"]}, justificatifs {l["g3"]}/{l["pj"]}";
             Ecarts("liasses, les documents du passage", passages.Count, [.. passages.Where(l => Dit(l.Value) != Dit(v3[l.Key])).Select(l => $"passage {l.Key} : {Dit(l.Value)} -> {Dit(v3[l.Key])}")], exiger);
         }
         else
@@ -289,7 +290,7 @@ internal static partial class BancDemat
         await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF", $"DMTNTF_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF");
         await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_FICHIERS", $"DTNFIC_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF_FICHIERS");
         // Comme à la réception par la V3 : ni état d'archivage ni passage.
-        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ARCHIVAGE_ETAT = NULL, DMTNTF_DATE_ARCHIVAGE = NULL, DMTNTF_ID_PSSCF = NULL, DMTNTF_ETAT_TRAITEMENT = '1'; UPDATE v2.PASSAGE_CFE SET PSSGC_IS_DEMAT = NULL");
+        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ARCHIVAGE_ETAT = NULL, DMTNTF_DATE_ARCHIVAGE = NULL, DMTNTF_ID_PSSCF = NULL, DMTNTF_ETAT_TRAITEMENT = '1'; UPDATE rcs.PassageCfe SET EstDematerialise = 0");
         var fichiers = await Lignes(cn, "SELECT DTNFIC_ID_DMTNTF id, RTRIM(DTNFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTNFIC_ID_DMTNTF ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC) rang, COUNT(*) OVER (PARTITION BY DTNFIC_ID_DMTNTF) nb FROM v2.DEMAT_NOTIF_FICHIERS");
         foreach (var f in fichiers)
         {
@@ -302,8 +303,8 @@ internal static partial class BancDemat
         await Jouer(cn, $"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
         var v3 = (await Lignes(cn, """
-            SELECT n.DMTNTF_ID_DMTNTF id, c.PSSGC_ID_PSSCF passage, c.PSSGC_VIDI_NB_PAGE_LIASSE bordereau, ISNULL(c.PSSGC_VIDI_NB_PAGE_PJ, 0) pj, c.PSSGC_IS_DEMAT demat, CASE WHEN g.GDRG_ID_GED_RIG IS NULL THEN 0 ELSE 1 END g
-            FROM v2.DEMAT_NOTIF n JOIN v2.PASSAGE_CFE c ON c.PSSGC_ID_PSSCF = n.DMTNTF_ID_PSSCF LEFT JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = TRY_CONVERT(uniqueidentifier, c.PSSGC_VIDI_GUID_PJ)
+            SELECT n.DMTNTF_ID_DMTNTF id, c.Id passage, c.PagesLiasse bordereau, ISNULL(c.PagesPieces, 0) pj, c.EstDematerialise demat, CASE WHEN g.GDRG_ID_GED_RIG IS NULL THEN 0 ELSE 1 END g
+            FROM v2.DEMAT_NOTIF n JOIN rcs.PassageCfe c ON c.Id = n.DMTNTF_ID_PSSCF LEFT JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = c.GuidPieces
             WHERE n.DMTNTF_ARCHIVAGE_ETAT = '2' AND n.DMTNTF_ETAT_TRAITEMENT = '2'
             """)).ToDictionary(l => (int)l["id"]!);
         static string Dit(Dictionary<string, object?>? l) => l is null ? "rien" : $"passage {l["passage"]}, bordereau {l["bordereau"]}, pièces {l["g"]}/{l["pj"]}, {l["demat"]}";
@@ -368,22 +369,22 @@ internal static partial class BancDemat
             """);
         await RegistreAsync(cn, "0", true);
         string Ids(string c) => string.Join(",", tires.Select(t => t[c]).OfType<int>().Append(0));
-        await CopierLignes(sourceRegent, cn, "dbo.FORMALITE_ENDETTEMENT", $"FMEDT_ID_FMEDT IN ({Ids("id")})", "v2.FORMALITE_ENDETTEMENT");
         await CopierLignes(sourceRegent, cn, "dbo.EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({Ids("masse")})", "v2.EDI_IM_INSCRIPTION");
         await CopierLignes(sourceRegent, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({Ids("edition")})", "v2.DEMANDE_EDITION");
-        await VerserAsync(cn, "rec.Inscription", $"SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, RTRIM(INEDT_TYPE_INSCRIPTION) TypeInscription, INEDT_DATE_INSCRIPTION DateInscription, INEDT_ID_CNEND IdCreance, INEDT_PAR_TRANSFERT ParTransfert, INEDT_RENOUVELABLE Renouvelable, INEDT_ETAT_INFO EtatInfo, ISNULL(INEDT_DATE_DIFFUSION, INEDT_DATE_INSCRIPTION) DateDiffusion FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR IN ({Ids("inscription")})");
-        await Jouer(cn, "UPDATE v2.FORMALITE_ENDETTEMENT SET FMEDT_VIDI_ARCHIVAGE_ETAT = '1', FMEDT_VIDI_GUID = NULL, FMEDT_VIDI_NB_PAGE = NULL, FMEDT_VIDI_DATE_ARCHIVAGE = NULL, FMEDT_VIDI_SOURCE = NULL, FMEDT_VIDI_EXTENSION = NULL; UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = CONCAT('BORD-', DMNED_ID_DMNED)");
+        await VerserAsync(cn, "rcs.Surete", $"SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, RTRIM(INEDT_TYPE_INSCRIPTION) TypeSurete, INEDT_DATE_INSCRIPTION DateInscription, INEDT_PAR_TRANSFERT EstParTransfert, INEDT_RENOUVELABLE EstRenouvelable, ISNULL(INEDT_DATE_DIFFUSION, INEDT_DATE_INSCRIPTION) DateDiffusion FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR IN ({Ids("inscription")})");
+        await VerserAsync(cn, "rcs.FormaliteSurete", $"SELECT FMEDT_ID_FMEDT Id, FMEDT_ID_INSCR IdSurete, 'Inscription' Nature, 1 Ordre, FMEDT_DATE_FORMALITE DateFormalite, '1' EtatArchivage FROM dbo.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_FMEDT IN ({Ids("id")})");
+        await Jouer(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = CONCAT('BORD-', DMNED_ID_DMNED)");
         foreach (var t in tires)
             await Jouer(cn, "INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER) VALUES (@n, 'b.pdf', 'pdf', @f)", ("@n", $"BORD-{t["edition"]}"),
                 ("@f", RigV3.Serveur.Socle.Ged.GedGreffe.Archive("b.pdf", Blanc(Math.Max(1, Convert.ToInt32(t["pages"]) - 1), 7))));
         // Un bordereau pas encore produit attend.
         await Jouer(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
         var erreurs = await Archiver(bg, ArchivageDepotsRecus.Bordereaux, pieces);
-        exiger(erreurs.Count == 0 && await Combien(cn, "v2.FORMALITE_ENDETTEMENT WHERE FMEDT_VIDI_ARCHIVAGE_ETAT = '1'") == 1, $"bordereaux : celui que le moteur n'a pas encore produit attend ({string.Join(" | ", erreurs.Take(3))})");
+        exiger(erreurs.Count == 0 && await Combien(cn, "rcs.FormaliteSurete WHERE EtatArchivage = '1'") == 1, $"bordereaux : celui que le moteur n'a pas encore produit attend ({string.Join(" | ", erreurs.Take(3))})");
         await Jouer(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'BORD-{tires[0]["edition"]}' WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Bordereaux, pieces);
-        var v3 = (await Lignes(cn, "SELECT f.FMEDT_ID_FMEDT id, f.FMEDT_VIDI_NB_PAGE pages, RTRIM(f.FMEDT_VIDI_SOURCE) source, RTRIM(f.FMEDT_VIDI_EXTENSION) ext, f.FMEDT_VIDI_ARCHIVAGE_ETAT etat FROM v2.FORMALITE_ENDETTEMENT f JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = TRY_CONVERT(uniqueidentifier, f.FMEDT_VIDI_GUID)"))
-            .ToDictionary(l => (int)l["id"]!, l => $"{l["pages"]} {l["source"]} {l["ext"]} {Convert.ToString(l["etat"])?.Trim()}");
-        Ecarts("bordereaux d'inscription", tires.Count, [.. tires.Where(t => v3.GetValueOrDefault((int)t["id"]!) != $"{t["pages"]} EdiArchivageGedDemat .PDF 2").Select(t => $"formalité {t["id"]} : {t["pages"]} pages -> {v3.GetValueOrDefault((int)t["id"]!)}")], exiger);
+        var v3 = (await Lignes(cn, "SELECT f.Id id, f.PagesDocument pages, f.EtatArchivage etat FROM rcs.FormaliteSurete f JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = f.GuidDocument"))
+            .ToDictionary(l => (int)l["id"]!, l => $"{l["pages"]} {l["etat"]}");
+        Ecarts("bordereaux d'inscription", tires.Count, [.. tires.Where(t => v3.GetValueOrDefault((int)t["id"]!) != $"{t["pages"]} 2").Select(t => $"formalité {t["id"]} : {t["pages"]} pages -> {v3.GetValueOrDefault((int)t["id"]!)}")], exiger);
     }
 }

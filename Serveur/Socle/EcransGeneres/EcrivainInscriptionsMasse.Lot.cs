@@ -170,7 +170,7 @@ internal sealed partial class EcrivainInscriptionsMasse
             if (registre is null) return (null, refus);
             idInscription = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(geste,
                 new(i.Type, numero, registre, date, date.AddMonths(regles.Mois).AddYears(regles.Annees), date, regles.Renouvelable) { Creance = creance }, ct);
-            idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, idInscription.Value, SuretesRcs.Inscription, date, registre, ct);
+            idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, idInscription.Value, SuretesRcs.Inscription, date, registre, ct, aArchiver: true);
             if (i.Description.Length > 0) await EcrivainInscriptionsEndettement.EcrireBienAsync(geste, idInscription.Value, null, i.Description, null, ct);
             if (i.DateCommentaire is { } dateCommentaire && i.Commentaire.Length > 0)
                 await geste.InsererAsync("rcs.Note", "Id", new Dictionary<string, object?>

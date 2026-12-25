@@ -788,8 +788,6 @@ Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	VIDIGED_INDEX	1	lot 29	plan-9
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DOSSIER_DEMANDE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	AFFAIRE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	ARRIVEE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
-Serveur/Socle/Echanges/InscriptionsRecues.cs	BIEN_CONCERNE	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/Echanges/InscriptionsRecues.cs	DEBITEUR_END	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	DEBITEUR_TRANSCOD_NUMDEB	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMANDE	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	DEMANDE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
@@ -809,16 +807,13 @@ Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 6	écran des surveillances reçues
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	FORMALITE_ENDETTEMENT	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	GED_RIG	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/InscriptionsRecues.cs	TYPE_INSCRIPTION	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	TYPE_PJ_CREFO	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE_GED_ANNEXES	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_MOTIF_REJET	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Exploitation/FacturationDeNuit.cs	AFFAIRE	1	plan-30d57fd7 lot 7	traitements de nuit
 Serveur/Socle/Exploitation/FacturationDeNuit.cs	COMPTA_EXERCICE	1	plan-30d57fd7 lot 7	traitements de nuit

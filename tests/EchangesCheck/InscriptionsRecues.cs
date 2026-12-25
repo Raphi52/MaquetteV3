@@ -14,8 +14,9 @@ using RigV3.Serveur.Socle.Echanges;
 //      greffes ; l'intégration, aux lignes que RIG v2 a écrites dans RIG_DEV (greffe 3801) ; la réponse, aux octets que RIG v2 a envoyés à Docapost.
 internal static partial class BancDemat
 {
-    private static readonly string[] TablesRecues = ["EDI_IM_LOT", "EDI_IM_INSCRIPTION", "EDI_IM_DEBITEUR", "EDI_IM_CREANCIER", "EDI_IM_ORIGINE", "EDI_IS_LOT", "EDI_IS_DEBITEUR", "TYPE_INSCRIPTION",
-        "INSCRIPTION_PARAMETRE", "DEBITEUR_END", "BIEN_CONCERNE", "DEMANDE", "FACTURE"];
+    private static readonly string[] TablesRecues = ["EDI_IM_LOT", "EDI_IM_INSCRIPTION", "EDI_IM_DEBITEUR", "EDI_IM_CREANCIER", "EDI_IM_ORIGINE", "EDI_IS_LOT", "EDI_IS_DEBITEUR", "DEMANDE", "FACTURE"];
+
+    private const string TablesInscrites = "DELETE FROM rcs.PartieSurete; DELETE FROM rcs.Identite; DELETE FROM rcs.Personne; DELETE FROM rcs.BienGreve; DELETE FROM rcs.Surete; DELETE FROM rcs.Adresse;";
 
     private const string MediaPoste = @"Server=SQL-DEV\DEV;Database=MEDIA_POSTE;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly";
 
@@ -27,7 +28,7 @@ internal static partial class BancDemat
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         var reelles = await ChoisirSourceAsync();
         await StructureV2Async(cn, TablesRecues);
-        await Jouer(cn, "ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL; ALTER TABLE rec.Inscription NOCHECK CONSTRAINT ALL; ALTER TABLE rec.Creance NOCHECK CONSTRAINT ALL;");
+        await Jouer(cn, string.Concat(new[] { "Adresse", "Identite", "PartieSurete", "BienGreve", "Surete", "ReglageSurete" }.Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")));
         foreach (var t in new[] { "TYPE_VOIE", "PAYS", "FORME_JURIDIQUE_UTI" })
         {
             var carte = Referentiels.DeV2(t)!;
@@ -38,7 +39,7 @@ internal static partial class BancDemat
             SELECT '{ReglesEquivalences.Inscriptions}' Partenaire, 'ref.TypeVoie' Liste, RTRIM(R_TYPEVOIE_VALEUR) CodeGreffe, R_TYPEVOIE_INS_M_INS_S CodePartenaire FROM dbo.TYPE_VOIE WHERE R_TYPEVOIE_INS_M_INS_S <> ''
             UNION ALL SELECT '{ReglesEquivalences.Inscriptions}', 'ref.FormeJuridique', RTRIM(R_FORMEJURID_VALEUR), R_FORMEJURID_EXPERIAN FROM dbo.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_EXPERIAN <> ''
             """);
-        foreach (var t in new[] { "TYPE_INSCRIPTION", "INSCRIPTION_PARAMETRE" }) await CopierLignes(sourceRegent, cn, "dbo." + t, "1 = 1", "v2." + t);
+        foreach (var t in new[] { "TYPE_INSCRIPTION", "INSCRIPTION_PARAMETRE" }) await VerserAsync(cn, ModeleNeuf.DeV2(t)!.Cible, ModeleNeuf.DeV2(t)!.SourceV2);
         await using var edi = new SqlConnection(commune.Connexion);
         await edi.OpenAsync();
         await using var bg = new SqlConnection(cn);
@@ -48,7 +49,7 @@ internal static partial class BancDemat
     }
 
     private static Task ViderRecuesAsync(string edi, string cn) => Task.WhenAll(Jouer(edi, "DELETE FROM edi.FluxEntrant; DELETE FROM edi.FichierEntrant; DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant;"),
-        Jouer(cn, string.Concat(TablesRecues.Where(t => !t.StartsWith("TYPE") && !t.EndsWith("PARAMETRE")).Select(t => $"DELETE FROM v2.{t};")) + "DELETE FROM rec.Inscription; DELETE FROM rec.Creance; DELETE FROM rcs.Adresse;"));
+        Jouer(cn, string.Concat(TablesRecues.Select(t => $"DELETE FROM v2.{t};")) + TablesInscrites));
 
     /// <summary>La ligne du fichier refaite depuis le XML du flux de RIG v2 : chaque champ à sa place, complété comme il l'était.</summary>
     private static string LigneRefaite(XElement x, ChampFixe[] champs, int longueur)
@@ -204,12 +205,12 @@ internal static partial class BancDemat
     /// <summary>Les lots traités tels que RIG_DEV les a : leurs lignes reçues, et ce que RIG v2 a inscrit (inscription, créance, débiteur, bien, adresse).</summary>
     private static async Task ChargerLotsTraitesAsync(string cn, string ids)
     {
-        await Jouer(cn, string.Concat(TablesRecues.Where(t => t.StartsWith("EDI_IM")).Append("DEBITEUR_END").Append("BIEN_CONCERNE").Select(t => $"DELETE FROM v2.{t};")) + "DELETE FROM rec.Inscription; DELETE FROM rec.Creance; DELETE FROM rcs.Adresse;");
+        await Jouer(cn, string.Concat(TablesRecues.Where(t => t.StartsWith("EDI_IM")).Select(t => $"DELETE FROM v2.{t};")) + TablesInscrites);
         var inscriptions = $"SELECT IMINS_ID_INSCR FROM dbo.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN ({ids})";
         foreach (var (t, filtre) in new[]
                  {
                      ("EDI_IM_LOT", $"IMLOT_ID_IMLOT IN ({ids})"), ("EDI_IM_INSCRIPTION", $"IMINS_ID_IMLOT IN ({ids})"), ("EDI_IM_DEBITEUR", $"IMDEB_ID_IMINS IN (SELECT IMINS_ID_IMINS FROM dbo.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN ({ids}))"),
-                     ("EDI_IM_CREANCIER", "1 = 1"), ("DEBITEUR_END", $"DBEND_ID_INSCR IN ({inscriptions})"), ("BIEN_CONCERNE", $"BNCNC_ID_INSCR IN ({inscriptions})"),
+                     ("EDI_IM_CREANCIER", "1 = 1"),
                  })
             await CopierLignes(sourceRegent, cn, "dbo." + t, filtre, "v2." + t);
         await VerserAsync(cn, "rcs.Adresse", $"""
@@ -217,15 +218,16 @@ internal static partial class BancDemat
                 ADRBS_PRE_ADRESSE PreAdresse, ADRBS_SUITE_ADRESSE SuiteAdresse FROM dbo.ADRESSE_BASE
             WHERE ADRBS_ID_ADRBS IN (SELECT DBEND_ID_ADRBS FROM dbo.DEBITEUR_END WHERE DBEND_ID_INSCR IN ({inscriptions}) UNION SELECT IMDEB_ID_ADRBS FROM dbo.EDI_IM_DEBITEUR JOIN dbo.EDI_IM_INSCRIPTION ON IMINS_ID_IMINS = IMDEB_ID_IMINS WHERE IMINS_ID_IMLOT IN ({ids}))
             """);
-        await VerserAsync(cn, "rec.Creance", $"""
-            SELECT CNEND_ID_CNEND Id, CNEND_MONNAIE Monnaie, CNEND_MONTANT_TOTAL MontantTotal, CNEND_DATE_EXPIRATION DateExpiration, CNEND_LIQUIDE_EVALUEE LiquideEvaluee, CNEND_SAUF_MEMOIRE SaufMemoire,
-                CNEND_ALIENABLE_CHOSES_FONGIBLES AlienableChosesFongibles, CNEND_ALIENABLE_PARTS_SOCIALES AlienablePartsSociales, CNEND_ACTION_RESOLUTOIRE ActionResolutoire, CNEND_PACTE_COMMISSOIRE PacteCommissoire,
-                CNEND_MARQUE_BREVET_DESSIN_MODELE MarqueBrevetDessinModele FROM dbo.CREANCE_END WHERE CNEND_ID_CNEND IN (SELECT INEDT_ID_CNEND FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR IN ({inscriptions}))
+        await VerserAsync(cn, "rcs.Surete", $"""
+            SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, RTRIM(INEDT_TYPE_INSCRIPTION) TypeSurete, INEDT_DATE_INSCRIPTION DateInscription, INEDT_PAR_TRANSFERT EstParTransfert, INEDT_RENOUVELABLE EstRenouvelable,
+                INEDT_DATE_DIFFUSION DateDiffusion, CNEND_LIQUIDE_EVALUEE EstLiquide, CNEND_MONNAIE Monnaie, CNEND_MONTANT_TOTAL MontantTotal, CNEND_DATE_EXPIRATION DateExpiration
+            FROM dbo.INSCRIPTION LEFT JOIN dbo.CREANCE_END ON CNEND_ID_CNEND = INEDT_ID_CNEND WHERE INEDT_ID_INSCR IN ({inscriptions})
             """);
-        await VerserAsync(cn, "rec.Inscription", $"""
-            SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, INEDT_TYPE_INSCRIPTION TypeInscription, INEDT_DATE_INSCRIPTION DateInscription, INEDT_ID_CNEND IdCreance, INEDT_PAR_TRANSFERT ParTransfert,
-                INEDT_RENOUVELABLE Renouvelable, INEDT_ETAT_INFO EtatInfo, INEDT_DATE_DIFFUSION DateDiffusion FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR IN ({inscriptions})
-            """);
+        var debiteurs = $"FROM dbo.DEBITEUR_END WHERE DBEND_ID_INSCR IN ({inscriptions})";
+        await VerserAsync(cn, "rcs.Personne", $"SELECT DBEND_ID_DBEND Id, 'Physique' Nature {debiteurs}");
+        await VerserAsync(cn, "rcs.Identite", $"SELECT DBEND_ID_DBEND Id, DBEND_ID_DBEND IdPersonne, RTRIM(DBEND_CIVILITE) Civilite, DBEND_DENOMINATION Denomination, DBEND_PATRONYME Patronyme, DBEND_PRENOMS Prenoms, DBEND_NUM_SIREN SirenDeclare {debiteurs}");
+        await VerserAsync(cn, "rcs.PartieSurete", $"SELECT DBEND_ID_DBEND Id, DBEND_ID_DBEND IdIdentite, DBEND_ID_INSCR IdSurete, 'Debiteur' Qualite, DBEND_NUM_ORDRE Ordre, DBEND_ID_ADRBS IdAdresse {debiteurs}");
+        await VerserAsync(cn, "rcs.BienGreve", $"SELECT BNCNC_ID_BNCNC Id, BNCNC_ID_INSCR IdSurete, BNCNC_NUM_ORDRE Ordre, BNCNC_DESCRIPTION Description FROM dbo.BIEN_CONCERNE WHERE BNCNC_ID_INSCR IN ({inscriptions})");
     }
 
     /// <summary>

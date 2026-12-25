@@ -47,8 +47,8 @@ public static class ArchivageDepotsRecus
 
     public const string EtatAArchiver = "1", EtatArchive = "2", EtatErreur = "6";
 
-    /// <summary>Le nom que RIG v2 écrit comme source de l'archivage.</summary>
-    private const string Archiveur = "EdiArchivageGedDemat";
+    /// <summary>Ce qu'une pièce de passage dit d'elle dans la GED : la colonne de RIG v2, comme les pièces des actes et des dépôts (jusqu'à doc.Document, lot 9).</summary>
+    private static string ReferencePassage(string fichier) => "PASSAGE_CFE.PSSGC_VIDI_GUID_" + fichier switch { "Feuillet1" => "LIASSE1", "Liasse" => "LIASSE", _ => "PJ" };
 
     private const string BaseDepot = "DEPOT", BaseFormalite = "FORMALITE", BaseInscription = "INSCRIPTION";
 
@@ -69,7 +69,7 @@ public static class ArchivageDepotsRecus
             """,
         Liasses => $"""
             SELECT x.DMTLCF_ID_DMTLCF FROM v2.DEMAT_LIASSE_CFE AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTLCF_ID_DMND AND d.DMND_ETAT_DEMANDE = 'V'
-            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
+            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             WHERE x.DMTLCF_ARCHIVAGE_ETAT = '{EtatAArchiver}'
               AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTLCF = x.DMTLCF_ID_DMTLCF AND p.DMCOPJ_SUPPRIME = 0)
             ORDER BY 1
@@ -83,10 +83,10 @@ public static class ArchivageDepotsRecus
         ReponsesNotifications => $"SELECT DMTCT_ID_DMTCT FROM v2.DEMAT_NOTIF_CT WHERE DMTCT_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND DMTCT_ID_PSSCF IS NOT NULL ORDER BY 1",
         // Un bordereau que le moteur d'éditions n'a pas encore produit attend le passage suivant.
         Bordereaux => $"""
-            SELECT f.FMEDT_ID_FMEDT FROM v2.FORMALITE_ENDETTEMENT AS f
-            WHERE f.FMEDT_VIDI_ARCHIVAGE_ETAT = {EtatAArchiver} AND EXISTS (SELECT 1 FROM v2.EDI_IM_INSCRIPTION AS i JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR'
+            SELECT f.Id FROM rcs.FormaliteSurete AS f
+            WHERE f.EtatArchivage = '{EtatAArchiver}' AND EXISTS (SELECT 1 FROM v2.EDI_IM_INSCRIPTION AS i JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR'
                 AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), i.IMINS_ID_IMINS) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%' AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
-                WHERE i.IMINS_ID_INSCR = f.FMEDT_ID_INSCR)
+                WHERE i.IMINS_ID_INSCR = f.IdSurete)
             ORDER BY 1
             """,
         _ => throw new ArgumentException($"Nature inconnue : « {nature} ».", nameof(nature)),
@@ -101,14 +101,15 @@ public static class ArchivageDepotsRecus
         return ids;
     }
 
-    private static (string Table, string Etat, string Date, string Id) Suivi(string nature) => nature switch
+    /// <summary>Où l'état se suit ; Date : la colonne du jour du rangement (une formalité de sûreté n'en a pas : la pièce rangée porte le sien).</summary>
+    private static (string Table, string Etat, string? Date, string Id) Suivi(string nature) => nature switch
     {
         Dca => ("v2.DEMAT_DCA", "DMTDCA_ARCHIVAGE_ETAT", "DMTDCA_DATE_ARCHIVAGE", "DMTDCA_ID_DMTDCA"),
         Actes => ("v2.DEMAT_DAS", "DMTDAS_ARCHIVAGE_ETAT", "DMTDAS_DATE_ARCHIVAGE", "DMTDAS_ID_DMTDAS"),
         Liasses => ("v2.DEMAT_LIASSE_CFE", "DMTLCF_ARCHIVAGE_ETAT", "DMTLCF_DATE_ARCHIVAGE", "DMTLCF_ID_DMTLCF"),
         Notifications => ("v2.DEMAT_NOTIF", "DMTNTF_ARCHIVAGE_ETAT", "DMTNTF_DATE_ARCHIVAGE", "DMTNTF_ID_DMTNTF"),
         ReponsesNotifications => ("v2.DEMAT_NOTIF_CT", "DMTCT_ARCHIVAGE_ETAT", "DMTCT_DATE_ARCHIVAGE", "DMTCT_ID_DMTCT"),
-        _ => ("v2.FORMALITE_ENDETTEMENT", "FMEDT_VIDI_ARCHIVAGE_ETAT", "FMEDT_VIDI_DATE_ARCHIVAGE", "FMEDT_ID_FMEDT"),
+        _ => ("rcs.FormaliteSurete", "EtatArchivage", null, "Id"),
     };
 
     /// <summary>Range tous les dépôts dus de cette nature, chacun dans SA transaction ; rend les erreurs. <paramref name="racine"/> : le dossier des pièces reçues (DematReception).</summary>
@@ -148,7 +149,7 @@ public static class ArchivageDepotsRecus
                         case ReponsesNotifications: await ReponseNotificationAsync(rangement, id, ct); break;
                         default: await BordereauAsync(rangement, id, ct); break;
                     }
-                    await g.EcrireAsync($"UPDATE {table} SET {etat} = '{EtatArchive}', {date} = @le WHERE {cle} = @id", ct, new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
+                    await g.EcrireAsync($"UPDATE {table} SET {etat} = '{EtatArchive}'{(date is null ? "" : $", {date} = @le")} WHERE {cle} = @id", ct, new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
                     await tx.CommitAsync(ct);
                 }
                 catch (Exception e) when (e is SqlException or InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or PdfReaderException or FormatException)
@@ -484,11 +485,11 @@ public static class ArchivageDepotsRecus
         await ActesAsync(r, id, true, ct);
         var pieces = await PiecesAsync(g, id, true, ct);
         const string Champs = """
-            c.PSSGC_ID_PSSCF, c.PSSGC_TYPE_LIASSE_CFE, c.PSSGC_NUM_LIAISON, c.PSSGC_ENVOI_LIASSE1_ETAT, c.PSSGC_VIDI_GUID_LIASSE1, c.PSSGC_VIDI_GUID_PJ, a.IdDossier, o.NumeroGestion, o.Siren, i.DateFormalite, q.DMND_NUM_DEMANDE
+            c.Id AS IdPassage, c.TypeLiasse, c.NumeroLiaison, c.GuidFeuillet1, c.GuidPieces, a.IdDossier, o.NumeroGestion, o.Siren, i.DateFormalite, q.DMND_NUM_DEMANDE
             """;
         Task<Dictionary<string, object?>?> Passage(string action) => LigneAsync(g, $"""
             SELECT {Champs} FROM v2.DEMAT_LIASSE_CFE AS x JOIN v2.DEMANDE AS q ON q.DMND_ID_DMND = x.DMTLCF_ID_DMND JOIN rcs.Action AS a ON a.Id = {action}
-            JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = a.IdPassageCfe
+            JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             WHERE x.DMTLCF_ID_DMTLCF = @id
             """, ct, new SqlParameter("@id", id));
         var principal = await Passage("q.DMND_ID_ACTRC");
@@ -496,31 +497,30 @@ public static class ArchivageDepotsRecus
         // La déclaration des bénéficiaires faite avec la formalité a son propre passage (DMND_ID_ACTION_2).
         var beneficiaires = await Passage("ISNULL(q.DMND_ID_ACTION_2, q.DMND_ID_ACTRC)");
 
-        async Task Ranger(Dictionary<string, object?>? c, List<PieceRecue> choisies, string suffixe, string libelle, bool garde)
+        async Task Ranger(Dictionary<string, object?>? c, List<PieceRecue> choisies, string fichier, string libelle, bool garde)
         {
             if (c is null || choisies.Count == 0) return;
-            if (T(c["PSSGC_TYPE_LIASSE_CFE"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide ({T(c["NumeroGestion"])} / {T(c["DMND_NUM_DEMANDE"])}).");
+            if (T(c["TypeLiasse"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide ({T(c["NumeroGestion"])} / {T(c["DMND_NUM_DEMANDE"])}).");
             var pdf = new List<byte[]>();
             if (garde)
-                pdf.Add(Garde("Formalité reçue par voie électronique", ("Greffe", r.Greffe), ("Gestion", T(c["NumeroGestion"])), ("SIREN", T(c["Siren"])), ("Liaison", T(c["PSSGC_NUM_LIAISON"])),
+                pdf.Add(Garde("Formalité reçue par voie électronique", ("Greffe", r.Greffe), ("Gestion", T(c["NumeroGestion"])), ("SIREN", T(c["Siren"])), ("Liaison", T(c["NumeroLiaison"])),
                     ("Demande", T(c["DMND_NUM_DEMANDE"])), ("Formalité du", c["DateFormalite"] is DateTime le ? le.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : ""), ("Pièce", libelle)));
             foreach (var p in choisies) pdf.Add(await ContenuAsync(r, p, ct));
-            var passage = (int)c["PSSGC_ID_PSSCF"]!;
-            var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, $"PASSAGE_CFE.PSSGC_VIDI_GUID_{suffixe}", passage, c["IdDossier"] as int?, c["DateFormalite"] as DateTime?, ct);
+            var passage = (int)c["IdPassage"]!;
+            var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, ReferencePassage(fichier), passage, c["IdDossier"] as int?, c["DateFormalite"] as DateTime?, ct);
             await g.EcrireAsync($"""
-                UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_{suffixe} = @guid, PSSGC_VIDI_TAILLE_{suffixe} = @taille, PSSGC_VIDI_NB_PAGE_{suffixe} = @pages, PSSGC_VIDI_DATE_ARCHIVAGE = @le, PSSGC_IS_DEMAT = 0
-                    {(suffixe == "LIASSE1" ? ", PSSGC_ENVOI_LIASSE1_ETAT = 1" : "")} WHERE PSSGC_ID_PSSCF = @id
-                """, ct, new SqlParameter("@guid", piece.Guid), new SqlParameter("@taille", piece.Taille), new SqlParameter("@pages", piece.Pages), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", passage));
+                UPDATE rcs.PassageCfe SET Guid{fichier} = @guid, Pages{fichier} = @pages, EstDematerialise = 0 WHERE Id = @id
+                """, ct, new SqlParameter("@guid", piece.Guid), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", passage));
         }
 
         // Le feuillet 1 ; à défaut de son premier type, le premier type du feuillet 2 (GetLiassesToArchive, :153-166).
         var remplace = !pieces.Any(p => p is { Categorie: "1-LIASSE1", OrdreDuType: 1 });
-        if (T(principal["PSSGC_ENVOI_LIASSE1_ETAT"]) != "10" && T(principal["PSSGC_VIDI_GUID_LIASSE1"]).Length == 0)
-            await Ranger(principal, [.. pieces.Where(p => p.Categorie == "1-LIASSE1" || remplace && p is { Categorie: "1-LIASSE2", OrdreDuType: 1 })], "LIASSE1", "Liasse n°1", false);
-        await Ranger(principal, [.. pieces.Where(p => p.Categorie == "1-LIASSE2")], "LIASSE", "Liasse n°2", true);
-        await Ranger(beneficiaires, [.. pieces.Where(p => p.Categorie == "1-LIASSEBE")], "LIASSE", "Bénéficiaires effectifs", true);
-        if (T(principal["PSSGC_VIDI_GUID_PJ"]).Length == 0)
-            await Ranger(principal, [.. pieces.Where(p => p.Categorie == "3-JUSTIF")], "PJ", "Justificatifs", false);
+        if (principal["GuidFeuillet1"] is null)
+            await Ranger(principal, [.. pieces.Where(p => p.Categorie == "1-LIASSE1" || remplace && p is { Categorie: "1-LIASSE2", OrdreDuType: 1 })], "Feuillet1", "Liasse n°1", false);
+        await Ranger(principal, [.. pieces.Where(p => p.Categorie == "1-LIASSE2")], "Liasse", "Liasse n°2", true);
+        await Ranger(beneficiaires, [.. pieces.Where(p => p.Categorie == "1-LIASSEBE")], "Liasse", "Bénéficiaires effectifs", true);
+        if (principal["GuidPieces"] is null)
+            await Ranger(principal, [.. pieces.Where(p => p.Categorie == "3-JUSTIF")], "Pieces", "Justificatifs", false);
     }
 
     // ===================================================================== LES NOTIFICATIONS DES AUTRES GREFFES (ArchivageNotif, ArchivageNotifCT)
@@ -537,42 +537,40 @@ public static class ArchivageDepotsRecus
         return pdf;
     }
 
-    /// <summary>Le bordereau de la modification d'office sur PSSGC_*_LIASSE, les pièces reçues (courrier puis Kbis) sur PSSGC_*_PJ. Sans pièce, le bordereau seul.</summary>
+    /// <summary>Le bordereau de la modification d'office est la liasse du passage, les pièces reçues (courrier puis Kbis) ses pièces. Sans pièce, le bordereau seul.</summary>
     private static async Task NotificationAsync(Rangement r, int id, CancellationToken ct)
     {
         var g = r.Geste;
         var c = await LigneAsync(g, """
-            SELECT c.PSSGC_ID_PSSCF, c.PSSGC_NUM_LIAISON, c.PSSGC_TYPE_LIASSE_CFE, a.Id AS IdAction, a.IdDossier, a.DateArrivee, o.NumeroGestion, o.Siren, i.DateFormalite, i.NumeroChrono,
+            SELECT c.Id AS IdPassage, c.NumeroLiaison, c.TypeLiasse, a.Id AS IdAction, a.IdDossier, a.DateArrivee, o.NumeroGestion, o.Siren, i.DateFormalite, i.NumeroChrono,
                 COALESCE(m.Denomination, CONCAT_WS(' ', RTRIM(p.Civilite), RTRIM(COALESCE(p.NomUsage, p.Patronyme)), RTRIM(p.Prenom))) AS Nom
             FROM v2.DEMAT_NOTIF AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.DMTNTF_ID_DMND JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            JOIN v2.PASSAGE_CFE AS c ON c.PSSGC_ID_PSSCF = ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
+            JOIN rcs.PassageCfe AS c ON c.Id = ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             OUTER APPLY (SELECT TOP (1) z.Denomination FROM rcs.InscritMoral AS z WHERE z.IdDossier = o.Id) AS m OUTER APPLY (SELECT TOP (1) z.* FROM rcs.InscritPhysique AS z WHERE z.IdDossier = o.Id) AS p
             WHERE x.DMTNTF_ID_DMTNTF = @id
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le passage de la formalité ouverte par la notification est introuvable.");
-        var dit = $"({T(c["NumeroGestion"])} / {T(c["PSSGC_NUM_LIAISON"])})";
-        if (T(c["PSSGC_NUM_LIAISON"]).Length == 0) throw new InvalidDataException($"Le numéro de liaison est vide {dit}.");
-        if (T(c["PSSGC_TYPE_LIASSE_CFE"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide {dit}.");
+        var dit = $"({T(c["NumeroGestion"])} / {T(c["NumeroLiaison"])})";
+        if (T(c["NumeroLiaison"]).Length == 0) throw new InvalidDataException($"Le numéro de liaison est vide {dit}.");
+        if (T(c["TypeLiasse"]).Length == 0) throw new InvalidDataException($"Le type de liasse est vide {dit}.");
         if (T(c["NumeroChrono"]).Length == 0) throw new InvalidDataException($"Le numéro chrono est vide {dit}.");
         if (c["DateFormalite"] is not DateTime formalite) throw new InvalidDataException($"La date de la formalité est vide {dit}.");
-        var (passage, dossier) = ((int)c["PSSGC_ID_PSSCF"]!, c["IdDossier"] as int?);
+        var (passage, dossier) = ((int)c["IdPassage"]!, c["IdDossier"] as int?);
         var mentions = (await LignesAsync(g, "SELECT t.LibelleDeveloppe AS Texte FROM rcs.EvenementRegistre AS e JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.TypeEvenement WHERE e.IdAction = @a ORDER BY e.Ordre, e.Id",
             ct, new SqlParameter("@a", c["IdAction"]))).Select(l => T(l["Texte"])).Where(t => t.Length > 0);
         var bordereau = Garde("Modification d'office au registre du commerce et des sociétés",
-            [("Greffe", r.Greffe), ("N° de liaison", T(c["PSSGC_NUM_LIAISON"])), ("N° de chrono", T(c["NumeroChrono"])), ("Dossier", $"{T(c["Siren"])} — {T(c["NumeroGestion"])}"), ("Personne", T(c["Nom"])),
+            [("Greffe", r.Greffe), ("N° de liaison", T(c["NumeroLiaison"])), ("N° de chrono", T(c["NumeroChrono"])), ("Dossier", $"{T(c["Siren"])} — {T(c["NumeroGestion"])}"), ("Personne", T(c["Nom"])),
              ("Formalité du", Jour(formalite)), ("En date du", c["DateArrivee"] is DateTime arrivee ? Jour(arrivee) : "???"), .. mentions.SelectMany((m, i) => Plier(m, 62).Select((l, j) => (i + j == 0 ? "Objet" : j == 0 ? "—" : " ", l)))]);
 
-        async Task Ranger(IReadOnlyList<byte[]> pdf, string suffixe, string libelle)
+        async Task Ranger(IReadOnlyList<byte[]> pdf, string fichier, string libelle)
         {
-            var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, $"PASSAGE_CFE.PSSGC_VIDI_GUID_{suffixe}", passage, dossier, formalite, ct);
-            await g.EcrireAsync($"""
-                UPDATE v2.PASSAGE_CFE SET PSSGC_VIDI_GUID_{suffixe} = @guid, PSSGC_VIDI_TAILLE_{suffixe} = @taille, PSSGC_VIDI_NB_PAGE_{suffixe} = @pages, PSSGC_VIDI_DATE_ARCHIVAGE = @le, PSSGC_IS_DEMAT = 1
-                WHERE PSSGC_ID_PSSCF = @id
-                """, ct, new SqlParameter("@guid", piece.Guid), new SqlParameter("@taille", piece.Taille), new SqlParameter("@pages", piece.Pages), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", passage));
+            var piece = await r.RangerAsync(pdf, BaseFormalite, libelle, ReferencePassage(fichier), passage, dossier, formalite, ct);
+            await g.EcrireAsync($"UPDATE rcs.PassageCfe SET Guid{fichier} = @guid, Pages{fichier} = @pages, EstDematerialise = 1 WHERE Id = @id", ct,
+                new SqlParameter("@guid", piece.Guid), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", passage));
         }
 
         var recues = await FichiersNotifAsync(r, "SELECT DTNFIC_NOM_FICHIER AS Nom FROM v2.DEMAT_NOTIF_FICHIERS WHERE DTNFIC_ID_DMTNTF = @id ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC", id, ct);
-        await Ranger([bordereau], "LIASSE", "Bordereau de modification d'office");
-        if (recues.Count > 0) await Ranger(recues, "PJ", "Notification reçue");
+        await Ranger([bordereau], "Liasse", "Bordereau de modification d'office");
+        if (recues.Count > 0) await Ranger(recues, "Pieces", "Notification reçue");
         // « 2 » : validée dans RIG, la réponse au greffe émetteur peut partir (ULT_9GEDNOTIF, NotificationsEmises.cs).
         await g.EcrireAsync("UPDATE v2.DEMAT_NOTIF SET DMTNTF_ID_PSSCF = @p, DMTNTF_ETAT_TRAITEMENT = CASE DMTNTF_ETAT_TRAITEMENT WHEN '1' THEN '2' ELSE DMTNTF_ETAT_TRAITEMENT END, DMTNTF_DATE_TRAITEMENT_RIG = ISNULL(DMTNTF_DATE_TRAITEMENT_RIG, @le) WHERE DMTNTF_ID_DMTNTF = @id", ct,
             new SqlParameter("@p", passage), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
@@ -619,19 +617,17 @@ public static class ArchivageDepotsRecus
     {
         var g = r.Geste;
         var d = await LigneAsync(g, """
-            SELECT TOP (1) e.DMNED_NUM_DOCUMENT_EDITION, i.NumeroInscription, i.TypeInscription, i.DateInscription
-            FROM v2.FORMALITE_ENDETTEMENT AS f JOIN rec.Inscription AS i ON i.Id = f.FMEDT_ID_INSCR JOIN v2.EDI_IM_INSCRIPTION AS m ON m.IMINS_ID_INSCR = i.Id
+            SELECT TOP (1) e.DMNED_NUM_DOCUMENT_EDITION, i.NumeroInscription, i.TypeSurete, i.DateInscription
+            FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete JOIN v2.EDI_IM_INSCRIPTION AS m ON m.IMINS_ID_INSCR = i.Id
             JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR' AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), m.IMINS_ID_IMINS) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%'
-            WHERE f.FMEDT_ID_FMEDT = @id AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL ORDER BY e.DMNED_ID_DMNED DESC
+            WHERE f.Id = @id AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL ORDER BY e.DMNED_ID_DMNED DESC
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le bordereau de l'inscription est introuvable.");
         var le = d["DateInscription"] as DateTime?;
-        var (numero, type, jour) = (T(d["NumeroInscription"]), T(d["TypeInscription"]), le?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "");
+        var (numero, type, jour) = (T(d["NumeroInscription"]), T(d["TypeSurete"]), le?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "");
         var piece = await r.RangerAsync([Garde("Inscription reçue par voie électronique", ("Greffe", r.Greffe), ("Inscription", numero), ("Nature", type), ("Date", jour)),
             await DocumentGedAsync(g, T(d["DMNED_NUM_DOCUMENT_EDITION"]), ct)], BaseInscription, $"Inscription : {numero} ({type}) du {jour}", "FORMALITE_ENDETTEMENT.FMEDT_VIDI_GUID", id, null, le, ct);
-        await g.EcrireAsync("""
-            UPDATE v2.FORMALITE_ENDETTEMENT SET FMEDT_VIDI_GUID = @guid, FMEDT_VIDI_TAILLE_DOC = @taille, FMEDT_VIDI_NB_PAGE = @pages, FMEDT_VIDI_EXTENSION = '.PDF', FMEDT_VIDI_SOURCE = @source
-            WHERE FMEDT_ID_FMEDT = @id
-            """, ct, new SqlParameter("@guid", piece.Guid), new SqlParameter("@taille", piece.Taille), new SqlParameter("@pages", piece.Pages), new SqlParameter("@source", Archiveur), new SqlParameter("@id", id));
+        await g.EcrireAsync("UPDATE rcs.FormaliteSurete SET GuidDocument = @guid, PagesDocument = @pages WHERE Id = @id", ct,
+            new SqlParameter("@guid", piece.Guid), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", id));
     }
 }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Echanges;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -25,13 +26,15 @@ internal static class SuretesRcs
         }, ct, connue);
 
     /// <summary>Un passage au registre de plus. <paramref name="formalite"/> : le jour où le greffe la fait ; null : pas encore passée (la mention d'un renouvellement, que
-    /// <see cref="ContenuInscriptionV2.AssurerFormalitesAsync"/> y passe). <paramref name="effet"/> : la date que la mention ou la radiation porte.</summary>
+    /// <see cref="ContenuInscriptionV2.AssurerFormalitesAsync"/> y passe). <paramref name="effet"/> : la date que la mention ou la radiation porte.
+    /// <paramref name="aArchiver"/> : son bordereau, une fois édité, se range dans la GED du dossier (ArchivageDepotsRecus.cs).</summary>
     internal static async Task<int> AjouterFormaliteAsync(GesteEnCours geste, int idSurete, string nature, DateTime? formalite, string? registre, CancellationToken ct, DateTime? effet = null, string? texte = null,
-        string? typeMention = null, bool editee = false)
+        string? typeMention = null, bool editee = false, bool aArchiver = false)
         => await geste.InsererAsync("rcs.FormaliteSurete", "Id", new Dictionary<string, object?>
         {
             ["IdSurete"] = idSurete, ["Nature"] = nature, ["Ordre"] = await SuivantAsync(geste, "rcs.FormaliteSurete", $"IdSurete = @i AND Nature = N'{nature}'", idSurete, ct),
             ["DateFormalite"] = formalite, ["NumeroRegistre"] = registre, ["DateEffet"] = effet, ["Texte"] = texte, ["TypeMention"] = typeMention, ["EstEditee"] = editee,
+            ["EtatArchivage"] = aArchiver ? ArchivageDepotsRecus.EtatAArchiver : null,
         }, ct);
 
     /// <summary>Une mention ou une radiation retirée. Son acte reste à l'inscription, comme dans RIG v2 ; un acte d'avant 2023, qui n'était rattaché qu'à elle, la rejoint.</summary>

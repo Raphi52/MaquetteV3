@@ -395,6 +395,7 @@ public sealed class ReglesSuretes : IReglesImport
             De("TypeMention", "sa mention (MENTION_MARGINALE)", "NULLIF(mnt.MNMRG_TYPE_MMA, '')"), De("Texte", "sa mention ou sa radiation", "COALESCE(mnt.MNMRG_TEXTE_MENTION, rad.RDTTL_TEXTE_RADIATION)"),
             De("EstEditee", "sa mention (MENTION_MARGINALE)", "ISNULL(mnt.MNMRG_ETAT_EDIT_C, 0)"),
             new("FMEDT_VIDI_GUID", "GuidDocument"), new("FMEDT_VIDI_NB_PAGE", "PagesDocument"), new("FMEDT_VIDI_GUID_PJ", "GuidPieces"), new("FMEDT_VIDI_NB_PAGE_PJ", "PagesPieces"),
+            new("FMEDT_VIDI_ARCHIVAGE_ETAT", "EtatArchivage", new Conversion("1 a ranger, 2 range, 6 en erreur ; 0 (162 862) : rien a ranger", "NULLIF(CONVERT(varchar(1), {0}), '0')") { Vides = "FMEDT_VIDI_ARCHIVAGE_ETAT = 0" }),
         ])
         {
             Jointure = $"LEFT JOIN dbo.{Mention} AS mnt ON mnt.{CleMention} = FMEDT_ID_MNMRG LEFT JOIN ({RangMention}) AS rgm ON rgm.Id = FMEDT_ID_MNMRG " +
@@ -405,7 +406,7 @@ public sealed class ReglesSuretes : IReglesImport
                 new(Radiation, CleRadiation, $"{CleRadiation} = FMEDT_ID_RDTTL") { Seules = new("1 = 1", "une radiation sans formalite a sa ligne a elle") },
             ],
             ColonnesEcartees = EcartsDeListe.Ecarter("FMEDT_",
-                (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_DOC VIDI_TAILLE_DOC_PJ VIDI_EXTENSION VIDI_SOURCE VIDI_ARCHIVAGE_ETAT"),
+                (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_DOC VIDI_TAILLE_DOC_PJ VIDI_EXTENSION VIDI_SOURCE"),
                 ("traitement de nuit et suivi de RIG v2 : 10 formalites sur 230 891, qu'aucun ecran de la V3 ne lit", "TRAITEMENT_SURV DATE_TRAITEMENT_SURV IS_DEMAT DATE_CREATION NOM_UTILISATEUR_CREATION")),
         }, LiensFormalite) with { Numeros = [new("NumeroRegistre", $"SELECT CASE WHEN f.FMEDT_ID_MNMRG IS NOT NULL THEN m.MNMRG_NUM_REGISTRE WHEN f.FMEDT_ID_RDTTL IS NOT NULL THEN r.RDTTL_NUM_REGISTRE ELSE f.FMEDT_NUM_REGISTRE END " +
             $"FROM dbo.{Formalite} AS f LEFT JOIN dbo.{Mention} AS m ON m.{CleMention} = f.FMEDT_ID_MNMRG LEFT JOIN dbo.{Radiation} AS r ON r.{CleRadiation} = f.FMEDT_ID_RDTTL")] };
@@ -620,7 +621,7 @@ public static class Suretes
         Formalite = new("FORMALITE_ENDETTEMENT", "FormaliteSurete", "FMEDT_ID_FMEDT", Sous("FMEDT_",
         [
             ("ID_FMEDT", "Id"), ("ID_INSCR", "IdSurete"), ("DATE_FORMALITE", "DateFormalite"), ("NUM_REGISTRE", "NumeroRegistre"), ("VIDI_GUID", "GuidDocument"), ("VIDI_NB_PAGE", "PagesDocument"),
-            ("VIDI_GUID_PJ", "GuidPieces"), ("VIDI_NB_PAGE_PJ", "PagesPieces"),
+            ("VIDI_GUID_PJ", "GuidPieces"), ("VIDI_NB_PAGE_PJ", "PagesPieces"), ("VIDI_ARCHIVAGE_ETAT", "EtatArchivage"),
         ]))
         {
             Filtre = "f.DateFormalite IS NOT NULL",

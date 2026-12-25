@@ -340,6 +340,7 @@ CREATE TABLE rcs.FormaliteSurete (
     PagesDocument int NULL,
     GuidPieces uniqueidentifier NULL,
     PagesPieces int NULL,
+    EtatArchivage nvarchar(1) NULL CONSTRAINT CK_FormaliteSurete_EtatArchivage CHECK (EtatArchivage IN (N'1', N'2', N'6')),   -- le bordereau d'un lot recu : 1 a ranger dans la GED, 2 range, 6 en erreur
     TableV2 nvarchar(128) NULL,
     IdV2 int NULL,
     CONSTRAINT CK_FormaliteSurete_Texte CHECK (Nature <> N'Inscription' OR Texte IS NULL AND TypeMention IS NULL AND DateEffet IS NULL)

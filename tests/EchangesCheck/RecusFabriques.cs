@@ -21,8 +21,7 @@ internal static partial class BancDemat
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Jouer(cn, """
             IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2');
-            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(3), R_TYPEINSCRI_PARIS varchar(20));
-            INSERT INTO v2.TYPE_INSCRIPTION VALUES ('C', '08'), ('S', '01');
+            INSERT INTO rcs.TypeSurete (Code, CodeCommandeWeb) VALUES ('C', '08'), ('S', '01');
             CREATE TABLE v2.EDI_IM_CREANCIER (IMCRN_ID_IMCRN int IDENTITY, IMCRN_ID_ADRBS int, IMCRN_NUMERO_EDI varchar(8), IMCRN_CIVILITE varchar(8), IMCRN_NOM varchar(128), IMCRN_ABREGE varchar(16), IMCRN_GROUPE_APPARTENANCE varchar(100),
                 IMCRN_DATE_DERNIERE_MODIFICATION datetime, IMCRN_SUITE_ADRESSE varchar(128));
             CREATE TABLE v2.EDI_IM_LOT (IMLOT_ID_IMLOT int IDENTITY, IMLOT_NUMERO_EDI varchar(16), IMLOT_ID_IMCRN int, IMLOT_ETAT_TRAITEMENT varchar(1), IMLOT_DATE_ARRIVEE datetime, IMLOT_ID_TRANSMISSION_ARRIVE int);
@@ -32,8 +31,7 @@ internal static partial class BancDemat
                 IMORI_DENOMINATION varchar(128), IMORI_NUM_SIREN varchar(9), IMORI_DATE_EXPIRATION datetime, IMORI_DESCRIPTION_BIEN varchar(2000), IMORI_MONTANT_TOTAL decimal(18, 2), IMORI_MONNAIE varchar(3));
             CREATE TABLE v2.EDI_IM_DEBITEUR (IMDEB_ID_IMDEB int IDENTITY, IMDEB_ID_IMINS int, IMDEB_ID_ADRBS int, IMDEB_CIVILITE varchar(8), IMDEB_DESIGNATION varchar(128), IMDEB_PATRONYME varchar(70), IMDEB_PRENOMS varchar(64),
                 IMDEB_DENOMINATION varchar(128), IMDEB_NUM_SIREN varchar(9), IMDEB_NUM_ORDRE smallint, IMDEB_NUMERO_EDI varchar(8), IMDEB_FORME_JURIDIQUE_UTI varchar(10), IMDEB_LIBELLE_FORME_JURI varchar(92), IMDEB_ACTIVITE varchar(64));
-            CREATE TABLE v2.INSCRIPTION_PARAMETRE (INEDTP_PARAM_NOM varchar(50), INEDTP_TYPE_INSCRIPTION varchar(10), INEDTP_PARAM_VALEUR varchar(200), INEDTP_PARAM_DATE_ACTIVATION datetime);
-            INSERT INTO v2.INSCRIPTION_PARAMETRE VALUES ('EtatBienConDescription', NULL, '1', '20200101');
+            INSERT INTO rcs.ReglageSurete (Nom, Valeur, DateActivation) VALUES ('EtatBienConDescription', '1', '20200101');
             ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
             DELETE FROM edi.EquivalenceCode;
             INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('InscriptionsRecues', 'ref.TypeVoie', 'AV', 'AVEN'), ('InscriptionsRecues', 'ref.FormeJuridique', '5499', 'SARL');
