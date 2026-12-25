@@ -44,6 +44,7 @@ internal static partial class RejouerFormalite
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
         void Saisir(string etape, string champ, string valeur) { if (valeur.Length > 0) valeurs[GesteEcran.Cle(etape, champ)] = valeur; }
         var gestes = new List<string>();
+        var autres = "";
         // La decision ajoutee.
         var decision = await Lie("2W") is { } idDecision ? (await LireAsync(v2, "SELECT x.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS x LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = x.DCJDC_ID_JUG WHERE x.DCJDC_ID_DCJDC = @j", ("@j", idDecision))).SingleOrDefault() : null;
         if (decision is not null)
@@ -60,7 +61,10 @@ internal static partial class RejouerFormalite
         }
         // L'evenement ajoute, celui de la demande ou celui de son depot.
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
-        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int? ?? await EvenementDeLaPieceAsync(v2, d)) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        // Le depot sans certificat : la demande n'en porte aucun lien (100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT), son evenement si.
+        if (depot is null && evenement is not null) depot = await DepotDeAsync(evenement["EVNPR_ID_EVNPR"]);
+        await RemettreAvantAsync(v2, v3, d, decision is null ? "" : T(decision, "DCJDC_TYPE_DECISION"), i["INSTN_ID_PRCLL"], sortie);
         if (evenement is not null)
         {
             await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE EVNPR_ID_EVNPR = @e", ("@i", instance), ("@e", evenement["EVNPR_ID_EVNPR"]));
@@ -71,11 +75,12 @@ internal static partial class RejouerFormalite
             if (depot is not null)
             {
                 Saisir("Événements", "Catégorie de dépôt", (await LireAsync(v2, "SELECT R_CODEEVEPRO_CATEGORIE_DEPOT_INS AS c FROM dbo.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ("@c", evenement["EVNPR_CODE_EVE_PRO"]))).Any(c => T(c, "c").Length > 0) ? "" : T(depot, "DPTPC_CATEGORIE_DEPOT"));
-                Saisir("Événements", "Destinataires du certificat", await DestinatairesAsync(v2, d, "DEPOT_PC"));
+                await CertificatAsync(v2, d, depot, (champ, valeur) => Saisir("Événements", champ, valeur));
             }
-            var piece = await PieceASaisirAsync(v2, v3, d);
-            Saisir("Événements", "Pièce numérisée", piece.Numero);
-            Saisir("Événements", "Destinataires de la pièce", piece.Destinataires);
+            Saisir("Événements", "Destinataires des éditions", await GardesAsync(v2, d, evenement));
+            autres = await AutresEvenementsAsync(v3, d, evenement, instance!.Value, jour);
+            Saisir("Événements", "Autres événements survenus", autres);
+            if (autres.Length > 0) gestes.Add($"{autres.Split('\n').Length} autre(s) evenement(s)");
             gestes.Add($"evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}");
         }
         // Les articles, au code de la periode d'aujourd'hui ; un article compose par un titre vient avec lui.
@@ -90,6 +95,7 @@ internal static partial class RejouerFormalite
             gestes.Add($"{(facture is null ? "articles tarifes, sans facture :" : "facture de")} {articles.Count} article(s)");
         }
         if (await CourriersAsync(v2, d, "INSTANCE") is { Length: > 0 } courriers) { Saisir("Courrier", "Autres courriers", courriers); gestes.Add("courrier(s)"); }
+        if (await PiecesAsync(v2, d) is { Length: > 0 } pieces) { Saisir("Courrier", "Pièces à envoyer", pieces); gestes.Add("piece(s) de la GED"); }
         if (gestes.Count == 0)
         {
             // La note ne se modifie que sur ces types d'instance (InstanceLue.Modifiables) ; la date de saisine, sur tous.
@@ -116,13 +122,13 @@ internal static partial class RejouerFormalite
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  {code} {idDemande} : REFUSEE par la V3"); return 1; }
         if (neuve is null) { sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); sortie.WriteLine($"  {code} {idDemande} : 1 ecart(s)"); return 4; }
 
-        using var excuses = await ExcuserAffaireAsync(v3, d, jour);
+        using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour, instance);
         var ecarts = await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
             Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
             Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
-            Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"),
+            FactureDuGeste(),
             Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "CASE WHEN ARTUT_CODE_ARTICLE LIKE '__-%' THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_ID_ARTUT"),
         ], jour, sortie);
         if (decision is not null)
@@ -133,16 +139,18 @@ internal static partial class RejouerFormalite
             foreach (var x in neuves.Append(decision)) if (x["DCJDC_DATE_PREVUE"] is DateTime p) x["DCJDC_DATE_PREVUE"] = $"JOUR{(p.Date - (x == decision ? jour : DateTime.Today)).Days:+0;-0;+0}";
             ecarts += await ComparerLignesAsync(v2, v3, jour, "DECISION_JUDICIAIRE", [decision], neuves, sortie);
         }
-        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie);
+        if (evenement is not null) ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie, autres.Length > 0);
         ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
         sortie.WriteLine($"  {code} {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
     }
 
     /// <summary>L'evenement ajoute et son depot : la ligne du meme code nee du rejeu.</summary>
-    private static async Task<int> ComparerEvenementAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> evenement, Dictionary<string, object?>? depot, Dictionary<string, object?> borne, DateTime jour, TextWriter sortie)
+    private static async Task<int> ComparerEvenementAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> evenement, Dictionary<string, object?>? depot, Dictionary<string, object?> borne, DateTime jour, TextWriter sortie, bool autres = false)
     {
         var neufs = await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR > @e AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO = @c", ("@e", borne["e"]), ("@c", evenement["EVNPR_CODE_EVE_PRO"]));
+        // Les autres evenements de la meme demande : leurs editions et leurs depots se comparent, leur ligne non (le premier est celui que la demande nomme).
+        if (autres && neufs.Count > 1) neufs = [.. neufs.OrderBy(x => Convert.ToInt32(x["EVNPR_ID_EVNPR"], CultureInfo.InvariantCulture)).Take(1)];
         foreach (var c in ApresIntegration) evenement.Remove(c);
         // Le texte cite la date de l'evenement : la meme des deux cotes, au decalage pres.
         foreach (var x in neufs.Append(evenement)) if (x["EVNPR_DATE"] is DateTime dite && x["EVNPR_TEXTE"] is string cite) x["EVNPR_TEXTE"] = cite.Replace(dite.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "DATE", StringComparison.Ordinal);
@@ -150,6 +158,7 @@ internal static partial class RejouerFormalite
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", [evenement], neufs, sortie);
         if (depot is null) return ecarts;
         var depots = await LireAsync(v3, "SELECT * FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC > @p", ("@p", borne["p"]));
+        if (autres && depots.Count > 1) depots = [.. depots.OrderBy(x => Convert.ToInt32(x["DPTPC_ID_DPTPC"], CultureInfo.InvariantCulture)).Take(1)];
         // Un service les pose ensuite : l'envoi a Experian.
         foreach (var c in new[] { "DPTPC_TOP_EXPERIAN", "DPTPC_DATE_EXPERIAN" }) depot.Remove(c);
         foreach (var x in depots.Append(depot)) if (x["DPTPC_DATE"] is DateTime p) x["DPTPC_DATE"] = $"JOUR{(p.Date - (x == depot ? jour : DateTime.Today)).Days:+0;-0;+0}";

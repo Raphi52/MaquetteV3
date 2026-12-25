@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurProceduresCollectives;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -214,7 +215,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// <summary>Ce qui accompagne l'evenement survenu du geste : son auteur, son texte, les destinataires de son certificat, sa piece et sa publicite. Sans survenu, ces saisies passent en rouge.</summary>
     private static readonly string[] SuitesSurvenu =
     [
-        ClefAuteur, ClefTexte, ClefDestinatairesCertificat, GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampPiece), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece),
+        ClefAuteur, ClefTexte, ClefDestinatairesCertificat, GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampPiece), GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece),
         GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampJournal), GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampTexteJal),
     ];
 
@@ -290,6 +291,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // Apres/PROC_MPC.gestes (bloc 16) tombait en ECHEC ; corrige a la source de RIG v2.
             Source = new EditionsRcsV2.SourceEdition("PROC_COLL", p.NumeroSource),
             Imprimer = imprimer,
+            // Une ENTITE, au seul numero de la procedure (RIG_DEV : toutes les factures MPC).
+            TypeDestinataire = "ENTITE", Colonnes = new Dictionary<string, object?> { ["DMNED_LES_NUMEROS"] = p.Numero },
         };
 
     /// <summary>L'impression d'office de l'edition Facture (OPE_FACTU_GESTCOM.cs:1537-1548), lue sur le client FACTURE (RIG v2 :
@@ -460,7 +463,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var cleOuverture = GesteEcran.Cle(SectionProcedure, ChampOuverture);
         var cleForfait = GesteEcran.Cle(SectionProcedure, ChampForfait);
         if (saisies.FirstOrDefault(c => c != cleModifiable && c != cleOuverture && c != cleForfait && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
-                                        && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c) && !SuitesSurvenu.Contains(c) && c != ClefRienAFacturer
+                                        && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c) && !SuitesSurvenu.Contains(c) && c != ClefRienAFacturer && c != PiecesAffaireV2.Clef
                                         && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
                                         && !DiffusionPcV2.Saisies.Contains(c) && !EtablissementsPcV2.Saisies.Contains(c) && !AutresChiffresPcV2.Saisies.Contains(c)
                                         && !ChampsPcV2.Saisies.Contains(c) && !ChampsPcV2.SaisiesDates.Contains(c) && !SuitePcV2.Saisies.Contains(c)
@@ -695,6 +698,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         CasierEvenementPcV2.CasierPrevu? casierSurvenu = null;
         DepotsPcV2.PubliciteJal? publiciteSurvenu = null;
         DepotsInstanceV2.PiecePrevue? pieceSurvenu = null;
+        Func<EditionsEvenementV2.Destinataire?, bool>? garderSurvenu = null;
         string auteurSurvenu = "", texteSurvenu = "";
 
         // 4 bis bis. Un évènement DÉJÀ SAISI (lot 30 du 08/12/2026, EvenementsSaisisPcV2.cs ; RIG v2 : OPE_EVENEMENT, ETP_EVENEMENT) : sa nouvelle date
@@ -756,6 +760,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 (geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesPiece) ?? "").Trim(), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}", ct);
             if (refusPiece is not null) return Rouge(GesteEcran.Cle(SectionEvenements, champPiece!), refusPiece);
             pieceSurvenu = pieceLue;
+            var (garder, refusGarder) = await DepotsInstanceV2.GarderAsync((geste.Valeur(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions) ?? "").Trim(), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}");
+            if (refusGarder is not null) return Rouge(GesteEcran.Cle(SectionEvenements, DepotsInstanceV2.ChampDestinatairesEditions), refusGarder);
+            garderSurvenu = garder;
             if (await AvecCasierAsync(geste, p, codeLu.Code, ct))
             {
                 var (casier, refusCasier) = await CasierEvenementPcV2.PreparerAsync(geste, p, codeLu.Code, ct);
@@ -777,7 +784,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 if (dateDuSujet.Date > geste.Maintenant.Date)
                     return Rouge(clefDateSujet, $"Le code {codeDepot.Code} dépose l'évènement à sa date : la date du dépôt ne peut pas être postérieure à aujourd'hui ({dateDuSujet:dd/MM/yyyy}).");
                 var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, SectionEvenements, codeDepot, ct,
-                    p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention);
+                    p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention, demande: saisies.Contains(ClefDestinatairesCertificat));
                 if (refusCertificat is not null) return refusCertificat;
                 DepotsPcV2.Deposant? deposant = null;
                 if ((geste.Valeur(SectionEvenements, DepotsPcV2.ChampDeposant) ?? "").Trim() is { Length: > 0 } saisieDeposant)
@@ -845,6 +852,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             if (refusCourrier is not null) return refusCourrier;
             if (courrierPrevu is not null) courriersPrevus.Add(courrierPrevu);
         }
+
+        // 4 bis quater. Les pieces deja archivees de la procedure et de ses instances, a envoyer avec la modification (PiecesAffaireV2.cs, lot 38 du plan-9ec7f16d).
+        var (pieces, refusPieces) = await PiecesAffaireV2.PreparerAsync(geste, new(null, p.Pc ? p.Id : null, p.Pc ? null : p.Id), () => ListeDestinatairesAsync(geste, p, ct), $"de {p.EnMots}", ct);
+        if (pieces is null) return refusPieces!;
 
         // 4 ter. La note (lot 30), une a la fois, comme l'instance : sans n°, elle s'ajoute a la suite (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120) ;
         //    avec son n°, elle se modifie ou se supprime (OPE_NOTE.cs:108-150). Controlee ici, avant toute ecriture (PreparerNote).
@@ -930,7 +941,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
             && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null && etablissementPrevu is null
             && !ouvertureChange && !forfaitChange && autresDatesChangees.Count == 0 && champsPc is null && suitePrevue is null && histoPrevu is null
-            && evenementPrevu is null && courriersPrevus.Count == 0 && autreChiffrePrevu is null && dirigeantsPrevus is null && notifAcceptee is null)
+            && evenementPrevu is null && courriersPrevus.Count == 0 && pieces.Count == 0 && autreChiffrePrevu is null && dirigeantsPrevus is null && notifAcceptee is null)
             // fix-ok: la condition « aucun champ » ne comptait ni l'ouverture ni le forfait recalcule (banc : 1316107, « Aucun champ » sur un forfait decoche).
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
@@ -1160,6 +1171,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     if (facturation is null) return IssueGeste.Refuser(refusEcriture!);
                     messageFacture = facturation.Message();
                     tracesFacture.AddRange(facturation.Traces(idClientCree));
+                    // RefClient = le numero de la procedure (OPE_FACTU_GESTCOM.cs:1048-1055 ; RIG_DEV : toutes les factures MPC).
+                    if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
+                        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @v WHERE FACTU_NUMERO_FACTURE = @f", ct, new SqlParameter("@v", p.Numero), new SqlParameter("@f", facturation.Facture.Numero));
                     // L'edition Facture (LOT2_FACTURE), au client facture (OPE_FACTU_GESTCOM.cs:1441, :1555-1575).
                     var destinataire = await EditionsRcsV2.DestinataireAsync(geste, facturation.Facture.Client, null, ct);
                     // fix-ok: cause mesuree au banc du 07/12/2026 (Apres/PROC_MPC bloc 19, client en compte MPCCPT) : l'impression suivait le compte
@@ -1261,7 +1275,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     var idCertificat = 0;
                     foreach (var d in depotSurvenu.Destinataires.DefaultIfEmpty())
                         idCertificat = await DepotsPcV2.EcrireCertificatAsync(geste, parametreCertificat, depotEcrit, ct, prevention: !p.Pc, depotSurvenu.Deposant,
-                            d is null or { EstDocumentInterne: true } ? null : d);
+                            d is null or { EstDocumentInterne: true } ? null : d, numeros: p.Numero);
                     tracesAjouts.Add(new TraceGeste("demande", $"le certificat de dépôt {numeroDepot}", idCertificat.ToString(CultureInfo.InvariantCulture),
                         "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal) { ["Demande"] = demandeDepot.Numero }));
                     libelleSurvenu += " et son certificat de dépôt";
@@ -1305,7 +1319,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // le calcul unique EditionsEvenement.CreerPcAsync, comme le dépôt d'un évènement PC), après l'écriture de son dépôt, de son annonce et des à venir que
         // ses conditions lisent ; sur la demande de la modification. Lot 30 du 09/12/2026.
         // Les éditions d'un évènement (le calcul unique du lot 20) sur la demande de la modification ; rend le refus de la demande, null sinon.
-        async Task<string?> EditionsDeAsync(int idEvenement)
+        async Task<string?> EditionsDeAsync(int idEvenement, Func<EditionsEvenementV2.Destinataire?, bool>? garder = null)
         {
             var pcEditions = new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient);
             var contexteEditions = p.Pc ? await DepotsPcV2.ContexteAsync(geste, pcEditions, ct) : await DepotsPcV2.ContextePreventionAsync(geste, pcEditions, ct);
@@ -1315,12 +1329,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 var (demandeEditions, refus) = await DemandeAsync();
                 refusDemandeEditions = refus;
                 return demandeEditions is null ? null : (demandeEditions.Id, demandeEditions.Numero);
-            }, p.Id, !p.Pc, contexteEditions, idEvenement, ct);
+            }, p.Id, !p.Pc, contexteEditions, idEvenement, ct, garder);
             if (refusDemandeEditions is not null) return refusDemandeEditions;
             if (EditionsEvenement.Message([bilanEditions]) is { Length: > 0 } texteEditions) messagesAjouts.Add(texteEditions.Trim().TrimEnd('.'));
             return null;
         }
-        if (idSurvenuEcrit is { } idSurvenu && await EditionsDeAsync(idSurvenu) is { } refusEditionsSurvenu) return IssueGeste.Refuser(refusEditionsSurvenu);
+        if (idSurvenuEcrit is { } idSurvenu && await EditionsDeAsync(idSurvenu, garderSurvenu) is { } refusEditionsSurvenu) return IssueGeste.Refuser(refusEditionsSurvenu);
         if (idSurvenuEcrit is { } idAvecPiece && pieceSurvenu is not null)
         {
             var (demandePiece, refusDemandePiece) = await DemandeAsync();
@@ -1376,7 +1390,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                         if (demandeReedition is null) return IssueGeste.Refuser(refusDemande!);
                         var idCertificat = await DepotsPcV2.EcrireCertificatAsync(geste, certificat.Parametre,
                             new DepotsPcV2.DepotEcrit(prevuEvenement.Cible.Id, certificat.IdDepot, certificat.Numero, demandeReedition.Id, demandeReedition.Numero,
-                                demandeReedition.IdAffaire, certificat.Source, null, null, prevuEvenement.Cible.NumeroSource ?? ""), ct, prevention: !p.Pc, certificat.Deposant);
+                                demandeReedition.IdAffaire, certificat.Source, null, null, prevuEvenement.Cible.NumeroSource ?? ""), ct, prevention: !p.Pc, certificat.Deposant, numeros: p.Numero);
                         tracesAjouts.Add(new TraceGeste("demande", $"le certificat de dépôt {certificat.Numero} (réédition)", idCertificat.ToString(CultureInfo.InvariantCulture),
                             "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal) { ["Demande"] = demandeReedition.Numero }));
                     }
@@ -1526,9 +1540,16 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         {
             var (demandeCourrier, refusDemandeCourrier) = await DemandeAsync();
             if (demandeCourrier is null) return IssueGeste.Refuser(refusDemandeCourrier!);
-            var idCourrier = await CourrierJudiciairePcV2.EcrireAsync(geste, courrierPrevu, demandeCourrier.Id, demandeCourrier.Numero, ct);
+            var idCourrier = await CourrierJudiciairePcV2.EcrireAsync(geste, courrierPrevu, demandeCourrier.Id, demandeCourrier.Numero, ct, p.Numero);
             tracesAjouts.Add(CourrierJudiciairePcV2.Trace(idCourrier, courrierPrevu, demandeCourrier.Numero));
             messagesAjouts.Add($"le courrier « {courrierPrevu.Modele.Libelle} » dans la liste des éditions");
+        }
+
+        if (pieces.Count > 0)
+        {
+            var (demandePieces, refusDemandePieces) = await DemandeAsync();
+            if (demandePieces is null) return IssueGeste.Refuser(refusDemandePieces!);
+            messagesAjouts.Add(await PiecesAffaireV2.EcrireAsync(geste, demandePieces.Id, null, pieces, ct));
         }
 
         // La notification acceptée (lot 48) : traitée par le greffe (état 2), rattachée à la demande MPC de la modification, créée pour elle s'il le faut

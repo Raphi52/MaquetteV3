@@ -57,9 +57,10 @@ internal static class EditionsEvenement
     /// <paramref name="idDemande"/> (son numero <paramref name="numeroDemande"/> va dans les parametres de generation) ;
     /// <paramref name="remplacants"/> : les destinataires que le geste substitue a ceux de leur code ; <paramref name="codeBarre"/> :
     /// le code-barre de sa piece numerisee (GenerateCodeBarre).</summary>
-    /// <remarks><paramref name="retenu"/> : les destinataires que l'agent garde, par leur code (PART_AVF, DIR...) ; null : tous, comme le tableau des editions de RIG v2 les propose.</remarks>
+    /// <remarks><paramref name="retenu"/> : les destinataires que l'agent garde, par leur code (PART_AVF, DIR...), ou un a un (<paramref name="garder"/>) ; null : tous, comme le tableau des editions de RIG v2 les propose.</remarks>
     internal static async Task<Bilan> CreerAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int idEvenement, CancellationToken ct,
-                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null)
+                                                 IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null,
+                                                 Func<EditionsEvenementV2.Destinataire?, bool>? garder = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
@@ -128,7 +129,7 @@ internal static class EditionsEvenement
         var procedure = avecPcOuPrevention ? await NumeroProcedureAsync(geste, idInstance, ct) : "";
         var numerosEvenement = procedure.Length == 0 ? numeros : string.Join(" ", new[] { role, procedure, repertoire }.Where(n => !string.IsNullOrEmpty(n)));
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code))))
+        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e) && (retenu is null || retenu(e.Cible?.Code)) && (garder is null || garder(e.Cible))))
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
@@ -163,7 +164,7 @@ internal static class EditionsEvenement
     /// la demande est refusee : rien n'est ecrit, le bilan est vide et l'appelant rend le refus.
     /// </summary>
     internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, Func<Task<(int Id, string? Numero)?>> demande, int porteur, bool prevention,
-        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct)
+        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct, Func<EditionsEvenementV2.Destinataire?, bool>? garder = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null)
@@ -196,7 +197,7 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
         var editions = new List<string>();
-        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e)).ToList();
+        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions).Where(e => !EditionsEvenementV2.ImprimeInutile(e) && (garder is null || garder(e.Cible))).ToList();
         if (decoupees.Count > 0)
         {
             if (await demande() is not { } d) return Bilan.Vide;
@@ -228,10 +229,15 @@ internal static class EditionsEvenement
     /// <summary>Les numeros d'une edition nee d'un evenement de l'instance : « role procedure repertoire » (voir CreerAsync).</summary>
     internal static async Task<string> NumerosAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
     {
-        var repertoire = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
-            ? await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) as string : null;
-        return string.Join(" ", new[] { role, await NumeroProcedureAsync(geste, idInstance, ct), repertoire?.Trim() }.Where(n => !string.IsNullOrEmpty(n)));
+        var repertoire = (await RoleEtRepertoireAsync(geste, idInstance, role, ct))[role.Length..].Trim();
+        return string.Join(" ", new[] { role, await NumeroProcedureAsync(geste, idInstance, ct), repertoire }.Where(n => n.Length > 0));
     }
+
+    /// <summary>« role repertoire » : les numeros d'une edition de l'instance elle-meme (sa facture, une de ses pieces).</summary>
+    internal static async Task<string> RoleEtRepertoireAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
+        => (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
+           && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string { Length: > 0 } repertoire
+            ? $"{role} {repertoire.Trim()}" : role;
 
     private static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {

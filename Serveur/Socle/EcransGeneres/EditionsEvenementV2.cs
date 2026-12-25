@@ -329,8 +329,9 @@ internal static class EditionsEvenementV2
             FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP = @t ORDER BY CEPED_ID_CEPED
             """, ct, new SqlParameter("@c", x.Eve.Code), new SqlParameter("@t", typeEp)))
             while (await r.ReadAsync(ct))
-                maquettes.Add((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"),
-                               FormeLigne.Texte(r, "CEPED_CONDITION"), FormeLigne.Texte(r, "CEPED_AUTRE_PARAMETRE")));
+                // Le meme reglage saisi deux fois (2ETAT, « Duplicata BODACC » : lignes 660 et 890 de RIG_DEV) ne fait qu'une edition : aucune demande de RIG_DEV n'en a deux (lot 38 du plan-9ec7f16d).
+                if ((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"), FormeLigne.Texte(r, "CEPED_CONDITION"), FormeLigne.Texte(r, "CEPED_AUTRE_PARAMETRE")) is var reglage
+                    && !maquettes.Contains(reglage)) maquettes.Add(reglage);
         var cle = new Compteur();
         foreach (var m in maquettes)
         {

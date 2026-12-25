@@ -152,7 +152,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         foreach (var (cle, valeur) in geste.Demande.Valeurs)
         {
             if (clesFacturation.Contains(cle)) { facturer |= valeur.Trim().Length > 0; continue; }
-            if (CourrierJudiciairePcV2.Saisies.Contains(cle)) { courrierSaisi |= valeur.Trim().Length > 0; continue; }
+            if (CourrierJudiciairePcV2.Saisies.Contains(cle) || cle == PiecesAffaireV2.Clef) { courrierSaisi |= valeur.Trim().Length > 0; continue; }
             if (EtapesMjudV2.SaisiesReclamation.Contains(cle) || EtapesMjudV2.SaisiesTribunalDigital.Contains(cle)) continue;
             if (EtapesInstanceV2.Reconnaitre(cle) is { } etape)
             {
@@ -270,7 +270,11 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             if (refusCourrier is not null) return refusCourrier;
             if (courrier is not null) courriers.Add(courrier);
         }
-        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courriers.Count == 0 && reprise is null
+        // Les pieces deja archivees de l'affaire, a envoyer avec la modification (PiecesAffaireV2.cs).
+        var (pieces, refusPieces) = await PiecesAffaireV2.PreparerAsync(geste, await PiecesAffaireV2.DeLInstanceAsync(geste.Base, geste.Transaction, n, ct),
+            () => EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(n, i.Role, null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct), $"de l'instance {i.Role}", ct);
+        if (pieces is null) return refusPieces!;
+        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courriers.Count == 0 && pieces.Count == 0 && reprise is null
             && tribunal is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
 
@@ -368,8 +372,10 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                 reprise is null ? null : new { Etat = "N" }, new { Numero = demande.Numero, Processus = codeProcessus, Etat = "V", Instance = i.Role }));
         // Le courrier divers, edite sur la demande (lot 42).
         var courriersEcrits = new List<(string Precision, TraceGeste Trace)>();
-        foreach (var courrier in courriers) courriersEcrits.Add(await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct));
+        var numerosInstance = courriers.Count + pieces.Count == 0 ? "" : await EditionsEvenement.RoleEtRepertoireAsync(geste, n, i.Role, ct);
+        foreach (var courrier in courriers) courriersEcrits.Add(await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct, numerosInstance));
         traces.AddRange(courriersEcrits.Select(c => c.Trace));
+        var precisionPieces = pieces.Count == 0 ? null : await PiecesAffaireV2.EcrireAsync(geste, demande.Id, numerosInstance, pieces, ct);
 
         // La facture de la demande (le mode « Facturer » impose, PROC_MJUD.cs:82-85), dans l'affaire de l'instance.
         string? facture = null;
@@ -422,6 +428,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                        : $"demande {demande.Numero} reprise et validée (réponse reçue le {decision.Reception!.Value:dd/MM/yyyy}, motifs survenus)");
         precisions.AddRange(editions);
         precisions.AddRange(courriersEcrits.Select(c => c.Precision));
+        if (precisionPieces is not null) precisions.Add(precisionPieces);
         if (facture is not null) precisions.Add(facture);
         return IssueGeste.Ecrit($"Instance {i.Role} enregistrée dans la base du greffe : {string.Join(" ; ", precisions)}. {NonRepris}", [idFiche], [.. traces]);
     }

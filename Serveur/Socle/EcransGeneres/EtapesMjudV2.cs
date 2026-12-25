@@ -244,12 +244,12 @@ internal static class EtapesMjudV2
     /// de la demande (DMND_NOM). Rend sa precision et sa trace.
     /// </summary>
     internal static async Task<(string Precision, TraceGeste Trace)> EcrireCourrierAsync(GesteEnCours geste, CourrierJudiciairePcV2.CourrierPrevu prevu,
-        int idDemande, string numeroDemande, CancellationToken ct)
+        int idDemande, string numeroDemande, CancellationToken ct, string? numeros = null)
     {
         var nom = await RelancesRsurv.Scalaire(geste, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande))
             is string n && n.Trim().Length > 0 ? n.Trim() : null;
         var c = prevu with { LibelleSource = nom };
-        var id = await CourrierJudiciairePcV2.EcrireAsync(geste, c, idDemande, numeroDemande, ct);
+        var id = await CourrierJudiciairePcV2.EcrireAsync(geste, c, idDemande, numeroDemande, ct, numeros);
         return ($"courrier {c.Modele.Code} - {c.Modele.Libelle} à {c.Destinataire?.Libelle ?? "document interne"} dans la liste des éditions",
                 CourrierJudiciairePcV2.Trace(id, c, numeroDemande));
     }

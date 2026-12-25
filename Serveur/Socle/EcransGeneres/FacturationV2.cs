@@ -149,6 +149,10 @@ internal static class FacturationV2
         /// RIG v2 laisse modifier ces lignes au tableau de facturation : le nombre de notifications d'une ordonnance (902) y est mis a la main. Lot 38 du plan-9ec7f16d.</summary>
         public IReadOnlyList<(string Code, int Quantite)> Composition { get; init; } = [];
 
+        /// <summary>Le montant libre d'un debours, que l'agent tape au tableau (colonne « Autre », OPE_FACTURE_ARTICLES.cs:204-206) : l'huissier (HUISCIT), l'annonce au journal (PCJAL), dont l'article
+        /// vaut 0. Pour toute la ligne, quantite comprise. Null : la charge de l'article. Lot 38 du plan-9ec7f16d.</summary>
+        public decimal? Debours { get; init; }
+
         /// <summary>Vrai : une TAXE que le moteur VB6 de RIG v2 facture sans prix HT, ses seules charges au TTC -- la taxe BODACC 833 d'une
         /// modification RCS (lot 32 du plan-0b5d53ce) : 33 948 lignes 833 sur 33 948 de RIG_DEV depuis 2020 à 0 HT (116 TTC, sa charge B630),
         /// alors que l'article porte 25,62 HT dans ARTICLE ; la règle VB6 n'est pas localisée dans D:\RigApplication\Source, elle est mesurée.
@@ -197,6 +201,9 @@ internal static class FacturationV2
     {
         /// <summary>Un article de la composition du titre qui le précède (ArticleData.TraiterCodeTitre).</summary>
         public bool Composant { get; init; }
+
+        /// <summary>Le debours a ete tape par l'agent (<see cref="ArticleDemande.Debours"/>) : la ligne proposee le rend.</summary>
+        public bool DeboursLibre { get; init; }
     }
 
     /// <summary>Ce que les contrôles ont retenu, AVANT toute écriture : le client, le client d'expédition, les articles tarifés (et ceux
@@ -569,6 +576,9 @@ internal static class FacturationV2
     /// (26-REFX, 26-OPTAXE, 26-GREFEX...).</summary>
     internal const char Corrige = '=';
 
+    /// <summary>Le montant libre d'un debours sur une ligne d'« Articles » : « HUISCIT · débours : 45,20 ».</summary>
+    private static readonly Regex MontantDebours = new(@" · débours : (?<montant>\d+(?:[.,]\d{1,2})?)(?= · |\s*€|\s*$)", RegexOptions.CultureInvariant);
+
     private static readonly Regex CodeQuantite = new(@"^(?<code>[^\s×·]+)(?:(?:\s+[xX]\s+|\s*×\s*)(?<quantite>[+-]?\d+))?$", RegexOptions.CultureInvariant);
 
     /// <summary>Les articles tapés dans un champ « Articles » (le tableau de facturation tel que l'agent le voit) : une ligne par article,
@@ -596,7 +606,12 @@ internal static class FacturationV2
             }
             var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
             var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
-            saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
+            var libre = MontantDebours.Match(i < 0 ? ligne : ligne[..i]);
+            if (!libre.Success && ligne.Contains(" · débours :", StringComparison.Ordinal)) return (null, $"la ligne « {ligne} » : le montant du débours est illisible (« code · débours : 45,20 »).");
+            saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null)
+            {
+                Debours = libre.Success ? decimal.Parse(libre.Groups["montant"].Value.Replace(',', '.'), CultureInfo.InvariantCulture) : null,
+            });
         }
         return (saisis, null);
     }
@@ -608,7 +623,7 @@ internal static class FacturationV2
         var libelle = l.Libelle.Length > 60 ? l.Libelle[..59].TrimEnd() + "…" : l.Libelle;
         return $"{(l.Composant ? Compose + " " : "")}{l.Code}{(l.Quantite == 1 ? "" : $" x {l.Quantite}")} · {libelle} · {CriteresConsultation.Euros(l.PrixUht)} HT · " +
                $"TVA {l.Taux.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))} % · {CriteresConsultation.Euros(l.Ttc)} TTC" +
-               (l.Commentaire is { Length: > 0 } commentaire ? SeparateurCommentaire + commentaire : "");
+               (l.DeboursLibre ? $" · débours : {l.Autre.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"))}" : "") + (l.Commentaire is { Length: > 0 } commentaire ? SeparateurCommentaire + commentaire : "");
     }
 
     /// <summary>Facture.GererFraisPostaux (:1835-1849) : un frais postal (80x), sauf 806 à 809, qu'une boîte au greffe ne paie pas.</summary>
@@ -1574,10 +1589,10 @@ internal static class FacturationV2
         var taux = prix == 0 && !a.TauxGarde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
-        var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
+        var autre = a.Debours ?? (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
         var ttc = decimal.Round(prix * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),
-                                prix, taux, bodacc, inpi, autre, ttc);
+                                prix, taux, bodacc, inpi, autre, ttc) { DeboursLibre = a.Debours is not null };
     }
 
     /// <summary>AdresseBase.Toque (AdresseBase.cs:885-908) de l'adresse par défaut du client : une boîte au greffe, une case, une toque ou
@@ -1918,15 +1933,16 @@ internal static class FacturationV2
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
-        string nomDemande = "", numeros = "";
+        // « role repertoire », meme quand la demande porte en plus le numero de la procedure (MPC ; RIG_DEV, demandes 6817694 et 6815233).
+        string nomDemande = "", numeros = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string role
+            ? await EditionsEvenement.RoleEtRepertoireAsync(geste, idInstance, role.Trim(), ct) : "";
         string? numeroSource = null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_NOM, d.DMND_LES_NUMEROS, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
+            SELECT d.DMND_NOM, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
             FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = @d
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
-                (nomDemande, numeros, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_LES_NUMEROS"),
-                                                       FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
+                (nomDemande, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
         var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
         var adresse = await AdresseClientAsync(geste, id, ct);
         var e = new EditionsEvenementV2.Edition

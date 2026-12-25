@@ -513,6 +513,8 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                  .. new[] { CourrierJudiciairePcV2.ChampCourrier, CourrierJudiciairePcV2.ChampDestinataire, CourrierJudiciairePcV2.ChampDesignationAutre,
                             CourrierJudiciairePcV2.ChampAdresseAutre, CourrierJudiciairePcV2.ChampCourrielAutre, CourrierJudiciairePcV2.ChampAutresCourriers }
                      .Select(c => new ChampFiche(c, "") { Modifiable = verrou is null }),
+                 new(PiecesAffaireV2.ChampPieces, "") { Colonnes = ["N°", "Pièce", "Nature", "Reçue le"], Lignes = await PiecesAffaireV2.LignesAsync(baseGreffe, await PiecesAffaireV2.DeLInstanceAsync(baseGreffe, null, n, ct), ct) },
+                 new(PiecesAffaireV2.ChampAEnvoyer, "") { Modifiable = verrou is null },
              ]),
              // La reclamation (lot 42 ; ETP_RECLAM_REFUS) : « Réclamer » et son motif ; la date de reception pour reprendre la demande reclamee.
              new SectionFiche(ReclamationRefusV2.Etape,

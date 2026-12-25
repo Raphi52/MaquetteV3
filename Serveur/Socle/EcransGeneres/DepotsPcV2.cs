@@ -1143,13 +1143,13 @@ internal static partial class DepotsPcV2
     /// CreateDemandeEditionByParametreGeneration rend null et RIG v2 tombe, :258-276). Rend le parametre (null : pas de certificat), ou le refus.
     /// </summary>
     internal static async Task<(EditionsV2.ParametreEdition? Parametre, IssueGeste? Refus)> CertificatPrevuAsync(GesteEnCours geste, string etape,
-        CodeAvecDepot code, CancellationToken ct, string codeParametre = ParametreCertificat)
+        CodeAvecDepot code, CancellationToken ct, string codeParametre = ParametreCertificat, bool demande = false)
     {
         var sans = geste.Valeur(etape, ChampSansCertificat) is "true" or "1" or "oui" or "Oui";
         if (sans && code.PieceNumerisee)
             return (null, IssueGeste.Refuser($"« {etape} › {ChampSansCertificat} » : l'événement {code.Code} a une pièce numérisée, son certificat de dépôt est obligatoire.",
                 [IssueGeste.Champ(etape, ChampSansCertificat, $"L'événement {code.Code} a une pièce numérisée : le certificat de dépôt est obligatoire (RIG v2 coche la case et la verrouille).")]));
-        var avec = code.PieceNumerisee;
+        var avec = code.PieceNumerisee || (demande && !sans); // des destinataires choisis : l'agent coche « Édition du certificat de dépôt » (lot 38 du plan-9ec7f16d)
         if (!avec && !sans && (await EditionsV2.ColonnesAsync(geste, "rcs.CategorieDepot", ct)).Contains("AvecCertificatDepot"))
             await using (var r = await geste.LireAsync("""
                 SELECT CONVERT(bit, ISNULL(AvecCertificatDepot, 0)) FROM rcs.CategorieDepot WHERE Code = @c

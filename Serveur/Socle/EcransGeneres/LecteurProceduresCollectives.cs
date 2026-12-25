@@ -566,6 +566,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(ChampDateEvenement, "") { Modifiable = motif is null },
                 new(ChampAuteurSurvenu, "") { Modifiable = motif is null },
                 new(ChampTexteSurvenu, "") { Modifiable = motif is null },
+                new(DepotsInstanceV2.ChampDestinatairesEditions, "") { Modifiable = motif is null },
                 new(DepotsInstanceV2.ChampPiece, "") { Modifiable = motif is null },
                 new(DepotsInstanceV2.ChampDestinatairesPiece, "") { Modifiable = motif is null },
                 new(DepotsPcV2.ChampJournal, "") { Modifiable = motif is null },
@@ -613,6 +614,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(CourrierJudiciairePcV2.ChampAdresseAutre, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampCourrielAutre, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampAutresCourriers, "") { Modifiable = motif is null },
+                new(PiecesAffaireV2.ChampPieces, "") { Colonnes = ["N°", "Pièce", "Nature", "Reçue le"], Lignes = await PiecesAffaireV2.LignesAsync(baseGreffe, new(null, p.Pc ? p.Id : null, p.Pc ? null : p.Id), ct) },
+                new(PiecesAffaireV2.ChampAEnvoyer, "") { Modifiable = motif is null },
             ]),
             // Les établissements de la PC ou de la prévention (lot 30 du 08/12/2026 ; lot 48 du 10/12/2026 : tous les champs de l'étape, l'ajout, l'effacement) :
             // le tableau, dont la ligne COCHÉE désigne l'établissement à modifier (Choix), puis ses saisies (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).

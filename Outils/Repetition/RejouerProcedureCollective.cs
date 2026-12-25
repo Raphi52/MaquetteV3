@@ -26,14 +26,18 @@ internal static partial class RejouerFormalite
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         async Task<int?> Lie(string sequenceur) => (await LireAsync(v2, "SELECT TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR) AS i FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR = @c", ("@d", idDemande), ("@c", sequenceur))).FirstOrDefault()?["i"] as int?;
         var depot = await Lie("2D") is { } idDepot ? (await LireAsync(v2, "SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_ID_DPTPC = @p", ("@p", idDepot))).SingleOrDefault() : null;
-        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int? ?? await EvenementDeLaPieceAsync(v2, d)) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        var evenement = (await Lie("2V") ?? depot?["DPTPC_ID_EVNPR"] as int?) is { } idEvenement ? (await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ("@e", idEvenement))).SingleOrDefault() : null;
+        // Le depot sans certificat : la demande n'en porte aucun lien (100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT), son evenement si.
+        if (depot is null && evenement is not null) depot = await DepotDeAsync(evenement["EVNPR_ID_EVNPR"]);
         // Le geste porte sur l'instance quand elle est nommee et que l'evenement, s'il y en a un, n'est pas celui de la procedure.
         if (await Lie("2J") is not null && (evenement is null || evenement["EVNPR_ID_INSTN"] is not null)) return await ModifierInstanceAsync(jeu, d, adresse, sortie);
         if (await Lie("2P") is not { } pc) { sortie.WriteLine($"MPC {idDemande} : ni instance ni procedure."); return 2; }
         var p = (await LireAsync(v2, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ("@p", pc))).Single();
 
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
+        await RemettreAvantAsync(v2, v3, d, "", pc, sortie);
         string quoi;
+        var pieces = await PiecesAsync(v2, d);
         if (evenement is not null)
         {
             await ExecuterSqlAsync(v3, "UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_PRCLL = (SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL <> @p ORDER BY PRCLL_ID_PRCLL) WHERE EVNPR_ID_EVNPR = @e", ("@p", pc), ("@e", evenement["EVNPR_ID_EVNPR"]));
@@ -45,11 +49,9 @@ internal static partial class RejouerFormalite
             {
                 if (!(await LireAsync(v2, "SELECT R_CODEEVEPRO_CATEGORIE_DEPOT AS c FROM dbo.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ("@c", evenement["EVNPR_CODE_EVE_PRO"]))).Any(c => T(c, "c").Length > 0))
                     valeurs[GesteEcran.Cle("Événements", "Catégorie de dépôt")] = T(depot, "DPTPC_CATEGORIE_DEPOT");
-                valeurs[GesteEcran.Cle("Événements", "Destinataires du certificat")] = await DestinatairesAsync(v2, d, "DEPOT_PC");
+                await CertificatAsync(v2, d, depot, (champ, valeur) => valeurs[GesteEcran.Cle("Événements", champ)] = valeur);
             }
-            var piece = await PieceASaisirAsync(v2, v3, d);
-            valeurs[GesteEcran.Cle("Événements", "Pièce numérisée")] = piece.Numero;
-            valeurs[GesteEcran.Cle("Événements", "Destinataires de la pièce")] = piece.Destinataires;
+            valeurs[GesteEcran.Cle("Événements", "Destinataires des éditions")] = await GardesAsync(v2, d, evenement);
             if (await Lie("2J") is { } travail && (await LireAsync(v2, "SELECT INSTN_NUM_ROLE AS r FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", travail))).SingleOrDefault() is { } deTravail)
                 valeurs[GesteEcran.Cle("Instances liées", "Instance à ouvrir")] = T(deTravail, "r");
             if (await Lie("2U") is { } idJal && (await LireAsync(v2, "SELECT PBLCT_TEXTE_JAL AS t, PBLCT_DESTINATAIRE AS j FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT = @u", ("@u", idJal))).SingleOrDefault() is { } jal)
@@ -61,12 +63,14 @@ internal static partial class RejouerFormalite
             valeurs[GesteEcran.Cle("Courrier", "Autres courriers")] = courriers;
             quoi = "courrier(s)";
         }
+        else if (pieces.Length > 0) quoi = "";
         else
         {
             await ExecuterSqlAsync(v3, "UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_DATE_CESS_PAIEMENT = ISNULL(DATEADD(day, 1, PRCLL_DATE_CESS_PAIEMENT), PRCLL_DATE_OUVERTURE) WHERE PRCLL_ID_PRCLL = @p", ("@p", pc));
             valeurs[GesteEcran.Cle("Procédure", "Date de cessation des paiements")] = p["PRCLL_DATE_CESS_PAIEMENT"] is DateTime c ? c.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
             quoi = "rien de nomme par la demande : la date de cessation des paiements est ressaisie";
         }
+        if (pieces.Length > 0) { valeurs[GesteEcran.Cle("Courrier", "Pièces à envoyer")] = pieces; quoi += (quoi.Length > 0 ? " + " : "") + "piece(s) de la GED"; }
         // La facturation : les articles de RIG v2 ; sans article, « Rien à facturer » (sans effet au forfait).
         var articles = await LireAsync(v2, "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
         if (articles.Count == 0) valeurs[GesteEcran.Cle("Facturation", "Rien à facturer")] = "oui";
@@ -96,7 +100,7 @@ internal static partial class RejouerFormalite
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  MPC {idDemande} : REFUSEE par la V3"); return 1; }
         var ecarts = 0;
-        using var excuses = await ExcuserAffaireAsync(v3, d, jour);
+        using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour);
         var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MPC' ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
         if (neuve is null) { ecarts++; sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); }
         else
@@ -106,7 +110,7 @@ internal static partial class RejouerFormalite
                 Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
                 Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
                 Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
-                Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
+                FactureDuGeste(), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
             ], jour, sortie);
             ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
         }

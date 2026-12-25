@@ -32,14 +32,14 @@ internal static partial class RejouerFormalite
     ///   - le nombre d'exemplaires, l'impression : la V3 a la valeur du reglage de la maquette, et RIG v2 l'a ecrite aussi pour cette maquette ;
     ///   - le type de document : le reglage de la maquette a change, RIG v2 ecrit celui de la V3 depuis.
     /// </summary>
-    private static async Task<string?> ExcuserSignatureAsync(SqlConnection rigDev, string colonne, Dictionary<string, object?> nee, Dictionary<string, object?> ecrite)
+    private static async Task<string?> ExcuserSignatureAsync(SqlConnection rigDev, string colonne, Dictionary<string, object?> nee, Dictionary<string, object?> ecrite, string processus = "ORDOSIGN")
     {
         async Task<string?> Vue(string filtre, string cause)
         {
             var vue = (await LireAsync(rigDev, $"""
                 SELECT TOP (1) e.DMNED_ID_DMNED AS i, e.DMNED_DATE_CREATION AS j FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
                 WHERE d.DMND_DATE_CREATION >= '2025-01-01' AND d.DMND_DATE_CREATION < '2026-03-25' AND e.{colonne} = @v AND {filtre} ORDER BY e.DMNED_ID_DMNED
-                """, ("@v", ecrite[colonne]), ("@i", nee["DMNED_ID_DMNED"]), ("@d", nee["DMNED_VALEUR_ID_DESTINATAIRE"]), ("@m", nee["DMNED_CODE_MAQUETTE"]))).FirstOrDefault();
+                """, ("@v", ecrite[colonne]), ("@i", nee["DMNED_ID_DMNED"]), ("@d", nee["DMNED_VALEUR_ID_DESTINATAIRE"]), ("@m", nee["DMNED_CODE_MAQUETTE"]), ("@pr", processus))).FirstOrDefault();
             return vue is null ? null : $"{cause} (RIG_DEV, édition {vue["i"]} du {vue["j"]:dd/MM/yyyy})";
         }
         if (ecrite[colonne] is null) return null;
@@ -51,7 +51,7 @@ internal static partial class RejouerFormalite
             case "DMNED_LIBELLE_SOURCE" when T(nee, colonne) == "Instance" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "INSTANCE":
                 return "libellé de secours de RIG v2 (DemandeEdition.cs:3390-3395)";
             case "DMNED_NOMBRE_EXEMPLAIRE" or "DMNED_IMPRESSION" when T(nee, "DMNED_CODE_MAQUETTE").Length > 0:
-                return await Vue("d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_MAQUETTE = @m", "changé par l'agent au tableau des éditions, le réglage est celui de la V3");
+                return await Vue("d.DMND_CODE_PROSS = @pr AND e.DMNED_CODE_MAQUETTE = @m", "changé par l'agent au tableau des éditions, le réglage est celui de la V3");
             case "DMNED_IMPRESSION" when T(nee, "DMNED_CODE_ENTITE_SOURCE") == "VIDIGED_INDEX" && T(nee, "DMNED_VALEUR_ID_DESTINATAIRE").Length == 0:
                 return await Vue("d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND e.DMNED_VALEUR_ID_DESTINATAIRE IS NULL",
                                  "décochée par l'agent au tableau des éditions, la signature la crée toujours imprimée (OPE_LISTE_ORDONNANCES.cs:3585, DemandeEdition.cs:2644)");

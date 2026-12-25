@@ -11,7 +11,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      (R_CODEEVEPRO_CATEGORIE_DEPOT_INS), la piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES) et le parametre du certificat (DEPOT_INS ; DEPOT_INSPR pour une prevention, :243-249).
 ///      Mesure : 2 433 demandes de RIG_DEV depuis 2025 ;
 ///   2. SA PIECE NUMERISEE (OPE_EVENEMENT.DoGenererLesDemandesEditions, :109-133) : le document scanne, archive au passage du batch (EcrivainSuiviIp.PoserEnAttenteAsync), et une edition par
-///      destinataire que l'agent coche au tableau des editions. Imprimee sur papier, non imprimee au coffre. Mesure : 2 341 demandes MPC de RIG_DEV depuis 2025 ;
+///      destinataire que l'agent coche au tableau des editions. Imprimee sur papier, non imprimee au coffre ;
+///      Les pieces DEJA archivees que l'agent envoie avec la modification : PiecesAffaireV2.cs ;
 ///   3. LES LIENS DE LA DEMANDE (<see cref="LierAuxSourcesAsync"/>) : une demande est liee a l'evenement (2V), au depot (2D) et a la publicite (2U) dont elle porte une edition.
 /// </summary>
 internal static class DepotsInstanceV2
@@ -62,6 +63,19 @@ internal static class DepotsInstanceV2
         return (retenus, null);
     }
 
+    /// <summary>Les destinataires que l'agent garde pour les editions de l'evenement, coches au tableau des editions de RIG v2 ; vide : ceux du reglage de chaque edition.</summary>
+    internal const string ChampDestinatairesEditions = "Destinataires des éditions", AucunDestinataire = "Aucun";
+
+    /// <summary>Le choix de « Destinataires des éditions » : null sans saisie (tous ceux du reglage), sinon ce qui se garde ; « Aucun » : pas une edition. Un destinataire hors de la liste de l'affaire est
+    /// refuse. Mesure : sur 333 convocations 2CONCEC de RIG_DEV, les agents n'en gardent souvent qu'un ; la proposition d'AVISMJJC « PC » n'est jamais gardee.</summary>
+    internal static async Task<(Func<EditionsEvenementV2.Destinataire?, bool>? Garder, string? Refus)> GarderAsync(string saisie, Func<Task<List<EditionsEvenementV2.Destinataire>>> liste, string deQuoi)
+    {
+        if (saisie.Length == 0) return (null, null);
+        if (saisie.Equals(AucunDestinataire, StringComparison.OrdinalIgnoreCase)) return (_ => false, null);
+        var (retenus, refus) = Retenir(await liste(), saisie, deQuoi);
+        return retenus is null ? (null, refus) : (d => retenus.Any(r => d is null or { EstDocumentInterne: true } ? r.EstDocumentInterne : r.Code == d.Code && r.Valeur == d.Valeur), null);
+    }
+
     /// <summary>La piece numerisee d'un evenement neuf, controlee avant toute ecriture : le document et ses destinataires.</summary>
     internal sealed record PiecePrevue(EcrivainSuiviIp.DocumentScanne Document, IReadOnlyList<EditionsEvenementV2.Destinataire> Destinataires);
 
@@ -80,7 +94,7 @@ internal static class DepotsInstanceV2
 
     /// <summary>
     /// La piece sur l'evenement (sa nature et son deposant sont ceux de son code, deja poses), sa ligne d'attente d'archivage, puis une edition par destinataire : « nom du fichier date », non
-    /// imprimee au document interne ni au coffre, imprimee sur papier (RIG_DEV, MPC depuis 2025 : 3 015 editions au coffre, toutes a 0 ; 1 436 sur papier, toutes a 1). <paramref name="porteur"/> :
+    /// imprimee au document interne ni au coffre, imprimee sur papier. <paramref name="porteur"/> :
     /// « l'instance » ou « la PC », pour le commentaire du batch. L'edition est repointee sur le document archive par le batch de RIG v2 (TraitementDiffereOCR.cs:390-500).
     /// </summary>
     internal static async Task<string> EcrirePieceAsync(GesteEnCours geste, int idDemande, int idEvenement, string codeEve, DateTime date, string numero, string porteur, PiecePrevue piece, CancellationToken ct,
@@ -112,7 +126,7 @@ internal static class DepotsInstanceV2
 
     /// <summary>
     /// LES LIENS QUE RIG v2 POSE DU FAIT DES EDITIONS : la demande porte le sequenceur de chaque entite source de ses editions (DICO_CHEMIN) -- 2V l'evenement (EVT_PROC), 2D le depot
-    /// (DEPOT_PC), 2U la publicite (PUBLICITE). Une ligne par sequenceur et par entite. Mesure dans RIG_DEV, demandes MPC et MJUD validees depuis 2025 (groupes de 15 et plus) :
+    /// (DEPOT_PC), 2U la publicite (PUBLICITE), 2C l'annonce (BODACC). Une ligne par sequenceur : a plusieurs evenements, le premier (RIG_DEV : 387 demandes sur 667 ; jamais deux 2V ni deux 2D). Mesure dans RIG_DEV, demandes MPC et MJUD validees depuis 2025 (groupes de 15 et plus) :
     /// 4 729 demandes ont une edition d'evenement, toutes ont 2V, et aucune autre ; 2D de meme avec le certificat. La decision (2W) est deja posee par sa creation (EtapesInstanceV2.EditionsAsync).
     /// </summary>
     internal static async Task LierAuxSourcesAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
@@ -120,15 +134,16 @@ internal static class DepotsInstanceV2
         foreach (var (entite, sequenceur, table, id, numero) in new[]
                  {
                      ("DEPOT_PC", "2D", "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", "2V", "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", "EVNPR_NUMERO_SOURCE"),
-                     ("PUBLICITE", "2U", "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
+                     ("BODACC", "2C", "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", "2U", "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
                  })
         {
-            if (!(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(numero)) continue;
+            if (await EditionsV2.ColonnesAsync(geste, table, ct) is var col && !(col.Contains(numero) && col.Contains(id))) continue;
             var valeurs = new List<string>();
             await using (var r = await geste.LireAsync($"""
-                SELECT DISTINCT s.{id} FROM v2.DEMANDE_EDITION AS e JOIN {table} AS s ON s.{numero} = e.DMNED_VALEUR_ID_SOURCE
+                SELECT TOP (1) s.{id} FROM v2.DEMANDE_EDITION AS e JOIN {table} AS s ON s.{numero} = e.DMNED_VALEUR_ID_SOURCE
                 WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_ENTITE_SOURCE = @s
-                  AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = @d AND x.DSSDM_CODE_SEQUENCEUR = @q AND x.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), s.{id}))
+                  AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = @d AND x.DSSDM_CODE_SEQUENCEUR = @q)
+                ORDER BY e.DMNED_ID_DMNED
                 """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@s", entite), new SqlParameter("@q", sequenceur)))
                 while (await r.ReadAsync(ct)) valeurs.Add(Convert.ToString(r[0], CultureInfo.InvariantCulture)!);
             await EditionsV2.LierAsync(geste, idDemande, null, valeurs.Select(v => (sequenceur, v)), ct);

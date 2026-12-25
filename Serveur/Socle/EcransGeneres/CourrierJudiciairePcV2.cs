@@ -192,7 +192,7 @@ internal static class CourrierJudiciairePcV2
     /// ou l'entité de la liste (code, valeur, nom, adresse, courriel, référence, coffre-fort : l'ENTITE de DestinatairesEditionsLot2) --, et ses
     /// paramètres de génération HAS_OBSERVATION et NUM_DEMANDE, comme le certificat de dépôt (DepotsPcV2.EcrireCertificatAsync). Rend son id.
     /// </summary>
-    internal static async Task<int> EcrireAsync(GesteEnCours geste, CourrierPrevu c, int idDemande, string numeroDemande, CancellationToken ct)
+    internal static async Task<int> EcrireAsync(GesteEnCours geste, CourrierPrevu c, int idDemande, string numeroDemande, CancellationToken ct, string? numeros = null)
     {
         var colonnes = new Dictionary<string, object?>
         {
@@ -202,6 +202,16 @@ internal static class CourrierJudiciairePcV2
             }),
             ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_IMPRESSION"] = true, ["DMNED_LIBELLE_SOURCE"] = c.LibelleSource,
         };
+        // Son processus, celui du reglage (EDIT_INS, EDIT_PC ; RIG_DEV : 1 047 fiches et proces-verbaux sur 1 047, lot 38 du plan-9ec7f16d).
+        // Sa maquette et son recto verso de meme ; ses numeros : ceux de l'affaire, « role repertoire » ou le numero de la procedure.
+        if (await EditionsEvenementV2.ReglageEditionAsync(geste, c.Parametre.Code, ct) is { } reglage)
+        {
+            string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
+            if (P("CODE_PROCESSUS").Length > 0) colonnes["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS");
+            if (P("CODE_MAQUETTE").Length > 0) colonnes["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE");
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+        }
+        if (numeros is { Length: > 0 }) colonnes["DMNED_LES_NUMEROS"] = numeros;
         if (c.Destinataire is { } d)
         {
             // Le destinataire « AUTRE » n'a pas de code d'entité : RIG v2 écrit NULL, pas '' (une chaîne vide affectée à une colonne DBString la
