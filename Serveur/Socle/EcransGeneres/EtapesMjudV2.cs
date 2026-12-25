@@ -111,17 +111,21 @@ internal static class EtapesMjudV2
     /// la source (le nom de la demande) se pose a l'ecriture, la demande ecrite.
     /// </summary>
     internal static async Task<(CourrierJudiciairePcV2.CourrierPrevu? Prevu, IssueGeste? Refus)> PreparerCourrierAsync(GesteEnCours geste, InstanceMjud i,
-        CancellationToken ct)
+        CancellationToken ct, (string Code, string Destinataire)? ligne = null)
     {
         const string s = CourrierJudiciairePcV2.Section;
-        var code = Saisi(geste, s, CourrierJudiciairePcV2.ChampCourrier);
-        var destinataire = Saisi(geste, s, CourrierJudiciairePcV2.ChampDestinataire);
+        // Une ligne de « Autres courriers » (CourrierJudiciairePcV2.Lignes) : ses fautes vont sur ce champ.
+        IssueGeste Rouge(string section, string champ, string message) => EtapesMjudV2.Rouge(section, ligne is null ? champ : CourrierJudiciairePcV2.ChampAutresCourriers, message);
+        var code = ligne?.Code ?? Saisi(geste, s, CourrierJudiciairePcV2.ChampCourrier);
+        var destinataire = ligne?.Destinataire ?? Saisi(geste, s, CourrierJudiciairePcV2.ChampDestinataire);
         var designationAutre = Saisi(geste, s, CourrierJudiciairePcV2.ChampDesignationAutre);
         var adresseAutre = Saisi(geste, s, CourrierJudiciairePcV2.ChampAdresseAutre);
         var courrielAutre = Saisi(geste, s, CourrierJudiciairePcV2.ChampCourrielAutre);
         var autre = destinataire.Equals(CourrierJudiciairePcV2.Autre, StringComparison.OrdinalIgnoreCase);
         // Les champs du destinataire « AUTRE » ne sont visibles que pour lui (OPE_COURRIER_RECLAMATION.cs:214-218).
-        if (!autre && new[] { (CourrierJudiciairePcV2.ChampDesignationAutre, designationAutre), (CourrierJudiciairePcV2.ChampAdresseAutre, adresseAutre),
+        if (autre && ligne is not null)
+            return (null, Rouge(s, CourrierJudiciairePcV2.ChampAutresCourriers, $"« {CourrierJudiciairePcV2.Autre} » (désignation et adresse libres) se saisit au premier courrier : inversez les deux."));
+        if (ligne is null && !autre && new[] { (CourrierJudiciairePcV2.ChampDesignationAutre, designationAutre), (CourrierJudiciairePcV2.ChampAdresseAutre, adresseAutre),
                               (CourrierJudiciairePcV2.ChampCourrielAutre, courrielAutre) }.FirstOrDefault(c => c.Item2.Length > 0) is { Item1: { } champAutre })
             return (null, Rouge(s, champAutre, $"« {champAutre} » ne vaut que pour le destinataire « {CourrierJudiciairePcV2.Autre} » (RIG v2 : « Autre destinataire ») : " +
                                                $"videz-le, ou choisissez « {CourrierJudiciairePcV2.Autre} » dans « {CourrierJudiciairePcV2.ChampDestinataire} »."));
@@ -240,12 +244,12 @@ internal static class EtapesMjudV2
     /// de la demande (DMND_NOM). Rend sa precision et sa trace.
     /// </summary>
     internal static async Task<(string Precision, TraceGeste Trace)> EcrireCourrierAsync(GesteEnCours geste, CourrierJudiciairePcV2.CourrierPrevu prevu,
-        int idDemande, string numeroDemande, CancellationToken ct)
+        int idDemande, string numeroDemande, CancellationToken ct, string? numeros = null)
     {
         var nom = await RelancesRsurv.Scalaire(geste, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande))
             is string n && n.Trim().Length > 0 ? n.Trim() : null;
         var c = prevu with { LibelleSource = nom };
-        var id = await CourrierJudiciairePcV2.EcrireAsync(geste, c, idDemande, numeroDemande, ct);
+        var id = await CourrierJudiciairePcV2.EcrireAsync(geste, c, idDemande, numeroDemande, ct, numeros);
         return ($"courrier {c.Modele.Code} - {c.Modele.Libelle} à {c.Destinataire?.Libelle ?? "document interne"} dans la liste des éditions",
                 CourrierJudiciairePcV2.Trace(id, c, numeroDemande));
     }

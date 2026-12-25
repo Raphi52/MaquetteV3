@@ -239,6 +239,15 @@ internal static partial class DepotsPcV2
         return new SurvenuEcrit(evenement, numeroSource, futur?.Id, futur?.Code);
     }
 
+    /// <summary>LE TEXTE DE LA CONVOCATION d'un evenement de procedure SAISI a l'ecran (OPE_EVENEMENT.ULTTBTexteConvocEvePro_VisibleChanged, :1443-1451) : celui du code, qu'il porte la convocation ou non --
+    /// RIG_DEV : 4COL et 8TAX saisis en MPC l'ont, les 1 093 8TAX nes d'un traitement ne l'ont pas. Lot 38 du plan-9ec7f16d.</summary>
+    internal static async Task PoserConvocationAsync(GesteEnCours geste, int idEvenement, string code, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_TEXTE_CONVOC") || !(await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE_CONVOC")) return;
+        if (await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(varchar(max), R_CODEEVEPRO_TEXTE_CONVOC) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", code)) is string { Length: > 0 } texte)
+            await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE_CONVOC = @t WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@t", texte), new SqlParameter("@e", idEvenement));
+    }
+
     /// <summary>LE DEPOT PC de l'evenement <paramref name="idEvenement"/> : numero <paramref name="numero"/>, date du jour, categorie du code.
     /// Rend son id et son numero source (l'entite source du certificat).</summary>
     internal static async Task<(int Id, string NumeroSource)> EcrireDepotPcAsync(GesteEnCours geste, int idEvenement, string numero, string categorie,
@@ -1143,13 +1152,13 @@ internal static partial class DepotsPcV2
     /// CreateDemandeEditionByParametreGeneration rend null et RIG v2 tombe, :258-276). Rend le parametre (null : pas de certificat), ou le refus.
     /// </summary>
     internal static async Task<(EditionsV2.ParametreEdition? Parametre, IssueGeste? Refus)> CertificatPrevuAsync(GesteEnCours geste, string etape,
-        CodeAvecDepot code, CancellationToken ct, string codeParametre = ParametreCertificat)
+        CodeAvecDepot code, CancellationToken ct, string codeParametre = ParametreCertificat, bool demande = false)
     {
         var sans = geste.Valeur(etape, ChampSansCertificat) is "true" or "1" or "oui" or "Oui";
         if (sans && code.PieceNumerisee)
             return (null, IssueGeste.Refuser($"« {etape} › {ChampSansCertificat} » : l'événement {code.Code} a une pièce numérisée, son certificat de dépôt est obligatoire.",
                 [IssueGeste.Champ(etape, ChampSansCertificat, $"L'événement {code.Code} a une pièce numérisée : le certificat de dépôt est obligatoire (RIG v2 coche la case et la verrouille).")]));
-        var avec = code.PieceNumerisee;
+        var avec = code.PieceNumerisee || (demande && !sans); // des destinataires choisis : l'agent coche « Édition du certificat de dépôt » (lot 38 du plan-9ec7f16d)
         if (!avec && !sans && (await EditionsV2.ColonnesAsync(geste, "rcs.CategorieDepot", ct)).Contains("AvecCertificatDepot"))
             await using (var r = await geste.LireAsync("""
                 SELECT CONVERT(bit, ISNULL(AvecCertificatDepot, 0)) FROM rcs.CategorieDepot WHERE Code = @c
@@ -1172,7 +1181,7 @@ internal static partial class DepotsPcV2
     /// Sur une PREVENTION (<paramref name="prevention"/>) : le parametre DEPOT_PRV et le libelle « Certificat de dépôt Prévention - n° »
     /// (OPE_DEPOT.cs:254-256), comme les 3801_DEPOT_PRV de RIG_DEV.</summary>
     internal static async Task<int> EcrireCertificatAsync(GesteEnCours geste, EditionsV2.ParametreEdition parametre, DepotEcrit depot, CancellationToken ct,
-        bool prevention = false, Deposant? deposant = null, EditionsEvenementV2.Destinataire? autre = null)
+        bool prevention = false, Deposant? deposant = null, EditionsEvenementV2.Destinataire? autre = null, string? titre = null, string? numeros = null)
     {
         // Les parametres que la demande garde une fois son destinataire pose par le tableau des editions : HAS_OBSERVATION et NUM_DEMANDE
         // (mesure sur RIG_DEV le 03/12/2026 : 12 831 certificats PC depuis 2025, aucun ne garde LISTE_ENTITE_DESTINATION).
@@ -1190,7 +1199,7 @@ internal static partial class DepotsPcV2
             if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
         }
         if (!prevention) colonnes["DMNED_LIBELLE_SOURCE"] = "Dépôt PC";
-        colonnes["DMNED_LES_NUMEROS"] = await RelancesRsurv.Scalaire(geste, "SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
+        colonnes["DMNED_LES_NUMEROS"] = numeros ?? await RelancesRsurv.Scalaire(geste, "SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
         if (autre is not null)
         {
             // Un autre destinataire de la PC ou de la prevention, coche par l'agent au tableau des editions de RIG v2 (une demande par
@@ -1203,6 +1212,7 @@ internal static partial class DepotsPcV2
             colonnes["DMNED_REFERENCE_DESTINATAIRE"] = autre.Reference;
             colonnes["DMNED_NOM_COFFRE_FORT"] = autre.NomCoffre.Length == 0 ? null : autre.NomCoffre;
             colonnes["DMNED_ENVOI_AU_COFFRE"] = autre.NomCoffre.Length > 0;
+            colonnes["DMNED_CODE_CFECP"] = autre.NomCoffre.Length == 0 ? null : parametre.Cfecp ?? EditionsEvenementV2.NatureCoffreParDefaut;
         }
         else if (deposant is null)
         {
@@ -1210,6 +1220,7 @@ internal static partial class DepotsPcV2
             // ni courriel, ni coffre-fort -- les 3 212 certificats PC « interne » de RIG_DEV depuis 2025.
             colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne";
             colonnes["DMNED_ENVOI_AU_COFFRE"] = false;
+            colonnes["DMNED_CODE_CFECP"] = null; // sans coffre, la nature s'efface (DemandeEdition.Sauve, DemandeEdition.cs:3933-3937 ; RIG_DEV : vide sur les 4 032 certificats internes de MPC depuis 2025)
         }
         else
         {
@@ -1225,9 +1236,10 @@ internal static partial class DepotsPcV2
             colonnes["DMNED_REFERENCE_DESTINATAIRE"] = deposant.Reference;
             colonnes["DMNED_NOM_COFFRE_FORT"] = deposant.Coffre;
             colonnes["DMNED_ENVOI_AU_COFFRE"] = deposant.Coffre is { Length: > 0 };
+            if (deposant.Coffre is not { Length: > 0 }) colonnes["DMNED_CODE_CFECP"] = null;
         }
         return await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, parametre,
-            $"{(prevention ? "Certificat de dépôt Prévention" : "Certificat de dépôt PC")} - {depot.NumeroDepot}", ParametreCertificat,
+            $"{titre ?? (prevention ? "Certificat de dépôt Prévention" : "Certificat de dépôt PC")} - {depot.NumeroDepot}", ParametreCertificat,
             depot.NumeroSourceDepot, null, null, ct, colonnes);
     }
 
