@@ -19,8 +19,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - « Valider le lot dans RIG », « Facturer les lots », « Imprimer les bordereaux » sur des lots (EcrivainInscriptionsMasse.Lot.cs).
 ///
 /// ECARTS VOULUS : un controle est refuse AVANT toute ecriture (RIG v2 validait le lot puis annulait). L'index des mots directeurs (RIG_CliSerL_Recherche.
-/// Indexation) n'existe plus dans la V3 (modele-cible.tsv) : rien a indexer. NON REPRIS : la reception du fichier de Docapost et le renvoi des resultats
-/// (EdiInscriptionInsM*.cs), un echange (traitements.md, EdiInscription) ; le second debiteur d'un lot saisi a la main (bouton « + », jamais offert pour un lot
+/// Indexation) n'existe plus dans la V3 (modele-cible.tsv) : rien a indexer. La reception du fichier de Docapost et le renvoi des resultats
+/// (EdiInscriptionInsM*.cs) sont dans Socle/Echanges/InscriptionsRecues.cs. NON REPRIS : le second debiteur d'un lot saisi a la main (bouton « + », jamais offert pour un lot
 /// recu : ActiverAjoutDebiteur, « Not NumLot.StartsWith("E") », et RIG_DEV n'a aucun autre lot).
 /// </summary>
 internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran

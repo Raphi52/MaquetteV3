@@ -54,6 +54,7 @@ internal static partial class BancDemat
             await PiecesArchivesAsync(cn, bg, pieces, ArchivageDepotsRecus.Liasses, exiger);
             await BordereauxArchivesAsync(cn, bg, pieces, exiger);
             await NotificationsArchiveesAsync(cn, bg, pieces, exiger);
+            await PurgeAsync(cn, bg, pieces, exiger);
         }
         finally { if (Directory.Exists(pieces)) Directory.Delete(pieces, true); }
     }
@@ -337,6 +338,24 @@ internal static partial class BancDemat
         Ecarts("réponses aux notifications, l'annexe du passage", reponses.Count, [.. reponses.Select(Annexe).Where(a => !restantes.Remove(a)).Select(a => $"{a} : pas dans la V3"), .. restantes.Select(a => $"{a} : V3 seulement")], exiger);
         avant = await Combien(cn, "v2.PASSAGE_CFE_GED_ANNEXES");
         exiger((await Archiver(bg, ArchivageDepotsRecus.ReponsesNotifications, pieces)).Count == 0 && await Combien(cn, "v2.PASSAGE_CFE_GED_ANNEXES") == avant, $"réponses, rejouées : aucun doublon ({avant} annexes)");
+    }
+
+    /// <summary>La purge hebdomadaire : seuls les dossiers vides, refusés depuis assez longtemps ou terminés partent.</summary>
+    private static async Task PurgeAsync(string cn, SqlConnection bg, string pieces, Action<bool, string> exiger)
+    {
+        await RegistreAsync(cn, "0", true);
+        var racine = Path.Combine(pieces, "purge");
+        async Task Cas(int id, string etat, int mois)
+        {
+            await Jouer(cn, $"INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES ({id}, {id}); INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_DATE_MODIFICATION) VALUES ({id}, '{etat}', @d)", ("@d", LeArchivage.AddMonths(-mois)));
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(racine, Greffe, id.ToString("D10", CultureInfo.InvariantCulture))).FullName, "a.pdf"), "x");
+        }
+        await Cas(1, "O", 7); await Cas(2, "O", 5); await Cas(3, "T", 4); await Cas(4, "V", 40); await Cas(5, "Q", 40);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(racine, Greffe, "0000000009")).FullName, "sans-depot.pdf"), "x");
+        Directory.SetLastWriteTime(Directory.CreateDirectory(Path.Combine(racine, Greffe, DematActes.Code, "0000000010")).FullName, LeArchivage.AddDays(-3));
+        var erreurs = await ArchivageDepotsRecus.PurgerAsync(bg, Greffe, racine, LeArchivage, default);
+        var restent = string.Join(",", Directory.EnumerateDirectories(Path.Combine(racine, Greffe)).Concat(Directory.EnumerateDirectories(Path.Combine(racine, Greffe, DematActes.Code))).Select(Path.GetFileName).Order());
+        exiger(erreurs.Count == 0 && restent == $"0000000002,0000000004,0000000005,0000000009,{DematActes.Code}", $"purge : refus de 7 mois, terminé de 4 mois et vide effacés ; refus récent, validé, en cours et sans dépôt gardés ({restent})");
     }
 
     private static async Task BordereauxArchivesAsync(string cn, SqlConnection bg, string pieces, Action<bool, string> exiger)

@@ -172,6 +172,55 @@ public static class ArchivageDepotsRecus
         return erreurs;
     }
 
+    public const string Purge = "PURGE_DEMAT_GED";
+
+    // Les dossiers de travail de RIG v2 et leurs délais par défaut, en mois, après un refus (_GetDelaiConservationRefus).
+    private static readonly (string Dossier, string Table, string Id, string Demande, int MoisRefus)[] Purgeables =
+    [
+        ("", "v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", "DMTDCA_ID_DMND", 6), (DematActes.Code, "v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", "DMTDAS_ID_DMND", 12),
+        (InpiFormalites.Code, "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", "DMTLCF_ID_DMND", 12), (NotificationsGreffes.Reception, "v2.DEMAT_NOTIF", "DMTNTF_ID_DMTNTF", "DMTNTF_ID_DMND", 6),
+    ];
+
+    /// <summary>
+    /// Les dossiers de travail qui ne servent plus (EdiPurgeGedDematDirectoriesEdiSortant.cs) : vides, demande refusée depuis 6 ou 12 mois, demande terminée depuis 3 mois. Un dossier sans dépôt en base
+    /// ou dont la demande vit encore reste. Un dépôt archivé part à son archivage, pas ici.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> APurgerAsync(SqlConnection baseGreffe, string greffe, string racine, DateTime maintenant, CancellationToken ct)
+    {
+        var partir = new List<string>();
+        foreach (var (dossier, table, cle, demande, mois) in Purgeables)
+        {
+            var chemin = Path.Combine(racine, greffe, dossier);
+            if (!Directory.Exists(chemin)) continue;
+            var presents = Directory.EnumerateDirectories(chemin).Where(d => Path.GetFileName(d) is { Length: 10 } n && n.All(char.IsAsciiDigit)).ToList();
+            if (presents.Count == 0) continue;
+            var perimes = new HashSet<int>();
+            await using (var cmd = new SqlCommand($"""
+                SELECT x.{cle} FROM {table} AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.{demande}
+                WHERE d.DMND_ETAT_DEMANDE = 'O' AND d.DMND_DATE_MODIFICATION < @refus OR d.DMND_ETAT_DEMANDE = 'T' AND d.DMND_DATE_MODIFICATION < @terminee
+                """, baseGreffe))
+            {
+                cmd.Parameters.AddWithValue("@refus", maintenant.AddMonths(-mois));
+                cmd.Parameters.AddWithValue("@terminee", maintenant.AddMonths(-3));
+                await using var r = await cmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct)) perimes.Add(r.GetInt32(0));
+            }
+            // Vide : un dossier du jour attend peut-être ses pièces.
+            partir.AddRange(presents.Where(d => long.Parse(Path.GetFileName(d), CultureInfo.InvariantCulture) is var id && id <= int.MaxValue && perimes.Contains((int)id)
+                || !Directory.EnumerateFileSystemEntries(d).Any() && Directory.GetLastWriteTime(d) < maintenant.AddDays(-1)));
+        }
+        return partir;
+    }
+
+    public static async Task<IReadOnlyList<string>> PurgerAsync(SqlConnection baseGreffe, string greffe, string racine, DateTime maintenant, CancellationToken ct)
+    {
+        var erreurs = new List<string>();
+        foreach (var dossier in await APurgerAsync(baseGreffe, greffe, racine, maintenant, ct))
+            try { Directory.Delete(dossier, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { erreurs.Add($"{Purge} : {dossier} n'a pas pu être effacé ({e.Message})."); }
+        return erreurs;
+    }
+
     private static string Dix(int id) => id.ToString("D10", CultureInfo.InvariantCulture);
 
     /// <summary>Un document rangé : sa référence, ses pages, sa taille et son empreinte, tels que RIG v2 les pose.</summary>
@@ -597,19 +646,26 @@ public sealed class EchangeArchivageDepots(CatalogueGreffes catalogue, BaseRig c
 
     public override string Nom => NomTraitement;
 
+    private bool AvecPurge => Configuration[ClePurger]?.Trim().ToLowerInvariant() == "oui";
+
     protected override async Task<IReadOnlyList<string>> DuesAsync(FicheGreffe greffe, SqlConnection cn, DateTime local, CancellationToken ct)
     {
         await using var baseGreffe = await Catalogue.OuvrirBaseV3Async(greffe.Code, ct);
         var dues = new List<string>();
         foreach (var nature in ArchivageDepotsRecus.Natures)
             if ((await ArchivageDepotsRecus.AArchiverAsync(baseGreffe, nature, ct)).Count > 0) dues.Add(nature);
+        // La purge parcourt tous les dossiers de travail : une fois par semaine chez RIG v2, le samedi vers 6 h.
+        if (AvecPurge && local is { DayOfWeek: DayOfWeek.Saturday, Hour: 6 } && (await ArchivageDepotsRecus.APurgerAsync(baseGreffe, greffe.Code, Dossier(DematReception.CleDossierPieces)!, Maintenant(), ct)).Count > 0)
+            dues.Add(ArchivageDepotsRecus.Purge);
         return dues;
     }
 
     protected override async Task<IReadOnlyList<string>> JouerAsync(string greffe, string charge, SqlConnection cn, CancellationToken ct)
     {
-        if (!ArchivageDepotsRecus.Natures.Contains(charge)) throw ChargeInconnue(charge);
+        if (charge != ArchivageDepotsRecus.Purge && !ArchivageDepotsRecus.Natures.Contains(charge)) throw ChargeInconnue(charge);
         await using var baseGreffe = await Catalogue.OuvrirBaseV3Async(greffe, ct);
-        return await ArchivageDepotsRecus.ArchiverAsync(baseGreffe, greffe, charge, Dossier(DematReception.CleDossierPieces)!, Configuration[ClePurger]?.Trim().ToLowerInvariant() == "oui", Maintenant, ct);
+        if (charge == ArchivageDepotsRecus.Purge)
+            return AvecPurge ? await ArchivageDepotsRecus.PurgerAsync(baseGreffe, greffe, Dossier(DematReception.CleDossierPieces)!, Maintenant(), ct) : [];
+        return await ArchivageDepotsRecus.ArchiverAsync(baseGreffe, greffe, charge, Dossier(DematReception.CleDossierPieces)!, AvecPurge, Maintenant, ct);
     }
 }
