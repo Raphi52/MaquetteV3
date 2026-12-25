@@ -316,7 +316,7 @@ internal static partial class FluxEditionsRcs
                 SELECT i.NumeroInscription, i.DateInscription, t.LibelleDeveloppe AS Type, i.MontantTotal AS Montant, i.Monnaie
                 FROM rcs.Surete AS i JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete WHERE i.Id = @i
                 """, ct, ("@i", idInscription)) is not { } inscription
-            || await FluxModelesHtml.LigneAsync(cn, "SELECT Nature, DateEffet, Texte FROM rcs.FormaliteSurete WHERE Id = @f", ct, ("@f", idFormalite)) is not { } formalite) return false;
+            || await FluxModelesHtml.LigneAsync(cn, $"SELECT f.Nature, f.DateEffet, f.Texte, IIF({SuretesRcs.PasseInscription("f")}, 1, 0) AS PasseInscription FROM rcs.FormaliteSurete AS f WHERE f.Id = @f", ct, ("@f", idFormalite)) is not { } formalite) return false;
         string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
         var g = await GreffeAsync(cn, ct);
         // NINS3LI : l'annee, le type et le rang sur trois lignes ; CONTROLEUR : « L.Cr », la premiere lettre du prenom et les deux premieres du nom.
@@ -348,7 +348,7 @@ internal static partial class FluxEditionsRcs
             actes.Operation("Mention en marge").Ult("Date mention", FluxModelesHtml.Texte(formalite["DateEffet"])).Ult("Titre mention", FluxModelesHtml.Texte(formalite["Texte"]));
         // Le modele lit « Radiation totale », que le processus nomme « texte radiation » : cette ligne reste vide chez RIG v2 aussi.
         if (nature == "Radiation") actes.Operation("Radiation").Ult("Date radiation", FluxModelesHtml.Texte(formalite["DateEffet"]));
-        if (nature != "Inscription") return true;
+        if (formalite["PasseInscription"] is not 1) return true;
         actes.Operation("Inscription").Ult("type inscription", FluxModelesHtml.Texte(inscription["Type"])).Ult("date d'inscription", FluxModelesHtml.Texte(inscription["DateInscription"]));
         if (int.TryParse(await ScalaireAsync(cn, "SELECT TOP (1) IdAdresse FROM rcs.BienGreve WHERE IdSurete = @p ORDER BY Id", idInscription, ct), out var idAdresse))
             actes.Operation("Adresse bien").Ult("ETIQUETTE ADRESSE", await EtiquetteAsync(cn, idAdresse, ct));

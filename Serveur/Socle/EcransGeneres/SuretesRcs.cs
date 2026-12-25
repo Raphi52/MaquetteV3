@@ -37,6 +37,12 @@ internal static class SuretesRcs
             ["EtatArchivage"] = aArchiver ? ArchivageDepotsRecus.EtatAArchiver : null,
         }, ct);
 
+    /// <summary>La condition SQL « cette formalité passe l'INSCRIPTION au registre » : la sienne, ou, faute de la sienne, celle de la mention faite le même jour. RIG v2 n'en écrivait
+    /// alors qu'une pour les deux : 613 sur 230 891, de 2015 à 2022.</summary>
+    internal static string PasseInscription(string f)
+        => $"({f}.Nature = N'{Inscription}' OR {f}.Nature = N'{Mention}' AND {f}.DateFormalite = (SELECT sur.DateInscription FROM rcs.Surete AS sur WHERE sur.Id = {f}.IdSurete) " +
+           $"AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS ins WHERE ins.IdSurete = {f}.IdSurete AND ins.Nature = N'{Inscription}'))";
+
     /// <summary>Une mention ou une radiation retirée. Son acte reste à l'inscription, comme dans RIG v2 ; un acte d'avant 2023, qui n'était rattaché qu'à elle, la rejoint.</summary>
     internal static async Task RetirerFormaliteAsync(GesteEnCours geste, int idFormalite, CancellationToken ct)
     {

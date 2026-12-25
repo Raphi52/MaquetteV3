@@ -48,7 +48,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         await SuretesRcs.ToucherAsync(geste, i.Id, ct);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, i.Id, travail, ct);
         int? formalite = null;
-        await using (var r = await geste.LireAsync($"SELECT TOP (1) Id FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Inscription}' ORDER BY Id", ct, new SqlParameter("@i", i.Id)))
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) f.Id FROM rcs.FormaliteSurete AS f WHERE f.IdSurete = @i AND {SuretesRcs.PasseInscription("f")} ORDER BY f.Id", ct, new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) formalite = r.GetInt32(0);
         var (designation, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, i.Id, ct);
         var (demande, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, d, $"{designation} ({EcrivainInscriptionsEndettement.ProcessusDuType(i.Type)})", i.Id, i.Numero, i.Registre, formalite, ct);

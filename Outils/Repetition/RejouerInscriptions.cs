@@ -238,6 +238,13 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             DELETE FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention' AND ISNULL(NumeroRegistre, '') NOT IN (SELECT value FROM OPENJSON(@r));
             """, ("@i", inscription), ("@r", registres));
+        // ... et celle de RIG v2, que ce rejeu avait defaite, revient avec son numero.
+        foreach (var m in await LireAsync(v2, "SELECT m.*, f.FMEDT_DATE_FORMALITE FROM dbo.MENTION_MARGINALE AS m LEFT JOIN dbo.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_MNMRG = m.MNMRG_ID_MNMRG WHERE MNMRG_ID_INSCR = @i ORDER BY MNMRG_ID_MNMRG", ("@i", inscription)))
+            await ExecuterSqlAsync(v3, """
+                IF NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention' AND NumeroRegistre = @r)
+                    INSERT INTO rcs.FormaliteSurete (IdSurete, Nature, Ordre, DateFormalite, DateEffet, TypeMention, Texte, NumeroRegistre, EstEditee)
+                    SELECT @i, N'Mention', ISNULL(MAX(Ordre), 0) + 1, @f, @d, @t, @x, @r, @e FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Mention'
+                """, ("@i", inscription), ("@r", m["MNMRG_NUM_REGISTRE"]), ("@f", m["FMEDT_DATE_FORMALITE"]), ("@d", m["MNMRG_DATE"]), ("@t", m["MNMRG_TYPE_MMA"]), ("@x", m["MNMRG_TEXTE_MENTION"]), ("@e", m["MNMRG_ETAT_EDIT_C"]));
         var bonnes = new List<(ContenuInscriptionV2.Liste Liste, List<ContenuInscriptionV2.Rangee> Lignes)>();
         foreach (var liste in ContenuInscriptionV2.Toutes) bonnes.Add((liste, await ContenuInscriptionV2.LireAsync(v3, null, liste, inscription, CancellationToken.None)));
         var radiation = (await LireAsync(v3, "SELECT DateEffet, Texte FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'Radiation'", ("@i", inscription))).SingleOrDefault();
@@ -269,6 +276,9 @@ internal static partial class RejouerFormalite
         if (articles.Count == 0) { s["Facturation › Ne pas facturer"] = "oui"; return; }
         var courrier = code == "REN" ? T(articles[0], "C").EndsWith('C') : articles.Any(a => T(a, "C") is "801" or "802");
         if (!courrier) s["Facturation › Sans frais postaux"] = "oui";
+        // Une base V3 sans les parametres de COMMUN_RIG (la copie de dev n'a pas cette base, REC-016) ne sait pas calculer l'article : l'agent le saisit, celui que RIG v2 a facture.
+        if (Convert.ToInt32((await LireAsync(v3, "SELECT COUNT(*) AS N FROM commun.RIG_PARAMETRE WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'")).Single()["N"], CultureInfo.InvariantCulture) == 0)
+            s["Facturation › Articles"] = string.Join('\n', articles.Where(a => a["L"] is null && T(a, "C") is not ("801" or "802")).Select(a => T(a, "C")));
         // RIG v2 refuse un client en sommeil : il etait donc actif ce jour-la.
         await ExecuterSqlAsync(v3, "UPDATE rec.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
         var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM rec.Client AS c WHERE c.Id = (SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();

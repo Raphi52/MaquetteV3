@@ -220,7 +220,7 @@ internal static partial class BancDemat
             """);
         await VerserAsync(cn, "rcs.Surete", $"""
             SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, RTRIM(INEDT_TYPE_INSCRIPTION) TypeSurete, INEDT_DATE_INSCRIPTION DateInscription, INEDT_PAR_TRANSFERT EstParTransfert, INEDT_RENOUVELABLE EstRenouvelable,
-                INEDT_DATE_DIFFUSION DateDiffusion, CNEND_LIQUIDE_EVALUEE EstLiquide, CNEND_MONNAIE Monnaie, CNEND_MONTANT_TOTAL MontantTotal, CNEND_DATE_EXPIRATION DateExpiration
+                INEDT_DATE_DIFFUSION DateDiffusion, CNEND_LIQUIDE_EVALUEE EstLiquide, CNEND_MONNAIE Monnaie, CONVERT(decimal(19, 4), CNEND_MONTANT_TOTAL) MontantTotal, CNEND_DATE_EXPIRATION DateExpiration
             FROM dbo.INSCRIPTION LEFT JOIN dbo.CREANCE_END ON CNEND_ID_CNEND = INEDT_ID_CNEND WHERE INEDT_ID_INSCR IN ({inscriptions})
             """);
         var debiteurs = $"FROM dbo.DEBITEUR_END WHERE DBEND_ID_INSCR IN ({inscriptions})";

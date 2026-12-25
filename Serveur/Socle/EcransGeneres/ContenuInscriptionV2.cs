@@ -452,7 +452,7 @@ internal static class ContenuInscriptionV2
             new SqlParameter("@d", travail.Date), new SqlParameter("@i", idInscription));
         string? registre;
         await using (var r = await geste.LireAsync($"""
-            SELECT s.NumeroRegistre FROM rcs.Surete AS s WHERE s.Id = @i AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS f WHERE f.IdSurete = s.Id AND f.Nature = N'{SuretesRcs.Inscription}')
+            SELECT s.NumeroRegistre FROM rcs.Surete AS s WHERE s.Id = @i AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS f WHERE f.IdSurete = s.Id AND {SuretesRcs.PasseInscription("f")})
             """, ct, new SqlParameter("@i", idInscription)))
         {
             if (!await r.ReadAsync(ct)) return;
