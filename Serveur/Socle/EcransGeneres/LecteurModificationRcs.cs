@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// titre principal, arrivees au guichet ou venues du guichet unique (INPI). Mode d'emploi des lecteurs : LecteurEcran.cs. Plan-0b5d53ce, lot 32
 /// (07/12/2026).
 ///
-/// SOURCE (ancien RIG) : la formalite est une DEMANDE (v2.DEMANDE, DMND_CODE_PROSS = « MB1 », MODELE_PROCESSUS 1181 de RIG_DEV, 44 etapes : extrait
+/// SOURCE (ancien RIG) : la formalite est une DEMANDE (rcs.Demande, DMND_CODE_PROSS = « MB1 », MODELE_PROCESSUS 1181 de RIG_DEV, 44 etapes : extrait
 /// du chef conv-687, etapes-processus-1181-964-875.txt) que le moteur VB6 saisit, comme l'immatriculation (LecteurImmatriculation.cs). Lu dans
 /// RIG_DEV le 07/12/2026 : demandes MB1 creees depuis 2025, etats V 10 873, O 1 535, Q 780, N 122, I 5, T 3 ; 12 795 venues du guichet unique.
 /// Une demande porte son dossier des son arrivee (DMND_ID_DSRCS : la modification vise un dossier existant).

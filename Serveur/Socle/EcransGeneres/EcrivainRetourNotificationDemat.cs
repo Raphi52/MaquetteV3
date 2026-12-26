@@ -34,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      retrait du role NPAI de la nature (RegularisationInjonctionV2.PreparerNpaiAsync) ; la formalite CES40 peut s'ecrire
 ///      (FormaliteOfficeV2.ControlerAsync : ses tables, le code mention CES40, le greffe signataire).
 /// CE QUI S'ECRIT, par pli :
-///   - v2.DEMANDE : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
+///   - rcs.Demande : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
 ///     role d'une injonction, sinon le numero de gestion, numeros « pli;gestion[;role] », le dossier, validee (createDemande puis
 ///     node.Demande.Cloturer("V"), :300) -- avec son arrivee et sa ligne du rapport general (RelancesRsurv.DemandeAsync). Son processus est
 ///     RETOURLRAR, celui de la DLL (ProcessusEtFonctionnalite de PROC_RETOURLRAR), pas le code du menu : mesure dans RIG_DEV le

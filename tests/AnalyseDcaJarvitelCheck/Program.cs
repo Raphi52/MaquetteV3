@@ -336,7 +336,7 @@ internal static class Programme
             flux[id] = f;
             dossiers[id] = lu.Valeur!.NumeroGestion;
             await Executer(v3.Connexion, """
-                UPDATE jeu.Demande SET Etat = 'Q' WHERE Id = @d;
+                UPDATE rcs.Demande SET Etat = 'Q' WHERE Id = @d;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = CONCAT('BANC-', FACTU_NUM_DEMANDE)
                 WHERE FACTU_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = @d);
                 UPDATE rcs.Exercice SET EstDepose = 0

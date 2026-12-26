@@ -49,7 +49,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   l'avertissement de RIG v2 (« La radiation du dossier X a échoué (...) », :148-152), et les autres radies (point de sauvegarde par dossier).
 ///   CE QUI S'ECRIT (Sauvegarder, :82-250 ; GenererLesEditionsRadiation, :699-827), un lot par groupe de natures cochees :
 ///   - la demande du lot, MOFSURV, « Radiations d'office du groupe <libelle> - n occurence(s) » (:236-237) ; puis par dossier :
-///   - v2.DEMANDE : « Mention d'Office <nature>- <designation> » (MOF, IsTypeInscriptionMof) ou « Radiation d'Office ... » (ROF), indicatif et
+///   - rcs.Demande : « Mention d'Office <nature>- <designation> » (MOF, IsTypeInscriptionMof) ou « Radiation d'Office ... » (ROF), indicatif et
 ///     numeros le numero de gestion, fille du lot (:711-718), parametres « NumRelance=N;NatureDiligence=<nature> » (:172-175), validee ;
 ///   - LA FORMALITE D'OFFICE (FormaliteOfficeV2.CreerAsync ; ajoutRadiationOffice, :391-474) : la mention CodeMentionOffice ([DATE_EFFET] et
 ///     [DATE_DISSOLUTION] = aujourd'hui), l'action MOF ou ROF, l'inscription M ou R « AEnvoyer » a l'INPI, l'evenement CodeEvenementOffice

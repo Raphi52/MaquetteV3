@@ -4,9 +4,7 @@
 -- AUCUNE ligne dans v2.DEMANDE_EDITION : elle entrerait dans PROC_POOLEDITION (PROC_POOLEDITION.sql l. 5-6). Ce jeu ne
 -- couvre donc que les demandes sans edition ; le lecteur lit l'edition par une jointure, et v2.DEMANDE_EDITION est creee
 -- par PROC_POOLEDITION.sql (joue avant toute lecture) : ce jeu ne la cree pas, pour ne pas lui imposer ses colonnes.
--- v2.DEMANDE existe deja dans le banc, sans NomAgent : elle lui est ajoutee, au type de RIG_DEV
--- (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026). Les lignes passent par sp_executesql : une colonne
--- ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server le compile.
+-- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs), aux noms de rcs.Demande.
 
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe,

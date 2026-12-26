@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Demandes » (PROC_DEMANDE, web/src/ecrans/EcranDemandes.tsx) : la recherche multi-criteres des demandes, lue dans la
-/// base V3 du greffe (v2.DEMANDE, copie telle quelle, et les fiches reprises). LECTURE SEULE (LectureV2).
+/// base V3 du greffe (rcs.Demande et les fiches reprises). LECTURE SEULE (LectureV2).
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_DEMANDE\Metier\MetierProcDemande.cs, qui construit
 /// la requete de la grille (_ConstruireRequeteDemande, :112-178), et la fiche proc_demande.md (§4 a §16).

@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Documents dématérialisés » (PROC_DOC_DEMAT, web/src/ecrans/EcranDocDemat.tsx) : les pièces dématérialisées des demandes du
-/// greffe, lues dans la base V3 (v2.DEMAT_CREFO_PJ, v2.TYPE_PJ_CREFO, v2.DEMAT_LIASSE_CFE, v2.DEMAT_DAS, v2.DEMANDE recopiées).
+/// greffe, lues dans la base V3 (v2.DEMAT_CREFO_PJ, v2.TYPE_PJ_CREFO, v2.DEMAT_LIASSE_CFE, v2.DEMAT_DAS recopiées, rcs.Demande).
 /// LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 11, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : proc_doc_demat.md (le Détail OPE fait foi : « les tables VIDIGED_* n'apparaissent nulle part dans le

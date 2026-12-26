@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'ailleurs celles qui ont deja une demande SRBE validee (NATURE_DILIGENCE_PARAM SDBE / RSURV / 1).
 ///
 /// GROUPE : immatriculation (rcs.Dossier.DateImmatriculation) avant le 01/08/2017 -> « Rappel », sinon « Relance 1 ».
-/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE) :
+/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de DemandesRcs.Etats) :
 ///   A Arrivee, Q Qualifiee, R Reservee -> AFaire  « A envoyer » : aucune marche ;
 ///   V Validee, T Terminee              -> Validee « Courrier genere » : criteres, dossiers, courrier (0, 1, 2) ;
 ///   tout autre (I, W, ...)             -> EnCours « En cours » : criteres et dossier choisis (0, 1).

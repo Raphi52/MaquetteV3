@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// création du greffe, arrivées au guichet ou venues du guichet unique (INPI). Mode d'emploi des lecteurs : LecteurEcran.cs. Plan-0b5d53ce,
 /// lot 11 (03/12/2026).
 ///
-/// SOURCE (ancien RIG) : la formalite est une DEMANDE (v2.DEMANDE, DMND_CODE_PROSS = « B1_C », categorie 842 de RIG_DEV) que le moteur VB6
+/// SOURCE (ancien RIG) : la formalite est une DEMANDE (rcs.Demande, DMND_CODE_PROSS = « B1_C », categorie 842 de RIG_DEV) que le moteur VB6
 /// saisit (ULT_E_RCS_INIT.cls:76-213 : la demande est l'entree du processus). Lu dans RIG_DEV le 03/12/2026 : 50 440 demandes B1_C, etats
 /// V 47 964, O 1 797, T 616, Q 43, N 18, I et X 1 ; une demande du guichet unique porte son numero de liaison INPI (DMND_NUM_LIAISON
 /// « J0022… », repris dans son nom : « A PLUS DANS LE BUS J00228162442 »). Validee, elle porte son dossier (DMND_ID_DSRCS -> rcs.Dossier ->

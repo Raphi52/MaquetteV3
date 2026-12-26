@@ -61,7 +61,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   5. la facture (FacturationV2.PreparerAsync : client, articles, encaissement -- son champ en rouge) ;
 ///   6. la numérotation donne ses numéros (num.Attribuer : type inconnu ou série pleine = refus, rien d'écrit).
 ///
-/// CE QUI S'ÉCRIT : v2.AFFAIRE et v2.DEMANDE IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; v2.INSTANCE (rôle
+/// CE QUI S'ÉCRIT : v2.AFFAIRE et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; v2.INSTANCE (rôle
 /// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
 /// dossier) ; v2.DECISION_JUDICIAIRE préparée ; v2.CHEF_DEMANDE ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.

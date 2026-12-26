@@ -1,8 +1,6 @@
 -- Jeu de LecteurCourriersNpai (« Courriers revenus NPAI », PROC_TRAITEMENTNPAI), lot 2 du plan « ecrans retrouves
 -- branches sur la base ». Identifiants 2003xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_TRAITEMENTNPAI.attendu.
--- v2.DEMANDE existe deja dans le banc, sans les deux colonnes lues ici : elles lui sont ajoutees, aux types de RIG_DEV
--- (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026). Les lignes passent par sp_executesql : une colonne
--- ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server le compile.
+-- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs), aux noms de rcs.Demande.
 -- Le libelle du processus du courrier d'origine (MODELE_PROCESSUS de RIG_DEV : cle MDPRC_ID_MDPRC, libelles tels quels).
 IF OBJECT_ID(N'v2.MODELE_PROCESSUS') IS NULL
     CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,

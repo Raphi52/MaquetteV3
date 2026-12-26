@@ -25,7 +25,7 @@ internal sealed record IssueDemande(bool Fait, string Message, DemandeLue? Deman
 ///
 /// CE QUE RIG v2 ECRIT AVEC LA DEMANDE, ecrit aussi ici :
 ///   - DMND_DATE_MODIFICATION, que son declencheur T_DEMANDE_VALIDATION (DEMANDE.sql) pose a chaque enregistrement qui ecrit l'etat, et
-///     DMND_DATE_VALIDATION a la premiere validation (etat V) : la base V3 n'a pas ce declencheur (sys.triggers vide sur v2.DEMANDE de la
+///     DMND_DATE_VALIDATION a la premiere validation (etat V) : la base V3 n'a pas ce declencheur (sys.triggers vide sur rcs.Demande de la
 ///     copie de dev, 18/12/2026) ;
 ///   - la LIGNE DU RAPPORT GENERAL (LIGNE_RAPP_GENE) : ouverte a la reprise (LigneRappGene.CreateLigneRappGene), close a l'interruption
 ///     (LigneRappGene.Cloturer : heure de fin, etat de sortie « I ») ; une correction en ajoute une, close, a l'etat de la demande (M_DMD,

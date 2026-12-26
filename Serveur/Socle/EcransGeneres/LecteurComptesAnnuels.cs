@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// dematerialisees. Mode d'emploi des lecteurs : LecteurEcran.cs.
 ///
 /// SOURCE (ancien RIG) : la fiche proc_dca.md (Brain, reference/proc) -- le plugin PROC_DCA traite UNE demande
-/// (v2.DEMANDE) ; son mode (guichet / DCADEMAT) et son etat (« EtatDemande Qualifiee / Validee / Reclamee /
+/// (rcs.Demande) ; son mode (guichet / DCADEMAT) et son etat (« EtatDemande Qualifiee / Validee / Reclamee /
 /// Refusee / Supprimee », regle coeur 1) pilotent l'ecran. Le code processus de la demande est DMND_CODE_PROSS :
 /// « DCA » au guichet, « DCADEMAT » pour un depot dematerialise (RIG_DEV, lu le 24/11/2026 : 360 270 et 88 411
 /// demandes). Le depot dematerialise a sa ligne v2.DEMAT_DCA (DMTDCA_ID_DMND) : origine du flux (INPI_DCA,
@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'abord (arrivee, qualifiee, reservee), puis ce qui est commence, les reclamations, enfin ce qui est clos
 /// (validee, terminee, refus) ; dans chaque bloc, la plus recente en tete.
 ///
-/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE -> etats du descripteur, FonctionsRetrouvees.cs) :
+/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de DemandesRcs.Etats -> etats du descripteur, FonctionsRetrouvees.cs) :
 ///   A Arrivee, Q Qualifiee, R Reservee  -> AFaire  « A enregistrer » : personne n'a encore saisi le depot ;
 ///                                          aucune marche franchie ;
 ///   I Interrompue, W En attente,        -> EnCours « En cours » : la saisie est commencee (la V2 reprend une

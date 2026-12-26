@@ -48,7 +48,7 @@ public sealed record AffairePalette(string Numero, string Objet, string Siren, s
 /// <summary>Une demande de la base du greffe, telle que sa fiche la rend (TRA-001) : la palette la trouve par son numero tape (lot 48).</summary>
 /// <param name="Dossier">Le n° du dossier affecte ; vide sans dossier.</param>
 /// <param name="Traitement">Le libelle de son traitement (« DCA depot des comptes annuels »).</param>
-/// <param name="Etat">Le code de son etat (v2.ETAT_DEMANDE : « V » validee) ; <paramref name="EtatLibelle"/>, son libelle.</param>
+/// <param name="Etat">Le code de son etat (DemandesRcs.Etats : « V » validee) ; <paramref name="EtatLibelle"/>, son libelle.</param>
 public sealed record DemandePalette(string Numero, string Nom, string Dossier, string Traitement, string Etat, string EtatLibelle,
                                     DateTime? Creation);
 

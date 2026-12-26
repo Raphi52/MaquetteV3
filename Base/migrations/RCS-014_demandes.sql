@@ -88,7 +88,7 @@ CREATE TABLE rcs.DemandeObjet (
     IdProcedure int NULL,                       -- PROCEDURE_COLLECTIVE, jusqu'a pcol.ProcedureCollective (lot 20)
     IdPrevention int NULL,                      -- PREVENTION, jusqu'a pcol.Prevention (lot 22)
     IdEvenement int NULL,                       -- EVENEMENT_PROCEDURE, jusqu'a pcol.Evenement (lot 20)
-    IdDecision int NULL,                        -- DECISION_JUDICIAIRE, jusqu'a pcol.Decision (lot 31)
+    IdDecision int NULL,                        -- DECISION_JUDICIAIRE, jusqu'a pcol.Decision (lot 21)
     IdMesure int NULL,                          -- MESURE, jusqu'a pcol.Mesure (lot 22)
     IdDepotProcedure int NULL,                  -- DEPOT_PC, jusqu'a pcol.DepotProcedure (lot 20)
     IdAnnonceBodacc int NULL,                   -- BODACC, jusqu'a edi.Annonce (lot 24)

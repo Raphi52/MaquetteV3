@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Factures » (PROC_FACTURE, web/src/ecrans/EcranFactures.tsx) ouvert pour un dossier : la demande de ce dossier que sa facture
-/// reprend, le client de sa facture et ses articles, lus dans la base V3 du greffe (v2.DEMANDE, v2.FACTURE, v2.ARTICLE_UTILISE,
+/// reprend, le client de sa facture et ses articles, lus dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE,
 /// rec.Client, rec.ClientAdresse, v2.CLIENT_SOLDE, v2.VENTILATION). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12,
 /// 27/11/2026, sur la marche du lot 17.
 ///

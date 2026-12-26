@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// Ce qui attend un agent, pour le widget « Mes tâches du jour » de l'accueil (Pont/WidgetsAccueil.cs). LECTURE SEULE (LectureV2) :
-/// v2.DEMANDE, copie telle quelle, et les fiches reprises.
+/// rcs.Demande et les fiches reprises.
 ///
 /// SOURCE (ancien RIG) : RIG v2 n'a pas de liste de tâches. Ce que son accueil montre À UN AGENT, ce sont ses vingt dernières demandes
 /// (PROC_ACCUEIL\FORM_ACCUEIL.cs:2321-2354, « DMND_ID_UTLST = utilisateur courant », de tout état) ; la liste d'ici en garde celles

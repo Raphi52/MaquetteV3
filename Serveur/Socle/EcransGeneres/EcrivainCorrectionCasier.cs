@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      20) ; CSRJD_ETAT_CJN : « 0 » (a envoyer par la poste) quand l'etat est vide ou « 1 » et que la commune de naissance est traitee
 ///      par courrier (ULT 0CJNPOSTE, ULT_0CJNPOSTE.cls:44-59 : ACourrierCjn de la commune du lieu dont LEFT(code postal, 3) = le departement, au mot pres
 ///      de sa requete) ;
-///   - v2.DEMANDE : la demande CJRECT validee (MDETP_SI_VALIDER), avec son affaire (CreationV2.CreerDemandeAsync) ; DMND_ID_AUTRE = le
+///   - rcs.Demande : la demande CJRECT validee (MDETP_SI_VALIDER), avec son affaire (CreationV2.CreerDemandeAsync) ; DMND_ID_AUTRE = le
 ///      casier (ULT_E_CJN_ENT.cls:33 : UPDATE DEMANDE SET DMND_ID_AUTRE = l'Id du casier), DMND_NUM_INDICATIF = son numero,
 ///      DMND_NOM = « PATRONYME Prenoms ne(e) NOM D'USAGE » (les 8 892 demandes CJRECT de RIG_DEV, lues le 04/12/2026 : « LELONG Aude
 ///      Christine Blandine nee DUBRULLE ») ; l'arrivee, la categorie et la ligne du rapport general (CreationV2.EnregistrerDemandeAsync).

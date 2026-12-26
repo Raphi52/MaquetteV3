@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// 4450988 et 4450990, 02/12/2026). ECART DE SOURCE NOMME : le RIG v2 qui tourne sur RIG_DEV est plus ancien que D:\RigApplication\Source pour trois
 /// ULT -- il n'ecrit ni DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni simplifie, « Ce dépôt annule », « Texte diffusion confidentielle »
 /// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
-/// Les entites dans la base V3 : la demande (v2.DEMANDE), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
+/// Les entites dans la base V3 : la demande (rcs.Demande), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
 /// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
 /// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege

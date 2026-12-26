@@ -1,6 +1,6 @@
 -- Jeu de LecteurRappelsRbe (« Rappels RBE », PROC_SRBE_RAPPEL), lot 1 du plan « brancher sur la base les procedures
 -- encore en exemple des 5 ecrans » (plan-f7ba4de2). Identifiants 11005xx. Ce qui est retenu ou ecarte, et pourquoi :
--- PROC_SRBE_RAPPEL.attendu. v2.DEMANDE existe deja dans le banc avec les colonnes lues (types de RIG_DEV).
+-- PROC_SRBE_RAPPEL.attendu. Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs), aux noms de rcs.Demande.
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant), autour du 01/08/2017 (PROC_SRBE_RAPPEL.cs:20).
 SET IDENTITY_INSERT rcs.Identite ON;

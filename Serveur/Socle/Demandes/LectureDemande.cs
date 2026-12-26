@@ -9,7 +9,7 @@ using RigV3.Contrats.Socle;
 namespace RigV3.Serveur.Socle.Demandes;
 
 /// <summary>
-/// Une demande lue dans la base V3 du greffe (v2.DEMANDE, copie telle quelle de RIG v2), avec ce que ses ecrans montrent : le libelle
+/// Une demande lue dans la base V3 du greffe (rcs.Demande, reprise de DEMANDE de RIG v2), avec ce que ses ecrans montrent : le libelle
 /// de son etat (DemandesRcs.Etats), de son traitement (soc.Fonction) et son agent (soc.Compte).
 /// </summary>
 internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libelle, string LibelleEcran, string Dossier, string Liaison,
@@ -185,7 +185,7 @@ internal static class LectureDemande
         };
     }
 
-    /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (v2.ETAT_DEMANDE).</summary>
+    /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (DemandesRcs.Etats).</summary>
     internal static async Task<Dictionary<string, string>> EtatsAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         var etats = new Dictionary<string, string>(StringComparer.Ordinal);

@@ -10,11 +10,11 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
+/// son JSON INPI DMTDCA_XMLT), sa demande (rcs.Demande), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
 /// rcs.Activite), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
-///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : v2.DEMANDE JOIN
+///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : rcs.Demande JOIN
 ///     v2.DEMAT_DCA ON DMTDCA_ID_DMND = DMND_ID_DMND), ici par l'identifiant du flux ; l'INPI = DMTDCA_DEPOT_EMETTEUR « INPI »
 ///     (DematDCA.IsInpi) ; « m.* » plutot qu'une liste : une colonne absente d'une base de greffe plus ancienne est vide (Rangee) ;
 ///   - le dossier : la requete de LectureDossier.cs (inscrit PM, capital, activite, forme), le dossier par son id, sinon par son numero,
@@ -527,7 +527,7 @@ public sealed record LignePaiement
     public string Destinataire { get; init; } = "";
 }
 
-/// <summary>La demande du flux (v2.DEMANDE) : son code processus (DCADEMAT), son etat (Q qualifiee, I interrompue, N reclamee, V validee...).</summary>
+/// <summary>La demande du flux (rcs.Demande) : son code processus (DCADEMAT), son etat (Q qualifiee, I interrompue, N reclamee, V validee...).</summary>
 public sealed record DemandeDca
 {
     public int Id { get; init; }

@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     phrase des messages de création et de reprise (Libelles.resx:581-589, ActionsNonInscritRapprochement.MessageDeCreation :182-187) -- la
 ///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
 ///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
-/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), rcs.Etablissement ; ADRESSE_BASE et
+/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans rcs.Demande, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), rcs.Etablissement ; ADRESSE_BASE et
 /// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rcs.Adresse et rcs.Identite (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme

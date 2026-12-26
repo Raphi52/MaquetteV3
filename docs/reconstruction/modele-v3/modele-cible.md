@@ -916,7 +916,7 @@ erDiagram
     }
     Demande {
         int Id PK
-        nvarchar NumeroDemande UK
+        nvarchar NumeroDemande
         int IdArrivee FK
         int IdAffaire FK
         int IdTypeDemande FK
@@ -926,10 +926,15 @@ erDiagram
     DemandeObjet {
         int Id PK
         int IdDemande FK, UK
-        int Ordre UK
+        nvarchar Nature UK
+        nvarchar Role UK
         int IdDossier FK
         int IdSurete FK
+        int IdFormaliteSurete FK
         int IdAction FK
+        int IdIdentite FK
+        int IdDemandeCasier FK
+        int IdDemandeVisee FK
         int IdInstance FK
         int IdProcedure FK
         int IdPrevention FK
@@ -979,9 +984,9 @@ erDiagram
 | `rcs.Arrivee` | une arrivée au greffe, numérotée (guichet, courrier, portail) | `NumeroArrivee` | — | ModeArrivee | ArriveeLe |
 | `rcs.Affaire` | un ensemble de demandes facturé à un client | — | IdClient → `fac.Client`?, IdCompteCreateur → `soc.Compte`? | — | CreeLe |
 | `rcs.TypeDemande` | un type de demande proposé au guichet | `Reference` | IdService → `soc.Service`?, IdFamille → `rcs.TypeDemande`?, IdDomaine → `rcs.TypeDemande`? | Niveau | — |
-| `rcs.Demande` | une demande faite au greffe et le demandeur tel qu'il s'est présenté | `NumeroDemande` | IdArrivee → `rcs.Arrivee`?, IdAffaire → `rcs.Affaire`?, IdTypeDemande → `rcs.TypeDemande`?, IdCompte → `soc.Compte`?, IdClient → `fac.Client`?, IdIdentiteDemandeur → `rcs.Identite`?, IdAdresseDemandeur → `rcs.Adresse`? | Etat (dix états, CHECK) ; CodeFonction (soc.Fonction) | CreeLe, ModifieeLe, ValideeLe |
-| `rcs.DemandeObjet` | une chose que la demande concerne : dossier, sûreté, action, instance, procédure, prévention, événement (une seule) | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`, IdDossier → `rcs.Dossier`?, IdSurete → `rcs.Surete`?, IdAction → `rcs.Action`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdEvenement → `pcol.Evenement`? | CHECK : un seul lien rempli | — |
-| `rcs.LienDemande` | une demande née d'une autre | `IdDemande`, `IdDemandeOrigine` | IdDemande → `rcs.Demande`, IdDemandeOrigine → `rcs.Demande` | Nature : Induite, Fille, Bloquante | CreeLe |
+| `rcs.Demande` | une demande faite au greffe et le demandeur tel qu'il s'est présenté (le demandeur : lot 29) | `NumeroDemande`, sans unicité (584 doublons dans RIG_DEV) | IdArrivee → `rcs.Arrivee`?, IdAffaire → `rcs.Affaire`?, IdTypeDemande → `rcs.TypeDemande`?, IdCompte → `soc.Compte`?, IdClient → `fac.Client`?, IdIdentiteDemandeur → `rcs.Identite`?, IdAdresseDemandeur → `rcs.Adresse`? | Etat (dix états, CHECK) ; CodeFonction (soc.Fonction) | CreeLe, ModifieeLe, ValideeLe |
+| `rcs.DemandeObjet` | une chose que la demande concerne : dossier, sûreté, action, entreprise, demande corrigée, casier, instance, procédure, prévention, événement, décision, mesure, dépôt, annonce, enrôlement (une seule ; `guichet.md`) | `IdDemande`, `Nature`, `Role` | IdDemande → `rcs.Demande`, IdDossier → `rcs.Dossier`?, IdSurete → `rcs.Surete`?, IdAction → `rcs.Action`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdEvenement → `pcol.Evenement`? | CHECK : un seul lien rempli, celui que `Nature` dit ; `Role` : Principal, Secondaire, Cite | — |
+| `rcs.LienDemande` | une demande née d'une autre, ou bloquée par elle | `IdDemande`, `Nature` (à élargir au lot 29 pour `Induite`) | IdDemande → `rcs.Demande`, IdDemandeOrigine → `rcs.Demande` | Nature : Fille, Bloquante ; Induite au lot 29 | — |
 | `rcs.DemandePassage` | un passage d'un agent sur une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`, IdCompte → `soc.Compte`? | EtatSortie (mêmes valeurs que Demande.Etat) | DebuteLe, FiniLe |
 | `rcs.SaisieDemande` | une valeur tapée dans une demande pas encore validée | `IdDemande`, `Champ`, `Rang` | IdDemande → `rcs.Demande` | — | SaisieLe |
 | `rcs.Commande` | un produit commandé dans une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`?, IdDossier → `rcs.Dossier`? | TypeCommande ; Provenance | CommandeeLe |

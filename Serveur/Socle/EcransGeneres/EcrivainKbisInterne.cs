@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// la demande recoit DMND_ID_DSRCS, DMND_NUM_INDICATIF = DSSRC_NUM_GESTION, DMND_NOM = la designation sans civilite
 /// (PROC_XEX.cs:24-27) ; DoValider refuse sans dossier (« if (MetierBase == null) return false », PROC_XEX.cs:37-40). Les demandes XEX
 /// de RIG_DEV sont validees (etat V), sans DOSSIER_DEMANDE ni DEMANDE_EDITION.
-/// CE QUI S'ECRIT : une demande v2.DEMANDE validee, numero DMD (EditionsV2.DemandeProcessusValideeAsync), puis son dossier, son
+/// CE QUI S'ECRIT : une demande rcs.Demande validee, numero DMD (EditionsV2.DemandeProcessusValideeAsync), puis son dossier, son
 /// indicatif et son nom ; la demande porte l'historique des Kbis internes du dossier (LecteurKbisInterne).
 /// L'EXTRAIT POSE POUR LE SERVICE KBIS (lot 12 du plan-0b5d53ce, 04/12/2026) : la ligne d'edition « lot un » que le parametrage du
 /// processus XEX prevoit a la validation (v2.PARAMETRE_LIGNE_EDITION, PLGEDT_CODE_PROC = « XEX », mode de selection « Validee » : dans

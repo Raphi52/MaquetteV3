@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// à valider (qualifiées) d'abord, puis les reprises validées, la plus récente en tête. Mode d'emploi des lecteurs : LecteurEcran.cs.
 /// Plan-0b5d53ce, lot 35 (07/12/2026). Le geste : EcrivainReprisePm.cs.
 ///
-/// SOURCE (ancien RIG) : une demande REPRIPM (v2.DEMANDE, DMND_CODE_PROSS = 'REPRIPM') porte son dossier (DMND_ID_DSRCS, 3 238 sur 3 238 des
+/// SOURCE (ancien RIG) : une demande REPRIPM (rcs.Demande, DMND_CODE_PROSS = 'REPRIPM') porte son dossier (DMND_ID_DSRCS, 3 238 sur 3 238 des
 /// reprises validées depuis 2025) et son numéro de gestion (DMND_NUM_INDICATIF). REGLE D'ETAT (Demande.cs eEtatDemande) : Q, « qualifiée »,
 /// est la reprise à valider (l'alerte 223 de RIG v2, « RBE reprise d'historique - REPRIPM à valider ») : elle est AFaire, et n'a aucune marche
 /// faite ; V, « validée », est Validee, avec la marche « Dossier RCS » faite. Les autres états (T, X...) ne sont pas des lignes : une reprise

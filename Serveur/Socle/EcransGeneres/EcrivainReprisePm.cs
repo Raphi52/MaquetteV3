@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// dossier RCS existant, reçue (à valider, état Q) ou créée à la volée. Mode d'emploi : EcrivainEcran.cs ; lignes : LecteurReprisePm.cs.
 /// Plan-0b5d53ce, lot 35 (07/12/2026 ; règles relues le 08/12/2026).
 ///
-/// SOURCE (ancien RIG) : REPRIPM est une demande (v2.DEMANDE, DMND_CODE_PROSS = 'REPRIPM', MODELE_PROCESSUS 1321, « Reprendre un dossier
+/// SOURCE (ancien RIG) : REPRIPM est une demande (rcs.Demande, DMND_CODE_PROSS = 'REPRIPM', MODELE_PROCESSUS 1321, « Reprendre un dossier
 /// personne morale 1 », MDPRC_FACTURATION = 0 dans RIG_DEV). Sa reprise, Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs:19 (une seule fois,
 /// pour REPRIPM) : le dossier est lu (29-32), puis les lignes RBE de la demande sont lues (41). Une ligne RBE porteuse d'anomalie arrête le
 /// chargement (48-55) et le message dit pourquoi : dossier radié (isRadie), pas de type B1, C1 ou D1 (isPM1), bénéficiaires déjà saisis

@@ -1,6 +1,6 @@
 -- Jeu de LecteurKbisInterne / EcrivainKbisInterne (« Édition interne d'un Kbis », PROC_XEX), lot 13 du plan-676a4b19. Identifiants
 -- 23006xx, numeros de gestion « 2013B6xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_XEX.attendu, .recherches et .gestes.
--- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : v2.DEMANDE du
+-- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : rcs.Demande du
 -- banc, completee des colonnes que la V2 y ecrit (types de RIG_DEV, lus le 27/11/2026). Dates de mise a jour anciennes : aucun dossier
 -- n'entre dans la liste du jour de « Dossier RCS » (PROC_VDOSSIER).
 SET IDENTITY_INSERT rcs.Personne ON;

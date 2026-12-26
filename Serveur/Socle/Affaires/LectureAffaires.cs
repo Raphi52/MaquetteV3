@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.Affaires;
 
 /// <summary>
 /// LES LECTURES DES AFFAIRES (lot 7 du plan « Reconstruction de RIG — phase 3 » ; contrat : Contrats/Socle/Affaires.cs). LECTURE SEULE
-/// (LectureV2) dans la base V3 du greffe : v2.AFFAIRE, v2.DEMANDE, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT, v2.ARTICLE_UTILISE,
+/// (LectureV2) dans la base V3 du greffe : v2.AFFAIRE, rcs.Demande, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT, v2.ARTICLE_UTILISE,
 /// v2.EXPRIMER, v2.INSTANCE, v2.PROCEDURE_COLLECTIVE recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
 /// </summary>
 public static partial class LectureAffaires

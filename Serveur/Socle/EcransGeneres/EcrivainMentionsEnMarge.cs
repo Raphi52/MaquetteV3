@@ -43,7 +43,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     son annee (Numerotation.Generer, :1841-1842 -- num.Attribuer dans la transaction du geste), « ne pas editer dans le
 ///     certificat » decoche ; et son passage au registre, a la date de travail, sous ce numero (la formalite que RIG v2 ecrit a part,
 ///     OPEGS_MENTION_MARGINALE.cs:163-168, MentionMarginale.cs:232-240) : une seule ligne ;
-///   - la DEMANDE (v2.DEMANDE) validee : etat V, plus en cours, date de validation ; son nom suivi de « - » et des debiteurs
+///   - la DEMANDE (rcs.Demande) validee : etat V, plus en cours, date de validation ; son nom suivi de « - » et des debiteurs
 ///     (DesignationDebiteursSansCivilite : denomination ou designation, et « (SIREN) », separes par « / », Inscription.cs:571-578) ;
 ///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138) ;
 ///     son affaire, creee si elle n'en a pas (DepotsRcsV2.ReprendreDemandeAsync) : la facture la porte ;

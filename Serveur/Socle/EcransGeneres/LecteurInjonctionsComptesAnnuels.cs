@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       encore en cours (« 1 ») : le depot n'est pas encore venu la regulariser (DiligenceRcs.cs:506-508) ; une ligne par
 ///       injonction (RIG v2 en emet une par exercice) ;
 ///   les DEPOTS recus depuis une injonction (le traitement de la fiche proc_dca_inj.md : reception, exercices, facturation,
-///       reclamation ou refus, validation ; demande DCA ou DCADEMAT de v2.DEMANDE) : un exercice est sous injonction quand sa
+///       reclamation ou refus, validation ; demande DCA ou DCADEMAT de rcs.Demande) : un exercice est sous injonction quand sa
 ///       diligence a une relance IDCA avec instance (PROC_DCA.cs:2092 HasOneInjonction) ; valider le depot de cet exercice regularise
 ///       l'injonction (PROC_DCA\ETP_EXERCICES\ETP_EXERCICES.cs:132-135, demande SURV_REGUL). Une demande de depot d'un dossier sous
 ///       injonction, creee le jour de l'injonction ou apres, et au plus tard a la regularisation de sa diligence
@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// GROUPE : « Relance restee sans effet », « Injonction a suivre », « Ordonnance a facturer » ; pour un depot, reclamation (N) ou
 /// refus (O) -> « Reclamations et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
-/// REGLE D'ETAT d'un depot (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE, lues comme LecteurComptesAnnuels.cs) :
+/// REGLE D'ETAT d'un depot (DMND_ETAT_DEMANDE, valeurs de DemandesRcs.Etats, lues comme LecteurComptesAnnuels.cs) :
 ///   A Arrivee, Q Qualifiee, R Reservee -> AFaire  « A traiter » ;  N Reclamation -> EnCours « En cours » ;
 ///   V Validee, T Terminee              -> Validee « Deposee » ;    O Refus       -> Rejetee « Refusee » ;
 ///   tout autre (I, W, ...)             -> EnCours « En cours ».

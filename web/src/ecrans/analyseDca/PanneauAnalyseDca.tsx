@@ -81,7 +81,7 @@ export function saisiesReclamation(texte: string, idFlux: number): Record<string
   return { [Dca.decision]: Dca.reclamer, [Dca.motif]: texte, [Dca.fluxAnalyse]: String(idFlux) }
 }
 
-/** Les etats d'une demande qui ATTEND (v2.ETAT_DEMANDE) : qualifiee, interrompue, reclamee -- les seules que le geste reclame. */
+/** Les etats d'une demande qui ATTEND (DemandesRcs.Etats) : qualifiee, interrompue, reclamee -- les seules que le geste reclame. */
 const EtatsEnAttente: ReadonlySet<string> = new Set(['Q', 'I', 'N'])
 
 /**
@@ -135,7 +135,7 @@ const TeinteSynthese: Record<keyof typeof LibelleSynthese, Teinte> = { PretAVali
 /** Les themes du moteur (ReglesDca.cs, QuestionsDca.cs), dans l'ordre du panneau : pieces, signature, confidentialite, coherence. */
 const OrdreThemes = ['Cohérence des pièces', 'Signature', 'Confidentialité', 'Contrôle dossier', 'Exercices']
 
-/** L'etat RIG v2 de la demande du flux (v2.ETAT_DEMANDE). */
+/** L'etat RIG v2 de la demande du flux (DemandesRcs.Etats). */
 export const EtatDemande: Record<string, string> = {
   A: 'arrivée', Q: 'qualifiée', R: 'réservée', I: 'interrompue', W: 'en attente', N: 'réclamée', V: 'validée', T: 'terminée', O: 'refusée',
 }

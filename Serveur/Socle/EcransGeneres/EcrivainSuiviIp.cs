@@ -78,7 +78,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   2e executoire : « 2ème exécut. » cochee, l'evenement IPEXECU2 (IPEXECU2LR avec « Envoi en LRAR ») survient du jour, avec ses
 ///                   editions (:2101-2111). RIG v2 met ce traitement deux fois dans sa liste (:205-208 et :220-223) et cree donc deux
 ///                   evenements : la V3 n'en cree qu'un ;
-///   et toujours : les EDITIONS de l'evenement survenu (CreateDemandeEdition ; EditionsEvenement.cs) et la v2.DEMANDE « IPSUIVI »
+///   et toujours : les EDITIONS de l'evenement survenu (CreateDemandeEdition ; EditionsEvenement.cs) et la rcs.Demande « IPSUIVI »
 ///   validee, liee a l'IP (2J). Un evenement suivant porte le numero source de celui qui l'a cree (EVNPR_NUMERO_SOURCE_EP_LIE) et
 ///   les dates du code (mois, jours ou semaines de CODE_EVE_PRO apres la date survenue).
 ///

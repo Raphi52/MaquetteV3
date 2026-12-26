@@ -1,6 +1,6 @@
 -- Jeu de LecteurReprisePm / EcrivainReprisePm (« Reprise d'une personne morale », PROC_REPRIPM), lot 35 du plan-0b5d53ce. Identifiants
 -- 23007xx, numeros de gestion « 2018B7xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_REPRIPM.attendu, .recherches et .gestes.
--- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
+-- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant), comme PROC_XEX.sql ; les demandes : rcs.Demande du banc, aux colonnes
 -- que la V2 y ecrit (RIG_DEV, lu le 07/12/2026 : CodeFonction 'REPRIPM', etats Q a valider, V validee).
 -- La date de modification : RIG_DEV, datetime, egale a la date de validation pour 3 238 reprises sur 3 238 (lu le 08/12/2026) ; la validation l'ecrit.
 -- Les colonnes de l'edition que la reprise ecrit et que le banc relit (RIG_DEV, lu le 08/12/2026 : LGEDT_RECTO_VERSO et LGEDT_DIFFERE bit NOT NULL,
