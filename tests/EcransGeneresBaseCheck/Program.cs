@@ -650,7 +650,7 @@ var gardeAvant = Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER_AVANT");
 // PROC_SURVIP.sql : 1801997 (IP 1801401) un PDF de 2 pages dont le datamatrix finit a 560 points -- la formule tient dessous ; 1801999
 // (IP 1801704) le meme, datamatrix a 3170 sur 3508 (l'echelle d'un scan, comme RIG_DEV) -- la place manque, la page est reduite ; 1801998
 // (IP 1801410) une image TIFF -- refus. Ni texte ni police : une page scannee (des barres grises pour les lignes, un carre noir pour le
-// datamatrix). Le catalogue commun.VIDIGED_BASE pointe cette base avec le compte du banc et son mot de passe chiffre comme
+// datamatrix). Le catalogue dbo.VIDIGED_BASE de la base commune de RIG v2 (posee ici dans la meme base ; la V3 n'en garde pas les mots de passe, SOC-118) pointe cette base avec le compte du banc et son mot de passe chiffre comme
 // RigStringTools.RigCrypter (RigTools\TOOLS\RigStringTools.cs:69-77, cle CLE_CRYPTAGE_VIDIGED, RigVidiged.cs:18) -- recode ici pour que le
 // dechiffrement de la V3 soit controle par une ecriture independante ; deux lignes pieges, un autre greffe et une autre base, pointent
 // un serveur qui n'existe pas : les lire ferait refuser le titre.
@@ -714,8 +714,11 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
             """, ("@id", d.Id), ("@g", d.Guid.ToLowerInvariant()), ("@s", d.Source), ("@f", d.Format), ("@o", place.Offset), ("@l", place.Longueur));
     var vcs = new SqlConnectionStringBuilder(vidiged.Connexion);
     static string Crypter(string s) => string.Concat(s.Select((c, i) => ((int)(c ^ "Az5y2b9u3j4q4z1d54f5"[i % 20])).ToString("X2")));
-    await Sql("""
-        INSERT INTO commun.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
+    await Executer(vidiged.Connexion, """
+        CREATE TABLE dbo.VIDIGED_BASE (VIDB_ID_VIDB int IDENTITY(1,1) NOT NULL PRIMARY KEY, VIDB_CODE_GREFFE varchar(16) NOT NULL, VIDB_NOM varchar(50) NOT NULL,
+            VIDB_NOMBASE_BD varchar(40) NOT NULL, VIDB_SERVEUR_BD varchar(40) NOT NULL, VIDB_USER_BD varchar(20) NOT NULL, VIDB_PWD_BD varchar(40) NOT NULL,
+            VIDB_WRITABLE bit NOT NULL, VIDB_USER_DIRECT varchar(20) NULL, VIDB_PWD_DIRECT varchar(40) NULL);
+        INSERT INTO dbo.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
             VIDB_USER_DIRECT, VIDB_PWD_DIRECT) VALUES
             ('7501', 'JUDICIAIRE', 'VIDIGED_AUTRE_GREFFE', '0.0.0.0,1', 'piege', 'piege', 0, 'piege', 'piege'),
             (@g, 'DEPOT', 'VIDIGED_DEPOT', '0.0.0.0,1', 'piege', 'piege', 0, 'piege', 'piege'),
@@ -731,7 +734,9 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
     await using (var cnReprise = new SqlConnection(greffe.Connexion))
     {
         await cnReprise.OpenAsync();
-        var reprise = await RigV3.Serveur.Import.ImportPiecesNumerisees.ReprendreAsync(cnReprise, Greffe, CancellationToken.None);
+        await using var cnCommunRig = new SqlConnection(vidiged.Connexion);
+        await cnCommunRig.OpenAsync();
+        var reprise = await RigV3.Serveur.Import.ImportPiecesNumerisees.ReprendreAsync(cnReprise, cnCommunRig, Greffe, CancellationToken.None);
         var relus = new List<string>();
         foreach (var d in documentsVidiged)
             if ((await PiecesNumerisees.LireAsync(cnReprise, null, Guid.Parse(d.Guid), CancellationToken.None)).Fichier is { } f && f.AsSpan().SequenceEqual(d.Octets))
@@ -740,7 +745,7 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
             $"reprise des pieces numerisees : les {documentsVidiged.Length} documents de VidiGED sont dans la GED de la base V3, identiques octet par octet " +
             $"({reprise.Ajoutees} copiees, {relus.Count} identiques ; refus : {string.Join(" ; ", reprise.Refus)})");
     }
-    await Sql("UPDATE commun.VIDIGED_BASE SET VIDB_SERVEUR_BD = '0.0.0.0,1', VIDB_PWD_DIRECT = 'piege' WHERE VIDB_CODE_GREFFE = @g;", ("@g", Greffe));
+    await Executer(vidiged.Connexion, "UPDATE dbo.VIDIGED_BASE SET VIDB_SERVEUR_BD = '0.0.0.0,1', VIDB_PWD_DIRECT = 'piege' WHERE VIDB_CODE_GREFFE = @g;", ("@g", Greffe));
 }
 
 // Les GESTES (<PROCEDURE>.gestes), joues par la route POST, dans l'ordre, au nom de l'agent du banc : admis, ni Amitel ni administrateur

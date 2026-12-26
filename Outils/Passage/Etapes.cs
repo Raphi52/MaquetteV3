@@ -228,7 +228,8 @@ internal sealed class Etapes(OptionsPassage o, RapportPassage r) : IAsyncDisposa
     {
         await using var v2 = await OuvrirAsync(ConnexionV2, ct);
         await using var v3 = await OuvrirAsync(ConnexionV3, ct);
-        var b = await ImportPiecesNumerisees.ReprendreAsync(v3, Fiche.Code, ct, v2, o.Supports);
+        await using var commun = await OuvrirAsync(o.Sources.Commun ?? throw new EchecEtape($"aucune base commune de RIG v2 reglee ({SourcesCommunes.ReglageCommun})"), ct);
+        var b = await ImportPiecesNumerisees.ReprendreAsync(v3, commun, Fiche.Code, ct, v2, o.Supports);
         if (b.Refus.Count > 0)
         {
             r.Ecarts.AddRange(b.Refus.Take(20).Select(x => new EcartPassage("pieces", x)));
