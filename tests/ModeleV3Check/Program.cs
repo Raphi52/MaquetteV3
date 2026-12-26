@@ -480,9 +480,9 @@ static class Refonte
     [
         // Lot 27 (RCS-010) : ce que déclare un établissement, son activité, l'origine de son fonds.
         ("rcs.Activite", ParLaFiche, "Importance PieceAttendue"),
-        ("rcs.Etablissement", ParLaFiche, "TexteLibre ResteEnActivite AvecPea SansPea NombreApprentis DateEmbauche PieceAttendue"),
-        ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstAncienSiege EstEtrangere NomRegistre LoiEtrangere"),
-        ("rcs.OrigineFonds", ParLaFiche, "DateJouissance EstPrixEvalue GreffeCreances DateEnregistrement Perception Volume ABodaccPrealable EstDispenseConditions"),
+        ("rcs.Etablissement", ParLaFiche, "TexteLibre NombreApprentis DateEmbauche PieceAttendue"),
+        ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstEtrangere NomRegistre LoiEtrangere"),
+        ("rcs.OrigineFonds", ParLaFiche, "GreffeCreances EstDispenseConditions"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
         ("rcs.Activite", "le lieu d'exercice écrit en clair quand la liste n'a pas le bon (LieuExercice) : gardé avec lui par le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "AutreLieuExercice"),
         ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
