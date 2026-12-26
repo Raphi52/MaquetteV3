@@ -72,10 +72,29 @@ Lecture seule, 25/12/2026.
 Deux choses, inscrites dans `temoins.md` : la demande `D200400212`, à l'état « C » que RIG v2 ne connaît pas, s'affiche « Supprimé » et
 quitte la liste des modifications en cours ; dans la liste des modes d'arrivée, « Edi » passe avant « e-Mail ».
 
+Et une réparation : dans la base de dev V3, 12 demandes avaient perdu le lien vers leur action au registre. L'import le rend : la liste des
+comptes annuels, des actes déposés et des inscriptions montre de nouveau l'exercice, le dépôt ou le montant, comme RIG v2.
+
 ## 6. Pour les lots suivants
 
 - **Lots 8, 20 à 24** : la table que vous migrez est peut-être visée par `rcs.DemandeObjet` (§ 2) : posez la clé étrangère.
 - **Lot 29** : reprendre `INDUIRE` en nature `Induite` de `rcs.LienDemande` ; `EXPRIMER` complète `rcs.Demande` (le demandeur).
 - **Lot 10** (recopie vers RIG v2) : `Serveur/Recopie` lit et écrit encore `v2.DEMANDE` ; il est le seul.
 - **Lot 31** : `v2.DEMANDE`, `v2.DOSSIER_DEMANDE`, `v2.ETAT_DEMANDE` et `v2.MODE_ARRIVEE` n'ont plus d'autre lecteur.
+- **Une recherche** ne s'écrit pas « colonne LIKE @x OR EXISTS (SELECT 1 FROM rcs.Demande … LIKE @x) » : SQL Server relit alors l'index des
+  numéros à chaque ligne. La recherche d'un pli par son numéro expirait ainsi (15 ms par pli, 14 678 plis) ; en un seul ensemble
+  (`IN (SELECT … UNION SELECT …)`), 40 ms. Contrôle : `TransverseArriveesCheck`, « parmi 14 000 plis ».
 - 476 demandes nées dans la base de dev V3 avant ce lot n'ont pas d'équivalent dans la copie V2 : elles restent dans `v2.DEMANDE`.
+
+## 7. Le contrôle
+
+**Une demande suivie de l'arrivée à la clôture, avant et après.** Deux copies de la base de dev du même instant : l'une servie par le code
+d'avant le lot, l'autre migrée, importée et servie par le code du lot. Les mêmes 40 appels, réponses comparées valeur par valeur (36 765) :
+le pli et ses deux demandes, la liste et la fiche, la correction et la qualification, un état refusé, la prise en main, l'interruption
+avec sa saisie, la reprise à la même étape, le contrôle puis la validation du dépôt de comptes (dépôt, facture, éditions), la seconde
+demande terminée, le rapport de traitement, l'activité des agents, le registre des arrivées. Mêmes numéros, mêmes états, mêmes montants,
+mêmes messages. Seuls écarts : l'heure du passage, les identifiants internes, l'ordre de deux agents homonymes, et les deux changements du § 5.
+Ce parcours a montré la recherche de pli trop lente (§ 6), qu'aucun banc ne voyait.
+
+**Toutes les listes et recherches**, sur les deux serveurs : 785 lectures sans critère ou par texte, 1 558 par critère. Mêmes codes,
+aucune lenteur nouvelle, mêmes contenus, aux changements du § 5 près.

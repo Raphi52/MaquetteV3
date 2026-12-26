@@ -484,7 +484,6 @@ static class Refonte
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert EstEtrangere NomRegistre LoiEtrangere"),
         ("rcs.OrigineFonds", ParLaFiche, "GreffeCreances EstDispenseConditions"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
-        ("rcs.Activite", "le lieu d'exercice écrit en clair quand la liste n'a pas le bon (LieuExercice) : gardé avec lui par le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "AutreLieuExercice"),
         ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
         // Lot 27 (RCS-012) : les passages au centre de formalités, les notes, les saisines du juge, les registres scellés.
         ("rcs.SaisineJuge", "la décision du juge commis à la surveillance du registre (42 saisines dans RIG_DEV), gardée par le modèle cible (§ 4.3) : la V3 en lit l'existence, qui interdit de supprimer l'action ; aucun écran n'en montre encore le contenu",
