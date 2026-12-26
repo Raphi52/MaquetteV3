@@ -34,4 +34,5 @@ web/node_modules/
 wwwroot/app/
 
 # Journaux, scripts et sorties de travail d'un lot (lot 47 : 460 fichiers, 111 Mo versionnes par erreur dans fc9ca584)
-.lot47/
+# et .lot30/ (36 fichiers, dont deux fiches de vraies procedures) : tout dossier .lotNN/ reste hors du depot.
+.lot[0-9]*/
