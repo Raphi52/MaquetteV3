@@ -490,18 +490,21 @@ try
         // parcours envoyait donc un geste sans ligne, que le pont prend pour une ligne d'exemple (« démonstration ») : il envoie ce que l'écran envoie.
         // Les lignes que les saisies du geste trouvent, quand l'écran cherche avec elles (« Créances intégrées d'une PC ») ; « {LIGNE n} » désigne la n-ième,
         // comme dans EcransGeneresBaseCheck : un identifiant connu seulement au banc.
+        // Une File, elle, n'offre ses gestes que sur une ligne cochée (FormeFile.tsx, BarreSelection) : pour un geste qui porte sur toute la recherche
+        // (« Passer les factures non soldées à » d'une PC), l'agent en coche une, la première.
         var surLigne = gesteJoue.Ids.Any(i => i.StartsWith("{LIGNE ", StringComparison.Ordinal));
-        if (surLigne || (d.Forme is FormeEcran.Etat && gesteJoue.Ids.Length == 0))
+        var ajout = d.GesteAjout is not null && d.GesteAjout == gesteJoue.Nom;
+        if (surLigne || (d.Forme is FormeEcran.Etat or FormeEcran.File && gesteJoue.Ids.Length == 0 && !ajout))
         {
             var montrees = gesteJoue.Valeurs.Count > 0 && lecteurs.ParProcedure.GetValueOrDefault(d.Code) is IRechercheEcran
                 ? (await EcranGenere.LignesAsync(client, greffe, d.Code, new RechercheEcran(null, gesteJoue.Valeurs))).Lignes.Select(l => l.Id).ToArray()
                 : [.. avant.Select(l => l.Id)];
             string Designee(string id) => Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= montrees.Length
                 ? montrees[n - 1] ?? id : id;
-            gesteJoue = gesteJoue with { Ids = surLigne ? [.. gesteJoue.Ids.Select(Designee)] : [.. montrees.OfType<string>()] };
+            gesteJoue = gesteJoue with { Ids = surLigne ? [.. gesteJoue.Ids.Select(Designee)] : [.. montrees.OfType<string>().Take(d.Forme is FormeEcran.File ? 1 : int.MaxValue)] };
         }
         // Le geste qui ajoute à une File sans ligne cochée part en « Ajouter » (FormeFile.tsx, ajouter) ; son jeu l'écrit en « Agir », que l'écrivain prend aussi.
-        if (d.GesteAjout is not null && d.GesteAjout == gesteJoue.Nom && gesteJoue.Ids.Length == 0) gesteJoue = gesteJoue with { Type = TypeGeste.Ajouter };
+        if (ajout && gesteJoue.Ids.Length == 0) gesteJoue = gesteJoue with { Type = TypeGeste.Ajouter };
         erreursServeur.Derniere = null;
         var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
         // Un 500 se rend avec l'exception du serveur, comme pour les écrans faits main (lot 26 du plan-78e3a1ea : sans elle, l'erreur
@@ -653,7 +656,7 @@ try
         for (var k = 0; k < parcours.Length; k++)
             foreach (var etape in parcours[k].Etapes)
             {
-                var indice = blocs.FindIndex(b => b.Geste is { Verifier: false }
+                var indice = Array.FindIndex(blocs, b => b.Geste is { Verifier: false }
                     && b.Resultat == (etape.Refus ? "refuse" : "fait")
                     && ((b.Message?.Contains(etape.Repere, StringComparison.Ordinal) ?? false) || b.Contient.Any(c => c.Contains(etape.Repere, StringComparison.Ordinal))));
                 if (indice < 0 || aJouer.ContainsKey(indice))
@@ -666,7 +669,7 @@ try
 
         // Le premier bloc « fait » a deja ete joue par la mesure de l'ecran (Mesurer) : il ne se rejoue pas.
         var joues = new HashSet<int>();
-        var premier = blocs.FindIndex(b => b.Resultat == "fait" && b.Geste is not null);
+        var premier = Array.FindIndex(blocs, b => b.Resultat == "fait" && b.Geste is not null);
         if (premier >= 0) joues.Add(premier);
         var derniere = aJouer.Count > 0 ? aJouer.Keys.Max() : -1;
         string? rejeuRate = null;

@@ -84,6 +84,8 @@ public sealed class SondeCommandesWeb : ISondeEcran
         FROM (VALUES ('N', N'Nantissement fonds de commerce', '01'), ('V', N'Privilège de vendeur', '02'), ('Y', N'Nantissement parts sociales SCI', '10'),
                      ('Z', N'Nantissement judiciaire parts SCI', '10'), ('D', N'Déclaration de créance', '20'), ('M', N'Privilège de l''ANAEM', '29')) AS t(v, l, p)
         WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete AS x WHERE x.Code = t.v);
+        -- PROC_CINS.sql pose aussi le privilège de vendeur, sans le code que la commande web lui donne (parcours du 26/12/2026).
+        UPDATE rcs.TypeSurete SET CodeCommandeWeb = '02' WHERE Code = 'V' AND CodeCommandeWeb IS NULL;
 
         IF OBJECT_ID('v2.PARAMETRE_EDITION') IS NULL
             CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,

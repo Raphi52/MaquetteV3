@@ -41,8 +41,9 @@ INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_FI
     GDRG_LOGIN_NT_EXTRACTION, GDRG_DATE_EXTRACTION, GDRG_PATH_EXTRACTION, GDRG_REFERENCE, GDRG_NOM_FICHIER) VALUES
     -- une maquette RIG : « Maquettes », son code et son type en libelle
     ('L6-GED-01', 'html', 0x3C, NULL, 'banc', '20250302', NULL, NULL, NULL, 'MAQUETTE.MQTT_NUM_DOCUMENT', 'maquette.html'),
-    -- un element de fusion, extrait par un agent : « Éléments de fusion », EnCours, en tete (les extraits d'abord)
-    ('L6-GED-02', 'docx', 0x504B0304, NULL, 'banc', '20250301', 'ext2026', '20250305', 'C:\extraction', 'ELEMENT_FUSION.ELMFS_NUM_DOCUMENT', 'lettre-rappel.docx'),
+    -- un element de fusion, extrait par un agent : « Éléments de fusion », EnCours, en tete (les extraits d'abord). Une archive VALIDE, vide :
+    -- quatre octets d'en-tete ne s'ouvrent pas, et les modeles de courriers lisent tous les elements de fusion (parcours complet du 26/12/2026).
+    ('L6-GED-02', 'docx', 0x504B0506000000000000000000000000000000000000, NULL, 'banc', '20250301', 'ext2026', '20250305', 'C:\extraction', 'ELEMENT_FUSION.ELMFS_NUM_DOCUMENT', 'lettre-rappel.docx'),
     -- une edition dont la demande d'edition n'existe plus : « Orphelins », AFaire (sa version PDF seule, extraite)
     ('L6-GED-03', 'pdf', NULL, 0x25, 'banc', '20250303', 'agent.banc', '20250304', NULL, 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION', 'attestation-depot.pdf'),
     -- un flux SIREN envoye : « Documents SIREN », le numero de liaison en libelle

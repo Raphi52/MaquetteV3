@@ -53,6 +53,8 @@ resultat: refuse
 message: RIG v2 n'écarte sans courrier que les dossiers de la surveillance S123-125 : laissez ce dossier décoché.
 ---
 # 9. SDUREE (17 relances dans RIG_DEV depuis 2025) : action, diligence, relance 1 a un mois, demande fille du lot, courrier avec SON MODELE a la file de la plieuse.
+# La requete de SDUREE est celle que pose PROC_ISURV.sql.
+prealable: PROC_ISURV › Récapitulatif des injonctions enregistré
 geste: Agir Relancer
 ids: SDUREE:1431001
 resultat: fait
