@@ -913,3 +913,6 @@ Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	MANDATAIRE	1	lot 29	plan-9
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PARTIE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	PROCEDURE_COLLECTIVE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/LecteurFormalitesOffice.cs	DEMANDE	1	lot 30 du plan-9ec7f16d	liste annuelle de l INSEE
+Serveur/Socle/Echanges/CasierDossierNumerique.cs	DEMANDE	1	lot 40 du plan-9ec7f16d	reponse du casier classee au dossier numerique
+Serveur/Socle/Echanges/CasierDossierNumerique.cs	ETAT_DEMANDE	1	lot 40 du plan-9ec7f16d	reponse du casier classee au dossier numerique
+Serveur/Socle/Echanges/CasierDossierNumerique.cs	PASSAGE_CFE_GED_ANNEXES	1	lot 40 du plan-9ec7f16d	reponse du casier classee au dossier numerique

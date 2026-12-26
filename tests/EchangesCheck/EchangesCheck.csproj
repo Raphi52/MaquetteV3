@@ -18,6 +18,8 @@
     <Compile Include="Demat.cs" />
     <Compile Include="Insee.cs" />
     <Compile Include="SiteWebEnrolements.cs" />
+    <Compile Include="JudiciaireCnbf.cs" />
+    <Compile Include="CasierDossierNumerique.cs" />
     <Compile Include="InfogreffeEuid.cs" />
     <Compile Include="InpiFormalites.cs" />
     <Compile Include="InpiLiasses.cs" />

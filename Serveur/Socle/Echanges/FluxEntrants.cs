@@ -39,6 +39,9 @@ public sealed record PieceEntrante(int Id, string Nom, string Type, string? Refe
 /// <summary>Un flux a integrer : son greffe, sa reference, ses octets et ses pieces, dans l'ordre ou elles ont ete recues.</summary>
 public sealed record FluxEntrantAIntegrer(int Id, string CodeEdi, string CodeGreffe, int? RigId, string? Reference, byte[]? Flux, IReadOnlyList<PieceEntrante> Pieces)
 {
+    /// <summary>FLUENT_DATE_CREATION : la meme a chaque passage, meme si le flux attend.</summary>
+    public DateTime CreeLe { get; init; }
+
     /// <summary>La piece de ce nom (FluxEntrant.GetPieceJointe de la V2 : par nom), null sinon.</summary>
     public PieceEntrante? Piece(string nom) => Pieces.FirstOrDefault(p => string.Equals(p.Nom, nom, StringComparison.OrdinalIgnoreCase));
 }
@@ -144,9 +147,9 @@ public static class FluxEntrants
     /// </summary>
     public static async Task<IReadOnlyList<FluxEntrantAIntegrer>> AIntegrerAsync(SqlConnection commune, string codeEdi, string greffe, CancellationToken ct)
     {
-        var flux = new List<(int Id, int? RigId, string? Reference, byte[]? Flux)>();
+        var flux = new List<(int Id, int? RigId, string? Reference, byte[]? Flux, DateTime CreeLe)>();
         await using (var cmd = new SqlCommand("""
-            SELECT Id, RigId, Reference, Flux FROM edi.FluxEntrant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
+            SELECT Id, RigId, Reference, Flux, CreeLe FROM edi.FluxEntrant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
             """, commune))
         {
             cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
@@ -154,10 +157,10 @@ public static class FluxEntrants
             cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
-                flux.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2), r.IsDBNull(3) ? null : (byte[])r[3]));
+                flux.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2), r.IsDBNull(3) ? null : (byte[])r[3], r.GetDateTime(4)));
         }
         var lus = new List<FluxEntrantAIntegrer>();
-        foreach (var (id, rigId, reference, octets) in flux)
+        foreach (var (id, rigId, reference, octets, creeLe) in flux)
         {
             var pieces = new List<PieceEntrante>();
             await using var cmd = new SqlCommand("SELECT Id, Nom, Type, Reference, Contenu FROM edi.PieceJointeEntrant WHERE IdFlux = @id ORDER BY Id;", commune);
@@ -166,7 +169,7 @@ public static class FluxEntrants
             while (await r.ReadAsync(ct))
                 pieces.Add(new PieceEntrante(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(2) ? "" : r.GetString(2),
                     r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? [] : (byte[])r[4]));
-            lus.Add(new FluxEntrantAIntegrer(id, codeEdi, greffe, rigId, reference, octets, pieces));
+            lus.Add(new FluxEntrantAIntegrer(id, codeEdi, greffe, rigId, reference, octets, pieces) { CreeLe = creeLe });
         }
         return lus;
     }
@@ -188,11 +191,11 @@ public static class FluxEntrants
     /// (coupee a 1 024), son erreur (null = effacee, comme FLUENT_ERREUR.isNull = true) et la date d'integration (FLUENT_DATE_RIG).
     /// </summary>
     public static async Task FinirFluxAsync(SqlConnection commune, int idFlux, int etat, int? rigId, string? reference, string? erreur, DateTime integreLe,
-                                            CancellationToken ct)
+                                            CancellationToken ct, SqlTransaction? tx = null)
     {
         await using var cmd = new SqlCommand("""
             UPDATE edi.FluxEntrant SET Etat = @etat, RigId = ISNULL(@rig, RigId), Reference = @ref, Erreur = @err, IntegreLe = @le WHERE Id = @id;
-            """, commune);
+            """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFlux });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
         cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = (object?)rigId ?? DBNull.Value });

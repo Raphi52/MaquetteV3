@@ -13,7 +13,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   DEMANDE : chaque casier a envoyer (Etat = '1', hors evenement de procedure) devient une ligne a largeur fixe (403 caracteres) d'un fichier
 //   « NCJ-TF-B2_<date>_INTERGREFFE » ; RETOUR : un fichier de rejets (lignes de 413) ou de reponses (440) dit pour chaque demande : rejetee, neant, a communiquer au juge.
 // ECARTS : RIG v2 reunit tous les greffes dans un fichier du soir, la V3 en fait un par greffe (meme format, l'en-tete compte ses lignes) ; les trois listes
-// papier (reponses, rejets, agents commerciaux sans casier, processus TRCJNRET) ne sont PAS editees ; les initiales de l'agent apres le service manquent (elles
+// papier (reponses, rejets, agents commerciaux sans casier, processus TRCJNRET) ne partent plus d'elles-memes, comme dans RIG v2 2026.6.5 : la reponse va au dossier numerique
+// (CasierDossierNumerique.cs) et le rejet garde ses motifs sur la demande ; l'ecran « Retours du casier judiciaire » les edite encore a la demande (EcrivainRetoursCasier.cs) ; les initiales de l'agent apres le service manquent (elles
 // ne sont pas reprises dans la V3) ; une ligne de retour inconnue est dite au journal et n'arrete plus tout le fichier.
 public static class CasierJudiciaireNational
 {
@@ -42,6 +43,8 @@ public static class CasierJudiciaireNational
         ["93"] = "Format enregistrement en-tête", ["94"] = "type de demande erroné", ["95"] = "Différence entre le nombre d'enregistrements annoncés et le nombre d'enregistrement réels", ["96"] = "Caractères non autorisés",
         ["97"] = "Longueur enregistrement erroné",
     };
+
+    internal static IReadOnlyDictionary<string, string> LibellesAnomalies => Anomalies;
 
     private static string Libelle(string code) => Anomalies.GetValueOrDefault(code, "Code erreur inconnu");
 
@@ -178,7 +181,7 @@ public static class CasierJudiciaireNational
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
         if (await MessagesExtelia.DejaRecuAsync(commune, tx, CodeEdi, contenu, ct) is not null) return (null, aDire);
         var idFichier = await FluxEntrants.InscrireFichierAsync(commune, tx, CodeEdi, nom, "TXT", contenu, EtatsFichierEntrant.Recu, maintenant, origine, null, null, ct);
-        string? erreur = null;
+        string? erreur = null, inconnue = null;
         await tx.SaveAsync("flux", ct);
         try
         {
@@ -215,8 +218,15 @@ public static class CasierJudiciaireNational
                     var codes = Enumerable.Range(0, 5).Select(i => ligne.Substring(403 + 2 * i, 2)).ToList();
                     (demande["CodeAnomalie"], demande["LibelleAnomalie"]) = (string.Concat(codes), string.Join(" - ", codes.Where(Anomalie).Select(Libelle)));
                 }
-                else demande["Reponse"] = ligne[415] is '0' or '1' ? ligne[415].ToString() : throw new InvalidDataException($"Erreur durant la lecture de la réponse associée au flux sortant d'id. {idFlux}");
-                await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, CodeEdi, greffe!, "XML", Ecrire(demande), rigId, Reference(demande), maintenant, ct);
+                else if (ligne[415] is '0' or '1') demande["Reponse"] = ligne[415].ToString();
+                else
+                {
+                    // Une reponse inconnue : le fichier est en erreur, les autres lignes sont prises, et cette demande le dira en s'integrant (« -1 », ModuleCasierJudiciaire.GetReponse).
+                    demande["Reponse"] = "-1";
+                    inconnue = $"Erreur durant la lecture de la réponse associée au flux sortant d'id. {idFlux} (« {ligne[415]} », valeur attendue : 0 ou 1)";
+                }
+                await FluxEntrants.AjouterFluxAsync(commune, tx, idFichier, CodeEdi, greffe!, "XML", Ecrire(demande), rigId,
+                    new References().Avec(("Motif", demande["CodeMotifDemande"]), ("Identite", $"{demande["NomPatronymique"]} {demande["Prenoms"]}".Trim()), ("NumDossier", demande["NumGestion"])).ToString(), maintenant, ct);
             }
         }
         catch (Exception e) when (e is InvalidDataException or XmlException)
@@ -224,6 +234,7 @@ public static class CasierJudiciaireNational
             await tx.RollbackAsync("flux", ct);
             (erreur, aDire) = (e.Message, []);
         }
+        erreur ??= inconnue;
         await FluxEntrants.FinirFichierAsync(commune, tx, idFichier, erreur is null ? EtatsFichierEntrant.Traite : EtatsFichierEntrant.ErreurTraitement, erreur, maintenant, null, null, ct);
         await tx.CommitAsync(ct);
         return (erreur, aDire);
@@ -240,25 +251,74 @@ public static class CasierJudiciaireNational
         return await r.ReadAsync(ct) ? (Lire((byte[])r[0]), r.GetString(1), r[2] as int?) : default;
     }
 
-    /// <summary>IntegrerRig : l'etat du casier apres un rejet (a verifier par le greffe) ou une reponse (neant, a communiquer au juge).</summary>
-    public static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct)
+    /// <summary>IntegrerRig (RIG v2 2026.6.5) : l'etat du casier apres un rejet (a verifier par le greffe, avec ses motifs) ou une reponse (neant, a communiquer au juge), puis son document au dossier
+    /// numerique de la formalite (CasierDossierNumerique.cs) ; les dirigeants d'une formalite sont classes ensemble, une fois tous les flux lus.</summary>
+    public static Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct)
+        => IntegrerAsync(commune, baseGreffe, greffe, maintenant, CasierDossierNumerique.EnPdfAsync, ct);
+
+    internal static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, ConversionPdf enPdf, CancellationToken ct)
     {
-        var (integres, aDire) = (0, new List<string>());
+        var (integres, aDire, groupes) = (0, new List<string>(), new List<(int Passage, List<CasierDossierNumerique.Reponse> Reponses)>());
+        async Task ClasserAsync(IReadOnlyList<CasierDossierNumerique.Reponse> reponses, string libelle)
+        {
+            try
+            {
+                await CasierDossierNumerique.DeposerAsync(commune, baseGreffe, greffe, reponses, libelle, maintenant, enPdf, ct);
+                integres += reponses.Count;
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                aDire.Add($"{CodeEdi}, flux {string.Join(", ", reponses.Select(r => r.Flux.Id))} : réponse enregistrée, document pas encore au dossier numérique ({e.Message}) ; nouvel essai au prochain passage");
+            }
+        }
         foreach (var flux in await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct))
         {
             ct.ThrowIfCancellationRequested();
             var le = maintenant();
             var f = Lire(flux.Flux ?? []);
-            var (etat, dit) = f["CodeAnomalie"].Length > 0 ? (AVerifierGreffe, "Rejet") : f["Reponse"] == "0" ? (Neant, "Néant") : (ACommuniquerJuge, "A communiquer juge");
-            await using var cmd = new SqlCommand("UPDATE rcs.DemandeCasier SET RecueLe = @le, Etat = @e, CodesRejet = @c, RejeteeLe = @r WHERE Id = @id", baseGreffe);
-            cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
-            cmd.Parameters.AddWithValue("@e", etat);
-            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 10) { Value = etat == AVerifierGreffe ? f["CodeAnomalie"] : DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@r", SqlDbType.DateTime) { Value = etat == AVerifierGreffe ? le : DBNull.Value });
-            cmd.Parameters.AddWithValue("@id", int.Parse(f["IdCasierJudiciaire"], CultureInfo.InvariantCulture));
-            var erreur = await cmd.ExecuteNonQueryAsync(ct) == 1 ? null : $"Erreur de récupération du casier judiciaire d'id {f["IdCasierJudiciaire"]} sur le greffe {greffe}";
-            await FluxEntrants.FinirFluxAsync(commune, flux.Id, erreur is null ? EtatsFluxEntrant.Integre : EtatsFluxEntrant.ErreurIntegration, flux.RigId, erreur is null ? $"{flux.Reference} ({dit})" : flux.Reference, erreur, le, ct);
-            if (erreur is null) integres++; else aDire.Add($"{CodeEdi}, flux entrant {flux.Id} : {erreur}");
+            var references = new References(flux.Reference);
+            var id = int.Parse(f["IdCasierJudiciaire"], CultureInfo.InvariantCulture);
+            async Task FinirAsync(string? erreur, References r)
+            {
+                await FluxEntrants.FinirFluxAsync(commune, flux.Id, erreur is null ? EtatsFluxEntrant.Integre : EtatsFluxEntrant.ErreurIntegration, flux.RigId, r.ToString(), erreur, le, ct);
+                if (erreur is null) integres++; else aDire.Add($"{CodeEdi}, flux entrant {flux.Id} : {erreur}");
+            }
+            if (await CasierDossierNumerique.LireAsync(baseGreffe, id, ct) is not { } casier) { await FinirAsync($"Erreur de récupération du casier judiciaire d'id {id} sur le greffe {greffe}", references); continue; }
+            var (rejet, connue) = (f["CodeAnomalie"].Length > 0, f["Reponse"] is "0" or "1");
+            await using (var cmd = new SqlCommand("UPDATE rcs.DemandeCasier SET RecueLe = @le, Etat = ISNULL(@e, Etat), CodesRejet = @c, LibelleRejet = @l, RejeteeLe = @r WHERE Id = @id", baseGreffe))
+            {
+                // La date d'une reponse est celle du flux : elle ne bouge pas tant qu'il attend.
+                cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = !rejet && connue ? flux.CreeLe : le });
+                cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.NVarChar, 2) { Value = rejet ? AVerifierGreffe : f["Reponse"] switch { "0" => Neant, "1" => ACommuniquerJuge, _ => DBNull.Value } });
+                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 10) { Value = rejet ? f["CodeAnomalie"] : DBNull.Value });
+                cmd.Parameters.Add(new SqlParameter("@l", SqlDbType.NVarChar, 500) { Value = rejet ? FluxEntrants.Couper(f["LibelleAnomalie"], 500)! : DBNull.Value });
+                cmd.Parameters.Add(new SqlParameter("@r", SqlDbType.DateTime) { Value = rejet ? le : DBNull.Value });
+                cmd.Parameters.AddWithValue("@id", id);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+            if (rejet) { await FinirAsync(null, references.Avec(("Reponse", "Rejet"))); continue; }
+            if (!connue) { await FinirAsync($"Casier id {id} : réponse du casier national « {f["Reponse"]} » non gérée (valeur attendue : 0 ou 1)", references); continue; }
+
+            var reponse = new CasierDossierNumerique.Reponse(flux, f, casier, references);
+            switch (casier.Sort)
+            {
+                case CasierDossierNumerique.Sort.ADifferer: await CasierDossierNumerique.DiffererAsync(commune, reponse, ct); break;
+                case CasierDossierNumerique.Sort.AucunDocument: await FinirAsync(null, references.Avec(("Reponse", CasierDossierNumerique.Dit(reponse.AuJuge)))); break;
+                case var _ when casier.Empechement is { } empechement:
+                    await FinirAsync($"Casier id {id} : {empechement}", references.Avec(("IdDossierRcs", casier.DossierAction?.ToString(CultureInfo.InvariantCulture) ?? references["IdDossierRcs"]), ("NumDossier", casier.GestionAction.Length > 0 ? casier.GestionAction : references["NumDossier"])));
+                    break;
+                case var _ when !reponse.AuJuge && f["CodeMotifDemande"].Equals("IRAC", StringComparison.OrdinalIgnoreCase): await ClasserAsync([reponse], $"Retour casier {references["Identite"]} (néant)"); break;
+                default:
+                    var groupe = groupes.Find(g => g.Passage == casier.Passage).Reponses;
+                    if (groupe is null) groupes.Add((casier.Passage!.Value, groupe = []));
+                    groupe.Add(reponse);
+                    break;
+            }
+        }
+        foreach (var (_, reponses) in groupes)
+        {
+            ct.ThrowIfCancellationRequested();
+            await ClasserAsync(reponses, CasierDossierNumerique.LibelleGroupe);
         }
         return new BilanRpva(integres, aDire.Count, aDire);
     }
