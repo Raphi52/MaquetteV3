@@ -23,7 +23,11 @@ internal static class DirigeantsV2
     /// <summary>Un dirigeant personne morale saisi : sa fonction (code de RIG v2), sa denomination, sa forme (code), son SIREN, son siege ; son
     /// representant permanent, facultatif.</summary>
     internal sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                       Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA");
+                                       Representant? Representant, int? Rang = null, string? Greffe = null, string Pays = "FRA",
+                                       DateTime? Entree = null, bool Interne = false, bool SansEntree = false, DateTime? Effet = null);
+
+    /// <summary>La date d'entrée, facultative, d'un dirigeant personne morale (rcs.Dirigeant.DateEntree) ; vide : la date d'effet commune.</summary>
+    internal const string ColonneEntree = "Date d'entrée";
 
     /// <summary>Le rang, facultatif, d'un dirigeant personne morale parmi tous les dirigeants (rcs.Dirigeant.Ordre) ; vide : après les personnes physiques.</summary>
     internal const string ColonneRang = "Rang";
@@ -102,10 +106,13 @@ internal static class DirigeantsV2
                 if (int.TryParse(l[ColonneRang], out var saisi) && saisi > 0) rang = saisi;
                 else { Rouge($"le rang « {l[ColonneRang]} » doit être un nombre (1 pour le premier dirigeant)."); refusee = true; }
             }
+            DateTime? entree = null;
+            if (l["Date d'effet"].Length > 0 && ListeSaisie.Date(l["Date d'effet"]) is null) { Rouge($"« {l["Date d'effet"]} » n'est pas une date d'effet (jj/mm/aaaa)."); refusee = true; }
+            if (l[ColonneEntree].Length > 0 && l[ColonneEntree] != "-" && (entree = ListeSaisie.Date(l[ColonneEntree])) is null) { Rouge($"« {l[ColonneEntree]} » n'est pas une date d'entrée (jj/mm/aaaa)."); refusee = true; }
             if (refusee) continue;
             rangs[l.Rang] = lus.Count;
             lus.Add(new DirigeantPm(l[ColonneFonction].ToUpperInvariant(), l[ColonneDenomination], l[ColonneForme].ToUpperInvariant(), siren.Length > 0 ? siren : null,
-                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays));
+                l[ColonneSiegeVoie], l[ColonneSiegeCp], l[ColonneSiegeCommune], null, rang, l[ColonneGreffePm] is { Length: > 0 } greffe ? greffe : null, pays, entree, l["Correction interne (oui)"].Equals("oui", StringComparison.OrdinalIgnoreCase), l[ColonneEntree] == "-", ListeSaisie.Date(l["Date d'effet"])));
         }
         foreach (var l in ListeSaisie.Lire(texteRepresentants, etape, champRepresentants, erreurs))
         {
@@ -164,7 +171,7 @@ internal static class DirigeantsV2
         }, new Dictionary<string, object?>
         {
             ["IdAdresse"] = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct, pm.Pays), ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Ordre"] = ordre,
-            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = effet, ["DateEffetModification"] = effet,
+            ["Fonction"] = pm.Fonction, ["ModificationCfe"] = modifCfe, ["NumeroInfogreffe"] = infogreffe, ["DateEntree"] = pm.SansEntree ? null : pm.Entree ?? effet, ["DateEffetModification"] = pm.Effet ?? (pm.SansEntree ? null : pm.Entree ?? effet),
             ["EstAdresseOccultee"] = occultee, ["CodeGreffe"] = pm.Greffe,
         }, ct);
         if (pm.Representant is { } rp) await EcrireRepresentantAsync(geste, idDirigeant, rp, null, ct);
@@ -277,8 +284,8 @@ internal static class DirigeantsV2
     internal static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
                                                  string commune, CancellationToken ct, string pays = "FRA", string avant = "")
     {
-        // « 16 bis » : RIG v2 garde le numéro et son complément à part (ADRBS_NUM_VOIE, ADRBS_COMPLEMENT_NO).
-        var (chiffres, bis) = System.Text.RegularExpressions.Regex.Match(numero.Trim(), @"^(\d+)\s*([^\d\s].{0,6})$") is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value.Trim()) : (numero.Trim(), "");
+        // « 16 bis » : RIG v2 garde le numéro et son complément à part (ADRBS_NUM_VOIE, ADRBS_COMPLEMENT_NO), toujours des lettres ; « 5-7 » et « 5/7 » restent un numéro (6987197).
+        var (chiffres, bis) = System.Text.RegularExpressions.Regex.Match(numero.Trim(), @"^(\d+)\s*(\p{L}{1,7})$") is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value.Trim()) : (numero.Trim(), "");
         // « GRENOBLE CEDEX 1 » : la localité, et le cedex dans sa colonne (« . » : un cedex sans numéro).
         var cedex = "";
         if (System.Text.RegularExpressions.Regex.Match(commune.Trim(), @"^(.+?)\s+CEDEX(?:\s+(\S{1,5}))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } c) (commune, cedex) = (c.Groups[1].Value, c.Groups[2].Success ? c.Groups[2].Value : ".");

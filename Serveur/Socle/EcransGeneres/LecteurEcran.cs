@@ -108,6 +108,13 @@ public interface IFicheEcran : ILecteurEcran
     Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct);
 }
 
+/// <summary>Un lecteur d'une Saisie qui dit ce qui est DEJA inscrit au dossier vise (InscritsDuDossier.cs) : l'agent choisit au lieu de retaper.</summary>
+public interface IChoixEcran : ILecteurEcran
+{
+    /// <summary>Les inscrits du dossier de la demande <paramref name="demande"/> (son numero), ou du numero de gestion <paramref name="dossier"/> ; et les listes de codes, que le dossier soit connu ou non.</summary>
+    Task<ChoixEcran> LireChoixAsync(SqlConnection baseGreffe, string demande, string dossier, CancellationToken ct);
+}
+
 /// <summary>Ce qu'un lecteur rend : ses lignes (plafonnees) et le nombre de lignes de la base qui repondent.</summary>
 public sealed record LignesLues(IReadOnlyList<LigneLue> Lignes, int Total)
 {

@@ -34,6 +34,8 @@ import { appeler } from '../../pont'
 import { PdfDuGreffe } from './PdfDuGreffe'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
+import { InscritsDuDossier } from './InscritsDuDossier'
+import { ChoixDuDossier, caseDeLigne, casesDeTrop, useChoixDuDossier } from './choixDuDossier'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
@@ -165,6 +167,20 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         proposer(r)
       })
   }
+  // CE QUI EST INSCRIT AU DOSSIER (lot 16 du plan-30d57fd7) : lu des que la demande ou le dossier est connu, montre en tete des etapes qui le modifient.
+  const choix = useChoixDuDossier(d, saisies[cleChamp('Demande reçue', 'N° de la demande')] ?? '', saisies[cleChamp('Dossier RCS', 'Numéro de gestion')] ?? '')
+  // Une personne ajoutee dans une liste coche la case de sa fonction (un gerant : « Modification des dirigeants ») ; la derniere retiree la decoche.
+  const changerEtCocher = (cle: string, v: string) => {
+    changer(cle, v)
+    const e = etapes[rang(cle)]
+    const champ = e?.champs.find((c) => cleChamp(e.titre, c.libelle) === cle)
+    if (!choix || !e || champ?.type !== 'ListeEditable') return
+    const cases = (texte: string) => [...new Set(lireLignes(texte).map((l) => caseDeLigne(champ, l, choix.listes)).filter((c): c is string => !!c))]
+    const voulues = cases(v)
+    for (const c of voulues) if ((saisies[cleChamp(e.titre, c)] ?? '') !== 'oui') changer(cleChamp(e.titre, c), 'oui')
+    const lire = (k: string) => (k === cle ? v : saisies[k] ?? '')
+    for (const [k, x] of Object.entries(casesDeTrop(e, lire, choix, cases(saisies[cle] ?? '')))) changer(k, x)
+  }
   const rang = (cle: string) => etapes.findIndex((e) => e.titre === cle.split(' › ')[0])
   const changer = (cle: string, v: string) => {
     // Les valeurs proposees des etapes SUIVANTES, que l'agent n'a pas modifiees, sont perimees : elles se retirent.
@@ -199,9 +215,10 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
 
   const lotOffert = d.parLot !== false
   const lot = lotOffert && <ModeParLot ouvert={parLot}><SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
-  if (lotOffert && parLot) return <>{null}{lot}</>
+  // Par lot, chaque ligne a son dossier : les listes de codes seules servent aux champs communs.
+  if (lotOffert && parLot) return <ChoixDuDossier.Provider value={choix && { ...choix, dossier: null, inscrits: {} }}>{null}{lot}</ChoixDuDossier.Provider>
   return (
-    <><div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
+    <ChoixDuDossier.Provider value={choix}><div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
@@ -224,7 +241,12 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
           </ol>
           <div className="rig-eg-etape">
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
-            {recap === null && etape && <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />}
+            {recap === null && etape && (
+              <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
+                        avant={(s) => <InscritsDuDossier etape={s} etapes={etapes} choix={choix} lire={(k) => saisies[k] ?? ''}
+                                                         changer={(v) => { for (const [k, x] of Object.entries(v)) changer(k, x) }}
+                                                         aller={(titre) => poserCourante(etapes.findIndex((e) => e.titre === titre))} />} />
+            )}
             {recap === null && analyseDca && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} />}
             <Annonce texte={annonce} />
             <PiedListe>
@@ -251,12 +273,12 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
                      ouvrir={(l) => {
                        if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
-                       if (l.etat === 'AFaire' && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
+                       if ((l.etat === 'AFaire' || l.etat === 'EnCours') && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
                        void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id)
                          .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))
                      }} />
       </ListeModerne>
-    </div>{lot}</>
+    </div>{lot}</ChoixDuDossier.Provider>
   )
 }
 

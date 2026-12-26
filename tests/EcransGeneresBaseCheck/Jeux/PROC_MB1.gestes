@@ -56,18 +56,10 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Nouveau dirigeant = true
-valeur: Dirigeants › Fonction = DG
-valeur: Dirigeants › Nom = Nouveau
+valeur: Dirigeants › Nouveaux dirigeants = [{"Fonction": "DG", "Nom": "Nouveau"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Dirigeants › Civilité = « Dirigeants › Civilité » est obligatoire.
-erreur: Dirigeants › Prénoms = « Dirigeants › Prénoms » est obligatoire.
-erreur: Dirigeants › Date de naissance = « Dirigeants › Date de naissance » est obligatoire.
-erreur: Dirigeants › Lieu de naissance = « Dirigeants › Lieu de naissance » est obligatoire.
-erreur: Dirigeants › Domicile — voie = « Dirigeants › Domicile — voie » est obligatoire.
-erreur: Dirigeants › Domicile — code postal = Le code postal est obligatoire pour un domicile en France.
-erreur: Dirigeants › Domicile — commune = « Dirigeants › Domicile — commune » est obligatoire.
+erreur: Dirigeants › Nouveaux dirigeants = Ligne 1 : « Civilité », « Prénoms », « Date de naissance », « Lieu de naissance », « Domicile — voie », « Domicile — code postal », « Domicile — commune » sont obligatoires.
 ---
 # Un transfert change l'adresse du siège : la même adresse est refusée (jumeau : 12 avenue du Nouveau Siège, Apres).
 geste: Creer
@@ -153,30 +145,21 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000911
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
-valeur: Adresse d'un dirigeant › N° de voie = 3
-valeur: Adresse d'un dirigeant › Voie = Place des dirigeants
-valeur: Adresse d'un dirigeant › Code postal = 38100
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "N° de voie": "3", "Voie": "Place des dirigeants", "Code postal": "38100", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
-erreur: Adresse d'un dirigeant › Voie = Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
+message: Ligne 1 : ce dirigeant habite déjà à cette adresse.
+erreur: Adresse d'un dirigeant › Dirigeants qui déménagent = Ligne 1 : ce dirigeant habite déjà à cette adresse.
 ---
-# DOMID : le dirigeant doit être inscrit au dossier, le code postal a cinq chiffres -- deux champs rouges à la fois (jumeaux : « PRPM ; Martin »
-# et 38000, Apres).
+# DOMID : le code postal a cinq chiffres (jumeau : 38000, Apres).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000911
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; INCONNU
-valeur: Adresse d'un dirigeant › Voie = des Déménagés
-valeur: Adresse d'un dirigeant › Code postal = 380
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "Voie": "des Déménagés", "Code postal": "380", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Adresse d'un dirigeant › Code postal = « 380 » n'est pas un code postal : cinq chiffres.
-erreur: Adresse d'un dirigeant › Dirigeant = Aucun dirigeant actif « PRPM » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+erreur: Adresse d'un dirigeant › Dirigeants qui déménagent = Ligne 1 : « 380 » n'est pas un code postal : cinq chiffres.
 ---
 # « Vérifier » d'un DOMID seul : ni dépôt d'actes ni annonce (2 articles, 50,71 TTC : 26-RCMPM + 26-44, comme 75 des 381 DOMID seules de
 # RIG_DEV, facture 26-019321 de D2608201517 sans ses articles des bénéficiaires effectifs ni de dépôt), rien n'est écrit.
@@ -185,10 +168,7 @@ verifier: oui
 valeur: Demande reçue › N° de la demande = D2632000911
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
-valeur: Adresse d'un dirigeant › Voie = des Déménagés
-valeur: Adresse d'un dirigeant › Code postal = 38000
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "Voie": "des Déménagés", "Code postal": "38000", "Commune": "Grenoble"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 2 articles, 50,71
@@ -210,10 +190,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000911
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
 valeur: Évènements › Date d'effet = 2026-11-28
-valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
-valeur: Adresse d'un dirigeant › Voie = des Déménagés
-valeur: Adresse d'un dirigeant › Code postal = 38000
-valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "PRPM", "Nom": "Martin", "Voie": "des Déménagés", "Code postal": "38000", "Commune": "Grenoble"}]
 valeur: Actes déposés › Actes déposés = [{"Pièce": "STMJ"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
@@ -518,8 +495,23 @@ valeur: Nouveau siège › Code postal = 38000
 valeur: Nouveau siège › Commune = Grenoble
 valeur: Nouveau siège › Domiciliataire = BUREAUX DELTA
 valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
-valeur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = [{"Fonction": "GERAN", "Nom": "X", "Voie": "Via Roma 5", "Commune": "Torino", "Pays": "Atlantide"}]
+valeur: Adresse d'un dirigeant › Dirigeants qui déménagent = [{"Fonction": "GERAN", "Nom": "X", "Voie": "Via Roma 5", "Commune": "Torino", "Pays": "Atlantide"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Nouveau siège › SIREN du domiciliataire = Le SIREN du domiciliataire est obligatoire.
-erreur: Adresse d'un dirigeant › Autres dirigeants qui déménagent = Ligne 1 : le pays « Atlantide » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.
+erreur: Adresse d'un dirigeant › Dirigeants qui déménagent = Ligne 1 : le pays « Atlantide » n'existe pas dans RIG v2 (PAYS) : son code (ITA) ou son nom (Italie) ; vide pour la France.
+---
+# Lot 16 : le NIC de l'ancien siège sans qu'il reste secondaire, et un devenir inconnu d'établissement fermé (jumeau : D2632000924, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000915
+valeur: Évènements › Date d'effet = 2026-12-10
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Nouveau siège › Voie = quai des Bancs
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › NIC de l'ancien établissement = 00044
+valeur: Établissements › Établissements modifiés = [{"Évènements": "FETS", "Établissement": "99999", "Devenir s'il ferme": "perdu"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Établissements › Établissements modifiés = Ligne 1 : « perdu » : l'établissement est fermé, supprimé, vendu ou autre ; un principal transféré peut aussi devenir secondaire.
+erreur: Nouveau siège › NIC de l'ancien établissement = L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.

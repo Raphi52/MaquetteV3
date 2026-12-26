@@ -245,6 +245,17 @@ public static partial class EcranGenere
         }
     }
 
+    /// <summary>Ce qui est inscrit au dossier de la saisie, et ses listes de codes (Contrats/EcransGeneres/ChoixEcran.cs). Sans serveur ou en panne : rien a choisir, le motif, et la saisie reste libre.</summary>
+    [JSInvokable("EcranGenere.Choix")]
+    public static async Task<ChoixEcran> Choix(string code, string? demande, string? dossier)
+    {
+        var (serveur, greffe) = (ClientServeur.Actif, SessionAgent.CodeGreffe);
+        ChoixEcran Rien(string motif) => new(null, new Dictionary<string, InscritAuDossier[]>(), new Dictionary<string, CodeAChoisir[]>()) { Motif = motif };
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return Rien("Sans serveur : les personnes inscrites ne se lisent pas.");
+        try { return await serveur.LireAsync<ChoixEcran>(RoutesEcransGeneres.ChoixPour(greffe, Descripteur(code).Code, demande, dossier)); }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return Rien(Motif(e, serveur, greffe)); }
+    }
+
     /// <summary>
     /// Joue <paramref name="geste"/> pour la procedure de l'ecran (<paramref name="groupe"/> : le groupe des lignes). Sans serveur, sans greffe, sur
     /// une ligne d'exemple (sans identifiant) ou sans ecrivain : rien n'est ecrit, SansEcrivain (l'ecran dit

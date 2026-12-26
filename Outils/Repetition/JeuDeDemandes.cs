@@ -34,6 +34,11 @@ public static partial class JeuDeCopie
             throw new InvalidOperationException($"le jeu de {fichier} est sur {jeu.Serveur}, RIGV3_SQL vise {vise} : rien n'est ecrit.");
         // Les migrations de CE depot : sans elles, l'import du registre etait refuse dans une copie de travail en avance sur le jeu partage (23/12/2026, « table absente de la base V3 »).
         await PreparationDonneesDev.MettreAJourAsync(Chaine(jeu.Copie), Chaine(jeu.BaseV3), Chaine(jeu.Commune), dossierMigrations, Noter, ct);
+        // A partir d'ici, la copie peut porter des lignes que le registre n'a pas : la marque reste tant qu'un import n'a pas fini, et l'appel suivant le reprend.
+        // fix-ok: cause mesuree le 24/12/2026 (chef, conv-3115) -- coupe pendant l'import, l'outil repondait ensuite « ces demandes y sont deja » : les lignes etaient bien dans la copie, et un import FINI d'avant suffisait a DejaImporteAsync.
+        var marque = MarqueImport(fichier);
+        var aReprendre = File.Exists(marque) || await ImportCoupeAsync(jeu, ct);
+        await File.WriteAllTextAsync(marque, "import du registre a finir : relancer la meme commande", ct);
         var elargissement = PreparationDonneesDev.Elargissement with { ReferencesEntieres = false, Cas = cas, Grappes = [] };
         var bilan = await CompleterCopie.CompleterAsync(new OptionsCompleter
         {
@@ -42,13 +47,28 @@ public static partial class JeuDeCopie
         Noter(bilan is null ? "ces demandes y sont deja" : $"{bilan.Copie} lignes ajoutees a la copie, {bilan.V3} a la base V3, {bilan.Refusees} rejetees");
         foreach (var n in bilan?.Notes ?? []) Noter("  note : " + n);
         // Rien de neuf au registre (des tarifs seuls) : rien a reimporter. Un jeu ou l'on a deja rejoue porte des lignes de la V3 : de nouvelles demandes se prennent dans un jeu neuf.
-        if (bilan?.Tables.Any(t => t.Copie > 0 && (Registre.Tables.Any(r => r.V2 == t.Table) || t.Table is "DILIGENCE_RCS" or "RELANCE_RCS")) != true && !audiences && await DejaImporteAsync(jeu, ct)) return jeu;
+        if (!aReprendre && bilan?.Tables.Any(t => t.Copie > 0 && (Registre.Tables.Any(r => r.V2 == t.Table) || t.Table is "DILIGENCE_RCS" or "RELANCE_RCS")) != true && !audiences && await DejaImporteAsync(jeu, ct)) { File.Delete(marque); return jeu; }
+        if (aReprendre) Noter("l'import du registre avait ete coupe : il est repris");
         // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
         // Les pieces (doc) avec lui : doc.Piece vise rcs.Divergence, et --refaire rcs seul est refuse (mesure le 24/12/2026, lot 33 du plan-9ec7f16d).
         var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"], Suivre = m => Noter("  import : " + m) }, ct);
         foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
         if (import.Etat != "Fini") throw new InvalidOperationException($"registre non reimporte ({import.Etat}) : {import.Motif}");
+        File.Delete(marque);
         return jeu;
+    }
+
+    /// <summary>A cote du fichier du jeu : un import commence et pas fini.</summary>
+    private static string MarqueImport(string fichier) => fichier + ".import-a-finir";
+
+    /// <summary>Le dernier import de ce jeu n'est pas alle au bout (processus arrete, delai depasse) : un jeu coupe avant que la marque existe se reconnait aussi.</summary>
+    private static async Task<bool> ImportCoupeAsync(DonneesDev jeu, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(Chaine(jeu.BaseV3));
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand("SELECT TOP (1) Etat FROM imp.Import WHERE Mode = N'Import' AND BaseV2 = @b ORDER BY Id DESC", cn);
+        cmd.Parameters.AddWithValue("@b", jeu.Copie);
+        return await cmd.ExecuteScalarAsync(ct) is string etat and not "Fini";
     }
 
     /// <summary>Le registre de ce jeu a ete reimporte depuis sa copie : un import termine lance par cet outil.</summary>

@@ -72,6 +72,7 @@ public static partial class JeuDeCopie
     {
         foreach (var nom in Bases(propre)) await Repetition.SupprimerAsync(Chaine(nom));
         File.Delete(fichier);
+        File.Delete(MarqueImport(fichier));
     }
 
     private static async Task<DonneesDev> RestaurerAsync(DonneesDev partage, string motif, string fichier, Action<string> noter, CancellationToken ct, string suite = "")

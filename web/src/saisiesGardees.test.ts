@@ -34,6 +34,8 @@ const chacun = (fichier: string, champs: string, raison: string) => Object.fromE
 /** Les champs que useBrouillon ne garde pas : « Fichier.ce qui porte la valeur », et pourquoi rien ne s'y perd. Une recherche (type=search) n'a
  *  pas a y etre. Hors des ecrans, un champ dont la valeur va au C# ou a l'appelant dit OU elle est gardee. */
 const CHAMPS_LIBRES: Record<string, string> = {
+  'ChampCode.frappe': 'le texte en cours de frappe ; la valeur, elle, est remontee a chaque touche a la saisie gardee de l’ecran (FormeSaisie)',
+  'InscritsDuDossier.select': 'un choix qui ajoute sa ligne a la liste de l’ecran, gardee par la saisie de FormeSaisie ; lui-meme reste vide',
   // ---- Ecrans : criteres et filtres, qui ne s'enregistrent pas
   'EcranCommandesWeb.filtre': 'filtre d’une liste de cases',
   ...chacun('EcranConflits', 'vue', 'filtres : à traiter ou traités, et la table'),

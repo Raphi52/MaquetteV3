@@ -109,6 +109,28 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     /// <summary>Les titres des colonnes d'une <see cref="TypeChamp.ListeEditable"/>, dans l'ordre ; vide sinon.</summary>
     public string[] Colonnes { get; init; } = [];
 
+    /// <summary>Ce qu'une ligne DEJA INSCRITE au dossier peut remplir dans cette <see cref="TypeChamp.ListeEditable"/> (lot 16 du plan-30d57fd7) : l'ecran montre les inscrits de chaque
+    /// source, l'agent dit ce qui arrive a chacun (web/src/ecrans/formes/InscritsDuDossier.tsx). Vide : une liste que l'agent remplit seul.</summary>
+    public GesteInscrit[] Inscrits { get; init; } = [];
+
+    /// <summary>La colonne dont la valeur dit quelle case de l'etape une ligne neuve coche (« Fonction » : un gerant coche « Modification des dirigeants », un associe la sienne ; ChoixEcran.Listes, « cases ») ; null : aucune.</summary>
+    public string? CocheSelon { get; init; }
+
+    /// <summary>Le bouton qui ajoute une ligne a cette liste (« Ajouter un dirigeant ») ; null : « Ajouter une ligne », absent quand toutes ses lignes viennent des <see cref="Inscrits"/>.</summary>
+    public string? Ajouter { get; init; }
+
+    /// <summary>Ce qu'une ligne ajoutee par ce bouton porte deja (« Évènements » = « OETSC »).</summary>
+    public IReadOnlyDictionary<string, string> LigneNeuve { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Les colonnes rarement remplies : repliees sous « Plus de champs », sauf celles qui ont une valeur.</summary>
+    public string[] ColonnesEnPlus { get; init; } = [];
+
+    /// <summary>La liste de codes de chaque colonne d'une <see cref="TypeChamp.ListeEditable"/>, par titre de colonne (ChoixEcran.Listes) : l'agent choisit un libelle, le code reste accepte.</summary>
+    public IReadOnlyDictionary<string, string> ListesColonnes { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>La liste de codes d'un champ de texte (ChoixEcran.Listes) ; null : un texte libre.</summary>
+    public string? ListeDeCodes { get; init; }
+
     /// <summary>Un champ que la fiche RIG v2 ne MONTRE que quand une case de SA section est cochee : le libelle de cette case ;
     /// null sinon. La case decochee, le champ disparait et se vide, comme dans la V2. PROC_GTABREF, un etat de PC : « Résolution du
     /// plan » sous « Ouverture », « Code clôture » sous « Résolution du plan » (OPE_AFFICHE_SQLBASE_PC_ETAT.cs:135-156).</summary>
@@ -175,6 +197,25 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     }
 }
 
+/// <summary>Ce qui peut arriver a une ligne inscrite au dossier : « Part », « Déménage »... Le choisir ajoute une ligne a la <see cref="TypeChamp.ListeEditable"/> qui le porte.</summary>
+/// <param name="Source">Les lignes qui peuvent le prendre : une cle de ChoixEcran.Inscrits.</param>
+/// <param name="Libelle">Ce que l'agent choisit.</param>
+/// <param name="Remplit">Par colonne, ce que la ligne y pose : une donnee de l'inscrit (« @nom »), ou une valeur telle quelle (« FETS »).</param>
+public sealed record GesteInscrit(string Source, string Libelle, IReadOnlyDictionary<string, string> Remplit)
+{
+    /// <summary>La case de l'etape que ce geste coche (« Adresse d'un dirigeant (DOMID) »), ou une donnee de l'inscrit qui la nomme (« @case ») ; null : aucune.</summary>
+    public string? Coche { get; init; }
+
+    /// <summary>La colonne ou plusieurs gestes de la meme ligne inscrite s'ajoutent (« ENSE+NOCOM ») ; null : une ligne par geste.</summary>
+    public string? Cumule { get; init; }
+
+    /// <summary>Les colonnes que ce geste demande a l'agent ; les autres se replient. Null : toutes celles que <see cref="ChampEcran.ColonnesEnPlus"/> ne replie pas.</summary>
+    public string[]? Demande { get; init; }
+
+    /// <summary>La donnee de l'inscrit (« principal »...) et la valeur qu'elle doit avoir pour que ce geste lui soit offert ; null : toujours.</summary>
+    public string[]? Si { get; init; }
+}
+
 /// <summary>Les champs qu'un libelle ne dit pas : declares d'apres la fiche (une case qu'elle dit cochee, une liste
 /// dont elle cite les valeurs, une sous-liste de l'objet). Et les types qu'on force quand le libelle ne les annonce pas.</summary>
 public static class Champ
@@ -191,6 +232,28 @@ public static class Champ
     /// <summary>Une liste de lignes saisies (TypeChamp.ListeEditable) : ses colonnes, dans l'ordre (leurs titres).</summary>
     public static ChampEcran ListeEditable(string libelle, params string[] colonnes) => new(libelle, TypeChamp.ListeEditable) { Colonnes = colonnes };
     public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
+    /// <summary>La liste de codes de chaque titre de champ ou de colonne des formalites du registre (InscritsDuDossier.ListesAsync) : l'agent choisit un libelle.</summary>
+    private static readonly Dictionary<string, string> CodesDuRegistre = new(StringComparer.Ordinal)
+    {
+        ["Fonction"] = "fonctions", ["Nouvelle fonction"] = "fonctions", ["Fonction ajoutée"] = "fonctions", ["Dirigeant"] = "fonctions", ["Forme juridique"] = "formes", ["Nouvelle forme juridique"] = "formes",
+        ["Civilité"] = "civilites", ["Pays"] = "pays", ["Pays de naissance"] = "pays", ["Domicile — pays"] = "pays", ["Siège — pays"] = "pays", ["Nationalité"] = "nationalites", ["Département de naissance"] = "departements",
+        ["Type de voie"] = "voies", ["Pièce d'identité"] = "pieces", ["Pièce"] = "actes", ["Greffe"] = "greffes", ["Greffe du domiciliataire"] = "greffes", ["Nature de l'activité"] = "natures",
+        ["Origine du fonds"] = "origines", ["Journal d'annonces légales"] = "journaux", ["Évènement"] = "evenements", ["Évènements"] = "evenementsEtablissement", ["Mention"] = "mentions", ["Monnaie"] = "monnaies",
+        ["Occupation du local"] = "locaux", ["Mode"] = "modes",
+    };
+
+    /// <summary>L'etape, ses champs de texte et ses colonnes a code relies a leur liste (ChoixEcran.Listes) : une Saisie dont le lecteur est un IChoixEcran.</summary>
+    public static MarcheEcran AvecCodes(MarcheEcran m) => m with
+    {
+        Champs = [.. m.Champs.Select(c => c.Type switch
+        {
+            TypeChamp.Texte when CodesDuRegistre.TryGetValue(c.Libelle, out var liste) => c with { ListeDeCodes = liste },
+            TypeChamp.ListeEditable => c with { ListesColonnes = c.Colonnes.Where(t => CodesDuRegistre.ContainsKey(t) || (t == "Nature" && c.Colonnes.Contains("Mode")))
+                .ToDictionary(t => t, t => t == "Nature" ? "detentions" : CodesDuRegistre[t]) },
+            _ => c,
+        })],
+    };
+
     /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
     public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();
 }
