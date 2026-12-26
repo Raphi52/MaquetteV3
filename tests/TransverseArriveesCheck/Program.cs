@@ -550,6 +550,26 @@ Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
     $"00:30, l'heure du greffe -- ni celle du serveur, ni UTC (attendu {lendemain}, lu {datesMayotte} ; {cMay} « {rMay?.Message ?? brutMay} »)");
 await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
 
+// ============================================================ 4. LA RECHERCHE PAR NUMERO, SUR UN REGISTRE DE LA TAILLE DE CELUI D'UN GREFFE
+
+// Lot 19 du plan-ed72ac5b, 26/12/2026 : ecrite « numero du pli OU EXISTS (numero de la demande) », la recherche relisait l'index des numeros de demande a CHAQUE arrivee
+// et expirait sur la copie de RIG_DEV (14 678 plis). Ici 14 000 plis : la requete revient en une fraction de seconde, ou depasse les 30 s de la connexion.
+await Sql("""
+    SET IDENTITY_INSERT v2.ARRIVEE ON;
+    INSERT INTO v2.ARRIVEE (ARRV_ID_ARRV, ARRV_NUM_ARRIVEE, ARRV_DATEHEURE, ARRV_MODE_ARRIVEE, ARRV_CASE_COURRIER, ARRV_PAIEMENT_JOINT)
+    SELECT 5000000 + n.value, CONCAT('A25001', RIGHT(CONCAT('0000', n.value), 5)), DATEADD(minute, n.value, '20250101'), 'PTT', 'A', 0 FROM GENERATE_SERIES(1, 14000) AS n;
+    SET IDENTITY_INSERT v2.ARRIVEE OFF;
+    INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, IdArrivee) SELECT CONCAT('D25001', RIGHT(CONCAT('0000', n.value), 5)), N'V', N'DCA', 5000000 + n.value FROM GENERATE_SERIES(1, 14000) AS n;
+    UPDATE STATISTICS v2.ARRIVEE; UPDATE STATISTICS rcs.Demande;
+    """);
+foreach (var (cherche, quoi) in new[] { ("A2500107777", "le numero du pli"), ("D2500107777", "le numero de sa demande") })
+{
+    var montre = System.Diagnostics.Stopwatch.StartNew();
+    var (cNum, _, brutNum) = await Poster<object>(RoutesEcransMain.Arrivees, new RechercheArrivees(cherche, null, null, null, null, null, null, false, false, 50));
+    Exiger(cNum == HttpStatusCode.OK && montre.Elapsed < TimeSpan.FromSeconds(10) && brutNum.Contains("A2500107777", StringComparison.Ordinal) && !brutNum.Contains("A2500107778", StringComparison.Ordinal),
+        $"TRA-005 CA01 : parmi 14 000 plis, {quoi} ({cherche}) retrouve le pli, et lui seul, en {montre.ElapsedMilliseconds} ms ({cNum})");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "Banc TransverseArrivees : tout est vert." : $"Banc TransverseArrivees : {echecs.Count} echec(s).");
