@@ -123,7 +123,7 @@ internal static partial class RejouerFormalite
     /// <summary>Les rangs que portent aujourd'hui les etablissements fermes du dossier.</summary>
     private static HashSet<int> _rangsFermes = [], _rangsPartis = [];
     /// <summary>La demande n'inscrit que des adresses confidentielles (et ses actes substitués) ; une demande suivante a fait entrer ou partir un dirigeant.</summary>
-    private static bool _occultationSeule, _rangsMelanges;
+    private static bool _occultationSeule, _rangsMelanges, _arriveRouvert, _capitalCorrige;
     /// <summary>L'activite corrigee dans RIG v2 apres la validation : celle de la base aujourd'hui, et celle que l'agent avait saisie.</summary>
     private static (string Corrigee, string Saisie)? _activiteDAlors;
     private static string ActiviteDAlors(string activite) => _activiteDAlors is { } a && a.Corrigee == activite ? a.Saisie : activite;
@@ -152,7 +152,7 @@ internal static partial class RejouerFormalite
                 WHERE IdDossier = @s AND IdActionFermeture IN ({ids})
                 """, ("@s", dossier));
         }
-        _activiteDAlors = null;
+        (_activiteDAlors, _arriveRouvert, _capitalCorrige) = (null, false, false);
         _occultationSeule = (await LireAsync(v2, "SELECT EVNRC_CODE_EVENEMENT_RCS AS c FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a", ("@a", d["DMND_ID_ACTRC"]))).Select(x => T(x, "c")).ToList() is var siens && siens.Contains("OCDOM") && siens.All(c => c is "OCDOM" or "SUBST" or "SUBRP");
         _rangsMelanges = suivantes.Count > 0 && (await LireAsync(v2, $"SELECT TOP (1) 1 AS n FROM dbo.DIRIGEANT WHERE DRGNT_ID_DSRCS = @s AND DRGNT_ID_ACTRC IN ({string.Join(", ", suivantes)}) AND DRGNT_MODIF_DIRIGEANT_CFE IN ('N', 'Z', 'C', 'P', 'F')", ("@s", d["DMND_ID_DSRCS"]))).Count > 0;
         _rangsFermes = [.. (await LireAsync(v2, "SELECT ETBLS_NUM_ORDRE AS n FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s AND ETBLS_NUM_ORDRE > 100000", ("@s", d["DMND_ID_DSRCS"]))).Select(x => Convert.ToInt32(x["n"], CultureInfo.InvariantCulture))];
@@ -255,7 +255,7 @@ internal static partial class RejouerFormalite
         // La mention que l'agent a retiree de l'historique (ou y a mise) : une case de l'ecran de RIG v2.
         string DansHistorique(string c) => mentions.TryGetValue(c, out var m) && defauts.TryGetValue(c, out var t) && Vrai(m["MNTOB_DIFFUSABLE_HISTO"]) != Vrai(t["EstDiffusableHistorique"]) ? Vrai(m["MNTOB_DIFFUSABLE_HISTO"]) ? "oui" : "non" : "";
         s["Autres évènements › Autres évènements"] = Grille(evenements.Where(e => Code(e) is not ("MBE" or "MBEG" or "BEFH" or "BEF"))
-            .Select(e => (e, Libre: textesSaisis.Contains(Code(e)) || Defaut(Code(e)).Contains("[*]", StringComparison.Ordinal) ? textes.GetValueOrDefault(Code(e)) : !mentions.ContainsKey(Code(e)) && AvecEtape.Contains(Code(e)) && Defaut(Code(e)).Length > 0 ? "-" : null, Diffusion: Diffusee(Code(e)), Historique: DansHistorique(Code(e)),
+            .Select(e => (e, Libre: textesSaisis.Contains(Code(e)) || Defaut(Code(e)).Contains("[*]", StringComparison.Ordinal) ? textes.GetValueOrDefault(Code(e)) : !mentions.ContainsKey(Code(e)) && Defaut(Code(e)).Length > 0 ? "-" : null, Diffusion: Diffusee(Code(e)), Historique: DansHistorique(Code(e)),
                 AutreDate: e["EVNRC_DATE_EFFET"] is DateTime sienne && (Code(e) is "DSTE" or "ASCI" or "ASSO" or "CAC" ? sienne != effetPersonnes : sienne != effet)))
             .Where(x => SansDonnee.Contains(Code(x.e)) || evenements.Count(y => Code(y) == Code(x.e)) > 1 || x.Libre is not null || x.AutreDate || x.Diffusion.Length > 0 || x.Historique.Length > 0)
             .Select(x => new Dictionary<string, string> { ["Évènement"] = Code(x.e), ["Date d'effet"] = JourFr(x.e["EVNRC_DATE_EFFET"]), ["Texte de la mention"] = x.Libre ?? "", ["Diffusée sur l'extrait (oui ou non)"] = x.Diffusion, ["Diffusée dans l'historique (oui ou non)"] = x.Historique })
@@ -359,7 +359,7 @@ internal static partial class RejouerFormalite
             if (t.Nom == "ARTICLE_UTILISE")
             {
                 var relances = avant.Where(a => T(a, "ARTUT_CODE_ARTICLE") is var c && (c.EndsWith("-RCREJ", StringComparison.Ordinal) || c.EndsWith("-RCSBEN", StringComparison.Ordinal))).ToList();
-                avant.RemoveAll(a => relances.Contains(a) || relances.Any(x => Equals(a.GetValueOrDefault("ARTUT_ID_TITRE_LIE"), x["ARTUT_ID_ARTUT"])) && T(a, "ARTUT_CODE_ARTICLE") is var c && (c is "801" or "806" or "822" || c.EndsWith("-1", StringComparison.Ordinal)));
+                avant.RemoveAll(a => relances.Contains(a) || relances.Any(x => Equals(a.GetValueOrDefault("ARTUT_ID_TITRE_LIE"), x["ARTUT_ID_ARTUT"])) && T(a, "ARTUT_CODE_ARTICLE") is var c && (c is "801" || c.EndsWith("-1", StringComparison.Ordinal)));
             }
             if (t.Nom == "LIGNE_EDITION") avant.RemoveAll(l => T(l, "LGEDT_CODE_MODELE_DOC") is "NUMLIASSE1_1_IMP" or "KBISEDIT_1_PDF");
             if (occulteRepris && (t.Nom is "DIRIGEANT" or "DIRIGEANT_PP") && avant.Count == 0) { nonComparees.Add($"{t.Nom} ({apres.Count} en V3)"); continue; }
@@ -436,6 +436,8 @@ internal static partial class RejouerFormalite
         "INSPM_ASSOCIE_UNIQUE" or "INSPM_BODACC_PUBLIER" when _suivantes.Count > 0 => "l'associe unique a ete declare, ou quitte, par une demande suivante",
         // Une occultation seule ne partait pas a l'INPI ; elle part toujours depuis le 10/02/2026 (54 « 0 » avant, aucun apres ; 6902610, 6941462).
         "INSRC_ENVOI_INPI" when _occultationSeule && _jourSource < new DateTime(2026, 2, 10) => "RIG v2 n'envoyait pas encore toutes les occultations a l'INPI",
+        "DRGNT_MODIF_DIRIGEANT_CFE" when _arriveRouvert && T(ligneV2, colonne) == "M" && v3 == "N" => "l'agent a rouvert la ligne de l'arrivant avant de valider",
+        "CPTL_MONTANT" when _capitalCorrige => "le capital a ete corrige dans RIG v2 apres la validation : la mention garde celui d'alors",
         "DRGNT_NUM_ORDRE" when _rangsMelanges => "le rang d'alors depend de dirigeants entres ou partis par une demande suivante, que RIG v2 a renumerotes",
         "INSRC_INPI_IO_ETAT" => "l'etat de l'envoi a l'INPI, pose apres coup par le service d'envoi",
         "ETBLS_NB_SALARIES_ENTREPRISE" or "ETBLS_NB_SALARIES" or "ETBLS_NB_APPRENTIS" or "DRGPM_ASSOCIE_UNIQUE" or "DRGPP_ENGAGE_STE" => "reponse de la liasse du guichet unique que l'ecran ne saisit pas",
@@ -531,7 +533,7 @@ internal static partial class RejouerFormalite
         var ajoutes = lignes.Where(x => T(x, "DRGNT_MODIF_DIRIGEANT_CFE") is "C").Select(Id).ToHashSet();
         lignes = [.. lignes.Select(x => dossierV2.First(y => Id(y) == Id(x)))];
         var adresses = string.Join("\r\n", new[] { "DOMID", "RUEDI", "DSTE", "ASCI", "ASSO", "CAC" }.Select(c => textes.GetValueOrDefault(c, "")));
-        foreach (var g in lignes.OrderBy(g => T(g, "DRGNT_MODIF_DIRIGEANT_CFE") is "Z" or "X" or "C").ToList())
+        foreach (var g in lignes.OrderBy(g => T(g, "DRGNT_MODIF_DIRIGEANT_CFE") is "Z" or "X" or "C").ThenBy(g => Convert.ToInt32(g["DRGNT_NUM_ORDRE"] ?? 0, CultureInfo.InvariantCulture)).ToList())
         {
             var id = Convert.ToInt32(g["DRGNT_ID_DRGNT"], CultureInfo.InvariantCulture);
             var pp = (await LireAsync(v2, "SELECT * FROM dbo.DIRIGEANT_PP WHERE DRGPP_ID_DRGNT = @x", ("@x", id))).FirstOrDefault();
@@ -539,6 +541,13 @@ internal static partial class RejouerFormalite
             var (fonction, nom, prenoms) = (T(g, "DRGNT_FONCTION_DIRIGEANT"), pp is not null ? T(pp, "DRGPP_PATRONYME") : T(pm ?? [], "DRGPM_DENOMINATION_USAGE"), pp is null ? "" : T(pp, "DRGPP_PRENOMS_ETAT_CIVIL"));
             var a = await AdresseAsync(v2, g["DRGNT_ID_ADRBS"]);
             var modification = T(g, "DRGNT_MODIF_DIRIGEANT_CFE");
+            // Arrive par cette action, puis rouvert avant la validation : « M » au lieu de « N », mais la mention dit « devient » (6933053).
+            if (modification == "M" && id > dernier && personnesMentionnees.Split('\n').Any(l => l.Contains(nom, StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(l, $@"devient\s+{Regex.Escape(Libelle(fonction))}", RegexOptions.IgnoreCase))
+                && dossierV2.Where(x => Id(x) != id && x["DRGNT_ID_ACTRC"] is int autre && autre != Convert.ToInt32(g["DRGNT_ID_ACTRC"], CultureInfo.InvariantCulture) && !_suivantes.Contains(autre)).All(x => Id(x) < id))
+            {
+                (modification, _arriveRouvert) = ("N", true);
+                neufs.Add(id);
+            }
             if (coches.Contains("OCDOM") && Vrai(g["DRGNT_ADRESSE_OCCULTEE"]) && modification != "F"
                 && (textes.GetValueOrDefault("OCDOM", "").Contains($"{prenoms} {T(pp ?? [], "DRGPP_NOM_USAGE")}".Trim(), StringComparison.OrdinalIgnoreCase)
                     || coches.Contains("OCDOM") && !textes.GetValueOrDefault("OCDOM", "").Contains(" :", StringComparison.Ordinal) && pp is not null
@@ -795,6 +804,9 @@ internal static partial class RejouerFormalite
             var ancien = entre("CAPI", @"Ancien capital : ([\d.]+) ");
             (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture), T(capital, "CPTL_MONNAIE"));
             s["Capital › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
+            // Le montant de la mention, quand la base en porte un autre : corrige depuis (6800722).
+            if (decimal.TryParse(entre("CAPI", @"Nouveau capital : ([\d.]+) "), NumberStyles.Number, CultureInfo.InvariantCulture, out var dit) && dit > 0 && dit != Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture))
+                (s["Capital › Nouveau capital"], _capitalCorrige) = (dit.ToString("0.##", CultureInfo.InvariantCulture), true);
             await Inscrit("MontantCapital", decimal.TryParse(ancien, NumberStyles.Number, CultureInfo.InvariantCulture, out var montantAncien) ? montantAncien : null);
         }
         if (coches.Contains("DENO"))
@@ -919,6 +931,7 @@ internal static partial class RejouerFormalite
             (l["N° de voie"], l["Type de voie"], l["Voie"], l["Complément d'adresse"], l["Code postal"], l["Commune"]) =
                 (NumeroVoie(a), T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_NOM_VOIE"), Complement(a), T(a, "ADRBS_CODE_POSTAL"), CommuneDe(a));
             l["Avant la voie (lieu-dit, bâtiment)"] = Avant(a);
+            if (liste.Contains("TETS") && ancien is not null && T(ancien, "ETBLS_DESTINATION_ETBLS_CFE") is "S" or "V" or "A" or "SEC") l["Devenir s'il ferme"] = T(ancien!, "ETBLS_DESTINATION_ETBLS_CFE");
             if (liste.Contains("TSSM")) foreach (var (champ, valeur) in Occupation(n)) l[champ] = valeur;
             return l;
         }
@@ -937,6 +950,12 @@ internal static partial class RejouerFormalite
                 ("true", NumeroVoie(a), T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_NOM_VOIE"), Complement(a), T(a, "ADRBS_CODE_POSTAL"), CommuneDe(a), T(siege, "ETBLS_NIC"));
             foreach (var (champ, valeur) in Occupation(siege)) s[e + champ] = valeur;
             if (T(siege, "ETBLS_NIC").Length == 0) s[e + "NIC"] = "-";
+            if (principal is not null && anciens.FirstOrDefault(x => Ouvert(x) == "EPM") is { } avantLui && !anciens.Any(x => Ouvert(x) == "EC"))
+            {
+                if (principal["ETBLS_DATE_DEBUT"] is DateTime debutLui && !Equals(debutLui, avantLui["ETBLS_DATE_DEBUT"])) s[e + "Date de début d'activité"] = Jour(debutLui);
+                foreach (var (champ, colonne, evenement) in new[] { ("Enseigne", "ETBLS_ENSEIGNE", "ENSE"), ("Nom commercial", "ETBLS_NOM_COMMERCIAL", "NOCOM") })
+                    if (!coches.Contains(evenement) && !coches.Contains("SNCOM") && T(principal, colonne) is var neuf && neuf != T(avantLui, colonne)) s[e + champ] = neuf.Length > 0 ? neuf : "-";
+            }
             var quitte = anciens.FirstOrDefault(x => Ouvert(x) == "EPM") ?? anciens.FirstOrDefault(x => Ouvert(x) == "SPM") ?? [];
             s[e + "Devenir de l'ancien établissement"] = T(quitte, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", "SEC" => "Devient un établissement secondaire", _ => "" };
             if (restant is not null) s[e + "NIC de l'ancien établissement"] = T(restant, "ETBLS_NIC");

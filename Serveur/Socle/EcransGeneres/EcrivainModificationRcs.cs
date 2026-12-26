@@ -199,7 +199,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     internal const string ChampStatutLocal = "Occupation du local", ChampDomiciliataire = "Domiciliataire", ChampSirenDomiciliataire = "SIREN du domiciliataire", ChampDateDomiciliation = "Date de domiciliation", ChampGreffeDomiciliataire = "Greffe du domiciliataire";
     /// <summary>Ce que le transfert du siège change aussi à l'établissement principal qu'il emmène (ETB_PCPEC).</summary>
     internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF",
-                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société", ChampSalariesSiege = "Emploie des salariés";
+                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société", ChampSalariesSiege = "Emploie des salariés",
+                          ChampDebutSiege = "Date de début d'activité", ChampEnseigneSiege = "Enseigne", ChampNomCommercialSiege = "Nom commercial";
     /// <summary>Les autres greffes à prévenir, où la société a un établissement (47 et 49 par greffe, ANOTIF_1_IMP : 20 demandes de 2026, au choix de l'agent).</summary>
     internal const string ChampNotifies = "Autres greffes à notifier (nombre)";
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
@@ -234,7 +235,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
          ChampDomVoie, ChampDomCp, ChampDomCommune, ChampDomPays, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampEntree];
 
-    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege, ChampSalariesSiege];
+    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege, ChampSalariesSiege, ChampDebutSiege, ChampEnseigneSiege, ChampNomCommercialSiege];
     private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
     /// <summary>Une adresse saisie : la nouvelle adresse d'un dirigeant (DOMID), l'autre adresse de liquidation (DISS).</summary>
     private static readonly string[] ChampsAdresse = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ColonnePaysAdresse, ColonneAvantVoie];
@@ -638,6 +639,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var etablissementsActifs = tssep || cesm || diss ? await EtablissementsAsync(geste, dossier.Id, ct) : [];
         Etablissement? siegeActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "SPM"), principalActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "EPM");
         string voie = "", codePostal = "", commune = "", nic = "", devenirSiege = "F";
+        DateTime? debutSiege = null;
         Domiciliation? domiciliation = null;
         if (tssep)
         {
@@ -651,6 +653,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (S(EtapeSiege, ChampNatureSiege) != Retiree && await EtablissementsRcs.NatureInconnueAsync(geste, S(EtapeSiege, ChampNatureSiege), ct) is { } natureInconnue) Rouge(EtapeSiege, ChampNatureSiege, natureInconnue);
             if (S(EtapeSiege, ChampNafSiege) != Retiree && await EtablissementsRcs.NafInconnuAsync(geste, S(EtapeSiege, ChampNafSiege).ToUpperInvariant(), ct) is { } nafInconnu) Rouge(EtapeSiege, ChampNafSiege, nafInconnu);
             domiciliation = LireDomiciliation(c => S(EtapeSiege, c), jour, (champ, message) => Rouge(EtapeSiege, champ, message));
+            debutSiege = LireDate(EtapeSiege, ChampDebutSiege, false);
             if (S(EtapeSiege, ChampDevenirSiege) is { Length: > 0 } texteDevenirSiege)
             {
                 if (DevenirsSiege.FirstOrDefault(x => string.Equals(x.Libelle, texteDevenirSiege, StringComparison.OrdinalIgnoreCase)) is { Code: { } sien }) devenirSiege = sien;
@@ -1258,6 +1261,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 {
                     // Un mode d'exploitation jamais dit devient « D » (direct) avec l'origine du fonds, sinon il reste vide (19 et 9 fois depuis le 01/09/2025 ; 6857021, 6977565).
                     if (remplace["OrigineFonds"] is not null && NulSiVide(Lu(await ValeurEtablissementAsync(geste, repris?.Id ?? ancien.Id, "ModeExploitation", ct))) is null) remplace["ModeExploitation"] = "D";
+                    // L'agent change aussi sa date de début, son enseigne ou son nom commercial en transférant (34 transferts sur 817 depuis le 01/09/2025 ; 6943835, 6915763).
+                    if (debutSiege is { } sonDebut) remplace["DateDebut"] = sonDebut;
+                    if (S(EtapeSiege, ChampEnseigneSiege) is { Length: > 0 } enseigne) remplace["Enseigne"] = enseigne == Retiree ? null : enseigne;
+                    if (S(EtapeSiege, ChampNomCommercialSiege) is { Length: > 0 } nomCommercial) remplace["NomCommercial"] = nomCommercial == Retiree ? null : nomCommercial;
                     if (S(EtapeSiege, ChampSalariesSiege) is { Length: > 0 } salaries) (remplace["AvecSalarie"], remplace["SansSalarie"]) = (salaries == "Oui", salaries == "Non");
                 }
                 var modele = repris?.IdActivite ?? ancien.IdActivite;
@@ -1421,7 +1428,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (annonce is not null)
             idAnnonce = await BodaccV2.EcrireModificationAsync(geste, annonce, idAction, new BodaccV2.Modification(
                 string.Join(" ", descriptifs.Select(d => d.Phrase)), capitalPublie.Montant, capitalPublie.Monnaie, capitalPublie.Variable,
-                nouveauSiege, administration) { Activite = societe.Publie.Activite, DateDebut = societe.Publie.Debut, NomCommercial = await NomCommercialAsync(geste, dossier.Id, ct) }, ct);
+                // Les dirigeants ne se publient qu'avec l'évènement qui les dit (6854100 : la société gérante renommée sous un TSSEP et une ASCI, rien au BODACC).
+                nouveauSiege, coches.Overlaps(["DSTE", "ASSO", "CAC"]) ? administration : []) { Activite = societe.Publie.Activite, DateDebut = societe.Publie.Debut, NomCommercial = await NomCommercialAsync(geste, dossier.Id, ct) }, ct);
 
         var faits = new List<string>();
         if (partants.Count > 0) faits.Add($"départ de {string.Join(", ", partants.Select(p => $"{p.Patronyme} {p.Prenoms} ({p.Fonction})"))}");

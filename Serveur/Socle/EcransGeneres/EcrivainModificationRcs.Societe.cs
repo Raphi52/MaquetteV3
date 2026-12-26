@@ -135,8 +135,8 @@ internal sealed partial class EcrivainModificationRcs
             if (codes.FirstOrDefault(c => !EvenementsEtablissement.ContainsKey(c)) is { } inconnu)
             { RougeLigne($"« {inconnu} » n'est pas un évènement d'établissement que la V3 inscrit : {string.Join(", ", EvenementsEtablissement.Keys)}."); continue; }
             // RIG v2 demande ce que devient l'établissement fermé : fermé 71 fois sur 150 depuis le 01/09/2025, supprimé 58, vendu 21.
-            if ((l[ColonneDevenir].Trim().ToLowerInvariant() switch { "" or "f" or "fermé" => "F", "s" or "supprimé" => "S", "v" or "vendu" => "V", "a" or "autre" => "A", _ => null }) is not { } devenir)
-            { RougeLigne($"« {l[ColonneDevenir]} » : l'établissement est fermé, supprimé, vendu ou autre."); continue; }
+            if ((l[ColonneDevenir].Trim().ToLowerInvariant() switch { "" or "f" or "fermé" => "F", "s" or "supprimé" => "S", "v" or "vendu" => "V", "a" or "autre" => "A", "sec" or "devient secondaire" => "SEC", _ => null }) is not { } devenir)
+            { RougeLigne($"« {l[ColonneDevenir]} » : l'établissement est fermé, supprimé, vendu ou autre ; un principal transféré peut aussi devenir secondaire."); continue; }
             if (codes.Length > 1 && codes.FirstOrDefault(c => c is "OETSC" or "FETS" or "DACR" or "TSSM") is { } seul) { RougeLigne($"« {seul} » se saisit seul sur sa ligne."); continue; }
             // La même activité que la société : elle ne se ressaisit pas (6873917, un début d'activité).
             if (codes.SelectMany(c => EvenementsEtablissement[c]).Distinct().Where(c => l[c].Length == 0 && !(c == ColonneActivite && codes[0] == "DACR" && Coche(l[ColonneMemeActivite].ToLowerInvariant()))).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); continue; }
@@ -482,11 +482,17 @@ internal sealed partial class EcrivainModificationRcs
             foreach (var e in ensemble)
             {
                 var garde = e.Type is "SPM" or "EPM" ? 1 : await ValeurEtablissementAsync(geste, e.Id, "Ordre", ct) ?? await RangOuvertAsync(geste, dossier.Id, ct);
-                await FermerEtablissementAsync(geste, dossier.Id, e.Id, e.Type, idAction, transfere ? "T" : "M", !transfere ? null : absorbe is null ? "F" : "SI", ct);
+                await FermerEtablissementAsync(geste, dossier.Id, e.Id, e.Type, idAction, transfere ? "T" : "M", !transfere ? null : absorbe is null ? l.Devenir : "SI", ct);
                 if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
                 var rang = Present(colonnes, new Dictionary<string, object?> { ["TypeAdresse"] = e.Type, ["Ordre"] = garde });
                 foreach (var (cle, valeur) in remplace) if (e.Id == vise.Id || cle is "IdAdresse" or "IdActionOuverture") rang[cle] = valeur;
                 await RecreerEtablissementAsync(geste, absorbe?.Id ?? e.Id, absorbe?.IdActivite ?? e.IdActivite, inpi, dossier.Civile, e.Id == vise.Id ? changeActivite : [], rang, ct, transfere);
+                // Le principal transféré dont l'ancien lieu reste ouvert, secondaire de la société (3 TETS sur 32 depuis le 01/09/2025 ; 6839065), comme pour un siège transféré.
+                if (transfere && e.Type == "EPM" && l.Devenir == "SEC")
+                    await RecreerEtablissementAsync(geste, e.Id, e.IdActivite, inpi, dossier.Civile, [], Present(colonnes, new Dictionary<string, object?>
+                    {
+                        ["TypeAdresse"] = "EC", ["IdActionOuverture"] = idAction, ["Ordre"] = await RangOuvertAsync(geste, dossier.Id, ct), ["Etat"] = "C", ["Categorie"] = "ES", ["EstCommercial"] = !dossier.Civile,
+                    }), ct);
             }
         }
     }

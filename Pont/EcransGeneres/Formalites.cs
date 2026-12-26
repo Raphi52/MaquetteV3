@@ -451,6 +451,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Origine du fonds") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Liste("Même activité que la société", "Oui", "Non") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Liste("Emploie des salariés", "Oui", "Non", "Sans réponse") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Date("Date de début d'activité") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Enseigne") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Texte("Nom commercial") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     // ETBLS_DESTINATION_ETBLS_CFE de l'ancien : vide, il est fermé.
                     Champ.Liste("Devenir de l'ancien établissement", "Fermé", "Supprimé", "Vendu", "Devient un établissement secondaire", "Autre") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("NIC de l'ancien établissement") with { VisibleSi = "Transfert du siège (TSSEP)" }),
