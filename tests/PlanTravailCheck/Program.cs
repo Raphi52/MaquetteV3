@@ -115,6 +115,12 @@ internal static partial class Programme
                               .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension).ToArray();
         var montes = ecrans.Where(n => Regex.IsMatch(aiguillage, $@"import \{{ {n} \}} from '\.\./ecrans/{n}'")
                                        && Regex.IsMatch(aiguillage, $@"<{n}[\s/>]")).ToArray();
+        // Une operation peut avoir un ecran a elle DANS l'ecran genere des operations, que l'aiguillage monte (les inscriptions en masse,
+        // PROC_INS_M : elles gardent la file de leur operation) : EcranGenere.tsx le monte alors lui-meme, sans plus de coquille.
+        var genere = File.ReadAllText(Path.Combine(racine, "web/src/ecrans/EcranGenere.tsx"));
+        if (montes.Contains("EcranGenere"))
+            montes = [.. montes, .. ecrans.Except(montes).Where(n => Regex.IsMatch(genere, $@"import \{{ {n} \}} from '\./{n}'")
+                                                                    && Regex.IsMatch(genere, $@"return <{n}[\s/>]"))];
         // Un ecran qui a SA fenetre (le carnet Jarvitel) n'est pas un onglet : sa racine C# le monte (RacineWeb.Composant).
         var fenetres = ecrans.Except(montes).Where(n => File.Exists(Path.Combine(racine, $"Pont/{n}.cs"))
             && File.ReadAllText(Path.Combine(racine, $"Pont/{n}.cs")).Contains($"public override string Composant => nameof({n});")).ToArray();
@@ -2472,7 +2478,7 @@ internal static partial class Programme
         var t151 = RecherchePalette.TravailDuDossier("004151", _ => false);
         Exiger(t151.Select(t => (t.Nature, t.Numero, t.Etat)).SequenceEqual(new[]
                {
-                   ("dem", "004151", "J+11"), ("cmd", "CW-2026-000413", "A traiter"),
+                   ("dem", "004151", "J+11"), ("cmd", "CW-2026-000413", "À traiter"),
                    ("doc", "D-2026-1170", "A numeriser"), ("cou", "A-2026-0909", "A numeriser"),
                })
                && t151.All(t => t.Cle == "004151" && t.Urgence < RecherchePalette.Termine),
