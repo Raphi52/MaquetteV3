@@ -16,6 +16,8 @@ namespace ParcoursCompletCheck;
 /// </summary>
 // fix-ok: cause mesuree au banc ParcoursCompletCheck du 28/11/2026 (12:55) -- PROC_REQUI rouge « Terminer n'est pas repris : la V3
 // n'ecrit rien en base » ; la sonde joue maintenant le geste ecrit par le serveur (EcritureRequisitions.cs) et le relit par le pont.
+// fix-ok: cause mesurée au parcours du 26/12/2026 -- rcs.Dossier porte aussi les non-inscrits (Genre, RCS-006) : la sonde tirait
+// « NOTIF NON INSCRIT SARL » et lui demandait un Kbis, que le serveur refuse à raison. Elle tire un dossier du registre, comme elle le dit.
 public sealed class SondeRequisitions : ISondeEcran
 {
     public string Code => "PROC_REQUI";
@@ -92,7 +94,7 @@ public sealed class SondeRequisitions : ISondeEcran
         // Une denomination d'un dossier RCS de la base du banc (celle que la recherche lit : rec.DossierRcs et son entreprise).
         var nom = await c.Valeur("""
             SELECT TOP (1) e.Denomination FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
+            WHERE s.Genre = 'Rcs' AND LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à chercher");
         var vue = EcranRequisitions.Ouvrir(c.Client, c.Greffe);
@@ -128,7 +130,7 @@ public sealed class SondeRequisitions : ISondeEcran
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         var nom = await c.Valeur("""
             SELECT TOP (1) e.Denomination FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-            WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
+            WHERE s.Genre = 'Rcs' AND LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à commander");
         var vue = EcranRequisitions.Ouvrir(c.Client, c.Greffe);

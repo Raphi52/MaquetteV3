@@ -819,6 +819,25 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
         "aucune nouvelle tentative automatique ni delai allonge (ClientServeur : 30 s)");
 }
 
+// ============================================================ 11. UN ETAT SANS LIGNE (lot 18 du plan-9ec7f16d, 26/12/2026)
+// RIG v2 edite un etat sur ses parametres, meme vide ; le pont repondait « Démonstration » sur une base branchee des qu'aucune ligne n'etait
+// affichee (10 ecrans d'Etat rouges dans ParcoursCompletCheck). Jumeaux : une File sans ligne, et une ligne d'exemple (id blanc), restent la demonstration.
+{
+    GesteEcran Agir(params string[] ids) => new(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Traiter les publicités" };
+    async Task<(ResultatGeste R, int Envois)> Jouer(string code, params string[] ids)
+    {
+        var srv = new ServeurPublicitesBanc(1) { Mode = "succes" };
+        var r = await EcranGenere.GesteAsync(new ClientServeur(new Uri("http://banc-etat/"), srv), "9201", code, "", Agir(ids));
+        return (r, srv.Envois);
+    }
+    var etat = await Jouer("PROC_STATS");
+    Exiger(parCode["PROC_STATS"].Forme == FormeEcran.Etat && etat.Envois == 1 && !etat.R.SansEcrivain, $"un Etat sans ligne part au serveur ({etat.R.Message})");
+    var etatExemple = await Jouer("PROC_STATS", "");
+    Exiger(etatExemple.Envois == 0 && etatExemple.R.SansEcrivain, "un Etat sur une ligne d'exemple (id blanc) reste la demonstration");
+    var file = await Jouer("PROC_EPENATTENTE");
+    Exiger(file.Envois == 0 && file.R.SansEcrivain, "une File sans ligne cochee reste la demonstration");
+}
+
 // Le compte par operation du menu : ce que l'utilisateur voit, operation par operation.
 foreach (var operation in MenuAccueil.Moments)
     Note($"operation {operation.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == operation.Titre)} ecran(s) generique(s)");

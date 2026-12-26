@@ -38,6 +38,8 @@ namespace ParcoursCompletCheck;
 // principal, Valider, sur le dossier cherche en base (vu rouge avant la correction : « Valider » refuse SansEcriture).
 // fix-ok: lot 19 (plan-f4fb097f) -- l'etat d'endettement (types du flux) et les editions posees, ecarts mesures sur les captures
 // lot7\commandes-web-7 et -8 ; la sonde est vue ROUGE, defaut reinjecte (types du flux non rendus) : « types du flux mal lus par le pont ».
+// fix-ok: cause mesurée au parcours du 26/12/2026 -- rcs.Dossier porte aussi les non-inscrits (Genre, RCS-006) : le jeu commandait un
+// certificat au SIREN d'un non-inscrit, que la recherche des dossiers du registre ne rend pas.
 public sealed class SondeCommandesWeb : ISondeEcran
 {
     private const int Id = 3700001;
@@ -155,7 +157,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''</numeroGestion><siren>'' + CONVERT(varchar(9), s.Siren) + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
                     + ''</document></documentParIdentifiantCommande>'' AS varbinary(max))
         FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
+        WHERE s.Genre = ''Rcs'' AND s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
           AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id;
@@ -173,7 +175,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''</identifiantPrivilegeNantissement></identifiantDocument><nbExemplaires>1</nbExemplaires></document></documentParIdentifiantCommande>''
                     AS varbinary(max))
         FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
+        WHERE s.Genre = ''Rcs'' AND s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
           AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id DESC;

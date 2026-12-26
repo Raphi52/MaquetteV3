@@ -9,6 +9,8 @@ resultat: fait
 contient: Relevé de compte PC : 1 compte,
 contient: placé dans la file des éditions (détaillé).
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELCPTEPC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RelCptePC.rpt%' => 2
+# Le relevé posé, quel que soit le nombre de relevés déjà dans la file.
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RelCptePC.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%2470004%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELCPTEPC' ORDER BY DMNED_ID_DMNED DESC => oui
 ---
 # 2. Un relevé partiel par tiers payeur, depuis le 01/01/2020, synthétique (Expresso_RelCptePCMini.rpt) : le titre de RIG v2 (ModRelCptePC :330).
 geste: Agir Visualiser

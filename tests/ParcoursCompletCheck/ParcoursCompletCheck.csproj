@@ -20,6 +20,7 @@
     <Compile Include="Sondes/*.cs" />
     <!-- L'analyseur des jeux .gestes / .recherches, le meme que celui du banc qui les joue tous. -->
     <Compile Include="../EcransGeneresBaseCheck/Blocs.cs" Link="Blocs.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" Link="LiensDuJeu.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

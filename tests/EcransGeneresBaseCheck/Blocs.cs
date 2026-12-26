@@ -56,6 +56,10 @@ sealed class Bloc
     /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
     /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
     public (string Code, string Fiche)? Ouvre { get; set; }
+    /// <summary>« prealable: <PROCEDURE> › <repère> » (lot 18 du plan-9ec7f16d, 26/12/2026) : le bloc « fait » dont celui-ci lit l'écriture, désigné par un
+    /// morceau de son message. EcransGeneresBaseCheck joue tous les jeux dans l'ordre et n'en a pas besoin ; ParcoursCompletCheck, qui ne joue qu'UN geste par
+    /// écran, le joue d'abord. Répétable, dans l'ordre.</summary>
+    public List<(string Procedure, string Repere)> Prealables { get; } = [];
     public string? Texte { get; set; }
     public Dictionary<string, string> Criteres { get; } = new(StringComparer.Ordinal);
 }
@@ -67,7 +71,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "remplace:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "remplace:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:", "prealable:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -146,6 +150,11 @@ static class Blocs
                 case "remplace:":
                     if (v == "aucun") b.RemplacementsAucun = true;
                     else b.Remplacements.Add(Paire(v));
+                    break;
+                case "prealable:":
+                    var morceaux = v.Split(" › ", 2, StringSplitOptions.TrimEntries);
+                    if (morceaux.Length != 2) throw new InvalidOperationException($"« prealable: » sans repère (« <PROCEDURE> › <morceau de son message> ») : « {l} »");
+                    b.Prealables.Add((morceaux[0], morceaux[1]));
                     break;
                 case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":

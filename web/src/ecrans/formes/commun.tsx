@@ -429,6 +429,8 @@ export interface DemandeGeste {
   type: TypeGesteVue; nom?: string | undefined; groupe: string; ids: (string | null | undefined)[]; valeurs: Saisies
   /** « Vérifier » : l'ecrivain joue ses controles, rien n'est ecrit (EcranGenere.Verifier). */
   verifier?: boolean | undefined
+  /** Un Etat dont la base, lue, ne rend aucune ligne pour ces parametres : il s'edite quand meme (FormeEtat, versLaBase). */
+  sansLigne?: boolean | undefined
 }
 
 /**
@@ -484,7 +486,9 @@ export function motifDuRefus(r: ResultatGesteVue): string {
 export function versLaBase(vue: VueLignesEcran | null, g: DemandeGeste): boolean {
   if (g.type === 'Creer' || g.type === 'Ajouter')
     return vue !== null && (vue.mode === 'base' || vue.mode === 'mixte') && !vue.exemples.includes(g.groupe)
-  return g.ids.length > 0 && g.ids.every((id) => deLaBase(vue, { groupe: g.groupe, id }))
+  // Un Etat sans ligne (DemandeGeste.sansLigne) : la base, lue, n'en rend aucune ; l'ecrivain l'edite sur ses parametres, ou refuse.
+  if (g.ids.length === 0) return g.sansLigne === true && vue !== null && (vue.mode === 'base' || vue.mode === 'mixte')
+  return g.ids.every((id) => deLaBase(vue, { groupe: g.groupe, id }))
 }
 
 /** Le geste envoye au pont (EcranGenere.Geste, ou EcranGenere.Verifier) ; null si le pont n'a pas repondu (la demonstration vaut alors). */

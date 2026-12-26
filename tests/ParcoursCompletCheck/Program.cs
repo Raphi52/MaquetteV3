@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using ParcoursCompletCheck;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur;
@@ -223,6 +224,11 @@ try
 
     // ============================================================ 3. CE QUE L'APPLICATION SAIT DE CHAQUE ECRAN
 
+    // Les jeux des ecrans generes, lus une fois (BlocsDuJeu) : ceux d'Apres/, leurs donnees deja posees, et ce que chaque bloc joue a rendu.
+    var blocsParJeu = new Dictionary<string, Bloc[]>(StringComparer.Ordinal);
+    var blocsApres = new HashSet<Bloc>();
+    var donneesApresPosees = new HashSet<string>(StringComparer.Ordinal);
+    var rendusParBloc = new Dictionary<Bloc, (bool, string)>();
     var lecteurs = LecteursEcrans.Decouvrir(typeof(ServeurRig).Assembly);
     var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ServeurRig).Assembly);
     var appli = typeof(MenuAccueil).Assembly;
@@ -406,9 +412,15 @@ try
                 return (false, $"aucun écrivain au serveur : les gestes de l'écran ({Gestes(d)}) répondent « Démonstration »");
             return await LectureSeule(d);
         }
-        if (!File.Exists(Path.Combine(dossierJeux, d.Code + ".gestes"))) return (false, $"un écrivain, mais aucun jeu {d.Code}.gestes : aucun geste prouvé");
-        var bloc = BlocsDuJeu(d.Code).FirstOrDefault(b => b.Resultat == "fait" && b.Geste is not null);
+        if (BlocsDuJeu(d.Code).Length == 0) return (false, $"un écrivain, mais aucun jeu {d.Code}.gestes : aucun geste prouvé");
+        // Le premier geste fait qui déclare quelque chose à relire ; à défaut le premier geste fait (« Informations générales » de
+        // PROC_CLIDIVSTATS n'écrit rien : son jeu relit les gestes suivants).
+        var faits = BlocsDuJeu(d.Code).Where(b => b.Resultat == "fait" && b.Geste is not null).ToArray();
+        var bloc = faits.FirstOrDefault(b => b.Lignes is not null || b.Fiche is not null || b.Controles.Count > 0 || b.Fichier is not null || b.Ouvre is not null)
+                   ?? faits.FirstOrDefault();
         if (bloc is null) return (false, $"{d.Code}.gestes n'a aucun bloc « resultat: fait » : aucun geste écrit n'est prouvé");
+        // Déjà joué comme préalable d'un autre écran : le même geste ne se rejoue pas (la facture n'est plus à redemander), sa preuve est celle d'alors.
+        if (rendusParBloc.TryGetValue(bloc, out var rendu)) return rendu;
         return await JouerBloc(ecran, d, bloc, enParcours: false);
     }
 
@@ -416,12 +428,43 @@ try
     // qu'EcransGeneresBaseCheck joue APRES les autres jeux, parce qu'ils ecrivent une facture ou une demande de plus -- souvent les seuls
     // « fait » d'un ecrivain (lot 15 : chaque geste des articles, des modes de paiement et de « Facturation Expresso » ecrit la demande close
     // de RIG v2). Ils suivent ceux du premier niveau.
-    List<Bloc> BlocsDuJeu(string code)
+    // fix-ok: cause mesurée (lot 18 du plan-9ec7f16d, 26/12/2026) -- onze écrans n'ont de jeu QUE dans Apres/ (RSURV, ISURV, PARAPH...) : le parcours exigeait
+    // celui du premier niveau et disait « aucun jeu ». Les deux dossiers se lisent ; un écran sans aucun des deux n'a aucun bloc.
+    Bloc[] BlocsDuJeu(string code)
     {
-        var blocs = new List<Bloc>(Blocs.Lire(File.ReadAllLines(Path.Combine(dossierJeux, code + ".gestes"))));
-        var jeuApres = Path.Combine(dossierJeux, "Apres", code + ".gestes");
-        if (File.Exists(jeuApres)) blocs.AddRange(Blocs.Lire(File.ReadAllLines(jeuApres)));
-        return blocs;
+        if (blocsParJeu.TryGetValue(code, out var lus)) return lus;
+        var blocs = new List<Bloc>();
+        foreach (var jeu in new[] { Path.Combine(dossierJeux, code + ".gestes"), Path.Combine(dossierJeux, "Apres", code + ".gestes") }.Where(File.Exists))
+        {
+            var duJeu = Blocs.Lire(File.ReadAllLines(jeu));
+            if (Path.GetFileName(Path.GetDirectoryName(jeu)) == "Apres") blocsApres.UnionWith(duJeu);
+            blocs.AddRange(duJeu);
+        }
+        return blocsParJeu[code] = [.. blocs];
+    }
+
+    // Les données d'un jeu d'Apres/ (Jeux/Apres/<code>.sql), posées juste avant son premier geste, comme EcransGeneresBaseCheck les pose.
+    async Task DonneesApres(string code)
+    {
+        var sql = Path.Combine(dossierJeux, "Apres", code + ".sql");
+        if (!donneesApresPosees.Add(code) || !File.Exists(sql)) return;
+        await LiensDuJeu.PoserAsync(connexionGreffe, () => Sql(File.ReadAllText(sql)));
+    }
+
+    // Les préalables d'un bloc (« prealable: » du jeu) : le bloc fait d'un autre écran dont il lit l'écriture, joué par le pont une seule fois. Rend la cause
+    // si l'un ne se fait pas.
+    async Task<string?> Prealables(Bloc bloc)
+    {
+        foreach (var (procedure, repere) in bloc.Prealables)
+        {
+            var avant = BlocDeEtape(procedure, new EtapeParcours(repere, false));
+            if (avant is null) return $"préalable introuvable : aucun bloc fait de {procedure}.gestes ne porte « {repere} »";
+            if (rendusParBloc.ContainsKey(avant)) continue;
+            var d = CatalogueGenere.Descripteur(procedure)!;
+            var rendu = await JouerBloc(procedure, d, avant, enParcours: false);
+            if (!rendu.Item1) return $"préalable {procedure} « {repere} » : {rendu.Item2}";
+        }
+        return null;
     }
 
     // Un bloc « fait » d'un ecran genere, joue par le pont puis relu. Le premier geste de l'ecran (enParcours: false) se relit comme avant :
@@ -429,14 +472,36 @@ try
     // pas ; mais TOUS ses controles SQL et sa fiche declares doivent passer, et une lecture doit confirmer le geste (lignes changees, ou un
     // controle relu).
     async Task<(bool, string)> JouerBloc(string ecran, DescripteurEcran d, Bloc bloc, bool enParcours)
+        => rendusParBloc[bloc] = await JouerBlocNeuf(ecran, d, bloc, enParcours);
+
+    async Task<(bool, string)> JouerBlocNeuf(string ecran, DescripteurEcran d, Bloc bloc, bool enParcours)
     {
         var quoi = $"{bloc.Geste!.Type}{(bloc.Geste.Nom is { } nom ? " « " + nom + " »" : "")}";
+        if (await Prealables(bloc) is { } manque) return (false, $"{quoi} : {manque}");
+        if (blocsApres.Contains(bloc)) await DonneesApres(d.Code);
 
         var avant = await Lignes(d.Code);
         var journalAvant = await Journal();
         // Les identifiants du geste portent les dates relatives au jour ({R+0:iso} des délibérés, Blocs.Dates) : le jeu est partagé avec
         // EcransGeneresBaseCheck, qui les lit de la même façon. Sans cela, le pont reçoit « {R+0:iso} » tel quel et refuse la ligne.
         var gesteJoue = Blocs.AuJour(bloc.Geste!, jour);
+        // fix-ok: cause mesurée (lot 18 du plan-9ec7f16d, 26/12/2026) -- un écran État envoie avec son geste les lignes de la base qu'il MONTRE
+        // (FormeEtat.tsx, viseesDe) ; les blocs d'un État n'en écrivent pas, parce qu'EcransGeneresBaseCheck parle au serveur sans l'écran. Le
+        // parcours envoyait donc un geste sans ligne, que le pont prend pour une ligne d'exemple (« démonstration ») : il envoie ce que l'écran envoie.
+        // Les lignes que les saisies du geste trouvent, quand l'écran cherche avec elles (« Créances intégrées d'une PC ») ; « {LIGNE n} » désigne la n-ième,
+        // comme dans EcransGeneresBaseCheck : un identifiant connu seulement au banc.
+        var surLigne = gesteJoue.Ids.Any(i => i.StartsWith("{LIGNE ", StringComparison.Ordinal));
+        if (surLigne || (d.Forme is FormeEcran.Etat && gesteJoue.Ids.Length == 0))
+        {
+            var montrees = gesteJoue.Valeurs.Count > 0 && lecteurs.ParProcedure.GetValueOrDefault(d.Code) is IRechercheEcran
+                ? (await EcranGenere.LignesAsync(client, greffe, d.Code, new RechercheEcran(null, gesteJoue.Valeurs))).Lignes.Select(l => l.Id).ToArray()
+                : [.. avant.Select(l => l.Id)];
+            string Designee(string id) => Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= montrees.Length
+                ? montrees[n - 1] ?? id : id;
+            gesteJoue = gesteJoue with { Ids = surLigne ? [.. gesteJoue.Ids.Select(Designee)] : [.. montrees.OfType<string>()] };
+        }
+        // Le geste qui ajoute à une File sans ligne cochée part en « Ajouter » (FormeFile.tsx, ajouter) ; son jeu l'écrit en « Agir », que l'écrivain prend aussi.
+        if (d.GesteAjout is not null && d.GesteAjout == gesteJoue.Nom && gesteJoue.Ids.Length == 0) gesteJoue = gesteJoue with { Type = TypeGeste.Ajouter };
         erreursServeur.Derniere = null;
         var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
         // Un 500 se rend avec l'exception du serveur, comme pour les écrans faits main (lot 26 du plan-78e3a1ea : sans elle, l'erreur
@@ -448,6 +513,19 @@ try
 
         var relus = new List<string>();
         var ecarts = new List<string>();
+        // Un geste qui REND quelque chose à l'agent au lieu d'écrire (un classeur, une pièce ouverte dans un autre écran) se prouve sur ce qu'il
+        // rend, comme dans EcransGeneresBaseCheck ; le contenu du fichier est comparé là-bas, ici son nom et sa présence.
+        if (bloc.Fichier is { } nomFichier)
+        {
+            if (r.Fichier is { Contenu.Length: > 0 } rendu && rendu.Nom == Blocs.Dates(nomFichier, jour)) relus.Add($"fichier « {rendu.Nom} » rendu");
+            else ecarts.Add($"fichier « {r.Fichier?.Nom ?? "aucun"} » au lieu de « {Blocs.Dates(nomFichier, jour)} »");
+        }
+        if (bloc.Ouvre is { } ouvre)
+        {
+            var ouvert = r.Ouvrir is { } o ? $"{o.Code} = {o.Groupe} › {o.Id} › {o.Nom}" : "aucun";
+            if (ouvert == $"{ouvre.Code} = {Blocs.Dates(ouvre.Fiche, jour)}") relus.Add($"écran {ouvre.Code} ouvert sur sa fiche");
+            else ecarts.Add($"écran ouvert « {ouvert} » au lieu de « {ouvre.Code} = {ouvre.Fiche} »");
+        }
         if (bloc.Lignes is { } attendues && !enParcours)
         {
             var apres = await Lignes(d.Code);

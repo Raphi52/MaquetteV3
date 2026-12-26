@@ -262,13 +262,23 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
         {
             // frmRelFacImp.frm en mode « Creances » (menu CREANCESCLI, frmLeft.frm:919-923 ; caption VB6 « Etat des créances - clients divers ») : la
             // liste des impayés SANS l'abaissement ni les lettres (cmdDecrementer, ChkLettres et chkMail masqués, Form_Activate :2198-2207).
-            // Lecteur : LecteurCreancesClientsDivers (LecteurRelancesFactures.cs). Aucun geste : rien n'est écrit.
-            // Son seul geste, « Visualiser » (cmdImprimer, les listes Crystal), n'est pas porté : EcrivainCreancesClientsDivers le refuse en le disant.
+            // Lecteur : LecteurCreancesClientsDivers (LecteurRelancesFactures.cs). Son seul geste, « Visualiser » (cmdImprimer), pose la liste choisie dans la
+            // file des éditions (EcrivainCreancesClientsDivers) : son titre et ses restes dus sont ceux des critères, qui partent donc avec lui
+            // (ParametresCherchent, lot 18 du plan-9ec7f16d, 26/12/2026).
             Code = "PROC_CREANCESCLI", Titre = "Créances clients", Sujet = "créances clients",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
             Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
                         "INPI", "Autres", "Utilisateur"],
+            Parametres =
+            [
+                Champ.Liste("Liste à imprimer", "Liste complète", "Avec adresse clients", "Avec libellés articles", "Avec montants détaillés"),
+                Champ.Liste("Niveau de relance", "Tous", "0", "1", "2", "3"), Champ.Texte("Client"), Champ.Texte("Numéros de facture"),
+                Champ.Montant("Montant minimum"), Champ.Montant("Montant maximum"), Champ.Date("Date de début"), Champ.Date("Date de fin"),
+                Champ.Liste("INPI", "oui", "non"), Champ.Liste("Autres", "oui", "non"), Champ.Texte("Utilisateur"),
+            ],
+            ParametresCherchent = true,
+            EtatsGestes = new Dictionary<string, string[]> { ["Visualiser"] = ["AFaire", "EnCours", "Validee"] },
             Valider = "Visualiser",
             Gestes = ["Visualiser"],
             Rang = 5,
@@ -277,7 +287,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Filtres", "Mode « créances » : les critères des factures impayées, sans abaissement ni lettres. Les ventilations ne comptent " +
-                    "qu'à la date de fin de période. « INPI » et « Autres » : vide ou « oui » = coché, « non » = décoché. Rien n'est lu avant Rechercher.", true,
+                    "qu'à la date de fin de période. « INPI » et « Autres » : vide ou « oui » = coché, « non » = décoché. Rien n'est lu avant Rechercher. " +
+                    "« Visualiser » place l'état dans la file des éditions : « Liste complète » (par défaut) porte toute la recherche, les autres listes les " +
+                    "factures cochées.", true,
                     "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
             ],
             Lignes =
