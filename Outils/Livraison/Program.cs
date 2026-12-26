@@ -146,7 +146,7 @@ catch (ArgumentException e)
     Console.Error.WriteLine(e.Message);
     return 2;
 }
-catch (Exception e) when (e is InvalidOperationException or RigV3.Base.ErreurMigration or Microsoft.Data.SqlClient.SqlException or HttpRequestException or RigV3.Serveur.Socle.Greffes.GreffeInconnu)
+catch (Exception e) when (e is InvalidOperationException or RigV3.Base.ErreurMigration or Microsoft.Data.SqlClient.SqlException or HttpRequestException or RigV3.Serveur.Socle.Greffes.GreffeInconnu or RigV3.Serveur.Socle.Greffes.BaseGreffeInjoignable)
 {
     Console.Error.WriteLine(e.Message);
     return 1;

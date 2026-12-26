@@ -73,7 +73,9 @@ public sealed class PiloteJarvitel
         var catalogue = services.GetRequiredService<CatalogueGreffes>();
         var fiche = await catalogue.LireAsync(greffe, ct);
         if (fiche is null) return false;
-        var connexion = catalogue.ConnexionBase(fiche.Serveur, fiche.BaseV3);
+        string connexion;
+        try { connexion = catalogue.ConnexionBase(fiche.Serveur, fiche.BaseV3, fiche.Code); }
+        catch (BaseGreffeInjoignable) { return false; }   // un serveur distant n'est jamais celui du pilote
         if (!EstBaseDuPilote(connexion)) return false;
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync(ct);

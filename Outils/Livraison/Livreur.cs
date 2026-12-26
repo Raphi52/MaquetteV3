@@ -128,9 +128,9 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
             {
                 etat = await LivrerBaseAsync(paquet, Vagues.Code(vague), CibleDe(g), controleSeul, ct);
             }
-            catch (SqlException e)
+            catch (Exception e) when (e is SqlException or BaseGreffeInjoignable)
             {
-                // La base lache en plein controle : ce greffe est en echec, les suivants passent.
+                // La base lache en plein controle, ou son serveur est refuse a un poste d'essai : ce greffe est en echec, les suivants passent.
                 etat = new EtatBase(g.Code, g.Nom, g.Serveur, g.BaseV3, Resultats.Echec, null, null, [], $"la base ne repond plus : {e.Message}", false, []);
             }
             journal?.Invoke($"{g.Code} : {etat.Resultat}" + (etat.Erreur is null ? "" : $" ({etat.Erreur})"));

@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 // fix-ok: CS1061 SetMinimumLevel mesure par tests.ps1 -- l'extension vit dans Microsoft.Extensions.Logging.
 using Microsoft.Extensions.Logging;
 using RigV3.Base;
 using RigV3.Contrats.Sante;
 using RigV3.Serveur;
+using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop.Pont;
 
 // Banc de l'ARCHITECTURE V3 (lot 1 du plan de reconstruction, 2026-11-20).
@@ -89,6 +91,21 @@ var refusDev = await Lever(() => BaseJetable.CreerAsync("ServeurCheck"));
 Environment.SetEnvironmentVariable(BaseJetable.VariableServeur, variableAvant);
 Exiger(refusDev is InvalidOperationException && refusDev.Message.StartsWith(@"Serveur refuse : « sql-dev.invalid\DEV »", StringComparison.Ordinal),
     $"garde-fou : RIGV3_SQL vers un serveur distant fait refuser la creation, avant toute connexion ({refusDev?.Message})");
+
+// Le meme garde-fou pour le CATALOGUE : un catalogue d'essai porte souvent les adresses reelles des greffes. Le 26/12/2026, un essai
+// ouvert sur 127.0.0.1 a ainsi frappe trois fois a SQL-PROD\PROD. ConnexionBase ne se connecte pas : ce controle ne joint personne.
+CatalogueGreffes Catalogue(string commune) => new(new BaseRig(commune), new ConfigurationBuilder().Build());
+foreach (var essai in new[] { "127.0.0.1,14330", "localhost", @".\SQLEXPRESS" })
+{
+    var refusGreffe = LeverSync(() => Catalogue($"Server={essai};Database=RIGV3_COMMUN").ConnexionBase(@"SQL-PROD\PROD", "RIG_AMIENS", "8002"));
+    Exiger(refusGreffe is BaseGreffeInjoignable { Code: "8002", Serveur: @"SQL-PROD\PROD" } && refusGreffe.Message.Contains("refuse sans connexion"),
+        $"garde-fou : un catalogue d'essai ({essai}) n'ouvre aucun serveur distant ({refusGreffe?.Message ?? "chaine rendue"})");
+}
+Exiger(Catalogue("Server=127.0.0.1,14330;Database=X").ConnexionBase("127.0.0.1,14330", "RIGV3_AMIENS").Contains("127.0.0.1,14330"),
+    "garde-fou (jumeau) : ce meme catalogue ouvre un greffe pose sur le poste");
+Exiger(new[] { @"SQL-PROD\PROD", $"{Environment.MachineName},1433" }.All(reel =>
+        Catalogue($"Server={reel};Database=RIGV3_COMMUN").ConnexionBase("RIGBD-REUNION", "RIGV3_REUNION").Contains("RIGBD-REUNION")),
+    "garde-fou (jumeau) : une installation reelle, dont la base commune est nommee par son serveur, ouvre ses greffes distants");
 
 // --- 2. Base jetable --------------------------------------------------------------
 string nomBase;

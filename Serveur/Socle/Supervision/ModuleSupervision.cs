@@ -82,7 +82,8 @@ internal sealed class ModuleSupervision : IModuleServeur
                 if (Suivis.Normaliser(suivi) is null)
                     return Results.BadRequest(new RefusGreffe($"« {suivi} » n'est pas un identifiant de suivi (forme attendue : 7KQ2-M9XP)."));
                 var lignes = await journal.RechercherAsync(suivi, null, null, null, null, null, ct);
-                return Results.Ok(lignes.OrderBy(l => l.Instant).ThenBy(l => l.Id).ToArray());
+                // L'heure est gardee a la milliseconde : dans la meme, la panne vient apres l'erreur qui l'a precedee, que la file ecrit parfois apres elle.
+                return Results.Ok(lignes.OrderBy(l => l.Instant).ThenBy(l => l.Niveau == NiveauxErreur.Grave).ThenBy(l => l.Id).ToArray());
             })
             .RequireAuthorization(amitel);
 

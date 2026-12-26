@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using RigV3.Base;
 using RigV3.Contrats.Socle;
 
 namespace RigV3.Serveur.Socle.Greffes;
@@ -203,14 +204,30 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
     }
 
     /// <summary>La chaine de connexion a une base d'une instance de greffe : serveur et base
-    /// viennent du catalogue, l'authentification de <see cref="CleAuthentification"/>.</summary>
-    public string ConnexionBase(string serveur, string nomBase)
-        => new SqlConnectionStringBuilder(Authentification)
+    /// viennent du catalogue, l'authentification de <see cref="CleAuthentification"/>.
+    /// Un catalogue D'ESSAI (base commune ouverte par 127.0.0.1, localhost...) ne rend jamais la chaine d'un serveur distant :
+    /// il porte souvent les adresses reelles des 40 greffes, et le 26/12/2026 un essai a ainsi frappe trois fois a
+    /// SQL-PROD\PROD (refuse, rien de lu). Une installation reelle nomme le serveur de sa base commune : elle n'est pas concernee.</summary>
+    /// <exception cref="BaseGreffeInjoignable">Catalogue d'essai et serveur distant : rien n'est contacte.</exception>
+    public string ConnexionBase(string serveur, string nomBase, string? code = null)
+    {
+        if (EstCatalogueDEssai(commune.Connexion) && !BaseJetable.EstServeurLocal($"Server={serveur}"))
+            throw new BaseGreffeInjoignable(code ?? "?", serveur, nomBase,
+                "refuse sans connexion -- la base commune est celle d'un poste d'essai (adresse locale), qui n'ouvre aucun serveur distant ; " +
+                "pour une installation reelle, nommer le serveur de la base commune dans ConnectionStrings:RigV3");
+        return new SqlConnectionStringBuilder(Authentification)
         {
             DataSource = serveur,
             InitialCatalog = nomBase,
             ConnectTimeout = 10,
         }.ConnectionString;
+    }
+
+    /// <summary>La base commune est-elle ouverte par une adresse de bouclage (127.0.0.1, localhost, « . », (localdb)) ? Le nom de la
+    /// machine n'en est pas une : c'est ainsi qu'une installation reelle nomme son propre serveur.</summary>
+    private static bool EstCatalogueDEssai(string? connexion)
+        => connexion is not null && BaseJetable.EstServeurLocal(connexion)
+           && !new SqlConnectionStringBuilder(connexion).DataSource.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Ouvre la base V3 du greffe (CA04) : <see cref="GreffeInconnu"/> s'il n'est pas au
     /// catalogue, <see cref="BaseGreffeInjoignable"/> si elle ne repond pas.</summary>
@@ -232,7 +249,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
 
     private async Task<SqlConnection> OuvrirAsync(string code, string serveur, string nomBase, bool lectureSeule, CancellationToken ct)
     {
-        var chaine = new SqlConnectionStringBuilder(ConnexionBase(serveur, nomBase))
+        var chaine = new SqlConnectionStringBuilder(ConnexionBase(serveur, nomBase, code))
         {
             ApplicationIntent = lectureSeule ? ApplicationIntent.ReadOnly : ApplicationIntent.ReadWrite,
         }.ConnectionString;

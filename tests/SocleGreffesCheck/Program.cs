@@ -14,6 +14,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
+using RigV3.Serveur.Socle.Supervision;
 
 // Banc du LOT 4 du plan de reconstruction (2026-11-20) : SOC-003, SOC-007, SOC-008.
 //
@@ -202,6 +203,16 @@ try
         "SOC-007 CA01 : la marque outre-mer est celle de la V2 (6 greffes, Papeete compris)");
     Exiger(!fiches.ContainsKey("9998") && !fiches.ContainsKey("9999"),
         "SOC-007 CA01 (jumeau) : les greffes non exploites de la V2 restent hors du catalogue");
+
+    // Ce catalogue porte les VRAIES adresses et vit sur le poste : rien ne part vers elles, ni une route ni la supervision, qui
+    // regarde chaque minute les instances de toutes les fiches (le banc dure plus d'une minute : il y frappait a chaque passage).
+    var refusReel = await Lever(async () => { await using var _ = await catalogue.OuvrirBaseV2Async("8002"); });
+    Exiger(refusReel is BaseGreffeInjoignable { InnerException: null } && refusReel.Message.Contains("refuse sans connexion"),
+        $"un catalogue d'essai n'ouvre pas la base d'un greffe reel ({refusReel?.Message ?? "base ouverte"})");
+    await app.Services.GetRequiredService<Surveillant>().PasserAsync();
+    var tentes = Convert.ToInt32(await Scalaire(commune.Nom, "SELECT COUNT(*) FROM soc.EtatGreffe WHERE EchecsDetail NOT LIKE '%refuse sans connexion%';"));
+    var refuses = Convert.ToInt32(await Scalaire(commune.Nom, "SELECT COUNT(*) FROM soc.EtatGreffe WHERE EchecsDetail LIKE '%refuse sans connexion%';"));
+    Exiger(tentes == 0 && refuses == 40, $"la supervision d'un catalogue d'essai ne frappe a aucun serveur reel ({refuses} greffes refuses, {tentes} tentes)");
 
     // CA02 : marque beta vide = non beta.
     var betas = fiches.Values.Where(f => f.EstBeta).Select(f => f.Code).Order().ToArray();
