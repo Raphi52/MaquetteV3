@@ -1,4 +1,4 @@
-// « INSCRIPTIONS EN MASSE » (INS_M, lot 11 du plan-9ec7f16d, 23/12/2026) : les lots d'inscriptions recus par fichier. La liste des lots est la File commune
+// « INSCRIPTIONS EN MASSE » (Procedure RIG v2 : INS_M ; lot 11 du plan-9ec7f16d, 23/12/2026) : les lots d'inscriptions recus par fichier. La liste des lots est la File commune
 // (formes/FormeFile.tsx : tuiles, criteres, cases, Valider, Facturer, Imprimer) ; un lot ouvert se controle ICI, une inscription apres l'autre, comme l'ecran
 // de RIG v2 (RCS\Exe\InscriptionsMasse) : a gauche les inscriptions du lot, a droite celle qu'on lit -- ce que le creancier a envoye, l'entreprise du
 // greffe qui est le debiteur, la decision. Serveur : LecteurInscriptionsMasse.cs (fiches « L12 » et « I34 ») et EcrivainInscriptionsMasse.cs.
