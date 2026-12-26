@@ -284,9 +284,10 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
 
     // ---------------- SOC-002 CA05 : fonction inconnue -----------------------------------------------
     async Task<long> LignesDeLaBase() => await Scalaire<long>(v3.Connexion, """
-        DECLARE @sql nvarchar(max) = N'SELECT CAST(0 AS bigint)';
-        SELECT @sql += N' + (SELECT COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N')'
+        DECLARE @sql nvarchar(max) = N'DECLARE @n bigint = 0; ';   -- une instruction par table : la somme en une requete depassait 30 s
+        SELECT @sql += N'SELECT @n += COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N'; '
         FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id;
+        SET @sql += N'SELECT @n;';
         EXEC sp_executesql @sql;
         """);
     var avantInconnue = (await LignesDeLaBase(), await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction"));

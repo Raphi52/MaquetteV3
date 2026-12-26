@@ -79,9 +79,10 @@ await using (var baseB = await BaseJetable.CreerAsync("OuvertureGreffeB"))
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand("""
-            DECLARE @sql nvarchar(max) = N'SELECT CAST(0 AS bigint)';
-            SELECT @sql += N' + (SELECT COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N')'
+            DECLARE @sql nvarchar(max) = N'DECLARE @n bigint = 0; ';   -- une instruction par table : la somme en une requete depassait 30 s
+            SELECT @sql += N'SELECT @n += COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N'; '
             FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id;
+            SET @sql += N'SELECT @n;';
             EXEC sp_executesql @sql;
             """, cn);
         return (long)(await cmd.ExecuteScalarAsync())!;
