@@ -84,16 +84,17 @@ internal static partial class RejouerFormalite
         var ouverte = arrivee1 || (!demat && details.Count == 0 && Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date < jour);
         if (demat || ouverte)
             await ExecuterSqlAsync(v3, """
-                DECLARE @autre int = (SELECT MIN(DMND_ID_DMND) FROM v2.DEMANDE);
+                DECLARE @autre int = (SELECT MIN(Id) FROM rcs.Demande);
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = 'D0000000000' WHERE ARTUT_NUM_DEMANDE = @n;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = 'D0000000000' WHERE FACTU_NUM_DEMANDE = @n;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
-                DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d AND @etat <> 'I' AND EXISTS (SELECT 1 FROM v2.DEMANDE WHERE DMND_ID_DMND = @d AND DMND_CODE_PROSS = 'DCADEMAT');
+                DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d AND @etat <> 'I' AND EXISTS (SELECT 1 FROM rcs.Demande WHERE Id = @d AND CodeFonction = 'DCADEMAT');
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
                 UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_ID_DMND = @autre WHERE EVNAT_ID_DMND = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_DATE_CREATION = DATEADD(day, @age, DMND_DATE_CREATION), DMND_ID_ACTRC = NULL, DMND_LES_NUMEROS = NULL, DMND_FACTURE = 0, DMND_DATE_VALIDATION = NULL, DMND_DATE_MODIFICATION = NULL,
-                       DMND_TEXTE_PARAMETRE = NULL, DMND_ID_CLIENT_EXPEDITION = NULL, DMND_NOM_UTILISATEUR = CASE WHEN DMND_CODE_PROSS = 'DCADEMAT' THEN 'AMISERVICE' ELSE DMND_NOM_UTILISATEUR END WHERE DMND_ID_DMND = @d;
+                UPDATE rcs.Demande SET Etat = @etat, CreeLe = DATEADD(day, @age, CreeLe), Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,
+                       Parametre = NULL, IdClientExpedition = NULL, NomAgent = CASE WHEN CodeFonction = 'DCADEMAT' THEN 'AMISERVICE' ELSE NomAgent END WHERE Id = @d;
+                DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = 'Action' AND Role = 'Principal';
                 """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande), ("@etat", demat || arrivee1 ? "Q" : "I"), ("@age", ouverte ? (DateTime.Today - jour).Days : 0));
 
         // Les confidentialites de DEMAT_DCA restent telles que RIG v2 les laisse, a 0 : la V3 relit le flux (FluxDepotDcaV2, lot 35).
@@ -166,7 +167,7 @@ internal static partial class RejouerFormalite
         if (details.Count > 0) { Saisir("Réclamation ou refus", "Date de réception", Reception(details.Count - 1)); await ReglagesDuJourAsync(v3, demat, jour); }
         // La reclamation est jouee le jour meme : la demande qu'elle a creee vieillit d'autant de jours que dans RIG v2.
         if (details.Count > 0 && !demat && !ouverte)
-            await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_DATE_CREATION = @c WHERE DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA' AND DMND_ETAT_DEMANDE = 'N' AND DMND_ID_DSRCS = @s)",
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET CreeLe = @c WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DCA' AND Etat = 'N' AND IdDossier = @s)",
                 ("@c", DateTime.Today - (jour - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date)), ("@s", d["DMND_ID_DSRCS"]));
 
         // CE QUE L'AGENT CHANGE APRES « Vérifier » : la case « Imprimer » et les lignes du tableau des editions, une reclamation retiree du tableau de facturation.
@@ -178,9 +179,9 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"{code} {idDemande} (validee le {jour:dd/MM/yyyy}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  {code} {idDemande} : REFUSEE par la V3"); return 1; }
-        var idNeuve = demat || ouverte ? idDemande : Convert.ToInt32((await LireAsync(v3, "SELECT MAX(DMND_ID_DMND) AS n FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA' AND DMND_ID_DSRCS = @s", ("@s", d["DMND_ID_DSRCS"]))).Single()["n"], CultureInfo.InvariantCulture);
+        var idNeuve = demat || ouverte ? idDemande : Convert.ToInt32((await LireAsync(v3, "SELECT MAX(DMND_ID_DMND) AS n FROM {DEMANDE} WHERE DMND_CODE_PROSS = 'DCA' AND DMND_ID_DSRCS = @s", ("@s", d["DMND_ID_DSRCS"]))).Single()["n"], CultureInfo.InvariantCulture);
         if (!demat && !ouverte && idNeuve == idDemande) { sortie.WriteLine($"  {code} {idDemande} : aucune demande neuve"); return 1; }
-        var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", idNeuve))).Single();
+        var ecrite = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND = @d", ("@d", idNeuve))).Single();
 
         var clientModifie = (await LireAsync(v2, "SELECT CLIEN_DATE_DERNIERE_MODIF AS m FROM dbo.CLIENT WHERE CLIEN_ID_CLIEN IN (@c, @e)", ("@c", facture?["FACTU_ID_CLIEN"] ?? 0), ("@e", d["DMND_ID_CLIENT_EXPEDITION"] ?? 0))).Any(c => c["m"] is DateTime m && m.Date > jour);
         var dossierV2 = (await LireAsync(v2, """

@@ -52,7 +52,7 @@ internal static partial class RejouerFormalite
         string? cree = null;
         try
         {
-            var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM v2.DEMANDE")).Single()["d"];
+            var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
             using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
             http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
             var reponse = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCreationAudience.Creer, J("greffe")), new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
@@ -71,7 +71,7 @@ internal static partial class RejouerFormalite
                 SELECT TypeAudience, Chambre, Section, DateAudience, Heure, TypesClassementAdmis AS Classements, EstPublique AS Publique, EstNonDisponibleWeb AS HorsWeb, EstAudience, NombreAppels
                 FROM pcol.Audience WHERE Id = @i
                 """, ("@i", cree)), sortie);
-            ecarts += await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'GESTAUD'", ("@n", borne)), sortie);
+            ecarts += await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'GESTAUD'", ("@n", borne)), sortie);
             sortie.WriteLine($"  GESTAUD {idDemande} : {ecarts} ecart(s)");
             return ecarts == 0 ? 0 : 4;
         }

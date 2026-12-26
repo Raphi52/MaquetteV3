@@ -38,7 +38,7 @@ internal static partial class RejouerFormalite
         UPDATE rcs.Dossier SET EtatDossier = '1' WHERE Id = @s AND DateRadiation IS NULL;
         UPDATE rcs.DossierMorale SET DateDissolution = NULL, DateFormaliteDissolution = NULL WHERE IdDossier = @s AND DateFormaliteDissolution >= @j;
         UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS = NULL WHERE PRCLL_ID_DSRCS = @s AND COALESCE(PRCLL_DATE_OUVERTURE, PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_SOLUTION, '99991231') >= @j;
-        UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'S', DMND_EN_COURS = 0 WHERE DMND_ID_DSRCS = @s AND DMND_DATE_CREATION >= @j AND DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N');
+        UPDATE rcs.Demande SET Etat = 'X', EstEnCours = 0 WHERE CreeLe >= @j AND Etat IN ('Q', 'W', 'I', 'N') AND Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdDossier = @s AND Role = 'Principal');
         UPDATE rcs.Action SET IdDepot = NULL, IdInscriptionRegistre = NULL WHERE IdDossier = @s AND DateArrivee >= @j;
         UPDATE v2.PARTIE SET PRT_ID_DSRCS = NULL WHERE PRT_ID_INSTN = @i;
         DELETE rcs.Relance WHERE IdDiligence = @g AND NumeroOrdre >= 2;

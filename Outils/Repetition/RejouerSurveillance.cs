@@ -212,12 +212,12 @@ internal static partial class RejouerFormalite
         {
             var nature = T(d, "Nature");
             var (b, idDemande) = (bilan.GetValueOrDefault(nature), T(d, "DMND_ID_DMND"));
-            var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM v2.DEMANDE")).Single()["n"], CultureInfo.InvariantCulture);
+            var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM {DEMANDE}")).Single()["n"], CultureInfo.InvariantCulture);
             var geste = new GesteEcran(TypeGeste.Agir, [$"{nature}:{T(d, "DMND_ID_DSRCS")}"], nature == "SRCAP"
                 ? new Dictionary<string, string> { [LecteurSurveillancesDossiers.CritereCloture] = DateTime.Today.AddYears(-5).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) } : new Dictionary<string, string>()) { Nom = "Relancer" };
             var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_RSURV"), geste, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var texte = await reponse.Content.ReadAsStringAsync();
-            var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = 'RSURV' ORDER BY DMND_ID_DMND", ("@i", debut), ("@s", d["DMND_ID_DSRCS"]))).SingleOrDefault();
+            var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = 'RSURV' ORDER BY DMND_ID_DMND", ("@i", debut), ("@s", d["DMND_ID_DSRCS"]))).SingleOrDefault();
             if (!reponse.IsSuccessStatusCode || ecrite is null)
             {
                 sortie.WriteLine($"{nature} {idDemande} : NON REJOUEE, {(int)reponse.StatusCode} {texte}");

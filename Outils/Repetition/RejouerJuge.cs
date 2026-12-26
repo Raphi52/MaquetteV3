@@ -50,7 +50,7 @@ internal static partial class RejouerFormalite
                 .Champs.ToDictionary(c => c.Titre, c => c.Valeur);
         // La fiche telle que l'agent la voit, aux valeurs de RIG v2 (la base V3 en part), puis le juge retire ou brouille.
         var saisie = await Fiche(id);
-        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM v2.DEMANDE")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
         if (creation) await ExecuterSqlAsync(v3, "UPDATE v2.JUGE SET JUG_ABREGE = CONCAT('X', LEFT(JUG_ABREGE, 15)) WHERE JUG_ID_JUG = @i", ("@i", id));
         else
             await ExecuterSqlAsync(v3, """
@@ -64,7 +64,7 @@ internal static partial class RejouerFormalite
         var resultat = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(web);
         if (!reponse.IsSuccessStatusCode || resultat is not { Fait: true }) { sortie.WriteLine($"  REFUSEE par la V3 : {resultat?.Message}"); return 1; }
 
-        var ecarts = await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne)), sortie);
+        var ecarts = await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne)), sortie);
         // La date du dernier envoi a Experian est posee par l'envoi, apres la fiche ; « top Experian » a 0, le meme des deux cotes, repart au prochain envoi.
         modele.Remove("JUG_DATE_EXPERIAN");
         modele.Remove("JUG_TOP_EXPERIAN");

@@ -51,7 +51,7 @@ internal static partial class RejouerFormalite
         foreach (var i in instances.Where(i => T(i, "DMND_LES_NUMEROS").Contains(' ')))
             await ExecuterSqlAsync(v3, $"UPDATE v2.MESURE SET MSINS_NUM_MESURE = NULL WHERE MSINS_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS j JOIN v2.INSTANCE AS n ON n.INSTN_ID_INSTN = j.DCJDC_ID_INSTN WHERE n.INSTN_NUM_ROLE = @r AND j.DCJDC_ID_DCJDC IN ({liste}))",
                 ("@r", i["DMND_NUM_INDICATIF"]));
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
@@ -60,7 +60,7 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"IMPLEG {idDemande} ({T(d, "DMND_NOM")}, {decisions.Length} décision(s)) : {(int)reponse.StatusCode}");
         var texte = await reponse.Content.ReadAsStringAsync();
         sortie.WriteLine("  " + (texte.Length > 600 ? texte[..600] + "…" : texte));
-        var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'IMPLEG' ORDER BY DMND_NUM_INDICATIF, DMND_ID_DMND", ("@n", borne));
+        var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'IMPLEG' ORDER BY DMND_NUM_INDICATIF, DMND_ID_DMND", ("@n", borne));
         var processus = neuves.Where(n => n["DMND_NUM_INDICATIF"] is null).ToList();
         if (!reponse.IsSuccessStatusCode || processus.Count == 0) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
@@ -71,7 +71,7 @@ internal static partial class RejouerFormalite
         static string Ids(List<Dictionary<string, object?>> l) => l.Count == 0 ? "0" : string.Join(",", l.Select(x => x["DMND_ID_DMND"]));
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE",
             await LireAsync(v2, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({idDemande},{Ids(instances)}) ORDER BY 1, 2"),
-            await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({Ids(neuves)}) ORDER BY 1, 2"), sortie);
+            await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM {{DOSSIER_DEMANDE}} WHERE DSSDM_ID_DMND IN ({Ids(neuves)}) ORDER BY 1, 2"), sortie);
         // RIG v2 rend chaque decision « avant signature » (UpdateEtats, DocumentREDA.cs:428-470) ; son etat d'aujourd'hui dans la copie est celui d'apres la signature.
         var restees = await LireAsync(v3, $"SELECT DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({liste}) AND NOT (DCJDC_ETAT_REDACTION = '4' AND DCJDC_ETAT_DIFFUSION = '2' AND DCJDC_ETAT_STABILITE = '2')");
         if (restees.Count > 0) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE : {restees.Count} decision(s) non rendue(s) avant signature"); }

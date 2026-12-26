@@ -45,7 +45,7 @@ internal static partial class RejouerFormalite
         var libelle = (await LireAsync(v2, "SELECT DTTRV_LIBELLE FROM dbo.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'WINS'")).Single()["DTTRV_LIBELLE"];
         await ExecuterSqlAsync(v3, "UPDATE ref.DateTravail SET Libelle = @l, DateTravail = @t, DateFraicheur = @f, AncienneDateTravail = NULL, EstAutomatique = 0, EstAutomatiqueFraicheur = 0 WHERE Code = 'WINS'",
             ("@l", libelle), ("@t", travail.Avant), ("@f", fraicheur.Avant));
-        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM v2.DEMANDE")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
@@ -53,7 +53,7 @@ internal static partial class RejouerFormalite
         var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(J("greffe"), "PROC_GESTDATE"),
             new GesteEcran(TypeGeste.Modifier, ["WINS"], new Dictionary<string, string> { ["Date de travail"] = Iso(travail.Apres), ["Date de fraîcheur"] = Iso(fraicheur.Apres) }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         sortie.WriteLine($"GESTDATE {idDemande} (travail {Iso(travail.Avant)} -> {Iso(travail.Apres)}, fraîcheur {Iso(fraicheur.Avant)} -> {Iso(fraicheur.Apres)}) : {(int)reponse.StatusCode}");
-        var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne));
+        var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine("  REFUSEE par la V3 : " + await reponse.Content.ReadAsStringAsync()); return 1; }
 
         if (nom.Length == 0)
@@ -66,7 +66,7 @@ internal static partial class RejouerFormalite
         else d.Remove("DMND_NOM");
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], neuves, sortie);
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE", await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", ("@d", idDemande)),
-            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND > @n", ("@n", borne)), sortie);
+            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND > @n", ("@n", borne)), sortie);
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DEMANDE_EDITION", await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", idDemande)),
             await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND > @n", ("@n", borne)), sortie);
         var ecrite = (await LireAsync(v3, "SELECT DateTravail, DateFraicheur, AncienneDateTravail FROM ref.DateTravail WHERE Code = 'WINS'")).Single();

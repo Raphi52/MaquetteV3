@@ -48,7 +48,7 @@ internal static partial class RejouerFormalite
                 UPDATE v2.EVENEMENT_PROCEDURE_EN_ATTENTE SET EVNPA_DATE_TRAITEMENT = NULL, EVNPA_ID_UTLST_TRAITEMENT = NULL, EVNPA_ID_EVNPR_INST = NULL, EVNPA_ID_EVNPR_PC = NULL WHERE EVNPA_ID_EVNPA = @p;
                 UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3' WHERE DCJDC_ID_DCJDC = @dj;
                 """, ("@p", p["EVNPA_ID_EVNPA"]), ("@dj", p["Decision"]));
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
@@ -57,14 +57,14 @@ internal static partial class RejouerFormalite
             new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Traiter les publicités" }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         sortie.WriteLine($"EPENATTENTE {idDemande} (rôle {T(d, "DMND_NUM_INDICATIF")}, {string.Join(", ", publicites.Select(p => T(p, "EVNPA_CODE_EVE_PRO")))}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'EPENATTENTE' ORDER BY DMND_ID_DMND", ("@n", borne))).SingleOrDefault();
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'EPENATTENTE' ORDER BY DMND_ID_DMND", ("@n", borne))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode || neuve is null) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], [neuve], sortie);
         // Evenements et editions portent la date de l'AUDIENCE, la meme des deux cotes : rien n'y est « du jour ».
         jour = DateTime.MinValue;
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE", await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", idDemande)),
-            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])), sortie);
+            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])), sortie);
         var faits = (await LireAsync(v3, $"SELECT EVNPA_ID_EVNPR_INST AS i, EVNPA_ID_EVNPR_PC AS p FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN ({string.Join(",", ids)}) ORDER BY EVNPA_ID_EVNPA"))
             .SelectMany(e => new[] { e["i"], e["p"] }).Where(e => e is int).Select(e => (int)e!).ToList();
         if (evenements.Count > 0 && faits.Count > 0)

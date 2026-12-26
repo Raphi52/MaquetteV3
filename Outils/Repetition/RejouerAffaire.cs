@@ -124,10 +124,9 @@ internal static partial class RejouerFormalite
             gestes.Add($"rien de nomme par la demande : {(note ? "la note de l'affaire" : "la date de saisine")} est ressaisie");
         }
         await ExecuterSqlAsync(v3, """
-            UPDATE v2.DEMANDE SET DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE IN ('W', 'I', 'N') THEN 'V' ELSE DMND_ETAT_DEMANDE END
-            WHERE DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i))
+            UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i)
             """, ("@i", instance));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -135,7 +134,7 @@ internal static partial class RejouerFormalite
         var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
         sortie.WriteLine($"{code} {idDemande} (instance {T(i, "INSTN_NUM_ROLE")}, {string.Join(" + ", gestes)}, validee le {jour:dd/MM/yyyy}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
-        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS IN ('MJUD', 'MPC') ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS IN ('MJUD', 'MPC') ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  {code} {idDemande} : REFUSEE par la V3"); return 1; }
         if (neuve is null) { sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); sortie.WriteLine($"  {code} {idDemande} : 1 ecart(s)"); return 4; }
 
@@ -143,7 +142,7 @@ internal static partial class RejouerFormalite
         var ecarts = await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
+            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d" },
             Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
             FactureDuGeste(),
             Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "CASE WHEN ARTUT_CODE_ARTICLE LIKE '__-%' THEN SUBSTRING(ARTUT_CODE_ARTICLE, 4, 20) ELSE ARTUT_CODE_ARTICLE END, ARTUT_QUANTITE, ARTUT_ID_ARTUT"),

@@ -137,7 +137,7 @@ internal static partial class RejouerFormalite
             if (EstDemandee(code) || code == "RY")
             {
                 numero = await PoserDemandeAsync(v3, d, code, dossier, new() { ["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date)) });
-                await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @s, DMND_DATE_CREATION = DATEADD(day, -@j, GETDATE()) WHERE DMND_NUM_DEMANDE = @n", ("@s", dossier), ("@n", numero),
+                await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET CreeLe = DATEADD(day, -@j, GETDATE()) WHERE NumeroDemande = @n; " + SonDossier, ("@s", dossier), ("@n", numero),
                     ("@j", (_jourSource - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date).Days));
                 saisie[code == "RY" ? "Dossier RCS › N° de la notification reçue" : "Demande reçue › N° de la demande"] = numero;
             }
@@ -148,7 +148,7 @@ internal static partial class RejouerFormalite
         if (automatique && ecran != "PROC_EDI_MOF") { sortie.WriteLine($"Refuse : le robot de 16 h ne passe que les EDI_MOF et EDI_ROF, pas une {code}."); return 2; }
         using var http = new HttpClient { BaseAddress = new Uri(automatique ? "http://127.0.0.1" : adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", compte);
-        var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM v2.DEMANDE")).Single()["n"], CultureInfo.InvariantCulture);
+        var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM {DEMANDE}")).Single()["n"], CultureInfo.InvariantCulture);
         Task<HttpResponseMessage> Jouer(GesteEcran g) => automatique ? PasserAsync(v3, greffe, g.Ids[0]) : http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(greffe, ecran), g, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         for (var n = 0; n < reclamations; n++)
         {
@@ -167,7 +167,7 @@ internal static partial class RejouerFormalite
         }
         sortie.WriteLine($"{code} {d["DMND_ID_DMND"]} ({T(evenement, "EVNRC_CODE_EVENEMENT_RCS")}) -> {ecran} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-        var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE (DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = @c AND @n = '') OR DMND_NUM_DEMANDE = @n ORDER BY DMND_ID_DMND DESC",
+        var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE (DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = @c AND @n = '') OR DMND_NUM_DEMANDE = @n ORDER BY DMND_ID_DMND DESC",
             ("@i", debut), ("@s", dossier), ("@c", code), ("@n", numero))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode || ecrite is null || T(ecrite, "DMND_ETAT_DEMANDE") != "V") { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 

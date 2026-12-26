@@ -227,11 +227,11 @@ internal static partial class RejouerFormalite
         var reprises = s.TryGetValue("#reprises", out var liste) ? liste.Split('\n').ToList() : [];
         s.Remove("#reprises");
         var numero = await PoserDemandeAsync(v3, d, code, dossier, s);
-        await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_LIBELLE = @l, DMND_LIBELLE_ECRAN = @le, DMND_ETAT_PROSS = @ep, DMND_EDITION = @ed, DMND_ID_ADRBS = @ad, DMND_ID_DSRCS = @s, DMND_DATE_CREATION = DATEADD(day, -@j, GETDATE()) WHERE DMND_NUM_DEMANDE = @n", ("@s", dossier), ("@n", numero),
-            // Ce que l'arrivee pose, pas la validation : libelles, etat du processus, adresse de l'expediteur (demandes du comptoir).
-            ("@l", d["DMND_LIBELLE"]), ("@le", d["DMND_LIBELLE_ECRAN"]), ("@ep", d["DMND_ETAT_PROSS"]), ("@ed", d["DMND_EDITION"]), ("@ad", d["DMND_ID_ADRBS"]),
+        await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET Libelle = @l, LibelleEcran = @le, EstEditee = @ed, CreeLe = DATEADD(day, -@j, GETDATE()) WHERE NumeroDemande = @n; " + SonDossier, ("@s", dossier), ("@n", numero),
+            // Ce que l'arrivee pose, pas la validation : ses libelles.
+            ("@l", d["DMND_LIBELLE"]), ("@le", d["DMND_LIBELLE_ECRAN"]), ("@ed", d["DMND_EDITION"]),
             ("@j", (_jourSource - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date).Days));
-        await ExecuterSqlAsync(v3, "UPDATE rcs.Action SET EtatAction = @e WHERE Id = (SELECT DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n)", ("@e", action["ACTRC_ETAT_ACTION"]), ("@n", numero));
+        await ExecuterSqlAsync(v3, "UPDATE rcs.Action SET EtatAction = @e WHERE Id = (SELECT DMND_ID_ACTRC FROM {DEMANDE} WHERE DMND_NUM_DEMANDE = @n)", ("@e", action["ACTRC_ETAT_ACTION"]), ("@n", numero));
         s["Demande reçue › N° de la demande"] = numero;
         foreach (var vide in s.Where(v => v.Value.Length == 0).Select(v => v.Key).ToList()) s.Remove(vide);
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
@@ -239,7 +239,7 @@ internal static partial class RejouerFormalite
         var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(greffe, "PROC_MB1"), new GesteEcran(TypeGeste.Creer, [], s), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
         sortie.WriteLine($"{code} {d["DMND_ID_DMND"]} ({string.Join(" + ", evenements.Select(Code))}{(d["DMND_ID_ACTION_2"] is null ? "" : " + beneficiaires")}) -> PROC_MB1, demande {numero} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-        var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
+        var ecrite = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
         if (!reponse.IsSuccessStatusCode || T(ecrite, "DMND_ETAT_DEMANDE") != "V")
         {
             // Un evenement dont l'agent a ecrit lui-meme toute la mention ne designe personne a l'ecran : elle se saisit, si rien n'y est compose par RIG v2.

@@ -101,7 +101,7 @@ internal static partial class RejouerFormalite
             DELETE FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i AND @cal <> '';
             """, ("@a", appel), ("@i", instance), ("@cal", calendrier));
         var bornes = (await LireAsync(v3, """
-            SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e,
+            SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e,
                    (SELECT ISNULL(MAX(Id), 0) FROM pcol.AppelAffaire) AS a, (SELECT ISNULL(MAX(DCJDC_ID_DCJDC), 0) FROM v2.DECISION_JUDICIAIRE) AS j
             """)).Single();
 
@@ -112,7 +112,7 @@ internal static partial class RejouerFormalite
             new GesteEcran(TypeGeste.Decider, [Convert.ToString(appel, CultureInfo.InvariantCulture)!], valeurs) { Nom = nom }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         sortie.WriteLine($"MJUDS {idDemande} (rôle {T(i, "INSTN_NUM_ROLE")}, {T(traite, "APPAF_CODE_PLUMITIF")}) -> {nom} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MJUDS' ORDER BY DMND_ID_DMND", ("@n", bornes["d"]))).SingleOrDefault();
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MJUDS' ORDER BY DMND_ID_DMND", ("@n", bornes["d"]))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode || neuve is null) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
         var ecarts = 0;
@@ -122,7 +122,7 @@ internal static partial class RejouerFormalite
         // Une copie d'avant ce lot n'a pas toujours les dossiers d'une demande : rien a comparer alors.
         if ((await LireAsync(v2, "SELECT TOP (1) 1 AS n FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", ("@d", idDemande))).Count > 0)
         await ComparerAsync("DOSSIER_DEMANDE", (await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", idDemande))),
-            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
+            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
         const string lu = "SELECT APPAF_CODE_PLUMITIF AS Code, APPAF_ETAT_RETOUR AS Retour, APPAF_TYPE_CLASSEMENT AS Classement, APPAF_ID_ADNC AS Audience, APPAF_ID_CMAUD AS Compo FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = @a";
         const string ecrit = "SELECT CodePlumitif AS Code, EtatRetour AS Retour, TypeClassement AS Classement, IdAudience AS Audience, IdComposition AS Compo FROM pcol.AppelAffaire WHERE ";
         await ComparerAsync("APPEL_AFFAIRE (traité)", await LireAsync(v2, lu, ("@a", appel)), await LireAsync(v3, ecrit + "Id = @a", ("@a", appel)));

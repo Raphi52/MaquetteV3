@@ -49,6 +49,15 @@ internal static partial class RejouerFormalite
     private static string Cote(string v2) => ModeleNeuf.DeV2(v2) is not { } t ? $"v2.{v2}"
         : $"(SELECT {t.ColonnesSousNomsV2("f")}{(v2 == "MENTION_OBSERVATION" ? ", f.Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {t.Cible} AS f WHERE {t.FiltreSur("f")}) AS {v2}";
 
+    /// <summary>Le dossier <c>@s</c> de la demande de numero <c>@n</c>, pose ou change.</summary>
+    private const string SonDossier = "DELETE o FROM rcs.DemandeObjet AS o JOIN rcs.Demande AS d ON d.Id = o.IdDemande WHERE d.NumeroDemande = @n AND o.Nature = 'Dossier' AND o.Role = 'Principal'; "
+        + "INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdDossier) SELECT Id, 'Dossier', 'Principal', @s FROM rcs.Demande WHERE NumeroDemande = @n AND @s IS NOT NULL;";
+
+    /// <summary>« {DEMANDE} » et « {DOSSIER_DEMANDE} » dans une requete posee a la base V3 : la demande et ce qu'elle concerne, sous leurs noms V2 (<see cref="Cote"/>), pour les lire seulement.</summary>
+    private static string SousNomsV2(string sql) => Demandes.Replace(sql, m => m.Groups[2] is { Success: true } alias ? Cote(m.Groups[1].Value)[..^m.Groups[1].Length] + alias.Value : Cote(m.Groups[1].Value));
+
+    private static readonly System.Text.RegularExpressions.Regex Demandes = new(@"\{(DEMANDE|DOSSIER_DEMANDE)\}(?: AS (\w+))?");
+
     /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
     private static Table Meme(string nom, string filtre, string ordre)
     {
@@ -142,7 +151,7 @@ internal static partial class RejouerFormalite
         var texte = await reponse.Content.ReadAsStringAsync();
         sortie.WriteLine($"{code} {idDemande} -> {ecran}, demande {numero} : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + texte);
-        var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
+        var ecrite = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
         if (!reponse.IsSuccessStatusCode || T(ecrite, "DMND_ETAT_DEMANDE") != "V") { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
 
         var (ecarts, vecus) = (0, new List<string>());
@@ -500,9 +509,11 @@ internal static partial class RejouerFormalite
             VALUES (CONCAT(RIGHT(YEAR(@arrivee), 2), 'r', RIGHT(@numero, 6)), @arrivee, @code, @etat);
             SET @action = SCOPE_IDENTITY();
             """)}
-            INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_ID_DSRCS,
-                DMND_EN_COURS, DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE, DMND_LIBELLE, DMND_LIBELLE_ECRAN)
-            VALUES (@numero, @nom, 'Q', @code, @creation, @liaison, @action, @cible, 0, 0, 1, 0, 0, 0, @libelle, @ecran)
+            INSERT INTO rcs.Demande (NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison, EstArriveeSaisie, Libelle, LibelleEcran)
+            VALUES (@numero, @nom, 'Q', @code, @creation, @liaison, 1, @libelle, @ecran);
+            DECLARE @demande int = SCOPE_IDENTITY();
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdAction) SELECT @demande, 'Action', 'Principal', @action WHERE @action IS NOT NULL;
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdDossier) SELECT @demande, 'Dossier', 'Principal', @cible WHERE @cible IS NOT NULL;
             """, ("@numero", numero), ("@creation", DateTime.Today - (_jourSource - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date)),
             // Une demande dont l'agent avait corrige le type avant de la valider (MDEMANDE : CorrectionDemandeV2) porte son libelle et l'etat 2 : 285 des 285 immatriculations libellees depuis 2025.
             ("@libelle", d["DMND_LIBELLE"]), ("@ecran", d["DMND_LIBELLE_ECRAN"]), ("@etat", (d["DMND_ID_ACTRC"] is { } vraie && !reprise ? (string?)valeurs.GetValueOrDefault(EtatAction) : null) ?? "1"), ("@code", code), ("@nom", d["DMND_NOM"]), ("@liaison", d["DMND_NUM_LIAISON"]), ("@cible", cible),
@@ -566,7 +577,7 @@ internal static partial class RejouerFormalite
 
     internal static async Task<List<Dictionary<string, object?>>> LireAsync(SqlConnection cn, string sql, params (string Nom, object? Valeur)[] p)
     {
-        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 120 };
+        await using var cmd = new SqlCommand(SousNomsV2(sql), cn) { CommandTimeout = 120 };
         foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
         await using var r = await cmd.ExecuteReaderAsync();
         var lignes = new List<Dictionary<string, object?>>();
@@ -581,7 +592,7 @@ internal static partial class RejouerFormalite
 
     private static async Task ExecuterSqlAsync(SqlConnection cn, string sql, params (string Nom, object? Valeur)[] p)
     {
-        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 120 };
+        await using var cmd = new SqlCommand(SousNomsV2(sql), cn) { CommandTimeout = 120 };
         foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync();
     }

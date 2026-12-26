@@ -48,7 +48,7 @@ internal static partial class RejouerFormalite
 
         // L'AVANT. Une creance dont la contestation a cree l'instance l'avait encore a creer.
         await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = NULL, CRTRA_NATURE_ERREUR = NULL WHERE CRTRA_ID_CRTRA IN ({string.Join(",", ids)}); UPDATE v2.INSTANCE SET INSTN_ID_CRTRA = NULL WHERE INSTN_ID_CRTRA IN ({string.Join(",", ids)})");
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) FROM v2.INSTANCE) AS i")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) FROM v2.INSTANCE) AS i")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -77,7 +77,7 @@ internal static partial class RejouerFormalite
         var texte = System.Text.RegularExpressions.Regex.Unescape(await reponse.Content.ReadAsStringAsync());
         sortie.WriteLine($"  reponse {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 4000 ? texte[..4000] + "…" : texte));
-        var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
+        var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine($"  INTCREA {idDemande} : REFUSEE par la V3"); return 1; }
         foreach (var n in neuves.Where(n => lot || T(n, "DMND_NOM").Equals(nom, StringComparison.OrdinalIgnoreCase) || T(n, "DMND_NOM").StartsWith("Contestations de", StringComparison.Ordinal) || T(n, "DMND_NOM").StartsWith("Admissions de", StringComparison.Ordinal))) sortie.WriteLine($"  demande de la V3 : {T(n, "DMND_CODE_PROSS")} « {T(n, "DMND_NOM")} » ({T(n, "DMND_NUM_INDICATIF")})");
         var debut = lot ? nom[..nom.IndexOf(" de ", StringComparison.Ordinal)] + " de" : nom[..nom.IndexOf(" créance", StringComparison.Ordinal)] + " ";

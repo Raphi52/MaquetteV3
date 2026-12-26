@@ -117,13 +117,13 @@ internal static partial class RejouerFormalite
         // L'affranchissement (80x) que l'agent a retire du tableau de facturation : absent de la facture d'un titre qui le compose, il se dit a l'ecran par « Sans frais postaux ».
         if (articles.Count > 0 && !articles.Any(a => T(a, "ARTUT_CODE_ARTICLE").StartsWith("80", StringComparison.Ordinal))) Saisir("Facturation", "Sans frais postaux", "true");
         await RemettreReglagesAsync(v2, v3, d, i, decisions, sortie);
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM v2.DEMANDE) AS d")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
         var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(J("greffe"), "PROC_OPE"), new GesteEcran(TypeGeste.Creer, [], valeurs), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         sortie.WriteLine($"OPE {idDemande} (rôle {T(i, "INSTN_NUM_ROLE")}, {T(i, "INSTN_CODE_AFFAIRE")}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'OPE' ORDER BY DMND_ID_DMND", ("@n", borne))).SingleOrDefault();
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'OPE' ORDER BY DMND_ID_DMND", ("@n", borne))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode || neuve is null) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
         var instance = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
 
@@ -138,7 +138,7 @@ internal static partial class RejouerFormalite
         async Task Comparer(string table, List<Dictionary<string, object?>> avant, List<Dictionary<string, object?>> apres) => ecarts += await ComparerLignesAsync(v2, v3, jour, table, avant, apres, sortie);
         await Comparer("DEMANDE", [d], [neuve]);
         await Comparer("DOSSIER_DEMANDE", await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", idDemande)),
-            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
+            await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
         await Comparer("INSTANCE", [i], [instance]);
         var id = instance["INSTN_ID_INSTN"];
         await Comparer("PARTIE", parties, await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", id)));

@@ -80,12 +80,12 @@ internal static partial class RejouerFormalite
         var un = nees[0];
         var destinataires = nees.Where(e => T(e, "DMNED_NUM_DOCUMENT_EDITION") == T(un, "DMNED_NUM_DOCUMENT_EDITION"))
             .Select(e => new DestinataireGed(T(e, "DMNED_DESIGNATION_DESTINATAIRE"), T(e, "DMNED_ADRESSE_MAIL_DESTINATAIRE"))).ToArray();
-        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM v2.DEMANDE")).Single()["d"];
+        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
         var copie = T(un, "DMNED_PARAMETRAGE_COPIE_CONFORME");
         var reponse = await http.PostAsJsonAsync(RoutesGed.Pour(RoutesGed.Diffuser, J("greffe")), new DiffusionGed([.. documents], destinataires, un["DMNED_EMAIL_SUJET"] as string ?? "",
             un["DMNED_EMAIL_CORPS"] as string ?? "", T(un, "DMNED_EMAIL_TYPE"), copie.Length > 0 ? copie : null), web);
         sortie.WriteLine($"GEDJUD_EDITION {idDemande} ({documents.Count} document(s), {destinataires.Length} destinataire(s), copie conforme « {copie} ») : {(int)reponse.StatusCode}");
-        var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'GEDJUD_EDITION' ORDER BY DMND_ID_DMND", ("@n", borne));
+        var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'GEDJUD_EDITION' ORDER BY DMND_ID_DMND", ("@n", borne));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine("  REFUSEE par la V3 : " + await reponse.Content.ReadAsStringAsync()); return 1; }
 
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "DEMANDE", [d], [.. neuves.Where(n => n["DMND_NUM_INDICATIF"] is null)], sortie);
@@ -93,7 +93,7 @@ internal static partial class RejouerFormalite
         static string Ids(IEnumerable<Dictionary<string, object?>> l, string c) => string.Join(",", l.Select(x => x[c]).DefaultIfEmpty(0));
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE",
             await LireAsync(v2, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({idDemande},{Ids(affaires, "DMND_ID_DMND")}) ORDER BY 1, 2"),
-            await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY 1, 2"), sortie);
+            await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM {{DOSSIER_DEMANDE}} WHERE DSSDM_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY 1, 2"), sortie);
         var produites = await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY DMNED_ID_DMNED");
         // La copie dit l'etat d'APRES l'envoi : l'edition n'attend plus son courriel (DMNED_ENVOI_PAR_MAIL a 0) et la copie n'a pas de ligne de la file. En V3 le
         // courriel attend le passage de la file, qui fait de meme (EnvoiDesDocuments) : le drapeau et la presence d'un courriel par edition se verifient ici.
