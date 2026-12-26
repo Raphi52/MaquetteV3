@@ -39,6 +39,8 @@ import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue,
 import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import { aChoisir, type ChoixCroises } from './entreTemps'
 import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
+import { ChampCode } from './ChampCode'
+import { ChoixDuDossier, listeSansObjet } from './choixDuDossier'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -907,6 +909,7 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
   decritPar?: string | undefined
 }) {
   const idErreur = useId()
+  const codes = useContext(ChoixDuDossier)?.listes[champ.listeDeCodes ?? ''] ?? []
   const enErreur = erreur || decritPar ? { 'aria-invalid': true as const, 'aria-describedby': decritPar ?? idErreur } : {}
   const message = erreur ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
@@ -974,7 +977,9 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       break
     }
     default:
-      controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
+      // Un champ a code (ChampEcran.ListeDeCodes) : l'agent choisit le libelle, la saisie garde le code.
+      controle = codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={changer} />
+        : <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}{message}</>
   // Une liste editable porte plusieurs commandes (ses cellules, « Ajouter une ligne ») : elle ne se met pas dans un <label>, qui lierait
@@ -1286,6 +1291,8 @@ type ProprietesSections = {
   erreurs?: ErreursMontrees | undefined
   /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
   onglets?: Onglets | undefined
+  /** Ce qui se montre avant les champs d'une section : les inscrits du dossier (InscritsDuDossier.tsx). */
+  avant?: (s: MarcheEcranVue) => ReactNode
 }
 
 /**
@@ -1319,7 +1326,8 @@ export function Sections(props: ProprietesSections) {
   return useContext(RepliLire) ? <SectionsDeLEcran {...props} /> : <RepliLireEcran><SectionsDeLEcran {...props} /></RepliLireEcran>
 }
 
-function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets }: ProprietesSections) {
+function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets, avant }: ProprietesSections) {
+  const choix = useContext(ChoixDuDossier)
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
   // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps. En onglets, son rang et son titre en grand, et
@@ -1357,6 +1365,8 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     for (const c of s.champs) {
       if (masque(s, c, saisies, fiche)) continue
       const cle = cleChamp(s.titre, c.libelle)
+      // Une liste qui ne se remplit que par les inscrits du dossier, encore vide : ils sont montres au-dessus (InscritsDuDossier.tsx).
+      if (listeSansObjet(c, courante(s, c.libelle, saisies, fiche), choix) && !erreurs[cle]) continue
       const lu = champLu(fiche, s.titre, c.libelle)
       if (!aSaisir(s, c, fiche, lecture)) {
         lireEnRouge ||= !!erreurs[cle]
@@ -1395,6 +1405,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     return <>
       <p className="rig-eg-section__consigne">{s.consigne}</p>
       {erreurSection(s)}
+      {avant?.(s)}
       {champs.length > 0 && (
         <ZoneSaisir titre={s.titre} nombre={champs.length} requis={requisDeSection(s, saisies, fiche, lecture)}>{champs}</ZoneSaisir>
       )}
