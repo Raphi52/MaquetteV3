@@ -347,7 +347,7 @@ describe('GED judiciaire', () => {
     const decisions = (liste: unknown[]) => ({ 'EcranGedJud.Decisions': () => ({ mode: 'serveur', decisions: { numero: 'G1', libelle: '', decisions: liste, motif: null } }) })
     poste.ouvrir(reponses([doc(1)], decisions([lien(5, 1), lien(6), lien(7)])))
     fireEvent.click(await screen.findByText('Piece 1'))
-    cliquer('Lier à une décision')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lier à une décision' }).at(-1)!)   // celui du document ouvert ; le premier est la barre des critères
     fireEvent.click(await screen.findByLabelText('D6 — Jugement'))
     fireEvent.click(champ('D7 — Jugement'))
     expect(poste.garde()).not.toContain('Jugement')
@@ -383,7 +383,7 @@ describe('GED judiciaire', () => {
     const poste = ecran()
     poste.ouvrir(reponses([doc(1)]))
     fireEvent.click(await screen.findByText('Piece 1'))
-    cliquer('Inserer un document')
+    cliquer('Insérer un document')
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['octets'], 'recu.pdf')] } })
     await waitFor(() => expect(poste.garde()).toContain('"perdu":1'))
     expect(poste.garde()).not.toMatch(/recu\.pdf|b2N0ZXRz/)

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -25,7 +26,7 @@ using RigV3Desktop.Pont;
 // CE QU'IL PROUVE :
 //   1. la TABLE (Serveur/Socle/EcransGeneres/DroitsDesGestes.cs) : chaque ecrivain trouve par le serveur a sa fonction V2 citee, ou est
 //      range « sans fonction V2 » avec sa raison ; aucune entree sans ecrivain ;
-//   2. les SOURCES V2 citees (D:\RigApplication\Source, si present) : chaque chemin:ligne existe et porte le code entre guillemets ; la
+//   2. les SOURCES V2 citees (version livree, tests/Communs/SourcesV2.cs) : chaque chemin:ligne existe et porte le code entre guillemets ; la
 //      regle de l'accueil (FormRigClientAccueil.cs:1925, :1947) est bien la ;
 //   3. le MENU de RIG v2 (dbo.PROCESSUS_ET_FONCTIONALITE de RIG_DEV, lecture seule, si joignable) : chaque fonction y est -- une fonction
 //      absente du catalogue serait refusee a TOUS les agents (ServiceDroits : « fonction absente du catalogue ») ;
@@ -73,19 +74,17 @@ Exiger(table.TryGetValue("PROC_LIBAFFAIRE", out var libaffaire) && libaffaire.Fo
 
 // ============================================================ 2. LES SOURCES V2 CITEES
 
-var sourcesV2 = Environment.GetEnvironmentVariable("RIGV3_SOURCES_V2") is { Length: > 0 } s0 ? s0 : @"D:\RigApplication\Source";
-Console.WriteLine($"--- 2. Les sources V2 citees ({sourcesV2})");
-if (!Directory.Exists(sourcesV2))
-    Info($"sources de RIG v2 absentes de ce poste ({sourcesV2}, autre : RIGV3_SOURCES_V2) : controle des citations non joue");
+Console.WriteLine($"--- 2. Les sources V2 citees ({SourcesV2.Origine})");
+if (!SourcesV2.Presentes())
+    Info($"sources de RIG v2 absentes de ce poste ({SourcesV2.Origine}, autre : RIGV3_SOURCES_V2) : controle des citations non joue");
 else
 {
     Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     var ansi = Encoding.GetEncoding(1252);
     string? Ligne(string chemin, int n)
     {
-        var f = Path.Combine(sourcesV2, chemin);
-        if (!File.Exists(f)) return null;
-        var lignes = File.ReadAllLines(f, chemin.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? Encoding.UTF8 : ansi);
+        if (SourcesV2.Lire(chemin) is not { } octets) return null;
+        var lignes = (chemin.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? Encoding.UTF8 : ansi).GetString(octets).ReplaceLineEndings("\n").Split('\n');
         return n >= 1 && n <= lignes.Length ? lignes[n - 1] : null;
     }
     var fausses = new List<string>();
