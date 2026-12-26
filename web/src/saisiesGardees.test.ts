@@ -74,6 +74,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   ...chacun('Modales', 'vue.adresse vue.texte vue.canal vue.courriel vue.modeleCourriel', '« Écrire un courrier », gardé sous AFFAIRE_COURRIER'),
   'Modales.vue.destinataire': 'gardé sous AFFAIRE_COURRIER (« Écrire un courrier ») ou AFFAIRE_MAIL (« Envoyer par mail »)',
   'Modales.vue.message': '« Envoyer par mail », gardé sous AFFAIRE_MAIL',
+  'Modales.vue.elements.coche': 'les cases du courrier vide, gardées avec « Écrire un courrier » sous AFFAIRE_COURRIER (champ « sans », Pont/PlanTravailActions.cs)',
   'Modales.vue.imprimante': 'l’imprimante choisie est retenue aussitôt pour l’agent (AccueilEtat.MemoriserImprimante)',
   ...chacun('Modales', 'vue.file vue.papier vue.exemplaires', 'le réglage d’UNE impression, choisi juste avant de la lancer : pas gardé'),
   'Etapes.champs.valeur': 'les étapes d’une affaire de démonstration, jamais du greffe : écrites avec les réglages du poste (AccueilEtat.Saisies)',

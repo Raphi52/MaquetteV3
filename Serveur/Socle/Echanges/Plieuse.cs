@@ -11,14 +11,27 @@ namespace RigV3.Serveur.Socle.Echanges;
 // L'importeur va chercher les PDF par (greffe, type, id). Pas de service de dépôt, pas d'annonce.
 internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe)
 {
-    internal async Task Verrouiller(CancellationToken ct)
+    /// <summary>La transaction d'une étape des recommandés : numéroter, ranger la lettre fabriquée, remettre au centre. Toutes prennent le même verrou
+    /// avant leur première lecture. Elles touchent les mêmes tables (v2.LRAR_INFOS, v2.DEMANDE_EDITION, v2.GROUPE_IMPRESSION) dans des ordres
+    /// différents : deux préparations qui s'y croisaient se bloquaient l'une l'autre, et SQL Server en tuait une (erreur 1205, 25/12/2026).</summary>
+    internal static async Task<SqlTransaction> OuvrirEtapeAsync(SqlConnection cn, IsolationLevel niveau, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
-            DECLARE @r int;
-            EXEC @r=sys.sp_getapplock @Resource='IMPORT_PLIEUSE', @LockMode='Exclusive', @LockOwner='Transaction';
-            IF @r<0 THROW 51003,'Import LRAR non verrouillé',1;
-            """, cn, tx);
-        await cmd.ExecuteNonQueryAsync(ct);
+        var tx = (SqlTransaction)await cn.BeginTransactionAsync(niveau, ct);
+        try
+        {
+            await using var cmd = new SqlCommand("""
+                DECLARE @r int;
+                EXEC @r=sys.sp_getapplock @Resource='IMPORT_PLIEUSE', @LockMode='Exclusive', @LockOwner='Transaction';
+                IF @r<0 THROW 51003,'Import LRAR non verrouillé',1;
+                """, cn, tx);
+            await cmd.ExecuteNonQueryAsync(ct);
+            return tx;
+        }
+        catch
+        {
+            await tx.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>Un réglage de RIG_PARAMETRE, repris dans la base V3 (commun.RIG_PARAMETRE, REC-016) : celui du greffe @g, sinon le commun

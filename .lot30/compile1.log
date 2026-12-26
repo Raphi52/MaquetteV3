@@ -1,9 +1,0 @@
-  Identification des projets à restaurer...
-  Tous les projets sont à jour pour la restauration.
-  RigV3.Contrats -> D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-e76bae1b8e81-1\Contrats\bin\Debug\net10.0\RigV3.Contrats.dll
-  Identification des projets à restaurer...
-  Tous les projets sont à jour pour la restauration.
-  RigV3.Contrats -> D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-e76bae1b8e81-1\Contrats\bin\Debug\net10.0\RigV3.Contrats.dll
-  RigV3.Migrations -> D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-e76bae1b8e81-1\Base\bin\Debug\net10.0\RigV3.Migrations.dll
-D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-e76bae1b8e81-1\Serveur\Socle\EcransGeneres\EcrivainProceduresCollectives.cs(474,133): error CS0136: Impossible de déclarer une variable locale ou un paramètre nommé 'dateLue' dans cette portée, car ce nom est utilisé dans une portée locale englobante pour définir une variable locale ou un paramètre [D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-e76bae1b8e81-1\Serveur\RigV3.Serveur.csproj]
-Compilation C# en ECHEC (code 1) - voir les 'error CS' ci-dessus.

@@ -347,15 +347,16 @@ public static class EnrolementsSiteWeb
 
     private sealed record Societe(int? IdEntreprise, int? IdAdresse, string? Denomination, string? Forme);
 
-    /// <summary>La societe de ce SIREN : l'identite de son dossier (LienDefendeurAsync). Une personne physique garde le nom que l'avocat a tape.</summary>
+    /// <summary>La societe de ce SIREN : l'identite de son dossier (LienDefendeurAsync), sinon celle que le greffe connait sans dossier au registre (ModGene.bas:302 lit ENTREPRISE par son seul SIREN ;
+    /// 3 des 420 enrolements depuis 2025). Une personne physique garde le nom que l'avocat a tape.</summary>
     private static async Task<Societe?> SocieteAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
         var lien = await EcrivainInjonctionsDePayer.LienDefendeurAsync(geste, siren, ct);
-        if (lien.IdEntreprise is not { } id) return null;
-        await using var r = await geste.LireAsync("SELECT Denomination, FormeJuridique FROM rcs.Identite WHERE Id = @i", ct, new SqlParameter("@i", id));
+        await using var r = await geste.LireAsync("SELECT TOP (1) Id, IdAdresse, Denomination, FormeJuridique FROM rcs.Identite WHERE Id = @i OR (@i IS NULL AND SirenDeclare = @s) ORDER BY EstCourante DESC, Id DESC", ct,
+            new SqlParameter("@i", SqlDbType.Int) { Value = (object?)lien.IdEntreprise ?? DBNull.Value }, new SqlParameter("@s", siren));
         if (!await r.ReadAsync(ct)) return null;
         static string? T(object v) => v is string t && t.Trim().Length > 0 ? t.Trim() : null;
-        return new Societe(id, lien.IdAdresse, T(r[0]), T(r[1]));
+        return new Societe(r.GetInt32(0), lien.IdEntreprise is null ? r[1] as int? : lien.IdAdresse, T(r[2]), T(r[3]));
     }
 
     /// <summary>« SARL X » tape sans SIREN : « La SARL X », « L'EURL X » (EURL n'est pas une forme de la liste du greffe : 24 affaires de 2025) ; sans forme connue du greffe, « La société X », comme le site l'ecrit.</summary>
@@ -391,7 +392,7 @@ public static class EnrolementsSiteWeb
                 if (MessagesExtelia.Valeur(n, cote + "_ABREGE").Trim() is { Length: > 0 } abrege)
                     await Verifier("SELECT 1 FROM v2.REPERTORIE WHERE PRTRP_ABREGE = @v AND PRTRP_ACTIF = 1", abrege, $"Partie répertoriée inconnue ou inactive : {abrege}");
                 if (MessagesExtelia.Valeur(n, cote + "_SIREN").Trim() is { Length: > 0 } siren)
-                    await Verifier("SELECT 1 FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE ISNULL(d.Siren, e.SirenDeclare) = @v", siren, $"Aucun dossier au greffe pour le SIREN {siren} : la partie garde le nom tapé par l'avocat");
+                    await Verifier("SELECT 1 FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE ISNULL(d.Siren, e.SirenDeclare) = @v UNION ALL SELECT 1 FROM rcs.Identite WHERE SirenDeclare = @v", siren, $"Aucune entreprise connue du greffe pour le SIREN {siren} : la partie garde le nom tapé par l'avocat");
             }
         }
         if (V("INSTANCE_PRINCIPALE").Length > 0) anomalies.Add("Jonction demandée à une autre affaire : à faire après l'acceptation");

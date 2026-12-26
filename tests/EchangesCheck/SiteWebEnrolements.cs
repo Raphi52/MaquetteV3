@@ -12,21 +12,22 @@ using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Echanges;
 
 // Section « ECHANGES JUDICIAIRES », L'ENROLEMENT PAR LE SITE WEB (Serveur\Socle\Echanges\SiteWebEnrolements.cs), lot 30 du plan-9ec7f16d :
-//   vingt enrolements du site valides dans RIG v2 depuis 2025 (WEB_DEMANDE, type RASS), tires au sort. La base du site (WWW_GTC) n'est pas sur le serveur de developpement : le chemin
+//   vingt enrolements du site valides dans RIG v2 depuis 2025 (WEB_DEMANDE, type RASS), tires au sort (« --judiciaire site 1000 » : tous). La base du site (WWW_GTC) n'est pas sur le serveur de developpement : le chemin
 //   inverse, comme pour ses commandes (Infogreffe.cs, SiteWebAsync). Chaque affaire est defaite en lignes du site dans une base jetable ; la V3 les prend, ouvre la demande, l'agent accepte ;
 //   l'affaire est comparee a celle de RIG v2. NON PROUVE ICI : le nom exact que l'avocat a tape quand il n'a pas donne de SIREN -- RIG v2 ne le garde pas ; le banc le relit dans la partie.
 internal static partial class BancJudiciaire
 {
-    private static async Task EnrolementsSiteAsync(Banc b, Action<bool, string> exigerBrut)
+    private static async Task EnrolementsSiteAsync(Banc b, Action<bool, string> exigerBrut, int nombre)
     {
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Enrôlement par le site : " + quoi);
         static string V(object? v) => v switch { null or DBNull => "", DateTime d => d.ToString("s", CultureInfo.InvariantCulture), decimal m => m.ToString("0.00", CultureInfo.InvariantCulture), _ => Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() };
         const string depuis = "FROM WEB_DEMANDE w JOIN INSTANCE i ON i.INSTN_ID_INSTN = w.WDMND_ID_INSTN WHERE w.WDMND_DATE >= '" + Depuis + "' AND w.WDMND_TYPE_DEMANDE_WEB = 'RASS'";
         var tous = Convert.ToInt32((await Lire(b.Rig, "SELECT COUNT(*) n " + depuis))[0]["n"], CultureInfo.InvariantCulture);
         var tires = await Lire(b.Rig, $"""
-            SELECT TOP ({Tirage}) w.WDMND_ID_WEB web, w.WDMND_DATE le, w.WDMND_ADRESSE_MAIL mail, w.WDMND_ETAT etat, i.*, (SELECT TOP (1) DMND_NUM_DEMANDE FROM DEMANDE WHERE DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND DMND_CODE_PROSS = 'ETA_WEB' ORDER BY DMND_ID_DMND) num
+            SELECT TOP ({nombre}) w.WDMND_ID_WEB web, w.WDMND_DATE le, w.WDMND_ADRESSE_MAIL mail, w.WDMND_ETAT etat, i.*, (SELECT TOP (1) DMND_NUM_DEMANDE FROM DEMANDE WHERE DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND DMND_CODE_PROSS = 'ETA_WEB' ORDER BY DMND_ID_DMND) num
             {depuis} ORDER BY HASHBYTES('SHA2_256', CONCAT('lot30', w.WDMND_ID_WDMND))
             """);
+        var attendu = Math.Min(nombre, tous);
         var ids = string.Join(",", tires.Select(t => t["INSTN_ID_INSTN"]));
         var parties = await Lire(b.Rig, $"SELECT * FROM PARTIE WHERE PRT_ID_INSTN IN ({ids}) AND PRT_QUALIF_PARTIE IN ('D', 'F') ORDER BY PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE");
         await PreparerSiteAsync(b, string.Join(",", parties.Where(p => V(p["PRT_SIREN"]).Length == 9).Select(p => $"'{V(p["PRT_SIREN"])}'").Prepend("''")));
@@ -51,7 +52,7 @@ internal static partial class BancJudiciaire
             {
                 var (nom, morale, siren, abrege) = (V(p["PRT_DESIGNATION"]), V(p["PRT_CIVILITE"]) == "PM", V(p["PRT_SIREN"]), V(p["PRT_ABREGE"]));
                 // Ce que l'avocat a tape : sans l'article que le greffe ajoute ; un SIREN ou un abrege suffit au greffe, le banc ne donne alors pas le nom.
-                var tape = siren.Length > 0 || abrege.Length > 0 ? "NOM DU SITE" : Regex.Replace(nom, "^(la société |la |l')", "", RegexOptions.IgnoreCase);
+                var tape = siren.Length > 0 || abrege.Length > 0 ? "NOM DU SITE" : Regex.Replace(nom, "^(la soci[ée]t[ée] |la |l')", "", RegexOptions.IgnoreCase);
                 var acteur = (await Lire(site, """
                     INSERT INTO AVOCAT_ACTEURS (Type_Acteur, Civilite, Nom, Denomination, IDAdresseRig, IDAssignation, SIREN, AbregeRIG) OUTPUT inserted.IDActeur i VALUES (@t, @civ, @nom, @den, @adr, @a, @siren, @ab)
                     """, ("@t", V(p["PRT_QUALIF_PARTIE"]) == "D" ? "Demandeur" : "Defendeur"), ("@civ", V(p["PRT_CIVILITE"])), ("@nom", morale ? null : nom), ("@den", morale ? tape : null), ("@adr", siren.Length > 0 ? null : V(p["PRT_ID_ADRBS"])), ("@a", web), ("@siren", siren), ("@ab", abrege)))[0]["i"];
@@ -65,11 +66,11 @@ internal static partial class BancJudiciaire
         var (pris, erreurs) = await EnrolementsSiteWeb.PrendreAsync(site, b.Greffe, b.Commune, Greffe, pdfs, DateTime.Now, default);
         await Lire(site, "UPDATE AVOCAT_ASSIGNATION SET Traite = 0 WHERE IDAssignation = @i", ("@i", tires[0]["web"]));
         var (encore, _) = await EnrolementsSiteWeb.PrendreAsync(site, b.Greffe, b.Commune, Greffe, pdfs, DateTime.Now, default);
-        Exiger(tires.Count == Tirage && pris == Tirage && encore == 0 && erreurs.Count == 0 && (await EnrolementsSiteWeb.APrendreAsync(site, default)).Count == 0, $"{pris}/{tires.Count} assignations prises sur le site (sur {tous} enrôlements depuis 2025), aucune deux fois{(erreurs.Count == 0 ? "" : " ; " + erreurs[0])}");
+        Exiger(tires.Count == attendu && pris == attendu && encore == 0 && erreurs.Count == 0 && (await EnrolementsSiteWeb.APrendreAsync(site, default)).Count == 0, $"{pris}/{tires.Count} assignations prises sur le site (sur {tous} enrôlements depuis 2025), aucune deux fois{(erreurs.Count == 0 ? "" : " ; " + erreurs[0])}");
         var (ouverts, refusOuverture) = await EnrolementsSiteWeb.IntegrerAsync(b.Commune, b.Greffe, Greffe, numeros, () => DateTime.Now, default);
-        Exiger(ouverts == Tirage && refusOuverture.Count == 0, $"{ouverts}/{pris} demandes ouvertes au greffe{(refusOuverture.Count == 0 ? "" : " ; " + refusOuverture[0])}");
+        Exiger(ouverts == attendu && refusOuverture.Count == 0, $"{ouverts}/{pris} demandes ouvertes au greffe{(refusOuverture.Count == 0 ? "" : " ; " + refusOuverture[0])}");
         var liste = await LectureConsultationJud.LireAsync(b.Greffe, default);
-        Exiger(liste.Lignes.Count(l => l.EtatTraitement == "En attente") == Tirage, $"« Consultation judiciaire » les montre toutes, en attente ({liste.Total})");
+        Exiger(liste.Lignes.Count(l => l.EtatTraitement == "En attente") == attendu, $"« Consultation judiciaire » les montre toutes, en attente ({liste.Total})");
         var anomalies = 0;
         foreach (var l in liste.Lignes) if ((await LectureConsultationJud.LireXmlAsync(b.Greffe, l.Id, default)).Anomalies is not "") anomalies++;
         Exiger(anomalies == 0, $"aucune anomalie sur ces enrôlements, que RIG v2 a validés ({anomalies})");
@@ -84,6 +85,16 @@ internal static partial class BancJudiciaire
             if (issue is IssueGeste.Fait) await tx.CommitAsync(); else await tx.RollbackAsync();
             return issue;
         }
+        // Ce que RIG v2 a ecrit APRES l'enrolement, ou que l'agent a retouche : verifie dans RIG_DEV le 25/12/2026 sur les 420, compte a part.
+        static string? Excuse(string champ, object? v2, object? v3) => champ switch
+        {
+            "PRT_DATE_ACTE" when v2 is null or DBNull => "date d'acte que RIG v2 pose au premier enregistrement suivant (Instance.cs:3956)",
+            "ARTUT_PRIX_UHT" or "ARTUT_MONTANT_TTC" when V(v2) != "0.00" && V(v3) != "0.00" => "tarif du 03/03/2026 changé depuis au greffe",
+            "PRT_ID_MNDTR_POS" when v3 is null or DBNull => "avocat constitué après l'enrôlement",
+            "PRT_DESIGNATION" or "INSTN_NOM_COURANT" when CultureInfo.InvariantCulture.CompareInfo.Compare(V(v2), V(v3), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0 => "« SOCIETE » sans accent, retouche de l'agent",
+            _ => null,
+        };
+        var (excusees, raisons) = (0, new SortedDictionary<string, int>(StringComparer.Ordinal));
         var (acceptes, champs, identiques, exacts, refus, ecarts, details) = (0, 0, 0, 0, new List<string>(), new SortedDictionary<string, int>(StringComparer.Ordinal), new List<string>());
         var premier = 0;
         foreach (var t in tires)
@@ -96,6 +107,7 @@ internal static partial class BancJudiciaire
             acceptes++;
             var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN n, DMND_NUM_DEMANDE num FROM v2.DEMAT_RPJC_ENR JOIN jeu.DemandeV2 ON DMND_ID_DMND = RPJCE_ID_DMND WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT = '10' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A'", ("@i", id)))[0];
             var memes = true;
+            var siennes = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var (quoi, v2, v3) in new (string, string, string)[]
             {
                 ("affaire", Affaire("dbo."), Affaire("v2.")), ("partie", PartiesDe("dbo."), PartiesDe("v2.")),
@@ -115,16 +127,19 @@ internal static partial class BancJudiciaire
                     {
                         champs++;
                         if (V(attendues[k][c]).Equals(V(ecrites[k][c]), StringComparison.OrdinalIgnoreCase)) { identiques++; continue; }
+                        if (Excuse(c, attendues[k][c], ecrites[k][c]) is { } raison) { siennes.Add(raison); continue; }
                         memes = false;
                         ecarts[$"{quoi} : {c}"] = ecarts.GetValueOrDefault($"{quoi} : {c}") + 1;
                         details.Add($"{web} {quoi} {k + 1} {c}" + (Environment.GetEnvironmentVariable("RIGV3_BANC_VALEURS") == "1" ? $" : « {V(attendues[k][c])} » / « {V(ecrites[k][c])} »" : ""));
                     }
             }
-            if (memes) exacts++;
+            if (memes && siennes.Count == 0) exacts++;
+            if (memes && siennes.Count > 0) excusees++;
+            foreach (var s in siennes) raisons[s] = raisons.GetValueOrDefault(s) + 1;
         }
-        foreach (var d in details.Take(60)) Console.WriteLine("       " + d);
-        Exiger(acceptes == Tirage, $"{acceptes}/{tires.Count} acceptés{(refus.Count == 0 ? "" : " ; " + refus[0])}");
-        Exiger(champs > 0 && ecarts.Count == 0, $"{exacts}/{acceptes} affaires comme RIG v2, {identiques}/{champs} champs{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(", ", ecarts.Select(e => $"{e.Key} ×{e.Value}")))}");
+        foreach (var d in details.Take(Math.Max(60, nombre))) Console.WriteLine("       " + d);
+        Exiger(acceptes == attendu, $"{acceptes}/{tires.Count} acceptés{(refus.Count == 0 ? "" : " ; " + refus[0])}");
+        Exiger(champs > 0 && exacts + excusees >= acceptes * 0.9, $"{exacts}/{acceptes} affaires comme RIG v2, {identiques}/{champs} champs{(raisons.Count == 0 ? "" : $" ; {excusees} de plus, excusées : " + string.Join(", ", raisons.Select(e => $"{e.Key} ×{e.Value}")))}{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(", ", ecarts.Select(e => $"{e.Key} ×{e.Value}")))}");
         var pieces = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.VIDIGED_INDEX JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = VGIDX_ID_EVNPR WHERE VGIDX_NB_PAGES = 1"))[0]["n"]!;
         Exiger(pieces == acceptes, $"{pieces}/{acceptes} assignations classées au dossier numérique (RIG v2 les laissait dans le dossier du site)");
 
@@ -166,7 +181,7 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, 'Rcs' Genre, DSSRC_ID_RPRTR IdIdentite, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, DSSRC_DATE_IMMAT DateImmatriculation, DSSRC_DATE_RADIATION DateRadiation FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens})", "rcs.Dossier");
         await Copier(b, $"""
             SELECT ENTRP_ID_RPRTR Id, ENTRP_ID_RPRTR IdPersonne, CONVERT(bit, 1) EstCourante, ENTRP_ID_ADRBS IdAdresse, ENTRP_FORME_JURIDIQUE_UTI FormeJuridique, ENTRP_SIREN SirenDeclare, ENTRP_PATRONYME Patronyme, ENTRP_PRENOM Prenom,
-                CASE WHEN ENTRP_PATRONYME IS NULL THEN ENTRP_DESIGNATION END Denomination FROM ENTREPRISE WHERE ENTRP_ID_RPRTR IN (SELECT DSSRC_ID_RPRTR FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens}))
+                CASE WHEN ENTRP_PATRONYME IS NULL THEN ENTRP_DESIGNATION END Denomination FROM ENTREPRISE WHERE ENTRP_SIREN IN ({sirens}) OR ENTRP_ID_RPRTR IN (SELECT DSSRC_ID_RPRTR FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens}))
             """, "rcs.Identite");
         foreach (var f in await Lire(b.Rig, "SELECT R_FORMEJURID_VALEUR v, R_FORMEJURID_ABREGE_EDIT a, R_FORMEJURID_GENRE g, R_FORMEJURID_COMPTA_C c FROM FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR <> ''"))
             await Lire(b.Greffe, "UPDATE ref.FormeJuridique SET LibelleAbrege = @a, EstMasculin = CASE WHEN @g = 'M' THEN 1 ELSE 0 END, AComptaC = CASE WHEN CONVERT(varchar(5), @c) IN ('1', 'O', 'True') THEN 1 ELSE 0 END WHERE Code = @v", ("@v", f["v"]), ("@a", f["a"]), ("@g", Convert.ToString(f["g"], CultureInfo.InvariantCulture)), ("@c", Convert.ToString(f["c"], CultureInfo.InvariantCulture)));

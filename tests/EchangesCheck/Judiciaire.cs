@@ -108,7 +108,7 @@ internal static partial class BancJudiciaire
         if (seul is null or "cnbf") await CnbfAsync(b, racine, exiger);
         if (seul is "casier") await CasierDossierAsync(b, racine, nombre, exiger);
         if (seul is null or "insee") await InseeAsync(b, exiger);
-        if (seul is "site") { await EnrolementsSiteAsync(b, exiger); await ListesSiteAsync(b, exiger); }
+        if (seul is "site") { await EnrolementsSiteAsync(b, exiger, nombre); await ListesSiteAsync(b, exiger); }
         if (seul is "suites") await SuitesAsync(b, exiger, nombre);
         await TransportAsync(b, exiger);
         // Les memes tables que « acceptation », remplies autrement : des bases a elle.

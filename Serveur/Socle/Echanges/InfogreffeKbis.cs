@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //
 // CE QUI REMPLACE LE DECLENCHEUR : dans RIG v2, T_PROCEDURE_COLLECTIVE_TOP_EXPERIAN remet PRCLL_TOP_CENTRA_INFOG a 0 a chaque modification. La base V3 n'a pas de declencheur : une procedure
 // modifiee apres son dernier envoi (PRCLL_DATE_MAJ, que chaque ecran de procedure pose) est a renvoyer.
-// CE QUI N'EST PAS FAIT : l'ecart avec le Kbis precedent (KBIS_XML_DIFF) que RIG v2 prepare pour son registre des corrections ; la V3 le calcule elle-meme.
+// L'ECART avec le Kbis precedent (KBIS_XML_DIFF), que RIG v2 garde pour son registre des corrections internes, se calcule a l'edition du registre (KbisEcarts.cs, FluxCorrectionsInternes.cs).
 // ============================================================
 public static partial class TransmissionsInfogreffe
 {

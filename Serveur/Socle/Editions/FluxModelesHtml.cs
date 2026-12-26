@@ -377,6 +377,14 @@ public sealed class FluxXml
             return new Noeud(o);
         }
 
+        /// <summary>Un champ dont la valeur porte du gras (« &lt;b&gt; ») : la fusion « lot 1 » de RIG v2 l'ecrit tel quel dans le modele.</summary>
+        public Noeud UltEnGras(string libelle, string valeur)
+        {
+            Ult(libelle, valeur);
+            ((XmlElement)element.LastChild!).SetAttribute("GRAS", "1");
+            return this;
+        }
+
         public Noeud Ult(string libelle, string? valeur)
         {
             var u = element.OwnerDocument.CreateElement("ULT");

@@ -56,7 +56,10 @@ public static class ModelesLotUn
     {
         ["LCHRORC_1_IMP"] = "Registre chronologique",
         ["LCHRORC_3_IMP"] = "Registre des formalités certifié",
+        ["CORRINT_1_IMP"] = "Registre des corrections internes",
         ["PDAS_1_IMP"] = "Registre des dépôts d'actes",
+        ["PDCA_1_IMP"] = "Registre des dépôts de comptes",
+        ["LRDADF_1_IMP"] = "Registre des arrivées des formalités",
         ["ABODCP_1_IMP"] = "Certificat de parution au Bodacc",
         ["EFORMA1_1_IMP"] = "Lettre d'envoi",
         ["LBODCP_1_IMP"] = "Liste des certificats de parution au Bodacc",

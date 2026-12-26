@@ -233,6 +233,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_DCOFFRE: 'coffre',
   // Registres et parutions
   PROC_REGR: 'imprimante',
+  PROC_LISTEPC: 'bouee', // celle de l'operation « Procédures collectives », dont il est le registre
+  PROC_BOAP: 'feuille-signee',
   PROC_BODCP: 'feuille-depot',
   PROC_TRCJNRET: 'bouclier-barre',
   // Surveillances

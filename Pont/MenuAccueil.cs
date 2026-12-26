@@ -183,7 +183,11 @@ public static class MenuAccueil
             new("",
             [
                 new("Registres du RCS",       "chronologique, dépôts, certifié",    "PROC_REGR"),
+                // BOAP, lot 39 du plan-9ec7f16d : 250 avis validés depuis 2025.
+                new("Avis préalable au BODACC", "annoncer la vente d'un fonds",       "PROC_BOAP"),
                 new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP"),
+                // LISTEPC, lot 39 : « Procédures collectives » a déjà ses huit écrans, le maximum.
+                new("Registre des procédures collectives", "ouvertes, jugées ou closes entre deux dates", "PROC_LISTEPC"),
                 new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET")
             ])
         ]),

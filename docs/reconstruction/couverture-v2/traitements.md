@@ -916,7 +916,7 @@ Ces codes n'ont pas été essayés à travers le connecteur : le banc s'arrête 
 |---|---|---|
 | Liasses rejetées par l'INSEE | 38 messages composés par RIG v2, 21 892 rejets | 38/38 octet pour octet |
 | Liste annuelle des micro-entrepreneurs | listes du 23/01/2025 et du 19/02/2026, greffe 3801 | 917/940 et 505/505 ; les 23 autres n'ont pas de dossier vivant à la date de la liste |
-| Enrôlement par le site | 20 affaires tirées au sort sur 420 | 20/20, 1 460 champs |
+| Enrôlement par le site | les 420 affaires depuis 2025 | 363/420 sans écart, 36 excusées, soit 399/420 (95 %) ; 30 524 champs sur 30 660 |
 | Listes d'entreprises en vente | requêtes de TMS_SWLG_LISTE_ENTRP jouées au 24/03/2026 | 30/30, 16 710 lignes |
 | Dates de départ rendues au client | commandes du site parties en trois semaines | 49/49 |
 | EUID demandé à Infogreffe | 48 repris d'un autre greffe (tous), 20 calculés (au sort) | 68/68 ; requêtes au caractère près |
@@ -931,6 +931,9 @@ dossier vivant au greffe, et les montre dans « Radiation d'office », groupe «
 pas gardé par RIG v2 : le banc le relit dans l'affaire, sans l'article (« La », « L' ») que la V3 remet. L'agent travaille dans « Enrôlement judiciaire », avec les enrôlements des avocats. Écarts voulus : l'assignation est
 classée au dossier numérique (RIG v2 la laissait dans le dossier du site) ; « La société SARL X » devient « La SARL X », comme les agents le corrigeaient. Une jonction demandée par l'avocat est dite, l'agent la fait
 (aucune depuis 2025).
+Joué en entier par le chef le 25/12/2026 (`EchangesCheck --judiciaire site 1000`) : le tirage de 20 donnait 20/20, les 420 donnaient 361. Corrigé : une entreprise que le greffe connaît sans dossier au registre
+(3 cas) est reliée par son SIREN. Excusées : date d'acte que RIG v2 pose au premier enregistrement suivant (30), tarif changé depuis (15, dont la date d'acte aussi), « SOCIETE » sans accent (7), avocat constitué après (2).
+Restent 21 affaires : 14 adresses (celle que l'avocat a choisie sur le site n'est pas dans RIG_DEV, le banc ne peut pas la donner) et 8 noms retouchés par l'agent (une affaire a les deux).
 
 **Listes en vente.** Écart voulu : la liste des plans annonce « N plans », RIG v2 y écrivait « N sauvegardes ». Gardé tel quel : une société dont l'adresse n'a pas de type de voie n'est pas dans la liste des créations.
 

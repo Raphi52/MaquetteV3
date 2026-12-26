@@ -201,7 +201,7 @@ internal static class CourriersDuDossier
     internal static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, string codeGreffe, Dossier d, ModeleCourrierLu modele, DemandeCourrier demande,
                                                        CancellationToken ct)
     {
-        if (modele.Code == RoutesCourriers.CodeCourrierVide) return await EcrireVideAsync(geste, d, ct);
+        if (modele.Code == RoutesCourriers.CodeCourrierVide) return await EcrireVideAsync(geste, d, demande.Sans ?? [], ct);
         var designation = demande.Destinataire?.Trim() ?? "";
         var lignes = (demande.Adresse ?? "").Replace("\r", "", StringComparison.Ordinal).Split('\n')
                                              .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
@@ -292,10 +292,11 @@ internal static class CourriersDuDossier
 
     /// <summary>
     /// LE COURRIER VIDE d'un dossier RCS (processus VB6 COURRIER, lot 24 du plan-9ec7f16d, 24/12/2026) : la demande, son affaire et sa ligne d'edition ECOURRIER_1, a un destinataire sans adresse
-    /// (RIG v2 calcule celle du dossier dans le document) ; le document s'ouvre dans Word (FluxEditionsALaDemande.CourrierVideAsync). Une personne : RIG v2 nomme la demande « MR DUPONT  né ».
+    /// (RIG v2 calcule celle du dossier dans le document) ; <paramref name="sans"/> : ce que l'agent a decoche ; le document s'ouvre dans Word (FluxEditionsALaDemande.CourrierVideAsync). Une personne : RIG v2 nomme la demande « MR DUPONT  né ».
     /// </summary>
-    private static async Task<IssueGeste> EcrireVideAsync(GesteEnCours geste, Dossier d, CancellationToken ct)
+    private static async Task<IssueGeste> EcrireVideAsync(GesteEnCours geste, Dossier d, string[] sans, CancellationToken ct)
     {
+        var retires = RoutesCourriers.ElementsCourrierVide.Select(e => e.Code).Intersect(sans).ToArray();
         var id = int.Parse(d.Id, CultureInfo.InvariantCulture);
         var nom = d.Nom;
         await using (var r = await geste.LireAsync("""
@@ -304,7 +305,7 @@ internal static class CourriersDuDossier
             if (await r.ReadAsync(ct)) nom = $"{FormeLigne.Texte(r, "Civilite").Trim()} {FormeLigne.Texte(r, "Nom").Trim()}  {(r["EstSexeFeminin"] is true ? "née" : "né")}".Trim();
         var destinataire = await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true }, ct);
         var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande(RoutesCourriers.ProcessusCourrier, nom.Length > 0 ? nom : d.Numero, Affaire: true, ModeArrivee: "PTT")
-            { Indicatif = EditionsALaDemande.Couper(d.Numero, 14), Dossier = id }, destinataire, [new(RoutesCourriers.CodeCourrierVide, 1, "sceau-et-signature", [])], ct);
+            { Indicatif = EditionsALaDemande.Couper(d.Numero, 14), Dossier = id }, destinataire, [new(RoutesCourriers.CodeCourrierVide, 1, "sceau-et-signature", retires.Length == 0 ? [] : [(FluxEditionsRcs.ParamSans, string.Join(",", retires))])], ct);
         if (posee is null) return IssueGeste.Refuser(refus!);
         return await EditionsALaDemande.EcritAsync(geste, $"Courrier vide de {d.Libelle} : demande {posee.Numero}. Son texte s'écrit dans Word.", [posee],
             [EditionsALaDemande.Trace($"le courrier vide de {d.Libelle}", posee, new { Dossier = d.Numero })], ct);

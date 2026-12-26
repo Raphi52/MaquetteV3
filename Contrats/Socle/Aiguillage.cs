@@ -74,6 +74,8 @@ public sealed record ReponseAiguillage(
 /// recopiees, la V3 refuse toute creation (REC-007 CA03), et la date de passage, atteinte, ne change plus (SOC-007
 /// CA05) -- la creation est rouverte dans la V2 par ce seul etat, que le serveur lit dans la base V3 du greffe
 /// (rec.EtatRetour, RetourBeta.RevenuDepuisAsync) : toute affaire, ancienne ou nouvelle, se traite alors dans la V2.
+///
+/// Un greffe passe A SENS UNIQUE (SOC-208, 25/12/2026) : sa base RIG v2 est en archive, toutes ses affaires sont dans la V3, quelle que soit leur date.
 /// </summary>
 public static class RegleAiguillage
 {
@@ -83,14 +85,18 @@ public static class RegleAiguillage
     /// null seulement pour un greffe sans fuseau, qui n'a donc pas de date de passage (CatalogueGreffes.SaisirPassageAsync).</param>
     /// <param name="revenuV2Depuis">Le greffe beta est revenu (ou revient) a l'ancien RIG depuis cette date (REC-007) ;
     /// null : pas de retour.</param>
+    /// <param name="archiveLe">La base RIG v2 du greffe est une archive en lecture seule depuis cette date (SOC-208) : tout s'y est arrete, l'affaire d'avant le passage
+    /// est dans la V3 comme les autres.</param>
     public static AffaireAiguillee Aiguiller(string numero, DateTime? passageLocal, DateTime? creeeLe, DateTime? maintenantLocal,
-                                             DateTime? revenuV2Depuis = null)
+                                             DateTime? revenuV2Depuis = null, DateTime? archiveLe = null)
     {
         var creation = creeeLe ?? maintenantLocal;
         var quoi = creeeLe is { } c ? $"creee le {Date(c)}"
                  : maintenantLocal is { } m ? $"nouvelle affaire ({Date(m)})" : "nouvelle affaire";
         if (revenuV2Depuis is { } retour)
             return new(numero, Logiciels.V2, $"{quoi} ; greffe revenu a l'ancien RIG le {Date(retour)} (retour de beta) : traitee dans la V2");
+        if (archiveLe is { } archive)
+            return new(numero, Logiciels.V3, $"{quoi} ; greffe passe, base de l'ancien RIG en archive depuis le {Date(archive)} : traitee dans la V3");
         if (passageLocal is not { } passage)
             return new(numero, Logiciels.V2, $"{quoi} ; passage du greffe a la V3 pas encore fixe : traitee dans la V2");
         if (creation is null)

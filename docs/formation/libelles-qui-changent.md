@@ -17,4 +17,6 @@ les gestes au clavier sont dans la fiche « Ancienne touche, nouvelle touche » 
 | `PROC_GCLIENT` | Gestion des clients | Clients en compte |
 | `PROC_GCOM` | Gestion des commandes | Gestion commerciale |
 | `PROC_IPSUIVI` | Suivi des preventions | Suivi des injonctions de payer |
+| `PROC_ISURV` | Surveillance des injonctions | Injonctions des surveillances |
 | `PROC_REQUI` | Requisitions | Requisitions - commande de documents |
+| `PROC_RSURV` | Surveillance des relances | Relances des surveillances |

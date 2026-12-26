@@ -68,6 +68,21 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['mailRepartir', null], ['courrierRepartir', null]])
   })
 
+  // Lot 39 du plan-9ec7f16d : le courrier vide ne demande que ses cases, cochees au depart comme dans RIG v2.
+  it('Écrire un courrier vide : quatre cases, ni destinataire ni canal ; une case decochee part au C#', () => {
+    const { plan, gestes } = geste()
+    const { container } = render(<EcritureCourrier plan={plan} vue={{
+      numero: 1, libelle: 'Courrier vide', dossier: '2026B00914 GRILLE CONSEIL', libre: false, destinataire: '', adresse: '', texte: '', canal: 'courrier', courriel: '', modeleCourriel: '', modelesCourriel: [],
+      elements: [{ code: 'villeDate', libelle: 'Ville, le Date', coche: true }, { code: 'sceau', libelle: 'Sceau', coche: false }],
+    }} />)
+    const cases = [...container.querySelectorAll<HTMLInputElement>('input')]
+    expect(cases.map((c) => [c.type, c.checked, c.parentElement!.textContent!.trim()])).toEqual([['checkbox', true, 'Ville, le Date'], ['checkbox', false, 'Sceau']])
+    expect(container.querySelector('select, textarea')).toBeNull()
+    fireEvent.click(cases[0]!)
+    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Écrire')!)
+    expect(gestes()).toEqual([['courrierElement', 'villeDate'], ['courrierEcrire', null]])
+  })
+
   // Lot 24 du plan-78e3a1ea (TRA-013) : la fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire -- destinataire, adresse, canal ;
   // le courriel ne montre son adresse et son modele que choisi ; « Écrire » part au C#, le voile ferme.
   it('Écrire un courrier : destinataire et adresse de la page, canal courrier puis courriel (adresse, modele), Écrire', () => {

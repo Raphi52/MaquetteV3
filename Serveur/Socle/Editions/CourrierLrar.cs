@@ -90,11 +90,8 @@ internal static class CourrierLrar
     /// 25 177 plis depuis 2025 ne reunit deux demandes, et 181 ordonnances du 10/02/2026 au meme destinataire ont fait 181 plis.</summary>
     internal static async Task NumeroterAsync(SqlConnection cn, string greffe, CancellationToken ct)
     {
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await using var tx = await Plieuse.OuvrirEtapeAsync(cn, System.Data.IsolationLevel.ReadCommitted, ct);
         await using var cmd = new SqlCommand($"""
-            DECLARE @r int;
-            EXEC @r=sys.sp_getapplock @Resource='NUMEROTATION_LRAR', @LockMode='Exclusive', @LockOwner='Transaction';
-            IF @r<0 THROW 51004,'Numérotation des recommandés non verrouillée',1;
             DECLARE @p TABLE(Id int PRIMARY KEY, Numero varchar(13));
             INSERT @p SELECT Id, COALESCE(Existant,'EDT'+RIGHT('0000000000'+CONVERT(varchar(10),Premiere),10)) FROM (
                 SELECT e.DMNED_ID_DMNED Id, e.DMNED_NUM_LRAR Numero, e.DMNED_PHASE_TRAITEMENT Phase,
@@ -249,7 +246,7 @@ internal static class CourrierLrar
 
         // Pas de verrou pendant Word. Une relance concurrente ou une modification du destinataire
         // ne peut publier ni une deuxième archive ni une version périmée.
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        await using var tx = await Plieuse.OuvrirEtapeAsync(cn, System.Data.IsolationLevel.Serializable, ct);
         await using var verrou = new SqlCommand($"""
             SELECT e.DMNED_UTILISATEUR, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE,
                    e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_LOT

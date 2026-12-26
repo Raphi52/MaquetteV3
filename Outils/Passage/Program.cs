@@ -4,11 +4,15 @@ using RigV3.Passage;
 // L'OUTIL DU PASSAGE A LA V3 (lot 13 du plan, phase 2, 2026-11-21 : SOC-019, SOC-022, SOC-024, SOC-025, SOC-026).
 // Mode d'emploi complet : docs/reconstruction/socle-exploitation.md, sections « Passage d'un greffe » et suivantes.
 //
-//   RigV3.Passage passer --commune <base commune> --greffe <code> [--passage aaaa-mm-jjThh:mm] [--fin-beta ...]
-//       le passage d'UN greffe, dans l'ordre : controles, chaines signees ouvertes (SOC-018), transfert (REC-001),
-//       bascule de la numerotation (Base\v2\bascule.sql), controles, date de passage au catalogue, aiguillage,
-//       garde levee hors beta. Une etape qui echoue : retour a l'etat d'avant, le greffe reste sur la V2.
-//   RigV3.Passage retour --commune ... --greffe <code>       un greffe beta rendu a la V2 (retour.sql, NUM-022)
+//   RigV3.Passage feu --commune <base commune> [--greffe <code>]
+//       le greffe peut-il passer ? 0 : vert ; 1 : rouge, avec la liste de tout ce qui manque. N'ecrit rien.
+//   RigV3.Passage pieces --commune ... --greffe <code>      les pieces numerisees copiees d'avance, RIG v2 ouvert
+//   RigV3.Passage passer --commune ... --greffe <code> [--passage aaaa-mm-jjThh:mm]
+//       le passage d'UN greffe, a sens unique, dans l'ordre : le feu, chaines signees ouvertes (SOC-018), reglages et
+//       comptes, import (Serveur/Import), compteurs legaux, parametres d'echange, gabarits, pieces numerisees, controle
+//       des ecarts, base RIG v2 en archive (lecture seule) et controle rejoue sur elle, ouverture aux agents. Une etape
+//       qui echoue : le greffe reste dans RIG v2, intact ; relancer la meme commande reprend.
+//   RigV3.Passage rouvrir --commune ... --greffe <code>     RIG v2 restee fermee d'un passage coupe net
 //   RigV3.Passage jour-j --commune ... --jour aaaa-mm-jj    le plan du jour J, greffe par greffe a son heure locale
 //   RigV3.Passage repeter ... --numero <n> --rapport <f>    une repetition generale sur les copies (SOC-025)
 //   RigV3.Passage tableau --dossier <passages>              le tableau de bord du jour J (SOC-024 CA06)
@@ -20,8 +24,8 @@ using RigV3.Passage;
 // docker-compose.yml) : un agent qui lance l'outil d'ici n'ecrit jamais sur SQL-DEV, SQL-PROD ni un serveur de greffe.
 // Le passage se lance sous le compte de service de la partie serveur : la cle de signature des chaines du greffe
 // est dans son magasin de cles (SOC-018).
-// Code de sortie : 0 passe / retour fait / conforme ; 1 echec rattrape, revenu a la V2 / critere manquant ; 2 refuse, rien touche ;
-// 3 commande mal formee ; 4 echec ET retour impossible (intervention).
+// Code de sortie : 0 passe / vert / conforme ; 1 echec, le greffe est reste dans RIG v2 / feu rouge / critere manquant ; 2 refuse, rien
+// touche ; 3 commande mal formee ; 4 echec ET base RIG v2 restee fermee (intervention).
 // ============================================================
 
 return await LigneDeCommande.ExecuterAsync(args, Console.Out);

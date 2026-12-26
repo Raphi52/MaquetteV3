@@ -61,6 +61,10 @@ public static class RoutesCourriers
     /// le corps dans Word.</summary>
     public const string CodeCourrierVide = "ECOURRIER_1_IMP";
 
+    /// <summary>Ce que l'agent peut retirer du courrier vide, coche au depart comme dans RIG v2 (etape RCOURRIE du processus COURRIER, avec ses libelles) ; <see cref="DemandeCourrier.Sans"/> nomme les decoches.</summary>
+    public static readonly ElementCourrierVide[] ElementsCourrierVide =
+        [new("villeDate", "Ville, le Date"), new("greffier", "Le Greffier du Tribunal..."), new("politesse", "Veuillez agréer..."), new("sceau", "Sceau")];
+
     /// <summary>Les entites dont la V3 ecrit les courriers (<see cref="DemandeCourrier.Entite"/>) : les codes d'entite source de RIG v2.</summary>
     public const string EntiteInstance = "INSTANCE", EntiteProcedureCollective = "PROC_COLL", EntiteDossierRcs = "DOSSIER_RCS";
 
@@ -114,7 +118,14 @@ public sealed record ModeleCourrierLu(string Code, string Libelle, string Parame
 /// <paramref name="Courriel"/> (les adresses, separees par « ; ») et <paramref name="ModeleCourriel"/> (un type de v2.EMAIL_MODEL) sont exiges,
 /// par les regles du tableau des editions de RIG v2.</param>
 public sealed record DemandeCourrier(string Entite, string IdSource, string Modele, string? Destinataire = null, string? Adresse = null,
-                                     string? Texte = null, string? Canal = null, string? Courriel = null, string? ModeleCourriel = null);
+                                     string? Texte = null, string? Canal = null, string? Courriel = null, string? ModeleCourriel = null)
+{
+    /// <summary>Le courrier vide : les <see cref="RoutesCourriers.ElementsCourrierVide"/> que l'agent a decoches.</summary>
+    public string[]? Sans { get; init; }
+}
+
+/// <summary>Une case du courrier vide : son code et son libelle.</summary>
+public sealed record ElementCourrierVide(string Code, string Libelle);
 
 /// <summary>Les etiquettes a editer.</summary>
 /// <param name="Nature"><see cref="RoutesCourriers.NatureInstances"/> ou <see cref="RoutesCourriers.NatureDeclarations"/>.</param>

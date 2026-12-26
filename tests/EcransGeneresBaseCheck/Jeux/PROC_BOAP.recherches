@@ -1,0 +1,8 @@
+# La recherche se fait dans toute la base.
+critere: N° de la demande = D2600393001
+lignes:
+PM FONDS VALIDE | Demande D2600393001 · avis publié le 03/01/2026 | Guichet | Validee | [0,1,2,3,4,5,6]
+---
+critere: Dénomination ou SIREN = fonds reclame
+lignes:
+PM FONDS RECLAME | Demande D2600393002 · en réclamation | Guichet | EnAttente | [0,7]

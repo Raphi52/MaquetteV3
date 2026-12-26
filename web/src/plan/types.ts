@@ -59,6 +59,8 @@ export interface EcritureCourrierVue {
   courriel: string
   modeleCourriel: string
   modelesCourriel: ModeleCourrielEdition[]
+  /** Le courrier vide : ses cases, et rien d'autre a saisir ; null pour un autre courrier. */
+  elements?: { code: string, libelle: string, coche: boolean }[] | null
   /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
   reprise?: string | null
 }

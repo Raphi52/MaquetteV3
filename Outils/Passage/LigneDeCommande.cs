@@ -4,6 +4,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using RigV3.Base;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
+using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Chaines;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -26,14 +28,33 @@ public static class LigneDeCommande
         {
             switch (args.FirstOrDefault())
             {
-                case "passer" or "retour" when Option("commune") is { } commune && Option("greffe") is { } greffe:
+                case "feu" when Option("commune") is { } commune:
+                {
+                    // Un greffe, plusieurs (a,b), ou tous ceux qui ne sont pas passes. 0 : tous verts ; 1 : au moins un rouge, chaque manque nomme.
+                    var codes = Codes(Option("greffe")) ?? [.. (await CatalogueDe(o, commune).ListerAsync(ct)).Where(f => f.ArchiveLe is null).Select(f => f.Code)];
+                    var verts = 0;
+                    foreach (var code in codes)
+                    {
+                        var verdict = await Feu.JugerAsync(OptionsDePassage(o, commune, code, coffre, sortie), ct);
+                        sortie.WriteLine(Feu.Texte(code, verdict));
+                        if (verdict.Vert) verts++;
+                    }
+                    if (codes.Count != 1) sortie.WriteLine($"{verts} greffe(s) vert(s) sur {codes.Count}.");
+                    return verts == codes.Count ? 0 : 1;
+                }
+                case "passer" or "pieces" or "rouvrir" when Option("commune") is { } commune && Option("greffe") is { } greffe:
                 {
                     var options = OptionsDePassage(o, commune, greffe, coffre, sortie);
-                    var r = args[0] == "passer" ? await MoteurPassage.PasserAsync(options, ct) : await MoteurPassage.RevenirAsync(options, ct);
+                    var r = args[0] switch
+                    {
+                        "passer" => await MoteurPassage.PasserAsync(options, ct),
+                        "pieces" => await MoteurPassage.CopierPiecesAsync(options, ct),
+                        _ => await MoteurPassage.RouvrirAsync(options, ct),
+                    };
                     sortie.WriteLine();
                     sortie.WriteLine(Texte(r));
-                    // « retour » : revenir a la V2 est ce qui etait demande (0) ; « passer » : c'est un echec rattrape (1).
-                    return args[0] == "retour" && r.Issue == IssuesPassage.RevenuV2 ? 0 : IssuesPassage.Code(r.Issue);
+                    // « pieces » et « rouvrir » laissent le greffe dans RIG v2 : c'est ce qui etait demande (0), sauf erreur.
+                    return args[0] != "passer" && r.Issue == IssuesPassage.ResteV2 && r.Erreurs.Count == 0 ? 0 : IssuesPassage.Code(r.Issue);
                 }
                 case "jour-j" when Option("commune") is { } commune && Option("jour") is { } jour:
                 {
@@ -53,13 +74,8 @@ public static class LigneDeCommande
                 case "repeter" when Option("commune") is { } commune && Option("jour") is { } jour && Option("rapport") is { } fichier:
                 {
                     var plan = await PlanAsync(o, commune, jour, ct);
-                    if (Option("greffes") is { } liste)
-                    {
-                        var codes = liste.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
-                        plan = plan with { Passages = [.. plan.Passages.Where(p => codes.Contains(p.Code))] };
-                    }
                     var echecs = (Option("simuler-echec") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(x => x.Split(':')).ToDictionary(x => x[0], x => x.Length > 1 ? x[1] : EtapesPassage.Bascule, StringComparer.Ordinal);
+                        .Select(x => x.Split(':')).ToDictionary(x => x[0], x => x.Length > 1 ? x[1] : EtapesPassage.ControleEcarts, StringComparer.Ordinal);
                     var rep = await MoteurRepetition.JouerAsync(new MoteurRepetition.OptionsRepetition(
                         int.Parse(Option("numero") ?? "1", CultureInfo.InvariantCulture), plan, l => OptionsDePassage(o, commune, l.Code, coffre, sortie))
                     {
@@ -142,10 +158,14 @@ public static class LigneDeCommande
             return 2;
         }
         sortie.WriteLine("""
-            Usage : RigV3.Passage passer   --commune <chaine> --greffe <code> [--passage aaaa-mm-jjThh:mm] [--fin-beta aaaa-mm-jjThh:mm:ss]
-                                           [--rapport <fichier.json>] [--authentification <chaine>] [--scripts <Base\v2>] [--exploitation]
-                    RigV3.Passage retour   --commune <chaine> --greffe <code> [...]
-                    RigV3.Passage jour-j   --commune <chaine> --jour aaaa-mm-jj [--ouverture 07:00] [--plan <fichier.json>] [--jouer --exploitation]
+            Usage : RigV3.Passage feu      --commune <chaine> [--greffe <code>[,<code>]] [...]     peut-il passer ? 0 : vert ; 1 : la liste de ce qui manque
+                    RigV3.Passage pieces   --commune <chaine> --greffe <code> [...]                 les pieces numerisees d'avance, les jours d'avant
+                    RigV3.Passage passer   --commune <chaine> --greffe <code> [--passage aaaa-mm-jjThh:mm] [--rapport <fichier.json>] [...]
+                    RigV3.Passage rouvrir  --commune <chaine> --greffe <code> [...]                 RIG v2 restee fermee d'un passage coupe net
+                      [...] : [--authentification <chaine>] [--gabarits-reda <dossier>] [--modeles-lot-un <dossier>] [--modeles-communs <dossier>]
+                              [--supports-vidiged "<debut ecrit>=><debut lu>"] [--pieces-illisibles <n>] [--exploitation | --essai]
+                              et les reglages RepriseCommune__CommunV2, RepriseCommune__ImpressionV2, RepriseCommune__WikiV2 (environnement)
+                    RigV3.Passage jour-j   --commune <chaine> --jour aaaa-mm-jj [--greffes a,b] [--ouverture 07:00] [--plan <fichier.json>] [--jouer --exploitation]
                     RigV3.Passage repeter  --commune <chaine> --jour aaaa-mm-jj --numero <n> --rapport <fichier.json> [--greffes a,b]
                                            [--simuler-echec greffe:etape] [--aux-heures] [--dossier-passages <dossier>]
                     RigV3.Passage tableau  --dossier <dossier des passages>
@@ -164,15 +184,24 @@ public static class LigneDeCommande
     private static OptionsPassage OptionsDePassage(Dictionary<string, string> o, string commune, string greffe, ICoffreCles? coffre, TextWriter sortie)
     {
         static DateTime Date(string s) => DateTime.Parse(s, CultureInfo.InvariantCulture, DateTimeStyles.None);
+        string? Dossier(string cle) => o.GetValueOrDefault(cle) is { Length: > 0 } d ? d : null;
         return new OptionsPassage(commune, greffe)
         {
             Coffre = coffre ?? (OperatingSystem.IsWindows() ? new CoffreClesCng() : throw new PlatformNotSupportedException("Coffre de cles Windows requis.")),
             Authentification = o.GetValueOrDefault("authentification") ?? CatalogueGreffes.AuthentificationParDefaut,
-            DossierScripts = o.GetValueOrDefault("scripts") ?? Path.Combine(AppContext.BaseDirectory, "scripts-v2"),
             PassageLocal = o.GetValueOrDefault("passage") is { } p ? Date(p) : null,
-            FinBeta = o.GetValueOrDefault("fin-beta") is { } f ? Date(f) : null,
-            SessionEchecs = o.GetValueOrDefault("session-echecs") ?? "rigv3_numerotation_echecs",
             Exploitation = o.ContainsKey("exploitation"),
+            Essai = o.ContainsKey("essai"),
+            // Les chaines des bases communes portent un compte : par l'environnement, jamais sur la ligne de commande.
+            Sources = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddEnvironmentVariables().Build()),
+            GabaritsReda = Dossier("gabarits-reda"),
+            ModelesLotUn = Dossier("modeles-lot-un"),
+            ModelesCommuns = Dossier("modeles-communs"),
+            Supports = o.GetValueOrDefault("supports-vidiged") is { } s
+                ? s.Split("=>", StringSplitOptions.TrimEntries) is [{ Length: > 0 } ecrit, { Length: > 0 } lu] ? new ImportPiecesNumerisees.Supports(ecrit, lu)
+                  : throw new FormatException("--supports-vidiged attend « <debut ecrit dans VidiGED>=><debut lu d'ici> »")
+                : null,
+            PiecesIllisibles = int.Parse(o.GetValueOrDefault("pieces-illisibles") ?? "0", CultureInfo.InvariantCulture),
             FichierRapport = o.GetValueOrDefault("rapport"),
             Suivre = sortie.WriteLine,
         };
@@ -184,9 +213,22 @@ public static class LigneDeCommande
             [CatalogueGreffes.CleAuthentification] = o.GetValueOrDefault("authentification") ?? CatalogueGreffes.AuthentificationParDefaut,
         }).Build());
 
+    private static IReadOnlyList<string>? Codes(string? liste) => liste?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static async Task<PlanJourJ.Plan> PlanAsync(Dictionary<string, string> o, string commune, string jour, CancellationToken ct)
-        => PlanJourJ.Calculer(await CatalogueDe(o, commune).ListerAsync(ct), DateOnly.Parse(jour, CultureInfo.InvariantCulture),
-                              o.GetValueOrDefault("ouverture") is { } h ? TimeOnly.Parse(h, CultureInfo.InvariantCulture) : PlanJourJ.OuvertureParDefaut);
+    {
+        var plan = PlanJourJ.Calculer(await CatalogueDe(o, commune).ListerAsync(ct), DateOnly.Parse(jour, CultureInfo.InvariantCulture),
+                                      o.GetValueOrDefault("ouverture") is { } h ? TimeOnly.Parse(h, CultureInfo.InvariantCulture) : PlanJourJ.OuvertureParDefaut);
+        if (Codes(o.GetValueOrDefault("greffes")) is not { } codes) return plan;
+        // Un code mal tape ne doit pas passer pour « rien a faire ».
+        var inconnus = codes.Where(c => plan.Passages.All(p => p.Code != c) && plan.SansFuseau.All(x => !x.StartsWith(c + " ", StringComparison.Ordinal))).ToList();
+        if (inconnus.Count > 0) throw new InvalidOperationException($"greffe(s) absent(s) du catalogue ou deja passe(s) : {string.Join(", ", inconnus)}");
+        return plan with
+        {
+            Passages = [.. plan.Passages.Where(p => codes.Contains(p.Code))],
+            SansFuseau = [.. plan.SansFuseau.Where(x => codes.Any(c => x.StartsWith(c + " ", StringComparison.Ordinal)))],
+        };
+    }
 
     private static int Constats(IReadOnlyList<Constat> constats, TextWriter sortie, string vert, string rouge)
     {
@@ -206,7 +248,8 @@ public static class LigneDeCommande
         foreach (var e in r.Etapes) s.AppendLine($"  {e.Nom,-16} {e.Etat,-10} {e.DureeMs,7} ms  {e.Detail}");
         foreach (var e in r.Ecarts) s.AppendLine($"  ECART {e.Comparateur} : {e.Detail}");
         foreach (var e in r.Reserves) s.AppendLine($"  RESERVE : {e}");
-        if (r.BaseV3ARecreer) s.AppendLine($"  La base V3 {r.BaseV3} a ete ecrite : la recreer avant de repasser.");
+        if (r.Issue == IssuesPassage.RigV2Fermee) s.AppendLine($"  INTERVENTION : {r.BaseV2} est encore en lecture seule. La rouvrir : RigV3.Passage rouvrir (ou ALTER DATABASE [{r.BaseV2}] SET READ_WRITE).");
+        else if (r.Issue == IssuesPassage.ResteV2) s.AppendLine("  Le greffe travaille dans RIG v2. Relancer la meme commande reprend ou elle s'est arretee.");
         return s.ToString();
     }
 

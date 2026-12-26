@@ -225,7 +225,7 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
         FROM rcs.DemandeLiee AS d
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.CodeFonction IN (/*codes*/) AND d.Etat <> 'X'
+        WHERE d.CodeFonction IN (/*codes*/) AND d.Etat <> 'X'/*filtres*/
         ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
                       WHEN d.Etat IN ('N', 'W') THEN 2
                       WHEN d.Etat IN ('V', 'T', 'O') THEN 3
@@ -233,9 +233,25 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
                  d.CreeLe DESC, d.Id DESC
         """;
 
-    public virtual Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*codes*/", string.Join(", ", codes.Select((_, i) => $"@code{i}")), StringComparison.Ordinal), Ligne, ct,
-            [new SqlParameter("@plafond", plafond), .. codes.Select((c, i) => new SqlParameter($"@code{i}", c))]);
+    internal const string CritereDemande = "N° de la demande", CritereEntreprise = "Dénomination ou SIREN";
+
+    public virtual Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => LireAsync(baseGreffe, new FiltresRecherche(), plafond, ct);
+
+    private Task<LignesLues> LireAsync(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*codes*/", string.Join(", ", codes.Select((_, i) => $"@code{i}")), StringComparison.Ordinal).Replace("/*filtres*/", f.Vide ? "" : f.EnSuite, StringComparison.Ordinal), Ligne, ct,
+            [.. f.Parametres(new SqlParameter("@plafond", plafond)), .. codes.Select((c, i) => new SqlParameter($"@code{i}", c))]);
+
+    /// <summary>La recherche dans toute la base, pour l'écran qui se déclare <see cref="IRechercheEcran"/> : le numéro de la demande, l'entreprise ou son numéro de gestion.</summary>
+    protected Task<LignesLues> ChercherLesDemandesAsync(SqlConnection baseGreffe, RechercheEcran recherche, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        void Entreprise(string texte, string p) => f.Ajouter($"d.NumeroDemande = @{p} OR d.Nom LIKE @{p}c OR e.Denomination LIKE @{p}c OR s.Siren = @{p}n OR s.NumeroGestion = @{p}n",
+            ("@" + p, texte.Trim()), ($"@{p}c", FormeLigne.Contient(texte)), ($"@{p}n", texte.Replace(" ", "", StringComparison.Ordinal)));
+        if (!string.IsNullOrWhiteSpace(recherche.Texte)) Entreprise(recherche.Texte, "t");
+        if (recherche.Critere(CritereDemande) is { } numero) f.Ajouter("d.NumeroDemande = @numero", ("@numero", numero.Trim()));
+        if (recherche.Critere(CritereEntreprise) is { } entreprise) Entreprise(entreprise, "e");
+        return LireAsync(baseGreffe, f, plafond, ct);
+    }
 
     private LigneLue Ligne(SqlDataReader r)
     {

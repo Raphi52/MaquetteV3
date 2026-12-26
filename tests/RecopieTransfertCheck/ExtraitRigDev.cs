@@ -40,7 +40,8 @@ public static class ExtraitRigDev
     }
 
     public static async Task<Bilan> ConstruireAsync(string rigDev, string v2, IReadOnlyList<string> entieres,
-                                                    IReadOnlyDictionary<string, string> extraits, Action<string> info)
+                                                    IReadOnlyDictionary<string, string> extraits, Action<string> info,
+                                                    IReadOnlyList<(string Enfant, string Colonne, string Parent, string Visee)>? liensNonDeclares = null)
     {
         // Une table demandee deux fois (entiere et en extrait, ou deux fois entiere : CATEGORIE est lue par une reprise depuis le
         // lot 10) n'est creee qu'une fois ; entiere l'emporte.
@@ -108,7 +109,8 @@ public static class ExtraitRigDev
         for (var tour = 1; ; tour++)
         {
             var ajoutees = 0;
-            foreach (var k in simples.Where(k => extraits.ContainsKey(k.Parent)))
+            // Des liens que RIG_DEV ne declare pas (ceux des cartes de l'import) : suivis comme les autres, mais jamais poses en cle -- une ligne visee peut y manquer.
+            foreach (var k in simples.Concat((liensNonDeclares ?? []).Select(l => (Nom: "", l.Enfant, l.Colonne, l.Parent, l.Visee))).Where(k => extraits.ContainsKey(k.Parent)))
             {
                 // Une cle peut etre un code en texte (LOT.LOT_NOM_IMPRIMANTE -> IMPRIMANTE_EDITION : 77 colonnes varchar parmi les cles entre
                 // les tables lues par la V3, relevees dans RIG_DEV le 19/12/2026, lot 5 du plan-72560f4a) : sans guillemets, un code se lirait

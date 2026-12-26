@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// RIG v2 garde le fichier d'une piece numerisee (ordonnance, requete, acte, bilan, liasse) dans VidiGED, sa GED a part : des bases par
 /// greffe (DEPOT, JUDICIAIRE...) cataloguees dans COMMUN_RIG.VIDIGED_BASE, et des fichiers de support sur disque. La V3 ne les ouvre plus :
-/// la reprise (Serveur/Recopie/ReprisePiecesNumerisees.cs, RigV3.Transfert pieces ; et Serveur/Recopie/ReprisePiecesDepot.cs pour les actes
+/// la reprise (Serveur/Import/ImportPiecesNumerisees.cs, RigV3.Transfert pieces ; et Serveur/Recopie/ReprisePiecesDepot.cs pour les actes
 /// DEPOT de l'INPI) copie chaque fichier dans v2.GED_RIG de la base V3 du greffe, ou il est retrouve par son GUID (GDRG_GUID_VIDIGED, la
 /// colonne meme par laquelle RIG v2 relie sa GED a VidiGED, GedRig.CreateGedRigFromVidiged, RigMetier\Divers\GedRig.cs:231-234).
 ///

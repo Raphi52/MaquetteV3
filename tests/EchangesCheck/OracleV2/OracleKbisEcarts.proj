@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES CORRECTIONS INTERNES (lot 39 du plan-9ec7f16d) : la comparaison de deux Kbis de RIG v2 (DossierXml.cs, KbisXmlDiff.cs, KbisXml.Diff), sous .NET Framework 4.8.
+       DossierXml.cs commence par la composition du Kbis, qui tire tout RigMetier : le banc (KbisEcarts.cs) en decoupe les classes a comparer SANS LES TOUCHER dans Decoupe ; ProgrammeKbisEcarts.cs ne remplace
+       que le journal et les types du guichet unique qu'une propriete nomme. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleKbisEcarts</AssemblyName>
+    <RootNamespace>OracleKbisEcarts</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0612;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414;CS0472;CS0105</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Compile Include="ProgrammeKbisEcarts.cs" />
+    <Compile Include="$(Decoupe)\*.cs" LinkBase="V2" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\KBisXml\DossierXmlGenere.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\SortableBindingList.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\RegEx.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

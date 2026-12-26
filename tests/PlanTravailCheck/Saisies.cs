@@ -201,6 +201,21 @@ internal static partial class Programme
                 enVol.GetAwaiter().GetResult();
                 lePremier.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Agir("courrierRepartir");
+                // Le courrier vide (lot 39 du plan-9ec7f16d) : ses cases decochees reviennent, et partent au serveur telles quelles.
+                Agir("fermerCourrier");
+                Agir("actionDossier", "courrier:" + RoutesCourriers.CodeCourrierVide);
+                Exiger(Ecriture()?.Elements is [{ Coche: true }, { Coche: true }, { Coche: true }, { Coche: true }] && Gardees() == 0, "courrier vide : ses quatre cases sont cochees au depart, rien n'est garde");
+                Agir("courrierElement", "sceau");
+                Agir("courrierElement", "greffier");
+                Agir("courrierElement", "greffier");
+                Rouvrir(serveur: true);
+                Ouvrir(Dossier8);
+                Agir("actionDossier", "courrier:" + RoutesCourriers.CodeCourrierVide);
+                Exiger(Ecriture()?.Elements is { } cases && cases.Where(e => !e.Coche).Select(e => e.Code).SequenceEqual(["sceau"]) && Lu(Ecriture()).Contains(Revenue),
+                    "courrier vide : la case decochee revient decochee apres une fermeture, et l'agent le lit");
+                Agir("courrierEcrire");
+                plan!.EcritureDuCourrier.GetAwaiter().GetResult();
+                Exiger(greffe.Courriers[^1] is { Modele: RoutesCourriers.CodeCourrierVide, Sans: ["sceau"] } && Gardees() == 0, "courrier vide : ecrit sans le sceau, il n'est plus garde");
                 greffe.Remettre();
             });
 
@@ -534,7 +549,7 @@ internal static partial class Programme
             }
             if (chemin == RoutesCourriers.Modeles.Replace("{greffe}", GreffeFile))
                 return Rendre(new CourriersProposes(RoutesCourriers.EntiteDossierRcs, IdDossier.ToString(), Dossier8 + " " + Designation,
-                    [new("COURRIER_DIV", "Courrier Divers RCS", "COURRIER_DIV", true, true, null)], [new("COURRIER_RCS", "Courrier du registre")]));
+                    [new("COURRIER_DIV", "Courrier Divers RCS", "COURRIER_DIV", true, true, null), new(RoutesCourriers.CodeCourrierVide, "Courrier vide", "COURRIER", false, false, null)], [new("COURRIER_RCS", "Courrier du registre")]));
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
     }

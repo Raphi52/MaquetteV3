@@ -103,9 +103,8 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         if (string.IsNullOrEmpty(actif)) return new(0, []);
         await using var cn = await OuvrirCentreLocalAsync(ct);
         var attente = await Socle.Editions.CourrierLrar.PreparerAsync(cn, actif, maintenant, ct);
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await using var tx = await Plieuse.OuvrirEtapeAsync(cn, IsolationLevel.Serializable, ct);
         var centre = new Plieuse(cn, tx, actif);
-        await centre.Verrouiller(ct);
         int recus = 0;
         foreach (var file in await centre.Files(ct))
         {

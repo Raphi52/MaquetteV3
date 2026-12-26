@@ -353,7 +353,11 @@ public sealed record EcritureCourrierVue(int Numero, string Libelle, string Doss
 {
     /// <summary>Comme <see cref="EnvoiMailVue.Reprise"/>.</summary>
     public string? Reprise { get; init; }
+
+    /// <summary>Le courrier vide : ses cases, et rien d'autre a saisir ; null pour un autre courrier.</summary>
+    public ElementCourrierVue[]? Elements { get; init; }
 }
+public sealed record ElementCourrierVue(string Code, string Libelle, bool Coche);
 public sealed record NouveauVue(string Cible, NatureVue[] Natures);
 public sealed record NatureVue(string Code, string Titre, string Extension);
 /// <summary>Le menu du clic droit sur un noeud du classeur (SessionPlanTravail.VueMenuNoeud).</summary>
@@ -1181,6 +1185,7 @@ public sealed partial class SessionPlanTravail
             case "courrierCanal": ChangerSaisieCourrier("canal", Texte(valeur)); break;
             case "courrierCourriel": ChangerSaisieCourrier("courriel", Texte(valeur)); break;
             case "courrierModeleCourriel": ChangerSaisieCourrier("modeleCourriel", Texte(valeur)); break;
+            case "courrierElement": CocherElementCourrier(Texte(valeur)); break;
             case "courrierEcrire": ValiderSaisieCourrier(); break;
             case "fermerCourrier": CourrierEnSaisie = null; break;
             case "courrierRepartir": RepartirCourrier(); break;

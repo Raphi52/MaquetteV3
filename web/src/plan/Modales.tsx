@@ -77,6 +77,7 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
  * « Écrire » un courrier de la barre d'un dossier du greffe (lot 24 du plan-78e3a1ea) : comme PROC_COURRIER et son tableau d'edition lot 2
  * dans RIG v2, le destinataire et son adresse, le texte d'un courrier libre, puis le canal -- imprime et poste, ou envoye par courriel (son
  * adresse et un modele de courriel du greffe). Le serveur controle tout a l'ecriture ; un refus se dit dans la colonne du document.
+ * Le courrier vide n'a que ses cases (la ville et la date, le greffier, la formule, le sceau), cochees au depart comme dans RIG v2 : son texte s'ecrit dans Word.
  * Les zones de plusieurs lignes ne sont pas reecrites pendant la frappe : elles repartent de la session a chaque nouvelle saisie (numero).
  */
 export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan: GestePlan }) {
@@ -88,50 +89,63 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
         <div className="rig-apercu__message">{vue.dossier}</div>{' '}
         <Reprise texte={vue.reprise} repartir={() => plan('courrierRepartir')} className="rig-reprise--dans" />
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
-          <Saisie className="rig-saisie-champ__saisie" placeholder="Désignation du destinataire" valeur={vue.destinataire}
-                  changer={(v) => plan('courrierDestinataire', v)} />
-        </label>{' '}
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Adresse</span>{' '}
-          <textarea key={'adresse-' + vue.numero} className="rig-saisie-champ__saisie" rows={3} defaultValue={vue.adresse}
-                    placeholder={'Une ligne par ligne d\'adresse\n38000 GRENOBLE'} onChange={(e) => plan('courrierAdresse', e.target.value)} />
-        </label>{' '}
-
-        {vue.libre && (
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Texte du courrier</span>{' '}
-            <textarea key={'texte-' + vue.numero} className="rig-saisie-champ__saisie" rows={4} defaultValue={vue.texte}
-                      onChange={(e) => plan('courrierTexte', e.target.value)} />
-          </label>
-        )}{' '}
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Canal</span>{' '}
-          <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
-            <option value="courrier">Courrier (imprimé)</option>
-            <option value="courriel">Courriel</option>
-          </Liste>
-        </label>{' '}
-
-        {parCourriel && (
+        {vue.elements ? (
+          <fieldset className="rig-saisie-cases">
+            <legend className="rig-saisie-champ__libelle">Le courrier porte</legend>
+            {vue.elements.map((e) => (
+              <label key={e.code}>
+                <input type="checkbox" checked={e.coche} onChange={() => plan('courrierElement', e.code)} /> {e.libelle}
+              </label>
+            ))}
+          </fieldset>
+        ) : (
           <>
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Adresse du courriel</span>{' '}
-              <Saisie className="rig-saisie-champ__saisie" type="email" placeholder="nom@exemple.fr" valeur={vue.courriel}
-                      changer={(v) => plan('courrierCourriel', v)} />
+              <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
+              <Saisie className="rig-saisie-champ__saisie" placeholder="Désignation du destinataire" valeur={vue.destinataire}
+                      changer={(v) => plan('courrierDestinataire', v)} />
             </label>{' '}
+
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Modèle du courriel</span>{' '}
-              <Liste className="rig-saisie-champ__saisie" valeur={vue.modeleCourriel} changer={(v) => plan('courrierModeleCourriel', v)}>
-                <option value="">Choisir un modèle…</option>
-                {vue.modelesCourriel.map((m) => (
-                  <option key={m.type} value={m.type}>{m.libelle ? m.type + ' — ' + m.libelle : m.type}</option>
-                ))}
+              <span className="rig-saisie-champ__libelle">Adresse</span>{' '}
+              <textarea key={'adresse-' + vue.numero} className="rig-saisie-champ__saisie" rows={3} defaultValue={vue.adresse}
+                        placeholder={'Une ligne par ligne d\'adresse\n38000 GRENOBLE'} onChange={(e) => plan('courrierAdresse', e.target.value)} />
+            </label>{' '}
+
+            {vue.libre && (
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Texte du courrier</span>{' '}
+                <textarea key={'texte-' + vue.numero} className="rig-saisie-champ__saisie" rows={4} defaultValue={vue.texte}
+                          onChange={(e) => plan('courrierTexte', e.target.value)} />
+              </label>
+            )}{' '}
+
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Canal</span>{' '}
+              <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
+                <option value="courrier">Courrier (imprimé)</option>
+                <option value="courriel">Courriel</option>
               </Liste>
-            </label>
+            </label>{' '}
+
+            {parCourriel && (
+              <>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Adresse du courriel</span>{' '}
+                  <Saisie className="rig-saisie-champ__saisie" type="email" placeholder="nom@exemple.fr" valeur={vue.courriel}
+                          changer={(v) => plan('courrierCourriel', v)} />
+                </label>{' '}
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Modèle du courriel</span>{' '}
+                  <Liste className="rig-saisie-champ__saisie" valeur={vue.modeleCourriel} changer={(v) => plan('courrierModeleCourriel', v)}>
+                    <option value="">Choisir un modèle…</option>
+                    {vue.modelesCourriel.map((m) => (
+                      <option key={m.type} value={m.type}>{m.libelle ? m.type + ' — ' + m.libelle : m.type}</option>
+                    ))}
+                  </Liste>
+                </label>
+              </>
+            )}{' '}
           </>
         )}{' '}
 

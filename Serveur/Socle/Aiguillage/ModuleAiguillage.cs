@@ -46,7 +46,7 @@ internal sealed class ModuleAiguillage : IModuleServeur
             // L'heure du greffe, pas celle du serveur : un greffe d'outre-mer passe a SON heure (SOC-007 CA05).
             DateTime? maintenant = fiche.Fuseau is null ? null : Fuseaux.MaintenantLocal(fiche.Fuseau);
             DateTime? revenu = null;
-            if (fiche.EstBeta && fiche.PassageFait)
+            if (fiche.EstBeta && fiche.PassageFait && fiche.ArchiveLe is null)
             {
                 SqlConnection v3;
                 try { v3 = await catalogue.OuvrirBaseV3Async(fiche.Code, ct); }
@@ -54,7 +54,7 @@ internal sealed class ModuleAiguillage : IModuleServeur
                 await using (v3) revenu = await RetourBeta.RevenuDepuisAsync(v3, fiche.BaseV2, ct);
             }
             var reponses = affaires
-                .Select(a => RegleAiguillage.Aiguiller(a.Numero, fiche.PassageLocal, a.CreeeLe, maintenant, revenu))
+                .Select(a => RegleAiguillage.Aiguiller(a.Numero, fiche.PassageLocal, a.CreeeLe, maintenant, revenu, fiche.ArchiveLe))
                 .ToList();
             return Results.Ok(new ReponseAiguillage(fiche.Code, fiche.PassageLocal, maintenant, reponses));
         });

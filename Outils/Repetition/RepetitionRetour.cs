@@ -6,7 +6,6 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.Recopie;
-using RigV3.Passage;
 using RigV3.Serveur.Recopie;
 
 namespace RigV3.Repetition;

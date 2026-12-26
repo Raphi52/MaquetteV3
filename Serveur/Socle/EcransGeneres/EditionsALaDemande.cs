@@ -220,21 +220,6 @@ internal static class EditionsALaDemande
 
     // ------------------------------------------------------------------------------------------------------------- LES REGISTRES DU RCS
 
-    /// <summary>La « collection » que le moteur VB6 ouvre pour les editions d'un jour (DMND_ID_AUTRE) : « REGR_23122025_1 ».</summary>
-    internal static async Task<int?> CollectionAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.COLLECTION", ct)) return null;
-        var jour = $"REGR_{geste.Maintenant.ToString("ddMMyyyy", Inv)}_";
-        int rang;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COLLECTION WHERE CLLCT_LIBELLE_ECRAN LIKE REPLACE(@j, '_', '[_]') + '%'", ct, new SqlParameter("@j", jour)))
-            rang = await r.ReadAsync(ct) ? r.GetInt32(0) + 1 : 1;
-        var compte = geste.Agent.CompteWindows.ToUpperInvariant();
-        return await geste.InsererAsync("v2.COLLECTION", "CLLCT_ID_CLLCT", new Dictionary<string, object?>
-        {
-            ["CLLCT_LIBELLE_ECRAN"] = jour + rang, ["CLLCT_DATE_CREATION"] = geste.Maintenant.Date, ["CLLCT_PROPRIETAIRE"] = Couper(compte, 32),
-        }, ct);
-    }
-
     /// <summary>La regle RREGR_1 de RIG v2 : le registre part au greffe lui-meme.</summary>
     internal static async Task<int> AuGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {

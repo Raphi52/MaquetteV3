@@ -70,7 +70,12 @@ public sealed record FicheGreffe(
     DateTime? PassageLocal,
     bool PassageFait,
     string ModifiePar,
-    DateTime ModifieLe);
+    DateTime ModifieLe)
+{
+    /// <summary>Le greffe est passe : sa base RIG v2 est une archive en lecture seule depuis cette date (SOC-208) ; null tant qu'il travaille dans RIG v2.
+    /// Le nom <see cref="BaseV2"/> reste : il dit ou est l'archive.</summary>
+    public DateTime? ArchiveLe { get; init; }
+}
 
 /// <summary>Une modification de la fiche (SOC-007 CA06) : l'etat APRES le changement.</summary>
 /// <param name="Operation">« C » creation, « M » modification.</param>
