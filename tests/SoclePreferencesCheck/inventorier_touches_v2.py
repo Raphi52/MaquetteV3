@@ -3,7 +3,7 @@
 # Usage, a la racine du depot :
 #   python -I tests/SoclePreferencesCheck/inventorier_touches_v2.py Pont/InventaireTouchesV2.cs
 #
-# Il lit le code de la V2 (D:\RigApplication\Source, lecture seule) : dans chaque fichier .cs (hors *.Designer.cs) d'un
+# Il lit le code de la V2 livree (D:\RigApplication, VERSION, lecture seule) : dans chaque fichier .cs (hors *.Designer.cs) d'un
 # dossier de procedure PROC_*, chaque comparaison d'une touche de fonction, d'Entree ou d'Echap
 # (« == Keys.F7 », « case Keys.Enter: »), hors ligne de commentaire. Pour chaque touche trouvee, il lit les lignes qui
 # suivent et classe ce qu'elle fait (rechercher, valider la ligne, actualiser...). Il ecrit Pont/InventaireTouchesV2.cs :
@@ -13,9 +13,12 @@
 # (procedure, touche) du code de la V2 soit dans l'inventaire (SOC-027 CA01) : un raccourci ajoute dans la V2 et
 # absent de la fiche le rend rouge. Ce script est alors a relancer, et sa sortie relue.
 
-import os, re, sys
+import io, os, re, subprocess, sys, tarfile, tempfile
 
-BASE = 'D:/RigApplication/Source'
+DEPOT = 'D:/RigApplication'
+# La version livree aux greffes, comme tests/Communs/SourcesV2.cs : les fichiers du dossier suivent la branche de qui l'a mise en place.
+VERSION = 'origin/Release/2026.6.5'
+BASE = ''   # le dossier « Source » de cette version, extrait par main()
 COMPARAISON = re.compile(r'(?:==\s*Keys\.|case\s+Keys\.)(F\d{1,2}|Enter|Return|Escape)\b')
 
 # Les noms des ecrans de la V2, tels qu'un agent les connait (titres des fiches
@@ -94,6 +97,7 @@ NOMS = {
     'PROC_TABLEAU_LOT_2': 'Tableau des lots',
     'PROC_TRAITEMENTNPAI': 'Courriers revenus (NPAI)',
     'PROC_VDOSSIER': 'Dossier RCS',
+    'PROC_VDRSM': "Suivi d'un depot RSM dematerialise",  # RIG_DEV VDRSM (« Visualisation du suivi d'une demat RSM »)
     'PROC_VGED': 'Dossier et sa GED',
     'PROC_VNOTIF': 'Notifications',
     'PROC_VTRID': 'Tribunal digital',
@@ -132,9 +136,9 @@ ACTIONS = [
     ('derniers-resultats', r'btnLastDCA_Click|btnLastStatut_Click|btnDCAStatut_Click'),
     ('aide', r'TexteAide'),
     ('essai-developpeur', r'rgbTest|_styleDisplayBtnEtapes'),
-    ('ouvrir-ligne', r'VoirLigneSelected|_ExecuteAlerte|_ExecuteProcessusFromMenu|_DisplayNews|ModifierNews|_Modifier\(\)|OnKeyEnterDataGridView|GetValueRowSelected|_GoToSaisie|IsClickToExpand|OnButtonClick\(TypeButtonRigToolBar\.EDITER'),
+    ('ouvrir-ligne', r'VoirLigneSelected|_OuvrirLigneCourante|_ExecuteAlerte|_ExecuteProcessusFromMenu|_DisplayNews|ModifierNews|_Modifier\(\)|OnKeyEnterDataGridView|GetValueRowSelected|_GoToSaisie|IsClickToExpand|OnButtonClick\(TypeButtonRigToolBar\.EDITER'),
     ('fermer', r'Close\(\)|Annuler\(\)|_Annuler|fullScreen = false|MaximizeOrRestore'),
-    ('actualiser', r'_Actualiser|_Reload|LoadNavigationPage|ReloadVidigedBases|ChargerValidesAuto|ActualiserAvancement|_PoursuivreChargement|ChargerBateaux|ChargerDonnees\(\); // actualisation|_opeConfigLot1|_opeLstImp|page\.Reload|GetAllDestinataires'),
+    ('actualiser', r'_Actualiser|ProcVdrsm\.Rafraichir|_Reload|LoadNavigationPage|ReloadVidigedBases|ChargerValidesAuto|ActualiserAvancement|_PoursuivreChargement|ChargerBateaux|ChargerDonnees\(\); // actualisation|_opeConfigLot1|_opeLstImp|page\.Reload|GetAllDestinataires'),
     ('rechercher', r'[Rr]echerch|Refresh|ChargerDonnees|Search|_Charger|LancerRechercher|Initialiser\("SELECT|RemplirDest|processusSearch|utilisateurSearch|_actualiserLv|MotCle_Validated|_OnKeyEnterInTxtSearch|bRech_Click|GetDemandeByDatamatrix|FocusNumLRAR|_?[Hh]andlesEnterKey|ope\.GetValues\(ope\.VerifUlt'),
 ]
 TOUCHE = {'Enter': 'Entree', 'Return': 'Entree', 'Escape': 'Echap'}
@@ -173,7 +177,7 @@ LUES_A_LA_MAIN = {
     # de la ventilation (l. 174-188) ; la lecture automatique n'y voit aucun motif. Lot 19 du plan-78e3a1ea, 18/12/2026.
     ('ULT_GRIDVIEW_TPG_VENTILATIONS.cs', 174): 'valider-ligne',
     ('FORM_RELCLI.cs', 36): 'rechercher',          # « Entree dans un champ des criteres = Rechercher, comme dans GCOM » (l. 33-37)
-    ('FORM_GPCCP.cs', 184): 'rechercher',          # _EstToucheDeRecherche : « Entree, F5 et F7 lancent la recherche » (l. 183-190)
+    ('FORM_GPCCP.cs', 195): 'rechercher',          # _EstToucheDeRecherche : « Entree, F5 et F7 lancent la recherche » (l. 194-201 ; l. 184 avant 2026.6.5)
 }
 
 
@@ -233,8 +237,14 @@ def cs(texte):
 
 
 def main():
+    global BASE
     sortie = sys.argv[1]
-    trouve = lire()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
+        archive = subprocess.run(['git', '-C', DEPOT, '-c', 'core.longpaths=true', 'archive', VERSION, '--', ':(glob)Source/**/PROC_*/**/*.cs'], check=True, capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as t:
+            t.extractall('\\\\?\\' + os.path.abspath(dossier) if os.name == 'nt' else dossier, filter='fully_trusted')
+        BASE = dossier.replace(os.sep, '/') + '/Source'
+        trouve = lire()
     procs = sorted({p for p, _, _ in trouve})
     sans_nom = [p for p in procs if p not in NOMS]
     if sans_nom:
@@ -246,7 +256,7 @@ def main():
     w = lignes.append
     w('// FICHIER GENERE par tests/SoclePreferencesCheck/inventorier_touches_v2.py (SOC-027 T01) : ne pas modifier a la main.')
     w('// Relancer le script quand le banc SoclePreferencesCheck dit que le code de la V2 a change.')
-    w(f'// Source : {BASE.replace("/", chr(92))} (lecture seule) ; {len(trouve)} lignes, {len(procs)} ecrans de la V2.')
+    w(f'// Source : {DEPOT.replace("/", chr(92))}, {VERSION} (lecture seule) ; {len(trouve)} lignes, {len(procs)} ecrans de la V2.')
     w('namespace RigV3Desktop.Pont;')
     w('')
     w('/// <summary>Un raccourci de la V2 : l\'ecran (procedure), la touche, ce qu\'elle fait, et ou le code le dit.</summary>')
