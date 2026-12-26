@@ -37,6 +37,17 @@ internal static class SourcesV2
         return File.Exists(f) ? File.ReadAllBytes(f) : null;
     }
 
+    /// <summary>Les fichiers .cs qui portent <paramref name="texte"/>, par leur chemin sous « Source » (barres « / »), avec leur contenu.</summary>
+    public static IEnumerable<(string Chemin, string Contenu)> Portant(string texte)
+    {
+        if (Dossier is not null)
+            return Directory.EnumerateFiles(Dossier, "*.cs", SearchOption.AllDirectories)
+                .Select(f => (Path.GetRelativePath(Dossier, f).Replace('\\', '/'), File.ReadAllText(f))).Where(f => f.Item2.Contains(texte, StringComparison.Ordinal));
+        var noms = Git("-c", "core.quotepath=false", "grep", "-l", "-F", "-z", "-e", texte, VersionLivree, "--", "Source/*.cs");
+        return System.Text.Encoding.UTF8.GetString(noms ?? []).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Select(n => n[(VersionLivree.Length + ":Source/".Length)..]).Select(n => (n, System.Text.Encoding.UTF8.GetString(Lire(n) ?? [])));
+    }
+
     private static byte[]? Git(params string[] arguments)
     {
         var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
