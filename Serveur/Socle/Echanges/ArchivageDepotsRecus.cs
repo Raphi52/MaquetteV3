@@ -50,7 +50,8 @@ public static class ArchivageDepotsRecus
     /// <summary>Ce qu'une pièce de passage dit d'elle dans la GED : la colonne de RIG v2, comme les pièces des actes et des dépôts (jusqu'à doc.Document, lot 9).</summary>
     private static string ReferencePassage(string fichier) => "PASSAGE_CFE.PSSGC_VIDI_GUID_" + fichier switch { "Feuillet1" => "LIASSE1", "Liasse" => "LIASSE", _ => "PJ" };
 
-    private const string BaseDepot = "DEPOT", BaseFormalite = "FORMALITE", BaseInscription = "INSCRIPTION";
+    internal const string BaseFormalite = "FORMALITE";
+    private const string BaseDepot = "DEPOT", BaseInscription = "INSCRIPTION";
 
     // Les sélections de RIG v2 : _DematsDcaAArchiver, _DematsDasAArchiver, _IdsDematLiasseCfeAArchiver, et les formalités à archiver.
     private static string Dus(string nature) => nature switch
@@ -225,7 +226,7 @@ public static class ArchivageDepotsRecus
     private static string Dix(int id) => id.ToString("D10", CultureInfo.InvariantCulture);
 
     /// <summary>Un document rangé : sa référence, ses pages, sa taille et son empreinte, tels que RIG v2 les pose.</summary>
-    private sealed record Piece(Guid Guid, int Pages, int Taille, string Md5);
+    internal sealed record Piece(Guid Guid, int Pages, int Taille, string Md5);
 
     private sealed class Rangement(GesteEnCours g, string greffe, string dossier)
     {
@@ -245,23 +246,26 @@ public static class ArchivageDepotsRecus
         }
 
         /// <summary>L'archive de RIG v2 dans v2.GED_RIG, retrouvée par son identifiant, et sa ligne dans la GED du dossier.</summary>
-        public async Task<Piece> RangerAsync(IReadOnlyList<byte[]> pdfs, string baseGed, string libelle, string reference, int idSource, int? dossierRcs, DateTime? date, CancellationToken ct)
+        public Task<Piece> RangerAsync(IReadOnlyList<byte[]> pdfs, string baseGed, string libelle, string reference, int idSource, int? dossierRcs, DateTime? date, CancellationToken ct)
+            => RangerPdfAsync(g, pdfs.Count == 1 ? pdfs[0] : DematComptesAnnuels.AssemblerPdf(pdfs), baseGed, libelle, reference, idSource, dossierRcs, date, ct);
+    }
+
+    /// <summary>Un PDF rangé dans la transaction de <paramref name="g"/> ; sert aussi à la réponse du casier judiciaire (CasierDossierNumerique.cs).</summary>
+    internal static async Task<Piece> RangerPdfAsync(GesteEnCours g, byte[] pdf, string baseGed, string libelle, string reference, int idSource, int? dossierRcs, DateTime? date, CancellationToken ct)
+    {
+        int pages;
+        using (var lu = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import)) pages = lu.PageCount;
+        if (pages == 0) throw new InvalidDataException($"« {libelle} » : aucune page.");
+        var guid = Guid.NewGuid();
+        var numero = guid.ToString("D").ToUpperInvariant();
+        await CreationV2.InsererAsync(g, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
-            var pdf = pdfs.Count == 1 ? pdfs[0] : DematComptesAnnuels.AssemblerPdf(pdfs);
-            int pages;
-            using (var lu = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import)) pages = lu.PageCount;
-            if (pages == 0) throw new InvalidDataException($"« {libelle} » : aucune page.");
-            var guid = Guid.NewGuid();
-            var numero = guid.ToString("D").ToUpperInvariant();
-            await CreationV2.InsererAsync(g, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
-            {
-                ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_GUID_VIDIGED"] = guid, ["GDRG_BASE_VIDIGED"] = baseGed, ["GDRG_EXTENSION"] = "pdf", ["GDRG_NOM_FICHIER"] = numero + ".pdf",
-                ["GDRG_FICHIER"] = GedGreffe.Archive(numero + ".pdf", pdf), ["GDRG_REFERENCE"] = reference, ["GDRG_LOGIN_NT_ARCHIVAGE"] = g.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = g.Maintenant,
-            }, ct);
-            if (await GedGreffe.RangerAsync(g, numero, libelle, pages, OriginesGed.Recu, reference, idSource, dossierRcs is null ? null : EntitesGed.DossierRcs, dossierRcs, date ?? g.Maintenant, ct) is null)
-                throw new InvalidOperationException($"« {libelle} » n'est pas rangé dans la GED du greffe.");
-            return new(guid, pages, pdf.Length, Convert.ToHexString(MD5.HashData(pdf)));
-        }
+            ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_GUID_VIDIGED"] = guid, ["GDRG_BASE_VIDIGED"] = baseGed, ["GDRG_EXTENSION"] = "pdf", ["GDRG_NOM_FICHIER"] = numero + ".pdf",
+            ["GDRG_FICHIER"] = GedGreffe.Archive(numero + ".pdf", pdf), ["GDRG_REFERENCE"] = reference, ["GDRG_LOGIN_NT_ARCHIVAGE"] = g.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = g.Maintenant,
+        }, ct);
+        if (await GedGreffe.RangerAsync(g, numero, libelle, pages, OriginesGed.Recu, reference, idSource, dossierRcs is null ? null : EntitesGed.DossierRcs, dossierRcs, date ?? g.Maintenant, ct) is null)
+            throw new InvalidOperationException($"« {libelle} » n'est pas rangé dans la GED du greffe.");
+        return new(guid, pages, pdf.Length, Convert.ToHexString(MD5.HashData(pdf)));
     }
 
     private static async Task<Dictionary<string, object?>?> LigneAsync(GesteEnCours g, string sql, CancellationToken ct, params SqlParameter[] p) => (await LignesAsync(g, sql, ct, p)).FirstOrDefault();

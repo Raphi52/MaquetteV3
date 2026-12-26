@@ -360,18 +360,37 @@ internal static partial class FluxEditionsRcs
                         .Ult("date réception rejet", Jour(c["RejeteeLe"])).Ult("code rejet", V("LibelleRejet"));
                     break;
                 default:
-                    etapeAc!.Operation("Identité de l'agent commercial").Ult("Identifiant AC", V("Numero")).Ult("'nom'", "Nom :").Ult("patronyme", V("Patronyme")).Ult("'prénom'", "Prénom :").Ult("prénoms", V("Prenoms"))
-                        .Ult("'nom d'usage'", "Nom d'usage :").Ult("nom d'usage", V("NomUsage")).Ult("'date naissance'", "Né").Ult("'date naissance'", "née").Ult("'le'", "le").Ult("date naissance", Jour(c["DateNaissance"]))
-                        .Ult("'lieu naissance'", "à").Ult("lieu de naissance", V("LieuNaissance")).Ult("arrondissement", V("ArrondissementNaissance")).Ult("département", V("DepartementNaissance")).Ult("pays", V("PaysNaissance"))
-                        .Ult("'nom père'", "Nom père :").Ult("nom du père", V("NomPere")).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", V("PrenomsPere"))
-                        .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", V("NomMere")).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", V("PrenomsMere"))
-                        .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
-                        .Ult("Référence casier", $"{greffe}-{V("Id")}-{V("NumeroTransmission")}".TrimEnd('-')).Ult("néant", "NEANT");
+                    BulletinCasier(etapeAc!, V, new Dictionary<string, string>
+                    {
+                        ["NumChrono"] = V("Numero"), ["NomPatronymique"] = V("Patronyme"), ["Prenoms"] = V("Prenoms"), ["NomUsageOuEpouse"] = V("NomUsage"), ["NomPere"] = V("NomPere"), ["PrenomPere"] = V("PrenomsPere"),
+                        ["NomMere"] = V("NomMere"), ["PrenomMere"] = V("PrenomsMere"),
+                    }, Jour(c["DateNaissance"]), $"{greffe}-{V("Id")}-{V("NumeroTransmission")}".TrimEnd('-'), "NEANT");
                     break;
             }
         }
         return true;
     }
+
+    /// <summary>Les bulletins des reponses recues (_RemplirMotCasier, RIG v2 2026.6.5) : l'etat civil est celui du flux, le lieu de naissance celui du casier ; « À COMMUNIQUER JUGE » ou « NEANT ».</summary>
+    internal static async Task<XmlDocument> BulletinsCasierAsync(SqlConnection cn, string greffe, IReadOnlyList<(int Id, IReadOnlyDictionary<string, string> Flux)> reponses, CancellationToken ct)
+    {
+        var flux = new FluxXml("ACSCJN_1_IMP");
+        var etape = flux.Etape("AC sans casier", false);
+        var casiers = (await LignesAsync(cn, $"SELECT * FROM rcs.DemandeCasierNommee WHERE Id IN ({string.Join(", ", reponses.Select(r => r.Id))})", ct)).ToDictionary(c => (int)c["Id"]!);
+        foreach (var (id, f) in reponses)
+            BulletinCasier(etape, col => FluxModelesHtml.Texte(casiers[id][col]).Trim(), f,
+                DateTime.TryParse(f["DateNaissance"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var ne) && ne.Year > 1800 ? Jour(ne) : "", $"{greffe}-{id}-{f["idFlusor"]}", f["Reponse"] == "1" ? "À COMMUNIQUER JUGE" : "NEANT");
+        return flux.Document;
+    }
+
+    private static void BulletinCasier(FluxXml.Noeud etape, Func<string, string> V, IReadOnlyDictionary<string, string> f, string naissance, string reference, string reponse)
+        => etape.Operation("Identité de l'agent commercial").Ult("Identifiant AC", f["NumChrono"]).Ult("'nom'", "Nom :").Ult("patronyme", f["NomPatronymique"]).Ult("'prénom'", "Prénom :").Ult("prénoms", f["Prenoms"])
+            .Ult("'nom d'usage'", "Nom d'usage :").Ult("nom d'usage", f["NomUsageOuEpouse"]).Ult("'date naissance'", "Né").Ult("'date naissance'", "née").Ult("'le'", "le").Ult("date naissance", naissance)
+            .Ult("'lieu naissance'", "à").Ult("lieu de naissance", V("LieuNaissance")).Ult("arrondissement", V("ArrondissementNaissance")).Ult("département", V("DepartementNaissance")).Ult("pays", V("PaysNaissance"))
+            .Ult("'nom père'", "Nom père :").Ult("nom du père", f["NomPere"]).Ult("'prénom père'", "Prénom père :").Ult("prénoms du père", f["PrenomPere"])
+            .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", f["NomMere"]).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", f["PrenomMere"])
+            .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
+            .Ult("Référence casier", reference).Ult("néant", reponse);
 
     /// <summary>ETAT_CJN de RIG v2 (CasierJudiciaireEtat) : « 8 » pas de casier, « 3 » a communiquer au juge, « 2 » rejet a corriger.</summary>
     internal const string CasierNeant = "8", CasierACommuniquer = "3", CasierRejete = "2";

@@ -23,7 +23,7 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
 {
     public void Brancher(IEndpointRouteBuilder routes)
     {
-        var reglages = ReglagesAnnuaireIdenum.Depuis(routes.ServiceProvider.GetRequiredService<IConfiguration>());
+        var reglages = AnnuairesTribunalDigital.Depuis(routes.ServiceProvider.GetRequiredService<IConfiguration>());
         // Un agent d'Amitel se voit proposer les imprimantes reservees a Amitel ; aux autres, elles sont montrees en rouge
         // (LecteurEditionsAttente.ImprimantesAsync). Un agent inconnu de la base du greffe lit comme un agent du greffe.
         routes.MapGet(RoutesEditionsAttente.Editions, (string greffe, string? numero, string? siren, HttpContext http, CatalogueGreffes c,
@@ -47,7 +47,7 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
                                               new Dictionary<string, string>()) { Nom = "Valider" };
                    var resultat = await EcrivainsEcrans.JouerAsync(EcrivainEditionsAttente.Ecran, nameof(EcrivainEditionsAttente),
                        (g, jeton) => EcrivainEditionsAttente.JouerAsync(g, changements, jeton, reglages is null ? null
-                           : (destinataire, j) => new AnnuaireIdenum().ChercherAsync(reglages, greffe, destinataire, j)), cn, geste, moi, DateTime.Now, numeros, ct);
+                           : (destinataire, j) => reglages.ChercherAsync(greffe, destinataire, j)), cn, geste, moi, DateTime.Now, numeros, ct);
                    return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);

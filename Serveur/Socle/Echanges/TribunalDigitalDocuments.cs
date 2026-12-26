@@ -21,7 +21,12 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 
 /// <summary>Ce qu'un envoi dit de son document.</summary>
-public sealed record DocumentTransmis(string Role, string NomAffaire, string Nature, bool Coffre, string Libelle, string? Siren, string? Idenum, string? SirenPartie);
+public sealed record DocumentTransmis(string Role, string NomAffaire, string Nature, bool Coffre, string Libelle, string? Siren, string? Idenum, string? SirenPartie)
+{
+    /// <summary>DETD_CNBF et DETD_IS_TD_CNBF (RIG v2 2026.6.5) : l'avocat joignable par son numero CNBF ; faux : l'annuaire des avocats ne le connait pas ; null : pas demande.</summary>
+    public string? Cnbf { get; init; }
+    public bool? ParCnbf { get; init; }
+}
 
 public static class DocumentsTribunalDigital
 {
@@ -200,13 +205,15 @@ public static class DocumentsTribunalDigital
                 MessagesExtelia.Ajouter(n, "codeDonnee", code);
                 MessagesExtelia.Ajouter(n, "valeurDonnee", valeur);
             }
-            void Personne(string qui, string? siren) { if (!string.IsNullOrEmpty(siren)) Donnee(qui + "_SIREN", siren); else Donnee(qui + "_IDENUM", d.Idenum!); }
+            // Ni SIREN ni IDENUM : la donnee manque, comme dans RIG v2 (un avocat connu par son seul CNBF).
+            void Personne(string qui, string? siren) { if (!string.IsNullOrEmpty(siren)) Donnee(qui + "_SIREN", siren); else if (!string.IsNullOrEmpty(d.Idenum)) Donnee(qui + "_IDENUM", d.Idenum); }
             Donnee("NUMERO_AFFAIRE", d.Role);
             Donnee("NOM_AFFAIRE", Remplacer(d.NomAffaire, "!{}|;:/\\"));
             Donnee("ANNEE_CREATION_AFF", d.Role.Length > 4 ? d.Role[..4] : d.Role);
-            // Au coffre, la partie est celle de la procedure ; transmis au portail, celle a qui on ecrit.
-            Personne("PARTIE", d.Coffre && !string.IsNullOrEmpty(d.SirenPartie) ? d.SirenPartie : d.Siren);
-            if (d.Coffre) Personne("DESTINATAIRE", d.Siren);
+            // Au coffre, la partie est celle de la procedure ; a defaut celle a qui on ecrit, sauf un avocat que l'annuaire CNBF a traite (_CreerTRID, 2026.6.5). Transmis au portail, celle a qui on ecrit.
+            Personne("PARTIE", !d.Coffre ? d.Siren : !string.IsNullOrEmpty(d.SirenPartie) ? d.SirenPartie : d.ParCnbf is null ? d.Siren : null);
+            if (d.Coffre && d.ParCnbf == true) Donnee("DESTINATAIRE_CNBF", d.Cnbf ?? "");
+            else if (d.Coffre) Personne("DESTINATAIRE", d.Siren);
             var piece = MessagesExtelia.Noeud(envoi, "envoiPieceJointe");
             MessagesExtelia.Ajouter(piece, "action", d.Coffre ? "DEPOSE_COFFRE" : "TRANSMISSION");
             MessagesExtelia.Ajouter(piece, "typePieceJointe", d.Nature);
@@ -291,11 +298,15 @@ public static class DocumentsTribunalDigital
         await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         var geste = MessagesExtelia.Geste(baseGreffe, tx, le, numeros);
         string code, valeur, libelle, document, tampon;
-        string? siren, idenum, nature;
+        string? siren, idenum, nature, cnbf = null;
         bool coffre;
-        await using (var r = await geste.LireAsync("""
+        bool? parCnbf = null;
+        // Une base reprise d'un RIG v2 d'avant la 2026.6.5 n'a pas les deux colonnes de l'annuaire des avocats.
+        var avecCnbf = (await geste.ColonnesAsync("v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", ct)).IsSupersetOf(["DETD_CNBF", "DETD_IS_TD_CNBF"]);
+        await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(e.DMNED_CODE_ENTITE_SOURCE, ''), ISNULL(e.DMNED_VALEUR_ID_SOURCE, ''), ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(e.DMNED_PARAMETRAGE_COPIE_CONFORME, ''),
-                   NULLIF(t.DETD_SIREN, ''), NULLIF(t.DETD_IDENUM_ID, ''), n.TRDNC_VALEUR, ISNULL(n.TRDNC_ENVOI_COFFRE, 0)
+                   NULLIF(t.DETD_SIREN, ''), NULLIF(t.DETD_IDENUM_ID, ''), n.TRDNC_VALEUR, ISNULL(n.TRDNC_ENVOI_COFFRE, 0),
+                   {(avecCnbf ? "t.DETD_CNBF, t.DETD_IS_TD_CNBF" : "NULL, NULL")}
             FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED
             LEFT JOIN v2.TRIBUNAL_DIGITAL_NATURE_DOC AS n ON n.TRDNC_VALEUR = e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC WHERE t.DETD_ID_TDE = @id ORDER BY t.DETD_ID_DETD
             """, ct, new SqlParameter("@id", id)))
@@ -303,6 +314,7 @@ public static class DocumentsTribunalDigital
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Aucune édition associée à l'envoi {id}");
             (code, valeur, libelle, document, tampon) = (r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2), r.GetString(3).Trim(), r.GetString(4).Trim());
             (siren, idenum, nature, coffre) = (r[5] as string, r[6] as string, r[7] as string, r.GetBoolean(8));
+            (cnbf, parCnbf) = (r[9] as string, r[10] as bool?);
         }
         var (role, nom, sirenPartie) = await AffaireAsync(geste, code, valeur, ct);
         if (siren is null && idenum is null) throw new InvalidOperationException("Le SIREN ou l'identité numérique du destinataire est obligatoire");
@@ -318,7 +330,7 @@ public static class DocumentsTribunalDigital
         }
         var pdf = await PdfDuDocumentAsync(archive, nomFichier, versionPdf, ct);
         var (revetu, motif) = await TamponCopieConforme.AppliquerAsync(baseGreffe, tx, tampon, pdf, ct);
-        return (new DocumentTransmis(role, nom, nature.Trim(), coffre, libelle, siren?.Trim(), idenum?.Trim(), sirenPartie), revetu ?? throw new InvalidOperationException(motif));
+        return (new DocumentTransmis(role, nom, nature.Trim(), coffre, libelle, siren?.Trim(), idenum?.Trim(), sirenPartie) { Cnbf = cnbf?.Trim(), ParCnbf = parCnbf }, revetu ?? throw new InvalidOperationException(motif));
     }
 
     /// <summary>Le PDF d'un document de la GED : sa version a jour, lui-meme, ou celui que le convertisseur du serveur (Aspose, le moteur de RIG v2) tire d'un document Word. Les courriers que

@@ -30,10 +30,20 @@ public sealed record ReglagesAnnuaireIdenum(string Url, string Service, string C
 }
 
 /// <summary>Ce que RIG v2 sait d'un destinataire pour l'annuaire : son SIREN, sinon son nom, sa naissance, son telephone et son courriel (DestinatairesEditionsLot2.ENTITE).</summary>
-public sealed record DestinataireAnnuaire(string Siren, string Nom = "", string Prenom = "", DateTime? Naissance = null, string Telephone = "", string Courriel = "");
+public sealed record DestinataireAnnuaire(string Siren, string Nom = "", string Prenom = "", DateTime? Naissance = null, string Telephone = "", string Courriel = "")
+{
+    /// <summary>Un avocat : son numero CNBF (MNDTR_NUMERO_CNBF) et le nom que porte l'edition, que l'annuaire des avocats rapproche du sien (AnnuaireCnbf.cs).</summary>
+    public string Cnbf { get; init; } = "";
+    public string Designation { get; init; } = "";
+}
 
 /// <summary>La reponse : le SIREN ou l'identifiant IDENUM du compte ; sinon pourquoi il n'y en a pas.</summary>
-public sealed record CompteTribunalDigital(string? Siren, string? Idenum, string? Motif);
+public sealed record CompteTribunalDigital(string? Siren, string? Idenum, string? Motif)
+{
+    /// <summary>DETD_CNBF et DETD_IS_TD_CNBF : le numero de l'avocat, et s'il est joignable par lui (null : l'annuaire des avocats n'a pas repondu).</summary>
+    public string? Cnbf { get; init; }
+    public bool? ParCnbf { get; init; }
+}
 
 public sealed class AnnuaireIdenum(HttpClient http)
 {
