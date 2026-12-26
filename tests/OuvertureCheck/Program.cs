@@ -123,7 +123,8 @@ Exiger(accueil.Contains("<EcranOuvertureDossier key={ecran.cleOuverture} sirenDe
 Exiger(ouvertureTsx.Contains("sirenDemande?: string | null")
        && ouvertureTsx.Contains("export function EcranOuvertureDossier({ sirenDemande }"),
     "l'ecran d'ouverture accepte un SIREN pre-rempli");
-Exiger(ouvertureTsx.Contains("useState(() => (sirenDemande ?? '').trim())"),
+// La fiche d'arrivee tient en un objet depuis le lot des brouillons (useFicheModifiee) : le SIREN demande est son champ siren.
+Exiger(ouvertureTsx.Contains("const demande = (sirenDemande ?? '').trim()") && ouvertureTsx.Contains("useState<FicheOuverture>(() => ({ ...FicheNeuve, siren: demande }))"),
     "l'ecran React d'ouverture pose ce SIREN dans la fiche");
 
 // L'ouverture JOUEE par le pont de l'ecran : ouvrir le dossier d'un SIREN, puis refuser un second dossier pour lui.

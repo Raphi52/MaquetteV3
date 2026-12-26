@@ -12,7 +12,7 @@ public sealed class DomaineSurveillancesRecues : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_INS_S", Titre = "Surveillances reçues", Sujet = "lots de surveillances",
-            Forme = FormeEcran.File,
+            Forme = FormeEcran.File, ContenuDuLot = "surveillance",
             Recherche = "Rechercher un lot, un organisme, une entreprise, un SIREN…",
             Criteres = ["N° lot", "SIREN", "Date d'arrivée à partir du", "Date d'arrivée jusqu'au", "État du lot"],
             Valider = "Valider le lot dans RIG",

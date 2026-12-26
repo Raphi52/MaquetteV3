@@ -22,7 +22,7 @@ const ACCEPTEE = 'Acceptée', REJETEE = 'Rejetée'
 const DECIDER = 'Enregistrer la décision', VALIDER = 'Valider le lot dans RIG', IMPRIMER = 'Imprimer les bordereaux'
 
 /** Le mot de chaque ecran pour ce que le lot contient. */
-const motDe = (d: DescripteurEcranVue) => d.code === 'PROC_INS_S' ? 'surveillance' : 'inscription'
+const motDe = (d: DescripteurEcranVue) => d.contenuDuLot ?? 'inscription'
 const aLeChamp = (d: DescripteurEcranVue, section: string, libelle: string) => d.sections.some((s) => s.titre === section && s.champs.some((c) => c.libelle === libelle))
 
 const ligneDe = (id: string, groupe: string): LigneTenue => ({ i: -1, id, groupe, nom: '', precisions: '', etat: '', faites: [] })
