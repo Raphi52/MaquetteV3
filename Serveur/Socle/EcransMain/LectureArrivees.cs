@@ -109,7 +109,10 @@ public static class LectureArrivees
         var p = new List<SqlParameter> { new("@plafond", SqlDbType.Int) { Value = Math.Clamp(r.Plafond, 1, RoutesEcransMain.Plafond) } };
         if (!string.IsNullOrWhiteSpace(r.Numero))
         {
-            sql.Append(" AND (a.ARRV_NUM_ARRIVEE LIKE @numero OR EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdArrivee = a.ARRV_ID_ARRV AND dd.NumeroDemande LIKE @numero))");
+            // Un seul ensemble, jamais « LIKE OR EXISTS (... LIKE) » : SQL Server relisait alors l'index des numeros de demande a chaque arrivee
+            // (15 ms x 14 678 arrivees de la copie du 26/12/2026 : la recherche expirait ; 40 ms ainsi).
+            sql.Append(" AND a.ARRV_ID_ARRV IN (SELECT n.ARRV_ID_ARRV FROM v2.ARRIVEE AS n WHERE n.ARRV_NUM_ARRIVEE LIKE @numero"
+                       + " UNION SELECT dd.IdArrivee FROM rcs.Demande AS dd WHERE dd.NumeroDemande LIKE @numero)");
             p.Add(Texte("@numero", Contient(r.Numero)));
         }
         Contenant(sql, p, "a.ARRV_NOM", "@nom", r.Nom);

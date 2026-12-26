@@ -71,7 +71,7 @@ internal static class EvenementsAttendusV2
             while (await r.ReadAsync(ct)) lignes.Add((LectureDemande.Texte(r, "Valeur"), LectureDemande.Texte(r, "Libelle"), LectureDemande.Texte(r, "Texte")));
             return lignes;
         }
-        var agents = (await Liste("SELECT Id AS Valeur, CONCAT(Nom, ' ', Prenom) AS Libelle, '' AS Texte FROM soc.Compte ORDER BY 2, 1"));
+        var agents = (await Liste("SELECT Id AS Valeur, CONCAT(Nom, ' ', Prenom) AS Libelle, '' AS Texte FROM soc.Compte WHERE IdV2 IS NOT NULL ORDER BY 2, 1"));
         var types = (await LectureDemande.ColonnesAsync(cn, tx, "v2.TYPE_EVENEMENT", ct)).Count == 0 ? [] : await Liste("""
             SELECT R_TYPEEVENEM_VALEUR AS Valeur, R_TYPEEVENEM_LIBELLE_ECRAN AS Libelle, '' AS Texte FROM v2.TYPE_EVENEMENT
             WHERE ISNULL(R_TYPEEVENEM_UTILISABLE_SAISIE, 1) = 1 ORDER BY R_TYPEEVENEM_LIBELLE_ECRAN

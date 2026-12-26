@@ -28,12 +28,12 @@ Routes (toutes `POST`, `{greffe}`, `PolitiquesSocle.AgentAdmis`, base V3 du gref
 | Route | Fonction V2 exigée | Écrit |
 |---|---|---|
 | `/socle/greffes/{greffe}/demandes/fiche` | aucune (comme la liste) ; la fiche dit si l'agent a `MDEMANDE` | non |
-| `/socle/greffes/{greffe}/demandes/corriger` | `MDEMANDE` | `v2.DEMANDE`, `v2.LIGNE_RAPP_GENE`, journal |
+| `/socle/greffes/{greffe}/demandes/corriger` | `MDEMANDE` | `rcs.Demande`, `v2.LIGNE_RAPP_GENE`, journal |
 | `/socle/greffes/{greffe}/demandes/liasses` | aucune | non : la liasse XML de la demande, montrée dans « Corriger la demande » |
 | `/socle/greffes/{greffe}/demandes/historique` | `RAP_DEM` | non |
 | `/socle/greffes/{greffe}/demandes/activite` | `CTRLACT` | non |
-| `/socle/greffes/{greffe}/demandes/interrompre` | le traitement de la demande (`DMND_CODE_PROSS`) | `tra.Interruption`, `v2.DEMANDE`, `v2.LIGNE_RAPP_GENE`, `v2.AFFAIRE`, journal |
-| `/socle/greffes/{greffe}/demandes/reprendre` | le traitement de la demande ; `MDEMANDE` pour une demande arrivée | `v2.DEMANDE`, `v2.LIGNE_RAPP_GENE`, `v2.AFFAIRE`, journal |
+| `/socle/greffes/{greffe}/demandes/interrompre` | le traitement de la demande (`DMND_CODE_PROSS`) | `tra.Interruption`, `rcs.Demande`, `v2.LIGNE_RAPP_GENE`, `v2.AFFAIRE`, journal |
+| `/socle/greffes/{greffe}/demandes/reprendre` | le traitement de la demande ; `MDEMANDE` pour une demande arrivée | `rcs.Demande`, `v2.LIGNE_RAPP_GENE`, `v2.AFFAIRE`, journal |
 
 Un droit manquant : 403 « Vous n'êtes pas autorisé à exécuter le processus 'X'. » (message de RIG v2,
 `FormRigClientAccueil.cs:1946`). Un refus métier : 422 avec le message de RIG v2, rien d'écrit (une transaction par geste ; le
@@ -171,7 +171,7 @@ au rapport de RIG v2 d'une demande née d'un pli).
 `TRA-021_interruptions.sql` est jouée, donc figée : `Base\migrations\TRA-900_regles-modele.sql` passe `tra.Interruption.NumeroDemande`
 (`varchar(11)`) et `Agent` (`varchar(35)`) en `nvarchar` (`docs\reconstruction\modele-v3\regles.md`, R1), lignes en place gardées. Le code
 suit : dans `GestesDemande.InterrompreAsync`, `@numero` et `@agent`, qui ne visent que `tra.Interruption`, passent en `NVarChar` ;
-`@maintenant` reste `DateTime`, il écrit aussi `v2.DEMANDE`. La clé `tra.Interruption.IdDemande` (le numéro de la demande dans RIG v2, sans
+`@maintenant` reste `DateTime`, il écrit aussi `rcs.Demande`. La clé `tra.Interruption.IdDemande` (le numéro de la demande dans RIG v2, sans
 clé étrangère possible tant qu'elle est en `v2`) est inscrite avec sa raison dans `Refonte.ClesSansIdentite` de `tests\ModeleV3Check`.
 Preuves : `.\tests.ps1 ModeleV3Check` vert ; `.\tests.ps1 TransverseDemandesCheck` vert.
 
