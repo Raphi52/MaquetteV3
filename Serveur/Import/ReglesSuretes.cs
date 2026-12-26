@@ -483,6 +483,12 @@ public static class Suretes
         Pays = [Porte("DEBITEUR_END", "DBEND_PAYS")], Nationalites = [Porte("DEBITEUR_END", "DBEND_NATIONALITE"), Porte("COPROPRIETE_BATEAU", "COPBT_NATIONALITE")],
         Monnaies = [Porte("CREANCE_END", "CNEND_MONNAIE"), Porte("PARTS_NANTIES", "PRTNA_MONNAIE")], TypesActe = [new("COMPATIBILITE_FJUR_PIECE", "CODE_ABREGE_PIECE")];
 
+    /// <summary>La condition SQL « cette formalité passe l'INSCRIPTION au registre » : la sienne, ou, faute de la sienne, celle de la mention faite le même jour. RIG v2 n'en écrivait
+    /// alors qu'une pour les deux : 613 sur 230 891, de 2015 à 2022. Ici et pas chez les écrivains : l'outil Outils/Reecriture lit ces cartes sans le serveur.</summary>
+    internal static string PasseInscription(string f)
+        => $"({f}.Nature = N'Inscription' OR {f}.Nature = N'Mention' AND {f}.DateFormalite = (SELECT sur.DateInscription FROM rcs.Surete AS sur WHERE sur.Id = {f}.IdSurete) " +
+           $"AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS ins WHERE ins.IdSurete = {f}.IdSurete AND ins.Nature = N'Inscription'))";
+
     private static CodePorte Porte(string table, string colonne) => new(table, colonne, $"{colonne} <> ''");
 
     private static (string, string)[] Sous(string prefixe, params (string V2, string V3)[] colonnes) => [.. colonnes.Select(c => (prefixe + c.V2, c.V3))];
@@ -627,7 +633,7 @@ public static class Suretes
             Filtre = "f.DateFormalite IS NOT NULL",
             Rendues = new()
             {
-                ["FMEDT_ID_INSCR"] = $"CASE WHEN {Socle.EcransGeneres.SuretesRcs.PasseInscription("f")} THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
+                ["FMEDT_ID_INSCR"] = $"CASE WHEN {PasseInscription("f")} THEN f.IdSurete END", ["FMEDT_ID_MNMRG"] = "CASE WHEN f.Nature = N'Mention' THEN f.Id END",
                 ["FMEDT_ID_RDTTL"] = "CASE WHEN f.Nature = N'Radiation' THEN f.Id END",
             },
         },
