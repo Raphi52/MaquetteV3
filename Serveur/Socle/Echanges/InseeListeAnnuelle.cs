@@ -183,11 +183,14 @@ public static class ListeAnnuelleInsee
             CROSS APPLY (SELECT MAX(x.DateImmatriculation) AS Depuis, COUNT(*) AS Vivants FROM rcs.Dossier AS x WHERE x.Siren = s.Siren AND x.Genre = 'Rcs' AND x.DateRadiation IS NULL) AS d
             WHERE s.Place = 1 AND d.Vivants > 0
               AND NOT EXISTS (SELECT 1 FROM v2.AVISIR AS a WHERE a.AVSIR_SIREN = s.Siren AND a.AVSIR_EVENEMENT = '{Evenement}' AND (a.AVSIR_NLIAISON = s.Liasse OR a.AVSIR_DATEEVT IN (CONVERT(varchar(10), s.Radiation, 120), CONVERT(varchar(10), s.Radiation, 103))));
-            -- La base reprise de RIG v2 numerote seule AVISIR ; celle d'un banc, non : le numero est donne dans les deux cas.
-            IF COLUMNPROPERTY(OBJECT_ID('v2.AVISIR'), 'AVSIR_ID_AVSIR', 'IsIdentity') = 1 SET IDENTITY_INSERT v2.AVISIR ON;
-            INSERT INTO v2.AVISIR (AVSIR_ID_AVSIR, AVSIR_NLIAISON, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR, AVSIR_INHIBE_EVENEMENT)
-            SELECT @base + N, Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis;
-            IF COLUMNPROPERTY(OBJECT_ID('v2.AVISIR'), 'AVSIR_ID_AVSIR', 'IsIdentity') = 1 SET IDENTITY_INSERT v2.AVISIR OFF;
+            -- La base reprise de RIG v2 numerote seule AVISIR ; celle d'un banc, non : le numero n'est donne que la. Pas de SET IDENTITY_INSERT :
+            -- il demande le droit de modifier la table, que le compte de service n'a pas (docs/exploitation/mise-en-service.md).
+            IF COLUMNPROPERTY(OBJECT_ID('v2.AVISIR'), 'AVSIR_ID_AVSIR', 'IsIdentity') = 1
+                INSERT INTO v2.AVISIR (AVSIR_NLIAISON, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR, AVSIR_INHIBE_EVENEMENT)
+                SELECT Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis ORDER BY N;
+            ELSE
+                INSERT INTO v2.AVISIR (AVSIR_ID_AVSIR, AVSIR_NLIAISON, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR, AVSIR_INHIBE_EVENEMENT)
+                SELECT @base + N, Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis;
             SELECT ISNULL(SUM(1 - Ecarte), 0), ISNULL(SUM(Ecarte), 0) FROM #avis;
             DROP TABLE #avis; DROP TABLE #sortie;
             """, baseGreffe, tx) { CommandTimeout = 300 };

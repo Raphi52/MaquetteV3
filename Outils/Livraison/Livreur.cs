@@ -17,8 +17,7 @@ namespace RigV3.Livraison;
 //      porter : son schema est compare a celui inscrit a sa derniere livraison
 //      (rigv3.SchemaLivre), et son journal des migrations a celui du paquet (une migration
 //      jouee ici et absente du paquet = un objet que la version livree n'a pas). Un ecart
-//      est liste, objet par objet, et la livraison S'ARRETE sur cette base, avant d'y
-//      toucher. Une base plus recente que le paquet est refusee de meme.
+//      est liste, objet par objet, et cette base n'est pas touchee. Une base plus recente que le paquet est refusee de meme.
 //   2. INSTANTANE de la base (CREATE DATABASE ... AS SNAPSHOT OF) : son etat d'avant.
 //   3. MIGRATIONS du paquet qui n'y sont pas encore (Migrateur, chacune dans sa transaction).
 //   4. CONTROLE D'ECART APRES (CA03) : le schema doit etre celui que le paquet a mesure.
@@ -26,7 +25,8 @@ namespace RigV3.Livraison;
 //      (CA06, soc.EvenementTechnique), dans une seule transaction.
 //   Un echec en 3, 4 ou 5 (CA04) : la base REVIENT a l'instantane -- les migrations deja
 //   validees de cette tentative comprises --, l'echec s'inscrit au journal APRES le retour,
-//   et la livraison s'arrete : les greffes suivants de la vague ne sont pas touches.
+//   et la livraison continue : les autres greffes de la vague recoivent la leur
+//   (--arreter : elle s'arrete la, les suivants ne sont pas touches).
 //   L'instantane est supprime dans tous les cas.
 //
 // Pourquoi un instantane et pas une transaction unique : le Migrateur valide chaque
@@ -51,7 +51,7 @@ public static class Resultats
     public const string Ecart = "ecart";
     /// <summary>Echec d'une migration ou de l'inscription : base revenue a sa version precedente.</summary>
     public const string Echec = "echec";
-    /// <summary>Apres l'arret : la base n'a pas ete touchee.</summary>
+    /// <summary>Avec --arreter, apres l'arret : la base n'a pas ete touchee.</summary>
     public const string NonTouchee = "non touchee";
 }
 
@@ -63,11 +63,14 @@ public sealed record EtatBase(string Greffe, string Nom, string Serveur, string 
                               string? Erreur, bool Revenue, IReadOnlyList<string> Jouees);
 
 /// <summary>Le rapport d'une livraison (ou d'un controle) sur une vague.</summary>
-/// <param name="ArretSur">Le greffe sur lequel la livraison s'est arretee ; null si elle est allee au bout.</param>
+/// <param name="ArretSur">Avec --arreter, le greffe sur lequel la livraison s'est arretee ; null si elle est allee au bout.</param>
 public sealed record RapportLivraison(string Version, string Paquet, string Vague, bool ControleSeul, DateTime Debut, DateTime Fin,
                                       IReadOnlyList<EtatBase> Bases, string? ArretSur)
 {
-    public bool Reussie => ArretSur is null;
+    /// <summary>Les greffes en ecart ou en echec : ils gardent leur version d'avant, les autres sont livres.</summary>
+    public IReadOnlyList<string> EnDefaut => [.. Bases.Where(b => b.Resultat is Resultats.Ecart or Resultats.Echec).Select(b => b.Greffe)];
+
+    public bool Reussie => EnDefaut.Count == 0;
 
     /// <summary>Le rapport lisible, une ligne par base puis le detail des ecarts et des echecs.</summary>
     public string Texte()
@@ -86,6 +89,8 @@ public sealed record RapportLivraison(string Version, string Paquet, string Vagu
         }
         t.AppendLine(Reussie
             ? "Vague terminee : aucune base en ecart ni en echec."
+            : ArretSur is null
+            ? $"Vague terminee, {EnDefaut.Count} base(s) sur {Bases.Count} NON livree(s) : {string.Join(", ", EnDefaut)}. Elles gardent leur version d'avant ; corriger puis relancer la meme commande."
             : $"ARRET sur le greffe {ArretSur} : les bases suivantes de la vague n'ont pas ete touchees.");
         return t.ToString();
     }
@@ -94,8 +99,9 @@ public sealed record RapportLivraison(string Version, string Paquet, string Vagu
 public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal = null)
 {
     /// <summary>Livre <paramref name="paquet"/> a la vague <paramref name="vague"/> ; avec
-    /// <paramref name="controleSeul"/>, ne fait que le controle d'ecart (rien n'est ecrit).</summary>
-    public async Task<RapportLivraison> LivrerAsync(PaquetLivraison paquet, Vague vague, bool controleSeul = false,
+    /// <paramref name="controleSeul"/>, ne fait que le controle d'ecart (rien n'est ecrit). Un greffe en defaut n'empeche pas
+    /// les autres d'etre livres ; <paramref name="arreter"/> : s'arreter sur lui.</summary>
+    public async Task<RapportLivraison> LivrerAsync(PaquetLivraison paquet, Vague vague, bool controleSeul = false, bool arreter = false,
                                                     CancellationToken ct = default)
     {
         var debut = DateTime.UtcNow;
@@ -109,30 +115,76 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
                 etats.Add(new EtatBase(g.Code, g.Nom, g.Serveur, g.BaseV3, Resultats.NonTouchee, null, null, [], null, false, []));
                 continue;
             }
+            if (g.BaseV3CreeeLe is null)
+            {
+                // Encore dans RIG v2, sa base V3 pas creee (« creer ») : rien a mettre a jour, ce n'est pas un defaut de la vague.
+                journal?.Invoke($"{g.Code} : pas encore de base V3, passe.");
+                etats.Add(new EtatBase(g.Code, g.Nom, g.Serveur, g.BaseV3, Resultats.NonTouchee, null, null, [], null, false, []));
+                continue;
+            }
             journal?.Invoke($"{g.Code} {g.BaseV3} sur {g.Serveur} ...");
-            var etat = await LivrerBaseAsync(paquet, vague, g, controleSeul, ct);
+            EtatBase etat;
+            try
+            {
+                etat = await LivrerBaseAsync(paquet, Vagues.Code(vague), CibleDe(g), controleSeul, ct);
+            }
+            catch (SqlException e)
+            {
+                // La base lache en plein controle : ce greffe est en echec, les suivants passent.
+                etat = new EtatBase(g.Code, g.Nom, g.Serveur, g.BaseV3, Resultats.Echec, null, null, [], $"la base ne repond plus : {e.Message}", false, []);
+            }
             journal?.Invoke($"{g.Code} : {etat.Resultat}" + (etat.Erreur is null ? "" : $" ({etat.Erreur})"));
             etats.Add(etat);
-            if (etat.Resultat is Resultats.Ecart or Resultats.Echec) arret = g.Code;
+            if (arreter && (etat.Resultat is Resultats.Ecart or Resultats.Echec)) arret = g.Code;
         }
         return new RapportLivraison(paquet.Version, paquet.Empreinte, Vagues.Libelle(vague), controleSeul, debut, DateTime.UtcNow, etats, arret);
     }
 
-    private async Task<EtatBase> LivrerBaseAsync(PaquetLivraison paquet, Vague vague, FicheGreffe g, bool controleSeul, CancellationToken ct)
+    /// <summary>Livre un seul greffe : celui dont la base vient d'etre creee (« creer »), ou celui qu'on reprend apres son echec.</summary>
+    public async Task<RapportLivraison> LivrerGreffeAsync(PaquetLivraison paquet, string code, CancellationToken ct = default)
+    {
+        var debut = DateTime.UtcNow;
+        var g = await catalogue.LireAsync(code, ct) ?? throw new GreffeInconnu(code);
+        var vague = g.EstBeta ? Vague.Beta : g.EstOutreMer ? Vague.OutreMer : Vague.Metropole;
+        var etat = await LivrerBaseAsync(paquet, Vagues.Code(vague), CibleDe(g), false, ct);
+        return new RapportLivraison(paquet.Version, paquet.Empreinte, Vagues.Libelle(vague), false, debut, DateTime.UtcNow, [etat], null);
+    }
+
+    private Cible CibleDe(FicheGreffe g)
+        => new(g.Code, g.Nom, g.Serveur, g.BaseV3, catalogue.ConnexionBase(g.Serveur, "master"), catalogue.ConnexionBase(g.Serveur, g.BaseV3));
+
+    /// <summary>La base a livrer : celle d'un greffe, ou la base commune.</summary>
+    private sealed record Cible(string Code, string Nom, string Serveur, string BaseV3, string Master, string Connexion);
+
+    /// <summary>Le code de la base commune au journal des livraisons (colonne Vague) et au rapport.</summary>
+    public const string Commune = "commune";
+
+    /// <summary>Livre la base COMMUNE : meme controle, meme instantane, meme retour et meme inscription qu'une base de greffe. Elle ne se
+    /// livrait que par RigV3.Migrations, sans version inscrite : le serveur ne pouvait pas la controler au demarrage.</summary>
+    public async Task<RapportLivraison> LivrerCommuneAsync(PaquetLivraison paquet, string connexion, bool controleSeul = false, CancellationToken ct = default)
+    {
+        var debut = DateTime.UtcNow;
+        var c = new SqlConnectionStringBuilder(connexion);
+        var (serveur, nom) = (c.DataSource, c.InitialCatalog);
+        var etat = await LivrerBaseAsync(paquet, Commune, new Cible(Commune, "Base commune", serveur, nom,
+            new SqlConnectionStringBuilder(connexion) { InitialCatalog = "master" }.ConnectionString, connexion), controleSeul, ct);
+        return new RapportLivraison(paquet.Version, paquet.Empreinte, Commune, controleSeul, debut, DateTime.UtcNow, [etat], null);
+    }
+
+    private async Task<EtatBase> LivrerBaseAsync(PaquetLivraison paquet, string vague, Cible g, bool controleSeul, CancellationToken ct)
     {
         var debut = DateTime.UtcNow;
         EtatBase Etat(string resultat, string? avant, string? apres, IReadOnlyList<string>? ecarts = null, string? erreur = null,
                       bool revenue = false, IReadOnlyList<string>? jouees = null)
             => new(g.Code, g.Nom, g.Serveur, g.BaseV3, resultat, avant, apres, ecarts ?? [], erreur, revenue, jouees ?? []);
 
-        var connexionMaster = catalogue.ConnexionBase(g.Serveur, "master");
-        var connexionBase = catalogue.ConnexionBase(g.Serveur, g.BaseV3);
+        var (connexionMaster, connexionBase) = (g.Master, g.Connexion);
         try
         {
             await using (var master = await OuvrirAsync(connexionMaster, ct))
                 if (await ScalaireAsync(master, "SELECT DB_ID(@b);", ct, ("@b", g.BaseV3)) is null or DBNull)
                     return Etat(Resultats.Echec, null, null, erreur:
-                        $"la base {g.BaseV3} n'existe pas sur {g.Serveur} : la creer d'abord (SOC-008, BaseGreffe.CreerAsync).");
+                        $"la base {g.BaseV3} n'existe pas sur {g.Serveur} : la creer d'abord (RigV3.Livraison creer).");
         }
         catch (SqlException e)
         {
@@ -197,7 +249,7 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
             var schema = await BaseGreffe.SchemaAsync(connexionBase, ct);
             await using var cn = await OuvrirAsync(connexionBase, ct);
             await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
-            await JournalLivraisons.InscrireAsync(cn, tx, paquet.Version, Vagues.Code(vague), paquet.Empreinte, debut, JournalLivraisons.Livree,
+            await JournalLivraisons.InscrireAsync(cn, tx, paquet.Version, vague, paquet.Empreinte, debut, JournalLivraisons.Livree,
                 $"{faites.Count} migration(s) jouee(s)", schema, ct);
             await EcrireEvenementAsync(cn, tx, paquet, vague, avant, ct);
             await tx.CommitAsync(ct);
@@ -239,7 +291,7 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
                 await using var cn = await OuvrirAsync(connexionBase, ct);
                 await JournalLivraisons.CreerAsync(cn, ct);
                 var detail = etat.Erreur + (etat.Ecarts.Count > 0 ? " | " + string.Join(" | ", etat.Ecarts.Take(20)) : "");
-                await JournalLivraisons.InscrireAsync(cn, null, paquet.Version, Vagues.Code(vague), paquet.Empreinte, debut,
+                await JournalLivraisons.InscrireAsync(cn, null, paquet.Version, vague, paquet.Empreinte, debut,
                     etat.Resultat == Resultats.Echec ? JournalLivraisons.Echec : JournalLivraisons.Ecart, detail, null, ct);
             }
             catch (SqlException e)
@@ -259,17 +311,25 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
     public static async Task<IReadOnlyList<string>> EcartsAsync(string connexionBase, IReadOnlyList<string> attendu,
                                                                 string collationAttendue, CancellationToken ct = default)
     {
-        var schema = await BaseGreffe.SchemaAsync(connexionBase, ct);
-        var collation = schema.FirstOrDefault(l => l.StartsWith("classement de la base ", StringComparison.Ordinal))?["classement de la base ".Length..];
-        if (collation is not null && collation != collationAttendue)
-            schema = [.. schema.Select(l => l.Replace(collation, collationAttendue, StringComparison.Ordinal))];
+        // Les deux cotes : le schema inscrit a la livraison precedente est ecrit au classement propre de la base.
+        var schema = AuClassement(await BaseGreffe.SchemaAsync(connexionBase, ct), collationAttendue);
+        attendu = AuClassement(attendu, collationAttendue);
         return [.. schema.Except(attendu, StringComparer.Ordinal).Select(l => "en trop : " + l)
                    .Concat(attendu.Except(schema, StringComparer.Ordinal).Select(l => "manquant : " + l))];
     }
 
+    private static IReadOnlyList<string> AuClassement(IReadOnlyList<string> schema, string collationVoulue)
+    {
+        const string Entete = "classement de la base ";
+        var collation = schema.FirstOrDefault(l => l.StartsWith(Entete, StringComparison.Ordinal))?[Entete.Length..];
+        return collation is null || collation == collationVoulue
+            ? schema
+            : [.. schema.Select(l => l.Replace(collation, collationVoulue, StringComparison.Ordinal))];
+    }
+
     // --- Evenement d'installation (CA06) ------------------------------------------------------------
 
-    private static async Task EcrireEvenementAsync(SqlConnection cn, SqlTransaction tx, PaquetLivraison paquet, Vague vague,
+    private static async Task EcrireEvenementAsync(SqlConnection cn, SqlTransaction tx, PaquetLivraison paquet, string vague,
                                                    string? avant, CancellationToken ct)
     {
         var majeure = VersionV3.EstMajeure(avant, paquet.Version);
@@ -280,7 +340,7 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
         cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 120) { Value = majeure ? VersionV3.LibelleMajeure : VersionV3.LibelleMineure });
         cmd.Parameters.Add(new SqlParameter("@detail", SqlDbType.NVarChar, 1000)
         {
-            Value = $"Version {paquet.Version} livree (vague {Vagues.Libelle(vague)}, version precedente {avant ?? "aucune"}, " +
+            Value = $"Version {paquet.Version} livree ({(vague == Commune ? "base commune" : "vague " + Vagues.Libelle(Vagues.Lire(vague)))}, version precedente {avant ?? "aucune"}, " +
                     $"paquet {paquet.Empreinte[..12]})",
         });
         await cmd.ExecuteNonQueryAsync(ct);
@@ -317,11 +377,18 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
     {
         SqlConnection.ClearAllPools();   // les connexions du pool tiennent la base : on les lache
         await using var master = await OuvrirAsync(connexionMaster, CancellationToken.None);
-        await ExecuterAsync(master, $"ALTER DATABASE {Crochets(nomBase)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE;", CancellationToken.None);
         try
         {
-            await ExecuterAsync(master, $"RESTORE DATABASE {Crochets(nomBase)} FROM DATABASE_SNAPSHOT = N'{Litteral(instantane)}';",
-                CancellationToken.None);
+            // Le serveur de la V3 sert encore ce greffe et se reconnecte tout seul : entre deux ordres separes il prend l'unique place, et le retour
+            // echoue (« base en cours d'utilisation »). Les deux ordres partent donc en un lot, et se rejouent s'il s'est glisse entre eux.
+            for (var essai = 1; ; essai++)
+                try
+                {
+                    await ExecuterAsync(master, $"ALTER DATABASE {Crochets(nomBase)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+                        $"RESTORE DATABASE {Crochets(nomBase)} FROM DATABASE_SNAPSHOT = N'{Litteral(instantane)}';", CancellationToken.None);
+                    break;
+                }
+                catch (SqlException e) when (essai < 5 && e.Errors.Cast<SqlError>().Any(x => x.Number is 3101 or 5064 or 5070 or 1205 or 924)) { }
         }
         finally
         {
@@ -363,7 +430,7 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
 
     private static async Task<object?> ScalaireAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object Valeur)[] parametres)
     {
-        await using var cmd = new SqlCommand(sql, cn);
+        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 600 };
         foreach (var (nom, valeur) in parametres) cmd.Parameters.AddWithValue(nom, valeur);
         return await cmd.ExecuteScalarAsync(ct);
     }

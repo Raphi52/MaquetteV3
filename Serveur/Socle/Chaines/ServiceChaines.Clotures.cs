@@ -68,7 +68,7 @@ public sealed partial class ServiceChaines
         var archive = periode == PeriodesCloture.Exercice ? await ArchiverAsync(cn, tx, ctx, jour.Year, debutDt, finDt, auteur, idAuteur, ct) : null;
         if (trace is not null) await trace(cn, tx, ct);
         await tx.CommitAsync(ct);
-        var message = $"{Majuscule(nom)} est clos : grands totaux signés (factures {Euros(gtf.Total)}, encaissements {Euros(gte.Total)})"
+        var message = $"{Majuscule(nom)} est {(type == PeriodesCloture.TypeJour ? "close" : "clos")} : grands totaux signés (factures {Euros(gtf.Total)}, encaissements {Euros(gte.Total)})"
                       + (archive is null ? "." : $", archive fiscale {archive.Fichier} scellée et enregistrée au journal non purgeable (maillon {archive.SeqEvenement}).");
         return new ResultatCloture(periode, idPeriode, [gtf, gte], archive, message);
     }

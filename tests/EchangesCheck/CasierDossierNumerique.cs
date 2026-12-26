@@ -199,7 +199,7 @@ internal static partial class BancJudiciaire
             lignes.AddRange(aIntegrer.Select(f => string.Join('\t', "F", f.Id, f.RigId, f.CreeLe.ToString("s", CultureInfo.InvariantCulture), f.Reference, Convert.ToBase64String(f.Flux!))));
             if (await RigV2(lignes) is not { } lus) return;
             var avant = (await VueV3Async(b)).Annexes.Select(a => a.Guid).ToHashSet();
-            var bilan = await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, SansWord([.. refuses]), default);
+            var bilan = await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, _ => { }, default, SansWord([.. refuses]));
             var toutV3 = await VueV3Async(b);
             var v2 = VueV2(lus, toutV3);
             // Le second passage ne porte que ses flux.
@@ -237,7 +237,7 @@ internal static partial class BancJudiciaire
         var refait = (await Lire(b.Greffe, "SELECT TOP (1) c.Id i, c.GuidReponse g FROM rcs.DemandeCasier AS c WHERE c.GuidReponse IS NOT NULL ORDER BY c.Id"))[0];
         var nombreAnnexes = (await VueV3Async(b)).Annexes.Count;
         await Lire(b.Commune, "UPDATE edi.FluxEntrant SET Etat = 1 WHERE CodeEdi = 'CASIER_JUD' AND RigId = @i", ("@i", refait["i"]));
-        await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, SansWord([]), default);
+        await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, _ => { }, default, SansWord([]));
         var apres = await VueV3Async(b);
         Exiger(apres.Annexes.Count == nombreAnnexes && apres.Annexes.All(a => a.Guid != refait["g"]?.ToString()) && apres.Casiers[(int)refait["i"]!].Guid is { } neuf && apres.Annexes.Any(a => a.Guid == neuf), "classée une seconde fois : la même annexe porte le nouveau document, aucune en double");
 
@@ -254,12 +254,12 @@ internal static partial class BancJudiciaire
             // Word et Aspose pour un tirage : dix secondes par document.
             var reels = attendues.OrderByDescending(a => a.Casiers.Count(c => c == ',')).Take(nombre == 0 ? 8 : 2).Concat(attendues.Where(a => a.Libelle.StartsWith("Retour casier", StringComparison.Ordinal)).Take(nombre == 0 ? 2 : 1)).Concat(attendues.OrderBy(a => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(a.Casiers))))).Distinct().Take(nombre == 0 ? 20 : 4).SelectMany(a => a.Casiers.Split(',')).ToHashSet();
             var (sansWord, convertis) = (SansWord([]), 0);
-            await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, async (document, ct) =>
+            await CasierJudiciaireNational.IntegrerAsync(b.Commune, b.Greffe, Greffe, () => DateTime.Now, _ => { }, default, async (document, ct) =>
             {
                 if (!Porte(document, reels)) return await sansWord(document, ct);
                 convertis++;
                 return await CasierDossierNumerique.EnPdfAsync(document, ct);
-            }, default);
+            });
             var vue = await VueV3Async(b);
             var pages = (await Lire(b.Greffe, "SELECT PSSDT_VIDI_GUID g, PSSDT_VIDI_NB_PAGE n, a.GDRG_FICHIER f, a.GDRG_NOM_FICHIER m FROM v2.PASSAGE_CFE_GED_ANNEXES JOIN v2.GED_RIG AS a ON a.GDRG_GUID_VIDIGED = PSSDT_VIDI_GUID")).ToDictionary(l => ((Guid)l["g"]!).ToString());
             var (bonnes, pagesBonnes, textes, fausses) = (0, 0, 0, new List<string>());

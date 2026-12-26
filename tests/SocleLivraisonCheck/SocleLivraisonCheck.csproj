@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="MiseEnService.cs" />
     <!-- Le lanceur des serveurs RDS, sans sa fenetre : ses regles, jouees contre le vrai serveur en memoire. -->
     <Compile Include="../../Lanceur/Verification.cs" Link="Lanceur/Verification.cs" />
     <Compile Include="../../Lanceur/InstanceUnique.cs" Link="Lanceur/InstanceUnique.cs" />

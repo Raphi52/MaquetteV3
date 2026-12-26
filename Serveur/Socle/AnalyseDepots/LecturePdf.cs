@@ -226,7 +226,8 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
         catch (PdfDocumentEncryptedException ex) { return Illisible(nom, $"illisible : PDF protégé par mot de passe ({ex.Message})"); }
         catch (Exception ex)
         {
-            JournalAnalyse.Journal?.LogWarning(ex, "Analyse DCA : PDF « {Fichier} » illisible (corrompu)", nom);
+            // Sans le nom du fichier au journal du serveur : il porte souvent celui de la societe ou du deposant. L'agent le lit dans l'analyse.
+            JournalAnalyse.Journal?.LogWarning(ex, "Analyse DCA : un PDF illisible (corrompu)");
             return Illisible(nom, $"illisible : PDF corrompu ({ex.GetType().Name} : {ex.Message})");
         }
 

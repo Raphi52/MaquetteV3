@@ -16,6 +16,30 @@ using RigV3.Serveur.Socle.Greffes;
 //   RigV3.Livraison ecart   (memes options que livrer) : le controle d'ecart seul, rien n'est ecrit.
 //       --commune : la base commune V3 (catalogue des greffes) ; --authentification : comment
 //       ouvrir les instances des greffes (defaut : session Windows, Greffes:Authentification).
+//       Un greffe en ecart ou en echec garde sa version, les autres sont livres ; --arreter oui : s'arreter sur lui.
+//   RigV3.Livraison commune --paquet <dossier> --commune <chaine> [--creer oui]
+//       livre la base COMMUNE et y inscrit la version ; --creer oui : la cree d'abord si elle manque.
+//   RigV3.Livraison catalogue --commune <chaine> --commun-v2 <chaine COMMUN_RIG>
+//       remplit (ou met a jour) le catalogue des greffes depuis la base commune de RIG v2, lue seulement.
+//   RigV3.Livraison creer   --commune <chaine> --greffe <code> --paquet <dossier>
+//       cree la base V3 du greffe a cote de sa base RIG v2, y inscrit la version du paquet.
+//   RigV3.Livraison droits  --commune <chaine> --compte <DOMAINE\compte> [--greffe a,b] [--poser oui]
+//       les droits du compte de service : le role rigv3_serveur, rien d'autre ; sans --poser, controle seul.
+//   RigV3.Livraison comptes-amitel --commune <chaine> --greffe <code d'un greffe passe> [--comptes a,b] : les comptes marques Amitel de ce greffe dans la base commune (supervision)
+//   RigV3.Livraison controler --commune <chaine> [--greffe a,b] [--complete-heures 26] [--journal-minutes 30] [--disque-go 20] : sauvegardes en retard, disque plein (code 1)
+//   RigV3.Livraison sauvegarder --commune <chaine> --type complete|journal --dossier <vu du SQL Server> [--greffe a,b]
+//       la base commune et les bases V3 (toutes celles qui sont creees), relues apres ecriture ; dit la taille du journal.
+//   RigV3.Livraison restaurer --commune <chaine> --greffe <code>|commune --heure 2026-12-26T10:15:00 [--vers <nom>] [--remplacer oui]
+//       la base a cette heure (horloge du SQL Server), sous un AUTRE nom, chaines signees et compteurs controles ;
+//       --remplacer oui : l'echange avec la base en service, gardee a cote.
+//   RigV3.Livraison echanges --greffe <code> --racine <C:\RigV3Serveur> [--commune <chaine> --allumer a,b|tous] [--eteindre a,b|tous]
+//       les echanges et traitements de ce greffe, allumes ou eteints (reglages-site.json) ; n'allume que pour un greffe passe.
+//   RigV3.Livraison numerotation --commune <chaine> --dernier-fichier <FICSOR_ID_FICSOR> --dernier-flux <FLUSOR_ID_FLUSOR>
+//       les envois de la V3 continuent la numerotation de la base EDI de RIG v2 (une fois, avant le premier envoi).
+//   RigV3.Livraison traitements --serveur <http(s)://...> [--relancer <traitement>]
+//       ce qui tourne seul, ses greffes, ses derniers passages, les alertes ; en relance un (comme EdiAdmin).
+//   RigV3.Livraison accuse  --dossier <accuses> --ligne "NomFichier=...;CodeEdi=...;Infos=...;Id=...;Resultat=1"
+//       ecrit l'accuse d'envoi que la V3 lit : ce que la procedure CFT lance a la place d'EdiResultatEnvoi.exe.
 //   RigV3.Livraison sites   --commune <chaine> [--sites <sites.json>]
 //       quel site sert chaque greffe, incoherences, et la prochaine fenetre de mise a jour de
 //       chaque site (hors heures d'ouverture, heure locale de ses greffes).
@@ -51,7 +75,7 @@ try
         {
             var paquet = PaquetLivraison.Lire(Exiger("paquet"));
             var livreur = new Livreur(Catalogue(Exiger("commune"), options.GetValueOrDefault("authentification")), Console.WriteLine);
-            var rapport = await livreur.LivrerAsync(paquet, Vagues.Lire(Exiger("vague")), controleSeul: args[0] == "ecart");
+            var rapport = await livreur.LivrerAsync(paquet, Vagues.Lire(Exiger("vague")), controleSeul: args[0] == "ecart", arreter: Oui(options, "arreter"));
             Console.WriteLine(rapport.Texte());
             if (options.TryGetValue("rapport", out var fichier))
                 await File.WriteAllTextAsync(fichier, JsonSerializer.Serialize(rapport, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
@@ -103,8 +127,18 @@ try
             Console.WriteLine(Releve.Texte(lignes));
             return lignes.All(l => l.Concorde) ? 0 : 1;
         }
+        case "commune":
+        {
+            var paquet = PaquetLivraison.Lire(Exiger("paquet"));
+            var commune = Exiger("commune");
+            if (Oui(options, "creer"))
+                Console.WriteLine(await Bases.CreerCommuneAsync(commune) ? "Base commune creee." : "La base commune existe deja.");
+            var rapport = await new Livreur(Catalogue(commune, null), Console.WriteLine).LivrerCommuneAsync(paquet, commune);
+            Console.WriteLine(rapport.Texte());
+            return rapport.Reussie ? 0 : 1;
+        }
         default:
-            return Aide();
+            return await Exploitation.JouerAsync(args[0], Exiger, options, Catalogue, Console.Out) ?? Aide();
     }
 }
 catch (ArgumentException e)
@@ -112,7 +146,7 @@ catch (ArgumentException e)
     Console.Error.WriteLine(e.Message);
     return 2;
 }
-catch (Exception e) when (e is InvalidOperationException or RigV3.Base.ErreurMigration)
+catch (Exception e) when (e is InvalidOperationException or RigV3.Base.ErreurMigration or Microsoft.Data.SqlClient.SqlException or HttpRequestException or RigV3.Serveur.Socle.Greffes.GreffeInconnu)
 {
     Console.Error.WriteLine(e.Message);
     return 1;
@@ -120,9 +154,11 @@ catch (Exception e) when (e is InvalidOperationException or RigV3.Base.ErreurMig
 
 static int Aide()
 {
-    Console.Error.WriteLine("RigV3.Livraison paquet|livrer|ecart|sites|site|rds|releve [--option valeur ...] : voir l'en-tete de Program.cs.");
+    Console.Error.WriteLine("RigV3.Livraison paquet|commune|catalogue|creer|livrer|ecart|droits|sauvegarder|controler|restaurer|echanges|numerotation|comptes-amitel|traitements|accuse|sites|site|rds|releve [--option valeur ...] : voir l'en-tete de Program.cs.");
     return 2;
 }
+
+static bool Oui(Dictionary<string, string> options, string cle) => options.GetValueOrDefault(cle) is "oui" or "1";
 
 static Dictionary<string, string> Options(string[] morceaux)
 {

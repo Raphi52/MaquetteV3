@@ -52,7 +52,7 @@ public static class ReferencesCommunes
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return refus($"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}).");
+            return refus(LectureEcransMain.ServeurMuet);
         }
     }
 

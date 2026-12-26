@@ -233,6 +233,7 @@ try
     Exiger(rBeta2.Reussie && ev4301.Select(e => e.Code).SequenceEqual(new short[] { 250, 255 })
            && ev4301[1].Libelle == "Installation d'une nouvelle version mineure du logiciel",
         "SOC-009 CA06 : 2026.1.0 -> 2026.1.1 (revision seule) -> evenement 255, version mineure");
+    if (!rBeta2.Reussie) Console.WriteLine(rBeta2.Texte());
     var rBeta2bis = await livreur.LivrerAsync(p2, Vague.Beta);
     Exiger(rBeta2bis.Reussie && rBeta2bis.Bases.All(b => b.Resultat == Resultats.DejaAJour) && (await Evenements(b4301.Connexion)).Count == 2,
         "SOC-009 CA02 (jumeau) : une base deja a la version (greffe beta ET outre-mer, livre deux fois) n'est pas retouchee");
@@ -241,11 +242,11 @@ try
     Console.WriteLine("--- SOC-009 : controle d'ecart");
     await Executer(b0101.Connexion, "DROP INDEX IX_JournalDroits_Instant ON soc.JournalDroits;");
     await Executer(b8002.Connexion, "CREATE TABLE soc.Bricole (Id int NULL);");
-    var controle = await livreur.LivrerAsync(p2, Vague.Metropole, controleSeul: true);
+    var controle = await livreur.LivrerAsync(p2, Vague.Metropole, controleSeul: true, arreter: true);
     Exiger(controle.ArretSur == "0101" && controle.Bases[0].Ecarts.Any(x => x.StartsWith("manquant : index soc.JournalDroits IX_JournalDroits_Instant"))
            && controle.Bases[1].Resultat == Resultats.NonTouchee,
         $"SOC-009 CA03 : controle seul -> 0101 en ecart, objet nomme (« {Court(controle.Bases[0].Ecarts.FirstOrDefault(), 60)}… »), arret avant 8002");
-    var rEcart1 = await livreur.LivrerAsync(p2, Vague.Metropole);
+    var rEcart1 = await livreur.LivrerAsync(p2, Vague.Metropole, arreter: true);
     Exiger(rEcart1.ArretSur == "0101" && rEcart1.Bases[0].Resultat == Resultats.Ecart && rEcart1.Bases[1].Resultat == Resultats.NonTouchee
            && await VersionDe(b0101.Connexion) == p1.Version && await VersionDe(b8002.Connexion) == p1.Version
            && await Scalaire(b0101.Connexion, "SELECT OBJECT_ID(N'soc.EssaiLivraison')") is null,
@@ -253,7 +254,7 @@ try
     Exiger((await JournalDe(b0101.Connexion)).Last() is { Resultat: JournalLivraisons.Ecart } je && je.Detail!.Contains("IX_JournalDroits_Instant"),
         "SOC-009 CA03 : l'ecart est inscrit au journal des livraisons de la base, objet par objet");
     await Executer(b0101.Connexion, "CREATE INDEX IX_JournalDroits_Instant ON soc.JournalDroits (Instant DESC);");
-    var rEcart2 = await livreur.LivrerAsync(p2, Vague.Metropole);
+    var rEcart2 = await livreur.LivrerAsync(p2, Vague.Metropole, arreter: true);
     Exiger(rEcart2.ArretSur == "8002" && rEcart2.Bases[0].Resultat == Resultats.Livree
            && rEcart2.Bases[1].Ecarts.Any(x => x == "en trop : table soc.Bricole") && await VersionDe(b8002.Connexion) == p1.Version,
         "SOC-009 CA03 : base reparee -> 0101 livree ; 8002 porte un objet absent de la version (« en trop : table soc.Bricole ») -> arret");
@@ -261,7 +262,7 @@ try
     var rEcart3 = await livreur.LivrerAsync(p2, Vague.Metropole);
     Exiger(rEcart3.Reussie && rEcart3.Bases[0].Resultat == Resultats.DejaAJour && rEcart3.Bases[1].Resultat == Resultats.Livree,
         "SOC-009 CA03 (jumeau) : sans ecart, la vague va au bout (0101 deja a jour, 8002 livree)");
-    var aRebours = await livreur.LivrerAsync(p1, Vague.Metropole);
+    var aRebours = await livreur.LivrerAsync(p1, Vague.Metropole, arreter: true);
     Exiger(aRebours.ArretSur == "0101" && aRebours.Bases[0].Erreur!.Contains("plus recente"),
         "SOC-009 CA03 : un paquet plus ancien que la base est refuse (pas de livraison a rebours)");
 
@@ -269,7 +270,7 @@ try
     Console.WriteLine("--- SOC-009 : echec et retour");
     var schemaAvant = await BaseGreffe.SchemaAsync(b9711.Connexion);
     var migrationsAvant = await Migrateur.JoueesAsync(b9711.Connexion);
-    var rPanne = await livreur.LivrerAsync(p3, Vague.OutreMer);
+    var rPanne = await livreur.LivrerAsync(p3, Vague.OutreMer, arreter: true);
     var etat9711 = rPanne.Bases[0];
     Exiger(rPanne.ArretSur == "9711" && etat9711.Resultat == Resultats.Echec && etat9711.Revenue
            && etat9711.Jouees.Contains("SOC-998_essai-livraison") && etat9711.Erreur!.Contains("panne simulee"),
@@ -393,6 +394,11 @@ try
     Directory.CreateDirectory(Path.Combine(source, "wwwroot"));
     File.Copy(Environment.ProcessPath!, Path.Combine(source, Installation.NomEcran));        // un exe qui porte la version du depot
     File.WriteAllText(Path.Combine(source, "wwwroot", "index.html"), "<html></html>");
+    var sansPages = await Lever(() => Task.FromResult(Installation.Poser(source, rds)));
+    Exiger(sansPages is InvalidOperationException sp && sp.Message.Contains("rig-iles.js") && Installation.Courante(rds)?.Version == "2026.0.9",
+        "SOC-012 T01 : un ecran publie sans ses pages est refuse a la pose (il s'ouvrirait vide), rien n'est pose");
+    Directory.CreateDirectory(Path.Combine(source, "wwwroot", "app"));
+    File.WriteAllText(Path.Combine(source, "wwwroot", "app", "rig-iles.js"), "// pages d'essai");
     VersionInstallee posee;
     await using (var enCours = new FileStream(Path.Combine(rds, Installation.DossierVersions, "2026.0.9", Installation.NomEcran),
                                               FileMode.Open, FileAccess.Read, FileShare.Read))   // une session l'execute
@@ -570,6 +576,8 @@ try
         Exiger(vSite?.Site == "Antilles", "SOC-010 T02 : la partie serveur configuree pour les Antilles se presente comme telle (GET /socle/version)");
         await site.StopAsync();
     }
+    await SocleLivraisonCheck.MiseEnService.JouerAsync(Exiger, racine, temp, commune.Connexion, catalogue, p1, p3, b9711, b9871, versionDepot);
+
     var programmeServeur = File.ReadAllText(Path.Combine(racine, "Serveur", "Program.cs"));
     Exiger(programmeServeur.Contains("UseWindowsService") && File.Exists(Path.Combine(AppContext.BaseDirectory, "installer-serveur.ps1"))
            && File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "installer-serveur.ps1")).Contains("sc.exe failure"),

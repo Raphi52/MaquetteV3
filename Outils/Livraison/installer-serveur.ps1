@@ -14,6 +14,9 @@
 #   4. le redemarre et attend que GET /sante reponde ;
 #   5. previent, sans bloquer, si l'environnement du service n'a pas la cle du relais Jarvitel
 #      (Jarvitel__CleRelais : docs/jarvitel-mains.md, « Le serveur, point de rencontre »).
+# LES REGLAGES DU SITE (dossiers d'echange, greffes allumes, certificat) vivent dans
+# <Racine>\reglages-site.json, a cote de « versions » : une mise a jour ne les touche pas, et le
+# serveur les lit en plus de l'appsettings.Production.json du paquet (docs/exploitation/mise-en-service.md).
 # L'HEURE : une mise a jour arrete la partie serveur quelques secondes. Elle se lance hors des
 # heures d'ouverture des greffes du site, a LEUR heure locale (CA04) : la commande
 # « RigV3.Livraison sites » donne la prochaine fenetre de chaque site. Les ecrans ouverts

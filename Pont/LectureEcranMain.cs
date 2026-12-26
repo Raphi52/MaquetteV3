@@ -27,6 +27,9 @@ public sealed record LectureEcranMain<T>(string Mode, string? Message, string? G
 /// <summary>Lire une vue d'ecran fait main sur le serveur, avec le mode et le motif d'une panne.</summary>
 public static class LectureEcransMain
 {
+    /// <summary>Le serveur muet, en mots d'agent : ni son adresse ni le nom de l'erreur, qui ne lui disent rien (lot 12 du plan-30d57fd7, coupure jouee le 26/12/2026).</summary>
+    internal const string ServeurMuet = "Le serveur de RIG ne répond pas. Réessayez dans un instant ; si cela dure, appelez l'assistance d'Amitel.";
+
     /// <summary>Le mode « demo » : aucun serveur, la demonstration s'affiche, marquee « exemple ».</summary>
     public const string Demo = "demo";
 
@@ -52,15 +55,15 @@ public static class LectureEcransMain
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
-            return new("erreur", Motif(e, serveur, greffe, quoi), greffe, null);
+            return new("erreur", Motif(e, greffe, quoi), greffe, null);
         }
     }
 
     /// <summary>Pourquoi le serveur n'a pas repondu, en mots d'agent (memes phrases que Pont/EcranGenere.cs).</summary>
-    private static string Motif(Exception e, ClientServeur serveur, string greffe, string quoi)
+    private static string Motif(Exception e, string greffe, string quoi)
     {
         if (e is not ErreurServeur s)
-            return $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}).";
+            return ServeurMuet;
         return s.CodeHttp switch
         {
             // 404 : le greffe absent du catalogue (le corps le dit : RefusGreffe), ou un serveur d'avant cette route.

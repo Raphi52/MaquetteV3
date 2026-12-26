@@ -761,7 +761,7 @@ try
     var corpsHorsLigne = await horsLigne.Content.ReadFromJsonAsync<RefusGreffe>();
     var etatHorsLigne = await Envoyer(HttpMethod.Get, RoutesGreffes.Pour(RoutesGreffes.Base, "T003"));
     var corpsEtatHorsLigne = await etatHorsLigne.Content.ReadFromJsonAsync<EtatBaseGreffe>();
-    Exiger(horsLigne.StatusCode == HttpStatusCode.ServiceUnavailable && corpsHorsLigne is { } refusHorsLigne && refusHorsLigne.Motif.Contains(injoignable)
+    Exiger(horsLigne.StatusCode == HttpStatusCode.ServiceUnavailable && corpsHorsLigne is { } refusHorsLigne && refusHorsLigne.Motif.Contains("T003") && !refusHorsLigne.Motif.Contains(injoignable) && !refusHorsLigne.Motif.Contains("login", StringComparison.OrdinalIgnoreCase)
            && etatHorsLigne.StatusCode == HttpStatusCode.ServiceUnavailable && corpsEtatHorsLigne is { Joignable: false } && corpsEtatHorsLigne.Base == injoignable,
         $"SOC-007 CA04 : une base qui ne repond pas est signalee (503 sur ses reglages et sur son etat, {corpsEtatHorsLigne?.Base}), sans repli sur une autre ({corpsHorsLigne?.Motif})");
     Exiger((await Envoyer(HttpMethod.Get, RoutesGreffes.Pour(RoutesGreffes.Base, "0000"))).StatusCode == HttpStatusCode.NotFound,

@@ -216,7 +216,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                http.RequestServices.GetRequiredService<ILogger<ModuleEcransGeneres>>().LogError(e, "Courriel « {Sujet} » NON envoye apres un geste du greffe {Greffe}.", courriel.Sujet, greffe);
+                http.RequestServices.GetRequiredService<ILogger<ModuleEcransGeneres>>().LogError(e, "Courriel NON envoye apres un geste du greffe {Greffe}.", greffe);   // sans l'objet : il nomme une partie
                 return $"Courriel « {courriel.Sujet} » NON envoyé : {e.Message}";
             }
         };

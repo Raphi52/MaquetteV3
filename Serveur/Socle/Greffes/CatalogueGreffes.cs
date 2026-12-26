@@ -216,7 +216,10 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
     /// catalogue, <see cref="BaseGreffeInjoignable"/> si elle ne repond pas.</summary>
     public async Task<SqlConnection> OuvrirBaseV3Async(string code, CancellationToken ct = default)
     {
-        var fiche = await LireAsync(code, ct) ?? throw new GreffeInconnu(code);
+        FicheGreffe fiche;
+        try { fiche = await LireAsync(code, ct) ?? throw new GreffeInconnu(code); }
+        // La base commune est muette aussi : rien n'est commence, c'est la meme reponse (503) et non un 500, que l'ecran lirait « resultat inconnu ».
+        catch (SqlException e) { throw new BaseGreffeInjoignable(code, "la base commune", "catalogue", e.Message, e); }
         return await OuvrirAsync(fiche.Code, fiche.Serveur, fiche.BaseV3, lectureSeule: false, ct);
     }
 

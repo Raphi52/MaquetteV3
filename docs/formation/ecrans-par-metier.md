@@ -99,7 +99,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une créance | corriger une déclaration | `PROC_MODCREANCE` | a venir |
 
-## Tous les métiers — 146 entrée(s) communes (courrier, documents, comptabilité, réglages)
+## Tous les métiers — 148 entrée(s) communes (courrier, documents, comptabilité, réglages)
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
@@ -127,7 +127,9 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Surveillances | Mentions d'office du tribunal | ce que les jugements demandent | `PROC_EDI_MOF` | a venir |
 | Surveillances | Correction d'une formalité | annonce, évènements, mentions, dépôt | `PROC_XACTION` | a venir |
 | Registres et parutions | Registres du RCS | chronologique, dépôts, certifié | `PROC_REGR` | a venir |
+| Registres et parutions | Avis préalable au BODACC | annoncer la vente d'un fonds | `PROC_BOAP` | a venir |
 | Registres et parutions | Parutions au BODACC | certificats de parution des ventes | `PROC_BODCP` | a venir |
+| Registres et parutions | Registre des procédures collectives | ouvertes, jugées ou closes entre deux dates | `PROC_LISTEPC` | a venir |
 | Registres et parutions | Retours du casier judiciaire | les listes des bulletins revenus | `PROC_TRCJNRET` | a venir |
 | Affaires | Tribunal digital | ce qui vient du portail | `PROC_VTRID` | a venir |
 | Décisions | Publicités en attente | publier ce que le délibéré a rendu | `PROC_EPENATTENTE` | a venir |

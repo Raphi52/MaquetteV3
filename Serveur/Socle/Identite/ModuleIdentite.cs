@@ -173,9 +173,12 @@ internal sealed class ReponseGreffeNonOuvert : IAuthorizationMiddlewareResultHan
             ? refus.Reponse.ExecuteAsync(contexte)
             : parDefaut.HandleAsync(suite, contexte, politique, resultat);
 
+    public static string Indisponible(string greffe) => $"La base du greffe {greffe} ne répond pas pour l'instant. Réessayez dans une minute ; si cela dure, appelez l'assistance d'Amitel.";
+
     /// <summary>404 : le greffe de l'adresse n'est pas au catalogue commun.</summary>
     public static IResult Pour(GreffeInconnu e) => Results.Json(new RefusGreffe(e.Message), statusCode: StatusCodes.Status404NotFound);
 
-    /// <summary>503 : la base V3 du greffe ne repond pas ; aucune autre base n'est lue a sa place.</summary>
-    public static IResult Pour(BaseGreffeInjoignable e) => Results.Json(new RefusGreffe(e.Message), statusCode: StatusCodes.Status503ServiceUnavailable);
+    /// <summary>503 : la base V3 du greffe ne repond pas ; aucune autre base n'est lue a sa place. L'agent lit une phrase ; le nom de la base, du serveur SQL et
+    /// du compte (<see cref="Exception.Message"/>) restent au journal et a la supervision.</summary>
+    public static IResult Pour(BaseGreffeInjoignable e) => Results.Json(new RefusGreffe(Indisponible(e.Code)), statusCode: StatusCodes.Status503ServiceUnavailable);
 }

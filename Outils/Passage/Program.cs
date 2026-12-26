@@ -4,8 +4,9 @@ using RigV3.Passage;
 // L'OUTIL DU PASSAGE A LA V3 (lot 13 du plan, phase 2, 2026-11-21 : SOC-019, SOC-022, SOC-024, SOC-025, SOC-026).
 // Mode d'emploi complet : docs/reconstruction/socle-exploitation.md, sections « Passage d'un greffe » et suivantes.
 //
-//   RigV3.Passage feu --commune <base commune> [--greffe <code>]
+//   RigV3.Passage feu --commune <base commune> [--greffe <code>] [--reglages <C:\RigV3Serveur\reglages-site.json>]
 //       le greffe peut-il passer ? 0 : vert ; 1 : rouge, avec la liste de tout ce qui manque. N'ecrit rien.
+//       --reglages : dit aussi les echanges et traitements V3 encore eteints pour ce greffe (RigV3.Livraison echanges).
 //   RigV3.Passage pieces --commune ... --greffe <code>      les pieces numerisees copiees d'avance, RIG v2 ouvert
 //   RigV3.Passage passer --commune ... --greffe <code> [--passage aaaa-mm-jjThh:mm]
 //       le passage d'UN greffe, a sens unique, dans l'ordre : le feu, chaines signees ouvertes (SOC-018), reglages et

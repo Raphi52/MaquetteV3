@@ -29,21 +29,7 @@ public static class ControleIntegrite
         if (await ServiceChaines.ScalaireAsync<int>(cn, null, "SELECT COUNT(*) FROM soc.Certification;", ct) == 0)
             throw new ChainesNonOuvertes("Les chaînes signées de la V3 ne sont pas ouvertes dans cette base : il n'y a rien à contrôler.");
         var signees = await chaines.SignerEnAttenteAsync(cn, ct);
-
-        var cles = await ClesAsync(cn, ct);
-        var etats = await EtatsAsync(cn, ct);
-        long Derniere(string c) => etats.TryGetValue((c, (short)0), out var e) ? e.Derniere : 0;
-        var bilans = new List<BilanChaine>
-        {
-            Verifier(ChainesSignees.Factures, await FacturesAsync(cn, ct), Derniere(ChainesSignees.Factures), cles),
-            Verifier(ChainesSignees.Encaissements, await EncaissementsAsync(cn, ct), Derniere(ChainesSignees.Encaissements), cles),
-            Verifier(ChainesSignees.TotauxFactures, await TotauxAsync(cn, ChainesSignees.TotauxFactures, ct), Derniere(ChainesSignees.TotauxFactures), cles),
-            Verifier(ChainesSignees.TotauxEncaissements, await TotauxAsync(cn, ChainesSignees.TotauxEncaissements, ct), Derniere(ChainesSignees.TotauxEncaissements), cles),
-            Verifier(ChainesSignees.Duplicatas, await DuplicatasAsync(cn, ct), Derniere(ChainesSignees.Duplicatas), cles),
-            Verifier(ChainesSignees.JournalNonPurgeable, await EvenementsAsync(cn, ChainesSignees.JournalNonPurgeable, ct), Derniere(ChainesSignees.JournalNonPurgeable), cles),
-            VerifierPurgeable(await EvenementsAsync(cn, ChainesSignees.JournalPurgeable, ct), etats, cles),
-        };
-        var archives = await ArchivesAsync(cn, cles, ct);
+        var (bilans, archives) = await VerifierAsync(cn, ct);
 
         var ecrits = new List<long>();
         if (bilans.Any(b => b.Defauts.Length > 0 || b.Ruptures.Length > 0) || archives.Count > 0)
@@ -65,8 +51,29 @@ public static class ControleIntegrite
             await chaines.SignerEnAttenteAsync(cn, tx, ctx, null, ct);
             await tx.CommitAsync(ct);
         }
-        foreach (var k in cles.Values) k.Dispose();
         return new BilanIntegrite(le, signees, [.. bilans], [.. archives], [.. ecrits]);
+    }
+
+    /// <summary>La verification seule : rien n'est signe ni ecrit, la cle privee du greffe n'est pas demandee. Pour une base restauree
+    /// (Outils/Livraison, « restaurer »), avant de la remettre en service.</summary>
+    public static async Task<(IReadOnlyList<BilanChaine> Bilans, IReadOnlyList<string> Archives)> VerifierAsync(SqlConnection cn, CancellationToken ct = default)
+    {
+        var cles = await ClesAsync(cn, ct);
+        var etats = await EtatsAsync(cn, ct);
+        long Derniere(string c) => etats.TryGetValue((c, (short)0), out var e) ? e.Derniere : 0;
+        var bilans = new List<BilanChaine>
+        {
+            Verifier(ChainesSignees.Factures, await FacturesAsync(cn, ct), Derniere(ChainesSignees.Factures), cles),
+            Verifier(ChainesSignees.Encaissements, await EncaissementsAsync(cn, ct), Derniere(ChainesSignees.Encaissements), cles),
+            Verifier(ChainesSignees.TotauxFactures, await TotauxAsync(cn, ChainesSignees.TotauxFactures, ct), Derniere(ChainesSignees.TotauxFactures), cles),
+            Verifier(ChainesSignees.TotauxEncaissements, await TotauxAsync(cn, ChainesSignees.TotauxEncaissements, ct), Derniere(ChainesSignees.TotauxEncaissements), cles),
+            Verifier(ChainesSignees.Duplicatas, await DuplicatasAsync(cn, ct), Derniere(ChainesSignees.Duplicatas), cles),
+            Verifier(ChainesSignees.JournalNonPurgeable, await EvenementsAsync(cn, ChainesSignees.JournalNonPurgeable, ct), Derniere(ChainesSignees.JournalNonPurgeable), cles),
+            VerifierPurgeable(await EvenementsAsync(cn, ChainesSignees.JournalPurgeable, ct), etats, cles),
+        };
+        var archives = await ArchivesAsync(cn, cles, ct);
+        foreach (var k in cles.Values) k.Dispose();
+        return (bilans, archives);
     }
 
     // ---------------------------------------------------------------------------------------------------------

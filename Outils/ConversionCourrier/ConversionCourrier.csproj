@@ -4,6 +4,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
+    <!-- Le meme dossier de sortie quand le serveur se publie pour win-x64 (Outils/Livraison/paquet-serveur.ps1) : il copie
+         bin/<configuration>/net48/ConversionCourrier.exe ; sinon l'exe tombe dans net48/win-x64 et le paquet ne se construit plus (MSB3030). -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <Bibliotheques>C:\RIG\Bin Dot Net Gac</Bibliotheques>
   </PropertyGroup>
   <ItemGroup>

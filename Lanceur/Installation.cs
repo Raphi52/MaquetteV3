@@ -85,6 +85,8 @@ public static class Installation
     {
         var exe = Path.Combine(source, NomEcran);
         if (!File.Exists(exe)) throw new InvalidOperationException($"{exe} introuvable : ce dossier n'est pas un ecran publie.");
+        if (!File.Exists(Path.Combine(source, "wwwroot", "app", "rig-iles.js")))
+            throw new InvalidOperationException($"{source} n'a pas ses pages (wwwroot\\app\\rig-iles.js) : l'ecran s'ouvrirait vide. Le publier de nouveau (dotnet publish RigV3Desktop.csproj).");
         var version = VersionDe(exe);
         var versions = Path.Combine(racine, DossierVersions);
         var cible = Path.Combine(versions, version);
