@@ -38,11 +38,16 @@ internal static partial class Programme
         ("RPT_ETAT_NON_OPPOSIT", [4429763, 4429697, 4426398]),
     ];
 
+    /// <summary>L'état du greffe au jour où RIG v2 a fait ces éditions, posé avant chacune dans sa transaction annulée. RIG_DEV sert à d'autres et bouge : au
+    /// 26/12/2026, la date de travail des inscriptions (WINS) y est au 21/10/2026 au lieu du 20, et la ville du greffe de dev 9995, alors « . » d'un tribunal des activités économiques, est
+    /// « Ville Amitel Dev », tribunal de commerce. Le banc suit les documents, pas la copie du jour.</summary>
+    private static readonly string EtatDuGreffe = DatesWins("20261020", "20261020") + "; UPDATE ref.Greffe SET Ville = N'.', TypeGreffe = 'TAE' WHERE Code = '9995'";
+
     /// <summary>L'état de la base au jour où RIG v2 a fait le document, quand la copie du 01/12/2026 ne l'a plus : (avant le XML, avant le document). Joué dans une
-    /// transaction annulée : la base de dev ne change pas.</summary>
+    /// transaction annulée, après <see cref="EtatDuGreffe"/> : la base de dev ne change pas.</summary>
     private static readonly Dictionary<int, (string AvantXml, string AvantDocument)> EtatsDuJour = new()
     {
-        // La date de travail des inscriptions (WINS) est passée au 20/10/2026 ; le greffe de RIG_DEV éditait sous 3801 avant septembre, sous 9995 depuis.
+        // Deux éditions de mars, avant que la date de travail passe au 20/10/2026 ; le greffe de RIG_DEV éditait sous 3801 avant septembre, sous 9995 depuis.
         [4434882] = (DatesWins("20260324", "20260323"), "UPDATE ref.InformationGreffe SET CodeGreffe = '3801'"),
         // Le lot de ce bordereau n'était pas encore facturé (il l'est sous 26-019110).
         [4430006] = ("UPDATE v2.EDI_IM_LOT SET IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT = (SELECT IMINS_ID_IMLOT FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = 90667)", ""),
@@ -149,6 +154,7 @@ internal static partial class Programme
         if (fluxV2 is null || numero is null || await DocumentV2Async(v2, numero) is not { } docV2) { Exiger(false, $"{cas} : RIG_DEV porte le XML et le document"); return; }
 
         var (avantXml, avantDocument) = EtatsDuJour.GetValueOrDefault(id, ("", ""));
+        await SqlAsync(v3, EtatDuGreffe);
         await SqlAsync(v3, avantXml);
 
         // 1. Le XML entier, à la minute où RIG v2 a rangé le sien.

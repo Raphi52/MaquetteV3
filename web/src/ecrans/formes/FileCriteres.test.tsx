@@ -57,4 +57,18 @@ describe('File : les critères que la base cherche se saisissent', () => {
     expect(container.querySelectorAll('aside.rig-criteres')).toHaveLength(1)
     expect(container.querySelector('aside.rig-criteres')!.getAttribute('aria-label')).toContain('Saisies de l’action')
   })
+
+  // Un critere qui est aussi une saisie de l'action (« Créances clients », les relances) : deux champs du meme nom s'ecrasaient (lot 18 du plan-9ec7f16d).
+  it('un critère qui est aussi une saisie de l’action n’a qu’un champ, et la recherche part avec lui', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => vue([aSigner], [reedition]),
+      'EcranGenere.Chercher': () => vue([signee], [reedition], ['OP']),
+    })
+    const { container } = render(<EcranGenere descripteur={{ ...file, parametresCherchent: true,
+      parametres: [{ libelle: reedition, type: 'Texte', options: [] }] }} />)
+    await waitFor(() => expect(champ(container, reedition)).not.toBeNull())
+    expect(container.querySelectorAll(`[aria-label="${reedition}"]`)).toHaveLength(1)
+    fireEvent.change(champ(container, reedition)!, { target: { value: '2026OP01642' } })
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Chercher', 'PROC_TEST_ORDO', '', { [reedition]: '2026OP01642' }))
+  })
 })
