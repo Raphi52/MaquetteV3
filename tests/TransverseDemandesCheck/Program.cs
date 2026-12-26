@@ -458,7 +458,7 @@ await Sql("""
     SELECT Id, NumeroDemande, 1, '{}', 'banc.agent', '20260301' FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000107';
     """);
 var etatsX = string.Join(" ", await EtatsX("D2600000103"), await EtatsX("D2600000104"), await EtatsX("D2600000105"), await EtatsX("D2600000106"), await EtatsX("D2600000109"), await EtatsX("D2600000110"));
-Exiger(etatsX == "V,T N,Q,A,I,T,W,R,O V N,Q Q,T Q",
+Exiger(etatsX == "V,T N,A,I,O,Q,R,T,W V N,Q Q,T Q",
     $"XDEMANDE : les etats de RIG v2 (ULT_CTRETADMD « X » puis ULT_CTR_ETADMN) -- validee facturee : T ; reclamation : tout sauf X et V ; INPI validee : figee, " +
     $"INPI reclamee : Q ; qualifiee : T, facturee : figee ({etatsX})");
 var rouverte = await CorrigerX("D2600000107", new CorrectionDemande("", "", Nom: "Rouverte", Etat: "Q")

@@ -572,11 +572,9 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
         await using var poser = new SqlCommand("""
             IF OBJECT_ID(N'v2.DEMAT_CFEC_AJMJ') IS NULL
                 CREATE TABLE v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ int NOT NULL PRIMARY KEY, CFECAJ_DATE_CREATION datetime NOT NULL, CFECAJ_ID_DMND int NOT NULL, CFECAJ_GUID_VIDIGED varchar(50) NULL);
-            IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-                CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(32) NOT NULL, DMND_DATE_CREATION datetime NULL);
-            IF OBJECTPROPERTY(OBJECT_ID(N'v2.DEMANDE'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.DEMANDE ON;
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES (9720021, 'D2697200021', 'Q', 'DCOFFRE', GETDATE()), (9720022, 'D2697200022', 'Q', 'DCOFFRE', GETDATE());
-            IF OBJECTPROPERTY(OBJECT_ID(N'v2.DEMANDE'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.DEMANDE OFF;
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES (9720021, 'D2697200021', 'Q', 'DCOFFRE', GETDATE()), (9720022, 'D2697200022', 'Q', 'DCOFFRE', GETDATE());
+            SET IDENTITY_INSERT rcs.Demande OFF;
             EXEC sp_executesql N'INSERT INTO v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ, CFECAJ_DATE_CREATION, CFECAJ_ID_DMND, CFECAJ_GUID_VIDIGED) VALUES (9720021, GETDATE(), 9720021, @bon), (9720022, GETDATE(), 9720022, @absent)', N'@bon varchar(50), @absent varchar(50)', @bon, @absent;
             """, cn);
         poser.Parameters.AddWithValue("@bon", ordonnance.ToString("D"));

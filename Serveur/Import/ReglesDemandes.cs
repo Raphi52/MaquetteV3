@@ -63,8 +63,8 @@ public sealed class ReglesDemandes : IReglesImport
         => ReglesPersonnes.Regle("rcs.DemandeObjet", $"{Demande}:{etiquette}", new OrigineV2(Demande, Cle,
             [new(Cle, "IdDemande"), new("", "Nature", Conversion.Constante(nature)), new("", "Role", Conversion.Constante(role)), new(v2, colonne)])
             {
-                Filtre = $"{v2} IS NOT NULL", EstComplement = true,
-                Ecartees = [new($"NOT EXISTS (SELECT 1 FROM dbo.{visee} AS vis WHERE vis.{cleVisee} = {v2})", Disparu)],
+                Jointure = $"LEFT JOIN (SELECT vis.{cleVisee} AS Id FROM dbo.{visee} AS vis) AS vise ON vise.Id = {v2}",
+                Filtre = $"{v2} IS NOT NULL", EstComplement = true, Ecartees = [new("vise.Id IS NULL", Disparu)],
             }, ("IdDemande", null), (colonne, tableVisee));
 
     /// <summary>Les traitements dont DMND_ID_AUTRE est une entreprise : les courriers, les requisitions, les commandes du site. Mesure : 99,8 % de leurs valeurs sont une fiche ENTREPRISE.</summary>
@@ -140,14 +140,17 @@ public sealed class ReglesDemandes : IReglesImport
             .. Sequenceurs.GroupBy(s => s.Colonne).Select(Objet),
         ])
         {
-            Jointure = $"JOIN (SELECT vue.{Cle} AS Id, vue.DMND_ID_DSRCS, vue.DMND_ID_ACTRC, vue.DMND_ID_INSCR, vue.DMND_ID_AUTRE FROM dbo.{Demande} AS vue) AS sademande ON sademande.Id = DSSDM_ID_DMND",
+            // L'objet de chaque code, s'il existe encore : une jointure par table (un filtre qui les lirait serait recopie dans chaque controle, ImportCheck).
+            Jointure = $"JOIN (SELECT vue.{Cle} AS Id, vue.DMND_ID_DSRCS, vue.DMND_ID_ACTRC, vue.DMND_ID_INSCR, vue.DMND_ID_AUTRE FROM dbo.{Demande} AS vue) AS sademande ON sademande.Id = DSSDM_ID_DMND "
+                + $"LEFT JOIN (SELECT DISTINCT dit.DSSDM_ID_DMND AS Id FROM dbo.{Dossier} AS dit WHERE dit.{Code} = '2J') AS instancedite ON instancedite.Id = DSSDM_ID_DMND "
+                + string.Join(" ", Sequenceurs.Select(s => $"LEFT JOIN (SELECT vis.{s.CleV2} AS Id FROM dbo.{s.TableV2} AS vis) AS vise{s.Code} ON {Code} = '{s.Code}' AND vise{s.Code}.Id = {Entier}")),
             Ecartees =
             [
                 // DECISION_JUD dit l'INSTANCE de la decision envoyee (LDEC), malgre son nom : 306 valeurs sur 306 sont l'instance de l'affaire de la demande, aucune n'en est une decision (RIG_DEV, 25/12/2026).
-                new($"{Code} = 'DECISION_JUD' AND EXISTS (SELECT 1 FROM dbo.{Dossier} AS dit WHERE dit.DSSDM_ID_DMND = {Dossier}.DSSDM_ID_DMND AND dit.{Code} = '2J')", "la meme demande dit deja son instance (2J)"),
+                new($"{Code} = 'DECISION_JUD' AND instancedite.Id IS NOT NULL", "la meme demande dit deja son instance (2J)"),
                 // L'objet que la demande nomme deja dans sa colonne.
                 new(string.Join(" OR ", Sequenceurs.Where(s => s.Redite is not null).Select(s => $"{Code} = '{s.Code}' AND {Entier} = {s.Redite}")), "la demande nomme deja cet objet dans sa colonne"),
-                new(string.Join(" OR ", Sequenceurs.Select(s => $"{Code} = '{s.Code}' AND NOT EXISTS (SELECT 1 FROM dbo.{s.TableV2} AS vis WHERE vis.{s.CleV2} = {Entier})")), Disparu),
+                new(string.Join(" OR ", Sequenceurs.Select(s => $"{Code} = '{s.Code}' AND vise{s.Code}.Id IS NULL")), Disparu),
                 new($"{Code} IN ('C', 'S', 'D', '8J')", "une collection, une selection, une surveillance ou un modele : listes de travail de RIG v2, archivees (modele-cible.tsv)"),
                 new($"{Code} IN ('2B', 'Y')", "l'affaire ou l'arrivee du pli : ses demandes les portent"),
                 new($"{Code} = 'P'", "le livre paraphe, qui dit lui-meme sa demande (rcs.Paraphe.IdDemande, lot 9)"),

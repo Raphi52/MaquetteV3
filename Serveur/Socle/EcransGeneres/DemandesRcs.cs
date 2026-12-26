@@ -111,5 +111,5 @@ internal static class DemandesRcs
 
     /// <summary>L'état d'une demande et son libellé (« V », « Validée ») : une source SQL aux colonnes Code et Libelle.</summary>
     internal const string Etats =
-        "(SELECT v.Code, v.Libelle FROM (VALUES (N'Q', N'Qualifiée'), (N'A', N'Arrivée'), (N'I', N'Interrompue'), (N'V', N'Validée'), (N'N', N'Réclamation'), (N'T', N'Terminée'), (N'W', N'En attente'), (N'R', N'Réservée'), (N'O', N'Refus'), (N'X', N'Supprimé')) AS v (Code, Libelle))";
+        "(SELECT v.Code, v.Libelle FROM (VALUES (N'A', N'Arrivée'), (N'I', N'Interrompue'), (N'N', N'Réclamation'), (N'O', N'Refus'), (N'Q', N'Qualifiée'), (N'R', N'Réservée'), (N'T', N'Terminée'), (N'V', N'Validée'), (N'W', N'En attente'), (N'X', N'Supprimé')) AS v (Code, Libelle))";
 }

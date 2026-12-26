@@ -159,6 +159,10 @@ CREATE INDEX IX_LienDemande_IdDemandeOrigine ON rcs.LienDemande (IdDemandeOrigin
 -- ---------------------------------------------------------------------------------------------------- Les liens qui attendaient la demande
 -- Ils la visaient par son numero de RIG v2, qui est le sien ici. Une base deja importee les recoit sans relire ses lignes : les demandes n'arrivent qu'a l'import suivant, qui les rend fiables
 -- (MoteurImport.FiabiliserClesAsync).
+-- Une declaration recue se garde quand sa demande n'existe plus (ReglesBeneficiaires) ; une base importee avant cette regle a garde le numero disparu : 191 des 205 du poste de dev, dont la copie
+-- n'a pas toutes les demandes. Aucun orphelin pour les quatre autres tables.
+IF OBJECT_ID(N'v2.DEMANDE') IS NOT NULL
+    EXEC (N'UPDATE x SET IdDemande = NULL FROM rcs.DeclarationRbe AS x WHERE x.IdDemande IS NOT NULL AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = x.IdDemande);');
 IF EXISTS (SELECT 1 FROM rcs.DeclarationRbe WHERE IdDemande IS NOT NULL)
     ALTER TABLE rcs.DeclarationRbe WITH NOCHECK ADD CONSTRAINT FK_DeclarationRbe_Demande FOREIGN KEY (IdDemande) REFERENCES rcs.Demande (Id);
 ELSE

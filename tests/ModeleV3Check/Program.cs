@@ -438,7 +438,6 @@ static class Refonte
         ["soc.Certification.Id"] = "une seule ligne, toujours 1 (CK_Certification_Une)",
         ["soc.CodeEvenement.Code"] = "le code légal de l'événement technique (JET), fixé par la certification NF525",
         ["sed.FormaliteRegistre.IdInscription"] = "le numéro de l'inscription RCS que le registre certifie (v2.INSCRIPTION_RCS.INSRC_ID_INSRC), donné par RIG v2 : un prolongement un-à-un dont le parent est encore en v2, sans clé étrangère possible (SED-018)",
-        ["tra.Interruption.IdDemande"] = "le numéro de la demande interrompue (v2.DEMANDE.DMND_ID_DMND), donné par RIG v2 : un prolongement un-à-un dont le parent est encore en v2, sans clé étrangère possible (TRA-021)",
     };
 
     /// <summary>R14 -- les colonnes qu'aucun code ne nomme avec leur table, gardées quand même, chacune avec sa raison.</summary>
@@ -484,14 +483,13 @@ static class Refonte
         // Lot 27 (RCS-012) : les passages au centre de formalités, les notes, les saisines du juge, les registres scellés.
         ("rcs.SaisineJuge", "la décision du juge commis à la surveillance du registre (42 saisines dans RIG_DEV), gardée par le modèle cible (§ 4.3) : la V3 en lit l'existence, qui interdit de supprimer l'action ; aucun écran n'en montre encore le contenu",
             "Ordre DateJuge DateParquet DateDecision NumeroDecision TypeDecision SensDecision EstCompetenceCivile"),
-        ("rcs.RegistreAuthentique", "qui a certifié le registre (3 174 sur 3 194 dans RIG_DEV) : trace d'un acte du greffier", "IdCompte"),
         ("rcs.Note", "la note se montre-t-elle sur le premier extrait (29 729 oui dans RIG_DEV, à part de « diffusable ») : gardée avec elle ; aucun écran ne montre encore les notes d'une action", "EstDiffusablePremierExtrait"),
         ("rcs.BeneficiaireEffectifVersion", "un état passé de la déclaration d'un bénéficiaire (13 589 dans RIG_DEV), gardé par le modèle cible (§ 2.4) ; aucun écran ne montre encore l'historique",
             "IdDirigeant DateDepart ModifieLe PartCapital PartVotes CapitalDirectPlein CapitalDirectNu CapitalIndivision CapitalIndivisionPlein CapitalIndivisionNu CapitalSociete CapitalSocietePlein CapitalSocieteNu " +
             "VotesDirectPlein VotesDirectNu VotesDirectUsufruit VotesIndivision VotesIndivisionPlein VotesIndivisionNu VotesIndivisionUsufruit VotesSociete VotesSocietePlein VotesSocieteNu VotesSocieteUsufruit " +
             "EstTitulaire AVocation PeutNommer ParAutreMoyen EstRepresentantLegal DecideEnAssemblee CapitalDirect VotesDirect VotesIndirect PartPlacement PartPlacementDirecte PartPlacementIndirecte"),
         ("rcs.DeclarationRbe", "la réponse reçue du registre des bénéficiaires : RIG v2 en remplit les bénéficiaires à la reprise d'une société (ULT_RBEHISTO), la V3 les chargera de même (EcrivainReprisePm.cs la refuse en attendant)",
-            "TypeDeclaration CodeRetour DateActe CodeGreffe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
+            "TypeDeclaration CodeRetour DateActe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 28 (RCS-013) : le navire grevé.

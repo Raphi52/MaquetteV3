@@ -68,6 +68,12 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 |---|---|---|---|---|---|
 | GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.evenements[].cle` | 11 | une mention sur une inscription est maintenant une formalité de la sûreté (rcs.FormaliteSurete), sous son numéro neuf ; c'est une clé interne, jamais montrée : mêmes événements, mêmes dates, même ordre | lot 28 |
 | GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id} | * | `sections[].champs[].valeur` | 1 | la même chose dans la liste des mentions d'une inscription à renouveler : seul le numéro interne de la ligne change, le type, le texte et la date sont les mêmes | lot 28 |
+| POST /ecrans-main/{greffe}/arrivees | * | `(ordre) modes[]` | 8 | la liste des modes d'arrivée est triée par libellé dans une table au format Unicode (rcs.ModeArrivee) : « Edi » passe avant « e-Mail » ; les huit modes et leurs libellés sont les mêmes | lot 19 |
+| POST /ecrans-main/{greffe}/demandes | demande=D200400212 | `lignes[].etat` | 1 | une demande de 2002 porte un état « C » que RIG v2 n'a pas dans sa liste (deux demandes sur 5 084 090) : sans date de validation, l'import la dit supprimée, et l'écran écrit « Supprimé » au lieu d'une lettre nue | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_GCOM/lignes | * | `lignes[].precisions` | 1 | la même demande, dans la recherche de la gestion commerciale : son état y a maintenant un nom | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 2 | la même demande, supprimée, quitte la liste des modifications en cours ; la suivante y entre | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | la même : une demande de moins dans la liste (656 au lieu de 657) | lot 19 |
+| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés par un autre plan (INSEE, enrôlements du site web) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 
