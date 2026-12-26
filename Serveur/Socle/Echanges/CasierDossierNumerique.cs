@@ -47,15 +47,15 @@ internal static class CasierDossierNumerique
 
     internal static async Task<Casier?> LireAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
-            SELECT c.GuidReponse, a.Id, i.Id, a.IdDossier, da.NumeroGestion, p.Id, pi.Id, pa.IdDossier, dp.NumeroGestion, ISNULL(NULLIF(p.NumeroLiaison, ''), p.AncienNumeroLiaison), pi.DateFormalite, m.Etat, ISNULL(e.R_ETATDEMAND_LIBELLE_ECRAN, m.Etat)
+        await using var cmd = new SqlCommand($"""
+            SELECT c.GuidReponse, a.Id, i.Id, a.IdDossier, da.NumeroGestion, p.Id, pi.Id, pa.IdDossier, dp.NumeroGestion, ISNULL(NULLIF(p.NumeroLiaison, ''), p.AncienNumeroLiaison), pi.DateFormalite, m.Etat, ISNULL(e.Libelle, m.Etat)
             FROM rcs.DemandeCasier AS c
             LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN rcs.Dossier AS da ON da.Id = a.IdDossier
             LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
             OUTER APPLY (SELECT TOP (1) x.IdDossier, x.IdInscriptionRegistre FROM rcs.Action AS x WHERE x.IdPassageCfe = p.Id ORDER BY x.Id) AS pa
             LEFT JOIN rcs.InscriptionRegistre AS pi ON pi.Id = pa.IdInscriptionRegistre LEFT JOIN rcs.Dossier AS dp ON dp.Id = pa.IdDossier
-            OUTER APPLY (SELECT TOP (1) RTRIM(d.DMND_ETAT_DEMANDE) AS Etat FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC = a.Id AND d.DMND_CODE_PROSS = a.CodeProcessus ORDER BY d.DMND_ID_DMND) AS m
-            LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = m.Etat
+            OUTER APPLY (SELECT TOP (1) d.Etat FROM rcs.DemandeLiee AS d WHERE d.IdAction = a.Id AND d.CodeFonction = a.CodeProcessus ORDER BY d.Id) AS m
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = m.Etat
             WHERE c.Id = @id
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@id", id);

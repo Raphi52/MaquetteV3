@@ -243,10 +243,9 @@ internal static partial class BancJudiciaire
         await Lire(b.Commune, "DELETE FROM edi.FluxSortant WHERE CodeEdi = 'CASIER_JUD'");
         // Leur formalite est close et n'est pas inscrite : aucun document a classer, Word n'est pas appele. Le classement a sa section (« casier », CasierDossierNumerique.cs).
         var toutes = $"SELECT CSRJD_ID_ACTRC FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers},{autres})";
-        await Lire(b.Greffe, "DELETE FROM rcs.Action; IF OBJECT_ID('v2.DEMANDE') IS NOT NULL EXEC sp_rename 'v2.DEMANDE', 'DEMANDE_DU_BANC'; IF OBJECT_ID('v2.ETAT_DEMANDE') IS NOT NULL DROP TABLE v2.ETAT_DEMANDE");
+        await Lire(b.Greffe, "DELETE FROM rcs.Action");
         await Copier(b, $"SELECT ACTRC_ID_ACTRC Id, 'X' CodeProcessus, '1' EtatAction FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "rcs.Action");
-        await Copier(b, $"SELECT ACTRC_ID_ACTRC DMND_ID_DMND, ACTRC_ID_ACTRC DMND_ID_ACTRC, 'X' DMND_CODE_PROSS, 'T' DMND_ETAT_DEMANDE FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "v2.DEMANDE");
-        await Copier(b, "SELECT * FROM dbo.ETAT_DEMANDE", "v2.ETAT_DEMANDE");
+        await Copier(b, $"SELECT ACTRC_ID_ACTRC DMND_ID_DMND, ACTRC_ID_ACTRC DMND_ID_ACTRC, 'X' DMND_CODE_PROSS, 'T' DMND_ETAT_DEMANDE FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "jeu.DemandeV2");
         var (rejets, reponses) = (new List<string> { "1" + "0000-1".PadRight(12) + "02" + "00001" + "000000" }, new List<string> { "1".PadRight(440) });
         foreach (var r in retours)
         {
@@ -307,6 +306,6 @@ internal static partial class BancJudiciaire
         var idFichier = (int)(await Lire(b.Commune, "SELECT TOP (1) Id FROM edi.FichierSortant WHERE CodeEdi = 'CASIER_JUD' ORDER BY Id DESC"))[0]["Id"]!;
         var enEntier = await Deposer("rejet-entier", ["1" + $"0000-{idFichier}".PadRight(12) + "02" + "00188" + "950000"]);
         exiger(enEntier.Contains("Différence entre le nombre", StringComparison.Ordinal) && (int)(await Lire(b.Commune, "SELECT Etat FROM edi.FichierSortant WHERE Id = @i", ("@i", idFichier)))[0]["Etat"]! == EtatsFichierSortant.ErreurConstruction, "un fichier de demandes rejeté en entier : il passe en erreur avec le motif");
-        await Lire(b.Greffe, "IF OBJECT_ID('v2.DEMANDE_DU_BANC') IS NOT NULL BEGIN DROP TABLE v2.DEMANDE; EXEC sp_rename 'v2.DEMANDE_DU_BANC', 'DEMANDE'; END");
+        await Lire(b.Greffe, "DELETE FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'X'");
     }
 }
