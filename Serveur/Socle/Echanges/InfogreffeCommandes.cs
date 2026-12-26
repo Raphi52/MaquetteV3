@@ -699,11 +699,12 @@ public static class CommandesInfogreffe
 /// pas les prendre aussi : on active un greffe le jour ou sa base RIG v2 est coupee. L'automate garde son propre interrupteur (reglage du greffe).
 /// </summary>
 public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, BaseRig commune, DistributeurNumeros numeros, AutomateCommandesWeb automate, JournalErreurs journal,
-                                                 ReglagesSupervision supervision, IConfiguration configuration, ILogger<ReceptionCommandesInfogreffe> log) : ITraitementDeFond, ITachePlanifiee
+                                                 ReglagesSupervision supervision, IConfiguration configuration, ILogger<ReceptionCommandesInfogreffe> log,
+                                                 Courriels.ServiceCourriels? courriels = null) : ITraitementDeFond, ITachePlanifiee
 {
     public const string NomTraitement = "echanges-infogreffe-commandes";
 
-    public const string ChargeRecevoir = "recevoir", ChargeIntegrer = "integrer", ChargePreparer = "preparer", ChargeRepondre = "repondre";
+    public const string ChargeRecevoir = "recevoir", ChargeIntegrer = "integrer", ChargePreparer = "preparer", ChargeRepondre = "repondre", ChargeAlerter = "alerter";
 
     /// <summary>Les greffes dont la V3 recoit les commandes : codes separes par des virgules, ou « * ». Vide : aucun.</summary>
     public const string CleGreffes = "Echanges:Infogreffe:CommandesGreffes";
@@ -752,6 +753,7 @@ public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, Bas
         if (charges.Count > 0 || await FluxEntrants.FluxAIntegrerAsync(cn, CommandesInfogreffe.CodeEdi, greffe.Code, ct)) charges.Add(ChargeIntegrer);
         await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
         if (charges.Count > 0 || await PlisInfogreffe.DusAsync(baseGreffe, ct)) charges.Add(ChargePreparer);
+        if (!string.IsNullOrWhiteSpace(configuration[AlertesCommandesWeb.CleExpediteur]) && await AlertesCommandesWeb.DuesAsync(baseGreffe, DateTime.Now, ct)) charges.Add(ChargeAlerter);
         if (charges.Count > 0 || await CommandesInfogreffe.ReponsesDuesAsync(baseGreffe, greffe.Code, DateTime.Now, ct)
             || (await FluxSortants.AReunirAsync(cn, null, CommandesInfogreffe.CodeEdi, [greffe.Code], ct)).Count > 0) charges.Add(ChargeRepondre);
         return charges;
@@ -767,7 +769,7 @@ public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, Bas
             await using var cn = await commune.OuvrirAsync(ct);
             var erreurs = new List<string>();
             if (element.Charge == ChargeRecevoir) erreurs.AddRange(await RecevoirAsync(cn, greffe, reglages, ct));
-            else if (element.Charge is ChargeIntegrer or ChargePreparer or ChargeRepondre)
+            else if (element.Charge is ChargeIntegrer or ChargePreparer or ChargeRepondre or ChargeAlerter)
             {
                 await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe, ct);
                 if (element.Charge == ChargeIntegrer)
@@ -778,6 +780,8 @@ public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, Bas
                     erreurs.AddRange(bilan.Erreurs);
                     if (bilan.Deposees > 0) automate.Lancer(greffe);
                 }
+                else if (element.Charge == ChargeAlerter)
+                    erreurs.AddRange(await AlertesCommandesWeb.EnvoyerAsync(baseGreffe, cn, greffe, (await catalogue.LireAsync(greffe, ct))?.Nom ?? greffe, configuration, courriels, DateTime.Now, ct));
                 else if (element.Charge == ChargePreparer)
                 {
                     var bilan = await PlisInfogreffe.PreparerAsync(baseGreffe, greffe, Path.Combine(Exige(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie), PlisInfogreffe.SousDossier), DateTime.Now, ct);

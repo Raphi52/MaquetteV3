@@ -74,21 +74,24 @@ internal static class EcritureConsultationJud
         if (motif.Length == 0) return IssueGeste.Refuser(Obligatoire(TraitementEnrolement.MotifRejet));
         if (motif.Length > MotifMax) return IssueGeste.Refuser($"« {TraitementEnrolement.MotifRejet} » : {MotifMax} caractères au plus.");
 
+        // Un enrolement du site web du greffe n'a pas de plateforme a qui repondre : son avocat lit le refus sur le site (WEB_DEMANDE).
+        var duSite = await EnrolementsSiteWeb.RefuserAsync(geste, id, motif, ct);
+        var etatEcrit = duSite ? EnrolementsSiteWeb.EtatSansReponse : AvocatsRpva.EtatTraite;
         await geste.EcrireAsync("""
             UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'R', RPJCE_TYPE_REJET_RIG = @type, RPJCE_MOTIF_REJET_RIG = @motif,
-                   RPJCE_ETAT = '2', RPJCE_DATE_TRAITEMENT_RIG = @maintenant
+                   RPJCE_ETAT = @etat, RPJCE_DATE_TRAITEMENT_RIG = @maintenant
             WHERE RPJCE_ID_RPJCE = @id
-            """, ct, new SqlParameter("@type", type), new SqlParameter("@motif", motif), new SqlParameter("@maintenant", geste.Maintenant),
+            """, ct, new SqlParameter("@type", type), new SqlParameter("@motif", motif), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatEcrit),
             new SqlParameter("@id", id));
         var demandeValidee = idDemande is { } dmnd && await geste.EcrireAsync(
             "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", dmnd)) > 0;
         if (demandeValidee) await CreationV2.DaterValidationAsync(geste, idDemande!.Value, ct);
 
-        var objet = reference.Length > 0 ? $"l'enrôlement RPVA {reference}" : $"l'enrôlement n° {id}";
+        var objet = reference.Length > 0 ? $"l'enrôlement {(duSite ? "du site" : "RPVA")} {reference}" : $"l'enrôlement n° {id}";
         return IssueGeste.Ecrit($"Enrôlement refusé ({TypesRejet[type]}){(demandeValidee ? " : sa demande est validée" : "")}.",
             [id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("affaire", objet, id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Etat = etatFlux, Traitement = "" },
-                new { Etat = "2", Traitement = "R", TypeRejet = type, MotifRejet = motif, DemandeValidee = demandeValidee }));
+                new { Etat = etatEcrit, Traitement = "R", TypeRejet = type, MotifRejet = motif, DemandeValidee = demandeValidee }));
     }
 }

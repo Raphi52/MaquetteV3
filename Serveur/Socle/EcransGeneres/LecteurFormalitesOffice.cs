@@ -1,3 +1,7 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
@@ -9,6 +13,53 @@ internal sealed class LecteurRadiationsOffice() : LecteurDemandesFormalite("PROC
 {
     protected override string? Precision(string code) => code == "RY" ? "sur notification" : null;
     protected override bool DateDeLaDemande => true;
+
+    /// <summary>Les micro-entrepreneurs que la liste annuelle de l'INSEE dit sortis du dispositif (Echanges/InseeListeAnnuelle.cs), à radier ou à retirer de la liste ; lot 30 du plan-9ec7f16d.</summary>
+    internal const string MicroEntrepreneurs = "Micro-entrepreneurs (INSEE)";
+
+    /// <summary>FrmProcROFSurveillances._requete90P : un avis reçu pendant la vie du dossier, ni écarté ni traité ; pas un établissement secondaire (AC). Un dossier par ligne, son avis le plus récent.</summary>
+    private const string RequeteMicro = """
+        SELECT TOP (@plafond) s.Id, s.NumeroGestion, s.Siren, e.Denomination, e.Patronyme, e.Prenom, a.AVSIR_DATEEVT, a.AVSIR_DATERECU, a.AVSIR_MOTIFS_EMETTEUR, COUNT(*) OVER () AS Total
+        FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        CROSS APPLY (SELECT TOP (1) x.AVSIR_DATEEVT, x.AVSIR_DATERECU, x.AVSIR_MOTIFS_EMETTEUR FROM v2.AVISIR AS x
+                     WHERE x.AVSIR_SIREN = s.Siren AND x.AVSIR_EVENEMENT LIKE '%90P%' AND x.AVSIR_INHIBE_EVENEMENT = 0 AND x.AVSIR_DATERECU >= '20200101' AND x.AVSIR_DATERECU >= s.DateImmatriculation
+                     ORDER BY x.AVSIR_DATERECU DESC, x.AVSIR_ID_AVSIR DESC) AS a
+        WHERE s.Genre = 'Rcs' AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC'
+        ORDER BY s.NumeroGestion, s.Id
+        """;
+
+    public override async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var demandes = await base.LireAsync(baseGreffe, aujourdhui, plafond, ct);
+        var micro = await LectureEcran.LireAsync(baseGreffe, RequeteMicro, Micro, ct, new SqlParameter("@plafond", plafond));
+        if (micro.Total == 0) return demandes;
+        // Chaque groupe a son plafond : les demandes déjà faites ne masquent pas la liste à traiter.
+        var parGroupe = new Dictionary<string, int> { [MicroEntrepreneurs] = micro.Total };
+        await using (var r = await Greffes.LectureV2.LireAsync(baseGreffe, """
+            SELECT CASE WHEN DMND_NUM_LIAISON LIKE 'J%' THEN 1 ELSE 0 END, COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS IN ('ROF', 'RY') AND DMND_ETAT_DEMANDE <> 'X' GROUP BY CASE WHEN DMND_NUM_LIAISON LIKE 'J%' THEN 1 ELSE 0 END
+            """, ct))
+            while (await r.ReadAsync(ct)) parGroupe[LecteurImmatriculation.Origine(r.GetInt32(0) == 1 ? "J" : "")] = r.GetInt32(1);
+        return new LignesLues([.. micro.Lignes, .. demandes.Lignes], parGroupe.Values.Sum()) { TotalParGroupe = parGroupe };
+    }
+
+    private static LigneLue Micro(SqlDataReader r)
+    {
+        var numero = FormeLigne.Texte(r, "NumeroGestion");
+        var gestion = FormeLigne.NumeroGestion(numero);
+        var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } d ? d : $"{FormeLigne.Texte(r, "Patronyme")} {FormeLigne.Texte(r, "Prenom")}".Trim();
+        var brut = FormeLigne.Texte(r, "AVSIR_DATEEVT");
+        DateTime? effet = DateTime.TryParseExact(brut, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var le) ? le : null;
+        return new LigneLue(nom.Length > 0 ? nom : $"Dossier {gestion}",
+            FormeLigne.Joindre($"Dossier {gestion}", $"SIREN {FormeLigne.Siren(FormeLigne.Texte(r, "Siren"))}", FormeLigne.Texte(r, "AVSIR_MOTIFS_EMETTEUR"),
+                effet is null ? null : $"effet au {FormeLigne.Date(effet)}", $"liste reçue le {FormeLigne.Date(FormeLigne.DateDe(r, "AVSIR_DATERECU"))}"), MicroEntrepreneurs, "AFaire", [])
+        {
+            Saisies = new Dictionary<string, string>
+            {
+                [GesteEcran.Cle(EcrivainFormaliteOffice.EtapeDossier, EcrivainFormaliteOffice.ChampGestion)] = numero,
+                [GesteEcran.Cle(EcrivainFormaliteOffice.EtapeFormalite, EcrivainFormaliteOffice.ChampEffet)] = effet?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+            },
+        };
+    }
 }
 
 /// <summary>Voir <see cref="LecteurRadiationsOffice"/>.</summary>

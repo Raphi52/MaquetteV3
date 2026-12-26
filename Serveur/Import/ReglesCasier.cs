@@ -51,11 +51,10 @@ public sealed class ReglesCasier : IReglesImport
             new("CSRJD_PRENOMS_MERE", "PrenomsMere"), new("CSRJD_DATE_HEURE_CREATION", "CreeLe"), new("CSRJD_ENVOI_CJN", "EnvoyeeLe"), new("CSRJD_RETOUR_CJN", "RecueLe"),
             new("CSRJD_DATE_RECEP_REJET", "RejeteeLe"), new("CSRJD_CODE_REJET", "CodesRejet"), new("CSRJD_LIBELLE_REJET", "LibelleRejet"),
             new("CSRJD_ID_TRANSMISSION", "NumeroTransmission"), new("CSRJD_ETAT_FNIG", "EtatFnig", Conversion.VideEnNull), new("CSRJD_ID_FNIG", "NumeroFnig"),
-            new("CSRJD_NUMERO_SOURCE", "NumeroSource"),
+            new("CSRJD_NUMERO_SOURCE", "NumeroSource"), new("CSRJD_GUID_REPONSE_B2", "GuidReponse"),
         ])
         {
             ColonnesEcartees = EcartsDeListe.Ecarter("CSRJD_", (Saisie, "ETAT_INFO"), ("faux partout (173 812 sur 173 812)", "DATE_NAISS_FORCEE"),
-                ("numero de lot d'une reponse de RIG v2 : la V3 garde ses envois dans edi.FluxSortant", "GUID_REPONSE_B2"),
                 ("date de la communication au juge ou au parquet (570 demandes), qu'aucun ecran de la V3 ne lit", "DATE_JUGE DATE_PARQUET"),
                 ("evenement et annulation que RIG v2 n'a jamais remplis", "ID_EVNPC DECISION RAISON_ANNULATION_FNIG")),
         },
@@ -149,7 +148,7 @@ public static class Casiers
             ("DEPARTEMENT_NAISS", "DepartementNaissance"), ("ARROND_NAISSANCE", "ArrondissementNaissance"), ("PAYS", "PaysNaissance"), ("NATIONALITE", "Nationalite"), ("COM_INSEE", "CommuneNaissance"),
             ("NOM_PERE", "NomPere"), ("PRENOMS_PERE", "PrenomsPere"), ("NOM_MERE", "NomMere"), ("PRENOMS_MERE", "PrenomsMere"), ("ENVOI_CJN", "EnvoyeeLe"), ("RETOUR_CJN", "RecueLe"),
             ("DATE_RECEP_REJET", "RejeteeLe"), ("CODE_REJET", "CodesRejet"), ("LIBELLE_REJET", "LibelleRejet"), ("ID_TRANSMISSION", "NumeroTransmission"), ("ETAT_CJN", "Etat"), ("NUMERO_SOURCE", "NumeroSource"), ("NUM_CHRONO", "Numero"), ("DATE_HEURE_CREATION", "CreeLe"),
-            ("CODE_MOTIF", "Registre"), ("ID_FNIG", "NumeroFnig"), ("ETAT_FNIG", "EtatFnig"),
+            ("CODE_MOTIF", "Registre"), ("ID_FNIG", "NumeroFnig"), ("ETAT_FNIG", "EtatFnig"), ("GUID_REPONSE_B2", "GuidReponse"),
         ])) { Rendues = new() { ["CSRJD_ID_UTLST"] = "(SELECT cpt.IdV2 FROM soc.Compte AS cpt WHERE cpt.Id = f.IdCompte)" } },
         Interdiction = new("CASIER_JUDICIAIRE_FNIG", "InterdictionGererNommee", "CFNIG_ID_CFNIG", Sous("CFNIG_",
         [

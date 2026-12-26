@@ -48,7 +48,14 @@ public sealed record CourrielCompose(
     string? Mode = null,
     string? Origine = null,
     string? Agent = null,
-    string Application = ServiceCourriels.ApplicationParDefaut);
+    string Application = ServiceCourriels.ApplicationParDefaut)
+{
+    /// <summary>Les fichiers joints au courriel lui-même ; la trace en garde les noms.</summary>
+    public IReadOnlyList<PieceCourriel> Pieces { get; init; } = [];
+}
+
+/// <summary>Un fichier joint à un courriel composé.</summary>
+public sealed record PieceCourriel(string Nom, byte[] Contenu);
 
 /// <summary>
 /// Le courriel d'une ligne de la file des courriels d'edition (v2.DEMANDE_EDITION_EMAIL : objet, texte, expediteur, copie, destinataires, deja
@@ -140,7 +147,8 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
     {
         await using var cn = await catalogue.OuvrirBaseV3Async(code, ct);
         var trace = new LigneTrace(Guid.NewGuid(), code, courriel.Application, courriel.Mode, EtapesCourriel.PreparationEmail, courriel.Type,
-                                   Origine: courriel.Origine, Agent: courriel.Agent, NbPieces: 0);
+                                   Origine: courriel.Origine, Agent: courriel.Agent, NbPieces: courriel.Pieces.Count,
+                                   Pieces: courriel.Pieces.Count == 0 ? null : string.Join(";", courriel.Pieces.Select(p => p.Nom)));
         var expediteur = HabillageCourriel.Nettoyer(courriel.Expediteur);
         var destinataires = HabillageCourriel.Nettoyer(courriel.Destinataires);
         if (expediteur.Length == 0 || destinataires.Length == 0)
@@ -154,7 +162,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         }
         // Le HTML est le corps remis (MailMessage.Body, toujours en HTML) ; soc.CourrielEnvoye garde le texte.
         var prepare = new CourrielPrepare(courriel.Type, expediteur, null, destinataires, null, courriel.Sujet, courriel.Texte, true,
-                                          new RenduCourriel(courriel.Html, null, null, null, null, false));
+                                          new RenduCourriel(courriel.Html, null, null, null, null, false)) { Pieces = courriel.Pieces };
         return await RemettreAsync(code, cn, trace, prepare, ct);
     }
 
@@ -219,6 +227,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         {
             using var message = HabillageCourriel.Message(prepare.Expediteur, prepare.Reponse, prepare.Destinataires, prepare.Copie,
                                                           prepare.Sujet, prepare.Rendu);
+            foreach (var p in prepare.Pieces) message.Attachments.Add(new Attachment(new MemoryStream(p.Contenu), p.Nom));
             if (decision.Remettre)
             {
                 await TracesCourriels.EcrireAsync(cn, adresses with
@@ -423,7 +432,10 @@ public sealed record ModeleComplet(string Type, string Sujet, string Corps, bool
 /// <summary>Le courriel pret a partir : ce que la trace et soc.CourrielEnvoye retiennent, et son rendu.</summary>
 /// <param name="Corps">Le texte du modele, tel que soc.CourrielEnvoye le garde (EMAILENV_CORPS : avant habillage).</param>
 public sealed record CourrielPrepare(string TypeModele, string Expediteur, string? Reponse, string Destinataires, string? Copie,
-                                     string Sujet, string Corps, bool CorpsHtml, RenduCourriel Rendu);
+                                     string Sujet, string Corps, bool CorpsHtml, RenduCourriel Rendu)
+{
+    public IReadOnlyList<PieceCourriel> Pieces { get; init; } = [];
+}
 
 /// <summary>Le courriel ne peut pas etre prepare (modele inconnu, adresse vide) : rien n'est remis, la trace le dit.</summary>
 public sealed class PreparationImpossible(string message) : Exception(message);

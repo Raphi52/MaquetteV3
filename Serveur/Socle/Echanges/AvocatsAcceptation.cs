@@ -65,10 +65,11 @@ internal static class AvocatsAcceptation
     {
         await using var cmd = new SqlCommand("""
             SELECT p.Nom, p.Contenu FROM edi.PieceJointeEntrant AS p WHERE p.Contenu IS NOT NULL
-               AND p.IdFlux = (SELECT TOP (1) x.Id FROM edi.FluxEntrant AS x WHERE x.CodeEdi = @edi AND x.CodeGreffe = @g AND x.RigId = @r AND x.Etat = @integre ORDER BY x.Id DESC)
+               AND p.IdFlux = (SELECT TOP (1) x.Id FROM edi.FluxEntrant AS x WHERE x.CodeEdi IN (@edi, @site) AND x.CodeGreffe = @g AND x.RigId = @r AND x.Etat = @integre ORDER BY x.Id DESC)
             ORDER BY p.Id
             """, commune);
         cmd.Parameters.AddWithValue("@edi", FamilleRpva.Enrolement.CodeEdi);
+        cmd.Parameters.AddWithValue("@site", EnrolementsSiteWeb.CodeEdi);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@r", id);
         cmd.Parameters.AddWithValue("@integre", EtatsFluxEntrant.Integre);

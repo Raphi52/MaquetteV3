@@ -28,6 +28,8 @@ internal static partial class BancJudiciaire
         private readonly HttpListener _ecoute = new();
         public string Url { get; }
         public List<string> Requetes { get; } = [];
+        /// <summary>Les en-tetes notes en plus au bout de chaque requete.</summary>
+        public string[] Entetes { get; init; } = [];
         public Func<string, (int Code, string Corps)> Repondre { get; set; } = _ => (201, "{\"id\":\"3801-000000-TEST\"}");
 
         public FauxFnig()
@@ -42,7 +44,7 @@ internal static partial class BancJudiciaire
                     HttpListenerContext c;
                     try { c = await _ecoute.GetContextAsync(); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
                     using var lecteur = new StreamReader(c.Request.InputStream, Encoding.UTF8);
-                    var requete = $"{c.Request.HttpMethod} {c.Request.RawUrl} | {c.Request.Headers["X-AUTH-USERNAME"]} | {c.Request.ContentType?.Split(';')[0]} | {await lecteur.ReadToEndAsync()}";
+                    var requete = $"{c.Request.HttpMethod} {c.Request.RawUrl} | {c.Request.Headers["X-AUTH-USERNAME"]} | {c.Request.ContentType?.Split(';')[0]} | {await lecteur.ReadToEndAsync()}" + string.Concat(Entetes.Select(e => $" | {c.Request.Headers[e]}"));
                     lock (Requetes) Requetes.Add(requete);
                     var (code, corps) = Repondre(requete);
                     c.Response.StatusCode = code;
@@ -239,6 +241,12 @@ internal static partial class BancJudiciaire
         await PoserAsync(b, Casiers.Demande, $"CSRJD_ID_CSRJD IN ({autres})");
         await Lire(b.Greffe, "UPDATE rcs.DemandeCasier SET Etat = '5', RecueLe = NULL, CodesRejet = NULL, RejeteeLe = NULL");
         await Lire(b.Commune, "DELETE FROM edi.FluxSortant WHERE CodeEdi = 'CASIER_JUD'");
+        // Leur formalite est close et n'est pas inscrite : aucun document a classer, Word n'est pas appele. Le classement a sa section (« casier », CasierDossierNumerique.cs).
+        var toutes = $"SELECT CSRJD_ID_ACTRC FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers},{autres})";
+        await Lire(b.Greffe, "DELETE FROM rcs.Action; IF OBJECT_ID('v2.DEMANDE') IS NOT NULL EXEC sp_rename 'v2.DEMANDE', 'DEMANDE_DU_BANC'; IF OBJECT_ID('v2.ETAT_DEMANDE') IS NOT NULL DROP TABLE v2.ETAT_DEMANDE");
+        await Copier(b, $"SELECT ACTRC_ID_ACTRC Id, 'X' CodeProcessus, '1' EtatAction FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "rcs.Action");
+        await Copier(b, $"SELECT ACTRC_ID_ACTRC DMND_ID_DMND, ACTRC_ID_ACTRC DMND_ID_ACTRC, 'X' DMND_CODE_PROSS, 'T' DMND_ETAT_DEMANDE FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "v2.DEMANDE");
+        await Copier(b, "SELECT * FROM dbo.ETAT_DEMANDE", "v2.ETAT_DEMANDE");
         var (rejets, reponses) = (new List<string> { "1" + "0000-1".PadRight(12) + "02" + "00001" + "000000" }, new List<string> { "1".PadRight(440) });
         foreach (var r in retours)
         {
@@ -278,11 +286,15 @@ internal static partial class BancJudiciaire
                 if (!Memes(v2["c"], v3["c"])) differents.Add("code de rejet");
             }
             if (recu is null || !((byte[])recu["x"]!).AsSpan().SequenceEqual((byte[])r["x"]!)) differents.Add("flux" + (recu is null ? " absent" : " " + PremierEcart((byte[])r["x"]!, (byte[])recu["x"]!)));
-            if (recu is null || !Memes(recu["r"], r["r"])) differents.Add("référence");
+            // L'archive est d'avant la 2026.6.5, qui a change la forme de la reference : la meme conclusion, sous la nouvelle.
+            var champs = CasierJudiciaireNational.Lire((byte[])r["x"]!);
+            var attendue = new References().Avec(("Motif", champs["CodeMotifDemande"]), ("Identite", $"{champs["NomPatronymique"]} {champs["Prenoms"]}".Trim()), ("NumDossier", champs["NumGestion"]),
+                ("Reponse", conclusion switch { "2" => "Rejet", "8" => "Néant", _ => "A communiquer juge" })).ToString();
+            if (recu is null || !Memes(recu["r"], attendue)) differents.Add("référence");
             if (v3["d"] is null) differents.Add("date de retour");
             if (differents.Count == 0) bons++; else ecartsRetour.Add($"{r["i"]} ({string.Join(", ", differents)})");
         }
-        exiger(retours.Count >= 20 && compares >= 20 && bons == retours.Count, $"{bons}/{retours.Count} retours ({rejets.Count - 1} rejets, {reponses.Count - 1} réponses) : flux et référence de RIG v2, et l'état que RIG v2 en a conclu ; pour {compares} que RIG_DEV a rejoués, état du casier et code de rejet{(ecartsRetour.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecartsRetour.Take(10)))}{(journal.Length == 0 ? "" : " ; journal : " + journal[..Math.Min(300, journal.Length)])}");
+        exiger(retours.Count >= 20 && compares >= 20 && bons == retours.Count, $"{bons}/{retours.Count} retours ({rejets.Count - 1} rejets, {reponses.Count - 1} réponses) : flux de RIG v2, référence de la 2026.6.5, et l'état que RIG v2 en a conclu ; pour {compares} que RIG_DEV a rejoués, état du casier et code de rejet{(ecartsRetour.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecartsRetour.Take(10)))}{(journal.Length == 0 ? "" : " ; journal : " + journal[..Math.Min(300, journal.Length)])}");
 
         // --- D. Une ligne inconnue au milieu, un fichier illisible, un fichier de demandes rejete en entier.
         var connu = (int)retours[0]["i"]!;
@@ -295,5 +307,6 @@ internal static partial class BancJudiciaire
         var idFichier = (int)(await Lire(b.Commune, "SELECT TOP (1) Id FROM edi.FichierSortant WHERE CodeEdi = 'CASIER_JUD' ORDER BY Id DESC"))[0]["Id"]!;
         var enEntier = await Deposer("rejet-entier", ["1" + $"0000-{idFichier}".PadRight(12) + "02" + "00188" + "950000"]);
         exiger(enEntier.Contains("Différence entre le nombre", StringComparison.Ordinal) && (int)(await Lire(b.Commune, "SELECT Etat FROM edi.FichierSortant WHERE Id = @i", ("@i", idFichier)))[0]["Etat"]! == EtatsFichierSortant.ErreurConstruction, "un fichier de demandes rejeté en entier : il passe en erreur avec le motif");
+        await Lire(b.Greffe, "IF OBJECT_ID('v2.DEMANDE_DU_BANC') IS NOT NULL BEGIN DROP TABLE v2.DEMANDE; EXEC sp_rename 'v2.DEMANDE_DU_BANC', 'DEMANDE'; END");
     }
 }

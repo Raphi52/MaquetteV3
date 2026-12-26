@@ -28,9 +28,10 @@ public static partial class TransmissionsInfogreffe
         WHERE k.KBIS_DATE_TRANSMISSION IS NULL AND k.KBIS_IS_LAST = 1 AND k.KBIS_IS_VALID = 1 AND k.KBIS_HORS_REGISTRE = 0 ORDER BY k.KBIS_DATE_GENERATION, k.KBIS_ID_KBIS
         """;
 
-    /// <summary>EdiKbisXmlNiEdiSortant._NonInscritsAExtraire.</summary>
+    /// <summary>EdiKbisXmlNiEdiSortant._NonInscritsAExtraire ; depuis la version 2026.6.5 (fiche 2372, 15/12/2026), le non-inscrit qui n'est que « débiteur autre » de la procedure aussi.</summary>
     private const string NonInscritsAEnvoyer = """
-        SELECT DISTINCT n.Id FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC
+        SELECT DISTINCT n.Id FROM v2.PROCEDURE_COLLECTIVE AS p
+            JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC OR n.Id IN (SELECT a.DBTAT_ID_NINSC FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_PRCLL = p.PRCLL_ID_PRCLL)
         WHERE p.PRCLL_TOP_CENTRA_INFOG = 0 OR p.PRCLL_DATE_MAJ > p.PRCLL_DATE_CENTRA_INFOG ORDER BY n.Id
         """;
 
@@ -68,7 +69,7 @@ public static partial class TransmissionsInfogreffe
     }
 
     /// <summary>Refait le Kbis de chaque dossier : un dossier en echec est dit et repris au passage suivant, il n'arrete pas les autres.</summary>
-    public static async Task<BilanKbisComposes> ComposerKbisAsync(SqlConnection baseGreffe, string greffe, ReglagesKbis reglages, string schemas, Func<DateTime> horloge, CancellationToken ct)
+    public static async Task<BilanKbisComposes> ComposerKbisAsync(SqlConnection baseGreffe, string greffe, ReglagesKbis reglages, string schemas, Func<DateTime> horloge, CancellationToken ct, IRechercheEuid? euid = null)
     {
         var dossiers = await KbisAComposerAsync(baseGreffe, horloge(), ct);
         var (nouveaux, inchanges, invalides, erreurs) = (0, 0, 0, new List<string>());
@@ -85,6 +86,7 @@ public static partial class TransmissionsInfogreffe
                     await tx.CommitAsync(ct);
                 }
                 if (await DossierKbis.LireAsync(baseGreffe, dossier, ct) is not { } tables) continue;
+                if (euid is not null) tables = await EuidDuSiege.PoserAsync(baseGreffe, tables, listes, greffe, reglages, euid, ct);
                 var texte = ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer(tables, listes, greffe, reglages));
                 var refus = DepotsInpi.Valider(Encoding.UTF8.GetBytes(PourInfogreffe(texte)), schema);
                 if (!await GarderAsync(baseGreffe, dossier, demande, texte, refus is null ? null : $"{greffe} - {tables.Dossier.T("NumeroGestion")} - le KBiX ne vérifie pas le schéma : \r\n{refus}", horloge(), ct)) inchanges++;
