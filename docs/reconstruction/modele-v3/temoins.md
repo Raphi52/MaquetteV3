@@ -68,6 +68,10 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 |---|---|---|---|---|---|
 | GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.evenements[].cle` | 11 | une mention sur une inscription est maintenant une formalité de la sûreté (rcs.FormaliteSurete), sous son numéro neuf ; c'est une clé interne, jamais montrée : mêmes événements, mêmes dates, même ordre | lot 28 |
 | GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id} | * | `sections[].champs[].valeur` | 1 | la même chose dans la liste des mentions d'une inscription à renouveler : seul le numéro interne de la ligne change, le type, le texte et la date sont les mêmes | lot 28 |
+| GET /socle/greffes | * | `[].archiveLe` | 1 | le catalogue dit depuis quand la base RIG v2 du greffe est une archive en lecture seule (SOC-208) ; vide pour un greffe qui n'est pas passé | étapes du passage, plan-ed72ac5b (conv-3189) |
+| GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même chose, pour un greffe | étapes du passage, plan-ed72ac5b (conv-3189) |
+| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés à la liste des traitements : les fichiers de l'INSEE et les demandes d'inscription du site des tribunaux ; éteints par défaut (aucun greffe) | lot 30 (7a1aec75, dac98f51) |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | la modification reprend le numéro de la demande dématérialisée d'où elle vient, comme RIG v2 | lot 16 (e4ebae44) |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 
