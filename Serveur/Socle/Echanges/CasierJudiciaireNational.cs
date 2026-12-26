@@ -268,6 +268,8 @@ public static class CasierJudiciaireNational
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                // La cause reste aussi sur chaque flux, qui garde son etat « a integrer » : FinirFluxAsync l'efface quand le document est classe.
+                foreach (var r in reponses) await FluxEntrants.ModifierFluxAsync(commune, null, r.Flux.Id, null, null, e.Message, ct);
                 aDire.Add($"{CodeEdi}, flux {string.Join(", ", reponses.Select(r => r.Flux.Id))} : réponse enregistrée, document pas encore au dossier numérique ({e.Message}) ; nouvel essai au prochain passage");
             }
         }
