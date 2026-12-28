@@ -30,7 +30,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // interroge le service web du FNIG, pas la base du greffe.
 //
 // LOT 3 DU PLAN « RIG v3 complet » (28/11/2026) : Voir un PDF et Voir une image ouvrent la fiche d'une piece de la GED ; « Envoyer
-// vers XDCA » des bilans en rejet ecrit l'affaire et la demande XDCA (EcrivainBilansRejetes.cs) ; « Générer » de FIBEN pose le
+// vers XDCA » des bilans en rejet ouvre PROC_XDCA sur le depot (EcrivainBilansRejetes.cs) ; « Générer » de FIBEN pose le
 // releve de la periode dans la file des editions (EcrivainReleveFiben.cs, decision du plan : une edition = une demande d'edition).
 // « Interdits de gerer » reste sans lecteur, donc rouge au banc du parcours : rien du FNIG national n'est dans la base du greffe.
 // fix-ok: mesure le 28/11/2026 (banc ParcoursCompletCheck, RIGV3_PARCOURS=Trouver.cs) -- PROC_PDF et PROC_IMAGE sans fiche ni recherche
@@ -154,8 +154,8 @@ public sealed class DomaineTrouver : IDomaineEcrans
             // (proc_rejets_bilans.md:80-96) et ses codes de rejet par défaut (ChiffresSeuils.GetCodesMotifsRejet).
             Recherche = "Rechercher un bilan : SIREN, numéro de gestion ou numéro de dépôt…",
             Criteres = ["SIREN, numéro de gestion ou numéro de dépôt", "Codes motifs de rejet (plusieurs possibles)"],
-            // Valider : proc_rejets_bilans.md:208 (bouton « Envoyer vers XDCA », actif si la grille a des lignes, :398). Écrit dans la
-            // base : l'affaire et la demande XDCA du bilan (EcrivainBilansRejetes.cs, plan « RIG v3 complet », lot 3).
+            // Valider : proc_rejets_bilans.md:208 (bouton « Envoyer vers XDCA », actif si la grille a des lignes, :398). Ouvre
+            // « Correction d'un dépôt de comptes » (PROC_XDCA) sur le dépôt du bilan (EcrivainBilansRejetes.cs).
             Valider = "Envoyer vers XDCA",
             // « VGED » : le menu de la ligne (tsmiVged, OPE_REJETS_BILANS.Designer.cs:190 ; EnvoyerVersVged, l. 229-235) ouvre la GED du dépôt
             // dans l'onglet « Dossier RCS » (EcrivainBilansRejetes.cs, ResultatGeste.Ouvrir : lot 19 du plan-0b5d53ce).

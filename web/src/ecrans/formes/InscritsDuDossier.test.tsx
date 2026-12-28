@@ -33,6 +33,7 @@ const mb1: DescripteurEcranVue = {
         inscrits: [['Enseigne', 'ENSE'], ['Nom commercial', 'NOCOM']].map(([libelle, code]) =>
           ({ source: 'etablissements', libelle: libelle!, cumule: 'Évènements', demande: [libelle!], remplit: { Évènements: code!, Établissement: '@designation' } })) }),
     ] },
+    { titre: 'Commerçant', consigne: '', obligatoire: false, champs: [champ('N° de voie', 'Texte', { inscrits: [geste('', { source: 'commercant', remplit: {} })] })] },
   ],
 }
 const inscrit = (qualite: string, nom: string, donnees: Record<string, string>) => ({ qualite, nom, detail: '', donnees })
@@ -44,6 +45,7 @@ const choix: ChoixEcranVue = {
       inscrit('Associé', 'EXEMPLE Paul', { fonction: 'ASSO', nom: 'EXEMPLE', prenoms: 'Paul', case: 'Associés (ASCI)' }),
     ],
     etablissements: [inscrit('Établissement principal', '1 rue du Test', { designation: 'principal' })],
+    commercant: [{ qualite: 'Commerçant', nom: 'MODELE Lucie', detail: 'domicile 4 rue de l’Exemple 38000 VILLE', donnees: {} }],
   },
   listes: { fonctions: [{ code: 'GERAN', libelle: 'Gérant' }, { code: 'ASSO', libelle: 'Associé' }], cases: [{ code: 'GERAN', libelle: 'Dirigeants (DSTE)' }, { code: 'ASSO', libelle: 'Associés (ASCI)' }] },
 }
@@ -117,6 +119,15 @@ describe('les inscrits du dossier se choisissent', () => {
     await waitFor(() => expect(v.pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(true))
     const valeurs = v.pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Geste')![6] as Record<string, string>
     expect(valeurs['Établissements › Établissements modifiés']).toBe('[{"Évènements":"ENSE+NOCOM","Établissement":"principal","Enseigne":"AU TEST"}]')
+  })
+
+  it('un geste sans libellé montre ce qui est inscrit sans rien proposer (le domicile avant de le changer)', async () => {
+    const v = await ouvrir()
+    etape(v, 'Commerçant')
+    expect(await v.findByText('MODELE Lucie')).toBeTruthy()
+    expect(v.getByText('domicile 4 rue de l’Exemple 38000 VILLE')).toBeTruthy()
+    expect(v.queryByLabelText('Ce qui arrive à MODELE Lucie (Commerçant)')).toBeNull()
+    expect(v.getByLabelText('N° de voie')).toBeTruthy()
   })
 
   it('taper le code marche toujours, et le libellé s’affiche en quittant le champ', async () => {

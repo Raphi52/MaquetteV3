@@ -151,7 +151,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// étapes) une société civile principale (D1). Lot 4 du plan-9ec7f16d, 23/12/2026.</summary>
     private static readonly Dictionary<string, (string Type, string Libelle)> Processus = new(StringComparer.Ordinal)
     {
-        [CodeProcessus] = ("B1", "société commerciale"), [LecteurModificationRcs.CodeCivile] = ("D1", "société civile"),
+        [CodeProcessus] = ("B1", "une société commerciale immatriculée à titre principal"), [LecteurModificationRcs.CodeCivile] = ("D1", "une société civile immatriculée à titre principal"),
+        // Lot 4 du plan-30d57fd7, 26/12/2026 : les personnes physiques, par le même moteur (EcrivainModificationRcs.Commercant.cs).
+        [LecteurModificationCommercant.CodeCommercant] = ("A1", "un commerçant"), [LecteurModificationCommercant.CodeAgent] = ("AC", "un agent commercial"),
+        // Un établissement secondaire, et la notification d'un autre greffe (EcrivainModificationRcs.Secondaire.cs).
+        [LecteurModificationRcs.CodeSecondaire] = ("B2", "une société immatriculée à titre secondaire"), [LecteurModificationRcs.CodeNotification] = ("B1;C1;D1;A1", "un inscrit à titre principal, sur la notification d'un autre greffe"),
     };
 
     // Les étapes et champs du descripteur PROC_MB1 (Pont/EcransGeneres/Formalites.cs), au mot près.
@@ -221,7 +225,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static readonly (string Libelle, string Code)[] Devenirs = [("Fermé", "F"), ("Supprimé", "S"), ("Vendu", "V"), ("Autre", "A")];
 
     /// <summary>Ce que devient l'ancien siège transféré : les mêmes, ou il reste un établissement secondaire de la société (« SEC », 21 transferts sur 874 depuis le 01/09/2025 ; fermé 811, vendu 23, autre 12).</summary>
-    private static readonly (string Libelle, string Code)[] DevenirsSiege = [.. Devenirs, ("Devient un établissement secondaire", "SEC")];
+    internal static readonly (string Libelle, string Code)[] DevenirsSiege = [.. Devenirs, ("Devient un établissement secondaire", "SEC")];
 
     /// <summary>La fonction du liquidateur (FONCTION_DIRIGEANT « LIQ », celle des 1 175 « Z » et 47 « N » des dissolutions de RIG_DEV).</summary>
     private const string FonctionLiquidateur = "LIQ";
@@ -263,6 +267,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         .. new[] { ChampDeno, ChampNouvelleDenomination }.Select(c => GesteEcran.Cle(EtapeDenomination, c)),
         GesteEcran.Cle(EtapeActes, ChampActes), GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeAutres, ChampObservations), GesteEcran.Cle(EtapeDomicile, ChampAutresDomiciles),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
+        .. ChampsCommercant.Select(c => GesteEcran.Cle(EtapeCommercant, c)),
         GesteEcran.Cle(EditionsRcsV2.Etape, ChampNotifies),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat, SansBodacc]),
         .. ReclamationRefusV2.Saisies,
@@ -273,6 +278,15 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Les liasses CFE d'une modification de société (TYPE_LIASSE_CFE de RIG v2 utilisables en saisie, compatibles B et modification) ;
     /// M2 la plus fréquente des MB1 du guichet (PassageCfeV2, MESURE).</summary>
     internal static readonly string[] LiassesCfe = ["M2", "M3", "M3RL"];
+
+    /// <summary>Les liasses du passage CFE de chaque processus, la plus frequente d'abord (PASSAGE_CFE de RIG_DEV depuis 2025 : MA1 35 P2 sur 35 ; MAC AC2).</summary>
+    private static string[] LiassesPermises(string code) => code switch
+    {
+        LecteurModificationCommercant.CodeCommercant => ["P2", "P2pl"],
+        LecteurModificationCommercant.CodeAgent => ["AC2", "M2"],
+        LecteurModificationRcs.CodeSecondaire => ["M2", "N"], LecteurModificationRcs.CodeNotification => ["N"],
+        _ => LiassesCfe,
+    };
 
     /// <summary>L'évènement attendu d'une demande réclamée, mise en attente ou refusée (RINFO : 6 157 des MB1 de RIG_DEV depuis 2025) et celui
     /// qu'un refus ajoute (RETOURNER : 1 535 sur 1 535 refus).</summary>
@@ -320,6 +334,12 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         /// <summary>Une société civile (dossier de type D1).</summary>
         public bool Civile => TypeRcs.StartsWith('D');
 
+        /// <summary>Une personne physique : un commerçant (A1, A2) ou un agent commercial (AC).</summary>
+        public bool Physique => TypeRcs.StartsWith('A');
+
+        /// <summary>Un inscrit à titre secondaire (B2, D2, A2) : son siège est tenu par un autre greffe.</summary>
+        public bool Secondaire => TypeRcs.EndsWith('2');
+
         public DepotsRcsV2.EntiteRcs Entite => new(true, Id, Gestion, TypeRcs, false, false, Denomination, null);
     }
 
@@ -348,7 +368,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Un établissement actif du dossier (SPM, EPM) et son adresse.</summary>
     private sealed record Etablissement(int Id, string Type, int? IdAdresse, string Voie, string CodePostal, string Commune, int? IdActivite);
 
-    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => JouerAsync(geste, LecteurModificationRcs.Codes, ct);
+
+    /// <summary>Valide, réclame ou refuse la demande saisie ; <paramref name="codesAdmis"/> : les processus de l'écran qui la montre.</summary>
+    private static async Task<IssueGeste> JouerAsync(GesteEnCours geste, string[] codesAdmis, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         // 0. Une saisie non lue.
@@ -361,6 +384,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, Obligatoire($"{EtapeDemande} › {ChampDemande}")));
         var (demande, refusDemande) = await DemandeAsync(geste, numeroDemande, ct);
         if (demande is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
+        if (!codesAdmis.Contains(demande.Code))
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, $"La demande {demande.Numero} ({demande.Code}) modifie {Processus[demande.Code].Libelle} : elle se saisit dans l'autre écran de modification."));
         // 2. Le dossier modifié.
         var (dossier, refusDossier) = await DossierAsync(geste, demande, S(EtapeDossier, ChampGestion), ct);
         if (dossier is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDossier, ChampGestion, refusDossier!));
@@ -430,8 +455,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (await CompatibleAsync(geste, e.Code, dossier.TypeRcs, ct) is { } horsType) Rouge(e.Etape, e.Champ, char.ToUpperInvariant(horsType[0]) + horsType[1..]);
         string[] horsCases = [GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa), GesteEcran.Cle(EtapeDomicile, ChampOccultes),
             .. ChampsSociete.Select(c => GesteEcran.Cle(EtapeSociete, c)), GesteEcran.Cle(EtapeBeneficiaires, ChampNatureBe), GesteEcran.Cle(EtapeBeneficiaires, ChampNouveauxBe), GesteEcran.Cle(EtapeBeneficiaires, ChampModifiesBe),
-            GesteEcran.Cle(EtapeBeneficiaires, ChampPartantsBe)];
-        if (coches.Count == 0 && horsCases.All(c => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(c))))
+            GesteEcran.Cle(EtapeBeneficiaires, ChampPartantsBe), .. ChampsCommercant.Select(c => GesteEcran.Cle(EtapeCommercant, c))];
+        if (dossier.Physique && horsCases.All(c => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(c))))
+            Rouge(EtapeCommercant, ChampVoie, "Saisissez au moins une modification : le domicile, le nom d'usage, le conjoint collaborateur ou la cessation temporaire dans « Commerçant » ; l'activité, le nom commercial, l'enseigne, " +
+                                              "le nom de domaine ou l'adresse dans « Établissements » ; une mention d'office rapportée ou une reprise d'activité dans « Autres évènements ».");
+        else if (!dossier.Physique && coches.Count == 0 && horsCases.All(c => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(c))))
             Rouge(EtapeDirigeants, ChampDste, "Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), " +
                                               "la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution " +
                                               "(DISS), la dénomination (DENO), les associés d'une société civile (ASCI), et, dans « Autres évènements », les statuts (MSTA), " +
@@ -440,7 +468,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                                               "les bénéficiaires effectifs dans leur section. L'achat d'un fonds (DAAC, OETSA, AFDC), la location-gérance et les fusions (FUSI) ne se valident pas encore dans la V3.");
         var sansDateCommune = Coche(S(EtapeEvenements, ChampSansEffet));
         var effet = LireDate(EtapeEvenements, ChampEffet, !sansDateCommune);
-        if (effet > jour) Rouge(EtapeEvenements, ChampEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
+        // RIG v2 admet qu'un commerçant déclare d'avance ce qu'il change (6901066, 6906127, 6916269 et 6877352 : la date d'effet suit la validation).
+        if (effet > jour && dossier.Physique) avertissements.Add($"la date d'effet du {effet:dd/MM/yyyy} est après aujourd'hui.");
+        else if (effet > jour) Rouge(EtapeEvenements, ChampEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
         // Les dirigeants peuvent changer à une autre date que le reste (MB1 6771682 : dénomination du 17/04/2025, administrateur parti le 01/04/2025).
         var effetPersonnes = LireDate(EtapeDirigeants, ChampEffetDirigeants, false) ?? effet;
         if (effetPersonnes > jour) Rouge(EtapeDirigeants, ChampEffetDirigeants, "La date d'effet doit être antérieure ou égale à la date du jour.");
@@ -619,7 +649,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         // 4 bis. La société, ses établissements, les adresses confidentielles, les bénéficiaires effectifs ; puis les autres évènements, qui peuvent donner à chacun sa date et son texte.
         List<(string Fonction, string Nom)> arrivants = [.. nouveaux.Select(n => (n.Fonction, n.Nom)), .. changements.Select(c => (c.Fonction, c.Dirigeant.Patronyme)), .. cumuls.Select(c => (c.Fonction, c.Dirigeant?.Patronyme ?? c.Nom))];
-        var societe = await LireSocieteAsync(geste, dossier, arrivants, tssep, jour, erreurs, ct);
+        var societe = await LireSocieteAsync(geste, dossier, demande.Code, arrivants, tssep, jour, erreurs, ct);
+        var commercant = await LireCommercantAsync(geste, dossier, societe, erreurs, ct);
         var beneficiaires = await LireBeneficiairesAsync(geste, dossier, arrivants, jour, erreurs, avertissements, ct);
         var observations = await EcrivainImmatriculation.LireObservationsAsync(geste, EtapeAutres, S(EtapeAutres, ChampObservations), erreurs, ct);
         var autres = await LireAutresAsync(geste, dossier, jour, [.. coches, .. societe.Evenements.Select(e => e.Code)], erreurs, ct);
@@ -637,7 +668,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // 5. TSSEP : la nouvelle adresse du siège. Le siège et l'établissement principal actifs servent aussi à la cessation (CESM) et à la
         // dissolution (DISS, liquidation au siège).
         var etablissementsActifs = tssep || cesm || diss ? await EtablissementsAsync(geste, dossier.Id, ct) : [];
-        Etablissement? siegeActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "SPM"), principalActuel = etablissementsActifs.FirstOrDefault(e => e.Type == "EPM");
+        Etablissement? siegeActuel = etablissementsActifs.FirstOrDefault(e => EstSiege(e.Type)), principalActuel = etablissementsActifs.FirstOrDefault(e => EstPrincipal(e.Type));
         string voie = "", codePostal = "", commune = "", nic = "", devenirSiege = "F";
         DateTime? debutSiege = null;
         Domiciliation? domiciliation = null;
@@ -784,12 +815,15 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                                                    "peut pas être inscrite.");
             else if (inscritPm.Dissolution is { } dejaDissoute)
                 Rouge(EtapeDissolution, ChampDiss, $"La société est déjà dissoute depuis le {dejaDissoute:dd/MM/yyyy} : une dissolution ne s'inscrit qu'une fois.");
-            journal = Requis(EtapeDissolution, ChampJal).ToUpperInvariant();
+            // Une société immatriculée ici à titre secondaire est dissoute sur la foi de son greffe principal : son journal n'est pas exigé (6999548).
+            journal = (dossier.Secondaire ? S(EtapeDissolution, ChampJal) : Requis(EtapeDissolution, ChampJal)).ToUpperInvariant();
             if (journal.Length > 0 && !await JournalAsync(geste, journal, ct))
                 Rouge(EtapeDissolution, ChampJal, $"Le journal « {journal} » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…).");
-            dateJal = LireDate(EtapeDissolution, ChampDateJal, true);
+            dateJal = LireDate(EtapeDissolution, ChampDateJal, !dossier.Secondaire);
             // fix-ok: cause mesurée -- RIG v2 inscrit une dissolution dont l'avis est programmé (5 des 17 relues : 7001515, 7002988, 7003059, 7003928, 7005778) ; la V3 les refusait.
             if (dateJal > jour) avertissements.Add($"l'avis au journal d'annonces légales est daté du {dateJal:dd/MM/yyyy}, après aujourd'hui.");
+            // Ni lieu ni adresse de liquidation tant que l'agent ne les dit pas (7 MB2 DISS sur 8 depuis 2025).
+            if (dossier.Secondaire && S(EtapeDissolution, ChampLieuLiquidation).Length == 0) lieuLiquidation = "";
             if (S(EtapeDissolution, ChampLieuLiquidation) is { Length: > 0 } texteLieu)
             {
                 if (new[] { LieuSiege, LieuLiquidateur, LieuAutre }.FirstOrDefault(l => string.Equals(l, texteLieu, StringComparison.OrdinalIgnoreCase)) is { } lu) lieuLiquidation = lu;
@@ -857,14 +891,19 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (actes.Count > 99) Rouge(EtapeActes, ChampActes, $"{actes.Count} actes : un dépôt de RIG v2 en porte 99 au plus (OPE_ACTE_DEPOSE.cs:9).");
 
         // Le passage CFE d'une demande du guichet (étape RM0 : PassageCfeV2), contrôlé avant toute écriture.
-        var passageCfe = await PassageCfeV2.LireAsync(geste, demande.Numero, demande.Inpi, demande.IdAction, LiassesCfe, "M2", erreurs, ct);
+        var passageCfe = await PassageCfeV2.LireAsync(geste, demande.Numero, demande.Inpi, demande.IdAction, LiassesPermises(demande.Code), LiassesPermises(demande.Code)[0], erreurs, ct);
 
         var notifies = 0;
         if (S(EditionsRcsV2.Etape, ChampNotifies) is { Length: > 0 } nombreSaisi && !(int.TryParse(nombreSaisi, NumberStyles.None, CultureInfo.InvariantCulture, out notifies) && notifies is > 0 and < 100))
             Rouge(EditionsRcsV2.Etape, ChampNotifies, $"« {nombreSaisi} » n'est pas un nombre de greffes (1, 2…) ; vide : aucun.");
 
         // 7. Le client à facturer (étape 1CLIENTN « Sélection du client », obligatoire).
-        if (S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
+        // Une personne physique ne paie pas toujours (ArticlesCommercant) : le client n'est alors pas demandé.
+        var micro = dossier.Physique && await MicroAsync(geste, dossier.Id, ct);
+        var reclamee = demande.Etat == "N" && evenementEnAttente is not null;
+        string[] codesSaisis = [.. coches, .. societe.Evenements.Select(e => e.Code), .. autres.Select(a => a.Code)];
+        var facturee = !dossier.Physique || Secondaire(demande.Code) || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0 || ArticlesCommercant(demande.Code, codesSaisis, micro, reclamee, null, actes.Count > 0, demande.Inpi, "").Count > 0;
+        if (facturee && S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
             Rouge(FacturationV2.Etape, FacturationV2.ChampClient,
                 "Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).");
         foreach (var etapeVoie in new[] { EtapeSiege, EtapeDissolution })
@@ -902,9 +941,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // que l'agent saisit les actes (SansDepotHabituel) ; jamais si la case le retire.
         var sansDepot = Coche(S(EtapeActes, ChampSansDepot));
         if (sansDepot && actes.Count > 0) return IssueGeste.Refuser(IssueGeste.Champ(EtapeActes, ChampSansDepot, "Des actes sont saisis : ils se déposent. Videz la liste, ou décochez « Sans dépôt d'actes »."));
-        var depotActes = !sansDepot && objetsDuDepot.Any(c => actes.Count > 0 || (!enTete && !SansDepotHabituel.Contains(c)));
+        var depotActes = !sansDepot && (objetsDuDepot.Any(c => actes.Count > 0 || (!enTete && !SansDepotHabituel.Contains(c) && !Secondaire(demande.Code))) || dossier.Physique && actes.Count > 0);
         // Des actes sans dépôt : aucun évènement coché n'en dépose (DOMID, CESM seuls), RIG v2 n'a pas de dépôt où les porter.
-        if (actes.Count > 0 && objetsDuDepot.Count == 0)
+        if (actes.Count > 0 && objetsDuDepot.Count == 0 && !dossier.Physique)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeActes, ChampActes,
                 $"Aucun évènement coché ({string.Join(", ", textes.Select(t => t.Code))}) n'est objet d'un dépôt d'actes (CODE_EVENEMENT_RCS) : la modification " +
                 "n'a pas de dépôt où porter ces actes. Videz la liste, ou cochez l'évènement que les actes déposent."));
@@ -912,8 +951,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // sans évènement publié pour un associé unique) ; sinon la case « Sans annonce BODACC ». Puis le type BODACC du premier évènement publié
         // (DOMID n'en a pas : un DOMID seul n'a pas d'annonce, 0 sur 381).
         var (publicationImposee, motifPublication) = await PublicationAsync(geste, dossier.Id, [.. textes.Select(t => t.Code)], ct);
-        var publier = publicationImposee ?? !Coche(S(EditionsRcsV2.Etape, SansBodacc));
-        if (motifPublication is not null)
+        // Ni un établissement secondaire ni une notification ne se publient (0 annonce sur 1 195 demandes depuis 2025).
+        var publier = !Secondaire(demande.Code) && (publicationImposee ?? !Coche(S(EditionsRcsV2.Etape, SansBodacc)));
+        if (motifPublication is not null && !Secondaire(demande.Code))
             geste.Calculer($"{(publier ? "Annonce BODACC posée" : "Sans annonce BODACC")}, comme RIG v2 : {motifPublication}.");
         BodaccV2.Annonce? annonce = null;
         // « Modification de l'administration. » ne se dit que si l'annonce nomme un dirigeant (RIG_DEV depuis 2025 : 3 929 annonces qui la disent en nomment toutes un ; sur les 141 qui n'en nomment
@@ -926,7 +966,16 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // Le descriptif de chaque évènement publié, une seule fois (« Modification de l'administration. » pour des dirigeants et des commissaires).
         var descriptifs = textes.Select(t => (t.Code, Phrase: Evenements.FirstOrDefault(e => e.Code == t.Code) is { Code: not null } e ? e.Descriptif : Descriptif(t.Code, societe)))
             .Where(d => d.Phrase is not null && (d.Phrase != DescriptifAdministration || administrationPubliee)).DistinctBy(d => d.Phrase).ToList();
-        if (publier && descriptifs.FirstOrDefault() is { Code: { } premierPublie })
+        // Le registre des agents commerciaux ne se publie pas (0 annonce sur 82 MAC depuis 2025).
+        if (publier && demande.Code == LecteurModificationCommercant.CodeCommercant && descriptifs.FirstOrDefault() is { Code: { } publieA })
+        {
+            var (preparee, refusBodacc) = await BodaccV2.EvenementAsync(geste, publieA, ct, personnePhysique: true);
+            if (preparee is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
+            annonce = preparee with { Etat = await Radiation.AvecSirenAsync(geste, dossier.Id, ct) ? BodaccV2.AEnvoyer : BodaccV2.AttenteSiren, StatutRcs = "A", CodeGreffe = await BodaccV2.CodeGreffeAsync(geste, ct) };
+            // Le tarif 9, « Modif Micro-entrepreneur inscrit au RCS Gratuite » (CODE_TARIF_BODACC) : sans montant.
+            if (micro) annonce = annonce with { Cout = null, Tarif = "9" };
+        }
+        else if (publier && !dossier.Physique && descriptifs.FirstOrDefault() is { Code: { } premierPublie })
         {
             var (preparee, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier.Entite, premierPublie, ct);
             if (preparee is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
@@ -943,25 +992,30 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             capitalPublie = await CapitalPublieAsync(geste, dossier.Id, ct);
         // 9. La facture (RCSMOPMP22), tarifée à la date d'arrivée.
         var taxe = annonce is null ? null : BodaccV2.ArticleTaxe(annonce);
-        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier.Entite, demande.Code,
+        var nomme = dossier.Physique ? await Radiation.NommeAsync(geste, dossier.Id, ct) ?? dossier.Denomination : dossier.Denomination;
+        var (facturation, refusFacturation) = !facturee ? (null, null) : await FacturationV2.PreparerAsync(geste, dossier.Entite, demande.Code,
         [
-            .. ArticlesModification([.. textes.Select(t => t.Code)], enTete, taxe, depotActes, demande.Inpi, dossier.Denomination),
+            .. Secondaire(demande.Code) ? ArticlesSecondaire(demande.Code, [.. textes.Select(t => t.Code)], demande.Liaison.StartsWith('G'), depotActes, dossier.Denomination + await FormaliteNotifieeAsync(geste, demande.Id, ct))
+                : dossier.Physique ? ArticlesCommercant(demande.Code, [.. textes.Select(t => t.Code)], micro, reclamee, taxe, depotActes, demande.Inpi, nomme)
+                                : ArticlesModification([.. textes.Select(t => t.Code)], enTete, taxe, depotActes, demande.Inpi, dossier.Denomination),
             .. notifies > 0 ? [new FacturationV2.ArticleDemande("21-47", notifies), new FacturationV2.ArticleDemande("21-49", notifies)] : Array.Empty<FacturationV2.ArticleDemande>(),
             .. ArticlesBeneficiaires(beneficiaires, demande.Inpi, enTete ? dossier.Denomination : null),
             .. demande.Etat == "N" && evenementEnAttente is not null ? EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenementEnAttente.Value, ct)) : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande.Inpi, ct);
-        if (facturation is null) return refusFacturation!;
+        if (facturee && facturation is null) return refusFacturation!;
 
         // ------------------------------------------------ LES ÉCRITURES (4R1, 9VAL_RCS)
         var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
                                                                      : await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
         if (numArrivee is null) return IssueGeste.Refuser(r1 ?? $"L'action du registre {demande.IdAction} de la demande {demande.Numero} est introuvable.");
-        var (chrono, r2) = await NumeroAsync(geste, "RC1", jour.Year, ct);
+        var (chrono, r2) = await NumeroAsync(geste, FormaliteOfficeV2.TypeNumeroMetier(dossier.TypeRcs), jour.Year, ct);
         if (chrono is null) return IssueGeste.Refuser(r2!);
         string? numDepot = null;
+        // La série d'un dépôt suit le registre : A et RD1 pour une société, D et RD2 pour un commerçant, F et RD3 pour un agent commercial.
+        var (categorieDepot, seriePiece, _) = DepotsRcsV2.NumerotationDepotActes(dossier.Entite);
         if (depotActes)
         {
-            (numDepot, var r3) = await NumeroAsync(geste, "RD1", jour.Year, ct);
+            (numDepot, var r3) = await NumeroAsync(geste, seriePiece, jour.Year, ct);
             if (numDepot is null) return IssueGeste.Refuser(r3!);
         }
 
@@ -978,14 +1032,15 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             new Dictionary<string, object?>
             {
                 // « B » pour des bénéficiaires seuls (1 047 sur 1 047), « C » pour un établissement ouvert (246 sur 246), « M » sinon.
-                ["NumeroChrono"] = chrono, ["TypeInscription"] = enTete ? "B" : textes.Any(t => t.Code == "OETSC") ? "C" : "M", ["DateFormalite"] = geste.Maintenant,
+                ["NumeroChrono"] = chrono, ["TypeInscription"] = enTete ? "B" : textes.Any(t => Ouvertures.Contains(t.Code)) ? "C" : "M", ["DateFormalite"] = geste.Maintenant,
+                // Une notification n'y part pas non plus : 351 MB2 et MY sur 351 depuis le 01/09/2025.
                 // La mention d'office rapportée part par son avis (AINPI_1), pas par le flux (7026476, 7014068, 7029348).
-                ["EstEnvoyeeInpi"] = !textes.Any(t => t.Code is "MORCA" or "MORAP"),
+                ["EstEnvoyeeInpi"] = !textes.Any(t => t.Code is "MORCA" or "MORAP" or "MORCE") && (demande.Inpi || !dossier.Physique && !Secondaire(demande.Code)),
                 ["EtatInpi"] = "0",
             }), ct);
         int? idDepot = numDepot is null ? null : await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
         {
-            ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = "A",
+            ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = categorieDepot,
             ["EstSaisieSimplifiee"] = true, ["EstEnvoyeInpi"] = demande.Inpi,
             // fix-ok: cause mesurée (rejeu de 7 MB1 et MD1, 23/12/2026) -- la V3 disait gratuit le dépôt d'une demande de l'INPI ; RIG v2 : 0 sur 23.
             ["EstGratuit"] = false,
@@ -1321,12 +1376,12 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // état CFE F, le devenir choisi ; établissement 483843 de l'action 1548406).
         if (cesm && principalActuel is not null)
         {
-            await FermerEtablissementAsync(geste, dossier.Id, principalActuel.Id, "EPM", idAction, "F", devenir, ct);
+            await FermerEtablissementAsync(geste, dossier.Id, principalActuel.Id, principalActuel.Type, idAction, "F", devenir, ct);
         }
 
         // DISS : l'inscrit PM dissous (la date d'effet, la date de la formalité, le lieu de liquidation et son adresse, le journal et sa date).
         int? adresseLiquidation = null;
-        var codeLieu = lieuLiquidation == LieuLiquidateur ? "L" : lieuLiquidation == LieuAutre ? "A" : "S";
+        var codeLieu = lieuLiquidation == LieuLiquidateur ? "L" : lieuLiquidation == LieuAutre ? "A" : lieuLiquidation.Length == 0 ? null : "S";
         if (diss && inscritPm.EstPm)
         {
             adresseLiquidation = codeLieu switch
@@ -1339,8 +1394,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 UPDATE rcs.DossierMorale SET DateDissolution = @dissolution, DateFormaliteDissolution = @formalite, LieuLiquidation = @lieu, IdAdresseLiquidation = @adresse,
                        JournalAnnonces = @journal, DateAnnonceDissolution = @jal
                 WHERE IdDossier = @d
-                """, ct, new SqlParameter("@dissolution", effet!.Value), new SqlParameter("@formalite", jour), new SqlParameter("@lieu", codeLieu),
-                new SqlParameter("@adresse", (object?)adresseLiquidation ?? DBNull.Value), new SqlParameter("@journal", journal), new SqlParameter("@jal", (object?)dateJal ?? DBNull.Value),
+                """, ct, new SqlParameter("@dissolution", effet!.Value), new SqlParameter("@formalite", jour), new SqlParameter("@lieu", (object?)codeLieu ?? DBNull.Value),
+                new SqlParameter("@adresse", (object?)adresseLiquidation ?? DBNull.Value), new SqlParameter("@journal", (object?)NulSiVide(journal) ?? DBNull.Value), new SqlParameter("@jal", (object?)dateJal ?? DBNull.Value),
                 new SqlParameter("@d", dossier.Id));
         }
 
@@ -1357,19 +1412,20 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         await EcrireSocieteAsync(geste, dossier, idAction, societe, [.. textes.Select(t => t.Code)], effet!.Value, effetPersonnes ?? effet.Value, jour, demande.Inpi, ct);
         await EcrireEtablissementsAsync(geste, dossier, idAction, societe, effet.Value, demande.Inpi, ct);
+        await EcrireCommercantAsync(geste, dossier, commercant, societe, code => textes.First(t => t.Code == code).Effet, jour, ct);
         if (societe.Objet.Length > 0) await RelireActiviteIdentiqueAsync(geste, dossier.Id, ct);
         nouveauSiege ??= societe.NouveauSiege;
         societe.Jeton("CAC", "[TEXTE_DIRIGEANT]", TexteDirigeants("CAC"));
 
         Task<string> UneLigneAsync(int? adresse) => adresse is { } a ? EcrivainImmatriculation.AdresseSurUneLigneAsync(geste, a, ct) : Task.FromResult("");
-        await EcrireMentionsAsync(geste, dossier.Id, idAction, chrono, jour, textes.DistinctBy(t => t.Code).Select(t => (t.Code, t.Effet, t.Mention, diffusions.GetValueOrDefault(t.Code)))
+        await EcrireMentionsAsync(geste, dossier.Id, idAction, chrono, jour, textes.DistinctBy(t => t.Code).Select(t => (Code: CodeMention(t.Code), t.Effet, t.Mention, diffusions.GetValueOrDefault(t.Code)))
             .Concat(observations.Select(o => (o.Code, Effet: effet!.Value, (string?)o.Texte, (bool?)o.Diffusee))), new Dictionary<string, string>
         {
             // L'associé est introduit par « : », sans retour (« Modification relative aux associés de société civile : ») ; un dirigeant a déjà le sien.
             ["[TEXTE_DIRIGEANT]"] = TexteDirigeants("DSTE"), ["[DIRI_ADR_MOD]"] = jetonAdresses, ["[DATE_CESSATION]"] = $"{effet:dd/MM/yyyy}", ["[DATE_DISSOLUTION]"] = $"{effet:dd/MM/yyyy}",
             ["[CAPITAL_ANC]"] = capi ? await CapitalEcritAsync(geste, capitalActuel.Montant, capitalActuel.Monnaie, ct) : "", ["[CAPITAL]"] = capi ? await CapitalEcritAsync(geste, capital, monnaie, ct) : "",
             ["[ADR_SIEGE_ANC]"] = tssep ? await UneLigneAsync(siegeActuel?.IdAdresse) : "", ["[ADR_SIEGE]"] = await UneLigneAsync(nouveauSiege),
-            ["[ADR_LIQUIDATION]"] = await UneLigneAsync(adresseLiquidation), ["[JAL_DISSOLUTION]"] = diss ? await JournalEcritAsync(geste, journal, dateJal, ct) : "",
+            ["[ADR_LIQUIDATION]"] = await UneLigneAsync(adresseLiquidation ?? (diss && codeLieu is null ? siegeActuel?.IdAdresse : null)), ["[JAL_DISSOLUTION]"] = diss ? await JournalEcritAsync(geste, journal, dateJal, ct) : "",
             ["[DENO_ANC]"] = inscritDeno.Denomination, ["[DENO]"] = nouvelleDenomination,
         }, ct, societe.Jetons, historiques);
         int? idActionBe = beneficiaires is null ? null : await EcrireBeneficiairesAsync(geste, dossier, demande, beneficiaires, idAction, textes.Count + 1, arrivee.Value, textes[0].Effet, jour, ct);
@@ -1394,29 +1450,39 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
 
         // La facture, les éditions « lot un », l'annonce BODACC.
-        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
-        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        FacturationV2.Facturation? facture = null;
+        int? idClientCree = null;
+        if (facturation is not null)
+        {
+            (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
+            if (facture is null) return IssueGeste.Refuser(refusFacture!);
+            // Un micro-entrepreneur ne paie rien : sa demande garde ses articles sans être dite facturée, sauf après une réclamation (22 sur 22 depuis 2025).
+            if (micro && !reclamee && demande.Code == LecteurModificationCommercant.CodeCommercant) await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 0 WHERE Id = @id", ct, new SqlParameter("@id", demande.Id));
+        }
         // Le passage CFE (RM0), relié à l'action ; « Le mandataire » est le client facturé (ULT_COPIADRSIG.cls:154-189).
         string? comptePassage = null;
         if (passageCfe is not null)
         {
             var (ecrit, refusPassage) = await PassageCfeV2.EcrireAsync(geste, passageCfe, demande.Id, idAction, dossier.Id, dossier.Denomination,
-                                                                       facture.Facture.Client, ct);
+                                                                       facture?.Facture.Client, ct);
             if (ecrit is null) return IssueGeste.Refuser(IssueGeste.Champ(PassageCfeV2.Etape, PassageCfeV2.ChampCentre, refusPassage!));
             comptePassage = ecrit;
         }
-        if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
+        if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame && facture is not null)
             await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
         var editions = new List<string>();
-        foreach (var (code, rang, nombre, sceau, bac, sans, libelle) in EditionsValidation(enTete, beneficiaires is not null, demande.Inpi, textes.Any(t => t.Code is "MORCA" or "MORAP")))
-            if (!Coche(S(EditionsRcsV2.Etape, sans)) && (sans != SansCertificat || depotActes))
+        foreach (var (code, rang, nombre, sceau, bac, sans, libelle) in Secondaire(demande.Code) ? EditionsSecondaire(demande.Code, demande.Liaison.StartsWith('G'))
+                     : EditionsValidation(enTete, beneficiaires is not null, demande.Inpi, textes.Any(t => t.Code is "MORCA" or "MORAP" or "MORCE"), micro, demande.Code == LecteurModificationCommercant.CodeCommercant))
+            if ((facture is not null || code != "FACT_3_IMP") && !Coche(S(EditionsRcsV2.Etape, sans)) && (sans != SansCertificat || depotActes))
             {
-                await LignesEditionV2.AjouterAsync(geste, demande.Id, code, rang, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, code, rang, null, sceau, ct, nombre, bac, rectoVerso: !(Secondaire(demande.Code) && code is AvisNotification or AvisSecondaire or "AINPI_1_IMP"), differe: true);
                 editions.Add(libelle);
             }
-        if (notifies > 0)
+        // Le principal qui arrive ici se notifie au greffe du siège, au rang 5 (6 TEPPM sur 6 depuis 2025).
+        var principalArrive = Secondaire(demande.Code) && textes.Any(t => t.Code == "TEPPM");
+        if (notifies > 0 || principalArrive)
         {
-            var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, EcrivainImmatriculation.EditionNotification, 9, null, "sceau-et-signature", ct, 1, "NORMAL", rectoVerso: false, differe: false);
+            var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, EcrivainImmatriculation.EditionNotification, (short)(principalArrive ? 5 : 9), null, "sceau-et-signature", ct, 1, "NORMAL", rectoVerso: false, differe: false);
             await EcrivainImmatriculation.NotificationGreffeAsync(geste, idLigne, ct);
             editions.Add("notification aux autres greffes");
         }
@@ -1425,7 +1491,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             idAnnonce = await BodaccV2.EcrireModificationAsync(geste, annonce, idAction, new BodaccV2.Modification(
                 string.Join(" ", descriptifs.Select(d => d.Phrase)), capitalPublie.Montant, capitalPublie.Monnaie, capitalPublie.Variable,
                 // Les dirigeants ne se publient qu'avec l'évènement qui les dit (6854100 : la société gérante renommée sous un TSSEP et une ASCI, rien au BODACC).
-                nouveauSiege, coches.Overlaps(["DSTE", "ASSO", "CAC"]) ? administration : []) { Activite = societe.Publie.Activite, DateDebut = societe.Publie.Debut, NomCommercial = await NomCommercialAsync(geste, dossier.Id, ct) }, ct);
+                nouveauSiege, coches.Overlaps(["DSTE", "ASSO", "CAC"]) ? administration : []) { Activite = societe.Publie.Activite, DateDebut = societe.Publie.Debut, NomCommercial = await NomCommercialAsync(geste, dossier.Id, ct), DateEffet = textes.Where(t => t.Code == "RACT").Select(t => (DateTime?)t.Effet).FirstOrDefault(),
+                    // L'adresse de l'établissement ne se publie que s'il change (TSPP).
+                    Personne = dossier.Physique && await Radiation.CommercantAsync(geste, dossier.Id, ct) is { } qui ? textes.Any(t => t.Code == "TSPP") ? qui : qui with { AdresseEtablissement = 0 } : null }, ct);
 
         var faits = new List<string>();
         if (partants.Count > 0) faits.Add($"départ de {string.Join(", ", partants.Select(p => $"{p.Patronyme} {p.Prenoms} ({p.Fonction})"))}");
@@ -1442,13 +1510,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             faits.Add($"nouvelle adresse de {quiDemenage.Patronyme} {quiDemenage.Prenoms} ({quiDemenage.Fonction}) : " +
                       $"{string.Join(" ", new[] { nda.Numero, nda.TypeVoie, nda.Voie }.Where(m => m.Length > 0))}, {nda.CodePostal} {nda.Commune.ToUpperInvariant()}");
         if (cesm) faits.Add($"activité cessée le {effet:dd/MM/yyyy}, établissement principal fermé, dossier en sommeil");
-        if (diss) faits.Add($"dissolution du {effet:dd/MM/yyyy}, liquidation {(codeLieu == "S" ? "au siège" : codeLieu == "L" ? "chez le liquidateur" : "à l'adresse saisie")}, " +
-                            $"journal {journal} du {dateJal:dd/MM/yyyy}");
+        if (diss) faits.Add($"dissolution du {effet:dd/MM/yyyy}, liquidation {(codeLieu == "S" ? "au siège" : codeLieu == "L" ? "chez le liquidateur" : codeLieu is null ? "sans lieu" : "à l'adresse saisie")}, " +
+                            (journal.Length > 0 ? $"journal {journal} du {dateJal:dd/MM/yyyy}" : "sans annonce légale"));
         if (tssep) faits.Add($"nouveau siège {string.Join(" ", new[] { S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie }.Where(m => m.Length > 0))}, {codePostal} {commune.ToUpperInvariant()}");
         if (capi) faits.Add($"capital {(capital is null ? "variable" : $"{Montant(capital.Value)} {monnaie}")}{(variable && capital is not null ? " variable" : "")}");
         if (societe.Forme.Length > 0) faits.Add($"forme juridique {societe.Forme}");
         if (societe.Etablissements.Count > 0) faits.Add($"établissement{(societe.Etablissements.Count > 1 ? "s" : "")} : {string.Join(", ", societe.Etablissements.Select(l => string.Join("+", l.Codes)))}");
         if (societe.Tupa is { } unique) faits.Add($"dissolution du {effet:dd/MM/yyyy}, patrimoine transmis à {unique.Denomination}");
+        if (commercant.Domicile is { } chez) faits.Add($"nouveau domicile {string.Join(" ", new[] { chez.Numero, chez.TypeVoie, chez.Voie }.Where(m => m.Length > 0))}, {chez.CodePostal} {chez.Commune.ToUpperInvariant()}");
+        if (commercant.NomUsage.Length > 0) faits.Add($"nom d'usage {(commercant.NomUsage == Retiree ? "retiré" : commercant.NomUsage)}");
+        if (commercant.Patronyme.Length > 0) faits.Add($"nom de naissance {commercant.Patronyme}");
+        if (commercant.Conjoint.Length > 0) faits.Add($"conjoint collaborateur : {commercant.Conjoint.ToLowerInvariant()} de {commercant.ConjointEcrit}");
+        if (commercant.Cessation) faits.Add("activité cessée temporairement, dossier en sommeil");
         if (beneficiaires is not null)
             faits.Add($"bénéficiaires effectifs ({beneficiaires.Code}) : {beneficiaires.Nouveaux.Count} nouveau(x), {beneficiaires.Modifies.Count} modifié(s), {beneficiaires.Partants.Count} parti(s)" +
                       $"{(beneficiaires.Arrivee is null ? "" : $", deuxième action (arrivée {beneficiaires.Arrivee}, inscription {beneficiaires.Chrono})")}");
@@ -1456,7 +1529,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var message = $"Modification enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination}, " +
                       $"demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, {(numDepot is null ? "sans dépôt d'actes" : $"dépôt {numDepot}{(actes.Count == 0 ? " sans acte saisi" : $" ({actes.Count} acte{(actes.Count > 1 ? "s" : "")} : {string.Join(", ", actes.Select(a => a.Piece))})")}")}, " +
                       $"évènement{(textes.Count > 1 ? "s" : "")} " +
-                      $"{string.Join(", ", textes.Select(t => t.Code))} ({string.Join(" ; ", faits)}) ; {facture.Message()} ; éditions mises dans la file : " +
+                      $"{string.Join(", ", textes.Select(t => t.Code))} ({string.Join(" ; ", faits)}) ; {facture?.Message() ?? "gratuite, sans facture"} ; éditions mises dans la file : " +
                       $"{(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
                       $"{(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}" +
                       $"{(motifPublication is null ? "" : $" ({motifPublication})")}{(comptePassage is null ? "" : $" ; {comptePassage}")}. {NonRepris}";
@@ -1473,7 +1546,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                       Domicile = demenagements.Select(d => $"{d.Dirigeant.Fonction} {d.Dirigeant.Patronyme} {d.Dirigeant.Prenoms}").ToArray(), NouvelleAdresse = adresseDomicile,
                       Cessation = cesm ? effet : null, Dissolution = diss ? effet : null, LieuLiquidation = diss ? codeLieu : null, AdresseLiquidation = adresseLiquidation,
                       AncienneDenomination = deno ? inscritDeno.Denomination : null, NouvelleDenomination = deno ? nouvelleDenomination : null }),
-            .. facture.Traces(idClientCree),
+            .. facture?.Traces(idClientCree) ?? [],
             .. idAnnonce is { } ida
                 ? [new TraceGeste("dossier", $"l'annonce BODACC {annonce!.Type} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}", ida.ToString(CultureInfo.InvariantCulture),
                     "a cree", null, new { annonce.Type, annonce.Etat, Action = idAction })]
@@ -1560,7 +1633,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         {
             // Le titre RCREJ n'a pas de composition en base (FraisReclamations) : son acte de greffe le suit, en même quantité. Le refus d'un
             // commerçant ne facture pas l'avis (le 9 de la composition de RCRET : 37 des 49 RA1 refusées depuis 2025).
-            var physique = demande.Code is "RA1" or "RADAC";
+            var physique = demande.Code is "RA1" or "RADAC" || dossier.Physique;
             var nomme = physique && await FormaliteOfficeV2.DossierAsync(geste, dossier.Id, ct) is { } fiche ? fiche.AvecCivilite : dossier.Denomination;
             List<FacturationV2.ArticleDemande> articles = reclamee ? [.. EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenement!.Value, ct), nomme)] : [];
             articles.AddRange(demande.Code == "RA1" ? [new("21-RCRET", 1, reclamee ? null : nomme) { TraiterCodeTitre = false }, new("21-1", 1), new("806", 1)] : [new("21-RCRET", 1, reclamee ? null : nomme)]);
@@ -1686,16 +1759,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
     /// <summary>Les éditions « lot un » d'une MB1 validée (11 597 MB1 validées depuis 2025 dans RIG_DEV) : modèle, rang, exemplaires, sceau, bac,
     /// la case qui la retire, son libellé au message.</summary>
-    private static IEnumerable<(string Code, short Rang, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> EditionsValidation(bool beneficiairesSeuls, bool beneficiaires, bool inpi, bool rapportee) =>
+    private static IEnumerable<(string Code, short Rang, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> EditionsValidation(bool beneficiairesSeuls, bool beneficiaires, bool inpi, bool rapportee, bool micro = false, bool commercant = false) =>
     [
         ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
         // Le document des bénéficiaires effectifs, avec chaque déclaration ; le Kbis, sauf pour des bénéficiaires seuls (0 sur 1 047) : trois exemplaires, quatre hors guichet unique.
         .. beneficiaires ? [("KBISXML_2_PDF", (short)2, (short)1, "sceau-et-signature", "SB", SansKbis, "document des bénéficiaires effectifs")] : Array.Empty<(string, short, short, string, string, string, string)>(),
         ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
-        .. beneficiairesSeuls ? [] : new (string, short, short, string, string, string, string)[] { ("KBISXML_1_PDF", 3, (short)(inpi ? 3 : 4), "sceau-et-signature", "SB", SansKbis, "extrait Kbis") },
+        .. beneficiairesSeuls ? [] : new (string, short, short, string, string, string, string)[] { ("KBISXML_1_PDF", 3, (short)(micro ? 1 : inpi ? 3 : 4), "sceau-et-signature", "SB", SansKbis, "extrait Kbis") },
         ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
         // La mention d'office rapportée part à l'INPI (427 des 427 MORCA et MORAP depuis 2025).
         .. rapportee ? [("AINPI_1_IMP", (short)10, (short)1, "sceau-et-signature", "NORMAL", SansLettre, "avis à l'INPI")] : Array.Empty<(string, short, short, string, string, string, string)>(),
+        // Celle d'un commerçant s'annonce aussi par lettre (25 des 28 depuis le 01/09/2025).
+        .. rapportee && commercant ? [("LDAPRM_1_IMP", (short)14, (short)1, "signature", "NORMAL", SansLettre, "lettre au commerçant")] : Array.Empty<(string, short, short, string, string, string, string)>(),
     ];
 
     /// <summary>Les articles de la modification elle-même (RCSMOPMP22 ; RIG_DEV, demandes d'un seul évènement depuis 2025) : aucun pour des bénéficiaires seuls, sauf le dépôt ; le titre RCMPM ;
@@ -1747,7 +1822,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static bool Commissaire(string fonction) => fonction is "CC" or "CCT" or "CCS";
 
     private static async Task<string?> NomCommercialAsync(GesteEnCours geste, int dossier, CancellationToken ct)
-        => (await ActifsAsync(geste, dossier, ct)).FirstOrDefault(e => e.Type == "EPM") is { } principal ? NulSiVide(Lu(await ValeurEtablissementAsync(geste, principal.Id, "NomCommercial", ct))) : null;
+        => (await ActifsAsync(geste, dossier, ct)).FirstOrDefault(e => EstPrincipal(e.Type)) is { } principal ? NulSiVide(Lu(await ValeurEtablissementAsync(geste, principal.Id, "NomCommercial", ct))) : null;
 
     /// <summary>La demande reçue de numéro <paramref name="numero"/>, verrouillée pour le geste ; null et le refus sinon.</summary>
     private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false, bool avis = false)
@@ -1763,7 +1838,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             return (null, $"La demande {numero} est une formalité « {code} », pas une radiation sur demande ({string.Join(", ", Radiation.Processus.Keys)}).");
         if (avis && code != AvisPrealable.Code) return (null, $"La demande {numero} est une formalité « {code} », pas un avis préalable ({AvisPrealable.Code}).");
         if (!radiation && !notification && !avis && !Processus.ContainsKey(code))
-            return (null, $"La demande {numero} est une formalité « {code} », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).");
+            return (null, $"La demande {numero} est une formalité « {code} », pas une modification du registre ({string.Join(", ", Processus.Keys)}).");
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : {(radiation ? "le dossier est radié" : avis ? "son annonce est préparée" : "sa modification est inscrite")}.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
@@ -1797,8 +1872,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             return radiation.Type == dossier.TypeRcs ? (dossier, null)
                 : (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} radie {radiation.Libelle} ({radiation.Type}).");
         var (type, libelle) = Processus[demande.Code];
-        if (dossier.TypeRcs != type)
-            return (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} modifie une {libelle} immatriculée à titre principal ({type}).");
+        if (!type.Split(';').Contains(dossier.TypeRcs))
+            return (null, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} est de type « {dossier.TypeRcs} » : une {demande.Code} modifie {libelle} ({type.Replace(";", ", ", StringComparison.Ordinal)}).");
         return (dossier, null);
     }
 
@@ -1884,7 +1959,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             SELECT e.Id, RTRIM(e.TypeAdresse), e.IdAdresse, ISNULL(RTRIM(a.NomVoie), ''), ISNULL(RTRIM(a.CodePostal), ''),
                    ISNULL(RTRIM(a.Localite), ''), {Import.Etablissements.ActiviteDe("e")}
             FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
-            WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM') AND e.EstSupprime = 0
+            WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'HRM', 'ESM') AND e.EstSupprime = 0
             ORDER BY e.Id
             """, ct, new SqlParameter("@d", dossier));
         while (await r.ReadAsync(ct))

@@ -40,11 +40,12 @@ internal static class LignesEditionV2
     /// les connait -- la validation d'une commande web ecrit son destinataire et l'agent, comme le REQUI que NeoRIG reprend
     /// (EcritureRequiV2.LigneLot1, lot 19 du plan, EcritureCommandesWeb.cs). <paramref name="differe"/> : l'edition va a l'impression
     /// differee (LGEDT_DIFFERE) -- celles d'une immatriculation validee, lues dans RIG_DEV (EcrivainImmatriculation.cs, plan-0b5d53ce lot 11).
-    /// <paramref name="imprimer"/> : LGEDT_IMPRIMER, 0 pour les lignes qu'ecrit le moteur VB6 (XACTION, relu dans RIG_DEV : plan-30d57fd7, lot 2).</summary>
+    /// <paramref name="imprimer"/> : LGEDT_IMPRIMER, 0 pour les lignes qu'ecrit le moteur VB6 (XACTION, relu dans RIG_DEV : plan-30d57fd7, lot 2) ;
+    /// <paramref name="regleDestinataire"/> : LGEDT_REGLE_DESTINATAIRE, la regle qui choisit le destinataire (« INTERN1 » : le greffe) ; <paramref name="fileDifferee"/> : LGEDT_NOM_FILE_DIFFEREE.</summary>
     internal static async Task<int> AjouterAsync(GesteEnCours geste, int idDemande, string codeModeleDoc, short numOrdre, string? imprimante,
                                                 string sceau, CancellationToken ct, short nombre = 1, string bac = "NORMAL",
                                                 bool rectoVerso = false, int? idDestinataire = null, int? idUtilisateur = null,
-                                                bool differe = false, bool imprimer = true)
+                                                bool differe = false, bool imprimer = true, string? regleDestinataire = null, string? fileDifferee = null)
     {
         // CE QUI FAIT LA LIGNE : toujours écrit. Une base qui n'a pas une de ces colonnes lève (rien d'écrit) : une ligne sans sa
         // demande, son modèle ou son état n'est pas une édition (décision du lot 7 du plan, 28/11/2026 : l'écrivain ne filtre jamais les
@@ -60,7 +61,7 @@ internal static class LignesEditionV2
         {
             ["LGEDT_DESTINATION_PHYSIQUE"] = string.IsNullOrWhiteSpace(imprimante) ? null : imprimante, ["LGEDT_DIFFERE"] = differe,
             ["LGEDT_NOMBRE_MODIF"] = false, ["LGEDT_WORD_VISIBLE"] = false, ["LGEDT_RECTO_VERSO"] = rectoVerso,
-            ["LGEDT_ID_INFDS"] = idDestinataire, ["LGEDT_ID_UTLST"] = idUtilisateur,
+            ["LGEDT_ID_INFDS"] = idDestinataire, ["LGEDT_REGLE_DESTINATAIRE"] = regleDestinataire, ["LGEDT_NOM_FILE_DIFFEREE"] = fileDifferee, ["LGEDT_ID_UTLST"] = idUtilisateur,
             ["LGEDT_IMPRIMER"] = imprimer, ["LGEDT_TRAITEE"] = false, ["LGEDT_RETENTION"] = false, ["LGEDT_HORS_EDITION_MQT"] = false,
             ["LGEDT_EN_COURS"] = false, ["LGEDT_A_EDITER"] = false, ["LGEDT_A_TRANSMETTRE"] = false, ["LGEDT_FICHIER_SOURCE"] = false,
             ["LGEDT_CERTIFICAT_ELECTRONIQUE"] = false, ["LGEDT_EST_PDF"] = false, ["LGEDT_NON_SUPPRESSIBLE"] = false,

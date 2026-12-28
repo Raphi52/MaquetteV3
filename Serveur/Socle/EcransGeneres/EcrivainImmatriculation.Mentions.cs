@@ -52,7 +52,7 @@ internal sealed partial class EcrivainImmatriculation
     internal static async Task<string> AdresseSurUneLigneAsync(GesteEnCours geste, int id, CancellationToken ct) => await EditionsEvenement.AdresseSurUneLigneAsync(geste, id, ct) ?? "";
 
     /// <summary>Le nom du greffe dans une mention (« Greffe du Tribunal de Commerce de Vienne » : R_CODEGREFFE_SIMPLIFIE_EDIT) ; à défaut, son code.</summary>
-    private static async Task<string> NomGreffeAsync(GesteEnCours geste, string code, CancellationToken ct)
+    internal static async Task<string> NomGreffeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Greffe", "LibelleEdition", ct)) return code;
         await using var r = await geste.LireAsync("SELECT LibelleEdition FROM ref.Greffe WHERE Code = @c", ct, new SqlParameter("@c", code));

@@ -261,6 +261,10 @@ var fiches = @"D:\RigApplication\Documentation\reference\proc";
 sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_XACTION (« Correction d'une formalité ») : un processus VB6 (MODELE_PROCESSUS 1499 de RIG_DEV), sans fiche. Lot 2 du plan-30d57fd7, Pont/EcransGeneres/CorrectionFormalite.cs.
 sansFiche = [.. sansFiche, "PROC_XACTION"];
+// PROC_XDAS et PROC_XDCA : les corrections d'un dépôt, deux processus VB6 sans fiche (MODELE_PROCESSUS 1503 et 1506 de RIG_DEV). Lot 4 du plan-30d57fd7.
+sansFiche = [.. sansFiche, "PROC_XDAS", "PROC_XDCA"];
+// PROC_MA1 (« Modification d'un commerçant ») : MA1 et MAC, deux processus VB6 sans fiche, comme PROC_MB1. Même lot.
+sansFiche = [.. sansFiche, "PROC_MA1"];
 // PROC_ARTTVA (« Taux de TVA »), PROC_ARTGESTION2 (« Charges ») et PROC_PARAM (« Paramètres du greffe ») sont des outils du programme VB6
 // Expresso (PROCESSUS_ET_FONCTIONALITE de RIG_DEV : PROCF_EXE = Rig_Factu_Expresso.exe ; Source\VB6\Exe\Rig\RIG_Factu_Expresso, frmTauxTva,
 // frmListeCharges, FrmGreffeParametre) : des sources, pas de fiche. Lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs. De meme

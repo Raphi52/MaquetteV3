@@ -111,9 +111,22 @@ internal sealed partial class EcrivainImmatriculation
         // Le transfert d'un commerçant (Formalites.cs, au mot près) : ni numéro de gestion ni ancien siège, son ancien établissement seulement.
         internal const string ChampTransfertPp = "Immatriculation par transfert (A1_T)", ChampEirl = "EIRL d'un non-commerçant (I1)",
                               ChampAncienEtabVoie = "Ancien établissement — voie", ChampAncienEtabCp = "Ancien établissement — code postal",
-                              ChampAncienEtabCommune = "Ancien établissement — commune", ChampAncienEtabNic = "Ancien établissement — NIC";
+                              ChampAncienEtabCommune = "Ancien établissement — commune", ChampAncienEtabNic = "Ancien établissement — NIC",
+                              // Ses détails (ETB_PCPEC de RIG v2, l'opération AEPP) : 46 des 63 A1_T validées depuis 2025 ont son début, son activité et son occupation.
+                              ChampAncienEtabDevenir = "Ancien établissement — devenir", ChampAncienEtabPrecision = "Ancien établissement — précision du devenir", ChampAncienEtabFinSalaries = "Ancien établissement — fin d'emploi des salariés", ChampAncienEtabDebut = "Ancien établissement — début d'activité",
+                              ChampAncienEtabActivite = "Ancien établissement — activité", ChampAncienEtabNature = "Ancien établissement — nature de l'activité",
+                              ChampAncienEtabAmbulante = "Ancien établissement — activité ambulante", ChampAncienEtabSalaries = "Ancien établissement — présence de salariés",
+                              ChampAncienEtabComplement = "Ancien établissement — complément d'adresse", ChampAncienEtabNom = "Ancien établissement — nom commercial",
+                              ChampAncienEtabEnseigne = "Ancien établissement — enseigne", ChampAncienEtabStatut = "Ancien établissement — statut du local",
+                              ChampAncienEtabDomiciliataire = "Ancien établissement — domiciliataire", ChampAncienEtabSirenDomiciliataire = "Ancien établissement — SIREN du domiciliataire",
+                              ChampAncienEtabDomiciliation = "Ancien établissement — date de domiciliation",
+                              // Le texte de l'ITRCA, retouché : 46 des 63 gardent celui de la création (ICRE), que la réception du guichet unique avait posé avant que l'agent
+                              // ne passe l'évènement en transfert (LiasseCfeV2.cs:536). Vide : le texte du transfert (CODE_MENTION).
+                              ChampTexteTransfert = "Texte de la mention, s'il est retouché";
         private static readonly string[] ChampsTransfertPp =
-            [ChampGreffeOrigine, ChampImmatOrigine, ChampEffetTransfert, ChampAncienEtabVoie, ChampAncienEtabCp, ChampAncienEtabCommune, ChampAncienEtabNic, ChampNotification, ChampChequeGreffe];
+            [ChampGreffeOrigine, ChampImmatOrigine, ChampEffetTransfert, ChampAncienEtabVoie, ChampAncienEtabCp, ChampAncienEtabCommune, ChampAncienEtabNic, ChampAncienEtabDevenir,
+             ChampAncienEtabPrecision, ChampAncienEtabFinSalaries, ChampAncienEtabDebut, ChampAncienEtabActivite, ChampAncienEtabNature, ChampAncienEtabAmbulante, ChampAncienEtabSalaries, ChampAncienEtabComplement, ChampAncienEtabNom, ChampAncienEtabEnseigne, ChampAncienEtabStatut, ChampAncienEtabDomiciliataire, ChampAncienEtabSirenDomiciliataire,
+             ChampAncienEtabDomiciliation, ChampNotification, ChampChequeGreffe, ChampTexteTransfert];
         /// <summary>Les notifications d'un transfert de personne physique (TYPE_NOTIFICATION de RIG_DEV) : leur code est le début de l'option.</summary>
         private static readonly string[] TypesNotificationPp = ["PTS", "PTM", "PTP", "NGR"];
 
@@ -329,11 +342,42 @@ internal sealed partial class EcrivainImmatriculation
             var nature = CodeDeListe(S(EtapeActivite, ChampNature), CodesNature, "une nature d'activité", out var refusNature);
             if (refusNature is not null) Rouge(EtapeActivite, ChampNature, refusNature);
 
+            // L'ancien établissement au registre : son devenir, son début (créé, exploitation directe : 45 des 46 qui l'ont), ses noms, l'occupation de son local.
+            Dictionary<string, object?> LireAncienEtablissement(string greffe)
+            {
+                var devenir = S(EtapeTransfert, ChampAncienEtabDevenir);
+                var code = devenir.Length == 0 ? "F" : EcrivainModificationRcs.DevenirsSiege.FirstOrDefault(x => string.Equals(x.Libelle, devenir, StringComparison.OrdinalIgnoreCase)).Code;
+                if (code is null) Rouge(EtapeTransfert, ChampAncienEtabDevenir, $"« {devenir} » n'est pas un devenir : {string.Join(", ", EcrivainModificationRcs.DevenirsSiege.Select(x => $"« {x.Libelle} »"))}.");
+                var precision = S(EtapeTransfert, ChampAncienEtabPrecision);
+                if (precision.Length > 0 && devenir.Length > 0 && code != "A") Rouge(EtapeTransfert, ChampAncienEtabPrecision, "La précision du devenir ne se donne que pour « Autre ».");
+                if (precision.Length > 0) code = "A";
+                var finSalaries = LireDate(EtapeTransfert, ChampAncienEtabFinSalaries, false);
+                var ancienDebut = LireDate(EtapeTransfert, ChampAncienEtabDebut, false);
+                if (ancienDebut > jour) Rouge(EtapeTransfert, ChampAncienEtabDebut, "Le début d'activité de l'ancien établissement doit être antérieur ou égal à la date du jour.");
+                var statut = CodeDeListe(S(EtapeTransfert, ChampAncienEtabStatut), CodesStatutLocal, "un statut du local", out var refus);
+                if (refus is not null) Rouge(EtapeTransfert, ChampAncienEtabStatut, refus);
+                var (nomDom, sirenDom) = LireDomiciliataire(statut, S(EtapeTransfert, ChampAncienEtabDomiciliataire), S(EtapeTransfert, ChampAncienEtabSirenDomiciliataire), out var refusDom);
+                if (refusDom is { } r) Rouge(EtapeTransfert, r.Champ == ChampDomiciliataire ? ChampAncienEtabDomiciliataire : ChampAncienEtabSirenDomiciliataire, r.Message);
+                var contrat = LireDate(EtapeTransfert, ChampAncienEtabDomiciliation, false);
+                if (contrat is not null && statut != "D") Rouge(EtapeTransfert, ChampAncienEtabDomiciliation, SansContrat);
+                return new()
+                {
+                    ["Destination"] = code, ["AutreDestination"] = NulSiVide(precision), ["DateFinEmploi"] = finSalaries, ["DateDebut"] = ancienDebut, ["AvecSalarie"] = Coche(S(EtapeTransfert, ChampAncienEtabSalaries)), ["OrigineFonds"] = ancienDebut is null ? null : "C", ["ModeExploitation"] = ancienDebut is null ? null : "D",
+                    ["NomCommercial"] = NulSiVide(S(EtapeTransfert, ChampAncienEtabNom)), ["Enseigne"] = NulSiVide(S(EtapeTransfert, ChampAncienEtabEnseigne)), ["StatutLocal"] = statut,
+                    ["Domiciliataire"] = nomDom, ["SirenDomiciliataire"] = sirenDom, ["GreffeDomiciliataire"] = nomDom is null ? null : greffe, ["DateDomiciliation"] = contrat,
+                };
+            }
+
             // 4 bis. Le transfert (A1_T) : le greffe d'origine, la première immatriculation, la date d'effet, l'ancien établissement, la notification.
             DateTime? immatOrigine = null, effet = null;
             string greffeOrigine = "", voieAncien = "", cpAncien = "", communeAncien = "";
             string? notification = null;
             var ancienNic = NulSiVide(S(EtapeTransfert, ChampAncienEtabNic));
+            var ancien = new Dictionary<string, object?>();
+            var ancienneNature = transfert ? CodeDeListe(S(EtapeTransfert, ChampAncienEtabNature), CodesNature, "une nature d'activité", out refusNature) : null;
+            if (transfert && refusNature is not null) Rouge(EtapeTransfert, ChampAncienEtabNature, refusNature);
+            if (transfert && S(EtapeTransfert, ChampAncienEtabActivite).Length == 0 && (ancienneNature is not null || Coche(S(EtapeTransfert, ChampAncienEtabAmbulante))))
+                Rouge(EtapeTransfert, ChampAncienEtabActivite, "Décrivez l'activité de l'ancien établissement, ou videz sa nature et sa case « ambulante ».");
             if (transfert)
             {
                 if (ancienNic is not null && !(ancienNic.Length == 5 && ancienNic.All(char.IsAsciiDigit)))
@@ -351,6 +395,7 @@ internal sealed partial class EcrivainImmatriculation
                 if (cpAncien.Length > 0 && !CodePostalFrancais(cpAncien))
                     Rouge(EtapeTransfert, ChampAncienEtabCp, $"Le code postal « {cpAncien} » doit compter cinq chiffres.");
                 communeAncien = Requis(EtapeTransfert, ChampAncienEtabCommune);
+                ancien = LireAncienEtablissement(greffe: await BodaccV2.CodeGreffeAsync(geste, ct));
                 if (S(EtapeTransfert, ChampNotification) is { Length: > 0 } saisieNotification)
                 {
                     notification = saisieNotification.Split(' ', 2)[0];
@@ -561,14 +606,34 @@ internal sealed partial class EcrivainImmatriculation
             await EcrireMentionAsync(geste, idDossier, idAction, evenement, 1, transfert, chrono, jour, new Dictionary<string, string>
             {
                 ["[ADR_PRI]"] = adresseMention, ["[ADRESSES_AC]"] = $"Adresse professionnelle : {adresseMention}", ["[ADR_ETAB_TRAN]"] = adresseMention,
-                ["[ADR_ETAB_TRAN_ANC]"] = string.Join(" ", voieAncien, cpAncien, communeAncien),
+                ["[ADR_ETAB_TRAN_ANC]"] = string.Join(" ", new[] { voieAncien, S(EtapeTransfert, ChampAncienEtabComplement), cpAncien, communeAncien }.Where(p => p.Length > 0)),
                 ["[GREFFE_PRI_TRA]"] = transfert ? await NomGreffeAsync(geste, greffeOrigine, ct) : "", ["[DATE_EFFET]"] = DateMention(effet ?? dateEffet),
-            }, null, ct);
+            }, transfert ? NulSiVide(S(EtapeTransfert, ChampTexteTransfert)) : null, ct);
             foreach (var (o, n) in observations.Select((o, n) => (o, n + 2)))
                 await EcrireMentionAsync(geste, idDossier, idAction, o.Code, n, o.Diffusee, chrono, jour, null, o.Texte, ct);
 
-            // L'établissement principal EPP (rang 1, création, exploitation directe, catégorie EP, état CFE O) ; le NIC saisi ou repris, sans valeur d'office.
             var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
+
+            // L'ancien établissement d'un transfert (AEPP 523342 de RIG_DEV) : au greffe d'origine, clos par l'action, rang 100001.
+            if (transfert)
+            {
+                var idAncien = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>(ancien)
+                {
+                    ["IdDossier"] = idDossier, ["IdAdresse"] = await AdresseAsync(geste, "", "", voieAncien, S(EtapeTransfert, ChampAncienEtabComplement), cpAncien, communeAncien, ct),
+                    ["IdActionFermeture"] = idAction, ["Ordre"] = 100001, ["TypeAdresse"] = "AEPP", ["EstActiviteIdentique"] = false,
+                    ["DateFin"] = geste.Maintenant, ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
+                    ["EstSupprime"] = true, ["CodeGreffe"] = greffeOrigine, ["Etat"] = "T",
+                    ["Categorie"] = "EP", ["Nic"] = ancienNic, ["CesseActivite"] = greffeOrigine != greffe && ancien["Destination"] is not "SEC", // un ancien dossier de ce greffe, ou un établissement gardé : 0 (8 sur 8).
+                }, ct);
+                if (NulSiVide(S(EtapeTransfert, ChampAncienEtabActivite)) is { } ancienneActivite)
+                    await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idAncien, new Dictionary<string, object?>
+                    {
+                        ["ActiviteDeclaree"] = ancienneActivite, ["NatureActivite"] = ancienneNature, ["EstAmbulante"] = Coche(S(EtapeTransfert, ChampAncienEtabAmbulante)),
+                        ["EstForaine"] = false, ["EstReglementee"] = false, ["EstPermanente"] = false, ["EstSaisonniere"] = false,
+                    }, ct);
+            }
+
+            // L'établissement principal EPP (rang 1, création, exploitation directe, catégorie EP, état CFE O) ; le NIC saisi ou repris, sans valeur d'office.
             var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdAdresse"] = adresseEtablissement, ["IdActionOuverture"] = idAction, ["Ordre"] = 1,
@@ -581,17 +646,6 @@ internal sealed partial class EcrivainImmatriculation
                 ["NomCommercial"] = nomCommercial, ["EstAmbulant"] = !AgentCommercial && Coche(S(EtapeEtablissement, ChampCommercantAmbulant)),
             }, ct);
             await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
-
-            // L'ancien établissement d'un transfert (AEPP 523342 de RIG_DEV) : au greffe d'origine, clos par l'action, rang 100001.
-            if (transfert)
-                await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
-                {
-                    ["IdDossier"] = idDossier, ["IdAdresse"] = await AdresseAsync(geste, "", "", voieAncien, "", cpAncien, communeAncien, ct),
-                    ["IdActionFermeture"] = idAction, ["Ordre"] = 100001, ["TypeAdresse"] = "AEPP", ["EstActiviteIdentique"] = false,
-                    ["DateFin"] = geste.Maintenant, ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
-                    ["EstSupprime"] = true, ["CodeGreffe"] = greffeOrigine, ["Destination"] = "F", ["Etat"] = "T",
-                    ["Categorie"] = "EP", ["Nic"] = ancienNic, ["CesseActivite"] = true, // 59 AEPP sur 66.
-                }, ct);
 
             // Le casier judiciaire du commerçant (RCJU : état 1 « à envoyer », motif IRC, comme la demande 7028686 de RIG_DEV).
             if (numCasier is not null)
@@ -646,7 +700,8 @@ internal sealed partial class EcrivainImmatriculation
                     editions.Add(libelle);
                 }
             // La notification au greffe d'origine d'un transfert : tout de suite, sur une face (règle NOTIF_IG, 60 A1_T).
-            if (transfert)
+            // Aucune pour un ancien dossier de ce même greffe (3801, 8 A1_T sur 8).
+            if (transfert && greffeOrigine != greffe)
             {
                 var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, EditionNotification, 6, null, "sceau-et-signature", ct, 1, "NORMAL", rectoVerso: false, differe: false);
                 await NotificationGreffeAsync(geste, idLigne, ct);
@@ -667,7 +722,8 @@ internal sealed partial class EcrivainImmatriculation
                 };
                 idAnnonce = await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
                     new BodaccV2.Immatriculation(null, null, false, transfert ? null : activite, transfert ? null : debut, []), ct,
-                    transfert ? DescriptifTransfertPp : null, new BodaccV2.Commercant(nom, prenoms, nomUsage ?? nom, nomCommercial, adresseEtablissement));
+                    transfert ? DescriptifTransfertPp : null, // L'annonce d'un transfert ne nomme pas le nom commercial (26 des 27 A1_T qui en ont un, depuis le 01/09/2025) ; celle d'une création, si (1 111 sur 1 111).
+                    new BodaccV2.Commercant(nom, prenoms, nomUsage ?? nom, transfert ? null : nomCommercial, adresseEtablissement));
             }
 
             var message = $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {designation} " +

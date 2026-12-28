@@ -22,8 +22,8 @@ erreur: Demande reçue › N° de la demande = La demande D2632001004 est déjà
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001001
 resultat: refuse
-message: La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).
-erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification de société commerciale principale (MB1) ni de société civile principale (MD1).
+message: La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY).
+erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY).
 ---
 # Le dossier d'une MB1 est une société principale B1 : le dossier 3201002 est un B2 (jumeau : le dossier 3201001, B1, Apres).
 geste: Creer
@@ -459,7 +459,7 @@ valeur: Évènements › Date d'effet = 2026-12-01
 valeur: Autres évènements › Autres évènements = [{"Évènement": "DAAC"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Autres évènements › Autres évènements = Ligne 1 : « DAAC » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP, RLUNI, UNIRL, NAGE, PROR, MORCA, MORAP, REPAC, ATIT.
+erreur: Autres évènements › Autres évènements = Ligne 1 : « DAAC » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP, RLUNI, UNIRL, NAGE, PROR, MORCA, MORAP, REPAC, ATIT, MORCE, RACT, MDAP.
 ---
 # La clôture est un jour, la forme un code de RIG v2, l'établissement fermé un établissement ouvert : trois champs rouges à la fois (jumeaux : 30/06 et le principal, Apres).
 geste: Creer
@@ -515,3 +515,12 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 erreur: Établissements › Établissements modifiés = Ligne 1 : « perdu » : l'établissement est fermé, supprimé, vendu ou autre ; un principal transféré peut aussi devenir secondaire.
 erreur: Nouveau siège › NIC de l'ancien établissement = L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.
+---
+# Lot 4 du plan-30d57fd7 : une fermeture notifiée par un greffe où la société n'est pas inscrite (jumeau : Apres, D2690302003, après l'ouverture de D2690302002).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690302003
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Établissements › Établissements modifiés = [{"Évènements": "FETSN", "Greffe": "7301"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Établissements › Établissements modifiés = Ligne 1 : la société n'a pas d'immatriculation en cours au greffe 7301.

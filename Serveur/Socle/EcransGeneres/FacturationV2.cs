@@ -504,6 +504,8 @@ internal static class FacturationV2
         var sansPrix = calcules.Where(c => c.SansPrix).Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
         if (saisis is not null && sansPrix.Count > 0) saisis = [.. saisis.Select(s => sansPrix.Contains(s.Code) ? s with { SansPrix = true } : s)];
         var tauxGardes = calcules.Where(c => c.TauxGarde).Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
+        // Le 822 d'une modification du registre garde son taux, même ajouté par l'agent (263 lignes sur 277 depuis le 01/06/2025).
+        if (codeProcessus is "MA1" or "MAC" or "MB1" or "MC1" or "MD1") tauxGardes.Add("822");
         if (saisis is not null && tauxGardes.Count > 0) saisis = [.. saisis.Select(s => tauxGardes.Contains(s.Code) ? s with { TauxGarde = true } : s)];
         var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct);
         if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));

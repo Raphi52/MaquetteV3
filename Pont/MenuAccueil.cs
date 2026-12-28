@@ -93,6 +93,8 @@ public static class MenuAccueil
             [
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
+                // Lot 4 du plan-30d57fd7 : MA1 et MAC de RIG v2.
+                new("Modification d'un commerçant", "domicile, activité, établissement", "PROC_MA1"),
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Reprise d'un ancien dossier", "personne morale ou physique",  "PROC_REPRIPM"),
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
@@ -100,10 +102,7 @@ public static class MenuAccueil
                 // Lot 3 du plan-9ec7f16d : IAC de RIG v2 ; « Formalités » a ses huit écrans (MenuGestesCheck).
                 new("Immatriculation d'un agent commercial", "le registre des agents commerciaux", "PROC_IMMATAC"),
                 // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
-                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP"),
-                // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS, « Administration du RCS » (ADMI_RCS de
-                // MENU_SOUSMENU_PROCESSUS, RIG_DEV) ; ici avec les dossiers du registre : « Formalités » a ses huit écrans (MenuGestesCheck).
-                new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1")
+                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -153,7 +152,9 @@ public static class MenuAccueil
                 // PARAPH de RIG v2 (lot 7 du plan-9ec7f16d, 23/12/2026).
                 new("Paraphe des livres",     "registres cotés et numérotés",       "PROC_PARAPH"),
                 // DCOFFRE (meme lot) ; ici, avec les depots : « Procédures collectives » et « Suivis » ont leurs huit ecrans.
-                new("Dépôts reçus au coffre-fort", "documents des mandataires",    "PROC_DCOFFRE")
+                new("Dépôts reçus au coffre-fort", "documents des mandataires",    "PROC_DCOFFRE"),
+                // Lot 4 du plan-30d57fd7 : XDAS de RIG v2.
+                new("Correction d'un dépôt d'actes", "actes, évènements, date, INPI", "PROC_XDAS")
             ])
         ]),
         // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »
@@ -188,7 +189,11 @@ public static class MenuAccueil
                 new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP"),
                 // LISTEPC, lot 39 : « Procédures collectives » a déjà ses huit écrans, le maximum.
                 new("Registre des procédures collectives", "ouvertes, jugées ou closes entre deux dates", "PROC_LISTEPC"),
-                new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET")
+                new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET"),
+                // Lot 4 du plan-30d57fd7 : XDCA de RIG v2 ; « DCA » a déjà ses huit écrans, le maximum.
+                new("Correction d'un dépôt de comptes", "exercice, chiffres, confidentialité", "PROC_XDCA"),
+                // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS. Une édition sans dossier ouvert, donc ici depuis que « Dossiers RCS » a ses huit écrans avec MA1.
+                new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.

@@ -460,12 +460,12 @@ internal static class BodaccV2
 
     /// <summary>
     /// L'article de la TAXE BODACC d'une annonce preparee : celui de son tarif quand le montant est positif (CODE_TARIF_BODACC.CodeArticle :
-    /// 2 -> 832, 3 -> 833, 4 -> 834, 5 -> 830, 6 -> 835 -- la table de EcrivainComptesAnnuels.TaxeBodaccAsync) ; null sans taxe. Lu dans RIG_DEV
+    /// 1 -> 831, 2 -> 832, 3 -> 833, 4 -> 834, 5 -> 830, 6 -> 835 -- la table de EcrivainComptesAnnuels.TaxeBodaccAsync) ; null sans taxe. Lu dans RIG_DEV
     /// le 07/12/2026 (lot 32) : une MB1 avec annonce B0003 (tarif 3, 116 EUR) porte l'article 833 sous son titre RCMPM (1 361 des 1 362 DSTE,
     /// TSSEP et CAPI seuls validés depuis 2025 avec annonce), une MB1 sans annonce ne le porte jamais (0 sur 271).
     /// </summary>
     internal static string? ArticleTaxe(Annonce a) => a.Cout is > 0
-        ? a.Tarif switch { "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", _ => null }
+        ? a.Tarif switch { "1" => "831", "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", _ => null }
         : null;
 
     /// <summary>Ce que l'annonce d'une MODIFICATION publie en plus de l'en-tete (lot 32 du plan-0b5d53ce, MB1 ; VB6\Bin Ult\ULT_CPETIOT\
@@ -480,6 +480,11 @@ internal static class BodaccV2
         public string? Activite { get; init; }
         public DateTime? DateDebut { get; init; }
         public string? NomCommercial { get; init; }
+        /// <summary>La date d'effet, publiee pour la seule reprise d'activite d'un commercant (RACT : 9 annonces MA1 sur 9 depuis 2025 ; aucun autre evenement).</summary>
+        public DateTime? DateEffet { get; init; }
+
+        /// <summary>Un commercant : son etat civil a la place de la denomination ; l'adresse de son etablissement (0 : aucune) seulement s'il en change.</summary>
+        public Commercant? Personne { get; init; }
     }
 
     /// <summary>
@@ -597,7 +602,8 @@ internal static class BodaccV2
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege,
                 ["BDCRCX_MONTANT"] = m.Capital, ["BDCRCX_MONNAIE"] = m.Capital is null ? null : m.Monnaie, ["BDCRCX_VARIABLE"] = m.Capital is not null && m.CapitalVariable,
-                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_ACTIVITE_DECLAREE"] = m.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = m.DateDebut, ["BDCRCX_NOM_COMMERCIAL"] = m.NomCommercial, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_ACTIVITE_DECLAREE"] = m.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = m.DateDebut, ["BDCRCX_DATE_EFFET"] = m.DateEffet, ["BDCRCX_NOM_COMMERCIAL"] = m.NomCommercial, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["BDCRCX_PATRONYME"] = m.Personne?.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = m.Personne?.Prenoms, ["BDCRCX_NOM_USAGE"] = m.Personne?.NomUsage, ["BDCRCX_ID_ADRBS_EP"] = m.Personne is { AdresseEtablissement: > 0 } p ? p.AdresseEtablissement : null,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))

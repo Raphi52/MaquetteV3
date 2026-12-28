@@ -27,7 +27,7 @@ internal static class FormaliteCorrigeeV2
         EtatAnnonce = "État de l'annonce", NonTransmisDepot = "Non transmis à l'INPI";
     internal const string Suspendre = "Suspendre l'envoi", Renvoyer = "Renvoyer l'annonce", Rectificatif = "Un rectificatif", Annulation = "Une annulation";
 
-    internal enum Genre { Texte, Date, Case, Montant }
+    internal enum Genre { Texte, Date, Case, Montant, Entier }
 
     /// <summary>Un champ de l'ecran et la colonne qui le porte. Sa longueur : celle de la base. <paramref name="Liste"/> : la liste de codes de RIG v2 qui le controle.</summary>
     internal sealed record Champ(string Section, string Libelle, string Table, string Colonne, Genre Genre = Genre.Texte, string? Liste = null)
@@ -92,8 +92,8 @@ internal static class FormaliteCorrigeeV2
     internal static string CodePostal(string prefixe) => $"{prefixe} — code postal";
     internal static string Commune(string prefixe) => $"{prefixe} — commune";
 
-    /// <summary>Une colonne d'une grille et la colonne qui la porte ; <paramref name="Requis"/> : une ligne ne s'en passe pas.</summary>
-    internal sealed record Colonne(string Titre, string Nom, Genre Genre = Genre.Texte, string? Liste = null, bool Requis = false);
+    /// <summary>Une colonne d'une grille et la colonne qui la porte ; <paramref name="Requis"/> : une ligne ne s'en passe pas ; <paramref name="Defaut"/> : ce que prend une ligne neuve laissee vide.</summary>
+    internal sealed record Colonne(string Titre, string Nom, Genre Genre = Genre.Texte, string? Liste = null, bool Requis = false, string Defaut = "");
 
     // XEVENEM, XRMOBS (et leur texte, OBSERVATION_RCS fondue dans rcs.Mention), XBODRCXMLD.
     internal static readonly Colonne[] ColonnesEvenements =

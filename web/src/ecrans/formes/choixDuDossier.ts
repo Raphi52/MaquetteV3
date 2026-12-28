@@ -11,7 +11,7 @@ import { ecrireLignes, lireLignes, type LigneEditable } from './lignes'
 export const ChoixDuDossier = createContext<ChoixEcranVue | null>(null)
 
 const avecChoix = (d: DescripteurEcranVue) =>
-  d.marches.some((m) => m.champs.some((c) => !!c.listeDeCodes || (c.inscrits?.length ?? 0) > 0 || Object.keys(c.listesColonnes ?? {}).length > 0))
+  [...d.marches, ...d.sections].some((m) => m.champs.some((c) => !!c.listeDeCodes || (c.inscrits?.length ?? 0) > 0 || Object.keys(c.listesColonnes ?? {}).length > 0))
 
 /** Les inscrits du dossier de la demande saisie, relus quand elle change ; null : l'ecran n'en a pas, ou ils ne sont pas encore lus. */
 export function useChoixDuDossier(d: DescripteurEcranVue, demande: string, dossier: string): ChoixEcranVue | null {
@@ -39,8 +39,8 @@ const valeurDe = (regle: string, i: InscritVue) => (regle.startsWith('@') || reg
 
 const codesDe = (ligne: LigneEditable, colonne: string) => (ligne[colonne] ?? '').split('+').map((x) => x.trim()).filter((x) => x !== '')
 
-/** Ce geste est offert a cet inscrit (« Nouveau représentant permanent » : une personne morale). */
-export const offert = (g: GesteInscritVue, i: InscritVue) => !g.si || pareil(i.donnees[g.si[0]!], g.si[1])
+/** Ce geste est offert a cet inscrit (« Nouveau représentant permanent » : une personne morale) ; sans libelle, la source se montre et rien ne s'y choisit. */
+export const offert = (g: GesteInscritVue, i: InscritVue) => g.libelle !== '' && (!g.si || pareil(i.donnees[g.si[0]!], g.si[1]))
 
 /** La ligne porte ce geste pour cet inscrit : toutes les colonnes qui le designent disent la meme chose ; celles que l'agent corrige (« ~ ») ne comptent pas. */
 export const porte = (ligne: LigneEditable, g: GesteInscritVue, i: InscritVue) =>
@@ -108,7 +108,7 @@ export const caseDeLigne = (champ: ChampEcranVue, ligne: LigneEditable, listes: 
 
 /** Une liste qui ne se remplit que par les inscrits du dossier, encore vide : les inscrits la remplacent a l'ecran. */
 export const listeSansObjet = (champ: ChampEcranVue, valeur: string, choix: ChoixEcranVue | null) =>
-  !!choix?.dossier && (champ.inscrits?.length ?? 0) > 0 && !champ.ajouter && lireLignes(valeur).length === 0
+  champ.type === 'ListeEditable' && !!choix?.dossier && (champ.inscrits?.length ?? 0) > 0 && !champ.ajouter && lireLignes(valeur).length === 0
 
 /** « Gérant (GERAN) » ; un code qui dit deja son libelle, le libelle seul. */
 export const direCode = (c: CodeVue) => (pareil(c.code, c.libelle) ? c.libelle : `${c.libelle} (${c.code})`)

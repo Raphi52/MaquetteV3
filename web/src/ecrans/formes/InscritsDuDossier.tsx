@@ -9,6 +9,7 @@ import { gestesDeSource, offert, porte, poserGeste, retirerGeste, type GestePoss
 
 const TITRES: Record<string, string> = {
   dirigeants: 'Dirigeants et associés inscrits', representants: 'Représentants permanents inscrits', etablissements: 'Établissements inscrits', beneficiaires: 'Bénéficiaires effectifs inscrits',
+  commercant: 'Le commerçant inscrit', exterieures: 'Établissements hors du ressort',
 }
 const cle = (p: GestePossible) => `${p.etape.titre} › ${p.champ.libelle}`
 

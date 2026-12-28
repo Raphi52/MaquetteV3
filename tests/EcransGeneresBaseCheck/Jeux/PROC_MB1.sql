@@ -295,3 +295,32 @@ UPDATE rcs.TypeMention SET TexteParDefaut = CASE Code WHEN ''MACTM'' THEN N''Anc
 WHERE Code IN (''MACTM'', ''EXER'', ''RLUNI'', ''NOCOM'', ''FORM'')';
 INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours)
 VALUES (3200915, 'D2632000915', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0);
+-- Lot 4 du plan-30d57fd7 (28/12/2026) : un établissement secondaire dont le siège est tenu à Chambéry (MB2, 9030201) et la notification de Chambéry sur une société d'ici (MY, 9030202, dossier 9030202). Identifiants 90302xx.
+EXEC sp_executesql N'
+INSERT INTO rcs.TypeEvenementRegistre (Code) SELECT v.c FROM (VALUES (''ENSE''), (''OETSN''), (''FETSN'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = v.c);
+UPDATE rcs.TypeEvenementRegistre SET EstObjetDepot = 1, LibelleDeveloppe = CASE Code WHEN ''ENSE'' THEN N''Modification de l''''enseigne'' WHEN ''OETSN'' THEN N''Ouverture établissement secondaire sur notification'' ELSE N''Fermeture ets secondaire sur notification'' END,
+    TypesRcs = CASE Code WHEN ''ENSE'' THEN ''A1;A2;AC;B1;B2;C1;C2;D1;D2'' ELSE ''A1;B1;C1;D1'' END WHERE Code IN (''ENSE'', ''OETSN'', ''FETSN'');
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique) SELECT v.c, ''O'', 0, 1 FROM (VALUES (''ENSE''), (''OETSN''), (''FETSN'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = v.c);
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (9030201, ''26-MY'', ''Modification sur notification'', 0, ''TI'', ''20260302'', ''A'', ''26-MY'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES (9030201, ''21-MY'', ''24-MY'', ''20240501'', ''R-MY'', 5), (9030202, ''24-MY'', ''26-MY'', ''20260302'', ''R-MY'', 6);
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (9030201, ''2'', ''R'', ''du Lac'', ''73000'', ''CHAMBERY'', ''FRA''), (9030202, ''6'', ''R'', ''des Ateliers'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (9030201, ''Morale''), (9030202, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (9030201, 9030201, 9030201, ''903020100'', ''PM'', N''MB2 IOTA'', ''SAS''), (9030202, 9030202, 9030202, ''903020209'', ''PM'', N''MY KAPPA'', ''SAS'');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (9030201, 9030201, ''B2'', ''2023B90321'', ''903020100'', ''20230115'', ''5'', 0, ''20230115'', ''1'', 0, 0, 0, 0, 0), (9030202, 9030202, ''B1'', ''2023B90322'', ''903020209'', ''20230115'', ''C'', 0, ''20230115'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO jeu.InscritMoral (IdDossier, Denomination, FormeJuridique, PublicationBodacc) VALUES (9030201, ''MB2 IOTA'', ''SAS'', 1), (9030202, ''MY KAPPA'', ''SAS'', 1);
+INSERT INTO ref.Greffe (Code, Libelle) SELECT ''7301'', ''Chambery'' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''7301'');
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre, Nic, Categorie, CodeGreffe) VALUES (9030201, 9030201, 9030201, ''HRM'', 0, 1, NULL, ''S'', ''7301''), (9030202, 9030202, 9030201, ''ESM'', 0, 1, ''00029'', ''ES'', NULL),
+    (9030203, 9030202, 9030202, ''SPM'', 0, 1, ''00011'', NULL, NULL), (9030204, 9030202, 9030202, ''EPM'', 0, 1, ''00011'', NULL, NULL);
+INSERT INTO jeu.Activite (Id, IdEtablissement, ActiviteDeclaree, CodeNaf, EstPermanente) VALUES (9030202, 9030202, N''Vente de skis'', ''4764Z'', 1), (9030204, 9030204, N''Atelier de bois'', ''1623Z'', 1)';
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours) VALUES (9030201, 'D2690302001', NULL, 'A', 'MB2', @aujourdhui, 9030201, 0), (9030202, 'D2690302002', NULL, 'A', 'MY', @aujourdhui, 9030202, 0),
+    (9030203, 'D2690302003', NULL, 'A', 'MY', @aujourdhui, 9030202, 0);

@@ -42,6 +42,7 @@ import { FicheParLot } from './FicheParLot'
 import { FicheSommaire } from './FicheSommaire'
 import { Resultats } from './Resultats'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
+import { ChoixDuDossier, useChoixDuDossier } from './choixDuDossier'
 import { AvisCroises, enErreurs, estCroise, useVus, type ChoixCroises } from './entreTemps'
 import {
   DossierDeLEcran, SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, deLaBase, decideSansValider, enClair, erreursDeChamps, etatDe, figee, masque, memeValeur, refus, sansFichiers, teinteEtat, useAnnonce,
@@ -82,6 +83,8 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     return champLu(fiche, titre, libelle)?.valeur
   })
   const commencee = useBrouillonCommence()
+  // Les codes a leur libelle, comme dans une saisie (Champ.AvecCodes) : les memes listes pour toutes les fiches de l'ecran.
+  const codes = useChoixDuDossier(d, '', '')
 
   // « ← Résultats » : la fiche unique du dossier d'ou l'ecran vient ne se rouvre pas d'elle-meme (Resultats.tsx).
   const dossier = useContext(DossierDeLEcran)
@@ -105,7 +108,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const lot = lotOffert && <ModeParLot ouvert={parLot && !sel}><FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
   if (!sel) {
     if (lotOffert && parLot) return <>{null}{lot}</>
-    return <><Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
+    return <ChoixDuDossier.Provider value={codes}><Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
                       mode={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined} annonce={annonce}
                       gestes={{
                         ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? 'Ouvrir la fiche' : 'Modifier'),
@@ -116,7 +119,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                         poserOuverte({ groupe: l.groupe, id: l.id ?? null, i: l.i }); rouges.poser({})
                         if (!commencee(cleFiche(l))) poserSection(null)
                         annoncer(commencee(cleFiche(l)) ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
-                      }} />{lot}</>
+                      }} />{lot}</ChoixDuDossier.Provider>
   }
 
   // Une fiche relue hors de la liste n'a pas de ligne : la base dit son nom.
@@ -216,7 +219,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const enregistrable = !lecture && (!fiche || fiche.sections.some((s) => s.champs.some((c) => c.modifiable)))
   const gestes = lecture ? [] : d.gestes
   return (
-    <><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
+    <ChoixDuDossier.Provider value={codes}><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
       <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
                      erreurs={{ ...rouges.erreurs, ...enErreurs(choix) }} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${nom}`}
@@ -254,6 +257,6 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           </PiedListe>
         )}
       </FicheSommaire>
-    </div>{lot}</>
+    </div>{lot}</ChoixDuDossier.Provider>
   )
 }

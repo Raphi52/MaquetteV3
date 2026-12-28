@@ -1,0 +1,29 @@
+# Les refus de « Modification d'un commerçant » (EcrivainModificationRcs.Commercant.cs) ; leurs jumeaux : Apres/PROC_MA1.gestes. Demandes : PROC_MA1.sql.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690301004
+resultat: refuse
+message: La demande D2690301004 est déjà validée : sa modification est inscrite.
+---
+# Le nouveau domicile est celui d'aujourd'hui ; une rue renommée sans adresse ; un conjoint sans son changement (jumeaux : Apres, D2690301001 et D2690301003).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690301001
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Commerçant › N° de voie = 4
+valeur: Commerçant › Type de voie = R
+valeur: Commerçant › Voie = des Tilleuls
+valeur: Commerçant › Code postal = 38000
+valeur: Commerçant › Commune = Grenoble
+valeur: Commerçant › Conjoint — nom = Martel
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Commerçant › Voie = Il habite déjà à cette adresse : un nouveau domicile la change.
+erreur: Commerçant › Conjoint — nom = Dites ce qui change (« Conjoint collaborateur »), ou videz ce champ.
+---
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690301001
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Commerçant › Par décision municipale (RUEPP) = oui
+valeur: Commerçant › Nouveau nom d'usage = Martel-Roy
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Commerçant › Par décision municipale (RUEPP) = Saisissez l'adresse que la commune a renommée, ou décochez cette case.

@@ -138,7 +138,8 @@ public static class DroitsDesGestes
         ["PROC_LCGROUPEES"] = new(["LCGROUPEES"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:759"),
         ["PROC_LIBAFFAIRE"] = new(["LIBAFFAIRE"], @"RIG\DLL\Processus\PROC_LIBAFFAIRE\PROC_LIBAFFAIRE.Designer.cs:44"),
         ["PROC_LISTE_DELIBERES"] = new(["LSTDELIB"], @"menu"),
-        ["PROC_MB1"] = new(["MB1", "MD1"], @"menu"),
+        ["PROC_MA1"] = new(["MA1", "MAC"], @"menu"),
+        ["PROC_MB1"] = new(["MB1", "MD1", "MB2", "MY"], @"menu"),
         ["PROC_MDIL"] = new(["MDIL"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_MDIL\PROC_MDIL\PROC_MDIL.Designer.cs:62"),
         ["PROC_MESIN"] = new(["MESIN"], @"RIG\DLL\Processus\PROC_MESIN\PROC_MESIN\Processus\PROC_MESIN.Designer.cs:196"),
         ["PROC_MJUD"] = new(["MJUD", "MJUD_TRIDIG", "MODIPR"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
@@ -205,6 +206,8 @@ public static class DroitsDesGestes
         ["PROC_TRANSDOC"] = new(["TRANSDOC", "DCOFFRE", "DCOFFRE_GED", "DOC_TRIDIG", "DOC_TRIDIG_GED"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_TRANSDOC.Designer.cs:53"),
         ["PROC_TROPPERCU"] = new(["TROPPERCU"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:754"),
         ["PROC_XACTION"] = new(["XACTION"], @"menu"),
+        ["PROC_XDAS"] = new(["XDAS"], @"menu"),
+        ["PROC_XDCA"] = new(["XDCA"], @"menu"),
         ["PROC_XAFF"] = new(["XAFF"], @"RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269"),
         ["PROC_XEX"] = new(["XEX"], @"RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56"),
     };
