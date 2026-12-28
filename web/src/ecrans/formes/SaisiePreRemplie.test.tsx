@@ -130,7 +130,7 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
   })
 
   it('coffre-fort : « Lire le document » ouvre le PDF de la demande et coche « Document consulté » ; un PDF illisible ne la coche pas', async () => {
-    const coffre: DescripteurEcranVue = { ...dca, code: 'PROC_DCOFFRE', marches: [{ titre: 'Document reçu', consigne: '', obligatoire: true, champs: [champ('N° de la demande'), champ('Document consulté', 'Case')] }] }
+    const coffre: DescripteurEcranVue = { ...dca, code: 'PROC_DCOFFRE', documentAConsulter: true, marches: [{ titre: 'Document reçu', consigne: '', obligatoire: true, champs: [champ('N° de la demande'), champ('Document consulté', 'Case')] }] }
     let lisible = false
     URL.createObjectURL = () => 'blob:essai'
     URL.revokeObjectURL = () => {}

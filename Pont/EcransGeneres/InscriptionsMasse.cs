@@ -15,7 +15,7 @@ public sealed class DomaineInscriptionsMasse : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_INS_M", Titre = "Inscriptions en masse", Sujet = "lots d'inscriptions",
-            Forme = FormeEcran.File,
+            Forme = FormeEcran.File, ContenuDuLot = "inscription",
             Recherche = "Rechercher un lot, un créancier, un débiteur, un SIREN, une facture…",
             Criteres = ["N° lot", "N° inscription", "SIREN débiteur", "Date d'arrivée à partir du", "Date d'arrivée jusqu'au", "État du lot"],
             Valider = "Valider le lot dans RIG",

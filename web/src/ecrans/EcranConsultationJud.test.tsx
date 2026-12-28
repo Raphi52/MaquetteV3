@@ -32,7 +32,7 @@ const exemple = {
   lignes: [
     { affaire: '2026J00121', denomination: 'SARL BOULANGERIE DUVAL', etatDemat: 'Validé', etatTraitement: 'Accepté', typeRejet: '', creation: '2026-03-04', traitement: '2026-03-06', nbPieces: 12, anomalies: '', motifRejet: '', xml: '<enrolement num="2026J00121" />', dossier: '2024B00318' },
     { affaire: '2026J00134', denomination: 'SAS TRANSPORTS MARNE', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-05-19', traitement: null, nbPieces: 5, anomalies: 'Piece 3 illisible', motifRejet: '', xml: '<enrolement num="2026J00134" />', dossier: '2024B00407' },
-    { affaire: '2026J00140', denomination: 'EURL COIFFURE MARIE', etatDemat: 'Envoyé', etatTraitement: 'Refusé', typeRejet: 'Piece manquante', creation: '2026-06-02', traitement: '2026-06-03', nbPieces: 3, anomalies: 'Acte de saisine absent du depot', motifRejet: 'Dossier incomplet', xml: '<enrolement num="2026J00140" />', dossier: '2023B01120' },
+    { affaire: '2026J00140', denomination: 'EURL COIFFURE MARIE', etatDemat: 'Envoyé', etatTraitement: 'Refusé', typeRejet: 'Pièce manquante', creation: '2026-06-02', traitement: '2026-06-03', nbPieces: 3, anomalies: 'Acte de saisine absent du depot', motifRejet: 'Dossier incomplet', xml: '<enrolement num="2026J00140" />', dossier: '2023B01120' },
     { affaire: '2026J00155', denomination: 'SCI DU MOULIN', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-07-21', traitement: null, nbPieces: 0, anomalies: 'Aucun flux recu', motifRejet: '', xml: '', dossier: '2025B00044' },
   ],
 }
@@ -78,7 +78,7 @@ describe('EcranConsultationJud', () => {
     expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
-      .toEqual([['Type de rejet', 'Piece manquante'], ['Date traitement', '03/06/2026'], ['Dossier', '2023B01120'],
+      .toEqual([['Type de rejet', 'Pièce manquante'], ['Date traitement', '03/06/2026'], ['Dossier', '2023B01120'],
                 ['Anomalies', 'Acte de saisine absent du depot']])
     expect(rejetee.className).toBe('rig-table__ligne--alerte rig-lm-ouverte')
 
@@ -92,13 +92,13 @@ describe('EcranConsultationJud', () => {
 
   it('filtre par texte sans casse, par etat et par « Rejets uniquement »', async () => {
     const { container } = await ouvrir()
-    fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: '  marne ' } })
+    fireEvent.change(screen.getByLabelText('Aller à une affaire…'), { target: { value: '  marne ' } })
     expect(synthese(container)).toBe('1 affaire · 1 en attente · 0 rejet')
-    fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Aller à une affaire…'), { target: { value: '' } })
 
-    fireEvent.change(screen.getByLabelText('Etat de traitement'), { target: { value: 'En attente' } })
+    fireEvent.change(screen.getByLabelText('État de traitement'), { target: { value: 'En attente' } })
     expect(synthese(container)).toBe('2 affaires · 2 en attente · 0 rejet')
-    fireEvent.change(screen.getByLabelText('Etat de traitement'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('État de traitement'), { target: { value: '' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Rejets uniquement' }))
     expect(synthese(container)).toBe('1 affaire · 0 en attente · 1 rejet')
@@ -116,22 +116,22 @@ describe('EcranConsultationJud', () => {
     expect(screen.queryByText(/Detail de/)).toBeNull()
 
     fireEvent.click(screen.getByText('2026J00140'))
-    expect(screen.getByText('Detail de 2026J00140')).toBeTruthy()
+    expect(screen.getByText('Détail de 2026J00140')).toBeTruthy()
     expect(valeurAffichee('Anomalies')).toBe('Acte de saisine absent du depot')
     expect(valeurAffichee('Motif de rejet')).toBe('Dossier incomplet')
 
     // « À saisir / À lire » (conv-2576) : une demande traitee se lit ; une demande en attente se saisit d'abord, puis se lit.
-    expect(libellesZone('Detail de 2026J00140', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
+    expect(libellesZone('Détail de 2026J00140', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
     expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Visualiser la piece' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Visualiser la pièce' }))
     expect(ouvrirDossier).toHaveBeenCalledWith('2023B01120')
 
     fireEvent.click(screen.getByText('2026J00134'))
-    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['Etat traitement', 'Type rejet', 'Motif rejet'])
-    fireEvent.change(screen.getByLabelText('Etat traitement'), { target: { value: 'A' } })
-    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['Etat traitement'])
-    expect(libellesZone('Detail de 2026J00134', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
+    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['État traitement', 'Type rejet', 'Motif rejet'])
+    fireEvent.change(screen.getByLabelText('État traitement'), { target: { value: 'A' } })
+    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['État traitement'])
+    expect(libellesZone('Détail de 2026J00134', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
     fireEvent.click(screen.getByText('2026J00140'))
 
     expect(container.querySelector('pre.rig-code')).toBeNull()
@@ -146,25 +146,25 @@ describe('EcranConsultationJud', () => {
     fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
     expect(screen.queryByText(/Detail de/)).toBeNull()
     const detail = rangee.nextElementSibling as HTMLElement
-    fireEvent.click(within(detail).getByRole('button', { name: 'Visualiser la piece' }))
+    fireEvent.click(within(detail).getByRole('button', { name: 'Visualiser la pièce' }))
     expect(ouvrirDossier).toHaveBeenCalledWith('2024B00407')
     fireEvent.click(within(detail).getByRole('button', { name: 'Visualiser le XML' }))
-    expect(screen.getByText('Detail de 2026J00134')).toBeTruthy()
+    expect(screen.getByText('Détail de 2026J00134')).toBeTruthy()
     expect(container.querySelector('pre.rig-code')!.textContent).toBe('<enrolement num="2026J00134" />')
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions de l\'affaire 2026J00121' }))
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Visualiser la piece', 'Visualiser le XML', 'Deplier la ligne'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Visualiser la piece' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Visualiser la pièce', 'Visualiser le XML', 'Déplier la ligne'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Visualiser la pièce' }))
     expect(ouvrirDossier).toHaveBeenLastCalledWith('2024B00318')
   })
 
   // Un seul champ pour un seul filtre (decision du plan des listes, lot 7) : « Aller a une affaire… » EST
   // l'ancien critere « Affaire / dossier ». S'il redevenait un second filtre pose sur la liste affichee, le
   // compte des vues (« Toutes 1 » ci-dessous) resterait a 4 et l'ancien champ de gauche reviendrait.
-  it('« Aller a une affaire… » (Ctrl K) est le critere de texte : numero ou denomination, vues comprises ; Entree choisit l\'affaire restee seule', async () => {
+  it('« Aller à une affaire… » (Ctrl K) est le critere de texte : numero ou denomination, vues comprises ; Entree choisit l\'affaire restee seule', async () => {
     const { container } = await ouvrir()
     expect(screen.queryByLabelText('Affaire / dossier')).toBeNull()
-    const champ = screen.getByLabelText('Aller a une affaire…')
+    const champ = screen.getByLabelText('Aller à une affaire…')
     const touche = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(touche)
     expect(touche.defaultPrevented).toBe(true)
@@ -174,13 +174,13 @@ describe('EcranConsultationJud', () => {
     expect(rangees(container).map((r) => r.querySelector('b')!.textContent)).toEqual(['SCI DU MOULIN'])
     expect(espaces(screen.getByRole('button', { name: /^Toutes/ }).textContent)).toBe('Toutes 1')
     fireEvent.keyDown(champ, { key: 'Enter' })
-    expect(screen.getByText('Detail de 2026J00155')).toBeTruthy()
+    expect(screen.getByText('Détail de 2026J00155')).toBeTruthy()
 
     // Le numero d'affaire est cherche ; le numero du dossier lie ne l'est pas (memes colonnes que le critere v2).
     fireEvent.change(champ, { target: { value: '2026j00140' } })
     expect(rangees(container).map((r) => r.querySelector('b')!.textContent)).toEqual(['EURL COIFFURE MARIE'])
     fireEvent.change(champ, { target: { value: '2023B01120' } })
-    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne répond à ces filtres.')).toBeTruthy()
   })
 
   it('les vues et les cartes posent les criteres d\'etat de gauche', async () => {
@@ -190,11 +190,11 @@ describe('EcranConsultationJud', () => {
 
     const groupe = screen.getByRole('group', { name: 'Vues' })
     fireEvent.click(within(groupe).getByRole('button', { name: 'En attente 2' }))
-    expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('En attente')
+    expect((screen.getByLabelText('État de traitement') as HTMLSelectElement).value).toBe('En attente')
     expect(synthese(container)).toBe('2 affaires · 2 en attente · 0 rejet')
 
     fireEvent.click(within(groupe).getByRole('button', { name: 'Rejets 1' }))
-    expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('')
+    expect((screen.getByLabelText('État de traitement') as HTMLSelectElement).value).toBe('')
     expect(screen.getByRole('button', { name: 'Rejets uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
 
     fireEvent.click(within(groupe).getByRole('button', { name: 'Toutes 4' }))
@@ -203,23 +203,23 @@ describe('EcranConsultationJud', () => {
     // Cartes : la legende du traitement pose l'etat, la carte des rejets la bascule.
     const cartes = container.querySelectorAll('.rig-lm-carte')
     // Une carte a parts dit son total au survol ; « Rejets » et « En attente », deja des vues, n'ont pas de seconde puce.
-    expect([...cartes].map((c) => espaces(c.querySelector('.rig-lm-carte__titre')!.textContent))).toEqual(['Etat de traitement', 'Dematerialisation'])
+    expect([...cartes].map((c) => espaces(c.querySelector('.rig-lm-carte__titre')!.textContent))).toEqual(['État de traitement', 'Dématérialisation'])
     expect([...cartes].map((c) => espaces((c as HTMLElement).title))).toEqual(['4 affaires', '1 validé sur 4'])
     expect([...cartes[0]!.querySelectorAll('.rig-lm-vue__nom')].map((p) => p.textContent)).not.toContain('En attente')
     fireEvent.click(cartes[0]!.querySelector('.rig-lm-part.rig-lm-t-vert')!)
-    expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('Accepté')
+    expect((screen.getByLabelText('État de traitement') as HTMLSelectElement).value).toBe('Accepté')
     expect(synthese(container)).toBe('1 affaire · 0 en attente · 0 rejet')
     fireEvent.click(cartes[0]!)
-    expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('')
-    fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: 'rejets' } })
-    fireEvent.keyDown(screen.getByLabelText('Aller a une affaire…'), { key: 'Tab' })
+    expect((screen.getByLabelText('État de traitement') as HTMLSelectElement).value).toBe('')
+    fireEvent.change(screen.getByLabelText('Aller à une affaire…'), { target: { value: 'rejets' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller à une affaire…'), { key: 'Tab' })
     expect(screen.getByRole('button', { name: 'Rejets uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
   })
 
-  it('le pied compte les affaires affichees, leurs pieces et les en attente', async () => {
+  it('le pied compte les affaires affichées, leurs pieces et les en attente', async () => {
     const { container } = await ouvrir()
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
-      .toEqual(['4 affaires affichees', 'Pieces 20', 'En attente 2'])
+      .toEqual(['4 affaires affichées', 'Pièces 20', 'En attente 2'])
   })
 
   // fix-ok: mesure le 28/11/2026 (capture du lot 8 et EcranConsultationJud.tsx:130) -- « Anomalies » affichait « Non lu par RIG v3 » :
@@ -247,7 +247,7 @@ describe('EcranConsultationJud', () => {
     expect(container.textContent).not.toMatch(/exemple/i)
     expect(rangees(container)[0]!.querySelectorAll('td')[6]!.textContent).toBe('—')
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
-      .toEqual(['2 affaires affichees', 'Pieces —', 'En attente 1'])
+      .toEqual(['2 affaires affichées', 'Pièces —', 'En attente 1'])
     fireEvent.click(screen.getByText('2025J00412'))
     await vi.waitFor(() => expect(valeurAffichee('Anomalies')).toBe(AnomaliesLues))
     expect(container.textContent).not.toContain('Non lu par RIG v3 : la V2 les calcule')
@@ -269,7 +269,7 @@ describe('EcranConsultationJud', () => {
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranConsultationJud.Vue'))
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(rangees(container)).toHaveLength(1)
-    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne répond à ces filtres.')).toBeTruthy()
     expect(screen.queryByText('SARL BOULANGERIE DUVAL')).toBeNull()
   })
 })
@@ -289,7 +289,7 @@ describe('EcranConsultationJud : sélection multiple', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
     await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
     expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe(
-      '2026J00140\tEURL COIFFURE MARIE\tEnvoyé\tRefusé\tPiece manquante\t02/06/2026\t03/06/2026\t3\t2023B01120')
+      '2026J00140\tEURL COIFFURE MARIE\tEnvoyé\tRefusé\tPièce manquante\t02/06/2026\t03/06/2026\t3\t2023B01120')
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     expect(telecharger).toHaveBeenCalledTimes(1)
     // Aucune cochée en attente : « Traiter » est grisé.
@@ -311,7 +311,7 @@ describe('EcranConsultationJud : sélection multiple', () => {
     const ouvrirAffaire = (nom: string) => fireEvent.click(rangees(container).find((r) => r.textContent!.includes(nom))!)
     ouvrirAffaire('R0001')
     expect(accepter).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('Etat traitement'), { target: { value: 'A' } })
+    fireEvent.change(screen.getByLabelText('État traitement'), { target: { value: 'A' } })
     await vi.waitFor(() => expect((screen.getByLabelText('Articles') as HTMLTextAreaElement).value).toBe('24-JGT x 1'))
     expect((screen.getByLabelText('Client à facturer') as HTMLInputElement).value).toBe('WWBANC')
     expect((screen.getByLabelText('Mode de facturation') as HTMLSelectElement).value).toBe('Tarifer')
@@ -354,12 +354,12 @@ describe('EcranConsultationJud ouvert depuis une affaire', () => {
     const avec = await ouvrir(vi.fn(), exemple, contexteDossier({ numero: '2026J00134', type: 'JUD' }))
     expect(synthese(avec.container)).toBe('1 affaire · 1 en attente · 0 rejet')
     expect(screen.getByText('SAS TRANSPORTS MARNE')).toBeTruthy()
-    expect((screen.getByLabelText('Aller a une affaire…') as HTMLInputElement).value).toBe('2026J00134')
+    expect((screen.getByLabelText('Aller à une affaire…') as HTMLInputElement).value).toBe('2026J00134')
     avec.unmount()
     retirerFauxPont()
 
     const sans = await ouvrir(vi.fn(), exemple, null)
     expect(synthese(sans.container)).toBe('4 affaires · 2 en attente · 1 rejet')
-    expect((screen.getByLabelText('Aller a une affaire…') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Aller à une affaire…') as HTMLInputElement).value).toBe('')
   })
 })

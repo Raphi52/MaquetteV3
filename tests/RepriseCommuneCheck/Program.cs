@@ -105,6 +105,8 @@ string Classe(TableCommune t) => Path.Combine(sourcesV2, "Source", "Outils", "DL
     var n when n.StartsWith("CONTROLE_VIDIGED", StringComparison.Ordinal) => Path.Combine("RigBaseGreffe", "GREFFE", n + ".cs"),
     var n => Path.Combine("RigTools", "SQL", "COMMON", n + ".cs"),
 });
+// La seule difference voulue : les deux mots de passe du catalogue VidiGED restent dans RIG v2 (migration SOC-118, SOC-001 CA08).
+string[] motsDePasseV2 = ["VIDB_PWD_BD", "VIDB_PWD_DIRECT"];
 if (!Directory.Exists(sourcesV2))
     Console.WriteLine($"NON VERIFIE : sources de RIG v2 absentes ({sourcesV2}, RIGV2_SOURCES) -- le schema n'est pas compare aux classes de la V2");
 else
@@ -116,7 +118,9 @@ else
             .Select(m => (Nom: m.Groups[1].Value, Type: AuxRegles(m.Groups[2].Value.Trim()), Null: m.Groups[3].Value == "NULL"))
             .OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
         var enV3 = (await Colonnes(schemaV3.Connexion, "commun", t.Nom)).OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
-        var ecarts = v2.Except(enV3).Select(c => $"V2 {c.Nom} {c.Type} {(c.Null ? "NULL" : "NOT NULL")}")
+        if (t.Nom == "VIDIGED_BASE")
+            Exiger(motsDePasseV2.All(m => v2.Any(c => c.Nom == m) && enV3.All(c => c.Nom != m)), "schema VIDIGED_BASE : la V3 ne garde aucun des deux mots de passe de RIG v2");
+        var ecarts = v2.Where(c => !motsDePasseV2.Contains(c.Nom)).Except(enV3).Select(c => $"V2 {c.Nom} {c.Type} {(c.Null ? "NULL" : "NOT NULL")}")
             .Concat(enV3.Except(v2).Select(c => $"V3 {c.Nom} {c.Type} {(c.Null ? "NULL" : "NOT NULL")}")).ToList();
         Exiger(v2.Count > 0 && ecarts.Count == 0,
             $"schema {t.Nom} : {enV3.Count} colonnes, chacune du nom, du NULL et du type de sa classe V2 mis aux regles du modele neuf ({Path.GetFileName(fichier)}) {string.Join(" ; ", ecarts)}");
@@ -257,7 +261,8 @@ Exiger(Convert.ToInt64(await Valeur(v3.Connexion, "SELECT MAX(LEN(REQ_SQL)) FROM
        && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM commun.NEWS_RIG WHERE NEWSR_TITRE = REPLICATE(N'é', 150)") is 1,
     "reprise : un texte de 9 001 caracteres, un binaire de 70 000 octets et un texte accentue a la taille de sa colonne relus entiers");
 var noteEnTrop = bilan.Tables.Single(t => t.Table == "REQUETE").Detail;
-Exiger(noteEnTrop?.Contains("REQ_EN_TROP") == true && bilan.Tables.Where(t => t.Table != "REQUETE").All(t => t.Detail is null),
+Exiger(noteEnTrop?.Contains("REQ_EN_TROP") == true && bilan.Tables.Where(t => t.Table is not ("REQUETE" or "VIDIGED_BASE")).All(t => t.Detail is null)
+       && motsDePasseV2.All(m => bilan.Tables.Single(t => t.Table == "VIDIGED_BASE").Detail?.Contains(m) == true),
     $"reprise : la colonne de la source absente de la V3 est nommee (« {noteEnTrop} »), aucune note pour les tables sans derive");
 var journal = await Lignes(v3.Connexion, "SELECT TableV2, Source, CodeGreffe, Lues, Ecrites, Issue FROM commun.Reprise ORDER BY Id");
 var mdp = new SqlConnectionStringBuilder(communV2.Connexion).Password;

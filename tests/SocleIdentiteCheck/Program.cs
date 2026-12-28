@@ -154,9 +154,11 @@ await using (var baseB = await BaseJetable.CreerAsync("SocleIdentiteGreffeB"))
             """, ("@c", code), ("@n", $"Greffe {code} du banc"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + code), ("@v3", nom));
 
     async Task<long> LignesDeLaBase() => await Scalaire<long>("""
-        DECLARE @sql nvarchar(max) = N'SELECT CAST(0 AS bigint)';
-        SELECT @sql += N' + (SELECT COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N')'
+        -- Une instruction par table : la somme de 900 sous-requetes en une seule depassait 30 s rien qu'a se preparer (mesure le 26/12/2026).
+        DECLARE @sql nvarchar(max) = N'DECLARE @n bigint = 0; ';
+        SELECT @sql += N'SELECT @n += COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N'; '
         FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id;
+        SET @sql += N'SELECT @n;';
         EXEC sp_executesql @sql;
         """);
 

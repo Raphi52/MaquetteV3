@@ -328,13 +328,25 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     {
         var criteres = CriteresListeFactures.Lire(recherche, aujourdhui);
         if (criteres is null) return new LignesLues([], 0);
+        var (impayees, _) = await ImpayeesAsync((sql, jeton, p) => LectureV2.LireAsync(baseGreffe, sql, jeton, p), criteres, creances, ct);
+        return new LignesLues(impayees.Take(plafond).Select(Ligne).ToList(), impayees.Count);
+    }
+
+    /// <summary>Une lecture de la base du greffe : celle de la recherche, ou celle d'un geste, dans sa transaction (GesteEnCours.LireAsync).</summary>
+    internal delegate Task<SqlDataReader> Lecture(string sql, CancellationToken ct, params SqlParameter[] parametres);
+
+    /// <summary>Les factures impayées des critères, et le seuil (« Rompu », txtRompu) qui les a retenues. Lues aussi par « Visualiser » de l'état des
+    /// créances (EcrivainCreancesClientsDivers) : la liste imprimée est celle de l'écran.</summary>
+    internal static async Task<(List<FactureImpayee> Impayees, decimal Seuil)> ImpayeesAsync(Lecture baseGreffe, CriteresListeFactures criteres, bool creances,
+        CancellationToken ct)
+    {
 
         // L'utilisateur (VB6 cboUtilisateur, « * Tous * » par défaut) : son identifiant RIG v2 (soc.Compte.IdV2), lu par son login (CompteWindows).
         int? idUtilisateur = null;
         if (criteres.Utilisateur is not null)
         {
             idUtilisateur = await IdUtilisateurAsync(baseGreffe, criteres.Utilisateur, ct);
-            if (idUtilisateur is null) return new LignesLues([], 0);   // un login sans agent : aucune facture ne lui appartient
+            if (idUtilisateur is null) return ([], criteres.Minimum ?? 0m);   // un login sans agent : aucune facture ne lui appartient
         }
 
         // Le seuil et le plafond valent en recherche par numéro comme en recherche normale (#P, :2569 : txtRompu, txtRompuMax).
@@ -351,13 +363,13 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
             impayees = impayees.Where(i => i.Facture.Numero.Contains(criteres.Texte, StringComparison.OrdinalIgnoreCase)
                                         || i.Facture.Abrege.Contains(criteres.Texte, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        return new LignesLues(impayees.Take(plafond).Select(Ligne).ToList(), impayees.Count);
+        return (impayees, seuil);
     }
 
     /// <summary>L'identifiant RIG v2 (UTLST_ID_UTLST, soc.Compte.IdV2) de l'agent dont le login est saisi ; null si aucun agent ne porte ce login.</summary>
-    private static async Task<int?> IdUtilisateurAsync(SqlConnection baseGreffe, string login, CancellationToken ct)
+    private static async Task<int?> IdUtilisateurAsync(Lecture baseGreffe, string login, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(baseGreffe,
+        await using var r = await baseGreffe(
             "SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login AND IdV2 IS NOT NULL", ct, new SqlParameter("@login", login));
         if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
         return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
@@ -373,14 +385,17 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
             $"niveau {f.Niveau}");
         // L'identifiant d'une ligne : « numéro|affaire|rang », une ligne par rattachement de la facture (frmRelFacImp). Le numéro seul
         // ne suffirait pas : une facture rattachée à deux affaires aurait deux lignes de même identifiant. EcrivainRelancesFactures lit le numéro.
-        return new LigneLue(f.Numero, precisions, Groupe, etat, []) { Id = $"{f.Numero}|{f.Affaire}|{f.Rang}" };
+        return new LigneLue(f.Numero, precisions, Groupe, etat, []) { Id = CleLigne(f) };
     }
+
+    /// <summary>L'identifiant d'une ligne de la liste (voir <see cref="Ligne"/>).</summary>
+    internal static string CleLigne(FactureDuCouple f) => $"{f.Numero}|{f.Affaire}|{f.Rang}";
 
     /// <summary>
     /// Le seuil par défaut du reste dû : EXPRESSO_RELANCE (PARAMETRAGE de RIG v2, repris dans soc.Reglage : RecupTableParametrage, ModGeneral.bas),
     /// sinon GRPAR_ROMPU (soc.ParametreGreffe, g_MontantRompu), sinon 0. Lu à part : EXPRESSO_RELANCE n'est pas une colonne du greffe.
     /// </summary>
-    private static async Task<decimal> SeuilParDefautAsync(SqlConnection baseGreffe, CancellationToken ct)
+    private static async Task<decimal> SeuilParDefautAsync(Lecture baseGreffe, CancellationToken ct)
     {
         var expresso = await MontantReglageAsync(baseGreffe, SeuilExpressoSql, ct);
         var rompu = await MontantReglageAsync(baseGreffe, SeuilRompuSql, ct);
@@ -392,9 +407,9 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
                           SeuilRompuSql = "SELECT TOP (1) CONVERT(nvarchar(100), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ROMPU'";
 
     /// <summary>Le montant d'un paramètre lu en texte (« 15,00 » ou « 15.00 ») ; null s'il est absent ou ne se lit pas.</summary>
-    private static async Task<decimal?> MontantReglageAsync(SqlConnection baseGreffe, string requete, CancellationToken ct)
+    private static async Task<decimal?> MontantReglageAsync(Lecture baseGreffe, string requete, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+        await using var r = await baseGreffe(requete, ct);
         return await MontantLuAsync(r, ct);
     }
 
@@ -410,7 +425,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     /// Les factures des couples de la portée, triées par affaire, client puis numéro. La portée : les affaires qui ont une facture au critère
     /// (la période et le niveau, ou la liste de numéros), de l'utilisateur voulu, et dont le type de relance est coché (VB6 #LA et #C).
     /// </summary>
-    private static async Task<List<FactureDuCouple>> LireFacturesAsync(SqlConnection baseGreffe, CriteresListeFactures criteres, int? idUtilisateur,
+    private static async Task<List<FactureDuCouple>> LireFacturesAsync(Lecture baseGreffe, CriteresListeFactures criteres, int? idUtilisateur,
         bool creances, CancellationToken ct)
     {
         var condition = criteres.ParNumero
@@ -430,7 +445,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (criteres.Niveau is { } niveau) parametres.Add(new SqlParameter("@niveau", niveau));
         if (idUtilisateur is { } utilisateurId) parametres.Add(new SqlParameter("@utilisateur", utilisateurId));
 
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteSql(portee, creances), ct, parametres.ToArray());
+        await using var r = await baseGreffe(RequeteSql(portee, creances), ct, parametres.ToArray());
         return await CouplesAsync(r, ct);
     }
 

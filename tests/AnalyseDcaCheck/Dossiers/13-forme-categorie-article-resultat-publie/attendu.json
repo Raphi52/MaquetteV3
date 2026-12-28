@@ -67,7 +67,7 @@
     "coherence_holding": {
       "verdict": "Conforme",
       "trouve": "Boulangerie, pâtisserie",
-      "source": "ACTVT_ACTIVITE_DECLAREE",
+      "source": "rcs.Activite.ActiviteDeclaree / CodeNaf",
       "attendu": "société non holding",
       "sourceAttendue": "niveauConfidentialite"
     },
@@ -172,7 +172,7 @@
     "verification_greffe": {
       "verdict": "Conforme",
       "trouve": "siège SPM au greffe 3801 (GRENOBLE), dossier 2015B00042 de type B1",
-      "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rcs.Dossier.TypeRcs (dossier 2015B00042)",
+      "source": "rcs.Etablissement.CodeGreffe (siège SPM), rcs.Dossier.TypeRcs (dossier 2015B00042)",
       "attendu": "siège dans le ressort du greffe 3801 (GRENOBLE)",
       "sourceAttendue": "ref.InformationGreffe.CodeGreffePourAdresse (le greffe de la base qui reçoit le flux)",
       "raison": "le siège de la société est dans le ressort du greffe qui reçoit le dépôt"

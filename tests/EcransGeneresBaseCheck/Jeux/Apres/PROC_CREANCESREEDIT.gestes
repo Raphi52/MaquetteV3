@@ -11,6 +11,7 @@ resultat: fait
 contient: Éditions générées : contestation
 ---
 # 2. « Supprimer » la contestation (cmdSuppr_Click :513-734) : sa créance transitoire « Supprimée », son instance et ce qui en dépend, son numéro rendu.
+prealable: PROC_CREANCEPC › Contestation de CREANCIER L24 CONTESTE
 geste: Agir Supprimer
 valeur: N° PC = L12PC0001
 valeur: Contestations = oui

@@ -81,7 +81,7 @@ le démarrage peut prendre du temps, l'attente (2 min au plus) continue sans blo
 |---|---|---|
 | **La V2 livrée n'ouvre pas une affaire donnée.** Le paramètre `NoAffaire` de `PROC_RECHAFF` (pré-remplit le n° et lance la recherche) n'existe que dans une modification **non commitée** de `D:\RigApplication` (`PROC_RECHAFF.cs`, `OPE_CRITERES.cs`, photos des 17/11). | La V3 envoie `NoAffaire=` quand même : la V2 livrée l'ignore sans erreur (`NumDemande` est ancré, `RegEx.cs:28`) et ouvre sa recherche **vide** ; le numéro est dans le presse-papiers. Si la modification V2 est livrée, la recherche s'ouvre pré-remplie sans rien changer à la V3. | référent Socle (chantier V2, note de SOC-015) |
 | **Coller le numéro d'office** (`DataToCopyPaste`, comme les « Envoyer vers » de la V2) | Non fait : la V2 colle dans le champ qui a le focus, et dans `OPE_CRITERES` deux champs portent le même `TabIndex` (4 : n° affaire et n° de titre). Coller au mauvais endroit lancerait une mauvaise recherche. | référent Socle |
-| **SOC-014 CA04 — fermer la création d'affaire dans la V2 « par les droits »** (règle retenue du carnet). L'inventaire ci-dessous compte **49 fichiers, 69 appels** de `Affaire.CreateAffaire` : **15 services EDI, 5 de facturation externe et 1 traitement de nuit** tournent sans agent, donc **aucun droit d'agent ne les ferme**. | Rien n'est écrit dans la V2 depuis ce poste (règle du plan). L'aiguillage donne à la V3 toute création postérieure au passage ; l'inventaire est tenu par le banc contre le code V2. | référent Socle : fermer les chemins sans agent est un chantier V2 (règle retenue de SOC-014) ; le retrait des droits au jour du passage relève du passage (lot 13) |
+| **SOC-014 CA04 — fermer la création d'affaire dans la V2 « par les droits »** (règle retenue du carnet). L'inventaire ci-dessous compte **53 fichiers, 74 appels** dans la version livrée (Release/2026.6.5, relue le 26/12/2026) de `Affaire.CreateAffaire` : **15 services EDI, 5 de facturation externe et 1 traitement de nuit** tournent sans agent, donc **aucun droit d'agent ne les ferme**. | Rien n'est écrit dans la V2 depuis ce poste (règle du plan). L'aiguillage donne à la V3 toute création postérieure au passage ; l'inventaire est tenu par le banc contre le code V2. | référent Socle : fermer les chemins sans agent est un chantier V2 (règle retenue de SOC-014) ; le retrait des droits au jour du passage relève du passage (lot 13) |
 | **Heure de création d'une affaire V2** : `DateTime.Now` du serveur qui la crée (`Affaire.cs:126`). | Comparée comme une heure **locale du greffe**. Vrai en métropole ; pour l'outre-mer, à vérifier : les serveurs RDS des greffes d'outre-mer sont-ils à l'heure du greffe ? | exploitation |
 
 ## Ce qui ne se fait pas depuis ce poste
@@ -99,7 +99,7 @@ le démarrage peut prendre du temps, l'attente (2 min au plus) continue sans blo
 
 ## Chemins de création d'affaire de la V2 (SOC-014 CA04, T03)
 
-Appels de `Affaire.CreateAffaire(` ou `Affaire.CreateAffaireSansSauver(` dans `D:\RigApplication\Source`, hors
+Appels de `Affaire.CreateAffaire(` ou `Affaire.CreateAffaireSansSauver(` dans les sources livrées de RIG v2 (`origin/Release/2026.6.5`), hors
 outils de reprise joués une fois (`Migration*`, `Moulinettes`, `BatchOneShot`). Le banc relit le code et compare :
 un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 
@@ -145,8 +145,7 @@ un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 | `RIG/DLL/Processus/PROC_ENCAISS/Saisie/VentilationLine.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_FACTURE/PROC_FACTURE_RECETTE/Preview/OPE_PREVIEW.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_GCOM/GcomTreeViewEngine/ActionMenus/MenuDemande.cs` | 1 | processus (droit d'agent) |
-| `RIG/DLL/Processus/PROC_GPCCP/Metier/MetierActionsGpcCp.cs` | 1 | processus (droit d'agent) |
-| `RIG/DLL/Processus/PROC_GPCCP/Metier/MetierAvoirGlobalGpcCp.cs` | 1 | processus (droit d'agent) |
+| `RIG/DLL/Processus/PROC_GPCCP/Metier/MetierActionsGpcCp.cs` | 2 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_INTEGCREANCE/INTCREA/1 Integration des Creances Transitoires/IntegrationCreances.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_IPSUIVI/Etape/OPE_IPSUIVI.cs` | 2 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_REJETS_BILANS/ETP_REJETS_BILANS/OPE_REJETS_BILANS.cs` | 1 | processus (droit d'agent) |
@@ -157,6 +156,7 @@ un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 | `RIG/DLL/Processus/SURVEILLANCES/PROC_SRBE/PROC_SRBE/PROC_DBE_INJ/PROC_IDBE.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/SURVEILLANCES/PROC_SRBE/PROC_SRBE/PROC_DBE_RELANCE/PROC_RDBE.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/RigAutomate/AutomateVB6/RigFormAutomateVB6.cs` | 1 | automate (tout processus) |
+| `RIG/DLL/RigAutomate/AvoirGlobalComptePC.cs` | 1 | processus (droit d'agent) : appelé par PROC_FACTURE et PROC_GPCCP |
 | `RIG/DLL/RigAutomate/Processus.Tableaux.cs` | 1 | automate (tout processus) |
 
 Relevé recalé le 18/12/2026 (lot 19 du plan-78e3a1ea) sur la V2 de `D:\RigApplication` (historique récupéré le

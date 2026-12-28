@@ -16,6 +16,7 @@ controle: SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24
 # 2. Le jumeau accepté : la facture 24-PCM-007 de 26RJ7407 (non demandée) passe au payeur L14A (« UPDATE FACTURE SET FACTU_ID_PYEUR = … WHERE
 # FACTU_NUMERO_FACTURE = … », cmdValider_Click :512-514) ; c'est la dernière écriture de la PC (J-40, après la ventilation de J-400) : son payeur
 # devient le payeur par défaut de la PC (:535-545).
+prealable: PROC_PCTPG › PC 2026RJ7407 : 1 facture et 1 encaissement à redemander
 geste: Agir Affecter au tiers payeur
 valeur: N° PC = 26RJ7407
 valeur: Tiers payeur = L14A
@@ -48,6 +49,7 @@ controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 2470008 AND FAC
 ---
 # 5. Avec le droit, « Passer les factures non soldées à » DEBITEUR (cmdChangePayeur_Click :398-458) -- rien d'encaissé : les trois factures au payeur L14A
 # passent au payeur du client (créé au bloc 4, CreateDebiteur) ; celle qui y est déjà ne compte pas. DEBITEUR devient le payeur par défaut de la PC.
+prealable: PROC_FACTPCMASSE › (article L13PR01, tiers payeur L14A)
 geste: Agir Passer les factures non soldées à
 valeur: N° PC = 26RJ7408
 valeur: Tiers payeur = DEBITEUR

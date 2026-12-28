@@ -18,8 +18,8 @@ namespace RigV3.Serveur.Import;
 /// leur base. Une piece deja en GED avec son fichier n'est pas relue. Les actes DEPOT transmis a l'INPI ont leur reprise a part, depuis
 /// l'export du greffe (ReprisePiecesDepot).
 ///
-/// LE LECTEUR (repris de RIG v2 tel que l'executait TitreExecutoireV2 avant ce lot) : la base au catalogue commun.VIDIGED_BASE de la base
-/// V3 (Base\migrations\REC-013_vidiged-base.sql, repris de COMMUN_RIG ; RigVidigedbase.GetRigVidigedbase), compte direct, mot de passe
+/// LE LECTEUR (repris de RIG v2 tel que l'executait TitreExecutoireV2 avant ce lot) : la base au catalogue dbo.VIDIGED_BASE de la base
+/// commune de RIG v2 (COMMUN_RIG, reglage RepriseCommune:CommunV2 ; RigVidigedbase.GetRigVidigedbase), compte direct, mot de passe
 /// dechiffre par RigStringTools.RigDecrypter (RigTools\TOOLS\RigStringTools.cs:79-96, cle CLE_CRYPTAGE_VIDIGED, RigVidiged.cs:18) ; la
 /// requete CD / FORMAT_DOCUMENT / DOCUMENT / CODE_FORMAT_DOCUMENT du GUID (les non detruits d'abord ; la ligne dont l'extension est celle du
 /// fichier source arrete la lecture), le fichier du support CD.CHEMIN lu a OFFSET + 71 sur LONGUEUR - 1 octets
@@ -58,8 +58,9 @@ public static class ImportPiecesNumerisees
 
     /// <summary>Copie dans la GED de <paramref name="v3"/> les pieces numerisees du greffe <paramref name="greffe"/> qu'elle n'a pas ; un second passage ne reprend que
     /// ce qui manque. <paramref name="v2"/> : la base RIG v2 du greffe, sur la meme instance, qui dit quelles pieces (le passage a sens unique : rien n'est recopie dans
-    /// le schema v2). Sans elle : la recopie de ces tables dans la base V3 (« RigV3.Transfert pieces », jusqu'au retrait de l'ancien transfert).</summary>
-    public static async Task<Bilan> ReprendreAsync(SqlConnection v3, string greffe, CancellationToken ct, SqlConnection? v2 = null, Supports? supports = null)
+    /// le schema v2). Sans elle : la recopie de ces tables dans la base V3 (« RigV3.Transfert pieces », jusqu'au retrait de l'ancien transfert).
+    /// <paramref name="commun"/> : la base commune de RIG v2, qui dit ou sont les bases VidiGED et sous quel compte ; la V3 ne garde aucun mot de passe (SOC-001 CA08).</summary>
+    public static async Task<Bilan> ReprendreAsync(SqlConnection v3, SqlConnection commun, string greffe, CancellationToken ct, SqlConnection? v2 = null, Supports? supports = null)
     {
         if (v2 is not null) await GedAsync(v3, v2.Database, ct);
         var demandes = await DemandeesAsync(v2 ?? v3, v2 is null, ct);
@@ -70,7 +71,7 @@ public static class ImportPiecesNumerisees
         var refus = new List<string>();
         foreach (var parBase in demandes.Where(p => !presentes.Contains(p.Guid)).GroupBy(p => p.Base, StringComparer.OrdinalIgnoreCase))
         {
-            var (vidiged, motif) = await OuvrirAsync(v3, "commun.VIDIGED_BASE", greffe, parBase.Key, ct);
+            var (vidiged, motif) = await OuvrirAsync(commun, greffe, parBase.Key, ct);
             if (vidiged is null) { refus.Add(motif!); continue; }
             await using (vidiged)
                 foreach (var (guid, nomBase) in parBase)
@@ -102,7 +103,7 @@ public static class ImportPiecesNumerisees
         var illisibles = 0;
         foreach (var parBase in demandes.GroupBy(p => p.Base, StringComparer.OrdinalIgnoreCase))
         {
-            var (vidiged, motif) = await OuvrirAsync(commun, "dbo.VIDIGED_BASE", greffe, parBase.Key, ct);
+            var (vidiged, motif) = await OuvrirAsync(commun, greffe, parBase.Key, ct);
             if (vidiged is null) { manques.Add($"{motif} ({parBase.Count()} piece(s))"); continue; }
             await using (vidiged)
             {
@@ -152,9 +153,9 @@ public static class ImportPiecesNumerisees
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task<(SqlConnection? Vidiged, string? Motif)> OuvrirAsync(SqlConnection catalogue, string table, string greffe, string nomBase, CancellationToken ct)
+    private static async Task<(SqlConnection? Vidiged, string? Motif)> OuvrirAsync(SqlConnection commun, string greffe, string nomBase, CancellationToken ct)
     {
-        var (chaine, motif) = await CatalogueAsync(catalogue, table, greffe, nomBase, ct);
+        var (chaine, motif) = await CatalogueAsync(commun, greffe, nomBase, ct);
         if (chaine is null) return (null, motif);
         var vidiged = new SqlConnection(chaine);
         try
@@ -235,20 +236,20 @@ public static class ImportPiecesNumerisees
         return clair.ToString();
     }
 
-    /// <summary>La chaine de la base <paramref name="nomBase"/> du greffe, lue au catalogue <paramref name="table"/> ; ou le motif.</summary>
-    private static async Task<(string? Chaine, string? Motif)> CatalogueAsync(SqlConnection cn, string table, string greffe, string nomBase, CancellationToken ct)
+    /// <summary>La chaine de la base <paramref name="nomBase"/> du greffe, lue au catalogue de la base commune de RIG v2 ; ou le motif.</summary>
+    private static async Task<(string? Chaine, string? Motif)> CatalogueAsync(SqlConnection cn, string greffe, string nomBase, CancellationToken ct)
     {
-        if (!await ExisteAsync(cn, table, ct))
-            return (null, $"Le catalogue des bases de la GED de RIG v2 ({table}) est absent de la base {cn.Database} : jouez ses migrations (REC-013_vidiged-base.sql) et la reprise commune.");
+        if (!await ExisteAsync(cn, "dbo.VIDIGED_BASE", ct))
+            return (null, $"Le catalogue des bases de la GED de RIG v2 (dbo.VIDIGED_BASE) est absent de la base {cn.Database}, reglee comme base commune de RIG v2.");
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (1) VIDB_SERVEUR_BD, VIDB_NOMBASE_BD, VIDB_USER_DIRECT, VIDB_PWD_DIRECT FROM {table}
+            SELECT TOP (1) VIDB_SERVEUR_BD, VIDB_NOMBASE_BD, VIDB_USER_DIRECT, VIDB_PWD_DIRECT FROM dbo.VIDIGED_BASE
             WHERE VIDB_CODE_GREFFE = @g AND VIDB_NOM = @n ORDER BY VIDB_ID_VIDB
             """, cn);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@n", nomBase);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct))
-            return (null, $"La base {nomBase} de la GED de RIG v2 du greffe {greffe} n'est pas au catalogue {table}.");
+            return (null, $"La base {nomBase} de la GED de RIG v2 du greffe {greffe} n'est pas au catalogue dbo.VIDIGED_BASE de {cn.Database}.");
         string T(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r[i], CultureInfo.InvariantCulture)!.Trim();
         return (new SqlConnectionStringBuilder
         {

@@ -340,6 +340,10 @@ export interface DescripteurEcranVue {
   resultat?: MarcheEcranVue[]
   /** Le titre de la section dessinee en EXTRAIT KBIS (composants/ApercuKbis.tsx) au lieu de ses champs ; PROC_XEX seul. */
   apercuKbis?: string | null
+  /** Une File dont une ligne s'ouvre chez elle (ecrans/EcranInscriptionsMasse.tsx) : le mot de ce que le lot contient, « inscription » ou « surveillance ». */
+  contenuDuLot?: string | null
+  /** Une Saisie dont l'agent lit le document recu avant de decider : le depot au coffre-fort. */
+  documentAConsulter?: boolean
   /** Une Saisie ou une Fiche qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx,
    *  formes/FicheParLot.tsx). Absent = vrai. */
   parLot?: boolean

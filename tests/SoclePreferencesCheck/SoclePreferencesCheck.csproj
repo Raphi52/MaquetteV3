@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/SourcesV2.cs" />
     <!-- Les reglages de l'accueil (AccueilEtat) et ce qu'ils tirent de Metier/, comme tests/FavorisCheck. -->
     <Compile Include="../../AccueilEtat.cs" Link="AccueilEtat.cs" />
     <Compile Include="../../Metier/DossierRcs.cs" Link="Metier/DossierRcs.cs" />

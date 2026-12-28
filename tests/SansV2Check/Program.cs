@@ -489,13 +489,19 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
     Exiger(documents.All(d => deRigV2[d.Guid].AsSpan().SequenceEqual(d.Octets)),
         "VidiGED (prealable) : la base de banc rend les trois PDF tels que RIG v2 les lit (OFFSET + 71, LONGUEUR - 1)");
 
-    // La base V3 du greffe : le catalogue de la GED de RIG v2, sa GED, l'index des pieces judiciaires, l'edition qui pointe la requete,
+    // La base V3 du greffe : la GED de RIG v2, l'index des pieces judiciaires, l'edition qui pointe la requete,
     // l'acte DEPOT a transmettre (rcs.ActeDepose et son depot).
     var vcs = new SqlConnectionStringBuilder(vidiged.Connexion);
     static string Crypter(string s) => string.Concat(s.Select((c, i) => ((int)(c ^ "Az5y2b9u3j4q4z1d54f5"[i % 20])).ToString("X2")));
-    await Executer(greffe.Connexion, """
-        INSERT INTO commun.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
+    // Le catalogue et ses mots de passe vivent dans la base commune de RIG v2 (ici la base du banc, supprimee a la coupure) : SOC-118.
+    await Executer(vidiged.Connexion, """
+        CREATE TABLE dbo.VIDIGED_BASE (VIDB_ID_VIDB int IDENTITY(1,1) NOT NULL PRIMARY KEY, VIDB_CODE_GREFFE varchar(16) NOT NULL, VIDB_NOM varchar(50) NOT NULL,
+            VIDB_NOMBASE_BD varchar(40) NOT NULL, VIDB_SERVEUR_BD varchar(40) NOT NULL, VIDB_USER_BD varchar(20) NOT NULL, VIDB_PWD_BD varchar(40) NOT NULL,
+            VIDB_WRITABLE bit NOT NULL, VIDB_USER_DIRECT varchar(20) NULL, VIDB_PWD_DIRECT varchar(40) NULL);
+        INSERT INTO dbo.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
             VIDB_USER_DIRECT, VIDB_PWD_DIRECT) VALUES (@g, 'JUDICIAIRE', @b, @s, @u, @p, 0, @u, @p);
+        """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)));
+    await Executer(greffe.Connexion, """
         CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1,1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(40) NOT NULL,
             GDRG_GUID_VIDIGED uniqueidentifier NULL, GDRG_BASE_VIDIGED varchar(20) NULL, GDRG_EXTENSION varchar(10) NULL, GDRG_NOM_FICHIER varchar(255) NULL,
             GDRG_FICHIER image NULL, GDRG_FICHIER_PDF image NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_DATE_ARCHIVAGE datetime NULL,
@@ -515,8 +521,7 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
         INSERT INTO rcs.ActeDepose (Id, IdDepot, Ordre, TypeActe, GuidDocument, EtatInpi, EstCommandable, TailleDocument, AvecPageGarde)
             VALUES (2800903, 2800904, 1, 'ACTE', @acte, '1', 1, @taille, 0);
         SET IDENTITY_INSERT rcs.ActeDepose OFF;
-        """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)),
-        ("@ordonnance", ordonnance), ("@nonRepris", nonRepris), ("@requete", requete), ("@acte", acteDepot), ("@taille", (long)documents[2].Octets.Length));
+        """, ("@ordonnance", ordonnance), ("@nonRepris", nonRepris), ("@requete", requete), ("@acte", acteDepot), ("@taille", (long)documents[2].Octets.Length));
     var exportDepot = Path.Combine(Path.GetTempPath(), $"sansv2-depot-{Guid.NewGuid():N}");
     Directory.CreateDirectory(Path.Combine(exportDepot, Greffe, "DEPOT"));
     await File.WriteAllBytesAsync(Path.Combine(exportDepot, Greffe, "DEPOT", $"{acteDepot:D}.pdf"), deRigV2[acteDepot]);
@@ -527,7 +532,9 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
     await using (var cn = new SqlConnection(greffe.Connexion))
     {
         await cn.OpenAsync();
-        reprise = await ImportPiecesNumerisees.ReprendreAsync(cn, Greffe, CancellationToken.None);
+        await using var communRigV2 = new SqlConnection(vidiged.Connexion);
+        await communRigV2.OpenAsync();
+        reprise = await ImportPiecesNumerisees.ReprendreAsync(cn, communRigV2, Greffe, CancellationToken.None);
         repriseDepot = await ReprisePiecesDepot.ReprendreAsync(cn, Greffe, exportDepot, CancellationToken.None);
     }
     Exiger(reprise is { Ajoutees: 2, Refus.Count: 0 } && reprise.Absentes.SequenceEqual([$"JUDICIAIRE {nonRepris:D}"]) && repriseDepot.Ajoutees == 1,

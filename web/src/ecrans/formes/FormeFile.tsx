@@ -89,7 +89,9 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   // Les tuiles comptent le travail REEL du greffe : un groupe encore en exemple (mode mixte) n'y entre pas.
   const comptees = lignes.filter((l) => !enExemple(vue, l))
   // Les criteres que la base applique ; la base les cherche, l'ecran ne les relit pas dans les lignes (criteresALEcran faux).
-  const cherches = d.criteres.filter((c) => vue?.criteresCherches?.includes(c) ?? false)
+  // Un critere qui est aussi une saisie de l'action (parametresCherchent) n'a qu'UN champ, le sien : montre deux fois, l'un ecrasait l'autre.
+  const cherches = d.criteres.filter((c) => (vue?.criteresCherches?.includes(c) ?? false)
+    && !(d.parametresCherchent && d.parametres.some((p) => p.libelle === c)))
   // Une file dont les saisies sont aussi des criteres de recherche (parametresCherchent : les relances, lot 5 du plan-0b5d53ce) les envoie
   // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
   // Un objet stable : la recherche part a chaque nouvel objet.

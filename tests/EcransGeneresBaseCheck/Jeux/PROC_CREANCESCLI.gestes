@@ -1,9 +1,52 @@
-# Le geste « Visualiser » de l'état des créances (EcrivainCreancesClientsDivers, lot 21 du plan-0b5d53ce, 07/12/2026) : l'édition de la liste
-# (cmdImprimer, Crystal) n'est pas portée dans la V3 : le lot 40 ne la porte pas (son titre et ses restes dus dépendent des critères de la recherche,
-# que le geste ne reçoit pas ; voir EcrivainCreancesClientsDivers). Il refuse en le DISANT et n'écrit rien. L'écran n'a que ce geste : pas de jumeau accepté.
-geste: Agir Visualiser
-ids:
-resultat: refuse
-message: L'édition de la liste (« Visualiser », frmRelFacImp cmdImprimer) n'est pas encore portée dans la V3 : son titre et ses restes dus dépendent de la période et du rompu de la recherche, que le geste ne reçoit pas. Rien n'est écrit.
+# « Visualiser » de l'état des créances (EcrivainCreancesClientsDivers, lot 18 du plan-9ec7f16d, 26/12/2026) : la liste choisie de frmRelFacImp
+# (cmdImprimer_Click :1152-1198, titre :1743-1750), posée dans la file des éditions avec les critères de la recherche. Les factures : PROC_FIMP.sql.
+# Le client FIMPD a trois factures du jour : FIMPF10 70,00, FIMPF8 50,00 et FIMPF9 60,00 €. Avant ce lot, le geste refusait toujours.
 
+# 1. « Liste complète » (cochée par défaut, :142) : toute la recherche, même avec une seule facture cochée ; aucun niveau de relance ne change.
+geste: Agir Visualiser
+ids: FIMPF8|2100704|1
+valeur: Client = FIMPD
+valeur: Montant minimum = 5
+resultat: fait
+contient: (Rompu : 5) : 3 factures, 180,00 € restant dû, placé dans la file des éditions.
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecap.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%Etat des créances client divers entre le %' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF10%' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF9%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
+controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF8', 'FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF8=3,FIMPF9=1
 ---
+# 2. « Avec montants détaillés » : la seule facture cochée (A_RELANCER = 1, :1718), l'autre état Crystal (:1736), le niveau 3 écrit « 4ème » (:1522).
+geste: Agir Visualiser
+ids: FIMPF8|2100704|1
+valeur: Liste à imprimer = Avec montants détaillés
+valeur: Client = FIMPD
+valeur: Montant minimum = 5
+resultat: fait
+contient: (Rompu : 5) : 1 facture, 50,00 € restant dû, placé dans la file des éditions.
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecapMontants.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%4ème%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%FIMPF10%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
+---
+# 3. Recherche par numéro : le titre n'a pas de période (:1746). Trois lignes de 40,00 € (la ventilation de 2099 ne compte pas, PROC_CREANCESCLI.recherches, 2).
+geste: Agir Visualiser
+ids: FIMPG00001|2100705|1
+valeur: Numéros de facture = FIMPG00001
+valeur: Montant minimum = 5
+resultat: fait
+message: Etat des créances client divers (Rompu : 5) : 3 factures, 120,00 € restant dû, placé dans la file des éditions.
+---
+# 4. Jumeau refusé du 2 : une liste des factures cochées sans facture cochée (:1173-1183).
+geste: Agir Visualiser
+valeur: Liste à imprimer = Avec adresse clients
+valeur: Client = FIMPD
+resultat: refuse
+message: Aucune facture n'est sélectionnée dans la liste. Sélectionnez au moins une facture.
+---
+# 5. Jumeau refusé du 1 : une recherche sans facture, RIG v2 n'ouvre pas l'état (:1727).
+geste: Agir Visualiser
+ids: FIMPF8|2100704|1
+valeur: Client = INCONNU
+resultat: refuse
+contient: Aucun élément trouvé
+---
+# 6. Des critères qui ne se lisent pas : rien n'est posé.
+geste: Agir Visualiser
+ids: FIMPF8|2100704|1
+valeur: Montant minimum = abc
+resultat: refuse
+message: Les critères de la recherche ne se lisent pas : corrigez-les, puis relancez la recherche.

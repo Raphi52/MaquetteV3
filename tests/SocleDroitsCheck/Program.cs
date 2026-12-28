@@ -115,9 +115,11 @@ async Task Inscrire(string commune, string code, string nomBase) => await Execut
     $"VALUES ('{code}', 'Greffe {code} du banc', '{instance}', 'RIG_BANC_{code}', '{nomBase}', 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());");
 // Toutes les lignes d'une base (comptes, roles, journaux...) : ce qu'un refus ne doit pas changer.
 async Task<long> LignesDe(string cs) => await Scalaire<long>(cs, """
-    DECLARE @sql nvarchar(max) = N'SELECT CAST(0 AS bigint)';
-    SELECT @sql += N' + (SELECT COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N')'
+    -- Une instruction par table : la somme de 900 sous-requetes en une seule depassait 30 s rien qu'a se preparer (mesure le 26/12/2026).
+    DECLARE @sql nvarchar(max) = N'DECLARE @n bigint = 0; ';
+    SELECT @sql += N'SELECT @n += COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N'; '
     FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id;
+    SET @sql += N'SELECT @n;';
     EXEC sp_executesql @sql;
     """);
 
@@ -154,6 +156,10 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
     var bilan = await RepriseDroits.ReprendreAsync(v2.Connexion, v3.Connexion);
     Exiger(bilan is { Comptes: 8, Services: 2, Roles: 6, Fonctions: 10, RolesAttribues: 10 },
         $"reprise du jeu V2 : 8 comptes, 2 services, 6 roles, 10 fonctions, 10 roles attribues ({bilan})");
+
+    Exiger(await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Compte WHERE CompteWindows = 'jagent' AND Initiales = 'JAG'") == 1
+           && await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Compte WHERE Initiales IS NOT NULL") == 1,
+        "SOC-124 : les initiales de l'agent viennent de UTILISATEUR.UTLST_INITIALES ; un agent qui n'en a pas n'en recoit pas");
 
     // ---------------- SOC-024, SOC-025 : le domaine et la categorie des fonctions, sur une base neuve puis sur une base deja reprise --------
     var domainesV2 = await DomainesV2(v2.Connexion);
@@ -278,9 +284,10 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
 
     // ---------------- SOC-002 CA05 : fonction inconnue -----------------------------------------------
     async Task<long> LignesDeLaBase() => await Scalaire<long>(v3.Connexion, """
-        DECLARE @sql nvarchar(max) = N'SELECT CAST(0 AS bigint)';
-        SELECT @sql += N' + (SELECT COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N')'
+        DECLARE @sql nvarchar(max) = N'DECLARE @n bigint = 0; ';   -- une instruction par table : la somme en une requete depassait 30 s
+        SELECT @sql += N'SELECT @n += COUNT_BIG(*) FROM ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N'; '
         FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id;
+        SET @sql += N'SELECT @n;';
         EXEC sp_executesql @sql;
         """);
     var avantInconnue = (await LignesDeLaBase(), await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction"));

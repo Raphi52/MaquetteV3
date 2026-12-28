@@ -89,6 +89,9 @@ foreach (var chemin in fichiersWeb)
     if (chemin == aiguilleur) continue;
     foreach (Match m in Regex.Matches(texte, @"([""'`])(?<v>[^""'`\r\n]*PROC_[^""'`\r\n]*)\1"))
     {
+        // PROC_COLL n'est pas une procedure : c'est la valeur de edi.ModeleCourrier.EntiteSource pour une procedure collective (Contrats/Socle/Courriers.cs),
+        // que l'ecran envoie au serveur et montre sous son nom (genres.ts). Ce seul mot, entier ; les regles 1 et 2 lui restent appliquees.
+        if (m.Groups["v"].Value == "PROC_COLL") continue;
         Exiger(false,
             $"{nom} : la chaine « {m.Groups["v"].Value} » porte un code interne ; " +
             "seul l'aiguillage (web/src/plan/Aiguillage.tsx) aiguille par code");

@@ -1,12 +1,15 @@
 # « Écritures par tiers payeur » (EcrivainRecapTiersPayeursPc, frmRecapPCPyeur.frm) : joués après l'affectation des écritures, qui a passé les quatre
-# factures de 26RJ7408 au payeur DEBITEUR de son client (Apres/PROC_PCCHANGEPYEUR.gestes, bloc 5) -- un payeur NON principal, rien d'encaissé : la
-# seule ligne de la liste à l'ouverture (« Seulement les débitrices »), « {LIGNE 1} ».
+# factures de 26RJ7408 au payeur DEBITEUR de son client (Apres/PROC_PCCHANGEPYEUR.gestes, bloc 5) -- un payeur NON principal, rien d'encaissé : une
+# ligne de la liste à l'ouverture (« Seulement les débitrices ») ; « {LIGNE 1} » est la première, celle d'un autre compte selon les jeux joués avant :
+# le contrôle exige le couple compte et tiers payeur non principal d'une ligne, quel qu'il soit.
 # 1. « Imprimer » (cmdImprimer_Click :381-407) : le relevé de compte PC de la ligne cochée, à son payeur, avec la lettre d'envoi (cochée par défaut).
+prealable: PROC_PCCHANGEPYEUR › 3 factures et 0 encaissement affectés au tiers payeur DEBITEUR
 geste: Agir Imprimer
 ids: {LIGNE 1}
 resultat: fait
 contient: Relevé de compte PC : 1 compte,
 contient: placé dans la file des éditions (détaillé, avec lettre d'envoi).
+controle: SELECT TOP (1) CASE WHEN EXISTS (SELECT 1 FROM v2.PAYEUR AS p JOIN rec.Client AS c ON c.Id = p.PYEUR_ID_CLIEN AND c.EstComptePc = 1 WHERE p.PYEUR_IS_PRINCIPAL = 0 AND d.DMNED_PARAMETRE_GENERATION LIKE CONCAT('%(', c.Id, ', ', p.PYEUR_ID_PYEUR, ')%')) THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS d WHERE d.DMNED_CODE_PROCESSUS = 'RELCPTEPC' ORDER BY d.DMNED_ID_DMNED DESC => oui
 ---
 # 2. « Imprimer la sélection » (cmdImpSelect_Click :425-567) : le document Word du détail, rendu sur le poste, sans écriture en base.
 geste: Agir Imprimer la sélection

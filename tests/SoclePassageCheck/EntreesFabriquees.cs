@@ -70,6 +70,8 @@ internal sealed class EntreesFabriquees(string dossier)
         // La base commune : ses tables, vides, sauf les deux dont le passage ne se passe pas.
         foreach (var t in RepriseCommune.Tables)
             await ExecuterAsync(commun.Connexion, $"SELECT TOP (0) * INTO dbo.[{t.Nom}] FROM [{v3.Nom}].commun.[{t.Nom}];");
+        // Les deux mots de passe du catalogue ne vivent que dans RIG v2 (migration SOC-118) : la copie de la table de la V3 ne les a pas.
+        await ExecuterAsync(commun.Connexion, "ALTER TABLE dbo.VIDIGED_BASE ADD VIDB_PWD_BD varchar(40) NOT NULL, VIDB_PWD_DIRECT varchar(40) NULL;");
         await ExecuterAsync(commun.Connexion, "INSERT INTO dbo.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_INT) VALUES (@d, 48), (@v, 7); INSERT INTO dbo.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_BOOL) VALUES (@i, 0);",
             ("@d", RetoursLrar.ParametreDelai), ("@v", DepotsInpi.ParametreVersement), ("@i", RetoursLrar.ParametreIgnorer));
         var b = new SqlConnectionStringBuilder(vidiged.Connexion);

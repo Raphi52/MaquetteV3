@@ -124,16 +124,24 @@ public static class LigneDeCommande
             }
             case "pieces" when Option("v3") is { } v3 && Option("greffe") is { Length: > 0 } greffe:
             {
-                // Les pieces numerisees de RIG v2 copiees de sa GED (VidiGED, bases au catalogue commun.VIDIGED_BASE de la base V3) dans la
+                // Les pieces numerisees de RIG v2 copiees de sa GED (VidiGED, bases au catalogue de la base commune de RIG v2, RepriseCommune__CommunV2) dans la
                 // GED de la base V3 (Serveur/Import/ImportPiecesNumerisees.cs ; lot 1 du plan-e7d4ca9f) : la V3 ne les lit plus que la.
-                if (!options.ContainsKey("exploitation") && !BaseJetable.EstServeurLocal(v3))
+                var communV2 = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddEnvironmentVariables().Build()).Commun;
+                if (communV2 is null)
                 {
-                    sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(v3).DataSource} n'est pas le serveur de ce poste (--exploitation chez Amitel).");
+                    sortie.WriteLine("Refuse : aucune base commune V2 reglee (variable d'environnement RepriseCommune__CommunV2) : elle dit ou sont les bases de la GED. Rien n'est ecrit.");
+                    return 2;
+                }
+                if (!options.ContainsKey("exploitation") && new[] { v3, communV2 }.FirstOrDefault(c => !BaseJetable.EstServeurLocal(c)) is { } loin)
+                {
+                    sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(loin).DataSource} n'est pas le serveur de ce poste (--exploitation chez Amitel).");
                     return 3;
                 }
                 await using var cn = new SqlConnection(v3);
                 await cn.OpenAsync(ct);
-                var bilan = await ImportPiecesNumerisees.ReprendreAsync(cn, greffe, ct);
+                await using var commun = new SqlConnection(new SqlConnectionStringBuilder(communV2) { ApplicationIntent = ApplicationIntent.ReadOnly }.ConnectionString);
+                await commun.OpenAsync(ct);
+                var bilan = await ImportPiecesNumerisees.ReprendreAsync(cn, commun, greffe, ct);
                 sortie.WriteLine($"Pieces numerisees de {cn.Database} (greffe {greffe}) : {bilan.Ajoutees} copiees et relues, {bilan.DejaPresentes} deja en GED, " +
                                  $"{bilan.Absentes.Count} absentes de la GED de RIG v2, {bilan.Illisibles.Count} illisibles, {bilan.Refus.Count} refus");
                 foreach (var a in bilan.Absentes) sortie.WriteLine($"  absente : {a}");

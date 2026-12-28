@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
@@ -27,7 +28,7 @@ using RigV3Desktop.Pont;
 //
 // OU IL ECRIT : le SQL Server LOCAL seulement (docker compose up -d) -- sa base jetable (BaseJetable), supprimee en
 // sortie -- et un dossier temporaire pour la fausse V2.
-// OU IL LIT : les sources de la V2 (D:\RigApplication\Source, variable RIGV3_V2_SOURCES), pour l'inventaire des chemins
+// OU IL LIT : les sources de la V2 livree (tests/Communs/SourcesV2.cs, variable RIGV3_SOURCES_V2), pour l'inventaire des chemins
 // de creation d'affaire (SOC-014 CA04). Il ne lance JAMAIS la vraie V2 : il se relance lui-meme en « fausse V2 », une
 // fenetre hors ecran, sans bouton de barre des taches ni activation, titree comme la console de la V2, qui note ses
 // arguments et les messages WM_COPYDATA recus. Le premier plan et le presse-papiers de la personne qui lance le banc
@@ -192,22 +193,21 @@ try
            && Logiciel(formalite, "nouvelle formalite sur 109 678 235") == Logiciels.V3,
         "SOC-014 CA03 : la nouvelle formalite d'une entreprise immatriculee en 2019 ouvre une affaire dans la V3 ; l'affaire de 2019 reste dans la V2");
 
+    // fix-ok: cause mesuree le 26/12/2026 -- le banc lisait le dossier de travail de D:\RigApplication (au 31/08), l'inventaire suit la version livree.
     // CA04 (partiel) : la V2 refuse de creer apres le passage. Ce poste ne joue pas la V2 d'un greffe passe ; il tient
     // l'inventaire des chemins de creation a fermer (SOC-014 T03), compare au code de la V2, et l'aiguillage donne a
     // la V3 toute creation posterieure au passage.
-    var sourcesV2 = Environment.GetEnvironmentVariable("RIGV3_V2_SOURCES") ?? @"D:\RigApplication\Source";
     var doc = File.ReadAllText(Path.Combine(racine, "docs", "reconstruction", "socle-aiguillage.md"));
     var inventaire = Regex.Matches(doc, @"^\| `([^`]+\.cs)` \| (\d+) \|", RegexOptions.Multiline)
         .ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value));
     var creation = new Regex(@"Affaire\.CreateAffaire(SansSauver)?\(");
     var horsInventaire = new Regex(@"^Migration|/Moulinettes/|BatchOneShot");   // outils de reprise jouables une fois
-    var trouves = Directory.Exists(sourcesV2)
-        ? Directory.EnumerateFiles(sourcesV2, "*.cs", SearchOption.AllDirectories)
-            .Select(f => (Rel: Path.GetRelativePath(sourcesV2, f).Replace('\\', '/'), Fichier: f))
-            .Where(f => !f.Rel.Contains("/obj/") && !horsInventaire.IsMatch(f.Rel))
-            .Select(f => (f.Rel, Nb: creation.Matches(File.ReadAllText(f.Fichier)).Count))
+    var trouves = SourcesV2.Presentes()
+        ? SourcesV2.Portant("Affaire.CreateAffaire")
+            .Where(f => !f.Chemin.Contains("/obj/") && !horsInventaire.IsMatch(f.Chemin))
+            .Select(f => (f.Chemin, Nb: creation.Matches(f.Contenu).Count))
             .Where(f => f.Nb > 0)
-            .ToDictionary(f => f.Rel, f => f.Nb)
+            .ToDictionary(f => f.Chemin, f => f.Nb)
         : [];
     var manquants = trouves.Where(t => !inventaire.TryGetValue(t.Key, out var n) || n != t.Value).Select(t => $"{t.Key} ({t.Value})").ToList();
     var perimes = inventaire.Keys.Where(k => !trouves.ContainsKey(k)).ToList();
