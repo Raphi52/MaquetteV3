@@ -1060,7 +1060,8 @@ public static class ProductionALaValidation
         if (ids.Length == 0) return null;
         var production = await LectureEcransMain.LireAsync(serveur, greffe, "la production des documents", async (s, g) =>
         {
-            try { return await s.EnvoyerAsync<DemandeProduction, ResultatGeste>(RoutesEditions.ProduirePour(g), new DemandeProduction(ids)); }
+            try { return await s.EnvoyerAsync<DemandeProduction, ResultatGeste>(RoutesEditions.ProduirePour(g), new DemandeProduction(ids),
+                                                                                delai: ClientServeur.DelaiDuGeste(ids.Length)); }
             catch (ErreurServeur e) when (e.CodeHttp == 422 && SessionPlanTravail.RefusDuServeur(e.Corps) is { } refus) { return refus; }
             // Un serveur d'avant ce lot n'a pas la route : il ne produit rien, comme avant -- Envoyer garde son seul message.
             catch (ErreurServeur e) when (e.CodeHttp == 404) { return RouteAbsente; }

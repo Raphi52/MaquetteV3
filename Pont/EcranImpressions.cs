@@ -77,12 +77,13 @@ public static class EcranImpressions
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
         string Route(string r) => RoutesImpression.Pour(r, greffe);
+        var delai = ClientServeur.DelaiDuGeste(geste.Ids?.Length ?? 0);
         try
         {
             return geste.Action switch
             {
                 MettreEnFile => await serveur.EnvoyerAsync<MiseEnFile, ResultatGeste>(Route(RoutesImpression.MettreEnFile),
-                                                                                      new MiseEnFile(geste.Lot ?? "", geste.Ids ?? [])),
+                                                                                      new MiseEnFile(geste.Lot ?? "", geste.Ids ?? []), delai: delai),
                 ImprimerFile => await serveur.EnvoyerAsync<ImpressionFile, ResultatGeste>(Route(RoutesImpression.ImprimerFile),
                                                                                           new ImpressionFile(geste.Groupe ?? "", Vide(geste.Imprimante))),
                 Relancer => await serveur.EnvoyerAsync<RelanceLot, ResultatGeste>(Route(RoutesImpression.Relancer), new RelanceLot(geste.Groupe ?? "", geste.Tout)),
@@ -91,7 +92,7 @@ public static class EcranImpressions
                 SupprimerImprimante => await serveur.EnvoyerAsync<NomImprimante, ResultatGeste>(Route(RoutesImpression.SupprimerImprimante),
                                                                                                 new NomImprimante(geste.Nom ?? "")),
                 Liberer => await serveur.EnvoyerAsync<LiberationImpressions, ResultatGeste>(Route(RoutesImpression.Liberer),
-                                                                                            new LiberationImpressions(geste.Imprimante ?? "", geste.Ids ?? [], geste.Reimprimer)),
+                                                                                            new LiberationImpressions(geste.Imprimante ?? "", geste.Ids ?? [], geste.Reimprimer), delai: delai),
                 Retenir => await RetenirAsync(serveur, greffe, geste),
                 _ => new ResultatGeste(false, $"« {geste.Action} » n'est pas un geste de l'écran : rien n'est enregistré."),
             };

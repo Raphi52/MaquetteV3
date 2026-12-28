@@ -157,7 +157,8 @@ public static partial class EcranGenere
             var restantes = lot.Lignes[debut..];
             try
             {
-                rendues.AddRange((await serveur.EnvoyerAsync<LotGestes, ResultatLot>(RoutesEcransGeneres.LotsPour(greffe, p.Code), paquet)).Lignes);
+                rendues.AddRange((await serveur.EnvoyerAsync<LotGestes, ResultatLot>(RoutesEcransGeneres.LotsPour(greffe, p.Code), paquet,
+                    delai: ClientServeur.DelaiDuGeste(paquet.Lignes.Length))).Lignes);
             }
             catch (ErreurServeur e)
             {
@@ -286,7 +287,7 @@ public static partial class EcranGenere
     {
         try
         {
-            return await serveur.EnvoyerAsync<GesteEcran, ResultatGeste>(route, geste);
+            return await serveur.EnvoyerAsync<GesteEcran, ResultatGeste>(route, geste, delai: ClientServeur.DelaiDuGeste(geste.Ids.Length));
         }
         catch (ErreurServeur e) when (e.CodeHttp == 422 && Lire<ResultatGeste>(e.Corps) is { } refus)
         {
@@ -309,7 +310,7 @@ public static partial class EcranGenere
 
     /// <summary>
     /// Vrai : la panne <paramref name="e"/> est arrivee APRES que la demande a pu etre jouee -- le serveur a pu ecrire, comme pour un paquet
-    /// sans reponse de <see cref="LotAsync"/>. Le delai depasse (TaskCanceledException : <see cref="ClientServeur"/> attend 30 s, le serveur
+    /// sans reponse de <see cref="LotAsync"/>. Le delai depasse (TaskCanceledException : <see cref="ClientServeur.DelaiDuGeste"/>, le serveur
     /// continue), une connexion coupee en cours de reponse, une reponse 2xx illisible, et un 500/502/504 (une exception apres la validation
     /// rend 500 : EcrivainEcran.cs, VisualisablesApresValidationAsync). Faux quand rien n'a pu etre joue : la connexion jamais etablie (nom,
     /// connexion, TLS, mandataire), ou un refus du serveur avant toute ecriture (4xx, 503 « base muette »). Aucune nouvelle tentative
