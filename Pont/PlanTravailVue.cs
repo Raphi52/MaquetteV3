@@ -41,6 +41,8 @@ public sealed record VueApplication(string Theme, string Panneaux, string Icones
 {
     /// <summary>La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24, SessionPlanTravail.VueEcritureCourrier) ; null fermee.</summary>
     public EcritureCourrierVue? EcritureCourrier { get; init; }
+    /// <summary>Imprimer ou envoyer par mail les pieces d'un dossier du greffe (SessionPlanTravail.VueSortie) ; null fermee.</summary>
+    public SortiePiecesVue? SortiePieces { get; init; }
 
     /// <summary>Pourquoi un onglet n'a pas ete sorti ou ferme (une saisie en cours, Pont/PlanTravailSaisies.cs) ; nul sinon.</summary>
     public string? AvisOnglets { get; init; }
@@ -444,6 +446,7 @@ public sealed partial class SessionPlanTravail
             EcranParametres.Code)
         {
             EcritureCourrier = VueEcritureCourrier(),
+            SortiePieces = VueSortie(),
             AvisOnglets = AvisOnglets,
         };
     }
@@ -1145,12 +1148,12 @@ public sealed partial class SessionPlanTravail
 
             // ---- Apercu de la piece ----
             case "rattacher": RattacherDocument(); break;
-            case "imprimer": OuvrirImpression(); break;
+            case "imprimer": if (!SortirLesPieces(ApercuNoeud, mail: false)) OuvrirImpression(); break;
             case "editer": EditerPiece(); break;
             case "detacher": DetacherDocument(); break;
             case "documentOuvrir": OuvrirLeDocumentAilleurs(); break;
             case "sauvegarder": Sauvegarder(); break;
-            case "envoiMail": OuvrirEnvoiMail(); break;
+            case "envoiMail": if (!SortirLesPieces(ApercuNoeud, mail: true)) OuvrirEnvoiMail(); break;
             case "fermerApercu": FermerApercu(); break;
 
             // ---- Impression ----
@@ -1189,6 +1192,10 @@ public sealed partial class SessionPlanTravail
             case "courrierEcrire": ValiderSaisieCourrier(); break;
             case "fermerCourrier": CourrierEnSaisie = null; break;
             case "courrierRepartir": RepartirCourrier(); break;
+
+            // ---- Imprimer ou envoyer les pieces d'un dossier du greffe (DossierDuGreffeSortie.cs) ----
+            case "sortieImprimante" or "sortieExemplaires" or "sortieDestinataires" or "sortieModele" or "sortieSujet" or "sortieCorps" or "sortieConfidentiel"
+                or "sortieLancer" or "sortieRepartir" or "sortieFermer": AgirSortie(geste, valeur); break;
 
             // ---- Nouvel element ----
             case "fermerNouveau": NouveauOuvert = false; break;

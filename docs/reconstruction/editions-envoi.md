@@ -54,6 +54,7 @@ ces trois gestes vivaient : `OPE_POOL`).
 | --- | --- |
 | Préparer le courriel d'un document que votre geste pose | une ligne `v2.DEMANDE_EDITION_EMAIL` dans votre transaction (comme `EnvoisCommandesWeb.DemanderAsync`) : le passage de la file l'enverra |
 | Envoyer maintenant le document d'une édition produite | `EnvoiDesDocuments.EnvoyerAsync(cn, greffe, agent, new EnvoiParCourriel(id, adresse), maintenant, ct)` ou la route `RoutesEnvoiDocuments.Envoyer` |
+| Envoyer les pièces d'un dossier depuis sa page | `SortiePieces.PreparerAsync` puis `PartirAsync`, route `RoutesSortiePieces.Envoyer` : un courriel par destinataire (`EnvoiDesDocuments.EnvoyerEnsembleAsync`) ; les variables du modèle (« $$NomAffaireJud ») remplies ou retirées, `VariablesCourriel` |
 | Passer la file d'un greffe | `EnvoiDesDocuments.PasserAsync(greffe, maintenant, ct)` ou la route `RoutesEnvoiDocuments.Passage` ; à intervalle : `EnvoiDocuments:IntervalleMinutes` (5 par défaut en production, 0 ailleurs) |
 | Savoir où en est le courriel d'un document | `DocumentProduit.Courriel` (liste « Documents produits ») |
 

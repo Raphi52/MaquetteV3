@@ -525,6 +525,9 @@ var (construction, arret, demarrage) = (relance.IndexOf("& dotnet build", String
     relance.IndexOf("Stop-ServeurDev", StringComparison.Ordinal), relance.IndexOf("Start-HorsSession", StringComparison.Ordinal));
 Exiger(construction > 0 && arret > construction && demarrage > arret,
     $"donnees-dev.ps1, Start-ServeurDev : construction dans un dossier neuf (caractere {construction}), PUIS arret de l'ancien ({arret}), PUIS demarrage ({demarrage})");
+// Des donnees de dev, aucune feuille ne sort : ce serveur garde l'imprimante simulee meme si le poste porte « Impression__Mode=Windows ».
+Exiger(System.Text.RegularExpressions.Regex.IsMatch(relance, @"(?m)^\s*'Impression__Mode'\s*=\s*'Simulee'"),
+    "donnees-dev.ps1, Start-ServeurDev : l'impression simulee est imposee au serveur de developpement");
 
 // Le serveur lance par ce script se reconnait a sa LIGNE DE COMMANDE. Reconnu a une note sur disque, il devenait « pas le notre »
 // des que la note disparaissait : perime, jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404). Get-ServeurDev, lue

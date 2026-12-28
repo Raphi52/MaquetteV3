@@ -149,7 +149,7 @@ public sealed partial class SessionPlanTravail
         if (n.Cle.Length == 0 || Base() is not (var serveur, var greffe)) return;
         var cle = greffe + "|" + n.Cle;
         // Une edition par son id ; une piece numerisee par RIG v2, reprise dans la GED de RIG V3, par son GUID (lot 1 du plan-e7d4ca9f).
-        if (DocumentsDesPieces.GetValueOrDefault(cle) is not { Etat: EtatDocument.Base } document || document is { Edition: null, Numerisee: null }
+        if (FichierAuGreffe(greffe, n) is not { } document
             || FichiersDemandes.GetValueOrDefault(cle) is { Document.Etat: not "panne" }) return;
         FichiersDemandes[cle] = new(EnLecture);
         LectureDuDocument = LireLeDocumentAsync(serveur, greffe, cle, document.Edition, document.Numerisee);
@@ -226,21 +226,22 @@ public sealed partial class SessionPlanTravail
         return true;
     }
 
-    /// <summary>Les gestes qu'un élément d'un dossier du greffe n'a pas, et pourquoi : imprimer et envoyer passent par les imprimantes et les
-    /// demandes du greffe, que la page n'écrit pas encore ; détacher et télécharger veulent un document. Null sur la démonstration.</summary>
+    /// <summary>Les gestes qu'un élément d'un dossier du greffe n'a pas, et pourquoi : imprimer et envoyer veulent un fichier dans la base du greffe
+    /// (DossierDuGreffeSortie.cs) ; détacher et télécharger, un document lu. Null sur la démonstration.</summary>
     private RefusGestesVue? RefusDuGreffe(NoeudGed n)
     {
         if (Reel(DossierOuvert?.Numero) is not { } reel) return null;
         var document = DocumentDuGreffe(reel.Greffe, n);
         var (kbis, affiche) = (EstKbisAJour(n), document is null or { Etat: "affiche" });
+        var sansSortie = MotifSansSortie(reel, n, document);
         // Au menu, une pièce pas encore ouverte : son fichier se lira.
         var sansDocument = affiche || document!.Etat == "lecture" && MenuNoeud is not null ? null
             : document!.Etat == "lecture" ? "Le document est en cours de lecture." : $"{document.Titre} : rien à montrer dans une fenêtre.";
         return new RefusGestesVue(
-            Imprimer: "L'impression sur les imprimantes du greffe n'est pas encore branchée" + (affiche && !kbis && n.EstPiece ? " ; l'imprimante du lecteur, au-dessus du document, l'imprime sur ce poste." : "."),
+            Imprimer: sansSortie,
             Detacher: sansDocument,
             Sauvegarder: CheminDuFichier(n) is not null ? null : kbis ? "L'extrait n'a pas encore de fichier à télécharger." : document is null ? "Cet élément n'a pas de fichier." : $"{document.Titre} : aucun fichier à télécharger.",
-            EnvoiMail: "L'envoi par mail n'est pas encore branché sur les dossiers du greffe.");
+            EnvoiMail: sansSortie);
     }
 
     /// <summary>Le fichier de cette pièce sur le poste : lu dans la base, ou joint par l'agent ; null si elle n'en a pas.</summary>

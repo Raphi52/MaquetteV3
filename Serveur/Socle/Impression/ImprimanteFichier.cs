@@ -12,6 +12,9 @@ public interface IImprimantePhysique
     /// <summary>Ce que l'imprimante dit d'elle-meme dans un message (« imprimante simulée (fichier) »).</summary>
     string Nature { get; }
 
+    /// <summary>Rien ne sort sur papier : la page le dit avant que l'agent imprime.</summary>
+    bool Simulee { get; }
+
     /// <summary>Envoie <paramref name="pdf"/> sur l'imprimante <paramref name="physique"/> sous le titre <paramref name="titre"/>, a l'instant
     /// <paramref name="maintenant"/> du geste (l'heure du greffe, SED-015 CA05) ; rend la sortie.</summary>
     Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, DateTime maintenant, CancellationToken ct);
@@ -41,6 +44,7 @@ public sealed class ImprimanteFichier(string dossier) : IImprimantePhysique
     public string Dossier { get; } = string.IsNullOrWhiteSpace(dossier) ? DossierParDefaut : dossier;
 
     public string Nature => "imprimante simulée (fichier)";
+    public bool Simulee => true;
 
     /// <summary>Le dossier de l'imprimante <paramref name="physique"/> (son nom, sans les caracteres qu'un nom de dossier refuse).</summary>
     public string DossierDe(string physique) => Path.Combine(Dossier, Nom(physique, 80));

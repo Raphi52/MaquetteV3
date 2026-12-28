@@ -41,7 +41,8 @@ internal static partial class Programme
                     Piece("edition-100", "Facture du dépôt", new DateTime(2026, 9, 5), EtatDocument.Base, "pdf", 1, 100, origine: "Édition pour ZEIT, demande D2624700012"),
                     Piece("edition-101", "Certificat de dépôt des comptes", new DateTime(2026, 9, 5), EtatDocument.Base, "doc", 1, 101, origine: "Édition pour ZEIT, demande D2624700012"),
                     Piece("edition-102", "Courrier relatif à la clôture", new DateTime(2026, 9, 5), EtatDocument.Absent, "doc"),
-                    Piece("edition-103", "Lettre en panne", new DateTime(2026, 9, 5), EtatDocument.Base, "pdf", 1, 103)))),
+                    Piece("edition-103", "Lettre en panne", new DateTime(2026, 9, 5), EtatDocument.Base, "pdf", 1, 103)
+                        with { Document = new(EtatDocument.Base, "pdf", 1, 103) { Confidentiel = true } }))),
             Dossier("formalites", "Formalités", null, Dossier("formalite-20", "Formalité n°F22/000094 (n° liaison : G38522000674)", new DateTime(2022, 1, 3),
                 Piece("bodacc-30", "Visualiser le bodacc", new DateTime(2022, 1, 9), EtatDocument.Web, adresse: "https://www.bodacc.fr/annonce/detail-annonce/A/1"),
                 Piece("bodacc-31", "Annonce piégée", null, EtatDocument.Web, adresse: "file:///C:/Windows/System32/cmd.exe"))),
@@ -119,9 +120,9 @@ internal static partial class Programme
         serveur.RetenueDocument = null;
         plan.LectureDuDocument.GetAwaiter().GetResult();
         var facture = D(plan).Apercu!.Apercu!;
-        Exiger(facture is { Pdf: true, Document: null, Kbis: null, Feuilles.Length: 0, Extension: "PDF", Pages: 1, Origine: "Édition pour ZEIT, demande D2624700012", Refus: { Detacher: null, Sauvegarder: null, Imprimer: not null, EnvoiMail: not null } }
+        Exiger(facture is { Pdf: true, Document: null, Kbis: null, Feuilles.Length: 0, Extension: "PDF", Pages: 1, Origine: "Édition pour ZEIT, demande D2624700012", Refus: { Detacher: null, Sauvegarder: null, Imprimer: null, EnvoiMail: null } }
                && facture.Fichier.StartsWith($"https://{DocumentsDuGreffe.Hote}/", StringComparison.Ordinal) && File.ReadAllBytes(Path.Combine(DocumentsDuGreffe.Dossier(), facture.Fichier.Split('/')[^1])).SequenceEqual(Pdf),
-            $"le PDF du serveur, à son adresse dans la page ; détacher et télécharger s'ouvrent, imprimer et envoyer disent pourquoi non (« {facture.Refus?.Imprimer} »)");
+            $"le PDF du serveur, à son adresse dans la page ; détacher, télécharger, imprimer et envoyer s'ouvrent");
         Agir(plan, "sauvegarder");
         Exiger(File.Exists(copie) && File.ReadAllBytes(copie).SequenceEqual(Pdf) && propose == "2022B00004 - Facture du dépôt.pdf" && D(plan).Apercu!.Apercu!.Message.StartsWith("Enregistré", StringComparison.Ordinal),
             $"télécharger : le vrai fichier, au nom de la pièce (« {propose} »)");
@@ -201,10 +202,25 @@ internal static partial class Programme
         public bool PiecesEnPanne { get; set; }
         public bool Recent { get; set; }
         public List<string> Documents { get; } = [];
+        /// <summary>« Imprimer » et « Envoyer par mail » (Sortie.cs) : les demandes reçues, la réponse rendue, le droit refusé.</summary>
+        public List<(string Route, JsonElement Demande)> Sorties { get; } = [];
+        public ResultatGeste Sortie { get; set; } = new(true, "");
+        public bool SortieInterdite { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
             var chemin = requete.RequestUri!.AbsolutePath;
+            if (chemin == RoutesEcransMain.Pour(RoutesSortiePieces.Choix, Greffe))
+                return SortieInterdite
+                    ? new(HttpStatusCode.Forbidden) { Content = new StringContent(JsonSerializer.Serialize(new { motif = "Vous n'êtes pas autorisé à exécuter le processus 'VGED'." })) }
+                    : Reponse(new ChoixSortiePieces(["Guichet", "Production"], [new("PIECE", "Une pièce", "Votre pièce", "Bonjour,\nvoici $$LibelleDocument.$$demande.facture.factu_numero_facture", false), new("HTML", "", "Mis en forme", "Bonjour", true)]) { ImpressionSimulee = true });
+            if (chemin == RoutesEcransMain.Pour(RoutesSortiePieces.Imprimer, Greffe) || chemin == RoutesEcransMain.Pour(RoutesSortiePieces.Envoyer, Greffe))
+            {
+                Sorties.Add((chemin, JsonSerializer.Deserialize<JsonElement>(await requete.Content!.ReadAsStringAsync(ct))));
+                var reponse = Reponse(Sortie);
+                if (!Sortie.Fait) reponse.StatusCode = HttpStatusCode.UnprocessableEntity;
+                return reponse;
+            }
             if (chemin == RoutesPiecesDossier.Pour(Greffe, "2022B00004"))
             {
                 if (Retenue is { } r) await r.Task.WaitAsync(ct);

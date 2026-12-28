@@ -17,6 +17,7 @@ import { ThemeRig } from './ThemeRig'
 import type { GesteIle } from '../accueil/types'
 import { ecouterEchap } from '../plan/clavier'
 import { EcritureCourrier, EnvoiMail, Impression, MenuNoeud, Nouveau } from '../plan/Modales'
+import { SortiePieces } from '../plan/SortiePieces'
 import { Palette } from './Palette'
 import { SignalementDefaut, type EcranOuvert } from './SignalementDefaut'
 import { appeler } from '../pont'
@@ -223,12 +224,13 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
         <SaisieCourante.Provider value={annexes.de(AFFAIRE, v.dossier.numero)}><RepartirAVide.Provider value={repartirAnnexe(AFFAIRE, v.dossier.numero)}>
           <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
                        defilementJoue={defilementJoue} plan={gestePlan}
-                       clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
+                       clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier || v.sortiePieces)} />
         </RepartirAVide.Provider></SaisieCourante.Provider>
       )}
       {v.impression && <Impression vue={v.impression} plan={gestePlan} />}
       {v.envoiMail && <EnvoiMail vue={v.envoiMail} plan={gestePlan} />}
       {v.ecritureCourrier && <EcritureCourrier vue={v.ecritureCourrier} plan={gestePlan} />}
+      {v.sortiePieces && <SortiePieces vue={v.sortiePieces} plan={gestePlan} />}
       {v.nouveau && <Nouveau vue={v.nouveau} plan={gestePlan} />}
       {v.menuNoeud && <MenuNoeud vue={v.menuNoeud} plan={gestePlan} />}
       {/* LA PALETTE Ctrl K, par-dessus tout le reste (sauf accrochee a la barre de l'accueil). */}

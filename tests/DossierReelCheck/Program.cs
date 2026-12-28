@@ -133,11 +133,11 @@ internal static partial class Programme
         RienDeLaDemonstration(zeit, "2022B00004 ZEIT");
         Agir(plan, "arbreDeplier");
         RienDeLaDemonstration(D(plan), "2022B00004, arbre ouvert");
-        foreach (var geste in new[] { "imprimer", "envoiMail", "sauvegarder" })
+        foreach (var (geste, dit) in new[] { ("imprimer", "n'a pas encore de fichier"), ("envoiMail", "n'a pas encore de fichier"), ("sauvegarder", "rien n'a été fait") })
         {
             Agir(plan, geste);
-            Exiger(plan.Vue() is { Impression: null, EnvoiMail: null } && D(plan).Apercu!.Apercu!.Message.Contains("rien n'a été fait", StringComparison.Ordinal),
-                $"« {geste} » : ni imprimante ni destinataire de démonstration, et la page dit que rien n'a été fait");
+            Exiger(plan.Vue() is { Impression: null, EnvoiMail: null, SortiePieces: null } && D(plan).Apercu!.Apercu!.Message.Contains(dit, StringComparison.Ordinal),
+                $"l'extrait, « {geste} » : ni imprimante ni destinataire de démonstration, et la page dit pourquoi rien ne se fait (« {D(plan).Apercu!.Apercu!.Message} »)");
         }
         Agir(plan, "valider");
         Exiger(D(plan).Scellement is null && !AccueilEtat.Charger().Valides.Contains("2022B00004"), "un dossier du greffe ne se valide pas depuis la démonstration");
@@ -274,6 +274,7 @@ internal static partial class Programme
         foreach (var s in new[] { sans, plan, demain }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
         AffairesOuvertes.Oublier();
         JouerLesPieces(interdits);
+        JouerLaSortie();
     }
 
     // ================= Le faux serveur =================

@@ -743,6 +743,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// sous-dossiers compris (_Print recursif de RIG v2). La modale d'impression dit combien.</summary>
     private void ImprimerNoeud(NoeudGed n)
     {
+        if (SortirLesPieces(n, mail: false)) return;
         MenuNoeud = null;
         var cible = CibleDeLaModale(n);
         OuvrirImpression();
@@ -752,6 +753,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <summary>« Envoyer par mail » du menu : une piece, ou un dossier entier (_EnvoiDossierParMail).</summary>
     private void EnvoyerNoeud(NoeudGed n)
     {
+        if (SortirLesPieces(n, mail: true)) return;
         MenuNoeud = null;
         OuvrirEnvoiMail(CibleDeLaModale(n), Libelle(n));
     }
