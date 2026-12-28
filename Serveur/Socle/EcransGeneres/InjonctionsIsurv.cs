@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// CE QUI S'ECRIT, par injonction (une par exercice pour SDCA, une par dossier sinon : _PreparationObjetsBeforeOperation,
 /// PROC_ISURV.cs:205-242), comme _Traitement (:244-273), _GenererNumeros (:488-516), _Sauve (:577-655) et
 /// GestionDiligeanceEtRelance (:656-722) :
-///   - v2.AFFAIRE et rcs.Demande : la demande « OPE » de l'instance (InfosInstanceGeneree.cs:34-37 ; CreationV2.CreerDemandeAsync),
+///   - rcs.Affaire et rcs.Demande : la demande « OPE » de l'instance (InfosInstanceGeneree.cs:34-37 ; CreationV2.CreerDemandeAsync),
 ///     validee, du dossier, fille de la demande du lot, son nom, son indicatif (le role) et ses numeros (role et repertoire), et son
 ///     lien 2J a l'instance (:600-612) ;
 ///   - v2.INSTANCE (Instance.CreateInstance(code, nature, « 0 », « 1 »), Instance.cs:3372-3385 ; PrepaInstance, :274-282) : saisine,

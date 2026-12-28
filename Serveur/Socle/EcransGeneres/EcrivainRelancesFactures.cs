@@ -176,7 +176,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     /// <summary>Le niveau imprimé sur la lettre (:1517-1519).</summary>
     internal static string NiveauLettre(int niveau) => niveau switch { 0 => "1er", 1 => "2ème", _ => "3ème" };
 
-    private static readonly string[] ColonnesLettre =
+    internal static readonly string[] ColonnesLettre =
     [
         "ABREGE_CLIEN", "NUMERO_CLIEN", "DATE_FACTURE", "NOM_CLIEN", "LIGNE_ADRESSE_CLIEN", "SUITE_ADRESSE_CLIEN", "LOCALITE_POSTALE_CLIEN",
         "CODE_POSTAL_CLIEN", "NUMERO_FACTURE", "NIVEAU_RELANCE", "RESTANT_DU", "TTC_FACTURE", "LIBELLE_ARTICLE1", "LIBELLE_ARTICLE2", "LIBELLE_ARTICLE3",
@@ -417,6 +417,23 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         return (abrege, nom, [.. ligne]);
     }
 
+    /// <summary>Les lignes de ##RELFACTIMPAY d'une LISTE imprimée (créances) : celles des lettres, mais TYPE_RECAP vaut 1 avec les libellés d'articles
+    /// (:1625-1629) et le niveau au-delà de 3 s'écrit « 4ème » (:1522 : le niveau plus un).</summary>
+    internal static async Task<List<object?[]>> LignesListeAsync(GesteEnCours geste, IReadOnlyList<FactureImpayee> impayees, bool avecArticles, CancellationToken ct)
+    {
+        var contact = await ReglageAsync(geste, "EXPRESSO_LC_CONTACT", ct) ?? "N";
+        var avecInstance = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NOM_COURANT");
+        var lignes = new List<object?[]>();
+        foreach (var i in impayees)
+        {
+            var (_, _, ligne) = await LigneLettreAsync(geste, i.Facture.Numero, i.Facture.Niveau, Math.Round(i.RestantDu, 2, MidpointRounding.AwayFromZero), 7, contact, avecInstance, ct);
+            if (i.Facture.Niveau >= 3) ligne[Array.IndexOf(ColonnesLettre, "NIVEAU_RELANCE")] = $"{i.Facture.Niveau + 1}ème";
+            if (avecArticles) ligne[Array.IndexOf(ColonnesLettre, "TYPE_RECAP")] = "1";
+            lignes.Add(ligne);
+        }
+        return lignes;
+    }
+
     private static string Initiale(string mot) => mot.Trim() is { Length: > 0 } m ? m[..1].ToUpperInvariant() : "";
 
     /// <summary>Les sept libellés d'articles d'une lettre (:1570-1602) : « - libellé - commentaire » (248 caractères), au plus <paramref name="max"/> ;
@@ -452,12 +469,17 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 }
 
 /// <summary>
-/// Le geste « Visualiser » de l'état des créances « clients divers » (PROC_CREANCESCLI, frmRelFacImp en mode Creances) : le bouton imprime
-/// les listes de frmRelFacImp (cmdImprimer, éditions Crystal), non portées dans la V3. Il ne lit ni n'écrit rien : il le dit.
-/// Le lot 40 (09/12/2026), qui porte les lettres de relance, ne les porte pas : leur titre (« Etat des créances client divers entre le ... et le
-/// ... (Rompu : ...) », frmRelFacImp.frm:1743-1750) et leurs restes dus en mode Créances (ventilations à la date de fin, :2642) dépendent de la
-/// période et du rompu de la RECHERCHE, que le geste d'une File ne reçoit pas (il porte les lignes cochées et les saisies de l'action) : à décider
-/// au socle (envoyer les critères avec le geste) ; remonté au chef.
+/// « Visualiser » de l'état des créances « clients divers » (PROC_CREANCESCLI, frmRelFacImp en mode Creances, lot 18 du plan-9ec7f16d, 26/12/2026) :
+/// cmdImprimer_Click (:1152-1198) et m_RemplirCrystal (:1332-1849) posent la liste choisie dans la file des éditions, une ligne par facture.
+/// LES LISTES (cases :134-250, exclusives :851-892) : « Liste complète » (cochée par défaut, :142) imprime TOUTE la recherche ; « avec adresse clients »,
+/// « avec libellés articles » (TYPE_RECAP 1, :1625) et « avec montants détaillés » (Expresso_RelFactImpayRecapMontants.rpt, :1736) les factures cochées
+/// (A_RELANCER = 1, :1718). Les critères arrivent avec le geste (ParametresCherchent) : la liste et ses restes dus, ventilations à la date de fin
+/// (:2642), sont relus dans la transaction par la requête de l'écran (LecteurRelancesFactures.ImpayeesAsync).
+/// LE TITRE (:1743-1750) : « Etat des créances client divers entre le ... et le ... (Rompu : ...) », ou sans période en recherche par numéro.
+/// Les colonnes sont celles de ##RELFACTIMPAY, comme les lettres (LigneLettreAsync), sept articles au plus (cboMaxArticles, sa valeur par défaut).
+/// Rien n'est relancé : le niveau des factures ne change pas (seules les lettres l'augmentent, :1187). NON REPRIS (nommé) : « Liste INPI en attente »
+/// (chkListeINPI) ; les critères « INPI = oui », « Autres = non » rendent les factures dont le montant INPI reste dû.
+/// fix-ok: cause mesurée (ParcoursCompletCheck du 26/12/2026) -- le seul geste de l'écran refusait toujours, faute de recevoir les critères.
 /// </summary>
 internal sealed class EcrivainCreancesClientsDivers : IEcrivainEcran
 {
@@ -465,10 +487,41 @@ internal sealed class EcrivainCreancesClientsDivers : IEcrivainEcran
     public string Ecran => "Créances clients";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
-    /// <summary>Le message de ce refus : l'édition n'existe pas dans la V3 ; rien n'est écrit.</summary>
-    internal const string EditionNonPortee = "L'édition de la liste (« Visualiser », frmRelFacImp cmdImprimer) n'est pas encore portée dans la V3 : "
-                                           + "son titre et ses restes dus dépendent de la période et du rompu de la recherche, que le geste ne reçoit pas. "
-                                           + "Rien n'est écrit.";
+    internal const string Visualiser = "Visualiser", ParametreListe = "Liste à imprimer", Complete = "Liste complète", Adresses = "Avec adresse clients",
+                          Articles = "Avec libellés articles", Montants = "Avec montants détaillés", Processus = "CREANCESCLI";
 
-    public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => Task.FromResult(IssueGeste.Refuser(EditionNonPortee));
+    internal const string CriteresIllisibles = "Les critères de la recherche ne se lisent pas : corrigez-les, puis relancez la recherche.";
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Nom != Visualiser) return IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu des créances clients : RIG v2 n'a que « {Visualiser} ».");
+        var liste = DemandeClotureeV2.Saisi(geste, ParametreListe) is { Length: > 0 } choisie ? choisie : Complete;
+        if (liste is not (Complete or Adresses or Articles or Montants))
+        {
+            var inconnue = $"« {ParametreListe} » : « {liste} » n'est pas une liste de RIG v2.";
+            return IssueGeste.Refuser(inconnue, [new ChampEnErreur(ParametreListe, inconnue)]);
+        }
+        var cochees = geste.Demande.Ids.ToHashSet(StringComparer.Ordinal);
+        if (liste != Complete && cochees.Count == 0) return IssueGeste.Refuser(EcrivainRelancesFactures.AucuneFacture);
+        if (CriteresListeFactures.Lire(new RechercheEcran(null, geste.Demande.Valeurs), geste.Maintenant) is not { } criteres) return IssueGeste.Refuser(CriteresIllisibles);
+
+        var (impayees, seuil) = await LecteurRelancesFactures.ImpayeesAsync(geste.LireAsync, criteres, creances: true, ct);
+        var imprimees = liste == Complete ? impayees : impayees.Where(i => cochees.Contains(LecteurRelancesFactures.CleLigne(i.Facture))).ToList();
+        // « If rstRelFActImpay.EOF » (:1727) : sans ligne, RIG v2 n'ouvre pas l'état.
+        if (imprimees.Count == 0) return IssueGeste.Refuser(EditionsEtatsV2.AucunElement);
+
+        var lignes = await EcrivainRelancesFactures.LignesListeAsync(geste, imprimees, avecArticles: liste == Articles, ct);
+        var total = imprimees.Sum(i => i.RestantDu);
+        var rompu = $"(Rompu : {seuil.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))})";
+        var titre = criteres.ParNumero ? $"Etat des créances client divers {rompu}"
+            : $"Etat des créances client divers entre le {FormeLigne.Date(criteres.Debut)} et le {FormeLigne.Date(criteres.Fin)} {rompu}";
+        var rpt = liste == Montants ? "Expresso_RelFactImpayRecapMontants.rpt" : "Expresso_RelFactImpayRecap.rpt";
+        var (id, edition) = await EncaissementsExpresso.PoserEditionAsync(geste,
+            new EditionsEtatsV2.Etat(Processus, titre, rpt, TableEtat.Requete(EcrivainRelancesFactures.ColonnesLettre, lignes), lignes.Count, total), "", ct);
+        var cle = id.ToString(CultureInfo.InvariantCulture);
+        var n = lignes.Count;
+        return new IssueGeste.Fait($"{titre} : {n} facture{(n > 1 ? "s" : "")}, {CriteresConsultation.Euros(total)} restant dû, placé dans la file des éditions.",
+            [new TraceGeste("demande", $"l'édition « {titre} »", cle, "a cree", null, new { Etat = rpt, Liste = liste, Lignes = n, RestantDu = total })], [cle])
+            { Editions = [edition] };
+    }
 }

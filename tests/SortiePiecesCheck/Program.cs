@@ -74,7 +74,7 @@ internal static class Banc
 
     /// <summary>Tout ce qu'un geste écrit, compté : un refus ne change rien.</summary>
     private static Task<string> Etat() => Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG), '/',
+        SELECT CONCAT((SELECT COUNT(*) FROM rcs.Demande), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG), '/',
                       (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '/', (SELECT COUNT(*) FROM soc.Journal))
         """);
 
@@ -102,9 +102,6 @@ internal static class Banc
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL, GDRG_EXTENSION varchar(10) NOT NULL,
                 GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL, GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL,
                 GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_NB_PAGE int NULL, GDRG_GUID_VIDIGED uniqueidentifier NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_CODE_PROSS varchar(20) NULL,
-                DMND_ETAT_DEMANDE varchar(2) NULL, DMND_NOM varchar(255) NULL, DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL, DMND_EN_COURS bit NULL,
-                DMND_NOM_UTILISATEUR varchar(255) NULL);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL,
                 DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
                 DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL, DMNED_NUM_GROUPE varchar(40) NULL,
@@ -256,8 +253,8 @@ internal static class Banc
             var feuilles = Feuilles();
             exiger(code == HttpStatusCode.OK && r is { Fait: true, Avertissement: false } && feuilles.Length == 1 && feuilles[0].Contains("COPIEUR-RCS", StringComparison.Ordinal)
                    && Largeurs(feuilles[0]).SequenceEqual([301, 301, 301, 301]), $"une pièce numérisée de deux pages, en deux exemplaires, sort sur l'imprimante physique de « Production » ({r.Message})");
-            exiger(await Valeur("SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', DMND_NOM) FROM v2.DEMANDE") == "VGED|V|Impression du document Statuts (2022B00004)",
-                "la demande de RIG v2 : VGED, validée, à son nom");
+            exiger(await Valeur("SELECT CONCAT(CodeFonction, '|', Etat, '|', Nom) FROM rcs.Demande") == "VGED|V|Impression du document Statuts (2022B00004)",
+                "sa demande : VGED, validée, à son nom");
             exiger(await Valeur("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_IMPRIMANTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Statuts'") == "E|Production|2|EMISSION_SIMPLE"
                    && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION WHERE e.DMNED_LIBELLE_DOCUMENT = 'Statuts' AND g.GDRG_GUID_VIDIGED IS NULL") == "1"
                    && await Empreinte(Statuts) == avant, "son édition est émise et a SA copie du fichier : la pièce d'origine n'est ni partagée ni touchée");
@@ -289,7 +286,7 @@ internal static class Banc
             exiger(recus.Length == 2 && recus.All(c => c.Pieces.SequenceEqual([301, 301, 303])), $"chacun porte les deux pièces (lu : {string.Join(" / ", recus.Select(c => string.Join(",", c.Pieces)))})");
             exiger(recus.Length == 2 && recus.All(c => c.Objet == "Vos deux pièces" && c.Corps.Contains("Bonjour,<br/>les voici.", StringComparison.Ordinal)), $"l'objet et le texte de l'agent (lu : {recus.FirstOrDefault()?.Objet})");
             exiger(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_DATE_ENVOI IS NOT NULL AND DMEEE_ERREUR IS NULL") == "4"
-                   && await Valeur("SELECT TOP (1) DMND_NOM FROM v2.DEMANDE ORDER BY DMND_ID_DMND DESC") == "Envoi par courriel d'un dépôt : Pièces (2022B00004)"
+                   && await Valeur("SELECT TOP (1) Nom FROM rcs.Demande ORDER BY Id DESC") == "Envoi par courriel d'un dépôt : Pièces (2022B00004)"
                    && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ENVOI_PAR_MAIL = 1") == "0", "la file de RIG v2 : une édition par pièce et par destinataire, toutes parties");
 
             // ---- 6. Sans objet ni texte : ceux du modèle ; un modèle mis en forme garde le sien.

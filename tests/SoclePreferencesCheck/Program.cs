@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
@@ -626,10 +627,10 @@ try
     var inventaire = InventaireTouchesV2.Lignes;
 
     // CA01 — chaque raccourci de la V2 est dans la fiche avec son ecran ; l'inventaire suit le code de la V2.
-    var sourceV2 = @"D:\RigApplication\Source";
-    if (Directory.Exists(sourceV2))
+    // fix-ok: cause mesuree le 26/12/2026 -- le banc lisait les fichiers de D:\RigApplication (31/08), l'inventaire suit la version livree (SourcesV2).
+    if (SourcesV2.Presentes())
     {
-        var duCode = LireToucheDeLaV2(sourceV2);
+        var duCode = LireToucheDeLaV2();
         var dansInventaire = inventaire.Select(t => (t.Procedure, t.Touche)).ToHashSet();
         var manquants = Manquants(duCode, dansInventaire);
         var perimes = dansInventaire.Where(p => !duCode.Contains(p)).ToList();
@@ -787,17 +788,17 @@ static async Task<int> Statut(Func<Task> appel)
 }
 
 // Les couples (procedure, touche) du code de la V2 : la MEME lecture que tests/SoclePreferencesCheck/inventorier_touches_v2.py.
-static HashSet<(string Procedure, string Touche)> LireToucheDeLaV2(string source)
+static HashSet<(string Procedure, string Touche)> LireToucheDeLaV2()
 {
     var comparaison = new Regex(@"(?:==\s*Keys\.|case\s+Keys\.)(F\d{1,2}|Enter|Return|Escape)\b");
     var couples = new HashSet<(string, string)>();
-    foreach (var f in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
+    foreach (var (f, contenu) in SourcesV2.Portant("Keys."))
     {
         if (Path.GetFileName(f).Contains("Designer", StringComparison.Ordinal)) continue;
-        var proc = Path.GetRelativePath(source, f).Split(Path.DirectorySeparatorChar)
+        var proc = f.Split('/')
             .FirstOrDefault(x => x.StartsWith("PROC_", StringComparison.OrdinalIgnoreCase));
         if (proc is null) continue;
-        foreach (var ligne in File.ReadLines(f))
+        foreach (var ligne in contenu.Split('\n'))
         {
             if (ligne.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
             foreach (Match m in comparaison.Matches(ligne))

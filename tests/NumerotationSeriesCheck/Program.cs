@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.Numerotation;
 using RigV3.Serveur.Numerotation.Compteur;
@@ -811,21 +812,20 @@ var inventaire = new (string Source, int Ligne, string Jeton, string Fiche, stri
     (@"VB6\Bin Ult Cliente\CLI_VALLIN\frmVisuDepotActe.frm", 5994, "MAX(EVNRC_NUM_ORDRE)", "EVENEMENT_RCS / ACTE_DEPOSE NUM_ORDRE (traitement propre a un client)", "non (traitement d'un seul greffe)", "reste local, usage a mesurer (Q11)"),
     (@"Judiciaire\Exe\PROC_INJONCTION_DCA\OLD\frmInjonctionsDCA.cs", 588, "MAX(DMNED_NUM_ORDRE_GROUPE)", "DEMANDE_EDITION.DMNED_NUM_ORDRE_GROUPE (dossier OLD)", "non (code retire)", "aucun : code hors service"),
 };
-var sourcesV2 = @"D:\RigApplication\Source";
-if (Directory.Exists(sourcesV2))
+// Dans la version LIVREE aux greffes, pas dans les fichiers du poste (SourcesV2.cs) : le 26/12/2026 le dossier datait du 31/08, d'avant la PR 1626 citee plus haut.
+if (SourcesV2.Presentes())
 {
     var lues = inventaire.Where(i =>
     {
-        var f = Path.Combine(sourcesV2, i.Source);
-        if (!File.Exists(f)) return false;
-        var texte = File.ReadLines(f, Encoding.Latin1).Skip(i.Ligne - 3).Take(6);
+        if (SourcesV2.Lire(i.Source) is not { } octets) return false;
+        var texte = Encoding.Latin1.GetString(octets).Split('\n').Skip(i.Ligne - 3).Take(6);
         return texte.Any(l => l.Contains(i.Jeton, StringComparison.OrdinalIgnoreCase));
     }).Count();
     Exiger(lues == inventaire.Length,
         $"NUM-021 CA02 : {inventaire.Length} numeros calcules hors des trois programmes, chacun relu a sa source ({lues}/{inventaire.Length}) : " +
         string.Join(" ; ", inventaire.Select(i => $"{i.Fiche} [{i.Source}:{i.Ligne}]")));
 }
-else Reste($"NUM-021 CA02 : relire les sources du releve -- {sourcesV2} absent de ce poste");
+else Reste($"NUM-021 CA02 : relire les sources du releve -- {SourcesV2.Origine} absent de ce poste");
 Exiger(inventaire.All(i => i.Regle.Length > 0) && inventaire.Where(i => i.Partage.StartsWith("oui")).All(i => i.Regle.Contains("V3") || i.Regle.Contains("num.")),
     "NUM-021 CA03 : chaque numero partage a sa regle (compteur ou fiche tenus par la V3), un numero propre a un seul greffe ou retire reste local");
 Reste("NUM-021 CA02 : EDI_GREFFE.dbo.NUM_TRANSMISSION et la base des transmissions -- lecture refusee au compte de ce poste (« Cannot open database EDI_GREFFE », 2026-11-21) : a relever avec un droit de lecture");

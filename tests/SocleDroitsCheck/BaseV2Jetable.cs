@@ -31,7 +31,7 @@ public static class BaseV2Jetable
         CREATE TABLE dbo.UTILISATEUR (UTLST_ID_SRVC int NULL, UTLST_CODE_GREFFE varchar(4) NULL, UTLST_ABREGE varchar(16) NOT NULL,
             UTLST_CIVILITE varchar(7) NOT NULL, UTLST_LOGIN varchar(35) NOT NULL, UTLST_PASSWORD varchar(20) NULL, UTLST_NOM varchar(35) NOT NULL,
             UTLST_PRENOM varchar(35) NOT NULL, UTLST_DESACTIVE bit NOT NULL, UTLST_ID_UTLST int NOT NULL PRIMARY KEY, UTLST_DATE_CREATION datetime NULL,
-            UTLST_ISAMITEL bit NOT NULL, UTLST_ISADMIN bit NOT NULL, UTLST_IS_HOTLINE bit NOT NULL);
+            UTLST_ISAMITEL bit NOT NULL, UTLST_ISADMIN bit NOT NULL, UTLST_IS_HOTLINE bit NOT NULL, UTLST_INITIALES varchar(50) NULL);
         CREATE TABLE dbo.HABILIT_ROLE_USER (HROLE_NOM_ROLE varchar(40) NOT NULL PRIMARY KEY, HROLE_LIBELLE varchar(80) NOT NULL,
             HROLE_ONLYAMITEL bit NOT NULL, HROLE_ONLYADMIN bit NOT NULL);
         CREATE TABLE dbo.PROCESSUS_ET_FONCTIONALITE (PROCF_CODE_PROC varchar(40) NOT NULL PRIMARY KEY, PROCF_TYPE varchar(40) NOT NULL,
@@ -50,14 +50,14 @@ public static class BaseV2Jetable
             ('9999', '9999', 'RCS', 'Registre du Commerce et des sociétés', 1, 0, '1899-12-30T10:00:00', 5),
             ('9999', '9999', 'JUD', 'Service Judiciaire', 0, 0, NULL, 7);
         INSERT INTO dbo.UTILISATEUR VALUES
-            (5, '3801', 'rresp',   'Mme', 'rresp',   'secretV2', 'Responsable', 'Rose',  0, 101, '2020-01-02', 0, 0, 0),
-            (5, '9999', 'aamitel', 'M.',  'aamitel', NULL,       'Amitel',      'Alain', 0, 102, '2020-01-02', 1, 0, 0),
-            (5, '9999', 'aadmin',  'Mme', 'aadmin',  NULL,       'Admin',       'Anne',  0, 103, '2020-01-02', 1, 1, 0),
-            (7, '3801', 'jagent',  'M.',  'jagent',  NULL,       'Agent',       'Jules', 0, 104, '2020-01-02', 0, 0, 0),
-            (5, '3801', 'pancien', 'M.',  'pancien', NULL,       'Ancien',      'Paul',  0, 105, NULL,         0, 0, 0),
-            (5, '3801', 'qancien', 'M.',  'qancien', NULL,       'Ancien',      'Quentin', 0, 106, NULL,       0, 0, 0),
-            (5, '3801', 'ccompta', 'Mme', 'ccompta', NULL,       'Compta',      'Claire', 0, 107, NULL,        0, 0, 0),
-            (7, '3801', 'ddepart', 'M.',  'ddepart', NULL,       'Depart',      'Denis', 1, 108, NULL,         0, 0, 0);
+            (5, '3801', 'rresp',   'Mme', 'rresp',   'secretV2', 'Responsable', 'Rose',  0, 101, '2020-01-02', 0, 0, 0, NULL),
+            (5, '9999', 'aamitel', 'M.',  'aamitel', NULL,       'Amitel',      'Alain', 0, 102, '2020-01-02', 1, 0, 0, NULL),
+            (5, '9999', 'aadmin',  'Mme', 'aadmin',  NULL,       'Admin',       'Anne',  0, 103, '2020-01-02', 1, 1, 0, NULL),
+            (7, '3801', 'jagent',  'M.',  'jagent',  NULL,       'Agent',       'Jules', 0, 104, '2020-01-02', 0, 0, 0, 'JAG'),
+            (5, '3801', 'pancien', 'M.',  'pancien', NULL,       'Ancien',      'Paul',  0, 105, NULL,         0, 0, 0, NULL),
+            (5, '3801', 'qancien', 'M.',  'qancien', NULL,       'Ancien',      'Quentin', 0, 106, NULL,       0, 0, 0, NULL),
+            (5, '3801', 'ccompta', 'Mme', 'ccompta', NULL,       'Compta',      'Claire', 0, 107, NULL,        0, 0, 0, NULL),
+            (7, '3801', 'ddepart', 'M.',  'ddepart', NULL,       'Depart',      'Denis', 1, 108, NULL,         0, 0, 0, NULL);
         INSERT INTO dbo.HABILIT_ROLE_USER VALUES
             ('GestionDesHabilitations', 'Gestion des habilitations', 0, 0),
             ('GREFFIER', 'GREFFIER', 0, 0),

@@ -475,12 +475,6 @@ public sealed class ReglesSuretes : IReglesImport
 /// </summary>
 public static class Suretes
 {
-    /// <summary>La condition SQL « cette formalite passe l'INSCRIPTION au registre » (SuretesRcs.PasseInscription dit pourquoi). Ecrite ici : ce dossier ne depend
-    /// pas du reste du serveur, Outils/Reecriture le lie seul.</summary>
-    internal static string PasseInscription(string f)
-        => $"({f}.Nature = N'Inscription' OR {f}.Nature = N'Mention' AND {f}.DateFormalite = (SELECT sur.DateInscription FROM rcs.Surete AS sur WHERE sur.Id = {f}.IdSurete) " +
-           $"AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS ins WHERE ins.IdSurete = {f}.IdSurete AND ins.Nature = N'Inscription'))";
-
     /// <summary>Les codes que ces tables portent hors de leur liste (187 formes juridiques de debiteurs dans RIG_DEV) : la liste les gagne, inactifs.</summary>
     internal static readonly CodePorte[]
         Civilites = [Porte("DEBITEUR_END", "DBEND_CIVILITE"), Porte("CREANCIER", "CREND_CIVILITE"), Porte("CREANCIER_REPERTO", "CRRPR_CIVILITE"), Porte("ACTEUR_INSCRIPTION", "ACTINS_CIVILITE"), Porte("COPROPRIETE_BATEAU", "COPBT_CIVILITE")],
@@ -488,6 +482,12 @@ public static class Suretes
                   Porte("PARTS_NANTIES", "PRTNA_FORME_JURIDIQUE_UTI"), Porte("COPROPRIETE_BATEAU", "COPBT_FORME_JURIDIQUE_UTI"), new("COMPATIBILITE_FJUR_PIECE", "CODE_FORME_JURIDIQUE")],
         Pays = [Porte("DEBITEUR_END", "DBEND_PAYS")], Nationalites = [Porte("DEBITEUR_END", "DBEND_NATIONALITE"), Porte("COPROPRIETE_BATEAU", "COPBT_NATIONALITE")],
         Monnaies = [Porte("CREANCE_END", "CNEND_MONNAIE"), Porte("PARTS_NANTIES", "PRTNA_MONNAIE")], TypesActe = [new("COMPATIBILITE_FJUR_PIECE", "CODE_ABREGE_PIECE")];
+
+    /// <summary>La condition SQL « cette formalité passe l'INSCRIPTION au registre » : la sienne, ou, faute de la sienne, celle de la mention faite le même jour. RIG v2 n'en écrivait
+    /// alors qu'une pour les deux : 613 sur 230 891, de 2015 à 2022. Ici et pas chez les écrivains : l'outil Outils/Reecriture lit ces cartes sans le serveur.</summary>
+    internal static string PasseInscription(string f)
+        => $"({f}.Nature = N'Inscription' OR {f}.Nature = N'Mention' AND {f}.DateFormalite = (SELECT sur.DateInscription FROM rcs.Surete AS sur WHERE sur.Id = {f}.IdSurete) " +
+           $"AND NOT EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS ins WHERE ins.IdSurete = {f}.IdSurete AND ins.Nature = N'Inscription'))";
 
     private static CodePorte Porte(string table, string colonne) => new(table, colonne, $"{colonne} <> ''");
 

@@ -653,7 +653,9 @@ public static partial class PreparationDonneesDev
             ("MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})"),
             ("MENTION_SPECIAL", $"MNTSP_ID_MNOBS IN ({Cle("MNTOB_ID_MNOBS", "MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})")})"),
             ("CONTRAT_APPUI", $"COAPP_ID_DSRCS IN ({r})"),
-            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({r})"),
+            // Et l'inscrit des AUTRES dossiers de la meme personne : l'index de mots, plus bas, entre par personne. Sans lui, RIG v2 les trouvait par leur nom de dirigeant
+            // et la V3 non (dossier 111858, dirigeant « viglietti anne », CommandesWebCheck, 28/12/2026).
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({Cle("DSSRC_ID_DSRCS", "DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({Cle("DSSRC_ID_RPRTR", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({r})")})")})"),
             ("INSAISISSABILITE", $"INSAI_ID_INSPP IN ({pp})"),
             ("SITUATION_MATRIMO", $"MTRMN_ID_INSPP IN ({pp})"),
             ("TNS", tns),
@@ -679,6 +681,9 @@ public static partial class PreparationDonneesDev
             ("BENEFICIAIRE_EFFECTIF_HISTO", $"BENEFHI_ID_BENEF IN ({beneficiaires})"),
             ("BEN_EFFEC_MODAL_CTRL_HISTO", $"BENMCHI_ID_BENMC IN ({Cle("BENMC_ID_BENMC", "BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({beneficiaires})")})"),
             ("RBE_DATA", $"idDsrcs IN ({r})"),
+            // L'index de mots de la recherche des entreprises de RIG v2 (sans cle vers ENTREPRISE) : la recherche des requisitions s'y compare (CommandesWebCheck). Coupe a ses 200
+            // premieres lignes, il ne couvrait que 17 entreprises, sans un seul nom de dirigeant (26/12/2026).
+            ("RIG_MOTS_DIRECTEURS_ENTRP", $"MDENTRP_ID_RPRTR IN ({Cle("DSSRC_ID_RPRTR", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({r})")})"),
             ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})"),
             ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"),
             ("NOTE_ACTION_RCS", $"NACRC_ID_ACTRC IN ({actions})"),
@@ -1376,6 +1381,26 @@ public static partial class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"publicites de l'audience du 24/03/2026 : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>
+    /// LA RECHERCHE PAR LE NOM D'UNE PROCEDURE COLLECTIVE (CommandesWebCheck, BaseRechercheRequi.cs ; 26/12/2026) : RIG v2 trouve une entreprise par un mot que seule sa procedure porte
+    /// (son enseigne, son ancien nom). Cinq procedures de RIG_DEV sur les 3 000 dernieres : elles, leurs dossiers, et les mots de leurs entreprises. Avant, la copie n'avait que les
+    /// 200 premieres lignes de l'index : la comparaison jouait zero recherche.
+    /// </summary>
+    private static CasCopie[] RechercheParNomDeProcedure()
+    {
+        const string procedures = "27598, 26966, 26946, 26656, 25881";
+        const string entreprises = $"SELECT PRCLL_ID_RPRTR FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({procedures})";
+        (string Table, string Filtre)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({procedures})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({entreprises})"),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN (SELECT DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR IN ({entreprises}))"),
+            ("NON_INSCRIT", $"NINSC_ID_RPRTR IN ({entreprises})"),
+            ("RIG_MOTS_DIRECTEURS_ENTRP", $"MDENTRP_ID_RPRTR IN ({entreprises})"),
+        ];
+        return [.. tables.Select(t => new CasCopie($"recherche par le nom d'une procedure : {t.Table}", t.Table, t.Filtre, 500))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -1676,6 +1701,7 @@ public static partial class PreparationDonneesDev
             .. PubliciteEnAttenteDeReference(),
             .. PublicitesDeLAudienceDu24Mars(),
             .. ProcedureEtInscription(),
+            .. RechercheParNomDeProcedure(),
             .. DossierDuDebiteurEntier(),
             .. DossierAJuger(),
             .. OrdonnancesPresidentAFacturer(),

@@ -143,10 +143,10 @@ export interface VueGedJud {
 }
 
 const Docs: DocGed[] = [
-  { decision: 'Jugement d\'ouverture', minute: '2026/0412', instance: '2026J00121', nature: 'Jugement', dateDecision: '2026-03-06', datePrevue: '2026-03-05', nbLies: 4, etat: 'Notifie', statut: 'ok', dossier: '2024B00318', historiques: ['06/03/2026 — signe par le president', '07/03/2026 — notifie au mandataire'] },
-  { decision: 'Ordonnance de designation', minute: '2026/0518', instance: '2026J00134', nature: 'Ordonnance', dateDecision: '2026-06-02', datePrevue: '2026-06-01', nbLies: 2, etat: 'Signe', statut: 'action', dossier: '2024B00407', historiques: ['02/06/2026 — signe par le juge-commissaire'] },
-  { decision: 'Jugement de cloture', minute: '', instance: '2025J00088', nature: 'Jugement', dateDecision: null, datePrevue: '2026-09-20', nbLies: 0, etat: 'Brouillon', statut: 'attente', dossier: '2023B01120', historiques: ['01/09/2026 — projet cree'] },
-  { decision: 'Copie conforme', minute: '2024/1188', instance: '2024J00507', nature: 'Copie', dateDecision: '2024-11-08', datePrevue: '2024-11-08', nbLies: 1, etat: 'Notifie', statut: 'ok', dossier: '2025B00044', historiques: ['08/11/2024 — copie delivree'] },
+  { decision: 'Jugement d\'ouverture', minute: '2026/0412', instance: '2026J00121', nature: 'Jugement', dateDecision: '2026-03-06', datePrevue: '2026-03-05', nbLies: 4, etat: 'Notifié', statut: 'ok', dossier: '2024B00318', historiques: ['06/03/2026 — signe par le president', '07/03/2026 — notifie au mandataire'] },
+  { decision: 'Ordonnance de désignation', minute: '2026/0518', instance: '2026J00134', nature: 'Ordonnance', dateDecision: '2026-06-02', datePrevue: '2026-06-01', nbLies: 2, etat: 'Signé', statut: 'action', dossier: '2024B00407', historiques: ['02/06/2026 — signe par le juge-commissaire'] },
+  { decision: 'Jugement de clôture', minute: '', instance: '2025J00088', nature: 'Jugement', dateDecision: null, datePrevue: '2026-09-20', nbLies: 0, etat: 'Brouillon', statut: 'attente', dossier: '2023B01120', historiques: ['01/09/2026 — projet cree'] },
+  { decision: 'Copie conforme', minute: '2024/1188', instance: '2024J00507', nature: 'Copie', dateDecision: '2024-11-08', datePrevue: '2024-11-08', nbLies: 1, etat: 'Notifié', statut: 'ok', dossier: '2025B00044', historiques: ['08/11/2024 — copie delivree'] },
 ]
 
 /** La modification d'un document, a ses valeurs de la base. */
@@ -218,20 +218,20 @@ type VueDocuments = { cle: string; libelle: string; criteres: CriteresEtat }
 export const VuesDocuments: ReadonlyArray<VueDocuments> = [
   { cle: 'tous', libelle: 'Tous', criteres: SansEtat },
   { cle: 'brouillons', libelle: 'Brouillons', criteres: { ...SansEtat, critEtat: 'Brouillon' } },
-  { cle: 'signes', libelle: 'Signes', criteres: { ...SansEtat, critEtat: 'Signe' } },
-  { cle: 'notifies', libelle: 'Notifies', criteres: { ...SansEtat, critEtat: 'Notifie' } },
-  { cle: 'sans-decision', libelle: 'Non lies a une decision', criteres: { ...SansEtat, sansDecision: true } },
+  { cle: 'signes', libelle: 'Signés', criteres: { ...SansEtat, critEtat: 'Signé' } },
+  { cle: 'notifies', libelle: 'Notifiés', criteres: { ...SansEtat, critEtat: 'Notifié' } },
+  { cle: 'sans-decision', libelle: 'Non liés à une décision', criteres: { ...SansEtat, sansDecision: true } },
 ]
 
 /** Les vues d'un document de la base : une par etat de RIG v2 lu, et « Non lies a une decision ». */
 const vuesDeLaBase = (etats: string[]): VueDocuments[] => [
   { cle: 'tous', libelle: 'Tous', criteres: SansEtat },
   ...etats.map((e) => ({ cle: 'etat-' + e, libelle: e, criteres: { ...SansEtat, critEtat: e } })),
-  { cle: 'sans-decision', libelle: 'Non lies a une decision', criteres: { ...SansEtat, sansDecision: true } },
+  { cle: 'sans-decision', libelle: 'Non liés à une décision', criteres: { ...SansEtat, sansDecision: true } },
 ]
 
 /** Les etats du critere, dans son ordre. Le point d'etat d'une ligne suit le statut du document (teinteStatut du socle). */
-const Etats = ['Brouillon', 'Signe', 'Notifie']
+const Etats = ['Brouillon', 'Signé', 'Notifié']
 const TeinteEtat: Record<string, Teinte> = {
   Brouillon: 'orange', Signe: 'bleu', Notifie: 'vert',
   // Les etats de RIG v2 : un rejete en rouge (OPE_RESULTAT_TREEVIEW.cs:60-61), en attente en orange, valide en vert.
@@ -485,7 +485,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   // Ce que montrent les panneaux : les valeurs relues, et par-dessus ce que l'agent a change.
   const modification = enModification || tenue.modifiee ? tenue.fiche : null
   const changerModif = (champs: Partial<Modification>) => tenue.changer((avant) => ({ ...avant, ...champs }))
-  const choix = choixDe(tenue, { libelles: { nature: 'Nature doc GED', etat: 'Etat', motif: 'Motif rejet', commentaire: 'Libellé' }, choisi: () => setAnnonce(null),
+  const choix = choixDe(tenue, { libelles: { nature: 'Nature doc GED', etat: 'État', motif: 'Motif rejet', commentaire: 'Libellé' }, choisi: () => setAnnonce(null),
     dire: (champ, lue) => (champ === 'etat' ? etatsGed : champ === 'nature' ? natures : []).find((x) => x.code === lue[champ])?.libelle || undefined,
     cache: (champ) => (champ === 'motif' && modification?.etat !== 'R') || (champ === 'nature' && natures.length === 0) })
   const enRouge = enErreurs(choix)
@@ -528,7 +528,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Etat</span>
+          <span className="rig-saisie-champ__libelle">État</span>
           <select className="rig-saisie-champ__saisie" value={critEtat} onChange={(e) => setCritEtat(e.target.value)}>
             <option value="">Tous</option>
             {etats.map((e) => <option key={e} value={e}>{e}</option>)}
@@ -536,7 +536,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date de reception</div>
+          <div className="rig-kicker">Date de réception</div>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -565,7 +565,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         <button className={`rig-bascule${minutesNonNumerisees ? ' rig-bascule--actif' : ''}`}
                 onClick={() => setMinutesNonNumerisees(!minutesNonNumerisees)}>
           <span className="rig-bascule__temoin"></span>
-          <span>Afficher les minutes non numerisees</span>
+          <span>Afficher les minutes non numérisées</span>
         </button>
 
         <button className={`rig-bascule${afficherTout ? ' rig-bascule--actif' : ''}`}
@@ -577,29 +577,29 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         <button className={`rig-bascule${sansDecision ? ' rig-bascule--actif' : ''}`}
                 onClick={() => setSansDecision(!sansDecision)}>
           <span className="rig-bascule__temoin"></span>
-          <span>Non lies a une decision</span>
+          <span>Non liés à une décision</span>
         </button>
 
         <div className="rig-criteres__actions">
-          <button className="rig-bouton" onClick={() => { if (vue) preparerDepot(s); else setAction('Inserer un document') }}>Inserer un document</button>{' '}
+          <button className="rig-bouton" onClick={() => { if (vue) preparerDepot(s); else setAction('Insérer un document') }}>Insérer un document</button>{' '}
           <button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { if (vue && s?.id !== undefined) void preparerLiaison(s); else setAction('Lier a une decision judiciaire') }}>
-            Lier a une decision</button>
+                  onClick={() => { if (vue && s?.id !== undefined) void preparerLiaison(s); else setAction('Lier à une décision judiciaire') }}>
+            Lier à une décision</button>
         </div>
       </aside>
 
       <ListeModerne etiquette="Decisions judiciaires et documents lies">
         <EnteteListe titre="Decisions judiciaires et documents lies"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' documents · ' : ' document · '}
-                       {!vue && <><b>{brouillons}</b>{brouillons > 1 ? ' brouillons · ' : ' brouillon · '}</>}<b>{lies}</b>{' docs lies'}
+                       {!vue && <><b>{brouillons}</b>{brouillons > 1 ? ' brouillons · ' : ' brouillon · '}</>}<b>{lies}</b>{' docs liés'}
                        {action === null ? '' : ' — ' + action}</>}
-                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a une decision…',
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller à une decision…',
                                valider: () => { if (trouves.length === 1) choisir(trouves[0]!) } }} />
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Documents" /> : <ProvenanceEcran mode="demo" quoi="Documents" />}
 
         <CartesChiffrees cartes={[
-          { cle: 'etat', titre: 'Etat', valeur: trouves.length, complement: trouves.length > 1 ? 'documents' : 'document',
-            ...(critEtat !== '' ? { choisir: () => setCritEtat(''), indication: 'Tous les etats' } : {}),
+          { cle: 'etat', titre: 'État', valeur: trouves.length, complement: trouves.length > 1 ? 'documents' : 'document',
+            ...(critEtat !== '' ? { choisir: () => setCritEtat(''), indication: 'Tous les états' } : {}),
             segments: etats.map((e) => ({
               cle: e, libelle: e, valeur: parEtat(e), texte: String(parEtat(e)), teinte: TeinteEtat[e] ?? 'gris',
               actif: critEtat === e, choisir: basculer(critEtat, e, setCritEtat),
@@ -611,10 +611,10 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               cle: n, libelle: n, valeur: parNature(n), texte: String(parNature(n)), teinte: TeinteNature[n] ?? 'gris',
               actif: critNature === n, choisir: basculer(critNature, n, setCritNature),
             })) },
-          { cle: 'sans-decision', titre: 'Non lies a une decision', valeur: nonLies, complement: `sur ${trouves.length}`,
+          { cle: 'sans-decision', titre: 'Non liés à une décision', valeur: nonLies, complement: `sur ${trouves.length}`,
             teinte: 'orange',
             actif: sansDecision, choisir: () => setSansDecision(!sansDecision),
-            indication: sansDecision ? 'Tous les documents' : 'Seulement les documents non lies a une decision' },
+            indication: sansDecision ? 'Tous les documents' : 'Seulement les documents non liés à une décision' },
         ]} />
 
         <VuesListe vues={vues.map((v) => ({ cle: v.cle, libelle: v.libelle, compte: filtrer(docs, { ...criteres, ...v.criteres }, criteresBase).length }))}
@@ -634,12 +634,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               <tr>
                 <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
                 <th aria-label="Deplier"></th>
-                <th>Decision judiciaire</th>
+                <th>Décision judiciaire</th>
                 <th>Instance</th>
                 <th>Nature du document</th>
-                <th>Date Decision</th>
-                <th className="rig-lm-droite">Docs lies</th>
-                <th>Etat</th>
+                <th>Date décision</th>
+                <th className="rig-lm-droite">Docs liés</th>
+                <th>État</th>
                 <th aria-label="Actions"></th>
               </tr>
             </thead>
@@ -669,20 +669,20 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions du document ${doc.instance}`} actions={[
                         ...actions,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                       ]} />
                     </td>
                   </tr>
                   {estOuverte && (
                     <LigneDetail nom={doc.decision} precisions={doc.instance} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes} actions={actions} champs={doc.id === undefined ? [
-                      { libelle: 'Numero minute', valeur: doc.minute },
-                      { libelle: 'Date prevue de la decision', valeur: dateCourte(doc.datePrevue) },
+                      { libelle: 'Numéro minute', valeur: doc.minute },
+                      { libelle: 'Date prévue de la décision', valeur: dateCourte(doc.datePrevue) },
                       { libelle: 'Dossier', valeur: doc.dossier },
                     ] : [
-                      { libelle: 'Entite', valeur: `${doc.typeEntite ?? ''} ${doc.instance}`.trim() },
-                      { libelle: 'Date de reception', valeur: doc.reception ? dateCourte(doc.reception) : '' },
-                      { libelle: 'Date prevue de la decision', valeur: doc.datePrevue ? dateCourte(doc.datePrevue) : '' },
+                      { libelle: 'Entité', valeur: `${doc.typeEntite ?? ''} ${doc.instance}`.trim() },
+                      { libelle: 'Date de réception', valeur: doc.reception ? dateCourte(doc.reception) : '' },
+                      { libelle: 'Date prévue de la décision', valeur: doc.datePrevue ? dateCourte(doc.datePrevue) : '' },
                       { libelle: 'Commentaire', valeur: doc.commentaire ?? '' },
                       ...(doc.motifRejet ? [{ libelle: 'Motif du rejet', valeur: doc.motifRejet }] : []),
                     ]} />
@@ -691,7 +691,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 )
               })}
               {trouves.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun document ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun document ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -730,7 +730,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                       </select>
                     )}</ChampTenu>
                   )}
-                  <ChampTenu libelle="Etat" erreur={enRouge.etat}>{(controle) => (
+                  <ChampTenu libelle="État" erreur={enRouge.etat}>{(controle) => (
                     <select {...controle} value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
                       {!etatsGed.some((e) => e.code === modification.etat) && <option value={modification.etat}>{modification.etat}</option>}
                       {etatsGed.map((e) => <option key={e.code} value={e.code}>{e.libelle || e.code}</option>)}
@@ -913,13 +913,13 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         )}
 
         <PiedListe>
-          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' documents affiches' : ' document affiche'}</span>
-          <span>Docs lies <b>{lies}</b></span>
-          <span>Non lies a une decision <b>{nonLies}</b></span>
+          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' documents affichés' : ' document affiché'}</span>
+          <span>Docs liés <b>{lies}</b></span>
+          <span>Non liés à une décision <b>{nonLies}</b></span>
         </PiedListe>
         <BarreSelection nombre={coches.length} vider={selectionLot.vider} actions={actionsExportCopie({
           fichier: 'documents-ged-selection.csv',
-          entetes: ['Decision judiciaire', 'Numero minute', 'Instance', 'Nature du document', 'Date Decision', 'Date prevue', 'Docs lies', 'Etat', 'Dossier'],
+          entetes: ['Décision judiciaire', 'Numéro minute', 'Instance', 'Nature du document', 'Date décision', 'Date prévue', 'Docs liés', 'État', 'Dossier'],
           lignes: () => coches.map((doc) => [doc.decision, doc.minute, doc.instance, doc.nature, doc.dateDecision ? dateCourte(doc.dateDecision) : '',
                                              doc.datePrevue ? dateCourte(doc.datePrevue) : '', String(doc.nbLies), doc.etat, doc.dossier]),
         })} />

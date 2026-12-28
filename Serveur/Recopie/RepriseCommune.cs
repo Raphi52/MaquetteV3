@@ -113,7 +113,7 @@ public static class RepriseCommune
         new("WIKI_ARTICLE_CATEGORIE", FamilleCommune.Wiki, "WARTC_ID_CATEGORIE_ARTICLE"),
         new("WIKI_ARTICLE_FILE", FamilleCommune.Wiki, "WARTF_ID_FILE"),
         // Le catalogue des bases VidiGED (Base/migrations/REC-013_vidiged-base.sql ; lot 20 du plan-0b5d53ce) : le titre executoire
-        // d'une IP y trouve la base de l'ordonnance numerisee (Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs).
+        // d'une IP y trouvait la base de l'ordonnance numerisee. Ses mots de passe restent dans RIG v2 (SOC-118, SOC-001 CA08).
         new("VIDIGED_BASE", FamilleCommune.Commun, "VIDB_ID_VIDB"),
         // Les parametres communs (Base/migrations/REC-016_rig-parametre.sql ; lot 39 du plan-0b5d53ce) : l'article et le palier d'une
         // inscription ou d'une mention en marge (Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs).

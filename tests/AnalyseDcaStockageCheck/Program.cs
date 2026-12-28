@@ -41,7 +41,9 @@ using RigV3.Serveur.Socle.Greffes;
 
 internal static class Programme
 {
-    private const int FluxReel = 89220, FluxSansPieces = 89216, FluxEnPanne = 89213, FluxInconnu = 999_999_999;
+    private const int FluxReel = 89220, FluxSansPieces = 89216, FluxInconnu = 999_999_999;
+    /// <summary>Le flux dont le moteur du banc simule la panne : n'importe quel autre flux de la copie. Nomme en dur (89213), il manquait a une copie neuve, dont le tirage change.</summary>
+    private static int FluxEnPanne;
     private const string Panne = "panne simulée du banc";
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private static readonly List<string> Echecs = [];
@@ -247,6 +249,7 @@ internal static class Programme
 
     private static async Task RoutesSurPiecesDeTravailAsync(DonneesDev dev, string agent, string travail, HashSet<int> essais)
     {
+        FluxEnPanne = await Valeur<int>(dev.Base(dev.BaseV3), $"SELECT TOP (1) DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA NOT IN ({FluxReel}, {FluxSansPieces}) ORDER BY 1 DESC;");
         Titre("routes sur un dossier de pièces de travail (copie locale des pièces du flux 89220)");
         var partage = OptionsPieces.Lire(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {

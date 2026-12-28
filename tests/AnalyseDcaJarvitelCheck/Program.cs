@@ -178,8 +178,18 @@ internal static class Programme
         Titre($"C. copie de dev ({dev.BaseV3}) : lectures et refus par la porte, rien d'écrit");
         var v3 = dev.Base(dev.BaseV3);
         var v2Avant = await InstantaneAsync(v3);
-        var analysesAvant = await Valeur<int>(v3, "SELECT COUNT(*) FROM soc.AnalyseDepot;");
         await using var s = await Session.OuvrirAsync(dev.Base(dev.Commune), dev.Authentification, racine, agent, dev.Greffe);
+        // Une copie de dev neuve n'a aucune analyse : le banc fait la sienne, par l'outil, et en attend la fin. Il comptait sur celle d'AnalyseDcaStockageCheck, qui
+        // passe APRES lui dans tests.ps1 : six echecs sur une copie neuve (26/12/2026).
+        if (await DerniereAnalyseAsync(v3, FluxValide) is not { Etat: "Finie" })
+        {
+            var premiere = await s.Lire("dca-analyser", $$"""{"flux":{{FluxValide}}}""");
+            var limite = Stopwatch.StartNew();
+            while (await DerniereAnalyseAsync(v3, FluxValide) is null or { Etat: "EnCours" } && limite.Elapsed < TimeSpan.FromMinutes(5)) await Task.Delay(1000);
+            Exiger(await DerniereAnalyseAsync(v3, FluxValide) is { Etat: "Finie" },
+                   $"copie de dev neuve : le flux {FluxValide} s'analyse par l'outil, jusqu'au bout ({limite.Elapsed.TotalSeconds:0} s ; {premiere.Code})");
+        }
+        var analysesAvant = await Valeur<int>(v3, "SELECT COUNT(*) FROM soc.AnalyseDepot;");
 
         var catalogue = await s.Appel(HttpMethod.Get, "outils");
         var publies = Tableau(catalogue.Corps, "outils").ToDictionary(o => Texte(o, "nom"), o => Vrai(o, "ecriture"));

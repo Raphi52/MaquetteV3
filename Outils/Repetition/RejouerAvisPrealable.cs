@@ -103,7 +103,7 @@ internal static partial class RejouerFormalite
         {
             var numero = "D99" + (DateTime.Now.Ticks / 1_000_000 % 100_000_000).ToString("00000000", CultureInfo.InvariantCulture);
             await ApporterAsync(v2, v3, "ARRIVEE", "ARRV_ID_ARRV", "ARRV_ID_ARRV = @i", ("@i", d["DMND_ID_ARRV"]));
-            var arrivee = await CopierLigneAsync(v3, "v2.ARRIVEE", "ARRV_ID_ARRV", d["DMND_ID_ARRV"], []);
+            var arrivee = await CopierLigneAsync(v3, "rcs.Arrivee", "Id", d["DMND_ID_ARRV"], []);
             // La demande telle que l'accueil l'a posee : arrivee, sans action, ni validee ni facturee.
             await ExecuterSqlAsync(v3, """
                 INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, IdArrivee, IdAffaire, IdTypeDemande, Nom, NumeroIndicatif, Numeros, NumeroLiaison, Libelle, LibelleEcran, EstArriveeSaisie, EstEditee, CreeLe)
@@ -119,7 +119,7 @@ internal static partial class RejouerFormalite
         // La demande ouverte il y a n jours : sa creation, son arrivee et son action reculent d'autant.
         Task ReculerAsync(string numero) => ExecuterSqlAsync(v3, """
             UPDATE rcs.Demande SET CreeLe = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE NumeroDemande = @n;
-            UPDATE v2.ARRIVEE SET ARRV_DATEHEURE = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE NumeroDemande = @n);
+            UPDATE rcs.Arrivee SET ArriveeLe = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE NumeroDemande = @n);
             UPDATE rcs.Action SET DateArrivee = @a WHERE Id = (SELECT IdAction FROM rcs.DemandeLiee WHERE NumeroDemande = @n);
             """, ("@j", jours), ("@n", numero), ("@a", DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date)));
         saisie["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date));

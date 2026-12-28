@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Arrivée du courrier » (PROC_ARRIVEE, web/src/ecrans/EcranArrivee.tsx) et « Télétransmissions » (PROC_TELETRANS,
 /// EcranTeletransmission.tsx : les arrivees de mode EDI) : le courrier arrive au greffe, lu dans la base V3 du greffe
-/// (v2.ARRIVEE, copie telle quelle, et rcs.Demande). LECTURE SEULE (LectureV2).
+/// (rcs.Arrivee et rcs.Demande). LECTURE SEULE (LectureV2).
 ///
 /// SOURCE (ancien RIG) : RIG v2 n'a PAS de liste des arrivees. PROC_ARRIVEE est la SAISIE d'une arrivee (proc_arrivee.md
 /// :214-216 : une OPE_ARRIVEE, puis jusqu'a 99 OPE_DEMANDE) ; l'ecran de la V3 en liste les resultats avec les blocs de

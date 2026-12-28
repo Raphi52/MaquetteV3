@@ -1,6 +1,6 @@
 // FICHIER GENERE par tests/SoclePreferencesCheck/inventorier_touches_v2.py (SOC-027 T01) : ne pas modifier a la main.
 // Relancer le script quand le banc SoclePreferencesCheck dit que le code de la V2 a change.
-// Source : D:\RigApplication\Source (lecture seule) ; 203 lignes, 85 ecrans de la V2.
+// Source : D:\RigApplication, origin/Release/2026.6.5 (lecture seule) ; 205 lignes, 86 ecrans de la V2.
 namespace RigV3Desktop.Pont;
 
 /// <summary>Un raccourci de la V2 : l'ecran (procedure), la touche, ce qu'elle fait, et ou le code le dit.</summary>
@@ -54,7 +54,7 @@ public static class InventaireTouchesV2
         new("PROC_DBEN", "Divergences BEN", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/PROC_DBEN/Signalements/DataGridSignalements.cs:403"),
         new("PROC_DBEN", "Divergences BEN", "F5", "rechercher", "RIG/DLL/Processus/PROC_DBEN/Signalements/DataGridSignalements.cs:401"),
         new("PROC_DEMANDE", "Demandes", "Entree", "liste-entree", "RIG/DLL/Processus/PROC_DEMANDE/DemandeDataGridView.cs:324"),
-        new("PROC_DEMANDE", "Demandes", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/PROC_DEMANDE/RESULTATS/OPE_RESULTATS.cs:1375"),
+        new("PROC_DEMANDE", "Demandes", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/PROC_DEMANDE/RESULTATS/OPE_RESULTATS.cs:1400"),
         new("PROC_DEMANDE", "Demandes", "Entree", "rechercher", "RIG/DLL/Processus/PROC_DEMANDE/RECHERCHE/OPE_DATES_DMD.cs:67"),
         new("PROC_DEMANDE", "Demandes", "F5", "rechercher", "RIG/DLL/Processus/PROC_DEMANDE/RECHERCHE/OPE_SEARCH_BLOC_1.cs:71"),
         new("PROC_DEMANDE", "Demandes", "F7", "rechercher", "RIG/DLL/Processus/PROC_DEMANDE/RECHERCHE/OPE_DATES_DMD.cs:93"),
@@ -67,13 +67,13 @@ public static class InventaireTouchesV2
         new("PROC_EDI_RPJC_INS", "EDI RPJC (inscriptions)", "F7", "valider-saisie", "Judiciaire/Exe/PROC_EDI_RPJC_INS/Operations/OPE_EDI_RPJC_INS_RECHERCHE_MANDATAIRE.cs:42"),
         new("PROC_EDI_RPVAINS", "EDI RPVA (inscriptions)", "Entree", "rechercher", "RIG/DLL/Processus/PROC_EDI_RPVAINS/FormRechercheDemandes/OPE_RECHERCHE_EDI_RPVAINS.cs:115"),
         new("PROC_ENV_BOD", "Envoi au BODACC", "Entree", "liste-entree", "RIG/DLL/Processus/BODACC/PROC_ENV_BOD/Controls/BodaccAlreadySentRigDataGridView.cs:30"),
-        new("PROC_FACTURE", "Facture", "F10", "masquer-encaissements", "RIG/DLL/Processus/PROC_FACTURE/FORM_FACTURE.cs:341"),
+        new("PROC_FACTURE", "Facture", "F10", "masquer-encaissements", "RIG/DLL/Processus/PROC_FACTURE/FORM_FACTURE.cs:351"),
         new("PROC_FCLIENT", "Fiche client", "F7", "adresse", "RIG/DLL/Processus/PROC_FCLIENT/ETP 01 - Identification/OPE_ADRESSE.cs:133"),
-        new("PROC_FIMP", "Relance des factures impayees", "Entree", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:205"),
-        new("PROC_FIMP", "Relance des factures impayees", "F5", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:205"),
-        new("PROC_FIMP", "Relance des factures impayees", "F7", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:205"),
+        new("PROC_FIMP", "Relance des factures impayees", "Entree", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:245"),
+        new("PROC_FIMP", "Relance des factures impayees", "F5", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:245"),
+        new("PROC_FIMP", "Relance des factures impayees", "F7", "rechercher", "RIG/DLL/Processus/PROC_FIMP/Etapes/OPE_SELECTION.cs:245"),
         new("PROC_GCLIENT", "Gestion des clients", "Entree", "rechercher", "RIG/DLL/Processus/PROC_GCLIENT/Opérations Criteres/OPE_MOTCLE.cs:21"),
-        new("PROC_GCOM", "Gestion des commandes", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/PROC_GCOM/GcomTreeViewEngine/Controls/GcomTreeView.cs:2096"),
+        new("PROC_GCOM", "Gestion des commandes", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/PROC_GCOM/GcomTreeViewEngine/Controls/GcomTreeView.cs:2227"),
         new("PROC_GCOM", "Gestion des commandes", "Entree", "rechercher", "RIG/DLL/Processus/PROC_GCOM/FORM_GCOM.cs:101"),
         new("PROC_GDEST_INST", "Destinataires d'une instance", "F5", "rechercher", "Judiciaire/Exe/PROC_GDEST_INST/frmListeDestInst.cs:267"),
         new("PROC_GDEST_INST", "Destinataires d'une instance", "F7", "rechercher", "Judiciaire/Exe/PROC_GDEST_INST/frmListeDestInst.cs:267"),
@@ -87,9 +87,9 @@ public static class InventaireTouchesV2
         new("PROC_GESTIONMENU", "Gestion du menu", "Entree", "rechercher", "RIG/EXE/Accueil/PROC_GestionMenu/OngletSsMenuProcess.cs:2260"),
         new("PROC_GEXPERT", "Experts", "F7", "adresse", "Judiciaire/Exe/PROC_GEXPERT/frmAddExpert.cs:458"),
         new("PROC_GJUGE", "Juges", "F7", "adresse", "Judiciaire/Exe/PROC_GJUGE/frmAddJuge.cs:286"),
-        new("PROC_GPCCP", "Gestion comptes PC", "Entree", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:184"),
-        new("PROC_GPCCP", "Gestion comptes PC", "F5", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:184"),
-        new("PROC_GPCCP", "Gestion comptes PC", "F7", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:184"),
+        new("PROC_GPCCP", "Gestion comptes PC", "Entree", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:195"),
+        new("PROC_GPCCP", "Gestion comptes PC", "F5", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:195"),
+        new("PROC_GPCCP", "Gestion comptes PC", "F7", "rechercher", "RIG/DLL/Processus/PROC_GPCCP/FORM_GPCCP.cs:195"),
         new("PROC_IA_DCA", "Liste des demats DCA analyses par l'IA", "F5", "actualiser", "RIG/DLL/Processus/PROC_IA_DCA/OPE_VALIDES_AUTO.cs:54"),
         new("PROC_IA_DCA", "Liste des demats DCA analyses par l'IA", "F5", "rechercher", "RIG/DLL/Processus/PROC_IA_DCA/OPE_A_RECLAMER.cs:77"),
         new("PROC_IMPRIMANTEWINDOWS", "Imprimantes Windows", "Entree", "valider-ligne", "Outils/Impression/PROC_ImprimanteWindows/FormChoixDriver.cs:60"),
@@ -205,6 +205,8 @@ public static class InventaireTouchesV2
         new("PROC_VDOSSIER", "Dossier RCS", "Echap", "fermer", "RIG/DLL/Processus/PROC_VDOSSIER/FORM_VGED.cs:97"),
         new("PROC_VDOSSIER", "Dossier RCS", "Entree", "valider-ligne", "RIG/DLL/Processus/PROC_VDOSSIER/ETP_SELECT_DOSSIERRCS/OPE_SELECT_DOSSIERRCS.cs:35"),
         new("PROC_VDOSSIER", "Dossier RCS", "F5", "actualiser", "RIG/DLL/Processus/PROC_VDOSSIER/ETP_VGED/OPE_VGED.cs:354"),
+        new("PROC_VDRSM", "Suivi d'un depot RSM dematerialise", "Entree", "ouvrir-ligne", "RIG/DLL/Processus/Inscriptions/PROC_VDRSM/ETP_SAISIE/OPE_CHOIX_DEMAT.cs:83"),
+        new("PROC_VDRSM", "Suivi d'un depot RSM dematerialise", "F5", "actualiser", "RIG/DLL/Processus/Inscriptions/PROC_VDRSM/FORM_VDRSM.cs:29"),
         new("PROC_VGED", "Dossier et sa GED", "Echap", "arreter-chargement", "RIG/DLL/Processus/PROC_VGED/ETP_VGED/OPE_VGED.cs:225"),
         new("PROC_VGED", "Dossier et sa GED", "Echap", "fermer", "RIG/DLL/Processus/PROC_VGED/FORM_VGED.cs:119"),
         new("PROC_VGED", "Dossier et sa GED", "Entree", "valider-ligne", "RIG/DLL/Processus/PROC_VGED/ETP_SELECT_DOSSIERRCS/OPE_SELECT_DOSSIERRCS.cs:39"),

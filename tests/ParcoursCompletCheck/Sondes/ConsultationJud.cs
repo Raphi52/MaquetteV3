@@ -8,6 +8,8 @@ namespace ParcoursCompletCheck;
 /// complet » (28/11/2026). Le jeu cree v2.DEMAT_RPJC_ENR aux types de RIG_DEV (absente des jeux des ecrans generes : le 500
 /// « Invalid object name » du 28/11) et un enrolement integre (1), non traite, porte par sa demande en cours ; identifiants 38000xx.
 /// </summary>
+// fix-ok: cause mesurée au parcours du 26/12/2026 -- le refus lit maintenant le fichier d'origine (SiteWebEnrolements.RefuserAsync : un
+// enrôlement venu du site du greffe se refuse aussi là-bas) ; la table du jeu n'avait pas cette colonne de RIG v2 (DEMAT_RPJC_ENR.sql:16).
 public sealed class SondeConsultationJud : ISondeEcran
 {
     private const string Enrolement = "3800001", Motif = "Assignation absente du dépôt (sonde du parcours)";
@@ -20,6 +22,7 @@ public sealed class SondeConsultationJud : ISondeEcran
                 RPJCE_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCE_DATE_TRAITEMENT_RIG datetime NULL, RPJCE_TYPE_REJET_RIG varchar(100) NULL,
                 RPJCE_MOTIF_REJET_RIG varchar(max) NULL, RPJCE_REFERENCE_DEMANDE varchar(10) NULL, RPJCE_ID_DMND int NULL, RPJCE_FLUX varbinary(max) NULL,
                 RPJCE_ID_INSTN int NULL);
+        IF COL_LENGTH(N'v2.DEMAT_RPJC_ENR', N'RPJCE_NOM_FICHIER_ORIGINE') IS NULL ALTER TABLE v2.DEMAT_RPJC_ENR ADD RPJCE_NOM_FICHIER_ORIGINE varchar(128) NULL;
         EXEC sp_executesql N'
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, CreeLe)
             VALUES (3800101, ''D3800101'', ''I'', 1, ''CJUDINFOG'', @aujourdhui);

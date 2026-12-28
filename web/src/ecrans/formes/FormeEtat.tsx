@@ -118,7 +118,9 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const agir = (g: string) => {
     const demonstration = (n: number) => refus(g, `: aucun état n’est produit (${n} ligne${n > 1 ? 's' : ''} à l’écran)`)
     const visees = viseesDe()
-    void jouer({ type: 'Agir', nom: g, groupe: visees[0]?.groupe ?? d.titre, ids: visees.map((l) => l.id), valeurs: parametres },
+    // Aucune ligne DANS LA BASE pour ces parametres : RIG v2 edite l'etat vide, le geste part. Vide par le seul filtre de l'ecran, non.
+    const sansLigne = visees.length === 0 && etablie && (enBase || lignes.length === 0)
+    void jouer({ type: 'Agir', nom: g, groupe: visees[0]?.groupe ?? d.titre, ids: visees.map((l) => l.id), valeurs: parametres, sansLigne },
       demonstration(visibles.length), lues.relire)
   }
   // LA CONFIRMATION (lot 16 du plan-0b5d53ce, 04/12/2026), comme la File (FormeFile.tsx) : un geste que RIG v2 fait confirmer

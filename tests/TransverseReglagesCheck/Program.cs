@@ -91,6 +91,11 @@ await Sql(b1.Connexion, $"""
         ('AUTR', 'Autre date', '20260105', NULL, NULL, 0, 1, 0),
         ('INAC', 'Inactive', '20260105', NULL, NULL, 0, 0, 0);
     """);
+// L'ecran « Dates de travail » ecrit la demande GESTDATE du processus, comme RIG v2 (lot 21 du plan-9ec7f16d, 23/12/2026) : il lui faut le
+// numero des demandes, au reglage de RIG_DEV. Sans lui le geste est refuse (« Type de numero inconnu : « DMD » »), et le banc sortait rouge.
+await Sql(b1.Connexion, """
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+    """);
 await Sql(b2.Connexion, $"INSERT INTO ref.DateTravail {ColonnesDates} VALUES ('WINS', 'Inscriptions T002', '20260302', NULL, '20260301', 0, 1, 0);");
 
 // Le catalogue (base commune = b1) : T001 sur b1, T002 sur b2. Chaque greffe du catalogue a une vraie base : le planificateur nocturne

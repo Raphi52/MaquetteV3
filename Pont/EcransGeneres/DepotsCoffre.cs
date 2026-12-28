@@ -10,7 +10,7 @@ public sealed class DomaineDepotsCoffre : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_DCOFFRE", Titre = "Dépôts reçus au coffre-fort", Sujet = "documents reçus",
-            Forme = FormeEcran.Saisie,
+            Forme = FormeEcran.Saisie, DocumentAConsulter = true,
             Recherche = "Rechercher un document, une procédure, un mandataire…",
             Criteres = ["Procédure", "Mandataire déposant", "Date de réception"],
             Valider = "Enregistrer le dépôt",

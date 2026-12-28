@@ -67,7 +67,7 @@
     "coherence_holding": {
       "verdict": "Conforme",
       "trouve": "Boulangerie, pâtisserie",
-      "source": "rcs.Activite.ActiviteDeclaree",
+      "source": "rcs.Activite.ActiviteDeclaree / CodeNaf",
       "attendu": "société non holding",
       "sourceAttendue": "niveauConfidentialite"
     },

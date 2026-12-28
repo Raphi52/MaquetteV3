@@ -81,10 +81,14 @@ var extraits = ExtraitRigDev.Completer(new Dictionary<string, string>
     ["ACTION_RCS"] = $"SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({Dossiers})",
     ["DEMANDE"] = "SELECT TOP (300) * FROM dbo.DEMANDE WHERE DMND_ID_AFFRE IS NOT NULL ORDER BY DMND_ID_DMND DESC",
 }, entieres, regles.Select(r => r.Table));
+// Les liens que RIG v2 ne declare pas et que la V3 verifie (l'adresse d'un creancier, lot 28 du plan-ed72ac5b) : ceux de la vraie preparation. Sans eux, l'extrait
+// n'a pas l'adresse et l'import refuse le registre (18 creanciers du repertoire sur 20, 26/12/2026).
+var liensSansCle = PreparationDonneesDev.Elargissement.LiensNonDeclares;
+var sansCle = liensSansCle.Where(l => l.ColonnesEnfant.Length == 1).Select(l => (l.Enfant, l.ColonnesEnfant[0], l.Parent, l.ColonnesParent[0])).ToList();
 await using var source = await BaseJetable.CreerAsync("CompleterCopieSource");
 try
 {
-    var extrait = await ExtraitRigDev.ConstruireAsync(rigDev, source.Connexion, entieres, extraits, _ => { });
+    var extrait = await ExtraitRigDev.ConstruireAsync(rigDev, source.Connexion, entieres, extraits, _ => { }, liensNonDeclares: sansCle);
     Info($"source jetable : {extrait.Lignes.Values.Sum()} lignes dans {extrait.Lignes.Count} tables, {extrait.Cles} cles");
 }
 catch (SqlException e)
@@ -104,7 +108,7 @@ var dossierRapport = Path.Combine(Path.GetTempPath(), "rigv3-completer-" + Guid.
 var rep = (await Repetition.RepeterAsync(new OptionsRepetition
 {
     Sources = [source.Connexion], DossierRapport = dossierRapport, DossierMigrations = migrations, MaxLignes = 100,
-    TablesEntieres = [.. PreparationDonneesDev.TablesDuSocle(), "REGISTRE_AUTHENTIQUE", .. listes], Garder = true,
+    TablesEntieres = [.. PreparationDonneesDev.TablesDuSocle(), "REGISTRE_AUTHENTIQUE", .. listes], Garder = true, Elargir = new() { LiensNonDeclares = liensSansCle },
 })).Bases.Single();
 string Chaine(string nom) => new SqlConnectionStringBuilder(source.Connexion) { InitialCatalog = nom }.ConnectionString;
 try
@@ -126,7 +130,7 @@ try
     }
     var premierImport = await Importer();
     Exiger(premierImport is null, $"le jeu du banc est importe dans les tables neuves ({premierImport ?? suivi.LastOrDefault()})");
-    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ") || l.Contains("ecart : ")).Take(12)) Info(l);
+    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ")).Take(12).Concat(suivi.Where(l => l.Contains("ecart : ")).Take(12))) Info(l);   // les rejets d'abord : ils disent la cause des ecarts
 
     // ====================================================================================================
     // La vie apres la photo

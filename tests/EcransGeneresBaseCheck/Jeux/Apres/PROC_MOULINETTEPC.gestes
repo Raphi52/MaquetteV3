@@ -1,0 +1,7 @@
+# « Créer le compte client » ACCEPTÉ (EcrivainCorrectionErreur, PROC_MOULINETTEPC ; m_CreeCLiCompteFromEntreprise, FrmTraitement.frm:760-860), jumeau du
+# bloc 5 de PROC_MOULINETTEPC.gestes (un débiteur sans adresse). Joué après les autres jeux ; ce geste ne crée pas de demande et ne décale donc aucun numéro.
+geste: Agir Créer le compte client
+ids: 1893001
+resultat: fait
+message: TRAITEMENT TERMINE AVEC SUCCES : 1 compte client créé pour les PC sans client.
+controle: SELECT CONCAT(RTRIM(c.Abrege), '|', c.NumeroCompte, '|', c.Nom, '|', c.Groupe, '|', c.EstComptePc, '|', a.LigneAdresse, '|', a.CodePostal, '|', a.Localite) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE p.PRCLL_ID_PRCLL = 1893001 => 90P18931|41100199|MOULINETTE DU BANC|PC|1|8 quai du Banc|38000|GRENOBLE

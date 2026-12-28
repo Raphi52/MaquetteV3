@@ -206,7 +206,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
 
   // LE DOCUMENT RECU AU COFFRE-FORT (PROC_DCOFFRE, OPE_DCOFFRE.cs) : l'agent le lit avant de l'accepter ou de le refuser ; l'ouvrir coche « Document consulté », comme « Vu » dans RIG v2.
-  const demandeRecue = d.code === 'PROC_DCOFFRE' ? (saisies[cleChamp('Document reçu', 'N° de la demande')] ?? '').trim() : ''
+  const demandeRecue = d.documentAConsulter ? (saisies[cleChamp('Document reçu', 'N° de la demande')] ?? '').trim() : ''
   const [lecture, lireDocument] = useState<string | null>(null)
   if (lecture !== null)
     return <PdfDuGreffe titre={`Document reçu · ${lecture}`} methode="EcranGenere.DocumentCoffre" arguments={[lecture]} retour={() => lireDocument(null)} libelleRetour="Retour au dépôt"

@@ -99,7 +99,7 @@ public static class PlisArrivee
         if (mere is null) return IssueGeste.Refuser(refusMere ?? "La demande d'arrivée n'est pas créée.");
         var instant = Instant(geste.Maintenant, pli.Date);
         // Son arrivée prend le mode et la date du pli (ultModeArrivee / ultDateArrivee mettent à jour les deux arrivées).
-        // fix-ok: cause mesurée (banc TransverseArrivees, 20/12/2026) -- « UPDATE a ... FROM v2.ARRIVEE AS a » était refusé par la garde
+        // fix-ok: cause mesurée (banc TransverseArrivees, 20/12/2026) -- « UPDATE a ... FROM rcs.Arrivee AS a » était refusé par la garde
         // d'écriture du socle (« un ecran genere n'ecrit que v2.* ... (ecrit : a) ») ; les autres retouches de ce fichier : les colonnes
         // DATE_CREATION / ETAT_TRAITEMENT des créations V2 (DematDAS.cs:92-97, DematLiasseCfe.cs:106-111) et une contre-épreuve restaurée.
         await geste.EcrireAsync("""

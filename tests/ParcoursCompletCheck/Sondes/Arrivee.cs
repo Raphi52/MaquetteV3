@@ -8,8 +8,8 @@ namespace ParcoursCompletCheck;
 /// par le pont puis relue par le pont : l'arrivée porte le numéro ARRD donné, son mode et la case « A ». Lot 7 du plan « RIG v3
 /// complet, mesuré par le banc du parcours complet » (28/11/2026).
 ///
-/// LE JEU : MODE_ARRIVEE (absente : 500 au 28/11) et ARRIVEE créées si absentes, aux types de RIG_DEV (RigDatabase\dbo\Tables\
-/// MODE_ARRIVEE.sql, ARRIVEE.sql : ARRV_ID_ARRV IDENTITY) ; les colonnes de DEMANDE, DEMANDE_EDITION, DEMAT_LIASSE_CFE et DEMAT_DAS
+/// LE JEU : ARRIVEE créée si absente, aux types de RIG_DEV (RigDatabase\dbo\Tables\ARRIVEE.sql : ARRV_ID_ARRV IDENTITY) ; les modes
+/// d'arrivée sont dans rcs.ModeArrivee, que la migration RCS-014 crée ; les colonnes de DEMANDE, DEMANDE_EDITION, DEMAT_LIASSE_CFE et DEMAT_DAS
 /// que la lecture joint (LectureArrivees.cs) ; deux modes utilisables en saisie (PTT, AUT) ; le compteur ARRD de RIG_DEV (structure
 /// LAQC, année sur 2 chiffres, lettre A, chrono sur 5 : Pont/EcranCompteurs.cs) s'il manque.
 /// </summary>
@@ -18,9 +18,6 @@ public sealed class SondeArrivee : ISondeEcran
     public string Code => "PROC_ARRIVEE";
 
     public string? Jeu => """
-        IF OBJECT_ID('rcs.ModeArrivee') IS NULL
-        IF COL_LENGTH('rcs.ModeArrivee', 'EstActif') IS NULL
-            ALTER TABLE rcs.ModeArrivee ADD EstActif bit NOT NULL DEFAULT (1);
         DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 3700001) WITH NO_INFOMSGS;
         IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_SOURCE varchar(40) NULL;
@@ -36,11 +33,11 @@ public sealed class SondeArrivee : ISondeEcran
             VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
         EXEC sp_executesql N'
         IF NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee WHERE Code = ''PTT'')
-            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, EstActif)
-            VALUES (''PTT'', ''Courrier'', ''PTT'', 1);
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, EstActif)
+            VALUES (''PTT'', ''Courrier'', 1);
         IF NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee WHERE Code = ''AUT'')
-            INSERT INTO rcs.ModeArrivee (Code, Libelle, R_MODEARRIVE_SYNONYME, EstActif)
-            VALUES (''AUT'', ''Autre'', ''AUT'', 1);';
+            INSERT INTO rcs.ModeArrivee (Code, Libelle, EstActif)
+            VALUES (''AUT'', ''Autre'', 1);';
         """;
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

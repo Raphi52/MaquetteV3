@@ -268,7 +268,12 @@ public static partial class EcranGenere
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
         var creation = geste.Type is TypeGeste.Creer or TypeGeste.Ajouter;
-        if (!creation && (geste.Ids.Length == 0 || geste.Ids.Any(string.IsNullOrWhiteSpace)))
+        // Un ETAT sans ligne s'edite quand meme : RIG v2 l'imprime sur ses parametres, vide (« Aucun enregistrement »), et l'ecrivain relit ou
+        // refuse lui-meme. Une ligne d'exemple, elle, porte un identifiant blanc : toujours la demonstration.
+        // fix-ok: cause mesuree (ParcoursCompletCheck du 26/12/2026, 10 ecrans d'Etat) -- « Démonstration : une ligne d'exemple n'existe pas » sur
+        // une base branchee dont l'etat n'a aucune ligne pour la periode.
+        var sansLigne = geste.Ids.Length == 0 && p.Forme != FormeEcran.Etat;
+        if (!creation && (sansLigne || geste.Ids.Any(string.IsNullOrWhiteSpace)))
             return new ResultatGeste(false, $"{Demonstration} : une ligne d'exemple n'existe pas dans la base du greffe.") { SansEcrivain = true };
         return await EnvoyerGesteAsync(serveur, greffe, RoutesEcransGeneres.GestesPour(greffe, p.Code), geste);
     }

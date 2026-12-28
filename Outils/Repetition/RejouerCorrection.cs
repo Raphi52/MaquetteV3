@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 
@@ -67,7 +68,7 @@ internal static partial class RejouerFormalite
         var evenementsV2 = await EvenementsV2Async(v2, id);
         var cree = corrige ? null : evenementsV2.FirstOrDefault(e => e.Transmission is null && e.Suites.Length == 0 && e.Type != "RETOURNER");
         await ExecuterSqlAsync(v3, $"""
-            DELETE FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d AND LRPGN_ID_LRPGN >= @ligne;
+            DELETE FROM rcs.DemandePassage WHERE IdDemande = @d AND Id >= @ligne;
             UPDATE rcs.Demande SET Etat = @etat, EstEnCours = @ouverte, ModifieeLe = @modifiee,
                 NomAgent = @poste {(corrige ? "" : ", IdCompte = (SELECT MIN(Id) FROM soc.Compte WHERE IdV2 = @agent)")}
             WHERE Id = @d;
@@ -133,7 +134,7 @@ internal static partial class RejouerFormalite
                     if (!Equals(a[i][c], b[i][c]) && Forme(true, c, a[i][c]) is var p && Forme(false, c, b[i][c]) is var q && p != q) ecarts.Add($"{table}.{c} : V2 « {p} », V3 « {q} »");
         }
         const string laDemande = "SELECT * FROM {0}.DEMANDE WHERE DMND_ID_DMND = @d";
-        Task<List<Dictionary<string, object?>>> Des(SqlConnection cn, string modele, object? cle) => LireAsync(cn, string.Format(CultureInfo.InvariantCulture, modele, cn == v2 ? "dbo" : "v2"), ("@d", cle));
+        Task<List<Dictionary<string, object?>>> Des(SqlConnection cn, string modele, object? cle) => LireAsync(cn, Regex.Replace(modele, @"\{0\}\.(\w+)", m => cn == v2 ? "dbo." + m.Groups[1].Value : Cote(m.Groups[1].Value)), ("@d", cle));
         // Le nom est compare aux blancs pres, comme la base : « Forme » les retire.
         if (!suivie) Comparer("DEMANDE", [apresV2], await Des(v3, laDemande, id));
         var neuves = (await Des(v3, rapport, id)).Where(l => Convert.ToInt32(l["LRPGN_ID_LRPGN"], CultureInfo.InvariantCulture) > Convert.ToInt32(precedente?["LRPGN_ID_LRPGN"] ?? 0, CultureInfo.InvariantCulture)).ToList();

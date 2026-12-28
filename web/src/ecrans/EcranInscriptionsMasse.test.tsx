@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); retirerFauxPont(); localStorage.clear() })
 const champ = (libelle: string, type: TypeChampVue = 'Texte'): ChampEcranVue => ({ libelle, type, options: [] })
 const DEBITEUR = ['Entreprise retenue', 'Adresse retenue', 'Nouvelle entreprise', 'Civilité', 'Dénomination', 'Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Forme juridique', 'Activité']
 const descripteur = {
-  code: 'PROC_INS_M', titre: 'Inscriptions en masse', forme: 'File', sujet: 'lots', recherche: 'Rechercher…', criteres: [], valider: 'Valider le lot dans RIG', rang: 1,
+  code: 'PROC_INS_M', titre: 'Inscriptions en masse', forme: 'File', contenuDuLot: 'inscription', sujet: 'lots', recherche: 'Rechercher…', criteres: [], valider: 'Valider le lot dans RIG', rang: 1,
   etats: [{ code: 'AFaire', libelle: 'À traiter', icone: 'a-traiter' }, { code: 'EnCours', libelle: 'Traité, à valider', icone: 'saisie-manuelle' }, { code: 'Validee', libelle: 'Validé', icone: 'validee' }],
   groupes: ['Lots d\'inscriptions'], marches: [], colonnes: [], parametres: [], lignes: [], gestes: ['Valider le lot dans RIG'],
   sections: [

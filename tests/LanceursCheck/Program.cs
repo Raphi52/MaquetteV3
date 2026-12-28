@@ -104,6 +104,7 @@ finally { try { Directory.Delete(fige, recursive: true); } catch (IOException) {
 
 // 5. verifier-copie.ps1 (conv-2689, 17/12/2026) refuse l'agent de l'utilisateur AVANT de rien compiler ni lancer : ses onglets et
 // sa grille suivraient. Un donnees-dev.json et un Autowin postiches : ni Docker, ni bureau cache.
+// RIGV3_DONNEES_DEV vide : posee par qui a son jeu a lui, elle passait devant le postiche, et le script partait pour de vrai (delai de 60 s, 26/12/2026).
 var poste = Path.Combine(Path.GetTempPath(), "rigv3-banc-verifier-" + Guid.NewGuid().ToString("N")[..8]);
 try
 {
@@ -116,7 +117,7 @@ try
         (["-Rouvrir"], "Rien a rouvrir"), (["-Plantage"], "se passe avec -Rouvrir") })
     {
         var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "verifier-copie.ps1"),
-            "-Fil", "banc-lanceurs", "-Autowin", poste, .. options], TimeSpan.FromSeconds(60), new() { ["LOCALAPPDATA"] = poste });
+            "-Fil", "banc-lanceurs", "-Autowin", poste, .. options], TimeSpan.FromSeconds(60), new() { ["LOCALAPPDATA"] = poste, ["RIGV3_DONNEES_DEV"] = "" });
         Exiger(code == 1 && sortie.Contains(attendu) && !sortie.Contains("lance'"), $"verifier-copie.ps1 {string.Join(' ', options)} : code {code}, « {sortie.Split('\n')[0].Trim()} »");
     }
 }

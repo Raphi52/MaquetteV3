@@ -349,7 +349,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres de consultation</div>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Etat de dematerialisation</span>
+          <span className="rig-saisie-champ__libelle">État de dématérialisation</span>
           <select className="rig-saisie-champ__saisie" value={critDemat} onChange={(e) => setCritDemat(e.target.value)}>
             <option value="">Tous</option>
             {distinctsTries(source.map((d) => d.etatDemat)).map((e) => <option key={e} value={e}>{e}</option>)}
@@ -357,7 +357,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Etat de traitement</span>
+          <span className="rig-saisie-champ__libelle">État de traitement</span>
           <select className="rig-saisie-champ__saisie" value={critTraitement} onChange={(e) => setCritTraitement(e.target.value)}>
             <option value="">Tous</option>
             {distinctsTries(source.map((d) => d.etatTraitement)).map((e) => <option key={e} value={e}>{e}</option>)}
@@ -367,7 +367,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Dates</div>
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Creation a partir du</span>
+            <span className="rig-saisie-champ__libelle">Création à partir du</span>
             <input className="rig-saisie-champ__saisie" type="date" value={critCreationDu}
                    onChange={(e) => setCritCreationDu(e.target.value)} />
           </label>
@@ -389,15 +389,15 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         <EnteteListe titre="Enrolements"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' affaires · ' : ' affaire · '}<b>{enAttente}</b>
                        {' en attente · '}<b>{rejets}</b>{rejets > 1 ? ' rejets' : ' rejet'}</>}
-                     filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller a une affaire…',
+                     filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller à une affaire…',
                                valider: () => { if (trouves.length === 1) choisir(cleDe(trouves[0]!)) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Enrôlements" />}
 
         <CartesChiffrees cartes={[
-          { cle: 'traitement', titre: 'Etat de traitement', valeur: trouves.length,
+          { cle: 'traitement', titre: 'État de traitement', valeur: trouves.length,
             complement: trouves.length > 1 ? 'affaires' : 'affaire',
-            ...(critTraitement !== '' ? { choisir: () => setCritTraitement(''), indication: 'Tous les etats de traitement' } : {}),
+            ...(critTraitement !== '' ? { choisir: () => setCritTraitement(''), indication: 'Tous les états de traitement' } : {}),
             segments: distinctsTries(source.map((d) => d.etatTraitement)).map((e) => ({
               cle: e, libelle: e, valeur: parTraitement(e), texte: String(parTraitement(e)), teinte: TeinteTraitement[e] ?? 'gris',
               actif: critTraitement === e, choisir: basculer(critTraitement, e, setCritTraitement),
@@ -406,8 +406,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
             teinte: 'rouge',
             actif: rejetsSeuls, choisir: () => setRejetsSeuls(!rejetsSeuls),
             indication: rejetsSeuls ? 'Toutes les affaires' : 'Seulement les rejets' },
-          { cle: 'demat', titre: 'Dematerialisation', valeur: parDemat('Validé'), complement: `${parDemat('Validé') > 1 ? 'validés' : 'validé'} sur ${trouves.length}`,
-            ...(critDemat !== '' ? { choisir: () => setCritDemat(''), indication: 'Tous les etats de dematerialisation' } : {}),
+          { cle: 'demat', titre: 'Dématérialisation', valeur: parDemat('Validé'), complement: `${parDemat('Validé') > 1 ? 'validés' : 'validé'} sur ${trouves.length}`,
+            ...(critDemat !== '' ? { choisir: () => setCritDemat(''), indication: 'Tous les états de dématérialisation' } : {}),
             segments: distinctsTries(source.map((d) => d.etatDemat)).map((e) => ({
               cle: e, libelle: e, valeur: parDemat(e), texte: String(parDemat(e)), teinte: TeinteDemat[e] ?? 'gris',
               actif: critDemat === e, choisir: basculer(critDemat, e, setCritDemat),
@@ -429,10 +429,10 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                 <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Affaire</th>
-                <th>Etat demat.</th>
-                <th>Etat traitement</th>
-                <th>Date creation</th>
-                <th className="rig-lm-droite">Pieces</th>
+                <th>État démat.</th>
+                <th>État traitement</th>
+                <th>Date création</th>
+                <th className="rig-lm-droite">Pièces</th>
                 <th aria-label="Actions"></th>
               </tr>
             </thead>
@@ -440,7 +440,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
               {trouves.map((dos) => {
                 const estOuverte = ouverte === dos.affaire
                 const actions: ActionLigne[] = [
-                  { libelle: 'Visualiser la piece', fort: true, agir: () => ouvrirDossier(dos.dossier) },
+                  { libelle: 'Visualiser la pièce', fort: true, agir: () => ouvrirDossier(dos.dossier) },
                   { libelle: 'Visualiser le XML', agir: () => voirXml(dos) },
                 ]
                 const classes = [dos.etatTraitement === 'Refusé' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : '']
@@ -461,7 +461,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'affaire ${dos.affaire}`} actions={[
                         ...actions,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : dos.affaire) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : dos.affaire) },
                       ]} />
                     </td>
                   </tr>
@@ -478,7 +478,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                 )
               })}
               {trouves.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune affaire ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune affaire ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -487,7 +487,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         {disparue && <p className="rig-eg-note" role="note">L’affaire que vous traitiez n’est plus dans la liste : votre saisie attend une autre affaire en attente, ou « Repartir à vide ».</p>}
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">Detail de {s.affaire}</div>
+            <div className="rig-kicker">Détail de {s.affaire}</div>
             {enSaisie && s.etatTraitement !== 'En attente' && (
               <p className="rig-eg-note" role="note">{s.affaire} n’est plus en attente ({s.etatTraitement}) : votre saisie ne s’y applique pas, elle attend une autre affaire.</p>
             )}
@@ -495,7 +495,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
               <>
                 <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : s.id ? 7 : 1}>
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Etat traitement</span>
+                    <span className="rig-saisie-champ__libelle">État traitement</span>
                     <select className="rig-saisie-champ__saisie" value={traitement.etat}
                             onChange={(e) => changer('etat', e.target.value)}>
                       <option value="A">Accepté</option>
@@ -559,12 +559,12 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                 </div>
               </>
             )}
-            <ZoneLire titre={`Detail de ${s.affaire}`}>
+            <ZoneLire titre={`Détail de ${s.affaire}`}>
               <TuileLue libelle="Anomalies" valeur={anomaliesDe(s) || 'Aucune anomalie'} pleine />
               <TuileLue libelle="Motif de rejet" valeur={s.motifRejet} pleine />
             </ZoneLire>
             <div className="rig-criteres__actions">
-              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la piece</button>{' '}
+              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la pièce</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setXmlOuvert(!xmlOuvert)}>Visualiser le XML</button>
             </div>
             <Annonce texte={annonce} />
@@ -573,8 +573,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         )}
 
         <PiedListe>
-          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' affaires affichees' : ' affaire affichee'}</span>
-          <span>Pieces <b>{piecesLues ? pieces : '—'}</b></span>
+          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' affaires affichées' : ' affaire affichée'}</span>
+          <span>Pièces <b>{piecesLues ? pieces : '—'}</b></span>
           <span>En attente <b>{enAttente}</b></span>
         </PiedListe>
         {/* Sans ligne choisie, le compte rendu d'un « Traiter » en lot se lit sous la liste (sinon, dans le detail). */}
@@ -590,7 +590,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
             } },
           ...actionsExportCopie({
             fichier: 'enrolements-selection.csv',
-            entetes: ['Affaire', 'Denomination', 'Etat demat.', 'Etat traitement', 'Type de rejet', 'Date creation', 'Date traitement', 'Pieces', 'Dossier'],
+            entetes: ['Affaire', 'Dénomination', 'État démat.', 'État traitement', 'Type de rejet', 'Date création', 'Date traitement', 'Pièces', 'Dossier'],
             lignes: () => cochees.map((d) => [d.affaire, d.denomination, d.etatDemat, d.etatTraitement, d.typeRejet, dateCourte(d.creation),
                                               d.traitement ? dateCourte(d.traitement) : '', d.nbPieces === null ? '' : String(d.nbPieces), d.dossier]),
           }),

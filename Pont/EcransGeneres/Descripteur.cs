@@ -451,6 +451,13 @@ public sealed record DescripteurEcran
     /// « RIG v3 100 % fonctionnel ») ; null pour tout autre ecran.</summary>
     public string? ApercuKbis { get; init; }
 
+    /// <summary>Une File dont une ligne s'ouvre chez elle (web/src/ecrans/EcranInscriptionsMasse.tsx) : le lot recu, controle ligne par ligne. Le mot de ce qu'il
+    /// contient (« inscription », « surveillance ») ; null pour toute autre File.</summary>
+    public string? ContenuDuLot { get; init; }
+
+    /// <summary>Une Saisie dont l'agent lit le document recu avant de decider (« N° de la demande » de la section « Document recu ») : le depot au coffre-fort.</summary>
+    public bool DocumentAConsulter { get; init; }
+
     /// <summary>Les parties que comptent les <see cref="LigneEcran.Faites"/> d'une ligne : les etapes d'une Saisie,
     /// les sections des autres formes. Pas envoye a l'ecran (il les a deja).</summary>
     [JsonIgnore]
