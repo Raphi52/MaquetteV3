@@ -216,14 +216,14 @@ internal static class EcrivainEditionsAttente
     /// <summary>L'edition telle que la base la porte, verrouillee jusqu'a la fin du geste (UPDLOCK) : le service d'edition de RIG v2 ne
     /// change pas sa phase entre le controle et l'ecriture.</summary>
     private const string RequeteEdition = """
-        SELECT e.DMNED_ID_DMNED, d.DMND_ID_DSRCS, e.DMNED_PHASE_TRAITEMENT, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
+        SELECT e.DMNED_ID_DMNED, d.IdDossier AS DMND_ID_DSRCS, e.DMNED_PHASE_TRAITEMENT, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
                e.DMNED_NUM_GROUPE, e.DMNED_LOT, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE, e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE,
                e.DMNED_IMPRIMANTE, e.DMNED_ENVOI_AU_COFFRE, e.DMNED_NOM_COFFRE_FORT, e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE,
                e.DMNED_EMAIL_TYPE,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS t WHERE t.DETD_ID_DMNED = e.DMNED_ID_DMNED)
                                  THEN 1 ELSE 0 END) AS TRIBUNAL
         FROM v2.DEMANDE_EDITION AS e WITH (UPDLOCK, ROWLOCK)
-        LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
         LEFT JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
         WHERE e.DMNED_ID_DMNED = @id
         """;

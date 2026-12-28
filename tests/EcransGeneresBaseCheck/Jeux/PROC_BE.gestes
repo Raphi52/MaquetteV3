@@ -184,10 +184,10 @@ contient: recomposition par KBisXML2PDF)
 # de ce message (une identite) ne se fige pas dans le texte : « contient: » ; le banc le relit dans la file (controles ci-dessous).
 # Le numero du message est celui de la file (rec.FileMessageBatch) : le banc le lit dans les controles, pas dans le texte.
 controle: SELECT CONCAT(Id, '|', IdDossier, '|', CONVERT(int, EstSupprime), '|', PaysNaissance, '|', LieuNaissance) FROM rcs.BeneficiaireNomme WHERE Patronyme = 'LEBLANC' => 1600115|1314001|0|ITA|Rome
-controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS) FROM v2.DEMANDE WHERE DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => BEV|2027B14001|1314001
+controle: SELECT CONCAT(CodeFonction, Etat, '|', NumeroIndicatif, '|', IdDossier) FROM rcs.DemandeLiee WHERE Nom = 'Ajout bénéficiaire effectif BE ALPHA SAS' => BEV|2027B14001|1314001
 # La demande BE de l'ajout a son arrivee et sa ligne du rapport general (Demande.CreateDemande, Demande.cs:479-517 ; lot 18 du plan) : arrivee AUT,
 # paiement joint 0, numero ARRD de 11 caracteres (A2633000103, RIG_DEV), datee du jour (dbo.ARRIVEE de la copie RIG_DEV du 04/12/2026).
-controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) + '/' + CAST(LEN(a.ARRV_NUM_ARRIVEE) AS varchar(3)) + '/' + LEFT(a.ARRV_NUM_ARRIVEE, 1) + '/' + CASE WHEN CAST(a.ARRV_DATEHEURE AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre jour' END FROM v2.ARRIVEE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_ARRV = a.ARRV_ID_ARRV WHERE d.DMND_NOM = 'Ajout bénéficiaire effectif BE ALPHA SAS' => AUT/0/11/A/du jour
+controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) + '/' + CAST(LEN(a.ARRV_NUM_ARRIVEE) AS varchar(3)) + '/' + LEFT(a.ARRV_NUM_ARRIVEE, 1) + '/' + CASE WHEN CAST(a.ARRV_DATEHEURE AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre jour' END FROM v2.ARRIVEE AS a JOIN rcs.DemandeLiee AS d ON d.IdArrivee = a.ARRV_ID_ARRV WHERE d.Nom = 'Ajout bénéficiaire effectif BE ALPHA SAS' => AUT/0/11/A/du jour
 # Le Kbis XML de l'ajout pose dans la file du greffe (rec.FileMessageBatch, REC-014) : « Regeneration KBIS de <dossier> », KBisXML2PDF, parametres
 # CodeGreffe, IdDossier, travail=KBIS (DossierRCS.GenererKBisXml, DossierRCS.cs:2838-2852 ; AmiSystem.ListeParametre : « cle=valeur » joints par « ; »).
 controle: SELECT CONCAT(m.CodeGreffe, '|', m.Programme, '|', m.Libelle, '|', m.Parametres, '|', m.Etat, '|', m.Priorite, '|', m.Auteur) FROM rec.FileMessageBatch AS m WHERE m.Libelle = 'Regeneration KBIS de 1314001' => 9201|KBisXML2PDF|Regeneration KBIS de 1314001|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|en attente|1|banc.ecrans
@@ -206,7 +206,7 @@ resultat: fait
 contient: Bénéficiaire LEBLANC Marie supprimé du dossier 2027 B 14001 dans la base du greffe ; demande BE validée ; le Kbis XML du dossier est demandé à RIG v2 (message batch n°
 contient: recomposition par KBisXML2PDF)
 controle: SELECT COUNT(*) FROM rcs.BeneficiaireNomme WHERE Id = 1600115 => 0
-controle: SELECT CONCAT(DMND_CODE_PROSS, DMND_ETAT_DEMANDE) FROM v2.DEMANDE WHERE DMND_NOM = 'Bénéficiaires effectifs BE ALPHA SAS' => BEV
+controle: SELECT CONCAT(CodeFonction, Etat) FROM rcs.DemandeLiee WHERE Nom = 'Bénéficiaires effectifs BE ALPHA SAS' => BEV
 # La suppression pose son propre Kbis dans la file : le second message de ce dossier (le premier, celui de l'ajout du bloc 18). Le refus du
 # bloc 19 n'a rien posé : le compte est bien 2.
 controle: SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch AS m WHERE m.Libelle = 'Regeneration KBIS de 1314001' => 2

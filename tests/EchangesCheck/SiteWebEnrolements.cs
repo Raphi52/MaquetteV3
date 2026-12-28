@@ -105,7 +105,7 @@ internal static partial class BancJudiciaire
             var issue = await Accepter(id, le, (TraitementEnrolement.Etat, "A"));
             if (issue is not IssueGeste.Fait) { refus.Add($"{web} : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
             acceptes++;
-            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN n, DMND_NUM_DEMANDE num FROM v2.DEMAT_RPJC_ENR JOIN v2.DEMANDE ON DMND_ID_DMND = RPJCE_ID_DMND WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT = '10' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A'", ("@i", id)))[0];
+            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN n, DMND_NUM_DEMANDE num FROM v2.DEMAT_RPJC_ENR JOIN jeu.DemandeV2 ON DMND_ID_DMND = RPJCE_ID_DMND WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT = '10' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A'", ("@i", id)))[0];
             var memes = true;
             var siennes = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var (quoi, v2, v3) in new (string, string, string)[]
@@ -292,8 +292,8 @@ internal static partial class BancJudiciaire
         var jour = dernier.Date.AddDays(1);
         await Copier(b, $"SELECT * FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_PLIEUSE_DATE_IMPRESSION BETWEEN '{jour.AddDays(-20):yyyyMMdd}' AND '{jour:yyyyMMdd}'", "v2.LIGNE_EDITION");
         await Copier(b, "SELECT TOP (0) * FROM DEMANDE_EDITION", "v2.DEMANDE_EDITION");
-        await Copier(b, "SELECT DMND_ID_DMND, DMND_NUM_DEMANDE FROM DEMANDE WHERE DMND_ID_DMND IN (" + string.Join(',', (await Lire(g, "SELECT DISTINCT LGEDT_ID_DMND d FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND IS NOT NULL")).Select(l => l["d"])) + ")", "v2.DEMANDE");
-        var parties = (await Lire(g, "SELECT CONVERT(varchar(max), LGEDT_TEXTE_PARAMETRE) p, LGEDT_PLIEUSE_DATE_IMPRESSION i, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT a, (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = LGEDT_ID_DMND) n FROM v2.LIGNE_EDITION"))
+        await Copier(b, "SELECT DMND_ID_DMND, DMND_NUM_DEMANDE FROM DEMANDE WHERE DMND_ID_DMND IN (" + string.Join(',', (await Lire(g, "SELECT DISTINCT LGEDT_ID_DMND d FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND IS NOT NULL")).Select(l => l["d"])) + ")", "jeu.DemandeV2");
+        var parties = (await Lire(g, "SELECT CONVERT(varchar(max), LGEDT_TEXTE_PARAMETRE) p, LGEDT_PLIEUSE_DATE_IMPRESSION i, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT a, (SELECT DMND_NUM_DEMANDE FROM jeu.DemandeV2 WHERE DMND_ID_DMND = LGEDT_ID_DMND) n FROM v2.LIGNE_EDITION"))
             .Select(l => (Commande: Regex.Match((string)l["p"]!, "REFERENCE=SL-GTC3801-([0-9]+)").Groups[1].Value, I: l["i"] as DateTime?, A: l["a"] as DateTime?, N: l["n"])).Where(p => p.Commande.Length > 0).ToList();
         foreach (var c in parties.Select(p => p.Commande).Distinct()) await Lire(site, "INSERT INTO COMMANDEARTICLE (IDCommande) VALUES (@c)", ("@c", c));
         var dejaRendue = parties.First(p => p.A > jour.AddDays(-DatesSiteWeb.Jours)).Commande;

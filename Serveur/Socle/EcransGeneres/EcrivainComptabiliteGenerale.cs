@@ -1548,20 +1548,20 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         // dans la base V3 (CLIEN_ID_CLIEN = Id, CLIEN_TYPE = Type).
         var cas = new List<(int Affaire, decimal Solde)>();
         await using (var r = await geste.LireAsync("""
-            SELECT DISTINCT myDmnd.DMND_ID_AFFRE,
+            SELECT DISTINCT myDmnd.IdAffaire AS DMND_ID_AFFRE,
                    (SELECT ISNULL(SUM(VENTI_MONTANT), 0) FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
-                    AND VENTI_ID_AFFRE = myDmnd.DMND_ID_AFFRE) AS EncaissAvSELARL,
-                   (SELECT ISNULL(SUM(SFact.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS SFact INNER JOIN v2.DEMANDE AS sDem ON sDem.DMND_NUM_DEMANDE = SFact.FACTU_NUM_DEMANDE
-                    WHERE sDem.DMND_ID_AFFRE = myDmnd.DMND_ID_AFFRE AND SFact.FACTU_DATE_CREATION < @selarl AND SFact.FACTU_ID_CLIEN = myFact.FACTU_ID_CLIEN) AS FactAvSELARL
+                    AND VENTI_ID_AFFRE = myDmnd.IdAffaire) AS EncaissAvSELARL,
+                   (SELECT ISNULL(SUM(SFact.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS SFact INNER JOIN rcs.Demande AS sDem ON sDem.NumeroDemande = SFact.FACTU_NUM_DEMANDE
+                    WHERE sDem.IdAffaire = myDmnd.IdAffaire AND SFact.FACTU_DATE_CREATION < @selarl AND SFact.FACTU_ID_CLIEN = myFact.FACTU_ID_CLIEN) AS FactAvSELARL
             FROM v2.FACTURE AS myFact INNER JOIN rec.Client AS c ON c.Id = myFact.FACTU_ID_CLIEN
-            INNER JOIN v2.DEMANDE AS myDmnd ON myDmnd.DMND_NUM_DEMANDE = myFact.FACTU_NUM_DEMANDE
+            INNER JOIN rcs.Demande AS myDmnd ON myDmnd.NumeroDemande = myFact.FACTU_NUM_DEMANDE
             WHERE myFact.FACTU_DATE_COMPTABILISATION IS NULL AND myFact.FACTU_DATE_CREATION <= @finJour AND myFact.FACTU_DATE_CREATION >= @jour
               AND c.Type = 'D'
               AND NOT EXISTS (SELECT * FROM v2.ARTICLE_UTILISE INNER JOIN v2.FACTURE AS f2 ON f2.FACTU_NUM_DEMANDE = ARTUT_NUM_DEMANDE
-                              WHERE ARTUT_NUMERO_FACTURE IS NOT NULL AND ARTUT_ID_AFFRE = myDmnd.DMND_ID_AFFRE
+                              WHERE ARTUT_NUMERO_FACTURE IS NOT NULL AND ARTUT_ID_AFFRE = myDmnd.IdAffaire
                                 AND f2.FACTU_DATE_CREATION < @jour AND f2.FACTU_DATE_CREATION >= @selarl)
               AND EXISTS (SELECT * FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
-                          AND VENTI_ID_AFFRE = myDmnd.DMND_ID_AFFRE)
+                          AND VENTI_ID_AFFRE = myDmnd.IdAffaire)
             """, ct, new SqlParameter("@selarl", PassageSelarl5902), new SqlParameter("@jour", jour), new SqlParameter("@finJour", finJour)))
             while (await r.ReadAsync(ct))
                 cas.Add((Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture),
@@ -2555,14 +2555,13 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
         var erreurs = new List<ChampEnErreur>();
         var traces = new List<TraceGeste>();
         var faites = new List<string>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         foreach (var numero in geste.Demande.Ids)
         {
             int? affaire = null;
             var trouvee = false;
             await using (var r = await geste.LireAsync("""
                 SELECT TOP (1) a.ARTUT_ID_AFFRE FROM v2.FACTURE AS f WITH (UPDLOCK) INNER JOIN v2.ARTICLE_UTILISE AS a ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-                LEFT JOIN v2.DEMANDE AS d ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE f.FACTU_NUMERO_FACTURE = @n AND d.DMND_NUM_DEMANDE IS NULL
+                LEFT JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE f.FACTU_NUMERO_FACTURE = @n AND d.NumeroDemande IS NULL
                 """, ct, new SqlParameter("@n", numero)))
                 if (await r.ReadAsync(ct)) { trouvee = true; affaire = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); }
             if (!trouvee) { erreurs.Add(IssueGeste.Ligne(numero, $"La facture {numero} a déjà une demande, ou n'a pas d'article : relisez la liste.")); continue; }
@@ -2570,12 +2569,10 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             if (num is null) return IssueGeste.Refuser("Votre demande n'a pu aboutir : une erreur bloquante s'est produite. " + refusNumero);
             var valeurs = new Dictionary<string, object?>
             {
-                ["DMND_NUM_DEMANDE"] = num, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "FACT", ["DMND_ID_AFFRE"] = affaire, ["DMND_DATE_CREATION"] = geste.Maintenant,
-                ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = "Récupération facture sans demande", ["DMND_FACTURE"] = true,
-                ["DMND_FOCUS"] = 1, ["DMND_ETAT_PROCESSUS"] = 1,
+                ["NumeroDemande"] = num, ["Etat"] = "V", ["CodeFonction"] = "FACT", ["IdAffaire"] = affaire, ["CreeLe"] = geste.Maintenant,
+                ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.NomAffiche, ["Nom"] = "Récupération facture sans demande", ["EstFacturee"] = true,
             };
-            var (idDemande, refus) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "FACT", "V",
-                valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var (idDemande, refus) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "FACT", "V", valeurs, ct);
             if (idDemande is null) return IssueGeste.Refuser("Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée. " + refus);
             await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = @d WHERE ARTUT_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = @d WHERE FACTU_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));

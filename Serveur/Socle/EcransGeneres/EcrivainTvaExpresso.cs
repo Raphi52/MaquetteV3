@@ -187,21 +187,21 @@ internal sealed class CalculTvaV2
             var liste = affaires.Count == 0 ? "-1" : string.Join(",", affaires.Select(a => a.ToString(CultureInfo.InvariantCulture)));
             // Les factures de ces affaires (:287-342).
             foreach (var r in await LireAsync($"""
-                SELECT d.DMND_ID_AFFRE, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
+                SELECT d.IdAffaire AS DMND_ID_AFFRE, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
                        f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA)
                 FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-                INNER JOIN v2.DEMANDE AS d ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-                WHERE d.DMND_ID_AFFRE IN ({liste}) AND d.DMND_ETAT_DEMANDE NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
+                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                WHERE d.IdAffaire IN ({liste}) AND d.Etat NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
                   AND a.ARTUT_DATE_TVA IS NULL
-                GROUP BY d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_MONTANT_TTC, f.FACTU_MONTANT_TVA,
+                GROUP BY d.IdAffaire, d.NumeroDemande, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_MONTANT_TTC, f.FACTU_MONTANT_TVA,
                          f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN
-                ORDER BY d.DMND_ID_AFFRE, f.FACTU_DATE_CREATION, d.DMND_NUM_DEMANDE, f.FACTU_NUMERO_FACTURE
+                ORDER BY d.IdAffaire, f.FACTU_DATE_CREATION, d.NumeroDemande, f.FACTU_NUMERO_FACTURE
                 """, new SqlParameter("@fin", finFacture)))
                 ch.FactDivers.Add(FactureLue(r, Convert.ToString(r[0], CultureInfo.InvariantCulture) ?? "", false));
             // Les articles d'un autre taux de ces affaires (:344-357).
             foreach (var r in await LireAsync(AutresTauxSql($"""
-                INNER JOIN v2.DEMANDE AS d ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-                WHERE d.DMND_ID_AFFRE IN ({liste}) AND d.DMND_ETAT_DEMANDE NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
+                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                WHERE d.IdAffaire IN ({liste}) AND d.Etat NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
                   AND a.ARTUT_DATE_TVA IS NULL
                 """), new SqlParameter("@fin", finFacture), new SqlParameter("@principal", TauxPrincipal)))
             {
@@ -214,18 +214,18 @@ internal sealed class CalculTvaV2
         // n'est pas déjà prise.
         var prises = ch.FactDivers.Select(f => f.Numero).ToHashSet(StringComparer.Ordinal);
         foreach (var r in await LireAsync("""
-            SELECT d.DMND_ID_AFFRE, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
+            SELECT d.IdAffaire AS DMND_ID_AFFRE, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
                    f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA),
-                   d.DMND_ETAT_DEMANDE, a.ARTUT_ID_CLIEN, v.VENTI_ID_CLIEN
+                   d.Etat AS DMND_ETAT_DEMANDE, a.ARTUT_ID_CLIEN, v.VENTI_ID_CLIEN
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
             INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.VENTILATION AS v ON a.ARTUT_ID_AFFRE = v.VENTI_ID_AFFRE
-            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE a.ARTUT_DATE_TVA IS NULL AND f.FACTU_DATE_CREATION > e.ENCMT_DATE_ENCAISSEMENT AND e.ENCMT_DATE_ENCAISSEMENT < @debut
               AND f.FACTU_DATE_CREATION BETWEEN @debut AND @fin AND c.Type IN ('D', 'I')
-            GROUP BY d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_MONTANT_TTC,
+            GROUP BY d.IdAffaire, d.NumeroDemande, d.Etat, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_MONTANT_TTC,
                      f.FACTU_MONTANT_TVA, f.FACTU_NUMERO_FACTURE, e.ENCMT_DATE_TVA, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MODE_PAIEMENT,
                      e.ENCMT_DESIGNATION_PAYEUR, v.VENTI_MONTANT, v.VENTI_ID_CLIEN, a.ARTUT_ID_CLIEN, f.FACTU_ID_CLIEN
-            ORDER BY f.FACTU_DATE_CREATION, d.DMND_NUM_DEMANDE, f.FACTU_NUMERO_FACTURE
+            ORDER BY f.FACTU_DATE_CREATION, d.NumeroDemande, f.FACTU_NUMERO_FACTURE
             """, new SqlParameter("@debut", Debut(debut)), new SqlParameter("@fin", finFacture)))
         {
             var etat = (r[10] as string ?? "").Trim();
@@ -238,7 +238,7 @@ internal sealed class CalculTvaV2
         // Les autres taux de ces factures (:462-505), hors celles déjà comptées.
         var autresDejaVues = ch.AutresFactures.ToHashSet(StringComparer.Ordinal);
         foreach (var r in await LireAsync(AutresTauxSql("""
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE a.ARTUT_DATE_TVA IS NULL
               AND EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                           WHERE f.FACTU_DATE_CREATION > e.ENCMT_DATE_ENCAISSEMENT AND e.ENCMT_DATE_ENCAISSEMENT < @debut AND v.VENTI_ID_AFFRE = a.ARTUT_ID_AFFRE)
@@ -281,9 +281,9 @@ internal sealed class CalculTvaV2
             SELECT c.Abrege, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
                    f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA)
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE
-            WHERE c.Id IN ({clients}){clauseDate}AND d.DMND_ETAT_DEMANDE NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
-            GROUP BY d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, c.NumeroCompte, c.Abrege, f.FACTU_ID_CLIEN,
+            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
+            WHERE c.Id IN ({clients}){clauseDate}AND d.Etat NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
+            GROUP BY d.IdAffaire, d.NumeroDemande, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, c.NumeroCompte, c.Abrege, f.FACTU_ID_CLIEN,
                      ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, c.EstComptePc
             ORDER BY c.Abrege, f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
             """, new SqlParameter("@debutMois", debutMois), new SqlParameter("@annee", debut.Year), new SqlParameter("@mois", debut.Month)))
@@ -298,8 +298,8 @@ internal sealed class CalculTvaV2
             SELECT a.ARTUT_NUMERO_FACTURE, a.ARTUT_TAUX_TVA, SUM(a.ARTUT_MONTANT_TTC), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_INPI),
                    SUM(a.ARTUT_MONTANT_AUTRE), c.Abrege
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE
-            WHERE c.Id IN ({clients}){clauseDate}AND d.DMND_ETAT_DEMANDE NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
+            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
+            WHERE c.Id IN ({clients}){clauseDate}AND d.Etat NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
               AND a.ARTUT_TAUX_TVA NOT IN (@principal, 19.6, 18.6, 20.6)
               AND (a.ARTUT_MONTANT_TTC <> 0 OR a.ARTUT_MONTANT_BODACC <> 0 OR a.ARTUT_MONTANT_INPI <> 0 OR a.ARTUT_MONTANT_AUTRE <> 0) AND a.ARTUT_PRIX_UHT <> 0
             GROUP BY a.ARTUT_NUMERO_FACTURE, a.ARTUT_TAUX_TVA, c.Abrege

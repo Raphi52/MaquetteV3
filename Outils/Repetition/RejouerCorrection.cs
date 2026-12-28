@@ -40,7 +40,7 @@ internal static partial class RejouerFormalite
         var corrige = code == "XDEMANDE";
         var apresV2 = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).Single();
         var titre = $"{code} {idPassage} sur {id} ({T(apresV2, "DMND_CODE_PROSS")}, {T(apresV2, "DMND_ETAT_DEMANDE")})";
-        if ((await LireAsync(v3, "SELECT DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).Count == 0)
+        if ((await LireAsync(v3, "SELECT DMND_ID_DMND FROM {DEMANDE} WHERE DMND_ID_DMND = @d", ("@d", id))).Count == 0)
         {
             sortie.WriteLine($"{titre} : la demande corrigee n'est pas dans ce jeu (demandes-a-soi).");
             return 2;
@@ -68,9 +68,9 @@ internal static partial class RejouerFormalite
         var cree = corrige ? null : evenementsV2.FirstOrDefault(e => e.Transmission is null && e.Suites.Length == 0 && e.Type != "RETOURNER");
         await ExecuterSqlAsync(v3, $"""
             DELETE FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d AND LRPGN_ID_LRPGN >= @ligne;
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = @ouverte, DMND_DATE_MODIFICATION = @modifiee,
-                DMND_NOM_UTILISATEUR = @poste {(corrige ? "" : ", DMND_ID_UTLST = @agent")}
-            WHERE DMND_ID_DMND = @d;
+            UPDATE rcs.Demande SET Etat = @etat, EstEnCours = @ouverte, ModifieeLe = @modifiee,
+                NomAgent = @poste {(corrige ? "" : ", IdCompte = (SELECT MIN(Id) FROM soc.Compte WHERE IdV2 = @agent)")}
+            WHERE Id = @d;
             UPDATE rcs.Action SET EtatAction = @etatAction WHERE Id = @action;
             DECLARE @neufs TABLE (Id int);   -- l'evenement du passage, ou celui d'un rejeu precedent
             INSERT INTO @neufs SELECT EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d
@@ -152,7 +152,7 @@ internal static partial class RejouerFormalite
         Comparer("EVENEMENT_ATTENDU_DETAIL", await Des(v2, suites, id), await Des(v3, suites, id));
         Comparer("MOTIF_EVENEMENT", await Des(v2, motifs, id), await Des(v3, motifs, id), motifsNeufs);
         // La trace : la demande du passage, sa ligne du rapport, son arrivee, son affaire deverrouillee.
-        var trace = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_CODE_PROSS = @c AND DMND_ID_AUTRE = @d ORDER BY DMND_ID_DMND DESC", ("@c", code), ("@d", id))).Single();
+        var trace = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_CODE_PROSS = @c AND DMND_ID_AUTRE = @d ORDER BY DMND_ID_DMND DESC", ("@c", code), ("@d", id))).Single();
         Comparer("trace DEMANDE", [x], [trace], "DMND_ID_DMND", "DMND_NUM_DEMANDE", "DMND_ID_ARRV", "DMND_ID_AFFRE");
         Comparer("trace LIGNE_RAPP_GENE", await Des(v2, rapport, idPassage), await Des(v3, rapport, trace["DMND_ID_DMND"]), "LRPGN_ID_LRPGN", "LRPGN_ID_DMND");
         const string arrivee = "SELECT * FROM {0}.ARRIVEE WHERE ARRV_ID_ARRV = @d";

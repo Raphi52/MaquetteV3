@@ -164,7 +164,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
 
         // ------------------------------------------------------------ C. RÉQUISITIONS
         Task<string> CommandesEcrites() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM v2.DEMANDE), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|',
                           (SELECT ISNULL(SUM(Chrono), 0) FROM num.Compteur WHERE Type = 'DMD'), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         var (codeR, trouvees) = await Lire("requisitions-chercher", """{"raisonSociale":"REQUI"}""");
@@ -223,7 +223,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
         Exiger(await Valeur($"""
                 SELECT STRING_AGG(CONCAT(c.CMMDE_TYPE, ' x', c.CMMDE_QTE, ' ', c.CMMDE_ID_DSRCS, ' ', c.CMMDE_PROVENANCE, ' ', CONVERT(int, c.CMMDE_GUICHET)), ', ')
                     WITHIN GROUP (ORDER BY c.CMMDE_ID_CMMDE)
-                FROM v2.COMMANDE AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMMDE_ID_DMND WHERE d.DMND_NUM_DEMANDE = '{demande}'
+                FROM v2.COMMANDE AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMMDE_ID_DMND WHERE d.NumeroDemande = '{demande}'
                 """) == "KBIS x2 1643002 REQUI 1, CNF x1 1643002 REQUI 1",
             "les lignes de COMMANDE écrites sont celles de la carte : 2 Kbis et 1 certificat sur le dossier 1643002, au guichet");
 

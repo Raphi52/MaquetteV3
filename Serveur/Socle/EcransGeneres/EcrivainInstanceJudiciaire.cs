@@ -120,7 +120,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         if (parProcedure && procedure is null)
             return IssueGeste.Refuser($"L'instance {i.Role} n'est plus liée à une procédure collective ni à une prévention : rouvrez-la par « Modifier une instance ».");
         if (procedure is { } deLaPc && await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, deLaPc.Pc ? "Procédure collective" : "Prévention",
-                deLaPc.Pc ? LecteurProceduresCollectives.SequenceurPc : LecteurProceduresCollectives.SequenceurPrevention, deLaPc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrouProcedure)
+                deLaPc.Pc ? DemandesRcs.Procedure : DemandesRcs.Prevention, deLaPc.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrouProcedure)
             return IssueGeste.Refuser(verrouProcedure);
         var codeProcessus = procedure is null ? CodeProcessus : procedure.Pc ? EcrivainProceduresCollectives.CodeProcessus : EcrivainProceduresCollectives.CodeProcessusPrevention;
 
@@ -129,7 +129,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         // 2. Le verrou de RIG v2, relu dans la transaction. Sa demande MJUD reclamee se reprend par l'etape « Réclamation ou refus » (lot 42 :
         // RIG v2 la rouvre depuis la liste des demandes) ; sans saisie dans cette etape, l'instance reste bloquee, au message de RIG v2.
         var reprise = default(EtapesMjudV2.DemandeReclamee);
-        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct) is { } verrou)
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, id, ct) is { } verrou)
         {
             reprise = await EtapesMjudV2.DemandeReclameeAsync(geste.Base, geste.Transaction, n, ct);
             if (reprise is null || !geste.Demande.Valeurs.Keys.Any(EtapesMjudV2.SaisiesReclamation.Contains)) return IssueGeste.Refuser(verrou);
@@ -376,7 +376,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             if (sauvee.Pc)
             {
                 // « role repertoire » puis le numero de la procedure DEUX fois : Instance.Demande_LesNumeros le porte deja, PROC_MPC.cs:140-143 l'ajoute encore (RIG_DEV, toutes les demandes MPC d'une instance).
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(DMND_LES_NUMEROS + ' ' + @n, 128) WHERE DMND_ID_DMND = @d", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(Numeros + ' ' + @n, 128) WHERE Id = @d", ct,
                     new SqlParameter("@n", sauvee.Numero), new SqlParameter("@d", demande.Id));
                 await EcrivainProceduresCollectives.RecalculerAsync(geste, sauvee, ct);
                 await MotsDirecteursV2.GenererPcAsync(geste, sauvee.Id, ct);
@@ -731,7 +731,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     private static async Task<int> AffaireAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@d", idDemande));
         return idAffaire;
     }

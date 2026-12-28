@@ -81,8 +81,8 @@ public sealed class SondeFicheClient : ISondeEcran
                 if (!r.Fait) return new(false, false, $"Valider la fiche {abrege} : refusé « {r.Message} »");
                 demandes++;
                 var nombre = await c.Valeur($"""
-                    SELECT COUNT(*) FROM v2.DEMANDE
-                    WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client {abrege}'
+                    SELECT COUNT(*) FROM rcs.DemandeLiee
+                    WHERE CodeFonction = 'GCLIENT' AND Nom = 'Modification du client {abrege}'
                     """);
                 if (nombre != demandes.ToString(System.Globalization.CultureInfo.InvariantCulture))
                     return new(true, false, $"{abrege} : {nombre} demandes pour {demandes} modifications avant le refus");
@@ -108,12 +108,12 @@ public sealed class SondeFicheClient : ISondeEcran
 
                 // PROC_GCLIENT.gestes:65-66. Compter aussi les états incorrects et les éventuelles demandes du refus.
                 var etat = await c.Valeur($"""
-                    SELECT TOP (1) CONCAT(d.DMND_NUM_DEMANDE, '|', COUNT(*) OVER (), '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|',
-                        CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'sans validation' ELSE 'validee' END, '|',
+                    SELECT TOP (1) CONCAT(d.NumeroDemande, '|', COUNT(*) OVER (), '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|',
+                        CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|',
                         l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END)
-                    FROM v2.DEMANDE d LEFT JOIN v2.LIGNE_RAPP_GENE l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
-                    WHERE d.DMND_CODE_PROSS = 'GCLIENT' AND d.DMND_NOM = 'Modification du client {abrege}'
-                    ORDER BY d.DMND_ID_DMND DESC
+                    FROM rcs.DemandeLiee d LEFT JOIN v2.LIGNE_RAPP_GENE l ON l.LRPGN_ID_DMND = d.Id
+                    WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Modification du client {abrege}'
+                    ORDER BY d.Id DESC
                     """);
                 var numero = etat.Split('|', 2)[0];
                 if (numero.Length == 0 || !numeros.Add(numero) || r.Message != $"Client {abrege} modifié (demande n°{numero})."

@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     phrase des messages de création et de reprise (Libelles.resx:581-589, ActionsNonInscritRapprochement.MessageDeCreation :182-187) -- la
 ///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
 ///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
-/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), rcs.Etablissement ; ADRESSE_BASE et
+/// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans rcs.Demande, rcs.Dossier (Genre « NonInscrit », et rcs.DossierMorale), rcs.Etablissement ; ADRESSE_BASE et
 /// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rcs.Adresse et rcs.Identite (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme
@@ -189,7 +189,7 @@ public static class CreationNonInscritCommandesWeb
         // 5. La demande au processus CNI, au nom de la dénomination, close validée avec son arrivée et sa ligne du rapport (:115-139).
         var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255) WHERE DMND_ID_DMND = @demande", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255) WHERE Id = @demande", ct,
             new SqlParameter("@nom", nouveau.Denomination), new SqlParameter("@demande", demande.Id));
 
         // 6. L'adresse de l'entreprise, reprise ou créée (CreationNonInscritRepository.cs:84-90), puis l'entreprise, le non-inscrit et son

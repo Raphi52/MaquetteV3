@@ -77,11 +77,11 @@ internal static class ArbreGestionCommerciale
             else f.Ajouter("1 = 0");
         }
         if (recherche.Critere(LecteurGestionCommerciale.CritereFacture) is { } facture)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
-                      "WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND (fa.FACTU_NUMERO_FACTURE = @facture OR fa.FACTU_REFERENCES_CLIENT = @facture))",
+            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande " +
+                      "WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND (fa.FACTU_NUMERO_FACTURE = @facture OR fa.FACTU_REFERENCES_CLIENT = @facture))",
                 ("@facture", CompletionNumeroFacture.Completer(facture, aujourdhui.Year)));
         if (recherche.Critere(LecteurGestionCommerciale.CritereDemande) is { } demande)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE AND d.DMND_NUM_DEMANDE = @demande)", ("@demande", demande));
+            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande = @demande)", ("@demande", demande));
         var affaires = new List<int>();
         if (f.Vide) return affaires;
         await using var r = await LectureV2.LireAsync(baseGreffe,
@@ -152,25 +152,25 @@ internal static class ArbreGestionCommerciale
     private static async Task<List<LigneLue>> DemandesAsync(SqlConnection baseGreffe, int affaire, CancellationToken ct)
     {
         var lignes = new List<LigneLue>();
-        await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_NOM, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN AS Etat,
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+            SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS Etat,
                    f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_COMMENTAIRE,
                    cf.Abrege AS ClientFacture, LTRIM(RTRIM(CONCAT(cf.Civilite, ' ', cf.Nom))) AS DesignationFacture, uf.CompteWindows AS UtilisateurFacture,
-                   (SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND au.ARTUT_NUMERO_FACTURE IS NULL) AS Tarif,
-                   (SELECT MIN(au.ARTUT_DATE_CREATION) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND au.ARTUT_NUMERO_FACTURE IS NULL) AS DateTarif,
+                   (SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL) AS Tarif,
+                   (SELECT MIN(au.ARTUT_DATE_CREATION) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL) AS DateTarif,
                    (SELECT TOP (1) CONCAT(c.Abrege, ' / ', LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom)))) FROM v2.ARTICLE_UTILISE AS au INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
-                    WHERE au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND au.ARTUT_NUMERO_FACTURE IS NULL ORDER BY au.ARTUT_DATE_CREATION) AS ClientTarif,
-                   (SELECT TOP (1) au.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND au.ARTUT_NUMERO_FACTURE IS NOT NULL
+                    WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL ORDER BY au.ARTUT_DATE_CREATION) AS ClientTarif,
+                   (SELECT TOP (1) au.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NOT NULL
                     ORDER BY au.ARTUT_DATE_CREATION) AS FactureAutre,
-                   (SELECT TOP (1) au.ARTUT_DATE_CREATION FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND au.ARTUT_NUMERO_FACTURE IS NOT NULL
+                   (SELECT TOP (1) au.ARTUT_DATE_CREATION FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NOT NULL
                     ORDER BY au.ARTUT_DATE_CREATION) AS DateTarifAutre
-            FROM v2.DEMANDE AS d
-            LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-            LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+            FROM rcs.Demande AS d
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+            LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
             LEFT JOIN rec.Client AS cf ON cf.Id = f.FACTU_ID_CLIEN
             LEFT JOIN soc.Compte AS uf ON uf.IdV2 = f.FACTU_ID_UTLST
-            WHERE d.DMND_ID_AFFRE = @a AND d.DMND_NUM_DEMANDE <> 'X'
-            ORDER BY d.DMND_NUM_DEMANDE, f.FACTU_NUMERO_FACTURE
+            WHERE d.IdAffaire = @a AND d.NumeroDemande <> 'X'
+            ORDER BY d.NumeroDemande, f.FACTU_NUMERO_FACTURE
             """, ct, new SqlParameter("@a", affaire));
         var vues = new HashSet<int>();
         while (await r.ReadAsync(ct))

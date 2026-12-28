@@ -132,10 +132,8 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
             new SqlParameter("@libelle", libelle), new SqlParameter("@utilisateur", (object?)idUtilisateur ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
         var nom = dossier?.Designation ?? "";
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @action, DMND_ID_DSRCS = @dossier, DMND_NOM = LEFT(@nom, 255),
-                   DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_TEXTE_PARAMETRE = @parametre, DMND_EN_COURS = 0
-            WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), Parametre = @parametre, EstEnCours = 0 WHERE Id = @id;{DemandesRcs.Lier("IdAction", "@action", "@id")}{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
             """, ct, new SqlParameter("@action", idAction), new SqlParameter("@dossier", idDossier), new SqlParameter("@nom", nom),
             new SqlParameter("@indicatif", numeroGestion), new SqlParameter("@parametre", SauterEntree), new SqlParameter("@id", demande.Id));
         // 4. L'arrivee, la categorie, la ligne du rapport general et le verrou de l'affaire de Demande.CreateDemande ; la demande reste

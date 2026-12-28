@@ -81,7 +81,7 @@ internal static class CourrierLrar
                 WHERE r.DMNED_ID_DMND=e.DMNED_ID_DMND AND r.DMNED_LOT=e.DMNED_LOT AND r.DMNED_MODE_ENVOI & 64=64
                   AND r.DMNED_IMPRESSION=1 AND r.DMNED_ID_DMNED_REEDITEE IS NULL))
         AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND e.DMNED_NUM_DOCUMENT_EDITION IS NULL
-        AND d.DMND_DATE_VALIDATION IS NOT NULL
+        AND d.ValideeLe IS NOT NULL
         """;
 
     /// <summary>LE NUMERO DU PLI, un par demande et par destinataire, le meme pour toutes ses pieces : « EDT » et la premiere edition
@@ -97,8 +97,8 @@ internal static class CourrierLrar
                 SELECT e.DMNED_ID_DMNED Id, e.DMNED_NUM_LRAR Numero, e.DMNED_PHASE_TRAITEMENT Phase,
                        MIN(e.DMNED_ID_DMNED) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Premiere,
                        MIN(IIF(e.DMNED_NUM_LRAR LIKE 'EDT%',e.DMNED_NUM_LRAR,NULL)) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Existant
-                FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
-                WHERE d.DMND_DATE_VALIDATION IS NOT NULL AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
+                FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
+                WHERE d.ValideeLe IS NOT NULL AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
                   AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND {FileDuCentre}
                   AND e.DMNED_ID_DMND IN (SELECT c.DMNED_ID_DMND FROM v2.DEMANDE_EDITION c WHERE c.DMNED_PHASE_TRAITEMENT='C'
                       AND c.DMNED_NUM_LRAR IS NULL AND c.DMNED_LOT LIKE 'AMI%' AND c.DMNED_MODE_ENVOI & 64=64)
@@ -130,7 +130,7 @@ internal static class CourrierLrar
         await NumeroterAsync(cn, greffe, ct);
         var ids = new List<int>();
         await using var cmd = new SqlCommand($"""
-            SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
+            SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
             WHERE {Eligible} AND {FileDuCentre}
             ORDER BY e.DMNED_ID_DMNED
             """, cn);
@@ -185,9 +185,9 @@ internal static class CourrierLrar
         if (string.IsNullOrWhiteSpace(demande)) throw new InvalidDataException("Demande facturée absente.");
         await using var cmd = new SqlCommand("""
             SELECT f.FACTU_NUMERO_FACTURE FROM v2.DEMANDE_EDITION l
-            JOIN v2.DEMANDE d ON d.DMND_ID_DMND=l.DMNED_ID_DMND
-            JOIN v2.DEMANDE origine ON origine.DMND_ID_AFFRE=d.DMND_ID_AFFRE AND origine.DMND_NUM_DEMANDE=@demande
-            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.DMND_NUM_DEMANDE
+            JOIN rcs.Demande d ON d.Id=l.DMNED_ID_DMND
+            JOIN rcs.Demande origine ON origine.IdAffaire=d.IdAffaire AND origine.NumeroDemande=@demande
+            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
             WHERE l.DMNED_ID_DMNED=@id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);
@@ -250,7 +250,7 @@ internal static class CourrierLrar
         await using var verrou = new SqlCommand($"""
             SELECT e.DMNED_UTILISATEUR, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE,
                    e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_LOT
-            FROM v2.DEMANDE_EDITION e WITH (UPDLOCK,HOLDLOCK) JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
+            FROM v2.DEMANDE_EDITION e WITH (UPDLOCK,HOLDLOCK) JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
             WHERE e.DMNED_ID_DMNED=@id AND {Eligible}
             """, cn, tx);
         verrou.Parameters.AddWithValue("@id", id);

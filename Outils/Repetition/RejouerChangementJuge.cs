@@ -67,14 +67,14 @@ internal static partial class RejouerFormalite
                 // Ce que l'ecran propose d'apres le type de decision, et que l'agent a laisse.
                 [GesteEcran.Cle("Décision", "Nature doc GED")] = "ORDO", [GesteEcran.Cle("Décision", "Nom déposant GED")] = "Greffe du tribunal",
             };
-            var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM v2.DEMANDE")).Single()["d"];
+            var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
             using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
             http.DefaultRequestHeaders.Add("X-RigV3-Compte", J("compte"));
             var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(J("greffe"), "PROC_CHM"),
                 new GesteEcran(TypeGeste.Confirmer, [Convert.ToString(pc, CultureInfo.InvariantCulture)!], valeurs) { Nom = "Valider" }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             sortie.WriteLine($"CHJCM {idDemande} (rôle {T(d, "DMND_NUM_INDICATIF")}, {fonction} {T(ancien, "JUG_ABREGE")} -> {T(nouveau, "JUG_ABREGE")}) : {(int)reponse.StatusCode}");
             sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
-            var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'CHJCM' ORDER BY CASE WHEN DMND_ID_DMND_MERE IS NULL THEN 0 ELSE 1 END", ("@n", borne));
+            var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'CHJCM' ORDER BY CASE WHEN DMND_ID_DMND_MERE IS NULL THEN 0 ELSE 1 END", ("@n", borne));
             if (!reponse.IsSuccessStatusCode || neuves.Count != 2) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
             var neuve = neuves[1];
             var instance = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @r", ("@r", neuve["DMND_NUM_INDICATIF"]))).Single();
@@ -88,7 +88,7 @@ internal static partial class RejouerFormalite
             await Comparer("DEMANDE (processus)", [mere], [neuves[0]]);
             await Comparer("DEMANDE", [d], [neuve]);
             var dossiers = await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", idDemande));
-            if (dossiers.Count > 0) await Comparer("DOSSIER_DEMANDE", dossiers, await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
+            if (dossiers.Count > 0) await Comparer("DOSSIER_DEMANDE", dossiers, await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])));
             else sortie.WriteLine("  DOSSIER_DEMANDE : absents de la copie, non compares");
             await Comparer("INSTANCE", [i], [instance]);
             var id = instance["INSTN_ID_INSTN"];

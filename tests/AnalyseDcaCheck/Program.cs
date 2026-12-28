@@ -1204,7 +1204,7 @@ internal static class Programme
             t.AppendLine(i.Lu
                 ? $"| JSON INPI (DMTDCA_XMLT) | SIREN {Cellule(i.Siren)}, « {Cellule(i.Denomination)} », exercice du {Jour(i.DateDebut)} au {Jour(i.DateCloture ?? i.DateFin)}, niveau de confidentialité {i.NiveauConfidentialite?.ToString(CultureInfo.InvariantCulture) ?? "—"}, {i.NbSalaries?.ToString(CultureInfo.InvariantCulture) ?? "—"} salarié(s), commissaire aux comptes {OuiNon(i.InterventionCac)}, dispense d'annexe {OuiNon(i.DispenseAnnexes)} |"
                 : $"| JSON INPI (DMTDCA_XMLT) | non lu : {Cellule(i.Raison)} |");
-            t.AppendLine(d.Demande is { } dm ? $"| Demande (v2.DEMANDE) | {dm.Id}, {Cellule(dm.CodeProcessus)}, état {Cellule(dm.Etat)}, « {Cellule(dm.Nom)} » |" : "| Demande | aucune |");
+            t.AppendLine(d.Demande is { } dm ? $"| Demande | {dm.Id}, {Cellule(dm.CodeProcessus)}, état {Cellule(dm.Etat)}, « {Cellule(dm.Nom)} » |" : "| Demande | aucune |");
             if (d.Dossier is { } s)
             {
                 t.AppendLine($"| Dossier RCS | {Cellule(s.NumeroGestion)} (id {s.Id}), SIREN {Cellule(s.Siren)}, « {Cellule(s.Denomination)} », {Cellule(s.Forme)} ({Cellule(s.CodeForme)}), immatriculé le {Jour(s.DateImmatriculation)} |");

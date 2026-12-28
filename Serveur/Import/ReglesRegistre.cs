@@ -231,7 +231,7 @@ public static class Registre
             ("EXRCC_ID_DMND_RECLA", "IdDemandeReclamation")
         ])
         {
-            Liens = ["IdDossier", "IdDiligence", "TypeExercice"],
+            Liens = ["IdDossier", "IdDiligence", "TypeExercice", "IdDemandeReclamation"],
             Ecartees = EcartsDeListe.Ecarter("EXRCC_",
                 ("ses chiffres sont sur la meme ligne (CHIFFRES_SEUILS), le numero n'a plus d'objet", "ID_CHPSL"),
                 (Saisie, "ETAT_INFO")),

@@ -37,7 +37,7 @@ internal static partial class RejouerFormalite
         Meme("VISE", "", "CATEGORIE") with
         {
             V2 = "DMND_ID_CTGR AS CATEGORIE, DMND_ID_ACTRC AS ACTION, DMND_ID_DSRCS AS DOSSIER, CASE WHEN DMND_CODE_PROSS = 'BODCP' THEN DMND_ID_AUTRE END AS NON_INSCRIT, CASE WHEN DMND_ID_AFFRE IS NULL THEN 0 ELSE 1 END AS AFFAIRE FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d",
-            V3 = "DMND_ID_CTGR AS CATEGORIE, DMND_ID_ACTRC AS ACTION, DMND_ID_DSRCS AS DOSSIER, CASE WHEN DMND_CODE_PROSS = 'BODCP' THEN DMND_ID_AUTRE END AS NON_INSCRIT, CASE WHEN DMND_ID_AFFRE IS NULL THEN 0 ELSE 1 END AS AFFAIRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d",
+            V3 = "DMND_ID_CTGR AS CATEGORIE, DMND_ID_ACTRC AS ACTION, DMND_ID_DSRCS AS DOSSIER, CASE WHEN DMND_CODE_PROSS = 'BODCP' THEN DMND_ID_AUTRE END AS NON_INSCRIT, CASE WHEN DMND_ID_AFFRE IS NULL THEN 0 ELSE 1 END AS AFFAIRE FROM {DEMANDE} WHERE DMND_ID_DMND = @d",
         },
         Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
         LignesPosees,
@@ -51,12 +51,9 @@ internal static partial class RejouerFormalite
         e.DMNED_CODE_MAQUETTE, e.DMNED_TYPE_GENERATION, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_MEDIA, e.DMNED_LOT, e.DMNED_ETAT_EMISSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_PAPIER_TRAME, e.DMNED_TYPE_PAPIER,
         e.DMNED_AGRAFAGE, e.DMNED_RECTO_VERSO, e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_GROUPAGE_AUTOMATIQUE, e.DMNED_RESUME, e.DMNED_READ_ONLY, e.DMNED_ENVOI_PAR_MAIL,
         STUFF(x.P, CHARINDEX('Listedes', x.P) + 8, CHARINDEX('proc', x.P, CHARINDEX('Listedes', x.P)) - CHARINDEX('Listedes', x.P) - 8, '') AS PARAMETRES
-        FROM {s}.DEMANDE_EDITION AS e JOIN {s}.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+        FROM {s}.DEMANDE_EDITION AS e JOIN {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
         CROSS APPLY (SELECT REPLACE(REPLACE(REPLACE(REPLACE(CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), d.DMND_NUM_DEMANDE, ''), ' ', ''), '&gt;', '>'), '/', '') AS P) AS x WHERE e.DMNED_ID_DMND = @d
         """;
-
-    private static Table Collection() => new("COLLECTION", Requete("dbo"), Requete("v2"), "LIBELLE");
-    private static string Requete(string s) => $"LEFT(CLLCT_LIBELLE_ECRAN, 5) AS LIBELLE, CLLCT_LIBELLE, CLLCT_DATE_CREATION FROM {s}.COLLECTION WHERE CLLCT_ID_CLLCT = (SELECT DMND_ID_AUTRE FROM {s}.DEMANDE WHERE DMND_ID_DMND = @d)";
 
     private const string RegistreV2 = """
         r.RGAUT_MIN AS PREMIER, r.RGAUT_MAX AS DERNIER, CONVERT(varchar(30), r.RGAUT_DATE_MIN, 121) AS DEBUT, CONVERT(varchar(30), r.RGAUT_DATE_MAX, 121) AS FIN, LEN(r.RGAUT_NUM_REGISTRE) AS LONGUEUR_NUMERO,
@@ -71,7 +68,7 @@ internal static partial class RejouerFormalite
 
     private static Table[] TablesRegistre =>
     [
-        .. TablesEdition, Collection(),
+        .. TablesEdition,
         new("REGISTRE_AUTHENTIQUE", RegistreV2, RegistreV3, "PREMIER"),
     ];
 
@@ -128,7 +125,7 @@ internal static partial class RejouerFormalite
                 var lu = await ecrit.Content.ReadAsStringAsync();
                 if (!ecrit.IsSuccessStatusCode || JsonSerializer.Deserialize<ResultatGeste>(lu, json) is not { Fait: true } fait) { sortie.WriteLine($"  REFUSE par la V3 ({(int)ecrit.StatusCode}) : {Regex.Unescape(lu)}"); refusees++; pire = Math.Max(pire, 1); continue; }
                 sortie.WriteLine("  " + fait.Message);
-                var posee = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND = @i", ("@i", int.Parse(fait.Ids[0], CultureInfo.InvariantCulture)))).Single();
+                var posee = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND = @i", ("@i", int.Parse(fait.Ids[0], CultureInfo.InvariantCulture)))).Single();
                 var (b, t) = await ComparerGuichetAsync(v2, v3, d, posee, e.Tables, sortie);
                 sortie.WriteLine($"  {b} ligne(s) identique(s) sur {t}");
                 (identiques, comparees) = (identiques + b, comparees + t);
@@ -155,7 +152,7 @@ internal static partial class RejouerFormalite
                 continue;
             }
             // Le geste peut poser plusieurs demandes (les reponses et les agents commerciaux sans casier) : celle du meme modele.
-            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM v2.DEMANDE AS d LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND ISNULL(l.LGEDT_CODE_MODELE_DOC, '') = @m", ("@m", modeles.FirstOrDefault() ?? ""))).SingleOrDefault();
+            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM {{DEMANDE}} AS d LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND ISNULL(l.LGEDT_CODE_MODELE_DOC, '') = @m", ("@m", modeles.FirstOrDefault() ?? ""))).SingleOrDefault();
             if (ecrite is null) { sortie.WriteLine($"  ECART : aucune demande {modeles.FirstOrDefault() ?? code} posee par la V3"); pire = Math.Max(pire, 4); continue; }
             var (bonnes, total) = await ComparerGuichetAsync(v2, v3, d, ecrite, e.Tables, sortie);
             sortie.WriteLine($"  {bonnes} ligne(s) identique(s) sur {total}");
@@ -275,10 +272,10 @@ internal static partial class RejouerFormalite
         foreach (var a in annonces)
         {
             // Ce qui a suivi le certificat de RIG v2, lui compris, mis de cote : son adresse ne doit pas servir de source au notre ; un certificat anterieur, lui, en est une pour RIG v2 aussi.
-            await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = NULL WHERE DMND_ID_DMND >= @d AND DMND_ID_ACTRC = @a", ("@d", d["DMND_ID_DMND"]), ("@a", a["a"]));
+            await ExecuterSqlAsync(v3, "DELETE FROM rcs.DemandeObjet WHERE IdDemande >= @d AND IdAction = @a AND Role = 'Principal'", ("@d", d["DMND_ID_DMND"]), ("@a", a["a"]));
             // Un rejeu precedent a pu mettre de cote un certificat plus ancien de la meme annonce : il reprend son action, sinon le resultat depend de l'ordre des rejeux.
             foreach (var avant in await LireAsync(v2, "SELECT DMND_ID_DMND AS i FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_ID_DMND < @d", ("@a", a["a"]), ("@d", d["DMND_ID_DMND"])))
-                await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a WHERE DMND_ID_DMND = @i AND DMND_ID_ACTRC IS NULL", ("@a", a["a"]), ("@i", avant["i"]));
+                await ExecuterSqlAsync(v3, "INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdAction) SELECT @i, 'Action', 'Principal', @a WHERE NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet WHERE IdDemande = @i AND Nature = 'Action' AND Role = 'Principal')", ("@a", a["a"]), ("@i", avant["i"]));
             // Les demandes d'edition de la formalite et leur destinataire, que la copie du jeu n'a pas : l'adresse du certificat s'y lit.
             const string editions = "DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_ACTRC = @a AND DMND_ID_DMND < @d)";
             await ApporterAsync(v2, v3, "INFO_DESTINATAIRE", "INFDS_ID_INFDS", $"INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {editions})", ("@a", a["a"]), ("@d", d["DMND_ID_DMND"]));

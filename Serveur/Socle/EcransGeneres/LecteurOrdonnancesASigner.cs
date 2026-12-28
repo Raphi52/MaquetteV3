@@ -107,11 +107,11 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
     // « <> @code » laisse de cote un code affaire NULL, comme le SQL de RIG v2 (« INSTN_CODE_AFFAIRE <> 'X' »).
     private const string Liste = """
         WITH signees AS (
-            SELECT (SELECT TOP (1) x.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = TRY_CONVERT(int, ds.DSSDM_VALEUR_SEQUENCEUR)
+            SELECT (SELECT TOP (1) x.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = ds.IdInstance
                     AND x.DCJDC_DATE IS NOT NULL ORDER BY x.DCJDC_DATE DESC, x.DCJDC_ID_DCJDC DESC) AS ID
-            FROM v2.DEMANDE AS s JOIN v2.DOSSIER_DEMANDE AS ds ON ds.DSSDM_ID_DMND = s.DMND_ID_DMND AND ds.DSSDM_CODE_SEQUENCEUR = '2J'
-            WHERE s.DMND_CODE_PROSS = 'ORDOSIGN' AND s.DMND_ETAT_DEMANDE = 'V' AND s.DMND_DATE_CREATION >= @jour AND s.DMND_DATE_CREATION < @lendemain)
-        SELECT TOP (@plafond) o.*, v.DMND_NUM_DEMANDE AS Verrou, COUNT(*) OVER () AS Total
+            FROM rcs.Demande AS s JOIN rcs.DemandeObjet AS ds ON ds.IdDemande = s.Id AND ds.IdInstance IS NOT NULL
+            WHERE s.CodeFonction = 'ORDOSIGN' AND s.Etat = 'V' AND s.CreeLe >= @jour AND s.CreeLe < @lendemain)
+        SELECT TOP (@plafond) o.*, v.NumeroDemande AS Verrou, COUNT(*) OVER () AS Total
         FROM (
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_TYPE_DECISION,
                    td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_NUM_REPERTOIRE,
@@ -143,11 +143,11 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
             WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/
         ) AS o
-        OUTER APPLY (SELECT TOP (1) dm.DMND_NUM_DEMANDE FROM v2.DEMANDE AS dm
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = dm.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), o.INSTN_ID_INSTN)
-                       AND (dm.DMND_EN_COURS = 1 OR dm.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY dm.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) dm.NumeroDemande FROM rcs.Demande AS dm
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = dm.Id
+                     WHERE dd.IdInstance = o.INSTN_ID_INSTN
+                       AND (dm.EstEnCours = 1 OR dm.Etat IN ('W', 'I', 'N'))
+                     ORDER BY dm.Id) AS v
         WHERE o.Rang IS NOT NULL
         ORDER BY o.Rang, o.DCJDC_DATE_PREVUE, o.INSTN_NUM_ROLE, o.DCJDC_ID_DCJDC
         """;
@@ -161,7 +161,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         {
             // Le motif du verrou, au message de RIG v2 (une instance verrouillee est rare : une lecture de plus, la meme que le geste).
             var motif = o.Verrou is null ? null
-                : await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance,
+                : await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", DemandesRcs.Instance,
                                                    o.IdInstance.ToString(CultureInfo.InvariantCulture), ct);
             lignes.Add(Ligne(o, motif));
         }

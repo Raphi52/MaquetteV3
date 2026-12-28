@@ -48,7 +48,6 @@ internal static partial class RejouerFormalite
     [
         Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
         Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
-        Meme("COLLECTION", "CLLCT_ID_CLLCT = (SELECT DMND_ID_AUTRE FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "CLLCT_ID_CLLCT"),
         Meme("LETTRE_RECOMMANDEE", "LTREC_NUM_RECOMMANDE = (SELECT DMND_LES_NUMEROS FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "LTREC_ID_LTREC"),
         Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d", "LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC"),
         Meme("INFO_DESTINATAIRE", "INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM {LIGNE_EDITION} WHERE LGEDT_ID_DMND = @d)", "INFDS_ID_INFDS"),
@@ -58,7 +57,7 @@ internal static partial class RejouerFormalite
     [
         Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
         Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
-        Meme("LISTE_PARAPHES", "LSTPR_ID_LSTPR = (SELECT DMND_ID_AUTRE FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "LSTPR_ID_LSTPR"),
+        Meme("LISTE_PARAPHES", "LSTPR_ID_LSTPR IN (SELECT PRPH_ID_LSTPR FROM {PARAPHE} WHERE PRPH_ID_DMND = @d)", "LSTPR_ID_LSTPR"),
         Meme("PARAPHE", "PRPH_ID_DMND = @d", "PRPH_ID_PRPH"),
         // L'adresse de l'entreprise en entier, pas seulement sa commune.
         Meme("ADRESSE", "", "VOIE") with
@@ -95,8 +94,8 @@ internal static partial class RejouerFormalite
         ["AVOIR"] = (["GCOM", "EXPAVOIR"], TablesAvoir), ["LRAR"] = (["LRAR"], TablesLettre), ["PARAPH"] = (["PARAPH"], TablesParaphe), ["DCOFFRE"] = (["DCOFFRE"], TablesCoffre),
     };
 
-    private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {s}.DEMANDE AS d " +
-        $"JOIN {s}.FACTURE AS f ON EXISTS (SELECT 1 FROM {s}.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_COMMENTAIRE = 'Avoir de la facture N° ' + f.FACTU_NUMERO_FACTURE) JOIN {s}.DEMANDE AS o ON o.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = @d";
+    private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d " +
+        $"JOIN {s}.FACTURE AS f ON EXISTS (SELECT 1 FROM {s}.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_COMMENTAIRE = 'Avoir de la facture N° ' + f.FACTU_NUMERO_FACTURE) JOIN {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS o ON o.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = @d";
 
     /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 pour une demande ou un jeu inutilisable.</summary>
     internal static async Task<int> GuichetAsync(IReadOnlyCollection<int> demandes, string adresse, string fichier, TextWriter sortie, string? source)
@@ -156,7 +155,7 @@ internal static partial class RejouerFormalite
                 _ => await JouerAvoirAsync(v2, v3, http, J("greffe"), d, sortie),
             };
             if (numero is null) { refusees++; pire = Math.Max(pire, 1); continue; }
-            var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
+            var ecrite = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_NUM_DEMANDE = @n", ("@n", numero))).Single();
             var (bonnes, total) = await ComparerGuichetAsync(v2, v3, d, ecrite, Guichets[code].Tables, sortie);
             sortie.WriteLine($"  {T(d, "DMND_CODE_PROSS")} {id} : {bonnes} ligne(s) identique(s) sur {total}");
             (identiques, comparees) = (identiques + bonnes, comparees + total);
@@ -174,7 +173,7 @@ internal static partial class RejouerFormalite
         if (nom.Length == 0) nom = T(d, "DMND_NOM");
         if (AvoirDe().Match(nom) is not { Success: true } m) { sortie.WriteLine($"AVOIR {id} : « {nom} » ne nomme pas de facture"); return null; }
         var facture = m.Groups[1].Value;
-        await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_NOM = CONCAT('Rejoue : ', DMND_NOM) WHERE DMND_NOM = @nom AND DMND_ID_DMND >= @d", ("@nom", nom), ("@d", id));
+        await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET Nom = CONCAT('Rejoue : ', Nom) WHERE Nom = @nom AND Id >= @d", ("@nom", nom), ("@d", id));
         // RIG v2 refuse un client en sommeil (FrmGestionGene.frm:3186-3197) : il etait donc actif ce jour-la ; mis en sommeil depuis (une procedure close), il l'est de nouveau ici.
         var reveil = await LireAsync(v3, "UPDATE rec.Client SET Statut = 'A' OUTPUT deleted.Abrege WHERE Statut <> 'A' AND Id = (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @f)", ("@f", facture));
         Task<List<Dictionary<string, object?>>> Articles(string filtre, object valeur) => LireAsync(v2, $"SELECT ARTUT_CODE_ARTICLE AS c, SUM(ABS(ARTUT_QUANTITE)) AS q FROM dbo.ARTICLE_UTILISE WHERE {filtre} = @v GROUP BY ARTUT_CODE_ARTICLE ORDER BY 1", ("@v", valeur));
@@ -190,7 +189,7 @@ internal static partial class RejouerFormalite
         // L'autre ecran de RIG v2 (Gestion commerciale, MenuFacture.cs) : lui seul n'ecrit pas EXPRIMER.
         if ((await LireAsync(v2, "SELECT 1 AS n FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND = @d", ("@d", id))).Count == 0) sortie.WriteLine("  fait dans RIG v2 par la Gestion commerciale, pas par Expresso");
         sortie.WriteLine($"  origine : references « {T(f, "FACTU_REFERENCES_CLIENT")} », commentaire « {T(f, "FACTU_COMMENTAIRE")} », attention « {T(f, "FACTU_ALATTENTION")} », {T(f, "FACTU_LIGNE_ADRESSE_FACTURATION")} {T(f, "FACTU_CODE_POSTAL_FACTURATION")}, domaine « {T(f, "FACTU_DOMAINE_FACTURE")} »{(reveil.Count > 0 ? $" ; client {T(reveil[0], "Abrege")} en sommeil depuis, reactive dans ce jeu" : "")}");
-        var ecrite = await LireAsync(v3, "SELECT DMND_NUM_DEMANDE AS n FROM v2.DEMANDE WHERE DMND_NOM = @nom AND DMND_ID_DMND > @d AND DMND_DATE_CREATION >= DATEADD(minute, -5, GETDATE()) ORDER BY DMND_ID_DMND DESC", ("@nom", nom), ("@d", id));
+        var ecrite = await LireAsync(v3, "SELECT DMND_NUM_DEMANDE AS n FROM {DEMANDE} WHERE DMND_NOM = @nom AND DMND_ID_DMND > @d AND DMND_DATE_CREATION >= DATEADD(minute, -5, GETDATE()) ORDER BY DMND_ID_DMND DESC", ("@nom", nom), ("@d", id));
         if (reponse.IsSuccessStatusCode && ecrite.Count > 0)
         {
             // Un commentaire que l'agent a tape sur l'avoir : le meme geste, « Modifier le commentaire ».
@@ -319,17 +318,17 @@ internal static partial class RejouerFormalite
         var numero = "X" + T(d, "DMND_NUM_DEMANDE")[1..];
         // Un rejeu precedent a pris ce numero : sa demande et sa facture en changent.
         await ExecuterSqlAsync(v3, """
-            DECLARE @z varchar(11) = (SELECT 'Z' + RIGHT(CONCAT('0000000000', DMND_ID_DMND), 10) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n);
+            DECLARE @z varchar(11) = (SELECT 'Z' + RIGHT(CONCAT('0000000000', Id), 10) FROM rcs.Demande WHERE NumeroDemande = @n);
             IF @z IS NOT NULL
             BEGIN
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = @z WHERE FACTU_NUM_DEMANDE = @n;
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = @z WHERE ARTUT_NUM_DEMANDE = @n;
-                UPDATE v2.DEMANDE SET DMND_NUM_DEMANDE = @z WHERE DMND_NUM_DEMANDE = @n;
+                UPDATE rcs.Demande SET NumeroDemande = @z WHERE NumeroDemande = @n;
             END
             """, ("@n", numero));
         var nom = T(d, "DMND_NOM");
         var suite = nom.IndexOf(" : ", StringComparison.Ordinal);
-        var neuve = await CopierLigneAsync(v3, "v2.DEMANDE", "DMND_ID_DMND", id, new() { ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "Q", ["DMND_NOM"] = suite < 0 ? nom : nom[(suite + 3)..], ["DMND_DATE_VALIDATION"] = null, ["DMND_NUM_INDICATIF"] = null, ["DMND_LES_NUMEROS"] = null, ["DMND_FACTURE"] = false });
+        var neuve = await CopierLigneAsync(v3, "rcs.Demande", "Id", id, new() { ["NumeroDemande"] = numero, ["Etat"] = "Q", ["Nom"] = suite < 0 ? nom : nom[(suite + 3)..], ["ValideeLe"] = null, ["NumeroIndicatif"] = null, ["Numeros"] = null, ["EstFacturee"] = false, ["IdV2"] = null });
         var fiche = (await LireAsync(v3, "SELECT TOP (1) CFECAJ_ID_CFECAJ AS i FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_DMND = @d ORDER BY 1", ("@d", id))).Single()["i"];
         await CopierLigneAsync(v3, "v2.DEMAT_CFEC_AJMJ", "CFECAJ_ID_CFECAJ", fiche, new() { ["CFECAJ_ID_DMND"] = neuve, ["CFECAJ_DEMAT_ETAT"] = "1", ["CFECAJ_ETAT_TRAITEMENT_RIG"] = null, ["CFECAJ_DATE_TRAITEMENT_RIG"] = null });
         var deposant = T((await LireAsync(v2, "SELECT TOP (1) RTRIM(g.GRRPC_FONCTION_PC) + ' ' + RTRIM(m.MNDPC_ABREGE) AS x FROM dbo.GERER_PC AS g JOIN dbo.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE g.GRRPC_ID_PRCLL = @p AND g.GRRPC_ID_MNDPC = @m ORDER BY CASE WHEN g.GRRPC_FONCTION_PC = (SELECT TOP (1) DMNED_CODE_ENTITE_DESTINATAIRE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC') THEN 0 ELSE 1 END, ISNULL(g.GRRPC_FIN_MISSION, 0), g.GRRPC_NUM_ORDRE", ("@d", id), ("@p", e["EVNPR_ID_PRCLL"]), ("@m", e["EVNPR_ID_DEPOSANT_GED"]))).FirstOrDefault() ?? d, "x");

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 /// <summary>
 /// AUCUNE DEMANDE VALIDEE SANS SA DATE (lot 37 du plan-9ec7f16d, 24/12/2026). Dans RIG v2, deux declencheurs de la base datent toute demande qui passe a l'etat « V »
-/// (BaseDeDonnées\RigDatabase\dbo\Tables\DEMANDE.sql:189-234) ; la base V3 ne les a pas. Leur regle vit a un seul endroit : CreationV2.InsererAsync (creation) et
+/// (BaseDeDonnées\RigDatabase\dbo\Tables\DEMANDE.sql:189-234) ; la base V3 ne les a pas. Leur regle vit a un seul endroit : DemandesRcs.CreerAsync (creation) et
 /// CreationV2.DaterValidationAsync (changement d'etat). Ce banc lit Serveur/ et refuse ce qui la contourne. Sans la date, la demande manque aux listes par date.
 /// </summary>
 internal static partial class ValidationDatee
@@ -18,10 +18,10 @@ internal static partial class ValidationDatee
         ["InpiFormalites.cs"] = "flux recu, qualifie (Q)",
     };
 
-    [GeneratedRegex("UPDATE\\s+(v2\\.DEMANDE|d)\\s+SET\\b(?<corps>(?:(?!\\bWHERE\\b)[^\"])*?DMND_ETAT_DEMANDE\\s*=\\s*(?<etat>'V'|@etat|CASE)[^\"]*)\"", RegexOptions.Singleline)]
+    [GeneratedRegex("UPDATE\\s+(rcs\\.Demande|d)\\s+SET\\b(?<corps>(?:(?!\\bWHERE\\b)[^\"])*?Etat\\s*=\\s*(?<etat>'V'|@etat|CASE)[^\"]*)\"", RegexOptions.Singleline)]
     private static partial Regex Changement();
 
-    [GeneratedRegex("geste\\.InsererAsync\\(\\s*\"v2\\.DEMANDE\"|INSERT\\s+(INTO\\s+)?v2\\.DEMANDE\\b(?!_)", RegexOptions.Singleline)]
+    [GeneratedRegex("geste\\.InsererAsync\\(\\s*\"rcs\\.Demande\"|INSERT\\s+(INTO\\s+)?rcs\\.Demande\\b(?!_)", RegexOptions.Singleline)]
     private static partial Regex CreationDirecte();
 
     /// <summary>Les ecritures fautives de ce texte : « ligne : pourquoi ».</summary>
@@ -32,7 +32,7 @@ internal static partial class ValidationDatee
         foreach (Match m in Changement().Matches(texte))
         {
             var corps = m.Groups["corps"].Value;
-            if (corps.Contains("DMND_DATE_VALIDATION", StringComparison.Ordinal)) continue;
+            if (corps.Contains("ValideeLe", StringComparison.Ordinal)) continue;
             if (m.Groups["etat"].Value != "'V'" && JamaisValidees.ContainsKey(nom)) continue;
             // « CASE » qui ne rend jamais V (l'abandon d'une demande qualifiee).
             if (m.Groups["etat"].Value == "CASE" && !corps.Contains("@etat", StringComparison.Ordinal) && !corps.Contains("'V'", StringComparison.Ordinal)) continue;
@@ -40,8 +40,9 @@ internal static partial class ValidationDatee
             if (texte.Substring(m.Index, Math.Min(m.Length + 900, texte.Length - m.Index)).Contains("DaterValidationAsync(", StringComparison.Ordinal)) continue;
             fautes.Add($"{nom}:{Ligne(m.Index)} passe une demande a l'etat valide sans la dater (CreationV2.DaterValidationAsync)");
         }
-        foreach (Match m in CreationDirecte().Matches(texte))
-            fautes.Add($"{nom}:{Ligne(m.Index)} cree une demande sans CreationV2.InsererAsync, qui date les demandes validees");
+        // La creation commune elle-meme ecrit la ligne.
+        if (nom != "DemandesRcs.cs") foreach (Match m in CreationDirecte().Matches(texte))
+            fautes.Add($"{nom}:{Ligne(m.Index)} cree une demande sans DemandesRcs.CreerAsync, qui date les demandes validees");
         return fautes;
     }
 
@@ -52,10 +53,11 @@ internal static partial class ValidationDatee
         exiger(fichiers.Count > 100 && fautes.Count == 0,
             $"aucune demande validee sans sa date dans Serveur/Socle ({fichiers.Count} fichiers lus){(fautes.Count > 0 ? " : " + string.Join(" ; ", fautes) : "")}");
         // Le banc voit bien les trois fautes qu'il cherche, et laisse passer l'ecriture datee.
-        exiger(Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id\"").Count == 1
-               && Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat WHERE DMND_ID_DMND = @id\"").Count == 1
-               && Fautives("X.cs", "geste.InsererAsync(\"v2.DEMANDE\", \"DMND_ID_DMND\"").Count == 1
-               && Fautives("X.cs", "\"UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @id\"").Count == 0,
+        exiger(Fautives("X.cs", "\"UPDATE rcs.Demande SET Etat = 'V' WHERE Id = @id\"").Count == 1
+               && Fautives("X.cs", "\"UPDATE rcs.Demande SET Etat = @etat WHERE Id = @id\"").Count == 1
+               && Fautives("X.cs", "geste.InsererAsync(\"rcs.Demande\", \"Id\"").Count == 1
+               && Fautives("DemandesRcs.cs", "geste.InsererAsync(\"rcs.Demande\", \"Id\"").Count == 0
+               && Fautives("X.cs", "\"UPDATE rcs.Demande SET Etat = 'V', ValideeLe = @m WHERE Id = @id\"").Count == 0,
             "contre-epreuve : une validation sans date et une creation directe sont vues, une validation datee passe");
     }
 }

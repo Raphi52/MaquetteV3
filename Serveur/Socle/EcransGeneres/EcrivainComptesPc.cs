@@ -122,7 +122,7 @@ internal static class ComptesPcExpresso
 
     /// <summary>
     /// L'affaire, l'arrivée et la demande FACT validée qu'Expresso crée avant d'écrire (OutilsAffaire, OutilsArrivee, OutilsDemande.Creer :
-    /// libellé de l'affaire et utilisateur créateur, demande nommée, focus 1, état de processus 1, éditée, facturée si <paramref name="facturee"/>,
+    /// libellé de l'affaire et utilisateur créateur, demande nommée, éditée, facturée si <paramref name="facturee"/>,
     /// validée maintenant), par le socle. Rend la demande et son arrivée, ou le refus de la numérotation.
     /// </summary>
     internal static async Task<(CreationV2.DemandeCreee? Demande, int? Arrivee, string? Refus)> DemandeFactAsync(GesteEnCours geste, string libelleAffaire,
@@ -132,17 +132,11 @@ internal static class ComptesPcExpresso
         if (demande is null) return (null, null, refus ?? "La demande n'a pas pu être créée : rien n'est enregistré.");
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 255), AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
             new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@id", demande.IdAffaire));
-        var colDemande = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var valeurs = new List<(string Colonne, object Valeur)> { ("DMND_NOM", nomDemande.Length > 255 ? nomDemande[..255] : nomDemande) };
-        foreach (var (colonne, valeur) in new (string, object)[] { ("DMND_FOCUS", 1), ("DMND_ETAT_PROSS", "1"), ("DMND_ARRIVEE_SAISIE", false),
-                     ("DMND_EDITION", true), ("DMND_FACTURE", facturee), ("DMND_DATE_VALIDATION", geste.Maintenant) })
-            if (colDemande.Contains(colonne)) valeurs.Add((colonne, valeur));
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", valeurs.Select(v => $"{v.Colonne} = @{v.Colonne}"))} WHERE DMND_ID_DMND = @id", ct,
-            [.. valeurs.Select(v => new SqlParameter("@" + v.Colonne, v.Valeur)), new SqlParameter("@id", demande.Id)]);
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), EstArriveeSaisie = 0, EstEditee = 1, EstFacturee = @facturee, ValideeLe = @maintenant WHERE Id = @id", ct,
+            new SqlParameter("@nom", nomDemande), new SqlParameter("@facturee", facturee), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         int? arrivee = null;
-        if (colDemande.Contains("DMND_ID_ARRV"))
-            await using (var r = await geste.LireAsync("SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", demande.Id)))
-                arrivee = await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
+        await using (var r = await geste.LireAsync("SELECT IdArrivee FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", demande.Id)))
+            arrivee = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
         return (demande, arrivee, null);
     }
 

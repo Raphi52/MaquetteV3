@@ -31,7 +31,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CATEGORIE_ETBLS_CFE"] = "rcs.CategorieEtablissement", ["DESTINATION_ETBLS_CFE"] = "rcs.DestinationEtablissement", ["ETAT_ETBLS_CFE"] = "rcs.EtatEtablissement",
         ["LIEU_EXERCICE_CFE"] = "rcs.LieuExercice", ["MODE_EXPLOITATION"] = "rcs.ModeExploitation", ["NATURE_ACTIVITES"] = "rcs.NatureActivite", ["ORIGINE_FONDS"] = "rcs.TypeOrigineFonds",
         ["ROLE_ENTOURAGE"] = "rcs.RoleEntourage",
-        ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
+        ["MODE_ARRIVEE"] = "rcs.ModeArrivee", ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
         ["CODE_ACTE_END"] = "rcs.TypeActeSurete", ["TYPE_BIEN"] = "rcs.TypeBien", ["TYPE_CATEGORIE_BIEN"] = "rcs.CategorieBien", ["TYPE_INSCRIPTION"] = "rcs.TypeSurete",
         ["TYPE_MMA"] = "rcs.TypeMentionSurete", ["TYPE_PATRIMOINE_EI"] = "rcs.TypePatrimoine", ["TYPE_REGISTRE"] = "rcs.TypeRegistre",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
@@ -53,6 +53,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         // L'etat d'une demande de casier judiciaire (RCS-011).
         ["ETAT_CJN"] = Fermee(("0", "à envoyer par la poste"), ("1", "à envoyer CJN"), ("2", "rejet casier (à corriger)"), ("3", "à communiquer juge"), ("4", "consulter parquet"),
             ("5", "régularisation en cours"), ("6", "modification en cours"), ("7", "radiation en cours"), ("8", "pas de casier"), ("9", "terminer, à archiver")),
+        // L'etat d'une demande du guichet (RCS-014).
+        ["ETAT_DEMANDE"] = DemandesRcs.Etats,
         // Une saisine du juge commis a la surveillance du registre (RCS-012).
         ["ETAT_JUGE_RCS"] = Fermee(("2", "à vérifier greffe"), ("3", "à communiquer juge"), ("5", "décision rendue"), ("6", "décision notifiée"), ("7", "appel formé"), ("8", "décision définitive"), ("9", "terminé")),
         // Une piece attendue d'une forme juridique au depot des comptes, et le domaine de commerce d'un navire (RCS-013).

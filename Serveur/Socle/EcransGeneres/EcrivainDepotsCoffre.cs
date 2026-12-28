@@ -37,10 +37,10 @@ internal sealed class EcrivainDepotsCoffre : IEcrivainEcran
         DepotsPcV2.DocumentRecu recu;
         string affaire, codeEvenement, coffre;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, f.CFECAJ_ID_CFECAJ, f.CFECAJ_DATE_DEPOT, f.CFECAJ_NUMERO_AFF, f.CFECAJ_COFFRE_DEPOSANT, t.CFECAJTD_CODE_EVE_PRO
-            FROM v2.DEMANDE AS d JOIN v2.DEMAT_CFEC_AJMJ AS f ON f.CFECAJ_ID_DMND = d.DMND_ID_DMND
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, f.CFECAJ_ID_CFECAJ, f.CFECAJ_DATE_DEPOT, f.CFECAJ_NUMERO_AFF, f.CFECAJ_COFFRE_DEPOSANT, t.CFECAJTD_CODE_EVE_PRO
+            FROM rcs.Demande AS d JOIN v2.DEMAT_CFEC_AJMJ AS f ON f.CFECAJ_ID_DMND = d.Id
             LEFT JOIN v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT AS t ON t.CFECAJTD_VALEUR = f.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(IssueGeste.Champ(etape, ChampDemande, $"La demande « {numero} » n'est pas un document reçu au coffre-fort."));
@@ -105,7 +105,7 @@ internal sealed class EcrivainDepotsCoffre : IEcrivainEcran
 
     private static async Task<IssueGeste> RefuserAsync(GesteEnCours geste, DepotsPcV2.DocumentRecu recu, string motif, CancellationToken ct)
     {
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'O', DMND_DATE_VALIDATION = @j, DMND_NOM = LEFT(CONCAT('REJET (', @m, ') ', DMND_NOM), 255) WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'O', ValideeLe = @j, Nom = LEFT(CONCAT('REJET (', @m, ') ', Nom), 255) WHERE Id = @d", ct,
             new SqlParameter("@j", geste.Maintenant), new SqlParameter("@m", motif), new SqlParameter("@d", recu.IdDemande));
         await DepotsPcV2.FicheTraiteeAsync(geste, recu, "R", motif, ct);
         return IssueGeste.Ecrit($"Document de la demande {recu.Numero} refusé : {motif}. Aucun courriel n'est parti au mandataire (envois éteints) : prévenez-le.", [recu.IdDemande.ToString(CultureInfo.InvariantCulture)],
@@ -128,15 +128,15 @@ internal static partial class DepotsPcV2
     private static async Task<DemandeCreee> ReprendreAsync(GesteEnCours geste, DocumentRecu recu, CancellationToken ct)
     {
         var affaire = recu.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @j, DMND_DATE_MODIFICATION = @j, DMND_ID_AFFRE = @a, DMND_NOM_UTILISATEUR = @u WHERE DMND_ID_DMND = @d", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V', ValideeLe = @j, ModifieeLe = @j, IdAffaire = @a, NomAgent = @u WHERE Id = @d", ct,
             new SqlParameter("@j", geste.Maintenant), new SqlParameter("@a", affaire), new SqlParameter("@u", geste.Agent.AuteurV2), new SqlParameter("@d", recu.IdDemande));
         // Un rattachement que l'arrivée du document avait posé est refait par celui du dépôt.
-        await geste.EcrireAsync("DELETE FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR IN ('2P', '2R', '2D')", ct, new SqlParameter("@d", recu.IdDemande));
+        await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature IN (N'Procedure', N'Prevention', N'DepotProcedure')", ct, new SqlParameter("@d", recu.IdDemande));
         return new DemandeCreee(recu.IdDemande, recu.Numero, affaire);
     }
 
     /// <summary>Les éditions d'un document reçu, dans l'ordre de RIG v2 (celles de l'événement, le certificat, la facture) ; le certificat reste au dossier, ni imprimé ni renvoyé au coffre ;
-    /// l'événement édité se rattache à la demande (DOSSIER_DEMANDE, « 2V »).</summary>
+    /// l'événement édité se rattache à la demande (rcs.DemandeObjet).</summary>
     internal static async Task ClasserEditionsAsync(GesteEnCours geste, DepotEcrit depot, int? certificat, CancellationToken ct)
     {
         await geste.EcrireAsync("""
@@ -147,9 +147,9 @@ internal static partial class DepotsPcV2
         if (certificat is { } c)
             await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0, DMNED_ENVOI_AU_COFFRE = 0 WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@e", c));
         await geste.EcrireAsync("""
-            INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR)
-            SELECT @d, '2V', @v WHERE EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
-            """, ct, new SqlParameter("@d", depot.IdDemande), new SqlParameter("@v", depot.IdEvenement.ToString(CultureInfo.InvariantCulture)));
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, IdEvenement)
+            SELECT @d, N'Evenement', @v WHERE EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
+            """, ct, new SqlParameter("@d", depot.IdDemande), new SqlParameter("@v", depot.IdEvenement));
     }
 
     /// <summary>L'édition « Facture » du dépôt facturé : source la procédure, au client facturé, par le programme de facture de RIG (FACT_3_IMP, RIG_LOT_UN), sans impression directe.

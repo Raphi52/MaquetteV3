@@ -101,8 +101,7 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
         var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, Code, $"{designation} {string.Join("  ", numeros)}", affaire, ct, modeArrivee: "PTT");
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         var liste = await geste.InsererAsync("v2.LISTE_PARAPHES", "LSTPR_ID_LSTPR", new Dictionary<string, object?> { ["LSTPR_NOMBRE"] = livres.Count, ["LSTPR_NUM_PARA_CREES"] = string.Join(";", numeros) }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AUTRE = @l, DMND_FOCUS = 1, DMND_DATE_MODIFICATION = DMND_DATE_CREATION WHERE DMND_ID_DMND = @d", ct,
-            new SqlParameter("@l", liste), new SqlParameter("@d", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ModifieeLe = CreeLe WHERE Id = @d", ct, new SqlParameter("@d", demande.Id));
         var auteur = await AuteurAsync(geste, ct);
         for (var i = 0; i < livres.Count; i++)
             await geste.InsererAsync("v2.PARAPHE", "PRPH_ID_PRPH", new Dictionary<string, object?>

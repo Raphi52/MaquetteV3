@@ -161,9 +161,6 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 // (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 24/11/2026). DOSSIER_RCS, ENTREPRISE et ACTION_RCS sont les
 // fiches rec.* des migrations (Serveur/Recopie/FichesV3.cs).
 await Sql("""
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
                                DMTDCA_CONFIDENTIALITE bit NULL, DMTDCA_RESULTAT_CONFI bit NULL, DMTDCA_PRESENTATION_SIMPLIFIEE bit NULL, DMTDCA_XML nvarchar(max) NULL, DMTDCA_XML_PAIEMENT nvarchar(max) NULL,
         DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
@@ -197,7 +194,7 @@ async Task Action(int id, int dossier, int? depot = null)
         SET IDENTITY_INSERT rcs.Action OFF;
         """, ("@id", id), ("@d", dossier), ("@p", depot));
 async Task Demande(int id, string code, string etat, int? dossier, DateTime? creee, DateTime? validee = null, int? action = null)
-    => await Sql("INSERT INTO v2.DEMANDE VALUES (@id, @d, @a, @n, @e, @c, @cr, @va);",
+    => await Sql("INSERT INTO jeu.Demande (Id, IdDossier, IdAction, NumeroDemande, Etat, CodeFonction, CreeLe, ValideeLe) VALUES (@id, @d, @a, @n, @e, @c, @cr, @va);",
         ("@id", id), ("@d", dossier), ("@a", action), ("@n", $"26{id:000000000}"), ("@e", etat), ("@c", code), ("@cr", creee), ("@va", validee));
 async Task Pm(int dossier, DateTime? expiration = null, DateTime? formaliteDissolution = null, DateTime? proroDissolution = null)
     => await Sql("INSERT INTO jeu.InscritMoral (IdDossier, DateExpiration, DateFormaliteDissolution, DateFinProrogation) VALUES (@d, @e, @f, @p);",
@@ -298,7 +295,7 @@ Comparer(dca.Lignes,
     $"DELTA BANC SAS · SIREN 412 000 004 | Flux INPI · Exercice 2025 clos le 31/12/2025 · déposé le {D(jour.AddDays(-8))} | {Demat} | Validee | [0,1,2,3]",
     $"GAMMA BANC SARL · SIREN 412 000 003 | Exercice clos le 31/12/2024 · déposé le {D(jour.AddDays(-20))} | {Guichet} | Validee | [0,1,3]",
     $"ZETA BANC SAS · SIREN 412 000 006 | refusé le {D(jour.AddDays(-40))} | {Guichet} | Rejetee | [0,1,4]",
-], "PROC_DCA : demandes DCA et DCADEMAT, etat par DMND_ETAT_DEMANDE, a faire d'abord puis commence, reclamation, clos ; " +
+], "PROC_DCA : demandes DCA et DCADEMAT, etat par Etat, a faire d'abord puis commence, reclamation, clos ; " +
    "supprimee (X) et autre procedure ecartees ; exercice par le depot (guichet) ou le flux (dematerialise)");
 Exiger(dca.Total == 8, $"PROC_DCA : total = 8 lignes de la base ({dca.Total})");
 var dcaPlafond = await Lire("PROC_DCA", plafond: 3);
@@ -987,8 +984,8 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                 await using var cmd = new SqlCommand("""
                     SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
                     JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
-                    JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
-                    WHERE e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE' AND (e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' OR (d.DMND_CODE_PROSS = 'SRBE' AND d.DMND_ID_DSRCS IS NULL))
+                    JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
+                    WHERE e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE' AND (e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' OR (d.CodeFonction = 'SRBE' AND d.IdDossier IS NULL))
                     ORDER BY e.DMNED_ID_DMNED DESC
                     """, cn);
                 archive = await cmd.ExecuteScalarAsync() as byte[];
@@ -1023,7 +1020,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
         foreach (var (sql, attendue) in bloc.Controles)
         {
-            var lue = await Valeur(Dates(sql));
+            // Un controle que la base refuse (une colonne qui n'existe plus) est un echec nomme, pas la fin du banc : les blocs suivants se lisent aussi.
+            string lue;
+            try { lue = await Valeur(Dates(sql)); } catch (SqlException e) { lue = "la base refuse ce controle : " + e.Message; }
             Exiger(lue == attendue, $"{quoi} : controle « {sql} » = {attendue} (lu : {lue})");
         }
     }
@@ -1269,7 +1268,7 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
 // .DocumentEdition, EditionsV2.DeLaDemandeAsync et .DocumentAsync) : le DCA d'ALPHA (PROC_DCA.gestes bloc 11) relu ; sa facture recoit le
 // document « L6-PDF-01 » de la GED du banc (PROC_PDF.sql), comme le service d'edition de RIG v2 l'y poserait : elle est produite et
 // s'ouvre en PDF ; sa lettre d'envoi, non produite, le dit (jumeau).
-var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601001 AND DMND_CODE_PROSS = 'DCA' AND DMND_ETAT_DEMANDE = 'V' ORDER BY DMND_ID_DMND"));
+var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) Id FROM rcs.DemandeLiee WHERE IdDossier = 2601001 AND CodeFonction = 'DCA' AND Etat = 'V' ORDER BY Id"));
 var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
 var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
 await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
@@ -1492,7 +1491,7 @@ File.Delete(supportVidiged);
     var lotDca = new LotGestes(TypeGeste.Creer, communesDca, [LigneDca("L1", "2001B26001"), LigneDca("L2", "2001B26099"), LigneDca("L3", "2001B26003")]);
     const string Introuvable = "Aucun dossier RCS ne porte le numéro « 2001B26099 » dans la base du greffe.";
     const string Deposes2023 = "SELECT COUNT(*) FROM rcs.Exercice WHERE DateCloture = '20231231' AND EstDepose = 1";
-    const string DemandesDca = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCA'";
+    const string DemandesDca = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DCA'";
     async Task<(HttpStatusCode Statut, ResultatLot? R)> JouerLot(LotGestes lot, string code = "PROC_DCA")
     {
         var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, code), lot, json);
@@ -1624,7 +1623,7 @@ File.Delete(supportVidiged);
                && verifReprise.Lignes[1].Resultat is { Fait: false, ControlesPasses: false }
                && verifReprise.Lignes[2].Resultat is { Fait: false, ControlesPasses: false }
                && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantReprise
-               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "Q",
+               && await Valeur("SELECT Etat FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600731'") == "Q",
             $"PROC_REPRIPM par lot, « Vérifier » : {Lignes(verifReprise)} -- rien d'écrit");
 
         var alerteAvantLot = await NombreAlerte223();
@@ -1635,8 +1634,8 @@ File.Delete(supportVidiged);
                && ecritReprise.Lignes[0].Resultat is { Fait: true }
                && refusL2 is { Fait: false } && refusL2.Erreurs.Any(e => e.Champ == "Dossier RCS › Numéro de gestion")
                && refusL3 is { Fait: false } && refusL3.Erreurs.Any(e => e.Champ == "Demande reçue › N° de la demande")
-               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "V"
-               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600706'") == "Q"
+               && await Valeur("SELECT Etat FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600731'") == "V"
+               && await Valeur("SELECT Etat FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600706'") == "Q"
                && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) > int.Parse(journalAvantReprise),
             $"PROC_REPRIPM par lot, « Valider le lot » : {Lignes(ecritReprise)} -- seule L1 ecrite, journal {journalAvantReprise} -> {await Valeur("SELECT COUNT(*) FROM soc.Journal")}");
         // L'alerte 223 (REPRIPM a valider) ne compte, comme RIG v2, que les reprises qui ont un historique RBE : D2600707, que le lot ne touche
@@ -1645,7 +1644,7 @@ File.Delete(supportVidiged);
         var alerteApresLot = await NombreAlerte223();
         Exiger(alerteAvantLot == 1 && alerteApresLot == 1,
             $"alerte 223 (REPRIPM à valider) : {alerteAvantLot} -> {alerteApresLot} ; seule D2600707, qui a un historique RBE, y compte avant et après le lot");
-        Exiger(await Valeur("SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NUM_DEMANDE = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
+        Exiger(await Valeur("SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.NumeroDemande = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
             "la case « Sans lettre d'envoi » du lot retire la lettre EFORMA1_1_IMP de la reprise D2600731");
     }
 
@@ -1670,24 +1669,24 @@ File.Delete(supportVidiged);
     // source de la liste ; un 2e paquet du MEME lot (meme identifiant) s'y rattache encore ; jumeau : un AUTRE lot a sa demande de lot a lui.
     LigneLot LignePc(string cle, string numero, string date) => new(cle, [], new Dictionary<string, string>
         { ["Numéro de PC › Numéro de PC"] = numero, ["Événement › Code événement"] = "D15SAI", ["Événement › Date"] = date });
-    const string LotsDeppcm = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL";
+    const string LotsDeppcm = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL";
     const string DernierLot = """
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE AS f WHERE f.DMND_ID_DMND_MERE = m.DMND_ID_DMND), '|',
-                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND), '|',
-                      (SELECT MAX(e.DMNED_LIBELLE_SOURCE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées'))
-        FROM v2.DEMANDE AS m WHERE m.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL)
+        SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee AS f WHERE f.IdDemandeMere = m.Id), '|',
+                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id), '|',
+                      (SELECT MAX(e.DMNED_LIBELLE_SOURCE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées'))
+        FROM rcs.DemandeLiee AS m WHERE m.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL)
         """;
     // Les parametres de generation de la liste (PROC_DEPPCM.cs:41-84) : GreffeNom (TYPE_GREFFE + PARAM_EDITIONS de PROC_DEP.sql), HAS_OBSERVATION,
     // NUM_DEMANDE = la demande du lot, SQL = la requete des depots du lot (chaque ligne ecrite y ajoute son numero source), TitreEtat.
     const string ParametresLot = """
         SELECT CONCAT(CASE WHEN g.p LIKE '<PARAMETRES GreffeNom="Greffe du Tribunal de Commerce du Banc" HAS_OBSERVATION="0" NUM_DEMANDE="'
-                                         + RTRIM(m.DMND_NUM_DEMANDE) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
+                                         + RTRIM(m.NumeroDemande) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
                       (SELECT COUNT(*) FROM v2.DEPOT_PC AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
                       CASE WHEN g.p LIKE '%where %DPTPC_NUMERO_SOURCE% in (''%'', ''%'', ''%'')" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
-        FROM v2.DEMANDE AS m
+        FROM rcs.DemandeLiee AS m
         CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM v2.DEMANDE_EDITION AS e
-                     WHERE e.DMNED_ID_DMND = m.DMND_ID_DMND AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées') AS g
-        WHERE m.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DEPPCM' AND DMND_ID_DMND_MERE IS NULL)
+                     WHERE e.DMNED_ID_DMND = m.Id AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées') AS g
+        WHERE m.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL)
         """;
     var lotsAvant = int.Parse(await Valeur(LotsDeppcm));
     var lotPc = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
@@ -1802,10 +1801,10 @@ File.Delete(supportVidiged);
         new GesteEcran(TypeGeste.Agir, [pc.ToString(System.Globalization.CultureInfo.InvariantCulture)],
             new Dictionary<string, string> { [RigV3.Contrats.EcransMain.RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" }) { Nom = "Courrier aux débiteurs" },
         agent, DateTime.Now, new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), CancellationToken.None);
-    const string DemandesClot = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CLOT'";
+    const string DemandesClot = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT'";
     const string FactureClot = """
-        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.DMND_NUM_INDICATIF), '|', (SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601))
-        FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CLOT'
+        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.NumeroIndicatif), '|', (SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601))
+        FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CLOT'
         """;
     var clotAvant = int.Parse(await Valeur(DemandesClot));
     var sansClient = await Courrier(1519902, facturer: true);
@@ -1816,17 +1815,17 @@ File.Delete(supportVidiged);
     var factureApres = await Valeur(FactureClot);
     var article = await Valeur("""
         SELECT MAX(RTRIM(a.ARTUT_CODE_ARTICLE)) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-        JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'CLOT'
+        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CLOT'
         """);
     // Les deux courriers ecrits : chaque demande a son lien 2P (la PC) ET son lien 2V a SON evenement D15CLO (le second DOSSIER_DEMANDE
     // des demandes 4201573 et 4201574 de RIG_DEV, lu le 03/12/2026).
     var liens = await Valeur("""
-        SELECT CONCAT(COUNT(DISTINCT d.DMND_ID_DMND), '|', COUNT(v.DSSDM_ID_DSSDM))
-        FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS p ON p.DSSDM_ID_DMND = d.DMND_ID_DMND AND p.DSSDM_CODE_SEQUENCEUR = '2P'
-        LEFT JOIN v2.DOSSIER_DEMANDE AS v ON v.DSSDM_ID_DMND = d.DMND_ID_DMND AND v.DSSDM_CODE_SEQUENCEUR = '2V'
-            AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.DSSDM_VALEUR_SEQUENCEUR
-                        AND e.EVNPR_CODE_EVE_PRO = 'D15CLO' AND CONVERT(varchar(20), e.EVNPR_ID_PRCLL) = p.DSSDM_VALEUR_SEQUENCEUR)
-        WHERE d.DMND_CODE_PROSS = 'CLOT' AND p.DSSDM_VALEUR_SEQUENCEUR IN ('1519901', '1519902')
+        SELECT CONCAT(COUNT(DISTINCT d.Id), '|', COUNT(v.IdObjet))
+        FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS p ON p.IdDemande = d.Id AND p.Nature = 'Procedure'
+        LEFT JOIN jeu.DemandeObjet AS v ON v.IdDemande = d.Id AND v.Nature = 'Evenement'
+            AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.Valeur
+                        AND e.EVNPR_CODE_EVE_PRO = 'D15CLO' AND CONVERT(varchar(20), e.EVNPR_ID_PRCLL) = p.Valeur)
+        WHERE d.CodeFonction = 'CLOT' AND p.Valeur IN ('1519901', '1519902')
         """);
     Exiger(sansClient is { Fait: false } && sansClient.Message.StartsWith("La PC n°1990P15198, facture : ", StringComparison.Ordinal)
            && sansClient.Message.Contains("n'a pas de client (compte PC) ; renseignez son compte PC", StringComparison.Ordinal) && clotApresRefus == clotAvant
@@ -1966,9 +1965,9 @@ File.Delete(supportVidiged);
     var depot = await DeposerPrv("D15PRV", "2026-11-12");
     var motsPrv = await Valeur(MotsPrv);
     var demandePrv = await Valeur("""
-        SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', RTRIM(d.DMND_NUM_INDICATIF), '|', dd.DSSDM_CODE_SEQUENCEUR, '|', CONVERT(int, d.DMND_FACTURE))
-        FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-        WHERE d.DMND_CODE_PROSS = 'DEPPR' AND d.DMND_NUM_INDICATIF = '1990V15197'
+        SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', dd.Nature, '|', CONVERT(int, d.EstFacturee))
+        FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id
+        WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
         """);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
@@ -1977,8 +1976,8 @@ File.Delete(supportVidiged);
         """);
     var facturePrv = await Valeur("""
         SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
-        FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-        JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE d.DMND_CODE_PROSS = 'DEPPR' AND d.DMND_NUM_INDICATIF = '1990V15197'
+        FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+        JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
         """);
     var certificatPrv = await Valeur("""
         SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|',
@@ -1994,7 +1993,7 @@ File.Delete(supportVidiged);
            && texteMention is { Fait: false } && texteMention.Erreurs is [{ Champ: ChampTexteMof }] && apresRefus == avant
            && depot is { Fait: true } && depot.Message.StartsWith("Dépôt DR1500001 enregistré dans la base du greffe sur la prévention 1990V15197 (D15PRV du 12/11/2026)", StringComparison.Ordinal)
            && depot.Message.Contains("certificat de dépôt Prévention - DR1500001 dans la file des éditions", StringComparison.Ordinal)
-           && demandePrv == "V|1990V15197|2R|1"
+           && demandePrv == "V|1990V15197|Prevention|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
            && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne"
@@ -2029,7 +2028,7 @@ File.Delete(supportVidiged);
 // localite », et l'adresse du reçu posee sur l'encaissement (ENCMT_RECU_ID_ADRBS : l'adresse de base 2603504 de L3CPT).
 {
     const string Recus = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT'";
-    const string DemandesZeta = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601006 AND DMND_CODE_PROSS = 'DCA'";
+    const string DemandesZeta = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDossier = 2601006 AND CodeFonction = 'DCA'";
     var recusAvant = await Valeur(Recus);
     var demandesZetaAvant = await Valeur(DemandesZeta);
     var journalAvantRecu = await Valeur("SELECT COUNT(*) FROM soc.Journal");
@@ -2044,17 +2043,17 @@ File.Delete(supportVidiged);
     });
     var reponseRecu = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_DCA"), gesteRecu, json);
     var recu = await reponseRecu.Content.ReadFromJsonAsync<ResultatGeste>(json);
-    var demandeRecu = await Valeur("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601006 AND DMND_CODE_PROSS = 'DCA' ORDER BY DMND_ID_DMND DESC");
+    var demandeRecu = await Valeur("SELECT TOP (1) Id FROM rcs.DemandeLiee WHERE IdDossier = 2601006 AND CodeFonction = 'DCA' ORDER BY Id DESC");
     var lu = await Valeur($"""
         SELECT CONCAT(m.DMNED_LIBELLE_DOCUMENT, '|', m.DMNED_CODE_MAQUETTE, '|', m.DMNED_CODE_PROCESSUS, '|', m.DMNED_TYPE_GENERATION, '|', m.DMNED_MEDIA,
                       '|', m.DMNED_DESIGNATION_DESTINATAIRE, '|', REPLACE(m.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', ' / '), '|', e.ENCMT_RECU_ID_ADRBS,
                       '|', IIF(m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID, 'guid de l encaissement', 'autre source'),
-                      '|', IIF(m.DMNED_ID_DMND = d.DMND_ID_DMND, 'demande du depot', 'autre demande'))
-        FROM v2.DEMANDE AS d
-        JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE
+                      '|', IIF(m.DMNED_ID_DMND = d.Id, 'demande du depot', 'autre demande'))
+        FROM rcs.DemandeLiee AS d
+        JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.IdAffaire
         JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
         JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
-        WHERE d.DMND_ID_DMND = {demandeRecu}
+        WHERE d.Id = {demandeRecu}
         """);
     const string RecuAttendu = "Reçu de provision|LOT2_RECU|EDIT_RECU|FUSION_RIG|IMPR|CABINET DU BANC LOT3|4 place du Compte / 38000 GRENOBLE|2603504|guid de l encaissement|demande du depot";
     Exiger(reponseRecu.StatusCode == HttpStatusCode.OK && recu is { Fait: true } && recu.Message.Contains("(L12ESP), son reçu dans la file des éditions", StringComparison.Ordinal)
@@ -2113,7 +2112,7 @@ File.Delete(supportVidiged);
             """, ("@g", Greffe5902), ("@a", Agent));
         await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
         // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
-        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "DEMANDE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
+        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
                              "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];
         await Sql($"""
             DECLARE @sql nvarchar(max) = N'';
@@ -2122,7 +2121,7 @@ File.Delete(supportVidiged);
               AND OBJECT_ID(N'[{selarl.Nom}].v2.' + QUOTENAME(t.name)) IS NULL;
             EXEC sp_executesql @sql;
             """);
-        await S("""
+        await LiensDuJeu.PoserAsync(selarl.Connexion, () => S("""
             INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur)
             VALUES ('GREFFE_PARAMETRE', N'RIG_BANC_5902', @g, 1, 1, 'reprise', NULL, N'banc lot 23');
             INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES
@@ -2149,7 +2148,7 @@ File.Delete(supportVidiged);
             INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE, AFFRE_ID_UTLST_EN_COURS) VALUES
                 (5902301, '20190510', 'SELARL TROP PERCU', NULL), (5902302, '20190601', 'SELARL SOLDE NEGATIF', NULL),
                 (5902303, '20190701', 'SELARL DEJA FACTUREE', NULL), (5902304, '20190801', 'SELARL CLIENT EN COMPTE', NULL);
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_AFFRE) VALUES
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
                 (5902311, 'D59SL0001', 'V', 'XSL23', 5902301), (5902312, 'D59SL0002', 'V', 'XSL23', 5902301),
                 (5902321, 'D59SL0003', 'V', 'XSL23', 5902302), (5902322, 'D59SL0004', 'V', 'XSL23', 5902302),
                 (5902331, 'D59SL0005', 'V', 'XSL23', 5902303), (5902332, 'D59SL0006', 'V', 'XSL23', 5902303),
@@ -2170,7 +2169,7 @@ File.Delete(supportVidiged);
             INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
                 (5902501, NULL, NULL, 5902301, 5902201, 160.01, '20190510'), (5902502, NULL, NULL, 5902302, 5902201, 50.00, '20190601'),
                 (5902503, NULL, NULL, 5902303, 5902201, 100.00, '20190701'), (5902504, NULL, NULL, 5902304, 5902202, 100.00, '20190801');
-            """, ("@g", Greffe5902));
+            """, ("@g", Greffe5902)));
         const string LignesSelarl = """
             SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_CODE_EXERCICE, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|',
                        CAST(CLECR_DEBIT AS decimal(12, 2)), '|', CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE, '|',
@@ -2412,7 +2411,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // LigneLue des ecrans generes (lu plus haut, sa signature) : les editions en attente se comparent en texte, sur place.
 {
     await Sql("""
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(max) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_PAPIER') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_PAPIER varchar(10) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
@@ -2438,7 +2436,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Dossier(88001, "BANC EDITIONS ATTENTE SARL", "488000001");
     await Dossier(88002, "BANC EDITIONS AUTRE SAS", "488000002");
     await Sql("""
-        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_NUM_INDICATIF) VALUES
+        INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, NumeroIndicatif) VALUES
             (4100011, 88001, '26004100011', 'V', 'MPC', '2001B88001'), (4100012, 88001, '26004100012', 'V', 'DCA', '2001B88001'),
             (4100021, 88002, '26004100021', 'V', 'MPC', '2001B88002'), (4100031, NULL, '26004100031', 'V', 'MPC', '004151');
         INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
@@ -2668,7 +2666,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Dossier(88003, "BANC EDITIONS SUPPRESSION SARL", "488000003");
     const string G1 = "0E5A0001-0000-0000-0000-000000000001", G2 = "0E5A0002-0000-0000-0000-000000000002", G3 = "0E5A0003-0000-0000-0000-000000000003";
     await Sql("""
-        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_NUM_INDICATIF) VALUES
+        INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, NumeroIndicatif) VALUES
             (4100041, 88003, '26004100041', 'V', 'MPC', '2001B88003'), (4100042, 88003, '26004100042', 'V', 'DCA', '2001B88003'),
             (4100043, 88003, '26004100043', 'V', 'MPC', '2001B88003');
         INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
@@ -3276,7 +3274,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 
 // ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026 ; repris au lot 52, 12/12/2026)
 // Une saisie PAR LOT d'inscriptions (RIG v2 : PROC_CINSM, une demande MÈRE CINSM et UNE facture pour le lot, PROC_CINSM.cs:382-438) : la 1re ligne
-// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la DERNIÈRE ligne
+// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (IdDemandeMere), ses frais sont TARIFÉS sur la mère, et la DERNIÈRE ligne
 // du lot (GesteEcran.FinDuLot : rien ne reste à corriger) écrit la facture unique, ses articles REGROUPÉS comme RIG v2 (PROC_CINSM.cs:520-605 ;
 // RIG_DEV 26-018510, mère D2607900743 : 26-PNIG3 x 3, 26-95C x 3). Trois envois du MÊME lot (même identifiant), par la route POST /lots :
 //   1er envoi : L1 crée la mère ; L2 vise un autre client (refusée au champ) ; L3 ; L4 et L5 avec les frais d'envoi (un seul 801). L2 refusée : l'envoi ne
@@ -3307,21 +3305,21 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         var rendu = reponse.IsSuccessStatusCode ? (await reponse.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
         return (reponse.IsSuccessStatusCode, rendu, rendu is null ? $"illisible ({(int)reponse.StatusCode})" : string.Join(" | ", rendu.Select(l => $"{l.Cle} {ResumeCins(l.Resultat)}")));
     }
-    var cinsAvant = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+    var cinsAvant = await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CINS'");
 
     var envoi1 = await EnvoyerCins(Ligne("L1"), Ligne("L2", new() { ["Facturation › Client à facturer"] = "L11DEPOT" }), Ligne("L3"),
                                    Ligne("L4", new() { [Envoi] = "true" }), Ligne("L5", new() { [Envoi] = "true" }));
     var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'"), out var lueMere) ? lueMere : 0;
-    var numeroMere = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var numeroMere = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {idMere}");
     var facturesApres1 = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
     var envoi2 = await EnvoyerCins(Ligne("L2"));
     var envoi3 = await EnvoyerCins(Ligne("L7"));
 
     // Ce que le lot a écrit, relu en base : la mère (son identifiant de lot est au journal), son nom, ses filles, sa facture et ses articles regroupés.
-    var nomMere = await Valeur($"SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var nomMere = await Valeur($"SELECT Nom FROM rcs.DemandeLiee WHERE Id = {idMere}");
     var meres = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'");
-    var filles = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}");
-    var numeros = (await Valeur($"SELECT STRING_AGG(DMND_NUM_INDICATIF, ',') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}")).Split(',');
+    var filles = await Valeur($"SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDemandeMere = {idMere}");
+    var numeros = (await Valeur($"SELECT STRING_AGG(NumeroIndicatif, ',') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE IdDemandeMere = {idMere}")).Split(',');
     var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
     var facture = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
     var articles = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_NUMERO_FACTURE = '{facture}'");
@@ -3338,8 +3336,8 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         FROM v2.ARTICLE_UTILISE AS c JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_NUM_DEMANDE = c.ARTUT_NUM_DEMANDE AND t.ARTUT_CODE_ARTICLE = '24-PNLM'
         WHERE c.ARTUT_NUM_DEMANDE = '{numeroMere}' AND c.ARTUT_CODE_ARTICLE = '24-121-1'
         """);
-    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND_MERE = {idMere}");
-    var cinsApres = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
+    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdDemandeMere = {idMere}");
+    var cinsApres = await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CINS'");
     // Le commentaire de RIG v2 (PROC_CINSM.cs:537-546, « - » entre les inscriptions sans le réglage CINS_FACT_DEBITEURS) : « |N° <n> : <débiteur sur 20> ».
     var debiteur20 = commentaireTitre.Split(" - ")[0].Split(" : ", 2) is [_, var d] ? d : "?";
     var commentaireAttendu = string.Join(" - ", numeros.Select(n => $"|N° {n} : {debiteur20}"));
@@ -3372,10 +3370,10 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     LigneLot LigneImmat(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeImmat] = numero });
     var lotImmat = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
         [LigneImmat("L1", "D2611001007"), LigneImmat("L2", "D2611001003"), LigneImmat("L3", "D2699999999")]);
-    var demandesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE");
+    var demandesAvantImmat = await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee");
     var reponseImmat = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_IMMAT"), lotImmat, json);
     var lignesImmat = reponseImmat.IsSuccessStatusCode ? (await reponseImmat.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
-    var demandesApresImmat = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE");
+    var demandesApresImmat = await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee");
     static bool RefusSurChamp(ResultatGeste r, string message) =>
         r.Erreurs.Any(e => e.Champ == CleDemandeImmat && e.Message.Contains(message, StringComparison.Ordinal));
     var detailImmat = lignesImmat is null ? "illisible"

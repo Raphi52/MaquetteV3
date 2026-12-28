@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Serveur.Socle.Echanges;
 
 // LES NOTIFICATIONS JUDICIAIRES, LES RÉPONSES ET L'ÉMISSION (lot 15 du plan-9ec7f16d) : suite de « EchangesCheck --notifications ». Les cas réels viennent
@@ -25,7 +26,7 @@ internal static partial class BancDemat
 
     private static async Task ImporterAsync(string cn, string table, string filtre)
     {
-        await Sql(cn, $"DELETE FROM v2.{table} WHERE {filtre}");
+        await Sql(cn, $"DELETE FROM {LiensDuJeu.CibleDe("v2." + table)} WHERE {filtre}");
         await CopierLignes(RigDev, cn, "dbo." + table, filtre, "v2." + table);
     }
 
@@ -115,12 +116,12 @@ internal static partial class BancDemat
         await PoserInscritAsync(cn, (await Scalaire(cn, "SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'"))!, "ESSAI");
         await Sql(cn, """
             ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
-            DECLARE @d int = (SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'), @dmnd int = (SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RY');
+            DECLARE @d int = (SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'), @dmnd int = (SELECT TOP (1) DMND_ID_DMND FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'RY');
             SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, NomVoie, Localite, CodePostal, CodeInsee) VALUES (990001, '4', 'bis', 'DU TEST', 'GRENOBLE', '38000', '38185'); SET IDENTITY_INSERT rcs.Adresse OFF;
             ALTER TABLE rcs.Etablissement NOCHECK CONSTRAINT ALL; INSERT INTO rcs.Etablissement (IdDossier, TypeAdresse, IdAdresse, Ordre) VALUES (@d, 'SPM', 990001, 1);
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON; INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (990001, '4242', 'MODIF', '20260209'); SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
             SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (990001, @d, 990001, 77, 'MB1B1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
-            UPDATE v2.DEMANDE SET DMND_ID_ACTRC = 990001 WHERE DMND_ID_DMND = @dmnd;
+            UPDATE jeu.Demande SET IdAction = 990001 WHERE Id = @dmnd;
             SET IDENTITY_INSERT v2.NOTIFICATION_RCS_XML ON;
             INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_CODE_GREFFE, NTFXML_TYPE_DESTINATAIRE, NTFXML_ETAT_TRAITMENT, NTFXML_DATE_GENERATION, NTFXML_TEXTE_MENTION, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE_EDI) VALUES (990001, 990001, '9101', 'ASI', '2', '20260209', 'mention', 'TSS', '7801');
             SET IDENTITY_INSERT v2.NOTIFICATION_RCS_XML OFF;
@@ -130,7 +131,7 @@ internal static partial class BancDemat
         await Sql(cn, """
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE) VALUES ('lettre', 'l.pdf', 'pdf', @pdf, 'essai', '20260209');
             INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_NUM_DOCUMENT_EDITION, DMNED_MEDIA, DMNED_ETAT_EMISSION, DMNED_PHASE_TRAITEMENT, DMNED_UTILISATEUR, DMNED_TYPE_GENERATION, DMNED_INTERLOCUTEUR, DMNED_LIBELLE_DOCUMENT)
-                SELECT DMND_ID_DMND, 'ANOTIF_1_IMP', 'lettre', '', '', 'E', '', '', '', 'Notification' FROM v2.DEMANDE WHERE DMND_ID_ACTRC = 990001;
+                SELECT DMND_ID_DMND, 'ANOTIF_1_IMP', 'lettre', '', '', 'E', '', '', '', 'Notification' FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001;
             """, ("@pdf", Pdf("lettre")));
         var erreur = await Preparer();
         var zips = Directory.GetFiles(sortie);
@@ -154,7 +155,7 @@ internal static partial class BancDemat
         await NotificationsGreffes.IntegrerAsync(commune, greffe, Greffe, sortie, new(), default);
         exiger((int)(await Scalaire(cn, "SELECT COUNT(*) FROM v2.DEMAT_NOTIF_CT"))! == 1, "coupure entre les deux bases : la réponse n'est pas rangée deux fois");
         // Notre réponse à une notification reçue.
-        await Sql(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_MOTIF_REJET = 'illisible' WHERE DMTNTF_ID_DMND = (SELECT DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_ID_ACTRC = 990001); UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'O' WHERE DMND_ID_ACTRC = 990001");
+        await Sql(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_MOTIF_REJET = 'illisible' WHERE DMTNTF_ID_DMND = (SELECT DMND_ID_DMND FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'O' WHERE DMND_ID_ACTRC = 990001");
         erreur = await Preparer();
         var rep = Directory.GetFiles(sortie, "*TARREPPNIGD.zip");
         exiger(erreur == "" && rep.Length == 1, "notre réponse : un zip de réponse " + erreur);
@@ -234,7 +235,7 @@ internal static partial class BancDemat
     private static async Task EmisesReellesAsync(string cn, string edi, SqlConnection commune, SqlConnection greffe, Action<bool, string> exiger)
     {
         // Les nomenclatures du XML : code Infogreffe du pays et de la forme juridique.
-        await Sql(cn, "ALTER TABLE v2.DEMANDE NOCHECK CONSTRAINT ALL");
+        await Sql(cn, "ALTER TABLE rcs.Demande NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.DemandeObjet NOCHECK CONSTRAINT ALL");
         var cas = await Lignes(EdiDev, """
             SELECT FLUSOR_ID_FLUSOR id, FLUSOR_CODE_EDI edi, FLUSOR_RIG_ID rig, FLUSOR_REFERENCE r, FLUSOR_FLUX x FROM dbo.FLUX_SORTANT
             WHERE FLUSOR_CODE_EDI IN ('NOTIFICATIONS_RCS', 'NOTIFICATIONS_REPRCS') AND FLUSOR_CODE_GREFFE='3801' AND FLUSOR_ID_FLUSOR > 181000000 AND FLUSOR_FLUX IS NOT NULL ORDER BY FLUSOR_ID_FLUSOR

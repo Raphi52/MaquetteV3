@@ -15,7 +15,7 @@ internal sealed class Source
     public bool AliasExplicite { get; init; }
 
     /// <summary>La table du périmètre, si c'en est une.</summary>
-    public TableVisee? Table { get; init; }
+    public TableVisee? Table { get; set; }
 
     public NamedTableReference? Reference { get; init; }
 
@@ -124,6 +124,9 @@ internal sealed class Liaison(Correspondance correspondance, bool neuf) : TSqlFr
 
     public List<(TSqlFragment Ou, string Raison)> Refus { get; } = [];
 
+    /// <summary>Le rang des sources qu'une instruction écrit (INSERT, UPDATE, DELETE, MERGE).</summary>
+    public HashSet<int> Cibles { get; } = [];
+
     /// <summary>Les noms de table et les chaînes déjà compris : ce qui n'en est pas est refusé en fin d'analyse.</summary>
     public HashSet<SchemaObjectName> NomsCompris { get; } = [];
 
@@ -161,6 +164,7 @@ internal sealed class Liaison(Correspondance correspondance, bool neuf) : TSqlFr
         var cible = new Portee(null);
         Ajouter(i.Target, cible, _portee);
         var table = cible.Sources.FirstOrDefault()?.Table;
+        foreach (var c in cible.Sources) Cibles.Add(c.Rang);
         Ecrire(i.Columns, cible.Sources.FirstOrDefault());
         if (table is not null)
         {
@@ -234,6 +238,7 @@ internal sealed class Liaison(Correspondance correspondance, bool neuf) : TSqlFr
             NomsCompris.Add(nommee.SchemaObject);
             CiblesNommees.Add((nommee.SchemaObject, visee));
         }
+        if (source is not null) Cibles.Add(source.Rang);
         affecter?.Invoke(source);
         where?.Accept(this);
         Sorties(output, outputInto, source is null ? [] : [source]);
@@ -254,6 +259,7 @@ internal sealed class Liaison(Correspondance correspondance, bool neuf) : TSqlFr
         var portee = _portee = new Portee(dehors);
         Ajouter(m.Target, portee, dehors, alias: m.TableAlias);
         var cible = portee.Sources.FirstOrDefault();
+        if (cible is not null) Cibles.Add(cible.Rang);
         var conditions = new List<BooleanExpression>();
         Ajouter(m.TableReference, portee, dehors, conditions);
         foreach (var c in conditions) c.Accept(this);
@@ -487,7 +493,7 @@ internal sealed class Liaison(Correspondance correspondance, bool neuf) : TSqlFr
                 if (noms.TryGetValue(nom, out var w))
                     return Nouvelle(alias?.Value ?? nom, w.Requete, w.Noms, aliasExplicite: true);
         TableVisee? table = null;
-        if (neuf) table = correspondance.Tables.Values.FirstOrDefault(t => string.Equals(t.V3, nom, StringComparison.OrdinalIgnoreCase)
+        if (neuf) table = correspondance.Tables.Values.SelectMany(t => t.Base is { } b ? new[] { t, b } : [t]).FirstOrDefault(t => string.Equals(t.V3, nom, StringComparison.OrdinalIgnoreCase)
                                                                           && string.Equals(t.Schema, schema, StringComparison.OrdinalIgnoreCase));
         else if (correspondance.Concerne(nom))
         {

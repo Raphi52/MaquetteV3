@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -14,7 +15,7 @@ internal static class FluxEpri
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EPRI", maintenant, ct);
         var evenement = await x.EvenementAsync();
-        var instance = await x.EntierAsync(FluxEpi.InstanceDeLEvenement, evenement) ?? x.Tete("2J");
+        var instance = await x.EntierAsync(FluxEpi.InstanceDeLEvenement, evenement) ?? x.Tete(DemandesRcs.Instance);
         await x.EvenementSourceAsync(evenement);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
@@ -24,11 +25,11 @@ internal static class FluxEpri
         await x.AppelAffaireFuturAsync(instance);
         await x.DecisionsAsync(instance);
         await x.ChefsDeDemandeAsync(instance);
-        await x.PreventionAsync(x.Tete("2R"));
-        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", x.Tete("2R"));
-        await x.EtablissementsAsync(x.Tete("2R"), "ETBPC_ID_PREVE");
-        await x.ChiffresPcAsync(x.Tete("2R"), "Chiffres PR", "CHFPC_ID_PREVE");
-        await x.AffichagePcAsync(x.Tete("2P"));
+        await x.PreventionAsync(x.Tete(DemandesRcs.Prevention));
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", x.Tete(DemandesRcs.Prevention));
+        await x.EtablissementsAsync(x.Tete(DemandesRcs.Prevention), "ETBPC_ID_PREVE");
+        await x.ChiffresPcAsync(x.Tete(DemandesRcs.Prevention), "Chiffres PR", "CHFPC_ID_PREVE");
+        await x.AffichagePcAsync(x.Tete(DemandesRcs.Procedure));
         await x.InfoGeneraleAsync();
         return x.Document;
     }

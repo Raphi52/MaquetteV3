@@ -263,10 +263,10 @@ internal static partial class Programme
         await Sql(SchemaPlieuse.Tables);
         await Sql("INSERT commun.RIG_PARAMETRE(PARAM_NOM,PARAM_CODE_GREFFE,PARAM_VALEUR_BOOL) VALUES ('MODE_ENVOI_LRAR_ACTIF',NULL,1),('MODE_ENVOI_LRAR_ACTIF','3801',0)");
         await using var original = new SqlCommand("""
-            SELECT e.DMNED_CODE_ENTITE_DESTINATAIRE,e.DMNED_VALEUR_ID_DESTINATAIRE,e.DMNED_LES_NUMEROS,d.DMND_NUM_DEMANDE,
+            SELECT e.DMNED_CODE_ENTITE_DESTINATAIRE,e.DMNED_VALEUR_ID_DESTINATAIRE,e.DMNED_LES_NUMEROS,d.NumeroDemande,
                    e.DMNED_TYPE_PAPIER,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_DOCUMENT
-            FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
-            WHERE e.DMNED_ID_DMNED=@id AND d.DMND_CODE_PROSS='ORDOSIGN' AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_LOT='AMIJUD'
+            FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
+            WHERE e.DMNED_ID_DMNED=@id AND d.CodeFonction='ORDOSIGN' AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_LOT='AMIJUD'
             """, v3);
         original.Parameters.AddWithValue("@id", e.Id);
         await using var r = await original.ExecuteReaderAsync();

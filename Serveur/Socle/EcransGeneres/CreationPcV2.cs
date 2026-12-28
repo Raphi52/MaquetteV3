@@ -195,7 +195,7 @@ internal static class CreationPcV2
         var copie = await CopierDebiteurAsync(geste, id, s.Debiteur, ct);
 
         if (instance is null)
-            await RattacherAsync(geste, demande, s.NomAffaire, numero ?? "", numero ?? "", DepotsPcV2.SequenceurPc,
+            await RattacherAsync(geste, demande, s.NomAffaire, numero ?? "", numero ?? "", DemandesRcs.Procedure,
                 id.ToString(CultureInfo.InvariantCulture), ct);
         else
         {
@@ -204,7 +204,7 @@ internal static class CreationPcV2
             // poses a la selection, PROC_NF.cs:52-53, avant que l'instance ait sa PC) ; son verrou sur l'instance (2J, Lock,
             // ISqlLockable.cs:17-19 → SetOldLock) ; puis le setter Instance.procedureCollective ecrit INSTN_ID_PRCLL (Instance.cs:1075-1085).
             await RattacherAsync(geste, demande, instance.NomCourant, instance.Role, $"{instance.Role} {instance.Repertoire}".Trim(),
-                VerrouDemandeV2.SequenceurInstance, instance.Id.ToString(CultureInfo.InvariantCulture), ct);
+                DemandesRcs.Instance, instance.Id.ToString(CultureInfo.InvariantCulture), ct);
             await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_PRCLL = @pc WHERE INSTN_ID_INSTN = @i", ct,
                 new SqlParameter("@pc", id), new SqlParameter("@i", instance.Id));
         }
@@ -277,12 +277,11 @@ internal static class CreationPcV2
             ["PREVE_PRV_PRINCIPALE"] = false, ["PREVE_TOP_EXPERIAN"] = false, ["PREVE_TAE"] = false,
         }, ct);
         var copie = await CopierDebiteurAsync(geste, id, s.Debiteur, ct, prevention: true);
-        await RattacherAsync(geste, demande, s.NomAffaire, numero, numero, SequenceurPrevention, id.ToString(CultureInfo.InvariantCulture), ct);
+        await RattacherAsync(geste, demande, s.NomAffaire, numero, numero, DemandesRcs.Prevention, id.ToString(CultureInfo.InvariantCulture), ct);
         return (new PreventionCreee(id, numero, idClient, abrege, existant is not null, payeur.Value, demande, copie.Etablissements, copie.Dirigeants), null);
     }
 
     /// <summary>Le sequenceur de la prevention dans DOSSIER_DEMANDE (Prevention.CodeSequenceur, Prevention.cs:23).</summary>
-    internal const string SequenceurPrevention = "2R";
 
     /// <summary>La trace de la prevention creee (famille « affaire »).</summary>
     internal static TraceGeste TracePrevention(PreventionCreee p, PreventionSaisie s) =>

@@ -189,7 +189,7 @@ public static class Beneficiaires
             ("DIVER_ETAT_AVANCEMENT", "EtatAvancement"), ("DIVER_DATE_CREATION", "CreeLe"), ("DIVER_DATE_MODIFICATION", "ModifieLe"),
         ])
         {
-            Liens = ["IdDossier", "IdAction", "MotifDivergence"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
+            Liens = ["IdDossier", "IdAction", "MotifDivergence", "IdDemande"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
             Conversions = new()
             {
                 ["DIVER_CODE_MOTIF"] = Conversion.VideEnNull, ["DIVER_DATE_TRAITEMENT"] = Conversion.EnType("datetime2(0)"), ["DIVER_DATE_CREATION"] = Conversion.EnType("datetime2(0)"),
@@ -224,13 +224,15 @@ public static class Beneficiaires
             ("PourcentageDroitsDeVote", "PartVotes"), ("AutreMoyenControle", "AutreMoyenControle"), ("RepresentantLegalEstBeneficiaireEffectif", "EstRepresentantLegal"),
         ])
         {
-            Liens = ["IdDossier"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
+            Liens = ["IdDossier", "IdDemande"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
             Conversions = new()
             {
                 ["PourcentageDetentionCapital"] = Conversion.EnType("decimal(9, 4)"), ["PourcentageDroitsDeVote"] = Conversion.EnType("decimal(9, 4)"),
                 ["NombreDeBeneficiaireEffectif"] = Conversion.EnType("int"),
                 ["idDsrcs"] = new("le dossier, s'il existe encore : un message recu se garde", "(SELECT dsx.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS dsx WHERE dsx.DSSRC_ID_DSRCS = {0})")
                     { Vides = "NOT EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS AS dsx WHERE dsx.DSSRC_ID_DSRCS = {0})" },
+                ["idDmnd"] = new("la demande, si elle existe encore : de meme", "(SELECT dmx.DMND_ID_DMND FROM dbo.DEMANDE AS dmx WHERE dmx.DMND_ID_DMND = {0})")
+                    { Vides = "NOT EXISTS (SELECT 1 FROM dbo.DEMANDE AS dmx WHERE dmx.DMND_ID_DMND = {0})" },
             },
             Ecartees = EcartsDeListe.Ecarter("", ("le numero du dossier qu'elle vise", "numGestion")),
         };

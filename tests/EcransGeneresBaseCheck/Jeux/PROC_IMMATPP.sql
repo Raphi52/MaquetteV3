@@ -79,8 +79,8 @@ INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatActio
 SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes A1_C, creees il y a 1 a 21 jours : l''ordre de l''ecran est connu.
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
-    DMND_NUM_LIAISON, DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, ValideeLe,
+    NumeroLiaison, IdDossier, NumeroIndicatif, IdAction, EstEnCours) VALUES
     (2901001, ''D2629001001'', NULL, ''A'', ''A1_C'', DATEADD(day, -1, @aujourdhui), NULL, NULL, NULL, NULL, NULL, 0),
     (2901002, ''D2629001002'', ''Léa Marchand J00262900002'', ''Q'', ''A1_C'', DATEADD(day, -2, @aujourdhui), NULL, ''J00262900002'', NULL, NULL, 2901002, 0),
     (2901003, ''D2629001003'', ''Anne BERNARD'', ''V'', ''A1_C'', DATEADD(day, -21, @aujourdhui), DATEADD(day, -20, @aujourdhui), NULL, 2901003, ''2026A02800'', NULL, 0),
@@ -152,7 +152,7 @@ SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES
     (9030003, ''2026009303'', DATEADD(day, -12, CAST(@aujourdhui AS date)), ''A1_T'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NUM_LIAISON, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison, IdAction, EstEnCours) VALUES
     (9030003, ''D2690300003'', ''Elsa VOYAGE J00269030003'', ''Q'', ''A1_T'', DATEADD(day, -12, @aujourdhui), ''J00269030003'', 9030003, 0),
     (9030004, ''D2690300004'', ''CONSEIL Luc'', ''A'', ''I1'', DATEADD(day, -13, @aujourdhui), NULL, NULL, 0),
     (9030007, ''D2690300007'', ''RETOUR Nadia'', ''A'', ''A1_C'', DATEADD(day, -14, @aujourdhui), NULL, NULL, 0);

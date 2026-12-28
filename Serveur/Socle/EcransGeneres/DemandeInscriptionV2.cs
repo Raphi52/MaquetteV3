@@ -24,13 +24,13 @@ internal static class DemandeInscriptionV2
         var (idDemande, idInscription, numero, etat, libelle) = (0, id, "", "", "");
         if (texte[0] == 'D')
         {
-            await using var r = await geste.LireAsync("""
-                SELECT d.DMND_ID_INSCR, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN FROM v2.DEMANDE AS d WITH (UPDLOCK, HOLDLOCK)
-                LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS = @p AND d.DMND_ID_INSCR IS NOT NULL
+            await using var r = await geste.LireAsync($"""
+                SELECT d.IdSurete AS DMND_ID_INSCR, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle FROM rcs.DemandeLiee AS d WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat WHERE d.Id = @id AND d.CodeFonction = @p AND d.IdSurete IS NOT NULL
                 """, ct, new SqlParameter("@id", id), new SqlParameter("@p", processus));
             if (!await r.ReadAsync(ct)) return (null, IssueGeste.Refuser("Cette demande n'existe plus dans la base du greffe."));
             (idDemande, idInscription) = (id, r.GetInt32(0));
-            (numero, etat, libelle) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN"));
+            (numero, etat, libelle) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "EtatLibelle"));
         }
         if (await LireAsync(geste, idInscription, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
         if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : RIG v2 la rouvre en consultation, rien ne s'y enregistre."));
@@ -59,7 +59,7 @@ internal static class DemandeInscriptionV2
     /// </summary>
     internal static async Task<string?> RefusEntreeAsync(GesteEnCours geste, Cible c, bool ouverte, bool renouvelable, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) DMND_NUM_DEMANDE, DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_INSCR = @i AND DMND_EN_COURS = 1 AND DMND_ID_DMND <> @d", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) NumeroDemande AS DMND_NUM_DEMANDE, CodeFonction AS DMND_CODE_PROSS FROM rcs.DemandeLiee WHERE IdSurete = @i AND EstEnCours = 1 AND Id <> @d", ct,
                          new SqlParameter("@i", c.Inscription.Id), new SqlParameter("@d", c.Demande.Id)))
             if (await r.ReadAsync(ct)) return $"Une demande est en cours sur cette inscription : {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} ({FormeLigne.Texte(r, "DMND_CODE_PROSS")}).";
         if (ouverte && c.Demande.Etat != "N")
@@ -94,9 +94,8 @@ internal static class DemandeInscriptionV2
         else await RapportAsync(geste, d.Id, "V", ct);
         var (demande, refusReprise) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, "V", ct);
         if (demande is null) return (null, refusReprise);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @maintenant, DMND_NOM = LEFT(@nom, 255), DMND_ID_INSCR = @i, DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_LES_NUMEROS = LEFT(@numeros, 128),
-                DMND_ID_FMEDT = @formalite WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET ValideeLe = @maintenant, Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), Numeros = LEFT(@numeros, 128) WHERE Id = @id;{DemandesRcs.Lier("IdSurete", "@i", "@id")}{DemandesRcs.Lier("IdFormaliteSurete", "@formalite", "@id")}
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", nom), new SqlParameter("@i", idInscription), new SqlParameter("@indicatif", indicatif),
             new SqlParameter("@numeros", (object?)numeros ?? DBNull.Value), new SqlParameter("@formalite", (object?)formalite ?? DBNull.Value), new SqlParameter("@id", d.Id));
         return (demande, null);

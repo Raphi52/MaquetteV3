@@ -101,9 +101,6 @@ await Sql("""
 
 // Les tables de RIG v2 lues : les colonnes lues, aux types de RIG_DEV (copie de dev, lue le 18/12/2026).
 await Sql("""
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL, DMND_ID_INSCR int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL, LRPGN_HEURE_FIN datetime NULL);
     """);
 
@@ -134,7 +131,7 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
     SET IDENTITY_INSERT rcs.Depot ON;
     INSERT INTO rcs.Depot (Id, CategorieDepot, NumeroDepot, DateDepot) VALUES (7830310, 'b', '0', '20260101'), (7830311, 'a', '0', '20260101');
     SET IDENTITY_INSERT rcs.Depot OFF;
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_INSCR, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+    INSERT INTO jeu.Demande (Id, IdAction, IdSurete, NumeroDemande, Nom, Etat, CodeFonction, CreeLe) VALUES
         (7830001, 7830101, NULL, 'D7830001', 'ALPHA', 'V', 'B1', '20200101'),          -- formalite de l'agent, validee aujourd'hui : compte
         (7830002, 7830102, NULL, 'D7830002', 'BETA', 'V', 'B1', '20200101'),           -- formalite du collegue : compte pour le greffe
         (7830003, 7830103, NULL, 'D7830003', 'GAMMA', 'V', 'B1', '20200101'),          -- validee HIER : jumeau ecarte
@@ -161,7 +158,7 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
     -- Les hauts des jauges : celui des formalites de l'agent est regle, celui de ses DCA n'est pas un entier (ignore), les autres manquent.
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('MAXVALUE_ONLYUSER_GRAPH_RCS', 'Jauge RCS agent', '30'), ('MAXVALUE_ONLYUSER_GRAPH_DCA', 'Jauge DCA agent', 'abc');
     -- Les demandes a traiter : hors delai (8 et 30 jours), a la borne (7 jours, pas encore), recentes, et les jumeaux ecartes.
-    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+    INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, Etat, CodeFonction, CreeLe) VALUES
         (7830601, NULL, 'D7830601', 'HUIT JOURS', 'A', 'B1', @j8),                -- hors delai
         (7830602, NULL, 'D7830602', 'SEPT JOURS', 'Q', 'B1', @j7),                -- a la borne : a traiter, pas hors delai
         (7830603, 7830900, 'D7830603', 'TRENTE JOURS', 'I', 'M2', @j30),          -- hors delai, la plus ancienne ; son dossier
@@ -452,9 +449,8 @@ await Executer(autre.Connexion, """
     SELECT @av2, @a, 'ACCUEIL', 'Agent', 'BACCUEIL', 'M.', @g, Id, 0 FROM soc.Service;
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc de l''accueil');
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL);
-    INSERT INTO v2.DEMANDE VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT'),
-        (5, 'I', 'BANC_RCS'), (6, 'I', 'BANC_JUD'), (7, 'Q', 'BANC_RCS');
+    INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, CreeLe) SELECT CONCAT('D26000000', v.n), v.e, v.f, '20260101'
+    FROM (VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT'), (5, 'I', 'BANC_RCS'), (6, 'I', 'BANC_JUD'), (7, 'Q', 'BANC_RCS')) AS v (n, e, f);
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('BANC_RCS', 'Traitement RCS du banc', 'DLL'), ('BANC_JUD', 'Traitement judiciaire du banc', 'DLL');
     CREATE TABLE v2.MENU_ONGLET (MONGL_NOM varchar(40) NOT NULL PRIMARY KEY, MONGL_LIBELLE varchar(80) NULL);
     INSERT INTO v2.MENU_ONGLET VALUES ('RCS', 'RCS'), ('JUDICIAIRE', 'Judiciaire');
@@ -490,7 +486,7 @@ int[] reservees = [.. LectureAlertes.Requetes.Where(r => r.Greffes.Length > 0).S
 Exiger(reservees.Length > 0 && !servis.Comptes.Any(c => reservees.Contains(c.Code)) && servis.Comptes.Length == LectureAlertes.Requetes.Length - reservees.Length,
     $"EXP-013 CA03 : une alerte reservee a d'autres greffes (DESCALRT_GREFFE : {string.Join(", ", reservees)}) n'est ni calculee ni servie ici");
 // Les comptes servis sont ceux du calcul de fond : une demande ajoutee depuis ne change rien avant le passage suivant -- la route ne compte pas.
-await Executer(autre.Connexion, "INSERT INTO v2.DEMANDE VALUES (4, 'Q', 'DCADEMAT');");
+await Executer(autre.Connexion, "INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, CreeLe) VALUES ('D260000004', 'Q', 'DCADEMAT', '20260101');");
 var sansRecompter = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
 Exiger(sansRecompter.Comptes.Single(c => c.Code == 36).Nombre == 2 && sansRecompter.CalculesLe == servis.CalculesLe,
     "EXP-013 CA02 : la route sert les comptes que le serveur a calcules, sans recompter a la demande d'un ecran (une demande ajoutee depuis attend le passage suivant)");

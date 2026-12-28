@@ -165,7 +165,6 @@ internal static class Banc
             CREATE TABLE v2.CODE_SOLUTION (R_CODESOLUTI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODESOLUTI_SIMPLIFIE_EDIT varchar(100) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_SIMPLIFIE_EDIT varchar(100) NULL);
             CREATE TABLE v2.TYPE_PC (R_TYPEPC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEPC_SIMPLIFIE_EDIT varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3930401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
                 DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
                 DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
@@ -182,7 +181,9 @@ internal static class Banc
             INSERT INTO v2.CODE_SOLUTION VALUES ('LIJI', 'liquidation judiciaire');
             INSERT INTO v2.CODE_CLOTURE VALUES ('CIA', 'clôture pour insuffisance d''actif');
             INSERT INTO v2.TYPE_PC VALUES ('3', 'liquidation judiciaire directe');
-            INSERT INTO v2.DEMANDE VALUES (3930501, 'D2635200001');
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (3930501, 'D2635200001', 'V', '20261201', 'EDIT_BANC');
+            SET IDENTITY_INSERT rcs.Demande OFF;
             """);
         // Le greffe et le type de son tribunal : le moteur les lit dans ref.Greffe et ref.TypeGreffe (GreffeEditions.TribunalAsync), que l'import a
         // sens unique remplit depuis la V2 -- les lignes V2 ci-dessus y passent par le vrai moteur et ses regles (tests/Communs/ImportReferentiels.cs,

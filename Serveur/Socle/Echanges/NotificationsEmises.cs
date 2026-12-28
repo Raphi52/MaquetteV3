@@ -188,8 +188,8 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     private static async Task<(int Demande, int? Dossier, bool Refusee)> DemandeAsync(SqlConnection greffe, int id, bool reponse, CancellationToken ct)
     {
         // La demande de l'inscription (_GetDemandeFromNotif) ; celle que la notification recue a ouverte.
-        await using var cmd = new SqlCommand(reponse ? "SELECT d.DMND_ID_DMND, d.DMND_ID_DSRCS, RTRIM(d.DMND_ETAT_DEMANDE) FROM v2.DEMAT_NOTIF n JOIN v2.DEMANDE d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id"
-            : "SELECT TOP (1) d.DMND_ID_DMND, d.DMND_ID_DSRCS, RTRIM(d.DMND_ETAT_DEMANDE) FROM v2.NOTIFICATION_RCS_XML n JOIN v2.DEMANDE d ON d.DMND_ID_ACTRC = n.NTFXML_ID_ACTRC WHERE n.NTFXML_ID_NTFXML = @id ORDER BY d.DMND_NUM_DEMANDE", greffe);
+        await using var cmd = new SqlCommand(reponse ? "SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id"
+            : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM v2.NOTIFICATION_RCS_XML n JOIN rcs.DemandeLiee d ON d.IdAction = n.NTFXML_ID_ACTRC WHERE n.NTFXML_ID_NTFXML = @id ORDER BY d.NumeroDemande", greffe);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("la demande correspondante est introuvable.");
@@ -211,7 +211,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         }
         // La lettre (ANOTIF_1_IMP), la facture si la demande en a une, ou la lettre de refus (ARECLARET sauf _2_IMP) : le document produit de la demande.
         var (type, libelle, filtre) = refusee ? ("CO", "Lettre de refus", "e.DMNED_CODE_MAQUETTE LIKE '%ARECLARET%' AND e.DMNED_CODE_MAQUETTE <> 'ARECLARET_2_IMP'")
-            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM v2.FACTURE f JOIN v2.DEMANDE d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = e.DMNED_ID_DMND) AND e.DMNED_CODE_MAQUETTE LIKE '%FACT%'")
+            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM v2.FACTURE f JOIN rcs.Demande d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = e.DMNED_ID_DMND) AND e.DMNED_CODE_MAQUETTE LIKE '%FACT%'")
             : ("NOT", "Lettre de notification", "e.DMNED_CODE_MAQUETTE LIKE '%ANOTIF_1_IMP%'");
         await using var edition = new SqlCommand($"SELECT TOP (1) ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, '') FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND = @d AND {filtre} ORDER BY e.DMNED_ID_DMNED DESC", greffe);
         edition.Parameters.AddWithValue("@d", demande);
@@ -276,7 +276,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     {
         var n = (await LireAsync(greffe, """
             SELECT n.*, a.IdDossier, b.NumeroChrono, b.DateFormalite, d.Siren, d.NumeroGestion, d.TypeRcs, x.NTXDT_DESCRIPTIF,
-                (SELECT TOP (1) e.DMND_NOM FROM v2.DEMANDE e WHERE e.DMND_ID_ACTRC = a.Id ORDER BY e.DMND_NUM_DEMANDE) AS NomDemande
+                (SELECT TOP (1) e.Nom FROM rcs.DemandeLiee e WHERE e.IdAction = a.Id ORDER BY e.NumeroDemande) AS NomDemande
             FROM v2.NOTIFICATION_RCS_XML n JOIN rcs.Action a ON a.Id = n.NTFXML_ID_ACTRC JOIN rcs.Dossier d ON d.Id = a.IdDossier
             LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre LEFT JOIN v2.NOTIFICATION_RCS_XML_DETAIL x ON x.NTXDT_ID_NTXDT = n.NTFXML_ID_NTXDT
             WHERE n.NTFXML_ID_NTFXML = @id
@@ -329,8 +329,8 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct, string origine = NotificationsGreffes.Rcs)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, d.DMND_NOM, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC FROM v2.DEMAT_NOTIF n JOIN v2.DEMANDE d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND
-            OUTER APPLY (SELECT TOP (1) * FROM v2.FACTURE x WHERE x.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE) f WHERE n.DMTNTF_ID_DMTNTF = @id
+            SELECT n.*, d.Nom AS DMND_NOM, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND
+            OUTER APPLY (SELECT TOP (1) * FROM v2.FACTURE x WHERE x.FACTU_NUM_DEMANDE = d.NumeroDemande) f WHERE n.DMTNTF_ID_DMTNTF = @id
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
         var destinataire = NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? "");
         // La notification d'origine doit etre celle de ce greffe : on ne repond pas a la place d'un autre (NotificationReponseExtraireRig).

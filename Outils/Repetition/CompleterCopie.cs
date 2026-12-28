@@ -211,7 +211,8 @@ public static class CompleterCopie
         var visee = catalogue.Tables[lien.TableVisee];
         var rejet = $"EXISTS (SELECT 1 FROM {Sql.Q(copie)}.{visee.NomSql} AS p JOIN {Sql.Q(v3)}.rec.Rejet AS r ON r.BaseV2 = {Sql.Texte(copie)} AND r.TableV2 = {Sql.Texte(visee.Nom)} " +
                $"AND r.IdV2 = ({Sql.Identifiant("p", visee.ClePrimaire.Select(visee.Colonne))}) COLLATE DATABASE_DEFAULT WHERE {string.Join(" AND ", lien.Colonnes.Zip(lien.ColonnesVisees, (c, v) => $"p.{Sql.Q(v)} = c.{Sql.Q(c)}"))})";
-        var pris = lien.Colonnes.Count != 1 ? [] : neuves[visee.Nom].Select(n => $"EXISTS (SELECT 1 FROM {Sql.Q(v3)}.{n} AS n WHERE n.Id = c.{Sql.Q(lien.Colonnes[0])} AND n.IdV2 IS NULL)");
+        // Seul un lien vers la cle porte un numero de ligne : une facture vise sa demande par son NUMERO (« D2430901066 »).
+        var pris = lien.Colonnes.Count != 1 || !lien.ColonnesVisees.SequenceEqual(visee.ClePrimaire, StringComparer.OrdinalIgnoreCase) ? [] : neuves[visee.Nom].Select(n => $"EXISTS (SELECT 1 FROM {Sql.Q(v3)}.{n} AS n WHERE n.Id = c.{Sql.Q(lien.Colonnes[0])} AND n.IdV2 IS NULL)");
         return $"({string.Join(" OR ", pris.Prepend(rejet))})";
     }
 

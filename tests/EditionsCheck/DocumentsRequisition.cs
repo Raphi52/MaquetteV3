@@ -185,7 +185,7 @@ internal static partial class Programme
         var lignes = await Cles($"SELECT DISTINCT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
         foreach (var (table, filtre) in new[]
         {
-            ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("DEMANDE", $"DMND_ID_DMND IN ({demandes})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN ({lignes})) OR INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))"),
             ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"), ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))"),
             ("JOURNAL_ANNONCES", "1 = 1"),
@@ -193,6 +193,7 @@ internal static partial class Programme
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
             await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, "v2." + table);
+        await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
         var depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         foreach (var (table, filtre) in new[]
         {

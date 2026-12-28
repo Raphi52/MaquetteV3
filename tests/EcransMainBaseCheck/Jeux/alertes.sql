@@ -3,8 +3,6 @@
 --   2. les lignes. « compte N » : la ligne que compte l'alerte N ; les autres ne s'en ecartent que par ce que dit leur commentaire.
 
 -- ============================================================ 1. LES TABLES
-CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_CTGR int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL,
-    DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_NUM_LIAISON varchar(14) NULL);
 CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ORIGINE varchar(16) NULL, DMTLCF_NUM_LIAISON_EMETTEUR varchar(14) NULL, DMTLCF_ID_DMND_PJ int NULL);
 CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_CODE_EMETTEUR varchar(20) NOT NULL);
 CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMTLCF int NULL, DMCOPJ_ID_DMTDAS int NULL, DMCOPJ_GUID_GED_RIG uniqueidentifier NULL);
@@ -38,7 +36,7 @@ SET IDENTITY_INSERT rec.TypeDemande OFF;
 INSERT INTO rec.Correspondance (BaseV2, TableV2, IdV2, TableV3, IdV3, IdTransfert)
     VALUES ('RIG_BANC_ALERTES', 'CATEGORIE', '101', 'rec.TypeDemande', '1', 1), ('RIG_BANC_ALERTES', 'CATEGORIE', '102', 'rec.TypeDemande', '2', 1), ('RIG_BANC_ALERTES', 'CATEGORIE', '103', 'rec.TypeDemande', '3', 1);
 
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ID_CTGR, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_NUM_LIAISON) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, IdTypeDemande, Etat, CodeFonction, NumeroLiaison) VALUES
     (1, 'D1', 103, 'Q', NULL, NULL),          -- compte 243 : arrivee du guichet, sans piece
     (2, 'D2', 103, 'Q', NULL, NULL),          -- sa piece est la, mais ce n'est pas une formalite du registre
     (3, 'D3', 103, 'V', NULL, NULL),          -- sans piece, mais validee

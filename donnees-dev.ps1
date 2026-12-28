@@ -294,6 +294,8 @@ function Start-ServeurDev {
         'ConnectionStrings__RigV3'  = "Server=$($d.serveur);Database=$($d.commune);User ID=sa;Password=$mdp;TrustServerCertificate=True"
         'Greffes__Authentification' = "User ID=sa;Password=$mdp;TrustServerCertificate=True"   # serveur et base : au catalogue
         'ASPNETCORE_ENVIRONMENT'    = 'Development'                                           # RIGV3_COMPTE ecoute
+        # Jamais une feuille depuis des donnees de dev, meme si le poste porte ce reglage : ses imprimantes sont celles des bureaux (conv-3132).
+        'Impression__Mode'          = 'Simulee'
     }
     # Par cmd, qui ecrit le journal : le serveur ne tient pas les canaux de CE processus, sinon un appelant qui lit la
     # sortie du script (pipe, Tee-Object, un lanceur) attend la fin du serveur, c'est-a-dire jamais (mesure le 2026-11-24 :

@@ -292,22 +292,18 @@ public static partial class EcritureCommandesWeb
         // AbandonnerReceptionAsync (:700-706) : la demande de réception encore ouverte n'a rien produit.
         if (demandeReception is { } reception)
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE
-                SET DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE = 'Q' THEN 'X' ELSE DMND_ETAT_DEMANDE END, DMND_EN_COURS = 0
-                WHERE DMND_ID_DMND = @reception AND DMND_EN_COURS = 1 AND LTRIM(RTRIM(DMND_CODE_PROSS)) = @processus
+                UPDATE rcs.Demande
+                SET Etat = CASE WHEN Etat = 'Q' THEN 'X' ELSE Etat END, EstEnCours = 0
+                WHERE Id = @reception AND EstEnCours = 1 AND LTRIM(RTRIM(CodeFonction)) = @processus
                 """, ct, new SqlParameter("@reception", reception), new SqlParameter("@processus", Processus));
 
         // CreerDemandeDeValidationAsync (:629-668) : la demande de la validation, nommée, rattachée au dossier, close validée.
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, Processus, "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande de la validation de commande web n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return IssueGeste.Refuser($"{refus} La commande n'est pas validée.");
         var nomDemande = NomDemande(origine, reference, dateCommande);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_ID_UTLST = @operateur, DMND_ID_DSRCS = @dossier,
-                                  DMND_NUM_INDICATIF = LEFT(@gestion, 14)
-            WHERE DMND_ID_DMND = @demande
-            """, ct, new SqlParameter("@nom", nomDemande), new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value),
-            new SqlParameter("@dossier", SqlDbType.Int) { Value = nonInscrit ? DBNull.Value : idCible }, new SqlParameter("@gestion", gestion),
-            new SqlParameter("@demande", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@gestion, 14) WHERE Id = @demande", ct,
+            new SqlParameter("@nom", nomDemande), new SqlParameter("@gestion", gestion), new SqlParameter("@demande", demande.Id));
+        await DemandesRcs.LierAsync(geste, demande.Id, ct, ("IdDossier", nonInscrit ? null : idCible));
         await geste.EcrireAsync("UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = @demande WHERE CMDWB_ID_CMDWB = @id", ct,
             new SqlParameter("@demande", demande.Id), new SqlParameter("@id", id));
 
@@ -472,10 +468,7 @@ public static partial class EcritureCommandesWeb
         // Les certificats se composent depuis l'entité de la demande (EditionCertificatsRequi.cs:365-376) et portent leur date.
         if (certificats.Count > 0 || substitutions.Count > 0)
         {
-            if (!(await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_AUTRE"))
-                return ([], "rattachement de l'entreprise indisponible");
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AUTRE = @e WHERE DMND_ID_DMND = @d", ct,
-                new SqlParameter("@e", entreprise), new SqlParameter("@d", v.Demande));
+            await DemandesRcs.LierAsync(geste, v.Demande, ct, ("IdEntreprise", entreprise));
             // NéoRIG 75b5223b3 EditionCertificatsRequi.cs:410-429. Le CNO ne porte pas DATE_CERTIFICAT.
             async Task Variable(string nom, string valeur) => await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
             {

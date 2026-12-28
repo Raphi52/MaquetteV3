@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -20,7 +21,7 @@ internal static class FluxActesRares
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_MESUR", maintenant, ct);
         var evenement = await x.EvenementAsync();
         var mesure = await x.MesureAsync(evenement);
-        var instance = await x.EntierAsync("SELECT MSINS_ID_INSTN FROM v2.MESURE WHERE MSINS_ID_MSINS = @id", mesure) ?? x.Tete("2J");
+        var instance = await x.EntierAsync("SELECT MSINS_ID_INSTN FROM v2.MESURE WHERE MSINS_ID_MSINS = @id", mesure) ?? x.Tete(DemandesRcs.Instance);
         await x.MesureDInstructionAsync(mesure);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
@@ -35,11 +36,11 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> DepotDePreventionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DPTPR", maintenant, ct);
-        if (await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s", "2D", "DEPOT_PC") is not { } depot) return null;
+        if (await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s", DemandesRcs.DepotProcedure, "DEPOT_PC") is not { } depot) return null;
         // Le script « TB_EDITION » d'EDIT0 : la prevention de l'evenement du depot, sinon celle de l'instance de cet evenement.
         var evenement = await x.EntierAsync("SELECT DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @id", depot);
-        var instance = await x.EntierAsync("SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", evenement) ?? x.Tete("2J");
-        var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? await x.EntierAsync(PreventionDeLInstance, instance) ?? x.Tete("2R");
+        var instance = await x.EntierAsync("SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", evenement) ?? x.Tete(DemandesRcs.Instance);
+        var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? await x.EntierAsync(PreventionDeLInstance, instance) ?? x.Tete(DemandesRcs.Prevention);
         await x.DepotAsync(depot);
         await PreventionAsync(x, prevention);
         await x.DestinataireAsync();
@@ -53,8 +54,8 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> DecisionFrappeeDAppelAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_LDEC", maintenant, ct);
-        var decision = await x.SourceAsync(FluxActesJudiciaires.Decision, "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
-        var instance = await x.EntierAsync(FluxActesJudiciaires.InstanceDeLaDecision, decision) ?? x.Tete("2J");
+        var decision = await x.SourceAsync(FluxActesJudiciaires.Decision, DemandesRcs.Decision, "DECI_JUDICIAIRE", "DECISION_JUD");
+        var instance = await x.EntierAsync(FluxActesJudiciaires.InstanceDeLaDecision, decision) ?? x.Tete(DemandesRcs.Instance);
         await x.DecisionLdecAsync(decision);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
@@ -68,11 +69,11 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PRV", maintenant, ct);
         // La source d'une fiche de prevention se dit PROC_COLL (47 des 62 demandes depuis 2025) ou PREVENTION : le meme NUMERO_SOURCE de PREVENTION.
-        var prevention = await x.SourceAsync("SELECT TOP (1) PREVE_ID_PREVE FROM v2.PREVENTION WHERE PREVE_NUMERO_SOURCE = @s", "2R", "PROC_COLL", "PREVENTION");
+        var prevention = await x.SourceAsync("SELECT TOP (1) PREVE_ID_PREVE FROM v2.PREVENTION WHERE PREVE_NUMERO_SOURCE = @s", DemandesRcs.Prevention, "PROC_COLL", "PREVENTION");
         await PreventionAsync(x, prevention);
         await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
         await x.DestinataireAsync();
-        await x.InstanceDePreventionAsync(x.Tete("2J"), prevention);
+        await x.InstanceDePreventionAsync(x.Tete(DemandesRcs.Instance), prevention);
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -82,12 +83,12 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EPR", maintenant, ct);
         var evenement = await x.EvenementAsync();
-        var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? x.Tete("2R");
+        var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? x.Tete(DemandesRcs.Prevention);
         await x.AffichageEpAsync(evenement);
         await PreventionAsync(x, prevention);
         await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
         await x.DestinataireAsync();
-        await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
+        await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -97,7 +98,7 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> CertificatDiversAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CDIV", maintenant, ct);
-        await x.DossierDuRegistreAsync(x.Tete("R"));
+        await x.DossierDuRegistreAsync(x.Tete(DemandesRcs.Dossier));
         await x.InfoGeneraleAsync();
         // La fonction SQL qui rend cette adresse la coupe d'un saut de ligne nu : RIG v2 le laisse tel quel (le document l'imprime sur une ligne) au lieu d'en faire un « ;lf; ».
         foreach (XmlAttribute a in x.Document.SelectNodes("//OPERATION[@LIBELLE='Info sur le Dossier RCS']/ULT[@LIBELLE='Adresse']/@VALEUR")!) a.Value = a.Value.Replace(";lf;", "\n", StringComparison.Ordinal);
@@ -109,7 +110,7 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_SURIP", maintenant, ct);
         var evenement = await x.EvenementAsync();
-        var instance = await x.EntierAsync(FluxEpi.InstanceDeLEvenement, evenement) ?? x.Tete("2J");
+        var instance = await x.EntierAsync(FluxEpi.InstanceDeLEvenement, evenement) ?? x.Tete(DemandesRcs.Instance);
         await x.AffichageEpAsync(evenement);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
@@ -124,8 +125,8 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> CasierJudiciaireAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CJ", maintenant, ct);
-        var (instance, pc) = (x.Tete("2J"), x.Tete("2P"));
-        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) Id FROM rcs.DemandeCasier WHERE NumeroSource = @s", "J", "CJ"), instance);
+        var (instance, pc) = (x.Tete(DemandesRcs.Instance), x.Tete(DemandesRcs.Procedure));
+        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) Id FROM rcs.DemandeCasier WHERE NumeroSource = @s", DemandesRcs.DemandeCasier, "CJ"), instance);
         await FluxActesJudiciaires.ProcedureAsync(x, pc);
         await x.InstanceAsync(instance, ecriteSansInstance: true);
         await x.DestinataireAsync();
@@ -138,14 +139,14 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> ParutionBodaccAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, e.Processus.Trim().ToUpperInvariant(), maintenant, ct);
-        var bodacc = await x.SourceAsync(Bodacc, "2C", "BODACC");
+        var bodacc = await x.SourceAsync(Bodacc, DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         async Task<int?> DeLAnnonce(string colonne) => await x.EntierAsync($"""
             SELECT TOP (1) e.{colonne} FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE @id IN (b.BDCCR_ID_BDCRC, b.BDCCR_ID_PREC_BOD)
             ORDER BY CASE WHEN b.BDCCR_ID_BDCRC = @id THEN 0 ELSE 1 END
             """, bodacc);
-        if (e.Processus.Trim().Equals("EDT_CRTBPR", StringComparison.OrdinalIgnoreCase)) await PreventionAsync(x, await DeLAnnonce("EVNPR_ID_PREVE") ?? x.Tete("2R"));
-        else await FluxActesJudiciaires.ProcedureAsync(x, await DeLAnnonce("EVNPR_ID_PRCLL") ?? x.Tete("2P"));
+        if (e.Processus.Trim().Equals("EDT_CRTBPR", StringComparison.OrdinalIgnoreCase)) await PreventionAsync(x, await DeLAnnonce("EVNPR_ID_PREVE") ?? x.Tete(DemandesRcs.Prevention));
+        else await FluxActesJudiciaires.ProcedureAsync(x, await DeLAnnonce("EVNPR_ID_PRCLL") ?? x.Tete(DemandesRcs.Procedure));
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -154,9 +155,9 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> ParutionJournalAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDT_CRTJAL", maintenant, ct);
-        var publicite = await x.SourceAsync(FluxActesJudiciaires.Publicite, "2U", "PUBLICITE");
+        var publicite = await x.SourceAsync(FluxActesJudiciaires.Publicite, DemandesRcs.AnnonceJournal, "PUBLICITE");
         await x.PubliciteAsync(publicite);
-        await FluxActesJudiciaires.ProcedureAsync(x, await x.EntierAsync(FluxActesJudiciaires.PcDeLaPublicite, publicite) ?? x.Tete("2P"));
+        await FluxActesJudiciaires.ProcedureAsync(x, await x.EntierAsync(FluxActesJudiciaires.PcDeLaPublicite, publicite) ?? x.Tete(DemandesRcs.Procedure));
         await x.InfoGeneraleAsync();
         return x.Document;
     }

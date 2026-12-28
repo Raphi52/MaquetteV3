@@ -1,6 +1,5 @@
 -- Jeu Apres : joue plus tot, ses beneficiaires entreraient dans les listes de PROC_BE et PROC_BEN.
 -- Lot 32 du plan-9ec7f16d (25/12/2026) : les signalements recus du portail (DecisionsSignalementV2.cs). Le dossier 1801301 a deux beneficiaires presents et un parti.
-IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_MODIFICATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_MODIFICATION datetime NULL;
 INSERT INTO rcs.TypeDivergence (Code, Libelle, LibelleAbrege) SELECT 'BE_DIV_ABS', N'Absence d''enregistrement', N'Absence' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeDivergence WHERE Code = 'BE_DIV_ABS');
 INSERT INTO rcs.MotifDivergence (Code, Libelle, EstAccepte, CodeInfogreffe) VALUES ('NF', N'Non fondée', 0, '33'), ('AUT', N'Autres', 0, NULL);
 -- La societe porte son nom par son inscription (rcs.InscritMoral).
@@ -14,7 +13,7 @@ SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.BeneficiaireEffectif ON;
 INSERT INTO rcs.BeneficiaireEffectif (Id, IdDossier, IdIdentite, EstSupprime) VALUES (1801341, 1801301, 1801303, 0), (1801342, 1801301, 1801304, 0), (1801343, 1801301, 1801305, 1);
 SET IDENTITY_INSERT rcs.BeneficiaireEffectif OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_NOM_UTILISATEUR) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, CodeFonction, Etat, EstEnCours, NomAgent) VALUES
     (1801351, 'D9900001351', 'DBEN', 'Q', 0, NULL), (1801352, 'D9900001352', 'DBEN', 'Q', 0, NULL), (1801353, 'D9900001353', 'DBEN', 'Q', 0, NULL), (1801354, 'D9900001354', 'DBEN', 'O', 0, NULL), (1801355, 'D9900001355', 'DBEN', 'Q', 1, 'DUPONT');
 SET IDENTITY_INSERT rcs.Divergence ON;
 INSERT INTO rcs.Divergence (Id, IdDossier, IdDemande, Demandeur, SirenDemandeur, Description, CreeLe, Statut, Origine, Emetteur, EtatAvancement, EtatTraitement, MotifDivergence, DateTraitement) VALUES

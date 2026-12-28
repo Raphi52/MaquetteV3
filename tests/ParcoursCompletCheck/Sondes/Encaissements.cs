@@ -40,7 +40,7 @@ public sealed class SondeEncaissements : ISondeEcran
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
         INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200201, @aujourdhui, 'SONDE 12 ENCAISSEMENT');
         INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200202, @aujourdhui, 'SONDE 12 SECONDE AFFAIRE');
-        INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_AFFRE, DMND_NUM_INDICATIF, DMND_NOM)
+        INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
         VALUES (4200201, 'S12E0000001', 'V', 'IMM', DATEADD(day, -1, @aujourdhui), 4200201, '{Dossier}', 'SONDE 12 ENCAISSEMENT');
         INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_DATE_CREATION, FACTU_ID_CLIEN,
                                 FACTU_DESIGNATION_FACTURATION, FACTU_DATE_COMPTABILISATION)
@@ -72,7 +72,7 @@ public sealed class SondeEncaissements : ISondeEcran
         }))!;
         const string Comptes = """
             SELECT CONCAT((SELECT COUNT(*) FROM v2.ENCAISSEMENT), '/', (SELECT COUNT(*) FROM v2.VENTILATION), '/',
-              (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ENCAISS'), '/',
+              (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ENCAISS'), '/',
               (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG))
             """;
         var avant = await c.Valeur(Comptes);

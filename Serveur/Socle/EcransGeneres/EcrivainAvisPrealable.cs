@@ -228,8 +228,9 @@ internal sealed partial class EcrivainModificationRcs
                 new BodaccV2.PrecedentProprietaire(civilite == "PM", NulSiVide(denomination), NulSiVide(patronyme), NulSiVide(prenoms), civilite == "PM" ? null : S(EtapeAncien, ChampUsageAncien) is { Length: > 0 } u2 ? u2 : patronyme,
                     NulSiVide(siren), NulSiVide(greffeAncien), NulSiVide(gestionAncien))), ct);
 
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action, DMND_NUM_INDICATIF = @gestion, DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant WHERE DMND_ID_DMND = @id
+            await geste.EcrireAsync($"""
+                UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, NumeroIndicatif = @gestion, ValideeLe = @maintenant, ModifieeLe = @maintenant WHERE Id = @id;
+                {DemandesRcs.Lier("IdDossier", "@dossier")}{DemandesRcs.Lier("IdAction", "@action")}
                 """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@action", idAction), new SqlParameter("@gestion", dossier.Gestion), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
             if (ouverte) await CloreSessionAsync(geste, demande.Id, "V", ct);
             else await LigneRapportAsync(geste, demande.Id, "V", ct);
@@ -274,7 +275,7 @@ internal sealed partial class EcrivainModificationRcs
             var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, creee.Id, Code, null, ct, modeArrivee: "PTT");
             if (refusArrivee is not null) return (null, refusArrivee);
             var nom = Saisi(geste, EtapeDemande, ChampNom);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@n, 255), DMND_NUM_INDICATIF = LEFT(@g, 14), DMND_ID_DSRCS = @d WHERE DMND_ID_DMND = @i", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@n, 255), NumeroIndicatif = LEFT(@g, 14) WHERE Id = @i;" + DemandesRcs.Lier("IdDossier", "@d", "@i"), ct,
                 new SqlParameter("@n", nom.Length > 0 ? nom : acheteur.Physique ? acheteur.Commentaire : $"PM {acheteur.Commentaire}"), new SqlParameter("@g", dossier.Gestion), new SqlParameter("@d", dossier.Id), new SqlParameter("@i", creee.Id));
             return (new DemandeRecue(creee.Id, Code, creee.Numero, acheteur.Commentaire, creee.IdAffaire, geste.Maintenant, false, EtatQualifiee, "", null, dossier.Id), null);
         }

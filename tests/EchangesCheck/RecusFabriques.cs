@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur;
@@ -19,6 +20,7 @@ internal static partial class BancDemat
         await using var greffe = await BaseJetable.CreerAsync("RecusGreffe");
         var (cxEdi, cn) = (commune.Connexion, greffe.Connexion);
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await LiensDuJeu.DemandesDUnExtraitAsync(cn);
         await Jouer(cn, """
             IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2');
             INSERT INTO rcs.TypeSurete (Code, CodeCommandeWeb) VALUES ('C', '08'), ('S', '01');
@@ -144,12 +146,11 @@ internal static partial class BancDemat
         await Jouer(cn, """
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY, GDRG_NUM_DOCUMENT varchar(50), GDRG_GUID_VIDIGED uniqueidentifier, GDRG_BASE_VIDIGED varchar(20), GDRG_EXTENSION varchar(10), GDRG_NOM_FICHIER varchar(255),
                 GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max), GDRG_DATE_FICHIER_PDF datetime, GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int, DMND_ETAT_DEMANDE varchar(2), DMND_ID_ACTRC int);
             CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int, DMTDAS_ID_DMND int, DMTDAS_ARCHIVAGE_ETAT varchar(2), DMTDAS_DATE_ARCHIVAGE datetime, DMTDAS_NUMERO_NATIONAL_INPI varchar(20));
             CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ int, DMCOPJ_ID_DMTDAS int, DMCOPJ_ID_DMTLCF int, DMCOPJ_TYPE_PJ_CREFO varchar(20), DMCOPJ_NUM_ORDRE int, DMCOPJ_NOM_FICHIER varchar(255), DMCOPJ_GUID_GED_RIG uniqueidentifier, DMCOPJ_SUPPRIME bit);
             CREATE TABLE v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR varchar(20), R_TYPEPJCREF_CATEG_PJ varchar(20), R_TYPEPJCREF_ABREGE_PIECE varchar(10), R_TYPEPJCREF_NUM_ORDRE int);
             INSERT INTO v2.TYPE_PJ_CREFO VALUES ('PV', '2-ACTE', 'PVAG', 1), ('STATUTS', '2-ACTE', 'STAT', 2), ('ID', '3-JUSTIF', NULL, 1), ('A-QUALIFIER', '9', NULL, 9);
-            INSERT INTO v2.DEMANDE VALUES (1, 'V', 1), (2, 'V', 2), (3, 'Q', 3);
+            INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_ID_ACTRC) VALUES (1, 'V', 1), (2, 'V', 2), (3, 'Q', 3);
             INSERT INTO v2.DEMAT_DAS VALUES (1, 1, '1', NULL, 'J1'), (2, 2, '1', NULL, 'J2'), (3, 3, '1', NULL, 'J3');
             INSERT INTO v2.DEMAT_CREFO_PJ VALUES (1, 1, NULL, 'PV', 1, 'pv.pdf', NULL, 0), (2, 1, NULL, 'STATUTS', 2, 'statuts.pdf', NULL, 0), (3, 1, NULL, 'ID', 3, 'id.pdf', NULL, 0), (4, 1, NULL, 'PV', 4, 'retiree.pdf', NULL, 1),
                 (5, 2, NULL, 'A-QUALIFIER', 1, 'x.pdf', NULL, 0), (6, 3, NULL, 'PV', 1, 'pv.pdf', NULL, 0);

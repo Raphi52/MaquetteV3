@@ -71,12 +71,11 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
         (string, string)[] etendue = parDates
             ? [(FluxEditionsRcs.ParamDu, du!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), (FluxEditionsRcs.ParamAu, au!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))]
             : [(FluxEditionsRcs.ParamDuNumero, n1), (FluxEditionsRcs.ParamAuNumero, n2)];
-        var collection = await EditionsALaDemande.CollectionAsync(geste, ct);
         // Les arrivees des formalites (etape 1RRDADF) : la demande dit ses dates, et le document va a l'agent, sans l'adresse du greffe.
         var arrivees = registre == LecteurRegistresRcs.Arrivees;
         var (modele, ordre, nom) = Editions[registre];
         var destinataire = arrivees ? await EditionsALaDemande.DestinataireAsync(geste, ALAgent, ct) : await EditionsALaDemande.AuGreffeAsync(geste, ct);
-        var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande("REGR", arrivees ? $"{nom} : du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : nom, Affaire: true, ModeArrivee: "PTT") { Autre = collection },
+        var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande("REGR", arrivees ? $"{nom} : du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : nom, Affaire: true, ModeArrivee: "PTT"),
             destinataire, [new(modele, ordre, "sceau-et-signature", etendue) { Regle = arrivees ? null : "RREGR_1" }], ct);
         if (posee is null) return IssueGeste.Refuser(refus!);
         var quoi = parDates ? du == au ? $"du {FormeLigne.Date(du)}" : $"du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : $"du n° {n1} au n° {n2}";
@@ -91,10 +90,9 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
         var (id, numero, refus) = await EditionsALaDemande.CertifierAsync(geste, r, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
         static string Instant(DateTime d) => d.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
-        var collection = await EditionsALaDemande.CollectionAsync(geste, ct);
         var destinataire = await EditionsALaDemande.DestinataireAsync(geste, ALAgent, ct);
         var (posee, refusDemande) = await EditionsALaDemande.PoserAsync(geste,
-            new EditionsALaDemande.Demande("REGR", $"Registre des formalités certifié : du {r.Premier} au {r.Dernier}", Affaire: true, ModeArrivee: "PTT") { Autre = collection, Parametre = $"DateDebut={Instant(r.Debut)};DateFin={Instant(r.Fin)}" },
+            new EditionsALaDemande.Demande("REGR", $"Registre des formalités certifié : du {r.Premier} au {r.Dernier}", Affaire: true, ModeArrivee: "PTT") { Parametre = $"DateDebut={Instant(r.Debut)};DateFin={Instant(r.Fin)}" },
             destinataire,
             [
                 new("LCHRORC_3_IMP", 15, "sceau-et-signature", [(FluxEditionsRcs.ParamRegistre, id.ToString(CultureInfo.InvariantCulture))]) { Certifie = true },

@@ -79,10 +79,10 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
               FROM rcs.NonInscrit AS n
               WHERE 1 = 1 /*noninscrit*/
               UNION ALL
-              SELECT 2, s.Id, d.DMND_NUM_DEMANDE, s.NumeroGestion, s.Siren, {NomEntreprise}, s.DateImmatriculation, s.DateRadiation,
+              SELECT 2, s.Id, d.NumeroDemande, s.NumeroGestion, s.Siren, {NomEntreprise}, s.DateImmatriculation, s.DateRadiation,
                      s.EstSansActivite, s.DateCessation
-              FROM v2.DEMANDE AS d
-              JOIN rcs.Dossier AS s ON s.Id = COALESCE(d.DMND_ID_DSRCS, (SELECT a.IdDossier FROM rcs.Action AS a WHERE a.Id = d.DMND_ID_ACTRC))
+              FROM rcs.DemandeLiee AS d
+              JOIN rcs.Dossier AS s ON s.Id = COALESCE(d.IdDossier, (SELECT a.IdDossier FROM rcs.Action AS a WHERE a.Id = d.IdAction))
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               WHERE 1 = 1 /*demande*/) AS l
         ORDER BY l.Bloc, l.Numero, l.Id, l.Demande
@@ -114,7 +114,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         {
             dossier.Add(DossiersDuNumero(nom));
             nonInscrit.Add($"(n.Numero = {nom} OR n.Siren = {nom})");
-            demande.Add($"d.DMND_NUM_DEMANDE = {nom}");
+            demande.Add($"d.NumeroDemande = {nom}");
             parametres.Add(new SqlParameter(nom, CriteresConsultation.Numero(valeur)));
         }
         // Un nom : la recherche d'entreprise de la V2 (en tete du fichier) ; une demande ne se trouve pas par nom.
@@ -132,7 +132,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
             var t = recherche.Texte.Trim();
             dossier.Add($"({DossiersDuNumero("@tn")} OR {NomEntreprise} LIKE @tl)");
             nonInscrit.Add($"(n.Numero = @tn OR n.Siren = @tn OR {NomNonInscrit} LIKE @tl)");
-            demande.Add("d.DMND_NUM_DEMANDE = @tn");
+            demande.Add("d.NumeroDemande = @tn");
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(t)));
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(t)));
         }

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Socle.Echanges;
 
@@ -103,7 +104,8 @@ internal static partial class BancDemat
 
     private static async Task ControlesFabriquesAsync(string cn, SqlConnection sql, Action<bool, string> exiger)
     {
-        foreach (var t in new[] { "DEMAT_PJ_CONTROLE", "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "DEMAT_MAJFO", "DEMANDE" }) await CopierStructure(RigDev, cn, "dbo." + t);
+        foreach (var t in new[] { "DEMAT_PJ_CONTROLE", "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ", "DEMAT_MAJFO" }) await CopierStructure(RigDev, cn, "dbo." + t);
+        await LiensDuJeu.DemandesAsync(cn);
         await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER SCHEMA v2 TRANSFER dbo.' + QUOTENAME(name) + N';' FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo'); EXEC (@s);");
         var racine = Directory.CreateTempSubdirectory("DemandesControle-").FullName;
         var (pieces, envoi, le) = (Directory.CreateDirectory(Path.Combine(racine, "pieces")).FullName, Path.Combine(racine, "SEND"), new DateTime(2026, 2, 10, 9, 0, 0));
@@ -122,7 +124,7 @@ internal static partial class BancDemat
             INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'Rue');
             INSERT INTO ref.FormeJuridique (Code, LibelleDeveloppe, CodeNfeaiReception, EstCapitalVariable) VALUES ('RL', N'Société à responsabilité limitée', '5400;5499', 0), ('RL_V', N'La même à capital variable', '5499', 1);
             INSERT INTO ref.CommunePostale (CodePostal, Nom, CodeInsee) VALUES ('38000', 'GRENOBLE', '38185'); INSERT INTO ref.VoiePostale (CodeInsee, TypeVoie, Nom) VALUES ('38185', 'R', N'du Test');
-            SET IDENTITY_INSERT v2.DEMANDE ON; INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE) VALUES (1, 'D2600100001'); SET IDENTITY_INSERT v2.DEMANDE OFF;
+            INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE) VALUES (1, 'D2600100001'); 
             SET IDENTITY_INSERT v2.DEMAT_LIASSE_CFE ON; INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ORIGINE, DMTLCF_DATE_CREATION, DMTLCF_XML, DMTLCF_ID_DMND) VALUES (1, 'INPI_FORMA', '20260209', @x, 1), (2, 'INPI_FORMA', '20250101', @x, 1); SET IDENTITY_INSERT v2.DEMAT_LIASSE_CFE OFF;
             SET IDENTITY_INSERT v2.DEMAT_CREFO_PJ ON; INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTLCF, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NOM_FICHIER) VALUES (11, 1, 'ACTST-S1', '11-statuts.pdf'), (12, 1, 'PJ_11', '12-carte.pdf'), (13, 1, 'PJ_99', '13-autre.pdf'), (14, 1, 'PJ_11', '14-perdue.pdf'), (21, 2, 'PJ_11', '12-carte.pdf');
             SET IDENTITY_INSERT v2.DEMAT_CREFO_PJ OFF;

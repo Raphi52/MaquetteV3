@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - v2.RELANCE_RCS : sa relance 1 (l. 123-125) : auteur « 3 » (greffe, l. 93), intervenant « 1 », type = le reglage
 ///     TypeRelance, « S » sans reglage, date limite = aujourd'hui + DelaiRelance (« Mois=1 » dans RIG_DEV), non facturee ;
 ///   - rcs.Exercice : DateRelance = aujourd'hui, EtatDca = « 22 » (l. 128-129) ;
-///   - v2.DEMANDE : la demande RSURV validee du dossier, « Relance 1 SDCA (clotures) : designation », portant l'action, parametres
+///   - rcs.Demande : la demande RSURV validee du dossier, « Relance 1 SDCA (clotures) : designation », portant l'action, parametres
 ///     LstIdExer, NumRelance=1, NatureDiligence, IdDiligenceRcs (la derniere diligence creee, l. 207-209) ; le courrier
 ///     (CodeParamEdition de la relance 1 : LOT2_RGDCA dans RIG_DEV), comme pour les relances suivantes ci-dessous.
 ///   Un exercice deja lie a une diligence (close, ou en cours sans relance) en recoit une neuve, et RIG v2 l'avertit (l. 82-85) :
@@ -51,7 +51,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     NatureDiligence.cs:233-249), sans limite sans reglage (l. 125), non facturee ;
 ///   - rcs.Exercice, pour chaque exercice a relancer de la diligence : DateRelance = aujourd'hui, EtatDca =
 ///     l'etat relance deux fois (« 44 », l. 128-129) ;
-///   - v2.DEMANDE : une demande du dossier, numerotee DMD, processus RSURV, nommee « Relance N SDCA (clotures) : dossier »
+///   - rcs.Demande : une demande du dossier, numerotee DMD, processus RSURV, nommee « Relance N SDCA (clotures) : dossier »
 ///     (l. 344-345), fille de la demande du lot (DMND_ID_DMND_MERE, l. 348), ses parametres (LstIdExer, NumRelance,
 ///     NatureDiligence, IdDiligenceRcs : l. 130, 207-209, au format ListeParametre « cle=valeur;... »), validee (l. 246) ;
 ///     et UNE demande du lot, « Relance des DCA - n occurence(s) » (PROC_RDCA.cs:115-119), validee ;

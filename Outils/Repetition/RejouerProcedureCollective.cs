@@ -96,10 +96,9 @@ internal static partial class RejouerFormalite
         }
         foreach (var vide in valeurs.Where(x => x.Value.Length == 0 && x.Key != GesteEcran.Cle("Procédure", "Date de cessation des paiements")).Select(x => x.Key).ToList()) valeurs.Remove(vide);
         await ExecuterSqlAsync(v3, """
-            UPDATE v2.DEMANDE SET DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE IN ('W', 'I', 'N') THEN 'V' ELSE DMND_ETAT_DEMANDE END
-            WHERE DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2P' AND DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @p))
+            UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdProcedure = @p)
             """, ("@p", pc));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -110,14 +109,14 @@ internal static partial class RejouerFormalite
         if (!reponse.IsSuccessStatusCode) { sortie.WriteLine($"  MPC {idDemande} : REFUSEE par la V3"); return 1; }
         var ecarts = 0;
         using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour, pc: pc);
-        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MPC' ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
+        var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'MPC' ORDER BY DMND_ID_DMND", ("@n", borne["d"]))).SingleOrDefault();
         if (neuve is null) { ecarts++; sortie.WriteLine("  ECART DEMANDE : 1 ligne(s) en V2, 0 en V3"); }
         else
         {
             ecarts += await ComparerTablesAsync(v2, v3, d, neuve,
             [
                 Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-                Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
+                Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d" },
                 Meme("ARRIVEE", "ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "ARRV_ID_ARRV"),
                 FactureDuGeste(), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE, ARTUT_QUANTITE"),
             ], jour, sortie);

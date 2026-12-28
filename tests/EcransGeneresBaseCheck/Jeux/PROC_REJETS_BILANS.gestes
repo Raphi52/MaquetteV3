@@ -30,9 +30,9 @@ Bilan 2024 · REJ ALPHA SAS | dossier 2016 B 60701 · SIREN 516 007 001 · dép�
 Bilan 2023 · REJ ALPHA SAS | dossier 2016 B 60701 · SIREN 516 007 001 · dépôt L6D0723 du 01/03/2025 · clôture au 31/12/2023 · motif C7 · Pages illisibles | Renvoi possible | AFaire | []
 # La demande : processus XDCA, qualifiee, hors cours, le parametre de la V2 (l. 254-255), le dossier, son numero de gestion et sa
 # designation (l. 248-249).
-controle: SELECT DMND_CODE_PROSS + '/' + DMND_ETAT_DEMANDE + '/' + CAST(DMND_EN_COURS AS varchar(1)) + '/' + DMND_TEXTE_PARAMETRE + '/' + CAST(DMND_ID_DSRCS AS varchar(10)) + '/' + DMND_NUM_INDICATIF + '/' + DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_ACTRC = 1600711 => XDCA/Q/0/SAUTER_ETAPE_ENTREE=1;/1600701/2016B60701/REJ ALPHA SAS
+controle: SELECT CodeFonction + '/' + Etat + '/' + CAST(EstEnCours AS varchar(1)) + '/' + Parametre + '/' + CAST(IdDossier AS varchar(10)) + '/' + NumeroIndicatif + '/' + Nom FROM rcs.DemandeLiee WHERE IdAction = 1600711 => XDCA/Q/0/SAUTER_ETAPE_ENTREE=1;/1600701/2016B60701/REJ ALPHA SAS
 # Son affaire, neuve : « Affaire créée le <jour> » (l. 241).
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_ACTRC = 1600711 AND a.AFFRE_LIBELLE = N'Affaire créée le ' + FORMAT(a.AFFRE_DATE_CREATION, 'dd-MM-yyyy') => 1
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire WHERE d.IdAction = 1600711 AND a.AFFRE_LIBELLE = N'Affaire créée le ' + FORMAT(a.AFFRE_DATE_CREATION, 'dd-MM-yyyy') => 1
 ---
 # « VGED » (le menu de la ligne, tsmiVged ; EnvoyerVersVged, OPE_REJETS_BILANS.cs:229-235 ; lot 19 du plan-0b5d53ce) : la V2 ouvre le
 # processus VGED sur le DEPOT du bilan ; la V3 ouvre l'onglet « Dossier RCS » (PROC_VDOSSIER) sur la fiche du dossier du depot (D-1600701),

@@ -213,7 +213,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         public bool Inpi => Emetteur == EmetteurInpi;
         public bool EnReclamation => Etat == "N";
         public bool Concerne(DepotsRcsV2.EntiteRcs e)
-            => !(IdDossier is { } d && (!e.EstDossier || e.Id != d)) && !(IdNonInscrit is { } n && (e.EstDossier || e.Id != n));
+            => !(IdDossier is { } d && (!e.EstDossier || e.Id != d)) && !(IdNonInscrit is { } n && (e.EstDossier || e.IdDossier != n));
     }
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -701,7 +701,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
 
     private static async Task<(string Numero, int Affaire, int Action)> DemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE, DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE, IdAction AS DMND_ID_ACTRC FROM rcs.DemandeLiee WHERE Id = @id", ct,
             new SqlParameter("@id", idDemande));
         await r.ReadAsync(ct);
         return (r.GetString(0).Trim(), r.GetInt32(1), r.GetInt32(2));
@@ -801,7 +801,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
                 new FacturationV2.DemandeAFacturer(action.IdDemande, action.NumeroDemande, action.IdAffaire), ct);
             if (facture is null) return IssueGeste.Refuser(refusFacture!);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", action.IdDemande));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", action.IdDemande));
         }
         else
             await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, modeEnvoi, ct);
@@ -886,15 +886,15 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         DemandeReprise lue;
         await using (var r = await geste.LireAsync(flux
             ? """
-              SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, x.DMTDAS_CODE_EMETTEUR, x.DMTDAS_DATE_CREATION
-              FROM v2.DEMANDE AS d WITH (UPDLOCK) LEFT JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.DMND_ID_DMND
-              WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DAS'
-                    AND (d.DMND_ETAT_DEMANDE = 'N' OR d.DMND_ETAT_DEMANDE = 'Q' AND x.DMTDAS_ID_DMTDAS IS NOT NULL)
+              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, x.DMTDAS_CODE_EMETTEUR, x.DMTDAS_DATE_CREATION
+              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+              WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DAS'
+                    AND (d.Etat = 'N' OR d.Etat = 'Q' AND x.DMTDAS_ID_DMTDAS IS NOT NULL)
               ORDER BY x.DMTDAS_ID_DMTDAS DESC
               """
             : """
-              SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE, CONVERT(varchar(20), NULL), CONVERT(datetime, NULL)
-              FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DAS' AND d.DMND_ETAT_DEMANDE = 'N'
+              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, CONVERT(varchar(20), NULL), CONVERT(datetime, NULL)
+              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DAS' AND d.Etat = 'N'
               """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;

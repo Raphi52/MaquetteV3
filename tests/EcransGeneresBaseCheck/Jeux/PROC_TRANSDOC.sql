@@ -2,15 +2,10 @@
 -- procedures encore en exemple » (plan-f7ba4de2). Identifiants 12000xx. Ce qui est retenu ou ecarte, et pourquoi :
 -- PROC_TRANSDOC.attendu. Aucune ligne n'entre dans un autre ecran branche : codes processus DOC_TRIDIG et DCOFFRE seuls,
 -- sans dossier ni parametre, et aucune ligne dans v2.DEMANDE_EDITION (elle entrerait dans PROC_POOLEDITION).
--- v2.DEMANDE existe deja dans le banc, sans DMND_NOM (le libelle de la grille V2) : il lui est ajoute, au type de RIG_DEV.
+-- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs) ; Nom est le libelle de la grille V2.
 -- Les deux tables des documents, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
 -- colonnes lues. Les lignes passent par sp_executesql : une colonne ajoutee dans ce meme lot d'instructions n'existe pas
 -- encore quand SQL Server le compile.
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 IF OBJECT_ID(N'v2.DEMAT_TRIBUNAL_DIGITAL_CREFO') IS NULL
     CREATE TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO int NOT NULL PRIMARY KEY,
         DTDCREFO_DATE_CREATION datetime NOT NULL, DTDCREFO_ID_DMND int NULL, DTDCREFO_NUM_AFFAIRE varchar(20) NULL);
@@ -20,7 +15,7 @@ IF OBJECT_ID(N'v2.DEMAT_CFEC_AJMJ') IS NULL
         CFECAJ_ID_DMND int NOT NULL);
 
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_NOM) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, Nom) VALUES
     -- TRIBUNAL DIGITAL
     -- qualifiee, sans numero d''affaire : a transmettre
     (1200011, ''26001200011'', ''Q'', ''DOC_TRIDIG'', DATEADD(DAY, -6, @aujourdhui), ''Requête TRIDIG ALPHA''),

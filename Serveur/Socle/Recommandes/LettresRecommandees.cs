@@ -205,14 +205,13 @@ internal static class LettresRecommandees
     internal static async Task<RecommandesDuGreffe> DuJourAsync(SqlConnection cn, DateTime jour, int plafond, CancellationToken ct)
     {
         var lettres = new List<LettreRecommandee>();
-        var parametres = await DemandeLueAsync(cn, ct);
-        await using (var cmd = new SqlCommand($"""
+        await using (var cmd = new SqlCommand("""
             SELECT TOP (@plafond) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR, l.LRARI_TYPE, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(CONVERT(varchar(800), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), ''), {parametres.Numero}, {parametres.Processus},
+                   ISNULL(CONVERT(varchar(800), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), ''), ISNULL(d.NumeroDemande, ''), ISNULL(d.CodeFonction, ''),
                    de.DMNED_DATE_CREATION, ISNULL(de.DMNED_PHASE_TRAITEMENT, ''),
                    CONVERT(bit, CASE WHEN de.DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END), l.LRARI_TYPE_DATE, l.LRARI_DATE_RECEPTION,
                    (SELECT TOP (1) p.PRMLI_LIBELLE FROM v2.PARAM_LRAR_INFOS AS p WHERE p.PRMLI_CODE = l.LRARI_TYPE_DATE)
-            FROM v2.DEMANDE_EDITION AS de
+            FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             INNER JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             WHERE l.LRARI_TYPE IN ('LRAR', 'LR') AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au
             ORDER BY de.DMNED_DATE_CREATION DESC, de.DMNED_ID_DMNED DESC
@@ -232,15 +231,5 @@ internal static class LettresRecommandees
             }
         }
         return new RecommandesDuGreffe(jour.Date, [.. lettres], !await PlageNonCommandeeAsync(cn, null, ct));
-    }
-
-    /// <summary>Le numero et le processus de la demande d'une edition (une base de banc peut ne pas avoir v2.DEMANDE ni ses colonnes).</summary>
-    private static async Task<(string Numero, string Processus)> DemandeLueAsync(SqlConnection cn, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.DEMANDE') AND name IN ('DMND_NUM_DEMANDE', 'DMND_CODE_PROSS')", cn);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 2
-            ? ("ISNULL((SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = de.DMNED_ID_DMND), '')",
-               "ISNULL((SELECT d.DMND_CODE_PROSS FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = de.DMNED_ID_DMND), '')")
-            : ("''", "''");
     }
 }

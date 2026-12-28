@@ -26,7 +26,7 @@ internal static partial class BancJudiciaire
     private static async Task PreparerSuitesAsync(Banc b, string ids)
     {
         async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
-        foreach (var t in new[] { "EVENEMENT_PROCEDURE", "DEMANDE_EDITION", "FACTURE", "ARTICLE_UTILISE", "GED_RIG", "VIDIGED_HISTO", "DOSSIER_DEMANDE", "LIGNE_RAPP_GENE", "PROCEDURE_COLLECTIVE", "PREVENTION", "ENTITE_JUDICIAIRE", "GERER_PC" })
+        foreach (var t in new[] { "EVENEMENT_PROCEDURE", "DEMANDE_EDITION", "FACTURE", "ARTICLE_UTILISE", "GED_RIG", "VIDIGED_HISTO", "LIGNE_RAPP_GENE", "PROCEDURE_COLLECTIVE", "PREVENTION", "ENTITE_JUDICIAIRE", "GERER_PC" })
             if ((await Lire(b.Rig, "SELECT OBJECT_ID(@t) i", ("@t", "dbo." + t)))[0]["i"] is not null)
             await Neuve(t, $"SELECT TOP (0) * FROM dbo.{t}");
         foreach (var t in new[] { "CODE_EVE_PRO", "CEP_ARTICLE", "CEP_EDITION", "PARAMETRE_EDITION", "VIDIGED_PARAMETRAGE", "ARTICLE", "ARTICLE_COMPOSITION", "ARTICLE_GROUPE", "ARTICLE_TVA", "ARTICLE_CHARGE", "CHARGE", "ARTICLE_CORRESP", "ARTICLE_CORRESP_PERIODE", "DESTINATAIRE_INSTITUTIONNEL" })
@@ -209,7 +209,7 @@ internal static partial class BancJudiciaire
                 ("édition", Editions("dbo."), Editions("v2.")),
                 ("pièce classée", Piece("dbo.", piece), Piece("v2.", piece)),
                 ("demande", "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM DEMANDE WHERE DMND_NUM_DEMANDE = @d",
-                            "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @d"),
+                            "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM jeu.DossierDemandeV2 WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM jeu.DemandeV2 WHERE DMND_NUM_DEMANDE = @d"),
             })
             {
                 var attendues = await Lire(b.Rig, v2, ("@d", t["num"]), ("@n", t["n"]), ("@dm", t["d"]), ("@fin", le.AddSeconds(60)));

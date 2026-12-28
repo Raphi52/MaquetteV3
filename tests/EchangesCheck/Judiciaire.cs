@@ -6,6 +6,7 @@ using System.Xml;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
@@ -63,6 +64,7 @@ internal static partial class BancJudiciaire
     /// <summary>Le resultat d'un SELECT de RIG_DEV dans une table du greffe jetable ; <paramref name="table"/> absente : creee aux types lus.</summary>
     private static async Task Copier(Banc b, string sql, string table)
     {
+        table = LiensDuJeu.CibleDe(table);
         var lignes = new DataTable();
         await using (var cmd = new SqlCommand(sql, b.Rig) { CommandTimeout = 600 })
         await using (var r = await cmd.ExecuteReaderAsync()) lignes.Load(r);
@@ -163,8 +165,9 @@ internal static partial class BancJudiciaire
             INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe)
             VALUES ('3801', 'Greffe du banc', @s, 'RIG_BANC', @b, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());
             """, ("@s", new SqlConnectionStringBuilder(b.ChaineGreffe).DataSource), ("@b", nomBaseGreffe));
+        await LiensDuJeu.DemandesDUnExtraitAsync(b.ChaineGreffe);
         // Les tables que les integrations ecrivent, vides, aux types de RIG_DEV ; le client d'attente.
-        foreach (var t in new[] { "DEMANDE", "AFFAIRE", "ARRIVEE", "LIGNE_RAPP_GENE", "DOSSIER_DEMANDE", "ENCAISSEMENT", "VENTILATION" })
+        foreach (var t in new[] { "AFFAIRE", "ARRIVEE", "LIGNE_RAPP_GENE", "ENCAISSEMENT", "VENTILATION" })
         {
             if ((await Lire(b.Greffe, "SELECT OBJECT_ID(@t) AS i", ("@t", "v2." + t)))[0]["i"] is not null) await Lire(b.Greffe, $"DROP TABLE v2.{t}");
             await Copier(b, $"SELECT TOP (0) * FROM dbo.{t}", "v2." + t);
@@ -408,7 +411,7 @@ internal static partial class BancJudiciaire
                    (SELECT TOP (1) DSSDM_VALEUR_SEQUENCEUR FROM {s}DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = d.DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2I') enrolement
             FROM {s}DEMANDE d JOIN {s}AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE LEFT JOIN {s}ARRIVEE r ON r.ARRV_ID_ARRV = d.DMND_ID_ARRV WHERE d.DMND_ID_DMND = @d
             """;
-        var (a, o) = ((await Lire(b.Rig, Sql("dbo."), ("@d", v2))).SingleOrDefault(), (await Lire(b.Greffe, Sql("v2."), ("@d", v3))).SingleOrDefault());
+        var (a, o) = ((await Lire(b.Rig, Sql("dbo."), ("@d", v2))).SingleOrDefault(), (await Lire(b.Greffe, LiensDuJeu.SurLesVues(Sql("v2.")), ("@d", v3))).SingleOrDefault());
         if (a is null || o is null) return [a is null ? "demande effacée de RIG_DEV" : "demande absente"];
         var ecarts = a.Keys.Where(k => k != "enrolement" && !Memes(a[k], o[k])).ToList();
         if ((string?)o["enrolement"] != demat.ToString(CultureInfo.InvariantCulture)) ecarts.Add("dossier 2I");
@@ -446,10 +449,10 @@ internal static partial class BancJudiciaire
         var texte = Encoding.UTF8.GetString((byte[])modele["f"]!);
         async Task<(int Demandes, string Journal)> Deposer(int n, byte[] contenu)
         {
-            var (avant, deja) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE"))[0]["n"]!, (await JournalAsync(b)).Count);
+            var (avant, deja) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DemandeV2"))[0]["n"]!, (await JournalAsync(b)).Count);
             await File.WriteAllBytesAsync(Path.Combine(reception, Nom(n, "DEENR", "zip")), contenu);
             await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
-            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(deja)));
+            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DemandeV2"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(deja)));
         }
         var bon = Fichier(FamilleRpva.Enrolement, Encoding.UTF8.GetBytes(texte), greffe);
         await Lire(b.Greffe, "INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_ACTIF, MNDTR_NUMERO_CNBF, MNDTR_NOM) SELECT 99999999, 'BANC', 1, @c, 'BANC'", ("@c", modele["c"]));

@@ -106,7 +106,7 @@ internal static partial class RejouerFormalite
             else if (code == "REN") (ancienne, travail) = await AvantRenouvellementAsync(v2, v3, inscription, valeurs);
             else travail = await AvantCorrectionAsync(v2, v3, inscription, jour, valeurs);
             // La demande de RIG v2 est deja dans le jeu : elle ne doit pas passer pour une demande en cours.
-            await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE SET DMND_EN_COURS = 0 WHERE DMND_ID_INSCR IN (@i, @o); UPDATE ref.DateTravail SET DateTravail = @t, DateFraicheur = @t WHERE Code = 'WINS';", ("@i", inscription), ("@o", ancienne), ("@t", travail));
+            await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET EstEnCours = 0 WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdSurete IN (@i, @o)); UPDATE ref.DateTravail SET DateTravail = @t, DateFraicheur = @t WHERE Code = 'WINS';", ("@i", inscription), ("@o", ancienne), ("@t", travail));
             if (code != "XINS") await FactureAsync(v2, v3, d, code, valeurs);
             if ((await LireAsync(v2, "SELECT TOP (1) DMNED_REFERENCE_DESTINATAIRE AS R FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_REFERENCE_DESTINATAIRE <> ''", ("@d", id))).SingleOrDefault() is { } references)
                 valeurs["Facturation › Références client"] = T(references, "R");
@@ -140,7 +140,7 @@ internal static partial class RejouerFormalite
                 sortie.WriteLine($"  REFUS {titre} : {issue?.Message ?? ""} {string.Join(" / ", (issue?.Erreurs ?? []).Select(e => $"{e.Champ} = {e.Message}"))}");
                 continue;
             }
-            var neuve = (int)(await LireAsync(v3, "SELECT MAX(DMND_ID_DMND) AS D FROM v2.DEMANDE WHERE DMND_CODE_PROSS = @c", ("@c", code))).Single()["D"]!;
+            var neuve = (int)(await LireAsync(v3, "SELECT MAX(DMND_ID_DMND) AS D FROM {DEMANDE} WHERE DMND_CODE_PROSS = @c", ("@c", code))).Single()["D"]!;
             // Une demande reclamee avant d'etre validee : son arrivee et sa creation datent de la reclamation, que ce rejeu ne refait pas.
             string[] sauf = ((DateTime)d["DMND_DATE_CREATION"]!).Date == jour ? [] : ["DMND_DATE_CREATION", "ARRV_DATEHEURE", "AFFRE_DATE_CREATION", "AFFRE_LIBELLE", "LRPGN_DATE_EFFECTIVE", "LRPGN_HEURE_DEBUT_SAISIE", "LRPGN_HEURE_FIN", "EVNAT_DATE_TRANSMIS", "DMNED_DATE_CREATION", "EVNAT_DATE_CREATION", "EVNAT_DATE_PREVUE"];
             var client = (await LireAsync(v2, "SELECT CLIEN_NOM AS N, CLIEN_EMAIL AS M FROM dbo.CLIENT WHERE CLIEN_ID_CLIEN = ISNULL(@x, (SELECT TOP (1) FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n))", ("@x", d["DMND_ID_CLIENT_EXPEDITION"]), ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
@@ -347,7 +347,7 @@ internal static partial class RejouerFormalite
     {
         const string articles = "SELECT ARTUT_CODE_ARTICLE AS C, ARTUT_QUANTITE AS Q, ARTUT_COMMENTAIRE AS T, ARTUT_ID_TITRE_LIE AS L, ARTUT_PRIX_UHT AS P FROM {0}.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT";
         const string facture = "SELECT FACTU_ID_CLIEN AS I FROM {0}.FACTURE WHERE FACTU_NUM_DEMANDE = @n";
-        var n = (await LireAsync(v3, "SELECT DMND_NUM_DEMANDE AS N FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", neuve))).Single()["N"];
+        var n = (await LireAsync(v3, "SELECT DMND_NUM_DEMANDE AS N FROM {DEMANDE} WHERE DMND_ID_DMND = @d", ("@d", neuve))).Single()["N"];
         var (a, b) = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, articles, "dbo"), ("@n", d["DMND_NUM_DEMANDE"])), await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, articles, "v2"), ("@n", n)));
         var ecarts = 0;
         void Ecart(string colonne, string detail) { ecarts++; parColonne[colonne] = parColonne.GetValueOrDefault(colonne) + 1; sortie.WriteLine($"  ECART {titre} {colonne} : {detail}"); }

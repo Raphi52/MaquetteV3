@@ -176,7 +176,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var numero = S(EtapeEntreprise, ChampEntreprise).Replace(" ", "", StringComparison.Ordinal);
         if (await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { } entite)
             return Rouge(EtapeEntreprise, ChampEntreprise, DepotsRcsV2.Introuvable(numero));
-        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.Id != n)))
+        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.IdDossier != n)))
             return Rouge(EtapeEntreprise, ChampEntreprise, $"La demande dématérialisée {S(EtapePieces, ChampDemat)} porte sur une autre entreprise : en dépôt dématérialisé, seule l'entreprise du flux se traite.");
         // 3. Le code evenement et l'acte.
         var code = S(EtapeActes, ChampCode);
@@ -214,13 +214,13 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(CodeProcessus, entite, arrivee, dateDepot, "N", "RDB",
             EnvoiInpi: false, Gratuit: code == "BEN", SaisieSimplifiee: true, code, DateEffet: null, TexteEvenement, acte, dateActe,
             DescriptionActe: $"{nomPiece} du {dateActe:dd/MM/yyyy}")
-        { DepotEnPlus = enPlus, IdDemandeExistante = demat?.Id, Focus = !entite.EstDossier }, ct);
+        { DepotEnPlus = enPlus, IdDemandeExistante = demat?.Id }, ct);
         if (depot is null) return Rouge(EtapeActes, ChampDateDepot, refus!);
 
         // La facture.
         string numeroDemande;
         int idAffaire;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @id", ct,
                          new SqlParameter("@id", depot.IdDemande)))
         {
             await r.ReadAsync(ct);
@@ -245,12 +245,12 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             idClientFacture = facture.Facture.Client;
         }
 
-        // Les editions : la facture au client facture, le reste au client d'expedition (PROC_DASBEN.cs:1612 : DMND_ID_CLIENT_EXPEDITION).
+        // Les editions : la facture au client facture, le reste au client d'expedition (PROC_DASBEN.cs:1612).
         var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct);
         var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
             ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
-        if (expedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CLIENT_EXPEDITION = @c WHERE DMND_ID_DMND = @id", ct,
+        if (expedition is not null)
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdClientExpedition = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", expedition.IdClient), new SqlParameter("@id", depot.IdDemande));
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite,
             [.. EditionsRcsV2.Retenues(geste, SelonMode(Editions(depot.IdDemande, entite, bordereau, immediat, demat is not null, clientFacture, expedition)))],
@@ -288,7 +288,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var numero = S(EtapeEntreprise, ChampEntreprise).Replace(" ", "", StringComparison.Ordinal);
         if (numero.Length == 0) return Rouge(EtapeEntreprise, ChampEntreprise, Obligatoire($"{EtapeEntreprise} › {ChampEntreprise}"));
         if (await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { } entite) return Rouge(EtapeEntreprise, ChampEntreprise, DepotsRcsV2.Introuvable(numero));
-        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.Id != n)))
+        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.IdDossier != n)))
             return Rouge(EtapeEntreprise, ChampEntreprise, $"La demande dématérialisée {S(EtapePieces, ChampDemat)} porte sur une autre entreprise : en dépôt dématérialisé, seule l'entreprise du flux se traite.");
         var jour = geste.Maintenant.Date;
         var arrivee = demat?.Arrivee ?? jour;
@@ -348,7 +348,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             {
                 (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, aFacturer, ct);
                 if (facture is null) return IssueGeste.Refuser(refusFacture!);
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", action.IdDemande));
+                await geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", action.IdDemande));
             }
         }
         if (facture is null) await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, "LS", ct);
@@ -470,9 +470,9 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DAS", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, x.DMTDAS_DATE_CREATION, d.DMND_ID_DSRCS, d.DMND_ID_AUTRE
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = 'DASBEN' AND d.DMND_ETAT_DEMANDE = 'Q'
+            SELECT TOP (1) d.Id, x.DMTDAS_DATE_CREATION, d.IdDossier, d.IdNonInscrit
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DASBEN' AND d.Etat = 'Q'
                   AND ISNULL(x.DMTDAS_ETAT_TRAITEMENT, '') <> '10' AND ISNULL(x.DMTDAS_CODE_EMETTEUR, '') NOT IN ('ARRIVEE', 'J0001')
             """, ct, new SqlParameter("@n", numero.Trim()));
         if (!await r.ReadAsync(ct)) return null;

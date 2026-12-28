@@ -137,8 +137,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_CODE_PROSS varchar(20) NULL,
-                DMND_ID_DSRCS int NULL);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3940401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
                 DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
                 DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
@@ -176,7 +174,10 @@ internal static class Banc
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9382', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
-            INSERT INTO v2.DEMANDE VALUES (3940501, 'D2635300001', 'EDIT_BANC', 3940201), (3940502, 'D2635300002', 'EDIT_BANC', NULL);
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (3940501, 'D2635300001', 'V', '20261201', 'EDIT_BANC'), (3940502, 'D2635300002', 'V', '20261201', 'EDIT_BANC');
+            SET IDENTITY_INSERT rcs.Demande OFF;
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdDossier) VALUES (3940501, 'Dossier', 'Principal', 3940201);
             SET IDENTITY_INSERT rcs.Personne ON;
             INSERT INTO rcs.Personne (Id, Nature) VALUES (3940301, 'Morale');
             SET IDENTITY_INSERT rcs.Personne OFF;

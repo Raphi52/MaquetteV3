@@ -703,8 +703,8 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             Ligne();
         }
         await using (var r = await geste.LireAsync("""
-            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.DMND_ID_AFFRE AS IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
-            FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = @c
+            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.IdAffaire AS IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
+            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = @c
             UNION
             SELECT 'E', e.ENCMT_MODE_PAIEMENT + ISNULL(' ' + e.ENCMT_NUMERO_TITRE, ''), v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT
             FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = @c
@@ -743,17 +743,17 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         await DemandesAsync("-- LIGNES EDITIONS --",
             await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_ID_DMND", ct)
                 ? """
-                  SELECT d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE FROM v2.INFO_DESTINATAIRE AS i INNER JOIN v2.LIGNE_EDITION AS l ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
-                  INNER JOIN v2.DEMANDE AS d ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE i.INFDS_ID_CLIEN = @c ORDER BY d.DMND_ID_DMND
+                  SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.INFO_DESTINATAIRE AS i INNER JOIN v2.LIGNE_EDITION AS l ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
+                  INNER JOIN rcs.Demande AS d ON l.LGEDT_ID_DMND = d.Id WHERE i.INFDS_ID_CLIEN = @c ORDER BY d.Id
                   """ : null);
         await DemandesAsync("-- CLIENT EXPEDITION (Nouveaux processus) --",
-            "SELECT DMND_ID_AFFRE, DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_CLIENT_EXPEDITION = @c ORDER BY DMND_ID_DMND");
+            "SELECT IdAffaire AS DMND_ID_AFFRE, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE IdClientExpedition = @c ORDER BY Id");
         await DemandesAsync("-- CLIENTS PAR DEFAUT --", """
-            SELECT d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE FROM v2.EXPRIMER AS x INNER JOIN v2.DEMANDE AS d ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
+            SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.EXPRIMER AS x INNER JOIN rcs.Demande AS d ON x.X_EXPRM_ID_DMND = d.Id
             WHERE x.X_EXPRM_ID_CLIEN = @c
-              AND x.X_EXPRM_ID_DMND NOT IN (SELECT d2.DMND_ID_DMND FROM v2.DEMANDE AS d2 INNER JOIN v2.FACTURE AS f ON d2.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+              AND x.X_EXPRM_ID_DMND NOT IN (SELECT d2.Id FROM rcs.Demande AS d2 INNER JOIN v2.FACTURE AS f ON d2.NumeroDemande = f.FACTU_NUM_DEMANDE
                                            WHERE f.FACTU_ID_CLIEN = @c)
-            ORDER BY d.DMND_ID_DMND
+            ORDER BY d.Id
             """);
         var f = c.Fiche;
         var titre = $"DETAIL DU CLIENT {c.Abrege} - {string.Join(" ", new[] { f.Civilite, string.Join(" ", new[] { f.Prenom, f.Nom }.Where(x => x.Length > 0)) }.Where(x => x.Length > 0))}";
@@ -805,7 +805,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     private static readonly (string Table, string Colonne)[] Reprises =
     [
         ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
-        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION"),
+        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
         ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
     ];
 
@@ -1029,12 +1029,7 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
         await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
             new SqlParameter("@libelle", $"VENTILATION du compte client : {idClient} ({client.Abrege})"), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var valeurs = new List<(string Colonne, object Valeur)> { ("DMND_NOM", LecteurProvisionsClients.PrefixeDemande + idClient) };
-        foreach (var (colonne, valeur) in new (string, object)[] { ("DMND_FOCUS", 1), ("DMND_ETAT_PROSS", "1") })
-            if (colonnes.Contains(colonne)) valeurs.Add((colonne, valeur));
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", valeurs.Select(v => $"{v.Colonne} = @{v.Colonne}"))} WHERE DMND_ID_DMND = @id", ct,
-            [.. valeurs.Select(v => new SqlParameter("@" + v.Colonne, v.Valeur)), new SqlParameter("@id", demande.Id)]);
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct, new SqlParameter("@nom", LecteurProvisionsClients.PrefixeDemande + idClient), new SqlParameter("@id", demande.Id));
         // :334 n'écrit que le client et la demande ; le reste vient des DEFAULT de RIG v2 (EXPRIMER.sql), absents de la base V3 : SQL 515
         // « Cannot insert the value NULL into column 'X_EXPRM_DESIGNATION' » sur la copie de dev, capture du 11/12/2026.
         await GuichetCommandesWeb.ExprimerAsync(geste, demande.Id, client.Id, ct);

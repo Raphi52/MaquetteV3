@@ -453,7 +453,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
         // 2. Le verrou de RIG v2, relu dans la transaction.
         if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, p.Pc ? "Procédure collective" : "Prévention",
-                p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
+                p.Pc ? DemandesRcs.Procedure : DemandesRcs.Prevention, p.Id.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
             return IssueGeste.Refuser(verrou);
 
         // 3. Les saisies : la date (le seul champ que RIG v2 laisse modifier sans facture recalculee) et l'etape Facturation (PC facturee ou
@@ -1070,14 +1070,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             if (demande is not null) return (demande, null);
             var (cree, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, p.Pc ? CodeProcessus : CodeProcessusPrevention, "V", ct);
             if (cree is null) return (null, refus);
-            await CreationV2.RattacherAsync(geste, cree, p.Nom, p.Numero, p.Numero, p.Pc ? SequenceurPc : SequenceurPrevention,
+            await CreationV2.RattacherAsync(geste, cree, p.Nom, p.Numero, p.Numero, p.Pc ? DemandesRcs.Procedure : DemandesRcs.Prevention,
                 p.Id.ToString(CultureInfo.InvariantCulture), ct);
             if (instanceDeTravail is { } travail)
             {
                 // L'instance de travail : son nom des parties, son role, « role repertoire » et la procedure (deux fois pour une PC, comme EcrivainInstanceJudiciaire), son lien 2J.
                 var repertoire = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", travail.Id)) as string ?? "";
                 await CreationV2.RattacherAsync(geste, cree, await SauvegardeInstanceV2.NomDesPartiesAsync(geste, travail.Id, ct) ?? travail.Nom, travail.Choix,
-                    $"{travail.Choix} {repertoire.Trim()} {p.Numero}{(p.Pc ? " " + p.Numero : "")}", VerrouDemandeV2.SequenceurInstance, travail.Id.ToString(CultureInfo.InvariantCulture), ct);
+                    $"{travail.Choix} {repertoire.Trim()} {p.Numero}{(p.Pc ? " " + p.Numero : "")}", DemandesRcs.Instance, travail.Id.ToString(CultureInfo.InvariantCulture), ct);
             }
             demande = cree;
             return (cree, null);
@@ -1673,10 +1673,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     {
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "O", ct);
         if (demande is null) return IssueGeste.Refuser(refus!);
-        await CreationV2.RattacherAsync(geste, demande, p.Nom, p.Numero, p.Numero, SequenceurPc, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+        await CreationV2.RattacherAsync(geste, demande, p.Nom, p.Numero, p.Numero, DemandesRcs.Procedure, p.Id.ToString(CultureInfo.InvariantCulture), ct);
         var texte = $"Notification {n.Type} pour le siren {n.Siren} rejeté (Référence formalitée : {n.Reference})";
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(CASE WHEN DMND_NOM IS NULL THEN @t ELSE DMND_NOM + ' - ' + @t END, 255) WHERE DMND_ID_DMND = @d
+            UPDATE rcs.Demande SET Nom = LEFT(CASE WHEN Nom IS NULL THEN @t ELSE Nom + ' - ' + @t END, 255) WHERE Id = @d
             """, ct, new SqlParameter("@t", texte), new SqlParameter("@d", demande.Id));
         await EcrivainNouvellesProcedures.TraiterNotificationAsync(geste, n, demande.Id, motif, ct);
         return IssueGeste.Ecrit($"Notification n° {n.Id} refusée : demande {demande.Numero} refusée (« {texte} »), motif « {motif} » ; {p.EnMots} n'est pas modifiée.",

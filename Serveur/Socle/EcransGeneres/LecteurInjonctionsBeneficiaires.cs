@@ -77,9 +77,9 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                                 JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = ai.Id
                                 JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ev.TypeEvenement AND ce.EstBeneficiaire = 1
                                 WHERE ai.IdDossier = s.Id)
-                AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dq WHERE dq.DMND_ID_DSRCS = s.Id
-                                AND (dq.DMND_CODE_PROSS IN ('DAS', 'DASBEN') OR dq.DMND_CODE_PROSS LIKE '%[MR][BCD]1%')
-                                AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
+                AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
+                                AND (dq.CodeFonction IN ('DAS', 'DASBEN') OR dq.CodeFonction LIKE '%[MR][BCD]1%')
+                                AND dq.Etat IN ('Q', 'W', 'I', 'N'))
                 AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN v2.INSTANCE AS ij ON ij.INSTN_ID_INSTN = pr.PRT_ID_INSTN
                                 WHERE pr.PRT_ID_DSRCS = s.Id AND ij.INSTN_NATURE_AFFAIRE = 'OPINJRBE')
         """;
@@ -110,8 +110,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                s.NumeroGestion, s.Siren, e.Denomination, s.Id AS IdDossier, COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
-                     WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
+        OUTER APPLY (SELECT MAX(dr.ValideeLe) AS Rappel FROM rcs.DemandeLiee AS dr
+                     WHERE dr.IdDossier = s.Id AND dr.CodeFonction IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
         WHERE EXISTS (SELECT 1 FROM rcs.ReglageDiligence AS np WHERE np.Niveau = 'Nature' AND np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
                       AND np.Ordre IS NULL AND np.Nom = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.Valeur)) = '1')
               AND s.DateRadiation IS NULL AND {SansDiligenceSdbe} AND {ExclusionsIsurv}

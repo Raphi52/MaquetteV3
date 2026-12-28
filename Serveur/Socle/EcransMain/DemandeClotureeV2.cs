@@ -25,11 +25,11 @@ internal static class DemandeClotureeV2
     // fix-ok: cause mesuree (lot 15 du plan-0b5d53ce, 04/12/2026) -- EcrireAsync n'ecrivait que la ligne DEMANDE, alors que
     // Demande.CreateDemande (Demande.cs:480-517) pose aussi l'arrivee, la categorie, l'utilisateur (MajUtilisateur, :594-609) et la ligne du
     // rapport general, que Cloturer ferme (:738-752) : le socle CreationV2.EnregistrerDemandeAsync (lot 5) les ecrit, il est appele ici.
-    // fix-ok: cause mesuree (lot 15, 04/12/2026) -- DMND_DATE_VALIDATION restait NULL : RIG v2 la pose par le declencheur
+    // fix-ok: cause mesuree (lot 15, 04/12/2026) -- la date de validation restait NULL : RIG v2 la pose par le declencheur
     // T_DEMANDE_VALIDATION_INS (BaseDeDonnées\RigDatabase\dbo\Tables\DEMANDE.sql:219-233) sur toute demande inseree a l'etat « V », que
     // la base V3 n'a pas ; elle est donc ecrite ici, comme EditionsV2.cs:78.
     /// <summary>Écrit la demande close <paramref name="nom"/> du processus <paramref name="codeProcessus"/>, avec ce que
-    /// Demande.CreateDemande écrit autour d'elle (Demande.cs:480-517) : l'utilisateur RIG v2 de l'agent (DMND_ID_UTLST, MajUtilisateur,
+    /// Demande.CreateDemande écrit autour d'elle (Demande.cs:480-517) : le compte de l'agent (MajUtilisateur,
     /// :594-609), puis l'arrivée AUT numérotée ARRD, la catégorie du processus et la ligne du rapport général close à « V » (Cloturer,
     /// :738-752) par CreationV2.EnregistrerDemandeAsync. Sa date de validation est celle de sa création : le déclencheur
     /// T_DEMANDE_VALIDATION_INS de RIG v2 (DEMANDE.sql:219-233) la pose à GETDATE() sur une demande insérée à « V ». Un refus d'une
@@ -48,13 +48,11 @@ internal static class DemandeClotureeV2
         if (numero is null) return (null, refus);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = etat == "V" ? geste.Maintenant : null, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2,
-            ["DMND_NOM"] = nom is { Length: > 255 } ? nom[..255] : nom, ["DMND_ID_AFFRE"] = idAffaire,
+            ["NumeroDemande"] = numero, ["Etat"] = etat, ["CodeFonction"] = codeProcessus, ["CreeLe"] = geste.Maintenant,
+            ["ValideeLe"] = etat == "V" ? geste.Maintenant : null, ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.AuteurV2,
+            ["Nom"] = nom is { Length: > 255 } ? nom[..255] : nom, ["IdAffaire"] = idAffaire,
         };
-        if (await ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_UTLST", ct) && await UtilisateurV2Async(geste, ct) is { } utilisateur)
-            valeurs["DMND_ID_UTLST"] = utilisateur;
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, etat, ct, idArrivee, categorieDe, modeArrivee);
         if (refusArrivee is not null) return (null, refusArrivee);
         return (new Ecrite(id, numero), null);

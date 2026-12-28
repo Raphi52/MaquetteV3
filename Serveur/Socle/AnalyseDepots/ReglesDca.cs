@@ -401,7 +401,7 @@ public static partial class ReglesDca
                              new Preuve($"payé au greffe {string.Join(", ", payes)}", Source.DeChamp(d.ChampInpi("annualAccount.carts[].cartRates[].recipientCode")), ici, srcIci));
         var siren = Chiffres(d.Flux.Siren) is { Length: > 0 } s ? s : Chiffres(d.Inpi.Siren);
         if (d.Dossier is not { } dossier)
-            return Non(new Preuve($"aucun dossier RCS{(siren.Length > 0 ? $" du SIREN {siren}" : "")}", Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT / DMTDCA_NUM_GESTION, v2.DEMANDE.DMND_ID_DSRCS")),
+            return Non(new Preuve($"aucun dossier RCS{(siren.Length > 0 ? $" du SIREN {siren}" : "")}", Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT / DMTDCA_NUM_GESTION, rcs.DemandeLiee.IdDossier")),
                                  $"une société immatriculée au {ici}", srcIci),
                        "aucun dossier RCS de la base ne porte ce SIREN ou ce numéro, ni n'est rattaché à la demande : la société n'est pas immatriculée à ce greffe",
                        $"Incompétence territoriale du greffe : la société{(siren.Length > 0 ? $" (SIREN {siren})" : "")} n'est pas immatriculée au registre du commerce et des sociétés du greffe de {(greffe.Ville.Length > 0 ? greffe.Ville : greffe.Code)} ; ses comptes annuels sont à déposer au greffe de son siège.");

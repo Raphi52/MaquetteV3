@@ -11,10 +11,6 @@ IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NULL
         DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL,
         DMNED_LIBELLE_ERREUR varchar(255) NULL, DMNED_DATE_CREATION datetime NULL, DMNED_ID_EMAIL_ENVOYE int NULL,
         DMNED_MODE_ENVOI int NULL);
-IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_ACTRC int NULL,
-        DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
-        DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant).
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -32,7 +28,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
 SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les demandes qui portent les editions (code processus hors de ceux des autres lecteurs du banc).
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES
     (200421, 200401, '26000200421', 'V', 'BANCEDIT', DATEADD(DAY, -10, @aujourdhui)),
     (200422, 200402, '26000200422', 'V', 'BANCEDIT', DATEADD(DAY, -10, @aujourdhui));
 

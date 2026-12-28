@@ -46,4 +46,4 @@ ids: L1104001,L1104002,L1104003
 resultat: fait
 message: Lots n° 90000001, 90000002 validés dans RIG.
 erreur: ligne L1104003 = Le lot 90000003 est déjà validé.
-controle: SELECT STRING_AGG(CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_NOM), ',') WITHIN GROUP (ORDER BY l.ISLOT_ID_ISLOT) FROM v2.EDI_IS_LOT AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.ISLOT_ID_DMND WHERE l.ISLOT_ID_ISLOT IN (1104001, 1104002) => V|INS_S|V|Validation du lot n° 90000001,V|INS_S|V|Validation du lot n° 90000002
+controle: SELECT STRING_AGG(CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.CodeFonction, '|', d.Etat, '|', d.Nom), ',') WITHIN GROUP (ORDER BY l.ISLOT_ID_ISLOT) FROM v2.EDI_IS_LOT AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.ISLOT_ID_DMND WHERE l.ISLOT_ID_ISLOT IN (1104001, 1104002) => V|INS_S|V|Validation du lot n° 90000001,V|INS_S|V|Validation du lot n° 90000002

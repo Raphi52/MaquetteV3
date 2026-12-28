@@ -176,7 +176,7 @@ internal static partial class BancJudiciaire
             if (!flux.TryGetValue((int)a["i"]!, out var v3)) { ecarts.Add($"{a["i"]} (absente)"); continue; }
             const string sql = "SELECT DMND_NOM, DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_ARRIVEE_SAISIE, DMND_ID_DSRCS, ARRV_MODE_ARRIVEE, LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_ETAT_EDT, LGEDT_ETAT_TRS, LGEDT_SCEAU, LGEDT_IMP_BAC, LGEDT_DESTINATION_PHYSIQUE, LGEDT_EST_PDF, LGEDT_RECTO_VERSO, LGEDT_NOMBRE FROM {0}DEMANDE LEFT JOIN {0}ARRIVEE ON ARRV_ID_ARRV = DMND_ID_ARRV LEFT JOIN {0}LIGNE_EDITION ON LGEDT_ID_DMND = DMND_ID_DMND AND LGEDT_CODE_MODELE_DOC = 'KBISXML_1_PDF' WHERE DMND_NUM_DEMANDE = @n";
             static string Numero(object? r) => r is string s && s.Contains('(') ? s[(s.LastIndexOf('(') + 1)..^1] : "";
-            var (dv2, dv3) = ((await Lire(b.Rig, sql.Replace("{0}", "dbo."), ("@n", Numero(a["r"])))).FirstOrDefault(), (await Lire(b.Greffe, sql.Replace("{0}", "v2."), ("@n", Numero(v3["r"])))).FirstOrDefault());
+            var (dv2, dv3) = ((await Lire(b.Rig, sql.Replace("{0}", "dbo."), ("@n", Numero(a["r"])))).FirstOrDefault(), (await Lire(b.Greffe, LiensDuJeu.SurLesVues(sql.Replace("{0}", "v2.")), ("@n", Numero(v3["r"])))).FirstOrDefault());
             var differents = SansDemande(a["r"]) == SansDemande(v3["r"]) ? new List<string>() : ["référence"];
             if (dv2 is not null) differents.AddRange(dv2.Keys.Where(k => dv3 is null || !Memes(dv2[k], dv3[k])));
             if (differents.Count == 0) justes++; else ecarts.Add($"{a["i"]} ({string.Join(", ", differents)})");
@@ -243,10 +243,9 @@ internal static partial class BancJudiciaire
         await Lire(b.Commune, "DELETE FROM edi.FluxSortant WHERE CodeEdi = 'CASIER_JUD'");
         // Leur formalite est close et n'est pas inscrite : aucun document a classer, Word n'est pas appele. Le classement a sa section (« casier », CasierDossierNumerique.cs).
         var toutes = $"SELECT CSRJD_ID_ACTRC FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers},{autres})";
-        await Lire(b.Greffe, "DELETE FROM rcs.Action; IF OBJECT_ID('v2.DEMANDE') IS NOT NULL EXEC sp_rename 'v2.DEMANDE', 'DEMANDE_DU_BANC'; IF OBJECT_ID('v2.ETAT_DEMANDE') IS NOT NULL DROP TABLE v2.ETAT_DEMANDE");
+        await Lire(b.Greffe, "DELETE FROM rcs.Action");
         await Copier(b, $"SELECT ACTRC_ID_ACTRC Id, 'X' CodeProcessus, '1' EtatAction FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "rcs.Action");
-        await Copier(b, $"SELECT ACTRC_ID_ACTRC DMND_ID_DMND, ACTRC_ID_ACTRC DMND_ID_ACTRC, 'X' DMND_CODE_PROSS, 'T' DMND_ETAT_DEMANDE FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "v2.DEMANDE");
-        await Copier(b, "SELECT * FROM dbo.ETAT_DEMANDE", "v2.ETAT_DEMANDE");
+        await Copier(b, $"SELECT ACTRC_ID_ACTRC DMND_ID_DMND, ACTRC_ID_ACTRC DMND_ID_ACTRC, 'X' DMND_CODE_PROSS, 'T' DMND_ETAT_DEMANDE FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({toutes})", "jeu.DemandeV2");
         var (rejets, reponses) = (new List<string> { "1" + "0000-1".PadRight(12) + "02" + "00001" + "000000" }, new List<string> { "1".PadRight(440) });
         foreach (var r in retours)
         {
@@ -307,6 +306,6 @@ internal static partial class BancJudiciaire
         var idFichier = (int)(await Lire(b.Commune, "SELECT TOP (1) Id FROM edi.FichierSortant WHERE CodeEdi = 'CASIER_JUD' ORDER BY Id DESC"))[0]["Id"]!;
         var enEntier = await Deposer("rejet-entier", ["1" + $"0000-{idFichier}".PadRight(12) + "02" + "00188" + "950000"]);
         exiger(enEntier.Contains("Différence entre le nombre", StringComparison.Ordinal) && (int)(await Lire(b.Commune, "SELECT Etat FROM edi.FichierSortant WHERE Id = @i", ("@i", idFichier)))[0]["Etat"]! == EtatsFichierSortant.ErreurConstruction, "un fichier de demandes rejeté en entier : il passe en erreur avec le motif");
-        await Lire(b.Greffe, "IF OBJECT_ID('v2.DEMANDE_DU_BANC') IS NOT NULL BEGIN DROP TABLE v2.DEMANDE; EXEC sp_rename 'v2.DEMANDE_DU_BANC', 'DEMANDE'; END");
+        await Lire(b.Greffe, "DELETE FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'X'");
     }
 }

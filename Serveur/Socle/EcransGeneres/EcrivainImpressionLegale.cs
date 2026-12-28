@@ -110,7 +110,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
                 var (_, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(idAffaire, nom, role,
                     // Le numero d'expertise que l'impression vient d'attribuer s'ajoute aux numeros de la demande de l'instance (OPE_IMPLEG.cs:424-432).
                     role + numerosExpertise.GetValueOrDefault(idInstance),
-                    VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), ct);
+                    DemandesRcs.Instance, idInstance.ToString(CultureInfo.InvariantCulture)), ct);
                 if (refus is not null) return IssueGeste.Refuser(refus);
                 demandes.Add(numero!);
             }

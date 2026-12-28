@@ -109,16 +109,16 @@ internal static class RelancesRsurv
         if (numero is null) return (null, null, refus);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = processus,
-            ["DMND_ID_DSRCS"] = idDossier, ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom,
-            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = indicatif, ["DMND_ID_DMND_MERE"] = mere,
-            ["DMND_TEXTE_PARAMETRE"] = parametres, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = etat == "V" ? geste.Maintenant : null,
-            ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = etat, ["CodeFonction"] = processus,
+            ["IdDossier"] = idDossier, ["Nom"] = nom.Length > 255 ? nom[..255] : nom,
+            ["NumeroIndicatif"] = indicatif, ["Numeros"] = indicatif, ["IdDemandeMere"] = mere,
+            ["Parametre"] = parametres, ["CreeLe"] = geste.Maintenant,
+            ["ValideeLe"] = etat == "V" ? geste.Maintenant : null,
+            ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.NomAffiche,
         };
-        if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
+        if (idAction is not null) valeurs["IdAction"] = idAction;
         // Le declencheur T_DEMANDE_VALIDATION de RIG v2 date chaque demande validee (56 demandes de la console sur 56) ; la base V3 ne l'a pas.
-        if (etat == "V" && await RigV3.Serveur.Socle.EcransMain.DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct)) valeurs["DMND_DATE_MODIFICATION"] = geste.Maintenant;
+        if (etat == "V") valeurs["ModifieeLe"] = geste.Maintenant;
         // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
         // close a l'etat de cloture (Cloturer) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
         var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, etat, valeurs, ct);
@@ -184,7 +184,7 @@ internal static class RelancesRsurv
         // (CreateDemandeEditionByParametreGeneration), dont il ne reste que HAS_OBSERVATION et NUM_DEMANDE (_SauveDiffereLot2).
         if (p.Maquette.Length > 0) valeurs["DMNED_CODE_MAQUETTE"] = p.Maquette;
         if (p.Processus.Length > 0) valeurs["DMNED_CODE_PROCESSUS"] = p.Processus;
-        if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
+        if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
             valeurs["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, code, ct), ["NUM_DEMANDE"] = numeroDemande });
         // Le courrier au dossier : adresse libre (tableau des editions) et numero de gestion, en numeros (GenererLesNumeros) et en libelle source (PROC_RSURV.cs:709).

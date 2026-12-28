@@ -49,9 +49,9 @@ internal static partial class BancDemat
             var (id, dossier, demande, le, issue) = ((int)d["DIVER_ID_DIVER"]!, (int)d["DIVER_ID_DSRCS"]!, (int)d["DIVER_ID_DMND"]!, (DateTime)d["validee"]!, (string)d["DIVER_ETAT_AVANCEMENT"]!);
             await ChargerDivergenceAsync(cn, dossier, id, le, "");
             await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION; DELETE FROM v2.LIGNE_RAPP_GENE; DELETE FROM rec.FileMessageBatch;");
-            await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {demande}", "v2.DEMANDE");
+            await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {demande}", "jeu.DemandeV2");
             await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER = {id}", "v2.DIVERGENCE_DEMAT");
-            await Jouer(cn, "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_EN_COURS = 0");
+            await Jouer(cn, "UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_EN_COURS = 0");
             await VerserAsync(cn, "rcs.Divergence", $"SELECT DIVER_ID_DIVER Id, DIVER_ID_DSRCS IdDossier, DIVER_ID_ACTRC IdAction, DIVER_ID_DMND IdDemande, DIVER_DEMANDEUR Demandeur, DIVER_DEMANDEUR_SIREN SirenDemandeur, -1 Statut, 'Enregistre' EtatAvancement, 'Signalement' Origine, DIVER_DATE_CREATION CreeLe FROM dbo.DIVERGENCE WHERE DIVER_ID_DIVER = {id}");
             var trouve = ((string)d["signale"]!).Contains("IsTrouve=1");
             await VerserAsync(cn, "rcs.DivergenceDetail", $"SELECT DIVDET_ID_DIVDET Id, DIVDET_ID_DIVER IdDivergence, {(trouve ? "DIVDET_ID_BENEF" : "CONVERT(int, NULL)")} IdBeneficiaireEffectif, '{d["nature"]}' TypeDivergence, DIVDET_IDENTIFICATION_BENEF NomSignale FROM dbo.DIVERGENCE_DETAIL WHERE DIVDET_ID_DIVDET = {d["detail"]}");
@@ -96,7 +96,7 @@ internal static partial class BancDemat
                     static string S(object? x) => (x is bool b ? b ? "1" : "0" : Convert.ToString(x, CultureInfo.InvariantCulture) ?? "").Trim();
                     if (S(v2) != Ansi(S(v3))) ecarts.Add($"{quoi} : {PremierEcart(S(v2), S(v3))}");
                 }
-                var v3 = (await Lignes(cn, $"SELECT v.*, t.IdBeneficiaireEffectif b, q.DMND_NOM, q.DMND_ETAT_DEMANDE, q.DMND_DATE_VALIDATION FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id JOIN v2.DEMANDE q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = {id}")).Single();
+                var v3 = (await Lignes(cn, $"SELECT v.*, t.IdBeneficiaireEffectif b, q.DMND_NOM, q.DMND_ETAT_DEMANDE, q.DMND_DATE_VALIDATION FROM rcs.Divergence v JOIN rcs.DivergenceDetail t ON t.IdDivergence = v.Id JOIN jeu.DemandeV2 q ON q.DMND_ID_DMND = v.IdDemande WHERE v.Id = {id}")).Single();
                 // « Traité » (1) : la société a répondu ensuite. L'envoi au portail (EtatTraitement, DateTraitement) est un autre passage (--portail).
                 Comparer("statut", Convert.ToInt32(d["DIVER_STATUS"]) == 1 ? 0 : d["DIVER_STATUS"], v3["Statut"]);
                 foreach (var (quoi, colonne, attendu) in new[] { ("avancement", "EtatAvancement", d["DIVER_ETAT_AVANCEMENT"]), ("motif", "MotifDivergence", d["DIVER_CODE_MOTIF"]), ("commentaire", "CommentaireMotif", d["DIVER_COMMENTAIRES_MOTIF"]), ("erreur matérielle", "EstErreurMaterielle", d["DIVER_ERREUR_MATERIEL"]),

@@ -61,7 +61,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   5. la facture (FacturationV2.PreparerAsync : client, articles, encaissement -- son champ en rouge) ;
 ///   6. la numérotation donne ses numéros (num.Attribuer : type inconnu ou série pleine = refus, rien d'écrit).
 ///
-/// CE QUI S'ÉCRIT : v2.AFFAIRE et v2.DEMANDE IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; v2.INSTANCE (rôle
+/// CE QUI S'ÉCRIT : v2.AFFAIRE et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; v2.INSTANCE (rôle
 /// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
 /// dossier) ; v2.DECISION_JUDICIAIRE préparée ; v2.CHEF_DEMANDE ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
@@ -379,11 +379,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
         // DoSauveAfterEtape : le nom, l'indicatif et les numéros de la demande, son lien 2J ; le dossier RCS du défendeur (PROC_IPE.cs:218).
         await RattacherAsync(geste, demande, creeeInstance.NomCourant, creeeInstance.NumRole,
-            $"{creeeInstance.NumRole} {creeeInstance.NumRepGeneral}".Trim(), VerrouDemandeV2.SequenceurInstance, id, ct);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_ID_AFFRE = @affaire,
-                   DMND_ID_DSRCS = ISNULL(@dossier, DMND_ID_DSRCS)
-            WHERE DMND_ID_DMND = @d
+            $"{creeeInstance.NumRole} {creeeInstance.NumRepGeneral}".Trim(), DemandesRcs.Instance, id, ct);
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, ValideeLe = @maintenant, IdAffaire = @affaire WHERE Id = @d;{DemandesRcs.Lier("IdDossier", "@dossier", "@d", garder: true)}
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", demande.IdAffaire), Nul("@dossier", lien.IdDossier),
             new SqlParameter("@d", demande.Id));
 
@@ -498,7 +496,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
             new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'O', DMND_EN_COURS = 0, DMND_DATE_VALIDATION = @maintenant, DMND_ID_AFFRE = @affaire WHERE DMND_ID_DMND = @d
+            UPDATE rcs.Demande SET Etat = 'O', EstEnCours = 0, ValideeLe = @maintenant, IdAffaire = @affaire WHERE Id = @d
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", idAffaire), new SqlParameter("@d", formalite.IdDemande));
         await LigneRapportAsync(geste, formalite.IdDemande, "O", ct);
         var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(formalite.IdDemande, formalite.Numero, idAffaire), ct);
@@ -633,9 +631,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     internal static async Task<Formalite?> FormaliteAsync(GesteEnCours geste, string numero, CancellationToken ct, string codeProcessus = CodeTribunalDigital)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ID_AFFRE, f.DTDCREFO_ID_DTDCREFO
-            FROM v2.DEMANDE AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE IN ('W', 'I', 'C')
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, f.DTDCREFO_ID_DTDCREFO
+            FROM rcs.Demande AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = @code AND d.Etat IN ('W', 'I', 'C')
                   AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
             ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
             """, ct, new SqlParameter("@code", codeProcessus), new SqlParameter("@n", numero.Trim()));

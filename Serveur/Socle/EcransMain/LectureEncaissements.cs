@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Encaissements » (PROC_ENCAISS, web/src/ecrans/EcranEncaissements.tsx) ouvert pour un dossier : l'encaissement de départ de ses
-/// factures, lu dans la base V3 du greffe (v2.DEMANDE, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, v2.CLIENT_SOLDE, rec.Client,
+/// factures, lu dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, v2.CLIENT_SOLDE, rec.Client,
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : le constructeur de PROC_ENCAISS, mode « encaissement multi-factures » (PROC_ENCAISS.cs:89-111 ;
@@ -27,13 +27,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 public static class LectureEncaissements
 {
     private const string Requete = """
-        SELECT f.FACTU_NUMERO_FACTURE, d.DMND_ID_AFFRE, af.AFFRE_LIBELLE, f.FACTU_ID_CLIEN, c.Nom, c.Abrege,
-               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND v.VENTI_ID_CLIEN = f.FACTU_ID_CLIEN), 0)
+        SELECT f.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.AFFRE_LIBELLE, f.FACTU_ID_CLIEN, c.Nom, c.Abrege,
+               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = f.FACTU_ID_CLIEN), 0)
                      - ISNULL((SELECT SUM(x.FACTU_MONTANT_TTC) FROM (SELECT DISTINCT ff.FACTU_NUMERO_FACTURE, ISNULL(ff.FACTU_MONTANT_TTC, 0) AS FACTU_MONTANT_TTC
                                                                      FROM v2.FACTURE AS ff JOIN v2.ARTICLE_UTILISE AS u ON u.ARTUT_NUMERO_FACTURE = ff.FACTU_NUMERO_FACTURE
-                                                                     WHERE u.ARTUT_ID_AFFRE = d.DMND_ID_AFFRE AND ff.FACTU_ID_CLIEN = f.FACTU_ID_CLIEN) AS x), 0), 2) AS SoldeAffaireClient,
-               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE), 0)
-                     - ISNULL((SELECT SUM(u.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_ID_AFFRE = d.DMND_ID_AFFRE), 0), 2) AS SoldeAffaire,
+                                                                     WHERE u.ARTUT_ID_AFFRE = d.IdAffaire AND ff.FACTU_ID_CLIEN = f.FACTU_ID_CLIEN) AS x), 0), 2) AS SoldeAffaireClient,
+               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.IdAffaire), 0)
+                     - ISNULL((SELECT SUM(u.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_ID_AFFRE = d.IdAffaire), 0), 2) AS SoldeAffaire,
                ROUND(CASE WHEN c.Type = 'C' AND c.EstComptePc = 0 AND s.CLISO_DATE_SOLDE IS NOT NULL
                           THEN s.CLISO_MONTANT
                                + ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= s.CLISO_DATE_SOLDE AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
@@ -41,14 +41,14 @@ public static class LectureEncaissements
                           ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS SoldeClient
         FROM v2.FACTURE AS f
-        JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
         JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-        LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
-        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.DMND_ID_DSRCS
+        LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.IdAffaire
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
-        WHERE (ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier OR d.DMND_ID_AFFRE = TRY_CONVERT(int, @dossier))
-          AND d.DMND_ID_AFFRE IS NOT NULL
+        WHERE (ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier))
+          AND d.IdAffaire IS NOT NULL
         ORDER BY f.FACTU_NUMERO_FACTURE
         """;
 

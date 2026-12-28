@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -13,21 +14,21 @@ internal static partial class FluxEditionsRcs
     {
         if (Date(p, ParamDu) is not { } du || Date(p, ParamAu) is not { } au) return false;
         const string actions = """
-            FROM rcs.Action AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = a.Id
+            FROM rcs.Action AS a JOIN rcs.DemandeLiee AS d ON d.IdAction = a.Id
             WHERE a.DateArrivee >= @du AND a.DateArrivee <= @au AND EXISTS (SELECT 1 FROM rec.TypeDemande AS t WHERE t.Reference = a.CodeProcessus AND t.RegistreArrivee = 1)
             """;
         var lignes = await LignesAsync(cn, $"""
             SELECT x.*, s.NumeroGestion, m.Denomination, i.Civilite, i.NomUsage, i.Prenom, r.DateFormalite FROM (
-                SELECT a.Id, a.NumeroArrivee, a.DateArrivee, a.CodeProcessus, a.IdDossier, a.IdInscriptionRegistre, d.DMND_NUM_INDICATIF, d.DMND_NOM, d.DMND_ETAT_DEMANDE, ROW_NUMBER() OVER (PARTITION BY a.Id ORDER BY d.DMND_ID_DMND) AS Rang {actions}) AS x
+                SELECT a.Id, a.NumeroArrivee, a.DateArrivee, a.CodeProcessus, a.IdDossier, a.IdInscriptionRegistre, d.NumeroIndicatif, d.Nom, d.Etat, ROW_NUMBER() OVER (PARTITION BY a.Id ORDER BY d.Id) AS Rang {actions}) AS x
             LEFT JOIN rcs.Dossier AS s ON s.Id = x.IdDossier LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique AS i ON i.IdDossier = s.Id
             LEFT JOIN rcs.InscriptionRegistre AS r ON r.Id = x.IdInscriptionRegistre WHERE x.Rang = 1 ORDER BY x.NumeroArrivee, x.Id
             """, ct, ("@du", du), ("@au", au));
         var etapes = (await LignesAsync(cn, $"""
             SELECT a.Id, e.EVATDT_ETAT_DEMANDE AS Etat, e.EVATDT_DATE_TRAITEMENT AS Traite, e.EVATDT_DATE_RECEPTION AS Regularise
-            {actions.Replace("WHERE", "JOIN v2.EVENEMENT_ATTENDU AS n ON n.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS e ON e.EVATDT_ID_EVNAT = n.EVNAT_ID_EVNAT\nWHERE", StringComparison.Ordinal)}
+            {actions.Replace("WHERE", "JOIN v2.EVENEMENT_ATTENDU AS n ON n.EVNAT_ID_DMND = d.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS e ON e.EVATDT_ID_EVNAT = n.EVNAT_ID_EVNAT\nWHERE", StringComparison.Ordinal)}
               AND ISNULL(e.EVATDT_ETAT_DEMANDE, '') <> '' ORDER BY e.EVATDT_ID_EVATDT
             """, ct, ("@du", du), ("@au", au))).ToLookup(e => (int)e["Id"]!);
-        var libelles = (await LignesAsync(cn, "SELECT R_ETATDEMAND_VALEUR AS Code, R_ETATDEMAND_SIMPLIFIE_EDIT AS Libelle FROM v2.ETAT_DEMANDE", ct)).ToDictionary(l => FluxModelesHtml.Texte(l["Code"]).Trim(), l => FluxModelesHtml.Texte(l["Libelle"]));
+        var libelles = (await LignesAsync(cn, $"SELECT e.Code, e.Libelle FROM {DemandesRcs.Etats} AS e", ct)).ToDictionary(l => FluxModelesHtml.Texte(l["Code"]).Trim(), l => FluxModelesHtml.Texte(l["Libelle"]));
 
         var etape = flux.Etape("registre des arrivées", false);
         var (total, comptes) = (0, 0);
@@ -35,8 +36,8 @@ internal static partial class FluxEditionsRcs
         foreach (var f in lignes)
         {
             string V(string c) => FluxModelesHtml.Texte(f[c]).Trim();
-            var nom = V("Denomination").Length + V("Civilite").Length + V("NomUsage").Length + V("Prenom").Length > 0 ? $"{V("Denomination")}{V("Civilite")} {V("NomUsage")} {V("Prenom")}".Trim() : V("DMND_NOM");
-            string[] identite = [V("NumeroArrivee"), DateVb(f["DateArrivee"]), nom, V("CodeProcessus"), V("NumeroGestion") is { Length: > 0 } g ? g : V("DMND_NUM_INDICATIF")];
+            var nom = V("Denomination").Length + V("Civilite").Length + V("NomUsage").Length + V("Prenom").Length > 0 ? $"{V("Denomination")}{V("Civilite")} {V("NomUsage")} {V("Prenom")}".Trim() : V("Nom");
+            string[] identite = [V("NumeroArrivee"), DateVb(f["DateArrivee"]), nom, V("CodeProcessus"), V("NumeroGestion") is { Length: > 0 } g ? g : V("NumeroIndicatif")];
             void Ligne(string etat, string traite, string regularise, string delai)
             {
                 var i = identite;
@@ -52,7 +53,7 @@ internal static partial class FluxEditionsRcs
                 (total, comptes) = (total + jours, comptes + 1);
                 return jours.ToString(CultureInfo.InvariantCulture);
             }
-            var (depart, reclamee, etat) = (f["DateArrivee"], false, V("DMND_ETAT_DEMANDE"));
+            var (depart, reclamee, etat) = (f["DateArrivee"], false, V("Etat"));
             foreach (var e in etapes[(int)f["Id"]!])
             {
                 var code = FluxModelesHtml.Texte(e["Etat"]).Trim();

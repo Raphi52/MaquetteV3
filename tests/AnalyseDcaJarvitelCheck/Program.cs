@@ -198,7 +198,7 @@ internal static class Programme
 
         // dca-a-traiter, le greffe : le nombre de la base, ou ce que la liste de l'ecran en montre.
         var enAttente = await Valeur<int>(v3, """
-            SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCADEMAT' AND DMND_ETAT_DEMANDE NOT IN ('V', 'T', 'O', 'X');
+            SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DCADEMAT' AND Etat NOT IN ('V', 'T', 'O', 'X');
             """);
         var greffe = await s.Lire("dca-a-traiter");
         var r = Resultat(greffe.Corps);
@@ -337,7 +337,7 @@ internal static class Programme
         foreach (var (id, dossier) in new (int, string?)[] { (FluxValide, DossierValide), (FluxReclame, null) })
         {
             var numero = dossier ?? await Valeur<string>(v3.Connexion, """
-                SELECT s.NumeroGestion FROM v2.DEMAT_DCA m JOIN v2.DEMANDE d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND JOIN rcs.Dossier s ON s.Id = d.DMND_ID_DSRCS
+                SELECT s.NumeroGestion FROM v2.DEMAT_DCA m JOIN rcs.DemandeLiee d ON d.Id = m.DMTDCA_ID_DMND JOIN rcs.Dossier s ON s.Id = d.IdDossier
                 WHERE m.DMTDCA_ID_DMTDCA = @f;
                 """, ("@f", id));
             var lu = await AnalyseDca.FluxAsync(s.Client, dev.Greffe, numero);
@@ -346,18 +346,18 @@ internal static class Programme
             flux[id] = f;
             dossiers[id] = lu.Valeur!.NumeroGestion;
             await Executer(v3.Connexion, """
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = @d;
+                UPDATE rcs.Demande SET Etat = 'Q' WHERE Id = @d;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = CONCAT('BANC-', FACTU_NUM_DEMANDE)
-                WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d);
+                WHERE FACTU_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = @d);
                 UPDATE rcs.Exercice SET EstDepose = 0
-                WHERE IdDossier = (SELECT DMND_ID_DSRCS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d) AND CONVERT(date, DateCloture) = @c;
+                WHERE IdDossier = (SELECT IdDossier FROM rcs.DemandeLiee WHERE Id = @d) AND CONVERT(date, DateCloture) = @c;
                 """, ("@d", f.IdDemande), ("@c", DateTime.Parse(f.Cloture, System.Globalization.CultureInfo.InvariantCulture)));
             Console.WriteLine($"   flux {id} (dossier {numero}, demande {f.IdDemande}, clôture {f.Cloture}) remis en attente dans la base jetable");
         }
 
         // dca-a-traiter : les deux depots remis en attente, en plus de ceux qui attendaient deja dans la copie de dev.
         var enAttente = await Valeur<int>(v3.Connexion, """
-            SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DCADEMAT' AND DMND_ETAT_DEMANDE NOT IN ('V', 'T', 'O', 'X');
+            SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DCADEMAT' AND Etat NOT IN ('V', 'T', 'O', 'X');
             """);
         var liste = await s.Lire("dca-a-traiter");
         var r = Resultat(liste.Corps);
@@ -453,7 +453,7 @@ internal static class Programme
         var idConfirme = Texte(carte.Corps, "id");
         Exiger(carte.Code == 202 && PorteJarvitel.Decider(idConfirme, true), "préparée de nouveau, l'agent confirme");
         var executee = await s.Fin(idConfirme);
-        var etatValide = await Valeur<string>(v3.Connexion, "SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d;", ("@d", flux[FluxValide].IdDemande));
+        var etatValide = await Valeur<string>(v3.Connexion, "SELECT Etat FROM rcs.DemandeLiee WHERE Id = @d;", ("@d", flux[FluxValide].IdDemande));
         var res = executee.TryGetProperty("resultat", out var rv) && rv.ValueKind == JsonValueKind.Object ? rv : default;
         Exiger(Texte(executee, "statut") == "execute" && etatValide == "V" && Nombre(res, "flux") == FluxValide && Nombre(res, "demande") == flux[FluxValide].IdDemande,
                $"confirmée : « Valider le dépôt » écrit sur la demande {flux[FluxValide].IdDemande} du flux {FluxValide} (état {etatValide}) — "
@@ -503,12 +503,12 @@ internal static class Programme
         (carteR, _) = await PreparerAsync(s, "dca-reclamer", corpsR, malgreR);
         Exiger(carteR.Code == 202 && PorteJarvitel.Decider(Texte(carteR.Corps, "id"), true), "préparée de nouveau, l'agent confirme");
         var executeeR = await s.Fin(Texte(carteR.Corps, "id"));
-        var etatR = await Valeur<string>(v3.Connexion, "SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d;", ("@d", flux[FluxReclame].IdDemande));
+        var etatR = await Valeur<string>(v3.Connexion, "SELECT Etat FROM rcs.DemandeLiee WHERE Id = @d;", ("@d", flux[FluxReclame].IdDemande));
         var motifs = await Lignes(v3.Connexion, """
             SELECT CONCAT(m.MTFEV_CODE_MOTIF, '|', m.MTFEV_TEXTE_MOTIF) FROM v2.MOTIF_EVENEMENT AS m
             JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = @d ORDER BY m.MTFEV_ID_MTFEV DESC;
             """, ("@d", flux[FluxReclame].IdDemande));
-        var etatAutre = await Valeur<string>(v3.Connexion, "SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d;", ("@d", flux[FluxValide].IdDemande));
+        var etatAutre = await Valeur<string>(v3.Connexion, "SELECT Etat FROM rcs.DemandeLiee WHERE Id = @d;", ("@d", flux[FluxValide].IdDemande));
         Exiger(Texte(executeeR, "statut") == "execute" && etatR == "N" && motifs.FirstOrDefault() == $"{CodeMotif}|{texte}" && etatAutre == "V",
                $"confirmée : la demande {flux[FluxReclame].IdDemande} du flux {FluxReclame} est réclamée (état {etatR}), motif {CodeMotif} = le texte proposé ; "
                + $"la demande de {FluxValide} n'a pas bougé (état {etatAutre}){(Texte(executeeR, "erreur") is { Length: > 0 } er ? " — " + er : "")}");

@@ -95,9 +95,9 @@ public static class EcritureFactures
         int? affaire;
         string? facture;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DMND, d.DMND_ID_AFFRE,
-                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE ORDER BY f.FACTU_NUMERO_FACTURE)
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @demande
+            SELECT d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE,
+                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande ORDER BY f.FACTU_NUMERO_FACTURE)
+            FROM rcs.Demande AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @demande
             """, ct, new SqlParameter("@demande", numeroDemande)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"La demande {numeroDemande} n'existe pas dans la base de ce greffe.");
@@ -233,16 +233,12 @@ public static class EcritureFactures
     /// La demande marquée facturée (Demande.SetFacture, Outils\DLL\RigMetier\Demande\Demande.cs:2609-2611 : DMND_FACTURE = la facture existe),
     /// facture numérotée OU tarification : RIG v2 l'appelle sur l'objet Facture tarifé aussi (PROC_FACTURE.DoValider, PROC_FACTURE.cs:490 ;
     /// Facture.CreateFactureSimpleFactureOuTarife, Facture.cs:190). Mesuré sur RIG_DEV le 04/12/2026, demandes validées depuis 2025 aux
-    /// seuls articles tarifés : OPE 284 sur 285, MJUD 242 sur 242, MJUDS 114 sur 117, GCONV 22 sur 23 cochées. Une base de banc peut ne pas
-    /// porter la colonne.
+    /// seuls articles tarifés : OPE 284 sur 285, MJUD 242 sur 242, MJUDS 114 sur 117, GCONV 22 sur 23 cochées.
     /// </summary>
-    // fix-ok: la tarification de la V3 (FacturationV2.TarifierAsync, FacturerInstanceAsync tarifer) laissait DMND_FACTURE à 0 ; banc rouge
+    // fix-ok: la tarification de la V3 (FacturationV2.TarifierAsync, FacturerInstanceAsync tarifer) laissait la demande non facturée ; banc rouge
     // (5 échecs, Apres\PROC_MESIN, Apres\PROC_GCONV, PROC_RETAUD) avant que les deux chemins passent par ici.
-    internal static async Task MarquerFactureeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-    {
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_FACTURE", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", idDemande));
-    }
+    internal static Task<int> MarquerFactureeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", idDemande));
 
     /// <summary>
     /// LE TIERS PAYEUR D'UNE FACTURE DE COMPTE PC (Facture.Sauve, Outils\DLL\RigMetier\Facture\Facture.cs:753-771) : le payeur par défaut du

@@ -52,13 +52,12 @@ internal static partial class BancJudiciaire
         await Copier(source, $"SELECT PSSGC_ID_PSSCF Id, PSSGC_CFE CentreFormalites, PSSGC_TYPE_LIASSE_CFE TypeLiasse, PSSGC_NUM_LIAISON NumeroLiaison, PSSGC_NUM_LIAISON_OLD AncienNumeroLiaison FROM dbo.PASSAGE_CFE WHERE PSSGC_ID_PSSCF IN (SELECT ACTRC_ID_PSSCF FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({ids}))", "rcs.PassageCfe");
         await Copier(source, $"SELECT DSSRC_ID_DSRCS Id, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, CONVERT(date, '20000101') DateImmatriculation, 'X' MotifImmatriculation, GETDATE() ModifieLe, '1' EtatDossier FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN (SELECT ACTRC_ID_DSRCS FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({ids}))", "rcs.Dossier");
         async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(source, sql, "v2." + table); }
-        await Neuve("DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({ids})");
-        await Neuve("ETAT_DEMANDE", "SELECT * FROM dbo.ETAT_DEMANDE");
+        await Lire(b.Greffe, "DELETE FROM jeu.DemandeV2");
+        await Copier(source, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_ACTRC IN ({ids})", "jeu.DemandeV2");
         await Neuve("PASSAGE_CFE_GED_ANNEXES", "SELECT TOP (0) * FROM dbo.PASSAGE_CFE_GED_ANNEXES");
         await Neuve("PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS");
         await Neuve("ELEMENT_FUSION", "SELECT * FROM dbo.ELEMENT_FUSION");
         await Neuve("GED_RIG", "SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM dbo.ELEMENT_FUSION)");
-        await Lire(b.Greffe, "CREATE INDEX IX_Banc ON v2.DEMANDE (DMND_ID_ACTRC)");
         await Copier(source, "SELECT R_CODEGREFFE_VALEUR Code, R_CODEGREFFE_CODE_CJN CodeCasierJudiciaire FROM dbo.CODE_GREFFE", "ref.Greffe");
         await Copier(source, "SELECT R_PAYS_VALEUR Code, R_PAYS_CODE_PAYS_NUM CodeNumerique FROM dbo.PAYS", "ref.Pays");
         if ((await Lire(b.Greffe, "SELECT TOP (1) 1 x FROM edi.ModeleLotUn WHERE Code = 'ACSCJN_1_IMP'")).Count == 0) await ModelesLotUn.ReprendreAsync(b.Greffe, ModelesLotUn.DossierParDefaut(Greffe), ModelesLotUn.DossierParDefaut("Commun"), default);
@@ -129,8 +128,8 @@ internal static partial class BancJudiciaire
         lignes.AddRange((await Lire(b.Greffe, "SELECT * FROM rcs.DemandeCasierNommee")).Select(c => string.Join('\t', "C", c["Id"], T(c["Registre"]), T(c["Sexe"]), T(c["LieuNaissance"]), T(c["ArrondissementNaissance"]), T(c["DepartementNaissance"]), T(c["PaysNaissance"]), T(c["GuidReponse"]), T(c["IdAction"]))));
         lignes.AddRange((await Lire(b.Greffe, "SELECT a.Id i, CASE WHEN i.Id IS NULL THEN 0 ELSE 1 END n, a.IdPassageCfe p, a.IdDossier d, d.NumeroGestion g, a.CodeProcessus c FROM rcs.Action AS a LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier")).Select(a => string.Join('\t', "A", a["i"], a["n"], T(a["p"]), T(a["d"]), T(a["g"]), T(a["c"]))));
         lignes.AddRange((await Lire(b.Greffe, "SELECT p.Id i, p.TypeLiasse t, p.NumeroLiaison n, p.AncienNumeroLiaison o, (SELECT MIN(a.Id) FROM rcs.Action AS a WHERE a.IdPassageCfe = p.Id) a FROM rcs.PassageCfe AS p")).Select(p => string.Join('\t', "P", p["i"], T(p["t"]), T(p["n"]), T(p["o"]), T(p["a"]))));
-        lignes.AddRange((await Lire(b.Greffe, "SELECT DMND_ID_DMND i, DMND_ID_ACTRC a, DMND_CODE_PROSS c, DMND_ETAT_DEMANDE e FROM v2.DEMANDE ORDER BY DMND_ID_DMND")).Select(d => string.Join('\t', "D", d["i"], d["a"], T(d["c"]), T(d["e"]))));
-        lignes.AddRange((await Lire(b.Greffe, "SELECT R_ETATDEMAND_VALEUR v, R_ETATDEMAND_LIBELLE_ECRAN l FROM v2.ETAT_DEMANDE")).Select(e => $"E\t{T(e["v"])}\t{T(e["l"])}"));
+        lignes.AddRange((await Lire(b.Greffe, "SELECT DMND_ID_DMND i, DMND_ID_ACTRC a, DMND_CODE_PROSS c, DMND_ETAT_DEMANDE e FROM jeu.DemandeV2 ORDER BY DMND_ID_DMND")).Select(d => string.Join('\t', "D", d["i"], d["a"], T(d["c"]), T(d["e"]))));
+        lignes.AddRange((await Lire(b.Rig, "SELECT R_ETATDEMAND_VALEUR v, R_ETATDEMAND_LIBELLE_ECRAN l FROM dbo.ETAT_DEMANDE")).Select(e => $"E\t{T(e["v"])}\t{T(e["l"])}"));
         lignes.AddRange(rates.Select(i => $"X\t{i}"));
         return lignes;
     }
@@ -163,7 +162,7 @@ internal static partial class BancJudiciaire
         // Meles au tirage : dix formalites que l'on desinscrit, demande ouverte ; cinq sans passage ; dix documents que Word refuse ; une reponse inconnue.
         var choisis = (await Lire(b.Greffe, "SELECT c.Id i FROM rcs.DemandeCasier AS c JOIN rcs.Action AS a ON a.Id = c.IdAction WHERE a.IdInscriptionRegistre IS NOT NULL AND c.Etat IN ('3', '8') ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), c.Id))")).Select(l => (int)l["i"]!).ToList();
         var (desinscrits, sansPassage, rates, inconnue) = (choisis.Take(10).ToList(), choisis.Skip(10).Take(5).ToList(), choisis.Skip(15).Take(10).ToHashSet(), choisis[25]);
-        await Lire(b.Greffe, $"UPDATE d SET DMND_ETAT_DEMANDE = 'I' FROM v2.DEMANDE AS d JOIN rcs.DemandeCasier AS c ON c.IdAction = d.DMND_ID_ACTRC WHERE c.Id IN ({string.Join(",", desinscrits)}); UPDATE a SET IdInscriptionRegistre = NULL FROM rcs.Action AS a JOIN rcs.DemandeCasier AS c ON c.IdAction = a.Id WHERE c.Id IN ({string.Join(",", desinscrits)});"
+        await Lire(b.Greffe, $"UPDATE d SET Etat = 'I' FROM rcs.Demande AS d JOIN rcs.DemandeLiee AS l ON l.Id = d.Id JOIN rcs.DemandeCasier AS c ON c.IdAction = l.IdAction WHERE c.Id IN ({string.Join(",", desinscrits)}); UPDATE a SET IdInscriptionRegistre = NULL FROM rcs.Action AS a JOIN rcs.DemandeCasier AS c ON c.IdAction = a.Id WHERE c.Id IN ({string.Join(",", desinscrits)});"
                              + $"UPDATE a SET IdPassageCfe = NULL FROM rcs.Action AS a JOIN rcs.DemandeCasier AS c ON c.IdAction = a.Id WHERE c.Id IN ({string.Join(",", sansPassage)});");
 
         // --- A1. La reception du fichier.

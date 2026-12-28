@@ -55,8 +55,8 @@ internal static partial class BancDemat
             """);
         await DossiersRegentAsync(cn, actions);
         var dossiers = string.Join(",", actions.Select(a => a["dossier"]).Distinct());
-        await Jouer(cn, "DELETE FROM v2.DEMANDE");
-        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE", $"DMND_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))", "v2.DEMANDE");
+        await Jouer(cn, "DELETE FROM jeu.DemandeV2");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE", $"DMND_ID_ACTRC IN (SELECT ACTRC_ID_ACTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))", "jeu.DemandeV2");
         await VerserAsync(cn, "rcs.InscriptionRegistre", $"SELECT INSRC_ID_INSRC Id, INSRC_NUM_CHRONO NumeroChrono, RTRIM(INSRC_TYPE_INS_RCS) TypeInscription, INSRC_DATE_FORMALITE DateFormalite, INSRC_ENVOI_INPI EstEnvoyeeInpi, '9' EtatInpi FROM dbo.INSCRIPTION_RCS WHERE INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))");
         await VerserAsync(cn, "rcs.Depot", $"SELECT DPTRC_ID_DPTRC Id, DPTRC_NUM_DEPOT NumeroDepot, DPTRC_DATE DateDepot, RTRIM(DPTRC_CATEGORIE_DEPOT) CategorieDepot FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))");
         foreach (var l in (await Lignes(sourceRegent, $"SELECT ACTRC_ID_ACTRC a, ACTRC_ID_DPTRC d FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IS NOT NULL AND ACTRC_ID_DSRCS IN ({dossiers})")).Chunk(500))
@@ -158,7 +158,7 @@ internal static partial class BancDemat
         Exiger(choisies.Count == 4, $"quatre cas trouvés dans la copie (radiation, office, déclaration isolée, formalité avec sa déclaration) : {choisies.Count}");
         if (choisies.Count < 4) return;
         await DossiersInscriptionsAsync(cn, choisies);
-        var declaration = (int)(await Lignes(cn, $"SELECT b.IdInscriptionRegistre n FROM rcs.Action a JOIN v2.DEMANDE q ON q.DMND_ID_ACTRC = a.Id AND q.DMND_CODE_PROSS = a.CodeProcessus JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTION_2 WHERE a.IdInscriptionRegistre = {avec}"))[0]["n"]!;
+        var declaration = (int)(await Lignes(cn, $"SELECT b.IdInscriptionRegistre n FROM rcs.Action a JOIN jeu.DemandeV2 q ON q.DMND_ID_ACTRC = a.Id AND q.DMND_CODE_PROSS = a.CodeProcessus JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTION_2 WHERE a.IdInscriptionRegistre = {avec}"))[0]["n"]!;
         var toutes = choisies.Append(declaration).ToList();
         var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = "" };
         await Jouer(edi, $"INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) VALUES ('{Greffe}', '{Greffe}', '{serveur.DataSource}', '{Greffe}', '{greffe.Nom}', SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME())");

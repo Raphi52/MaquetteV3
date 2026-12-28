@@ -31,7 +31,7 @@ internal static class AvoirV2
         int source, client;
         DateTime? creee;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DMND, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+            SELECT d.Id AS DMND_ID_DMND, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE f.FACTU_NUMERO_FACTURE = @n
             """, ct, new SqlParameter("@n", origine)))
         {

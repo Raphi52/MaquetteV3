@@ -78,8 +78,8 @@ Mesure › Informations = Mesure du banc, lot 5
 Mesure › Limite de dépôt du rapport = 2026-06-01
 Mesure › Ouverture = 2026-03-02
 controle: SELECT COUNT(*) FROM v2.MESURE WHERE MSINS_ID_MSINS = 1500901 AND MSINS_NUMERO_SOURCE IS NOT NULL => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'MESIN' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_EN_COURS = 0 AND d.DMND_NUM_INDICATIF = '2026M15901' AND d.DMND_LES_NUMEROS = '2026M15901 2026IP15911' AND d.DMND_NOM = 'MESIN ALPHA # MESIN BETA' AND d.DMND_ID_AFFRE IS NOT NULL AND s.DSSDM_CODE_SEQUENCEUR = '2F' AND s.DSSDM_VALEUR_SEQUENCEUR = '1500901' => 1
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026M15901' AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '1500911' => 1
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS s ON s.IdDemande = d.Id WHERE d.CodeFonction = 'MESIN' AND d.Etat = 'V' AND d.EstEnCours = 0 AND d.NumeroIndicatif = '2026M15901' AND d.Numeros = '2026M15901 2026IP15911' AND d.Nom = 'MESIN ALPHA # MESIN BETA' AND d.IdAffaire IS NOT NULL AND s.Nature = 'Mesure' AND s.Valeur = '1500901' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS s JOIN rcs.DemandeLiee AS d ON d.Id = s.IdDemande WHERE d.NumeroIndicatif = '2026M15901' AND s.Nature = 'Instance' AND s.Valeur = '1500911' => 1
 ---
 # 7. La limite de depot du rapport deja posee qui change (OPE_MESURE.cs:95-108 ; AddEvePro, :164-212) : le futur EXDEPOTRAP de la mesure
 #    (code de TYPE_OPERATION : le type EXP15 commence par EXP) passe a la date maxi du 30/09/2026, son texte suit ; la date maxi a change :
@@ -92,7 +92,7 @@ resultat: fait
 message: Mesure 2026M16901 modifiée dans la base du greffe : « Limite de dépôt du rapport » ; événements EXDEPOTRAP au plus tard le 30/09/2026, EXPROROMIS survenu le {J+0} ; demande D{QUANTIEME}00132 validée.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1616931 AND EVNPR_SURVENU = 0 AND EVNPR_DATE IS NULL AND EVNPR_DATE_MAXI = '20260930' AND EVNPR_TEXTE = 'Au plus tard le 30/09/2026, dépot du rapport de l''expert' => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1616901 AND EVNPR_ID_INSTN IS NULL AND EVNPR_CODE_EVE_PRO = 'EXPROROMIS' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_NUM_ORDRE = 2 AND EVNPR_TYPE_EVE_PRO = 'E' AND EVNPR_DATE_MAXI IS NULL AND EVNPR_NUMERO_SOURCE IS NOT NULL AND EVNPR_TEXTE LIKE 'Le __/__/20__, prorogation du délai de mission' => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MESIN' AND DMND_NUM_INDICATIF = '2026M16901' AND DMND_ID_AFFRE = 1616921 AND DMND_LES_NUMEROS = '2026M16901 2026IP15914 2026015914' AND DMND_FACTURE = 0 => 1
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MESIN' AND NumeroIndicatif = '2026M16901' AND IdAffaire = 1616921 AND Numeros = '2026M16901 2026IP15914 2026015914' AND EstFacturee = 0 => 1
 ---
 # 8. Le depot du rapport et la limite des diligences : le futur EXDEPOTRAP passe en survenu au 15/09/2026, ses dates s'effacent, son
 #    texte devient « Le 15/09/2026, ... » (RIG_DEV : mesure 2373) ; aucun futur EXDEPOTDIL : un neuf, rang 3, a la date maxi du 31/10/2026.
@@ -157,7 +157,7 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = EXORD · commentaire : 26E16901 ordonnance de taxe
 resultat: fait
 message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00134 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2026M16901' AND d.DMND_FACTURE = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND ((a.ARTUT_CODE_ARTICLE = '26-EXORD' AND a.ARTUT_ID_TITRE_LIE IS NULL AND a.ARTUT_COMMENTAIRE = '26E16901 ordonnance de taxe') OR (a.ARTUT_CODE_ARTICLE IN ('26-1', '26-23', '26-9') AND a.ARTUT_ID_TITRE_LIE IS NOT NULL)) => 4
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND ((a.ARTUT_CODE_ARTICLE = '26-EXORD' AND a.ARTUT_ID_TITRE_LIE IS NULL AND a.ARTUT_COMMENTAIRE = '26E16901 ordonnance de taxe') OR (a.ARTUT_CODE_ARTICLE IN ('26-1', '26-23', '26-9') AND a.ARTUT_ID_TITRE_LIE IS NOT NULL)) => 4
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_REFERENCES_CLIENT = '2026M16901' AND f.FACTU_NUMERO_FACTURE IN (SELECT a.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_CODE_ARTICLE = '26-EXORD') => 1
 ---
 # 12. Une mesure sans instance (1500904, MSINS_ID_INSTN 0), type AUT15 : le code des diligences vient de TYPE_OPERATION_MESURE (DILIG15 :
@@ -183,4 +183,4 @@ MESIN ALPHA # MESIN BETA | Mesure 2026M15901 · Expertise du banc lot 5 · ouver
 XXAFF ETA | Mesure M14397 · instance 2026M14357 | Autre mesure | AFaire | []
 XXAFF ALPHA | Mesure M14366 · instance 2026M14351 | Autre mesure | AFaire | []
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 1500904 AND EVNPR_CODE_EVE_PRO = 'DILIG15' AND EVNPR_SURVENU = 0 AND EVNPR_DATE_MAXI = '20261130' AND EVNPR_NUM_ORDRE = 4 AND EVNPR_TEXTE = 'Au plus tard le 30/11/2026, diligences de la mesure' => 1
-controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS s JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = s.DSSDM_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026M15904' AND d.DMND_ID_AFFRE IS NOT NULL AND d.DMND_LES_NUMEROS = '2026M15904' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS s JOIN rcs.DemandeLiee AS d ON d.Id = s.IdDemande WHERE d.NumeroIndicatif = '2026M15904' AND d.IdAffaire IS NOT NULL AND d.Numeros = '2026M15904' => 1

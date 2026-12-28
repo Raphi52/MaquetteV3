@@ -224,8 +224,8 @@ internal static class PassageCfeV2
         }, ct);
         await geste.EcrireAsync("UPDATE rcs.Action SET IdPassageCfe = @p WHERE Id = @a", ct,
             new SqlParameter("@p", idPassage), new SqlParameter("@a", idAction));
-        if (liaison.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_NUM_LIAISON", ct))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NUM_LIAISON = @l WHERE DMND_ID_DMND = @id", ct,
+        if (liaison.Length > 0)
+            await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroLiaison = @l WHERE Id = @id", ct,
                 new SqlParameter("@l", liaison), new SqlParameter("@id", idDemande));
         var details = new List<string> { $"liasse {p.Liasse}" };
         if (liaison.Length > 0) details.Add($"liaison {liaison}");

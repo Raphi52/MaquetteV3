@@ -64,11 +64,10 @@ internal static class CorrectionDemandeV2
         return (liee, inpi);
     }
 
-    /// <summary>Vrai si une autre demande est liee a celle-ci (DMND_ID_DMND_MERE) : elle ne se supprime pas (ULT_0V_ET_DMD.cls).</summary>
+    /// <summary>Vrai si une autre demande est liee a celle-ci (rcs.LienDemande) : elle ne se supprime pas (ULT_0V_ET_DMD.cls).</summary>
     internal static async Task<bool> MereAsync(SqlConnection cn, SqlTransaction tx, int id, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(cn, tx, "v2.DEMANDE", ct)).Contains("DMND_ID_DMND_MERE")) return false;
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = @id", cn, tx);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM rcs.LienDemande WHERE IdDemandeOrigine = @id AND Nature = N'Fille'", cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
     }
@@ -79,12 +78,11 @@ internal static class CorrectionDemandeV2
     {
         var (trace, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, processus, "V", ct);
         if (trace is null) return (0, null, refus);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = @corrigee, DMND_ID_AUTRE = @id, DMND_FOCUS = 1, DMND_ARRIVEE_SAISIE = 0, DMND_EDITION = 0,
-                                  DMND_NOM_UTILISATEUR = @poste, DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant
-            WHERE DMND_ID_DMND = @trace;
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Nom = @corrigee, EstArriveeSaisie = 0, EstEditee = 0, NomAgent = @poste, ValideeLe = @maintenant, ModifieeLe = @maintenant WHERE Id = @trace;
+            {DemandesRcs.Lier("IdDemandeVisee", "@id", "@trace")}
             -- Le moteur VB6 pose l'arrivee « PTT » (les 6 165 passages MDEMANDE et XDEMANDE de RIG_DEV depuis 2025) ; « AUT » est celle des processus DLL.
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'PTT' WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @trace)
+            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'PTT' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @trace)
             """, ct, new SqlParameter("@corrigee", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@id", idCorrigee), new SqlParameter("@poste", geste.Agent.AuteurV2),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@trace", trace.Id));
         return (trace.Id, trace.Numero, null);
@@ -105,7 +103,7 @@ internal static class CorrectionDemandeV2
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etat), new SqlParameter("@poste", Poste(geste, processus)));
 
     /// <summary>
-    /// LE DOSSIER DU REGISTRE que le numero affecte designe : DMND_ID_DSRCS suit DMND_NUM_INDICATIF, le nom de la demande devient celui de l'entreprise, coupe
+    /// LE DOSSIER DU REGISTRE que le numero affecte designe : il suit le numero indicatif, le nom de la demande devient celui de l'entreprise, coupe
     /// a 35 caracteres, et son adresse suit (ULT_0NOM_DMD.cls, GererNouvelIdRcs). Le nom ne change pas si l'agent en a saisi un autre
     /// (<paramref name="nomSaisi"/>), s'il porte deja un numero de liasse INPI (« H » et onze chiffres a la fin) ou si la demande vient d'une notification BRIS.
     /// Un numero efface detache le dossier. Un numero inconnu du registre est refuse : RIG v2 efface alors le numero et le nom sous les yeux de l'agent.
@@ -123,14 +121,9 @@ internal static class CorrectionDemandeV2
             entite = connu ? await DepotsRcsV2.TrouverAsync(geste, numero, ct) : null;
             if (entite is null) return $"Aucun dossier du registre ne porte le numéro « {dossier} ». Rien n'est modifié.";
         }
-        var adresse = (await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.DEMANDE", ct)).Contains("DMND_ID_ADRBS");
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier{(adresse ? """
-            , DMND_ID_ADRBS = (SELECT i.IdAdresse FROM rcs.Dossier AS r JOIN rcs.Identite AS i ON i.Id = r.IdIdentite WHERE r.Id = @dossier)
-            """ : "")} WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = (object?)entite?.Id ?? DBNull.Value }, new SqlParameter("@id", d.Id));
+        await DemandesRcs.LierAsync(geste, d.Id, ct, ("IdDossier", entite?.Id));
         if (entite is null || nomSaisi || entite.Designation.Length == 0 || NomDeLiasse(d.Nom) || await BrisAsync(geste, d.Id, ct)) return null;
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 35) WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 35) WHERE Id = @id", ct,
             new SqlParameter("@nom", entite.Designation), new SqlParameter("@id", d.Id));
         return null;
     }
@@ -193,9 +186,9 @@ internal static class CorrectionDemandeV2
         if (!formalite && activite is not ("DACT" or "DCAT")) return null;
         int? idAction = null, idDossier = null, idPassage = null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_ACTRC, d.DMND_ID_DSRCS, a.IdPassageCfe FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = @id
+            SELECT d.IdAction, d.IdDossier, a.IdPassageCfe FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = @id
             """, ct, new SqlParameter("@id", d.Id)))
-            if (await r.ReadAsync(ct)) (idAction, idDossier, idPassage) = (r["DMND_ID_ACTRC"] as int?, r["DMND_ID_DSRCS"] as int?, r["IdPassageCfe"] as int?);
+            if (await r.ReadAsync(ct)) (idAction, idDossier, idPassage) = (r["IdAction"] as int?, r["IdDossier"] as int?, r["IdPassageCfe"] as int?);
         if (idAction is null)
         {
             var arrivee = arriveeSaisie?.Date ?? d.Creation?.Date ?? geste.Maintenant.Date;
@@ -205,7 +198,7 @@ internal static class CorrectionDemandeV2
             {
                 ["IdDossier"] = idDossier, ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee, ["CodeProcessus"] = processus, ["EtatAction"] = "2",
             }, ct);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync(DemandesRcs.Lier("IdAction", "@a", "@id"), ct,
                 new SqlParameter("@a", idAction), new SqlParameter("@id", d.Id));
         }
         else
@@ -233,7 +226,7 @@ internal static class CorrectionDemandeV2
     internal static Task ProcessusActionAsync(GesteEnCours geste, int id, string ancien, string nouveau, CancellationToken ct)
         => geste.EcrireAsync("""
             UPDATE rcs.Action SET CodeProcessus = @nouveau
-            WHERE Id = (SELECT DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DMND = @id) AND CodeProcessus = @ancien
+            WHERE Id = (SELECT IdAction FROM rcs.DemandeLiee WHERE Id = @id) AND CodeProcessus = @ancien
             """, ct, new SqlParameter("@nouveau", nouveau), new SqlParameter("@ancien", ancien), new SqlParameter("@id", id));
 
     /// <summary>L'activite et le domaine du traitement (CATEGORIE.CTGR_ID_CTGR_ACTIVITE et _DOMAINE, dans rec.TypeDemande) ; null s'il n'a pas de categorie.</summary>

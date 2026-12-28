@@ -60,7 +60,7 @@ internal static partial class BancLrar
                 UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'C', DMNED_IMPRESSION = 1, DMNED_LOT = @lot, DMNED_MODE_ENVOI = 64, DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_NUM_GROUPE = NULL, DMNED_AFF_AVANT_IMPRESSION = 0,
                     DMNED_NUM_LRAR = CASE WHEN @garde = 1 THEN 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10) END WHERE DMNED_ID_DMNED = @id;
                 IF @garde = 1 INSERT v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10), 'CIPREMIUM_LRAR', 0);
-                UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = DATEADD(DAY, -1, @le) WHERE DMND_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id);
+                UPDATE rcs.Demande SET ValideeLe = DATEADD(DAY, -1, @le) WHERE Id = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id);
                 """, ("@id", id), ("@garde", garde ? 1 : 0), ("@le", le), ("@lot", lot));
             var connu = FluxModelesHtml.SaitExtraire(processus, maquette);
             var bilan = await envoi.PasserAsync(le, default);

@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// à valider (qualifiées) d'abord, puis les reprises validées, la plus récente en tête. Mode d'emploi des lecteurs : LecteurEcran.cs.
 /// Plan-0b5d53ce, lot 35 (07/12/2026). Le geste : EcrivainReprisePm.cs.
 ///
-/// SOURCE (ancien RIG) : une demande REPRIPM (v2.DEMANDE, DMND_CODE_PROSS = 'REPRIPM') porte son dossier (DMND_ID_DSRCS, 3 238 sur 3 238 des
+/// SOURCE (ancien RIG) : une demande REPRIPM (rcs.Demande, DMND_CODE_PROSS = 'REPRIPM') porte son dossier (DMND_ID_DSRCS, 3 238 sur 3 238 des
 /// reprises validées depuis 2025) et son numéro de gestion (DMND_NUM_INDICATIF). REGLE D'ETAT (Demande.cs eEtatDemande) : Q, « qualifiée »,
 /// est la reprise à valider (l'alerte 223 de RIG v2, « RBE reprise d'historique - REPRIPM à valider ») : elle est AFaire, et n'a aucune marche
 /// faite ; V, « validée », est Validee, avec la marche « Dossier RCS » faite. Les autres états (T, X...) ne sont pas des lignes : une reprise
@@ -31,14 +31,14 @@ internal sealed class LecteurReprisePm : IRechercheEcran
     /// <summary>Les états de demande de la liste : Q (à valider) et V (validée). Un filtre de recherche s'ajoute à la place de /*filtres*/.</summary>
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.DateRadiation, e.Denomination, COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN ('REPRIPM', 'REPRIPM2', 'REPRIPP') AND d.DMND_ETAT_DEMANDE IN ('Q', 'V') /*filtres*/
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE = 'Q' THEN 0 ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+        WHERE d.CodeFonction IN ('REPRIPM', 'REPRIPM2', 'REPRIPP') AND d.Etat IN ('Q', 'V') /*filtres*/
+        ORDER BY CASE WHEN d.Etat = 'Q' THEN 0 ELSE 1 END,
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande, CritereNumero];
@@ -55,7 +55,7 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         var filtres = "";
         if (demande.Length > 0)
         {
-            filtres += " AND d.DMND_NUM_DEMANDE = @demande";
+            filtres += " AND d.NumeroDemande = @demande";
             parametres.Add(new SqlParameter("@demande", demande));
         }
         if (numero.Length > 0)
@@ -66,7 +66,7 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         if (demande.Length == 0 && numero.Length == 0 && recherche.Texte is { Length: > 0 } texte)
         {
             var t = CriteresConsultation.Numero(texte);
-            filtres += " AND (d.DMND_NUM_DEMANDE = @texte OR s.NumeroGestion = @texte)";
+            filtres += " AND (d.NumeroDemande = @texte OR s.NumeroGestion = @texte)";
             parametres.Add(new SqlParameter("@texte", t));
         }
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", filtres, StringComparison.Ordinal), Ligne, ct, [.. parametres]);

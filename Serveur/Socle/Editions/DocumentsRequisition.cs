@@ -126,7 +126,7 @@ internal static partial class FluxEditionsRcs
     }
 
     /// <summary>
-    /// CNIRC : le non-inscrit que la commande porte (son numero d'entreprise, DMND_ID_AUTRE) et l'adresse de son etablissement (« NQ »). Chaque ligne n'a son intitule que si sa valeur est
+    /// CNIRC : le non-inscrit que la commande porte (l'entreprise de la demande) et l'adresse de son etablissement (« NQ »). Chaque ligne n'a son intitule que si sa valeur est
     /// remplie (0SINN) ; la date est celle de la commande (DATE_CERTIFICAT), a defaut celle du jour (edition 4425075). Faux : le non-inscrit porte un capital, une nationalite ou une activite
     /// (aucun des 77 demandes depuis 2025 n'en a, RIG_DEV, 24/12/2026) : leur mise en forme n'est pas prouvee, le document n'est pas fabrique.
     /// </summary>
@@ -134,8 +134,8 @@ internal static partial class FluxEditionsRcs
     {
         if (await FluxModelesHtml.LigneAsync(cn, """
                 SELECT TOP (1) n.*, c.LibelleDeveloppe AS CiviliteClaire, f.LibelleDeveloppe AS FormeClaire
-                FROM v2.DEMANDE AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.DMND_ID_AUTRE LEFT JOIN ref.Civilite AS c ON c.Code = n.Civilite LEFT JOIN ref.FormeJuridique AS f ON f.Code = n.FormeJuridique
-                WHERE d.DMND_ID_DMND = @d ORDER BY n.Id
+                FROM rcs.DemandeLiee AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.IdEntreprise LEFT JOIN ref.Civilite AS c ON c.Code = n.Civilite LEFT JOIN ref.FormeJuridique AS f ON f.Code = n.FormeJuridique
+                WHERE d.Id = @d ORDER BY n.Id
                 """, ct, ("@d", e.IdDemande)) is not { } n) return false;
         string V(string c) => FluxModelesHtml.Texte(n[c]);
         if (n["MontantCapital"] is not null || V("Nationalite").Trim().Length > 0 || await ScalaireAsync(cn, "SELECT TOP (1) Id FROM rcs.Activite WHERE IdDossier = @p AND Niveau = N'Inscrit'", (int)n["IdDossier"]!, ct) is { Length: > 0 }) return false;

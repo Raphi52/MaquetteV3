@@ -5,6 +5,7 @@ using System.Xml;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Serveur;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Echanges;
@@ -82,7 +83,7 @@ internal static partial class BancJudiciaire
         var types = string.Join(", ", tirees.GroupBy(s => (string)s["DTDCREFO_TYPE_FORMALITE"]!).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()} {g.Key}"));
         foreach (var v2 in tirees)
         {
-            var v3 = (await Lire(b.Greffe, string.Format(CultureInfo.InvariantCulture, saisines, "v2.") + " WHERE c.DTDCREFO_NUM_CREFO = @n AND c.DTDCREFO_TYPE_FORMALITE = @t", ("@n", v2["DTDCREFO_NUM_CREFO"]), ("@t", v2["DTDCREFO_TYPE_FORMALITE"]))).SingleOrDefault();
+            var v3 = (await Lire(b.Greffe, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, saisines, "v2.")) + " WHERE c.DTDCREFO_NUM_CREFO = @n AND c.DTDCREFO_TYPE_FORMALITE = @t", ("@n", v2["DTDCREFO_NUM_CREFO"]), ("@t", v2["DTDCREFO_TYPE_FORMALITE"]))).SingleOrDefault();
             if (v3 is null) { ecarts.Add($"{v2["DTDCREFO_ID_DTDCREFO"]} (absente)"); continue; }
             var differents = new[] { "DTDCREFO_CODE_EMETTEUR", "DTDCREFO_NUM_AFFAIRE", "DMND_CODE_PROSS", "AFFRE_LIBELLE", "ARRV_MODE_ARRIVEE", "ENCMT_MODE_PAIEMENT", "ENCMT_COMMENTAIRE", "ENCMT_EXT_ID", "ENCMT_EXT_DATE", "ENCMT_DESIGNATION_PAYEUR" }.Where(c => !Memes(v2[c], v3[c])).ToList();
             if (Convert.ToDecimal(v2["ENCMT_MONTANT"] ?? 0m, CultureInfo.InvariantCulture) != Convert.ToDecimal(v3["ENCMT_MONTANT"] ?? 0m, CultureInfo.InvariantCulture)) differents.Add("ENCMT_MONTANT");
@@ -100,10 +101,10 @@ internal static partial class BancJudiciaire
         // --- B. Les reponses que RIG v2 a envoyees.
         var reglages = new ReglagesTribunalDigital("10200001", null, Schemas, "Grenoble", new Dictionary<string, GreffeInfogreffe> { [Greffe] = new(client, abonne, extelia) });
         var envoyees = await Lire(edi, "SELECT FLUSOR_RIG_ID i, FLUSOR_FLUX f, FLUSOR_DATE_CREATION d, FLUSOR_REFERENCE r FROM FLUX_SORTANT WHERE FLUSOR_CODE_EDI = 'MAJFO_JUD' AND FLUSOR_CODE_GREFFE = @g AND FLUSOR_FLUX IS NOT NULL AND FLUSOR_ETAT = 2", ("@g", Greffe));
-        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO; DELETE FROM v2.DEMANDE;");
+        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO; DELETE FROM jeu.DemandeV2;");
         var liste = string.Join(",", envoyees.Select(e => e["i"]));
         await Copier(b, $"SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste})", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
-        await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DTDCREFO_ID_DMND FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste}))", "v2.DEMANDE");
+        await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DTDCREFO_ID_DMND FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste}))", "jeu.DemandeV2");
         // Leur dossier recu, refait avec le nom du flux d'origine : la base commune du banc est jetable.
         var sansNom = 0;
         foreach (var e in envoyees)

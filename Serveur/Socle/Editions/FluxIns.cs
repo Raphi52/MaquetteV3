@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -21,8 +22,8 @@ internal static class FluxIns
     internal static async Task EtapesAsync(ExtractionJudiciaire x)
     {
         // L'instance dont l'edition est la source, puis sa procedure (script « TB_EDITION » d'EDIT0 : 2P = INSTN_ID_PRCLL de 2J).
-        var instance = await x.SourceAsync("SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUMERO_SOURCE = @s", "2J", "INSTANCE");
-        var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete("2P");
+        var instance = await x.SourceAsync("SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUMERO_SOURCE = @s", DemandesRcs.Instance, "INSTANCE");
+        var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete(DemandesRcs.Procedure);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
         await x.PartiesAsync("Partie demandeur", "D", instance);
@@ -33,7 +34,7 @@ internal static class FluxIns
         await x.AppelsAsync(instance);
         await x.DecisionsAsync(instance, coutIp: true);
         await x.ChefsDeDemandeAsync(instance);
-        await x.AffichageEpAsync(x.Tete("2V"));
+        await x.AffichageEpAsync(x.Tete(DemandesRcs.Evenement));
         await x.EvenementsSurvenusAsync(instance);
         await x.EvenementAttenduAsync();
         await x.AffichagePcAsync(pc);

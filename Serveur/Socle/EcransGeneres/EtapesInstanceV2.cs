@@ -308,11 +308,7 @@ internal static partial class EtapesInstanceV2
     {
         var precisions = new List<string>();
         foreach (var idDecision in ecrits.DecisionsCreees)
-            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-            {
-                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurDecision,
-                ["DSSDM_VALEUR_SEQUENCEUR"] = idDecision.ToString(CultureInfo.InvariantCulture),
-            }, ct);
+            await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Decision, idDecision, ct);
         var deposees = 0;
         foreach (var (type, source, juge, typeInstance) in ecrits.DecisionsNeuves)
             if (await EditionDecisionAsync(geste, idDemande, numeroDemande, type, source, juge, typeInstance, ct)) deposees++;
@@ -370,7 +366,6 @@ internal static partial class EtapesInstanceV2
     }
 
     /// <summary>Le sequenceur d'une decision judiciaire sur sa demande (DICO_CHEMIN de RIG_DEV : DECISION_JUDICIAIRE -> 2W).</summary>
-    internal const string SequenceurDecision = "2W";
 
     /// <summary>Le juge signe-t-il en dematerialise les instances de ce type (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, « RP;JC;08; »...) ? Le test
     /// de RIG v2 tel quel, un Contains sur le texte (OPE_PREP_DECISION.cs:484). Faux sans juge, ou sur une base sans la colonne.</summary>

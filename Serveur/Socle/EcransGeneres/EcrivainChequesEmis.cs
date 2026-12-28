@@ -58,7 +58,7 @@ internal sealed class EcrivainChequesEmis : IEcrivainEcran
             INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
             WHERE e.ENCMT_ID_ENCMT IN ({liste}) AND mp.R_MODEPAIEME_TYPE = 'RBT'
               AND EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-                          INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
+                          INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE INNER JOIN rcs.Demande AS d ON d.IdAffaire = a.AFFRE_ID_AFFRE
                           WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT)
             """, ct))
         {

@@ -277,7 +277,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                     return IssueGeste.Refuser(refusType, [IssueGeste.Ligne(id, refusType)]);
                 }
             }
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                     o.IdInstance.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
                 return IssueGeste.Refuser(verrou);
             if (!reedition && o.IpEuropeenne) return IssueGeste.Refuser(RefusIpEuropeenne, [IssueGeste.Ligne(id, RefusIpEuropeenne)]);
@@ -467,16 +467,16 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // 5. La demande de l'instance : ses numeros, ses dossiers lies, sa mere ; validee.
             var numeros = await NumerosAsync(geste, o, ct);
             var (idDemande, numeroDemande, refusDemande) = await EditionsV2.DemandeValideeAsync(geste, "ORDOSIGN",
-                new EditionsV2.ObjetDemande(c.IdAffaire, c.Nom, o.Role, numeros, VerrouDemandeV2.SequenceurInstance,
+                new EditionsV2.ObjetDemande(c.IdAffaire, c.Nom, o.Role, numeros, DemandesRcs.Instance,
                                             o.IdInstance.ToString(CultureInfo.InvariantCulture)), ct);
             if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
             var lies = new List<(string, string)>();
-            if (c.IdPc is { } pc) lies.Add((DepotsPcV2.SequenceurPc, pc.ToString(CultureInfo.InvariantCulture)));
-            else if (c.IdPrevention is { } prv) lies.Add((LecteurProceduresCollectives.SequenceurPrevention, prv.ToString(CultureInfo.InvariantCulture)));
+            if (c.IdPc is { } pc) lies.Add((DemandesRcs.Procedure, pc.ToString(CultureInfo.InvariantCulture)));
+            else if (c.IdPrevention is { } prv) lies.Add((DemandesRcs.Prevention, prv.ToString(CultureInfo.InvariantCulture)));
             // L'evenement de l'instance dont un courrier part : « 2V » (RIG_DEV, 12/2025 a 03/2026 : les 5 205 ORDOSIGN qui en ont un, l'evenement
             // de la PC jamais ; les 27 sans courrier d'evenement n'en ont pas).
             if (eveInstance is { Id: { } idEve } && aDeposer.Any(e => DeLEvenement(e, eveInstance)))
-                lies.Add((EcransMain.EcritureCloture.SequenceurEvenement, idEve.ToString(CultureInfo.InvariantCulture)));
+                lies.Add((DemandesRcs.Evenement, idEve.ToString(CultureInfo.InvariantCulture)));
             await EditionsV2.LierAsync(geste, idDemande, idMere, lies, ct);
             demandes.Add(numeroDemande!);
             // La facture reeditee (:2773-2783) : la demande facturee prend le nom de la demande de l'instance et son drapeau facture.
@@ -988,15 +988,14 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_ID_CLIEN IS NOT NULL", affaire, ct) > 0)
             return (null, NonReprisTexte($"La facture des articles tarifés de l'affaire du rôle {o.Role} (Facture.CreateFactureFromTarification et le report des encaissements en attente, RattacherEncaissementNonAffect, Facture.cs:154-233 : absent du socle de facturation, lot 22)", feminin: true));
         if (!await TableAsync(geste, "v2.FACTURE", ct)) return (null, null);
-        var dmnd = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var fac = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
         string? numero = null;
         int? client = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.DMND_NUM_DEMANDE, {(fac.Contains("FACTU_ID_CLIEN") ? "f.FACTU_ID_CLIEN" : "CAST(NULL AS int)")} AS Client
-            FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-            WHERE d.DMND_ID_AFFRE = @a AND ISNULL(d.DMND_ETAT_DEMANDE, '') <> 'X'
-            ORDER BY {(dmnd.Contains("DMND_DATE_VALIDATION") ? "d.DMND_DATE_VALIDATION DESC, " : "")}d.DMND_ID_DMND DESC
+            SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, {(fac.Contains("FACTU_ID_CLIEN") ? "f.FACTU_ID_CLIEN" : "CAST(NULL AS int)")} AS Client
+            FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+            WHERE d.IdAffaire = @a AND ISNULL(d.Etat, '') <> 'X'
+            ORDER BY d.ValideeLe DESC, d.Id DESC
             """, ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct)) (numero, client) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r["Client"] is DBNull ? null : Convert.ToInt32(r["Client"], CultureInfo.InvariantCulture));
         if (numero is null) return (null, null);
@@ -1032,15 +1031,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     }
 
     /// <summary>La demande facturee reeditee prend le nom de la demande de l'instance et son drapeau facture (:2775-2777 :
-    /// demandeFacture.DMND_NOM = nomDemande, DMND_FACTURE = true, Sauve).</summary>
+    /// demandeFacture.Nom = nomDemande, facturee, Sauve).</summary>
     private static async Task EcrireFactureReediteeAsync(GesteEnCours geste, string numero, int idDemande, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        // Sur la table nommee : le socle n'admet que les ecritures dans v2.*, rec.* et commun.* (GesteEnCours.ExigerEcritureV2).
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_NOM = (SELECT i.DMND_NOM FROM v2.DEMANDE AS i WHERE i.DMND_ID_DMND = @i){(colonnes.Contains("DMND_FACTURE") ? ", DMND_FACTURE = 1" : "")}
-            WHERE DMND_NUM_DEMANDE = @n
-            """, ct, new SqlParameter("@i", idDemande), new SqlParameter("@n", numero));
+        // Sur la table nommee : le socle n'admet que les ecritures dans une table nommee (GesteEnCours.ExigerEcritureV2).
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = (SELECT i.Nom FROM rcs.Demande AS i WHERE i.Id = @i), EstFacturee = 1 WHERE NumeroDemande = @n", ct, new SqlParameter("@i", idDemande), new SqlParameter("@n", numero));
     }
 
     /// <summary>
@@ -1735,7 +1730,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         // Les numeros de la demande : « - » puis le numero du depot (_AttribuerNumDepotRcsEtSauver, OPE_LISTE_ORDONNANCES.cs:3741 ;
         // RIG_DEV : les 3 403 demandes DPR portent « -P2026/000012 »...), pas le seul numero du depot d'un depot d'actes saisi.
         var designation = d.Entite.Designation.Length > 100 ? d.Entite.Designation[..100] : d.Entite.Designation;
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_LES_NUMEROS = @numeros WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), Numeros = @numeros WHERE Id = @id", ct,
             new SqlParameter("@nom", $"{designation} - {d.CodeProcessus} suite à OPE n° {o.Role}"), new SqlParameter("@numeros", "-" + depot.NumeroDepot),
             new SqlParameter("@id", depot.IdDemande));
 
@@ -1751,7 +1746,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, kbis, kbis.Libelle, "INSTANCE", c.Instance.NumeroSource, null, null, ct,
                 new Dictionary<string, object?> { ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne });
         string numeroDemande;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", depot.IdDemande)))
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", depot.IdDemande)))
             numeroDemande = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "DMND_NUM_DEMANDE") : "";
         return ($"Dépôt RCS induit pour le rôle {o.Role} : {d.CodeProcessus} n° {depot.NumeroDepot} sur le dossier {d.Entite.Numero}"
                 + (exercice is null ? "" : $", exercice clos le {FormeLigne.Date(d.Cloture!.Value)} prorogé au {FormeLigne.Date(d.LimiteAgo!.Value)}")

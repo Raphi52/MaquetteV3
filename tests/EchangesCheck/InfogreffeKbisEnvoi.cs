@@ -150,10 +150,10 @@ internal static partial class BancInfogreffe
         var (changes, casse) = (dossiers.Take(4).ToList(), dossiers[4]);
         await ClientsAsync(bg);
         await Sql(bg, $"""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = '20260101';
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION) SELECT 700000 + d.Id, d.Id, 'V', '20261222 15:00' FROM rcs.Dossier AS d WHERE d.Id IN ({string.Join(',', dossiers.Take(10))});
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION) VALUES (1, {dossiers[10]}, 'Q', '20261222 15:00');
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ETAT_DEMANDE, DMND_DATE_VALIDATION, DMND_CODE_PROSS) VALUES (2, {dossiers[11]}, 'V', '20261222 15:00', 'CMD_WEB');
+            UPDATE rcs.DemandeLiee SET Etat = 'V', ValideeLe = '20260101';
+            INSERT INTO rcs.DemandeLiee (Id, IdDossier, Etat, ValideeLe) SELECT 700000 + d.Id, d.Id, 'V', '20261222 15:00' FROM rcs.Dossier AS d WHERE d.Id IN ({string.Join(',', dossiers.Take(10))});
+            INSERT INTO rcs.DemandeLiee (Id, IdDossier, Etat, ValideeLe) VALUES (1, {dossiers[10]}, 'Q', '20261222 15:00');
+            INSERT INTO rcs.DemandeLiee (Id, IdDossier, Etat, ValideeLe, CodeFonction) VALUES (2, {dossiers[11]}, 'V', '20261222 15:00', 'CMD_WEB');
             UPDATE rcs.Dossier SET DateImmatriculation = '20200102' WHERE Id IN ({string.Join(',', changes.Append(dossiers[10]).Append(dossiers[11]))});
             UPDATE rcs.Dossier SET NumeroGestion = '' WHERE Id = {casse};
             UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 1, PRCLL_DATE_CENTRA_INFOG = '20261221', PRCLL_DATE_MAJ = '20261220';

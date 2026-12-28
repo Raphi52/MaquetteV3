@@ -102,10 +102,6 @@ internal static class BancGuichet
         await Sql("""
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3190001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NOT NULL,
                 AFFRE_LIBELLE varchar(70) NULL, AFFRE_ID_UTLST_CREATION int NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3190101, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
-                DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL, DMND_FACTURE bit NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int IDENTITY(3190401, 1) NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL,
                 CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL, CMDWB_FAMILLE tinyint NOT NULL,
@@ -165,7 +161,6 @@ internal static class BancGuichet
             CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
                 LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
                 LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL);
-            ALTER TABLE v2.DEMANDE ADD DMND_ID_ARRV int NULL;
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
@@ -263,7 +258,7 @@ internal static class BancGuichet
         // Les references MAN deja prises : MAN-0041 dans ce greffe, MAN-9999 dans un autre, MAN-3801-0098 (pas que des chiffres) ; une
         // commande d'Infogreffe.
         await Sql("""
-            INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES ('D2619000001', 'Ancienne', 'V', 0, 'REQUI');
+            INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES ('D2619000001', 'Ancienne', 'V', 0, 'REQUI');
             INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                 CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_NB_EXEMPLAIRES, CMDWB_SITE_LOCAL, CMDWB_ETAT, CMDWB_DATE_CREATION, CMDWB_DATE_MODIFICATION) VALUES
                 (3190101, @g, 'MAN', 'MAN-0041', '', '20260101', 2, 'MAN', 1, 0, 'V', '20260101', '20260101'),
@@ -314,10 +309,10 @@ internal static class BancGuichet
             FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Demande(int id) => Valeur($"""
-            SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', ISNULL(DMND_NOM, '-'), '|',
-                          ISNULL(CAST(DMND_ID_AFFRE AS varchar(10)), '-'), '|', ISNULL(CAST(DMND_ID_DSRCS AS varchar(10)), '-'), '|',
-                          ISNULL(DMND_NUM_INDICATIF, '-'), '|', ISNULL(CAST(DMND_ID_AUTRE AS varchar(10)), '-'), '|', ISNULL(CAST(DMND_ID_UTLST AS varchar(10)), '-'))
-            FROM v2.DEMANDE WHERE DMND_ID_DMND = {id}
+            SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '-'), '|',
+                          ISNULL(CAST(IdAffaire AS varchar(10)), '-'), '|', ISNULL(CAST(IdDossier AS varchar(10)), '-'), '|',
+                          ISNULL(NumeroIndicatif, '-'), '|', ISNULL(CAST(IdEntreprise AS varchar(10)), '-'), '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte) AS varchar(10)), '-'))
+            FROM rcs.DemandeLiee WHERE Id = {id}
             """);
         Task<string> Compter(string table) => Valeur($"SELECT COUNT(*) FROM {table}");
         Task<string> Journal() => Valeur("SELECT COUNT(*) FROM soc.Journal");
@@ -342,14 +337,14 @@ internal static class BancGuichet
         // La REQUI porte son arrivée (AUT, une seule) et sa ligne du rapport 1, ouverte : Demande.CreateDemande de RIG v2 (frmREQUI.cs:155).
         var arrivees = await Valeur("SELECT COUNT(*) FROM v2.ARRIVEE");
         var lignesOuvertes = await Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {requi} AND LRPGN_NUM_LIGNE = 1 AND LRPGN_HEURE_FIN IS NULL");
-        var modeArrivee = await Valeur($"SELECT a.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE a JOIN v2.DEMANDE d ON d.DMND_ID_ARRV = a.ARRV_ID_ARRV WHERE d.DMND_ID_DMND = {requi}");
+        var modeArrivee = await Valeur($"SELECT a.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE a JOIN rcs.DemandeLiee d ON d.IdArrivee = a.ARRV_ID_ARRV WHERE d.Id = {requi}");
         Exiger(arrivees == "1" && lignesOuvertes == "1" && modeArrivee == "AUT",
             $"la REQUI du guichet porte son arrivée (mode AUT, une seule) et sa ligne du rapport 1, ouverte (lu : {arrivees} arrivée(s), {lignesOuvertes} ligne(s) ouverte(s), mode « {modeArrivee} »)");
         var (sG, rG) = await Creer(5, "MAN-0042");
         var c2 = Id(rG);
         Exiger(sG == HttpStatusCode.OK && rG.Message == GuichetCommandesWeb.AjouteeAuGroupement("MAN-0042") && await Commande(c2) == $"MAN-0042|2|S|5|-|-|-|{Greffe}|MAN|{IdV2Agent}"
                && await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c2}") == requi.ToString(CultureInfo.InvariantCulture)
-               && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REQUI' AND DMND_EN_COURS = 1") == "1",
+               && await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'REQUI' AND EstEnCours = 1") == "1",
             $"ajouter une commande : même référence, n° de suivi « 2 » (UQ_CMDWB_COMMANDE), MÊME REQUI, aucune demande de plus (lu : {await Commande(c2)})");
         var (sGi, rGi) = await Creer(2, "MAN-0999");
         Exiger(sGi == HttpStatusCode.UnprocessableEntity && rGi.Message == GuichetCommandesWeb.GroupementIntrouvable,
@@ -427,9 +422,9 @@ internal static class BancGuichet
         var facture = new ClientChoisiGuichet(3190701, "R-12", "Me X");
         async Task RefusValider(string quoi, int affichee, DossierGuichet[] dossiers, ClientsGuichet? clients, string message)
         {
-            var avant = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("v2.DEMANDE"));
+            var avant = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             var (s, r) = await Valider(affichee, dossiers, clients);
-            var apres = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("v2.DEMANDE"));
+            var apres = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             Exiger(s == HttpStatusCode.UnprocessableEntity && r.Message == message && avant == apres,
                 $"valider, {quoi} : refusé au mot près de NéoRIG, rien d'écrit (lu : {(int)s} « {r.Message} »)");
         }
@@ -463,12 +458,12 @@ internal static class BancGuichet
         var affaires0 = int.Parse(await Compter("v2.AFFAIRE"), CultureInfo.InvariantCulture);
         var destinataire = new ClientChoisiGuichet(dirigeant, "DEST-1", "Mme Y");
         var (sV, rV) = await Valider(c1, [Alpha(c1, ["V"]), Beta(c2)], new(facture, destinataire, true, false, false), "CABINET GUICHET");
-        var numeroRequi = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {requi}");
-        var affaire = await Valeur($"SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = {requi}");
+        var numeroRequi = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requi}");
+        var affaire = await Valeur($"SELECT IdAffaire FROM rcs.DemandeLiee WHERE Id = {requi}");
         var lp1 = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c1}");
         var lp2 = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c2}");
-        var num1 = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {lp1}");
-        var num2 = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {lp2}");
+        var num1 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp1}");
+        var num2 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp2}");
         var numeroFacture = await Valeur($"SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroRequi}'");
         Exiger(sV == HttpStatusCode.OK && rV.Fait && !rV.Avertissement
                && rV.Message.StartsWith(GuichetCommandesWeb.FactureFaite(GuichetCommandesWeb.Validee(2, "MAN-0042")), StringComparison.Ordinal)
@@ -478,8 +473,8 @@ internal static class BancGuichet
         // Les documents du REQUI (EcritureDocumentsRequi.cs, mêmes lignes que RIG v2 : BaseRequisitions.cs) : la lettre et la facture sur la REQUI,
         // l'état commandé en deux exemplaires sur la première LPLURI, les deux certificats sur la seconde.
         var editions = await Lignes($"""
-            SELECT CONCAT(DMND_CODE_PROSS, '|', DMNED_CODE_MAQUETTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_DESIGNATION_DESTINATAIRE)
-            FROM v2.DEMANDE_EDITION JOIN v2.DEMANDE ON DMND_ID_DMND = DMNED_ID_DMND WHERE DMND_ID_AFFRE = {affaire} ORDER BY DMNED_ID_DMNED
+            SELECT CONCAT(CodeFonction, '|', DMNED_CODE_MAQUETTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_DESIGNATION_DESTINATAIRE)
+            FROM v2.DEMANDE_EDITION JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE IdAffaire = {affaire} ORDER BY DMNED_ID_DMNED
             """);
         Exiger(editions.SequenceEqual(["REQUI|EFORMA1_3_IMP|1|Jean MARTIN", "REQUI|FACT_3_IMP|1|Jean MARTIN", "LPLURI|LOT2_ETAT_END_RSM|2|Jean MARTIN",
                                        "LPLURI|ACNF_1_IMP|1|Jean MARTIN", "LPLURI|CNIRC_2_IMP|1|Jean MARTIN"])
@@ -522,7 +517,7 @@ internal static class BancGuichet
         Exiger(await Valeur($"SELECT CONCAT(FACTU_ID_CLIEN, '|', CONVERT(varchar(20), FACTU_MONTANT_TTC), '|', CONVERT(varchar(20), FACTU_MONTANT_TVA), '|', FACTU_DESIGNATION_FACTURATION) "
                             + $"FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '{numeroFacture}'") == "3190701|21.46|3.58|PM CABINET GUICHET"
                && numeroFacture.StartsWith("V3-", StringComparison.Ordinal)
-               && await Valeur($"SELECT CAST(DMND_FACTURE AS int) FROM v2.DEMANDE WHERE DMND_ID_DMND = {requi}") == "1"
+               && await Valeur($"SELECT CAST(EstFacturee AS int) FROM rcs.DemandeLiee WHERE Id = {requi}") == "1"
                && rV.Ids.Contains(numeroFacture),
             $"la facture : une seule, sur la REQUI ({numeroFacture}), au client facturé, TTC 21,46 dont TVA 3,58 (17,88 HT à 20 %), la demande facturée");
         var (sV2, rV2) = await Valider(c1, [Alpha(c1, ["V"]), Beta(c2)], new(facture, destinataire, true, false, false));
@@ -538,7 +533,7 @@ internal static class BancGuichet
         Exiger(sNf == HttpStatusCode.OK && rNfv.Message == $"{GuichetCommandesWeb.Validee(1, "MAN-0043")} {GuichetCommandesWeb.Editees(1)}"
                && (await Demande(int.Parse(requiNf, CultureInfo.InvariantCulture))).StartsWith("REQUI|V|0|", StringComparison.Ordinal)
                && await Valeur($"SELECT COUNT(*) FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = {requiNf}") == "0"
-               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {requiNf})") == "0"
+               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiNf})") == "0"
                && await Valeur($"SELECT CONCAT(CMMDE_TYPE, '|', CAST(CMMDE_GUICHET AS int)) FROM v2.COMMANDE WHERE CMMDE_ID_DMND = {requiNf}") == "PV|1"
                && await Valeur("SELECT CONCAT(INFDS_TYPE_ADRESSE, '|', INFDS_REFERENCES_CLIENT) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190704") == "T|T-1",
             $"NON FACTURABLE sans client facturé (un destinataire, remise au guichet) : validée, REQUI close, ni EXPRIMER ni article, COMMANDE au "
@@ -552,7 +547,7 @@ internal static class BancGuichet
         Exiger(sAb == HttpStatusCode.OK && rAbv.Avertissement
                && rAbv.Message.StartsWith(GuichetCommandesWeb.ArticleAbsent(GuichetCommandesWeb.Validee(1, "MAN-0044"), "PNXE"), StringComparison.Ordinal)
                && (await Demande(int.Parse(requiAb, CultureInfo.InvariantCulture))).StartsWith("REQUI|Q|1|", StringComparison.Ordinal)
-               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {requiAb})") == "0"
+               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiAb})") == "0"
                && await Valeur($"SELECT COUNT(*) FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = {requiAb}") == "1",
             $"un titre absent des tarifs (Facture_ArticleAbsent) : la saisie reste validée, aucun article, la REQUI reste ouverte (lu : « {rAbv.Message} »)");
 
@@ -682,12 +677,12 @@ internal static class BancGuichet
             var requiPont = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {idNouvelle}");
             Exiger(validee.Message is { } mv && mv.Texte.StartsWith(GuichetCommandesWeb.FactureFaite(GuichetCommandesWeb.Validee(1, "MAN-0045")), StringComparison.Ordinal)
                    && validee.Panneau is null && (await Commande(idNouvelle)).StartsWith("MAN-0045||V|2|419000001|ALPHA GUICHET SARL|ALPHA GUICHET SARL|", StringComparison.Ordinal)
-                   && await Valeur($"SELECT DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_DMND = {requiPont}") == "LPLURI"
+                   && await Valeur($"SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = {requiPont}") == "LPLURI"
                    // Le CABINET est destinataire deux fois : de la saisie du titre absent (section 7, le facturé reçoit) et de celle-ci.
                    && await Valeur($"SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190701") == "2",
                 $"pont, Valider : la saisie écrite par le serveur (commande V sur sa LPLURI, facture faite, le CABINET destinataire), la liste relue "
                 + $"(lu : « {validee.Message?.Texte} », panneau {validee.Panneau?.Id}, {await Commande(idNouvelle)}, "
-                + $"{await Valeur($"SELECT DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_DMND = {requiPont}")}, "
+                + $"{await Valeur($"SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = {requiPont}")}, "
                 + $"{await Valeur("SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190701")})");
 
             // « Non facturable », le destinataire seul : le requérant reste celui de la commande (vide), jamais le destinataire -- « le

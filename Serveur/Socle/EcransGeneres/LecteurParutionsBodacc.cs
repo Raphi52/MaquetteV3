@@ -21,7 +21,7 @@ internal sealed class LecteurParutionsBodacc : IRechercheEcran
         FROM v2.BODACC AS b
         CROSS APPLY (SELECT TOP (1) x.Id, x.IdDossier, x.IdNonInscrit FROM rcs.Action AS x WHERE x.IdAnnonceBodacc = b.BDCCR_ID_BDCRC ORDER BY x.Id) AS a
         LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
-        OUTER APPLY (SELECT MAX(m.DMND_DATE_CREATION) AS Dernier FROM v2.DEMANDE AS m WHERE m.DMND_ID_ACTRC = a.Id AND m.DMND_CODE_PROSS = 'BODCP' AND m.DMND_ETAT_DEMANDE = 'V') AS c
+        OUTER APPLY (SELECT MAX(m.CreeLe) AS Dernier FROM rcs.DemandeLiee AS m WHERE m.IdAction = a.Id AND m.CodeFonction = 'BODCP' AND m.Etat = 'V') AS c
         WHERE {EditionsALaDemande.EstAEditer} AND /*filtres*/
         ORDER BY CASE WHEN c.Dernier IS NULL THEN 0 ELSE 1 END, b.BDCCR_DATE_PUBLICITE DESC, b.BDCCR_ID_BDCRC DESC
         """;

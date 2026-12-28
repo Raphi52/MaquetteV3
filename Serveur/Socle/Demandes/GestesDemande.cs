@@ -25,7 +25,7 @@ internal sealed record IssueDemande(bool Fait, string Message, DemandeLue? Deman
 ///
 /// CE QUE RIG v2 ECRIT AVEC LA DEMANDE, ecrit aussi ici :
 ///   - DMND_DATE_MODIFICATION, que son declencheur T_DEMANDE_VALIDATION (DEMANDE.sql) pose a chaque enregistrement qui ecrit l'etat, et
-///     DMND_DATE_VALIDATION a la premiere validation (etat V) : la base V3 n'a pas ce declencheur (sys.triggers vide sur v2.DEMANDE de la
+///     DMND_DATE_VALIDATION a la premiere validation (etat V) : la base V3 n'a pas ce declencheur (sys.triggers vide sur rcs.Demande de la
 ///     copie de dev, 18/12/2026) ;
 ///   - la LIGNE DU RAPPORT GENERAL (LIGNE_RAPP_GENE) : ouverte a la reprise (LigneRappGene.CreateLigneRappGene), close a l'interruption
 ///     (LigneRappGene.Cloturer : heure de fin, etat de sortie « I ») ; une correction en ajoute une, close, a l'etat de la demande (M_DMD,
@@ -131,17 +131,17 @@ internal static class GestesDemande
         var inchangee = avant.Equals(apres);
 
         await using (var cmd = new SqlCommand("""
-            UPDATE v2.DEMANDE
-            SET DMND_NOM = NULLIF(@nom, ''), DMND_LIBELLE = NULLIF(@libelle, ''), DMND_LIBELLE_ECRAN = NULLIF(@libelleEcran, ''),
-                DMND_NUM_INDICATIF = NULLIF(@dossier, ''), DMND_NUM_LIAISON = NULLIF(@liaison, ''), DMND_CODE_PROSS = NULLIF(@processus, ''),
-                DMND_ETAT_DEMANDE = @etat, DMND_ID_UTLST = @agent,
+            UPDATE rcs.Demande
+            SET Nom = NULLIF(@nom, ''), Libelle = NULLIF(@libelle, ''), LibelleEcran = NULLIF(@libelleEcran, ''),
+                NumeroIndicatif = NULLIF(@dossier, ''), NumeroLiaison = NULLIF(@liaison, ''), CodeFonction = NULLIF(@processus, ''),
+                Etat = @etat, IdCompte = @agent,
                 -- T_DEMANDE_VALIDATION ne date que si l'etat change, ou « en cours » d'une demande qualifiee (RIG_DEV : 7030872 modifiee le 28/10 garde son 28/04).
-                DMND_DATE_MODIFICATION = CASE WHEN DMND_ETAT_DEMANDE <> @etat OR (DMND_ETAT_DEMANDE = 'Q' AND DMND_EN_COURS <> @enCours) THEN @maintenant
-                                              ELSE DMND_DATE_MODIFICATION END,
-                DMND_DATE_VALIDATION = CASE WHEN @etat = 'V' AND DMND_DATE_VALIDATION IS NULL THEN @maintenant ELSE DMND_DATE_VALIDATION END,
-                DMND_LES_NUMEROS = NULLIF(@lesNumeros, ''), DMND_NOM_UTILISATEUR = @poste, DMND_ARRIVEE_SAISIE = @arrivee, DMND_EDITION = @edition,
-                DMND_EN_COURS = @enCours, DMND_INHIBEE = @inhibee, DMND_TEXTE_INHIBITEUR = NULLIF(@raison, '')
-            WHERE DMND_ID_DMND = @id
+                ModifieeLe = CASE WHEN Etat <> @etat OR (Etat = 'Q' AND EstEnCours <> @enCours) THEN @maintenant
+                                              ELSE ModifieeLe END,
+                ValideeLe = CASE WHEN @etat = 'V' AND ValideeLe IS NULL THEN @maintenant ELSE ValideeLe END,
+                Numeros = NULLIF(@lesNumeros, ''), NomAgent = @poste, EstArriveeSaisie = @arrivee, EstEditee = @edition,
+                EstEnCours = @enCours, EstBloquee = @inhibee, MotifBlocage = NULLIF(@raison, '')
+            WHERE Id = @id
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@lesNumeros", champs.LesNumeros);
@@ -198,10 +198,10 @@ internal static class GestesDemande
     /// <summary>Le champ corrige : null = inchange, sinon la saisie sans blancs autour.</summary>
     private static string Valeur(string? saisi, string actuel) => saisi is null ? actuel : saisi.Trim();
 
-    private static async Task<bool> AgentConnuAsync(SqlConnection cn, SqlTransaction tx, int idV2, CancellationToken ct)
+    private static async Task<bool> AgentConnuAsync(SqlConnection cn, SqlTransaction tx, int compte, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Compte WHERE IdV2 = @u", cn, tx);
-        cmd.Parameters.AddWithValue("@u", idV2);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Compte WHERE Id = @u", cn, tx);
+        cmd.Parameters.AddWithValue("@u", compte);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
     }
 
@@ -232,7 +232,7 @@ internal static class GestesDemande
                                                     WHERE TableV3 = N'rec.TypeDemande' AND IdV3 = CONVERT(nvarchar(40), @type) AND TableV2 = N'CATEGORIE'
                                                     ORDER BY Le DESC));
                 """ : "")}
-            IF @numero IS NOT NULL UPDATE v2.DEMANDE SET DMND_ID_CTGR = @numero WHERE DMND_ID_DMND = @id;
+            IF @numero IS NOT NULL UPDATE rcs.Demande SET IdTypeDemande = @numero WHERE Id = @id;
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@p", SqlDbType.VarChar, 40) { Value = processus });
         cmd.Parameters.AddWithValue("@id", idDemande);
@@ -256,8 +256,7 @@ internal static class GestesDemande
         if (await LectureDemande.LireAsync(cn, tx, numero, verrou: true, ct) is not { } d)
             return IssueDemande.Refus($"Demande introuvable dans la base du greffe ({numero}).");
         if (!d.EnCours) return IssueDemande.Refus($"La demande {d.Numero} n'est pas en cours : il n'y a rien à interrompre.");
-        var moi = await IdV2Async(cn, tx, agent, ct);
-        if (d.IdAgent is { } chez && moi is { } idMoi && chez != idMoi)
+        if (d.IdAgent is { } chez && chez != agent.Id)
             return IssueDemande.Refus($"La demande {d.Numero} est en cours{d.EnCoursPar} : seul cet agent peut l'interrompre.");
         if (i.Etape < 0) return IssueDemande.Refus("L'étape de la saisie est illisible : rien n'est interrompu.");
         var saisie = i.Saisie ?? "";
@@ -265,16 +264,14 @@ internal static class GestesDemande
         try { using var _ = JsonDocument.Parse(saisie.Length == 0 ? "{}" : saisie); }
         catch (JsonException) { return IssueDemande.Refus("La saisie à garder n'est pas lisible (JSON) : rien n'est interrompu."); }
 
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             MERGE tra.Interruption AS t
             USING (SELECT @id AS IdDemande) AS s ON t.IdDemande = s.IdDemande
             WHEN MATCHED THEN UPDATE SET NumeroDemande = @numero, Etape = @etape, Saisie = @saisie, Agent = @agent, InterrompueLe = @maintenant
             WHEN NOT MATCHED THEN INSERT (IdDemande, NumeroDemande, Etape, Saisie, Agent, InterrompueLe)
                                   VALUES (@id, @numero, @etape, @saisie, @agent, @maintenant);
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'I', DMND_EN_COURS = 0, DMND_DATE_MODIFICATION = @maintenant,
-                                  DMND_ID_DMND_INHIBITRICE = CASE WHEN DMND_INHIBEE = 1 THEN NULL ELSE DMND_ID_DMND_INHIBITRICE END,
-                                  DMND_INHIBEE = 0
-            WHERE DMND_ID_DMND = @id;
+            DELETE FROM rcs.LienDemande WHERE IdDemande = @id AND Nature = N'Bloquante' AND EXISTS (SELECT 1 FROM rcs.Demande WHERE Id = @id AND EstBloquee = 1);
+            UPDATE rcs.Demande SET Etat = N'I', EstEnCours = 0, ModifieeLe = @maintenant, EstBloquee = 0 WHERE Id = @id;
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@id", d.Id);
@@ -325,14 +322,14 @@ internal static class GestesDemande
             return IssueDemande.Refus($"Vous ne pouvez pas ouvrir le processus car l'affaire {affaire} est verrouillée par {par}.");
 
         await using (var cmd = new SqlCommand("""
-            UPDATE v2.DEMANDE
-            SET DMND_EN_COURS = 1, DMND_ID_UTLST = ISNULL(@moi, DMND_ID_UTLST), DMND_NOM_UTILISATEUR = @poste,
-                DMND_DATE_MODIFICATION = CASE WHEN DMND_ETAT_DEMANDE = 'Q' THEN @maintenant ELSE DMND_DATE_MODIFICATION END
-            WHERE DMND_ID_DMND = @id;
+            UPDATE rcs.Demande
+            SET EstEnCours = 1, IdCompte = ISNULL((SELECT Id FROM soc.Compte WHERE Id = @compte), IdCompte), NomAgent = @poste,
+                ModifieeLe = CASE WHEN Etat = 'Q' THEN @maintenant ELSE ModifieeLe END
+            WHERE Id = @id;
             """, cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.Int) { Value = (object?)moi ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.VarChar, 255) { Value = agent.AuteurV2 });
+            cmd.Parameters.AddWithValue("@compte", agent.Id);
+            cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.NVarChar, 255) { Value = agent.AuteurV2 });
             cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
             cmd.Parameters.AddWithValue("@id", d.Id);
             await cmd.ExecuteNonQueryAsync(ct);

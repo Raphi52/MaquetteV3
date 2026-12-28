@@ -58,10 +58,10 @@ internal static partial class FluxEditionsRcs
     public static async Task<XmlDocument?> AttestationProvisoireAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct)
     {
         var d = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, ds.NumeroGestion, ds.Siren, p.MDPRC_LIBELLE_ECRAN, x.X_EXPRM_ID_CLIEN
-            FROM v2.DEMANDE AS d LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.DMND_ID_DSRCS LEFT JOIN v2.MODELE_PROCESSUS AS p ON p.MDPRC_CODE_PROSS = d.DMND_CODE_PROSS
-            LEFT JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, ds.NumeroGestion, ds.Siren, p.MDPRC_LIBELLE_ECRAN, x.X_EXPRM_ID_CLIEN
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier LEFT JOIN v2.MODELE_PROCESSUS AS p ON p.MDPRC_CODE_PROSS = d.CodeFonction
+            LEFT JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n
             """, ct, ("@n", e.Reference));
         if (d is null) return null;
         string V(string colonne) => FluxModelesHtml.Texte(d[colonne]);
@@ -113,6 +113,6 @@ internal static partial class FluxEditionsRcs
 
     /// <summary>Les parametres d'une demande (DMND_TEXTE_PARAMETRE, ListeParametre de RigTools) : « NumRelance=1;LstIdExer=506620, ».</summary>
     private static async Task<Dictionary<string, string>> ParametresDeLaDemandeAsync(SqlConnection cn, int idDemande, CancellationToken ct)
-        => (await ScalaireAsync(cn, "SELECT DMND_TEXTE_PARAMETRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @p", idDemande, ct)).Split(';')
+        => (await ScalaireAsync(cn, "SELECT Parametre AS DMND_TEXTE_PARAMETRE FROM rcs.Demande WHERE Id = @p", idDemande, ct)).Split(';')
             .Select(p => p.Split('=', 2)).Where(p => p.Length == 2).GroupBy(p => p[0].Trim(), StringComparer.Ordinal).ToDictionary(p => p.Key, p => p.Last()[1], StringComparer.Ordinal);
 }

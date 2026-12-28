@@ -52,7 +52,7 @@ INSERT INTO rcs.Action (Id, IdDossier, NumeroArrivee, DateArrivee, CodeProcessus
     (9120101, 9120101, ''26r091211'', DATEADD(day, -2, CONVERT(date, @aujourdhui)), ''RA1'', ''1''), (9120102, 9120102, ''26r091212'', DATEADD(day, -2, CONVERT(date, @aujourdhui)), ''RB1'', ''1''),
     (9120103, 9120103, ''26r091213'', DATEADD(day, -2, CONVERT(date, @aujourdhui)), ''RB2'', ''1''), (9120105, 9120105, ''26r091215'', DATEADD(day, -2, CONVERT(date, @aujourdhui)), ''RADAC'', ''1'');
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS, DMND_ID_DSRCS, DMND_ID_ACTRC, DMND_NUM_LIAISON) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours, IdDossier, IdAction, NumeroLiaison) VALUES
     (9120101, ''D2691201101'', ''RADIE Alain'', ''Q'', ''RA1'', DATEADD(day, -2, @aujourdhui), 0, 9120101, 9120101, ''J00269120101''), (9120102, ''D2691201102'', ''RADIATION BETA'', ''Q'', ''RB1'', DATEADD(day, -3, @aujourdhui), 0, 9120102, 9120102, ''J00269120102''),
     (9120103, ''D2691201103'', ''RADIATION GAMMA'', ''Q'', ''RB2'', DATEADD(day, -4, @aujourdhui), 0, 9120103, 9120103, ''J00269120103''), (9120104, ''D2691201104'', ''SCI RADIATION DELTA'', ''A'', ''RD1'', DATEADD(day, -5, @aujourdhui), 0, 9120104, NULL, NULL),
     (9120105, ''D2691201105'', ''AGENT Eric'', ''Q'', ''RADAC'', DATEADD(day, -6, @aujourdhui), 0, 9120105, 9120105, ''J00269120105''), (9120106, ''D2691201106'', ''RECLAME Fanny'', ''A'', ''RA1'', DATEADD(day, -7, @aujourdhui), 0, 9120106, NULL, NULL),

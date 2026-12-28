@@ -89,8 +89,8 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
             // La demande du signalement, terminee (ETP_TERMINER.cs:71-75), au nom de PROC_DBEN.cs:705.
             var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "DBEN", "T", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : le signalement DBEN termine n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ID_DSRCS = @dossier WHERE DMND_ID_DMND = @id
+            await geste.EcrireAsync($"""
+                UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14) WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
                 """, ct, new SqlParameter("@nom", $"Divergence sur le dossier {d.NumeroGestion} déclarer par {d.Demandeur}"),
                 new SqlParameter("@numero", d.NumeroGestion), new SqlParameter("@dossier", d.IdDossier), new SqlParameter("@id", demande.Id));
             var texte = d.Id.ToString(CultureInfo.InvariantCulture);

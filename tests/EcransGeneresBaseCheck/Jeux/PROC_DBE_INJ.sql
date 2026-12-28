@@ -341,7 +341,7 @@ SET IDENTITY_INSERT rcs.EvenementRegistre ON;
 INSERT INTO rcs.EvenementRegistre (Id, IdAction, Ordre, TypeEvenement, EstObjetDepot)
     VALUES (1800106, 1800116, 1, ''BEN18'', 0);
 SET IDENTITY_INSERT rcs.EvenementRegistre OFF;
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION)
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe)
     VALUES (1800107, 1800107, ''D1800107'', ''Q'', ''MB1'', DATEADD(DAY, -2, @aujourdhui));
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_NATURE_AFFAIRE)
     VALUES (1800108, ''2026OP81808'', N''INJONCTION RBE ANCIENNE'', ''RP'', ''OPINJRBE'');
@@ -376,5 +376,5 @@ INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, Siren) V
     (1100181, 1100109, 1, 0, ''GER18'', ''123456789'');
 INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, NomUsage, Prenom, Prenoms, DateNaissance, LieuNaissance, DepartementNaissance, PaysNaissance) VALUES
     (1100181, ''MME'', ''MARTIN'', ''BERNARD'', ''Julie'', ''Julie Anne'', ''19800102'', ''Nantes'', ''44'', ''FRA'');
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION)
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe, ValideeLe)
     VALUES (1100191, 1100109, ''D1511000191'', ''V'', ''SRBE_OLD'', ''20250110'', ''20250115'');';

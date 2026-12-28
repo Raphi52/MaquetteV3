@@ -298,9 +298,9 @@ internal static class GestesGestionCommerciale
     internal static async Task<FactureLue?> FactureAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_NUM_DEMANDE, d.DMND_ID_AFFRE, d.DMND_ID_ARRV, f.FACTU_ID_CLIEN, c.Type, f.FACTU_DATE_COMPTABILISATION,
-                   f.FACTU_MONTANT_TTC, d.DMND_NOM, c.Abrege
-            FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, d.IdArrivee AS DMND_ID_ARRV, f.FACTU_ID_CLIEN, c.Type, f.FACTU_DATE_COMPTABILISATION,
+                   f.FACTU_MONTANT_TTC, d.Nom AS DMND_NOM, c.Abrege
+            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
             WHERE f.FACTU_NUMERO_FACTURE = @n
             """, ct, new SqlParameter("@n", numero));
@@ -471,18 +471,18 @@ internal static class GestesGestionCommerciale
             }
             case Noeud.Demande:
             {
-                var affaire = await Entier("SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @x", cle);
-                var client = await Entier("SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = @x", cle)
+                var affaire = await Entier("SELECT IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @x", cle);
+                var client = await Entier("SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = @x", cle)
                              ?? (await DemandeClotureeV2.TableAsync(geste, "v2.EXPRIMER", ct)
                                  ? await Entier("SELECT TOP (1) X_EXPRM_ID_CLIEN FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @x", cle) : null);
                 return (affaire, client, affaire is null ? Incompatible : null);
             }
             case Noeud.Tarification:
             {
-                var affaire = await Entier("SELECT TOP (1) DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @x", cle);
+                var affaire = await Entier("SELECT TOP (1) IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @x", cle);
                 var client = await Entier("SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @x ORDER BY ARTUT_ID_ARTUT", cle)
                              ?? (await DemandeClotureeV2.TableAsync(geste, "v2.EXPRIMER", ct)
-                                 ? await Entier("SELECT TOP (1) e.X_EXPRM_ID_CLIEN FROM v2.EXPRIMER AS e INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.X_EXPRM_ID_DMND WHERE d.DMND_NUM_DEMANDE = @x", cle) : null);
+                                 ? await Entier("SELECT TOP (1) e.X_EXPRM_ID_CLIEN FROM v2.EXPRIMER AS e INNER JOIN rcs.Demande AS d ON d.Id = e.X_EXPRM_ID_DMND WHERE d.NumeroDemande = @x", cle) : null);
                 return client is null || affaire is null ? (null, null, Incompatible) : (affaire, client, null);
             }
             case Noeud.Affaire:
@@ -560,7 +560,7 @@ internal static class GestesGestionCommerciale
     /// <summary>L'arrivée d'un encaissement ajouté (m_MajEncmtArrv FSE:2356-2406) : celle de la première demande de l'affaire, sinon la première arrivée.</summary>
     private static async Task<int?> ArriveeAffaireAsync(GesteEnCours geste, int affaire, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a ORDER BY DMND_ID_DMND", ct, new SqlParameter("@a", affaire)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE IdAffaire = @a ORDER BY Id", ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) is var a && a != 0 && a != 1) return a;
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARRIVEE", ct)) return null;
         await using var premiere = await geste.LireAsync("SELECT TOP (1) ARRV_ID_ARRV FROM v2.ARRIVEE ORDER BY ARRV_ID_ARRV", ct);
@@ -579,7 +579,7 @@ internal static class GestesGestionCommerciale
         var (id, cle, type) = visees[0];
         var (affaire, idClient, refus) = await AffaireClientAsync(geste, type, cle, ct);
         if (refus is not null || affaire is null) return IssueGeste.Refuser(refus ?? "L'affaire de la ligne cochée est introuvable.", [IssueGeste.Ligne(id, refus ?? "Affaire introuvable.")]);
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                 return IssueGeste.Refuser(new[] { IssueGeste.Ligne(id, solder ? "Solder la facture est impossible si l'affaire ne contient aucune demande."
                                                                               : "L'ajout d'encaissement est impossible si l'affaire ne contient aucune demande.") });
@@ -969,8 +969,8 @@ internal static class GestesGestionCommerciale
             decimal reste;
             await using (var r = await geste.LireAsync("""
                 SELECT ABS(ISNULL(f.FACTU_MONTANT_TTC, 0)) - ISNULL((SELECT SUM(ABS(ISNULL(a.FACTU_MONTANT_TTC, 0))) FROM v2.FACTURE AS a
-                         LEFT JOIN v2.DEMANDE AS da ON da.DMND_NUM_DEMANDE = a.FACTU_NUM_DEMANDE
-                         WHERE LTRIM(RTRIM(ISNULL(da.DMND_NOM, ''))) = @ref OR LTRIM(RTRIM(ISNULL(a.FACTU_REFERENCES_CLIENT, ''))) = @ref), 0)
+                         LEFT JOIN rcs.Demande AS da ON da.NumeroDemande = a.FACTU_NUM_DEMANDE
+                         WHERE LTRIM(RTRIM(ISNULL(da.Nom, ''))) = @ref OR LTRIM(RTRIM(ISNULL(a.FACTU_REFERENCES_CLIENT, ''))) = @ref), 0)
                 FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = @n
                 """, ct, new SqlParameter("@ref", reference), new SqlParameter("@n", numero)))
                 reste = await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
@@ -1056,27 +1056,18 @@ internal static class GestesGestionCommerciale
         var references = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct);
         await using var r = await geste.LireAsync($"""
             SELECT ISNULL(au.ARTUT_CODE_ARTICLE, ''), ABS(ISNULL(au.ARTUT_QUANTITE, 0))
-            FROM v2.FACTURE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.FACTU_NUM_DEMANDE
+            FROM v2.FACTURE AS a INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.FACTU_NUM_DEMANDE
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUMERO_FACTURE = a.FACTU_NUMERO_FACTURE
-            WHERE d.DMND_ID_AFFRE = @affaire AND (LTRIM(RTRIM(ISNULL(d.DMND_NOM, ''))) = @ref{(references ? " OR LTRIM(RTRIM(ISNULL(a.FACTU_REFERENCES_CLIENT, ''))) = @ref" : "")})
+            WHERE d.IdAffaire = @affaire AND (LTRIM(RTRIM(ISNULL(d.Nom, ''))) = @ref{(references ? " OR LTRIM(RTRIM(ISNULL(a.FACTU_REFERENCES_CLIENT, ''))) = @ref" : "")})
             """, ct, new SqlParameter("@affaire", f.Affaire), new SqlParameter("@ref", reference));
         while (await r.ReadAsync(ct))
             deja[r.GetString(0).Trim()] = deja.GetValueOrDefault(r.GetString(0).Trim()) + Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture);
         return deja;
     }
 
-    /// <summary>DMND_ETAT_PROSS « 1 », DMND_FOCUS et DMND_EDITION d'une demande d'avoir (Facture.cs:184-190), quand la base porte ces colonnes.</summary>
-    private static async Task DrapeauxDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-    {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var sets = new List<string>();
-        if (colonnes.Contains("DMND_ETAT_PROSS")) sets.Add("DMND_ETAT_PROSS = '1'");
-        if (colonnes.Contains("DMND_FOCUS")) sets.Add("DMND_FOCUS = 1");
-        if (colonnes.Contains("DMND_EDITION")) sets.Add("DMND_EDITION = 1");
-        if (colonnes.Contains("DMND_DATE_MODIFICATION")) sets.Add("DMND_DATE_MODIFICATION = DMND_DATE_CREATION");
-        if (sets.Count > 0)
-            await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", sets)} WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande));
-    }
+    /// <summary>Une demande d'avoir est éditée, et modifiée à sa création (Facture.cs:184-190).</summary>
+    private static Task<int> DrapeauxDemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET EstEditee = 1, ModifieeLe = CreeLe WHERE Id = @d", ct, new SqlParameter("@d", idDemande));
 
     /// <summary>Les libellés qui rattachent un avoir ou une refacturation à sa facture (Facture.PREFIXE_AVOIR, Facture.cs:203 ; Refacturer :563).</summary>
     private static class Rattachement
@@ -1096,7 +1087,7 @@ internal static class GestesGestionCommerciale
             { erreurs.Add(IssueGeste.Ligne(id, "Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée ")); continue; }
             // Un avoir, et pas de refacturation non supprimée, sur cette facture (:4818-4849).
             bool avoir = false, refact = false;
-            await using (var r = await geste.LireAsync("SELECT DMND_NOM, DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire)))
+            await using (var r = await geste.LireAsync("SELECT Nom AS DMND_NOM, Etat AS DMND_ETAT_DEMANDE FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", affaire)))
                 while (await r.ReadAsync(ct))
                 {
                     var nom = r.IsDBNull(0) ? "" : r.GetString(0);
@@ -1175,7 +1166,7 @@ internal static class GestesGestionCommerciale
         {
             string? numero = null;
             int? source = null;
-            await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", cle)))
+            await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", cle)))
                 if (await r.ReadAsync(ct)) { numero = r.GetString(0).Trim(); source = r.IsDBNull(1) ? null : r.GetInt32(1); }
             if (numero is null || source is null) { erreurs.Add(IssueGeste.Ligne(id, $"La demande n° {cle} ou son affaire n'existe plus dans la base du greffe : relisez la liste.")); continue; }
             // Une facture groupée (:3829-3848) : ses articles sont facturés par une facture qui en porte d'autres demandes.
@@ -1217,7 +1208,7 @@ internal static class GestesGestionCommerciale
             {
                 // frmFusion Fusionner (:1276-1281) : l'affaire quittée n'avait que cette demande -- ses ventilations suivent la demande.
                 int demandes;
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a", ct, new SqlParameter("@a", source)))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", source)))
                     demandes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
                 if (demandes == 1)
                     await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_AFFRE = @n WHERE VENTI_ID_AFFRE = @a", ct, new SqlParameter("@n", cible), new SqlParameter("@a", source));
@@ -1225,7 +1216,7 @@ internal static class GestesGestionCommerciale
                     new SqlParameter("@a", source), new SqlParameter("@n", cible));
             }
             await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_ID_AFFRE = @n WHERE ARTUT_NUM_DEMANDE = @d", ct, new SqlParameter("@n", cible), new SqlParameter("@d", numero));
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @n WHERE DMND_NUM_DEMANDE = @d", ct, new SqlParameter("@n", cible), new SqlParameter("@d", numero));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @n WHERE NumeroDemande = @d", ct, new SqlParameter("@n", cible), new SqlParameter("@d", numero));
             traces.Add(new TraceGeste("demande", $"la demande {numero}", numero, "a modifie", new { Affaire = source }, new { Affaire = cible, NouvelleAffaire = nouvelle }));
             faits.Add($"Demande {numero} déplacée de l'affaire {source} vers {(nouvelle ? "la nouvelle affaire" : "l'affaire")} {cible}");
         }
@@ -1335,21 +1326,18 @@ internal static class GestesGestionCommerciale
     {
         var (numero, _) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "FACT", ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
-            ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom, ["DMND_ID_AFFRE"] = affaire,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = "FACT", ["CreeLe"] = geste.Maintenant,
+            ["ValideeLe"] = geste.Maintenant, ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
+            ["Nom"] = nom.Length > 255 ? nom[..255] : nom, ["IdAffaire"] = affaire, ["IdArrivee"] = arrivee,
         };
-        if (colonnes.Contains("DMND_ID_ARRV")) valeurs["DMND_ID_ARRV"] = arrivee;
-        if (colonnes.Contains("DMND_ID_UTLST") && await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is { } utilisateur) valeurs["DMND_ID_UTLST"] = utilisateur;
-        if (colonnes.Contains("DMND_ID_CTGR") && await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
         {
             await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'FACT' ORDER BY Id", ct);
-            if (await r.ReadAsync(ct)) valeurs["DMND_ID_CTGR"] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            if (await r.ReadAsync(ct)) valeurs["IdTypeDemande"] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         }
-        return (await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct), numero);
+        return (await DemandesRcs.CreerAsync(geste, valeurs, ct), numero);
     }
 
     // ---- Nouvelle facture (MnuNewFact_Click FGG:4767-4793, nœud FACT : « c'est une NOUVELLE FACTURE dans l'affaire avec le client de la facture
@@ -1390,7 +1378,7 @@ internal static class GestesGestionCommerciale
         if (visee is not { } v) return Refus(erreurs, "Aucune tarification n'est sélectionnée dans la liste.");
         var demande = v.Cle;
         int? affaire = null;
-        await using (var r = await geste.LireAsync("SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @d", ct, new SqlParameter("@d", demande)))
+        await using (var r = await geste.LireAsync("SELECT IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @d", ct, new SqlParameter("@d", demande)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) affaire = r.GetInt32(0);
         if (affaire is not { } idAffaire) return IssueGeste.Refuser(Incompatibilite, [IssueGeste.Ligne(v.Id, Incompatibilite), .. erreurs]);
         var anciens = new List<(int Id, string Code, int Quantite, int? Client)>();
@@ -1612,8 +1600,8 @@ internal static class GestesGestionCommerciale
             string demande = "";
             DateTime? creee = null;
             await using (var r = await geste.LireAsync("""
-                SELECT d.DMND_ID_DMND, f.FACTU_NUM_DEMANDE, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION
-                FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUMERO_FACTURE = @n
+                SELECT d.Id AS DMND_ID_DMND, f.FACTU_NUM_DEMANDE, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION
+                FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUMERO_FACTURE = @n
                 """, ct, new SqlParameter("@n", numero)))
                 if (await r.ReadAsync(ct))
                 {

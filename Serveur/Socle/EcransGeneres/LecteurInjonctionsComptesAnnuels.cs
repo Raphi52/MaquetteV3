@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       encore en cours (« 1 ») : le depot n'est pas encore venu la regulariser (DiligenceRcs.cs:506-508) ; une ligne par
 ///       injonction (RIG v2 en emet une par exercice) ;
 ///   les DEPOTS recus depuis une injonction (le traitement de la fiche proc_dca_inj.md : reception, exercices, facturation,
-///       reclamation ou refus, validation ; demande DCA ou DCADEMAT de v2.DEMANDE) : un exercice est sous injonction quand sa
+///       reclamation ou refus, validation ; demande DCA ou DCADEMAT de rcs.Demande) : un exercice est sous injonction quand sa
 ///       diligence a une relance IDCA avec instance (PROC_DCA.cs:2092 HasOneInjonction) ; valider le depot de cet exercice regularise
 ///       l'injonction (PROC_DCA\ETP_EXERCICES\ETP_EXERCICES.cs:132-135, demande SURV_REGUL). Une demande de depot d'un dossier sous
 ///       injonction, creee le jour de l'injonction ou apres, et au plus tard a la regularisation de sa diligence
@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// GROUPE : « Relance restee sans effet », « Injonction a suivre », « Ordonnance a facturer » ; pour un depot, reclamation (N) ou
 /// refus (O) -> « Reclamations et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
-/// REGLE D'ETAT d'un depot (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE, lues comme LecteurComptesAnnuels.cs) :
+/// REGLE D'ETAT d'un depot (DMND_ETAT_DEMANDE, valeurs de DemandesRcs.Etats, lues comme LecteurComptesAnnuels.cs) :
 ///   A Arrivee, Q Qualifiee, R Reservee -> AFaire  « A traiter » ;  N Reclamation -> EnCours « En cours » ;
 ///   V Validee, T Terminee              -> Validee « Deposee » ;    O Refus       -> Rejetee « Refusee » ;
 ///   tout autre (I, W, ...)             -> EnCours « En cours ».
@@ -103,23 +103,23 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
-        SELECT CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 1
-                    WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 4
-                    WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 5
+        SELECT CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 1
+                    WHEN d.Etat = 'N' THEN 4
+                    WHEN d.Etat IN ('V', 'T', 'O') THEN 5
                     ELSE 3 END,
-               'D', s.Id, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
-               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND, NULL, NULL
-        FROM v2.DEMANDE AS d
-        JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+               'D', s.Id, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
+               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.Id, NULL, NULL
+        FROM rcs.DemandeLiee AS d
+        JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
                      FROM rcs.Action AS a
                      JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'
                      JOIN rcs.Relance AS r ON r.IdDiligence = g.Id AND r.TypeRelance = 'IDCA'
                                               AND r.IdInstance IS NOT NULL
-                     WHERE a.IdDossier = s.Id AND r.DateRelance <= d.DMND_DATE_CREATION
-                       AND (g.DateRegularisation IS NULL OR d.DMND_DATE_CREATION <= g.DateRegularisation)) AS inj
-        WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X' AND inj.DateInjonction IS NOT NULL
+                     WHERE a.IdDossier = s.Id AND r.DateRelance <= d.CreeLe
+                       AND (g.DateRegularisation IS NULL OR d.CreeLe <= g.DateRegularisation)) AS inj
+        WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X' AND inj.DateInjonction IS NOT NULL
         UNION ALL
         SELECT 2, 'O', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, o.DatePrevue, o.Role, NULL, NULL, o.IdInstance,
                o.TypeOrdonnance, td.R_TYPEDECISI_LIBELLE_ECRAN

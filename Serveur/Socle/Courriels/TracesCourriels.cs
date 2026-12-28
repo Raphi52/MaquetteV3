@@ -121,9 +121,9 @@ public static class TracesCourriels
     {
         var plafond = max is > 0 ? Math.Min(max.Value, RoutesCourriels.MaximumParDefaut) : RoutesCourriels.MaximumParDefaut;
         var v2 = await TablesV2Async(cn, ct);
-        var numero = v2.Demande ? "d.DMND_NUM_DEMANDE" : "CAST(NULL AS varchar(11))";
+        var numero = v2.Demande ? "d.NumeroDemande" : "CAST(NULL AS varchar(11))";
         var jointure = v2.Demande
-            ? "LEFT JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = e.IdLigneEdition LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = le.LGEDT_ID_DMND"
+            ? "LEFT JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = e.IdLigneEdition LEFT JOIN rcs.Demande AS d ON d.Id = le.LGEDT_ID_DMND"
             : "";
         await using var cmd = new SqlCommand($"""
             WITH Envois AS (
@@ -228,7 +228,7 @@ public static class TracesCourriels
     private static async Task<TablesV2> TablesV2Async(SqlConnection cn, CancellationToken ct)
     {
         await using var test = new SqlCommand("""
-            SELECT CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_DMND') IS NOT NULL AND COL_LENGTH('v2.DEMANDE', 'DMND_NUM_DEMANDE') IS NOT NULL
+            SELECT CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_DMND') IS NOT NULL AND COL_LENGTH('rcs.DemandeLiee', 'NumeroDemande') IS NOT NULL
                         THEN 1 ELSE 0 END,
                    CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_EMAILENV') IS NOT NULL AND COL_LENGTH('v2.EMAIL_ENVOYE', 'EMAILENV_DATE') IS NOT NULL
                         THEN 1 ELSE 0 END,
@@ -257,7 +257,7 @@ public static class TracesCourriels
     {
         var historique = v2.Historique ? "SELECT h.LEEH_ID_LGEDT, h.LEEH_ID_EMAILENV FROM v2.LIGNE_EDITION_EMAIL_HISTO AS h UNION " : "";
         var numero = v2.Demande
-            ? "CASE WHEN MAX(CASE WHEN d.DMND_NUM_DEMANDE = @demande THEN 1 ELSE 0 END) = 1 THEN @demande ELSE MIN(d.DMND_NUM_DEMANDE) END"
+            ? "CASE WHEN MAX(CASE WHEN d.NumeroDemande = @demande THEN 1 ELSE 0 END) = 1 THEN @demande ELSE MIN(d.NumeroDemande) END"
             : "CAST(NULL AS varchar(11))";
         return $"""
             SELECT CAST(NULL AS uniqueidentifier), MAX(ee.EMAILENV_DATE), '{EtatsCourriel.Envoye}', {(v2.Modele ? "MAX(le.LGEDT_EMAIL_TYPE)" : "CAST(NULL AS varchar(40))")},
@@ -267,7 +267,7 @@ public static class TracesCourriels
                  AS p (Ligne, Courriel)
             JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = p.Ligne
             JOIN v2.EMAIL_ENVOYE AS ee ON ee.EMAILENV_ID_EMAILENV = p.Courriel
-            {(v2.Demande ? "LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = le.LGEDT_ID_DMND" : "")}
+            {(v2.Demande ? "LEFT JOIN rcs.Demande AS d ON d.Id = le.LGEDT_ID_DMND" : "")}
             WHERE ee.EMAILENV_DATE IS NOT NULL
             GROUP BY p.Courriel
             """;

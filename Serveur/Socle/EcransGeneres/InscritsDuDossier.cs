@@ -21,7 +21,7 @@ internal static class InscritsDuDossier
     {
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) d.Id, d.NumeroGestion, ISNULL(RTRIM(e.Denomination), RTRIM(CONCAT(e.Patronyme, ' ', e.Prenoms))), ISNULL(RTRIM(d.TypeRcs), '') FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE d.Id = (SELECT TOP (1) DMND_ID_DSRCS FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n AND @n <> '' ORDER BY DMND_ID_DMND DESC)
+            WHERE d.Id = (SELECT TOP (1) IdDossier FROM rcs.DemandeLiee WHERE NumeroDemande = @n AND @n <> '' ORDER BY Id DESC)
                OR (@g <> '' AND d.Genre = 'Rcs' AND REPLACE(d.NumeroGestion, ' ', '') = @g)
             ORDER BY CASE WHEN REPLACE(d.NumeroGestion, ' ', '') = @g THEN 1 ELSE 0 END, d.Id
             """, cn);

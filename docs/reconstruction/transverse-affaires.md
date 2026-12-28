@@ -27,7 +27,7 @@ Routes (toutes `POST`, `{greffe}`, `PolitiquesSocle.AgentAdmis`, base V3 du gref
 | Route | Fonction V2 exigée | Écrit |
 |---|---|---|
 | `/socle/greffes/{greffe}/affaires/rechercher` | `RECHAFF` | non |
-| `/socle/greffes/{greffe}/affaires/rattacher` | `RECHAFF` ; `EXPCOMPTA` en plus pour une affaire liée à l'INPI | `v2.DEMANDE`, `v2.ARTICLE_UTILISE`, `v2.VENTILATION`, `v2.AFFAIRE` (verrous), journal |
+| `/socle/greffes/{greffe}/affaires/rattacher` | `RECHAFF` ; `EXPCOMPTA` en plus pour une affaire liée à l'INPI | `rcs.Demande`, `v2.ARTICLE_UTILISE`, `v2.VENTILATION`, `v2.AFFAIRE` (verrous), journal |
 | `/socle/greffes/{greffe}/affaires/verrouillees` | aucune (comme la liste des dossiers verrouillés) | non |
 | `/socle/greffes/{greffe}/affaires/liberer` | `LIBAFFAIRE` | `v2.AFFAIRE.AFFRE_ID_UTLST_EN_COURS`, journal |
 | `/socle/greffes/{greffe}/affaires/trouver` | aucune (comme la palette) | non |

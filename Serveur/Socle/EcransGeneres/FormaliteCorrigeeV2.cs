@@ -36,21 +36,21 @@ internal static class FormaliteCorrigeeV2
         public bool Requis { get; init; }
     }
 
-    internal const string TDemande = "v2.DEMANDE", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "rcs.PassageCfe", TBodacc = "v2.BODACC",
+    internal const string TDemande = "rcs.Demande", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "rcs.PassageCfe", TBodacc = "v2.BODACC",
         TTexte = "v2.BODACC_RCS_XML", TDepot = "rcs.Depot";
 
     /// <summary>La cle de chaque table, et la colonne de l'action (alias a) ou de la demande qui y mene.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Cles = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [TDemande] = "DMND_ID_DMND", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "Id", [TBodacc] = "BDCCR_ID_BDCRC", [TTexte] = "BDCRCX_ID_BDCRCX", [TDepot] = "Id",
+        [TDemande] = "Id", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "Id", [TBodacc] = "BDCCR_ID_BDCRC", [TTexte] = "BDCRCX_ID_BDCRCX", [TDepot] = "Id",
     };
 
     internal static readonly Champ[] Champs =
     [
         // XRDEMAND. L'etat, le traitement et « en cours » se corrigent par « Corriger la demande » (XDEMANDE), avec leurs controles.
-        new(Demande, "N° de la demande", TDemande, "DMND_NUM_DEMANDE") { Lecture = true }, new(Demande, "Nom de la demande", TDemande, "DMND_NOM"),
-        new(Demande, "N° de dossier", TDemande, "DMND_NUM_INDICATIF"), new(Demande, "Libellé complet", TDemande, "DMND_LIBELLE"),
-        new(Demande, "Libellé écran", TDemande, "DMND_LIBELLE_ECRAN"), new(Demande, "N° de liaison de la demande", TDemande, "DMND_NUM_LIAISON"),
+        new(Demande, "N° de la demande", TDemande, "NumeroDemande") { Lecture = true }, new(Demande, "Nom de la demande", TDemande, "Nom"),
+        new(Demande, "N° de dossier", TDemande, "NumeroIndicatif"), new(Demande, "Libellé complet", TDemande, "Libelle"),
+        new(Demande, "Libellé écran", TDemande, "LibelleEcran"), new(Demande, "N° de liaison de la demande", TDemande, "NumeroLiaison"),
         // XRACTIO.
         new(SectionAction, "Date d'arrivée", TAction, "DateArrivee", Genre.Date) { Requis = true }, new(SectionAction, "N° d'arrivée", TAction, "NumeroArrivee"),
         new(SectionAction, "Traitement", TAction, "CodeProcessus") { Lecture = true },
@@ -130,7 +130,7 @@ internal static class FormaliteCorrigeeV2
         public object? Valeur(string table, string colonne) => Tables.TryGetValue(table, out var ligne) ? ligne.GetValueOrDefault(colonne) : null;
         public string Texte(string table, string colonne) => Convert.ToString(Valeur(table, colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
         public int? Cle(string table) => Valeur(table, Cles[table]) is { } v ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : null;
-        public string Numero => Texte(TDemande, "DMND_NUM_DEMANDE");
+        public string Numero => Texte(TDemande, "NumeroDemande");
         public string Etat => Texte(TBodacc, "BDCCR_ETAT_BODACC");
     }
 
@@ -175,8 +175,8 @@ internal static class FormaliteCorrigeeV2
             }
             return lues;
         }
-        var demande = (await Lignes($"SELECT * FROM {TDemande}{verrou} WHERE DMND_ID_DMND = @id", id)).SingleOrDefault();
-        if (demande?["DMND_ID_ACTRC"] is not { } idAction) return null;
+        var demande = (await Lignes($"SELECT * FROM rcs.DemandeLiee{verrou} WHERE Id = @id", id)).SingleOrDefault();
+        if (demande?["IdAction"] is not { } idAction) return null;
         if ((await Lignes($"SELECT * FROM {TAction}{verrou} WHERE Id = @id", idAction)).SingleOrDefault() is not { } action) return null;
         var tables = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal) { [TDemande] = demande, [TAction] = action };
         foreach (var (table, lien) in new[] { (TInscription, "IdInscriptionRegistre"), (TPassage, "IdPassageCfe"), (TBodacc, "IdAnnonceBodacc"), (TDepot, "IdDepot") })

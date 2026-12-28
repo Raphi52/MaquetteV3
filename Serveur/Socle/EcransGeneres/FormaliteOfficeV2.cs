@@ -316,7 +316,7 @@ internal static class FormaliteOfficeV2
             }, ct), ct);
 
         // La demande porte l'action et le numero de liaison.
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_ACTRC = @a, DMND_NUM_LIAISON = @l WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroLiaison = @l WHERE Id = @id;" + DemandesRcs.Lier("IdAction", "@a", "@id"), ct,
             new SqlParameter("@a", idAction), new SqlParameter("@l", numeroLiaison), new SqlParameter("@id", p.IdDemande));
         return (new Formalite(idAction, arrivee, idInscription, chrono, idMention, idEvenement, idPassage, numeroLiaison, texte), null);
     }
@@ -325,8 +325,7 @@ internal static class FormaliteOfficeV2
     internal static async Task NumerosDeLaDemandeAsync(GesteEnCours geste, int idDemande, string chrono, CancellationToken ct, string? depot = null)
     {
         // La date de modification : le déclencheur T_DEMANDE_VALIDATION de RIG v2 la pose à chaque validation (GestesDemande.cs) ; la base V3 ne l'a pas.
-        var datee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct);
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128){(datee ? ", DMND_DATE_MODIFICATION = @m" : "")} WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128), ModifieeLe = @m WHERE Id = @id", ct,
             new SqlParameter("@n", $"{chrono}-{depot}"), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", idDemande));
     }
 
@@ -371,7 +370,7 @@ internal static class FormaliteOfficeV2
         // La demande MOF, fille du processus appelant (CreateDemandeMentionCessation), validee (Cloturer("V")).
         var (idDemande, numeroDemande, refus) = await RelancesRsurv.DemandeAsync(geste, d.Id, libelle, d.Numero, idDemandeMere, null, null, ct, Mof);
         if (idDemande is null) return (null, refus);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128) WHERE Id = @id", ct,
             new SqlParameter("@n", lesNumeros), new SqlParameter("@id", idDemande.Value));
         var jour = geste.Maintenant.Date;
         var (f, refusFormalite) = await CreerAsync(geste, new Parametres(idDemande.Value, CodeCessation,

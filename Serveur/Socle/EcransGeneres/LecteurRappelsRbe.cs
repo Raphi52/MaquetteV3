@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'ailleurs celles qui ont deja une demande SRBE validee (NATURE_DILIGENCE_PARAM SDBE / RSURV / 1).
 ///
 /// GROUPE : immatriculation (rcs.Dossier.DateImmatriculation) avant le 01/08/2017 -> « Rappel », sinon « Relance 1 ».
-/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE) :
+/// REGLE D'ETAT (DMND_ETAT_DEMANDE, valeurs de DemandesRcs.Etats) :
 ///   A Arrivee, Q Qualifiee, R Reservee -> AFaire  « A envoyer » : aucune marche ;
 ///   V Validee, T Terminee              -> Validee « Courrier genere » : criteres, dossiers, courrier (0, 1, 2) ;
 ///   tout autre (I, W, ...)             -> EnCours « En cours » : criteres et dossier choisis (0, 1).
@@ -40,17 +40,17 @@ internal sealed class LecteurRappelsRbe : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
+               d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T') THEN 2
+        WHERE d.CodeFonction IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('V', 'T') THEN 2
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

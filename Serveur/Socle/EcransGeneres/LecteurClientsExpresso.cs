@@ -707,7 +707,7 @@ internal sealed class LecteurClientsDivers : IRechercheEcran, IFicheEcran
             SELECT (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @id),
                    (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @id),
                    (SELECT COUNT(DISTINCT ARTUT_NUM_DEMANDE) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IS NULL AND ARTUT_ID_CLIEN = @id),
-                   (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_CLIENT_EXPEDITION = @id)
+                   (SELECT COUNT(*) FROM rcs.Demande WHERE IdClientExpedition = @id)
             """, ct, new SqlParameter("@id", n)))
             usages = await u.ReadAsync(ct) ? [u.GetInt32(0), u.GetInt32(1), u.GetInt32(2), u.GetInt32(3)] : [0, 0, 0, 0];
         await using var r = await LectureV2.LireAsync(baseGreffe, """
@@ -767,28 +767,28 @@ internal sealed class LecteurProvisionsClients : IRechercheEcran
         if (recherche.Critere(CritereDu) is { } du)
         {
             if (CriteresConsultation.Date(du) is not { } d) return Task.FromResult(new LignesLues([], 0));
-            f.Ajouter("d.DMND_DATE_CREATION >= @du", ("@du", d.Date));
+            f.Ajouter("d.CreeLe >= @du", ("@du", d.Date));
         }
         if (recherche.Critere(CritereAu) is { } au)
         {
             if (CriteresConsultation.Date(au) is not { } a) return Task.FromResult(new LignesLues([], 0));
-            f.Ajouter("d.DMND_DATE_CREATION < @auExclu", ("@auExclu", a.Date.AddDays(1)));
+            f.Ajouter("d.CreeLe < @auExclu", ("@auExclu", a.Date.AddDays(1)));
         }
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_DATE_CREATION, c.Abrege, c.NumeroCompte, c.EstComptePc,
+            SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.CreeLe AS DMND_DATE_CREATION, c.Abrege, c.NumeroCompte, c.EstComptePc,
                    e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, COUNT(*) OVER () AS Total
-            FROM v2.DEMANDE AS d
-            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
+            FROM rcs.Demande AS d
+            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
             INNER JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN
             OUTER APPLY (SELECT TOP (1) en.ENCMT_MONTANT, en.ENCMT_MODE_PAIEMENT, en.ENCMT_NUMERO_TITRE, en.ENCMT_DATE_ENCAISSEMENT
                          FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS en ON en.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                         WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND v.VENTI_ID_CLIEN = c.Id ORDER BY v.VENTI_ID_VENTI) AS e
-            WHERE d.DMND_CODE_PROSS = 'FACT' AND d.DMND_NOM LIKE @prefixe {f.EnSuite}
-            ORDER BY d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                         WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = c.Id ORDER BY v.VENTI_ID_VENTI) AS e
+            WHERE d.CodeFonction = 'FACT' AND d.Nom LIKE @prefixe {f.EnSuite}
+            ORDER BY d.CreeLe DESC, d.Id DESC
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@prefixe", PrefixeDemande + "%")));
 
     private static LigneLue Ligne(SqlDataReader r)
@@ -907,28 +907,28 @@ internal sealed class LecteurTropPercus : IRechercheEcran
         if (cochees is not null)
             cible = cochees.Count == 0 ? "SELECT 0" : $"SELECT {string.Join(" UNION SELECT ", cochees.Select(a => a.ToString(CultureInfo.InvariantCulture)))}";
         else if (c.Factures.Length > 0)
-            cible = "SELECT d.DMND_ID_AFFRE FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
+            cible = "SELECT d.IdAffaire FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande " +
                     $"WHERE fa.FACTU_NUMERO_FACTURE IN ({Marques(c.Factures, "@nf", parametres)})";
         else if (!c.Global)
             cible = "SELECT vp.VENTI_ID_AFFRE FROM v2.VENTILATION AS vp WHERE vp.VENTI_DATE_VENTILATION >= @du AND vp.VENTI_DATE_VENTILATION < @auExclu"
-                  + (c.Etendue ? " UNION SELECT dp.DMND_ID_AFFRE FROM v2.DEMANDE AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.DMND_NUM_DEMANDE " +
+                  + (c.Etendue ? " UNION SELECT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.NumeroDemande " +
                                  "WHERE fp.FACTU_DATE_CREATION >= @du AND fp.FACTU_DATE_CREATION < @auExclu" : "");
         else cible = null;
         // La seconde branche (:907-924) : les affaires facturées sans ventilation du client -- facturées dans la période, ou portant ces numéros
         // (« Toute la base » ne l'élargit pas : RIG v2 y garde la période).
         var facturees = cochees is not null || c.Factures.Length > 0 ? cible!
-            : "SELECT dq.DMND_ID_AFFRE FROM v2.DEMANDE AS dq INNER JOIN v2.FACTURE AS fq ON fq.FACTU_NUM_DEMANDE = dq.DMND_NUM_DEMANDE " +
+            : "SELECT dq.IdAffaire FROM rcs.Demande AS dq INNER JOIN v2.FACTURE AS fq ON fq.FACTU_NUM_DEMANDE = dq.NumeroDemande " +
               "WHERE fq.FACTU_DATE_CREATION >= @du AND fq.FACTU_DATE_CREATION < @auExclu";
         var articles = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct);
         var finAffaire = articles
-            ? "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.DMND_ID_AFFRE " +
-              "WHERE dd.DMND_ID_AFFRE = s.Affaire AND (ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
+            ? "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.IdAffaire " +
+              "WHERE dd.IdAffaire = s.Affaire AND (ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
               "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
-            : "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd WHERE dd.DMND_ID_AFFRE = s.Affaire AND ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
+            : "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = s.Affaire AND ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
         var service = "";
         if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length && await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-            service = " AND EXISTS (SELECT 1 FROM v2.DEMANDE AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.DMND_CODE_PROSS " +
-                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.DMND_ID_AFFRE = s.Affaire " +
+            service = " AND EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
+                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = s.Affaire " +
                       $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))";
         var maximum = "";
         if (c.RompuMax is { } max) { maximum = " AND s.Encaisse - s.Facture < @max"; parametres.Add(new SqlParameter("@max", max)); }
@@ -941,27 +941,27 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                 FROM v2.VENTILATION AS v
                 INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
                 INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
-                LEFT JOIN (SELECT d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, SUM(fa.FACTU_MONTANT_TTC) AS SommeFact FROM v2.FACTURE AS fa
-                           INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = fa.FACTU_NUM_DEMANDE GROUP BY d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN) AS ft
-                       ON ft.DMND_ID_AFFRE = v.VENTI_ID_AFFRE AND ft.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN
+                LEFT JOIN (SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, SUM(fa.FACTU_MONTANT_TTC) AS SommeFact FROM v2.FACTURE AS fa
+                           INNER JOIN rcs.Demande AS d ON d.NumeroDemande = fa.FACTU_NUM_DEMANDE GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN) AS ft
+                       ON ft.IdAffaire = v.VENTI_ID_AFFRE AND ft.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN
                 WHERE c.Type <> 'C' {(cible is null ? "" : $"AND v.VENTI_ID_AFFRE IN ({cible})")}
                 GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.AFFRE_DATE_CREATION
                 HAVING SUM(v.VENTI_MONTANT) - MAX(ISNULL(ft.SommeFact, 0)) >= @rompu
                 UNION
-                SELECT d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
-                FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
+                SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
+                FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
+                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire
                 INNER JOIN rec.Client AS c ON c.Id = fa.FACTU_ID_CLIEN
-                WHERE NOT EXISTS (SELECT 1 FROM v2.VENTILATION AS vx WHERE vx.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND vx.VENTI_ID_CLIEN = c.Id)
-                      AND d.DMND_ID_AFFRE IN ({facturees}) AND c.Type <> 'C'
-                GROUP BY d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION
+                WHERE NOT EXISTS (SELECT 1 FROM v2.VENTILATION AS vx WHERE vx.VENTI_ID_AFFRE = d.IdAffaire AND vx.VENTI_ID_CLIEN = c.Id)
+                      AND d.IdAffaire IN ({facturees}) AND c.Type <> 'C'
+                GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION
                 HAVING ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0) * -1 >= @rompu)
             SELECT s.Affaire, s.Client, s.Creation, s.Encaisse, s.Facture,
                    LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
                    ISNULL(ad.LigneAdresse, '') AS LigneAdresse, ISNULL(ad.SuiteAdresse, '') AS SuiteAdresse, ISNULL(ad.CodePostal, '') AS CodePostal,
                    ISNULL(ad.Localite, '') AS Ville,
-                   ISNULL(STUFF((SELECT '; ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                                 WHERE d.DMND_ID_AFFRE = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures,
+                   ISNULL(STUFF((SELECT '; ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                                 WHERE d.IdAffaire = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures,
                    ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = s.Client), 0)
                      - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = s.Client), 0) AS SoldeClient,
                    ISNULL((SELECT TOP (1) sc.CompteWindows FROM soc.Compte AS sc WHERE sc.IdV2 = ISNULL(dern.Utlst, a2.AFFRE_ID_UTLST_CREATION)), '') AS Utilisateur
@@ -970,8 +970,8 @@ internal sealed class LecteurTropPercus : IRechercheEcran
             INNER JOIN v2.AFFAIRE AS a2 ON a2.AFFRE_ID_AFFRE = s.Affaire
             OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) f.FACTU_ID_UTLST AS Utlst FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                         WHERE d.DMND_ID_AFFRE = s.Affaire ORDER BY f.FACTU_DATE_CREATION DESC) AS dern
+            OUTER APPLY (SELECT TOP (1) f.FACTU_ID_UTLST AS Utlst FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                         WHERE d.IdAffaire = s.Affaire ORDER BY f.FACTU_DATE_CREATION DESC) AS dern
             WHERE {finAffaire}{service}{maximum}{utilisateur}
             ORDER BY s.Affaire, s.Client
             """;
@@ -1363,7 +1363,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     internal static readonly (string Table, string Colonne)[] Utilisations =
     [
         ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.VENTILATION", "VENTI_ID_CLIEN"),
-        ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION"),
+        ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
         ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
     ];
 

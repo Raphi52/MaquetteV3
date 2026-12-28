@@ -16,5 +16,5 @@ valeur: Date de fraîcheur = 2026-10-31
 resultat: fait
 contient: d'endettement en attente édité
 controle: SELECT COUNT(*) FROM rcs.CommandeEtatSurete AS c JOIN rcs.Surete AS i ON i.Id = c.IdSurete WHERE c.Etat = '1' AND i.DateDiffusion <= '20261031' => 0
-controle: SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) = SUM(CASE WHEN d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_DMND_MERE IS NOT NULL AND d.DMND_ID_INSCR IS NOT NULL THEN 1 ELSE 0 END) AND COUNT(*) = (SELECT COUNT(*) FROM rcs.CommandeEtatSurete WHERE Etat = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'LPLURI' AND d.DMND_NOM LIKE 'GESTDATE de la D%' => oui
+controle: SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) = SUM(CASE WHEN d.Etat = 'V' AND d.IdDemandeMere IS NOT NULL AND d.IdSurete IS NOT NULL THEN 1 ELSE 0 END) AND COUNT(*) = (SELECT COUNT(*) FROM rcs.CommandeEtatSurete WHERE Etat = '2') THEN 'oui' ELSE 'non' END FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'LPLURI' AND d.Nom LIKE 'GESTDATE de la D%' => oui
 controle: SELECT CASE WHEN COUNT(*) = (SELECT COUNT(*) FROM rcs.CommandeEtatSurete WHERE Etat = '2') THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' AND e.DMNED_LIBELLE_DOCUMENT LIKE 'Editer un état d''inscriptions - %' => oui

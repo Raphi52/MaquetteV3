@@ -68,10 +68,16 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 |---|---|---|---|---|---|
 | GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.evenements[].cle` | 11 | une mention sur une inscription est maintenant une formalité de la sûreté (rcs.FormaliteSurete), sous son numéro neuf ; c'est une clé interne, jamais montrée : mêmes événements, mêmes dates, même ordre | lot 28 |
 | GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id} | * | `sections[].champs[].valeur` | 1 | la même chose dans la liste des mentions d'une inscription à renouveler : seul le numéro interne de la ligne change, le type, le texte et la date sont les mêmes | lot 28 |
-| GET /socle/greffes | * | `[].archiveLe` | 1 | le catalogue dit depuis quand la base RIG v2 du greffe est une archive en lecture seule (SOC-208) ; vide pour un greffe qui n'est pas passé | étapes du passage, plan-ed72ac5b (conv-3189) |
-| GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même chose, pour un greffe | étapes du passage, plan-ed72ac5b (conv-3189) |
-| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés à la liste des traitements : les fichiers de l'INSEE et les demandes d'inscription du site des tribunaux ; éteints par défaut (aucun greffe) | lot 30 (7a1aec75, dac98f51) |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | la modification reprend le numéro de la demande dématérialisée d'où elle vient, comme RIG v2 | lot 16 (e4ebae44) |
+| POST /ecrans-main/{greffe}/arrivees | * | `(ordre) modes[]` | 8 | la liste des modes d'arrivée est triée par libellé dans une table au format Unicode (rcs.ModeArrivee) : « Edi » passe avant « e-Mail » ; les huit modes et leurs libellés sont les mêmes | lot 19 |
+| POST /ecrans-main/{greffe}/demandes | demande=D200400212 | `lignes[].etat` | 1 | une demande de 2002 porte un état « C » que RIG v2 n'a pas dans sa liste (deux demandes sur 5 084 090) : sans date de validation, l'import la dit supprimée, et l'écran écrit « Supprimé » au lieu d'une lettre nue | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_GCOM/lignes | * | `lignes[].precisions` | 1 | la même demande, dans la recherche de la gestion commerciale : son état y a maintenant un nom | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 2 | la même demande, supprimée, quitte la liste des modifications en cours ; la suivante y entre | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | la même : une demande de moins dans la liste (656 au lieu de 657) | lot 19 |
+| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés par un autre plan (INSEE, enrôlements du site web) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 |
+| GET /ecrans-generes/{greffe}/editions/{id}/document | id=4452905 | `contenu.archive.word/document.xml` | 1 | un certificat d'opposition dont la demande ne nomme pas son dossier dans DOSSIER_DEMANDE : la société, vide avant, y est maintenant (guichet.md § 5) ; RIG v2 n'a jamais produit ces 7 éditions | lot 19 |
+| GET /socle/greffes | * | `[].archiveLe` | 1 | la date d'archivage de l'ancienne base, ajoutée par le passage en 11 étapes (442f8be5) : déjà là sur main sans ce plan | conv-3189 |
+| GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même, sur la fiche d'un greffe | conv-3189 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | le numéro de la demande modifiée, rappelé à la première étape : déjà là sur main sans ce plan | réuni avant le 28/12/2026 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

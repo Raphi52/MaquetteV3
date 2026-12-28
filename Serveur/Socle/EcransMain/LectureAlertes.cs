@@ -49,14 +49,14 @@ public static class LectureAlertes
     /// <summary>L'essai du guichet d'arrivée numérisé (235, 236, 243, 245).</summary>
     private static readonly string[] GreffesArrivee = ["9995", "9999", "9871"];
 
-    /// <summary>CATEGORIE, le type d'une demande : DMND_ID_CTGR garde le numéro de RIG v2, rec.TypeDemande a les siens
+    /// <summary>CATEGORIE, le type d'une demande : rcs.Demande.IdTypeDemande garde le numéro de RIG v2, rec.TypeDemande a les siens
     /// (TypesDemande.cs) ; la correspondance passe de l'un à l'autre.</summary>
     private const string TypeDeLaDemande = """
         INNER JOIN (SELECT c.IdV2, t.Reference, a.Reference AS Activite
                     FROM rec.Correspondance AS c
                     INNER JOIN rec.TypeDemande AS t ON t.Id = TRY_CONVERT(int, c.IdV3)
                     LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite
-                    WHERE c.TableV2 = N'CATEGORIE' AND c.TableV3 = N'rec.TypeDemande') AS genre ON genre.IdV2 = CONVERT(nvarchar(200), d.DMND_ID_CTGR)
+                    WHERE c.TableV2 = N'CATEGORIE' AND c.TableV3 = N'rec.TypeDemande') AS genre ON genre.IdV2 = CONVERT(nvarchar(200), d.IdTypeDemande)
         """;
 
     private const string FormaliteImr = "(genre.Activite IN ('IMMAT', 'MODIF', 'RADIA', 'RADINS') OR genre.Reference IN ('IMMAT', 'MODIF', 'RADIA', 'RADINS'))";
@@ -64,13 +64,13 @@ public static class LectureAlertes
     /// <summary>La demande est arrivée par le guichet, et une de ses pièces au moins est dans la GED.</summary>
     private const string LiasseNumerisee = """
         EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE AS l INNER JOIN v2.DEMAT_CREFO_PJ AS p ON p.DMCOPJ_ID_DMTLCF = l.DMTLCF_ID_DMTLCF
-                WHERE l.DMTLCF_ID_DMND = d.DMND_ID_DMND AND l.DMTLCF_ORIGINE = 'ARRIVEE' AND p.DMCOPJ_GUID_GED_RIG IS NOT NULL)
+                WHERE l.DMTLCF_ID_DMND = d.Id AND l.DMTLCF_ORIGINE = 'ARRIVEE' AND p.DMCOPJ_GUID_GED_RIG IS NOT NULL)
         """;
 
     /// <summary>La dernière relance de la demande : une réponse du déclarant (MAJFO_SENS = 'E') compte à partir d'elle.</summary>
     private const string DerniereRelance = """
         (SELECT MAX(EVATDT_DATE_TRAITEMENT) FROM v2.EVENEMENT_ATTENDU INNER JOIN v2.EVENEMENT_ATTENDU_DETAIL ON EVATDT_ID_EVNAT = EVNAT_ID_EVNAT
-         WHERE EVNAT_ID_DMND = d.DMND_ID_DMND)
+         WHERE EVNAT_ID_DMND = d.Id)
         """;
 
     /// <summary>Les dossiers et leurs mentions : une ligne par mention, comme dans RIG v2. RIG v2 y joint aussi les inscrits, qui n'y filtrent rien : un dossier en a au plus un
@@ -79,9 +79,9 @@ public static class LectureAlertes
 
     /// <summary>Les dépôts d'actes du guichet unique (émetteur J0001), reconnus à la première lettre de leur liaison.</summary>
     private static string DepotInpi(char lettre) => $"""
-        FROM v2.DEMANDE AS d
-        WHERE EXISTS (SELECT 1 FROM v2.DEMAT_DAS WHERE DMTDAS_ID_DMND = d.DMND_ID_DMND AND DMTDAS_CODE_EMETTEUR = 'J0001')
-          AND d.DMND_ETAT_DEMANDE IN ('A', 'Q') AND d.DMND_NUM_LIAISON LIKE '{lettre}%'
+        FROM rcs.Demande AS d
+        WHERE EXISTS (SELECT 1 FROM v2.DEMAT_DAS WHERE DMTDAS_ID_DMND = d.Id AND DMTDAS_CODE_EMETTEUR = 'J0001')
+          AND d.Etat IN ('A', 'Q') AND d.NumeroLiaison LIKE '{lettre}%'
         """;
 
     /// <summary>Les alertes comptées, dans l'ordre du catalogue de l'accueil.</summary>
@@ -89,48 +89,48 @@ public static class LectureAlertes
     [
         // ---- Arrivées
         new(243, $"""
-            FROM v2.DEMANDE AS d {TypeDeLaDemande}
-            WHERE d.DMND_ETAT_DEMANDE IN ('Q', 'A')
-              AND EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = d.DMND_ID_DMND AND DMTLCF_ORIGINE = 'ARRIVEE')
-              AND NOT EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE INNER JOIN v2.DEMAT_CREFO_PJ ON DMCOPJ_ID_DMTLCF = DMTLCF_ID_DMTLCF WHERE DMTLCF_ID_DMND = d.DMND_ID_DMND)
+            FROM rcs.Demande AS d {TypeDeLaDemande}
+            WHERE d.Etat IN ('Q', 'A')
+              AND EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = d.Id AND DMTLCF_ORIGINE = 'ARRIVEE')
+              AND NOT EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE INNER JOIN v2.DEMAT_CREFO_PJ ON DMCOPJ_ID_DMTLCF = DMTLCF_ID_DMTLCF WHERE DMTLCF_ID_DMND = d.Id)
             """) { Greffes = GreffesArrivee },
         new(236, """
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE = 'Q' AND EXISTS (SELECT 1 FROM v2.DEMAT_DAS INNER JOIN v2.DEMAT_CREFO_PJ ON DMCOPJ_ID_DMTDAS = DMTDAS_ID_DMTDAS
-                WHERE DMTDAS_ID_DMND = d.DMND_ID_DMND AND DMTDAS_CODE_EMETTEUR = 'ARRIVEE' AND DMCOPJ_GUID_GED_RIG IS NOT NULL)
+            FROM rcs.Demande AS d
+            WHERE d.Etat = 'Q' AND EXISTS (SELECT 1 FROM v2.DEMAT_DAS INNER JOIN v2.DEMAT_CREFO_PJ ON DMCOPJ_ID_DMTDAS = DMTDAS_ID_DMTDAS
+                WHERE DMTDAS_ID_DMND = d.Id AND DMTDAS_CODE_EMETTEUR = 'ARRIVEE' AND DMCOPJ_GUID_GED_RIG IS NOT NULL)
             """) { Greffes = GreffesArrivee },
         // Une ligne par motif pas encore survenu des événements attendus qui ont reçu une réponse, comme dans RIG v2.
         new(245, $"""
-            FROM v2.DEMANDE AS d {TypeDeLaDemande}
-            INNER JOIN v2.EVENEMENT_ATTENDU ON EVNAT_ID_DMND = d.DMND_ID_DMND INNER JOIN v2.MOTIF_EVENEMENT ON MTFEV_ID_EVNAT = EVNAT_ID_EVNAT
-            WHERE d.DMND_ETAT_DEMANDE = 'N' AND MTFEV_ETAT_SURVENU = 0 AND {LiasseNumerisee} AND {FormaliteImr}
+            FROM rcs.Demande AS d {TypeDeLaDemande}
+            INNER JOIN v2.EVENEMENT_ATTENDU ON EVNAT_ID_DMND = d.Id INNER JOIN v2.MOTIF_EVENEMENT ON MTFEV_ID_EVNAT = EVNAT_ID_EVNAT
+            WHERE d.Etat = 'N' AND MTFEV_ETAT_SURVENU = 0 AND {LiasseNumerisee} AND {FormaliteImr}
               AND EXISTS (SELECT 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = EVNAT_ID_EVNAT AND EVATDT_DATE_RECEPTION IS NOT NULL)
             """) { Greffes = GreffesArrivee },
-        new(235, $"FROM v2.DEMANDE AS d {TypeDeLaDemande} WHERE d.DMND_ETAT_DEMANDE IN ('Q', 'A') AND {LiasseNumerisee} AND {FormaliteImr}") { Greffes = GreffesArrivee },
+        new(235, $"FROM rcs.Demande AS d {TypeDeLaDemande} WHERE d.Etat IN ('Q', 'A') AND {LiasseNumerisee} AND {FormaliteImr}") { Greffes = GreffesArrivee },
 
         // ---- Formalités
         new(270, """
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE IN ('A', 'Q') AND EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = d.DMND_ID_DMND AND DMTLCF_NUM_LIAISON_EMETTEUR LIKE 'J%')
+            FROM rcs.Demande AS d
+            WHERE d.Etat IN ('A', 'Q') AND EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = d.Id AND DMTLCF_NUM_LIAISON_EMETTEUR LIKE 'J%')
             """),
         new(282, DepotInpi('B')),
         new(217, $"""
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_LIASSE_CFE
+            FROM rcs.Demande AS d
+            WHERE d.Etat IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_LIASSE_CFE
                     ON DMTLCF_ID_DMTLCF = MAJFO_ID_DMTLCF AND DMTLCF_ID_DMND_PJ IS NULL AND DMTLCF_NUM_LIAISON_EMETTEUR LIKE 'J%'
-                WHERE MAJFO_ID_DMND = d.DMND_ID_DMND AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
+                WHERE MAJFO_ID_DMND = d.Id AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
             """),
         // Payées sur le site du greffe : le registre seul (2 exactement), une fois par demande.
         new(251, """
-            FROM v2.DEMANDE AS d LEFT OUTER JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
-            WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND ISNULL(f.Domaine, 1) = 2
-              AND EXISTS (SELECT 1 FROM v2.TRANSACTION_BANQUE WHERE TRSCT_ID_DMND = d.DMND_ID_DMND AND TRSCT_RESULTAT_TRSCT = N'00000')
+            FROM rcs.Demande AS d LEFT OUTER JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
+            WHERE d.Etat IN ('W', 'I', 'N') AND ISNULL(f.Domaine, 1) = 2
+              AND EXISTS (SELECT 1 FROM v2.TRANSACTION_BANQUE WHERE TRSCT_ID_DMND = d.Id AND TRSCT_RESULTAT_TRSCT = N'00000')
             """),
         // La dernière ligne du rapport général finie il y a plus de quinze jours : une fois par demande, même si deux lignes ont cette heure.
         new(33, """
-            FROM v2.DEMANDE AS d INNER JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
-            WHERE d.DMND_ETAT_DEMANDE = 'N' AND (ISNULL(f.Domaine, 1) & 2) > 0
-              AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.DMND_ID_DMND) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
+            FROM rcs.Demande AS d INNER JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
+            WHERE d.Etat = 'N' AND (ISNULL(f.Domaine, 1) & 2) > 0
+              AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.Id) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
             FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN AND s.Genre = 'Rcs'
@@ -144,16 +144,16 @@ public static class LectureAlertes
             """),
 
         // ---- Notifications
-        new(37, "FROM v2.DEMANDE INNER JOIN v2.DEMAT_NOTIF ON DMND_ID_DMND = DMTNTF_ID_DMND WHERE DMND_ETAT_DEMANDE IN ('Q', 'A')"),
+        new(37, "FROM rcs.Demande INNER JOIN v2.DEMAT_NOTIF ON Id = DMTNTF_ID_DMND WHERE Etat IN ('Q', 'A')"),
         new(63, "FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ETAT_TRAITMENT IN ('5', '8', '9')"),
-        new(191, "FROM v2.DEMANDE INNER JOIN v2.BRIS_NOTIF ON DMND_ID_DMND = BRSNTF_ID_DMND WHERE BRSNTF_ETAT_TRAITEMENT = '1' AND DMND_ETAT_DEMANDE IN ('Q', 'A')"),
+        new(191, "FROM rcs.Demande INNER JOIN v2.BRIS_NOTIF ON Id = BRSNTF_ID_DMND WHERE BRSNTF_ETAT_TRAITEMENT = '1' AND Etat IN ('Q', 'A')"),
 
         // ---- DAS (dépôts d'actes)
         new(261, DepotInpi('A')),
         new(181, $"""
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_DAS ON DMTDAS_ID_DMTDAS = MAJFO_ID_DMTDAS
-                WHERE MAJFO_ID_DMND = d.DMND_ID_DMND AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
+            FROM rcs.Demande AS d
+            WHERE d.Etat IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_DAS ON DMTDAS_ID_DMTDAS = MAJFO_ID_DMTDAS
+                WHERE MAJFO_ID_DMND = d.Id AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
             """),
         new(190, "FROM rcs.ActeDepose WHERE IdFluxCommandeWeb IS NOT NULL"),
         new(213, """
@@ -163,10 +163,10 @@ public static class LectureAlertes
             """),
 
         // ---- DCA (comptes annuels)
-        new(36, "FROM v2.DEMANDE WHERE DMND_ETAT_DEMANDE = 'Q' AND DMND_CODE_PROSS = 'DCADEMAT'"),
+        new(36, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'DCADEMAT'"),
         new(59, $"""
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMND = d.DMND_ID_DMND AND MAJFO_SENS = 'E'
+            FROM rcs.Demande AS d
+            WHERE d.Etat IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMND = d.Id AND MAJFO_SENS = 'E'
                 AND CAST(SWITCHOFFSET(CAST(MAJFO_DATE_CREATION AS datetime2) AT TIME ZONE 'Romance Standard Time', DATEPART(TZOFFSET, SYSDATETIMEOFFSET())) AS datetime) >= {DerniereRelance})
             """),
         new(55, """
@@ -216,7 +216,7 @@ public static class LectureAlertes
               AND BDCCR_DATE_PUBLICITE <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
               AND R_TYPEBODACC_BORDEREAU IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
             """),
-        new(223, "FROM v2.DEMANDE WHERE DMND_ETAT_DEMANDE = 'Q' AND DMND_CODE_PROSS = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = DMND_ID_DMND)"),
+        new(223, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = rcs.Demande.Id)"),
 
         // ---- Surveillances
         new(279, $"""
@@ -234,16 +234,16 @@ public static class LectureAlertes
         // ---- Divers
         // Les demandes interrompues d'un traitement que le menu de RIG v2 range dans l'onglet RCS.
         new(38, """
-            FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE = 'I' AND EXISTS (SELECT 1 FROM soc.Fonction AS fo
+            FROM rcs.Demande AS d
+            WHERE d.Etat = 'I' AND EXISTS (SELECT 1 FROM soc.Fonction AS fo
                 INNER JOIN ref.MenuSousMenuProcessus AS msp ON msp.CodeProcessus = fo.Code INNER JOIN ref.MenuSousMenu AS ms ON ms.Code = msp.CodeSousMenu
                 INNER JOIN ref.MenuOngletSousMenu AS mos ON mos.CodeSousMenu = ms.Code INNER JOIN ref.MenuOnglet AS mo ON mo.Code = mos.CodeOnglet
-                WHERE fo.Code = d.DMND_CODE_PROSS AND mo.Code = 'RCS')
+                WHERE fo.Code = d.CodeFonction AND mo.Code = 'RCS')
             """),
         // Un par courriel en erreur : jamais parti, ou parti puis relancé sans être à renvoyer.
         new(252, """
             FROM v2.DEMANDE_EDITION_EMAIL INNER JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMNED = DMEEE_ID_DMNED
-            LEFT OUTER JOIN v2.DEMANDE ON DMND_ID_DMND = DMNED_ID_DMND LEFT OUTER JOIN soc.Fonction AS f ON f.Code = DMND_CODE_PROSS
+            LEFT OUTER JOIN rcs.Demande ON Id = DMNED_ID_DMND LEFT OUTER JOIN soc.Fonction AS f ON f.Code = CodeFonction
             WHERE (ISNULL(f.Domaine, 1) & 2) > 0 AND DMEEE_ERREUR IS NOT NULL AND DMNED_PHASE_TRAITEMENT IN ('P', 'E')
               AND ((DMEEE_DATE_ENVOI IS NULL AND DMNED_ID_EMAIL_ENVOYE IS NULL)
                    OR (DMEEE_DATE_ENVOI IS NOT NULL AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION_EMAIL_RETRY WHERE DMEER_ID_DMEEE = DMEEE_ID_DMEEE AND DMEER_DATE_ENVOI IS NULL AND DMEER_IS_A_RENVOYER = 0)))

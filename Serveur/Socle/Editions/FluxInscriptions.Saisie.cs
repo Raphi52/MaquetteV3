@@ -97,7 +97,7 @@ internal sealed partial class FluxInscriptions
     private async Task<Contenu?> ContenuSaisiAsync(Ligne demande)
     {
         XElement saisie;
-        try { saisie = XElement.Parse(demande.T("DMND_INTERROMPU")); }
+        try { saisie = XElement.Parse(demande.T("SaisieInterrompue")); }
         catch (XmlException) { return null; }
         if (Saisies(saisie, "OPE_INSCRIPTION").FirstOrDefault() is not { } operation || Valeur(operation, "ultTypeInscription") == "") return null;
         var inscription = Recopier(operation, ChampsInscription);

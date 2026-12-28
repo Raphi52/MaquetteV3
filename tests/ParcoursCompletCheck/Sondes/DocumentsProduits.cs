@@ -41,8 +41,6 @@ public sealed class SondeDocumentsProduits : ISondeEcran
         IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'POOL_EDIT') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('POOL_EDIT', 'Pool d''édition lot 2', 'DLL');
         INSERT INTO soc.RoleFonction (Role, Fonction) SELECT r.Nom, 'POOL_EDIT' FROM soc.Role AS r
         WHERE NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS f WHERE f.Role = r.Nom AND f.Fonction = 'POOL_EDIT');
-        IF OBJECT_ID('v2.DEMANDE') IS NULL CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL);
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_CODE_PROSS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_CODE_PROSS varchar(20) NULL;
         IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY);
         {string.Concat(Colonnes.Select(c => $"IF COL_LENGTH('v2.DEMANDE_EDITION', '{c.Nom}') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD {c.Nom} {c.Type} NULL;\n"))}
         IF OBJECT_ID('v2.GROUPE_IMPRESSION') IS NULL
@@ -76,12 +74,12 @@ public sealed class SondeDocumentsProduits : ISondeEcran
 
         """))}
         EXEC sp_executesql N'
-        -- Une demande des jeux (leur v2.DEMANDE exige des colonnes que RIG_DEV remplit, DMND_ETAT_DEMANDE...) ; une seule, minimale, si aucune.
-        DECLARE @demande int = (SELECT MIN(DMND_ID_DMND) FROM v2.DEMANDE);
+        -- Une demande des jeux ; une seule, minimale, si aucune.
+        DECLARE @demande int = (SELECT MIN(Id) FROM rcs.DemandeLiee);
         IF @demande IS NULL
         BEGIN
             SET @demande = 1200001;
-            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE) VALUES (@demande, ''D2635312001'');
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction) VALUES (@demande, ''D2635312001'', ''V'', ''DCA'');
         END
         IF NOT EXISTS (SELECT 1 FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = ''{Document}'')
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)

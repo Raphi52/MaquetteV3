@@ -103,18 +103,24 @@ internal static partial class RejouerFormalite
         {
             var numero = "D99" + (DateTime.Now.Ticks / 1_000_000 % 100_000_000).ToString("00000000", CultureInfo.InvariantCulture);
             await ApporterAsync(v2, v3, "ARRIVEE", "ARRV_ID_ARRV", "ARRV_ID_ARRV = @i", ("@i", d["DMND_ID_ARRV"]));
-            await ApporterAsync(v2, v3, "DEMANDE", "DMND_ID_DMND", "DMND_ID_DMND = @i", ("@i", idDemande));
             var arrivee = await CopierLigneAsync(v3, "v2.ARRIVEE", "ARRV_ID_ARRV", d["DMND_ID_ARRV"], []);
-            await CopierLigneAsync(v3, "v2.DEMANDE", "DMND_ID_DMND", idDemande, new() { ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "A", ["DMND_ID_ACTRC"] = null, ["DMND_ID_ARRV"] = arrivee, ["DMND_DATE_VALIDATION"] = null, ["DMND_FACTURE"] = false, ["DMND_ID_CTGR"] = d["DMND_ID_CTGR"] });
+            // La demande telle que l'accueil l'a posee : arrivee, sans action, ni validee ni facturee.
+            await ExecuterSqlAsync(v3, """
+                INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, IdArrivee, IdAffaire, IdTypeDemande, Nom, NumeroIndicatif, Numeros, NumeroLiaison, Libelle, LibelleEcran, EstArriveeSaisie, EstEditee, CreeLe)
+                VALUES (@n, N'A', N'BOAP', @arrivee, @affaire, @type, @nom, @indicatif, @numeros, @liaison, @libelle, @ecran, ISNULL(@saisie, 0), ISNULL(@editee, 0), @cree);
+                INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, IdDossier) SELECT SCOPE_IDENTITY(), N'Dossier', N'Principal', @dossier WHERE @dossier IS NOT NULL;
+                """, ("@n", numero), ("@arrivee", arrivee), ("@affaire", d["DMND_ID_AFFRE"]), ("@type", d["DMND_ID_CTGR"]), ("@nom", d["DMND_NOM"]), ("@indicatif", d["DMND_NUM_INDICATIF"]), ("@numeros", d["DMND_LES_NUMEROS"]),
+                ("@liaison", d["DMND_NUM_LIAISON"]), ("@libelle", d["DMND_LIBELLE"]), ("@ecran", d["DMND_LIBELLE_ECRAN"]), ("@saisie", d["DMND_ARRIVEE_SAISIE"]), ("@editee", d["DMND_EDITION"]), ("@cree", d["DMND_DATE_CREATION"]),
+                ("@dossier", d["DMND_ID_DSRCS"]));
             saisie["Demande reçue › N° de la demande"] = numero;
             await ReculerAsync(numero);
         }
         else saisie["Demande reçue › Nom de la demande"] = T(d, "DMND_NOM");
         // La demande ouverte il y a n jours : sa creation, son arrivee et son action reculent d'autant.
         Task ReculerAsync(string numero) => ExecuterSqlAsync(v3, """
-            UPDATE v2.DEMANDE SET DMND_DATE_CREATION = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE DMND_NUM_DEMANDE = @n;
-            UPDATE v2.ARRIVEE SET ARRV_DATEHEURE = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n);
-            UPDATE rcs.Action SET DateArrivee = @a WHERE Id = (SELECT DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n);
+            UPDATE rcs.Demande SET CreeLe = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE NumeroDemande = @n;
+            UPDATE v2.ARRIVEE SET ARRV_DATEHEURE = DATEADD(day, -@j, CAST(CONVERT(date, GETDATE()) AS datetime)) WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE NumeroDemande = @n);
+            UPDATE rcs.Action SET DateArrivee = @a WHERE Id = (SELECT IdAction FROM rcs.DemandeLiee WHERE NumeroDemande = @n);
             """, ("@j", jours), ("@n", numero), ("@a", DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date)));
         saisie["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date));
 
@@ -141,7 +147,7 @@ internal static partial class RejouerFormalite
             if (saisie.TryGetValue("Demande reçue › N° de la demande", out var suivie)) decision["Demande reçue › N° de la demande"] = suivie;
             var (reclame, dit, id) = await Jouer(decision);
             if (!reclame || id is null) { sortie.WriteLine($"  RECLAMATION REFUSEE par la V3 : {dit}"); return 1; }
-            saisie["Demande reçue › N° de la demande"] = T((await LireAsync(v3, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @i", ("@i", int.Parse(id, CultureInfo.InvariantCulture)))).Single(), "DMND_NUM_DEMANDE");
+            saisie["Demande reçue › N° de la demande"] = T((await LireAsync(v3, "SELECT NumeroDemande FROM rcs.Demande WHERE Id = @i", ("@i", int.Parse(id, CultureInfo.InvariantCulture)))).Single(), "NumeroDemande");
             saisie["Réclamation ou refus › Date de réception"] = Jour(DateTime.Today);
             await ReculerAsync(saisie["Demande reçue › N° de la demande"]);
         }
@@ -161,7 +167,7 @@ internal static partial class RejouerFormalite
         if (!valide || idNeuf is null) { sortie.WriteLine("  REFUSE par la V3 : rien a comparer."); return 1; }
 
         // ------------------------------------------------ LA COMPARAISON
-        var ecrite = (await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND = @i", ("@i", int.Parse(idNeuf, CultureInfo.InvariantCulture)))).Single();
+        var ecrite = (await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND = @i", ("@i", int.Parse(idNeuf, CultureInfo.InvariantCulture)))).Single();
         var neuf = (await LireAsync(v3, "SELECT TOP (1) e.Id AS e, o.Id AS o, o.IdEntourage AS n, a.Id AS a, c.IdAnnonceBodacc AS b FROM rcs.Etablissement AS e JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id JOIN rcs.Activite AS a ON a.IdEtablissement = e.Id JOIN rcs.Action AS c ON c.Id = @a WHERE e.IdDossier = @s ORDER BY e.Id DESC",
             ("@s", dossier), ("@a", ecrite["DMND_ID_ACTRC"]))).Single();
         // Ce que la formalite de l'acheteur a change ensuite.

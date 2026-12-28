@@ -224,10 +224,7 @@ public static class EnrolementsSiteWeb
             ["RPJCE_DATE_CREATION"] = le, ["RPJCE_ETAT"] = AvocatsRpva.EtatIntegre, ["RPJCE_REFERENCE_DEMANDE"] = web.ToString(CultureInfo.InvariantCulture), ["RPJCE_DATE_DEMANDE"] = demandee,
             ["RPJCE_ID_DMND"] = cree.Id, ["RPJCE_NOM_FICHIER_ORIGINE"] = NomFichier(greffe, web, le), ["RPJCE_FLUX"] = flux.Flux,
         }, ct);
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = cree.Id, ["DSSDM_CODE_SEQUENCEUR"] = AvocatsRpva.SequenceurEnrolement, ["DSSDM_VALEUR_SEQUENCEUR"] = id.ToString(CultureInfo.InvariantCulture),
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, cree.Id, DemandesRcs.Enrolement, id, ct);
         // Le site suit sa demande dans WEB_DEMANDE : la ligne qu'il a peut-etre deja ecrite, sinon la notre.
         await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.WEB_DEMANDE WHERE WDMND_ID_WEB = @w", ct, new SqlParameter("@w", web))) if (await r.ReadAsync(ct)) return id;
         await geste.InsererAsync("v2.WEB_DEMANDE", "WDMND_ID_WDMND", new Dictionary<string, object?>

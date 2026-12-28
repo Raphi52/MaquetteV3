@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Documents dématérialisés » (PROC_DOC_DEMAT, web/src/ecrans/EcranDocDemat.tsx) : les pièces dématérialisées des demandes du
-/// greffe, lues dans la base V3 (v2.DEMAT_CREFO_PJ, v2.TYPE_PJ_CREFO, v2.DEMAT_LIASSE_CFE, v2.DEMAT_DAS, v2.DEMANDE recopiées).
+/// greffe, lues dans la base V3 (v2.DEMAT_CREFO_PJ, v2.TYPE_PJ_CREFO, v2.DEMAT_LIASSE_CFE, v2.DEMAT_DAS recopiées, rcs.Demande).
 /// LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 11, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : proc_doc_demat.md (le Détail OPE fait foi : « les tables VIDIGED_* n'apparaissent nulle part dans le
@@ -32,12 +32,12 @@ public static class LectureDocDemat
     private const string Requete = """
         SELECT TOP (@plafond) p.DMCOPJ_ID_DMCOPJ, p.DMCOPJ_ID_DMTLCF, p.DMCOPJ_ID_DMTDAS, p.DMCOPJ_NOM_FICHIER, p.DMCOPJ_DATE_PIECE,
                p.DMCOPJ_SUPPRIME, p.DMCOPJ_ETAT_INFOGREFFE, p.DMCOPJ_TYPE_PJ_CREFO, t.R_TYPEPJCREF_ABREGE_PIECE, t.R_TYPEPJCREF_LIBELLE_ECRAN,
-               d.DMND_NUM_INDICATIF, d.DMND_NUM_DEMANDE, d.DMND_NOM, COUNT(*) OVER () AS Total
+               d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_CREFO_PJ AS p
         LEFT JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
         LEFT JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = p.DMCOPJ_ID_DMTLCF
         LEFT JOIN v2.DEMAT_DAS AS s ON s.DMTDAS_ID_DMTDAS = p.DMCOPJ_ID_DMTDAS
-        LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = COALESCE(l.DMTLCF_ID_DMND, s.DMTDAS_ID_DMND)
+        LEFT JOIN rcs.Demande AS d ON d.Id = COALESCE(l.DMTLCF_ID_DMND, s.DMTDAS_ID_DMND)
         ORDER BY COALESCE(l.DMTLCF_DATE_CREATION, s.DMTDAS_DATE_CREATION) DESC, p.DMCOPJ_ID_DMTLCF DESC, p.DMCOPJ_ID_DMTDAS DESC,
                  p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
         """;

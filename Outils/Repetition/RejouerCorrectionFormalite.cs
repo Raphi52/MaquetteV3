@@ -228,7 +228,7 @@ internal static partial class RejouerFormalite
                 var attendu = suite.Length > 0 || sessionDe == ApresSuspension ? ApresSuspension : sessionDe == Suspendu ? Suspendu : AEnvoyer;
                 if (T(new() { ["e"] = etat }, "e") != attendu) ecarts.Add($"BODACC.BDCCR_ETAT_BODACC : attendu « {attendu} », V3 « {etat} »");
             }
-            var trace = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'XACTION' AND DMND_ID_AUTRE = @d ORDER BY DMND_ID_DMND DESC", ("@d", id))).Single();
+            var trace = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_CODE_PROSS = 'XACTION' AND DMND_ID_AUTRE = @d ORDER BY DMND_ID_DMND DESC", ("@d", id))).Single();
             await Comparer("trace DEMANDE", [x], [trace], "DMND_ID_DMND", "DMND_NUM_DEMANDE", "DMND_ID_ARRV", "DMND_ID_AFFRE");
             await Comparer("trace LIGNE_RAPP_GENE", (await V2("LIGNE_RAPP_GENE", "LRPGN_ID_DMND = @k", idPassage, "LRPGN_ID_LRPGN")).Select(SansPoste).ToList(), (await V3("LIGNE_RAPP_GENE", "LRPGN_ID_DMND = @k", trace["DMND_ID_DMND"], "LRPGN_ID_LRPGN")).Select(SansPoste).ToList(),
                 "LRPGN_ID_LRPGN", "LRPGN_ID_DMND", "LRPGN_DATE_EFFECTIVE");

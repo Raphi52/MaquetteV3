@@ -152,8 +152,8 @@ internal static class EncaissementsExpresso
             foreach (var v in ventilations.Where(v => v.Affaire is not null && v.Client is not null).DistinctBy(v => v.Affaire))
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                                   WHERE d.DMND_ID_AFFRE = @a AND f.FACTU_ID_CLIEN = @c), 0)
+                    SELECT ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                                   WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c), 0)
                          - ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a AND VENTI_ID_ENCMT <> @e AND VENTI_ID_CLIEN = @c), 0)
                     """, ct, new SqlParameter("@a", v.Affaire), new SqlParameter("@c", v.Client), new SqlParameter("@e", e.Id));
                 if (await r.ReadAsync(ct) && Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture) > 0m)
@@ -193,7 +193,7 @@ internal static class EncaissementsExpresso
         if (e.Arrivee is { } a && a != 0 && a != 1) return a;
         // Sans affaire a la premiere ventilation, RIG v2 garde l'arrivee de l'origine (m_MajEncmtArrv rend Faux, :2368-2371).
         if (ventilations.FirstOrDefault()?.Affaire is not { } affaire) return e.Arrivee;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         // Aucune demande, ou une demande sans arrivee : la premiere arrivee de la base (:2378, :2385).
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARRIVEE", ct)) return e.Arrivee;
@@ -890,7 +890,7 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
         foreach (var affaire in retenues.Select(l => l.Affaire).Distinct())
         {
             var demandes = new List<(string Numero, string Code)>();
-            await using (var r = await geste.LireAsync("SELECT TOP (2) DMND_NUM_DEMANDE, DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a AND DMND_ETAT_DEMANDE <> 'X' ORDER BY DMND_NUM_DEMANDE",
+            await using (var r = await geste.LireAsync("SELECT TOP (2) NumeroDemande AS DMND_NUM_DEMANDE, CodeFonction AS DMND_CODE_PROSS FROM rcs.Demande WHERE IdAffaire = @a AND Etat <> 'X' ORDER BY NumeroDemande",
                              ct, new SqlParameter("@a", affaire)))
                 while (await r.ReadAsync(ct)) demandes.Add((FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_CODE_PROSS")));
             string? reference = null;
@@ -901,8 +901,8 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
             {
                 var gestions = new List<string>();
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (2) rc.NumeroGestion AS DSSRC_NUM_GESTION FROM v2.DEMANDE AS d INNER JOIN rcs.Dossier AS rc ON rc.Id = d.DMND_ID_DSRCS
-                    WHERE d.DMND_ID_AFFRE = @a AND d.DMND_ETAT_DEMANDE <> 'X' AND d.DMND_CODE_PROSS <> 'REQUI' ORDER BY d.DMND_NUM_DEMANDE
+                    SELECT TOP (2) rc.NumeroGestion AS DSSRC_NUM_GESTION FROM rcs.DemandeLiee AS d INNER JOIN rcs.Dossier AS rc ON rc.Id = d.IdDossier
+                    WHERE d.IdAffaire = @a AND d.Etat <> 'X' AND d.CodeFonction <> 'REQUI' ORDER BY d.NumeroDemande
                     """, ct, new SqlParameter("@a", affaire));
                 while (await r.ReadAsync(ct)) gestions.Add(FormeLigne.Texte(r, "DSSRC_NUM_GESTION"));
                 reference = string.Join(", ", gestions);

@@ -31,7 +31,11 @@ public sealed record ElementLu(string Cle, string Libelle, DateTime? Date, strin
 /// <param name="Numerisee">Le GUID d'une pièce numérisée par RIG v2 : son fichier se lit dans la GED de RIG V3 par
 /// RoutesEcransGeneres.DocumentNumerisee quand il y a été repris (<see cref="EtatDocument.Base"/>).</param>
 public sealed record DocumentLu(EtatDocument Etat, string Extension = "", int? Pages = null, int? Edition = null, string? Adresse = null,
-                                Guid? Numerisee = null);
+                                Guid? Numerisee = null)
+{
+    /// <summary>Son dépôt est confidentiel, ou la pièce n'est pas diffusable : l'agent le confirme avant de l'envoyer par mail, comme dans RIG v2.</summary>
+    public bool Confidentiel { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<EtatDocument>))]
 public enum EtatDocument

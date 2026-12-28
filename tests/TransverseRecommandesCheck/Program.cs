@@ -121,21 +121,11 @@ await Sql("""
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
-    CREATE TABLE v2.MODE_ARRIVEE (R_MODEARRIVE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEARRIVE_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_MODEARRIVE_SYNONYME varchar(16) NOT NULL, R_MODEARRIVE_UTILISABLE_SAISIE bit NOT NULL);
-    INSERT INTO v2.MODE_ARRIVEE VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
+    INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
     CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
         ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
         ARRV_CASE_COURRIER varchar(10) NULL);
     CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(5499000, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL, AFFRE_ID_UTLST_EN_COURS int NULL);
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(7032000, 1) NOT NULL PRIMARY KEY, DMND_ID_CTGR int NULL, DMND_ID_UTLST int NULL, DMND_ID_ARRV int NULL,
-        DMND_ID_DSRCS int NULL, DMND_ID_DMND_INHIBITRICE int NULL, DMND_ID_AFFRE int NULL, DMND_ID_DMND_MERE int NULL, DMND_ID_AUTRE int NULL,
-        DMND_ID_ADRBS int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_NOM varchar(255) NULL, DMND_NUM_INDICATIF varchar(14) NULL,
-        DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0), DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE varchar(70) NULL,
-        DMND_LIBELLE_ECRAN varchar(35) NULL, DMND_NUM_LIAISON varchar(14) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL,
-        DMND_INHIBEE bit NOT NULL DEFAULT (0), DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()),
-        DMND_DATE_MODIFICATION datetime NULL, DMND_FOCUS bit NULL, DMND_INTERROMPU varchar(max) NULL, DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0),
-        DMND_EDITION bit NOT NULL DEFAULT (0), DMND_ETAT_PROSS varchar(3) NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL, DMND_ID_ACTRC int NULL);
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
         LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
         LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
@@ -247,8 +237,11 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
         (3980203, 3980303, 'B1', '2020B08003', '418900024', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, '20250601'),
         (3980204, 3980304, 'B1', '2020B08004', '418900032', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0, NULL, NULL);
     SET IDENTITY_INSERT rcs.Dossier OFF;
+    SET IDENTITY_INSERT rcs.Action ON;
+    INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES (904743, 3980201, 'SDCA', '1');
+    SET IDENTITY_INSERT rcs.Action OFF;
     -- Les courriers partis : une relance SDCA du dossier vivant (action RCS 904743, sa LRAR 2C03473990410), du radie, du cesse, du sans-adresse.
-    INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_VALIDATION, DMND_TEXTE_PARAMETRE, DMND_ID_DSRCS, DMND_ID_ACTRC)
+    INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, CodeFonction, ValideeLe, Parametre, IdDossier, IdAction)
     VALUES ('D2699900001', 'VIVANTE BANC', 'V', 'SDCA', '20261201', 'IDDemandeSDCA=4807861;IDUtilisateur=173', 3980201, 904743),
            ('D2699900002', 'RADIEE BANC', 'V', 'SDCA', '20261202', NULL, 3980202, NULL),
            ('D2699900003', 'CESSEE BANC', 'V', 'SDCA', '20261203', NULL, 3980203, NULL),
@@ -256,8 +249,8 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('2C03473990410', 'LRAR', 0);
     INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
         DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR, DMNED_DATE_PRE_EMISSION, DMNED_RESUME, DMNED_UTILISATEUR)
-    SELECT DMND_ID_DMND, '20261201', 'E', 'Relance SDCA en LRAR', 'La SAS VIVANTE BANC', '12 RUE DU BANC|38000 GRENOBLE', '2C03473990410', '20261201 10:00', 0, 'banc'
-    FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2699900001';
+    SELECT Id, '20261201', 'E', 'Relance SDCA en LRAR', 'La SAS VIVANTE BANC', '12 RUE DU BANC|38000 GRENOBLE', '2C03473990410', '20261201 10:00', 0, 'banc'
+    FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2699900001';
     """));
 
 // Les plis que RIG v2 a emis AUJOURD'HUI (DMNED_DATE_PRE_EMISSION) : deux LRAR (au bordereau), un LR simple et un LRAR resume (pas au bordereau) ;
@@ -371,12 +364,12 @@ async Task<Dictionary<string, string>> Edition(int id)
 }
 // L'empreinte de ce qu'un geste ecrit : un refus doit la laisser telle quelle (aucun numero consomme, rien dans la GED ni au journal).
 async Task<string> Empreinte() => await Val("""
-    SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.LRAR_INFOS), '/',
+    SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.LRAR_INFOS), '/',
                   (SELECT COUNT(*) FROM v2.GED_RIG), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
                   (SELECT STRING_AGG(CONCAT(Type, ':', ISNULL(Chrono, -1)), ',') WITHIN GROUP (ORDER BY Type) FROM num.Compteur WHERE Type IN ('LRARN', 'LRN', 'DMD')), '/',
                   (SELECT STRING_AGG(CONCAT(LRARI_NUM_LRAR, '=', ISNULL(LRARI_TYPE_DATE, '-')), ',') WITHIN GROUP (ORDER BY LRARI_NUM_LRAR) FROM v2.LRAR_INFOS
                    WHERE LRARI_NUM_LRAR NOT LIKE '2C9%'), '/',
-                  (SELECT STRING_AGG(CONCAT(DMND_ID_DMND, '=', ISNULL(DMND_TEXTE_PARAMETRE, '')), ',') FROM v2.DEMANDE))
+                  (SELECT STRING_AGG(CONCAT(Id, '=', ISNULL(Parametre, '')), ',') FROM rcs.DemandeLiee))
     """);
 async Task Ecrire(string nom, byte[]? pdf)
 {
@@ -392,7 +385,7 @@ var (code1, r1, brut1) = await Saisir(new SaisieRecommande("LRAR", [new Destinat
 var id1 = r1?.Ids.Length == 1 ? int.Parse(r1.Ids[0], CultureInfo.InvariantCulture) : 0;
 var e1 = id1 > 0 ? await Edition(id1) : [];
 var numero1 = e1.GetValueOrDefault("DMNED_NUM_LRAR", "");
-var demande1 = await Val("SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', DMND_NUM_DEMANDE) FROM v2.DEMANDE WHERE DMND_ID_DMND = @id",
+var demande1 = await Val("SELECT CONCAT(CodeFonction, '|', Etat, '|', Nom, '|', NumeroDemande) FROM rcs.DemandeLiee WHERE Id = @id",
                          ("@id", e1.GetValueOrDefault("DMNED_ID_DMND", "0")));
 Exiger(code1 == HttpStatusCode.OK && r1?.Fait == true && id1 > 0 && demande1.StartsWith("JLR|V|Maître Jean DUPONT|", StringComparison.Ordinal),
        $"TRA-009 CA01 : la saisie crée la demande du processus JLR, validée, au nom du premier destinataire ({code1}, {demande1}, {r1?.Message ?? brut1})");
@@ -622,15 +615,15 @@ Exiger(cF1 == HttpStatusCode.OK && f1 is { DejaTraite: null, Actions: [RoutesRec
        $"TRA-012 CA01 : le courrier revenu se retrouve par sa demande ou par son recommandé ; formalité, dossier, siège et actions comme RIG v2 ({f1?.Formalite.Replace('\n', ' ') ?? bF1})");
 
 // ---- CA02 : « Enregistrement du NPAI » : la demande NPAI validee du dossier, la note sur la demande flashee, l'action RCS reprise.
-var npaiAvant = await Val("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'NPAI'");
+var npaiAvant = await Val("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'NPAI'");
 var (cEnr, rEnr, bEnr) = await Traiter(new TraitementNpai("D2699900001", "Enreg"));
 var idNpai = rEnr?.Ids is [var idNpaiTexte] ? idNpaiTexte : "0";
-var npai = await Val("SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', DMND_NUM_INDICATIF, '|', DMND_ID_DSRCS, '|', DMND_TEXTE_PARAMETRE, '|', DMND_ID_ACTRC) FROM v2.DEMANDE WHERE DMND_ID_DMND = @id",
+var npai = await Val("SELECT CONCAT(Etat, '|', Nom, '|', NumeroIndicatif, '|', IdDossier, '|', Parametre, '|', IdAction) FROM rcs.DemandeLiee WHERE Id = @id",
                      ("@id", idNpai));
-var note = await Val("SELECT DMND_TEXTE_PARAMETRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2699900001'");
+var note = await Val("SELECT Parametre FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2699900001'");
 Exiger(cEnr == HttpStatusCode.OK && npai == "V|NPAI de la demande n°: D2699900001 - VIVANTE BANC|2020B08001|3980201|typeNPAI=Enreg|904743"
        && note == $"IDDemandeSDCA=4807861;IDUtilisateur=173;Enreg={idNpai}"
-       && await Val("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'NPAI'") == (int.Parse(npaiAvant, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
+       && await Val("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'NPAI'") == (int.Parse(npaiAvant, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
        $"TRA-012 CA02 : « Enregistrement du NPAI » : la demande NPAI validée du dossier (nom, n° de gestion, typeNPAI, action RCS), la demande flashée notée « Enreg=id » ({npai} ; {note} ; {rEnr?.Message ?? bEnr})");
 
 // ---- CA03 : un courrier deja traite : le message rouge de RIG v2, aucune action.
@@ -642,7 +635,7 @@ Exiger(fDeja?.Actions.Length == 0 && fDeja.DejaTraite?.StartsWith("Traitement NP
        $"TRA-012 CA03 : déjà traité : « {fDeja?.DejaTraite} » ; aucune action, rien d'écrit");
 
 // ---- CA04 : « LRAR au siège » : la demande NPAI « NPAI - LRAR - X », la lettre AVEC AR au siege (NUM-017) et son imprime produit, relu.
-await Sql("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = 'IDDemandeSDCA=4807861' WHERE DMND_NUM_DEMANDE = 'D2699900001'");
+await Sql("UPDATE jeu.Demande SET Parametre = 'IDDemandeSDCA=4807861' WHERE NumeroDemande = 'D2699900001'");
 var (cLrS, rLrS, bLrS) = await Traiter(new TraitementNpai("2C03473990410", "SiegeLR"));
 var idNpaiLr = rLrS?.Ids.FirstOrDefault() ?? "0";
 var idEditionLr = rLrS?.Ids.Length == 2 ? int.Parse(rLrS.Ids[1], CultureInfo.InvariantCulture) : 0;
@@ -650,9 +643,9 @@ var eSiege = idEditionLr > 0 ? await Edition(idEditionLr) : [];
 var pdfSiege = idEditionLr > 0 ? await Document(idEditionLr) : null;
 var texteSiege = pdfSiege is null ? "" : Texte(pdfSiege);
 await Ecrire("TRA-012-renvoi-LRAR-siege.pdf", pdfSiege);
-var npaiLr = await Val("SELECT CONCAT(DMND_NOM, '|', DMND_TEXTE_PARAMETRE) FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ("@id", idNpaiLr));
+var npaiLr = await Val("SELECT CONCAT(Nom, '|', Parametre) FROM rcs.DemandeLiee WHERE Id = @id", ("@id", idNpaiLr));
 Exiger(cLrS == HttpStatusCode.OK && npaiLr == "NPAI - LRAR - VIVANTE BANC|typeNPAI=SiegeLR"
-       && await Val("SELECT DMND_TEXTE_PARAMETRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2699900001'") == $"IDDemandeSDCA=4807861;SiegeLR={idNpaiLr}"
+       && await Val("SELECT Parametre FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2699900001'") == $"IDDemandeSDCA=4807861;SiegeLR={idNpaiLr}"
        && eSiege.GetValueOrDefault("DMNED_ID_DMND") == idNpaiLr && eSiege.GetValueOrDefault("DMNED_DESIGNATION_DESTINATAIRE") == "La SAS VIVANTE BANC"
        && eSiege.GetValueOrDefault("DMNED_BLOC_ADRESSE_DESTINATAIRE") == "12 RUE DU BANC|38000 GRENOBLE" && CleValide(eSiege.GetValueOrDefault("DMNED_NUM_LRAR", "")),
        $"TRA-012 CA04 : « LRAR au siège » : la demande NPAI « NPAI - LRAR - VIVANTE BANC », la lettre avec AR à l'adresse du siège, numérotée ({npaiLr} ; {eSiege.GetValueOrDefault("DMNED_NUM_LRAR")} ; {rLrS?.Message ?? bLrS})");
@@ -696,8 +689,8 @@ var (cMay, rMay, brutMay) = await Saisir(new SaisieRecommande("LRAR", [new Desti
 horloge.Fixe = null;
 await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
 var datesMayotte = await Val("""
-    SELECT CONCAT(CONVERT(varchar(16), d.DMND_DATE_CREATION, 120), '|', CONVERT(varchar(16), e.DMNED_DATE_CREATION, 120))
-    FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = TRY_CONVERT(int, @e)
+    SELECT CONCAT(CONVERT(varchar(16), d.CreeLe, 120), '|', CONVERT(varchar(16), e.DMNED_DATE_CREATION, 120))
+    FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = TRY_CONVERT(int, @e)
     """, ("@e", rMay?.Ids.ElementAtOrDefault(0) ?? ""));
 var lendemain = $"{HorlogeBanc.LendemainMayotte}|{HorlogeBanc.LendemainMayotte}";
 Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
@@ -743,17 +736,17 @@ var idLd = rLd?.Ids.Length == 1 ? int.Parse(rLd.Ids[0], CultureInfo.InvariantCul
 var numeroLd = idLd > 0 ? (await Edition(idLd)).GetValueOrDefault("DMNED_NUM_LRAR", "") : "";
 var demandeLd = ("@n", (object?)Formate(numeroLd));
 Exiger(cLd == HttpStatusCode.OK && CleValide(numeroLd) && await Val("""
-    SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_ID_DSRCS, '|', d.DMND_NOM, '|', CAST(d.DMND_FOCUS AS int), '|', a.ARRV_MODE_ARRIVEE, '|', c.CLLCT_LIBELLE,
-                  '|', CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'affaire' END)
-    FROM v2.DEMANDE AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV JOIN v2.COLLECTION AS c ON c.CLLCT_ID_CLLCT = d.DMND_ID_AUTRE WHERE d.DMND_LES_NUMEROS = @n
-    """, demandeLd) == "LRAR|V|2020B08001|3980201||1|PTT|LRAR|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, sa collection, son affaire ({cLd}, {bLd})");
+    SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.IdDossier, '|', d.Nom, '|', a.ARRV_MODE_ARRIVEE,
+                  '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END)
+    FROM rcs.DemandeLiee AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee WHERE d.Numeros = @n
+    """, demandeLd) == "LRAR|V|2020B08001|3980201||PTT|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, son affaire ({cLd}, {bLd})");
 Exiger(await Val("""
     SELECT CONCAT(LTREC_ID_ADRBS, '|', LTREC_ID_DSRCS, '|', LTREC_DENOMINATION, '|', LTREC_NOM, '|', LTREC_REFERENCES_1, '|', LTREC_REFERENCES_2, '|', LTREC_REFERENCES_3, '|',
                   CAST(LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', LTREC_TAUX_RECOMMANDATION, '|', CAST(LTREC_LETTRE AS int)) FROM v2.LETTRE_RECOMMANDEE WHERE LTREC_NUM_RECOMMANDE = @n
     """, demandeLd) == "3980403|3980201|VIVANTE BANC||2020B08001|RR / DCA|123456789012345|1|R1|1", "LRAR : la lettre garde l'adresse du dossier (la même fiche), ses trois références, le taux R1");
 const string lignesLrar = """
     SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, ' ', l.LGEDT_IMP_BAC, ' ', l.LGEDT_REGLE_DESTINATAIRE, ' ', i.INFDS_NOM_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
-    FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_LES_NUMEROS = @n
+    FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Numeros = @n
     """;
 Exiger(await Val(lignesLrar, demandeLd) == "ILRAR_2_IMP 2 SB3   / ECOURRIER_2_IMP 3 NORMAL PROXIMITE Document interne", $"LRAR : l'imprimé au bac SB3 et le courrier NPAI de l'agent ({await Val(lignesLrar, demandeLd)})");
 var pdfLd = idLd > 0 ? await Document(idLd) : null;

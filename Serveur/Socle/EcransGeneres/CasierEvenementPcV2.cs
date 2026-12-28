@@ -138,8 +138,7 @@ internal static class CasierEvenementPcV2
                                                     $"de l'inscrit ou du non-inscrit de {p.EnMots}, qui n'en a pas. Complétez son adresse, puis enregistrez l'évènement."));
             valeurs["EtatFnig"] = "AEnvoyer";
             valeurs["Etat"] = "1";
-            if (await DemandeClotureeV2.UtilisateurV2Async(geste, ct) is { } utilisateur)
-                valeurs["IdCompte"] = await RelancesRsurv.Scalaire(geste, "SELECT Id FROM soc.Compte WHERE IdV2 = @u", ct, new SqlParameter("@u", utilisateur));
+            if (await DemandesRcs.CompteAsync(geste, ct) is { } compte) valeurs["IdCompte"] = compte;
         }
         valeurs.TryAdd("Ordre", 1);
         return (new CasierPrevu(valeurs, fnig), null);

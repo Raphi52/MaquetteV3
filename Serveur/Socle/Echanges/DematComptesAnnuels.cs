@@ -287,8 +287,8 @@ public static class DematComptesAnnuels
     private static async Task<DematExistante?> DematParIdRequestAsync(GesteEnCours geste, int idRequest, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMTDCA_ID_DMTDCA, m.DMND_ID_DMND, m.DMND_NUM_DEMANDE, m.DMND_NOM, m.DMND_CODE_PROSS, m.DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_DCA AS d LEFT JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND
+            SELECT TOP (1) d.DMTDCA_ID_DMTDCA, m.Id AS DMND_ID_DMND, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, m.CodeFonction AS DMND_CODE_PROSS, m.Etat AS DMND_ETAT_DEMANDE
+            FROM v2.DEMAT_DCA AS d LEFT JOIN rcs.Demande AS m ON m.Id = d.DMTDCA_ID_DMND
             WHERE d.DMTDCA_IDREQUEST = @id AND d.DMTDCA_ORIGINE = @origine ORDER BY d.DMTDCA_ID_DMTDCA
             """, ct, new SqlParameter("@id", idRequest.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@origine", Origine));
         if (!await r.ReadAsync(ct)) return null;
@@ -369,17 +369,17 @@ public static class DematComptesAnnuels
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, cree.Id, Processus, CreationV2.EtatQualifiee, ct);
         if (refusArrivee is not null) throw new InvalidOperationException(refusArrivee);
         await geste.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@d", cree.Id));
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = NULLIF(LEFT(@nom, 255), ''), DMND_NUM_INDICATIF = NULLIF(@gestion, ''), DMND_ID_DSRCS = @dossier,
-                   DMND_ARRIVEE_SAISIE = 1, DMND_NUM_LIAISON = @liasse, DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = @etat,
-                   DMND_ID_UTLST = ISNULL(@agent, DMND_ID_UTLST), DMND_NOM_UTILISATEUR = ISNULL(@nomAgent, DMND_NOM_UTILISATEUR)
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Nom = NULLIF(LEFT(@nom, 255), ''), NumeroIndicatif = NULLIF(@gestion, ''), EstArriveeSaisie = 1, NumeroLiaison = @liasse, EstEnCours = 0, Etat = @etat,
+                   IdCompte = ISNULL(@agent, IdCompte), NomAgent = ISNULL(@nomAgent, NomAgent)
+            WHERE Id = @id
             """, ct, new SqlParameter("@nom", (object?)nom ?? ""), new SqlParameter("@gestion", (object?)numGestion ?? ""),
-            new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@liasse", (object?)dca.T("annualAccount/liasseNumber") ?? DBNull.Value),
-            new SqlParameter("@etat", CreationV2.EtatQualifiee), new SqlParameter("@agent", (object?)agent?.IdV2 ?? DBNull.Value),
+            new SqlParameter("@liasse", (object?)dca.T("annualAccount/liasseNumber") ?? DBNull.Value),
+            new SqlParameter("@etat", CreationV2.EtatQualifiee), new SqlParameter("@agent", SqlDbType.Int) { Value = (object?)agent?.Id ?? DBNull.Value },
             new SqlParameter("@nomAgent", (object?)agent?.Nom ?? DBNull.Value), new SqlParameter("@id", cree.Id));
+        await DemandesRcs.LierAsync(geste, cree.Id, ct, ("IdDossier", dossier?.Id));
 
         // La ligne DEMAT_DCA (_CreerInpiDematDca) : NOM_FICHIER « tmp » jusqu'au depot des pieces ; chaines coupees a leur colonne (TronqueChaines).
         var comptes = dca.E("annualAccount/content/comptesAnnuels")
@@ -457,7 +457,7 @@ public static class DematComptesAnnuels
         }, ct);
         if (MontantInpi(dca) is { } montant)
             await geste.EcrireAsync("""
-                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@m", montant), new SqlParameter("@d", origine.Demande.Id));
         var comptes = dca.E("annualAccount/content/comptesAnnuels") ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
         depot.Remplacer(Path.Combine(dossierPieces, f.CodeGreffe, origine.Id.ToString("D10", CultureInfo.InvariantCulture)));
@@ -498,13 +498,13 @@ public static class DematComptesAnnuels
         public void Valider() { if (avant is not null) Directory.Delete(avant, true); }
     }
 
-    internal sealed record AgentV2(int? IdV2, string Nom);
+    internal sealed record AgentV2(int Id, int? IdV2, string Nom);
 
     /// <summary>AMISERVICE dans les comptes de la base du greffe (soc.Compte repris de UTILISATEUR) ; null s'il n'y est pas (la V2 garde alors l'agent courant).</summary>
     internal static async Task<AgentV2?> AgentEdiAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
-        return await r.ReadAsync(ct) ? new AgentV2(r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) IdV2, Nom, Id FROM soc.Compte WHERE CompteWindows = @c ORDER BY Id", ct, new SqlParameter("@c", AgentEdi));
+        return await r.ReadAsync(ct) ? new AgentV2(r.GetInt32(2), r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? AgentEdi : r.GetString(1)) : null;
     }
 
     // ------------------------------------------------------------------------------------------------ LES PIECES DU DEPOT

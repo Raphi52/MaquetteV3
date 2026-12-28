@@ -157,7 +157,7 @@ public static class GuichetCommandesWeb
         if (groupement is null)
         {
             reference = ReferenceSuivante(references);
-            var (creee, refus) = await DemandeAsync(geste, Requi, EcritureCommandesWeb.NomDemande("MAN", reference, geste.Maintenant), operateur, ct);
+            var (creee, refus) = await DemandeAsync(geste, Requi, EcritureCommandesWeb.NomDemande("MAN", reference, geste.Maintenant), ct);
             if (creee is null) return IssueGeste.Refuser(refus!);
             (demande, numeroDemande) = creee.Value;
         }
@@ -216,20 +216,17 @@ public static class GuichetCommandesWeb
     /// DemandeCycleDeVie.CreerAsync (:90-162) : une demande numérotée dans la série DMD (CreationV2.NumeroAsync), qualifiée « Q », en cours,
     /// au processus, avec son nom, son auteur et l'opérateur ; sans affaire (l'affaire de la saisie naît à sa validation).
     /// </summary>
-    private static async Task<((int Id, string Numero)? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string processus, string nom, int? operateur,
+    private static async Task<((int Id, string Numero)? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string processus, string nom,
                                                                                              CancellationToken ct)
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "Q", ["DMND_CODE_PROSS"] = processus, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_EN_COURS"] = true, ["DMND_NOM"] = Couper(nom, LongueurMaxNomDemande), ["DMND_NOM_UTILISATEUR"] = Couper(geste.Agent.NomAffiche, 255),
-            ["DMND_ID_UTLST"] = operateur,
+            ["NumeroDemande"] = numero, ["Etat"] = "Q", ["CodeFonction"] = processus, ["CreeLe"] = geste.Maintenant,
+            ["EstEnCours"] = true, ["Nom"] = Couper(nom, LongueurMaxNomDemande), ["NomAgent"] = Couper(geste.Agent.NomAffiche, 255),
         };
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND",
-            valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree : la REQUI naissait sans arrivee ni ligne du rapport. RIG v2 la cree par
         // Demande.CreateDemande (RCS\Exe\PROC_REQUI\frmREQUI.cs:155 ; commande web : Edi\DLL\EdiMetier\EdiCmdWeb\Integrer_Rig\EdiTraitementCommande.cs:267),
         // qui pose l'arrivee, la categorie et la ligne du rapport. Demande ouverte (« Q », en cours) : etat null, la ligne reste ouverte.
@@ -276,9 +273,9 @@ public static class GuichetCommandesWeb
     private static async Task<int> CloreAsync(GesteEnCours geste, int demande, string etat, CancellationToken ct)
     {
         var closes = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = CASE WHEN @etat = 'X' AND DMND_ETAT_DEMANDE <> 'Q' THEN DMND_ETAT_DEMANDE ELSE @etat END,
-                                  DMND_EN_COURS = 0
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Etat = CASE WHEN @etat = 'X' AND Etat <> 'Q' THEN Etat ELSE @etat END,
+                                  EstEnCours = 0
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@d", demande));
         await CreationV2.DaterValidationAsync(geste, demande, ct);
         var rapport = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
@@ -459,7 +456,7 @@ public static class GuichetCommandesWeb
             }
         }
         string numeroRequi;
-        await using (var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_CODE_PROSS FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_ID_DMND = @d", ct,
+        await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, CodeFonction AS DMND_CODE_PROSS FROM rcs.Demande WITH (UPDLOCK) WHERE Id = @d", ct,
                          new SqlParameter("@d", requi)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(RejetCommandesWeb.DemandeIntrouvable);
@@ -487,7 +484,7 @@ public static class GuichetCommandesWeb
         var lpluris = new List<(int Id, string Numero)>();
         foreach (var d in lus)
         {
-            var (lpluri, refus) = await DemandeAsync(geste, Lpluri, NomLpluri(numeroRequi, d.Saisi.Nom), operateur, ct);
+            var (lpluri, refus) = await DemandeAsync(geste, Lpluri, NomLpluri(numeroRequi, d.Saisi.Nom), ct);
             if (lpluri is null) return IssueGeste.Refuser(refus!);
             await RattacherAsync(geste, lpluri.Value.Id, affaire, d, ct);
             var validees = await geste.EcrireAsync("""
@@ -509,10 +506,10 @@ public static class GuichetCommandesWeb
         // La REQUI reprend le premier dossier, comme la V2, et porte le nom des LPLURI (TracerDemandeAsync) ; les LPLURI se closent.
         await RattacherAsync(geste, requi, affaire, lus[0], ct);
         var tracee = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = @nom, DMND_NOM_UTILISATEUR = LEFT(@auteur, 255), DMND_ID_UTLST = ISNULL(@operateur, DMND_ID_UTLST)
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Nom = @nom, NomAgent = LEFT(@auteur, 255), IdCompte = ISNULL(@compte, IdCompte)
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@nom", NomRequi(lpluris.Select(l => l.Numero))), new SqlParameter("@auteur", geste.Agent.NomAffiche),
-            new SqlParameter("@operateur", System.Data.SqlDbType.Int) { Value = (object?)operateur ?? DBNull.Value }, new SqlParameter("@d", requi));
+            new SqlParameter("@compte", System.Data.SqlDbType.Int) { Value = (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value }, new SqlParameter("@d", requi));
         if (tracee == 0) return IssueGeste.Refuser(RejetCommandesWeb.DemandeSansEffet(requi));
         foreach (var (lpluri, _) in lpluris)
             if (await CloreAsync(geste, lpluri, "V", ct) == 0) return IssueGeste.Refuser(RejetCommandesWeb.DemandeSansEffet(lpluri));
@@ -620,13 +617,9 @@ public static class GuichetCommandesWeb
     /// <summary>SaisieGuichetRepository.RattacherDemandeAsync : l'affaire, le dossier RCS, son entreprise (si la base a la colonne), son n° de gestion.</summary>
     private static async Task RattacherAsync(GesteEnCours geste, int demande, int affaire, DossierLu d, CancellationToken ct)
     {
-        var autre = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_AUTRE");
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @affaire, DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = LEFT(@gestion, 14)
-                                  {(autre ? ", DMND_ID_AUTRE = @entreprise" : "")}
-            WHERE DMND_ID_DMND = @d
-            """, ct, new SqlParameter("@affaire", affaire), new SqlParameter("@dossier", d.Saisi.Dossier), new SqlParameter("@gestion", d.Gestion),
-            new SqlParameter("@entreprise", System.Data.SqlDbType.Int) { Value = (object?)d.Entreprise ?? DBNull.Value }, new SqlParameter("@d", demande));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @affaire, NumeroIndicatif = LEFT(@gestion, 14) WHERE Id = @d", ct,
+            new SqlParameter("@affaire", affaire), new SqlParameter("@gestion", d.Gestion), new SqlParameter("@d", demande));
+        await DemandesRcs.LierAsync(geste, demande, ct, ("IdDossier", d.Saisi.Dossier), ("IdEntreprise", d.Entreprise));
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// Ce qui attend un agent, pour le widget « Mes tâches du jour » de l'accueil (Pont/WidgetsAccueil.cs). LECTURE SEULE (LectureV2) :
-/// v2.DEMANDE, copie telle quelle, et les fiches reprises.
+/// rcs.Demande et les fiches reprises.
 ///
 /// SOURCE (ancien RIG) : RIG v2 n'a pas de liste de tâches. Ce que son accueil montre À UN AGENT, ce sont ses vingt dernières demandes
 /// (PROC_ACCUEIL\FORM_ACCUEIL.cs:2321-2354, « DMND_ID_UTLST = utilisateur courant », de tout état) ; la liste d'ici en garde celles
@@ -39,22 +39,22 @@ public static class LectureTaches
 
     private const string Requete = """
         SELECT TOP (@plafond) t.*, COUNT(*) OVER () AS Total
-        FROM (SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle,
-                     CASE WHEN d.DMND_ID_UTLST IS NULL THEN 'P' WHEN d.DMND_EN_COURS = 1 THEN 'C' ELSE d.DMND_ETAT_DEMANDE END AS Etat,
-                     CASE WHEN d.DMND_EN_COURS = 0 AND d.DMND_ETAT_DEMANDE IN ('I', 'N')
-                          THEN ISNULL(d.DMND_DATE_MODIFICATION, d.DMND_DATE_CREATION) ELSE d.DMND_DATE_CREATION END AS Depuis
-              FROM v2.DEMANDE AS d
-              LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
-              WHERE (d.DMND_ID_UTLST = (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.Id = @agent) AND d.DMND_DATE_CREATION >= @depuis
-                     AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'N')))
-                 OR (d.DMND_ID_UTLST IS NULL AND d.DMND_DATE_CREATION >= @sansAgent AND d.DMND_EN_COURS = 0
-                     AND d.DMND_ETAT_DEMANDE IN ('A', 'Q') AND ISNULL(d.DMND_CODE_PROSS, '') <> 'CMD_WEB')) AS t
+        FROM (SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.CodeFonction AS DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle,
+                     CASE WHEN d.IdCompte IS NULL THEN 'P' WHEN d.EstEnCours = 1 THEN 'C' ELSE d.Etat END AS Etat,
+                     CASE WHEN d.EstEnCours = 0 AND d.Etat IN ('I', 'N')
+                          THEN ISNULL(d.ModifieeLe, d.CreeLe) ELSE d.CreeLe END AS Depuis
+              FROM rcs.Demande AS d
+              LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
+              WHERE (d.IdCompte = @agent AND d.CreeLe >= @depuis
+                     AND (d.EstEnCours = 1 OR d.Etat IN ('A', 'Q', 'I', 'N')))
+                 OR (d.IdCompte IS NULL AND d.CreeLe >= @sansAgent AND d.EstEnCours = 0
+                     AND d.Etat IN ('A', 'Q') AND ISNULL(d.CodeFonction, '') <> 'CMD_WEB')) AS t
         WHERE t.Etat <> 'N' OR t.Depuis < @relance
         ORDER BY CASE t.Etat WHEN 'P' THEN 1 ELSE 0 END, t.Depuis, t.DMND_ID_DMND
         """;
 
     // Une proposition n’est pas encore une formalité. Elle rejoint les tâches de son destinataire
-    // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande dans v2.DEMANDE.
+    // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande.
     private const string Corrections = $"""
         SELECT TOP (@plafond) m.Id, m.Numero, m.Processus, m.DeposeeLe, COUNT(*) OVER () AS Total
         FROM soc.ModificationDossier m

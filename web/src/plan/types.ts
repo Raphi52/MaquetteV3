@@ -39,6 +39,8 @@ export interface VueApplication {
   ecranParametres: string
   /** La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24 : Pont/PlanTravailActions.cs) ; absente ou null fermee. */
   ecritureCourrier?: EcritureCourrierVue | null
+  /** Imprimer ou envoyer par mail les pieces d'un dossier du greffe (Pont/DossierDuGreffeSortie.cs) ; absente ou null fermee. */
+  sortiePieces?: SortiePiecesVue | null
 }
 
 /** Un modele de courriel du greffe (v2.EMAIL_MODEL) : son type et son libelle d'ecran. */
@@ -892,6 +894,32 @@ export interface EnvoiMailVue {
   destinataire: string
   peutEnvoyer: boolean
   /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
+}
+/** La fenetre d'impression ou d'envoi d'un dossier du greffe (Pont/DossierDuGreffeSortie.cs, SortiePiecesVue). */
+export interface SortiePiecesVue {
+  /** Change quand les champs repartent de la session : une ouverture, un modele choisi. */
+  numero: number
+  mail: boolean
+  titre: string
+  pieces: number
+  sansFichier: number
+  etat: 'lecture' | 'saisie' | 'envoi' | 'fait' | 'ferme'
+  message: string
+  pret: boolean
+  imprimantes: string[]
+  imprimante: string
+  exemplaires: number
+  /** Aucune feuille ne sort : le serveur ecrit un fichier PDF. */
+  simulee: boolean
+  modeles: { type: string, libelle: string }[]
+  modele: string
+  destinataires: string
+  sujet: string
+  corps: string
+  texteFige: boolean
+  confidentiel: boolean
+  accepte: boolean
   reprise?: string | null
 }
 export interface NouveauVue { cible: string, natures: NatureVue[] }

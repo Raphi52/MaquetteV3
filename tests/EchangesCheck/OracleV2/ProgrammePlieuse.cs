@@ -38,7 +38,7 @@ public static class TemoinPlieuse
         Plis.Clear();
         Lettres.Clear();
         Demandes.Clear();
-        foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM v2.DEMANDE d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.DMND_ID_UTLST"))
+        foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM jeu.DemandeV2 d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.DMND_ID_UTLST"))
             Demandes.Add((int)r["DMND_ID_DMND"], new Demande(r));
         foreach (var r in Lire("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IS NOT NULL"))
         {
@@ -131,7 +131,7 @@ namespace RIG.SQL
         public static string MakeComparaisonIN(string champ, List<int> ids) => champ + " IN (" + string.Join(",", ids) + ")";
         public static List<T> GetListe<T>(string sql, string g, object parent, bool cache)
         {
-            var ids = Lire(sql.Replace("dbo.", "v2.")).Select(r => (int)r[0]).ToHashSet();
+            var ids = Lire(System.Text.RegularExpressions.Regex.Replace(sql.Replace("dbo.", "v2."), @"\bv2\.DEMANDE\b", "jeu.DemandeV2")).Select(r => (int)r[0]).ToHashSet();
             if (typeof(T) == typeof(Demande)) return ids.Select(id => Demandes[id]).Cast<T>().ToList();
             return Demandes.Values.SelectMany(d => d.DemandesEdition).Where(e => ids.Contains(e.Id)).Cast<T>().ToList();
         }
@@ -214,7 +214,7 @@ namespace RIG.METIER
         public List<DemandeEdition> DemandesEdition = new();
         public Utilisateur utilisateur = r.IsNull("UTLST_INITIALES") ? null : new() { UTLST_INITIALES = new(r["UTLST_INITIALES"]) };
         public static Demande GetDemande(int id, string g) => Demandes[id];
-        public static string ClauseSelect(int n, string where) => "SELECT DMND_ID_DMND FROM v2.DEMANDE " + where;
+        public static string ClauseSelect(int n, string where) => "SELECT DMND_ID_DMND FROM jeu.DemandeV2 " + where;
         public static List<Demande> GetListDemandes(string sql, string g) => GetListe<Demande>(sql, g, null, true);
     }
     public class Utilisateur { public Champ<string> UTLST_INITIALES; }

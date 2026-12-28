@@ -81,14 +81,14 @@ public static class LecturePiecesDossier
         SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.Id AS IdPassage, c.NumeroLiaison, c.AncienNumeroLiaison,
                c.DateCfe, c.GuidLiasse, c.PagesLiasse, c.GuidFeuillet1, c.PagesFeuillet1, c.GuidPieces,
                c.PagesPieces, t.R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
-               (SELECT TOP (1) l.DMND_NUM_LIAISON FROM v2.DEMANDE AS l WHERE l.DMND_ID_ACTRC = a.Id AND l.DMND_NUM_LIAISON IS NOT NULL ORDER BY l.DMND_ID_DMND) AS Liaison
+               (SELECT TOP (1) l.NumeroLiaison FROM rcs.DemandeLiee AS l WHERE l.IdAction = a.Id AND l.NumeroLiaison IS NOT NULL ORDER BY l.Id) AS Liaison
         FROM rcs.Action AS a
         JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
         LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
         LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.TypeLiasse
         LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc
-        OUTER APPLY (SELECT TOP (1) m.DMND_NOM AS Nom, mere.DMND_CODE_PROSS AS Mere FROM v2.DEMANDE AS m LEFT JOIN v2.DEMANDE AS mere ON mere.DMND_ID_DMND = m.DMND_ID_DMND_MERE
-                     WHERE m.DMND_ID_ACTRC = a.Id AND m.DMND_CODE_PROSS = a.CodeProcessus ORDER BY m.DMND_ID_DMND) AS d
+        OUTER APPLY (SELECT TOP (1) m.Nom AS Nom, mere.CodeFonction AS Mere FROM rcs.DemandeLiee AS m LEFT JOIN rcs.Demande AS mere ON mere.Id = m.IdDemandeMere
+                     WHERE m.IdAction = a.Id AND m.CodeFonction = a.CodeProcessus ORDER BY m.Id) AS d
         WHERE a.IdDossier = @id
         ORDER BY i.DateFormalite DESC, i.NumeroChrono, i.Id, a.Id
         """;
@@ -132,17 +132,17 @@ public static class LecturePiecesDossier
     // (une edition sans numero de document n'est pas encore produite, ou s'affiche par ApercuEtatV2 : le serveur le dit a l'ouverture).
     private static readonly string RequeteEditions = $"""
         WITH demandes AS (
-            SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = @id AND d.DMND_ID_INSCR IS NULL
-            UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC IN (SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
-            UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR IN {DebiteurDe})
-        SELECT e.*, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ID_ACTRC, d.DMND_ID_INSCR, d.DMND_NUM_LIAISON, d.DMND_ETAT_DEMANDE, ISNULL(e.DateEdition, d.DMND_DATE_CREATION) AS DateVged,
+            SELECT d.Id FROM rcs.DemandeLiee AS d WHERE d.IdDossier = @id AND d.IdSurete IS NULL
+            UNION SELECT d.Id FROM rcs.DemandeLiee AS d WHERE d.IdAction IN (SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
+            UNION SELECT d.Id FROM rcs.DemandeLiee AS d WHERE d.IdSurete IN {DebiteurDe})
+        SELECT e.*, d.Id, d.NumeroDemande, d.IdAction AS DMND_ID_ACTRC, d.IdSurete AS DMND_ID_INSCR, d.NumeroLiaison AS DMND_NUM_LIAISON, d.Etat AS DMND_ETAT_DEMANDE, ISNULL(e.DateEdition, d.CreeLe) AS DateVged,
                f.CategorieGed, ISNULL(c.CTGVG_GROUPE, f.CategorieGed) AS Groupe, c.CTGVG_NOM_DOSSIER, f.Libelle AS Traitement
         FROM (SELECT x.DMNED_ID_DMND AS IdDemande, x.DMNED_ID_DMNED AS IdEdition, 0 AS Ligne, 0 AS Vdas, CONCAT(x.DMNED_LIBELLE_SOURCE, ' ', x.DMNED_LIBELLE_DOCUMENT) AS Libelle,
                      x.DMNED_DATE_PRE_GENERATION AS DateEdition, x.DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, g.GDRG_EXTENSION AS Extension, g.GDRG_NB_PAGE AS Pages,
                      CASE WHEN x.DMNED_NUM_DOCUMENT_EDITION IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS EnBase, g.GDRG_GUID_VIDIGED AS Guid
               FROM v2.DEMANDE_EDITION AS x
               LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.DMNED_NUM_DOCUMENT_EDITION
-              WHERE x.DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM demandes)
+              WHERE x.DMNED_ID_DMND IN (SELECT Id FROM demandes)
               UNION ALL
               SELECT y.LGEDT_ID_DMND, y.LGEDT_ID_LGEDT, 1, ISNULL(CONVERT(int, m.R_CODEMODELE_VDAS), 0),
                      CASE WHEN y.LGEDT_CODE_MODELE_DOC = 'MOF_PC' THEN 'Modification d''office PC' ELSE ISNULL(m.R_CODEMODELE_LIBELLE_ECRAN, y.LGEDT_CODE_MODELE_DOC) END,
@@ -150,18 +150,18 @@ public static class LecturePiecesDossier
               FROM v2.LIGNE_EDITION AS y
               LEFT JOIN v2.CODE_MODELE_DOC AS m ON m.R_CODEMODELE_VALEUR = y.LGEDT_CODE_MODELE_DOC
               LEFT JOIN v2.INFO_DESTINATAIRE AS n ON n.INFDS_ID_INFDS = y.LGEDT_ID_INFDS
-              WHERE y.LGEDT_ID_DMND IN (SELECT DMND_ID_DMND FROM demandes)
+              WHERE y.LGEDT_ID_DMND IN (SELECT Id FROM demandes)
                 AND NOT (y.LGEDT_CODE_MODELE_DOC IN ('{string.Join("', '", ModelesLotUn.ALaDemande.Keys)}')
                          AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS z WHERE z.DMNED_ID_DMND = y.LGEDT_ID_DMND AND z.DMNED_CODE_MAQUETTE = y.LGEDT_CODE_MODELE_DOC))) AS e
-        JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.IdDemande
-        LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
+        JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande
+        LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
         LEFT JOIN v2.CATEGORIE_VGED AS c ON c.CTGVG_NOM_CAT_VGED = f.CategorieGed
         ORDER BY DateVged DESC, e.Ligne, e.IdEdition DESC
         """;
 
     /// <summary>Une rubrique, un dépôt, une formalité… pendant qu'on la remplit.</summary>
     /// <param name="origine">Ce que ses pièces disent d'elles : leur dépôt, leur formalité.</param>
-    private sealed class Chemise(string cle, string libelle, DateTime? date = null, string origine = "")
+    private sealed class Chemise(string cle, string libelle, DateTime? date = null, string origine = "", bool confidentielle = false)
     {
         private readonly List<Func<ElementLu>> _contenu = [];
         private readonly Dictionary<string, Chemise> _sousDossiers = new(StringComparer.OrdinalIgnoreCase);
@@ -177,7 +177,9 @@ public static class LecturePiecesDossier
         /// <summary>Une pièce, à sa date, sinon à celle de la chemise.</summary>
         public void Ranger(string cleDeLaPiece, string titre, DateTime? du, DocumentLu document, string? origineDeLaPiece = null)
         {
-            var piece = new ElementLu(cleDeLaPiece, titre, du ?? date, origineDeLaPiece ?? origine, document, []);
+            // Folder.IsConfidentiel de RIG v2 (Nodes\SubfolderDepotRCS.cs:40), et les pièces que leur libellé dit non diffusables.
+            var protegee = confidentielle || titre is NonDiffusable or JustificatifNonDiffusable;
+            var piece = new ElementLu(cleDeLaPiece, titre, du ?? date, origineDeLaPiece ?? origine, document with { Confidentiel = protegee }, []);
             _contenu.Add(() => piece);
         }
 
@@ -229,7 +231,8 @@ public static class LecturePiecesDossier
                 var bilan = T(r, "Categorie") is "B" or "K" or "G" or "J" or "P" || CriteresConsultation.EntierDe(r, "DPTRC_ID_EXRCC") > 0;
                 var du = FormeLigne.DateDe(r, "DPTRC_DATE");
                 var origine = FormeLigne.Joindre($"Dépôt n°{T(r, "DPTRC_NUM_DEPOT")} du {FormeLigne.Date(du)}", MentionsDuDepot(r));
-                depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine));
+                depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine,
+                    CriteresConsultation.Vrai(r, "DPTRC_DIFFUSABILITE_CONFIDENTIELLE")));
                 if (r["DPTRC_GUID_VIDIGED_BordereauMandataire"] is Guid gb) bordereaux.Add((depot, idDepot, CriteresConsultation.EntierDe(r, "DPTRC_VIDI_NB_PAGE"), gb));
             }
             depotDeLAction.TryAdd(Entier(r, "IdAction"), depot);
@@ -324,7 +327,7 @@ public static class LecturePiecesDossier
                     var liaison = T(r, "DMND_NUM_LIAISON");
                     var f = (lesFormalites.Values.FirstOrDefault(x => x.IdAction == action) ?? lesFormalites.Values.FirstOrDefault(x => x.Liaisons.Contains(liaison)))?.Chemise;
                     rangement = f is not null && Entier(r, "Vdas") == 1 ? f
-                        : f is null && categorie == "CORRECTIONS" ? formalites.Sous($"corrections-{Entier(r, "DMND_ID_DMND")}", $"Corrections du {FormeLigne.Date(du)}", du)
+                        : f is null && categorie == "CORRECTIONS" ? formalites.Sous($"corrections-{Entier(r, "Id")}", $"Corrections du {FormeLigne.Date(du)}", du)
                         : Pres(f, formalites);
                     break;
                 case "INSCRIPTION": rangement = Pres(lesInscriptions.GetValueOrDefault(CriteresConsultation.EntierDe(r, "DMND_ID_INSCR") ?? 0), inscriptions); break;
@@ -336,7 +339,7 @@ public static class LecturePiecesDossier
             }
             var destinataire = T(r, "Destinataire");
             rangement.Ranger((Entier(r, "Ligne") == 1 ? "ligne-" : "edition-") + Entier(r, "IdEdition"), T(r, "Libelle"), du, DocumentDeLEdition(r),
-                             $"Édition{(destinataire.Length > 0 ? " pour " + destinataire : "")}, demande {T(r, "DMND_NUM_DEMANDE")}");
+                             $"Édition{(destinataire.Length > 0 ? " pour " + destinataire : "")}, demande {T(r, "NumeroDemande")}");
         });
 
         // Une piece numerisee par RIG v2 s'ouvre si la GED de la base V3 en a le fichier (lot 1 du plan-e7d4ca9f, PiecesNumerisees).

@@ -114,7 +114,7 @@ internal static class BancTypesRecus
                 lignes = [.. (await Lire("""
                     DECLARE @d int = (SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = @id);
                     SELECT l FROM (
-                    SELECT 0 o, 0 i, CONCAT('DEM ', DMND_ETAT_DEMANDE, ' ', DMND_EN_COURS, ' ', IIF(DMND_ID_DSRCS IS NULL, 0, 1), IIF(DMND_ID_UTLST IS NULL, 0, 1), IIF(DMND_ID_ARRV IS NULL, 0, 1), ' ', IIF(DMND_CODE_PROSS = 'CMD_WEB', 1, 0)) l FROM v2.DEMANDE WHERE DMND_ID_DMND = @d
+                    SELECT 0 o, 0 i, CONCAT('DEM ', Etat, ' ', EstEnCours, ' ', IIF(IdDossier IS NULL, 0, 1), IIF(IdCompte IS NULL, 0, 1), IIF(IdArrivee IS NULL, 0, 1), ' ', IIF(CodeFonction = 'CMD_WEB', 1, 0)) l FROM rcs.DemandeLiee WHERE Id = @d
                     UNION ALL SELECT 1, LGEDT_ID_LGEDT, CONCAT('LIG ', LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, ' ', LGEDT_NOMBRE, ' ', LGEDT_IMP_BAC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d
                     UNION ALL SELECT 2, DMNED_ID_DMNED, CONCAT('EDT ', DMNED_CODE_MAQUETTE, ' ', DMNED_CODE_PROCESSUS, ' ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ', DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d
                     UNION ALL SELECT 3, Id, CONCAT('ETA ', TypesSurete, ' ', UPPER(Objet), ' ', Etat) FROM rcs.CommandeEtatSurete WHERE IdDemande = @d) t ORDER BY o, i

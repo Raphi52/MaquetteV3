@@ -449,7 +449,7 @@ public sealed class ReglesSuretes : IReglesImport
             new("CMDEND_ID_ENTRP", "IdIdentite"), new("CMDEND_ID_DBEND", "IdPartieSurete"), new("CMDEND_ID_INEDT", "IdSurete"), new("CMDEND_NUM_ENR_BTEAU", "NumeroNavire"),
             new("CMDEND_ID_ADRBS_CONCERNANT", "IdAdresse"), new("CMDEND_TYPE_INS_CMND", "TypesSurete"), new("CMDEND_KBIS", "AvecKbis"), new("CMDEND_CERTIF_NON_FAILLITE", "AvecCertificatNonFaillite"),
             new("CMDEND_ETAT_TRAITEMENT", "Etat"), new("CMDEND_DATE_EDITION", "DateEdition"), new("CMDEND_NUMERO_FACTURE", "NumeroFacture"),
-        ]), ("IdIdentite", "ENTREPRISE"), ("IdPartieSurete", Debiteur), ("IdSurete", null), ("IdAdresse", "ADRESSE_BASE"));
+        ]), ("IdDemande", null), ("IdIdentite", "ENTREPRISE"), ("IdPartieSurete", Debiteur), ("IdSurete", null), ("IdAdresse", "ADRESSE_BASE"));
 
     // ------------------------------------------------------------------------------------------------ Le contrat d'appui
 

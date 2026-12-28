@@ -47,7 +47,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
 /// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, v2.EVENEMENT_PROCEDURE.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
-/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, v2.DOSSIER_DEMANDE.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
+/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
 public static class LectureDossierJudiciaire
 {
@@ -157,8 +157,8 @@ public static class LectureDossierJudiciaire
         OUTER APPLY (SELECT TOP (1) p.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS p
                      WHERE p.VGPRM_CODE = x.VGIDX_NATURE_DOC AND p.VGPRM_TYPE = 'NATURE_DOC' ORDER BY p.VGPRM_ID_VGPRM) AS n
         WHERE x.VGIDX_TYPE_ENTITE = @type AND x.VGIDX_ID_ENTITE = @id AND ISNULL(x.VGIDX_ETAT, '') <> 'R'
-          AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = l.DSSDM_ID_DMND
-                          WHERE l.DSSDM_VALEUR_SEQUENCEUR = @valeur AND l.DSSDM_CODE_SEQUENCEUR = @sequenceur
+          AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = l.IdDemande
+                          WHERE l./*objet*/ = @valeur
                             AND e.DMNED_NUM_DOCUMENT_EDITION = CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT))
         ORDER BY x.VGIDX_DATE_RECEPTION DESC, x.VGIDX_ID_VGIDX DESC
         """;
@@ -168,12 +168,12 @@ public static class LectureDossierJudiciaire
     // édition judiciaire est un code et une date d'événement (« NOIP - 13/01/2022 (EP n° 1) »).
     private const string RequeteEditions = """
         SELECT e.DMNED_ID_DMNED, COALESCE(NULLIF(LTRIM(RTRIM(e.DMNED_LIBELLE_DOCUMENT)), ''), e.DMNED_LIBELLE_SOURCE) AS Libelle,
-               COALESCE(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION, d.DMND_DATE_CREATION) AS Du,
-               e.DMNED_DESIGNATION_DESTINATAIRE, d.DMND_NUM_DEMANDE, g.GDRG_EXTENSION, g.GDRG_NB_PAGE, CONVERT(varchar(36), g.GDRG_GUID_VIDIGED) AS Guid,
+               COALESCE(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION, d.CreeLe) AS Du,
+               e.DMNED_DESIGNATION_DESTINATAIRE, d.NumeroDemande AS DMND_NUM_DEMANDE, g.GDRG_EXTENSION, g.GDRG_NB_PAGE, CONVERT(varchar(36), g.GDRG_GUID_VIDIGED) AS Guid,
                CAST(CASE WHEN e.DMNED_NUM_DOCUMENT_EDITION IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS bit) AS EnBase
-        FROM (SELECT DISTINCT l.DSSDM_ID_DMND AS Id FROM v2.DOSSIER_DEMANDE AS l WHERE l.DSSDM_VALEUR_SEQUENCEUR = @valeur AND l.DSSDM_CODE_SEQUENCEUR = @sequenceur) AS n
-        JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.Id
-        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
+        FROM (SELECT DISTINCT l.IdDemande AS Id FROM rcs.DemandeObjet AS l WHERE l./*objet*/ = @valeur) AS n
+        JOIN rcs.Demande AS d ON d.Id = n.Id
+        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
         LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
         ORDER BY Du DESC, e.DMNED_ID_DMNED DESC
         """;
@@ -276,7 +276,7 @@ public static class LectureDossierJudiciaire
             p.T("NumeroGestion") is { Length: > 0 } g ? new DossierLie(g, p.T("Designation")) : null,
             cloture is not null || p.T("PRCLL_CODE_CLOTURE").Length > 0 ? Joindre("clôturée", Du(cloture, "le")) : "",
             Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_PRCLL = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_PRCLL = @id", id, ct),
-            await GedAsync(cn, "PROCEDURE_COLLECTIVE", LecteurProceduresCollectives.SequenceurPc, id, ct)) { Editions = await EditionsAsync(cn, LecteurProceduresCollectives.SequenceurPc, id, ct) };
+            await GedAsync(cn, "PROCEDURE_COLLECTIVE", DemandesRcs.Procedure, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Procedure, id, ct) };
     }
 
     // ================= L'instance =================
@@ -300,7 +300,7 @@ public static class LectureDossierJudiciaire
             avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : parties.Select(x => x.T("PRT_SIREN")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")), "",
             Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_INSTN = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_INSTN = @id", id, ct),
-            await GedAsync(cn, "INSTANCE", VerrouDemandeV2.SequenceurInstance, id, ct)) { Editions = await EditionsAsync(cn, VerrouDemandeV2.SequenceurInstance, id, ct) };
+            await GedAsync(cn, "INSTANCE", DemandesRcs.Instance, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Instance, id, ct) };
     }
 
     // ================= L'inscription =================
@@ -356,8 +356,8 @@ public static class LectureDossierJudiciaire
             new EvenementLu($"evenement-{v.N("EVNPR_ID_EVNPR")}", v.T("EVNPR_CODE_EVE_PRO"), Majuscule(v.T("Libelle") is { Length: > 0 } l ? l : v.T("EVNPR_CODE_EVE_PRO")),
                 v.B("Survenu"), v.D("EVNPR_DATE"), v.D("EVNPR_DATE_FIXE"), v.D("EVNPR_DATE_MINI"), v.D("EVNPR_DATE_MAXI"), v.T("EVNPR_TEXTE")))];
 
-    private static async Task<ElementLu[]> GedAsync(SqlConnection cn, string type, string sequenceur, int id, CancellationToken ct)
-        => [.. (await Rangee.ToutesAsync(cn, RequeteGed, ct, [new SqlParameter("@type", type), new SqlParameter("@id", id), .. Rattachement(sequenceur, id)])).Select(x =>
+    private static async Task<ElementLu[]> GedAsync(SqlConnection cn, string type, string nature, int id, CancellationToken ct)
+        => [.. (await Rangee.ToutesAsync(cn, Rattachees(RequeteGed, nature), ct, new SqlParameter("@type", type), new SqlParameter("@id", id), new SqlParameter("@valeur", id))).Select(x =>
             // Sa nature et son déposant (« Divers — juge GONON ») : son libellé de VidiGED (« 2023RJ0021-PIECEDIV-JUGE GONON-22/01/2026 10:14:16 ») en dit
             // autant, en codes ; il reste à côté, pour le retrouver dans RIG v2.
             new ElementLu($"ged-{x.N("VGIDX_ID_VGIDX")}",
@@ -366,17 +366,17 @@ public static class LectureDossierJudiciaire
                 Numerise(x.T("VGIDX_GUID_DOCUMENT"), x.T("VGIDX_EXTENSION").ToLowerInvariant(), x.N("VGIDX_NB_PAGES")), []))];
 
     /// <summary>Les courriers et les autres éditions des demandes que DOSSIER_DEMANDE rattache à cette affaire, les plus récents d'abord.</summary>
-    /// <param name="sequenceur">« 2J » pour une instance, « 2P » pour une procédure collective.</param>
-    public static async Task<ElementLu[]> EditionsAsync(SqlConnection cn, string sequenceur, int id, CancellationToken ct)
-        => [.. (await Rangee.ToutesAsync(cn, RequeteEditions, ct, Rattachement(sequenceur, id))).Select(e =>
+    /// <param name="nature">Une instance ou une procédure collective (<see cref="DemandesRcs"/>).</param>
+    public static async Task<ElementLu[]> EditionsAsync(SqlConnection cn, string nature, int id, CancellationToken ct)
+        => [.. (await Rangee.ToutesAsync(cn, Rattachees(RequeteEditions, nature), ct, new SqlParameter("@valeur", id))).Select(e =>
             new ElementLu($"edition-{e.N("DMNED_ID_DMNED")}", Majuscule(e.T("Libelle").Trim()), e.D("Du"),
                 $"Édition{(e.T("DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } pour ? " pour " + pour : "")}, demande {e.T("DMND_NUM_DEMANDE")}",
                 LecturePiecesDossier.DocumentDeLEdition(e.B("EnBase"), Guid.TryParse(e.T("Guid"), out var g) ? g : null, e.T("GDRG_EXTENSION"), e.N("GDRG_NB_PAGE"),
                                                         e.N("DMNED_ID_DMNED")!.Value), []))];
 
     /// <summary>L'affaire telle que DOSSIER_DEMANDE la désigne. En varchar : un nvarchar ou un entier ferait parcourir son index.</summary>
-    private static SqlParameter[] Rattachement(string sequenceur, int id)
-        => [new("@sequenceur", SqlDbType.VarChar) { Value = sequenceur }, new("@valeur", SqlDbType.VarChar) { Value = id.ToString(CultureInfo.InvariantCulture) }];
+    /// <summary>La requête sur les demandes rattachées à cette sorte d'objet : sa colonne de rcs.DemandeObjet.</summary>
+    private static string Rattachees(string requete, string nature) => requete.Replace("/*objet*/", DemandesRcs.ColonneDe(nature), StringComparison.Ordinal);
 
     // ================= Les mots =================
 

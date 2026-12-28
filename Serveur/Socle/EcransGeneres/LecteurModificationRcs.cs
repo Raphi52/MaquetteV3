@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// titre principal, arrivees au guichet ou venues du guichet unique (INPI). Mode d'emploi des lecteurs : LecteurEcran.cs. Plan-0b5d53ce, lot 32
 /// (07/12/2026).
 ///
-/// SOURCE (ancien RIG) : la formalite est une DEMANDE (v2.DEMANDE, DMND_CODE_PROSS = « MB1 », MODELE_PROCESSUS 1181 de RIG_DEV, 44 etapes : extrait
+/// SOURCE (ancien RIG) : la formalite est une DEMANDE (rcs.Demande, DMND_CODE_PROSS = « MB1 », MODELE_PROCESSUS 1181 de RIG_DEV, 44 etapes : extrait
 /// du chef conv-687, etapes-processus-1181-964-875.txt) que le moteur VB6 saisit, comme l'immatriculation (LecteurImmatriculation.cs). Lu dans
 /// RIG_DEV le 07/12/2026 : demandes MB1 creees depuis 2025, etats V 10 873, O 1 535, Q 780, N 122, I 5, T 3 ; 12 795 venues du guichet unique.
 /// Une demande porte son dossier des son arrivee (DMND_ID_DSRCS : la modification vise un dossier existant).
@@ -38,18 +38,18 @@ internal sealed class LecteurModificationRcs : IChoixEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, e.Denomination,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroLiaison AS DMND_NUM_LIAISON, d.CreeLe AS DMND_DATE_CREATION,
+               d.ValideeLe AS DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN ('MB1', 'MD1') AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN ('MB1', 'MD1') AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('N', 'W') THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

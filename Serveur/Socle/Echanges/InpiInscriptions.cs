@@ -44,11 +44,11 @@ public static partial class DepotsInpi
                 WHERE i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND p.GuidLiasse IS NOT NULL AND d.EstSirenProvisoire = 0 AND d.Siren IS NOT NULL AND d.Siren NOT IN ('', '000000000')
                   AND (i.TypeInscription IN ('I', 'S', 'C', 'M', 'R') AND i.DateFormalite >= '20180607' AND d.TypeRcs NOT IN ('AC', 'I1', 'I2')
                        OR i.TypeInscription = 'B' AND i.DateFormalite >= '20200214' AND EXISTS (SELECT 1 FROM rcs.InscritMoral m WHERE m.IdDossier = d.Id)))
-            SELECT f.Id FROM prete f JOIN v2.DEMANDE q ON q.DMND_ID_ACTRC = f.IdAction AND q.DMND_CODE_PROSS = f.CodeProcessus
-            WHERE f.TypeInscription <> 'B' AND (q.DMND_ID_ACTION_2 IS NULL OR EXISTS (SELECT 1 FROM rcs.Action b JOIN rcs.InscriptionRegistre i ON i.Id = b.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = b.IdPassageCfe
-                WHERE b.Id = q.DMND_ID_ACTION_2 AND i.TypeInscription = 'B' AND i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND i.DateFormalite >= '20200214' AND p.GuidLiasse IS NOT NULL))
-            UNION SELECT b.Id FROM prete b JOIN v2.DEMANDE q ON q.DMND_ID_ACTION_2 = b.IdAction JOIN prete f ON f.IdAction = q.DMND_ID_ACTRC WHERE b.TypeInscription = 'B' AND f.TypeInscription <> 'B'
-            UNION SELECT b.Id FROM prete b JOIN v2.DEMANDE q ON q.DMND_ID_ACTRC = b.IdAction AND q.DMND_CODE_PROSS = b.CodeProcessus WHERE b.TypeInscription = 'B'
+            SELECT f.Id FROM prete f JOIN rcs.DemandeLiee q ON q.IdAction = f.IdAction AND q.CodeFonction = f.CodeProcessus
+            WHERE f.TypeInscription <> 'B' AND (q.IdActionSecondaire IS NULL OR EXISTS (SELECT 1 FROM rcs.Action b JOIN rcs.InscriptionRegistre i ON i.Id = b.IdInscriptionRegistre JOIN rcs.PassageCfe p ON p.Id = b.IdPassageCfe
+                WHERE b.Id = q.IdActionSecondaire AND i.TypeInscription = 'B' AND i.EtatInpi = '1' AND i.EstEnvoyeeInpi = 0 AND i.DateFormalite >= '20200214' AND p.GuidLiasse IS NOT NULL))
+            UNION SELECT b.Id FROM prete b JOIN rcs.DemandeLiee q ON q.IdActionSecondaire = b.IdAction JOIN prete f ON f.IdAction = q.IdAction WHERE b.TypeInscription = 'B' AND f.TypeInscription <> 'B'
+            UNION SELECT b.Id FROM prete b JOIN rcs.DemandeLiee q ON q.IdAction = b.IdAction AND q.CodeFonction = b.CodeProcessus WHERE b.TypeInscription = 'B'
             ORDER BY 1;
             """, baseGreffe) { CommandTimeout = 600 };
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -103,10 +103,10 @@ public static partial class DepotsInpi
                 d.Id, d.TypeRcs, d.NumeroGestion, d.Siren, CASE WHEN EXISTS (SELECT 1 FROM rcs.InscritPhysique h WHERE h.IdDossier = d.Id) THEN 1 ELSE 0 END, x.DateDepot, x.NumeroDepot,
                 declaration.action_, declaration.liasse, formalite.action_, formalite.liasse
             FROM rcs.InscriptionRegistre i JOIN rcs.Action a ON a.IdInscriptionRegistre = i.Id JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Depot x ON x.Id = a.IdDepot
-            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTION_2 action_, RTRIM(w.NumeroLiaison) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTION_2 LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
-                WHERE q.DMND_ID_ACTRC = a.Id AND q.DMND_CODE_PROSS = a.CodeProcessus ORDER BY q.DMND_ID_DMND) declaration
-            OUTER APPLY (SELECT TOP (1) q.DMND_ID_ACTRC action_, RTRIM(w.NumeroLiaison) liasse FROM v2.DEMANDE q JOIN rcs.Action b ON b.Id = q.DMND_ID_ACTRC LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
-                WHERE q.DMND_ID_ACTION_2 = a.Id ORDER BY q.DMND_ID_DMND) formalite
+            OUTER APPLY (SELECT TOP (1) q.IdActionSecondaire action_, RTRIM(w.NumeroLiaison) liasse FROM rcs.DemandeLiee q JOIN rcs.Action b ON b.Id = q.IdActionSecondaire LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
+                WHERE q.IdAction = a.Id AND q.CodeFonction = a.CodeProcessus ORDER BY q.Id) declaration
+            OUTER APPLY (SELECT TOP (1) q.IdAction action_, RTRIM(w.NumeroLiaison) liasse FROM rcs.DemandeLiee q JOIN rcs.Action b ON b.Id = q.IdAction LEFT JOIN rcs.PassageCfe w ON w.Id = b.IdPassageCfe
+                WHERE q.IdActionSecondaire = a.Id ORDER BY q.Id) formalite
             WHERE i.Id = @i ORDER BY a.Id;
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@i", id);

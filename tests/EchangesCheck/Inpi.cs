@@ -782,6 +782,7 @@ internal static class BancInpi
     /// memes colonnes, memes types, identite comprise, sans contrainte (les tables v2.* de la base V3 sont faites par la recopie, pas par les migrations).</summary>
     private static async Task CopierStructure(string source, string table, string cible, string tableCible)
     {
+        if (LiensDuJeu.CibleDe(tableCible) != tableCible) { await LiensDuJeu.DemandesDUnExtraitAsync(cible); return; }
         var colonnes = await Lignes(source, $"""
             SELECT c.name, t.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity
             FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id WHERE c.object_id = OBJECT_ID('{table}') ORDER BY c.column_id
@@ -808,6 +809,7 @@ internal static class BancInpi
     /// <summary>Les lignes de <paramref name="table"/> qui passent <paramref name="filtre"/>, copiees telles quelles (identite comprise), sur les colonnes communes.</summary>
     private static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
+        tableCible = LiensDuJeu.CibleDe(tableCible);
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);

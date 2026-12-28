@@ -49,7 +49,7 @@ SET IDENTITY_INSERT rcs.Surete OFF;
 INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (1601051, 1601009, 1601041, 'Debiteur', 1);
 INSERT INTO jeu.InscritMoral (IdDossier) VALUES (1601001);
 -- Une demande sur le dossier 1601001 (recherche par numero de demande : groupe « Demande »).
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ID_ACTRC, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS) VALUES
+INSERT INTO jeu.Demande (Id, IdDossier, IdAction, NumeroDemande, Etat, CodeFonction) VALUES
     (1601071, 1601001, NULL, '26001601071', 'E', 'BANCVD');
 
 -- Les colonnes viennent peut-etre d'etre ajoutees : insertion compilee a part.

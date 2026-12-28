@@ -41,7 +41,7 @@ public static class RattachementAffaire
 
         int? source;
         string nom;
-        await using (var r = await geste.LireAsync("SELECT DMND_ID_AFFRE, DMND_NOM FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_NUM_DEMANDE = @n", ct,
+        await using (var r = await geste.LireAsync("SELECT IdAffaire AS DMND_ID_AFFRE, Nom AS DMND_NOM FROM rcs.Demande WITH (UPDLOCK) WHERE NumeroDemande = @n", ct,
                          new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Demande introuvable dans la base du greffe ({numero}).");
@@ -73,7 +73,7 @@ public static class RattachementAffaire
         if (source is { } s)
         {
             int demandes;
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a", ct, new SqlParameter("@a", s)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", s)))
                 demandes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
             if (demandes == 1)
                 ventilations = await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_AFFRE = @n WHERE VENTI_ID_AFFRE = @a", ct,

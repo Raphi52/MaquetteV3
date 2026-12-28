@@ -67,10 +67,10 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
                      WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
         LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = cab.IdJuge
         OUTER APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS w ON w.DSSDM_CODE_SEQUENCEUR = '2W' AND w.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), d.DCJDC_ID_DCJDC)
-                     JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = w.DSSDM_ID_DMND
-                     WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V'
-                       AND dm.DMND_DATE_CREATION >= @aujourdhui) AS rendue
+                     JOIN rcs.DemandeObjet AS w ON w.IdDecision = d.DCJDC_ID_DCJDC
+                     JOIN rcs.Demande AS dm ON dm.Id = w.IdDemande
+                     WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V'
+                       AND dm.CreeLe >= @aujourdhui) AS rendue
         WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JRJC'
           AND (rendue.DCJDC_TYPE_DECISION IS NOT NULL
                OR NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN))

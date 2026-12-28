@@ -56,7 +56,7 @@ internal static class BancEnvoiLrar
         async Task DeuxPreparationsAsync()
         {
             await Sql("""
-                INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(95,'D95','TEST','20200101',95,95,NULL),(96,'D96','TEST','20200101',96,96,NULL);
+                INSERT jeu.DemandeV2(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(95,'D95','TEST','20200101',95,95,NULL),(96,'D96','TEST','20200101',96,96,NULL);
                 INSERT v2.DEMANDE_EDITION VALUES(951,95,'AMIJUD','G','P',1,64,'TEST N','RUE N',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
                 """);
             async Task Attendent(int nombre, int? retenuesPar = null)
@@ -98,6 +98,7 @@ internal static class BancEnvoiLrar
         var b = Pdf(1);
         await Sql(Tables);
         await LiensDuJeu.PoserAsync(baseTest.Connexion, () => Sql(Jeu, ("@a", a), ("@b", b)));
+        await LiensDuJeu.DemandesDUnExtraitAsync(baseTest.Connexion);   // les demandes ajoutees ensuite (91 et suivantes) nomment des dossiers que le jeu n'a pas
         var inactif = new EnvoiLrar(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [RetoursLrarLaPoste.CleGreffes] = greffe, [RetoursLrarLaPoste.CleBasePlieuse] = baseTest.Connexion
@@ -133,10 +134,10 @@ internal static class BancEnvoiLrar
         await Sql("""
             UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@a,GDRG_DATE_FICHIER_PDF='20191231' WHERE GDRG_NUM_DOCUMENT='A';
             UPDATE v2.GED_RIG SET GDRG_FICHIER=@b WHERE GDRG_NUM_DOCUMENT='B';
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION='20261218 12:00' WHERE DMND_ID_DMND=3;
+            UPDATE jeu.DemandeV2 SET DMND_DATE_VALIDATION='20261218 12:00' WHERE DMND_ID_DMND=3;
             """, ("@a", a), ("@b", b));
         exiger((await Passer()).Recus == 0 && await Aucun(), "LRAR : cache périmé, seconde pièce seule et délai exactement atteint restent en attente");
-        await Sql("UPDATE v2.GED_RIG SET GDRG_DATE_FICHIER_PDF='20200102' WHERE GDRG_NUM_DOCUMENT='A'; UPDATE v2.DEMANDE SET DMND_CODE_PROSS='PRIORITE' WHERE DMND_ID_DMND=3");
+        await Sql("UPDATE v2.GED_RIG SET GDRG_DATE_FICHIER_PDF='20200102' WHERE GDRG_NUM_DOCUMENT='A'; UPDATE jeu.DemandeV2 SET DMND_CODE_PROSS='PRIORITE' WHERE DMND_ID_DMND=3");
         await Sql("""
             CREATE TRIGGER dbo.Tronquer ON dbo.IMP_FICHIER AFTER INSERT AS
             UPDATE f SET IFIC_FICHIER_PDF=0x01 FROM dbo.IMP_FICHIER f JOIN inserted i
@@ -160,7 +161,7 @@ internal static class BancEnvoiLrar
         try { await Passer(); } catch (SqlException e) when (e.Number == 51020) { panne = true; }
         exiger(panne && await Aucun(), "LRAR : panne après réception avant rattachement du numéro, ni pli perdu ni état orphelin");
         await Sql("DROP TRIGGER v2.Panne");
-        await Sql("UPDATE v2.DEMANDE SET DMND_CODE_PROSS='TEST',DMND_DATE_VALIDATION='20200101' WHERE DMND_ID_DMND=3");
+        await Sql("UPDATE jeu.DemandeV2 SET DMND_CODE_PROSS='TEST',DMND_DATE_VALIDATION='20200101' WHERE DMND_ID_DMND=3");
         var passages = await Task.WhenAll(Passer(), Passer());
         exiger(passages.Sum(x => x.Recus) == 4 && passages.All(x => x.Attente.Count == 0)
             && await Nombre("SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE") == 4 && await Nombre("SELECT COUNT(*) FROM dbo.IMP_FICHIER") == 6
@@ -237,7 +238,7 @@ internal static class BancEnvoiLrar
         // Deux demandes de la même affaire mais deux adresses : l'algorithme AFFAIRE_DOSSIER_RCS
         // garde celle du premier id. Le délai de processus prend le pas sur celui de la file.
         await Sql("""
-            INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(91,'D91','PRIORITE','20261221 11:00:00',91,91,NULL),(92,'D92','PRIORITE','20261221 11:00:00',91,91,NULL);
+            INSERT jeu.DemandeV2(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(91,'D91','PRIORITE','20261221 11:00:00',91,91,NULL),(92,'D92','PRIORITE','20261221 11:00:00',91,91,NULL);
             INSERT v2.DEMANDE_EDITION VALUES
               (91,91,'AMIJUD','G','P',2,64,'TEST J','RUE J',NULL,'LETTRE','A',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
               (92,92,'AMIJUD','G','P',1,64,'TEST K','RUE K',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
@@ -250,7 +251,7 @@ internal static class BancEnvoiLrar
             "LRAR : une seconde après le seuil, première pièce valide mais seconde absente, le pli entier attend");
         await Sql("""
             UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION='B' WHERE DMNED_ID_DMNED=92;
-            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION='20200101' WHERE DMND_ID_DMND IN (91,92);
+            UPDATE jeu.DemandeV2 SET DMND_DATE_VALIDATION='20200101' WHERE DMND_ID_DMND IN (91,92);
             """);
         var affaire = TemoinPlieuse.Importer(cn, greffe, 2, "AMIJUD", "AFFAIRE_DOSSIER_RCS").Single();
         await import.TraiterAsync(new ElementFile(1, import.Nom, greffe, "import", 1), ct);
@@ -263,7 +264,7 @@ internal static class BancEnvoiLrar
         // Deux ordonnances validées le même jour pour la même personne : deux plis, jamais un seul (OPE_TABLOT2.cs:718-760). Le numéro sépare
         // les demandes et réunit les pièces d'un destinataire.
         await Sql("""
-            INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(93,'D93','TEST','20200101',93,93,NULL),(94,'D94','TEST','20200101',94,94,NULL);
+            INSERT jeu.DemandeV2(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES(93,'D93','TEST','20200101',93,93,NULL),(94,'D94','TEST','20200101',94,94,NULL);
             INSERT v2.DEMANDE_EDITION VALUES
               (931,93,'AMIJUD',NULL,'C',1,64,'TEST L','RUE L',NULL,'ENTETE',NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
               (932,93,'AMIJUD',NULL,'C',2,64,'TEST L','RUE L',NULL,NULL,NULL,1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
@@ -301,13 +302,13 @@ internal static class BancEnvoiLrar
             // Le banc tourne sur un autre serveur que la copie de dev (un conteneur à soi) : les seules lignes utiles y sont recopiées, la copie est lue sans y écrire.
             proche = await BaseJetable.CreerAsync("LrarSource");
             string Vers(string champ) => new SqlConnectionStringBuilder(BaseJetable.ServeurDeveloppement) { DataSource = dev.GetProperty("serveur").GetString(), InitialCatalog = dev.GetProperty(champ).GetString() }.ConnectionString;
-            foreach (var schema in new[] { "v2", "soc" })
+            foreach (var schema in new[] { "v2", "rcs", "soc" })
                 await BancBodacc.Sql(proche.Connexion, $"CREATE SCHEMA {schema}");
             const string reels = "DMNED_LOT='AMIJUD' AND DMNED_MODE_ENVOI&64=64 AND DMNED_IMPRESSION=1 AND DMNED_NUM_LRAR IS NOT NULL AND DMNED_CODE_ENTITE_SOURCE='INSTANCE'";
             string De(string colonne) => $"IN (SELECT {colonne} FROM v2.DEMANDE_EDITION WHERE {reels})";
             foreach (var (champ, table, filtre) in new[]
             {
-                ("baseV3", "v2.DEMANDE_EDITION", reels), ("baseV3", "v2.GED_RIG", "GDRG_NUM_DOCUMENT " + De("DMNED_NUM_DOCUMENT_EDITION")), ("baseV3", "v2.DEMANDE", "DMND_ID_DMND " + De("DMNED_ID_DMND")),
+                ("baseV3", "v2.DEMANDE_EDITION", reels), ("baseV3", "v2.GED_RIG", "GDRG_NUM_DOCUMENT " + De("DMNED_NUM_DOCUMENT_EDITION")), ("baseV3", "rcs.DemandeLiee", "Id " + De("DMNED_ID_DMND")),
                 ("baseV3", "v2.MAQUETTE", "MQTT_CODE_MAQUETTE " + De("DMNED_CODE_MAQUETTE")), ("baseV3", "v2.INSTANCE", "INSTN_NUMERO_SOURCE " + De("DMNED_VALEUR_ID_SOURCE")),
                 ("baseV3", "soc.Compte", "1=1"), ("copie", "dbo.UTILISATEUR", "1=1")
             })
@@ -321,7 +322,7 @@ internal static class BancEnvoiLrar
         await Sql($"""
             SELECT MIN(d.DMNED_ID_DMNED) id INTO #reference
             FROM {source}.v2.DEMANDE_EDITION d JOIN {source}.v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=d.DMNED_NUM_DOCUMENT_EDITION
-            JOIN {source}.v2.DEMANDE m ON m.DMND_ID_DMND=d.DMNED_ID_DMND
+            JOIN {source}.rcs.DemandeLiee m ON m.Id=d.DMNED_ID_DMND
             WHERE d.DMNED_LOT='AMIJUD' AND d.DMNED_MODE_ENVOI&64=64 AND d.DMNED_IMPRESSION=1
               AND d.DMNED_NUM_LRAR IS NOT NULL AND d.DMNED_CODE_MAQUETTE IS NOT NULL AND g.GDRG_FICHIER IS NOT NULL
               AND g.GDRG_EXTENSION IN ('pdf','.pdf') AND d.DMNED_CODE_ENTITE_SOURCE='INSTANCE'
@@ -331,10 +332,8 @@ internal static class BancEnvoiLrar
         if (attendus != 0)
         {
             await Sql($"""
-                INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST,DMND_NUM_INDICATIF)
-                SELECT DISTINCT m.DMND_ID_DMND,m.DMND_NUM_DEMANDE,m.DMND_CODE_PROSS,m.DMND_DATE_VALIDATION,m.DMND_ID_AFFRE,m.DMND_ID_DSRCS,m.DMND_ID_UTLST,
-                    m.DMND_NUM_INDICATIF
-                FROM {source}.v2.DEMANDE m JOIN {source}.v2.DEMANDE_EDITION d ON m.DMND_ID_DMND=d.DMNED_ID_DMND JOIN #reference ON id=d.DMNED_ID_DMNED;
+                SELECT DISTINCT m.Id,m.NumeroDemande,m.CodeFonction,m.ValideeLe,m.IdAffaire,m.IdDossier,m.NumeroIndicatif,c.IdV2 AS Agent INTO #demandes
+                FROM {source}.rcs.DemandeLiee m JOIN {source}.v2.DEMANDE_EDITION d ON m.Id=d.DMNED_ID_DMND JOIN #reference ON #reference.id=d.DMNED_ID_DMNED LEFT JOIN {source}.soc.Compte c ON c.Id=m.IdCompte;
                 INSERT v2.DEMANDE_EDITION
                 SELECT DMNED_ID_DMNED,DMNED_ID_DMND,DMNED_LOT,'G','P',DMNED_NUM_ORDRE_GROUPE,DMNED_MODE_ENVOI,
                    DMNED_DESIGNATION_DESTINATAIRE,DMNED_BLOC_ADRESSE_DESTINATAIRE,DMNED_NUM_LRAR,DMNED_CODE_MAQUETTE,DMNED_NUM_DOCUMENT_EDITION,
@@ -350,9 +349,12 @@ internal static class BancEnvoiLrar
                 JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT soc.Compte(IdV2,CompteWindows,Nom,Prenom,Abrege,Civilite)
                 SELECT c.IdV2,CONCAT('test-',c.IdV2),c.Nom,c.Prenom,c.Abrege,'' FROM {source}.soc.Compte c
-                WHERE c.IdV2 IN (SELECT DMND_ID_UTLST FROM v2.DEMANDE) AND NOT EXISTS (SELECT 1 FROM soc.Compte a WHERE a.IdV2=c.IdV2);
+                WHERE c.IdV2 IN (SELECT Agent FROM #demandes) AND NOT EXISTS (SELECT 1 FROM soc.Compte a WHERE a.IdV2=c.IdV2);
+                ALTER TABLE rcs.DemandeObjet NOCHECK CONSTRAINT ALL;
+                INSERT jeu.DemandeV2(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST,DMND_NUM_INDICATIF)
+                SELECT Id,NumeroDemande,CodeFonction,ValideeLe,IdAffaire,IdDossier,Agent,NumeroIndicatif FROM #demandes;
                 INSERT v2.UTILISATEUR SELECT c.UTLST_ID_UTLST,c.UTLST_INITIALES FROM {copie}.dbo.UTILISATEUR c
-                WHERE c.UTLST_ID_UTLST IN (SELECT DMND_ID_UTLST FROM v2.DEMANDE) AND NOT EXISTS (SELECT 1 FROM v2.UTILISATEUR u WHERE u.UTLST_ID_UTLST=c.UTLST_ID_UTLST);
+                WHERE c.UTLST_ID_UTLST IN (SELECT Agent FROM #demandes) AND NOT EXISTS (SELECT 1 FROM v2.UTILISATEUR u WHERE u.UTLST_ID_UTLST=c.UTLST_ID_UTLST);
                 INSERT v2.GED_RIG SELECT GDRG_NUM_DOCUMENT,GDRG_FICHIER,GDRG_FICHIER_PDF,GDRG_NOM_FICHIER,GDRG_DATE_FICHIER_PDF,GDRG_DATE_ARCHIVAGE
                 FROM {source}.v2.GED_RIG JOIN {source}.v2.DEMANDE_EDITION ON DMNED_NUM_DOCUMENT_EDITION=GDRG_NUM_DOCUMENT JOIN #reference ON id=DMNED_ID_DMNED;
                 """);
@@ -401,8 +403,6 @@ internal static class BancEnvoiLrar
         CREATE TABLE v2.UTILISATEUR(UTLST_ID_UTLST int PRIMARY KEY,UTLST_INITIALES varchar(16));
         CREATE TABLE v2.INSTANCE(INSTN_ID_INSTN int PRIMARY KEY,INSTN_NUM_ROLE varchar(30),INSTN_NUMERO_SOURCE varchar(40));
         CREATE TABLE v2.EVENEMENT_PROCEDURE(EVNPR_ID_EVNPR int PRIMARY KEY,EVNPR_ID_INSTN int,EVNPR_NUMERO_SOURCE varchar(40));
-        CREATE TABLE v2.DEMANDE(DMND_ID_DMND int PRIMARY KEY,DMND_NUM_DEMANDE varchar(32),DMND_CODE_PROSS varchar(50),
-            DMND_DATE_VALIDATION datetime,DMND_ID_AFFRE int,DMND_ID_DSRCS int,DMND_ID_UTLST int,DMND_NUM_INDICATIF varchar(14));
         CREATE TABLE v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE varchar(40) PRIMARY KEY,GPIMP_NOM_LOT varchar(255),GPIMP_PHASE_TRAITEMENT varchar(10));
         CREATE TABLE v2.DEMANDE_EDITION(DMNED_ID_DMNED int PRIMARY KEY, DMNED_ID_DMND int,DMNED_LOT varchar(255),
             DMNED_NUM_GROUPE varchar(40),DMNED_PHASE_TRAITEMENT varchar(10),DMNED_NUM_ORDRE_GROUPE int,DMNED_MODE_ENVOI int,
@@ -435,12 +435,12 @@ internal static class BancEnvoiLrar
         INSERT v2.EVENEMENT_PROCEDURE VALUES(1,9,'EV-1');
         INSERT v2.MAQUETTE VALUES('LETTRE',0),('ENTETE',1);
         INSERT v2.GROUPE_IMPRESSION VALUES('G','AMIJUD','I'),('Z','AUTRE','P');
-        INSERT v2.DEMANDE(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES (1,'D1','TEST','20200101',10,20,1),(2,'D2','TEST','20200101',10,20,1),
+        INSERT jeu.DemandeV2(DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_CODE_PROSS,DMND_DATE_VALIDATION,DMND_ID_AFFRE,DMND_ID_DSRCS,DMND_ID_UTLST) VALUES (1,'D1','TEST','20200101',10,20,1),(2,'D2','TEST','20200101',10,20,1),
             (3,'D3','TEST','20200101',10,20,1),(4,'D4','TEST','20200101',10,20,1),(5,'D5','TEST','20200101',11,20,1),
             (6,'D6','TEST','20200101',12,20,1),(7,'D7','TEST','20200101',12,20,1),(8,'D8','TEST','20200101',13,20,1);
         -- La référence du pli de la demande 3, sans entité mère (V2 ddc54e7cd, DemandeEdition.cs:1124-1158) : son n° indicatif, blanc, est
         -- passé comme en V2 (IsNullOrWhiteSpace) ; c'est le n° de gestion de son dossier RCS 20 qui s'imprime, « 2020B00020/XX ».
-        UPDATE v2.DEMANDE SET DMND_NUM_INDICATIF='   ' WHERE DMND_ID_DMND=3;
+        UPDATE jeu.DemandeV2 SET DMND_NUM_INDICATIF='   ' WHERE DMND_ID_DMND=3;
         SET IDENTITY_INSERT rcs.Personne ON;
         INSERT INTO rcs.Personne (Id, Nature) VALUES (20, 'Morale');
         SET IDENTITY_INSERT rcs.Personne OFF;

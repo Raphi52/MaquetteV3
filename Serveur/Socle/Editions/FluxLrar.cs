@@ -21,8 +21,8 @@ internal static class FluxLrar
                         WHEN ev.EVNPR_ID_PREVE IS NOT NULL THEN pr.PREVE_NUM_PRV ELSE m.MSINS_NUM_MESURE END AS Numero,
                    CASE WHEN ev.EVNPR_ID_INSTN IS NOT NULL THEN n.R_NATUREAFFA_SYNONYME
                         ELSE ev.EVNPR_CODE_EVE_PRO END AS Nature
-            FROM v2.DEMANDE_EDITION de JOIN v2.DEMANDE d ON d.DMND_ID_DMND=de.DMNED_ID_DMND
-            LEFT JOIN soc.Compte u ON u.IdV2=d.DMND_ID_UTLST
+            FROM v2.DEMANDE_EDITION de JOIN rcs.Demande d ON d.Id=de.DMNED_ID_DMND
+            LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
             JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=@evenement
             LEFT JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.EVNPR_ID_INSTN
             LEFT JOIN v2.NATURE_AFFAIRE n ON n.R_NATUREAFFA_VALEUR=i.INSTN_NATURE_AFFAIRE

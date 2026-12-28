@@ -78,7 +78,7 @@ internal static class EtatAffaireExpresso
         if (texte.StartsWith('D'))
         {
             int? affaire, idDemande;
-            await using (var cmd = new SqlCommand("SELECT TOP (1) DMND_ID_DMND, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", cnx, tx))
+            await using (var cmd = new SqlCommand("SELECT TOP (1) Id AS DMND_ID_DMND, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @n", cnx, tx))
             {
                 cmd.Parameters.AddWithValue("@n", texte);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -168,7 +168,7 @@ internal static class EtatAffaireExpresso
         // VerifFinAffaire (:701-727) : les demandes non terminées de l'affaire, ou « N ».
         var enCours = new List<string>();
         await using (var cmd = new SqlCommand(
-            "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a AND DMND_ETAT_DEMANDE NOT IN ('V', 'T', 'R', 'O', 'X') ORDER BY DMND_ID_DMND", cnx, tx))
+            "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE IdAffaire = @a AND Etat NOT IN ('V', 'T', 'R', 'O', 'X') ORDER BY Id", cnx, tx))
         {
             cmd.Parameters.AddWithValue("@a", affaire);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -186,8 +186,8 @@ internal static class EtatAffaireExpresso
         // Le client de la dernière facture de l'affaire, sinon le dernier de la liste (:287-300).
         int? idFacture = null;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-            WHERE d.DMND_ID_AFFRE = @a ORDER BY f.FACTU_NUMERO_FACTURE DESC
+            SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+            WHERE d.IdAffaire = @a ORDER BY f.FACTU_NUMERO_FACTURE DESC
             """, cnx, tx))
         {
             cmd.Parameters.AddWithValue("@a", affaire);
@@ -213,15 +213,15 @@ internal static class EtatAffaireExpresso
     private static async Task LireFacturesAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, ClientEtat client, bool exprimer, bool commentaires,
         List<LigneEtat> lignes, CancellationToken ct)
     {
-        var reference = exprimer ? "(SELECT TOP (1) x.X_EXPRM_REFERENCES FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.DMND_ID_DMND)" : "CAST(NULL AS varchar(100))";
-        var avecReference = exprimer ? "(SELECT COUNT(*) FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.DMND_ID_DMND)" : "0";
+        var reference = exprimer ? "(SELECT TOP (1) x.X_EXPRM_REFERENCES FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.Id)" : "CAST(NULL AS varchar(100))";
+        var avecReference = exprimer ? "(SELECT COUNT(*) FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.Id)" : "0";
         var commentaire = commentaires
             ? "(SELECT TOP (1) au.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)" : "CAST(NULL AS varchar(255))";
         await using var cmd = new SqlCommand($"""
             SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, {reference} AS Ref, {avecReference} AS AvecRef, {commentaire} AS Comm,
                    (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE) AS AvecComm
-            FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-            WHERE d.DMND_ID_AFFRE = @a AND f.FACTU_ID_CLIEN = @c ORDER BY f.FACTU_NUMERO_FACTURE
+            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+            WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c ORDER BY f.FACTU_NUMERO_FACTURE
             """, cnx, tx);
         cmd.Parameters.AddRange([new SqlParameter("@a", affaire), new SqlParameter("@c", client.Id)]);
         await using var r = await cmd.ExecuteReaderAsync(ct);

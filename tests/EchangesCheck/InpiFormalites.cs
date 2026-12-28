@@ -129,9 +129,9 @@ internal static partial class BancDemat
         var catalogue = new CatalogueGreffes(baseCommune, new ConfigurationBuilder().AddInMemoryCollection(valeurs).Build());
         var fiche = (await catalogue.ListerAsync()).Single(x => x.Code == Greffe);
         foreach (var t in new[] { "AFFAIRE", "DEMANDE", "ARRIVEE", "LIGNE_RAPP_GENE", "DEMAT_LIASSE_CFE", "DEMAT_MAJFO",
-            "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "ABREGE_PIECE", "AVISIR", "DEMAT_DAS", "ETAT_DEMANDE", "FACTURE" })
+            "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "ABREGE_PIECE", "AVISIR", "DEMAT_DAS", "FACTURE" })
             await CopierStructure(copie, cn, "v2." + t);
-        foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE", "ETAT_DEMANDE" })
+        foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE" })
             await CopierLignes(copie, cn, "v2." + t, "1=1");
         foreach (var t in new[] { "TypeOrigineFonds", "TypeActe" }) await CopierLignes(copie, cn, "rcs." + t, "1=1");
         foreach (var t in new[] { "Pays", "FormeJuridique", "Commune", "TypeAdresse", "InformationGreffe" })   // creees par les migrations REF
@@ -203,7 +203,7 @@ internal static partial class BancDemat
         var reference = (string)(await Scalaire(edi, "SELECT Reference FROM edi.FluxEntrant"))!;
         var extraites = (await Lignes(edi, "SELECT Nom FROM edi.PieceJointeEntrant WHERE Type='PDF' ORDER BY Id")).Select(p => p["Nom"]);
         exiger(reference.StartsWith(v2[1] + ";", StringComparison.Ordinal) && string.Join("|", extraites) == v2[2] &&
-            demandes.Lignes.Single().Nom == v2[3] && (string?)await Scalaire(cn, "SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE") == v2[4],
+            demandes.Lignes.Single().Nom == v2[3] && (string?)await Scalaire(cn, "SELECT DMND_ETAT_DEMANDE FROM jeu.DemandeV2") == v2[4],
             "INPI_FORMA : référence, extraction des pièces, nom et état identiques aux blocs V2");
         exiger(demandes.Lignes is [{ Traitement: "B1_C", EnCours: false, Etat.Length: > 0 }] && docs.Lignes.Length == 2 &&
             docs.Lignes.All(p => p.Demande == demandes.Lignes[0].Nom) && docs.Lignes[0].Fichier == "12-synthese.pdf",
@@ -221,18 +221,18 @@ internal static partial class BancDemat
         await Deposer(501, creation);
         exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 0, "Même ZIP sans création ni régularisation");
         await Deposer(504, Formalite(504, national: "T501"));
-        exiger((await Passage()).Contains("Numéro national") && await Nombre("v2.DEMANDE") == 1, "Autre id, même numéro national refusé");
+        exiger((await Passage()).Contains("Numéro national") && await Nombre("jeu.DemandeV2") == 1, "Autre id, même numéro national refusé");
         var modification = Formalite(502, "M");
         var modifV2 = oracle(modification, false, false, "MB1");
         // La liasse décide, pas la lettre de l'INPI (LiasseCfe2016.IMR) : une « modification » sans dossier vivant dans ce greffe est une immatriculation.
         await Deposer(508, Formalite(508, "M"));
         erreur = await Passage();
-        exiger(erreur == "" && await Nombre("v2.DEMANDE WHERE DMND_CODE_PROSS='B1_C' AND DMND_NUM_LIAISON='J00010000508'") == 1, "Formalité « M » sans dossier : une immatriculation, comme RIG v2 " + erreur);
-        await Sql(cn, "DELETE FROM v2.DEMANDE WHERE DMND_NUM_LIAISON='J00010000508'");
+        exiger(erreur == "" && await Nombre("jeu.DemandeV2 WHERE DMND_CODE_PROSS='B1_C' AND DMND_NUM_LIAISON='J00010000508'") == 1, "Formalité « M » sans dossier : une immatriculation, comme RIG v2 " + erreur);
+        await Sql(cn, "DELETE FROM jeu.DemandeV2 WHERE DMND_NUM_LIAISON='J00010000508'");
         await DossierAsync(cn, "123456789");
         await Deposer(502, modification);
         erreur = await Passage();
-        exiger(erreur == "" && (string?)await Scalaire(cn, "SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_CODE_PROSS='MB1' AND DMND_ID_DSRCS IS NOT NULL") == modifV2[3],
+        exiger(erreur == "" && (string?)await Scalaire(cn, "SELECT DMND_NOM FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS='MB1' AND DMND_ID_DSRCS IS NOT NULL") == modifV2[3],
             "Même nom après erreur : modification rattachée au dossier B1 " + erreur);
         await Deposer(503, Formalite(503, incomplet: true));
         await Deposer(505, Formalite(505, destinataire: "G6901"));
@@ -240,15 +240,15 @@ internal static partial class BancDemat
         await Deposer(507, Formalite(507, statut: "AMENDED"));
         erreur = await Passage();
         exiger(erreur.Contains("manquante") && erreur.Contains("destination") && erreur.Contains("nicEtablissementPrincipal")
-            && erreur.Contains("Statut") && await Nombre("v2.DEMANDE") == 2, "ZIP incomplet, autre destination, référence absente et statut erroné rejetés");
+            && erreur.Contains("Statut") && await Nombre("jeu.DemandeV2") == 2, "ZIP incomplet, autre destination, référence absente et statut erroné rejetés");
         await Deposer(503, Formalite(503, naf: "6201Z", principal: true));
-        exiger(await Passage() == "" && await Nombre("v2.DEMANDE") == 3, "ZIP complété et représenté, exactement une demande de plus");
+        exiger(await Passage() == "" && await Nombre("jeu.DemandeV2") == 3, "ZIP complété et représenté, exactement une demande de plus");
         var correction = Formalite(501, maj: true);
         exiger(oracle(correction, true, true, "B1_C")[0] == "3801_MAJ_501.zip", "V2 : régularisation admise sur le même id");
         await File.WriteAllBytesAsync(Path.Combine(maj, "3801_MAJ_501.zip"), correction);
         erreur = await Passage();
         exiger(erreur == "" && await Nombre("v2.DEMAT_MAJFO WHERE MAJFO_NUM_ORDRE=2 AND MAJFO_SENS='E'") == 1 &&
-            await Nombre("v2.DEMANDE") == 3 && await Nombre("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_SUPPRIME=1") == 1 &&
+            await Nombre("jeu.DemandeV2") == 3 && await Nombre("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_SUPPRIME=1") == 1 &&
             await Nombre("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ETAT_INFOGREFFE='Nouvelle'") == 1, "AMENDED : même demande, reçu retiré et nouvelle pièce " + erreur);
         await File.WriteAllBytesAsync(Path.Combine(maj, "3801_MAJ_501.zip"), correction);
         exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 1, "Même régularisation ignorée au second dépôt");
@@ -311,7 +311,7 @@ internal static partial class BancDemat
                 SELECT d.DMND_CODE_PROSS procRcs, d.DMND_NOM nom, d.DMND_ETAT_DEMANDE etat, a.AFFRE_INPI_MONTANT_TTC montant,
                     l.DMTLCF_NUMERO_NATIONAL_INPI [national], l.DMTLCF_CODE_EMETTEUR emetteur, l.DMTLCF_NUM_LIAISON_EMETTEUR liaison,
                     l.DMTLCF_ID_FLUENT flux, p.DMCOPJ_ID_INPI id, p.DMCOPJ_NUM_ORDRE rang, p.DMCOPJ_TYPE_PJ_CREFO genre
-                FROM v2.DEMAT_LIASSE_CFE l JOIN v2.DEMANDE d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
+                FROM v2.DEMAT_LIASSE_CFE l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
                 JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE=d.DMND_ID_AFFRE
                 JOIN v2.DEMAT_CREFO_PJ p ON p.DMCOPJ_ID_DMTLCF=l.DMTLCF_ID_DMTLCF
                 WHERE l.DMTLCF_NUM_CREFO='{req}' ORDER BY p.DMCOPJ_INDICE

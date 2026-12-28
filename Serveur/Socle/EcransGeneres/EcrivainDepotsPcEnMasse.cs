@@ -244,9 +244,9 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         if (!int.TryParse(idDemande, NumberStyles.None, CultureInfo.InvariantCulture, out var demande)
             || !int.TryParse(idListe, NumberStyles.None, CultureInfo.InvariantCulture, out var liste)) return null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_NUM_DEMANDE, d.DMND_ID_AFFRE FROM v2.DEMANDE AS d
-            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND AND e.DMNED_ID_DMNED = @liste
-            WHERE d.DMND_ID_DMND = @demande
+            SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande AS d
+            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id AND e.DMNED_ID_DMNED = @liste
+            WHERE d.Id = @demande
             """, ct, new Microsoft.Data.SqlClient.SqlParameter("@demande", demande), new Microsoft.Data.SqlClient.SqlParameter("@liste", liste)))
             if (await r.ReadAsync(ct))
                 return new LotEnCours(new DemandeCreee(demande, FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r.GetInt32(1)), liste);

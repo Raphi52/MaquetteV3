@@ -114,8 +114,7 @@ internal static partial class RejouerFormalite
             var prevue = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE_PREVUE) AS e FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single()["e"];
             await ExecuterSqlAsync(v3, """
                 UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, @prevue, CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
-                UPDATE v2.DEMANDE SET DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = CASE WHEN DMND_ETAT_DEMANDE IN ('W', 'I', 'N') THEN 'V' ELSE DMND_ETAT_DEMANDE END
-                WHERE DMND_ID_DMND IN (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i));
+                UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i);
                 """, ("@prevue", prevue), ("@j", decision), ("@i", instance));
         }
         foreach (var (f, instance, decision) in paires)
@@ -189,7 +188,7 @@ internal static partial class RejouerFormalite
             saisies["Destinataires retirés"] = string.Join(";", absents);
             sortie.WriteLine($"  destinataires retires par l'agent : {saisies["Destinataires retirés"]}");
         }
-        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e FROM v2.DEMANDE")).Single();
+        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e FROM {DEMANDE}")).Single();
 
         // LE GESTE.
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
@@ -209,7 +208,7 @@ internal static partial class RejouerFormalite
         }
         sortie.WriteLine($"ORDOSIGN {idDemande} (validee le {jour:dd/MM/yyyy}, {ids.Length} decision(s)) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 700 ? texte[..700] + "…" : texte));
-        var neuves = await LireAsync(v3, "SELECT * FROM v2.DEMANDE WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'ORDOSIGN' ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
+        var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'ORDOSIGN' ORDER BY DMND_ID_DMND", ("@n", borne["d"]));
         if (!reponse.IsSuccessStatusCode || neuves.Count == 0) { sortie.WriteLine($"  ORDOSIGN {idDemande} : REFUSEE par la V3"); return 1; }
 
         var ecarts = 0;
@@ -226,7 +225,7 @@ internal static partial class RejouerFormalite
             ecarts += await ComparerTablesAsync(v2, v3, fille, neuve,
             [
                 Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-                Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d" },
+                Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d" },
             ], jour, sortie);
             const string colonnes = "SELECT DCJDC_DATE, DCJDC_NUM_REPERTOIRE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION, DCJDC_ETAT_DIFFUSION, DCJDC_ETAT_STABILITE FROM";
             var (avant, apres) = ((await LireAsync(v2, $"{colonnes} dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single(), (await LireAsync(v3, $"{colonnes} v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single());

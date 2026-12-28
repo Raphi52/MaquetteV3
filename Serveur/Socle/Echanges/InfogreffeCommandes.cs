@@ -305,15 +305,13 @@ public static class CommandesInfogreffe
         var etat = close ? "V" : CreationV2.EtatQualifiee;
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_NOM"] = FluxEntrants.Couper(FluxEntrants.Couper(nom, 255) + complement, 255), ["DMND_NUM_INDICATIF"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(indicatif, 14)),
-            ["DMND_ETAT_DEMANDE"] = etat, ["DMND_EN_COURS"] = !close, ["DMND_CODE_PROSS"] = Processus, ["DMND_ID_DSRCS"] = dossier,
-            ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_MODIFICATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = close ? geste.Maintenant : null, ["DMND_FOCUS"] = false, ["DMND_ARRIVEE_SAISIE"] = false, ["DMND_EDITION"] = false,
-            ["DMND_INHIBEE"] = false, ["DMND_FACTURE"] = false,
+            ["NumeroDemande"] = numero, ["Nom"] = FluxEntrants.Couper(FluxEntrants.Couper(nom, 255) + complement, 255), ["NumeroIndicatif"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(indicatif, 14)),
+            ["Etat"] = etat, ["EstEnCours"] = !close, ["CodeFonction"] = Processus, ["IdDossier"] = dossier,
+            ["NomAgent"] = geste.Agent.NomAffiche, ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
+            ["ValideeLe"] = close ? geste.Maintenant : null, ["EstArriveeSaisie"] = false, ["EstEditee"] = false,
+            ["EstBloquee"] = false, ["EstFacturee"] = false,
         };
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, Processus, etat,
-            valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, Processus, etat, valeurs, ct);
         return id is { } cree ? (cree, numero) : throw new CommandeRefusee(refusArrivee!);
     }
 
@@ -330,7 +328,7 @@ public static class CommandesInfogreffe
     {
         var (reference, suivi) = (FluxEntrants.Couper(c.identifiantCommande!.referenceCommande, 100)!, FluxEntrants.Couper(d.identifiantSuiviCommande ?? "", 100)!);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) c.CMDWB_ID_DMND, d.DMND_NUM_DEMANDE FROM v2.COMMANDE_WEB AS c WITH (UPDLOCK, HOLDLOCK) LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
+            SELECT TOP (1) c.CMDWB_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.COMMANDE_WEB AS c WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = c.CMDWB_ID_DMND
             WHERE c.CMDWB_CODE_GREFFE = @g AND c.CMDWB_REFERENCE_COMMANDE = @r AND c.CMDWB_NUMERO_SUIVI = @s
             """, ct, new SqlParameter("@g", greffe), new SqlParameter("@r", reference), new SqlParameter("@s", suivi)))
             if (await r.ReadAsync(ct))
@@ -453,8 +451,8 @@ public static class CommandesInfogreffe
     {
         // Une panne entre les deux bases laisse la demande ecrite et le flux « extrait » : la demande de CE flux est reprise, pas refaite.
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_CODE_PROSS = @p AND d.DMND_ID_DSRCS = @s AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_TEXTE_PARAMETRE LIKE @f
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
+            WHERE d.CodeFonction = @p AND d.IdDossier = @s AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_TEXTE_PARAMETRE LIKE @f
             """, ct, new SqlParameter("@p", Processus), new SqlParameter("@s", dossier), new SqlParameter("@f", $"FLUX[_]ID={f.Id.ToString(CultureInfo.InvariantCulture)};FLUX[_]CODEGREFFE={BaseDesFlux};%")))
             if (await r.ReadAsync(ct)) return new Issue(r.GetInt32(0), r.GetString(1), false);
 
@@ -489,7 +487,7 @@ public static class CommandesInfogreffe
 
     private static async Task<int?> UtilisateurAsync(GesteEnCours geste, int demande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", demande));
+        await using var r = await geste.LireAsync("SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @d", ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 
@@ -559,8 +557,8 @@ public static class CommandesInfogreffe
         var (suivi, l) = (d.identifiantSuiviCommande ?? "", c.coordonneesLivraison!);
         // Meme reprise que ServirAsync : ces editions portent le numero de suivi de la commande.
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_CODE_PROSS = @p AND d.DMND_DATE_CREATION >= (SELECT DATEADD(day, -31, @le)) AND e.DMNED_PARAMETRE_GENERATION LIKE @s
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+            WHERE d.CodeFonction = @p AND d.CreeLe >= (SELECT DATEADD(day, -31, @le)) AND e.DMNED_PARAMETRE_GENERATION LIKE @s
             """, ct, new SqlParameter("@p", Processus), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@s", $"%NUMERO[_]COMMANDE=\"{suivi}\"%REFERENCE[_]COMMANDE=\"{c.identifiantCommande!.referenceCommande}\"%")))
             if (await r.ReadAsync(ct)) return new Issue(r.GetInt32(0), r.GetString(1), false);
 

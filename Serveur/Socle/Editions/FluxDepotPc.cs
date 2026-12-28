@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Xml;
 using Microsoft.Data.SqlClient;
 
@@ -30,7 +31,7 @@ internal static class FluxDepotPc
         if (e.EntiteSource.Equals("DEPOT_PC", StringComparison.OrdinalIgnoreCase) && e.IdSource.Length > 0)
             depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE DPTPC_NUMERO_SOURCE = @s", ct, ("@s", e.IdSource));
         var dossier = await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct);
-        if (depot is null && dossier.TryGetValue("2D", out var depots) && int.TryParse(depots[0], out var idDepot))
+        if (depot is null && dossier.TryGetValue(DemandesRcs.DepotProcedure, out var depots) && int.TryParse(depots[0], out var idDepot))
             depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE DPTPC_ID_DPTPC = @id", ct, ("@id", idDepot));
         if (depot is null || depot["DPTPC_ID_EVNPR"] is not int idEvt) return null;
         var evt = await FluxModelesHtml.LigneAsync(cn, """
@@ -40,7 +41,7 @@ internal static class FluxDepotPc
 
         var flux = new FluxXml("EDIT_DEPOT");
         var numero = e.IdDemande is { } d
-            ? FluxModelesHtml.Texte(await FluxModelesHtml.LigneAsync(cn, "SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, ("@d", d)) is { } dm ? dm["DMND_NUM_DEMANDE"] : null)
+            ? FluxModelesHtml.Texte(await FluxModelesHtml.LigneAsync(cn, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, ("@d", d)) is { } dm ? dm["DMND_NUM_DEMANDE"] : null)
             : "";
         flux.Etape("Info general sur la demande").Operation("Info general sur la demande").Ult("Numero Demande", numero);
 

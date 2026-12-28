@@ -385,8 +385,8 @@ public static partial class RetoursLrar
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
-            INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
-            INNER JOIN rcs.Action AS ACTION_RCS ON v2.DEMANDE.DMND_ID_ACTRC = ACTION_RCS.Id
+            INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
+            INNER JOIN rcs.Action AS ACTION_RCS ON rcs.DemandeLiee.IdAction = ACTION_RCS.Id
             INNER JOIN rcs.Diligence ON ACTION_RCS.Id = rcs.Diligence.IdActionRcs
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             INNER JOIN rcs.Dossier AS DOSSIER_RCS ON ACTION_RCS.IdDossier = DOSSIER_RCS.Id
@@ -395,15 +395,15 @@ public static partial class RetoursLrar
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
-            INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
-            INNER JOIN rcs.Dossier AS DOSSIER_RCS ON v2.DEMANDE.DMND_ID_DSRCS = DOSSIER_RCS.Id
+            INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
+            INNER JOIN rcs.Dossier AS DOSSIER_RCS ON rcs.DemandeLiee.IdDossier = DOSSIER_RCS.Id
             INNER JOIN rcs.Diligence ON rcs.Diligence.Id =
-                (SELECT CASE WHEN ISNUMERIC(REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')) = 1
-                    THEN REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')
+                (SELECT CASE WHEN ISNUMERIC(REPLACE(SUBSTRING(Parametre, CHARINDEX('IdDiligenceRcs=', Parametre ), len(Parametre) - len(CHARINDEX('IdDiligenceRcs=', Parametre ))), 'IdDiligenceRcs=', '')) = 1
+                    THEN REPLACE(SUBSTRING(Parametre, CHARINDEX('IdDiligenceRcs=', Parametre ), len(Parametre) - len(CHARINDEX('IdDiligenceRcs=', Parametre ))), 'IdDiligenceRcs=', '')
                     ELSE -1
                     END
-                FROM v2.DEMANDE as dmndRel
-                WHERE dmndRel.DMND_ID_DMND = v2.DEMANDE_EDITION.DMNED_ID_DMND)
+                FROM rcs.Demande as dmndRel
+                WHERE dmndRel.Id = v2.DEMANDE_EDITION.DMNED_ID_DMND)
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             WHERE LRARI_NUM_LRAR = @n
         ) as lrars;

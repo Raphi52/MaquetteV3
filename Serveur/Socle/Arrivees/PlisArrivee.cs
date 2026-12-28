@@ -104,19 +104,16 @@ public static class PlisArrivee
         // DATE_CREATION / ETAT_TRAITEMENT des créations V2 (DematDAS.cs:92-97, DematLiasseCfe.cs:106-111) et une contre-épreuve restaurée.
         await geste.EcrireAsync("""
             UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = @mode, ARRV_DATEHEURE = @instant
-            WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
+            WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@mode", mode), new SqlParameter("@instant", instant), new SqlParameter("@d", mere.Id));
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d AND DMND_DATE_VALIDATION IS NULL", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", mere.Id));
 
         // ---- 2. Le pli : son numéro ARRD du jour, son mode, sa date, sa case, et son affaire.
         var (arrivee, refusNumero) = await CreerArriveeAsync(geste, mode!, instant, ct);
         if (arrivee is null) return IssueGeste.Refuser(refusNumero!);
         var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        if (colonnes.Contains("DMND_ID_AUTRE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AUTRE = @a WHERE DMND_ID_DMND = @d", ct,
-                new SqlParameter("@a", affaire), new SqlParameter("@d", mere.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d AND IdAffaire IS NULL", ct, new SqlParameter("@a", affaire), new SqlParameter("@d", mere.Id));
 
         // ---- 3 à 5. Les demandes saisies, leur numérisation, leurs éditions.
         var traces = new List<TraceGeste>
@@ -132,7 +129,7 @@ public static class PlisArrivee
         var idAgent = await CreationV2.IdV2Async(geste, ct);
         foreach (var d in pretes)
         {
-            var (id, numero, refus) = await CreerDemandeAsync(geste, d, arrivee.Id, affaire, mere.Id, idAgent, colonnes, ct);
+            var (id, numero, refus) = await CreerDemandeAsync(geste, d, arrivee.Id, affaire, mere.Id, idAgent, ct);
             if (numero is null) return IssueGeste.Refuser(refus!);
             numeros.Add(numero);
             traces.Add(new TraceGeste("demande", $"la demande {numero} « {Tronque(d.Nom, 60)} »", Texte(id), "a cree", null, new
@@ -163,10 +160,10 @@ public static class PlisArrivee
     {
         var mode = (string.IsNullOrWhiteSpace(saisi) ? EcritureArrivee.ModeParDefaut : saisi.Trim()).ToUpperInvariant();
         await using var r = await geste.LireAsync(
-            "SELECT R_MODEARRIVE_LIBELLE_ECRAN FROM v2.MODE_ARRIVEE WHERE R_MODEARRIVE_VALEUR = @mode AND R_MODEARRIVE_UTILISABLE_SAISIE = 1",
+            "SELECT Libelle FROM rcs.ModeArrivee WHERE Code = @mode AND EstActif = 1",
             ct, new SqlParameter("@mode", mode));
         return await r.ReadAsync(ct)
-            ? (mode, FormeLigne.Texte(r, "R_MODEARRIVE_LIBELLE_ECRAN").Trim(), null)
+            ? (mode, FormeLigne.Texte(r, "Libelle").Trim(), null)
             : (null, null, $"Le mode d'arrivée « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_ARRIVEE).");
     }
 
@@ -278,31 +275,33 @@ public static class PlisArrivee
 
     /// <summary>Une demande saisie sous le pli (3 et 4 de l'en-tête) ; son id et son numéro, ou le refus de la numérotation DMD.</summary>
     private static async Task<(int Id, string? Numero, string? Refus)> CreerDemandeAsync(GesteEnCours geste, DemandePrete d, int idArrivee, int idAffaire,
-        int idMere, int? idAgent, HashSet<string> colonnes, CancellationToken ct)
+        int idMere, int? idAgent, CancellationToken ct)
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (0, null, refus);
-        var utilisateur = d.Saisie.Numerisation && d.Saisie.UtilisateurDesigne is { } designe ? designe : idAgent;
+        int? compte = null; // l'agent du geste (DemandesRcs.CreerAsync), sauf un agent designe pour la numerisation : son numero RIG v2, celui de la liste
+        if (d.Saisie.Numerisation && d.Saisie.UtilisateurDesigne is { } designe)
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM soc.Compte WHERE IdV2 = @u AND Desactive = 0 ORDER BY Id", ct, new SqlParameter("@u", designe)))
+                if (await r.ReadAsync(ct)) compte = r.GetInt32(0);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = EtatInitial(d.Type), ["DMND_EN_COURS"] = false,
-            ["DMND_CODE_PROSS"] = d.Type.Reference, ["DMND_LIBELLE"] = Tronque(d.Type.Libelle, 70), ["DMND_LIBELLE_ECRAN"] = Tronque(d.Type.LibelleEcran, 35),
-            ["DMND_ID_CTGR"] = await CreationV2.NumeroCategorieV2Async(geste, d.Type.Id, ct),
-            ["DMND_ID_ARRV"] = idArrivee, ["DMND_ID_AFFRE"] = idAffaire, ["DMND_ID_DMND_MERE"] = idMere,
-            ["DMND_ARRIVEE_SAISIE"] = true, ["DMND_EDITION"] = true, ["DMND_ETAT_PROSS"] = "1",
-            ["DMND_NOM"] = d.Nom, ["DMND_NUM_INDICATIF"] = d.Dossier?.NumeroGestion, ["DMND_ID_DSRCS"] = d.Dossier?.Id, ["DMND_ID_ADRBS"] = d.Dossier?.IdAdresse,
-            ["DMND_ID_UTLST"] = utilisateur, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = EtatInitial(d.Type), ["EstEnCours"] = false,
+            ["CodeFonction"] = d.Type.Reference, ["Libelle"] = Tronque(d.Type.Libelle, 70), ["LibelleEcran"] = Tronque(d.Type.LibelleEcran, 35),
+            ["IdTypeDemande"] = await CreationV2.NumeroCategorieV2Async(geste, d.Type.Id, ct),
+            ["IdArrivee"] = idArrivee, ["IdAffaire"] = idAffaire, ["IdDemandeMere"] = idMere,
+            ["EstArriveeSaisie"] = true, ["EstEditee"] = true,
+            ["Nom"] = d.Nom, ["NumeroIndicatif"] = d.Dossier?.NumeroGestion, ["IdDossier"] = d.Dossier?.Id,
+            ["IdCompte"] = compte, ["CreeLe"] = geste.Maintenant, ["NomAgent"] = geste.Agent.NomAffiche,
         };
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND",
-            valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         // Sa ligne du rapport général, ouverte (CreateLigneRappGene(false) : RIG_DEV, D2616200074, ligne 1 sans heure de fin).
         await CreationV2.EcrireLigneRapportAsync(geste, id, idAgent, 1, null, ct);
-        if (d.Saisie.Numerisation) await NumeriserAsync(geste, d, id, colonnes, ct);
+        if (d.Saisie.Numerisation) await NumeriserAsync(geste, d, id, ct);
         return (id, numero, null);
     }
 
-    /// <summary>La ligne de dématérialisation en attente d'archivage (« 1 », eDematArchivageEtat.AttenteArchivage) et DMND_TEXTE_PARAMETRE.</summary>
-    private static async Task NumeriserAsync(GesteEnCours geste, DemandePrete d, int idDemande, HashSet<string> colonnes, CancellationToken ct)
+    /// <summary>La ligne de dématérialisation en attente d'archivage (« 1 », eDematArchivageEtat.AttenteArchivage) et le paramètre de la demande.</summary>
+    private static async Task NumeriserAsync(GesteEnCours geste, DemandePrete d, int idDemande, CancellationToken ct)
     {
         int idDemat;
         string typeDemat;
@@ -333,9 +332,8 @@ public static class PlisArrivee
             // _GetParametresDemat (:415-429) : DCA a son type ; les autres types numérisés sont des formalités (FOR).
             typeDemat = d.Type.Reference == "DCA" ? "DCA" : "FOR";
         }
-        if (colonnes.Contains("DMND_TEXTE_PARAMETRE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = @p WHERE DMND_ID_DMND = @d", ct,
-                new SqlParameter("@p", $"TypeDemat={typeDemat};IdDemat={Texte(idDemat)}"), new SqlParameter("@d", idDemande));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @p WHERE Id = @d", ct,
+            new SqlParameter("@p", $"TypeDemat={typeDemat};IdDemat={Texte(idDemat)}"), new SqlParameter("@d", idDemande));
     }
 
     /// <summary>

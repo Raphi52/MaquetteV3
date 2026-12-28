@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 
 namespace RigV3.Bancs;
 
@@ -19,6 +20,8 @@ namespace RigV3.Bancs;
 /// etablissement (IdEtablissement) ou de l'inscrit. IdNonInscrit : le numero V2 d'un non-inscrit, a la place de son dossier. Qui est de l'entourage : jeu.Entourage, comme un dirigeant.
 /// LES PARTIES d'une surete (lot 28, 25/12/2026) : jeu.PartieSurete (sa Qualite : Debiteur, Creancier, SocieteEmettrice, Autre) et jeu.PartsNanties, aux colonnes de leur vue. IdEntreprise, sur chaque
 /// role : l'identite d'une entreprise deja posee, dont la partie est la personne (DBEND_ID_RPRTR de RIG v2) ; sans elle, une personne a part.
+/// UNE DEMANDE (lot 19, 25/12/2026) : jeu.Demande, aux colonnes de rcs.DemandeLiee, s'ecrit et se corrige (UPDATE) d'un coup ; ce qu'elle concerne va dans rcs.DemandeObjet, sa mere et celle qui la
+/// bloque dans rcs.LienDemande. IdNonInscrit : le numero V2 du non-inscrit, ou son dossier. jeu.DemandeObjet (IdDemande, Nature, Valeur) : une ligne par objet, a poser ou a relire.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -31,7 +34,7 @@ internal static class LiensDuJeu
 
     private const string Inscrits = """
         IF OBJECT_ID(N'rcs.InscritMoral') IS NULL OR OBJECT_ID(N'jeu.InscritMoral') IS NOT NULL RETURN;
-        EXEC (N'CREATE SCHEMA jeu');
+        IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
         EXEC (N'CREATE SEQUENCE jeu.Numero AS int START WITH -1 INCREMENT BY -1');
         SELECT TOP (0) v.* INTO jeu.InscritMoral FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.InscritMoral AS v ON 1 = 0;
         SELECT TOP (0) v.* INTO jeu.InscritPhysique FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.InscritPhysique AS v ON 1 = 0;
@@ -178,6 +181,59 @@ internal static class LiensDuJeu
         END;
         """;
 
+    /// <summary>Une demande, ses objets et ses liens : deux vues a ecrire (declencheurs INSTEAD OF), pour les jeux seuls. Le code du serveur, lui, ecrit les trois tables (DemandesRcs).</summary>
+    private const string Demandes = """
+        IF OBJECT_ID(N'rcs.DemandeLiee') IS NULL OR OBJECT_ID(N'jeu.Demande') IS NOT NULL RETURN;
+        IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
+        DECLARE @o nvarchar(max), @v nvarchar(max), @d nvarchar(max), @x nvarchar(max), @u nvarchar(max), @s nvarchar(max);
+        -- Une ligne par sorte d'objet : sa nature, son role, sa colonne dans la vue ; IdNonInscrit accepte le numero V2 du non-inscrit.
+        SELECT @o = STRING_AGG(CAST(N'SELECT l.Id AS IdDemande, N''' + o.Nature + N''' AS Nature, N''' + o.Role + N''' AS Role, ' + o.Valeur + N' AS Valeur FROM #l AS l' AS nvarchar(max)), N' UNION ALL ')
+        FROM (VALUES (N'Dossier', N'Principal', N'l.IdDossier'), (N'NonInscrit', N'Principal', N'ISNULL((SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = l.IdNonInscrit), l.IdNonInscrit)'),
+            (N'Action', N'Principal', N'l.IdAction'), (N'Action', N'Secondaire', N'l.IdActionSecondaire'), (N'Surete', N'Principal', N'l.IdSurete'), (N'FormaliteSurete', N'Principal', N'l.IdFormaliteSurete'),
+            (N'DemandeCasier', N'Principal', N'l.IdDemandeCasier'), (N'Entreprise', N'Principal', N'l.IdEntreprise'), (N'Demande', N'Principal', N'l.IdDemandeVisee')) AS o (Nature, Role, Valeur);
+        -- La colonne de chaque nature, pour ecrire une valeur ou la relire.
+        SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @v = STRING_AGG(CAST(N'o.' + c.name AS nvarchar(max)), N', '),
+               @x = STRING_AGG(CAST(N'CASE WHEN v.Nature IN (' + CASE c.name WHEN N'IdDossier' THEN N'N''Dossier'', N''NonInscrit''' WHEN N'IdIdentite' THEN N'N''Entreprise''' WHEN N'IdDemandeVisee' THEN N'N''Demande'''
+                                          ELSE N'N''' + STUFF(c.name, 1, 2, N'') + N'''' END + N') THEN v.Valeur END' AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.DemandeObjet') AND c.name LIKE N'Id%' AND c.name NOT IN (N'Id', N'IdDemande', N'IdV2');
+        SET @s = N'CREATE VIEW jeu.DemandeObjet AS SELECT o.Id AS IdObjet, o.IdDemande, o.Nature, o.Role, CAST(COALESCE(' + @v + N') AS varchar(12)) AS Valeur FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeObjet AS o ON 1 = 1 WHERE o.Id IS NOT NULL;';
+        EXEC (@s);
+        SET @s = N'CREATE TRIGGER jeu.PoserDemandeObjet ON jeu.DemandeObjet INSTEAD OF INSERT AS
+            SET NOCOUNT ON;
+            INSERT INTO rcs.DemandeObjet (IdDemande, Nature, Role, ' + @d + N') SELECT v.IdDemande, v.Nature, ISNULL(v.Role, N''Principal''), ' + @x + N' FROM inserted AS v;';
+        EXEC (@s);
+        -- « + 0 » : une copie en bloc (SqlBulkCopy) refuse une vue dont une colonne est un IDENTITY.
+        SELECT @s = STRING_AGG(CAST(CASE c.name WHEN N'Id' THEN N'v.Id + 0 AS Id' ELSE N'v.' + c.name END AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.DemandeLiee');
+        SET @s = N'CREATE VIEW jeu.Demande AS SELECT ' + @s + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeLiee AS v ON 1 = 1 WHERE v.Id IS NOT NULL;';
+        EXEC (@s);
+        SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', '), @x = STRING_AGG(CAST(CASE WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name ELSE N'ISNULL(l.' + c.name + N', ' + CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' WHEN c.name = N'Etat' THEN N'''Q''' ELSE N'0' END + N')' END AS nvarchar(max)), N', '),
+               @u = STRING_AGG(CAST(CASE WHEN c.name <> N'Id' THEN c.name + N' = l.' + c.name END AS nvarchar(max)), N', ')
+        FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'rcs.Demande') AND COL_LENGTH(N'rcs.DemandeLiee', c.name) IS NOT NULL;
+        SET @o = N'
+            DECLARE @o TABLE (IdDemande int, Nature nvarchar(16), Role nvarchar(10), Valeur int);
+            INSERT INTO @o ' + @o + N';
+            DELETE o FROM rcs.DemandeObjet AS o JOIN @o AS v ON v.IdDemande = o.IdDemande AND v.Nature = o.Nature AND v.Role = o.Role;
+            INSERT INTO jeu.DemandeObjet (IdDemande, Nature, Role, Valeur) SELECT IdDemande, Nature, Role, Valeur FROM @o WHERE Valeur IS NOT NULL;
+            DELETE k FROM rcs.LienDemande AS k JOIN #l AS l ON l.Id = k.IdDemande;
+            INSERT INTO rcs.LienDemande (IdDemande, IdDemandeOrigine, Nature) SELECT l.Id, l.IdDemandeMere, N''Fille'' FROM #l AS l WHERE l.IdDemandeMere IS NOT NULL
+            UNION ALL SELECT l.Id, l.IdDemandeBloquante, N''Bloquante'' FROM #l AS l WHERE l.IdDemandeBloquante IS NOT NULL;';
+        SET @s = N'CREATE TRIGGER jeu.PoserDemande ON jeu.Demande INSTEAD OF INSERT AS
+            SET NOCOUNT ON;
+            SELECT * INTO #l FROM inserted;
+            -- Sans numero : le suivant de la table.
+            DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM rcs.Demande);
+            UPDATE #l SET @n = Id = @n + 1 WHERE Id IS NULL;
+            SET IDENTITY_INSERT rcs.Demande ON;
+            INSERT INTO rcs.Demande (' + @d + N') SELECT ' + @x + N' FROM #l AS l;
+            SET IDENTITY_INSERT rcs.Demande OFF;' + @o;
+        EXEC (@s);
+        SET @s = N'CREATE TRIGGER jeu.CorrigerDemande ON jeu.Demande INSTEAD OF UPDATE AS
+            SET NOCOUNT ON;
+            SELECT * INTO #l FROM inserted;
+            UPDATE d SET ' + @u + N' FROM rcs.Demande AS d JOIN #l AS l ON l.Id = d.Id;' + @o;
+        EXEC (@s);
+        """;
+
     private const string Codes = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT DISTINCT x.' + v.Colonne +
@@ -236,6 +292,73 @@ internal static class LiensDuJeu
     {
         await ExecuterAsync(connexion, Suspendre);
         await ExecuterAsync(connexion, Inscrits);
+        await DemandesAsync(connexion);
+    }
+
+    /// <summary>jeu.Demande et jeu.DemandeObjet seules, cles en place : pour un banc qui ne pose que des demandes.</summary>
+    public static async Task DemandesAsync(string connexion)
+    {
+        await ExecuterAsync(connexion, Demandes);
+        foreach (var ordre in DemandesSousNomsV2()) await ExecuterAsync(connexion, ordre);
+    }
+
+    /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
+    public static async Task DemandesDUnExtraitAsync(string connexion)
+    {
+        await DemandesAsync(connexion);
+        await ExecuterAsync(connexion, "ALTER TABLE rcs.Demande NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.DemandeObjet NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.LienDemande NOCHECK CONSTRAINT ALL;");
+    }
+
+    /// <summary>Ou un banc pose une table V2 qui n'existe plus : les demandes et leurs objets vont dans leur vue (jeu.DemandeV2, jeu.DossierDemandeV2) ; toute autre reste elle-meme.</summary>
+    public static string CibleDe(string table) => table.ToUpperInvariant() switch { "V2.DEMANDE" => "jeu.DemandeV2", "V2.DOSSIER_DEMANDE" => "jeu.DossierDemandeV2", _ => table };
+
+    /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit les demandes dans leur vue.</summary>
+    public static string SurLesVues(string sql) => sql.Replace("v2.DEMANDE ", "jeu.DemandeV2 ", StringComparison.Ordinal).Replace("v2.DOSSIER_DEMANDE ", "jeu.DossierDemandeV2 ", StringComparison.Ordinal);
+
+    /// <summary>
+    /// LES DEMANDES SOUS LES NOMS DE RIG v2, pour un banc qui recopie des lignes de RIG_DEV ou compare la V3 a RIG v2 colonne par colonne : jeu.DemandeV2 (DMND_*) et
+    /// jeu.DossierDemandeV2 (DSSDM_*), a lire comme a ecrire. Les noms viennent de la carte de l'import (ModeleNeuf) ; l'agent est son numero V2, « autre » n'est repris
+    /// que s'il est un non-inscrit. Corriger une ligne ne touche que ses propres colonnes : un lien se corrige dans jeu.Demande.
+    /// </summary>
+    private static IEnumerable<string> DemandesSousNomsV2()
+    {
+        CarteTable d = ModeleNeuf.DeV2("DEMANDE")!, o = ModeleNeuf.DeV2("DOSSIER_DEMANDE")!;
+        string[] liens = ["DMND_ID_DSRCS", "DMND_ID_ACTRC", "DMND_ID_ACTION_2", "DMND_ID_INSCR", "DMND_ID_FMEDT", "DMND_ID_DMND_MERE", "DMND_ID_DMND_INHIBITRICE"];
+        const string compte = "(SELECT MIN(c.Id) FROM soc.Compte AS c WHERE c.IdV2 = i.DMND_ID_UTLST)";
+        yield return $"""
+            IF OBJECT_ID(N'jeu.Demande') IS NOT NULL AND OBJECT_ID(N'jeu.DemandeV2') IS NULL EXEC (N'{Echappe($"""
+                CREATE VIEW jeu.DemandeV2 AS SELECT {SansIdentite(d)}, CAST(NULL AS bit) AS DMND_FOCUS, CAST(NULL AS varchar(3)) AS DMND_ETAT_PROSS, CAST(NULL AS int) AS DMND_ID_ADRBS,
+                    CAST(NULL AS varchar(10)) AS DMND_CODE_PARTENAIRE
+                FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeLiee AS f ON 1 = 1 WHERE f.Id IS NOT NULL
+                """)}');
+            IF OBJECT_ID(N'jeu.DemandeObjet') IS NOT NULL AND OBJECT_ID(N'jeu.DossierDemandeV2') IS NULL EXEC (N'{Echappe($"""
+                CREATE VIEW jeu.DossierDemandeV2 AS SELECT {SansIdentite(o)} FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.DemandeObjet AS f ON {o.FiltreSur("f")} WHERE f.Id IS NOT NULL
+                """)}');
+            """;
+        yield return Declencheur("PoserDemandeV2", "DemandeV2", "INSERT", $"""
+            INSERT INTO jeu.Demande ({string.Join(", ", d.Colonnes.Select(c => c.V3))}, IdCompte, IdNonInscrit)
+            SELECT {string.Join(", ", d.Colonnes.Select(c => "i." + c.V2))}, {compte},
+                CASE WHEN EXISTS (SELECT 1 FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.DMND_ID_AUTRE AND n.NumeroGestion = i.DMND_NUM_INDICATIF) THEN i.DMND_ID_AUTRE END
+            FROM inserted AS i;
+            """);
+        yield return Declencheur("CorrigerDemandeV2", "DemandeV2", "UPDATE", $"""
+            UPDATE d SET {string.Join(", ", d.Colonnes.Where(c => c.V3 != "Id" && !liens.Contains(c.V2)).Select(c => $"{c.V3} = i.{c.V2}"))}, IdCompte = {compte} FROM rcs.Demande AS d JOIN inserted AS i ON i.DMND_ID_DMND = d.Id;
+            """);
+        yield return Declencheur("RetirerDemandeV2", "DemandeV2", "DELETE", """
+            DELETE FROM rcs.LienDemande WHERE IdDemande IN (SELECT DMND_ID_DMND FROM deleted) OR IdDemandeOrigine IN (SELECT DMND_ID_DMND FROM deleted);
+            DELETE FROM rcs.Demande WHERE Id IN (SELECT DMND_ID_DMND FROM deleted);
+            """);
+        yield return Declencheur("PoserDossierDemandeV2", "DossierDemandeV2", "INSERT", $"""
+            INSERT INTO jeu.DemandeObjet (IdDemande, Nature, Valeur) SELECT v.IdDemande, v.Nature, v.Valeur
+            FROM (SELECT i.DSSDM_ID_DMND AS IdDemande, CASE RTRIM(i.DSSDM_CODE_SEQUENCEUR) {string.Join(" ", ReglesDemandes.CodesDesObjets.Select(c => $"WHEN '{c.Code}' THEN '{c.Nature}'"))} END AS Nature, i.DSSDM_VALEUR_SEQUENCEUR AS Valeur FROM inserted AS i) AS v
+            WHERE v.Nature IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS x WHERE x.IdDemande = v.IdDemande AND x.Nature = v.Nature AND x.Role = 'Principal');
+            """);
+
+        // Une copie en bloc (SqlBulkCopy) refuse une vue dont une colonne est un IDENTITY : « + 0 » n'en est plus un.
+        static string SansIdentite(CarteTable t) => t.ColonnesSousNomsV2("f").Replace("f.Id AS ", "f.Id + 0 AS ", StringComparison.Ordinal);
+        static string Echappe(string sql) => sql.Replace("'", "''", StringComparison.Ordinal);
+        static string Declencheur(string nom, string vue, string geste, string corps)
+            => $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.{nom}') IS NULL EXEC (N'CREATE TRIGGER jeu.{nom} ON jeu.{vue} INSTEAD OF {geste} AS SET NOCOUNT ON; {Echappe(corps)}');";
     }
 
     /// <summary>Les codes manquants ajoutes a leur liste, les cles remises et chaque ligne relue : une SqlException nomme la cle qu'une ligne contredit.</summary>

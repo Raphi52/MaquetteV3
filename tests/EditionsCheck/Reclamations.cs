@@ -57,7 +57,8 @@ internal static partial class Programme
     {
         await using var cmd = new SqlCommand($"""
             SELECT CONCAT(d.DMND_NUM_DEMANDE, '|', f.FMEDT_ID_INSCR, '|', f.FMEDT_ID_MNMRG, '|', f.FMEDT_ID_RDTTL)
-            FROM {schema}.DEMANDE_EDITION AS e JOIN {schema}.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND LEFT JOIN {schema}.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT
+            FROM {schema}.DEMANDE_EDITION AS e JOIN {(schema == "v2" ? "(SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE, IdFormaliteSurete AS DMND_ID_FMEDT FROM rcs.DemandeLiee)" : "dbo.DEMANDE")} AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+            LEFT JOIN {schema}.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT
             WHERE e.DMNED_ID_DMNED = @i
             """, cn);
         cmd.Parameters.AddWithValue("@i", id);

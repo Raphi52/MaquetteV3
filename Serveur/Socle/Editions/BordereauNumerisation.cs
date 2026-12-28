@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     forme juridique, prenom et patronyme de l'entreprise, adresse complete de l'etablissement referent et son pays), exercice (cloture),
 ///     premier evenement RCS de l'action du depot, « Reçu par voie électronique » si un DEMAT_DCA porte la demande, image du sceau (reglage
 ///     KBIS_WEB_SIGNATURE : SCEAU, SCEAU_SEUL ou SIGNATURE de ELEMENT_FUSION).
-/// La V3 lit les memes entites dans sa base (v2.DEMANDE, rcs.Action, rcs.Depot, rcs.ActeDepose, rcs.TypeActe, rcs.Exercice,
+/// La V3 lit les memes entites dans sa base (rcs.Demande, rcs.Action, rcs.Depot, rcs.ActeDepose, rcs.TypeActe, rcs.Exercice,
 /// rcs.EvenementRegistre, rcs.Dossier, rcs.InscritMoral, rcs.InscritPhysique, rcs.Identite, rcs.Etablissement, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
 /// maquette (<see cref="FusionDocx"/>, DataMatrix par <see cref="DataMatrix"/>). Banc : tests\EditionsCheck\DocumentsWord.cs.
 /// NON REPRIS (null, RIG v2 reste necessaire) : le bordereau « ARRIVEE » d'une demande dematerialisee (aucune demande depuis 2025 dans RIG_DEV).
@@ -46,9 +46,9 @@ public static class BordereauNumerisation
     {
         if (type is not ("DEPOT-ACTE" or "DEPOT-MAND")) return null;
         var e = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.DMND_ID_DMND, d.DMND_ID_DSRCS, a.IdDepot, a.IdDossier
-            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            WHERE d.DMND_ID_DMND = @id
+            SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, a.IdDepot, a.IdDossier
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE d.Id = @id
             """, ct, ("@id", idDemande));
         if (e is null || e["IdDepot"] is not int idDepot) return null;
         var idDossier = e["DMND_ID_DSRCS"] as int? ?? e["IdDossier"] as int?;
@@ -138,10 +138,10 @@ public static class BordereauNumerisation
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            JOIN rcs.Action AS a ON a.Id = d.IdAction
             JOIN rcs.Depot AS p ON p.Id = a.IdDepot
-            JOIN rcs.Dossier AS ds ON ds.Id = ISNULL(d.DMND_ID_DSRCS, a.IdDossier)
+            JOIN rcs.Dossier AS ds ON ds.Id = ISNULL(d.IdDossier, a.IdDossier)
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND de.DMNED_CODE_MAQUETTE = @m
               AND (de.DMNED_TYPE_DOCUMENT = 'DEPOT-MAND'
                    OR (de.DMNED_TYPE_DOCUMENT = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id)))

@@ -599,7 +599,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // La facture du depot, preparee au controle 9. La surveillance payee au depot (FT 18040, OPE_EXERCICES.cs:383-412, 466-475) : la
         // demande passe dans l'affaire de l'injonction, dont les articles tarifes prennent le client de la facture.
         if (s.Injonction is { AuDepot: true } injonctionAuDepot && injonctionAuDepot.IdAffaire > 0)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @id", ct,
                 new SqlParameter("@a", injonctionAuDepot.IdAffaire), new SqlParameter("@id", depot.IdDemande));
         var (numeroDemande, idAffaire, idAction) = await DemandeAsync(geste, depot.IdDemande, ct);
         FacturationV2.Facturation? facture = null;
@@ -842,11 +842,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             (idDemande, numeroDemande, idAffaire) = (creee.Id, creee.Numero, creee.IdAffaire);
         }
         var nom = s.NomDemande;
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_NOM = LEFT(@nom, 255),
-                   DMND_NUM_INDICATIF = LEFT(@indicatif, 14), DMND_FACTURE = @facture,
-                   DMND_TEXTE_PARAMETRE = LEFT(CONCAT(NULLIF(DMND_TEXTE_PARAMETRE, '') + ';', @parametres), 4000)
-            WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Etat = @etat, EstEnCours = 0, Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), EstFacturee = @facture,
+                Parametre = LEFT(CONCAT(NULLIF(Parametre, '') + ';', @parametres), 4000) WHERE Id = @id;{DemandesRcs.Lier("IdDossier", "@dossier", "@id")}
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@dossier", dossier.Id), new SqlParameter("@nom", nom),
             new SqlParameter("@indicatif", dossier.Numero), new SqlParameter("@facture", facturerRefus),
             new SqlParameter("@parametres", $"DateCloture={cloture:dd/MM/yyyy};ID_EXERCICE={idExercice}"), new SqlParameter("@id", idDemande));
@@ -1092,14 +1090,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (!auGuichet)
             return saisie.Length == 0 ? (null, null) : (null, "Ce dépôt a déjà sa demande, celle de son flux ou de sa réclamation : videz ce champ.");
         if (saisie.Equals(DemandeNeuve, StringComparison.OrdinalIgnoreCase)) return (null, null);
-        var arrivee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ARRIVEE_SAISIE", ct) ? "ISNULL(d.DMND_ARRIVEE_SAISIE, 0) = 1 OR " : "";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.DMND_ID_DMND, RTRIM(d.DMND_NUM_DEMANDE), d.DMND_DATE_CREATION
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            WHERE d.DMND_CODE_PROSS = 'DCA' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I') AND a.IdDepot IS NULL
-              AND {(saisie.Length > 0 ? "d.DMND_NUM_DEMANDE = @n AND (d.DMND_ID_DSRCS = @d OR d.DMND_ID_DSRCS IS NULL)"
-                                      : $"d.DMND_ID_DSRCS = @d AND ({arrivee}d.DMND_ID_ACTRC IS NOT NULL OR d.DMND_ETAT_DEMANDE = 'I')")}
-            ORDER BY d.DMND_ID_DMND
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, RTRIM(d.NumeroDemande), d.CreeLe AS DMND_DATE_CREATION
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE d.CodeFonction = 'DCA' AND d.Etat IN ('Q', 'I') AND a.IdDepot IS NULL
+              AND {(saisie.Length > 0 ? "d.NumeroDemande = @n AND (d.IdDossier = @d OR d.IdDossier IS NULL)"
+                                      : $"d.IdDossier = @d AND (d.EstArriveeSaisie = 1 OR d.IdAction IS NOT NULL OR d.Etat = 'I')")}
+            ORDER BY d.Id
             """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@n", saisie));
         if (!await r.ReadAsync(ct))
             return saisie.Length == 0 ? (null, null)
@@ -1143,7 +1140,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>Le numero, l'affaire et l'action d'une demande.</summary>
     private static async Task<(string Numero, int Affaire, int Action)> DemandeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE, DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DMND = @id", ct,
+        await using var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE, IdAction AS DMND_ID_ACTRC FROM rcs.DemandeLiee WHERE Id = @id", ct,
             new SqlParameter("@id", idDemande));
         await r.ReadAsync(ct);
         return (r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1), r.IsDBNull(2) ? 0 : r.GetInt32(2));
@@ -1205,9 +1202,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             {
                 var json = await JsonInpiAsync(geste, ct);
                 await using var r = await geste.LireAsync($"""
-                    SELECT m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION, {json} FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
-                    WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N')
-                    ORDER BY d.DMND_ID_DMND DESC
+                    SELECT m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION, {json} FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+                    WHERE d.IdDossier = @d AND d.CodeFonction = 'DCADEMAT' AND d.Etat IN ('Q', 'I', 'N')
+                    ORDER BY d.Id DESC
                     """, ct, new SqlParameter("@d", dossier.Id));
                 while (await r.ReadAsync(ct))
                 {
@@ -1247,10 +1244,10 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) a.DateArrivee
-            FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NOM_UTILISATEUR = @agent
-              AND d.DMND_DATE_CREATION >= @jour AND a.DateArrivee IS NOT NULL
-            ORDER BY d.DMND_ID_DMND DESC
+            FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat = 'V' AND d.NomAgent = @agent
+              AND d.CreeLe >= @jour AND a.DateArrivee IS NOT NULL
+            ORDER BY d.Id DESC
             """, ct, new SqlParameter("@agent", geste.Agent.NomAffiche), new SqlParameter("@jour", geste.Maintenant.Date));
         return await r.ReadAsync(ct) ? r.GetDateTime(0).Date : null;
     }
@@ -1271,15 +1268,15 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // Le flux de la cloture saisie : la colonne s'il la porte, sinon le JSON INPI (ClotureDuFlux) -- un flux sans la colonne est lu
         // ici, sa cloture comparee par le code.
         await using var r = await geste.LireAsync($"""
-            SELECT d.DMND_ID_DMND, m.DMTDCA_ID_DMTDCA, ISNULL(m.DMTDCA_ORIGINE, ''), ISNULL(m.DMTDCA_DEPOT_EMETTEUR, ''),
+            SELECT d.Id, m.DMTDCA_ID_DMTDCA, ISNULL(m.DMTDCA_ORIGINE, ''), ISNULL(m.DMTDCA_DEPOT_EMETTEUR, ''),
                    CONVERT(bit, ISNULL(m.DMTDCA_CONFIDENTIALITE, 0)), CONVERT(bit, ISNULL(m.DMTDCA_RESULTAT_CONFI, 0)),
                    CONVERT(bit, ISNULL(m.DMTDCA_PRESENTATION_SIMPLIFIEE, 0)), {Fichier("DMTDCA_NOM_FICHIER")}, {Fichier("DMTDCA_NOM_FICHIER_DECLA_CONFI")},
                    {Fichier("DMTDCA_NOM_FICHIER_RESULTAT_CONFI")}, {Fichier("DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE")}, ISNULL(m.DMTDCA_TYPE_COMPTE, ''),
                    m.DMTDCA_DATE_CLOTURE, {json}, {xml}
-            FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N')
+            FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+            WHERE d.IdDossier = @d AND d.CodeFonction = 'DCADEMAT' AND d.Etat IN ('Q', 'I', 'N')
               AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c OR m.DMTDCA_DATE_CLOTURE IS NULL)
-            ORDER BY d.DMND_ID_DMND DESC
+            ORDER BY d.Id DESC
             """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)cloture?.Date ?? DBNull.Value });
         DematLu? seul = null;
         while (await r.ReadAsync(ct))
@@ -1358,7 +1355,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>La demande en reclamation de l'exercice (EXRCC_ID_DMND_RECLA), si elle l'est encore (etat N).</summary>
     private static async Task<ReclameeLue?> ReclameeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DMND_CODE_PROSS FROM v2.DEMANDE WHERE DMND_ID_DMND = @id AND DMND_ETAT_DEMANDE = 'N'", ct,
+        await using var r = await geste.LireAsync("SELECT CodeFonction AS DMND_CODE_PROSS FROM rcs.Demande WHERE Id = @id AND Etat = 'N'", ct,
             new SqlParameter("@id", idDemande));
         return await r.ReadAsync(ct) ? new ReclameeLue(idDemande, r.GetString(0).Trim()) : null;
     }

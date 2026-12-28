@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -8,8 +9,8 @@ using RigV3.Contrats.Socle;
 namespace RigV3.Serveur.Socle.Demandes;
 
 /// <summary>
-/// Une demande lue dans la base V3 du greffe (v2.DEMANDE, copie telle quelle de RIG v2), avec ce que ses ecrans montrent : le libelle
-/// de son etat (v2.ETAT_DEMANDE), de son traitement (soc.Fonction) et son agent (soc.Compte par IdV2 = DMND_ID_UTLST).
+/// Une demande lue dans la base V3 du greffe (rcs.Demande, reprise de DEMANDE de RIG v2), avec ce que ses ecrans montrent : le libelle
+/// de son etat (DemandesRcs.Etats), de son traitement (soc.Fonction) et son agent (soc.Compte).
 /// </summary>
 internal sealed record DemandeLue(int Id, string Numero, string Nom, string Libelle, string LibelleEcran, string Dossier, string Liaison,
                                   string Processus, string ProcessusLibelle, string Etat, string EtatLibelle, bool EnCours, int? IdAgent,
@@ -85,19 +86,19 @@ internal static class LectureDemande
     internal static async Task<DemandeLue?> LireAsync(SqlConnection cn, SqlTransaction? tx, string numero, bool verrou, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_LIBELLE, d.DMND_LIBELLE_ECRAN, d.DMND_NUM_INDICATIF, d.DMND_NUM_LIAISON,
-                   d.DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle, d.DMND_ETAT_DEMANDE, e.R_ETATDEMAND_LIBELLE_ECRAN AS EtatLibelle,
-                   d.DMND_EN_COURS, d.DMND_ID_UTLST, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.DMND_ID_AFFRE, d.DMND_INHIBEE,
-                   d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_DATE_MODIFICATION, d.DMND_LES_NUMEROS, d.DMND_NOM_UTILISATEUR,
-                   d.DMND_ARRIVEE_SAISIE, d.DMND_EDITION, d.DMND_TEXTE_INHIBITEUR, a.Id AS IdAction, a.DateArrivee
-            FROM v2.DEMANDE AS d {(verrou ? "WITH (UPDLOCK, ROWLOCK)" : "")}
-            LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-            LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
-            OUTER APPLY (SELECT TOP (1) c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.IdV2 = d.DMND_ID_UTLST ORDER BY c.Id) AS u
-            WHERE d.DMND_NUM_DEMANDE = @numero
+            SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Libelle AS DMND_LIBELLE, d.LibelleEcran AS DMND_LIBELLE_ECRAN, d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NumeroLiaison AS DMND_NUM_LIAISON,
+                   d.CodeFonction AS DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle,
+                   d.EstEnCours AS DMND_EN_COURS, d.IdCompte, u.Nom AS AgentNom, u.Prenom AS AgentPrenom, d.IdAffaire AS DMND_ID_AFFRE, d.EstBloquee AS DMND_INHIBEE,
+                   d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION, d.ModifieeLe AS DMND_DATE_MODIFICATION, d.Numeros AS DMND_LES_NUMEROS, d.NomAgent AS DMND_NOM_UTILISATEUR,
+                   d.EstArriveeSaisie AS DMND_ARRIVEE_SAISIE, d.EstEditee AS DMND_EDITION, d.MotifBlocage AS DMND_TEXTE_INHIBITEUR, a.Id AS IdAction, a.DateArrivee
+            FROM rcs.DemandeLiee AS d {(verrou ? "WITH (UPDLOCK, ROWLOCK)" : "")}
+            LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+            LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
+            LEFT JOIN soc.Compte AS u ON u.Id = d.IdCompte
+            WHERE d.NumeroDemande = @numero
             """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.VarChar, 11) { Value = numero.Trim() });
+        cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.NVarChar, 11) { Value = numero.Trim() });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         var lue = Lue(r);
@@ -114,7 +115,7 @@ internal static class LectureDemande
             Texte(r, "DMND_LIBELLE"), Texte(r, "DMND_LIBELLE_ECRAN"), Texte(r, "DMND_NUM_INDICATIF"), Texte(r, "DMND_NUM_LIAISON"),
             code, Texte(r, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : code,
             etat, Texte(r, "EtatLibelle") is { Length: > 0 } etatLibelle ? etatLibelle : etat,
-            r["DMND_EN_COURS"] is true, r["DMND_ID_UTLST"] as int?, Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom")),
+            r["DMND_EN_COURS"] is true, r["IdCompte"] as int?, Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom")),
             r["DMND_ID_AFFRE"] as int?, r["DMND_INHIBEE"] is true,
             r["DMND_DATE_CREATION"] as DateTime?, r["DMND_DATE_VALIDATION"] as DateTime?, r["DMND_DATE_MODIFICATION"] as DateTime?)
         {
@@ -137,9 +138,9 @@ internal static class LectureDemande
             // Un encaissement ventile sur l'affaire de la demande, qui ne concerne qu'elle (nbEncaiss < 2).
             conditions.Add("""
                 EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS en JOIN v2.VENTILATION AS ve ON ve.VENTI_ID_ENCMT = en.ENCMT_ID_ENCMT
-                        JOIN v2.DEMANDE AS dm ON dm.DMND_ID_AFFRE = ve.VENTI_ID_AFFRE
-                        WHERE dm.DMND_ID_DMND = @id
-                          AND (SELECT COUNT(*) FROM v2.DEMANDE AS d2 JOIN v2.VENTILATION AS v2v ON v2v.VENTI_ID_AFFRE = d2.DMND_ID_AFFRE
+                        JOIN rcs.Demande AS dm ON dm.IdAffaire = ve.VENTI_ID_AFFRE
+                        WHERE dm.Id = @id
+                          AND (SELECT COUNT(*) FROM rcs.Demande AS d2 JOIN v2.VENTILATION AS v2v ON v2v.VENTI_ID_AFFRE = d2.IdAffaire
                                WHERE v2v.VENTI_ID_ENCMT = en.ENCMT_ID_ENCMT) < 2)
                 """);
         foreach (var (table, colonnes, condition) in Demats)
@@ -184,13 +185,13 @@ internal static class LectureDemande
         };
     }
 
-    /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (v2.ETAT_DEMANDE).</summary>
+    /// <summary>Les etats de RIG v2 : valeur -> libelle de l'ecran (DemandesRcs.Etats).</summary>
     internal static async Task<Dictionary<string, string>> EtatsAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         var etats = new Dictionary<string, string>(StringComparer.Ordinal);
-        await using var cmd = new SqlCommand("SELECT R_ETATDEMAND_VALEUR, R_ETATDEMAND_LIBELLE_ECRAN FROM v2.ETAT_DEMANDE", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT e.Code, e.Libelle FROM {DemandesRcs.Etats} AS e", cn, tx);
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) etats[Texte(r, "R_ETATDEMAND_VALEUR")] = Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN");
+        while (await r.ReadAsync(ct)) etats[Texte(r, "Code")] = Texte(r, "Libelle");
         return etats;
     }
 
@@ -201,11 +202,11 @@ internal static class LectureDemande
     internal static async Task<HistoriqueDemande> HistoriqueAsync(SqlConnection cn, DemandeLue d, CancellationToken ct)
     {
         var lignes = new List<LigneHistorique>();
-        await using var cmd = new SqlCommand("""
-            SELECT l.LRPGN_NUM_LIGNE, l.LRPGN_DATE_EFFECTIVE, l.LRPGN_ETAT_DEMANDE_SORTIE, e.R_ETATDEMAND_LIBELLE_ECRAN AS EtatLibelle,
+        await using var cmd = new SqlCommand($"""
+            SELECT l.LRPGN_NUM_LIGNE, l.LRPGN_DATE_EFFECTIVE, l.LRPGN_ETAT_DEMANDE_SORTIE, e.Libelle AS EtatLibelle,
                    l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_HEURE_FIN, l.LRPGN_SERVEUR_APPLI, u.Nom AS AgentNom, u.Prenom AS AgentPrenom
             FROM v2.LIGNE_RAPP_GENE AS l
-            LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = l.LRPGN_ETAT_DEMANDE_SORTIE
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = l.LRPGN_ETAT_DEMANDE_SORTIE
             OUTER APPLY (SELECT TOP (1) c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.IdV2 = l.LRPGN_ID_UTLST ORDER BY c.Id) AS u
             WHERE l.LRPGN_ID_DMND = @id
             ORDER BY l.LRPGN_NUM_LIGNE, l.LRPGN_ID_LRPGN
@@ -267,12 +268,12 @@ internal static class LectureDemande
         }
         if (!string.IsNullOrWhiteSpace(q.Processus))
         {
-            where.Append(" AND d.DMND_CODE_PROSS = @processus");
+            where.Append(" AND d.CodeFonction = @processus");
             p.Add(new SqlParameter("@processus", SqlDbType.VarChar, 40) { Value = q.Processus.Trim() });
         }
         if (!string.IsNullOrWhiteSpace(q.Etat))
         {
-            where.Append(" AND d.DMND_ETAT_DEMANDE = @etat");
+            where.Append(" AND d.Etat = @etat");
             p.Add(new SqlParameter("@etat", SqlDbType.VarChar, 1) { Value = q.Etat.Trim() });
         }
         if (q.Service is { } service)
@@ -282,12 +283,12 @@ internal static class LectureDemande
         }
         if (!string.IsNullOrWhiteSpace(q.Dossier))
         {
-            where.Append(" AND d.DMND_NUM_INDICATIF = @dossier");
+            where.Append(" AND d.NumeroIndicatif = @dossier");
             p.Add(new SqlParameter("@dossier", SqlDbType.VarChar, 14) { Value = q.Dossier.Trim() });
         }
         // INNER JOIN UTILISATEUR de RIG v2 : une ligne sans agent connu n'est pas une activite d'agent.
         var depuis = $"""
-            FROM v2.DEMANDE AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND
+            FROM rcs.Demande AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
             CROSS APPLY (SELECT TOP (1) k.Nom, k.Prenom, k.IdService FROM soc.Compte AS k WHERE k.IdV2 = l.LRPGN_ID_UTLST ORDER BY k.Id) AS c
             WHERE {where}
             """;
@@ -302,8 +303,8 @@ internal static class LectureDemande
                    with { Nombre = nombre };
         var lignes = new List<LigneActivite>();
         await using (var cmd = new SqlCommand($"""
-            SELECT c.Nom, c.Prenom, l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_HEURE_FIN, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE,
-                   d.DMND_NUM_INDICATIF, l.LRPGN_SERVEUR_APPLI
+            SELECT c.Nom, c.Prenom, l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_HEURE_FIN, d.NumeroDemande, d.CodeFonction, d.Etat,
+                   d.NumeroIndicatif, l.LRPGN_SERVEUR_APPLI
             {depuis}
             ORDER BY c.Nom, l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_ID_LRPGN
             """, cn) { CommandTimeout = 120 })
@@ -312,10 +313,10 @@ internal static class LectureDemande
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {
-                var etat = Texte(r, "DMND_ETAT_DEMANDE");
+                var etat = Texte(r, "Etat");
                 lignes.Add(new LigneActivite(Agent(Texte(r, "Nom"), Texte(r, "Prenom")), r["LRPGN_HEURE_DEBUT_SAISIE"] as DateTime?,
-                    r["LRPGN_HEURE_FIN"] as DateTime?, Texte(r, "DMND_NUM_DEMANDE"), Texte(r, "DMND_CODE_PROSS"), etat,
-                    libellesEtats.GetValueOrDefault(etat, etat), Texte(r, "DMND_NUM_INDICATIF"), Texte(r, "LRPGN_SERVEUR_APPLI")));
+                    r["LRPGN_HEURE_FIN"] as DateTime?, Texte(r, "NumeroDemande"), Texte(r, "CodeFonction"), etat,
+                    libellesEtats.GetValueOrDefault(etat, etat), Texte(r, "NumeroIndicatif"), Texte(r, "LRPGN_SERVEUR_APPLI")));
             }
         }
         return new ActiviteAgents(nombre, [.. lignes], nombre == 0 ? "Aucune activité sur cette période avec ces critères." : null,

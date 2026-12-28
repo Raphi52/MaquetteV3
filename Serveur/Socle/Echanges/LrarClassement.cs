@@ -45,8 +45,8 @@ public static partial class RetoursLrar
         }
         int? demande = null, action = null, dossier = null;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) d.DMND_ID_DMND, a.Id, a.IdDossier FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
-            WHERE d.DMND_NUM_DEMANDE = @d ORDER BY d.DMND_ID_DMND
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, a.Id, a.IdDossier FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE d.NumeroDemande = @d ORDER BY d.Id
             """, bg, tx))
         {
             cmd.Parameters.AddWithValue("@d", numDemande ?? "");

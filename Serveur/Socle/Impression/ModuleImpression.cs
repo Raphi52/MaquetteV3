@@ -90,7 +90,7 @@ internal sealed class ModuleImpression : IModuleServeur
     }
 
     /// <summary>PaperCut actif pour le greffe (reglage PAPERCUT_ACTIF de la base commune, ReglagesTraitement.PaperCut ; lot 5).</summary>
-    private static async Task<bool> PaperCutActifAsync(BaseRig commune, string greffe, CancellationToken ct)
+    internal static async Task<bool> PaperCutActifAsync(BaseRig commune, string greffe, CancellationToken ct)
     {
         await using var cn = await commune.OuvrirAsync(ct);
         return (await ReglagesTraitement.LireAsync(cn, greffe, ct)).Actif(ReglagesTraitement.PaperCut);

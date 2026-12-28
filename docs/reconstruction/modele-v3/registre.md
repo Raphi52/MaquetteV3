@@ -156,7 +156,9 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 
 ## 7. Ce qui reste
 
-**Le guichet**, lots 19 et 29 : `DEMANDE`, `ARRIVEE`, `ETAPE`, `OPERATION`, `COMMANDE`, les événements attendus et leurs motifs. Rien d'autre du domaine « dossiers RCS » ne se lit encore dans `v2`.
+**Le guichet** : la demande et ce qu'elle concerne sont passées au lot 19 (`guichet.md`). Reste au **lot 29** : `AFFAIRE`, `ARRIVEE`, `CATEGORIE`, `COMMANDE`, `EXPRIMER`, `INDUIRE`, `LIGNE_RAPP_GENE`,
+`ETAPE`, `OPERATION`, `ULT`, `MODELE_PROCESSUS`, `PARAMETRAGE_OP_RCS`, les événements attendus, leurs motifs et `CODE_MOTIF`. Rien d'autre du domaine « dossiers RCS » ne se lit encore dans `v2` :
+95 lectures au 26/12/2026, 259 avant ce lot.
 
 **Sans lecteur, et dans aucun lot** : `PASSAGE_CFE_COR` (5 454 lignes, les corrections de liasse que RIG v2 a renvoyées), `DEMEURE_RCS`, `COMPATIBILITE_FJUR_FDIR`, et la table `rcs.Repertoire` du
 modèle cible. Aucun écran de la V3 ne les lit.

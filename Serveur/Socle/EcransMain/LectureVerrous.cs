@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Dossiers verrouillés » (PROC_VERROUS, web/src/ecrans/EcranVerrous.tsx) : les demandes de RIG v2 qui VERROUILLENT leurs
-/// objets, lues dans la base V3 du greffe (v2.DEMANDE, v2.DOSSIER_DEMANDE, v2.ETAT_DEMANDE recopiées). LECTURE SEULE (LectureV2).
+/// objets, lues dans la base V3 du greffe (rcs.Demande, rcs.DemandeObjet). LECTURE SEULE (LectureV2).
 /// Plan « RIG v3 100 % fonctionnel », lot 9, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : il n'y a pas de procédure « verrous » dans RIG v2 (aucune fiche proc_verrous.md) ; la RÈGLE est celle
@@ -25,14 +25,14 @@ public static class LectureVerrous
     /// <summary>Au plus autant de demandes (le plafond des écrans faits main).</summary>
     public const int Plafond = 500;
 
-    private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_NUM_INDICATIF, d.DMND_NOM, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_EN_COURS,
-               e.R_ETATDEMAND_LIBELLE_ECRAN, d.DMND_ETAT_DEMANDE, d.DMND_NOM_UTILISATEUR, d.DMND_DATE_CREATION, COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-        WHERE (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-          AND EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS dd WHERE dd.DSSDM_ID_DMND = d.DMND_ID_DMND)
-        ORDER BY d.DMND_DATE_CREATION, d.DMND_ID_DMND
+    private const string Requete = $"""
+        SELECT TOP (@plafond) d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.Nom AS DMND_NOM, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.EstEnCours AS DMND_EN_COURS,
+               e.Libelle AS EtatLibelle, d.Etat AS DMND_ETAT_DEMANDE, d.NomAgent AS DMND_NOM_UTILISATEUR, d.CreeLe AS DMND_DATE_CREATION, COUNT(*) OVER () AS Total
+        FROM rcs.Demande AS d
+        LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+        WHERE (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+          AND EXISTS (SELECT 1 FROM rcs.DemandeObjet AS dd WHERE dd.IdDemande = d.Id AND dd.Nature IN ({DemandesRcs.Verrouillables}))
+        ORDER BY d.CreeLe, d.Id
         """;
 
     /// <summary>Les demandes qui verrouillent, au plus <paramref name="plafond"/>.</summary>
@@ -45,7 +45,7 @@ public static class LectureVerrous
         {
             total = Convert.ToInt32(r["Total"], System.Globalization.CultureInfo.InvariantCulture);
             var etat = r["DMND_EN_COURS"] is true ? "En cours"
-                : FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN") is { Length: > 0 } libelle ? libelle : FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+                : FormeLigne.Texte(r, "EtatLibelle") is { Length: > 0 } libelle ? libelle : FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
             lignes.Add(new VerrouLu(FormeLigne.Texte(r, "DMND_NUM_INDICATIF").Trim(), FormeLigne.Texte(r, "DMND_NOM"),
                 FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "DMND_CODE_PROSS"), etat,
                 FormeLigne.Texte(r, "DMND_NOM_UTILISATEUR").Trim(), FormeLigne.DateDe(r, "DMND_DATE_CREATION")));

@@ -107,7 +107,7 @@ internal static partial class BancDemat
         var erreurs = await InpiFormalites.IntegrerAsync(commune, greffe, Greffe, pieces, new DistributeurNumeros(), default);
         if (erreurs.Count > 0) return ["intégration refusée (" + string.Join(" ", erreurs) + ")"];
 
-        var v3 = (await Lignes(cn, $"SELECT l.*, RTRIM(d.DMND_CODE_PROSS) proc_ FROM v2.DEMAT_LIASSE_CFE l JOIN v2.DEMANDE d ON d.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE l.DMTLCF_NUM_CREFO = '{req}'")).Single();
+        var v3 = (await Lignes(cn, $"SELECT l.*, RTRIM(d.DMND_CODE_PROSS) proc_ FROM v2.DEMAT_LIASSE_CFE l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE l.DMTLCF_NUM_CREFO = '{req}'")).Single();
         var ecarts = new List<string>();
         static string? Net(object? v) => v?.ToString()?.TrimEnd() is { Length: > 0 } t ? t.Replace("\r\n", "\n") : null;
         // DMTLCF_ETAT_TRAITEMENT n'est pas comparé : la copie donne l'état d'après l'archivage, l'intégration pose « 2 » des deux côtés.

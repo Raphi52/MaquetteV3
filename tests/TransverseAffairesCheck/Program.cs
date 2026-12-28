@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -42,6 +43,7 @@ var aa = DateTime.Today.ToString("yy", CultureInfo.InvariantCulture);
 await using var b = await BaseJetable.CreerAsync("TransverseAffairesCheck");
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+await LiensDuJeu.DemandesAsync(b.Connexion);
 
 async Task Sql(string sql, params (string Nom, object? Valeur)[] p)
 {
@@ -81,9 +83,6 @@ await Sql("""
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'RECHAFF'), ('BANC', 'LIBAFFAIRE'), ('BANC', 'EXPCOMPTA'),
                                                          ('SANSINPI', 'RECHAFF'), ('SANSINPI', 'LIBAFFAIRE');
 
-    CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMND_ID_AFFRE int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-        DMND_NOM varchar(255) NULL, DMND_NUM_INDICATIF varchar(14) NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0),
-        DMND_CODE_PROSS varchar(40) NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()), DMND_DATE_MODIFICATION datetime NULL);
     CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
         AFFRE_DATE_CREATION datetime NULL, AFFRE_LIBELLE varchar(70) NULL, AFFRE_INPI_MONTANT_TTC money NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
@@ -111,7 +110,7 @@ await Sql("""
     SELECT TOP (12) CONCAT('Affaire SERIE ', ROW_NUMBER() OVER (ORDER BY (SELECT 1))), '20250610' FROM sys.all_objects;
     """);
 async Task Demande(string numero, string nom, int affaire, string? dossier = null)
-    => await Sql("INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_AFFRE, DMND_NUM_INDICATIF) " +
+    => await Sql("INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, CodeFonction, IdAffaire, NumeroIndicatif) " +
                  "VALUES (@n, @nom, 'Q', 'IMMAT', @a, @d)", ("@n", numero), ("@nom", nom), ("@a", affaire), ("@d", dossier));
 await Demande("D2600000001", "Immatriculation - ALPHA SARL", 1);
 await Demande("D2600000002", "Depot - BETA CONSEIL", 2);
@@ -134,7 +133,7 @@ var idBeta = await Val("SELECT Id FROM rec.Client WHERE Abrege = 'BETC'");
 var idGamma = await Val("SELECT Id FROM rec.Client WHERE Abrege = 'GAMA'");
 await Sql($"""
     INSERT INTO v2.FACTURE VALUES ('{aa}-000123', 'D2600000001', {idAlpha}, 30), ('25-000045', 'D2600000004', NULL, 12);
-    INSERT INTO v2.EXPRIMER VALUES ((SELECT DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600000003'), {idBeta});
+    INSERT INTO v2.EXPRIMER VALUES ((SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000003'), {idBeta});
     -- Affaire 1 : deux encaissements (CHQ001 de Cabinet Dupont, CHQ003 de Banque Beta) ; affaire 2 : CHQ002 ; affaire 6 : CHQ006.
     INSERT INTO v2.ENCAISSEMENT VALUES (1, 'CHQ001', 'Cabinet Dupont'), (2, 'CHQ002', 'Banque Beta'), (3, 'CHQ003', 'Banque Beta'), (6, 'CHQ006', 'Zeta');
     INSERT INTO v2.VENTILATION VALUES (1, 1, 1, NULL, 100), (3, 3, 1, NULL, 20), (2, 2, 2, NULL, 50), (6, 6, 6, NULL, 40);
@@ -203,7 +202,7 @@ async Task<DossierTrouve[]> Trouver(string texte)
     var (code, d, brut) = await Poster<DossiersTrouves>(RoutesSocleAffaires.Trouver, new TexteCherche(texte));
     return code == HttpStatusCode.OK && d is not null ? d.Elements : throw new InvalidOperationException($"trouver « {texte} » : {(int)code} {brut}");
 }
-async Task<string> AffaireDe(string demande) => await Val("SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ("@n", demande));
+async Task<string> AffaireDe(string demande) => await Val("SELECT IdAffaire FROM rcs.DemandeLiee WHERE NumeroDemande = @n", ("@n", demande));
 async Task<string> Verrou(int affaire)
     => await Val("SELECT ISNULL(CONVERT(varchar(10), AFFRE_ID_UTLST_EN_COURS), 'libre') FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ("@a", affaire));
 async Task<int> Journal(string famille) => int.Parse(await Val("SELECT COUNT(*) FROM soc.Journal WHERE Famille = @f", ("@f", famille)), CultureInfo.InvariantCulture);

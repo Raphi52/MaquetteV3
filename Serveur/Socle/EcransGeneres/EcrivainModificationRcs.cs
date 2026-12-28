@@ -1384,15 +1384,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         // La demande validée, son affaire, sa ligne au rapport général ; la réponse à la réclamation.
         var idAffaire = await AffaireAsync(geste, demande, ct);
-        var action2 = idActionBe is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_ACTION_2", ct) ? ", DMND_ID_ACTION_2 = @action2" : "";
-        // DMND_DATE_MODIFICATION : le declencheur T_DEMANDE_VALIDATION de RIG v2 la pose, la base V3 ne l'a pas.
-        var modifiee = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct) ? ", DMND_DATE_MODIFICATION = @maintenant" : "";
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
-                   DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant{modifiee}{action2}
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, NumeroIndicatif = @gestion, Numeros = LEFT(@numeros, 128), ValideeLe = @maintenant, ModifieeLe = @maintenant WHERE Id = @id;
+            {DemandesRcs.Lier("IdDossier", "@dossier")}{DemandesRcs.Lier("IdAction", "@action")}{DemandesRcs.Lier("IdActionSecondaire", "@action2", garder: true)}
             """, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@action", idAction), new SqlParameter("@gestion", dossier.Gestion),
-            new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@action2", (object?)idActionBe ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
+            new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@action2", System.Data.SqlDbType.Int) { Value = (object?)idActionBe ?? DBNull.Value }, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         await LigneRapportAsync(geste, demande.Id, "V", ct);
         if (evenementEnAttente is { } evenementRepondu)
             await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
@@ -1596,13 +1592,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
         int? idExpedition = null;
         if (clientLettre is not null) idExpedition = (await FacturationV2.ClientAsync(geste, clientLettre, ct)).Id;
-        var expeditionEcrite = idExpedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct);
-        await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0, DMND_ID_ACTRC = @action, DMND_ID_DSRCS = @dossier
-                   {(expeditionEcrite ? ", DMND_ID_CLIENT_EXPEDITION = @expedition" : "")}
-            WHERE DMND_ID_DMND = @id
-            """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@dossier", dossier.Id),
-            new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = @etat, EstEnCours = 0, IdClientExpedition = ISNULL(@expedition, IdClientExpedition) WHERE Id = @id", ct,
+            new SqlParameter("@etat", etat), new SqlParameter("@expedition", System.Data.SqlDbType.Int) { Value = (object?)idExpedition ?? DBNull.Value }, new SqlParameter("@id", demande.Id));
+        await DemandesRcs.LierAsync(geste, demande.Id, ct, ("IdAction", idAction), ("IdDossier", dossier.Id));
         await LigneRapportAsync(geste, demande.Id, etat, ct);
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeEvenementAttendu, etat, motif!, reception, ct);
         FacturationV2.Facturation? facture = null;
@@ -1761,9 +1753,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool radiation = false, bool notification = false, bool avis = false)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
-                   d.DMND_NUM_LIAISON, d.DMND_ID_ACTRC, d.DMND_ID_DSRCS
-            FROM v2.DEMANDE AS d WITH (UPDLOCK) WHERE d.DMND_NUM_DEMANDE = @n ORDER BY d.DMND_ID_DMND DESC
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, d.CreeLe AS DMND_DATE_CREATION, d.Etat AS DMND_ETAT_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS,
+                   d.NumeroLiaison AS DMND_NUM_LIAISON, d.IdAction AS DMND_ID_ACTRC, d.IdDossier AS DMND_ID_DSRCS
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @n ORDER BY d.Id DESC
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
@@ -2164,7 +2156,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     {
         if (demande.IdAffaire is { } existante) return existante;
         var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@id", demande.Id));
         return idAffaire;
     }

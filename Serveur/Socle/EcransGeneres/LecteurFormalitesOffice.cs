@@ -36,7 +36,7 @@ internal sealed class LecteurRadiationsOffice() : LecteurDemandesFormalite("PROC
         // Chaque groupe a son plafond : les demandes déjà faites ne masquent pas la liste à traiter.
         var parGroupe = new Dictionary<string, int> { [MicroEntrepreneurs] = micro.Total };
         await using (var r = await Greffes.LectureV2.LireAsync(baseGreffe, """
-            SELECT CASE WHEN DMND_NUM_LIAISON LIKE 'J%' THEN 1 ELSE 0 END, COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS IN ('ROF', 'RY') AND DMND_ETAT_DEMANDE <> 'X' GROUP BY CASE WHEN DMND_NUM_LIAISON LIKE 'J%' THEN 1 ELSE 0 END
+            SELECT CASE WHEN NumeroLiaison LIKE 'J%' THEN 1 ELSE 0 END, COUNT(*) FROM rcs.Demande WHERE CodeFonction IN ('ROF', 'RY') AND Etat <> 'X' GROUP BY CASE WHEN NumeroLiaison LIKE 'J%' THEN 1 ELSE 0 END
             """, ct))
             while (await r.ReadAsync(ct)) parGroupe[LecteurImmatriculation.Origine(r.GetInt32(0) == 1 ? "J" : "")] = r.GetInt32(1);
         return new LignesLues([.. micro.Lignes, .. demandes.Lignes], parGroupe.Values.Sum()) { TotalParGroupe = parGroupe };

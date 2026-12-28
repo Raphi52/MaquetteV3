@@ -166,7 +166,7 @@ public static class RejetCommandesWeb
         if (ecrites == 0) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
 
         var nomDemande = reference.Length == 0 ? null : EcritureCommandesWeb.NomDemande(origine, reference, dateCommande);
-        var (refus, demande) = await CloturerDemandeAsync(geste, idDemande, nomDemande, operateur, ct);
+        var (refus, demande) = await CloturerDemandeAsync(geste, idDemande, nomDemande, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
 
         var nom = reference.Length > 0 ? reference : id.ToString(CultureInfo.InvariantCulture);
@@ -181,13 +181,13 @@ public static class RejetCommandesWeb
     /// ce que la trace garde de la demande.
     /// </summary>
     private static async Task<(string? Refus, string? Demande)> CloturerDemandeAsync(GesteEnCours geste, int? idDemande, string? nom,
-                                                                                     int? operateur, CancellationToken ct)
+                                                                                     CancellationToken ct)
     {
         if (idDemande is not { } id) return (DemandeIntrouvable, null);
         string etat, processus, numero;
         bool enCours;
         await using (var r = await geste.LireAsync("""
-            SELECT DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_NUM_DEMANDE FROM v2.DEMANDE WITH (UPDLOCK) WHERE DMND_ID_DMND = @d
+            SELECT Etat AS DMND_ETAT_DEMANDE, CodeFonction AS DMND_CODE_PROSS, EstEnCours AS DMND_EN_COURS, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WITH (UPDLOCK) WHERE Id = @d
             """, ct, new SqlParameter("@d", id)))
         {
             if (!await r.ReadAsync(ct)) return (DemandeIntrouvable, null);
@@ -205,15 +205,15 @@ public static class RejetCommandesWeb
         if (!EtatsVersRefusee.Contains(etat)) return (TransitionInterdite(etat), null);
         // TracerDemandeAsync : l'auteur, le nom de la fiche (s'il est connu), l'opérateur (s'il est connu), sur la demande en cours.
         var tracees = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE
-            SET DMND_NOM_UTILISATEUR = LEFT(@auteur, 255), DMND_NOM = ISNULL(LEFT(@nom, 255), DMND_NOM), DMND_ID_UTLST = ISNULL(@operateur, DMND_ID_UTLST)
-            WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande
+            SET NomAgent = LEFT(@auteur, 255), Nom = ISNULL(LEFT(@nom, 255), Nom), IdCompte = ISNULL(@compte, IdCompte)
+            WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@auteur", geste.Agent.NomAffiche),
             new SqlParameter("@nom", SqlDbType.VarChar, 255) { Value = (object?)nom ?? DBNull.Value },
-            new SqlParameter("@operateur", SqlDbType.Int) { Value = (object?)operateur ?? DBNull.Value }, new SqlParameter("@d", id));
+            new SqlParameter("@compte", SqlDbType.Int) { Value = (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value }, new SqlParameter("@d", id));
         if (tracees == 0) return (DemandeSansEffet(id), null);
         var closes = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @refusee, DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @d AND DMND_EN_COURS = 1
+            UPDATE rcs.Demande SET Etat = @refusee, EstEnCours = 0 WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@refusee", DemandeRefusee), new SqlParameter("@d", id));
         if (closes == 0) return (DemandeSansEffet(id), null);
         // La ligne de rapport encore ouverte est soldée, si la base du greffe a la table (une table de banc peut ne pas l'avoir).

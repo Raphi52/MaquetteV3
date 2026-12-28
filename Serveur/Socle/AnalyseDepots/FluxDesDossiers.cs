@@ -28,10 +28,10 @@ internal static class FluxDesDossiers
     private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
 
     private static readonly string RequeteFlux = $"""
-        SELECT TOP ({Plafond}) m.DMTDCA_ID_DMTDCA, d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, m.DMTDCA_ORIGINE, m.DMTDCA_DATE_CLOTURE,
+        SELECT TOP ({Plafond}) m.DMTDCA_ID_DMTDCA, d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, m.DMTDCA_ORIGINE, m.DMTDCA_DATE_CLOTURE,
                m.DMTDCA_DATE_CREATION, m.DMTDCA_XMLT
-        FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
-        WHERE d.DMND_ID_DSRCS = @dossier AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE <> 'X'
+        FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+        WHERE d.IdDossier = @dossier AND d.CodeFonction = 'DCADEMAT' AND d.Etat <> 'X'
         ORDER BY m.DMTDCA_ID_DMTDCA DESC
         """;
 

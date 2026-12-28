@@ -75,7 +75,7 @@ internal sealed record GenreReponse(string Edi, string Nom, string Table, string
     public static readonly GenreReponse[] Tous =
     [
         new("INPI_FORMA", "formalité", "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", "DMTLCF_ID_DMND",
-            "x.DMTLCF_ORIGINE = 'INPI_FORMA' AND x.DMTLCF_ETAT_TRAITEMENT <> '10' AND d.DMND_CODE_PROSS NOT IN ('DAS', 'DASNI', 'DASBEN') AND a.Id IS NOT NULL",
+            "x.DMTLCF_ORIGINE = 'INPI_FORMA' AND x.DMTLCF_ETAT_TRAITEMENT <> '10' AND d.CodeFonction NOT IN ('DAS', 'DASNI', 'DASBEN') AND a.Id IS NOT NULL",
             "DMTLCF_NUM_CREFO", "DMTLCF_NUMERO_NATIONAL_INPI", "DMTLCF_NUM_LIAISON_EMETTEUR", "DMTLCF_ETAT_TRAITEMENT", "v2.DEMAT_MAJFO", "MAJFO_ID_DMTLCF", "MAJFO_ID_INSRC",
             "api/validation_requests", "RCS"),
         new("INPI_DCA", "comptes annuels", "v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", "DMTDCA_ID_DMND", "x.DMTDCA_ORIGINE = 'INPI_DCA'",
@@ -157,20 +157,20 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         foreach (var g in GenreReponse.Tous)
         {
             await using var cmd = new SqlCommand($"""
-                SELECT d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, x.{g.Id}, RTRIM(x.{g.Requete}), RTRIM(x.{g.National}), {(g.Liasse is null ? "NULL" : $"RTRIM(x.{g.Liasse})")},
+                SELECT d.Id, d.Etat, x.{g.Id}, RTRIM(x.{g.Requete}), RTRIM(x.{g.National}), {(g.Liasse is null ? "NULL" : $"RTRIM(x.{g.Liasse})")},
                     {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}, e.EVNAT_ID_EVNAT, s.EVATDT_ID_EVATDT
-                FROM v2.DEMANDE d JOIN {g.Table} x ON x.{g.Demande} = d.DMND_ID_DMND
-                LEFT JOIN rcs.Action a ON a.Id = d.DMND_ID_ACTRC AND a.CodeProcessus = d.DMND_CODE_PROSS
-                OUTER APPLY (SELECT TOP (1) v.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU v WHERE v.EVNAT_ID_DMND = d.DMND_ID_DMND AND v.EVNAT_TYPE_EVENEMENT <> 'RETOURNER' ORDER BY v.EVNAT_ID_EVNAT) e
+                FROM rcs.DemandeLiee d JOIN {g.Table} x ON x.{g.Demande} = d.Id
+                LEFT JOIN rcs.Action a ON a.Id = d.IdAction AND a.CodeProcessus = d.CodeFonction
+                OUTER APPLY (SELECT TOP (1) v.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU v WHERE v.EVNAT_ID_DMND = d.Id AND v.EVNAT_TYPE_EVENEMENT <> 'RETOURNER' ORDER BY v.EVNAT_ID_EVNAT) e
                 OUTER APPLY (SELECT TOP (1) t.EVATDT_ID_EVATDT FROM v2.EVENEMENT_ATTENDU_DETAIL t WHERE t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT
-                    {(g.EstFormalite ? $"AND (d.DMND_ETAT_DEMANDE <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.EVATDT_ID_EVATDT))" : "")}
-                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.DMND_ETAT_DEMANDE = 'N' THEN t.EVATDT_DATE_TRAITEMENT END, " : "")}t.EVATDT_ID_EVATDT DESC) s
-                WHERE d.DMND_ETAT_DEMANDE IN ('V', 'O', 'N') AND d.DMND_DATE_MODIFICATION < DATEADD(hour, -@delai, @maintenant) AND {g.Filtre}
-                  AND (d.DMND_ETAT_DEMANDE = 'V' OR s.EVATDT_ID_EVATDT IS NOT NULL {(g.EstFormalite ? "OR d.DMND_ETAT_DEMANDE = 'O'" : "")})
-                  AND NOT EXISTS (SELECT 1 FROM {g.Suivi} m WHERE m.{g.Lien} = x.{g.Id} AND (d.DMND_ETAT_DEMANDE = 'V' AND (m.{g.Objet} = {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}
+                    {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.EVATDT_ID_EVATDT))" : "")}
+                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.Etat = 'N' THEN t.EVATDT_DATE_TRAITEMENT END, " : "")}t.EVATDT_ID_EVATDT DESC) s
+                WHERE d.Etat IN ('V', 'O', 'N') AND d.ModifieeLe < DATEADD(hour, -@delai, @maintenant) AND {g.Filtre}
+                  AND (d.Etat = 'V' OR s.EVATDT_ID_EVATDT IS NOT NULL {(g.EstFormalite ? "OR d.Etat = 'O'" : "")})
+                  AND NOT EXISTS (SELECT 1 FROM {g.Suivi} m WHERE m.{g.Lien} = x.{g.Id} AND (d.Etat = 'V' AND (m.{g.Objet} = {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}
                         {(g.Edi == "INPI_DAS" ? "OR x.DMTDAS_NUMERO_NATIONAL_INPI LIKE 'B%' AND m.MAJFO_EMETTEUR = 'INPI_DAS_FIN'" : "")})
-                      OR d.DMND_ETAT_DEMANDE <> 'V' AND m.MAJFO_ID_EVATDT = s.EVATDT_ID_EVATDT))
-                ORDER BY d.DMND_ID_DMND
+                      OR d.Etat <> 'V' AND m.MAJFO_ID_EVATDT = s.EVATDT_ID_EVATDT))
+                ORDER BY d.Id
                 """, greffe) { CommandTimeout = 120 };
             cmd.Parameters.AddWithValue("@delai", delaiHeures);
             cmd.Parameters.AddWithValue("@maintenant", maintenant);
@@ -386,7 +386,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
 
     private static async Task<(string Nom, string Numero)> DemandeAsync(GesteEnCours g, int demande, CancellationToken ct)
     {
-        await using var r = await g.LireAsync("SELECT ISNULL(DMND_NOM, ''), RTRIM(DMND_NUM_DEMANDE) FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", demande));
+        await using var r = await g.LireAsync("SELECT ISNULL(Nom, ''), RTRIM(NumeroDemande) FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) ? (r.GetString(0).TrimEnd(), r.GetString(1)) : throw new InvalidDataException("la demande a disparu.");
     }
 
@@ -394,8 +394,8 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
     private static async Task<decimal?> FactureAsync(GesteEnCours g, int demande, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) f.FACTU_MONTANT_TTC FROM v2.DEMANDE d JOIN v2.DEMANDE t ON t.DMND_ID_AFFRE = d.DMND_ID_AFFRE JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE = t.DMND_NUM_DEMANDE
-            WHERE d.DMND_ID_DMND = @d ORDER BY f.FACTU_DATE_CREATION DESC, f.FACTU_NUMERO_FACTURE DESC
+            SELECT TOP (1) f.FACTU_MONTANT_TTC FROM rcs.Demande d JOIN rcs.Demande t ON t.IdAffaire = d.IdAffaire JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE = t.NumeroDemande
+            WHERE d.Id = @d ORDER BY f.FACTU_DATE_CREATION DESC, f.FACTU_NUMERO_FACTURE DESC
             """, ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) ? r.IsDBNull(0) ? 0m : Convert.ToDecimal(r[0], CultureInfo.InvariantCulture) : null;
     }
@@ -412,8 +412,8 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         var (reclamation, refus, affaire) = (0m, 0m, (decimal?)null);
         static decimal D(object v) => v is DBNull ? 0m : Convert.ToDecimal(v, CultureInfo.InvariantCulture);
         await using (var r = await g.LireAsync("""
-            SELECT e.EVNAT_FRAIS_RECLAMATION, e.EVNAT_FRAIS_REFUS, a.AFFRE_ID_AFFRE, a.AFFRE_INPI_MONTANT_TTC FROM v2.DEMANDE d LEFT JOIN v2.EVENEMENT_ATTENDU e ON e.EVNAT_ID_EVNAT = @e
-            LEFT JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_DMND = @d
+            SELECT e.EVNAT_FRAIS_RECLAMATION, e.EVNAT_FRAIS_REFUS, a.AFFRE_ID_AFFRE, a.AFFRE_INPI_MONTANT_TTC FROM rcs.Demande d LEFT JOIN v2.EVENEMENT_ATTENDU e ON e.EVNAT_ID_EVNAT = @e
+            LEFT JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.IdAffaire WHERE d.Id = @d
             """, ct, new SqlParameter("@e", (object?)due.Evenement ?? DBNull.Value), new SqlParameter("@d", due.Demande)))
             if (await r.ReadAsync(ct)) (reclamation, refus, affaire) = (D(r[0]), D(r[1]), r.IsDBNull(2) ? null : D(r[3]));
         var motifs = new List<MotifSaisi>();

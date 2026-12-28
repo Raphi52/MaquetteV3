@@ -133,9 +133,9 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         var bloquees = new HashSet<int>();
         foreach (var g in publicites.GroupBy(p => p.IdInstance))
         {
-            var motif = await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+            var motif = await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                             g.Key.ToString(CultureInfo.InvariantCulture), ct)
-                        ?? await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DepotsPcV2.SequenceurPc,
+                        ?? await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Procédure collective", DemandesRcs.Procedure,
                             g.First().IdPc.ToString(CultureInfo.InvariantCulture), ct);
             if (motif is null) continue;
             bloquees.Add(g.Key);
@@ -194,7 +194,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             var posees = new List<string>();
             // Le dossier 2V : l'evenement de la PC (comme 7029612, 7029569, 7029556, 7029549 et 7029538 de RIG_DEV), sinon celui de l'instance.
             if ((idPc ?? idInst) is { } evenementLie)
-                await DossierAsync(geste, demande.Id, EcransMain.EcritureCloture.SequenceurEvenement, evenementLie, ct);
+                await DossierAsync(geste, demande.Id, DemandesRcs.Evenement, evenementLie, ct);
             if (idInst is { } ei)
             {
                 // Avec le code-barre de sa piece numerisee (RIG_DEV, 4431441 « Code barre : 4PPO du 24/03/2026 », premiere edition de 7029612).
@@ -233,8 +233,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             if (refusExpertise is not null) return refusExpertise;
             if (expertise is not null)
                 await geste.EcrireAsync("""
-                    UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LTRIM(CONCAT(DMND_LES_NUMEROS, ' ', @num))
-                    WHERE DMND_ID_DMND = @d AND CHARINDEX(@num, ISNULL(DMND_LES_NUMEROS, '')) = 0
+                    UPDATE rcs.Demande SET Numeros = LTRIM(CONCAT(Numeros, ' ', @num))
+                    WHERE Id = @d AND CHARINDEX(@num, ISNULL(Numeros, '')) = 0
                     """, ct, new SqlParameter("@num", numero), new SqlParameter("@d", demande.Id));
             impressions.Add(expertise is null ? p.Role : $"{p.Role} (expertise {numero})");
             traces.Add(new TraceGeste("affaire", $"l'impression légale de la décision du rôle {dj.Role}", EditionsV2.Texte(dj.Id), "a modifie",
@@ -394,7 +394,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             // RIG v2 l'envoie a la date de l'evenement (BDCCR_DATE_ENVOI = dateEP, :562), passee ou non.
             await geste.EcrireAsync("UPDATE v2.BODACC SET BDCCR_DATE_ENVOI = @d WHERE BDCCR_ID_BDCRC = @b", ct,
                 new SqlParameter("@d", date.Date), new SqlParameter("@b", idBodacc));
-            await DossierAsync(geste, idDemande, "2C", idBodacc, ct);
+            await DossierAsync(geste, idDemande, DemandesRcs.AnnonceBodacc, idBodacc, ct);
             morceaux.Add("annonce BODACC");
         }
         if (prep.Jal is { } jal)
@@ -408,18 +408,15 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                 ["PBLCT_GREFFE_EXTERIEUR"] = jal.GreffeExterieur, ["PBLCT_PUBLICITE_EXTERIEURE"] = jal.PubliciteExterieure,
                 ["PBLCT_ETAT_PUBLICITE"] = jal.Type.Length == 0 ? null : "1", ["PBLCT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }.Where(v => colPub.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            await DossierAsync(geste, idDemande, "2U", idPublicite, ct);
+            await DossierAsync(geste, idDemande, DemandesRcs.AnnonceJournal, idPublicite, ct);
             morceaux.Add($"publicité JAL {p.NomJal}");
         }
         return (surInstance.IdSurvenu, surPc.Id, string.Join(", ", morceaux));
     }
 
-    /// <summary>Un dossier de la demande : l'evenement (2V), l'annonce BODACC (2C), la publicite JAL (2U) qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
-    private static Task DossierAsync(GesteEnCours geste, int idDemande, string sequenceur, int id, CancellationToken ct)
-        => geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = id.ToString(CultureInfo.InvariantCulture),
-        }, ct);
+    /// <summary>Un objet de la demande : l'evenement, l'annonce BODACC, la publicite JAL qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
+    private static Task DossierAsync(GesteEnCours geste, int idDemande, string nature, int id, CancellationToken ct)
+        => DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, id, ct);
 
     /// <summary>L'identifiant V2 de l'agent (soc.Compte.IdV2), celui que RIG v2 pose (Utilisateur.GetUtilisateurCourant, :579) ; null sans lui.</summary>
     private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)

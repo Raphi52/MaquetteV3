@@ -78,14 +78,14 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero];
 
-    private const string Requete = """
-        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_EN_COURS, d.DMND_DATE_CREATION,
-               e.R_ETATDEMAND_LIBELLE_ECRAN, i.NumeroInscription, i.TypeSurete, i.IdNavire, COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
-        LEFT JOIN v2.ETAT_DEMANDE AS e ON e.R_ETATDEMAND_VALEUR = d.DMND_ETAT_DEMANDE
-        WHERE d.DMND_CODE_PROSS = 'MMA' /*recherche*/
-        ORDER BY d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+    private const string Requete = $"""
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.EstEnCours AS DMND_EN_COURS, d.CreeLe AS DMND_DATE_CREATION,
+               e.Libelle AS EtatLibelle, i.NumeroInscription, i.TypeSurete, i.IdNavire, COUNT(*) OVER () AS Total
+        FROM rcs.DemandeLiee AS d
+        JOIN rcs.Surete AS i ON i.Id = d.IdSurete
+        LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+        WHERE d.CodeFonction = 'MMA' /*recherche*/
+        ORDER BY d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -97,7 +97,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         var filtres = new List<string>();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(i.NumeroInscription LIKE @texte OR d.DMND_NOM LIKE @texte)");
+            filtres.Add("(i.NumeroInscription LIKE @texte OR d.Nom LIKE @texte)");
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         if (recherche.Critere(CritereNumero) is { } numero)
@@ -145,7 +145,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         var precisions = FormeLigne.Joindre(
             $"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeSurete"),
             creation is null ? null : $"demande du {FormeLigne.Date(creation)}",
-            FormeLigne.Texte(r, "R_ETATDEMAND_LIBELLE_ECRAN").ToLowerInvariant());
+            FormeLigne.Texte(r, "EtatLibelle").ToLowerInvariant());
         var nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } n ? n : $"MMA sur l'inscription {FormeLigne.Texte(r, "NumeroInscription")}";
         return new LigneLue(nom, precisions, r["IdNavire"] is DBNull ? Autres : Maritimes, Etat(etat, r["DMND_EN_COURS"] is true), [])
         {
@@ -158,21 +158,20 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        // La mention de la demande close : sa formalite (DMND_ID_FMEDT) ; une base sans cette colonne (un banc) n'en a pas.
-        var avecFormalite = await LectureV2.ValeurAsync(baseGreffe, "SELECT COL_LENGTH('v2.DEMANDE', 'DMND_ID_FMEDT')", ct) is not null;
+        // La mention de la demande close : sa formalite.
         string nom, etat;
         int inscription;
         int? bateau;
         string creance;
         SectionFiche mention;
         await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT d.DMND_NOM, d.DMND_ETAT_DEMANDE, i.Id AS IdInscription, i.IdNavire, i.NumeroInscription, m.Texte, m.DateEffet,
+            SELECT d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, i.Id AS IdInscription, i.IdNavire, i.NumeroInscription, m.Texte, m.DateEffet,
                    md.TypeMention AS TypeDemande, md.Texte AS TexteDemande, md.DateEffet AS DateDemande, i.MontantTotal, i.Monnaie
-            FROM v2.DEMANDE AS d
-            JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
+            FROM rcs.DemandeLiee AS d
+            JOIN rcs.Surete AS i ON i.Id = d.IdSurete
             OUTER APPLY (SELECT TOP (1) mm.Texte, mm.DateEffet FROM rcs.FormaliteSurete AS mm WHERE mm.IdSurete = i.Id AND mm.Nature = N'Mention' ORDER BY mm.DateEffet DESC, mm.Ordre DESC) AS m
-            LEFT JOIN rcs.FormaliteSurete AS md ON md.Id = {(avecFormalite ? "d.DMND_ID_FMEDT" : "NULL")} AND md.Nature = N'Mention'
-            WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS = 'MMA'
+            LEFT JOIN rcs.FormaliteSurete AS md ON md.Id = d.IdFormaliteSurete AND md.Nature = N'Mention'
+            WHERE d.Id = @id AND d.CodeFonction = 'MMA'
             """, ct, new SqlParameter("@id", n)))
         {
             if (!await r.ReadAsync(ct)) return null;

@@ -290,7 +290,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         var bloquees = new List<string>();
         var erreurs = new List<ChampEnErreur>();
         foreach (var id in instances)
-            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+            if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                     id.ToString(CultureInfo.InvariantCulture), ct) is { } motif)
             {
                 bloquees.Add(motif);

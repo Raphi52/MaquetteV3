@@ -32,13 +32,13 @@ internal sealed class LecteurDepotsEvenementPc : ILecteurEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        var sequenceur = FormeLigne.Texte(r, "Sequenceur");
-        var prevention = FormeLigne.Texte(r, "DMND_CODE_PROSS") == "DEPPR" || sequenceur == "2R";
+        var nature = FormeLigne.Texte(r, "Nature");
+        var prevention = FormeLigne.Texte(r, "DMND_CODE_PROSS") == "DEPPR" || nature == DemandesRcs.Prevention;
         var (etat, faites) = etatV2 switch
         {
             "V" => ("Validee", new[] { 0, 2, 4 }),
-            "W" => ("EnAttente", sequenceur.Length > 0 ? new[] { 0 } : []),
-            _ => sequenceur.Length > 0 ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>()),
+            "W" => ("EnAttente", nature.Length > 0 ? new[] { 0 } : []),
+            _ => nature.Length > 0 ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>()),
         };
         var indicatif = FormeLigne.Texte(r, "DMND_NUM_INDICATIF");
         var precisions = FormeLigne.Joindre(

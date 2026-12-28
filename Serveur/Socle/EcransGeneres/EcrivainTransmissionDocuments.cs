@@ -41,7 +41,7 @@ internal sealed class EcrivainTransmissionDocuments : IEcrivainEcran
         var numero = saisi.Trim();
 
         string? code = null, nom = null, avant = null;
-        await using (var r = await geste.LireAsync(LecteurTransmissionDocuments.Requete.Replace("/*demande*/", "AND d.DMND_ID_DMND = @demande", StringComparison.Ordinal),
+        await using (var r = await geste.LireAsync(LecteurTransmissionDocuments.Requete.Replace("/*demande*/", "AND d.Id = @demande", StringComparison.Ordinal),
                          ct, new SqlParameter("@plafond", 1), new SqlParameter("@demande", demande)))
             if (await r.ReadAsync(ct))
                 (code, nom, avant) = (FormeLigne.Texte(r, "DMND_CODE_PROSS"), FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "Affaire"));

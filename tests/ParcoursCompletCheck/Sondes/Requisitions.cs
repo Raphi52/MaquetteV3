@@ -45,17 +45,6 @@ public sealed class SondeRequisitions : ISondeEcran
             CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NOT NULL);
         IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_CREATION') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_CREATION int NULL;
         IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_LIBELLE') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_LIBELLE varchar(70) NULL;
-        IF OBJECT_ID('v2.DEMANDE') IS NULL
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-                DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0));
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_CODE_PROSS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_CODE_PROSS varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_CREATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_CREATION datetime NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_DSRCS int NULL;
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AUTRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AUTRE int NULL;
         IF OBJECT_ID('v2.COMMANDE') IS NULL
             CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
                 CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
@@ -152,7 +141,7 @@ public sealed class SondeRequisitions : ISondeEcran
                 return new(false, false, $"Terminer « {ligne.Designation} » par le pont : « {fin.Message} » ({fin.NbPanier} commande(s) au panier)");
 
             // Relue par le pont, a part : la derniere demande REQUI de la base (controle SQL), lue par EcranRequisitions.LireCommandeAsync.
-            var numero = await c.Valeur("SELECT TOP (1) DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REQUI' ORDER BY DMND_ID_DMND DESC");
+            var numero = await c.Valeur("SELECT TOP (1) NumeroDemande FROM rcs.DemandeLiee WHERE CodeFonction = 'REQUI' ORDER BY Id DESC");
             var relue = await EcranRequisitions.LireCommandeAsync(c.Client, c.Greffe, numero);
             var lpluri = relue.Valeur?.Demandes.SingleOrDefault();
             var types = relue.Valeur?.Lignes.Select(l => $"{l.Type} x{l.Quantite}").ToArray() ?? [];

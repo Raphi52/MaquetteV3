@@ -131,7 +131,7 @@ public static class RetoursBodacc
     private sealed class AnnonceInconnue(string message) : Exception(message);
 
     /// <summary>Une annonce publiée, et qui elle concerne : son dossier, ou le numéro RIG v2 de son non-inscrit ; Gestion : le numéro de gestion de l'un ou de l'autre.</summary>
-    private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, string Gestion);
+    private sealed record Publiee(int IdAnnonce, int IdAction, int? Dossier, int? NonInscrit, int? DossierNonInscrit, string Gestion);
 
     /// <summary>IntegrerRig(greffe) : tous les avis reçus du greffe, puis leurs certificats, dans une transaction du greffe ; ensuite les flux sont notés.</summary>
     public static async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string codeEdi, string greffe, DistributeurNumeros numeros,
@@ -219,12 +219,12 @@ public static class RetoursBodacc
         Publiee? publiee = null;
         var sansSiren = false;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) a.Id, a.IdDossier, n.Id AS NonInscrit, ISNULL(n.Numero, d.NumeroGestion) AS NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren
+            SELECT TOP (1) a.Id, a.IdDossier, n.Id AS NonInscrit, ISNULL(n.Numero, d.NumeroGestion) AS NumeroGestion, CASE WHEN d.Siren IS NULL OR d.EstSirenProvisoire = 1 THEN 1 ELSE 0 END AS SansSiren, a.IdNonInscrit
             FROM rcs.Action AS a LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE a.IdAnnonceBodacc = @id ORDER BY a.Id
             """, ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct))
             {
-                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["NonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
+                publiee = new Publiee(id, r.GetInt32(0), r["IdDossier"] as int?, r["NonInscrit"] as int?, r["IdNonInscrit"] as int?, FormeLigne.Texte(r, "NumeroGestion"));
                 sansSiren = r.GetInt32(4) == 1;
             }
         if (publiee?.Dossier is not null)
@@ -256,10 +256,10 @@ public static class RetoursBodacc
             if (numero is null) throw new InvalidOperationException(refus);
             var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", new Dictionary<string, object?>
             {
-                ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = processus, ["DMND_NOM"] = FluxEntrants.Couper(nom, 255), ["DMND_NUM_INDICATIF"] = Vide(indicatif),
-                ["DMND_ID_DSRCS"] = p?.NonInscrit is null ? p?.Dossier : null, ["DMND_ID_AUTRE"] = p?.NonInscrit, ["DMND_ID_ACTRC"] = p?.IdAction, ["DMND_ARRIVEE_SAISIE"] = true,
-                ["DMND_EN_COURS"] = false, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant,
-                ["DMND_ID_UTLST"] = agent?.IdV2, ["DMND_NOM_UTILISATEUR"] = agent?.Nom ?? DematComptesAnnuels.AgentEdi,
+                ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = processus, ["Nom"] = FluxEntrants.Couper(nom, 255), ["NumeroIndicatif"] = Vide(indicatif),
+                ["IdDossier"] = p?.NonInscrit is null ? p?.Dossier : null, ["IdNonInscrit"] = p?.DossierNonInscrit, ["IdAction"] = p?.IdAction, ["EstArriveeSaisie"] = true,
+                ["EstEnCours"] = false, ["CreeLe"] = geste.Maintenant, ["ValideeLe"] = geste.Maintenant,
+                ["IdCompte"] = agent?.Id, ["NomAgent"] = agent?.Nom ?? DematComptesAnnuels.AgentEdi,
             }, ct);
             return id ?? throw new InvalidOperationException(refusArrivee);
         }
@@ -291,16 +291,16 @@ public static class RetoursBodacc
     private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
         const string Lignes = """
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND {0} ORDER BY d.DMND_ID_DMND, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
+            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND {0} ORDER BY d.Id, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
             """;
         foreach (var sql in new[]
         {
             string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%'"),
             string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')"),
             """
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM v2.DEMANDE AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
             """,
         })
             await using (var r = await geste.LireAsync(sql, ct, new SqlParameter("@a", idAction)))

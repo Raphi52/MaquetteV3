@@ -53,7 +53,6 @@ internal static class BancConsultation
             SELECT 9360, @compte, 'TEST', 'Banc', 'TST', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_CWB' FROM soc.Compte WHERE CompteWindows = @compte;
             INSERT INTO soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int PRIMARY KEY, DMND_NUM_DEMANDE varchar(11), DMND_NUM_INDICATIF varchar(14));
             
             INSERT INTO ref.Greffe (Code, Ville, Libelle, Etat) VALUES ('9361', 'Autre', 'Autre', '1'), ('9999', 'Essai', 'Essai', '0');
             

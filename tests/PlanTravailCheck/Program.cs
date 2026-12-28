@@ -124,10 +124,20 @@ internal static partial class Programme
         // Un ecran qui a SA fenetre (le carnet Jarvitel) n'est pas un onglet : sa racine C# le monte (RacineWeb.Composant).
         var fenetres = ecrans.Except(montes).Where(n => File.Exists(Path.Combine(racine, $"Pont/{n}.cs"))
             && File.ReadAllText(Path.Combine(racine, $"Pont/{n}.cs")).Contains($"public override string Composant => nameof({n});")).ToArray();
+        // Un ecran GENERE qui a sa mise en page (« Inscriptions en masse », « Surveillances reçues ») : l'aiguillage monte EcranGenere, qui le monte pour le ou
+        // les codes de ses descripteurs ; chacun de ces codes en a un.
+        var genere = File.ReadAllText(Path.Combine(racine, "web/src/ecrans/EcranGenere.tsx"));
+        var descripteurs = string.Concat(Directory.EnumerateFiles(Path.Combine(racine, "Pont/EcransGeneres"), "*.cs").Select(File.ReadAllText));
+        string[] Generes(string source) => [.. ecrans.Except(montes).Except(fenetres).Where(n => source.Contains($"import {{ {n} }} from './{n}'")
+            && Regex.Match(source, $@"if \((?:d\.code === '(\w+)'(?: \|\| )?)+\) return <{n}[\s/>]") is { Success: true } m
+            && m.Groups[1].Captures.All(c => descripteurs.Contains($"Code = \"{c.Value}\"")))];
+        var generes = montes.Contains("EcranGenere") ? Generes(genere) : [];
+        Exiger(generes.Length > 0 && Generes(genere.Replace("d.code === 'PROC_INS_S'", "d.code === 'X'")).Length == generes.Length - 1,
+            "jumeau : un ecran genere dont le code n'a aucun descripteur n'est pas compte comme monte");
         // 37 ecrans faits main avant le 03/12/2026, puis 18 retires de la V3 (seule la recherche les ouvrait, conv-2336).
-        Exiger(montes.Length + fenetres.Length == ecrans.Length && ecrans.Length >= 30,
+        Exiger(montes.Length + fenetres.Length + generes.Length == ecrans.Length && ecrans.Length >= 30,
             $"les ecrans React sont montes DIRECTEMENT par l'aiguillage, ou par la racine de leur fenetre, sans coquille .razor "
-            + $"({montes.Length} + {fenetres.Length}/{ecrans.Length} ; ni l'un ni l'autre : {string.Join(", ", ecrans.Except(montes).Except(fenetres))})");
+            + $"({montes.Length} + {fenetres.Length} + {generes.Length}/{ecrans.Length} ; ni l'un ni l'autre : {string.Join(", ", ecrans.Except(montes).Except(fenetres).Except(generes))})");
         // Sur le CODE de l'aiguillage : ses commentaires citent Home.razor et les coquilles.
         var codeAiguillage = Regex.Replace(aiguillage, @"/\*[\s\S]*?\*/|//[^\n]*", "");
         Exiger(!codeAiguillage.Contains("IleReact") && !Regex.IsMatch(codeAiguillage, @"\.razor|Components/"),

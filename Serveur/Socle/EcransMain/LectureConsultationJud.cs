@@ -49,10 +49,10 @@ public static class LectureConsultationJud
     private const string Requete = """
         SELECT TOP (@plafond) r.RPJCE_ID_RPJCE, r.RPJCE_REFERENCE_DEMANDE, r.RPJCE_ETAT, r.RPJCE_ETAT_TRAITEMENT_RIG,
                r.RPJCE_TYPE_REJET_RIG, r.RPJCE_DATE_CREATION, r.RPJCE_DATE_TRAITEMENT_RIG, r.RPJCE_MOTIF_REJET_RIG,
-               i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, d.DMND_NUM_DEMANDE, COUNT(*) OVER () AS Total
+               i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, d.NumeroDemande AS DMND_NUM_DEMANDE, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_RPJC_ENR AS r
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.RPJCE_ID_INSTN
-        LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = r.RPJCE_ID_DMND
+        LEFT JOIN rcs.Demande AS d ON d.Id = r.RPJCE_ID_DMND
         ORDER BY r.RPJCE_DATE_CREATION DESC, r.RPJCE_ID_RPJCE DESC
         """;
 

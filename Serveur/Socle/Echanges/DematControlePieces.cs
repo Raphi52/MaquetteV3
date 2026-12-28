@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   2. INTEGRER (:178-288) : la ligne DEMAT_PJ_CONTROLE du greffe passe « Terminé » (ou « Erreur » si la reponse porte une erreur, avec
 //      son code et son message), garde le JSON et la date ; la reference du flux dit la demande de la liasse, le type de la piece et le
 //      taux d'exactitude (FDDA 17958).
-// La V3 fait 1 et 2 depuis sa base (edi.* commune, v2.DEMAT_PJ_CONTROLE, v2.DEMAT_LIASSE_CFE, v2.DEMANDE, v2.DEMAT_CREFO_PJ du greffe). La
+// La V3 fait 1 et 2 depuis sa base (edi.* commune, v2.DEMAT_PJ_CONTROLE, v2.DEMAT_LIASSE_CFE, rcs.Demande, v2.DEMAT_CREFO_PJ du greffe). La
 // DEMANDE de controle, l'aller, est dans DemandesControlePieces.cs (lot 31 du plan-9ec7f16d).
 // Banc : tests\EchangesCheck\Demat.cs (16 controles reels de la copie de dev, compares a ce que RIG v2 en a ecrit).
 // ============================================================
@@ -183,10 +183,10 @@ public static class DematControlePieces
     {
         if (idControle is null) return null;
         await using var cmd = new SqlCommand("""
-            SELECT l.DMTLCF_ID_DMTLCF, m.DMND_NUM_DEMANDE, m.DMND_NOM, p.DMCOPJ_TYPE_PJ_CREFO, m.DMND_ID_DMND
+            SELECT l.DMTLCF_ID_DMTLCF, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, p.DMCOPJ_TYPE_PJ_CREFO, m.Id AS DMND_ID_DMND
             FROM v2.DEMAT_PJ_CONTROLE AS c
             LEFT JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = c.DMCTLPJ_ID_DEMAT
-            LEFT JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.DMTLCF_ID_DMND
+            LEFT JOIN rcs.Demande AS m ON m.Id = l.DMTLCF_ID_DMND
             LEFT JOIN v2.DEMAT_CREFO_PJ AS p ON p.DMCOPJ_ID_DMCOPJ = c.DMCTLPJ_ID_DMCOPJ
             WHERE c.DMCTLPJ_ID_DMCTLPJ = @id;
             """, baseGreffe, tx);

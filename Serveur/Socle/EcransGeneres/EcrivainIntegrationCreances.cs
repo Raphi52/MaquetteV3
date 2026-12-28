@@ -127,7 +127,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 if (integree is null) continue;
                 lot.Integrees.Add(integree);
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380) : la demande de la creance passe validee, comme l'admission.
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V' WHERE Id = @id", ct,
                     new SqlParameter("@id", integree.Demande.Id));
                 await CreationV2.DaterValidationAsync(geste, integree.Demande.Id, ct);
                 instances.Add(integree);
@@ -142,7 +142,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
                 // _CloturerDemandes (OPE_CREANCES_BASE.cs:373-380, apres SauveCreancesImportees : OPE_CREANCES_ADMISSION.cs:307-308) : la demande
                 // de la creance passe validee ; sa ligne du rapport general reste ouverte. Mesure sur RIG_DEV le 03/12/2026 : demandes 7024785 et
                 // 7024786, etat V, ligne sans heure de fin ni etat de sortie. « Ajouter une créance » (PROC_ADDCREANCE) ne le fait pas.
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V' WHERE Id = @id", ct,
                     new SqlParameter("@id", creance.Demande.Id));
                 await CreationV2.DaterValidationAsync(geste, creance.Demande.Id, ct);
                 integrees.Add($"{nom} (créance n° {creance.NumeroOrdre} de la PC {creance.NumPc})");

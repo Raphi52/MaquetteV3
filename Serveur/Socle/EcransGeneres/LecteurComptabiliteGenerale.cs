@@ -864,8 +864,8 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
         await using var r = await lire($"""
             SELECT DISTINCT x.Affaire, x.Jour, LTRIM(CONCAT(u.Civilite, ' ', u.Prenom, ' ', u.Nom)) AS Agent FROM (
                 SELECT a.AFFRE_ID_AFFRE AS Affaire, CONVERT(date, f.FACTU_DATE_CREATION) AS Jour, a.AFFRE_ID_UTLST_EN_COURS AS Agent
-                FROM v2.AFFAIRE AS a INNER JOIN v2.DEMANDE AS d ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
-                INNER JOIN v2.FACTURE AS f ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+                FROM v2.AFFAIRE AS a INNER JOIN rcs.Demande AS d ON a.AFFRE_ID_AFFRE = d.IdAffaire
+                INNER JOIN v2.FACTURE AS f ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                 WHERE a.AFFRE_ID_UTLST_EN_COURS IS NOT NULL AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @lendemain
                 UNION
                 SELECT a.AFFRE_ID_AFFRE, CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT), a.AFFRE_ID_UTLST_EN_COURS
@@ -886,7 +886,7 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
     internal async Task<string> AffaireAsync(Blocage b)
     {
         var demandes = new List<string>();
-        await using (var r = await lire("SELECT DISTINCT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_AFFRE = @a ORDER BY DMND_NUM_DEMANDE", [new SqlParameter("@a", b.Affaire)]))
+        await using (var r = await lire("SELECT DISTINCT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE IdAffaire = @a ORDER BY NumeroDemande", [new SqlParameter("@a", b.Affaire)]))
             while (await r.ReadAsync()) demandes.Add(FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim());
         return $"Affaire n° {b.Affaire}" + (b.Agent.Length > 0 ? $" par {b.Agent}" : "") + (demandes.Count > 0 ? $" ({string.Join(" ; ", demandes)})" : "");
     }
@@ -1266,8 +1266,8 @@ internal sealed class LecteurCorrectionErreur : IRechercheEcran
         // cmdEtat2_Click (:377-389) : FACTURE sans DEMANDE (de l'année « AA- »).
         var factures = await LectureEcran.LireAsync(baseGreffe, $"""
             SELECT TOP (@plafond) f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, f.FACTU_NUM_DEMANDE, COUNT(*) OVER () AS Total
-            FROM v2.FACTURE AS f LEFT OUTER JOIN v2.DEMANDE AS d ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
-            WHERE d.DMND_NUM_DEMANDE IS NULL{(annee is { Length: > 0 } ? " AND f.FACTU_NUMERO_FACTURE LIKE @annee" : "")} AND (@texte IS NULL OR f.FACTU_NUMERO_FACTURE LIKE @texte)
+            FROM v2.FACTURE AS f LEFT OUTER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+            WHERE d.NumeroDemande IS NULL{(annee is { Length: > 0 } ? " AND f.FACTU_NUMERO_FACTURE LIKE @annee" : "")} AND (@texte IS NULL OR f.FACTU_NUMERO_FACTURE LIKE @texte)
             ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
             """, r => new LigneLue($"Facture {FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE").Trim()}",
                 FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "FACTU_DATE_CREATION")), ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "FACTU_MONTANT_TTC") ?? 0),

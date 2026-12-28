@@ -274,7 +274,6 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
             SELECT Id,'VDOSSIER','ancien' FROM soc.Compte
             UNION ALL SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2=2;
-            CREATE TABLE v2.DEMANDE (DMND_ID_DSRCS int, DMND_EN_COURS bit, DMND_ETAT_DEMANDE varchar(1));
             """, ("@g", Greffe), ("@a", agent));
         var parRoute = (await http.GetFromJsonAsync<DossierDemande>(RoutesDossier.Pour(Greffe, "2022 B 00001"), json))!.Dossier;
         exiger(parRoute is { Designation: "ZEIT" } && parRoute.Identite == zeit.Identite && parRoute.Registre == zeit.Registre && Extraites(parRoute).SequenceEqual(Extraites(zeit)), "route d'un dossier : ce que lit la lecture, sous le greffe de l'adresse");

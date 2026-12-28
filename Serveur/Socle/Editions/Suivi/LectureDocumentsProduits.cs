@@ -39,14 +39,13 @@ internal static class LectureDocumentsProduits
         var edition = await ColonnesAsync(cn, "v2.DEMANDE_EDITION", ct);
         if (!edition.Contains("DMNED_NUM_DOCUMENT_EDITION")) return new DocumentsProduits([], 0);
         var supprimee = c.AvecSupprimees ? await ColonnesAsync(cn, "v2.DEMANDE_EDITION_SUPPRIMEE", ct) : [];
-        var demande = await ColonnesAsync(cn, "v2.DEMANDE", ct);
         var ged = await ColonnesAsync(cn, "v2.GED_RIG", ct);
         var parametres = new List<SqlParameter> { new("@plafond", plafond) };
         var filtre = Criteres(c, compte, parametres);
 
-        var partie = Partie("e", "DMNED_", "v2.DEMANDE_EDITION", edition, demande, ged, filtre, supprimee: false);
+        var partie = Partie("e", "DMNED_", "v2.DEMANDE_EDITION", edition, ged, filtre, supprimee: false);
         if (supprimee.Contains("DMNES_ID_DMNED"))
-            partie += "\n        UNION ALL\n" + Partie("s", "DMNES_", "v2.DEMANDE_EDITION_SUPPRIMEE", supprimee, demande, ged, filtre, supprimee: true);
+            partie += "\n        UNION ALL\n" + Partie("s", "DMNES_", "v2.DEMANDE_EDITION_SUPPRIMEE", supprimee, ged, filtre, supprimee: true);
         var lus = new List<DocumentProduit>();
         var total = 0;
         await using (var r = await LectureV2.LireAsync(cn, $"""
@@ -113,7 +112,7 @@ internal static class LectureDocumentsProduits
             parametres.Add(new SqlParameter("@numero", numero));
             var parId = int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var id);
             if (parId) parametres.Add(new SqlParameter("@id", id));
-            clauses.Add("(d.DMND_NUM_DEMANDE = @numero {DOSSIER}" + (parId ? " OR {p}.{X}ID_DMNED = @id" : "") + ")");
+            clauses.Add("(d.NumeroDemande = @numero {DOSSIER}" + (parId ? " OR {p}.{X}ID_DMNED = @id" : "") + ")");
         }
         if (c.Libelle?.Trim() is { Length: > 0 } libelle)
         {
@@ -142,15 +141,14 @@ internal static class LectureDocumentsProduits
     }
 
     /// <summary>Un SELECT des documents d'une table : <paramref name="supprimee"/>, la table des supprimees (auteur et date de suppression).</summary>
-    private static string Partie(string p, string x, string table, HashSet<string> colonnes, HashSet<string> demande, HashSet<string> ged,
+    private static string Partie(string p, string x, string table, HashSet<string> colonnes, HashSet<string> ged,
                                  List<string> filtre, bool supprimee)
     {
         string C(string colonne, string neutre = "NULL") => colonnes.Contains(x + colonne) ? $"{p}.{x}{colonne}" : neutre;
         var clauses = filtre.Select(f =>
         {
             var clause = f.Replace("{p}", p).Replace("{X}", x)
-                          .Replace("{DOSSIER}", demande.Contains("DMND_ID_DSRCS")
-                              ? "OR d.DMND_ID_DSRCS IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)" : "")
+                          .Replace("{DOSSIER}", "OR d.IdDossier IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)")
                           .Replace("{COURRIEL}", colonnes.Contains(x + "ADRESSE_MAIL_DESTINATAIRE") ? $"OR {p}.{x}ADRESSE_MAIL_DESTINATAIRE LIKE @destinataire" : "");
             // Une colonne qu'un critere lit et que la table n'a pas (une base reduite) : rien ne repond, plutot qu'une ligne a tort.
             return new[] { "DATE_CREATION", "UTILISATEUR", "LIBELLE_DOCUMENT", "DESIGNATION_DESTINATAIRE" }
@@ -160,7 +158,7 @@ internal static class LectureDocumentsProduits
             ? "(SELECT MIN(n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n WHERE n.DMNED_ID_DMNED_REEDITEE = e.DMNED_ID_DMNED)" : "NULL";
         var document = colonnes.Contains(x + "NUM_DOCUMENT_EDITION") ? $"NULLIF({p}.{x}NUM_DOCUMENT_EDITION, '') IS NOT NULL" : "1 = 1";
         return $"""
-                SELECT {p}.{x}ID_DMNED AS Id, ISNULL({(demande.Contains("DMND_NUM_DEMANDE") ? "d.DMND_NUM_DEMANDE" : "NULL")}, '') AS Demande,
+                SELECT {p}.{x}ID_DMNED AS Id, ISNULL(d.NumeroDemande, '') AS Demande,
                        ISNULL({C("LIBELLE_DOCUMENT")}, '') AS Libelle, ISNULL({C("DESIGNATION_DESTINATAIRE")}, '') AS Destinataire,
                        ISNULL({C("PHASE_TRAITEMENT")}, '') AS Phase, {C("DATE_CREATION")} AS Creee, {C("DATE_PRE_EMISSION")} AS Emise,
                        ISNULL({C("UTILISATEUR")}, '') AS Utilisateur, {(supprimee ? "NULL" : C("ID_DMNED_REEDITEE"))} AS Reeditee, {reeditrice} AS Reeditrice,
@@ -168,7 +166,7 @@ internal static class LectureDocumentsProduits
                        {(supprimee ? 1 : 0)} AS Supprimee, {(supprimee ? C("AUTEUR_SUPPRESSION") : "NULL")} AS Auteur,
                        {(supprimee ? C("DATE_SUPPRESSION") : "NULL")} AS SupprimeeLe
                 FROM {table} AS {p}
-                LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = {C("ID_DMND")}
+                LEFT JOIN rcs.DemandeLiee AS d ON d.Id = {C("ID_DMND")}
                 LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = {C("NUM_DOCUMENT_EDITION")}
                 WHERE {string.Join(" AND ", [document, .. clauses])}
             """;

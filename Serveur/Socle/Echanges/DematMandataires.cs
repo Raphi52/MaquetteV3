@@ -145,8 +145,8 @@ public static class DematMandataires
         await g.EcrireAsync("""
             DECLARE @idAgent int = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
             UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'DOC COFFRE', AFFRE_ID_UTLST_CREATION = @idAgent WHERE AFFRE_ID_AFFRE = @affaire;
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_NUM_INDICATIF = LEFT(@numero, 14), DMND_ARRIVEE_SAISIE = 1, DMND_EN_COURS = 0, DMND_ETAT_DEMANDE = 'Q', DMND_ID_UTLST = @idAgent,
-                DMND_NOM_UTILISATEUR = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent) WHERE DMND_ID_DMND = @id;
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), EstArriveeSaisie = 1, EstEnCours = 0, Etat = 'Q', IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
+                NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent) WHERE Id = @id;
             """, ct, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", demande.Id), new SqlParameter("@numero", affaire ?? ""),
             new SqlParameter("@nom", $"{affaire} réception dépôt coffre : {nom}, {Meta(d, "NOM_AFF")}"));
         var id = await g.InsererAsync("v2.DEMAT_CFEC_AJMJ", "CFECAJ_ID_CFECAJ", new Dictionary<string, object?>

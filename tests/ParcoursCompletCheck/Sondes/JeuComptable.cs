@@ -46,10 +46,7 @@ internal static class JeuComptable
             SELECT TOP 1 4200001, '{Agent}', 'COMPTA', 'Sonde', 'SCOMPTA12', 'Mme', CodeGreffe, Id, 0 FROM soc.Service ORDER BY Id;
         IF NOT EXISTS (SELECT 1 FROM soc.CompteRole AS r JOIN soc.Compte AS c ON c.Id = r.IdCompte WHERE c.CompteWindows = '{Agent}')
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'PARCOURS' FROM soc.Compte WHERE CompteWindows = '{Agent}';
-        IF OBJECT_ID(N'v2.DEMANDE') IS NULL
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL);
         {JeuSonde.Demandes}
-        IF COL_LENGTH('v2.DEMANDE', 'DMND_FACTURE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_FACTURE bit NOT NULL DEFAULT (0);
         IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_LIBELLE') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_LIBELLE varchar(70) NULL;
         IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_EN_COURS') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_EN_COURS int NULL;
         IF OBJECT_ID(N'v2.FACTURE') IS NULL

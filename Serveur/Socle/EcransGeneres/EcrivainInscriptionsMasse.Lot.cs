@@ -38,26 +38,22 @@ internal sealed partial class EcrivainInscriptionsMasse
         if (demande is null) return (null, refus);
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, CodeProcessus, sortie, ct);
         if (refusArrivee is not null) return (null, refusArrivee);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255), DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_NUM_INDICATIF = @indicatif, DMND_ID_INSCR = @inscription, DMND_ID_FMEDT = @formalite,
-                DMND_LIBELLE = @libelle, DMND_LIBELLE_ECRAN = @libelle, DMND_FOCUS = 1, DMND_ETAT_PROSS = '1', DMND_ARRIVEE_SAISIE = 0, DMND_EDITION = 1, DMND_INHIBEE = 0, DMND_FACTURE = @facture,
-                DMND_DATE_VALIDATION = @validation WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), Numeros = LEFT(@numeros, 128), NumeroIndicatif = @indicatif, Libelle = @libelle, LibelleEcran = @libelle, EstArriveeSaisie = 0, EstEditee = 1,
+                EstBloquee = 0, EstFacturee = @facture, ValideeLe = @validation WHERE Id = @id;{DemandesRcs.Lier("IdSurete", "@inscription", "@id")}{DemandesRcs.Lier("IdFormaliteSurete", "@formalite", "@id")}
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@numeros", (object?)numeros ?? DBNull.Value), new SqlParameter("@indicatif", (object?)indicatif ?? DBNull.Value),
             new SqlParameter("@inscription", (object?)idInscription ?? DBNull.Value), new SqlParameter("@formalite", (object?)idFormalite ?? DBNull.Value), new SqlParameter("@libelle", Libelle),
             new SqlParameter("@facture", facture), new SqlParameter("@validation", etat == "V" ? geste.Maintenant : DBNull.Value), new SqlParameter("@id", demande.Id));
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct,
+        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id), new SqlParameter("@affaire", demande.IdAffaire));
-        await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @id)", ct,
+        await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id));
         return (demande, null);
     }
 
-    /// <summary>Le dossier de la demande : l'inscription recue, au sequenceur 3E (CreerDossierDemande).</summary>
-    private static Task<int> LierAsync(GesteEnCours geste, int idDemande, Recue i, CancellationToken ct)
-        => geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = "3E", ["DSSDM_VALEUR_SEQUENCEUR"] = Texte(i.Id),
-        }, ct);
+    /// <summary>Ce que la demande concerne : l'inscription recue (CreerDossierDemande).</summary>
+    private static Task LierAsync(GesteEnCours geste, int idDemande, Recue i, CancellationToken ct)
+        => DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.InscriptionRecue, i.Id, ct);
 
     /// <summary>« lot n° E1 », « lots n° E1, E2 » : le nom des demandes et des references (LotsInscription.cls).</summary>
     private static string Nommer(string avant, IReadOnlyCollection<Lot> lots, string apres = "")
@@ -126,7 +122,7 @@ internal sealed partial class EcrivainInscriptionsMasse
                 creees.Add(new { Recue = i.Numero, Decision = LibelleDecision(i.Etat), Inscription = numero });
             }
             await geste.EcrireAsync("""
-                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'V', IMLOT_ID_UTLST = (SELECT DMND_ID_UTLST FROM v2.DEMANDE WHERE DMND_ID_DMND = @demande) WHERE IMLOT_ID_IMLOT = @lot
+                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'V', IMLOT_ID_UTLST = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @demande) WHERE IMLOT_ID_IMLOT = @lot
                 """, ct, new SqlParameter("@demande", globale.Id), new SqlParameter("@lot", lot.Id));
             traces.Add(new TraceGeste("demande", $"le lot d'inscriptions {lot.Numero}", Texte(lot.Id), "a modifie", new { Etat = LibelleEtat(lot.Etat) },
                 new { Etat = LibelleEtat("V"), Demande = globale.Numero, Inscriptions = creees }));

@@ -372,22 +372,22 @@ internal static class CourriersDuDossier
         ModeleCourrierLu modele, CancellationToken ct)
     {
         int? affaire = null;
-        var dossiers = new List<(string Sequenceur, string Valeur)>();
+        var dossiers = new List<(string Nature, string Valeur)>();
         if (d.Entite == RoutesCourriers.EntiteInstance)
         {
-            dossiers.Add((VerrouDemandeV2.SequenceurInstance, d.Id));
+            dossiers.Add((DemandesRcs.Instance, d.Id));
             await using var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct,
                                                       new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
             if (await r.ReadAsync(ct))
             {
                 affaire = Entier(r, 0);
-                if (Entier(r, 1) is { } pc) dossiers.Add((LecteurProceduresCollectives.SequenceurPc, pc.ToString(CultureInfo.InvariantCulture)));
-                else if (Entier(r, 2) is { } prevention) dossiers.Add((LecteurProceduresCollectives.SequenceurPrevention, prevention.ToString(CultureInfo.InvariantCulture)));
+                if (Entier(r, 1) is { } pc) dossiers.Add((DemandesRcs.Procedure, pc.ToString(CultureInfo.InvariantCulture)));
+                else if (Entier(r, 2) is { } prevention) dossiers.Add((DemandesRcs.Prevention, prevention.ToString(CultureInfo.InvariantCulture)));
             }
         }
         else if (d.Entite == RoutesCourriers.EntiteProcedureCollective)
         {
-            dossiers.Add((LecteurProceduresCollectives.SequenceurPc, d.Id));
+            dossiers.Add((DemandesRcs.Procedure, d.Id));
             await using var r = await geste.LireAsync("SELECT PRCLL_ID_AFFRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct,
                                                       new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
             if (await r.ReadAsync(ct)) affaire = Entier(r, 0);
@@ -395,20 +395,9 @@ internal static class CourriersDuDossier
         var nom = d.Nom.Length > 0 ? d.Nom : d.Numero;
         var (ecrite, refus) = await DemandeClotureeV2.EcrireAsync(geste, RoutesCourriers.ProcessusCourrier, nom, affaire, ct);
         if (ecrite is null) return (null, null, refus);
-        var rattachement = new List<string>();
-        var parametres = new List<SqlParameter> { new("@d", ecrite.Id) };
-        if (d.Entite == RoutesCourriers.EntiteDossierRcs && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_DSRCS", ct))
-        {
-            rattachement.Add("DMND_ID_DSRCS = @dossier");
-            parametres.Add(new SqlParameter("@dossier", int.Parse(d.Id, CultureInfo.InvariantCulture)));
-        }
-        if (d.Numero.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_NUM_INDICATIF", ct))
-        {
-            rattachement.Add("DMND_NUM_INDICATIF = @indicatif");
-            parametres.Add(new SqlParameter("@indicatif", d.Numero.Length > 14 ? d.Numero[..14] : d.Numero));
-        }
-        if (rattachement.Count > 0)
-            await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", rattachement)} WHERE DMND_ID_DMND = @d", ct, [.. parametres]);
+        if (d.Entite == RoutesCourriers.EntiteDossierRcs) await DemandesRcs.LierAsync(geste, ecrite.Id, ct, ("IdDossier", int.Parse(d.Id, CultureInfo.InvariantCulture)));
+        if (d.Numero.Length > 0)
+            await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = LEFT(@indicatif, 14) WHERE Id = @d", ct, new SqlParameter("@indicatif", d.Numero), new SqlParameter("@d", ecrite.Id));
         await EditionsV2.LierAsync(geste, ecrite.Id, null, dossiers, ct);
         var objet = $"la demande {ecrite.Numero} du courrier « {modele.Libelle} » de {d.Libelle}";
         return (ecrite, new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, ecrite.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,

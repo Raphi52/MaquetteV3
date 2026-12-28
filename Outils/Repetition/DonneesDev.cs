@@ -1672,6 +1672,17 @@ public static partial class PreparationDonneesDev
                 $"AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat}))", 80),
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
+            // La recherche des requisitions face au moteur de RIG v2 (tests\CommandesWebCheck\BaseRechercheRequi.cs), qui lit son index de mots : ses 200 premieres
+            // lignes n'ont aucun mot de dirigeant (type 6), rien n'y etait donc compare (24/12/2026, conv-3132). L'index entier des dossiers des 200 premiers
+            // dirigeants, que toute copie reduite contient : 106 dossiers, 4 178 mots dont 1 142 de dirigeants dans RIG_DEV. Et tous leurs dirigeants : la copie n'en
+            // avait que ces 200-la, un mot de l'index y passait pour perime.
+            new("index de mots des premiers dirigeants", "RIG_MOTS_DIRECTEURS_ENTRP", "MDENTRP_ID_RPRTR IN (SELECT d.DSSRC_ID_RPRTR FROM dbo.DOSSIER_RCS AS d " +
+                "WHERE d.DSSRC_ID_DSRCS IN (SELECT TOP (200) g.DRGNT_ID_DSRCS FROM dbo.DIRIGEANT AS g ORDER BY g.DRGNT_ID_DRGNT))", 10_000),
+            new("dirigeants des dossiers de cet index", "DIRIGEANT", $"DRGNT_ID_DRGNT IN ({DirigeantsIndexes})", 5000),
+            new("dirigeants des dossiers de cet index : personnes", "DIRIGEANT_PP", $"DRGPP_ID_DRGNT IN ({DirigeantsIndexes})", 5000),
+            new("dirigeants des dossiers de cet index : societes", "DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({DirigeantsIndexes})", 5000),
+            new("dirigeants des dossiers de cet index : representants des societes", "REPRESENTANT_PM",
+                $"RPPM_ID_DRGPM IN (SELECT m.DRGPM_ID_DRGPM FROM dbo.DIRIGEANT_PM AS m WHERE m.DRGPM_ID_DRGNT IN ({DirigeantsIndexes}))", 5000),
             .. EditionsDeReference(),
             .. RelancesDesComptes(),
             .. ModelesHtmlDeReference(),
@@ -1700,6 +1711,9 @@ public static partial class PreparationDonneesDev
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };
+
+    /// <summary>Tous les dirigeants des dossiers des 200 premiers dirigeants (le cas « index de mots des premiers dirigeants »).</summary>
+    private const string DirigeantsIndexes = "SELECT a.DRGNT_ID_DRGNT FROM dbo.DIRIGEANT AS a WHERE a.DRGNT_ID_DSRCS IN (SELECT TOP (200) g.DRGNT_ID_DSRCS FROM dbo.DIRIGEANT AS g ORDER BY g.DRGNT_ID_DRGNT)";
 
     private static string Bilan(BilanRepriseCourriels b)
         => $"{b.Modeles} modele(s), {b.Listes} liste(s) de diffusion, {b.ListesParDefaut} liste(s) par defaut";

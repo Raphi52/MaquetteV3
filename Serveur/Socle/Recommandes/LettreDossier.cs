@@ -130,10 +130,9 @@ internal static class LettreDossier
             ["LTREC_REFERENCES_1"] = Vide(N(s.Reference1)), ["LTREC_REFERENCES_2"] = Vide(N(s.Reference2)), ["LTREC_REFERENCES_3"] = Vide(N(s.Reference3)),
             ["LTREC_AVEC_ACCUSE_RECEPTION"] = avecAccuse, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
         }, ct);
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @s, DMND_NUM_INDICATIF = @g, DMND_LES_NUMEROS = @n, DMND_ID_AUTRE = @c, DMND_FOCUS = 1, DMND_DATE_MODIFICATION = DMND_DATE_CREATION WHERE DMND_ID_DMND = @d
-            """, ct, new SqlParameter("@s", lu.Vue.IdDossier), new SqlParameter("@g", lu.Vue.Numero), new SqlParameter("@n", numero), new SqlParameter("@c", (object?)collection ?? DBNull.Value),
-            new SqlParameter("@d", demande.Id));
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = @g, Numeros = @n, ModifieeLe = CreeLe WHERE Id = @d", ct,
+            new SqlParameter("@g", lu.Vue.Numero), new SqlParameter("@n", numero), new SqlParameter("@d", demande.Id));
+        await DemandesRcs.LierAsync(geste, demande.Id, ct, ("IdDossier", lu.Vue.IdDossier));
         await EditionsV2Async(geste, demande.Id, avecAccuse, npai, ct);
 
         return new IssueGeste.Fait($"Lettre recommandée{(avecAccuse ? " avec AR" : "")} n° {numero} enregistrée au dossier {lu.Vue.Numero} pour {designation}, imprimé produit (demande {demande.Numero}).",

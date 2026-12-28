@@ -105,11 +105,11 @@ INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_OR
     (1297073, 1297043, 1, ''20251015'', ''20251015'', ''OPRBE18''),
     (1297081, 1297041, 2, ''20251201'', ''20251201'', ''OPNPAIDBE''), (1297082, 1297042, 2, ''20251201'', ''20251201'', ''OPNPAIDBE''),
     (1297083, 1297043, 2, ''20251201'', ''20251201'', ''OPNPAIDBE'');
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_AFFRE, DMND_DATE_CREATION, DMND_NOM,
-    DMND_NOM_UTILISATEUR, DMND_FACTURE) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdAffaire, CreeLe, Nom,
+    NomAgent, EstFacturee) VALUES
     (1297090, ''D2697300090'', ''I'', ''MJUD'', 1, 1297063, @aujourdhui, N''Le PRESIDENT DU TRIBUNAL DE COMMERCE # NPAI TROIS SAS'', ''COLLEGUE B4'', 0);
-INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM, DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR) VALUES
-    (1297091, 1297090, ''2J'', ''1297043'');', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES
+    (1297091, 1297090, ''Instance'', ''1297043'');', N'@aujourdhui datetime', @aujourdhui;
 
 -- LE DROIT MJUD (bloc 2 des gestes) : banc.l4.sansdroit (PROC_JCAISSE.sql, role BANC_L4 sans fonction) recoit IDBE en droit direct (ancien
 -- systeme) : il ouvre l'ecran, comme un agent de RIG v2 qui a la fonction de l'ecran sans celle de la MJUD. Pose JUSTE AVANT ces gestes : dans

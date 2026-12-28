@@ -1015,7 +1015,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (reclamee is not null)
         {
             demande = new CreationV2.DemandeCreee(reclamee.Id, reclamee.Numero, reclamee.IdAffaire);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", demande.Id));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0 WHERE Id = @id", ct, new SqlParameter("@id", demande.Id));
             await CreationV2.DaterValidationAsync(geste, demande.Id, ct);
             if (await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenement, ct) is { } evenementReclame)
                 await ReclamationRefusV2.ReceptionAsync(geste, evenementReclame, reception!.Value, survenus: true, ct);
@@ -1046,7 +1046,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 mereCreee = true;
                 // Son nom (PROC_EN_MASSE.SetNomDemande, PROC_EN_MASSE.cs:166-177 ; RIG_DEV D2607900743 « Inscriptions en masse du 20/03/2026 ») : la date de travail.
                 // fix-ok: correction (lot 52, 12/12/2026) -- cause mesurée sur la copie de dev : la mère D2634600044 avait un DMND_NOM vide.
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = @nom WHERE DMND_ID_DMND = @id", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct,
                     new SqlParameter("@nom", $"Inscriptions en masse du {FormeLigne.Date(await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct))}"),
                     new SqlParameter("@id", mere.Id));
             }
@@ -1058,16 +1058,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (mere is not null)
             {
                 await EditionsV2.LierAsync(geste, demande.Id, mere.Id, [], ct);
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(ISNULL(DMND_LES_NUMEROS, '') + @n + ',', 128) WHERE DMND_ID_DMND = @m", ct,
+                await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(ISNULL(Numeros, '') + @n + ',', 128) WHERE Id = @m", ct,
                     new SqlParameter("@n", numeroInscription), new SqlParameter("@m", mere.Id));
             }
         }
         // Inscription.NomDemandeValidee (Inscription.cs:76-80) : tous les débiteurs, « / » entre eux (DesignationDebiteursSansCivilite, :585-591).
         var nom = $"{designations} ({ProcessusDuType(t.Code)})";
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ID_INSCR = @i, DMND_ID_FMEDT = @f, DMND_NUM_INDICATIF = @n, DMND_NOM = LEFT(@nom, 255), DMND_LES_NUMEROS = @r,
-                DMND_DATE_VALIDATION = @maintenant
-            WHERE DMND_ID_DMND = @id
+        await geste.EcrireAsync($"""
+            UPDATE rcs.Demande SET NumeroIndicatif = @n, Nom = LEFT(@nom, 255), Numeros = @r, ValideeLe = @maintenant WHERE Id = @id;{DemandesRcs.Lier("IdSurete", "@i", "@id")}{DemandesRcs.Lier("IdFormaliteSurete", "@f", "@id")}
             """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@f", idFormalite), new SqlParameter("@n", numeroInscription),
             new SqlParameter("@nom", nom), new SqlParameter("@r", registre), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         // Le choix des éditions gardé dans la demande (lot 39 ; SauveEditionsInscription) : chaque débiteur, sa commande d'état et ses types.
@@ -1286,10 +1284,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var suffixe = attente ? "" : $" à l'encontre de {denomination} {deb.Siren}";
         var demandeReprise = reclamee is not null || rsm is not null;
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = @etat, DMND_EN_COURS = 0,
-                DMND_NOM = LEFT(CASE WHEN @reprise = 1 THEN ISNULL(DMND_NOM, '') ELSE @neuf END + @suffixe, 255), DMND_NUM_INDICATIF = NULLIF(@siren, ''),
-                DMND_DATE_VALIDATION = @maintenant
-            WHERE DMND_ID_DMND = @id
+            UPDATE rcs.Demande SET Etat = @etat, EstEnCours = 0,
+                Nom = LEFT(CASE WHEN @reprise = 1 THEN ISNULL(Nom, '') ELSE @neuf END + @suffixe, 255), NumeroIndicatif = NULLIF(@siren, ''),
+                ValideeLe = @maintenant
+            WHERE Id = @id
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@reprise", demandeReprise), new SqlParameter("@neuf", nomNeuf),
             new SqlParameter("@suffixe", suffixe), new SqlParameter("@siren", deb.Siren), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@id", demande.Id));
@@ -1342,8 +1340,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         if (deb.Siren.Length == 0) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE
-            WHERE DMND_CODE_PROSS = @p AND DMND_ETAT_DEMANDE IN ('N', 'W') AND DMND_NUM_INDICATIF = @s ORDER BY DMND_ID_DMND DESC
+            SELECT TOP (1) Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande
+            WHERE CodeFonction = @p AND Etat IN ('N', 'W') AND NumeroIndicatif = @s ORDER BY Id DESC
             """, ct, new SqlParameter("@p", CodeProcessus), new SqlParameter("@s", deb.Siren));
         return await r.ReadAsync(ct) && r["DMND_ID_AFFRE"] is int affaire
             ? new DemandeReclamee(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), affaire) : null;
@@ -2115,10 +2113,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         int idDemande, idDemat;
         string code, etat, typeFormalite, categorie, json, uuid;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, RTRIM(d.DMND_CODE_PROSS) AS Code, RTRIM(d.DMND_ETAT_DEMANDE) AS Etat, m.DMTRSM_ID_DMTRSM, m.DMTRSM_TYPE_FORMALITE,
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, RTRIM(d.CodeFonction) AS Code, RTRIM(d.Etat) AS Etat, m.DMTRSM_ID_DMTRSM, m.DMTRSM_TYPE_FORMALITE,
                    m.DMTRSM_CATEGORIE_SURETE, m.DMTRSM_JSON_FORMALITE, m.DMTRSM_UUID_FORMALITE
-            FROM v2.DEMANDE AS d LEFT JOIN v2.DEMAT_RSM AS m ON m.DMTRSM_ID_DMND = d.DMND_ID_DMND
-            WHERE d.DMND_NUM_DEMANDE = @n ORDER BY m.DMTRSM_ID_DMTRSM DESC
+            FROM rcs.Demande AS d LEFT JOIN v2.DEMAT_RSM AS m ON m.DMTRSM_ID_DMND = d.Id
+            WHERE d.NumeroDemande = @n ORDER BY m.DMTRSM_ID_DMTRSM DESC
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) { Refus($"Aucune demande ne porte le numéro {numero}."); return null; }
@@ -2460,8 +2458,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<(int Nombre, DateTime? Premiere)> InscriptionsDuLotAsync(GesteEnCours geste, int idMere, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*), MIN(i.DateInscription) FROM v2.DEMANDE AS d JOIN rcs.Surete AS i ON i.Id = d.DMND_ID_INSCR
-            WHERE d.DMND_ID_DMND_MERE = @m AND d.DMND_CODE_PROSS = @code
+            SELECT COUNT(*), MIN(i.DateInscription) FROM rcs.DemandeLiee AS d JOIN rcs.Surete AS i ON i.Id = d.IdSurete
+            WHERE d.IdDemandeMere = @m AND d.CodeFonction = @code
             """, ct, new SqlParameter("@m", idMere), new SqlParameter("@code", CodeProcessus));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1)) : (0, null);
     }
@@ -2480,7 +2478,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (await r.ReadAsync(ct)) idMere = FormeLigne.Texte(r, "IdDemande");
         if (!int.TryParse(idMere, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
         await using (var r = await geste.LireAsync("""
-            SELECT DMND_NUM_DEMANDE, DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @id AND DMND_CODE_PROSS = @code
+            SELECT NumeroDemande AS DMND_NUM_DEMANDE, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @id AND CodeFonction = @code
             """, ct, new SqlParameter("@id", id), new SqlParameter("@code", CodeDemandeMere)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(1))
                 return new CreationV2.DemandeCreee(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), r.GetInt32(1));
@@ -2805,13 +2803,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         await EcrireTexteParametreAsync(geste, idDemande, TexteParametre(EditionsDemandees.Aucune, false, true, type, debiteurs), ct);
     }
 
-    /// <summary>DMND_TEXTE_PARAMETRE de la demande (le choix des éditions, <see cref="TexteParametre"/>), si la base a la colonne.</summary>
-    private static async Task EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)
-    {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_TEXTE_PARAMETRE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = @t WHERE DMND_ID_DMND = @id", ct,
-                new SqlParameter("@t", System.Data.SqlDbType.VarChar, -1) { Value = texte }, new SqlParameter("@id", idDemande));
-    }
+    /// <summary>Le paramètre de la demande : le choix des éditions, <see cref="TexteParametre"/>.</summary>
+    private static Task<int> EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET Parametre = @t WHERE Id = @id", ct,
+            new SqlParameter("@t", System.Data.SqlDbType.NVarChar, -1) { Value = texte }, new SqlParameter("@id", idDemande));
 
     /// <summary>Le tribunal du greffe (ParametresInfoGreffe.NOM_TGI et ADRESSE_TGI, FT 17809) ; vides si la base ne les a pas (RIG v2 les pose tels quels).</summary>
     private static async Task<(string Nom, string Adresse)> TribunalAsync(GesteEnCours geste, CancellationToken ct)

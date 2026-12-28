@@ -37,6 +37,6 @@ INSERT INTO jeu.InscritMoral (IdDossier, IdInscrit, Denomination, FormeJuridique
 INSERT INTO jeu.InscritPhysique (IdInscrit, IdDossier, Civilite, Patronyme, NomUsage, Prenoms, EstConjointCollaborateur, EstSousTutelle, EstSousCuratelle, EstConjointSalarie, EstForain) VALUES (3930002, 3930002, ''MR'', ''AVISBETA'', ''AVISBETA'', ''Luc'', 0, 0, 0, 0, 0);
 UPDATE rcs.DossierPhysique SET IdAdresseDomicile = 3930002 WHERE IdDossier = 3930002;
 INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) VALUES (3930001, 3930001, 3930001, ''SPM'', 0, 1), (3930002, 3930001, 3930001, ''EPM'', 0, 1);
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS, DMND_ID_DSRCS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours, IdDossier) VALUES
     (3930011, ''D2639300011'', ''PM AVIS ALPHA'', ''Q'', ''BOAP'', ''20261201'', 0, 3930001), (3930012, ''D2639300012'', ''PM AVIS ALPHA'', ''Q'', ''BOAP'', ''20261201'', 0, 3930001), (3930013, ''D2639300013'', ''AUTRE'', ''Q'', ''MB1'', ''20261201'', 0, 3930001);
 ', N'@aujourdhui date', @aujourdhui;

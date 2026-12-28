@@ -52,7 +52,7 @@ internal static partial class BancDemat
 
     private static async Task ViderReponsesAsync(string cn, string edi)
     {
-        await Jouer(cn, string.Join(" ", TablesReponses.Take(15).Select(t => $"DELETE FROM v2.{t};")) + " DELETE FROM rcs.Action;");
+        await Jouer(cn, string.Join(" ", TablesReponses.Take(15).Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")) + " DELETE FROM rcs.Action;");
         await Jouer(edi, "DELETE FROM edi.Transport; DELETE FROM edi.PieceJointeSortant; DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant;");
     }
 
@@ -69,7 +69,7 @@ internal static partial class BancDemat
         {
             await ViderReponsesAsync(cn, edi);
             await Jouer(cn, $"""
-                SET IDENTITY_INSERT v2.DEMANDE ON; INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_ACTRC, DMND_ID_AFFRE, DMND_DATE_MODIFICATION) VALUES (1, 'D26001', 'ESSAI', '{etat}', 'MB1', 5, 7, '20261224'); SET IDENTITY_INSERT v2.DEMANDE OFF;
+                INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_ACTRC, DMND_ID_AFFRE, DMND_DATE_MODIFICATION) VALUES (1, 'D26001', 'ESSAI', '{etat}', 'MB1', 5, 7, '20261224'); 
                 SET IDENTITY_INSERT v2.AFFAIRE ON; INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_INPI_MONTANT_TTC) VALUES (7, 10); SET IDENTITY_INSERT v2.AFFAIRE OFF;
                 SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, CodeProcessus, EtatAction) VALUES (5, 55, 66, 'MB1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
                 SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU ON; INSERT INTO v2.EVENEMENT_ATTENDU (EVNAT_ID_EVNAT, EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_FRAIS_RECLAMATION, EVNAT_FRAIS_REFUS) VALUES (3, 1, 'RINFO', {frais}, 10.66); SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU OFF;
@@ -242,8 +242,8 @@ internal static partial class BancDemat
         await Copier("LIGNE_EDITION", $"LGEDT_ID_DMND = {demande}" + (etat == 'N' ? " AND LGEDT_CODE_MODELE_DOC LIKE 'ARECLAREJ%'" : ""));
         await Copier("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = {demande})");
         // Le dépôt était encore ouvert ; les autres demandes de l'affaire ne sont pas jouées.
-        await Jouer(cn, $"UPDATE {g.Table} SET {g.Etat} = '5'; UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'X' WHERE DMND_ID_DMND <> {demande};");
-        if (etat == 'N') await Jouer(cn, $"UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE EXISTS (SELECT 1 FROM v2.DEMANDE WHERE DMND_ID_DMND = {demande} AND DMND_ETAT_DEMANDE <> 'N'); UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'N' WHERE DMND_ID_DMND = {demande};");
+        await Jouer(cn, $"UPDATE {g.Table} SET {g.Etat} = '5'; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'X' WHERE DMND_ID_DMND <> {demande};");
+        if (etat == 'N') await Jouer(cn, $"UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE EXISTS (SELECT 1 FROM jeu.DemandeV2 WHERE DMND_ID_DMND = {demande} AND DMND_ETAT_DEMANDE <> 'N'); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'N' WHERE DMND_ID_DMND = {demande};");
         if (m["action_"] is int action)
             await Jouer(cn, "SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, CodeProcessus, EtatAction) VALUES (@a, @i, @d, @p, '1'); SET IDENTITY_INSERT rcs.Action OFF;",
                 ("@a", action), ("@i", m["inscription"]), ("@d", m["depot"]), ("@p", m["processus"]?.ToString()?.Trim()));

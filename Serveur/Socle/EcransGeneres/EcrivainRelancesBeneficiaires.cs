@@ -32,7 +32,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - v2.RELANCE_RCS : la relance 1 (dlg.AddRelanceRcs(NumRelance, "3", "1", type, aujourd'hui), l. 164) : auteur « 3 »
 ///     (greffe), intervenant « 1 », type = le reglage TypeRelance, « S » sans reglage (l. 334-335), date limite = aujourd'hui +
 ///     DelaiRelance (« Mois=1 » dans RIG_DEV ; RelancesRsurv.Limite), non facturee ;
-///   - v2.DEMANDE : une demande RSURV validee du dossier, « Relance 1 SDBE : <designation> » (l. 344-345), numero indicatif =
+///   - rcs.Demande : une demande RSURV validee du dossier, « Relance 1 SDBE : <designation> » (l. 344-345), numero indicatif =
 ///     numero de gestion, fille de la demande du lot, portant l'action (DMND_ID_ACTRC), parametres « NumRelance=1;
 ///     NatureDiligence=SDBE;IdDiligenceRcs=<id> » (l. 207-209) ; et UNE demande du lot, « Relances du groupe <groupe de la
 ///     nature> - n occurence(s) » (l. 225-226 ; le groupe : NATURE_DILIGENCE.R_NATUREDILI_ID_NDILGRP -> NATURE_DILIGENCE_GROUPE),

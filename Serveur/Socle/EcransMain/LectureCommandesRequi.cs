@@ -17,8 +17,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 public static class LectureCommandesRequi
 {
     private const string Demande = """
-        SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_EN_COURS, d.DMND_ID_DSRCS, d.DMND_ID_AFFRE
-        FROM v2.DEMANDE AS d WHERE d.DMND_NUM_DEMANDE = @numero AND d.DMND_CODE_PROSS = 'REQUI'
+        SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.EstEnCours AS DMND_EN_COURS, d.IdDossier AS DMND_ID_DSRCS, d.IdAffaire AS DMND_ID_AFFRE
+        FROM rcs.DemandeLiee AS d WHERE d.NumeroDemande = @numero AND d.CodeFonction = 'REQUI'
         """;
 
     private const string Lignes = """
@@ -26,8 +26,8 @@ public static class LectureCommandesRequi
         """;
 
     private const string Lpluri = """
-        SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_EN_COURS, d.DMND_ID_DSRCS, d.DMND_ID_AFFRE
-        FROM v2.DEMANDE AS d WHERE d.DMND_ID_AFFRE = @affaire AND d.DMND_CODE_PROSS = 'LPLURI' ORDER BY d.DMND_ID_DMND
+        SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.EstEnCours AS DMND_EN_COURS, d.IdDossier AS DMND_ID_DSRCS, d.IdAffaire AS DMND_ID_AFFRE
+        FROM rcs.DemandeLiee AS d WHERE d.IdAffaire = @affaire AND d.CodeFonction = 'LPLURI' ORDER BY d.Id
         """;
 
     private const string Editions = """

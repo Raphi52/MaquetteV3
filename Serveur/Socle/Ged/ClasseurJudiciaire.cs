@@ -203,17 +203,17 @@ internal static class ClasseurJudiciaire
             case EntitesGed.ProcedureCollective:
             {
                 var (numero, nom, _, _) = await LireAsync("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC", "PRCLL_NOM_AFFAIRE");
-                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [("2P", id)], ct);
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [(DemandesRcs.Procedure, id)], ct);
             }
             case EntitesGed.Prevention:
             {
                 var (numero, nom, _, _) = await LireAsync("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NOM_AFFAIRE");
-                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [("2R", id)], ct);
+                return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [(DemandesRcs.Prevention, id)], ct);
             }
             case EntitesGed.Mesure:
             {
                 var (numero, instance, _, _) = await LireAsync("v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_ID_INSTN");
-                (string, int)[] dossiers = int.TryParse(instance, out var idInstance) ? [("2F", id), ("2J", idInstance)] : [("2F", id)];
+                (string, int)[] dossiers = int.TryParse(instance, out var idInstance) ? [(DemandesRcs.Mesure, id), (DemandesRcs.Instance, idInstance)] : [(DemandesRcs.Mesure, id)];
                 return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, null, numero, numero, dossiers, ct);
             }
             default:
@@ -333,7 +333,7 @@ internal static class ClasseurJudiciaire
         await using (var r = await geste.LireAsync("SELECT MSINS_NUM_MESURE FROM v2.MESURE WHERE MSINS_ID_INSTN = @i ORDER BY MSINS_ID_MSINS", ct, new SqlParameter("@i", id)))
             while (await r.ReadAsync(ct)) numeros.Add(r.IsDBNull(0) ? null : r.GetString(0).Trim());
         numeros.Add(prevention);
-        return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, affaire, nom, role, string.Join(" ", numeros.Where(n => !string.IsNullOrEmpty(n))), [("2J", id)], ct);
+        return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, affaire, nom, role, string.Join(" ", numeros.Where(n => !string.IsNullOrEmpty(n))), [(DemandesRcs.Instance, id)], ct);
     }
 
     /// <summary>Le libelle de l'entite source d'une edition (DMNED_LIBELLE_SOURCE), tel que RIG v2 l'ecrit.</summary>

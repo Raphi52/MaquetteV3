@@ -46,7 +46,7 @@ namespace RigV3Desktop.Pont;
 
 /// <summary>Un depot de comptes dematerialise, tel que Jarvitel le decrit.</summary>
 /// <param name="Flux">Le numero du flux (v2.DEMAT_DCA) : ce que les autres outils attendent ; null si la demande n'a pas de flux lisible.</param>
-/// <param name="Demande">La demande DCADEMAT (v2.DEMANDE) que les gestes de l'ecran valident ou reclament.</param>
+/// <param name="Demande">La demande DCADEMAT (rcs.Demande) que les gestes de l'ecran valident ou reclament.</param>
 /// <param name="Dossier">Le numero de gestion du dossier : le « dossier » de dca-valider et dca-reclamer.</param>
 /// <param name="Nom">Le dossier tel que la liste de l'ecran le nomme (denomination, SIREN) ; le numero de gestion hors de cette liste.</param>
 /// <param name="EtatDemande">L'etat de la demande dans RIG v2 (qualifiée, interrompue, réclamée, validée...).</param>

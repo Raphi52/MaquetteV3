@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// création du greffe, arrivées au guichet ou venues du guichet unique (INPI). Mode d'emploi des lecteurs : LecteurEcran.cs. Plan-0b5d53ce,
 /// lot 11 (03/12/2026).
 ///
-/// SOURCE (ancien RIG) : la formalite est une DEMANDE (v2.DEMANDE, DMND_CODE_PROSS = « B1_C », categorie 842 de RIG_DEV) que le moteur VB6
+/// SOURCE (ancien RIG) : la formalite est une DEMANDE (rcs.Demande, DMND_CODE_PROSS = « B1_C », categorie 842 de RIG_DEV) que le moteur VB6
 /// saisit (ULT_E_RCS_INIT.cls:76-213 : la demande est l'entree du processus). Lu dans RIG_DEV le 03/12/2026 : 50 440 demandes B1_C, etats
 /// V 47 964, O 1 797, T 616, Q 43, N 18, I et X 1 ; une demande du guichet unique porte son numero de liaison INPI (DMND_NUM_LIAISON
 /// « J0022… », repris dans son nom : « A PLUS DANS LE BUS J00228162442 »). Validee, elle porte son dossier (DMND_ID_DSRCS -> rcs.Dossier ->
@@ -63,18 +63,18 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, d.DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroLiaison AS DMND_NUM_LIAISON, d.CreeLe AS DMND_DATE_CREATION,
+               d.ValideeLe AS DMND_DATE_VALIDATION, d.CodeFonction AS DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T') AND d.DMND_ETAT_DEMANDE <> 'X'
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T') AND d.Etat <> 'X'
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('N', 'W') THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -219,18 +219,18 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
 
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
-               d.DMND_DATE_VALIDATION, d.DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroLiaison AS DMND_NUM_LIAISON, d.CreeLe AS DMND_DATE_CREATION,
+               d.ValideeLe AS DMND_DATE_VALIDATION, d.CodeFonction AS DMND_CODE_PROSS, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
                COUNT(*) OVER () AS Total
-        FROM v2.DEMANDE AS d
-        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        FROM rcs.DemandeLiee AS d
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.DMND_CODE_PROSS IN (/*codes*/) AND d.DMND_ETAT_DEMANDE <> 'X'/*filtres*/
-        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
-                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
-                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+        WHERE d.CodeFonction IN (/*codes*/) AND d.Etat <> 'X'/*filtres*/
+        ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.Etat IN ('N', 'W') THEN 2
+                      WHEN d.Etat IN ('V', 'T', 'O') THEN 3
                       ELSE 1 END,
-                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+                 d.CreeLe DESC, d.Id DESC
         """;
 
     internal const string CritereDemande = "N° de la demande", CritereEntreprise = "Dénomination ou SIREN";
@@ -245,10 +245,10 @@ internal abstract class LecteurDemandesFormalite(string procedure, string[] code
     protected Task<LignesLues> ChercherLesDemandesAsync(SqlConnection baseGreffe, RechercheEcran recherche, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        void Entreprise(string texte, string p) => f.Ajouter($"d.DMND_NUM_DEMANDE = @{p} OR d.DMND_NOM LIKE @{p}c OR e.Denomination LIKE @{p}c OR s.Siren = @{p}n OR s.NumeroGestion = @{p}n",
+        void Entreprise(string texte, string p) => f.Ajouter($"d.NumeroDemande = @{p} OR d.Nom LIKE @{p}c OR e.Denomination LIKE @{p}c OR s.Siren = @{p}n OR s.NumeroGestion = @{p}n",
             ("@" + p, texte.Trim()), ($"@{p}c", FormeLigne.Contient(texte)), ($"@{p}n", texte.Replace(" ", "", StringComparison.Ordinal)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte)) Entreprise(recherche.Texte, "t");
-        if (recherche.Critere(CritereDemande) is { } numero) f.Ajouter("d.DMND_NUM_DEMANDE = @numero", ("@numero", numero.Trim()));
+        if (recherche.Critere(CritereDemande) is { } numero) f.Ajouter("d.NumeroDemande = @numero", ("@numero", numero.Trim()));
         if (recherche.Critere(CritereEntreprise) is { } entreprise) Entreprise(entreprise, "e");
         return LireAsync(baseGreffe, f, plafond, ct);
     }

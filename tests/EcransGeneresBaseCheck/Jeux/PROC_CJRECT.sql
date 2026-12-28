@@ -2,8 +2,6 @@
 -- plan-0b5d53ce (04/12/2026). Casiers 14001xx, numeros 2026CJ014xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_CJRECT.attendu.
 -- Aucune ligne n'entre dans un autre ecran branche : CASIER_JUDICIAIRE, ETAT_CJN et CODE_REJET ne sont lus par aucun autre lecteur
 -- (les demandes FNIG lisent CASIER_JUDICIAIRE_FNIG) ; les communes et les pays ajoutes ne sont lus que par recherche de code.
--- La demande CJRECT d'une correction (DMND_ID_AUTRE) : v2.DEMANDE est creee par PROC_DCA_INJ.sql, joue apres ce jeu ; sa colonne
--- DMND_ID_AUTRE est ajoutee par PROC_RNSURVDEMAT.sql (joue apres eux).
 -- Une demande de casier se pose avec son nom par jeu.DemandeCasier (tests/Communs/LiensDuJeu.cs).
 -- Les pays, a l'identique des jeux qui les creent plus loin (PROC_DBE_INJ.sql, PROC_DBE_RELANCE.sql).
 -- Les communes : la table de PROC_BE.sql (joue avant), completee des colonnes que lisent 0GCOMINSEE et 0CJNPOSTE.

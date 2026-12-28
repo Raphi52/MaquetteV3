@@ -229,7 +229,7 @@ public static class ModelesLotUn
         // La demande : DMNED_ID_DMND, a defaut celle du parametre NUM_DEMANDE (PlugIn_G_RIG_LOT_UN.Generer).
         var demande = e["DMNED_ID_DMND"] as int?;
         if (demande is null && MoteurModelesHtml.ListeParametres(V("Parametres")).GetValueOrDefault("NUM_DEMANDE") is { Length: > 0 } numero)
-            demande = (await FluxModelesHtml.LigneAsync(cn, $"SELECT DMND_ID_DMND FROM {schema}.DEMANDE WHERE DMND_NUM_DEMANDE = @n", ct, ("@n", numero)))?["DMND_ID_DMND"] as int?;
+            demande = (await FluxModelesHtml.LigneAsync(cn, schema == "dbo" ? "SELECT DMND_ID_DMND AS Id FROM dbo.DEMANDE WHERE DMND_NUM_DEMANDE = @n" : "SELECT Id FROM rcs.Demande WHERE NumeroDemande = @n", ct, ("@n", numero)))?["Id"] as int?;
         return demande is not { } d ? null
             : new Edition(id, d, V("DMNED_CODE_MAQUETTE"), V("DMNED_LIBELLE_DOCUMENT"), V("DMNED_DESIGNATION_DESTINATAIRE"), V("Bloc"), e["Destinataire"] as int?,
                           V("Observation"), V("Document") is { Length: > 0 } n ? n : null);
@@ -308,10 +308,10 @@ public static class ModelesLotUn
         // La categorie : DMND_ID_CTGR est le numero de RIG v2 ; son type de demande V3 par rec.Correspondance, a defaut le numero lui-meme (FluxEditionsRcs).
         var nom = FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) ISNULL(NULLIF(f.FamilleDossier, ''), d.FamilleDossier) AS Sceau
-            FROM v2.DEMANDE AS dm JOIN rec.TypeDemande AS t ON t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
-                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), dm.DMND_ID_CTGR)), dm.DMND_ID_CTGR)
+            FROM rcs.Demande AS dm JOIN rec.TypeDemande AS t ON t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
+                 WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), dm.IdTypeDemande)), dm.IdTypeDemande)
             JOIN rec.TypeDemande AS f ON f.Id = t.IdFamille LEFT JOIN rec.TypeDemande AS d ON d.Id = f.IdDomaine
-            WHERE dm.DMND_ID_DMND = @d
+            WHERE dm.Id = @d
             """, ct, ("@d", e.IdDemande)))?["Sceau"]).Trim().ToUpperInvariant();
         return nom switch { "" or "AUCUN" => null, "SCEAU-ET-SIGNATURE" => "SCEAU", "SIGNATURE" => "SIGNATURE", _ => "SCEAU_SEUL" };
     }

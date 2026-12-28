@@ -89,7 +89,7 @@ INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DE
 
 -- Les demandes recues du portail : la V2 ne coche que « En attente » (etat de traitement RIG vide), sans date ni type.
 -- Aucune n''a de demande liee (DTDCREFO_ID_DMND) : elles n''entrent pas dans « Transmission » (LecteurTransmissionDocuments
--- part de v2.DEMANDE).
+-- part de rcs.Demande).
 INSERT INTO v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ETAT_TRAITEMENT_RIG,
     DTDCREFO_TYPE_FORMALITE, DTDCREFO_NUM_CREFO, DTDCREFO_NUM_AFFAIRE, DTDCREFO_ERREUR_SES) VALUES
     -- en attente, requete au juge commissaire, sans affaire : AFaire

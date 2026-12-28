@@ -85,10 +85,10 @@ internal static class EcritureDepotsJud
         await using var r = await lire("""
             SELECT TOP (1) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE,
                    COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_TYPE_INSTANCE)), ''), ca.R_CODEAFFAIR_TYPE_INSTANCE) AS TypeInstance,
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d
-                                                  JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
+                                                  JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                                                   JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
-                                                  WHERE d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE)
+                                                  WHERE d.IdAffaire = i.INSTN_ID_AFFRE)
                                      THEN 1 ELSE 0 END) AS AvecClient
             FROM v2.INSTANCE AS i
             JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE

@@ -82,7 +82,7 @@ internal sealed partial class EcrivainOrdonnancePresident
             cible = cible with { Id = idInstance };
             await Etapes.EcrireAsync(geste, cible, await PreparerPartieAsync(geste, cible, demandeur, erreurs, ct), ct);
             await LierAsync(geste, idInstance, demandeur, ct);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NOM = LEFT(@nom, 255) WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@nom", nom), new SqlParameter("@d", demande.Id));
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255) WHERE Id = @d", ct, new SqlParameter("@nom", nom), new SqlParameter("@d", demande.Id));
         }
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeReclamation, "N", motif, null, ct);
         var lettre = await LettreAsync(geste, demande, idInstance, ct);
@@ -104,8 +104,8 @@ internal sealed partial class EcrivainOrdonnancePresident
         int idInstance;
         var champs = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ID_AFFRE, i.* FROM v2.DEMANDE AS d WITH (UPDLOCK) JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = d.DMND_ID_AFFRE
-            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = @c AND d.DMND_ETAT_DEMANDE = 'N' ORDER BY i.INSTN_ID_INSTN
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, i.* FROM rcs.Demande AS d WITH (UPDLOCK) JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = d.IdAffaire
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = @c AND d.Etat = 'N' ORDER BY i.INSTN_ID_INSTN
             """, ct, new SqlParameter("@n", numero.Trim().ToUpperInvariant()), new SqlParameter("@c", CodeProcessus)))
         {
             if (!await r.ReadAsync(ct)) return null;

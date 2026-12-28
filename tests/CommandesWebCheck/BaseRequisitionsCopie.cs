@@ -131,14 +131,21 @@ internal static partial class BancRequisitions
                 var lues = (await LireAsync(Export, ("@n", fait.Ids[0]))).Select(x => (string)x[0]).ToList();
                 if (ldec is not null)
                 {
-                    const string Ldec = """
+                    // Ce qu'elle concerne : l'instance, que RIG v2 range sous le code DECISION_JUD.
+                    const string Edition = """
                         SELECT CONCAT('LDEC ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_VALEUR_ID_SOURCE, ' ', DMNED_TYPE_DOCUMENT, ' ', DMNED_LIBELLE_DOCUMENT, ' ', DMNED_LES_NUMEROS, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ',
-                               DMNED_RECTO_VERSO, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_DESIGNATION_DESTINATAIRE, ' ', DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, ' ', DMND_NOM, ' ', DMND_NUM_INDICATIF, ' ', DMND_LES_NUMEROS, ' ', DMND_ID_AFFRE, ' ',
-                               DMND_ETAT_DEMANDE, DMND_EN_COURS, ' ', DSSDM_CODE_SEQUENCEUR, '=', DSSDM_VALEUR_SEQUENCEUR)
-                        FROM v2.DEMANDE JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = DMND_ID_DMND JOIN v2.DOSSIER_DEMANDE ON DSSDM_ID_DMND = DMND_ID_DMND WHERE DMND_ID_DMND = @d ORDER BY DMNED_ID_DMNED
+                               DMNED_RECTO_VERSO, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_DESIGNATION_DESTINATAIRE, ' ', DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, ' ',
                         """;
-                    var ecrite = (await LireAsync("SELECT TOP (1) DMND_ID_DMND FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'LDEC' ORDER BY DMND_ID_DMND DESC"))[0][0];
-                    attendues.AddRange((await V2(Ldec.Replace("v2.", "dbo.", StringComparison.Ordinal), ("@d", ldec[0]))).Select(x => (string)x[0]));
+                    const string Ldec = Edition + """
+                         d.Nom, ' ', d.NumeroIndicatif, ' ', d.Numeros, ' ', d.IdAffaire, ' ', d.Etat, d.EstEnCours, ' ', o.Nature, '=', o.IdInstance)
+                        FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id WHERE d.Id = @d ORDER BY DMNED_ID_DMNED
+                        """;
+                    const string LdecV2 = Edition + """
+                         DMND_NOM, ' ', DMND_NUM_INDICATIF, ' ', DMND_LES_NUMEROS, ' ', DMND_ID_AFFRE, ' ', DMND_ETAT_DEMANDE, DMND_EN_COURS, ' ', IIF(DSSDM_CODE_SEQUENCEUR = 'DECISION_JUD', 'Instance', DSSDM_CODE_SEQUENCEUR), '=', DSSDM_VALEUR_SEQUENCEUR)
+                        FROM dbo.DEMANDE JOIN dbo.DEMANDE_EDITION ON DMNED_ID_DMND = DMND_ID_DMND JOIN dbo.DOSSIER_DEMANDE ON DSSDM_ID_DMND = DMND_ID_DMND WHERE DMND_ID_DMND = @d ORDER BY DMNED_ID_DMNED
+                        """;
+                    var ecrite = (await LireAsync("SELECT TOP (1) Id FROM rcs.DemandeLiee WHERE CodeFonction = 'LDEC' ORDER BY Id DESC"))[0][0];
+                    attendues.AddRange((await V2(LdecV2, ("@d", ldec[0]))).Select(x => (string)x[0]));
                     lues.AddRange((await LireAsync(Ldec, ("@d", ecrite))).Select(x => (string)x[0]));
                 }
                 if (lues.SequenceEqual(attendues)) { memes++; continue; }

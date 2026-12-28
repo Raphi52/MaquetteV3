@@ -21,6 +21,10 @@ public sealed record TableVisee(string V2, string Schema, string V3, string CleV
 {
     public string Cible => $"{Schema}.{V3}";
 
+    /// <summary>La carte lit une VUE (rcs.DemandeLiee : la demande et ce qu'elle concerne) : la table neuve qui en porte les lignes (rcs.Demande). Une requête qui ne lit que des colonnes de
+    /// cette table la vise directement, comme toute écriture ; une écriture d'une autre colonne de la vue se refait à la main. Null : la carte vise une table.</summary>
+    public TableVisee? Base { get; init; }
+
     /// <summary>La colonne V3 d'une colonne V2 ; null si la carte ne la reprend pas.</summary>
     public string? ColonneV3(string v2) => Colonnes.GetValueOrDefault(v2);
 
@@ -43,6 +47,9 @@ public sealed record TableVisee(string V2, string Schema, string V3, string CleV
 
     public bool EstTexte(string colonneV2) => Neuve(colonneV2)?.Type.StartsWith("nvarchar", StringComparison.Ordinal) == true;
 }
+
+/// <summary>Une vue des migrations : la table de ses lignes (la première de son FROM), et ses colonnes ; <see cref="DeLaBase"/> : celles que cette table porte sous le même nom.</summary>
+public sealed record VueNeuve(string Base, IReadOnlyDictionary<string, ColonneNeuve> Colonnes, IReadOnlySet<string> DeLaBase);
 
 /// <summary>Ce que le modèle cible (docs/reconstruction/modele-v3/modele-cible.tsv) dit d'une table V2 : son sort (reprise, codes, découpage, fusion,
 /// archive) et ses tables V3.</summary>
@@ -105,8 +112,10 @@ public sealed class Correspondance
     /// <param name="demandees">Les tables V2 à passer (noms V2).</param>
     /// <param name="neuves">Les tables V3 des migrations, « rcs.Diligence » -> ses colonnes (<see cref="LireMigrations"/>).</param>
     /// <param name="cible">Le sort de chaque table V2 au modèle cible (<see cref="LireModeleCible"/>) ; null : la carte seule fait foi.</param>
+    /// <param name="vues">Les vues des migrations (<see cref="LireVues"/>) : une carte qui en vise une se réécrit, même si sa table se découpe.</param>
     public static Correspondance De(IReadOnlyList<CarteTable> cartes, IReadOnlyCollection<string> demandees,
-                                    IReadOnlyDictionary<string, IReadOnlyDictionary<string, ColonneNeuve>> neuves, IReadOnlyDictionary<string, SortCible>? cible = null)
+                                    IReadOnlyDictionary<string, IReadOnlyDictionary<string, ColonneNeuve>> neuves, IReadOnlyDictionary<string, SortCible>? cible = null,
+                                    IReadOnlyDictionary<string, VueNeuve>? vues = null)
     {
         var tables = new Dictionary<string, TableVisee>(StringComparer.OrdinalIgnoreCase);
         var aLaMain = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -130,6 +139,21 @@ public sealed class Correspondance
             if (avecElle.Count > 0)
             {
                 aLaMain[carte.V2] = $"la table fusionne avec {string.Join(", ", avecElle)} dans {carte.Cible} : à refaire à la main";
+                continue;
+            }
+            if (vues?.GetValueOrDefault(carte.Cible) is { } vue && neuves.ContainsKey(vue.Base))
+            {
+                foreach (var c in carte.Colonnes.Where(c => !vue.Colonnes.ContainsKey(c.V3))) fautes.Add($"{carte.Cible}.{c.V3} ({c.V2}) : la carte la nomme, la vue ne la rend pas");
+                // Une colonne que la carte rend par une expression (l'agent, « autre ») a changé de valeur : à la main.
+                Dictionary<string, string> Noms(Func<string, bool> garder) => carte.Colonnes.Where(c => !carte.Rendues.ContainsKey(c.V2) && garder(c.V3)).ToDictionary(c => c.V2, c => c.V3, StringComparer.OrdinalIgnoreCase);
+                var rendues = carte.Rendues.Keys.ToDictionary(c => c, c => $"valeur changée : v2.{carte.V2}.{c} se lit maintenant par « {carte.Rendues[c]} »", StringComparer.OrdinalIgnoreCase);
+                colonnes.AddRange(carte.Rendues.Keys.Select(c => (carte.V2, c)));
+                var (schema, table) = (vue.Base.Split('.')[0], vue.Base.Split('.')[1]);
+                tables[carte.V2] = new TableVisee(carte.V2, carte.Schema, carte.V3, carte.CleV2, Noms(vue.Colonnes.ContainsKey), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                                                  vue.Colonnes.ToDictionary(c => c.Key, c => c.Value with { Obligatoire = false }, StringComparer.OrdinalIgnoreCase), rendues)
+                {
+                    Base = new TableVisee(carte.V2, schema, table, carte.CleV2, Noms(vue.DeLaBase.Contains), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), neuves[vue.Base], rendues),
+                };
                 continue;
             }
             if (cible?.GetValueOrDefault(carte.V2) is { } sort && ARefondre(sort, carte.Cible) is { } refonte)
@@ -207,6 +231,50 @@ public sealed class Correspondance
                 arbre.Accept(new LecteurTables(tables));
             }
         return tables.ToDictionary(t => t.Key, t => (IReadOnlyDictionary<string, ColonneNeuve>)t.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Les vues que les fichiers SQL de <paramref name="dossier"/> créent, « rcs.DemandeLiee » -> sa table et ses colonnes ; le type de chacune est celui de la colonne qu'elle rend.</summary>
+    public static IReadOnlyDictionary<string, VueNeuve> LireVues(string dossier, IReadOnlyDictionary<string, IReadOnlyDictionary<string, ColonneNeuve>> tables)
+    {
+        var lecteur = new LecteurVues(tables);
+        foreach (var fichier in Directory.Exists(dossier) ? Directory.GetFiles(dossier, "*.sql").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+        {
+            using var lu = new StreamReader(fichier);
+            Sql.Analyseur().Parse(lu, out _).Accept(lecteur);
+        }
+        return lecteur.Vues;
+    }
+
+    private sealed class LecteurVues(IReadOnlyDictionary<string, IReadOnlyDictionary<string, ColonneNeuve>> tables) : TSqlFragmentVisitor
+    {
+        public Dictionary<string, VueNeuve> Vues { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public override void Visit(CreateViewStatement s)
+        {
+            if (s.SelectStatement.QueryExpression is not QuerySpecification { FromClause.TableReferences: [var source] } q) return;
+            var alias = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string? premiere = null;
+            void Lire(TableReference t)
+            {
+                if (t is QualifiedJoin j) { Lire(j.FirstTableReference); Lire(j.SecondTableReference); return; }
+                if (t is not NamedTableReference n) return;
+                var nom = n.Alias?.Value ?? n.SchemaObject.BaseIdentifier.Value;
+                alias[nom] = $"{n.SchemaObject.SchemaIdentifier?.Value}.{n.SchemaObject.BaseIdentifier.Value}";
+                premiere ??= nom;
+            }
+            Lire(source);
+            if (premiere is null) return;
+            var (colonnes, deLaBase) = (new Dictionary<string, ColonneNeuve>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            foreach (var e in q.SelectElements.OfType<SelectScalarExpression>())
+            {
+                var ids = (e.Expression as ColumnReferenceExpression)?.MultiPartIdentifier.Identifiers;
+                if ((e.ColumnName?.Value ?? ids?[^1].Value) is not { } nom) continue;
+                var de = ids is [var a, var c] && alias.TryGetValue(a.Value, out var table) ? tables.GetValueOrDefault(table)?.GetValueOrDefault(c.Value) : null;
+                colonnes[nom] = (de ?? new ColonneNeuve(nom, "", false, false)) with { Nom = nom };
+                if (ids is [var b, var d] && string.Equals(b.Value, premiere, StringComparison.OrdinalIgnoreCase) && string.Equals(d.Value, nom, StringComparison.OrdinalIgnoreCase)) deLaBase.Add(nom);
+            }
+            Vues[$"{s.SchemaObjectName.SchemaIdentifier?.Value}.{s.SchemaObjectName.BaseIdentifier.Value}"] = new VueNeuve(alias[premiere], colonnes, deLaBase);
+        }
     }
 
     private sealed class LecteurTables(Dictionary<string, Dictionary<string, ColonneNeuve>> tables) : TSqlFragmentVisitor

@@ -184,40 +184,38 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Les codes sequenceurs de RIG v2 (ProcedureCollective.cs:23, Prevention.cs:23).</summary>
-    internal const string SequenceurPc = "2P", SequenceurPrevention = "2R";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero, CritereInstance, CritereDebiteur];
 
     // Le type en clair : le libelle ecran de TYPE_PC (ProcedureCollective.cs:2608-2612, TYPE_PC.GetTYPE_PC) ou de TYPE_PRV ; le
     // code si la table n'a pas la valeur (RIG_DEV en a d'anciennes : « 4 », « 11 »...).
     private const string Affaires = """
-        SELECT 'P' AS Lettre, '2P' AS Sequenceur, p.PRCLL_ID_PRCLL AS Id, p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom,
+        SELECT 'P' AS Lettre, p.PRCLL_ID_PRCLL AS Id, p.PRCLL_ID_PRCLL AS IdProcedure, CAST(NULL AS int) AS IdPrevention, p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom,
                COALESCE(tpc.R_TYPEPC_LIBELLE_ECRAN, p.PRCLL_TYPE_PC) AS Type, p.PRCLL_DATE_OUVERTURE AS Ouverture
         FROM v2.PROCEDURE_COLLECTIVE AS p
         LEFT JOIN v2.TYPE_PC AS tpc ON tpc.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
         UNION ALL
-        SELECT 'R', '2R', r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE,
+        SELECT 'R', r.PREVE_ID_PREVE, NULL, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE,
                COALESCE(tpr.R_TYPEPRV_LIBELLE_ECRAN, r.PREVE_TYPE_PRV), r.PREVE_DATE_OUVERTURE
         FROM v2.PREVENTION AS r
         LEFT JOIN v2.TYPE_PRV AS tpr ON tpr.R_TYPEPRV_VALEUR = r.PREVE_TYPE_PRV
         """;
 
     private const string Requete = $"""
-        SELECT TOP (@plafond) a.Lettre, a.Id, a.Numero, a.Nom, a.Type, a.Ouverture, v.DMND_NUM_DEMANDE AS Verrou,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                                 WHERE dd.DSSDM_CODE_SEQUENCEUR = a.Sequenceur AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), a.Id)
-                                   AND d.DMND_CODE_PROSS IN ('MPC', 'MODPR') AND d.DMND_ETAT_DEMANDE = 'V')
+        SELECT TOP (@plafond) a.Lettre, a.Id, a.Numero, a.Nom, a.Type, a.Ouverture, v.NumeroDemande AS Verrou,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                                 WHERE (dd.IdProcedure = a.IdProcedure OR dd.IdPrevention = a.IdPrevention)
+                                   AND d.CodeFonction IN ('MPC', 'MODPR') AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = a.Lettre + '-' + CONVERT(varchar(40), a.Id))
                     THEN 1 ELSE 0 END AS Modifiee,
                COUNT(*) OVER () AS Total
         FROM ({Affaires}) AS a
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-                     JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
-                     WHERE dd.DSSDM_CODE_SEQUENCEUR = a.Sequenceur AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), a.Id)
-                       AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
-                     ORDER BY d.DMND_ID_DMND) AS v
+        OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
+                     JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
+                     WHERE (dd.IdProcedure = a.IdProcedure OR dd.IdPrevention = a.IdPrevention)
+                       AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
+                     ORDER BY d.Id) AS v
         WHERE 1 = 1 /*recherche*/
         ORDER BY a.Lettre, a.Numero DESC, a.Id DESC
         """;
@@ -475,7 +473,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         if (await LireProcedureAsync(baseGreffe, null, id, ct) is not { } p) return null;
         // Tenue par une autre demande (PROC_MPC.cs:141-151) : lecture seule, avec le motif. Une PC facturee s'ouvre en saisie (lot 30).
         var motif = await VerrouDemandeV2.MotifAsync(baseGreffe, null, p.Pc ? "Procédure collective" : "Prévention",
-                                                     p.Pc ? SequenceurPc : SequenceurPrevention, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+                                                     p.Pc ? DemandesRcs.Procedure : DemandesRcs.Prevention, p.Id.ToString(CultureInfo.InvariantCulture), ct);
         // Les champs de l'etape Facturation (PROC_MPC.cs:382-386) : saisissables seulement si la modification est facturee.
         var facturable = motif is null && p.Facturable;
         ChampFiche Saisie(string libelle) => new(libelle, "") { Modifiable = facturable };

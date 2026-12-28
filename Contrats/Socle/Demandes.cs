@@ -93,8 +93,8 @@ public sealed record FicheDemande(string Numero, string Nom, string Libelle, str
 }
 
 /// <summary>
-/// Ce que « Modifier une demande » (MDEMANDE) montre en plus (lot 2 du plan-30d57fd7, 23/12/2026) : l'agent de la demande (UTILISATEUR.UTLST, son numero
-/// RIG v2) et ses choix ; la date d'arrivee au registre (ACTION_RCS.DATE_ARRIVEE), null sans action ; <paramref name="AuRegistre"/> : la demande a une action
+/// Ce que « Modifier une demande » (MDEMANDE) montre en plus (lot 2 du plan-30d57fd7, 23/12/2026) : l'agent de la demande (soc.Compte.Id)
+/// et ses choix ; la date d'arrivee au registre (ACTION_RCS.DATE_ARRIVEE), null sans action ; <paramref name="AuRegistre"/> : la demande a une action
 /// ou en recevra une ; ses evenements attendus, avec les types et les motifs utilisables en saisie.
 /// </summary>
 public sealed record ComplementModification(int? Agent, ChoixActivite[] Agents, DateTime? ArriveeRegistre, bool AuRegistre, EvenementAttendu[] Evenements,
@@ -138,7 +138,7 @@ public sealed record CorrectionDemande(string Numero, string Empreinte, string? 
     /// <summary>« Corriger » (XDEMANDE) et ses champs propres ; null : « Modifier » (MDEMANDE).</summary>
     public ChampsCorrection? Correction { get; init; }
 
-    /// <summary>« Modifier » seulement : le numero RIG v2 de l'agent de la demande.</summary>
+    /// <summary>« Modifier » seulement : l'agent de la demande (soc.Compte.Id).</summary>
     public int? Agent { get; init; }
 
     /// <summary>« Modifier » seulement : la date d'arrivee au registre.</summary>

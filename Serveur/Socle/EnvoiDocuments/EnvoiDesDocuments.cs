@@ -97,18 +97,7 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             if (modele is null) return Refus(MessagesEnvoiDocuments.ModeleInconnu(e.TypeModele!));
             var a = adresse.Length > 0 ? adresse : HabillageCourriel.Nettoyer(e.Adresse);
             if (a.Length == 0) return Refus(MessagesEnvoiDocuments.SansAdresse(e.Libelle));
-            var colonnes = new Dictionary<string, object?>
-            {
-                ["DMEEE_ID_DMNED"] = e.Id, ["DMEEE_TYPE"] = modele.Type, ["DMEEE_SUJET"] = e.Sujet ?? modele.Sujet, ["DMEEE_CORPS"] = e.Corps ?? modele.Corps,
-                ["DMEEE_FROM"] = modele.Expediteur, ["DMEEE_COPY_TO"] = modele.Copie, ["DMEEE_CORPS_HTML"] = modele.CorpsHtml, ["DMEEE_TO"] = a,
-                ["DMEEE_DATE_CREATION"] = maintenant,
-            };
-            // NOT NULL dans RIG_DEV (DEFAULT 0) et dans la base V3 de dev (sans DEFAULT) ; RIG v2 le prend de la maquette (CreateDemandeEditionEmail :265).
-            if (c.Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE")) colonnes["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false;
-            var id = Convert.ToInt32(await FileCourriels.ValeurAsync(cn, tx,
-                $"INSERT INTO {FileCourriels.Table} ({string.Join(", ", colonnes.Keys)}) OUTPUT INSERTED.DMEEE_ID_DMEEE VALUES ({string.Join(", ", colonnes.Keys.Select(k => "@" + k))})",
-                ct, [.. colonnes.Select(kv => ("@" + kv.Key, kv.Value))]), CultureInfo.InvariantCulture);
-            ligne = (await FileCourriels.LignesAsync(cn, tx, c, [id], ct))[0];
+            ligne = await PreparerAsync(cn, tx, c, e, modele, a, maintenant, ct);
         }
         if (adresse.Length > 0) await ReporterAdresseAsync(cn, tx, e.Id, adresse, ct);
 
@@ -118,6 +107,50 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             new { courriel = ligne.Id, destinataires = issue.Parti ? issue.Destinataires : ligne.A, parti = issue.Parti, erreur = issue.Erreur }, ct);
         await tx.CommitAsync(ct);
         return Issue(e, issue);
+    }
+
+    /// <summary>
+    /// ENVOIE EN UN SEUL COURRIEL les documents des editions <paramref name="ids"/>, que leur geste vient d'ecrire pour UN destinataire, au meme modele, au meme
+    /// objet et au meme texte (les pieces d'un dossier, Serveur/Socle/EcransMain/SortiePieces.cs). En echec, chaque ligne garde l'erreur et se relance, comme
+    /// un envoi de la file.
+    /// </summary>
+    internal async Task<IssueEnvoi> EnvoyerEnsembleAsync(SqlConnection cn, string greffe, Appelant agent, int[] ids, DateTime maintenant, CancellationToken ct)
+    {
+        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
+        if (!FileCourriels.Presente(c)) return IssueEnvoi.Echec(MessagesEnvoiDocuments.SansFile);
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        var editions = await FileCourriels.EditionsAsync(cn, tx, ids, ct);
+        var lignes = new List<LigneCourriel>();
+        foreach (var e in ids.Select(id => editions[id]))
+        {
+            if (await ModeleAsync(cn, tx, e.TypeModele ?? "", ct) is not { } modele) return IssueEnvoi.Echec(MessagesEnvoiDocuments.ModeleInconnu(e.TypeModele ?? ""));
+            lignes.Add(await PreparerAsync(cn, tx, c, e, modele, HabillageCourriel.Nettoyer(e.Adresse), maintenant, ct));
+        }
+        var issue = await EnvoyerGroupeAsync(cn, tx, greffe, lignes, editions, ModeGeste, agent, maintenant, ct);
+        await EnregistrerAsync(cn, tx, c, lignes, issue, maintenant, agent, ct);
+        foreach (var l in lignes)
+            await JournalGestes.EcrireAsync(cn, tx, agent, Ecran, "demande", Objet(editions[l.IdEdition]), Texte(l.IdEdition), "a cree", null,
+                new { courriel = l.Id, destinataires = issue.Parti ? issue.Destinataires : l.A, parti = issue.Parti, erreur = issue.Erreur }, ct);
+        await tx.CommitAsync(ct);
+        return issue;
+    }
+
+    /// <summary>La ligne de la file d'une edition (DemandeEditionEmail.CreateDemandeEditionEmail) : son objet et son texte, sinon ceux du modele.</summary>
+    private static async Task<LigneCourriel> PreparerAsync(SqlConnection cn, SqlTransaction tx, HashSet<string> c, EditionCourriel e, ModeleEnvoi modele, string adresse,
+                                                           DateTime maintenant, CancellationToken ct)
+    {
+        var colonnes = new Dictionary<string, object?>
+        {
+            ["DMEEE_ID_DMNED"] = e.Id, ["DMEEE_TYPE"] = modele.Type, ["DMEEE_SUJET"] = e.Sujet ?? modele.Sujet, ["DMEEE_CORPS"] = e.Corps ?? modele.Corps,
+            ["DMEEE_FROM"] = modele.Expediteur, ["DMEEE_COPY_TO"] = modele.Copie, ["DMEEE_CORPS_HTML"] = modele.CorpsHtml, ["DMEEE_TO"] = adresse,
+            ["DMEEE_DATE_CREATION"] = maintenant,
+        };
+        // NOT NULL dans RIG_DEV (DEFAULT 0) et dans la base V3 de dev (sans DEFAULT) ; RIG v2 le prend de la maquette (CreateDemandeEditionEmail :265).
+        if (c.Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE")) colonnes["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false;
+        var id = Convert.ToInt32(await FileCourriels.ValeurAsync(cn, tx,
+            $"INSERT INTO {FileCourriels.Table} ({string.Join(", ", colonnes.Keys)}) OUTPUT INSERTED.DMEEE_ID_DMEEE VALUES ({string.Join(", ", colonnes.Keys.Select(k => "@" + k))})",
+            ct, [.. colonnes.Select(kv => ("@" + kv.Key, kv.Value))]), CultureInfo.InvariantCulture);
+        return (await FileCourriels.LignesAsync(cn, tx, c, [id], ct))[0];
     }
 
     /// <summary>

@@ -294,10 +294,10 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     private const string FacturesSql = """
         SELECT f.FACTU_NUMERO_FACTURE AS Numero, f.FACTU_DATE_CREATION AS DateCreation, f.FACTU_MONTANT_TTC AS Montant,
                f.FACTU_ID_CLIEN AS IdClient, ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_UTLST AS IdUtilisateur,
-               c.Abrege, c.Nom, d.DMND_ID_AFFRE AS Affaire
+               c.Abrege, c.Nom, d.IdAffaire AS Affaire
         FROM v2.FACTURE AS f
         JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
-        JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE AND d.DMND_ID_AFFRE IS NOT NULL
+        JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
         """;
 
     /// <summary>Les lignes lues : toutes les factures des couples dont l'affaire est dans la portée, avec la ventilation du couple.
@@ -482,10 +482,10 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
                        FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                        WHERE e.ENCMT_EXT_SOURCE = 'INPI'{(creances ? " AND v.VENTI_DATE_VENTILATION < @finSuivant" : "")}
                        GROUP BY v.VENTI_ID_AFFRE) AS VI ON VI.Affaire = p.Affaire
-            LEFT JOIN (SELECT d.DMND_ID_AFFRE AS Affaire, SUM(f.FACTU_MONTANT_TTC) AS MT
-                       FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
-                       INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
-                       WHERE a.AFFRE_INPI_MONTANT_TTC IS NOT NULL GROUP BY d.DMND_ID_AFFRE) AS TF ON TF.Affaire = p.Affaire
+            LEFT JOIN (SELECT d.IdAffaire AS Affaire, SUM(f.FACTU_MONTANT_TTC) AS MT
+                       FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                       INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire
+                       WHERE a.AFFRE_INPI_MONTANT_TTC IS NOT NULL GROUP BY d.IdAffaire) AS TF ON TF.Affaire = p.Affaire
             """;
         if (!creances) return jointures;
         return jointures + """

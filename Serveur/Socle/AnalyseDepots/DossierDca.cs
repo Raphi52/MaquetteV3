@@ -10,11 +10,11 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
+/// son JSON INPI DMTDCA_XMLT), sa demande (rcs.Demande), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
 /// rcs.Activite), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
-///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : v2.DEMANDE JOIN
+///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : rcs.Demande JOIN
 ///     v2.DEMAT_DCA ON DMTDCA_ID_DMND = DMND_ID_DMND), ici par l'identifiant du flux ; l'INPI = DMTDCA_DEPOT_EMETTEUR « INPI »
 ///     (DematDCA.IsInpi) ; « m.* » plutot qu'une liste : une colonne absente d'une base de greffe plus ancienne est vide (Rangee) ;
 ///   - le dossier : la requete de LectureDossier.cs (inscrit PM, capital, activite, forme), le dossier par son id, sinon par son numero,
@@ -79,8 +79,8 @@ public sealed record DossierDca
     // ------------------------------------------------------------------------------------------------------------------------------
 
     private const string RequeteFlux = """
-        SELECT m.*, d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_NOM, d.DMND_NUM_DEMANDE
-        FROM v2.DEMAT_DCA AS m LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND
+        SELECT m.*, d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.IdDossier AS DMND_ID_DSRCS, d.Nom AS DMND_NOM, d.NumeroDemande AS DMND_NUM_DEMANDE
+        FROM v2.DEMAT_DCA AS m LEFT JOIN rcs.DemandeLiee AS d ON d.Id = m.DMTDCA_ID_DMND
         WHERE m.DMTDCA_ID_DMTDCA = @flux
         """;
 
@@ -527,7 +527,7 @@ public sealed record LignePaiement
     public string Destinataire { get; init; } = "";
 }
 
-/// <summary>La demande du flux (v2.DEMANDE) : son code processus (DCADEMAT), son etat (Q qualifiee, I interrompue, N reclamee, V validee...).</summary>
+/// <summary>La demande du flux (rcs.Demande) : son code processus (DCADEMAT), son etat (Q qualifiee, I interrompue, N reclamee, V validee...).</summary>
 public sealed record DemandeDca
 {
     public int Id { get; init; }

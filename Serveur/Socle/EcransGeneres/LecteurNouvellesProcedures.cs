@@ -34,18 +34,18 @@ internal sealed class LecteurNouvellesProcedures : ILecteurEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        var sequenceur = FormeLigne.Texte(r, "Sequenceur");
-        var prevention = FormeLigne.Texte(r, "DMND_CODE_PROSS") == "NPR" || sequenceur == "2R";
+        var nature = FormeLigne.Texte(r, "Nature");
+        var prevention = FormeLigne.Texte(r, "DMND_CODE_PROSS") == "NPR" || nature == DemandesRcs.Prevention;
         var (etat, faites) = etatV2 switch
         {
             "V" => ("Validee", new[] { 0, 7 }),
             "O" => ("Rejetee", new[] { 6 }),
-            _ => sequenceur.Length > 0 ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>()),
+            _ => nature.Length > 0 ? ("EnCours", new[] { 0 }) : ("AFaire", Array.Empty<int>()),
         };
         var indicatif = FormeLigne.Texte(r, "DMND_NUM_INDICATIF");
         var precisions = FormeLigne.Joindre(
             indicatif.Length > 0 ? (prevention ? $"Prévention {indicatif}" : $"Procédure {indicatif}")
-                : sequenceur.Length > 0 ? (prevention ? "Prévention sans numéro" : "Procédure sans numéro")
+                : nature.Length > 0 ? (prevention ? "Prévention sans numéro" : "Procédure sans numéro")
                 : $"demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
             etatV2 switch { "I" => "interrompue", "O" => "refusée", _ => null });
         var nom = FormeLigne.Texte(r, "DMND_NOM");

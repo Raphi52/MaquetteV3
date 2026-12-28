@@ -97,7 +97,7 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             || await LireInstanceAsync(geste.Base, geste.Transaction, n, ct) is not { } i)
             return IssueGeste.Refuser($"Instance introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
-        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct) is { } verrou)
+        if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, id, ct) is { } verrou)
             return IssueGeste.Refuser(verrou);
 
         var prefixe = GesteEcran.Cle(SectionInstance, "");

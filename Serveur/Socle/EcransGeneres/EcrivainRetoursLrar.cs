@@ -148,7 +148,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             foreach (var p in plis)
                 if (await LieAsync(geste, p.Numero, numeros, ct) is { } lie)
                 {
-                    if (lie.Passe && await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
+                    if (lie.Passe && await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance,
                                          lie.IdInstance.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
                         return IssueGeste.Refuser($"Impossible de mettre à jour le recommandé sur l'instance ¤{lie.Role}¤ car il y a une demande en cours. {verrou}");
                     lies[p.Numero] = lie;
@@ -361,7 +361,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             nom = r["INSTN_NOM_COURANT"] as string ?? "";
         }
         var (_, refus) = await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeProcessus, affaire, nom.Length > 0 ? nom : null, lie.Role, "",
-            [(VerrouDemandeV2.SequenceurInstance, lie.IdInstance)], ct);
+            [(DemandesRcs.Instance, lie.IdInstance)], ct);
         return refus;
     }
 

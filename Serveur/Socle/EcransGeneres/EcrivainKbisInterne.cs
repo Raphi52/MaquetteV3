@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// la demande recoit DMND_ID_DSRCS, DMND_NUM_INDICATIF = DSSRC_NUM_GESTION, DMND_NOM = la designation sans civilite
 /// (PROC_XEX.cs:24-27) ; DoValider refuse sans dossier (« if (MetierBase == null) return false », PROC_XEX.cs:37-40). Les demandes XEX
 /// de RIG_DEV sont validees (etat V), sans DOSSIER_DEMANDE ni DEMANDE_EDITION.
-/// CE QUI S'ECRIT : une demande v2.DEMANDE validee, numero DMD (EditionsV2.DemandeProcessusValideeAsync), puis son dossier, son
+/// CE QUI S'ECRIT : une demande rcs.Demande validee, numero DMD (EditionsV2.DemandeProcessusValideeAsync), puis son dossier, son
 /// indicatif et son nom ; la demande porte l'historique des Kbis internes du dossier (LecteurKbisInterne).
 /// L'EXTRAIT POSE POUR LE SERVICE KBIS (lot 12 du plan-0b5d53ce, 04/12/2026) : la ligne d'edition « lot un » que le parametrage du
 /// processus XEX prevoit a la validation (v2.PARAMETRE_LIGNE_EDITION, PLGEDT_CODE_PROC = « XEX », mode de selection « Validee » : dans
@@ -51,7 +51,7 @@ internal sealed class EcrivainKbisInterne : IEcrivainEcran
         }
         var (idDemande, numeroDemande, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, "XEX", designation, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
-        await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @numero WHERE DMND_ID_DMND = @demande", ct,
+        await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = @numero WHERE Id = @demande;" + DemandesRcs.Lier("IdDossier", "@dossier", "@demande"), ct,
             new SqlParameter("@dossier", idDossier), new SqlParameter("@numero", numero.Length > 14 ? numero[..14] : numero),
             new SqlParameter("@demande", idDemande));
         // L'extrait pose pour le service Kbis : les lignes « lot un » du parametrage XEX (en-tete), lues puis ecrites dans la transaction.

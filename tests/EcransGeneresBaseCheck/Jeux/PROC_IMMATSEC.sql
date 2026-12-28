@@ -87,9 +87,9 @@ INSERT INTO rcs.Action (Id, NumeroArrivee, DateArrivee, CodeProcessus, EtatActio
 SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les demandes, créées il y a 1 à 21 jours : l''ordre des écrans est connu. La MB2B1 est rattachée à son dossier B2 dès l''arrivée (catégorie 1013,
--- CTGR_CREATION_DOSSIER 0 : DMND_ID_DSRCS 178622 de la MB2B1 D2604100459 de RIG_DEV).
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_DATE_VALIDATION,
-    DMND_NUM_LIAISON, DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_ID_ACTRC, DMND_EN_COURS) VALUES
+-- CTGR_CREATION_DOSSIER 0 : IdDossier 178622 de la MB2B1 D2604100459 de RIG_DEV).
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, ValideeLe,
+    NumeroLiaison, IdDossier, NumeroIndicatif, IdAction, EstEnCours) VALUES
     (3401001, ''D2634001001'', NULL, ''A'', ''B2'', DATEADD(day, -1, @aujourdhui), NULL, NULL, NULL, NULL, NULL, 0),
     (3401002, ''D2634001002'', ''ATELIERS DU NORD J00263400002'', ''Q'', ''B2'', DATEADD(day, -2, @aujourdhui), NULL, ''J00263400002'', NULL, NULL, 3401002, 0),
     (3401003, ''D2634001003'', ''TRANSPORTS ALPINS'', ''V'', ''B2'', DATEADD(day, -21, @aujourdhui), DATEADD(day, -20, @aujourdhui), NULL, 3401003, ''2026B03400'', NULL, 0),

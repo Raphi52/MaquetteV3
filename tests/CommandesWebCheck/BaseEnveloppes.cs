@@ -9,10 +9,6 @@ internal static class BancEnveloppes
     // Colonnes du circuit réel de validation. BaseDocuments.cs:119-190 et ReglesRec001.cs:29 (c0cf8be3).
     private const string Jeu = """
         CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY PRIMARY KEY, AFFRE_DATE_CREATION datetime);
-        CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(1000,1) PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL,
-            DMND_NOM varchar(255), DMND_NOM_UTILISATEUR varchar(255), DMND_ID_UTLST int, DMND_NUM_INDICATIF varchar(14),
-            DMND_ETAT_DEMANDE char(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40), DMND_ID_AFFRE int,
-            DMND_DATE_CREATION datetime, DMND_ID_DSRCS int, DMND_ID_AUTRE int, DMND_ID_DMND_MERE int);
         CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) PRIMARY KEY, PRMED_LIBELLE varchar(100),
             PRMED_RECTO_VERSO bit, PRMED_CODE_PROCESSUS varchar(40), PRMED_CODE_MAQUETTE varchar(40),
             PRMED_TYPE_GENERATION varchar(15), PRMED_TYPE_PAPIER varchar(10));
@@ -59,11 +55,9 @@ internal static class BancEnveloppes
                 (5,'9321','IG','REF1','R'),(6,'9321','IG','REF1','V'),(7,'9321','IG','REF1','V'),
                 (8,'9321','SL','REF1','V'),(9,'9322','IG','REF1','V'),(10,'9321','IG','ref1','V'),
                 (11,'9321','MAN','REF1','V')) t(n,g,o,ref,etat);
-        SET IDENTITY_INSERT v2.DEMANDE ON;
-        INSERT v2.DEMANDE (DMND_ID_DMND,DMND_NUM_DEMANDE,DMND_ETAT_DEMANDE,DMND_EN_COURS,DMND_CODE_PROSS,DMND_ID_DSRCS,DMND_NUM_INDICATIF)
+        INSERT INTO jeu.Demande (Id,NumeroDemande,Etat,EstEnCours,CodeFonction,IdDossier,NumeroIndicatif)
             SELECT CMDWB_ID_DMND,CONCAT('D',CMDWB_ID_DMND),'V',0,'CMD_WEB',d.Id,d.NumeroGestion
             FROM v2.COMMANDE_WEB CROSS JOIN rcs.Dossier d;
-        SET IDENTITY_INSERT v2.DEMANDE OFF;
         INSERT v2.DEMANDE_EDITION (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
         """;
 
@@ -110,7 +104,7 @@ internal static class BancEnveloppes
         exiger(!(await Envoyer(1)).Fait,"compte désactivé refusé");
         await db.Sql("UPDATE soc.Compte SET Desactive=0");
         await db.Sql("UPDATE soc.Reglage SET Valeur='ABSENTE', AuteurModif='BANC', DateModif=GETDATE() WHERE Code='REQUI_FILE_AMITEL'");
-        exiger(!(await Envoyer(1)).Fait && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE") is 11 &&
+        exiger(!(await Envoyer(1)).Fait && await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee") is 11 &&
             await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 1, "file absente, aucune demande mère ni édition partielle");
         await db.Sql("UPDATE soc.Reglage SET Valeur='FILE_BANC', AuteurModif='BANC', DateModif=GETDATE() WHERE Code='REQUI_FILE_AMITEL'");
         var resultats = await Task.WhenAll(Envoyer(1), Envoyer(2));
@@ -121,9 +115,9 @@ internal static class BancEnveloppes
         exiger(!(await Envoyer(2)).Fait && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4,
             "répétition sans duplication de la lettre ni des deux pièces");
         exiger(await db.Sql("""
-            SELECT COUNT(*) FROM v2.DEMANDE d JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=d.DMND_ID_DMND_MERE
-            WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND d.DMND_ID_DMND IN (101,102)
-            """) is 2 && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE IS NOT NULL") is 2,
+            SELECT COUNT(*) FROM rcs.DemandeLiee d JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=d.IdDemandeMere
+            WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND d.Id IN (101,102)
+            """) is 2 && await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDemandeMere IS NOT NULL") is 2,
             "une lettre sur la demande mère des deux seules commandes prêtes");
         // RigV3Desktop daf4571d, EcritureCommandesWeb.cs:486-497,511-524,535-537.
         exiger(await db.Sql("""
@@ -163,10 +157,10 @@ internal static class BancEnveloppes
         exiger(!parLePremier.Fait && !parLeSecond.Fait &&
             await EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,8,default) is null,
             "conflit ligne et flux du second membre, pli refusé par les deux entrées, y compris en automatique");
-        exiger(await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE") is 12 &&
+        exiger(await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee") is 12 &&
             await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4 &&
             await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL") is 3 &&
-            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND IN (108,110) AND DMND_ID_DMND_MERE IS NULL") is 2 &&
+            await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Id IN (108,110) AND IdDemandeMere IS NULL") is 2 &&
             await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
             "aucune mise en file indue, aucun rattachement, les deux choix restent intacts");
         await db.AdresserAsync(7,"8305");

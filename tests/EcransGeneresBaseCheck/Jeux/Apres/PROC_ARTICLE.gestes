@@ -363,7 +363,7 @@ erreur: Versions et périodes › Période tarifaire = La période d'une version
 # LA FENETRE ENTIERE, sur la lignee 24-L15V -> 26-L15V : la date d'application de la version (libre hors creation), le libelle et son complement
 # PROPAGES a toutes les versions (les questions de RIG v2), la categorie et le service sur toute la lignee (sa ventilation effacee, :360-366),
 # la nomenclature et le nombre de taux de base de la version, les charges sur toute la lignee (ChargesAppliquees_CollectionChanged). Une
-# demande close du processus ARTICLE par article sauve, puis par article dont les charges changent (DMND_CODE_PROSS = 'ARTICLE' de RIG_DEV).
+# demande close du processus ARTICLE par article sauve, puis par article dont les charges changent (CodeFonction = 'ARTICLE' de RIG_DEV).
 geste: Modifier
 ids: 2315102
 valeur: Libellé = Version banc 2026
@@ -382,7 +382,7 @@ controle: SELECT CONCAT(CONVERT(varchar(10), ARTCL_DATE_APPLICATION, 23), '/', A
 controle: SELECT CONCAT(CONVERT(varchar(10), ARTCL_DATE_APPLICATION, 23), '/', ISNULL(ARTCL_NOMENCLATURE, 'sans'), '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2))) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2315101 => 2024-05-01/sans/3.00
 controle: SELECT COUNT(*) FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = 2315102 => 0
 controle: SELECT STRING_AGG(CONCAT(c.X_ARTCP_ID_ARTCL_PERE, ':', f.ARTCL_CODE_ARTICLE_RIG), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_ID_ARTCL_PERE) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE IN (2315101, 2315102) => 2315101:L15DE09 2315102:L15DE09
-controle: SELECT STRING_AGG(CONCAT(DMND_NOM, ' [', DMND_ETAT_DEMANDE, CAST(DMND_EN_COURS AS int), ']'), ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15V%' => Modification de l'article 24-L15V [V0] | Modification de l'article 26-L15V [V0] | Modification des charges sur l'article 24-L15V (id 2315101) [V0] | Modification des charges sur l'article 26-L15V (id 2315102) [V0]
+controle: SELECT STRING_AGG(CONCAT(Nom, ' [', Etat, CAST(EstEnCours AS int), ']'), ' | ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L15V%' => Modification de l'article 24-L15V [V0] | Modification de l'article 26-L15V [V0] | Modification des charges sur l'article 24-L15V (id 2315101) [V0] | Modification des charges sur l'article 26-L15V (id 2315102) [V0]
 fiche: 2315102
 Catégorie et paramètres divers › Catégorie = L15 Nantissement
 Catégorie et paramètres divers › Service = JUDICIAIRE
@@ -402,7 +402,7 @@ message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions
 controle: SELECT CONCAT(ARTCL_LIBELLE, ':', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), ':', ARTCL_ID_ARTCA, ':', ARTCL_SERVICE, ':', ARTCL_STATUT, ':', ARTCL_CODE_ARTICLE_GREFFE, ':', CASE WHEN ARTCL_DATE_APPLICATION = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-L15V' => Version banc 2026:3.00:2315902:JUDICIAIRE:A:21-L15V:du jour
 controle: SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', CONVERT(varchar(10), ARTCO_DATE_DEBUT, 23), '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP, '>', ISNULL(CONVERT(varchar(10), ARTCO_DATE_FIN, 23), 'sans fin')) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_CORRESP = '24-L15V' => 21-L15V>24-L15V>2021-01-01>R-L15V>5>sans fin
 controle: SELECT STRING_AGG(f.ARTCL_CODE_ARTICLE_RIG, ' ') FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = '21-L15V' => L15DE09
-controle: SELECT STRING_AGG(LEFT(DMND_NOM, CHARINDEX(' (id', DMND_NOM + ' (id') - 1), ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%21-L15V%' => Création du lien entre articles 21-L15V -> 24-L15V | Création de l'article 21-L15V | Modification des charges sur l'article 21-L15V
+controle: SELECT STRING_AGG(LEFT(Nom, CHARINDEX(' (id', Nom + ' (id') - 1), ' | ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%21-L15V%' => Création du lien entre articles 21-L15V -> 24-L15V | Création de l'article 21-L15V | Modification des charges sur l'article 21-L15V
 fiche: 2315102
 Historisation › Versions › 2 = Tarif 2024 | 24-L15V | 01/05/2024 | 3,00 € | en vigueur
 Historisation › Versions › 3 = Tarif 2026 | 26-L15V | 01/04/2026 | 3,30 € | en vigueur
@@ -414,13 +414,13 @@ valeur: Historisation › Supprimer les versions = Tarif 2021
 resultat: fait
 message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions supprimées : 21-L15V (Tarif 2021).
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-L15V'), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE '21-L15V' IN (ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP)), '/', (SELECT COUNT(*) FROM v2.ARTICLE_CORRESP WHERE ARTCO_REGROUPEMENT = 'R-L15V')) => 0/0/1
-controle: SELECT STRING_AGG(DMND_NOM, ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE 'Suppression%21-L15V%' => Suppression du lien entre articles 21-L15V -> 24-L15V | Suppression de l'article 21-L15V
+controle: SELECT STRING_AGG(Nom, ' | ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE 'Suppression%21-L15V%' => Suppression du lien entre articles 21-L15V -> 24-L15V | Suppression de l'article 21-L15V
 # Chaque demande d'article a son arrivee AUT et sa ligne 1 du rapport general close a V (Demande.CreateDemande puis Cloturer, Demande.cs:480-517,
 # :738-752), sans categorie (ARTICLE n'a pas de type de demande dans ce banc).
-controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN a.ARRV_MODE_ARRIVEE = 'AUT' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN l.LRPGN_NUM_LIGNE = 1 AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' AND l.LRPGN_HEURE_FIN IS NOT NULL THEN 1 ELSE 0 END), '|', SUM(CASE WHEN d.DMND_ID_CTGR IS NULL THEN 1 ELSE 0 END)) FROM v2.DEMANDE AS d LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.DMND_ID_ARRV LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'ARTICLE' AND d.DMND_NOM LIKE '%21-L15V%' => 5|5|5|5
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN a.ARRV_MODE_ARRIVEE = 'AUT' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN l.LRPGN_NUM_LIGNE = 1 AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'V' AND l.LRPGN_HEURE_FIN IS NOT NULL THEN 1 ELSE 0 END), '|', SUM(CASE WHEN d.IdTypeDemande IS NULL THEN 1 ELSE 0 END)) FROM rcs.DemandeLiee AS d LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee LEFT JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'ARTICLE' AND d.Nom LIKE '%21-L15V%' => 5|5|5|5
 # ... et leur date de validation, celle de leur creation : le declencheur T_DEMANDE_VALIDATION_INS de RIG v2 (DEMANDE.sql:219-233) la pose a
 # GETDATE() sur toute demande inseree a V.
-controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN DMND_DATE_VALIDATION IS NOT NULL AND DMND_DATE_VALIDATION = DMND_DATE_CREATION THEN 1 ELSE 0 END)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%21-L15V%' => 5|5
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN ValideeLe IS NOT NULL AND ValideeLe = CreeLe THEN 1 ELSE 0 END)) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%21-L15V%' => 5|5
 ---
 # Refus : cloner un article SEUL hors periode (RIG v2 n'offre « Cloner » qu'une fois sa periode choisie, IsPeriodSet). Jumeau accepte : le bloc
 # L15SOLO plus bas (la periode et la version dans le meme geste).
@@ -450,7 +450,7 @@ resultat: fait
 message: Article 24-L15SOLO enregistré : Solo banc, 2,00 € HT ; code 24-L15SOLO (période « Tarif 2024 ») ; versions ajoutées : 26-L15SOLO (Tarif 2026).
 controle: SELECT STRING_AGG(CONCAT(ARTCL_CODE_ARTICLE_RIG, '/', ARTCL_CODE_ARTICLE_GREFFE, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2))), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG LIKE '%L15SOLO' => 24-L15SOLO/24-L15SOLO/2.00 26-L15SOLO/26-L15SOLO/2.00
 controle: SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', CONVERT(varchar(10), ARTCO_DATE_DEBUT, 23), '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_BASE = '24-L15SOLO' => 24-L15SOLO>26-L15SOLO>2026-03-02>R-L15SOLO>6
-controle: SELECT STRING_AGG(DMND_NOM, ' | ') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15SOLO%' => Création du lien entre articles 24-L15SOLO -> 26-L15SOLO | Modification de l'article 24-L15SOLO | Création de l'article 26-L15SOLO
+controle: SELECT STRING_AGG(Nom, ' | ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L15SOLO%' => Création du lien entre articles 24-L15SOLO -> 26-L15SOLO | Modification de l'article 24-L15SOLO | Création de l'article 26-L15SOLO
 fiche: 2315110
 Versions et périodes › Période tarifaire = Tarif 2024
 Historisation › Versions › 1 = Tarif 2024 | 24-L15SOLO | 01/01/2025 | 2,00 € | en vigueur
@@ -475,7 +475,7 @@ valeur: Historisation › Rattacher l'article existant = oui
 resultat: fait
 message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT ; versions ajoutées : 26-L15OR (Tarif 2026, rattaché).
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '26-L15OR'), '/', (SELECT CONCAT(ARTCO_CODE_ARTICLE_BASE, '>', ARTCO_CODE_ARTICLE_CORRESP, '>', ARTCO_REGROUPEMENT, '>', ARTCO_ID_ARCOP) FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_CORRESP = '26-L15OR')) => 1/24-L15OR>26-L15OR>R-L15OR>6
-controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15OR%' => Création du lien entre articles 24-L15OR -> 26-L15OR
+controle: SELECT STRING_AGG(Nom, ' | ') FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L15OR%' => Création du lien entre articles 24-L15OR -> 26-L15OR
 ---
 # Refus : copier les reglages d'un code qu'aucun article ne porte. Jumeau accepte : le bloc suivant (L15SRC).
 geste: Modifier
@@ -512,7 +512,7 @@ valeur: Composition du titre › Composants = 2 x L6PR01, L6PR02
 resultat: fait
 message: Article L15TI créé : Titre neuf banc, 25,50 € HT, applicable depuis le {J+0}, composé de 2 x L6PR01, 1 x L6PR02.
 controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE p.ARTCL_CODE_ARTICLE_RIG = 'L15TI' => L6PR01:2:1 L6PR02:1:2
-controle: SELECT CONCAT(ARTCL_TYPE_ARTICLE, '/', ARTCL_STATUT, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Création de l''article L15TI')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15TI' => TI/A/2300191/0.00/1
+controle: SELECT CONCAT(ARTCL_TYPE_ARTICLE, '/', ARTCL_STATUT, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom = 'Création de l''article L15TI')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15TI' => TI/A/2300191/0.00/1
 ---
 # LA COMPOSITION D'UN TITRE remplacee ; un composant EN SOMMEIL (L13PR04) n'est pas refuse : RIG v2 avertit seulement (DoVerifier :249-256), le
 # message le dit.
@@ -522,7 +522,7 @@ valeur: Composition du titre › Composants = L13PR04, 2 x L6PR01
 resultat: fait
 message: Article L15TI0 enregistré : Titre banc, 24,00 € HT ; composition : 1 x L13PR04, 2 x L6PR01. Attention : La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.
 controle: SELECT STRING_AGG(CONCAT(f.ARTCL_CODE_ARTICLE_RIG, ':', c.X_ARTCP_QUANTITE, ':', c.X_ARTCP_CLASSEMENT), ' ') WITHIN GROUP (ORDER BY c.X_ARTCP_CLASSEMENT) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = 2315120 => L13PR04:1:1 L6PR01:2:2
-controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L15TI0%' => Modification de la composition de l'article L15TI0 (id 2315120)
+controle: SELECT STRING_AGG(Nom, ' | ') FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L15TI0%' => Modification de la composition de l'article L15TI0 (id 2315120)
 ---
 # Refus : la nomenclature d'un titre (RIG v2 ne la montre que pour un principal). Jumeau accepte : la nomenclature de 26-L15V (N15), plus haut.
 geste: Modifier
@@ -544,7 +544,7 @@ geste: Supprimer
 ids: 2315115
 resultat: fait
 message: Article L15DEL supprimé : 1 version (L15DEL).
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15DEL'), '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Suppression de l''article L15DEL')) => 0/1
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L15DEL'), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom = 'Suppression de l''article L15DEL')) => 0/1
 ---
 # Refus : un « Groupe de TVA » qui n'est pas un groupe d'articles principaux (la grille grdGroupe de frmArticle.frm d'Expresso, :3886-3893),
 # en rouge, avec les groupes du greffe. Jumeau accepte : bloc suivant (L15 Emoluments à 0, renomme par PROC_ARTGROUPE.gestes).
@@ -602,7 +602,7 @@ resultat: fait
 message: Article 24-L15OR enregistré : Rattaché banc, 1,00 € HT ; mis en sommeil aussi : L13PR01.
 controle: SELECT STRING_AGG(CONCAT(ARTCL_ID_ARTCL, ':', ARTCL_STATUT), ' ') WITHIN GROUP (ORDER BY ARTCL_ID_ARTCL) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL IN (2300101, 2300102, 2315112, 2315113) => 2300101:S 2300102:S 2315112:S 2315113:S
 controle: SELECT CASE WHEN ARTCL_DATE_CREATION > '20260101' THEN 'du geste' ELSE 'ancienne' END FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = 2300102 => du geste
-controle: SELECT STRING_AGG(DMND_NOM, ' | ') FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM LIKE '%L13PR01%' => Modification de l'article L13PR01
+controle: SELECT STRING_AGG(Nom, ' | ') FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L13PR01%' => Modification de l'article L13PR01
 ---
 # Les memes REACTIVES (« Activer les articles sélectionnés ») : la base comme avant pour les jeux suivants.
 geste: Modifier
@@ -627,4 +627,4 @@ valeur: Identification › Nomenclature =
 valeur: Versions et périodes › Groupe de TVA = Groupe 2300191
 resultat: fait
 message: Article L13PR01_1 créé (copie de L13PR01) : Copie banc, 2,25 € HT, applicable depuis le {J+0}.
-controle: SELECT CONCAT(ARTCL_CODE_ARTICLE_GREFFE, '/', ARTCL_NOMENCLATURE, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', ARTCL_STATUT, '/', CASE WHEN CAST(ARTCL_DATE_APPLICATION AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END, '/', (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ARTICLE' AND DMND_NOM = 'Création de l''article L13PR01_1')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L13PR01_1' => L13PR01_1/L13PR01/2300191/2.25/A/du jour/1
+controle: SELECT CONCAT(ARTCL_CODE_ARTICLE_GREFFE, '/', ARTCL_NOMENCLATURE, '/', ARTCL_ID_ARTGR, '/', CAST(ARTCL_PRIX_UHT AS decimal(9, 2)), '/', ARTCL_STATUT, '/', CASE WHEN CAST(ARTCL_DATE_APPLICATION AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END, '/', (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom = 'Création de l''article L13PR01_1')) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = 'L13PR01_1' => L13PR01_1/L13PR01/2300191/2.25/A/du jour/1

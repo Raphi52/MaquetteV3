@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
@@ -39,7 +40,7 @@ internal static partial class BancJudiciaire
             var id = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_ETAT = '2'", ("@i", t["i"]))).SingleOrDefault()?["i"];
             if (id is null) { refuses.Add($"{t["i"]} ({issue.Message})"); continue; }
             acceptes++;
-            async Task<List<Dictionary<string, object?>>> Deux(SqlConnection cn, string sql, string schema, string appels, object? instance) => await Lire(cn, sql.Replace("{0}", schema).Replace("{A}", appels), ("@i", instance), ("@d", t["d"]));
+            async Task<List<Dictionary<string, object?>>> Deux(SqlConnection cn, string sql, string schema, string appels, object? instance) => await Lire(cn, LiensDuJeu.SurLesVues(sql.Replace("{0}", schema).Replace("{A}", appels)), ("@i", instance), ("@d", t["d"]));
             var memes = true;
             foreach (var sql in new[]
             {
@@ -86,7 +87,8 @@ internal static partial class BancJudiciaire
     {
         async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
         await Neuve("DEMAT_RPJC_ENR", $"SELECT * FROM dbo.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE IN ({enrolements})");
-        await Neuve("DEMANDE", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})");
+        await Lire(b.Greffe, "DELETE FROM jeu.DemandeV2");
+        await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})", "jeu.DemandeV2");
         await Neuve("INSTANCE", "SELECT TOP (0) * FROM dbo.INSTANCE");
         await Neuve("PARTIE", "SELECT TOP (0) * FROM dbo.PARTIE");
         await Neuve("NOTE_PROCEDURE", "SELECT TOP (0) * FROM dbo.NOTE_PROCEDURE");
@@ -102,7 +104,7 @@ internal static partial class BancJudiciaire
         }
         foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
             await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), 5, 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
+        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
     }
 
     /// <summary>Ce que l'avocat a transmis pour une colonne, traduit par les tables de RIG_DEV ; une colonne imprevue rend une valeur qui n'egale rien.</summary>

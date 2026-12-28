@@ -1,3 +1,4 @@
+using RigV3.Serveur.Socle.EcransGeneres;
 using System.Globalization;
 
 namespace RigV3.Serveur.Socle.Editions;
@@ -16,7 +17,7 @@ internal sealed partial class ExtractionJudiciaire
     /// <summary>L'expertise d'une edition : celle dont elle est la source, sinon celle de son evenement (le script « TB_EDITION » d'EDIT0 : 2F = EVNPR_ID_MSINS de 2V), sinon 2F.</summary>
     public async Task<int?> MesureAsync(int? idEvenement)
         => await EntierAsync("SELECT EVNPR_ID_MSINS FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", idEvenement)
-           ?? await SourceAsync("SELECT TOP (1) MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @s", "2F", "MESURE");
+           ?? await SourceAsync("SELECT TOP (1) MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @s", DemandesRcs.Mesure, "MESURE");
 
     /// <summary>Etape « Mesure » (MES2) : la mesure (2F), son juge (2F2), son expert actif (2F4), le dernier designe (2F7), l'expert remplace, tous, et la decision qui l'ordonne (2F6).</summary>
     public async Task MesureDInstructionAsync(int? idMesure)
@@ -146,7 +147,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task EvenementAttenduAsync()
     {
         var etape = Flux.Etape("éditer évènement attendu et motif");
-        if ((Tete("T") ?? Edition.IdDemande) is not int id || await Ligne("SELECT DMND_ID_DMND, DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id)) is not { } d) return;
+        if (Edition.IdDemande is not int id || await Ligne("SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ("@d", id)) is not { } d) return;
         var attendu = await Ligne("SELECT TOP (1) EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d ORDER BY EVNAT_ID_EVNAT", ("@d", id));
         // ULT_7EPAIEMENT : les six derniers chiffres hexadecimaux de l'empreinte SHA-1 de l'identifiant de la demande.
 #pragma warning disable CA5350 // le numero que le client saisit sur le site de RIG v2, pas une protection

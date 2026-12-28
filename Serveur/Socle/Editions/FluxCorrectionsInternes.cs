@@ -16,14 +16,14 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static partial class FluxEditionsRcs
 {
     private const string KbisDuRegistre = """
-        SELECT k.KBIS_DATE_GENERATION, k.KBIS_XML_DIFF, d.Id AS IdDossier, d.NumeroGestion, d.Siren, m.DMND_ID_DMND, m.DMND_CODE_PROSS, u.Initiales,
+        SELECT k.KBIS_DATE_GENERATION, k.KBIS_XML_DIFF, d.Id AS IdDossier, d.NumeroGestion, d.Siren, m.Id AS IdDemande, m.CodeFonction, u.Initiales,
                CASE WHEN k.KBIS_XML_DIFF IS NULL THEN k.KBIS_XML END AS Kbis, p.KBIS_XML AS Precedent
         FROM rcs.RegistreAuthentique AS r JOIN v2.KBIS_XML AS k ON k.KBIS_DATE_GENERATION > r.Du AND k.KBIS_DATE_GENERATION <= r.Au JOIN rcs.Dossier AS d ON d.Id = k.KBIS_ID_DSRCS
-        LEFT JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = k.KBIS_ID_DMND
-        OUTER APPLY (SELECT TOP (1) c.Initiales FROM v2.LIGNE_RAPP_GENE AS l JOIN soc.Compte AS c ON c.IdV2 = l.LRPGN_ID_UTLST WHERE l.LRPGN_ID_DMND = m.DMND_ID_DMND ORDER BY l.LRPGN_HEURE_DEBUT_SAISIE DESC, c.Id) AS u
+        LEFT JOIN rcs.Demande AS m ON m.Id = k.KBIS_ID_DMND
+        OUTER APPLY (SELECT TOP (1) c.Initiales FROM v2.LIGNE_RAPP_GENE AS l JOIN soc.Compte AS c ON c.IdV2 = l.LRPGN_ID_UTLST WHERE l.LRPGN_ID_DMND = m.Id ORDER BY l.LRPGN_HEURE_DEBUT_SAISIE DESC, c.Id) AS u
         OUTER APPLY (SELECT TOP (1) x.KBIS_XML FROM v2.KBIS_XML AS x WHERE k.KBIS_XML_DIFF IS NULL AND x.KBIS_ID_DSRCS = k.KBIS_ID_DSRCS AND x.KBIS_ID_KBIS < k.KBIS_ID_KBIS ORDER BY x.KBIS_ID_KBIS DESC) AS p
         WHERE r.Id = @registre AND ISNULL(k.KBIS_HORS_REGISTRE, 0) = 0 AND ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
-          AND NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS t WHERE t.MDPRC_CODE_PROSS = m.DMND_CODE_PROSS AND t.MDPRC_TYPE_REGISTRE = 'RCS')
+          AND NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS t WHERE t.MDPRC_CODE_PROSS = m.CodeFonction AND t.MDPRC_TYPE_REGISTRE = 'RCS')
           AND NOT EXISTS (SELECT 1 FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = d.Id AND i.IdRegistreAuthentique = r.Id)
         ORDER BY k.KBIS_DATE_GENERATION DESC, k.KBIS_ID_KBIS DESC
         """;
@@ -38,7 +38,7 @@ internal static partial class FluxEditionsRcs
             var changements = Modification.Lire(k["KBIS_XML_DIFF"] as string ?? KbisEcarts.Comparer(k["Precedent"] as string, k["Kbis"] as string));
             if (changements.Count == 0) continue;
             var le = (DateTime)k["KBIS_DATE_GENERATION"]!;
-            var par = k["DMND_ID_DMND"] is null ? "" : V("Initiales") is { Length: > 0 } initiales ? initiales : V("DMND_CODE_PROSS");
+            var par = k["IdDemande"] is null ? "" : V("Initiales") is { Length: > 0 } initiales ? initiales : V("CodeFonction");
             var etape = flux.Etape("KbisXml", false);
             etape.Operation("Informations Kbis").Ult("num gestion", V("NumeroGestion")).Ult("infos kbisxml", Jour(le)).Ult("Denomination", await DesignationAsync(cn, null, k["IdDossier"] as int?, null, ct))
                 .Ult("Siren", V("Siren") is { Length: 9 } s ? $"{s[..3]} {s[3..6]} {s[6..]}" : "").Ult("utilisateur", $"le {Jour(le)} à {le.ToString("HH:mm", CultureInfo.InvariantCulture)}, {(par.Length > 0 ? $"par {par} : " : "")}|");

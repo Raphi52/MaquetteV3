@@ -24,7 +24,7 @@ public sealed class SondeOuvertureDossier : ISondeEcran
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)
     {
         // Ce qu'une ouverture laisserait : un dossier, une demande, une trace au journal des gestes.
-        async Task<string> Etat() => string.Join(" / ", await c.Valeur("SELECT COUNT(*) FROM rcs.Dossier"), await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE"), await c.Journal());
+        async Task<string> Etat() => string.Join(" / ", await c.Valeur("SELECT COUNT(*) FROM rcs.Dossier"), await c.Valeur("SELECT COUNT(*) FROM rcs.Demande"), await c.Journal());
         var avant = await Etat();
         var r = await EcranOuvertureDossier.OuvrirAsync(c.Client, c.Greffe,
             new FicheOuverture("Guichet", "437000001", DateOnly.FromDateTime(c.Jour),

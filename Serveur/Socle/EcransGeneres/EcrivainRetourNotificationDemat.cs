@@ -34,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      retrait du role NPAI de la nature (RegularisationInjonctionV2.PreparerNpaiAsync) ; la formalite CES40 peut s'ecrire
 ///      (FormaliteOfficeV2.ControlerAsync : ses tables, le code mention CES40, le greffe signataire).
 /// CE QUI S'ECRIT, par pli :
-///   - v2.DEMANDE : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
+///   - rcs.Demande : la demande du retour, « LRAR <modalite> <numero> » (eTypeReceptionLrar, Description), numero indicatif = le numero de
 ///     role d'une injonction, sinon le numero de gestion, numeros « pli;gestion[;role] », le dossier, validee (createDemande puis
 ///     node.Demande.Cloturer("V"), :300) -- avec son arrivee et sa ligne du rapport general (RelancesRsurv.DemandeAsync). Son processus est
 ///     RETOURLRAR, celui de la DLL (ProcessusEtFonctionnalite de PROC_RETOURLRAR), pas le code du menu : mesure dans RIG_DEV le
@@ -177,7 +177,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             var (idDemande, numeroDemande, refus) = await RelancesRsurv.DemandeAsync(geste, p.IdDossier, $"LRAR {Description(p.TypeDate)} {p.Numero}",
                 p.Injonction ? p.Role : p.NumeroGestion, null, null, null, ct, ProcessusDemande);
             if (idDemande is null) return IssueGeste.Refuser(refus ?? "Numérotation DMD : aucun numéro donné. Rien n'est enregistré.");
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LEFT(@n, 128) WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128) WHERE Id = @id", ct,
                 new SqlParameter("@n", numeros), new SqlParameter("@id", idDemande));
 
             // Le pli, et la modalite changee a la main (FT 622, :219-221).

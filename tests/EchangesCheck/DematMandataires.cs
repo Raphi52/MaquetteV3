@@ -49,14 +49,14 @@ internal static partial class BancDemat
 
         var premier = ZipCoffre(DocumentCoffre("11", "RAPPORT.zip"), "RAPPORT.zip", FicheDepot("RAPPORT.pdf", "DERMP", "77", "123456789"));
         var erreur = await Jouer("3801_1.zip", premier);
-        exiger(erreur == "" && await N(cn, "v2.DEMAT_CFEC_AJMJ a JOIN v2.DEMANDE d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT = a.CFECAJ_GUID_VIDIGED WHERE d.DMND_CODE_PROSS = 'DCOFFRE' AND d.DMND_ETAT_DEMANDE = 'Q' AND a.CFECAJ_DEMAT_ETAT = '1' AND a.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT = 'DERMP'") == 1,
+        exiger(erreur == "" && await N(cn, "v2.DEMAT_CFEC_AJMJ a JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT = a.CFECAJ_GUID_VIDIGED WHERE d.DMND_CODE_PROSS = 'DCOFFRE' AND d.DMND_ETAT_DEMANDE = 'Q' AND a.CFECAJ_DEMAT_ETAT = '1' AND a.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT = 'DERMP'") == 1,
             "un dépôt avec sa fiche : la demande DCOFFRE, la fiche typée et le document en GED " + erreur);
-        exiger((await Jouer("3801_1.zip", premier)).Contains("déjà reçu") && (await Jouer("3801_2.zip", premier)).Contains("existe déjà") && await N(cn, "v2.DEMAT_CFEC_AJMJ") == 1 && await N(cn, "v2.DEMANDE") == 1,
+        exiger((await Jouer("3801_1.zip", premier)).Contains("déjà reçu") && (await Jouer("3801_2.zip", premier)).Contains("existe déjà") && await N(cn, "v2.DEMAT_CFEC_AJMJ") == 1 && await N(cn, "jeu.DemandeV2") == 1,
             "même zip, puis même document sous un autre nom : refusés, sans demande de plus");
         exiger((await Jouer("3801_3.zip", ZipCoffre(DocumentCoffre("12", "R.zip"), "R.zip", FicheDepot("R.pdf", "DERMP", "77", "987654321")))).Contains("siren")
             && (await Jouer("3801_4.zip", ZipCoffre(DocumentCoffre("13", "R.zip"), "R.zip", Zip(("a.pdf", Pdf("a")), ("b.pdf", Pdf("b")))))).Contains("fiche XML")
             && await Jouer("3801_5.zip", ZipCoffre(DocumentCoffre("14", "LETTRE.docx"), "LETTRE.docx", [1, 2])) == "" && await N(edi, "edi.FluxEntrant WHERE CodeEdi = 'AJMJ' AND Etat = 7 AND Erreur LIKE '%converti%'") == 1
-            && await N(cn, "v2.DEMAT_CFEC_AJMJ") == 1 && await N(cn, "v2.DEMANDE") == 1 && await N(cn, "v2.GED_RIG") == 1, "SIREN différent, zip sans fiche, document Word : en erreur, rien dans le greffe");
+            && await N(cn, "v2.DEMAT_CFEC_AJMJ") == 1 && await N(cn, "jeu.DemandeV2") == 1 && await N(cn, "v2.GED_RIG") == 1, "SIREN différent, zip sans fiche, document Word : en erreur, rien dans le greffe");
         exiger(await Jouer("3801_6.zip", ZipCoffre(DocumentCoffre("15", "SEUL.pdf"), "SEUL.pdf", Pdf("seul"))) == "" && await N(cn, "v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT IS NULL AND CFECAJ_NOM_DOCUMENT = 'SEUL.pdf'") == 1,
             "jumeau : un PDF seul est pris, sans type de dépôt");
         exiger((await Jouer("3801_7.zip", Zip(("infoWebService.xml", Xml(new XElement("vide")))))).Contains("Aucun document") && await N(edi, "edi.FluxSortant") == 0, "zip sans document : refusé ; rien n'est envoyé");
@@ -76,7 +76,7 @@ internal static partial class BancDemat
             if (refus != "") champs.Add(refus);
             else
             {
-                var v3 = (await Lignes(cn, "SELECT TOP (1) a.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF numero, f.AFFRE_LIBELLE affaire FROM v2.DEMAT_CFEC_AJMJ a JOIN v2.DEMANDE d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN v2.AFFAIRE f ON f.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE ORDER BY a.CFECAJ_ID_CFECAJ DESC")).Single();
+                var v3 = (await Lignes(cn, "SELECT TOP (1) a.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF numero, f.AFFRE_LIBELLE affaire FROM v2.DEMAT_CFEC_AJMJ a JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN v2.AFFAIRE f ON f.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE ORDER BY a.CFECAJ_ID_CFECAJ DESC")).Single();
                 static string? Net(object? v) => v?.ToString()?.Trim() is { Length: > 0 } t ? t : null;
                 champs.AddRange(new[] { "CFECAJ_ID_DOC_COFFRE", "CFECAJ_NOM_DOCUMENT", "CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT", "CFECAJ_NOM_DEPOSANT", "CFECAJ_COFFRE_DEPOSANT", "CFECAJ_NUM_AFF_DEPOSANT", "CFECAJ_NUMERO_AFF",
                     "CFECAJ_NUM_SIREN", "CFECAJ_TYPE_DOC", "CFECAJ_NOM_AFF", "affaire" }.Where(k => Net(v2[k]) != Net(v3[k])));

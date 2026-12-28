@@ -310,8 +310,8 @@ public static class SaisinesTribunalDigital
         string I(string champ) => MessagesExtelia.Valeur(formalite, "identifiantFormalite/" + champ);
         (int Id, string Etat, int? Instance, string? Role, string? Demande)? lue = null;
         await using (var r = await geste.LireAsync("""
-            SELECT c.DTDCREFO_ID_DTDCREFO, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') AS Etat, i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, d.DMND_NUM_DEMANDE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.DTDCREFO_ID_DMND
+            SELECT c.DTDCREFO_ID_DTDCREFO, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') AS Etat, i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
+            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN LEFT JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND
             WHERE c.DTDCREFO_TYPE_FORMALITE = @t AND c.DTDCREFO_CODE_EMETTEUR = @e AND c.DTDCREFO_NUM_CREFO = @n
             """, ct, new SqlParameter("@t", I("typeFormalite")), new SqlParameter("@e", I("codePartenaireEmetteur")), new SqlParameter("@n", I("numeroFormalite"))))
             if (await r.ReadAsync(ct)) lue = (r.GetInt32(0), r.GetString(1).Trim(), r["INSTN_ID_INSTN"] as int?, (r["INSTN_NUM_ROLE"] as string)?.Trim(), r["DMND_NUM_DEMANDE"] as string);
@@ -469,8 +469,8 @@ public static class SaisinesTribunalDigital
         DateTime traiteLe;
         await using (var cmd = new SqlCommand("""
             SELECT c.DTDCREFO_TYPE_FORMALITE t, c.DTDCREFO_CODE_EMETTEUR e, c.DTDCREFO_NUM_CREFO n, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') s, ISNULL(c.DTDCREFO_MOTIF_REJET, '') m, ISNULL(c.DTDCREFO_INDICE_TRANSMISSION, -1) i,
-                   ISNULL(x.INSTN_NUM_ROLE, '') r, d.DMND_NUM_DEMANDE d, ISNULL(d.DMND_NOM, '') nd, COALESCE(d.DMND_DATE_VALIDATION, d.DMND_DATE_MODIFICATION, c.DTDCREFO_DATE_TRAITEMENT_RIG) le
-            FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.DTDCREFO_ID_DMND LEFT JOIN v2.INSTANCE AS x ON x.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN WHERE c.DTDCREFO_ID_DTDCREFO = @id
+                   ISNULL(x.INSTN_NUM_ROLE, '') r, d.NumeroDemande d, ISNULL(d.Nom, '') nd, COALESCE(d.ValideeLe, d.ModifieeLe, c.DTDCREFO_DATE_TRAITEMENT_RIG) le
+            FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND LEFT JOIN v2.INSTANCE AS x ON x.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN WHERE c.DTDCREFO_ID_DTDCREFO = @id
             """, baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", id);

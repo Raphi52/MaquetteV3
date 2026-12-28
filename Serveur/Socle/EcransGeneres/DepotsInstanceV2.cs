@@ -121,7 +121,7 @@ internal static class DepotsInstanceV2
         var (numeroGed, idAttente) = await EcrivainSuiviIp.PoserEnAttenteAsync(geste, doc, "VITOC_NUM_SOURCE_EVENEMENT", source,
             $"Ientite : {numero} - Evt : {source} - Libelle : {numero} - Evènement sur {porteur} : {codeEve} - {date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}", ct);
         var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
-        numeros ??= await RelancesRsurv.Scalaire(geste, "SELECT DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)) as string;
+        numeros ??= await RelancesRsurv.Scalaire(geste, "SELECT Numeros AS DMND_LES_NUMEROS FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande)) as string;
         foreach (var d in piece.Destinataires)
         {
             static object? Nul(string s) => s.Length == 0 ? null : s;
@@ -140,16 +140,16 @@ internal static class DepotsInstanceV2
     }
 
     /// <summary>
-    /// LES LIENS QUE RIG v2 POSE DU FAIT DES EDITIONS : la demande porte le sequenceur de chaque entite source de ses editions (DICO_CHEMIN) -- 2V l'evenement (EVT_PROC), 2D le depot
-    /// (DEPOT_PC), 2U la publicite (PUBLICITE), 2C l'annonce (BODACC). Une ligne par sequenceur : a plusieurs evenements, le premier (RIG_DEV : 387 demandes sur 667 ; jamais deux 2V ni deux 2D). Mesure dans RIG_DEV, demandes MPC et MJUD validees depuis 2025 (groupes de 15 et plus) :
+    /// LES LIENS QUE RIG v2 POSE DU FAIT DES EDITIONS : la demande porte le nature de chaque entite source de ses editions (DICO_CHEMIN) -- 2V l'evenement (EVT_PROC), 2D le depot
+    /// (DEPOT_PC), 2U la publicite (PUBLICITE), 2C l'annonce (BODACC). Une ligne par nature : a plusieurs evenements, le premier (RIG_DEV : 387 demandes sur 667 ; jamais deux 2V ni deux 2D). Mesure dans RIG_DEV, demandes MPC et MJUD validees depuis 2025 (groupes de 15 et plus) :
     /// 4 729 demandes ont une edition d'evenement, toutes ont 2V, et aucune autre ; 2D de meme avec le certificat. La decision (2W) est deja posee par sa creation (EtapesInstanceV2.EditionsAsync).
     /// </summary>
     internal static async Task LierAuxSourcesAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        foreach (var (entite, sequenceur, table, id, numero) in new[]
+        foreach (var (entite, nature, table, id, numero) in new[]
                  {
-                     ("DEPOT_PC", "2D", "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", "2V", "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", "EVNPR_NUMERO_SOURCE"),
-                     ("BODACC", "2C", "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", "2U", "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
+                     ("DEPOT_PC", DemandesRcs.DepotProcedure, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", DemandesRcs.Evenement, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", "EVNPR_NUMERO_SOURCE"),
+                     ("BODACC", DemandesRcs.AnnonceBodacc, "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", DemandesRcs.AnnonceJournal, "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
                  })
         {
             if (await EditionsV2.ColonnesAsync(geste, table, ct) is var col && !(col.Contains(numero) && col.Contains(id))) continue;
@@ -157,11 +157,11 @@ internal static class DepotsInstanceV2
             await using (var r = await geste.LireAsync($"""
                 SELECT TOP (1) s.{id} FROM v2.DEMANDE_EDITION AS e JOIN {table} AS s ON s.{numero} = e.DMNED_VALEUR_ID_SOURCE
                 WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_ENTITE_SOURCE = @s
-                  AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS x WHERE x.DSSDM_ID_DMND = @d AND x.DSSDM_CODE_SEQUENCEUR = @q)
+                  AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS x WHERE x.IdDemande = @d AND x.Nature = @q)
                 ORDER BY e.DMNED_ID_DMNED
-                """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@s", entite), new SqlParameter("@q", sequenceur)))
+                """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@s", entite), new SqlParameter("@q", nature)))
                 while (await r.ReadAsync(ct)) valeurs.Add(Convert.ToString(r[0], CultureInfo.InvariantCulture)!);
-            await EditionsV2.LierAsync(geste, idDemande, null, valeurs.Select(v => (sequenceur, v)), ct);
+            await EditionsV2.LierAsync(geste, idDemande, null, valeurs.Select(v => (nature, v)), ct);
         }
     }
 }

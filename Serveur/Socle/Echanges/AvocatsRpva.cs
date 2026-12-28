@@ -67,7 +67,7 @@ public sealed record FichierRpva(int IdDemat, int IdFlux, int? IdFichier, string
 public static class AvocatsRpva
 {
     /// <summary>Les processus de l'enrolement recu (Demande.CreateDemande(..., « CJUDINFOG »)) et son sequenceur de dossier (la ligne DEMAT_RPJC_ENR).</summary>
-    public const string Processus = "CJUDINFOG", SequenceurEnrolement = "2I";
+    public const string Processus = "CJUDINFOG";
 
     /// <summary>eDematEtat : integre, traite par le greffe, envoye, valide ou rejete par la plateforme, erreur d'envoi.</summary>
     public const string EtatIntegre = "1", EtatTraite = "2", EtatEnvoye = "3", EtatValide = "4", EtatErreurEnvoi = "8", EtatRejete = "9";
@@ -261,10 +261,7 @@ public static class AvocatsRpva
             await MessagesExtelia.EncaisserAsync(geste, cree, montant, (MessagesExtelia.Valeur(carte, "identitePayeur/nomPayeur") + " " + MessagesExtelia.Valeur(carte, "identitePayeur/prenomPayeur")).Trim(),
                 $"paiement internet demande enrôlement RPVA : {le?.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)} - référence : {paiement}", "RPVA", paiement, le, ct);
         }
-        await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
-        {
-            ["DSSDM_ID_DMND"] = cree.Id, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurEnrolement, ["DSSDM_VALEUR_SEQUENCEUR"] = id.ToString(CultureInfo.InvariantCulture),
-        }, ct);
+        await DemandesRcs.AjouterObjetAsync(geste, cree.Id, DemandesRcs.Enrolement, id, ct);
         courriels.Add(CourrielsEchanges.Enrolement(flux.CodeGreffe, geste.Base.Database, cree.Numero, geste.Maintenant));
         return id;
     }

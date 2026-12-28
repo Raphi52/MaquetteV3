@@ -10,7 +10,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGAC'')
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RC6'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES (''RC6'', YEAR(@aujourdhui), ''LASC'', 2, ''F'', ''/'', 6, 178);
 -- Les articles de RCSIAC1 (facture 26-019162 de RIG_DEV : 23,21 EUR) : le titre, 61, 63 x 5, 803.
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours) VALUES
     (9030005, ''D2690300005'', ''NEGOCE Paul'', ''A'', ''IAC'', DATEADD(day, -1, @aujourdhui), 0),
     (9030006, ''D2690300006'', ''COURTIER Ida'', ''A'', ''IAC'', DATEADD(day, -2, @aujourdhui), 0),
     (9030008, ''D2690300008'', ''IAC SUPPRIMEE'', ''X'', ''IAC'', DATEADD(day, -3, @aujourdhui), 0);', N'@aujourdhui datetime', @aujourdhui;

@@ -41,8 +41,8 @@ internal sealed class LecteurCorrectionCasier : IRechercheEcran
         SELECT c.Id, c.Numero, c.Patronyme, c.Prenoms, c.Registre, c.Etat,
                c.CodesRejet, c.RejeteeLe, cor.Corrige, ej.Libelle AS EtatLibelle, rj.Libelles
         FROM rcs.DemandeCasierNommee AS c
-        OUTER APPLY (SELECT MAX(d.DMND_DATE_VALIDATION) AS Corrige FROM v2.DEMANDE AS d
-                     WHERE d.DMND_CODE_PROSS = 'CJRECT' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_AUTRE = c.Id) AS cor
+        OUTER APPLY (SELECT MAX(d.ValideeLe) AS Corrige FROM rcs.DemandeObjet AS o JOIN rcs.Demande AS d ON d.Id = o.IdDemande
+                     WHERE o.IdDemandeCasier = c.Id AND d.CodeFonction = 'CJRECT' AND d.Etat = 'V') AS cor
         LEFT JOIN /*etats*/ AS ej ON ej.Code = c.Etat
         OUTER APPLY (SELECT STRING_AGG(cr.Libelle, ', ') WITHIN GROUP (ORDER BY cr.Code) AS Libelles
                      FROM rcs.MotifRejetCasier AS cr

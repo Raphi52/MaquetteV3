@@ -28,7 +28,7 @@ internal static class EditionsALaDemande
         public string? Indicatif { get; init; }
         public int? Action { get; init; }
         public int? Dossier { get; init; }
-        public int? Autre { get; init; }
+        public int? NonInscrit { get; init; }
         public string? Parametre { get; init; }
     }
 
@@ -49,15 +49,14 @@ internal static class EditionsALaDemande
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
         int? affaire = d.Affaire ? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) : null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = d.Processus, ["DMND_NOM"] = d.Nom.Length > 255 ? d.Nom[..255] : d.Nom, ["DMND_NUM_INDICATIF"] = d.Indicatif,
-            ["DMND_ID_ACTRC"] = d.Action, ["DMND_ID_DSRCS"] = d.Dossier, ["DMND_ID_AUTRE"] = d.Autre, ["DMND_ID_AFFRE"] = affaire, ["DMND_TEXTE_PARAMETRE"] = d.Parametre,
-            ["DMND_ARRIVEE_SAISIE"] = !d.Affaire, ["DMND_FOCUS"] = d.Affaire, ["DMND_EN_COURS"] = false, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_MODIFICATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = d.Processus, ["Nom"] = d.Nom.Length > 255 ? d.Nom[..255] : d.Nom, ["NumeroIndicatif"] = d.Indicatif,
+            ["IdAction"] = d.Action, ["IdDossier"] = d.Dossier, ["IdNonInscrit"] = d.NonInscrit, ["IdAffaire"] = affaire, ["Parametre"] = d.Parametre,
+            ["EstArriveeSaisie"] = !d.Affaire, ["EstEnCours"] = false, ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
+            ["ValideeLe"] = geste.Maintenant, ["NomAgent"] = geste.Agent.NomAffiche,
         };
-        var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, d.Processus, "V", ct, modeArrivee: d.ModeArrivee);
         if (refusArrivee is not null) return (null, refusArrivee);
 
@@ -133,7 +132,7 @@ internal static class EditionsALaDemande
 
     internal const string FileBodacc = "BODCP", FileCasier = "CASIER_JUDICIAIRE";
 
-    /// <summary>Une annonce parue : son action, son dossier ou son non-inscrit (son numero de RIG v2, celui que DMND_ID_AUTRE garde), et leur nom.</summary>
+    /// <summary>Une annonce parue : son action, son dossier ou son non-inscrit (son dossier aussi, rcs.Dossier), et leur nom.</summary>
     internal sealed record Annonce(int Id, int Action, int? Dossier, int? NonInscrit, string Indicatif, string Designation);
 
     /// <summary>Les annonces dont RIG v2 edite le certificat : une vente (« A0107 » ou « A000… »), parue (etat 5, ou 10 pour un confirmatif), rattachee a une action (BodaccEdiEntrant._AvisPublie).</summary>
@@ -142,18 +141,18 @@ internal static class EditionsALaDemande
     internal static async Task<Annonce?> AnnonceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         int action;
-        int? dossier, nonInscrit, numero;
+        int? dossier, nonInscrit;
         string indicatif;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.Numero, n.Id AS NumeroNonInscrit FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC
+            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.Numero FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC
             LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE b.BDCCR_ID_BDCRC = @b AND {EstAEditer} ORDER BY a.Id
             """, ct, new SqlParameter("@b", id)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            (action, dossier, nonInscrit, numero) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(5) ? null : r.GetInt32(5));
+            (action, dossier, nonInscrit) = (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2));
             indicatif = FormeLigne.Texte(r, nonInscrit is null ? "NumeroGestion" : "Numero").Trim();
         }
-        return new Annonce(id, action, dossier, numero, indicatif, await FluxEditionsRcs.DesignationAsync(geste.Base, geste.Transaction, dossier, nonInscrit, ct));
+        return new Annonce(id, action, dossier, nonInscrit, indicatif, await FluxEditionsRcs.DesignationAsync(geste.Base, geste.Transaction, dossier, nonInscrit, ct));
     }
 
     /// <summary>BODCP : la lettre d'envoi puis le certificat de l'annonce, a l'adresse de la formalite d'origine.</summary>
@@ -161,7 +160,7 @@ internal static class EditionsALaDemande
     {
         if (await LotOuvertAsync(geste, FileBodacc, ct) is not { } lot) return (null, SansFile(FileBodacc));
         var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_ID_TRTED"] = lot, ["INFDS_NOM_DESTINATAIRE"] = Couper(a.Designation, 255), ["INFDS_BLOC_ADRESSE"] = await AdresseDOrigineAsync(geste, a.Action, ct) }, ct);
-        return await PoserAsync(geste, new Demande("BODCP", a.Designation) { Indicatif = Couper(a.Indicatif, 14), Action = a.Action, Dossier = a.NonInscrit is null ? a.Dossier : null, Autre = a.NonInscrit }, destinataire,
+        return await PoserAsync(geste, new Demande("BODCP", a.Designation) { Indicatif = Couper(a.Indicatif, 14), Action = a.Action, Dossier = a.NonInscrit is null ? a.Dossier : null, NonInscrit = a.NonInscrit }, destinataire,
         [
             new("EFORMA1_1_IMP", 1, "signature", [], Differe: true),
             new("ABODCP_1_IMP", 2, "sceau-et-signature", [(FluxEditionsRcs.ParamBodacc, a.Id.ToString(Inv))], Differe: true, RectoVerso: true),
@@ -181,13 +180,13 @@ internal static class EditionsALaDemande
     /// d'edition « EFORMA ». La premiere trouvee tranche, meme vide ou « Document interne ».</summary>
     private static async Task<string?> AdresseDOrigineAsync(GesteEnCours geste, int action, CancellationToken ct)
     {
-        const string lignes = "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM v2.DEMANDE AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.DMND_ID_ACTRC = @a AND ";
+        const string lignes = "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND ";
         foreach (var requete in new[]
                  {
-                     lignes + "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%' ORDER BY d.DMND_ID_DMND, l.LGEDT_ID_LGEDT",
-                     lignes + "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.DMND_ID_DMND, l.LGEDT_ID_LGEDT",
-                     "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS "
-                     + "WHERE d.DMND_ID_ACTRC = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.DMND_ID_DMND, e.DMNED_ID_DMNED",
+                     lignes + "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%' ORDER BY d.Id, l.LGEDT_ID_LGEDT",
+                     lignes + "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.Id, l.LGEDT_ID_LGEDT",
+                     "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS "
+                     + "WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_ID_DMNED",
                  })
         {
             await using var r = await geste.LireAsync(requete, ct, new SqlParameter("@a", action));
@@ -220,21 +219,6 @@ internal static class EditionsALaDemande
     private static Task<string> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct) => GreffeEditions.CodeGreffeAsync(geste.Base, ct, geste.Transaction);
 
     // ------------------------------------------------------------------------------------------------------------- LES REGISTRES DU RCS
-
-    /// <summary>La « collection » que le moteur VB6 ouvre pour les editions d'un jour (DMND_ID_AUTRE) : « REGR_23122025_1 ».</summary>
-    internal static async Task<int?> CollectionAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.COLLECTION", ct)) return null;
-        var jour = $"REGR_{geste.Maintenant.ToString("ddMMyyyy", Inv)}_";
-        int rang;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COLLECTION WHERE CLLCT_LIBELLE_ECRAN LIKE REPLACE(@j, '_', '[_]') + '%'", ct, new SqlParameter("@j", jour)))
-            rang = await r.ReadAsync(ct) ? r.GetInt32(0) + 1 : 1;
-        var compte = geste.Agent.CompteWindows.ToUpperInvariant();
-        return await geste.InsererAsync("v2.COLLECTION", "CLLCT_ID_CLLCT", new Dictionary<string, object?>
-        {
-            ["CLLCT_LIBELLE_ECRAN"] = jour + rang, ["CLLCT_DATE_CREATION"] = geste.Maintenant.Date, ["CLLCT_PROPRIETAIRE"] = Couper(compte, 32),
-        }, ct);
-    }
 
     /// <summary>La regle RREGR_1 de RIG v2 : le registre part au greffe lui-meme.</summary>
     internal static async Task<int> AuGreffeAsync(GesteEnCours geste, CancellationToken ct)

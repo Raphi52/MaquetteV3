@@ -64,12 +64,19 @@ internal static class BancReceptionInfogreffe
 
     private static XElement Judiciaire(string affaire, string jour) => new("identifiantDocumentJudiciaire", new XElement("codeGreffe", Greffe), new XElement("numeroAffaire", affaire), new XElement("dateJugement", jour));
 
+    /// <summary>La demande des deux cotes, sous les memes noms ; son agent par son numero RIG v2.</summary>
+    private const string DemandeV3 = "(SELECT x.*, x.IdEntreprise AS Entreprise, (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = x.IdCompte) AS Agent FROM rcs.DemandeLiee AS x) AS dem",
+        DemandeV2 = "(SELECT DMND_ID_DMND AS Id, DMND_NOM AS Nom, DMND_NUM_INDICATIF AS NumeroIndicatif, DMND_ETAT_DEMANDE AS Etat, DMND_EN_COURS AS EstEnCours, DMND_CODE_PROSS AS CodeFonction, DMND_ID_CTGR AS IdTypeDemande, " +
+                    "DMND_ID_UTLST AS Agent, DMND_ID_DSRCS AS IdDossier, DMND_ID_AUTRE AS Entreprise, DMND_ID_AFFRE AS IdAffaire, DMND_ID_ARRV AS IdArrivee, DMND_ARRIVEE_SAISIE AS EstArriveeSaisie, DMND_EDITION AS EstEditee, " +
+                    "DMND_INHIBEE AS EstBloquee, DMND_FACTURE AS EstFacturee, DMND_LIBELLE AS Libelle, DMND_NUM_LIAISON AS NumeroLiaison, DMND_LES_NUMEROS AS Numeros, DMND_TEXTE_PARAMETRE AS Parametre, " +
+                    "DMND_DATE_VALIDATION AS ValideeLe, DMND_DATE_CREATION AS CreeLe, DMND_NUM_DEMANDE AS NumeroDemande FROM DEMANDE) AS dem";
+
     /// <summary>La meme lecture des deux cotes ; {s} : « v2. » ou rien. Ni les identifiants, ni les dates, ni les numeros, ni ce que l'impression change ensuite.</summary>
     private static string Export(string s, string file) => $$"""
-        SELECT DMND_ID_DMND d, 1 o, CONCAT('DEM ', DMND_NOM, '|', DMND_NUM_INDICATIF, '|', DMND_ETAT_DEMANDE, '|', DMND_EN_COURS, '|', DMND_CODE_PROSS, '|', DMND_ID_CTGR, '|', DMND_ID_UTLST, '|', DMND_ID_DSRCS, '|', DMND_ID_AUTRE, '|', DMND_ID_AFFRE,
-          '|', DMND_FOCUS, DMND_ARRIVEE_SAISIE, DMND_EDITION, DMND_INHIBEE, DMND_FACTURE, '|', DMND_LIBELLE, DMND_ETAT_PROSS, DMND_NUM_LIAISON, DMND_LES_NUMEROS, DMND_TEXTE_PARAMETRE, '|', IIF(DMND_DATE_VALIDATION IS NULL, 0, 1), IIF(DMND_DATE_CREATION IS NULL, 0, 1), '|', LEN(DMND_NUM_DEMANDE)) l
-        FROM {{s}}DEMANDE JOIN #d ON idd = DMND_ID_DMND
-        UNION ALL SELECT idd, 2, CONCAT('ARR ', ARRV_MODE_ARRIVEE, '|', ARRV_NOM, '|', ARRV_REFERENCES, '|', ARRV_PAIEMENT_JOINT, '|', LEN(ARRV_NUM_ARRIVEE), '|', IIF(ARRV_DATEHEURE IS NULL, 0, 1)) FROM {{s}}DEMANDE JOIN #d ON idd = DMND_ID_DMND JOIN {{s}}ARRIVEE ON ARRV_ID_ARRV = DMND_ID_ARRV
+        SELECT Id d, 1 o, CONCAT('DEM ', Nom, '|', NumeroIndicatif, '|', Etat, '|', EstEnCours, '|', CodeFonction, '|', IdTypeDemande, '|', Agent, '|', IdDossier, '|', Entreprise, '|', IdAffaire,
+          '|', EstArriveeSaisie, EstEditee, EstBloquee, EstFacturee, '|', Libelle, NumeroLiaison, Numeros, Parametre, '|', IIF(ValideeLe IS NULL, 0, 1), IIF(CreeLe IS NULL, 0, 1), '|', LEN(NumeroDemande)) l
+        FROM {{(s.Length > 0 ? DemandeV3 : DemandeV2)}} JOIN #d ON idd = Id
+        UNION ALL SELECT idd, 2, CONCAT('ARR ', ARRV_MODE_ARRIVEE, '|', ARRV_NOM, '|', ARRV_REFERENCES, '|', ARRV_PAIEMENT_JOINT, '|', LEN(ARRV_NUM_ARRIVEE), '|', IIF(ARRV_DATEHEURE IS NULL, 0, 1)) FROM {{(s.Length > 0 ? DemandeV3 : DemandeV2)}} JOIN #d ON idd = Id JOIN {{s}}ARRIVEE ON ARRV_ID_ARRV = IdArrivee
         UNION ALL SELECT idd, 3, CONCAT('RAP ', LRPGN_NUM_LIGNE, '|', LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE, '|', IIF(LRPGN_HEURE_DEBUT_SAISIE IS NULL, 0, 1), IIF(LRPGN_HEURE_FIN IS NULL, 0, 1)) FROM {{s}}LIGNE_RAPP_GENE JOIN #d ON idd = LRPGN_ID_DMND
         UNION ALL SELECT idd, 3 + LGEDT_NUM_ORDRE, CONCAT('LIG ', LGEDT_NUM_ORDRE, '|', LGEDT_CODE_MODELE_DOC, '|', LGEDT_TRANSMISSION, '|', LGEDT_DESTINATION_PHYSIQUE, '|', LGEDT_NOMBRE, '|', LGEDT_IMP_BAC, '|', LGEDT_SCEAU, '|', LGEDT_RECTO_VERSO, LGEDT_DIFFERE, LGEDT_RETENTION, LGEDT_HORS_EDITION_MQT, LGEDT_FICHIER_SOURCE,
           LGEDT_NOMBRE_MODIF, LGEDT_WORD_VISIBLE, LGEDT_CERTIFICAT_ELECTRONIQUE, LGEDT_IMPRIMER, LGEDT_NON_SUPPRESSIBLE, LGEDT_NON_MODIFIABLE, '|', LGEDT_ID_UTLST, '|', LGEDT_ARTICLE, LGEDT_EMAIL_TYPE, LGEDT_PERSONNALISATION, '|',
@@ -181,7 +188,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.ARRIVEE), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.ARRIVEE), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([
@@ -236,7 +243,7 @@ internal static class BancReceptionInfogreffe
             await Integrer();
             Exiger(await Compte() == avant, $"une panne entre la base du greffe et le flux, puis la reprise : aucune demande en double ({await Compte()})");
             Exiger(await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant") == "5", $"une seule réponse OK par commande servie, malgré les reprises ({await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant")})");
-            Exiger(await Un(g, "SELECT STRING_AGG(CONCAT(CMDWB_TYPE_PRODUIT, ':', CMDWB_ETAT, ':', DMND_ETAT_DEMANDE), ',') WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB JOIN v2.DEMANDE ON DMND_ID_DMND = CMDWB_ID_DMND") == "FA-CF:A:Q,ET-PREQ:A:Q,CNO-RC:A:Q",
+            Exiger(await Un(g, "SELECT STRING_AGG(CONCAT(CMDWB_TYPE_PRODUIT, ':', CMDWB_ETAT, ':', Etat), ',') WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB JOIN rcs.DemandeLiee ON Id = CMDWB_ID_DMND") == "FA-CF:A:Q,ET-PREQ:A:Q,CNO-RC:A:Q",
                 "les commandes à décider sont « à traiter », leur demande ouverte, sans édition");
             var ecran = (await LectureCommandesWeb.LireAsync(g, default, int.MaxValue, "A", Greffe)).Lignes;
             Exiger(ecran.Select(l => l.Reference).Distinct().SequenceEqual(["BANC-4"]) && ecran.Length == 3, $"l'écran Commandes web lit les 3 commandes déposées ({string.Join(", ", ecran.Select(l => l.Reference))})");
@@ -324,7 +331,7 @@ internal static class BancReceptionInfogreffe
         // Un recapitulatif d'une page, puis la piece de deux pages autant de fois que demande.
         var justes = Convert.ToInt32(await Un("SELECT SUM(1 + 2 * LGEDT_NOMBRE) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
         var numeros = new List<string>();
-        await using (var cmd = new SqlCommand("SELECT DISTINCT DMND_NUM_DEMANDE FROM v2.DEMANDE JOIN v2.LIGNE_EDITION ON LGEDT_ID_DMND = DMND_ID_DMND WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
+        await using (var cmd = new SqlCommand("SELECT DISTINCT NumeroDemande FROM rcs.DemandeLiee JOIN v2.LIGNE_EDITION ON LGEDT_ID_DMND = Id WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
         await using (var r = await cmd.ExecuteReaderAsync()) while (await r.ReadAsync()) numeros.Add(r.GetString(0).Trim().Replace('/', '-'));
         var pages = fichiers.Where(f => numeros.Any(n => f.EndsWith($"_{n}.pdf"))).Sum(Pages);
         exiger(c.Prets == pieces && c.Erreurs.Count == 0 && fichiers.Length == attendus && pages == justes && Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_TEXTE_PARAMETRE LIKE '%FLUX[_]CODEGREFFE=RIGV3%' AND (LGEDT_DATE_EDT IS NULL OR LGEDT_ETAT_EDT <> 'E' OR LGEDT_PLIEUSE_DATE_IMPRESSION IS NOT NULL)")) == 0,
@@ -374,7 +381,7 @@ internal static class BancReceptionInfogreffe
                 continue;
             }
             foreach (var charge in charges) await service.TraiterAsync(new ElementFile(0, service.Nom, Greffe, charge, 0), default);
-            await using var q = new SqlCommand("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NOM LIKE '%BANC-SRV%'", g);
+            await using var q = new SqlCommand("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE '%BANC-SRV%'", g);
             await using var err = new SqlCommand("SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%aucun greffe déclaré%'", cn);
             exiger(charges.SequenceEqual(["recevoir", "integrer", "preparer", "repondre"]) && Convert.ToInt32(await q.ExecuteScalarAsync()) == 1 && File.Exists(Path.Combine(entree, "Traités", Nom(20))) && File.Exists(Path.Combine(entree, "Rejetés", Nom(21, "7777")))
                    && Directory.GetFiles(sortie).Length == 1 && Convert.ToInt32(await err.ExecuteScalarAsync()) == 1,

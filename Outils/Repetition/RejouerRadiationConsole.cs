@@ -35,7 +35,7 @@ internal static partial class RejouerFormalite
         var natures = new List<string>();
         foreach (var evenement in aRejouer.Select(a => a.Evenement).Distinct())
             natures.AddRange((await LireAsync(v2, "SELECT DISTINCT RTRIM(NADIP_NATURE_DILIGENCE) AS n FROM dbo.NATURE_DILIGENCE_PARAM WHERE NADIP_CODE_PARAM = 'CodeEvenementOffice' AND RTRIM(NADIP_VALEUR_PARAM) = @e", ("@e", evenement))).Select(n => T(n, "n")));
-        var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM v2.DEMANDE")).Single()["n"], CultureInfo.InvariantCulture);
+        var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS n FROM {DEMANDE}")).Single()["n"], CultureInfo.InvariantCulture);
         using var http = new HttpClient { BaseAddress = new Uri(t.Serveur), Timeout = TimeSpan.FromMinutes(15) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", bases.Compte);
         foreach (var nature in natures.Distinct())
@@ -51,7 +51,7 @@ internal static partial class RejouerFormalite
             _jourSource = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
             var code = T(d, "DMND_CODE_PROSS");
             sortie.WriteLine($"{code} {d["DMND_ID_DMND"]} ({evenement}) -> PROC_SURV, console :");
-            var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM v2.DEMANDE WHERE DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = @c ORDER BY DMND_ID_DMND DESC", ("@i", debut), ("@s", dossier), ("@c", code))).SingleOrDefault();
+            var ecrite = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @i AND DMND_ID_DSRCS = @s AND DMND_CODE_PROSS = @c ORDER BY DMND_ID_DMND DESC", ("@i", debut), ("@s", dossier), ("@c", code))).SingleOrDefault();
             if (ecrite is null || T(ecrite, "DMND_ETAT_DEMANDE") != "V") { sortie.WriteLine("  REFUSEE par la V3 : la console n'a pas radie ce dossier."); codes.Add(1); continue; }
             codes.Add(await ComparerRadiationAsync(v2, v3, d, ecrite, code, await SuitesAsync(v2, d), console: true, null, sortie));
         }

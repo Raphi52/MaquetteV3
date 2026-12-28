@@ -1,12 +1,8 @@
 -- Jeu de LecteurKbisInterne / EcrivainKbisInterne (« Édition interne d'un Kbis », PROC_XEX), lot 13 du plan-676a4b19. Identifiants
 -- 23006xx, numeros de gestion « 2013B6xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_XEX.attendu, .recherches et .gestes.
--- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : v2.DEMANDE du
+-- Les dossiers : rcs.Identite et rcs.Dossier (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : rcs.Demande du
 -- banc, completee des colonnes que la V2 y ecrit (types de RIG_DEV, lus le 27/11/2026). Dates de mise a jour anciennes : aucun dossier
 -- n'entre dans la liste du jour de « Dossier RCS » (PROC_VDOSSIER).
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
-IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (2300601, 'Morale'), (2300602, 'Morale'), (2300603, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -26,8 +22,8 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (2300603, 2300603, 'A1', '2013A60003', '523006030', '20130101', 'C', 0, '20130101', '1', 0, 0, 0, 0, 0, NULL);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION,
-    DMND_DATE_VALIDATION, DMND_NOM, DMND_NUM_INDICATIF) VALUES
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdDossier, CreeLe,
+    ValideeLe, Nom, NumeroIndicatif) VALUES
     (2300611, ''L13X0001'', ''V'', ''XEX'', 2300601, ''20250115 10:00'', ''20250115 10:01'', ''KBIS INTERNE ALPHA SARL'', ''2013B60001''),
     -- ECARTE du compte : une demande d''un autre processus sur le dossier -- jumeau retenu 2300611 (XEX)
     (2300612, ''L13X0002'', ''V'', ''XEXX'', 2300602, ''20250116'', ''20250116'', ''KBIS INTERNE BETA SAS'', ''2013B60002'');';

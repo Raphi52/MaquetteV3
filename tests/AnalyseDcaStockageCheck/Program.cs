@@ -112,7 +112,7 @@ internal static class Programme
         var changees = v2Avant.Keys.Union(v2Apres.Keys)
             .Where(t => !v2Avant.TryGetValue(t, out var a) || !v2Apres.TryGetValue(t, out var b) || a != b).ToList();
         Console.WriteLine($"v2.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes ; après : {v2Apres.Count} tables, {v2Apres.Values.Sum(v => v.Lignes)} lignes");
-        Console.WriteLine($"v2.DEMAT_DCA : {v2Avant.GetValueOrDefault("DEMAT_DCA").Lignes} lignes avant, {v2Apres.GetValueOrDefault("DEMAT_DCA").Lignes} après ; v2.DEMANDE : {v2Avant.GetValueOrDefault("DEMANDE").Lignes} / {v2Apres.GetValueOrDefault("DEMANDE").Lignes}");
+        Console.WriteLine($"v2.DEMAT_DCA : {v2Avant.GetValueOrDefault("DEMAT_DCA").Lignes} lignes avant, {v2Apres.GetValueOrDefault("DEMAT_DCA").Lignes} après");
         Exiger(v2Avant.Count > 100 && changees.Count == 0,
             $"aucune table v2.* n'a bougé : {v2Avant.Count} tables, même nombre de lignes et même somme de contrôle avant / après{(changees.Count == 0 ? "" : " -- CHANGÉES : " + string.Join(", ", changees.Take(10)))}");
 
