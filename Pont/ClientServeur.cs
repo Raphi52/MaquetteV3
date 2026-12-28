@@ -79,6 +79,18 @@ public sealed class ClientServeur
 
     private readonly HttpClient Http;
 
+    /// <summary>Un agent attend devant son ecran : au-dela, mieux vaut un message qu'un sablier.</summary>
+    public static readonly TimeSpan DelaiCourant = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// L'attente d'un geste sur <paramref name="lignes"/> lignes : <see cref="DelaiCourant"/>, plus 2 s par ligne, 10 min au plus. Le travail
+    /// du serveur grandit avec le lot, dans une seule transaction. Regle decidee par l'utilisateur le 28/12/2026 (conv-3092).
+    /// fix-ok: cause mesuree (lot 37 du plan-9ec7f16d, 24/12/2026) -- 149 contestations de creances s'integrent en 53 s (0,36 s par ligne) ;
+    /// le delai fixe disait « Résultat inconnu » au-dela d'environ 85, alors que tout etait ecrit.
+    /// </summary>
+    public static TimeSpan DelaiDuGeste(int lignes)
+        => TimeSpan.FromSeconds(Math.Min(600, DelaiCourant.TotalSeconds + 2 * Math.Max(0, lignes)));
+
     /// <param name="adresse">Racine du serveur.</param>
     /// <param name="gestionnaire">Transport HTTP ; null = le reseau. Un banc y passe
     /// le serveur en memoire (TestServer).</param>
@@ -97,8 +109,8 @@ public sealed class ClientServeur
         // Le poste de l'agent : RIG v2 ecrit l'auteur d'une demande « POSTE/login » (Demande.cs:608, :618).
         Http.DefaultRequestHeaders.Add(RoutesIdentite.EnTetePoste, Environment.MachineName);
         Http.BaseAddress = Adresse;
-        // Un agent attend devant son ecran : au-dela, mieux vaut un message qu'un sablier.
-        Http.Timeout = TimeSpan.FromSeconds(30);
+        // Le delai se pose appel par appel (EnvoyerPuisLibererAsync) : celui de HttpClient vaudrait pour tous, geste en masse compris.
+        Http.Timeout = Timeout.InfiniteTimeSpan;
     }
 
     /// <summary>Le serveur appele.</summary>
@@ -137,10 +149,11 @@ public sealed class ClientServeur
     }
 
     /// <summary>POST <paramref name="route"/> avec <paramref name="demande"/> en JSON ;
-    /// leve <see cref="ErreurServeur"/> sur un code d'echec.</summary>
-    public async Task<TReponse> EnvoyerAsync<TDemande, TReponse>(string route, TDemande demande, CancellationToken ct = default)
+    /// leve <see cref="ErreurServeur"/> sur un code d'echec. <paramref name="delai"/> : l'attente de cet appel (<see cref="DelaiDuGeste"/>
+    /// pour un geste sur plusieurs lignes) ; null : <see cref="DelaiCourant"/>.</summary>
+    public async Task<TReponse> EnvoyerAsync<TDemande, TReponse>(string route, TDemande demande, CancellationToken ct = default, TimeSpan? delai = null)
     {
-        using var reponse = await AppelerAsync(HttpMethod.Post, route, JsonContent.Create(demande, options: Json), ct);
+        using var reponse = await AppelerAsync(HttpMethod.Post, route, JsonContent.Create(demande, options: Json), ct, delai);
         return await Lire<TReponse>(reponse, "POST", route, ct);
     }
 
@@ -153,16 +166,18 @@ public sealed class ClientServeur
     }
 
     /// <summary>Un appel : la requete, et l'en-tete de Jarvitel quand <see cref="AuNomDeJarvitel"/> est ouvert.</summary>
-    private Task<HttpResponseMessage> AppelerAsync(HttpMethod verbe, string route, HttpContent? corps, CancellationToken ct)
+    private Task<HttpResponseMessage> AppelerAsync(HttpMethod verbe, string route, HttpContent? corps, CancellationToken ct, TimeSpan? delai = null)
     {
         var requete = new HttpRequestMessage(verbe, Relative(route)) { Content = corps };
         if (FilJarvitelCourant.Value is { } fil) requete.Headers.Add(RoutesIdentite.EnTeteJarvitel, fil);
-        return EnvoyerPuisLibererAsync(requete, ct);
+        return EnvoyerPuisLibererAsync(requete, delai ?? DelaiCourant, ct);
     }
 
-    private async Task<HttpResponseMessage> EnvoyerPuisLibererAsync(HttpRequestMessage requete, CancellationToken ct)
+    private async Task<HttpResponseMessage> EnvoyerPuisLibererAsync(HttpRequestMessage requete, TimeSpan delai, CancellationToken ct)
     {
-        using (requete) return await Http.SendAsync(requete, ct);
+        using var borne = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        borne.CancelAfter(delai);
+        using (requete) return await Http.SendAsync(requete, borne.Token);
     }
 
     /// <summary>L'etat du serveur et de sa base. Un 503 n'est pas une exception ici :
