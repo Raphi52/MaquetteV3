@@ -653,7 +653,9 @@ public static partial class PreparationDonneesDev
             ("MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})"),
             ("MENTION_SPECIAL", $"MNTSP_ID_MNOBS IN ({Cle("MNTOB_ID_MNOBS", "MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})")})"),
             ("CONTRAT_APPUI", $"COAPP_ID_DSRCS IN ({r})"),
-            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({r})"),
+            // Et l'inscrit des AUTRES dossiers de la meme personne : l'index de mots, plus bas, entre par personne. Sans lui, RIG v2 les trouvait par leur nom de dirigeant
+            // et la V3 non (dossier 111858, dirigeant « viglietti anne », CommandesWebCheck, 28/12/2026).
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({Cle("DSSRC_ID_DSRCS", "DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({Cle("DSSRC_ID_RPRTR", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({r})")})")})"),
             ("INSAISISSABILITE", $"INSAI_ID_INSPP IN ({pp})"),
             ("SITUATION_MATRIMO", $"MTRMN_ID_INSPP IN ({pp})"),
             ("TNS", tns),
@@ -1392,6 +1394,7 @@ public static partial class PreparationDonneesDev
         [
             ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({procedures})"),
             ("DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({entreprises})"),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN (SELECT DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_RPRTR IN ({entreprises}))"),
             ("NON_INSCRIT", $"NINSC_ID_RPRTR IN ({entreprises})"),
             ("RIG_MOTS_DIRECTEURS_ENTRP", $"MDENTRP_ID_RPRTR IN ({entreprises})"),
         ];
