@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -47,6 +48,7 @@ await using var commune = await BaseJetable.CreerAsync("TraExportsCommune");
 await using var greffe = await BaseJetable.CreerAsync("TraExportsGreffe");
 await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
 await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+await LiensDuJeu.DemandesAsync(greffe.Connexion);
 const string Greffe = "9261", GreffeAbsent = "9269", Agent = "banc.exports";
 
 async Task Executer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
@@ -88,8 +90,7 @@ await Executer(commune.Connexion,
 // Les tables de RIG v2 que la requete et la file des editions lisent : les colonnes utiles, aux types de RIG_DEV (jeux PROC_DAS.sql et
 // PROC_EDCHQEMIS.sql du banc des ecrans generes).
 await Sql("""
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_LIBELLE varchar(255) NULL, AFFRE_DATE_CREATION datetime NULL);
-    INSERT INTO v2.AFFAIRE VALUES (7000001, 'Affaire Alpha', '20260105'), (7000002, 'Affaire Beta', '20260210'), (7000003, 'Affaire Gamma', '20260315'),
+    INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (7000001, 'Affaire Alpha', '20260105'), (7000002, 'Affaire Beta', '20260210'), (7000003, 'Affaire Gamma', '20260315'),
                                   (7000009, 'Hors intervalle', '20260401');
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL,
         DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNED_DATE_CREATION datetime NULL, DMNED_TYPE_GENERATION varchar(40) NULL,
@@ -301,7 +302,7 @@ Exiger(editions == 2 && journalApres > journalAvant,
 
 // ============================================================ 6. CA06 : CE QU'UNE REQUETE PREPAREE NE FAIT PAS
 
-var affairesAvant = await Compter("SELECT COUNT(*) FROM v2.AFFAIRE");
+var affairesAvant = await Compter("SELECT COUNT(*) FROM rcs.Affaire");
 var editionsAvant = await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
 var supprime = await Lancer(500002);
 var rien = await Lancer(500001, "Première affaire = 1 ; Dernière affaire = 2");
@@ -311,7 +312,7 @@ Exiger(supprime is { Code: HttpStatusCode.UnprocessableEntity, Resultat: { Fait:
 Exiger(rien is { Code: HttpStatusCode.UnprocessableEntity, Resultat: { Fait: false, Fichier: null } }
        && rien.Resultat.Message == "« Affaires du banc TRA-026 » : Nombre de données extraites : 0. Il n'y a aucune donnée à exporter.",
     $"TRA-026 CA06 : une requete sans resultat est refusee avec le message de RIG v2 (lu : {rien.Code}, {rien.Resultat?.Message})");
-Exiger(await Compter("SELECT COUNT(*) FROM v2.AFFAIRE") == affairesAvant && await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") == editionsAvant,
+Exiger(await Compter("SELECT COUNT(*) FROM rcs.Affaire") == affairesAvant && await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") == editionsAvant,
     $"TRA-026 CA06 : refusees, rien n'est ecrit -- les {affairesAvant} affaires et les {editionsAvant} editions restent");
 
 await app.StopAsync();

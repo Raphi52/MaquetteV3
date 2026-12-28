@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 public static class LectureEncaissements
 {
     private const string Requete = """
-        SELECT f.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.AFFRE_LIBELLE, f.FACTU_ID_CLIEN, c.Nom, c.Abrege,
+        SELECT f.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.Libelle, f.FACTU_ID_CLIEN, c.Nom, c.Abrege,
                ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = f.FACTU_ID_CLIEN), 0)
                      - ISNULL((SELECT SUM(x.FACTU_MONTANT_TTC) FROM (SELECT DISTINCT ff.FACTU_NUMERO_FACTURE, ISNULL(ff.FACTU_MONTANT_TTC, 0) AS FACTU_MONTANT_TTC
                                                                      FROM v2.FACTURE AS ff JOIN v2.ARTICLE_UTILISE AS u ON u.ARTUT_NUMERO_FACTURE = ff.FACTU_NUMERO_FACTURE
@@ -43,7 +43,7 @@ public static class LectureEncaissements
         FROM v2.FACTURE AS f
         JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
         JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-        LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.IdAffaire
+        LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
         LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
@@ -67,7 +67,7 @@ public static class LectureEncaissements
                 var affaire = r.GetInt32(1);
                 var client = r.GetInt32(3);
                 if (couples.Any(c => c.IdAffaire == affaire && c.IdClient == client)) continue;
-                couples.Add(new VentilationLue(affaire, FormeLigne.Texte(r, "AFFRE_LIBELLE").Trim(), client, FormeLigne.Texte(r, "Nom").Trim(),
+                couples.Add(new VentilationLue(affaire, FormeLigne.Texte(r, "Libelle").Trim(), client, FormeLigne.Texte(r, "Nom").Trim(),
                     FormeLigne.Texte(r, "Abrege").Trim(), -Convert.ToDecimal(r["SoldeAffaireClient"], CultureInfo.InvariantCulture),
                     Convert.ToDecimal(r["SoldeAffaire"], CultureInfo.InvariantCulture), Convert.ToDecimal(r["SoldeClient"], CultureInfo.InvariantCulture)));
             }

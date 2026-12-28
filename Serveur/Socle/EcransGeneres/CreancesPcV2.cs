@@ -217,7 +217,7 @@ internal static class CreancesPcV2
         // sa ligne du rapport ouverte est posee plus bas (LIGNE_RAPP_GENE). Mesure par le banc PROC_INTEGCREANCE (lot 8).
         var (demande, refus) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
         if (demande is null) return (null, refus, null);
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle WHERE Id = @id", ct,
             new SqlParameter("@libelle", "Intégration auto de créances"), new SqlParameter("@id", demande.IdAffaire));
         await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), Numeros = @num, NumeroIndicatif = @num WHERE Id = @id
@@ -327,19 +327,15 @@ internal static class CreancesPcV2
                 await geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = @c WHERE Id = @d", ct,
                     new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
         }
-        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
+        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "rcs.DemandePassage", ct);
         if (colLigne.Count == 0) return;
-        int? agent;
-        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                         new SqlParameter("@c", geste.Agent.CompteWindows)))
-            agent = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
         var ligne = new Dictionary<string, object?>
         {
-            ["LRPGN_ID_DMND"] = idDemande, ["LRPGN_ID_UTLST"] = agent, ["LRPGN_DATE_EFFECTIVE"] = geste.Maintenant.Date, ["LRPGN_NUM_LIGNE"] = 1,
-            ["LRPGN_HEURE_DEBUT_SAISIE"] = geste.Maintenant, ["LRPGN_HEURE_FIN"] = null, ["LRPGN_ETAT_DEMANDE_SORTIE"] = "",
-            ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}",
+            ["IdDemande"] = idDemande, ["IdCompte"] = await DemandesRcs.CompteAsync(geste, ct), ["DateEffective"] = geste.Maintenant.Date, ["Ordre"] = 1,
+            ["DebuteLe"] = geste.Maintenant, ["FiniLe"] = null, ["EtatSortie"] = null,
+            ["Poste"] = $"RIG v3/{geste.Agent.CompteWindows}",
         };
-        await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN", ligne.Where(c => colLigne.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
+        await geste.InsererAsync("rcs.DemandePassage", "Id", ligne.Where(c => colLigne.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
     }
 
     /// <summary>La trace d'une admission integree : la creance PC, ses montants admis.</summary>

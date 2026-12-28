@@ -259,7 +259,7 @@ internal static partial class BancDemat
     private static async Task ChargerDivergenceAsync(string cn, int dossier, int divergence, DateTime le, string cites)
     {
         var jour = $"'{le:yyyyMMdd HH:mm:ss}'";
-        await Jouer(cn, "DELETE FROM rcs.DivergenceRapport; DELETE FROM rcs.DivergenceDetail; DELETE FROM doc.Piece; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM v2.GED_RIG; DELETE FROM rcs.Divergence; DELETE FROM rcs.BeneficiaireEffectif; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Depot; DELETE FROM v2.AFFAIRE; DELETE FROM v2.ARRIVEE;");
+        await Jouer(cn, "DELETE FROM rcs.DivergenceRapport; DELETE FROM rcs.DivergenceDetail; DELETE FROM doc.Piece; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM v2.GED_RIG; DELETE FROM rcs.Divergence; DELETE FROM rcs.BeneficiaireEffectif; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Depot; DELETE FROM jeu.AffaireV2; DELETE FROM jeu.ArriveeV2;");
         var siren = (await Lignes(RigDev, $"SELECT DSSRC_SIREN s FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = {dossier}"))[0]["s"];
         var dossiers = await Lignes(RigDev, $"SELECT 0 id, 0 action_, 0 passage, DSSRC_ID_DSRCS dossier FROM dbo.DOSSIER_RCS WHERE DSSRC_SIREN = '{siren}'");
         await DossiersRegentAsync(cn, dossiers);

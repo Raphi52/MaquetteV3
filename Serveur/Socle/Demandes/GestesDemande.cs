@@ -185,7 +185,7 @@ internal static class GestesDemande
         // La ligne du rapport de la correction (M_DMD et X_DMND : 4AJT LIGNE_RAPP_GENE, close, a l'etat de la demande en sortie), au numero 1 comme
         // RIG v2 (1NU61, valeur par defaut 1 ; RIG_DEV : 111 demandes sur 111 passees a « Terminée » par MDEMANDE depuis 2025 portent la leur au numero 1).
         var passage = x is null ? RoutesSocleDemandes.FonctionModifier : RoutesSocleDemandes.FonctionCorriger;
-        await CorrectionDemandeV2.RapportAsync(geste, d.Id, await IdV2Async(cn, tx, agent, ct), passage, etat, ct);
+        await CorrectionDemandeV2.RapportAsync(geste, d.Id, await CompteAsync(cn, tx, agent, ct), passage, etat, ct);
         var (_, trace, refusTrace) = await CorrectionDemandeV2.TracerAsync(geste, passage, d.Numero, d.Id, ct);
         if (trace is null) return IssueDemande.Refus(refusTrace!);
         return new IssueDemande(true, inchangee ? $"La demande {d.Numero} est enregistrée, sans changement." : $"La demande {d.Numero} est corrigée.", d, avant, apres)
@@ -285,7 +285,7 @@ internal static class GestesDemande
         // LigneRappGene.Cloturer : la session ouverte se ferme a « I » ; sans session ouverte (demande mise en cours par RIG v2 avant la
         // recopie, ou sans rapport), une ligne close la dit, comme « Supprimer l'etat en cours » (EcritureDemandes.cs).
         if (await CloreSessionAsync(cn, tx, maintenant, d.Id, "I", ct) == 0)
-            await LigneRapportAsync(cn, tx, agent, maintenant, d.Id, ouverte: false, "I", ct);
+            await LigneRapportAsync(cn, tx, agent, maintenant, d.Id, "I", ct);
         await DeverrouillerAffaireAsync(cn, tx, d.IdAffaire, ct);
         return new IssueDemande(true, $"La demande {d.Numero} est interrompue : elle reprendra à l'étape {i.Etape + 1}.", d,
             new { d.Etat, EnCours = true }, new { Etat = "I", EnCours = false, Etape = i.Etape });
@@ -317,7 +317,7 @@ internal static class GestesDemande
             return IssueDemande.Refus($"Vous ne pouvez pas traiter une demande qui est déjà en cours d'exécution{d.EnCoursPar}.");
         if (!LectureDemande.EtatsExecutables.Contains(d.Etat))
             return IssueDemande.Refus("Cette demande ne peut pas être traitée.");
-        var moi = await IdV2Async(cn, tx, agent, ct);
+        var moi = await CompteAsync(cn, tx, agent, ct);
         if (d.IdAffaire is { } affaire && await VerrouAutreAsync(cn, tx, affaire, moi, ct) is { } par)
             return IssueDemande.Refus($"Vous ne pouvez pas ouvrir le processus car l'affaire {affaire} est verrouillée par {par}.");
 
@@ -334,7 +334,7 @@ internal static class GestesDemande
             cmd.Parameters.AddWithValue("@id", d.Id);
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        await LigneRapportAsync(cn, tx, agent, maintenant, d.Id, ouverte: true, "", ct);
+        await LigneRapportAsync(cn, tx, agent, maintenant, d.Id, null, ct);
         if (d.IdAffaire is { } aVerrouiller && moi is { } idMoi) await VerrouillerAffaireAsync(cn, tx, aVerrouiller, idMoi, ct);
 
         int? etape = null;
@@ -364,32 +364,32 @@ internal static class GestesDemande
 
     // ------------------------------------------------------------------ rapport general, verrou de l'affaire, agent
 
-    /// <summary>L'identifiant RIG v2 de l'agent (soc.Compte.IdV2 = UTLST_ID_UTLST), null s'il n'en a pas.</summary>
-    internal static async Task<int?> IdV2Async(SqlConnection cn, SqlTransaction? tx, Appelant agent, CancellationToken ct)
+    /// <summary>Le compte de l'agent (soc.Compte), null s'il n'en a pas dans ce greffe.</summary>
+    internal static async Task<int?> CompteAsync(SqlConnection cn, SqlTransaction? tx, Appelant agent, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", cn, tx);
+        await using var cmd = new SqlCommand("SELECT Id FROM soc.Compte WHERE CompteWindows = @c", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 35) { Value = agent.CompteWindows });
         return await cmd.ExecuteScalarAsync(ct) is int v ? v : null;
     }
 
-    /// <summary>Une ligne du rapport general : numero suivant, l'agent, le jour, l'heure ; ouverte (ni fin ni etat de sortie) ou close
-    /// a <paramref name="etatSortie"/>.</summary>
+    /// <summary>Une ligne du rapport general : numero suivant, l'agent, le jour, l'heure ; close a <paramref name="etatSortie"/>, ou ouverte
+    /// (ni fin ni etat de sortie) quand il est null.</summary>
     internal static async Task LigneRapportAsync(SqlConnection cn, SqlTransaction tx, Appelant agent, DateTime maintenant, int idDemande,
-                                                 bool ouverte, string etatSortie, CancellationToken ct)
+                                                 string? etatSortie, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            DECLARE @num int = (SELECT ISNULL(MAX(LRPGN_NUM_LIGNE), 0) + 1 FROM v2.LIGNE_RAPP_GENE WITH (UPDLOCK, HOLDLOCK) WHERE LRPGN_ID_DMND = @d);
-            INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE,
-                                            LRPGN_HEURE_FIN, LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
-            VALUES (@d, (SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @compte), @jour, @num, @maintenant, @fin, @sortie, @poste);
+            DECLARE @num int = (SELECT ISNULL(MAX(Ordre), 0) + 1 FROM rcs.DemandePassage WITH (UPDLOCK, HOLDLOCK) WHERE IdDemande = @d);
+            INSERT INTO rcs.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe,
+                                            FiniLe, EtatSortie, Poste)
+            VALUES (@d, (SELECT Id FROM soc.Compte WHERE CompteWindows = @compte), @jour, @num, @maintenant, @fin, @sortie, @poste);
             """, cn, tx);
         cmd.Parameters.AddWithValue("@d", idDemande);
         cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = agent.CompteWindows });
-        cmd.Parameters.Add(new SqlParameter("@jour", SqlDbType.DateTime) { Value = maintenant.Date });
-        cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
-        cmd.Parameters.Add(new SqlParameter("@fin", SqlDbType.DateTime) { Value = ouverte ? DBNull.Value : maintenant });
-        cmd.Parameters.Add(new SqlParameter("@sortie", SqlDbType.VarChar, 1) { Value = ouverte ? "" : etatSortie });
-        cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.VarChar, 255) { Value = agent.AuteurV2 });
+        cmd.Parameters.Add(new SqlParameter("@jour", SqlDbType.DateTime2) { Value = maintenant.Date });
+        cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime2) { Value = maintenant });
+        cmd.Parameters.Add(new SqlParameter("@fin", SqlDbType.DateTime2) { Value = etatSortie is null ? DBNull.Value : maintenant });
+        cmd.Parameters.Add(new SqlParameter("@sortie", SqlDbType.NVarChar, 1) { Value = (object?)etatSortie ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.NVarChar, 255) { Value = agent.AuteurV2 });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -398,11 +398,11 @@ internal static class GestesDemande
                                                      CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @sortie
-            WHERE LRPGN_ID_DMND = @d AND LRPGN_HEURE_FIN IS NULL
+            UPDATE rcs.DemandePassage SET FiniLe = @maintenant, EtatSortie = @sortie
+            WHERE IdDemande = @d AND FiniLe IS NULL
             """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
-        cmd.Parameters.Add(new SqlParameter("@sortie", SqlDbType.VarChar, 1) { Value = etatSortie });
+        cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime2) { Value = maintenant });
+        cmd.Parameters.Add(new SqlParameter("@sortie", SqlDbType.NVarChar, 1) { Value = etatSortie });
         cmd.Parameters.AddWithValue("@d", idDemande);
         return await cmd.ExecuteNonQueryAsync(ct);
     }
@@ -411,8 +411,8 @@ internal static class GestesDemande
     internal static async Task<string?> VerrouAutreAsync(SqlConnection cn, SqlTransaction tx, int idAffaire, int? moi, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT a.AFFRE_ID_UTLST_EN_COURS, (SELECT TOP (1) c.CompteWindows FROM soc.Compte AS c WHERE c.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY c.Id)
-            FROM v2.AFFAIRE AS a WITH (UPDLOCK, ROWLOCK) WHERE a.AFFRE_ID_AFFRE = @a
+            SELECT a.IdCompteEnCours, (SELECT c.CompteWindows FROM soc.Compte AS c WHERE c.Id = a.IdCompteEnCours)
+            FROM rcs.Affaire AS a WITH (UPDLOCK, ROWLOCK) WHERE a.Id = @a
             """, cn, tx);
         cmd.Parameters.AddWithValue("@a", idAffaire);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -424,7 +424,7 @@ internal static class GestesDemande
 
     internal static async Task VerrouillerAffaireAsync(SqlConnection cn, SqlTransaction tx, int idAffaire, int idAgent, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @u WHERE AFFRE_ID_AFFRE = @a", cn, tx);
+        await using var cmd = new SqlCommand("UPDATE rcs.Affaire SET IdCompteEnCours = @u WHERE Id = @a", cn, tx);
         cmd.Parameters.AddWithValue("@u", idAgent);
         cmd.Parameters.AddWithValue("@a", idAffaire);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -434,7 +434,7 @@ internal static class GestesDemande
     {
         if (idAffaire is not { } a) return;
         await using var cmd = new SqlCommand(
-            "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a AND AFFRE_ID_UTLST_EN_COURS IS NOT NULL", cn, tx);
+            "UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a AND IdCompteEnCours IS NOT NULL", cn, tx);
         cmd.Parameters.AddWithValue("@a", a);
         await cmd.ExecuteNonQueryAsync(ct);
     }

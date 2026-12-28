@@ -5,9 +5,6 @@
 -- n'ont pas de flux de commande web (ACTDP_CMDWEB_FLUX_ID) : ils n'entrent pas dans « Actes web non transmis ».
 -- Ce que « Envoyer vers XDCA » ecrit (EcrivainBilansRejetes, lot 3 du plan-f4fb097f) : l'affaire et la demande XDCA, aux types de
 -- RIG_DEV (ceux de PROC_CORDJRCS.sql et PROC_DBE_RELANCE.sql), et le compteur des demandes (DMD) s'il manque.
-IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NOT NULL, AFFRE_LIBELLE varchar(70) NULL);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', 2026, 'LAQC', 2, 'D', 5, 1);
 

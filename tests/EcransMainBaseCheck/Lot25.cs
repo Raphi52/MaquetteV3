@@ -102,7 +102,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var enrolement = aujourdhui.AddDays(-10);
         var avantLivraison = aujourdhui.AddDays(-120);
         // Le compteur des arrivées du jour (num.Compteur, comme ParcoursLot7.cs:188-190) : toute demande créée par le socle (CreationV2.EnregistrerDemandeAsync)
-        // prend un numéro ARRD dès que la base porte v2.ARRIVEE. Sans lui, chaque geste qui crée une demande échoue en « Type de numéro inconnu ».
+        // prend un numéro ARRD dès que la base porte rcs.Arrivee. Sans lui, chaque geste qui crée une demande échoue en « Type de numéro inconnu ».
         await Sql("""
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
                 VALUES ('ARRD', YEAR(@maintenant), DATEPART(dayofyear, @maintenant), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
@@ -290,7 +290,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                     'CONV_REQ', 'Convocation sur requête', 'CONVREQ', 1);
             INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
                 PRCLL_FORFAIT_FACTURE) VALUES (3500101, 2700001, 'P3500101', 'CONVOCATIONS SUR REQUETE', 0, NULL, 0);
-            INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES
+            INSERT INTO jeu.Affaire (Id, CreeLe) VALUES
                 (3500201, @aujourdhui), (3500202, @aujourdhui), (3500203, @aujourdhui), (3500204, @aujourdhui), (3500205, @aujourdhui),
                 (3500206, @aujourdhui), (3500207, @aujourdhui);
             INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE,

@@ -111,7 +111,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
 
         // ------------------------------------------------------------ B. ARRIVÉE DU COURRIER
         Task<string> ArriveesEcrites() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.ARRIVEE), '|', (SELECT ISNULL(SUM(Chrono), 0) FROM num.Compteur WHERE Type = 'ARRD'), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Arrivee), '|', (SELECT ISNULL(SUM(Chrono), 0) FROM num.Compteur WHERE Type = 'ARRD'), '|',
                           (SELECT COUNT(*) FROM soc.Journal))
             """);
         var arrivees0 = await ArriveesEcrites();
@@ -154,7 +154,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
         var avant = arrivees0.Split('|').Select(int.Parse).ToArray();
         Exiger(Texte(finA, "statut") == "execute" && numero.StartsWith($"A{Jour:yy}{Jour.DayOfYear:000}", StringComparison.Ordinal)
                && await ArriveesEcrites() == $"{avant[0] + 1}|{avant[1] + 1}|{avant[2] + 1}"
-               && await Valeur($"SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', CONVERT(char(16), ARRV_DATEHEURE, 120)) FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = '{numero}'")
+               && await Valeur($"SELECT CONCAT(ModeArrivee, '|', CONVERT(char(16), ArriveeLe, 120)) FROM rcs.Arrivee WHERE NumeroArrivee = '{numero}'")
                   == $"ACC|{date:yyyy-MM-dd} 00:00",
             $"exécutée : l'arrivée {numero} écrite en Accueil au {date:dd/MM} à minuit, un numéro du jour, une ligne au journal "
             + $"({Texte(finA, "statut")} « {Texte(Objet(finA, "resultat"), "message")}{Texte(finA, "erreur")} »)");

@@ -407,8 +407,8 @@ internal static class CreationV2
     {
         var (numero, refus) = await NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
-            new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id",
+            new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         var id = await DemandesRcs.CreerAsync(geste, new Dictionary<string, object?>
         {
             ["NumeroDemande"] = numero, ["Etat"] = etat, ["CodeFonction"] = codeProcessus,
@@ -504,7 +504,7 @@ internal static class CreationV2
     {
         var maintenant = geste.Maintenant;
         string? numeroArrivee = null;
-        var colArrivee = await RelancesRsurv.ColonnesAsync(geste, "v2.ARRIVEE", ct);
+        var colArrivee = await RelancesRsurv.ColonnesAsync(geste, "rcs.Arrivee", ct);
         if (arriveeReprise is not null)
         {
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
@@ -517,9 +517,9 @@ internal static class CreationV2
             numeroArrivee = n.Numero;
             var arrivee = new Dictionary<string, object?>
             {
-                ["ARRV_NUM_ARRIVEE"] = n.Numero, ["ARRV_MODE_ARRIVEE"] = modeArrivee, ["ARRV_DATEHEURE"] = maintenant, ["ARRV_PAIEMENT_JOINT"] = false,
+                ["NumeroArrivee"] = n.Numero, ["ModeArrivee"] = modeArrivee, ["ArriveeLe"] = maintenant, ["EstPaiementJoint"] = false,
             };
-            var idArrivee = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV",
+            var idArrivee = await geste.InsererAsync("rcs.Arrivee", "Id",
                 arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
         }
@@ -535,17 +535,17 @@ internal static class CreationV2
                 await geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = @c WHERE Id = @d", ct,
                     new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
-        var idV2 = await IdV2Async(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : l'agent de la demande (rcs.Demande.IdCompte) manquait ;
         // CreateDemande le pose (MajUtilisateur, Demande.cs:503 et :605-619). Copie de RIG_DEV du 04/12 : 1 demande a arrivee AUT sur 2 891
         // sans agent ; demandes AUT de la V3 depuis le 04/12 : 336 sur 375 sans agent. Une demande qui en porte deja un le garde.
         await AgentDeLaDemandeAsync(geste, idDemande, ct);
-        await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
+        await EcrireLigneRapportAsync(geste, idDemande, compte, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
-        if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
+        if (etatSortie is null && compte is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "rcs.Affaire", ct)).Contains("IdCompteEnCours"))
             await geste.EcrireAsync("""
-                UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @agent
-                WHERE AFFRE_ID_AFFRE = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
+                UPDATE rcs.Affaire SET IdCompteEnCours = @agent
+                WHERE Id = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
     }
@@ -583,11 +583,11 @@ internal static class CreationV2
     /// </summary>
     internal static async Task LigneRapportAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
     {
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        if ((await RelancesRsurv.ColonnesAsync(geste, "rcs.DemandePassage", ct)).Count == 0) return;
         int lignes;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = @d", ct, new SqlParameter("@d", idDemande)))
             lignes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
-        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), lignes + 1, etatSortie, ct);
+        await EcrireLigneRapportAsync(geste, idDemande, await DemandesRcs.CompteAsync(geste, ct), lignes + 1, etatSortie, ct);
     }
 
     /// <summary>
@@ -598,10 +598,10 @@ internal static class CreationV2
     /// </summary>
     internal static async Task CloreSessionAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
     {
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        if ((await RelancesRsurv.ColonnesAsync(geste, "rcs.DemandePassage", ct)).Count == 0) return;
         await geste.EcrireAsync("""
-            UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @etat
-            WHERE LRPGN_ID_DMND = @demande AND LRPGN_HEURE_FIN IS NULL
+            UPDATE rcs.DemandePassage SET FiniLe = @maintenant, EtatSortie = @etat
+            WHERE IdDemande = @demande AND FiniLe IS NULL
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatSortie),
             new SqlParameter("@demande", idDemande));
     }
@@ -617,18 +617,18 @@ internal static class CreationV2
     /// <summary>Une ligne du rapport general (LigneRappGene.CreateLigneRappGene, LigneRappGene.cs:53-74, puis Cloturer, :82-92) : la demande,
     /// l'agent, le jour, la ligne <paramref name="numLigne"/>, l'heure de debut, le poste ; close (heure de fin, etat de sortie) si
     /// <paramref name="etatSortie"/> n'est pas null. Une colonne que la base n'a pas n'est pas ecrite ; sans table, rien.</summary>
-    internal static async Task EcrireLigneRapportAsync(GesteEnCours geste, int idDemande, int? idV2, int numLigne, string? etatSortie, CancellationToken ct)
+    internal static async Task EcrireLigneRapportAsync(GesteEnCours geste, int idDemande, int? compte, int numLigne, string? etatSortie, CancellationToken ct)
     {
-        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
+        var colLigne = await RelancesRsurv.ColonnesAsync(geste, "rcs.DemandePassage", ct);
         if (colLigne.Count == 0) return;
         var maintenant = geste.Maintenant;
         var ligne = new Dictionary<string, object?>
         {
-            ["LRPGN_ID_DMND"] = idDemande, ["LRPGN_ID_UTLST"] = idV2, ["LRPGN_DATE_EFFECTIVE"] = maintenant.Date, ["LRPGN_NUM_LIGNE"] = numLigne,
-            ["LRPGN_HEURE_DEBUT_SAISIE"] = maintenant, ["LRPGN_HEURE_FIN"] = etatSortie is null ? null : maintenant,
-            ["LRPGN_ETAT_DEMANDE_SORTIE"] = etatSortie ?? "", ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}",
+            ["IdDemande"] = idDemande, ["IdCompte"] = compte, ["DateEffective"] = maintenant.Date, ["Ordre"] = numLigne,
+            ["DebuteLe"] = maintenant, ["FiniLe"] = etatSortie is null ? null : maintenant,
+            ["EtatSortie"] = etatSortie, ["Poste"] = $"RIG v3/{geste.Agent.CompteWindows}",
         };
-        await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN",
+        await geste.InsererAsync("rcs.DemandePassage", "Id",
             ligne.Where(v => colLigne.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 }

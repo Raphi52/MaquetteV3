@@ -177,7 +177,7 @@ public static class DematActes
                     }
                     else if (demande.Etat == "Y") throw new InvalidDataException("Demande en attente de dépôt des pièces.");
                     else if (demande.Affaire is { } affaire && das.Montant is { } total)
-                        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @total WHERE AFFRE_ID_AFFRE = @a", ct,
+                        await geste.EcrireAsync("UPDATE rcs.Affaire SET MontantInpi = @total WHERE Id = @a", ct,
                             new SqlParameter("@total", total / 100m), new SqlParameter("@a", affaire));
                 }
                 if (!deja && etat == EtatsFluxEntrant.Integre)
@@ -243,8 +243,8 @@ public static class DematActes
         var (_, motif) = await CreationV2.EnregistrerDemandeAsync(g, cree.Id, processus, CreationV2.EtatQualifiee, ct, modeArrivee: "EDI");
         if (motif is not null) throw new InvalidOperationException(motif);
         await g.EcrireAsync("""
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 70), AFFRE_INPI_MONTANT_TTC = ISNULL(@total, AFFRE_INPI_MONTANT_TTC),
-                AFFRE_ID_UTLST_CREATION = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id) WHERE AFFRE_ID_AFFRE = @a
+            UPDATE rcs.Affaire SET Libelle = LEFT(@libelle, 70), MontantInpi = ISNULL(@total, MontantInpi),
+                IdCompteCreateur = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id) WHERE Id = @a
             """, ct, new SqlParameter("@libelle", "DAS Demat " + das.T("companyName")), new SqlParameter("@a", cree.IdAffaire),
             new SqlParameter("@total", SqlDbType.Money) { Value = das.Montant is { } t ? t / 100m : DBNull.Value }, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi));
         await g.EcrireAsync("""

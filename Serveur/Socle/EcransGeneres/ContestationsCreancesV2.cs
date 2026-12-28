@@ -377,7 +377,7 @@ internal static class ContestationsCreancesV2
         var (demande, refusDemande) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
         if (demande is null) return (null, IssueGeste.Refuser(refusDemande ?? "La demande de la créance n'a pas pu être créée."));
         var libelleAffaire = "Intégration auto de créances" + (p.Defaut ? " (défaut de réponse)" : " (contestation)");
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle WHERE AFFRE_ID_AFFRE = @id", ct,
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle WHERE Id = @id", ct,
             new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@id", demande.IdAffaire));
         await CreancesPcV2.CategorieEtLigneAsync(geste, demande.Id, ct);
 

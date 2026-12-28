@@ -291,8 +291,8 @@ internal static class DepotsRcsV2
             demande = await r.ReadAsync(ct) ? new DemandeCreee(existante, r.GetString(0).Trim(), r.IsDBNull(1) ? 0 : r.GetInt32(1)) : null;
         if (demande is null) return (null, $"La demande {existante} n'existe plus dans la base du greffe.");
         if (demande.IdAffaire == 0)
-            demande = demande with { IdAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
-                new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) };
+            demande = demande with { IdAffaire = await geste.InsererAsync("rcs.Affaire", "Id",
+                new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct) };
         await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = @etat, EstEnCours = 0, IdAffaire = @affaire WHERE Id = @id", ct,
             new SqlParameter("@etat", etat), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", existante));
         await DaterValidationAsync(geste, existante, ct);

@@ -112,7 +112,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     {
         await Sql(TablesEdition);
         await Sql("""
-            IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_CREATION') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_CREATION int NULL;
             IF OBJECT_ID('v2.COMMANDE') IS NULL
                 CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
                     CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
@@ -128,7 +127,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.CertifNonFaillite)] = "1",
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.DateCertifNonFaillite)] = "2026-11-02",
         }) { Nom = "Terminer" };
-        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM v2.AFFAIRE))");
+        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.Affaire))");
 
         // Refus : sans « Guichet », rien d'ecrit, rien au journal.
         var (avant, journal) = (await Ecrit(), await Journal());
@@ -228,7 +227,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                 INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
                 VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             """);
-        Task<string> Arrivees() => Valeur("SELECT COUNT(*) FROM v2.ARRIVEE");
+        Task<string> Arrivees() => Valeur("SELECT COUNT(*) FROM rcs.Arrivee");
 
         // Refus : un mode hors saisie, un mode inconnu, une date illisible -- rien d'ecrit, aucun numero consomme, rien au journal.
         async Task Refus(string quoi, string? mode, string? date, string message)
@@ -252,7 +251,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         var numero = r1.Ids is [var n] ? n : "";
         var attendu = $"A{Jour:yy}{Jour.DayOfYear:000}";
         Exiger(r1 is { Fait: true } && numero.StartsWith(attendu, StringComparison.Ordinal) && numero.Length == 11
-               && await Valeur($"SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', ARRV_CASE_COURRIER, '|', CAST(ARRV_PAIEMENT_JOINT AS int), '|', CONVERT(char(10), ARRV_DATEHEURE, 23)) FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = '{numero}'")
+               && await Valeur($"SELECT CONCAT(ModeArrivee, '|', CaseCourrier, '|', CAST(EstPaiementJoint AS int), '|', CONVERT(char(10), ArriveeLe, 23)) FROM rcs.Arrivee WHERE NumeroArrivee = '{numero}'")
                   == $"PTT|A|0|{Jour:yyyy-MM-dd}"
                && await Journal() == (int.Parse(j0) + 1).ToString(),
             $"Enregistrer une arrivee sans mode : PTT, numero ARRD du jour ({numero}), case A, une ligne au journal (« {r1.Message} »)");
@@ -263,7 +262,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // Jumeau de la date illisible : 2026-11-20 -> la date saisie a minuit (Ult_Date de RIG v2), le numero reste celui du jour.
         var r2 = await EcranArrivee.EnregistrerAsync(Client, Greffe, "acc", Jour.AddDays(-8).ToString("yyyy-MM-dd"));
         Exiger(r2 is { Fait: true, Ids: [var n2] } && n2.StartsWith(attendu, StringComparison.Ordinal) && n2 != numero
-               && await Valeur($"SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', CONVERT(char(16), ARRV_DATEHEURE, 120)) FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = '{n2}'")
+               && await Valeur($"SELECT CONCAT(ModeArrivee, '|', CONVERT(char(16), ArriveeLe, 120)) FROM rcs.Arrivee WHERE NumeroArrivee = '{n2}'")
                   == $"ACC|{Jour.AddDays(-8):yyyy-MM-dd} 00:00",
             $"Enregistrer une arrivee le {Jour.AddDays(-8):dd/MM} en Accueil (saisi « acc ») : la date saisie a minuit, le numero du jour suivant (« {r2.Message} »)");
 
@@ -281,30 +280,25 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     private async Task DemandesAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_EN_COURS') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_EN_COURS int NULL;
-            IF OBJECT_ID('v2.LIGNE_RAPP_GENE') IS NULL
-                CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_DATE_EFFECTIVE datetime NOT NULL,
-                    LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-                    LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL,
-                    LRPGN_ID_LRPGN int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);
+            DBCC CHECKIDENT(N'rcs.DemandePassage', RESEED, 3700001) WITH NO_INFOMSGS;
             """);
         await Sql("""
-            INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION, AFFRE_ID_UTLST_EN_COURS) VALUES (3700001, 'L7 affaire verrouillee', @aujourdhui, 2700002);
+            INSERT INTO jeu.Affaire (Id, Libelle, CreeLe, IdCompteEnCours) VALUES (3700001, 'L7 affaire verrouillee', @aujourdhui, 2700002);
             INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe, IdAffaire)
             VALUES (3700011, '3700011', 'L7 demande en cours', 'Q', 1, 'IMMAT', @aujourdhui, 3700001),
                    (3700012, '3700012', 'L7 demande pas en cours', 'Q', 0, 'IMMAT', @aujourdhui, NULL),
                    (3700013, '3700013', 'L7 demande en cours, Amitel', 'Q', 1, 'IMMAT', @aujourdhui, NULL);
             """);
         Task<string> Etat(int id) => Valeur($"SELECT CONCAT(Etat, '|', CAST(EstEnCours AS int)) FROM rcs.DemandeLiee WHERE Id = {id}");
-        Task<string> Rapport(int id) => Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {id}");
+        Task<string> Rapport(int id) => Valeur($"SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = {id}");
 
         async Task Refus(string quoi, string numero, string message)
         {
-            var (journal, rapports) = (await Journal(), await Valeur("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE"));
+            var (journal, rapports) = (await Journal(), await Valeur("SELECT COUNT(*) FROM rcs.DemandePassage"));
             var (s, r) = await Route(RoutesDemandes.SupprimerEtatEnCours,
                 new GesteEcran(TypeGeste.Agir, [numero], new Dictionary<string, string>()) { Nom = EcritureDemandes.Geste });
             Exiger(s == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && r.Message == message && await Journal() == journal
-                   && await Valeur("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE") == rapports,
+                   && await Valeur("SELECT COUNT(*) FROM rcs.DemandePassage") == rapports,
                 $"Supprimer l'etat en cours, {quoi} : refuse (422) au message dit, rien d'ecrit ni au journal ({(int)s} « {r?.Message} »)");
         }
         await Refus("demande 3700012 pas en cours", "3700012", "La demande 3700012 n'est pas en cours : il n'y a pas d'état en cours à supprimer.");
@@ -316,8 +310,8 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         var j0 = await Journal();
         var r = await EcranDemandes.SupprimerEtatEnCoursAsync(Client, Greffe, " 3700011 ");
         Exiger(r is { Fait: true, Ids: ["3700011"] } && await Etat(3700011) == "Q|0"
-               && await Valeur("SELECT ISNULL(CAST(AFFRE_ID_UTLST_EN_COURS AS varchar(10)), 'libre') FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = 3700001") == "libre"
-               && await Valeur("SELECT CONCAT(LRPGN_ID_UTLST, '|', LRPGN_NUM_LIGNE, '|', LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END, '|', LRPGN_SERVEUR_APPLI) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = 3700011")
+               && await Valeur("SELECT ISNULL(CAST(IdCompteEnCours AS varchar(10)), 'libre') FROM rcs.Affaire WHERE Id = 3700001") == "libre"
+               && await Valeur("SELECT CONCAT((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte), '|', Ordre, '|', EtatSortie, '|', CASE WHEN FiniLe IS NULL THEN 'ouverte' ELSE 'close' END, '|', Poste) FROM rcs.DemandePassage WHERE IdDemande = 3700011")
                   == "2700001|1|Q|close|RIG v3/banc.main/Menu 'Supprimer état en cours'"
                && await Journal() == (int.Parse(j0) + 1).ToString(),
             $"Supprimer l'etat en cours de 3700011 : plus en cours, etat inchange, affaire deverrouillee, rapport general clos, journal (« {r.Message} »)");

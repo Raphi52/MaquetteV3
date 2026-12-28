@@ -30,11 +30,11 @@ internal sealed class LecteurProvisionsMultiComptes : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
-               MAX(a.AFFRE_LIBELLE) AS Libelle, COUNT(*) AS Comptes, COUNT(*) OVER () AS Total
+               MAX(a.Libelle) AS Libelle, COUNT(*) AS Comptes, COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
         INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-        INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
-        WHERE a.AFFRE_LIBELLE LIKE 'VENTILATION du mandataire : %'
+        INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
+        WHERE a.Libelle LIKE 'VENTILATION du mandataire : %'
         GROUP BY e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT
         ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_ID_ENCMT DESC
         """;

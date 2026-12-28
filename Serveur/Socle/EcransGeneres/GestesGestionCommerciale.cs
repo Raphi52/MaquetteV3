@@ -189,13 +189,13 @@ internal static class GestesGestionCommerciale
         foreach (var (id, cle, _) in visees)
         {
             string? avant;
-            await using (var r = await geste.LireAsync("SELECT AFFRE_NOTE_INTERNE FROM v2.AFFAIRE WITH (UPDLOCK) WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", cle)))
+            await using (var r = await geste.LireAsync("SELECT NoteInterne FROM rcs.Affaire WITH (UPDLOCK) WHERE Id = @a", ct, new SqlParameter("@a", cle)))
             {
                 if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(id, $"L'affaire n° {cle} n'existe plus dans la base du greffe : relisez la liste.")); continue; }
                 avant = r.IsDBNull(0) ? null : r.GetString(0);
             }
             if ((avant ?? "") == note) { erreurs.Add(IssueGeste.Ligne(id, "La note interne est déjà celle-là : rien n'est modifié.")); continue; }
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_NOTE_INTERNE = @n WHERE AFFRE_ID_AFFRE = @a", ct,
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET NoteInterne = @n WHERE Id = @a", ct,
                 new SqlParameter("@n", note.Length == 0 ? DBNull.Value : note), new SqlParameter("@a", cle));
             traces.Add(new TraceGeste("affaire", $"l'affaire n° {cle}", cle, "a modifie", new { NoteInterne = avant }, new { NoteInterne = note.Length == 0 ? null : note }));
             faits.Add($"Note interne de l'affaire n° {cle} {(note.Length == 0 ? "effacée" : "modifiée")}");
@@ -562,8 +562,8 @@ internal static class GestesGestionCommerciale
     {
         await using (var r = await geste.LireAsync("SELECT TOP (1) IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE IdAffaire = @a ORDER BY Id", ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) is var a && a != 0 && a != 1) return a;
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARRIVEE", ct)) return null;
-        await using var premiere = await geste.LireAsync("SELECT TOP (1) ARRV_ID_ARRV FROM v2.ARRIVEE ORDER BY ARRV_ID_ARRV", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.Arrivee", ct)) return null;
+        await using var premiere = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Arrivee ORDER BY Id", ct);
         return await premiere.ReadAsync(ct) ? Convert.ToInt32(premiere.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
 
@@ -808,7 +808,7 @@ internal static class GestesGestionCommerciale
                 return IssueGeste.Refuser(new ChampEnErreur(ParamVentilations, $"La ventilation sur l'affaire {sommeil.Affaire} est affectée à un client en sommeil."));
             foreach (var affaire in nouvelles.Select(v => v.Affaire).Distinct())
             {
-                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
+                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", affaire));
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) return IssueGeste.Refuser(new ChampEnErreur(ParamVentilations, $"L'affaire {affaire} n'existe pas dans la base du greffe."));
             }
             var total = nouvelles.Sum(v => v.Montant);
@@ -1040,7 +1040,7 @@ internal static class GestesGestionCommerciale
             if (avoir is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être écrit.");
             var avertissement = await AvoirV2.CompleterAsync(geste, f.Numero, avoir.Numero, demande.Id, ct);
             // aff.AFFRE_ID_UTLST_EN_COURS = null ; aff.Sauve (Facture.cs:191-192).
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", f.Affaire));
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a", ct, new SqlParameter("@a", f.Affaire));
             traces.Add(EcritureFactures.Trace(avoir));
             faits.Add($"Avoir n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {f.Numero} (demande {demande.Numero}, {lignes.Count} article{(lignes.Count > 1 ? "s" : "")})" +
                       (avertissement is null ? "" : $". {avertissement}"));
@@ -1154,7 +1154,7 @@ internal static class GestesGestionCommerciale
             if (saisie.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParamAffaireDestination, "Choisissez l'affaire de destination (son numéro)."));
             if (CriteresConsultation.Entier(saisie) is not { } numero)
                 return IssueGeste.Refuser(new ChampEnErreur(ParamAffaireDestination, $"« {saisie} » n'est pas un numéro d'affaire."));
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", numero));
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", numero));
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                 return IssueGeste.Refuser(new ChampEnErreur(ParamAffaireDestination, $"L'affaire n° {numero} n'existe pas dans la base du greffe."));
             destination = numero;
@@ -1199,10 +1199,10 @@ internal static class GestesGestionCommerciale
             if (nouvelle)
             {
                 // OutilsAffaire.Creer (:3925-3934) : la date, l'utilisateur, le libellé « Nouvelle affaire créée par Expresso ».
-                var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.AFFAIRE", ct);
-                var valeurs = new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant, ["AFFRE_LIBELLE"] = "Nouvelle affaire créée par Expresso" };
-                if (colonnes.Contains("AFFRE_ID_UTLST_CREATION")) valeurs["AFFRE_ID_UTLST_CREATION"] = utilisateur;
-                cible = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", valeurs, ct);
+                var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Affaire", ct);
+                var valeurs = new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant, ["Libelle"] = "Nouvelle affaire créée par Expresso" };
+                if (colonnes.Contains("IdCompteCreateur")) valeurs["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct);
+                cible = await geste.InsererAsync("rcs.Affaire", "Id", valeurs, ct);
             }
             else
             {
@@ -1212,7 +1212,7 @@ internal static class GestesGestionCommerciale
                     demandes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
                 if (demandes == 1)
                     await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_AFFRE = @n WHERE VENTI_ID_AFFRE = @a", ct, new SqlParameter("@n", cible), new SqlParameter("@a", source));
-                await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE IN (@a, @n)", ct,
+                await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id IN (@a, @n)", ct,
                     new SqlParameter("@a", source), new SqlParameter("@n", cible));
             }
             await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_ID_AFFRE = @n WHERE ARTUT_NUM_DEMANDE = @d", ct, new SqlParameter("@n", cible), new SqlParameter("@d", numero));
@@ -1225,8 +1225,8 @@ internal static class GestesGestionCommerciale
 
     private static async Task<bool> AffaireInpiAsync(GesteEnCours geste, int affaire, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.AFFAIRE", "AFFRE_INPI_MONTANT_TTC", ct)) return false;
-        await using var r = await geste.LireAsync("SELECT AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.Affaire", "MontantInpi", ct)) return false;
+        await using var r = await geste.LireAsync("SELECT MontantInpi FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", affaire));
         return await r.ReadAsync(ct) && !r.IsDBNull(0);
     }
 
@@ -1535,7 +1535,7 @@ internal static class GestesGestionCommerciale
         var (avoir, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
         if (avoir is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être écrit.");
         var avertissement = await AvoirV2.CompleterAsync(geste, numero, avoir.Numero, demande.Id, ct);
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a", ct, new SqlParameter("@a", affaire));
         return new IssueGeste.Fait($"Avoir partiel n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {numero} (demande {demande.Numero} ; " +
                                    $"{string.Join(", ", demandes.Select(d => $"{d.Key} x {d.Value}"))}).{(avertissement is null ? "" : " " + avertissement)}", [EcritureFactures.Trace(avoir)], [v.Id]) { Erreurs = [.. erreurs] };
     }

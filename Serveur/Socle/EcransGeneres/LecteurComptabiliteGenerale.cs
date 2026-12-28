@@ -863,18 +863,18 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
         var blocages = new List<Blocage>();
         await using var r = await lire($"""
             SELECT DISTINCT x.Affaire, x.Jour, LTRIM(CONCAT(u.Civilite, ' ', u.Prenom, ' ', u.Nom)) AS Agent FROM (
-                SELECT a.AFFRE_ID_AFFRE AS Affaire, CONVERT(date, f.FACTU_DATE_CREATION) AS Jour, a.AFFRE_ID_UTLST_EN_COURS AS Agent
-                FROM v2.AFFAIRE AS a INNER JOIN rcs.Demande AS d ON a.AFFRE_ID_AFFRE = d.IdAffaire
+                SELECT a.Id AS Affaire, CONVERT(date, f.FACTU_DATE_CREATION) AS Jour, a.IdCompteEnCours AS Agent
+                FROM rcs.Affaire AS a INNER JOIN rcs.Demande AS d ON a.Id = d.IdAffaire
                 INNER JOIN v2.FACTURE AS f ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                WHERE a.AFFRE_ID_UTLST_EN_COURS IS NOT NULL AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @lendemain
+                WHERE a.IdCompteEnCours IS NOT NULL AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @lendemain
                 UNION
-                SELECT a.AFFRE_ID_AFFRE, CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT), a.AFFRE_ID_UTLST_EN_COURS
-                FROM v2.AFFAIRE AS a INNER JOIN v2.VENTILATION AS v ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
+                SELECT a.Id, CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT), a.IdCompteEnCours
+                FROM rcs.Affaire AS a INNER JOIN v2.VENTILATION AS v ON a.Id = v.VENTI_ID_AFFRE
                 INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                 INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
-                WHERE a.AFFRE_ID_UTLST_EN_COURS IS NOT NULL AND e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @lendemain
+                WHERE a.IdCompteEnCours IS NOT NULL AND e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @lendemain
                       {(tresorerie ? "AND mp.R_MODEPAIEME_VALEUR = 'REG'" : "")}
-            ) AS x LEFT JOIN soc.Compte AS u ON u.IdV2 = x.Agent
+            ) AS x LEFT JOIN soc.Compte AS u ON u.Id = x.Agent
             ORDER BY x.Jour, x.Affaire
             """, [new SqlParameter("@du", du.Date), new SqlParameter("@lendemain", au.Date.AddDays(1))]);
         while (await r.ReadAsync())

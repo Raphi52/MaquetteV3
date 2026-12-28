@@ -130,7 +130,7 @@ public static class LectureAlertes
         new(33, """
             FROM rcs.Demande AS d INNER JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
             WHERE d.Etat = 'N' AND (ISNULL(f.Domaine, 1) & 2) > 0
-              AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.Id) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
+              AND (SELECT MAX(FiniLe) FROM rcs.DemandePassage WHERE IdDemande = d.Id) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
             FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN AND s.Genre = 'Rcs'

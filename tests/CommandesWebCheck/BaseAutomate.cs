@@ -133,7 +133,7 @@ internal static partial class BancAutomate
         // Les tables V2 que la validation et son edition lisent et ecrivent, aux types de RIG_DEV (celles de BaseDocuments.cs) ; un banc
         // qui valide pose REQUI_EDITION = 0 (emission immediate, sur l'imprimante du greffe).
         await Sql("""
-            CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3190001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
+            DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3190001) WITH NO_INFOMSGS;
             
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
             

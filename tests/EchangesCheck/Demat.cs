@@ -183,8 +183,8 @@ internal static partial class BancDemat
             SELECT d.*, m.DMND_NUM_DEMANDE, m.DMND_NOM, m.DMND_CODE_PROSS, m.DMND_NUM_INDICATIF, m.DMND_NUM_LIAISON, m.DMND_ARRIVEE_SAISIE,
                    m.DMND_ID_DSRCS, m.DMND_ETAT_DEMANDE, m.DMND_EN_COURS, m.DMND_ID_UTLST, m.DMND_NOM_UTILISATEUR, a.AFFRE_LIBELLE, a.AFFRE_INPI_MONTANT_TTC,
                    r.ARRV_MODE_ARRIVEE
-            FROM v2.DEMAT_DCA AS d JOIN jeu.DemandeV2 AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = m.DMND_ID_AFFRE
-            LEFT JOIN v2.ARRIVEE AS r ON r.ARRV_ID_ARRV = m.DMND_ID_ARRV
+            FROM v2.DEMAT_DCA AS d JOIN jeu.DemandeV2 AS m ON m.DMND_ID_DMND = d.DMTDCA_ID_DMND JOIN jeu.AffaireV2 AS a ON a.AFFRE_ID_AFFRE = m.DMND_ID_AFFRE
+            LEFT JOIN jeu.ArriveeV2 AS r ON r.ARRV_ID_ARRV = m.DMND_ID_ARRV
             """)).ToDictionary(d => (string)d["DMTDCA_IDREQUEST"]!);
         var fluxV3 = (await Lignes(commune.Connexion, $"SELECT Id, Etat, RigId, Reference, Erreur FROM edi.FluxEntrant WHERE CodeEdi = '{DematComptesAnnuels.CodeEdi}'"))
             .ToDictionary(x => new ParametresV2((string?)x["Reference"]).Lire("IdRequest") ?? "?");

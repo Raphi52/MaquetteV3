@@ -217,11 +217,11 @@ public static class RejetCommandesWeb
             """, ct, new SqlParameter("@refusee", DemandeRefusee), new SqlParameter("@d", id));
         if (closes == 0) return (DemandeSansEffet(id), null);
         // La ligne de rapport encore ouverte est soldée, si la base du greffe a la table (une table de banc peut ne pas l'avoir).
-        var rapport = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
-        if (rapport.Contains("LRPGN_HEURE_FIN") && rapport.Contains("LRPGN_ETAT_DEMANDE_SORTIE"))
+        var rapport = await EditionsV2.ColonnesAsync(geste, "rcs.DemandePassage", ct);
+        if (rapport.Contains("FiniLe") && rapport.Contains("EtatSortie"))
             await geste.EcrireAsync("""
-                UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @refusee
-                WHERE LRPGN_ID_DMND = @d AND LRPGN_HEURE_FIN IS NULL
+                UPDATE rcs.DemandePassage SET FiniLe = @maintenant, EtatSortie = @refusee
+                WHERE IdDemande = @d AND FiniLe IS NULL
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@refusee", DemandeRefusee),
                 new SqlParameter("@d", id));
         return (null, $"{numero} close refusée ({etat} -> {DemandeRefusee})");

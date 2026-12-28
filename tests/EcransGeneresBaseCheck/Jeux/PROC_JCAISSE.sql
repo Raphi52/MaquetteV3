@@ -17,9 +17,6 @@ IF OBJECT_ID(N'v2.MODE_PAIEMENT') IS NULL
     CREATE TABLE v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR varchar(8) NOT NULL PRIMARY KEY, R_MODEPAIEME_LIBELLE_ECRAN varchar(35) NOT NULL);
 IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_TYPE') IS NULL
     ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_TYPE varchar(3) NOT NULL CONSTRAINT DF_L13_MODE_TYPE DEFAULT ('CH');
-IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NOT NULL, AFFRE_LIBELLE varchar(70) NULL);
 
 -- Les modes de RIG_DEV (valeur, libelle, type), lus le 27/11/2026.
 EXEC sp_executesql N'
@@ -34,7 +31,7 @@ SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (2300271, 'L13CLIA', '411L13CLIA', 'CLIENT CAISSE A', 'C', 0, 0), (2300272, 'L13CLIB', '411L13CLIB', 'CLIENT CAISSE B', 'D', 0, 0);
 SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (2300281, '20250101', 'AFFAIRE CAISSE L13');
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2300281, '20250101', 'AFFAIRE CAISSE L13');
 
 -- Le jour du banc : DEUX encaissements seulement -- ils entrent aussi dans la liste a l'ouverture des « Encaissements »
 -- (PROC_RECHENC, les encaissements du jour), dont l'.attendu les porte. Les cas ecartes se jouent sur des dates fixes (fevrier 2024,

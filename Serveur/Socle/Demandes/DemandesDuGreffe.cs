@@ -61,31 +61,28 @@ public static class DemandesDuGreffe
             enCours = r["DMND_EN_COURS"] is true;
         }
         if (ancienne == idAffaire) return (null, $"La demande {numeroDemande.Trim()} est déjà rattachée à l'affaire {idAffaire}.");
-        int? moi;
-        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                         new SqlParameter("@c", geste.Agent.CompteWindows)))
-            moi = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
+        var moi = await DemandesRcs.CompteAsync(geste, ct);
         int? verrou;
         string? par;
         await using (var r = await geste.LireAsync("""
-            SELECT a.AFFRE_ID_UTLST_EN_COURS, (SELECT TOP (1) c.CompteWindows FROM soc.Compte AS c WHERE c.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY c.Id) AS Par
-            FROM v2.AFFAIRE AS a WITH (UPDLOCK) WHERE a.AFFRE_ID_AFFRE = @a
+            SELECT a.IdCompteEnCours, (SELECT c.CompteWindows FROM soc.Compte AS c WHERE c.Id = a.IdCompteEnCours) AS Par
+            FROM rcs.Affaire AS a WITH (UPDLOCK) WHERE a.Id = @a
             """, ct, new SqlParameter("@a", idAffaire)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Affaire introuvable dans la base du greffe ({idAffaire}).");
-            verrou = r["AFFRE_ID_UTLST_EN_COURS"] as int?;
+            verrou = r["IdCompteEnCours"] as int?;
             par = r["Par"] as string;
         }
-        if (verrou is { } v2 && v2 != moi)
-            return (null, $"Vous ne pouvez pas ouvrir le processus car l'affaire {idAffaire} est verrouillée par {par ?? $"l'utilisateur {v2}"}.");
+        if (verrou is { } autre && autre != moi)
+            return (null, $"Vous ne pouvez pas ouvrir le processus car l'affaire {idAffaire} est verrouillée par {par ?? $"l'utilisateur {autre}"}.");
 
         if (ancienne is { } a0)
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a AND AFFRE_ID_UTLST_EN_COURS IS NOT NULL",
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a AND IdCompteEnCours IS NOT NULL",
                 ct, new SqlParameter("@a", a0));
         await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a, ModifieeLe = @m WHERE Id = @id", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", id));
         if (enCours && moi is { } agent)
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = @u WHERE AFFRE_ID_AFFRE = @a", ct,
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = @u WHERE Id = @a", ct,
                 new SqlParameter("@u", agent), new SqlParameter("@a", idAffaire));
         return (new TraceGeste("demande", $"la demande {numeroDemande.Trim()}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                                new { Affaire = ancienne }, new { Affaire = idAffaire }), null);

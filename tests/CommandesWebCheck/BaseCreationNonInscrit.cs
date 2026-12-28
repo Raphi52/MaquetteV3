@@ -99,7 +99,7 @@ internal static class BancCreationNonInscrit
         // Les tables V2 que la creation lit et ecrit, aux types de RIG v2 (Source\BaseDeDonnées\RigDatabase\dbo\Tables : NON_INSCRIT.sql,
         // ETABLISSEMENT.sql, DATE_TRAVAIL.sql), SANS leurs DEFAULT -- comme la base V3 de dev (CreationV2.DefautsRigDev).
         await Sql("""
-            CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3188001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
+            DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3188001) WITH NO_INFOMSGS;
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
@@ -169,7 +169,7 @@ internal static class BancCreationNonInscrit
         // Tout ce qu'une creation ecrirait : les fiches, le non-inscrit, l'etablissement, la demande et son affaire, le compteur RGNI.
         Task<string> Ecrit() => Valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM rcs.Adresse), '|', (SELECT COUNT(*) FROM rcs.Identite), '|', (SELECT COUNT(*) FROM rcs.NonInscrit), '|',
-                          (SELECT COUNT(*) FROM rcs.Etablissement), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.AFFAIRE), '|',
+                          (SELECT COUNT(*) FROM rcs.Etablissement), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|',
                           (SELECT ISNULL(MAX(Chrono), 0) FROM num.Compteur WHERE Type = 'RGNI'))
             """);
         static string Dit((HttpStatusCode Statut, ResultatGeste R) x) => $"{(int)x.Statut} « {x.R.Message} » [{string.Join(", ", x.R.Ids)}]";

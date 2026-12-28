@@ -134,7 +134,7 @@ public static class EcritureEncaissements
         var clients = new Dictionary<int, (string Abrege, string Statut, bool ComptePc)>();
         foreach (var v in ventilations)
         {
-            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", v.Affaire)))
+            await using (var r = await geste.LireAsync("SELECT 1 FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", v.Affaire)))
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Une ou plusieurs ventilations ne sont pas liées à une Affaire, Demande, Facture ou Instance");
             if (clients.ContainsKey(v.Client)) continue;
             await using var c = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), ''), ISNULL(Statut, ''), EstComptePc FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", v.Client));

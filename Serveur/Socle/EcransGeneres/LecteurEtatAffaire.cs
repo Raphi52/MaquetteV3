@@ -109,7 +109,7 @@ internal static class EtatAffaireExpresso
         }
         if (int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
         {
-            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", cnx, tx);
+            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM rcs.Affaire WHERE Id = @a", cnx, tx);
             cmd.Parameters.AddWithValue("@a", id);
             return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0
                 ? new Saisie(id, null, null) : new Saisie(null, null, AffaireInconnue);

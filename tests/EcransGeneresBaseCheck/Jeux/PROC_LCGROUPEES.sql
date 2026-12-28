@@ -47,7 +47,7 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, S
 SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2265201, ''3 place du Remboursement'', NULL, ''38100'', ''GRENOBLE'', 1);
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2265301, DATEADD(DAY, -30, @aujourdhui), ''LC22 A''), (2265302, DATEADD(DAY, -29, @aujourdhui), ''LC22 B''),
     (2265303, DATEADD(DAY, -28, @aujourdhui), ''LC22 C''), (2265304, DATEADD(DAY, -27, @aujourdhui), ''LC22 D''),
     (2265305, DATEADD(DAY, -26, @aujourdhui), ''LC22 E''), (2265306, DATEADD(DAY, -24, @aujourdhui), ''LC22 F'');

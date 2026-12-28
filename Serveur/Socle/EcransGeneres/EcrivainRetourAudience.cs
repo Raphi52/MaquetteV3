@@ -800,7 +800,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     private static async Task<ClientAffaire?> ClientAffaireAsync(GesteEnCours geste, int idAffaire, CancellationToken ct)
     {
         int idClient;
-        await using (var r = await geste.LireAsync("SELECT AFFRE_ID_CLIEN FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", idAffaire)))
+        await using (var r = await geste.LireAsync("SELECT IdClient FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", idAffaire)))
         {
             if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
             idClient = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);

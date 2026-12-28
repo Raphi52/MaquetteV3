@@ -288,7 +288,7 @@ internal sealed partial class DossierKbis
             Depots = await Lire($"""
                 SELECT d.Id, a.Id AS IdAction, d.IdExercice, d.NumeroDepot, d.DateDepot, d.CategorieDepot, d.EstEnvoyeInpi, d.NumeroDepotAnnule, d.NumeroDepotRemplace, d.EstConfidentiel, d.EstResultatConfidentiel,
                        d.EstPresentationSimplifiee,
-                       (SELECT TOP (1) v.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE AS v JOIN rcs.DemandeLiee AS m ON m.IdArrivee = v.ARRV_ID_ARRV WHERE m.IdAction = a.Id ORDER BY m.Id) AS ModeArrivee
+                       (SELECT TOP (1) v.ModeArrivee FROM rcs.Arrivee AS v JOIN rcs.DemandeLiee AS m ON m.IdArrivee = v.Id WHERE m.IdAction = a.Id ORDER BY m.Id) AS ModeArrivee
                 FROM rcs.Depot AS d JOIN rcs.Action AS a ON a.IdDepot = d.Id WHERE a.IdDossier = @id ORDER BY d.DateDepot, d.NumeroDepot
                 """),
             Actes = await Lire($"SELECT Id, IdDepot, Ordre, TypeActe, DateActe, EstSansDocument, NumeroInfogreffe AS Numero FROM rcs.ActeDepose WHERE IdDepot IN ({DesDepots}) ORDER BY Ordre"),

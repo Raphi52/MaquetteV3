@@ -106,7 +106,7 @@ internal static class LettreDossier
         if (!avecAccuse && await LettresRecommandees.PlageNonCommandeeAsync(geste.Base, geste.Transaction, ct)) return IssueGeste.Refuser(LettresRecommandees.SansPlage);
 
         var idAdresse = inchangee ? lu.IdAdresse!.Value : await DirigeantsV2.AdresseAsync(geste, a!.Numero, a.TypeVoie, a.Voie, a.Complement, a.CodePostal, a.Commune, ct);
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         // Une demande que RIG v2 ne nomme pas.
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, Code, null, affaire, ct, modeArrivee: "PTT");
         if (demande is null) return IssueGeste.Refuser(refus!);

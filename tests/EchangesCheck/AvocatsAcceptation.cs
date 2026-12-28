@@ -209,7 +209,7 @@ internal static partial class BancJudiciaire
                 ("édition", Editions("dbo."), Editions("v2.")),
                 ("pièce classée", Piece("dbo.", piece), Piece("v2.", piece)),
                 ("demande", "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM DEMANDE WHERE DMND_NUM_DEMANDE = @d",
-                            "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM jeu.DossierDemandeV2 WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM jeu.DemandeV2 WHERE DMND_NUM_DEMANDE = @d"),
+                            "SELECT DMND_FACTURE, (SELECT COUNT(*) FROM jeu.DossierDemandeV2 WHERE DSSDM_ID_DMND = DMND_ID_DMND AND DSSDM_CODE_SEQUENCEUR = '2J') dossiers, (SELECT COUNT(*) FROM jeu.DemandePassageV2 WHERE LRPGN_ID_DMND = DMND_ID_DMND AND LRPGN_ETAT_DEMANDE_SORTIE = 'V') validations FROM jeu.DemandeV2 WHERE DMND_NUM_DEMANDE = @d"),
             })
             {
                 var attendues = await Lire(b.Rig, v2, ("@d", t["num"]), ("@n", t["n"]), ("@dm", t["d"]), ("@fin", le.AddSeconds(60)));

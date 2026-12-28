@@ -885,7 +885,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
         int? utilisateur = null;
         if (critere(CritereUtilisateur) is { } login && login != "* TOUS *")
         {
-            await using var cmd = new SqlCommand("SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login AND IdV2 IS NOT NULL", cnx, tx);
+            await using var cmd = new SqlCommand("SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @login ORDER BY Id", cnx, tx);
             cmd.Parameters.AddWithValue("@login", login);
             var id = await cmd.ExecuteScalarAsync(ct);
             if (id is null or DBNull) return null;
@@ -932,29 +932,31 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                       $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))";
         var maximum = "";
         if (c.RompuMax is { } max) { maximum = " AND s.Encaisse - s.Facture < @max"; parametres.Add(new SqlParameter("@max", max)); }
+        // Le compte de l'agent : celui de la dernière facture (FACTU_ID_UTLST, un numéro RIG v2), sinon le créateur de l'affaire.
+        const string agentAffaire = "CASE WHEN dern.Utlst IS NULL THEN a2.IdCompteCreateur ELSE (SELECT MIN(su.Id) FROM soc.Compte AS su WHERE su.IdV2 = dern.Utlst) END";
         var utilisateur = "";
-        if (c.Utilisateur is { } u) { utilisateur = " AND ISNULL(dern.Utlst, a2.AFFRE_ID_UTLST_CREATION) = @utlst"; parametres.Add(new SqlParameter("@utlst", u)); }
+        if (c.Utilisateur is { } u) { utilisateur = $" AND {agentAffaire} = @utlst"; parametres.Add(new SqlParameter("@utlst", u)); }
         var sql = $"""
             WITH s AS (
-                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.AFFRE_DATE_CREATION AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
+                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.CreeLe AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
                        MAX(ISNULL(ft.SommeFact, 0)) AS Facture
                 FROM v2.VENTILATION AS v
                 INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
+                INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
                 LEFT JOIN (SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, SUM(fa.FACTU_MONTANT_TTC) AS SommeFact FROM v2.FACTURE AS fa
                            INNER JOIN rcs.Demande AS d ON d.NumeroDemande = fa.FACTU_NUM_DEMANDE GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN) AS ft
                        ON ft.IdAffaire = v.VENTI_ID_AFFRE AND ft.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN
                 WHERE c.Type <> 'C' {(cible is null ? "" : $"AND v.VENTI_ID_AFFRE IN ({cible})")}
-                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.AFFRE_DATE_CREATION
+                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.CreeLe
                 HAVING SUM(v.VENTI_MONTANT) - MAX(ISNULL(ft.SommeFact, 0)) >= @rompu
                 UNION
-                SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
+                SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, a.CreeLe, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
                 FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
-                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire
+                INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
                 INNER JOIN rec.Client AS c ON c.Id = fa.FACTU_ID_CLIEN
                 WHERE NOT EXISTS (SELECT 1 FROM v2.VENTILATION AS vx WHERE vx.VENTI_ID_AFFRE = d.IdAffaire AND vx.VENTI_ID_CLIEN = c.Id)
                       AND d.IdAffaire IN ({facturees}) AND c.Type <> 'C'
-                GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION
+                GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN, a.CreeLe
                 HAVING ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0) * -1 >= @rompu)
             SELECT s.Affaire, s.Client, s.Creation, s.Encaisse, s.Facture,
                    LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
@@ -964,10 +966,10 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                                  WHERE d.IdAffaire = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures,
                    ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = s.Client), 0)
                      - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = s.Client), 0) AS SoldeClient,
-                   ISNULL((SELECT TOP (1) sc.CompteWindows FROM soc.Compte AS sc WHERE sc.IdV2 = ISNULL(dern.Utlst, a2.AFFRE_ID_UTLST_CREATION)), '') AS Utilisateur
+                   ISNULL((SELECT sc.CompteWindows FROM soc.Compte AS sc WHERE sc.Id = {agentAffaire}), '') AS Utilisateur
             FROM s
             INNER JOIN rec.Client AS c ON c.Id = s.Client
-            INNER JOIN v2.AFFAIRE AS a2 ON a2.AFFRE_ID_AFFRE = s.Affaire
+            INNER JOIN rcs.Affaire AS a2 ON a2.Id = s.Affaire
             OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
             OUTER APPLY (SELECT TOP (1) f.FACTU_ID_UTLST AS Utlst FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
@@ -1364,7 +1366,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     [
         ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.VENTILATION", "VENTI_ID_CLIEN"),
         ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
-        ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
+        ("rcs.Affaire", "IdClient"),
     ];
 
     /// <summary>Le client c n'est cité par aucune ligne (:2182-2190) : les clauses des tables présentes dans la base.</summary>

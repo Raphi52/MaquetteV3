@@ -45,19 +45,19 @@ public static partial class LectureAffaires
         if (affaire.Length > 0)
         {
             if (!Regex.IsMatch(affaire, @"^\d{1,9}$")) return (null, $"« {affaire} » n'est pas un numéro d'affaire.");
-            conditions.Add("a.AFFRE_ID_AFFRE = @affaire");
+            conditions.Add("a.Id = @affaire");
             p.Add(new SqlParameter("@affaire", int.Parse(affaire, CultureInfo.InvariantCulture)));
         }
         if (Plein(q.Demande) is { } demande)
         {
-            conditions.Add("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande = @demande)");
+            conditions.Add("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id AND d.NumeroDemande = @demande)");
             p.Add(new SqlParameter("@demande", demande.ToUpperInvariant()));
         }
         if (Plein(q.Facture) is { } facture)
         {
             conditions.Add("""
                 EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-                        WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND f.FACTU_NUMERO_FACTURE = @facture)
+                        WHERE d.IdAffaire = a.Id AND f.FACTU_NUMERO_FACTURE = @facture)
                 """);
             p.Add(new SqlParameter("@facture", NumeroFacture(facture, aujourdhui)));
         }
@@ -66,7 +66,7 @@ public static partial class LectureAffaires
         if (titre is not null || payeur is not null)
         {
             conditions.Add("EXISTS (SELECT 1 FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT " +
-                           "WHERE v.VENTI_ID_AFFRE = a.AFFRE_ID_AFFRE" + (titre is null ? "" : " AND e.ENCMT_NUMERO_TITRE = @titre") +
+                           "WHERE v.VENTI_ID_AFFRE = a.Id" + (titre is null ? "" : " AND e.ENCMT_NUMERO_TITRE = @titre") +
                            (payeur is null ? "" : " AND e.ENCMT_DESIGNATION_PAYEUR LIKE @payeur") + ")");
             if (titre is not null) p.Add(new SqlParameter("@titre", titre));
             if (payeur is not null) p.Add(new SqlParameter("@payeur", FormeLigne.Contient(payeur)));
@@ -76,12 +76,12 @@ public static partial class LectureAffaires
             const string leClient = "(c.Nom LIKE @clientNom OR c.Abrege = @clientAbrege)";
             var voies = new List<string>
             {
-                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND {leClient})",
-                $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE AND {leClient})",
+                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.Id AND {leClient})",
             };
             // EXPRIMER (l'intervenant d'une demande) n'est recopie que si le greffe s'en sert : sans elle, les deux autres voies.
             if (await LectureV2.ValeurAsync(cn, "SELECT CASE WHEN OBJECT_ID(N'v2.EXPRIMER') IS NULL THEN 0 ELSE 1 END", ct) is 1)
-                voies.Insert(0, $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND {leClient})");
+                voies.Insert(0, $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN WHERE d.IdAffaire = a.Id AND {leClient})");
             conditions.Add("(" + string.Join(" OR ", voies) + ")");
             p.Add(new SqlParameter("@clientNom", FormeLigne.Contient(client)));
             p.Add(new SqlParameter("@clientAbrege", client));
@@ -89,12 +89,12 @@ public static partial class LectureAffaires
         if (q.Du is { } du && q.Au is { } au0 && au0 < du) return (null, "La date « au » est avant la date « du ».");
         if (q.Du is { } debut)
         {
-            conditions.Add("a.AFFRE_DATE_CREATION >= @du");
+            conditions.Add("a.CreeLe >= @du");
             p.Add(new SqlParameter("@du", debut.ToDateTime(TimeOnly.MinValue)));
         }
         if (q.Au is { } fin)
         {
-            conditions.Add("a.AFFRE_DATE_CREATION < @lendemain");
+            conditions.Add("a.CreeLe < @lendemain");
             p.Add(new SqlParameter("@lendemain", fin.AddDays(1).ToDateTime(TimeOnly.MinValue)));
         }
         if (conditions.Count == 0) return (null, SansCritere);
@@ -102,23 +102,23 @@ public static partial class LectureAffaires
         var plafond = Math.Clamp(q.Plafond ?? RoutesSocleAffaires.PlafondParDefaut, 1, RoutesSocleAffaires.PlafondMaximum);
         p.Add(new SqlParameter("@plafond", plafond));
         var sql = $"""
-            SELECT TOP (@plafond) a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, a.AFFRE_DATE_CREATION,
-                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = a.AFFRE_ID_AFFRE), 0)
-                 - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE), 0) AS Solde,
-                   STUFF((SELECT ',' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+            SELECT TOP (@plafond) a.Id, a.Libelle, a.CreeLe,
+                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = a.Id), 0)
+                 - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = a.Id), 0) AS Solde,
+                   STUFF((SELECT ',' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                           ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Demandes,
                    STUFF((SELECT DISTINCT ',' + f.FACTU_NUMERO_FACTURE FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-                          WHERE d.IdAffaire = a.AFFRE_ID_AFFRE FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Factures,
+                          WHERE d.IdAffaire = a.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Factures,
                    {TenuePar} AS TenuePar
-            FROM v2.AFFAIRE AS a
+            FROM rcs.Affaire AS a
             WHERE {string.Join(" AND ", conditions)}
-            ORDER BY a.AFFRE_ID_AFFRE DESC
+            ORDER BY a.Id DESC
             """;
         var lues = new List<AffaireTrouvee>();
         await using (var r = await LectureV2.LireAsync(cn, sql, ct, [.. p]))
             while (await r.ReadAsync(ct))
-                lues.Add(new AffaireTrouvee(Convert.ToInt32(r["AFFRE_ID_AFFRE"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "AFFRE_LIBELLE").Trim(),
-                    FormeLigne.DateDe(r, "AFFRE_DATE_CREATION"), Math.Round(Convert.ToDecimal(r["Solde"], CultureInfo.InvariantCulture), 2),
+                lues.Add(new AffaireTrouvee(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle").Trim(),
+                    FormeLigne.DateDe(r, "CreeLe"), Math.Round(Convert.ToDecimal(r["Solde"], CultureInfo.InvariantCulture), 2),
                     Liste(FormeLigne.Texte(r, "Demandes")), Liste(FormeLigne.Texte(r, "Factures")),
                     FormeLigne.Texte(r, "TenuePar") is { Length: > 0 } t ? t : null));
         // Le badge de RECHAFF (OPE_RESULTATS.cs:66) : « 3 affaires trouvées ».
@@ -152,14 +152,14 @@ public static partial class LectureAffaires
     public static async Task<AffairesVerrouillees> VerrouilleesAsync(SqlConnection cn, CancellationToken ct, int plafond = PlafondVerrous)
     {
         const string sql = """
-            SELECT TOP (@plafond) a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, a.AFFRE_DATE_CREATION, c.Civilite, c.Prenom, c.Nom, c.CompteWindows,
-                   STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+            SELECT TOP (@plafond) a.Id, a.Libelle, a.CreeLe, c.Civilite, c.Prenom, c.Nom, c.CompteWindows,
+                   STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                           ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
                    COUNT(*) OVER () AS Total
-            FROM v2.AFFAIRE AS a
-            CROSS APPLY (SELECT TOP (1) k.Civilite, k.Prenom, k.Nom, k.CompteWindows FROM soc.Compte AS k WHERE k.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY k.Id) AS c
-            WHERE a.AFFRE_ID_UTLST_EN_COURS IS NOT NULL
-            ORDER BY a.AFFRE_ID_AFFRE
+            FROM rcs.Affaire AS a
+            CROSS APPLY (SELECT k.Civilite, k.Prenom, k.Nom, k.CompteWindows FROM soc.Compte AS k WHERE k.Id = a.IdCompteEnCours) AS c
+            WHERE a.IdCompteEnCours IS NOT NULL
+            ORDER BY a.Id
             """;
         var lues = new List<AffaireVerrouillee>();
         var total = 0;
@@ -169,10 +169,10 @@ public static partial class LectureAffaires
             total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
             var qui = string.Join(" ", new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Prenom"), FormeLigne.Texte(r, "Nom") }
                                         .Select(m => m.Trim()).Where(m => m.Length > 0));
-            lues.Add(new AffaireVerrouillee(Convert.ToInt32(r["AFFRE_ID_AFFRE"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "AFFRE_LIBELLE").Trim(),
+            lues.Add(new AffaireVerrouillee(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle").Trim(),
                 qui, FormeLigne.Texte(r, "CompteWindows").Trim(),
                 [.. FormeLigne.Texte(r, "Demandes").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
-                FormeLigne.DateDe(r, "AFFRE_DATE_CREATION")));
+                FormeLigne.DateDe(r, "CreeLe")));
         }
         return new AffairesVerrouillees([.. lues], total);
     }
@@ -229,20 +229,20 @@ public static partial class LectureAffaires
 
         if (Regex.IsMatch(numero, @"^\d{1,9}$"))
             await using (var r = await LectureV2.LireAsync(cn, $"""
-                SELECT a.AFFRE_ID_AFFRE, a.AFFRE_LIBELLE, {TenuePar} AS TenuePar,
-                       STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+                SELECT a.Id, a.Libelle, {TenuePar} AS TenuePar,
+                       STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                               ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
-                       COALESCE((SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_AFFRE = a.AFFRE_ID_AFFRE AND i.INSTN_NUM_ROLE IS NOT NULL
+                       COALESCE((SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_AFFRE = a.Id AND i.INSTN_NUM_ROLE IS NOT NULL
                                  ORDER BY i.INSTN_ID_INSTN DESC),
                                 (SELECT TOP (1) d.NumeroIndicatif FROM rcs.Demande AS d
-                                 WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND NULLIF(LTRIM(d.NumeroIndicatif), '') IS NOT NULL ORDER BY d.Id DESC)) AS AOuvrir
-                FROM v2.AFFAIRE AS a WHERE a.AFFRE_ID_AFFRE = @affaire
+                                 WHERE d.IdAffaire = a.Id AND NULLIF(LTRIM(d.NumeroIndicatif), '') IS NOT NULL ORDER BY d.Id DESC)) AS AOuvrir
+                FROM rcs.Affaire AS a WHERE a.Id = @affaire
                 """, ct, new SqlParameter("@affaire", int.Parse(numero, CultureInfo.InvariantCulture))))
                 if (await r.ReadAsync(ct))
                 {
                     var demandes = FormeLigne.Texte(r, "Demandes");
                     var tenue = FormeLigne.Texte(r, "TenuePar");
-                    elements.Add(new DossierTrouve(NaturesTrouvees.Affaire, FormeLigne.Texte(r, "AFFRE_ID_AFFRE"), FormeLigne.Texte(r, "AFFRE_LIBELLE").Trim(),
+                    elements.Add(new DossierTrouve(NaturesTrouvees.Affaire, FormeLigne.Texte(r, "Id"), FormeLigne.Texte(r, "Libelle").Trim(),
                         FormeLigne.Joindre("Affaire", demandes.Length > 0 ? "demandes " + demandes : "sans demande",
                                            tenue.Length > 0 ? "verrouillée par " + tenue : null),
                         FormeLigne.Texte(r, "AOuvrir").Trim() is { Length: > 0 } o ? o : null));
@@ -250,10 +250,9 @@ public static partial class LectureAffaires
         return new DossiersTrouves([.. elements]);
     }
 
-    /// <summary>L'agent qui tient l'affaire <c>a</c>, « NOM Prenom » (soc.Compte par IdV2) ; vide si libre ou compte inconnu.</summary>
+    /// <summary>L'agent qui tient l'affaire <c>a</c>, « NOM Prenom » ; vide si elle est libre.</summary>
     private const string TenuePar = """
-        ISNULL((SELECT TOP (1) LTRIM(RTRIM(CONCAT(k.Nom, ' ', k.Prenom))) FROM soc.Compte AS k WHERE k.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY k.Id),
-               CASE WHEN a.AFFRE_ID_UTLST_EN_COURS IS NULL THEN '' ELSE CONCAT('l''utilisateur n° ', a.AFFRE_ID_UTLST_EN_COURS) END)
+        ISNULL((SELECT LTRIM(RTRIM(CONCAT(k.Nom, ' ', k.Prenom))) FROM soc.Compte AS k WHERE k.Id = a.IdCompteEnCours), '')
         """;
 
     private static string? Plein(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

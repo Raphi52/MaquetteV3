@@ -29,7 +29,7 @@ public sealed class SondeFactures : ISondeEcran
     public const string VariablePause = "RIGV3_SONDE_FACTURE_PAUSE";
 
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
-        INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200101, @aujourdhui, 'SONDE 12 FACTURATION');
+        INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200101, @aujourdhui, 'SONDE 12 FACTURATION');
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
         VALUES (4200101, '{Demande}', 'V', 'IMM', @aujourdhui, 4200101, '{Dossier}', 'SONDE 12 FACTURATION');
         INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ARTUT_LIBELLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_TAUX_TVA, ARTUT_MONTANT_BODACC,

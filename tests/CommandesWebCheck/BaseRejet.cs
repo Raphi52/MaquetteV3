@@ -109,8 +109,6 @@ internal static class BancRejet
 
         // Les tables V2 que le rejet lit et ecrit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de la copie de dev, 03/12/2026).
         await Sql("""
-            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_HEURE_FIN datetime NULL,
-                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
@@ -124,7 +122,7 @@ internal static class BancRejet
                 (3170109, 'DMD3170109', 'Inconnue', 'Z', 1, 'CMD_WEB'),
                 (3170110, 'DMD3170110', 'EDI reception 10', 'Q', 0, 'CMD_WEB'),
                 (3170111, 'DMD3170111', 'EDI reception 11', 'Q', 0, 'CMD_WEB');
-            INSERT INTO v2.LIGNE_RAPP_GENE VALUES (3170201, 3170102, NULL, NULL), (3170202, 3170102, '20260901', 'W');
+            INSERT INTO jeu.DemandePassage (Id, IdDemande, FiniLe, EtatSortie) VALUES (3170201, 3170102, NULL, NULL), (3170202, 3170102, '20260901', 'W');
             """);
         async Task Commande(int id, int demande, string origine, string reference, int famille, string etat, byte[]? flux, string? siren = "349808923")
             => await Sql("""
@@ -258,8 +256,8 @@ internal static class BancRejet
             $"commande EN ATTENTE (T) rejetee (lu : « {r2?.Message} », {await Ligne(3170402)})");
         Exiger(await Demande(3170102) == $"O|0|Infogreffe - N° 60930-REJ2 du 30/09/2026|{NomAgent}|{IdV2Agent}",
             $"demande en cours : close refusee (O), nommee comme NomDemandeCommandeWeb, auteur et operateur (lu : {await Demande(3170102)})");
-        Exiger(await Valeur("SELECT CONCAT(ISNULL(LRPGN_ETAT_DEMANDE_SORTIE, '-'), CASE WHEN LRPGN_HEURE_FIN IS NULL THEN '' ELSE '+' END) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_LRPGN = 3170201") == "O+"
-               && await Valeur("SELECT CONCAT(LRPGN_ETAT_DEMANDE_SORTIE, CONVERT(varchar(10), LRPGN_HEURE_FIN, 120)) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_LRPGN = 3170202") == "W2026-09-01",
+        Exiger(await Valeur("SELECT CONCAT(ISNULL(EtatSortie, '-'), CASE WHEN FiniLe IS NULL THEN '' ELSE '+' END) FROM rcs.DemandePassage WHERE Id = 3170201") == "O+"
+               && await Valeur("SELECT CONCAT(EtatSortie, CONVERT(varchar(10), FiniLe, 120)) FROM rcs.DemandePassage WHERE Id = 3170202") == "W2026-09-01",
             "la ligne de rapport ouverte de la demande est soldee « O », la ligne deja close ne bouge pas");
         var eml2 = Eml().Except(eml1).ToArray();
         if (eml2.Length == 1)

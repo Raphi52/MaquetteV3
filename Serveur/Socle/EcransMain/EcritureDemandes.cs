@@ -69,27 +69,23 @@ public static class EcritureDemandes
         int? ligneRapport = null;
         if (!geste.Agent.EstAmitel)
         {
-            int? idV2;
-            await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                             new SqlParameter("@c", geste.Agent.CompteWindows)))
-                idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
             // Créée (:823-826) puis close par Demande.Cloturer (LigneRappGene.Cloturer) dans la même transaction : une seule écriture.
-            ligneRapport = await geste.InsererAsync("v2.LIGNE_RAPP_GENE", "LRPGN_ID_LRPGN", new Dictionary<string, object?>
+            ligneRapport = await geste.InsererAsync("rcs.DemandePassage", "Id", new Dictionary<string, object?>
             {
-                ["LRPGN_ID_DMND"] = id,
-                ["LRPGN_ID_UTLST"] = idV2,
-                ["LRPGN_DATE_EFFECTIVE"] = maintenant.Date,
-                ["LRPGN_NUM_LIGNE"] = 1,
-                ["LRPGN_HEURE_DEBUT_SAISIE"] = maintenant,
-                ["LRPGN_HEURE_FIN"] = maintenant,
-                ["LRPGN_ETAT_DEMANDE_SORTIE"] = etat,
-                ["LRPGN_SERVEUR_APPLI"] = $"RIG v3/{geste.Agent.CompteWindows}/Menu 'Supprimer état en cours'",
+                ["IdDemande"] = id,
+                ["IdCompte"] = await DemandesRcs.CompteAsync(geste, ct),
+                ["DateEffective"] = maintenant.Date,
+                ["Ordre"] = 1,
+                ["DebuteLe"] = maintenant,
+                ["FiniLe"] = maintenant,
+                ["EtatSortie"] = etat,
+                ["Poste"] = $"RIG v3/{geste.Agent.CompteWindows}/Menu 'Supprimer état en cours'",
             }, ct);
         }
 
         await geste.EcrireAsync("UPDATE rcs.Demande SET EstEnCours = 0 WHERE Id = @id", ct, new SqlParameter("@id", id));
         var affaireDeverrouillee = affaire is { } idAffaire && await geste.EcrireAsync(
-            "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @a AND AFFRE_ID_UTLST_EN_COURS IS NOT NULL", ct,
+            "UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a AND IdCompteEnCours IS NOT NULL", ct,
             new SqlParameter("@a", idAffaire)) > 0;
 
         return IssueGeste.Ecrit($"La demande {numero} n'est plus en cours (état inchangé).", [numero],

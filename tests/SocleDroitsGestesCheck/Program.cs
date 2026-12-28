@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -158,6 +159,7 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 await using var b = await BaseJetable.CreerAsync("SocleDroitsGestesCheck");
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+await LiensDuJeu.DemandesAsync(b.Connexion);
 async Task Sql(string sql, params (string Nom, object? Valeur)[] p)
 {
     await using var cn = new SqlConnection(b.Connexion);
@@ -173,7 +175,7 @@ async Task<string> Val(string sql)
     await using var cmd = new SqlCommand(sql, cn);
     return Convert.ToString(await cmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture) ?? "";
 }
-// Les comptes, la fonction LIBAFFAIRE (comme au menu de RIG_DEV : DLL) et les affaires (v2.AFFAIRE aux types de RIG_DEV) : 1 a 4 tenues par 203.
+// Les comptes, la fonction LIBAFFAIRE (comme au menu de RIG_DEV : DLL) et les affaires (rcs.Affaire) : 1 a 4 tenues par 203.
 await Sql("""
     INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('T001', 'EXPL', N'Exploitation');
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('AVEC', 'Banc : LIBAFFAIRE'), ('SANS', 'Banc : admis sans fonction');
@@ -187,8 +189,7 @@ await Sql("""
     IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'LIBAFFAIRE')
         INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('LIBAFFAIRE', 'Libération d''affaire', 'DLL');
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('AVEC', 'LIBAFFAIRE');
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_EN_COURS int NULL, AFFRE_LIBELLE varchar(70) NULL);
-    INSERT INTO v2.AFFAIRE (AFFRE_ID_UTLST_EN_COURS, AFFRE_LIBELLE) VALUES (203, 'Affaire UN'), (203, 'Affaire DEUX'), (203, 'Affaire TROIS'), (203, 'Affaire QUATRE');
+    INSERT INTO jeu.Affaire (IdCompteEnCours, Libelle) VALUES (203, 'Affaire UN'), (203, 'Affaire DEUX'), (203, 'Affaire TROIS'), (203, 'Affaire QUATRE');
     """);
 var instance = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()).DataSource;
 await Sql("INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) " +
@@ -223,8 +224,8 @@ T? Lu<T>(string brut) where T : class
 {
     try { return JsonSerializer.Deserialize<T>(brut, json); } catch (JsonException) { return null; }
 }
-async Task<string> Verrous() => await Val("SELECT STRING_AGG(CONCAT(AFFRE_ID_AFFRE, '=', ISNULL(CONVERT(varchar(10), AFFRE_ID_UTLST_EN_COURS), 'libre')), ',') " +
-                                          "WITHIN GROUP (ORDER BY AFFRE_ID_AFFRE) FROM v2.AFFAIRE");
+async Task<string> Verrous() => await Val("SELECT STRING_AGG(CONCAT(Affaire.Id, '=', ISNULL(CONVERT(varchar(10), (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = Affaire.IdCompteEnCours)), 'libre')), ',') " +
+                                          "WITHIN GROUP (ORDER BY Id) FROM rcs.Affaire");
 async Task<int> Journal() => int.Parse(await Val("SELECT COUNT(*) FROM soc.Journal"), CultureInfo.InvariantCulture);
 var routeGeste = RoutesEcransGeneres.GestesPour(Greffe, "PROC_LIBAFFAIRE");
 var routeLot = RoutesEcransGeneres.LotsPour(Greffe, "PROC_LIBAFFAIRE");

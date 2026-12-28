@@ -44,30 +44,30 @@ public static class LectureArrivees
     public const string ModeEdi = "EDI";
 
     private const string Trouvees = """
-        SELECT x.ARRV_NUM_ARRIVEE, x.ARRV_DATEHEURE, x.ARRV_MODE_ARRIVEE, x.ARRV_NOM, x.ARRV_REFERENCES, x.ARRV_CASE_COURRIER,
-               x.ARRV_PAIEMENT_JOINT, x.Total, m.Libelle AS ModeLibelle,
+        SELECT x.NumeroArrivee, x.ArriveeLe, x.ModeArrivee, x.Nom, x.ReferenceExpediteur, x.CaseCourrier,
+               x.EstPaiementJoint, x.Total, m.Libelle AS ModeLibelle,
                dm.NumeroDemande, dm.LibelleEcran, dm.Nom AS NomDemande, u.Nom AS UtilisateurNom, u.Prenom AS UtilisateurPrenom,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d2
                                  JOIN v2.DEMANDE_EDITION AS ed ON ed.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), d2.Id)
-                                 WHERE d2.IdArrivee = x.ARRV_ID_ARRV AND ed.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
+                                 WHERE d2.IdArrivee = x.Id AND ed.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
         {1}
                     THEN 1 ELSE 0 END AS Attestation,
                CASE WHEN {0} THEN 1 ELSE 0 END AS ANumeriser
-        FROM (SELECT TOP (@plafond) a.ARRV_ID_ARRV, a.ARRV_NUM_ARRIVEE, a.ARRV_DATEHEURE, a.ARRV_MODE_ARRIVEE, a.ARRV_NOM,
-                     a.ARRV_REFERENCES, a.ARRV_CASE_COURRIER, a.ARRV_PAIEMENT_JOINT, COUNT(*) OVER () AS Total
-              FROM v2.ARRIVEE AS a
+        FROM (SELECT TOP (@plafond) a.Id, a.NumeroArrivee, a.ArriveeLe, a.ModeArrivee, a.Nom,
+                     a.ReferenceExpediteur, a.CaseCourrier, a.EstPaiementJoint, COUNT(*) OVER () AS Total
+              FROM rcs.Arrivee AS a
               WHERE 1 = 1
         """;
 
     private const string Affichage = """
 
-              ORDER BY a.ARRV_DATEHEURE DESC, a.ARRV_ID_ARRV DESC) AS x
-        LEFT JOIN rcs.ModeArrivee AS m ON m.Code = x.ARRV_MODE_ARRIVEE
+              ORDER BY a.ArriveeLe DESC, a.Id DESC) AS x
+        LEFT JOIN rcs.ModeArrivee AS m ON m.Code = x.ModeArrivee
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande, d.LibelleEcran, d.Nom, d.IdCompte FROM rcs.DemandeLiee AS d
-                     WHERE d.IdArrivee = x.ARRV_ID_ARRV
+                     WHERE d.IdArrivee = x.Id
                      ORDER BY CASE WHEN d.IdDemandeMere IS NULL THEN 1 ELSE 0 END, d.Id) AS dm
         LEFT JOIN soc.Compte AS u ON u.Id = dm.IdCompte
-        ORDER BY x.ARRV_DATEHEURE DESC, x.ARRV_ID_ARRV DESC
+        ORDER BY x.ArriveeLe DESC, x.Id DESC
         """;
 
     /// <summary>L'attestation posee sur la demande d'arrivee, mere de la demande saisie (voir l'en-tete), quand DEMANDE_EDITION porte
@@ -75,12 +75,12 @@ public static class LectureArrivees
     private const string AttestationSurLaMere = """
                       OR EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d3
                                  JOIN v2.DEMANDE_EDITION AS ea ON ea.DMNED_ID_DMND = d3.IdDemandeMere AND ea.DMNED_REFERENCE_DESTINATAIRE = d3.NumeroDemande
-                                 WHERE d3.IdArrivee = x.ARRV_ID_ARRV AND ea.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
+                                 WHERE d3.IdArrivee = x.Id AND ea.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
         """;
 
     /// <summary>Une demande de l'arrivee {0} a une ligne de dematerialisation en attente d'archivage (Demat.cs:59-61).</summary>
     private const string EnAttenteDArchivage = """
-        EXISTS (SELECT 1 FROM rcs.Demande AS dn WHERE dn.IdArrivee = {0}.ARRV_ID_ARRV AND (
+        EXISTS (SELECT 1 FROM rcs.Demande AS dn WHERE dn.IdArrivee = {0}.Id AND (
                     EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE AS l WHERE l.DMTLCF_ID_DMND = dn.Id AND l.DMTLCF_ARCHIVAGE_ETAT = '1')
                  OR EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS s WHERE s.DMTDAS_ID_DMND = dn.Id AND s.DMTDAS_ARCHIVAGE_ETAT = '1')))
         """;
@@ -111,29 +111,29 @@ public static class LectureArrivees
         {
             // Un seul ensemble, jamais « LIKE OR EXISTS (... LIKE) » : SQL Server relisait alors l'index des numeros de demande a chaque arrivee
             // (15 ms x 14 678 arrivees de la copie du 26/12/2026 : la recherche expirait ; 40 ms ainsi).
-            sql.Append(" AND a.ARRV_ID_ARRV IN (SELECT n.ARRV_ID_ARRV FROM v2.ARRIVEE AS n WHERE n.ARRV_NUM_ARRIVEE LIKE @numero"
+            sql.Append(" AND a.Id IN (SELECT n.Id FROM rcs.Arrivee AS n WHERE n.NumeroArrivee LIKE @numero"
                        + " UNION SELECT dd.IdArrivee FROM rcs.Demande AS dd WHERE dd.NumeroDemande LIKE @numero)");
             p.Add(Texte("@numero", Contient(r.Numero)));
         }
-        Contenant(sql, p, "a.ARRV_NOM", "@nom", r.Nom);
-        Contenant(sql, p, "a.ARRV_REFERENCES", "@references", r.References);
-        Contenant(sql, p, "a.ARRV_CASE_COURRIER", "@case", r.Case);
+        Contenant(sql, p, "a.Nom", "@nom", r.Nom);
+        Contenant(sql, p, "a.ReferenceExpediteur", "@references", r.References);
+        Contenant(sql, p, "a.CaseCourrier", "@case", r.Case);
         if (!string.IsNullOrWhiteSpace(r.Mode))
         {
-            sql.Append(" AND a.ARRV_MODE_ARRIVEE = @mode");
+            sql.Append(" AND a.ModeArrivee = @mode");
             p.Add(Texte("@mode", r.Mode.Trim()));
         }
         if (r.Du is { } du)
         {
-            sql.Append(" AND a.ARRV_DATEHEURE >= @du");
+            sql.Append(" AND a.ArriveeLe >= @du");
             p.Add(new SqlParameter("@du", SqlDbType.DateTime) { Value = du.ToDateTime(TimeOnly.MinValue) });
         }
         if (r.Au is { } au)
         {
-            sql.Append(" AND a.ARRV_DATEHEURE < @lendemainAu");
+            sql.Append(" AND a.ArriveeLe < @lendemainAu");
             p.Add(new SqlParameter("@lendemainAu", SqlDbType.DateTime) { Value = au.AddDays(1).ToDateTime(TimeOnly.MinValue) });
         }
-        if (r.PaiementJoint) sql.Append(" AND a.ARRV_PAIEMENT_JOINT = 1");
+        if (r.PaiementJoint) sql.Append(" AND a.EstPaiementJoint = 1");
         if (r.NonNumerise) sql.Append(" AND " + string.Format(CultureInfo.InvariantCulture, EnAttenteDArchivage, "a"));
         sql.Append(Affichage);
 
@@ -144,11 +144,11 @@ public static class LectureArrivees
             while (await lu.ReadAsync(ct))
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-                var mode = Chaine(lu, "ARRV_MODE_ARRIVEE");
+                var mode = Chaine(lu, "ModeArrivee");
                 lignes.Add(new ArriveeLue(
-                    Chaine(lu, "ARRV_NUM_ARRIVEE"), lu["ARRV_DATEHEURE"] as DateTime?, mode,
+                    Chaine(lu, "NumeroArrivee"), lu["ArriveeLe"] as DateTime?, mode,
                     Chaine(lu, "ModeLibelle") is { Length: > 0 } libelle ? libelle : mode,
-                    Chaine(lu, "ARRV_NOM"), Chaine(lu, "ARRV_REFERENCES"), Chaine(lu, "ARRV_CASE_COURRIER"), lu["ARRV_PAIEMENT_JOINT"] is true,
+                    Chaine(lu, "Nom"), Chaine(lu, "ReferenceExpediteur"), Chaine(lu, "CaseCourrier"), lu["EstPaiementJoint"] is true,
                     Chaine(lu, "NumeroDemande"), Chaine(lu, "LibelleEcran"),
                     string.Join(" ", new[] { Chaine(lu, "UtilisateurNom"), Chaine(lu, "UtilisateurPrenom") }.Where(m => m.Length > 0)),
                     Numerise: Convert.ToInt32(lu["ANumeriser"], CultureInfo.InvariantCulture) == 0,

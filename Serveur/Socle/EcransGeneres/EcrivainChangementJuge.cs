@@ -237,7 +237,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         foreach (var pc in aTraiter.OrderBy(p => p.Numero, StringComparer.Ordinal))
         {
             // L'affaire, l'instance numerotee, le demandeur parametre et la PC en defendeur (Ordonnance.cs:250-272).
-            var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+            var idAffaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
             var defendeurs = await DefendeursAsync(geste, pc, ct);
             var saisie = new CreationV2.InstanceSaisie(codeAffaire.Valeur, parametres.Value.Nature, "", parametres.Value.Acte, dateActe, dateActe,
                                                        geste.Maintenant.Date, null);

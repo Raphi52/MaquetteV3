@@ -37,8 +37,8 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
         CROSS APPLY (SELECT TOP (1) c.Abrege, c.Nom, s.NumeroGestion
                      FROM v2.VENTILATION AS v
                      INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-                     INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
-                     INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.AFFRE_ID_AFFRE
+                     INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
+                     INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id
                      LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                      ORDER BY s.NumeroGestion DESC, v.VENTI_ID_VENTI) AS x

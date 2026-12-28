@@ -730,7 +730,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     /// <summary>Une instance sans affaire (une donnee ancienne) : l'affaire que Demande.CreateDemande lui donne, posee sur la demande.</summary>
     private static async Task<int> AffaireAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var idAffaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct,
             new SqlParameter("@a", idAffaire), new SqlParameter("@d", idDemande));
         return idAffaire;

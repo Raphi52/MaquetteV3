@@ -203,22 +203,22 @@ internal static class LectureDemande
     {
         var lignes = new List<LigneHistorique>();
         await using var cmd = new SqlCommand($"""
-            SELECT l.LRPGN_NUM_LIGNE, l.LRPGN_DATE_EFFECTIVE, l.LRPGN_ETAT_DEMANDE_SORTIE, e.Libelle AS EtatLibelle,
-                   l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_HEURE_FIN, l.LRPGN_SERVEUR_APPLI, u.Nom AS AgentNom, u.Prenom AS AgentPrenom
-            FROM v2.LIGNE_RAPP_GENE AS l
-            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = l.LRPGN_ETAT_DEMANDE_SORTIE
-            OUTER APPLY (SELECT TOP (1) c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.IdV2 = l.LRPGN_ID_UTLST ORDER BY c.Id) AS u
-            WHERE l.LRPGN_ID_DMND = @id
-            ORDER BY l.LRPGN_NUM_LIGNE, l.LRPGN_ID_LRPGN
+            SELECT l.Ordre, l.DateEffective, l.EtatSortie, e.Libelle AS EtatLibelle,
+                   l.DebuteLe, l.FiniLe, l.Poste, u.Nom AS AgentNom, u.Prenom AS AgentPrenom
+            FROM rcs.DemandePassage AS l
+            LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = l.EtatSortie
+            OUTER APPLY (SELECT c.Nom, c.Prenom FROM soc.Compte AS c WHERE c.Id = l.IdCompte) AS u
+            WHERE l.IdDemande = @id
+            ORDER BY l.Ordre, l.Id
             """, cn);
         cmd.Parameters.AddWithValue("@id", d.Id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
-            var sortie = Texte(r, "LRPGN_ETAT_DEMANDE_SORTIE");
-            lignes.Add(new LigneHistorique(Convert.ToInt32(r["LRPGN_NUM_LIGNE"], CultureInfo.InvariantCulture), r["LRPGN_DATE_EFFECTIVE"] as DateTime?,
+            var sortie = Texte(r, "EtatSortie");
+            lignes.Add(new LigneHistorique(Convert.ToInt32(r["Ordre"], CultureInfo.InvariantCulture), r["DateEffective"] as DateTime?,
                 sortie, sortie.Length == 0 ? "" : Texte(r, "EtatLibelle") is { Length: > 0 } l ? l : sortie,
-                r["LRPGN_HEURE_DEBUT_SAISIE"] as DateTime?, r["LRPGN_HEURE_FIN"] as DateTime?, Texte(r, "LRPGN_SERVEUR_APPLI"),
+                r["DebuteLe"] as DateTime?, r["FiniLe"] as DateTime?, Texte(r, "Poste"),
                 Agent(Texte(r, "AgentNom"), Texte(r, "AgentPrenom"))));
         }
         return new HistoriqueDemande(d.Numero, d.Nom, d.EtatLibelle, [.. lignes]);
@@ -253,7 +253,7 @@ internal static class LectureDemande
         if (q.Du is not { } du || q.Au is not { } au) return Sans("Saisissez la période de contrôle : du … au ….");
         if (au < du) return Sans($"La période de contrôle va à l'envers : du {du:dd/MM/yyyy} au {au:dd/MM/yyyy}.");
 
-        var where = new StringBuilder("l.LRPGN_DATE_EFFECTIVE >= @du AND l.LRPGN_DATE_EFFECTIVE < @lendemain");
+        var where = new StringBuilder("l.DateEffective >= @du AND l.DateEffective < @lendemain");
         var p = new List<SqlParameter>
         {
             new("@du", SqlDbType.DateTime) { Value = du.ToDateTime(TimeOnly.MinValue) },
@@ -288,8 +288,8 @@ internal static class LectureDemande
         }
         // INNER JOIN UTILISATEUR de RIG v2 : une ligne sans agent connu n'est pas une activite d'agent.
         var depuis = $"""
-            FROM rcs.Demande AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
-            CROSS APPLY (SELECT TOP (1) k.Nom, k.Prenom, k.IdService FROM soc.Compte AS k WHERE k.IdV2 = l.LRPGN_ID_UTLST ORDER BY k.Id) AS c
+            FROM rcs.Demande AS d JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
+            CROSS APPLY (SELECT k.Nom, k.Prenom, k.IdService FROM soc.Compte AS k WHERE k.Id = l.IdCompte) AS c
             WHERE {where}
             """;
         int nombre;
@@ -303,10 +303,10 @@ internal static class LectureDemande
                    with { Nombre = nombre };
         var lignes = new List<LigneActivite>();
         await using (var cmd = new SqlCommand($"""
-            SELECT c.Nom, c.Prenom, l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_HEURE_FIN, d.NumeroDemande, d.CodeFonction, d.Etat,
-                   d.NumeroIndicatif, l.LRPGN_SERVEUR_APPLI
+            SELECT c.Nom, c.Prenom, l.DebuteLe, l.FiniLe, d.NumeroDemande, d.CodeFonction, d.Etat,
+                   d.NumeroIndicatif, l.Poste
             {depuis}
-            ORDER BY c.Nom, l.LRPGN_HEURE_DEBUT_SAISIE, l.LRPGN_ID_LRPGN
+            ORDER BY c.Nom, l.DebuteLe, l.Id
             """, cn) { CommandTimeout = 120 })
         {
             cmd.Parameters.AddRange([.. p.Select(Copie)]);
@@ -314,9 +314,9 @@ internal static class LectureDemande
             while (await r.ReadAsync(ct))
             {
                 var etat = Texte(r, "Etat");
-                lignes.Add(new LigneActivite(Agent(Texte(r, "Nom"), Texte(r, "Prenom")), r["LRPGN_HEURE_DEBUT_SAISIE"] as DateTime?,
-                    r["LRPGN_HEURE_FIN"] as DateTime?, Texte(r, "NumeroDemande"), Texte(r, "CodeFonction"), etat,
-                    libellesEtats.GetValueOrDefault(etat, etat), Texte(r, "NumeroIndicatif"), Texte(r, "LRPGN_SERVEUR_APPLI")));
+                lignes.Add(new LigneActivite(Agent(Texte(r, "Nom"), Texte(r, "Prenom")), r["DebuteLe"] as DateTime?,
+                    r["FiniLe"] as DateTime?, Texte(r, "NumeroDemande"), Texte(r, "CodeFonction"), etat,
+                    libellesEtats.GetValueOrDefault(etat, etat), Texte(r, "NumeroIndicatif"), Texte(r, "Poste")));
             }
         }
         return new ActiviteAgents(nombre, [.. lignes], nombre == 0 ? "Aucune activité sur cette période avec ces critères." : null,

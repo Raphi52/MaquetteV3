@@ -122,13 +122,8 @@ await Sql("""
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
     INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
-    CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
-        ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
-        ARRV_CASE_COURRIER varchar(10) NULL);
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(5499000, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL, AFFRE_ID_UTLST_EN_COURS int NULL);
-    CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-        LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-        LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
+    DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 7069000) WITH NO_INFOMSGS;
+    DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
     CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MDPRC_CODE_PROSS varchar(40) NOT NULL, MDPRC_LIBELLE varchar(255) NULL);
     INSERT INTO v2.MODELE_PROCESSUS (MDPRC_CODE_PROSS, MDPRC_LIBELLE) VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),
         ('JLR', N'Edition de LR et LRAR'), ('NPAI', N'Traitement des NPAI');
@@ -736,9 +731,9 @@ var idLd = rLd?.Ids.Length == 1 ? int.Parse(rLd.Ids[0], CultureInfo.InvariantCul
 var numeroLd = idLd > 0 ? (await Edition(idLd)).GetValueOrDefault("DMNED_NUM_LRAR", "") : "";
 var demandeLd = ("@n", (object?)Formate(numeroLd));
 Exiger(cLd == HttpStatusCode.OK && CleValide(numeroLd) && await Val("""
-    SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.IdDossier, '|', d.Nom, '|', a.ARRV_MODE_ARRIVEE,
+    SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.IdDossier, '|', d.Nom, '|', a.ModeArrivee,
                   '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END)
-    FROM rcs.DemandeLiee AS d JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = d.IdArrivee WHERE d.Numeros = @n
+    FROM rcs.DemandeLiee AS d JOIN rcs.Arrivee AS a ON a.Id = d.IdArrivee WHERE d.Numeros = @n
     """, demandeLd) == "LRAR|V|2020B08001|3980201||PTT|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, son affaire ({cLd}, {bLd})");
 Exiger(await Val("""
     SELECT CONCAT(LTREC_ID_ADRBS, '|', LTREC_ID_DSRCS, '|', LTREC_DENOMINATION, '|', LTREC_NOM, '|', LTREC_REFERENCES_1, '|', LTREC_REFERENCES_2, '|', LTREC_REFERENCES_3, '|',

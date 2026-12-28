@@ -133,7 +133,7 @@ resultat: refuse
 message: La note interne : 199 caractères au plus.
 erreur: Nouvelle note interne = La note interne : 199 caractères au plus.
 ---
-# 14. MnuModNote_Click (:4732-4765) : « UPDATE AFFAIRE SET AFFRE_NOTE_INTERNE » sur l'affaire cochée ; l'encaissement coché avec elle est rendu en
+# 14. MnuModNote_Click (:4732-4765) : « UPDATE AFFAIRE SET NoteInterne » sur l'affaire cochée ; l'encaissement coché avec elle est rendu en
 # rouge (le menu n'est offert que sur le nœud AFFR, :5570-5600), l'affaire est écrite.
 geste: Agir Modifier la note interne
 ids: AFFRE2260303,2260001
@@ -141,7 +141,7 @@ valeur: Nouvelle note interne = Client à relancer
 resultat: fait
 message: Note interne de l'affaire n° 2260303 modifiée. 1 ligne refusée, en rouge.
 erreur: ligne 2260001 = « Modifier la note interne » vise une affaire : cette ligne est un encaissement.
-controle: SELECT AFFRE_NOTE_INTERNE FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = 2260303 => Client à relancer
+controle: SELECT NoteInterne FROM rcs.Affaire WHERE Id = 2260303 => Client à relancer
 ---
 # 15. La même note : RIG v2 n'écrit rien (:4747). Jumeau accepté : bloc 14.
 geste: Agir Modifier la note interne

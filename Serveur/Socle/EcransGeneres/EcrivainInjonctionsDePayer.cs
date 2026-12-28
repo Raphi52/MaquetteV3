@@ -315,8 +315,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         }
         else
         {
-            var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
-                new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+            var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("rcs.Affaire", "Id",
+                new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
             demande = new DemandeCreee(formalite.IdDemande, formalite.Numero, idAffaire);
         }
         var (creeeInstance, refus) = await CreerInstanceAsync(geste, code, instance, demande.IdAffaire, demandeur, "DOIP", defendeur, "FOIP", ct);
@@ -493,8 +493,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var (facturation, refus) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articles, saisine, inpi: false, ct, clientPropose: client);
         if (facturation is null) return refus!;
         await EcrivainOrdonnancePresident.TraiterFormaliteAsync(geste, formalite, null, typeRejet, motif, ct);
-        var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE",
-            new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var idAffaire = formalite.IdAffaire ?? await geste.InsererAsync("rcs.Affaire", "Id",
+            new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Etat = 'O', EstEnCours = 0, ValideeLe = @maintenant, IdAffaire = @affaire WHERE Id = @d
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@affaire", idAffaire), new SqlParameter("@d", formalite.IdDemande));

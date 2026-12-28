@@ -122,9 +122,9 @@ public static class EcritureRequisitions
         int? agentV2 = await EcritureCommandesWeb.OperateurAsync(geste, ct);
         var maintenant = geste.Maintenant;
         // L'ouverture : l'affaire et la demande REQUI.
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?>
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?>
         {
-            ["AFFRE_DATE_CREATION"] = maintenant, ["AFFRE_ID_UTLST_CREATION"] = agentV2, ["AFFRE_LIBELLE"] = "REQUI",
+            ["CreeLe"] = maintenant, ["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct), ["Libelle"] = "REQUI",
         }, ct);
         var (requi, refus) = await DemandeAsync(geste, affaire, "REQUI", "REQUI", ct);
         if (requi is null) return IssueGeste.Refuser($"{refus} La commande n'est pas enregistrée.");

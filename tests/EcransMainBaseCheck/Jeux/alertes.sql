@@ -19,7 +19,6 @@ CREATE TABLE v2.BODACC (BDCCR_ETAT_BODACC varchar(2) NULL, BDCCR_ID_EVNPR int NU
     BDCCR_TYPE_BODACC varchar(5) NULL, BDCCR_DATE_PUBLICITE datetime NULL);
 CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
 CREATE TABLE v2.KBIS_XML (KBIS_LIBELLE_ERREUR varchar(max) NULL, KBIS_IS_LAST bit NOT NULL, KBIS_CATEGORIE_ERREUR varchar(2) NULL);
-CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_HEURE_FIN datetime NULL);
 CREATE TABLE v2.TRANSACTION_BANQUE (TRSCT_ID_DMND int NULL, TRSCT_RESULTAT_TRSCT nvarchar(100) NULL);
 CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_ID_EMAIL_ENVOYE int NULL);
 CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_DATE_ENVOI datetime NULL);
@@ -117,7 +116,7 @@ INSERT INTO rcs.DeclarationRbe (IdDemande) VALUES (45), (45), (47);
 -- Le domaine est celui de RIG v2 : 2 registre, 4 tribunal, 6 les deux, vide non renseigne. ALERTREG n'est dans aucun menu (alerte 38).
 INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Domaine) VALUES ('ALERTRCS', 'Un traitement du registre', 'DLL', 2), ('ALERTJUD', 'Un traitement du tribunal', 'DLL', 4),
     ('ALERTREG', 'Un traitement du registre, hors menu', 'DLL', 2), ('ALERTMIX', 'Un traitement du registre et du tribunal', 'DLL', 6), ('ALERTNUL', 'Un traitement sans domaine', 'DLL', NULL);
-INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_HEURE_FIN) VALUES
+INSERT INTO jeu.DemandePassage (IdDemande, FiniLe) VALUES
     (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -60, @j)), (52, DATEADD(day, -40, @j)), (53, DATEADD(minute, -1, CONVERT(datetime, DATEADD(day, -15, @j)))),
     (54, DATEADD(day, -40, @j)), (54, NULL), (55, DATEADD(day, -15, @j)), (56, DATEADD(day, -40, @j)), (56, DATEADD(day, -1, @j)), (57, NULL),
     (58, DATEADD(day, -40, @j)), (59, DATEADD(day, -40, @j)), (60, DATEADD(day, -40, @j)), (61, DATEADD(day, -40, @j)), (NULL, DATEADD(day, -40, @j));

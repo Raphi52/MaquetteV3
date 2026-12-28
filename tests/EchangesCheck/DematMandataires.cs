@@ -76,7 +76,7 @@ internal static partial class BancDemat
             if (refus != "") champs.Add(refus);
             else
             {
-                var v3 = (await Lignes(cn, "SELECT TOP (1) a.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF numero, f.AFFRE_LIBELLE affaire FROM v2.DEMAT_CFEC_AJMJ a JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN v2.AFFAIRE f ON f.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE ORDER BY a.CFECAJ_ID_CFECAJ DESC")).Single();
+                var v3 = (await Lignes(cn, "SELECT TOP (1) a.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF numero, f.AFFRE_LIBELLE affaire FROM v2.DEMAT_CFEC_AJMJ a JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = a.CFECAJ_ID_DMND JOIN jeu.AffaireV2 f ON f.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE ORDER BY a.CFECAJ_ID_CFECAJ DESC")).Single();
                 static string? Net(object? v) => v?.ToString()?.Trim() is { Length: > 0 } t ? t : null;
                 champs.AddRange(new[] { "CFECAJ_ID_DOC_COFFRE", "CFECAJ_NOM_DOCUMENT", "CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT", "CFECAJ_NOM_DEPOSANT", "CFECAJ_COFFRE_DEPOSANT", "CFECAJ_NUM_AFF_DEPOSANT", "CFECAJ_NUMERO_AFF",
                     "CFECAJ_NUM_SIREN", "CFECAJ_TYPE_DOC", "CFECAJ_NOM_AFF", "affaire" }.Where(k => Net(v2[k]) != Net(v3[k])));

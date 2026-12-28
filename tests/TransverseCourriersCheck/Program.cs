@@ -189,12 +189,7 @@ internal static class Banc
                 COUJU_TYPE_ENTITE varchar(50) NULL);
             -- La demande COURRIER du courrier (lot 24) : son arrivee et la ligne du rapport, aux types de RIG_DEV (ceux du banc
             -- TransverseArriveesCheck), et les compteurs DMD et ARRD.
-            CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(3953000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL,
-                ARRV_MODE_ARRIVEE varchar(5) NOT NULL, ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL,
-                ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0), ARRV_CASE_COURRIER varchar(10) NULL);
-            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-                LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
+            DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 3953000) WITH NO_INFOMSGS;
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), N'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
@@ -783,7 +778,7 @@ internal static class Banc
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_INFDS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_INFDS int NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_RECTO_VERSO') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_RECTO_VERSO bit NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION varchar(max) NULL;
-            IF OBJECT_ID(N'v2.AFFAIRE') IS NULL CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3955001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
+            DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3955001) WITH NO_INFOMSGS;
             INSERT INTO edi.ModeleLotUn (Code, Version, Fichier, Contenu, Empreinte, Origine) VALUES ('ECOURRIER_1_IMP', 1, 'ECOURRIER_1_IMP.docx', 0x00, CONVERT(binary(32), 0), 'banc');
             SELECT 1
             """);

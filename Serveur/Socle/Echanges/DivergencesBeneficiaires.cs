@@ -206,8 +206,8 @@ public static class DivergencesBeneficiaires
 
         var nom = NomDemande(d.Societe, s.Id, s.Emetteur, s.SirenEmetteur);
         await g.EcrireAsync("""
-            DECLARE @idAgent int = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'Signalement de divergence BE Demat', AFFRE_ID_UTLST_CREATION = @idAgent WHERE AFFRE_ID_AFFRE = @affaire;
+            DECLARE @idAgent int = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
+            UPDATE rcs.Affaire SET Libelle = 'Signalement de divergence BE Demat', IdCompteCreateur = @idAgent WHERE Id = @affaire;
             UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), EstArriveeSaisie = 1, EstEnCours = 0, Etat = @etat,
                 IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
                 NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent) WHERE Id = @id;

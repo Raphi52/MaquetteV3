@@ -128,14 +128,14 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
                       $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", services.Select(x => "'" + x + "'"))}))";
         var sql = $"""
             WITH s AS (
-                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.AFFRE_DATE_CREATION AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
+                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.CreeLe AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
                        ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                                WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS Facture
                 FROM v2.VENTILATION AS v
                 INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
+                INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
                 WHERE c.Abrege = @abrege AND c.Type = 'D' {string.Concat(filtres.Select(x => " AND " + x))}
-                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.AFFRE_DATE_CREATION)
+                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.CreeLe)
             SELECT s.Affaire, s.Client, s.Creation, s.Encaisse, s.Facture,
                    LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
                    ISNULL(ad.LigneAdresse, '') AS LigneAdresse, ISNULL(ad.SuiteAdresse, '') AS SuiteAdresse, ISNULL(ad.CodePostal, '') AS CodePostal,

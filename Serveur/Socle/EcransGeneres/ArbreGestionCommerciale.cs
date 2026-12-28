@@ -73,19 +73,19 @@ internal static class ArbreGestionCommerciale
         var f = new FiltresRecherche();
         if (recherche.Critere(LecteurGestionCommerciale.CritereAffaire) is { } texteAffaire)
         {
-            if (CriteresConsultation.Entier(texteAffaire) is { } affaire) f.Ajouter("a.AFFRE_ID_AFFRE = @affaire", ("@affaire", affaire));
+            if (CriteresConsultation.Entier(texteAffaire) is { } affaire) f.Ajouter("a.Id = @affaire", ("@affaire", affaire));
             else f.Ajouter("1 = 0");
         }
         if (recherche.Critere(LecteurGestionCommerciale.CritereFacture) is { } facture)
             f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande " +
-                      "WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND (fa.FACTU_NUMERO_FACTURE = @facture OR fa.FACTU_REFERENCES_CLIENT = @facture))",
+                      "WHERE d.IdAffaire = a.Id AND (fa.FACTU_NUMERO_FACTURE = @facture OR fa.FACTU_REFERENCES_CLIENT = @facture))",
                 ("@facture", CompletionNumeroFacture.Completer(facture, aujourdhui.Year)));
         if (recherche.Critere(LecteurGestionCommerciale.CritereDemande) is { } demande)
-            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande = @demande)", ("@demande", demande));
+            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id AND d.NumeroDemande = @demande)", ("@demande", demande));
         var affaires = new List<int>();
         if (f.Vide) return affaires;
         await using var r = await LectureV2.LireAsync(baseGreffe,
-            $"SELECT TOP ({PlafondAffaires}) a.AFFRE_ID_AFFRE FROM v2.AFFAIRE AS a WHERE 1 = 1 {f.EnSuite} ORDER BY a.AFFRE_ID_AFFRE", ct, f.Parametres());
+            $"SELECT TOP ({PlafondAffaires}) a.Id FROM rcs.Affaire AS a WHERE 1 = 1 {f.EnSuite} ORDER BY a.Id", ct, f.Parametres());
         while (await r.ReadAsync(ct)) affaires.Add(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture));
         return affaires;
     }
@@ -110,15 +110,15 @@ internal static class ArbreGestionCommerciale
         string? libelle = null, note = null, tenue = null;
         decimal? inpi = null;
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT a.AFFRE_LIBELLE, a.AFFRE_NOTE_INTERNE, a.AFFRE_INPI_MONTANT_TTC, u.CompteWindows AS Tenue
-            FROM v2.AFFAIRE AS a LEFT JOIN soc.Compte AS u ON u.IdV2 = a.AFFRE_ID_UTLST_EN_COURS
-            WHERE a.AFFRE_ID_AFFRE = @a
+            SELECT a.Libelle, a.NoteInterne, a.MontantInpi, u.CompteWindows AS Tenue
+            FROM rcs.Affaire AS a LEFT JOIN soc.Compte AS u ON u.Id = a.IdCompteEnCours
+            WHERE a.Id = @a
             """, ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct))
             {
-                libelle = FormeLigne.Texte(r, "AFFRE_LIBELLE");
-                note = FormeLigne.Texte(r, "AFFRE_NOTE_INTERNE");
-                inpi = CriteresConsultation.Decimal(r, "AFFRE_INPI_MONTANT_TTC");
+                libelle = FormeLigne.Texte(r, "Libelle");
+                note = FormeLigne.Texte(r, "NoteInterne");
+                inpi = CriteresConsultation.Decimal(r, "MontantInpi");
                 tenue = FormeLigne.Texte(r, "Tenue");
             }
         var soldes = new List<string>();

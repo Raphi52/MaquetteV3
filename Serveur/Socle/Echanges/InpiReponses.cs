@@ -412,8 +412,8 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         var (reclamation, refus, affaire) = (0m, 0m, (decimal?)null);
         static decimal D(object v) => v is DBNull ? 0m : Convert.ToDecimal(v, CultureInfo.InvariantCulture);
         await using (var r = await g.LireAsync("""
-            SELECT e.EVNAT_FRAIS_RECLAMATION, e.EVNAT_FRAIS_REFUS, a.AFFRE_ID_AFFRE, a.AFFRE_INPI_MONTANT_TTC FROM rcs.Demande d LEFT JOIN v2.EVENEMENT_ATTENDU e ON e.EVNAT_ID_EVNAT = @e
-            LEFT JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.IdAffaire WHERE d.Id = @d
+            SELECT e.EVNAT_FRAIS_RECLAMATION, e.EVNAT_FRAIS_REFUS, a.Id, a.MontantInpi FROM rcs.Demande d LEFT JOIN v2.EVENEMENT_ATTENDU e ON e.EVNAT_ID_EVNAT = @e
+            LEFT JOIN rcs.Affaire a ON a.Id = d.IdAffaire WHERE d.Id = @d
             """, ct, new SqlParameter("@e", (object?)due.Evenement ?? DBNull.Value), new SqlParameter("@d", due.Demande)))
             if (await r.ReadAsync(ct)) (reclamation, refus, affaire) = (D(r[0]), D(r[1]), r.IsDBNull(2) ? null : D(r[3]));
         var motifs = new List<MotifSaisi>();

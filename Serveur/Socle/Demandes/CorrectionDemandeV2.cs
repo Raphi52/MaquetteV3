@@ -82,7 +82,7 @@ internal static class CorrectionDemandeV2
             UPDATE rcs.Demande SET Nom = @corrigee, EstArriveeSaisie = 0, EstEditee = 0, NomAgent = @poste, ValideeLe = @maintenant, ModifieeLe = @maintenant WHERE Id = @trace;
             {DemandesRcs.Lier("IdDemandeVisee", "@id", "@trace")}
             -- Le moteur VB6 pose l'arrivee « PTT » (les 6 165 passages MDEMANDE et XDEMANDE de RIG_DEV depuis 2025) ; « AUT » est celle des processus DLL.
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'PTT' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @trace)
+            UPDATE rcs.Arrivee SET ModeArrivee = 'PTT' WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @trace)
             """, ct, new SqlParameter("@corrigee", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@id", idCorrigee), new SqlParameter("@poste", geste.Agent.AuteurV2),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@trace", trace.Id));
         return (trace.Id, trace.Numero, null);
@@ -96,8 +96,8 @@ internal static class CorrectionDemandeV2
     /// (1NU61, valeur par defaut 1), signee du processus.</summary>
     internal static Task RapportAsync(GesteEnCours geste, int id, int? idAgent, string processus, string etat, CancellationToken ct)
         => geste.EcrireAsync("""
-            INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
-                                            LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+            INSERT INTO rcs.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
+                                            EtatSortie, Poste)
             VALUES (@id, @agent, @jour, 1, @maintenant, @maintenant, @etat, @poste)
             """, ct, new SqlParameter("@id", id), new SqlParameter("@agent", (object?)idAgent ?? DBNull.Value), new SqlParameter("@jour", geste.Maintenant.Date),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etat), new SqlParameter("@poste", Poste(geste, processus)));

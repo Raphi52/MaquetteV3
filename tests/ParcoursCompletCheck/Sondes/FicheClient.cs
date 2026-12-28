@@ -110,8 +110,8 @@ public sealed class SondeFicheClient : ISondeEcran
                 var etat = await c.Valeur($"""
                     SELECT TOP (1) CONCAT(d.NumeroDemande, '|', COUNT(*) OVER (), '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|',
                         CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|',
-                        l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END)
-                    FROM rcs.DemandeLiee d LEFT JOIN v2.LIGNE_RAPP_GENE l ON l.LRPGN_ID_DMND = d.Id
+                        l.EtatSortie, '|', CASE WHEN l.FiniLe IS NULL THEN 'ouverte' ELSE 'close' END)
+                    FROM rcs.DemandeLiee d LEFT JOIN rcs.DemandePassage l ON l.IdDemande = d.Id
                     WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Modification du client {abrege}'
                     ORDER BY d.Id DESC
                     """);

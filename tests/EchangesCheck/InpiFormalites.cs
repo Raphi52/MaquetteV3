@@ -217,7 +217,7 @@ internal static partial class BancDemat
             exiger((await File.ReadAllBytesAsync(fichier)).SequenceEqual(attendu.ToArray()), "PDF reçu et relu octet pour octet");
         }
         exiger(await Nombre("v2.AVISIR") == 1 && await Nombre("rcs.Action") == 1 &&
-            (decimal)(await Scalaire(cn, "SELECT AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE"))! == 6.51m, "AVISIR, action RCS et panier TTC en euros");
+            (decimal)(await Scalaire(cn, "SELECT AFFRE_INPI_MONTANT_TTC FROM jeu.AffaireV2"))! == 6.51m, "AVISIR, action RCS et panier TTC en euros");
         await Deposer(501, creation);
         exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 0, "Même ZIP sans création ni régularisation");
         await Deposer(504, Formalite(504, national: "T501"));
@@ -312,7 +312,7 @@ internal static partial class BancDemat
                     l.DMTLCF_NUMERO_NATIONAL_INPI [national], l.DMTLCF_CODE_EMETTEUR emetteur, l.DMTLCF_NUM_LIAISON_EMETTEUR liaison,
                     l.DMTLCF_ID_FLUENT flux, p.DMCOPJ_ID_INPI id, p.DMCOPJ_NUM_ORDRE rang, p.DMCOPJ_TYPE_PJ_CREFO genre
                 FROM v2.DEMAT_LIASSE_CFE l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
-                JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE=d.DMND_ID_AFFRE
+                JOIN jeu.AffaireV2 a ON a.AFFRE_ID_AFFRE=d.DMND_ID_AFFRE
                 JOIN v2.DEMAT_CREFO_PJ p ON p.DMCOPJ_ID_DMTLCF=l.DMTLCF_ID_DMTLCF
                 WHERE l.DMTLCF_NUM_CREFO='{req}' ORDER BY p.DMCOPJ_INDICE
                 """);

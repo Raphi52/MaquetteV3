@@ -127,7 +127,7 @@ internal static class BancJarvitel
 
         // Les tables V2 que la validation et son edition lisent et ecrivent : celles de BaseAutomate.cs (aux types de RIG_DEV).
         await Sql("""
-            CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3195001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL);
+            DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3195001) WITH NO_INFOMSGS;
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9325',
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,

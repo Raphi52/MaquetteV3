@@ -96,7 +96,7 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
         }
         var idAdresse = adresseSaisie || entreprise?.IdAdresse is null
             ? await DirigeantsV2.AdresseAsync(geste, numeroVoie, typeVoie, voie, complement, codePostal, commune, ct) : entreprise!.IdAdresse.Value;
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         // Le nom que RIG v2 donne à la demande : l'entreprise et ses numéros, séparés de deux blancs.
         var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, Code, $"{designation} {string.Join("  ", numeros)}", affaire, ct, modeArrivee: "PTT");
         if (demande is null) return IssueGeste.Refuser(refusDemande!);

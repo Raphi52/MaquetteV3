@@ -137,8 +137,8 @@ internal static class NotificationsLcV2
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
-            LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.IdAffaire
-            LEFT JOIN soc.Compte AS u ON u.IdV2 = af.AFFRE_ID_UTLST_CREATION
+            LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
+            LEFT JOIN soc.Compte AS u ON u.Id = af.IdCompteCreateur
             WHERE /*filtres*/
         ) AS l
         WHERE l.Rang = 1

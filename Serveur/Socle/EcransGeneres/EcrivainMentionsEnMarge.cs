@@ -636,7 +636,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), EstEnCours = 0, EstArriveeSaisie = 1 WHERE Id = @id", ct,
             new SqlParameter("@nom", d.Nom), new SqlParameter("@numero", d.NumeroInscription), new SqlParameter("@id", creee.Id));
         await DemandesRcs.LierAsync(geste, creee.Id, ct, ("IdSurete", d.IdInscription));
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @l WHERE AFFRE_ID_AFFRE = @a AND NULLIF(AFFRE_LIBELLE, '') IS NULL", ct,
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @l WHERE Id = @a AND NULLIF(Libelle, '') IS NULL", ct,
             new SqlParameter("@l", $"Affaire créée le {geste.Maintenant:dd-MM-yyyy}"), new SqlParameter("@a", creee.IdAffaire));
         return (d with { Id = creee.Id, Numero = creee.Numero, Etat = etat, LibelleEtat = "Arrivée" }, null);
     }

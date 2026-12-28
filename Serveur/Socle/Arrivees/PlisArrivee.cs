@@ -103,8 +103,8 @@ public static class PlisArrivee
         // d'écriture du socle (« un ecran genere n'ecrit que v2.* ... (ecrit : a) ») ; les autres retouches de ce fichier : les colonnes
         // DATE_CREATION / ETAT_TRAITEMENT des créations V2 (DematDAS.cs:92-97, DematLiasseCfe.cs:106-111) et une contre-épreuve restaurée.
         await geste.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = @mode, ARRV_DATEHEURE = @instant
-            WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
+            UPDATE rcs.Arrivee SET ModeArrivee = @mode, ArriveeLe = @instant
+            WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@mode", mode), new SqlParameter("@instant", instant), new SqlParameter("@d", mere.Id));
         await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d AND ValideeLe IS NULL", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", mere.Id));
@@ -112,7 +112,7 @@ public static class PlisArrivee
         // ---- 2. Le pli : son numéro ARRD du jour, son mode, sa date, sa case, et son affaire.
         var (arrivee, refusNumero) = await CreerArriveeAsync(geste, mode!, instant, ct);
         if (arrivee is null) return IssueGeste.Refuser(refusNumero!);
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d AND IdAffaire IS NULL", ct, new SqlParameter("@a", affaire), new SqlParameter("@d", mere.Id));
 
         // ---- 3 à 5. Les demandes saisies, leur numérisation, leurs éditions.
@@ -126,7 +126,7 @@ public static class PlisArrivee
         var numeros = new List<string> { arrivee.Numero, mere.Numero };
         var editions = new List<EditionGeste>();
         var sansParametre = new SortedSet<string>(StringComparer.Ordinal);
-        var idAgent = await CreationV2.IdV2Async(geste, ct);
+        var idAgent = await DemandesRcs.CompteAsync(geste, ct);
         foreach (var d in pretes)
         {
             var (id, numero, refus) = await CreerDemandeAsync(geste, d, arrivee.Id, affaire, mere.Id, idAgent, ct);
@@ -184,10 +184,10 @@ public static class PlisArrivee
         var n = await geste.AttribuerNumeroAsync(new DemandeNumero(EcritureArrivee.Serie, maintenant.Year, maintenant.DayOfYear), ct);
         if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
             return (null, $"Numérotation {EcritureArrivee.Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). L'arrivée n'est pas enregistrée.");
-        var id = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("rcs.Arrivee", "Id", new Dictionary<string, object?>
         {
-            ["ARRV_NUM_ARRIVEE"] = n.Numero, ["ARRV_MODE_ARRIVEE"] = mode, ["ARRV_DATEHEURE"] = instant,
-            ["ARRV_CASE_COURRIER"] = EcritureArrivee.CaseCourrier, ["ARRV_PAIEMENT_JOINT"] = false,
+            ["NumeroArrivee"] = n.Numero, ["ModeArrivee"] = mode, ["ArriveeLe"] = instant,
+            ["CaseCourrier"] = EcritureArrivee.CaseCourrier, ["EstPaiementJoint"] = false,
         }, ct);
         return (new ArriveeCreee(id, n.Numero), null);
     }

@@ -116,7 +116,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
                     R_CODEEVEPRO_AVEC_DEPOT, R_CODEEVEPRO_CATEGORIE_DEPOT_INS, R_CODEEVEPRO_COMPATIBLE_OP)
                 VALUES (''DJ46'', ''Dépôt de requête (lot 16)'', ''1'', 1, 1, ''S46'', 1);
             INSERT INTO rcs.CategorieDepot (Code, Libelle, TypeNumeroDepot) VALUES (''S46'', ''Requêtes lot 16'', ''JD46S'');
-            INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES (4600011, @aujourdhui);
+            INSERT INTO jeu.Affaire (Id, CreeLe) VALUES (4600011, @aujourdhui);
             INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_AFFRE, INSTN_CODE_AFFAIRE, INSTN_TYPE_INSTANCE, INSTN_DATE_ENROLEMENT)
                 VALUES (4600001, ''2026R46001'', ''DEPOT CERTIFICAT LOT 16'', 4600011, ''OP46'', ''RP'', @aujourdhui);
             ', N'@aujourdhui datetime', @aujourdhui;

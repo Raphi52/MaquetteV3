@@ -126,12 +126,12 @@ internal static class ComptesPcExpresso
     /// validée maintenant), par le socle. Rend la demande et son arrivée, ou le refus de la numérotation.
     /// </summary>
     internal static async Task<(CreationV2.DemandeCreee? Demande, int? Arrivee, string? Refus)> DemandeFactAsync(GesteEnCours geste, string libelleAffaire,
-        string nomDemande, bool facturee, int? utilisateur, CancellationToken ct)
+        string nomDemande, bool facturee, CancellationToken ct)
     {
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "FACT", "V", ct);
         if (demande is null) return (null, null, refus ?? "La demande n'a pas pu être créée : rien n'est enregistré.");
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 255), AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
-            new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@id", demande.IdAffaire));
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = LEFT(@libelle, 255), IdCompteCreateur = @agent WHERE Id = @id", ct,
+            new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@agent", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value), new SqlParameter("@id", demande.IdAffaire));
         await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), EstArriveeSaisie = 0, EstEditee = 1, EstFacturee = @facturee, ValideeLe = @maintenant WHERE Id = @id", ct,
             new SqlParameter("@nom", nomDemande), new SqlParameter("@facturee", facturee), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
         int? arrivee = null;
@@ -338,7 +338,7 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
         // L'écriture (m_Creation_Demande, puis l'encaissement, ses ventilations et les comptes clôturés).
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"VENTILATION du mandataire : {tiers!.Abrege}",
-            $"VENTILATION du mandataire {tiers.Abrege}", facturee: false, utilisateur, ct);
+            $"VENTILATION du mandataire {tiers.Abrege}", facturee: false, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         var tpg = tiers.Abrege.Equals("TPG", StringComparison.OrdinalIgnoreCase);
         var encaissement = await GestesGestionCommerciale.InsererEncaissementAsync(geste, montant, date, mode!, S(ChampTitre), S(ChampBanque), S(ChampPayeur),
@@ -590,7 +590,7 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         // L'écriture : l'affaire, l'arrivée et la demande FACT facturée, puis la facture (socle FacturationV2).
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var (demande, _, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"FACTURE du compte client : {compte.Abrege} - Saisie en masse",
-            $"FACTURE du Cmpt N° {compte.Abrege}", facturee: true, utilisateur, ct);
+            $"FACTURE du Cmpt N° {compte.Abrege}", facturee: true, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         if (payeur == 0)
         {

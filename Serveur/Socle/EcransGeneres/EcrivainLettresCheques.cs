@@ -244,8 +244,8 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
         await using (var r = await geste.LireAsync("SELECT TOP (1) IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE IdAffaire = @a AND IdArrivee IS NOT NULL ORDER BY NumeroDemande",
                          ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct)) return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARRIVEE", ct)) return null;
-        await using var premiere = await geste.LireAsync("SELECT TOP (1) ARRV_ID_ARRV FROM v2.ARRIVEE ORDER BY ARRV_ID_ARRV", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.Arrivee", ct)) return null;
+        await using var premiere = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Arrivee ORDER BY Id", ct);
         return await premiere.ReadAsync(ct) ? Convert.ToInt32(premiere.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
 
@@ -392,8 +392,8 @@ internal sealed class EcrivainLettresChequesComptes : IEcrivainEcran
             // m_Creation_Demande : l'affaire, l'arrivée et la demande FACT « LC Comptes », à l'état V.
             var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "FACT", "V", ct);
             if (demande is null) return IssueGeste.Refuser(refus ?? "La demande « LC Comptes » n'a pas pu être créée : rien n'est enregistré.");
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
-                new SqlParameter("@libelle", Libelle), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@id", demande.IdAffaire));
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdCompteCreateur = @agent WHERE Id = @id", ct,
+                new SqlParameter("@libelle", Libelle), new SqlParameter("@agent", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value), new SqlParameter("@id", demande.IdAffaire));
             await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom, EstArriveeSaisie = 0, EstEditee = 1, EstFacturee = 0, ValideeLe = @maintenant WHERE Id = @id", ct,
                 new SqlParameter("@nom", Libelle), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
             int? arrivee = null;
@@ -685,7 +685,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
             erreurs.Add(new ChampEnErreur(LecteurChequesPerdus.ColAffaire, "Le numéro d'affaire ne se saisit qu'en chiffres."));
         else
         {
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @id", ct, new SqlParameter("@id", a));
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Affaire WHERE Id = @id", ct, new SqlParameter("@id", a));
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) affaire = a;
             else erreurs.Add(new ChampEnErreur(LecteurChequesPerdus.ColAffaire, "L'affaire saisie n'existe pas."));
         }

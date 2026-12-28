@@ -127,7 +127,7 @@ internal static partial class DepotsPcV2
 
     private static async Task<DemandeCreee> ReprendreAsync(GesteEnCours geste, DocumentRecu recu, CancellationToken ct)
     {
-        var affaire = recu.IdAffaire ?? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var affaire = recu.IdAffaire ?? await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         await geste.EcrireAsync("UPDATE rcs.Demande SET Etat = 'V', ValideeLe = @j, ModifieeLe = @j, IdAffaire = @a, NomAgent = @u WHERE Id = @d", ct,
             new SqlParameter("@j", geste.Maintenant), new SqlParameter("@a", affaire), new SqlParameter("@u", geste.Agent.AuteurV2), new SqlParameter("@d", recu.IdDemande));
         // Un rattachement que l'arrivée du document avait posé est refait par celui du dépôt.

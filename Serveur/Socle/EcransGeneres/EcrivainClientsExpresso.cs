@@ -806,7 +806,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     [
         ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
         ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
-        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
+        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("rcs.Affaire", "IdClient"),
     ];
 
     private static async Task<IssueGeste> FusionnerAsync(GesteEnCours geste, string texte, ClientDivers copie, string abregeMaitre, CancellationToken ct)
@@ -1026,8 +1026,8 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "FACT", "V", ct);
         if (demande is null) return IssueGeste.Refuser(refus ?? "Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée. Rien n'est enregistré.");
         var idClient = client.Id.ToString(CultureInfo.InvariantCulture);
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id", ct,
-            new SqlParameter("@libelle", $"VENTILATION du compte client : {idClient} ({client.Abrege})"), new SqlParameter("@agent", (object?)utilisateur ?? DBNull.Value),
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdCompteCreateur = @agent WHERE Id = @id", ct,
+            new SqlParameter("@libelle", $"VENTILATION du compte client : {idClient} ({client.Abrege})"), new SqlParameter("@agent", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
         await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct, new SqlParameter("@nom", LecteurProvisionsClients.PrefixeDemande + idClient), new SqlParameter("@id", demande.Id));
         // :334 n'écrit que le client et la demande ; le reste vient des DEFAULT de RIG v2 (EXPRIMER.sql), absents de la base V3 : SQL 515

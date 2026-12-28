@@ -104,7 +104,7 @@ internal static class DemandeInscriptionV2
     /// <summary>La ligne du rapport général d'une reprise : RIG v2 numérote 1 chaque session d'une demande d'inscription (LRPGN_NUM_LIGNE = 1 sur les 55 lignes des 44 demandes RAD_INS et REN tirées au sort,
     /// dont 11 réclamées puis validées).</summary>
     internal static async Task RapportAsync(GesteEnCours geste, int idDemande, string etat, CancellationToken ct)
-        => await CreationV2.EcrireLigneRapportAsync(geste, idDemande, await CreationV2.IdV2Async(geste, ct), 1, etat, ct);
+        => await CreationV2.EcrireLigneRapportAsync(geste, idDemande, await DemandesRcs.CompteAsync(geste, ct), 1, etat, ct);
 
     /// <summary>Le commentaire de l'article d'une inscription : « |N° &lt;numéro&gt; : &lt;débiteurs sur 100 caractères&gt; » (_SIZE_DEBITEURS_FACT, PROC_INSCRIPTION_GENERIQUE.cs:32).</summary>
     internal static string Commentaire(string numero, string debiteurs) => $"|N° {numero} : {(debiteurs.Length > 100 ? debiteurs[..100] : debiteurs)}";

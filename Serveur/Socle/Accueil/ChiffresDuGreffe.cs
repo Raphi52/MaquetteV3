@@ -27,7 +27,7 @@ internal sealed record JaugeV2(string Code, string Libelle, string Depuis, strin
 ///   - sous les formalités et les DCA, « Réclamations : n / Refus : n » du jour : sorties en « n » et en « o » (Update :537-556,
 ///     _ExecuteRequeteSqlFormalitesReclamees :333-376, _ExecuteRequeteSqlDcaReclames :377-392).
 /// NOMS DE LA BASE V3 : ACTION_RCS est la fiche rcs.Action, INSCRIPTION la table rcs.Surete, aux
-/// identifiants de RIG v2 ; UTILISATEUR est soc.Compte (IdV2). PARAMETRAGE est soc.Reglage.
+/// identifiants de RIG v2 ; UTILISATEUR est soc.Compte. PARAMETRAGE est soc.Reglage.
 ///
 /// HORS DÉLAI (pas de RIG v2) : les demandes que le greffe doit encore traiter (états A, Q, I, W ; créées depuis
 /// <see cref="ChiffresAccueil.JoursRegardes"/> jours ; hors commandes web, qui ont leur file) et, parmi elles, celles créées il y a plus de
@@ -36,50 +36,50 @@ internal sealed record JaugeV2(string Code, string Libelle, string Depuis, strin
 /// </summary>
 public static class ChiffresDuGreffe
 {
-    /// <summary>Les sorties validées depuis minuit ; @agent est l'identifiant RIG v2 de l'agent (soc.Compte.IdV2).</summary>
-    private const string Validees = "l.LRPGN_ETAT_DEMANDE_SORTIE = 'v' AND l.LRPGN_HEURE_FIN >= @jour";
+    /// <summary>Les sorties validées depuis minuit ; @agent est le compte de l'agent (soc.Compte.Id).</summary>
+    private const string Validees = "l.EtatSortie = 'v' AND l.FiniLe >= @jour";
 
     internal static readonly JaugeV2[] Jauges =
     [
         new(FamillesChiffres.Formalites, "Formalités validées", $"""
             FROM rcs.InscriptionRegistre INNER JOIN rcs.Action AS r ON r.IdInscriptionRegistre = rcs.InscriptionRegistre.Id
             INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
             WHERE {Validees}
             """, "MAXVALUE_ONLYUSER_GRAPH_RCS", 45, "MAXVALUE_GRAPH_RCS", 70, 5, """
             FROM rcs.DemandeLiee AS d INNER JOIN rcs.Action AS r ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
-            WHERE l.LRPGN_HEURE_FIN >= @jour AND r.IdPassageCfe IS NOT NULL
+            INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
+            WHERE l.FiniLe >= @jour AND r.IdPassageCfe IS NOT NULL
             """),
         new(FamillesChiffres.Dca, "DCA", $"""
             FROM rcs.Action AS r INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = r.Id AND r.CodeProcessus = d.CodeFonction
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
             INNER JOIN rcs.Depot ON r.IdDepot = rcs.Depot.Id
             WHERE {Validees} AND rcs.Depot.CategorieDepot IN ('b', 'k', 'j', 'g')
             """, "MAXVALUE_ONLYUSER_GRAPH_DCA", 140, "MAXVALUE_GRAPH_DCA", 60, 4, """
-            FROM rcs.Demande AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
-            WHERE l.LRPGN_HEURE_FIN >= @jour AND d.CodeFonction IN ('DCA', 'DCADEMAT')
+            FROM rcs.Demande AS d INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
+            WHERE l.FiniLe >= @jour AND d.CodeFonction IN ('DCA', 'DCADEMAT')
             """),
         new(FamillesChiffres.Inscriptions, "Inscriptions / Modifications / Renouvellements", $"""
             FROM rcs.Surete AS i INNER JOIN rcs.DemandeLiee AS d ON i.Id = d.IdSurete
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
             WHERE {Validees} AND (d.CodeFonction LIKE 'ins_%' OR d.CodeFonction IN ('CINS', 'MMA', 'REN'))
             """, "MAXVALUE_ONLYUSER_GRAPH_INSCR_PRIVILEGES", 180, "MAXVALUE_GRAPH_INSCR_PRIVILEGES", 40, 5),
         new(FamillesChiffres.Radiations, "Radiations", $"""
             FROM rcs.Surete AS i INNER JOIN rcs.DemandeLiee AS d ON i.Id = d.IdSurete
-            INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
             WHERE {Validees} AND d.CodeFonction LIKE 'rad%'
             """, "MAXVALUE_ONLYUSER_GRAPH_RMI", 100, "MAXVALUE_GRAPH_RMI", 10, 4),
         new(FamillesChiffres.Requisitions, "Réquisitions", $"""
-            FROM rcs.Demande AS d INNER JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id
+            FROM rcs.Demande AS d INNER JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id
             WHERE {Validees} AND d.CodeFonction IN ('requi', 'req')
             """, "MAXVALUE_ONLYUSER_GRAPH_REQUISITIONS", 100, "MAXVALUE_GRAPH_REQUISITIONS", 48, 5),
     ];
 
     /// <summary>Toutes les demandes validées depuis minuit, une fois chacune (le chiffre « Dossiers traités »).</summary>
     private const string Traites = """
-        SELECT COUNT(DISTINCT l.LRPGN_ID_DMND), COUNT(DISTINCT CASE WHEN l.LRPGN_ID_UTLST = @agent THEN l.LRPGN_ID_DMND END)
-        FROM v2.LIGNE_RAPP_GENE AS l WHERE l.LRPGN_ETAT_DEMANDE_SORTIE = 'v' AND l.LRPGN_HEURE_FIN >= @jour
+        SELECT COUNT(DISTINCT l.IdDemande), COUNT(DISTINCT CASE WHEN l.IdCompte = @agent THEN l.IdDemande END)
+        FROM rcs.DemandePassage AS l WHERE l.EtatSortie = 'v' AND l.FiniLe >= @jour
         """;
 
     /// <summary>Les demandes à traiter et celles hors délai (la règle du widget « Délais à tenir »).</summary>
@@ -102,41 +102,34 @@ public static class ChiffresDuGreffe
     public static async Task<ChiffresAccueil> LireAsync(SqlConnection cn, int idCompte, DateTime jour, CancellationToken ct)
     {
         jour = jour.Date;
-        int? agentV2 = null;
         var tous = false;
         await using (var cmd = new SqlCommand("""
-            SELECT c.IdV2, s.Abrege FROM soc.Compte AS c LEFT JOIN soc.Service AS s ON s.Id = c.IdService WHERE c.Id = @id;
+            SELECT s.Abrege FROM soc.Compte AS c INNER JOIN soc.Service AS s ON s.Id = c.IdService WHERE c.Id = @id;
             """, cn))
         {
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct))
-            {
-                agentV2 = r.IsDBNull(0) ? null : r.GetInt32(0);
-                tous = !r.IsDBNull(1) && string.Equals(r.GetString(1).Trim(), ServiceTousLesAgents, StringComparison.OrdinalIgnoreCase);
-            }
+            tous = await r.ReadAsync(ct) && string.Equals(r.GetString(0).Trim(), ServiceTousLesAgents, StringComparison.OrdinalIgnoreCase);
         }
-        // Un agent sans identifiant RIG v2 n'a validé aucune ligne du rapport général : -1 ne désigne personne.
-        var agent = agentV2 ?? -1;
         var reglages = await ReglagesAsync(cn, ct);
         int Echelle(string cle, int defaut) => reglages.TryGetValue(cle, out var v) && v > 0 ? v : defaut;
 
         var familles = new List<ChiffreFamille>();
         foreach (var j in Jauges)
         {
-            var validees = await CompterAsync(cn, j.Depuis, agent, jour, ct);
+            var validees = await CompterAsync(cn, j.Depuis, idCompte, jour, ct);
             ChiffreAgentGreffe? reclamations = null, refus = null;
             if (j.Sortie is { } sortie)
             {
-                reclamations = await CompterAsync(cn, sortie + " AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'n'", agent, jour, ct);
-                refus = await CompterAsync(cn, sortie + " AND l.LRPGN_ETAT_DEMANDE_SORTIE = 'o'", agent, jour, ct);
+                reclamations = await CompterAsync(cn, sortie + " AND l.EtatSortie = 'n'", idCompte, jour, ct);
+                refus = await CompterAsync(cn, sortie + " AND l.EtatSortie = 'o'", idCompte, jour, ct);
             }
             familles.Add(new ChiffreFamille(j.Code, j.Libelle, validees.Agent, validees.Greffe, Echelle(j.CleAgent, j.DefautAgent),
                                             Echelle(j.CleGreffe, j.DefautGreffe), j.Tranches, reclamations, refus));
         }
 
         ChiffreAgentGreffe traites;
-        await using (var cmd = Commande(cn, Traites, agent, jour))
+        await using (var cmd = Commande(cn, Traites, idCompte, jour))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
         {
             await r.ReadAsync(ct);
@@ -145,7 +138,7 @@ public static class ChiffresDuGreffe
 
         int aTraiter, horsDelai;
         var anciennes = new List<DemandeHorsDelai>();
-        await using (var cmd = Commande(cn, ATraiter, agent, jour))
+        await using (var cmd = Commande(cn, ATraiter, idCompte, jour))
         {
             cmd.Parameters.Add(new SqlParameter("@limite", SqlDbType.DateTime2) { Value = jour.AddDays(-ChiffresAccueil.DelaiLegalJours) });
             cmd.Parameters.Add(new SqlParameter("@fenetre", SqlDbType.DateTime2) { Value = jour.AddDays(-ChiffresAccueil.JoursRegardes) });
@@ -176,7 +169,7 @@ public static class ChiffresDuGreffe
     /// <summary>Le compte de la requête de RIG v2 <paramref name="depuis"/> pour le greffe, et pour l'agent seul.</summary>
     private static async Task<ChiffreAgentGreffe> CompterAsync(SqlConnection cn, string depuis, int agent, DateTime jour, CancellationToken ct)
     {
-        await using var cmd = Commande(cn, "SELECT COUNT(*), ISNULL(SUM(CASE WHEN l.LRPGN_ID_UTLST = @agent THEN 1 ELSE 0 END), 0) " + depuis, agent, jour);
+        await using var cmd = Commande(cn, "SELECT COUNT(*), ISNULL(SUM(CASE WHEN l.IdCompte = @agent THEN 1 ELSE 0 END), 0) " + depuis, agent, jour);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         await r.ReadAsync(ct);
         return new ChiffreAgentGreffe(r.GetInt32(1), r.GetInt32(0));

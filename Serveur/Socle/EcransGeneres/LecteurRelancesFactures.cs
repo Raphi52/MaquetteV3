@@ -462,15 +462,15 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     {
         if (c.Inpi && c.Autres) return "";
         var jointures = $"""
-            LEFT JOIN v2.AFFAIRE AS AF ON AF.AFFRE_ID_AFFRE = p.Affaire
+            LEFT JOIN rcs.Affaire AS AF ON AF.Id = p.Affaire
             LEFT JOIN (SELECT v.VENTI_ID_AFFRE AS Affaire, SUM(ISNULL(v.VENTI_MONTANT, 0)) AS MT
                        FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                        WHERE e.ENCMT_EXT_SOURCE = 'INPI'{(creances ? " AND v.VENTI_DATE_VENTILATION < @finSuivant" : "")}
                        GROUP BY v.VENTI_ID_AFFRE) AS VI ON VI.Affaire = p.Affaire
             LEFT JOIN (SELECT d.IdAffaire AS Affaire, SUM(f.FACTU_MONTANT_TTC) AS MT
                        FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                       INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire
-                       WHERE a.AFFRE_INPI_MONTANT_TTC IS NOT NULL GROUP BY d.IdAffaire) AS TF ON TF.Affaire = p.Affaire
+                       INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
+                       WHERE a.MontantInpi IS NOT NULL GROUP BY d.IdAffaire) AS TF ON TF.Affaire = p.Affaire
             """;
         if (!creances) return jointures;
         return jointures + """
@@ -486,10 +486,10 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     private static string FiltreTypes(CriteresListeFactures c, bool creances)
     {
         if (c.Inpi && c.Autres) return "";
-        const string autres = "(ISNULL(AF.AFFRE_INPI_MONTANT_TTC, 0) = 0 OR (ISNULL(AF.AFFRE_INPI_MONTANT_TTC, 0) > 0 AND "
-                            + "(ABS(ISNULL(VI.MT, 0) - AF.AFFRE_INPI_MONTANT_TTC) < 0.05 OR ABS(ISNULL(VI.MT, 0) - ISNULL(TF.MT, 0)) < 0.05)))";
+        const string autres = "(ISNULL(AF.MontantInpi, 0) = 0 OR (ISNULL(AF.MontantInpi, 0) > 0 AND "
+                            + "(ABS(ISNULL(VI.MT, 0) - AF.MontantInpi) < 0.05 OR ABS(ISNULL(VI.MT, 0) - ISNULL(TF.MT, 0)) < 0.05)))";
         var encaisse = creances ? "VT.MT" : "VI.MT";
-        var inpi = $"(AF.AFFRE_INPI_MONTANT_TTC IS NOT NULL AND ISNULL({encaisse}, 0) - AF.AFFRE_INPI_MONTANT_TTC < -0.05 "
+        var inpi = $"(AF.MontantInpi IS NOT NULL AND ISNULL({encaisse}, 0) - AF.MontantInpi < -0.05 "
                  + "AND ISNULL(VI.MT, 0) - ISNULL(TF.MT, 0) < -0.05)";
         return " AND " + (c.Autres ? autres : inpi);
     }

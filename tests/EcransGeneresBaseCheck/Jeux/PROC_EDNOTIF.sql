@@ -102,7 +102,7 @@ SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, DateArrivee, CodeProcessus, EtatAction)
 SELECT 2476300 + v.n, v.d, 2476200 + v.n, CASE WHEN v.n = 1 THEN 2476251 END, ''19780310'', ''BANCNTF24'', ''2'' FROM (VALUES (1, 2476101), (2, 2476102), (3, 2476103), (4, 2476103), (5, 2476101), (6, 2476102), (7, 2476101), (8, 2476102), (9, 2476101), (10, 2476103)) AS v (n, d);
 SET IDENTITY_INSERT rcs.Action OFF;
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE)
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle)
 SELECT 2476400 + v.n, ''19780310'', ''NOTIF24 '' + CAST(v.n AS varchar(2)) FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, IdAction, IdDossier, IdArrivee)
 SELECT 2476500 + v.n, ''782476500'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2), ''V'', ''XNTF24'', 2476400 + v.n, 2476300 + v.n, a.IdDossier, NULL

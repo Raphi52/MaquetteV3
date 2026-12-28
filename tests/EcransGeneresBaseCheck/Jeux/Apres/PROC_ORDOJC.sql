@@ -100,7 +100,7 @@ EXEC sp_executesql N'
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
 INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE) VALUES (1295010, ''L3PC0010'', ''DEBITEUR LOT B3''), (1295011, ''L3PC0011'', ''AUTRE DEBITEUR B3'');
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (1295051, @aujourdhui, ''Contestation B3 41''), (1295052, @aujourdhui, ''Contestation B3 42''), (1295053, @aujourdhui, ''Contestation B3 43''),
     (1295054, @aujourdhui, ''Contestation B3 44''), (1295055, @aujourdhui, ''Contestation B3 45''), (1295056, @aujourdhui, ''Requete B3 46''),
     (1295057, @aujourdhui, ''Contestation B3 47''), (1295058, @aujourdhui, ''Contestation B3 48''), (1295059, @aujourdhui, ''Contestation B3 49'');

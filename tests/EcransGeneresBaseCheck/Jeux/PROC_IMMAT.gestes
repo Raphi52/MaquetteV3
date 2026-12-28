@@ -978,7 +978,7 @@ controle: SELECT STRING_AGG(CONCAT(dm.NumeroDemande, ':', CASE WHEN a2.IdDossier
 # validation au guichet (V), la validation INPI (V), la réclamation puis la validation (N, V), la réclamation puis le refus (N, O), la mise
 # en attente (W), le refus direct (O), et D2611001013 après la ligne 1 du flux EDI (Q, V). Aucune demande déjà arrivée ne reçoit une seconde
 # arrivée (ARRIVEE) : son arrivée est celle du guichet ou du flux.
-controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.NumeroDemande, 2), ':', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.NumeroDemande, l.LRPGN_NUM_LIGNE) FROM v2.LIGNE_RAPP_GENE AS l JOIN rcs.DemandeLiee AS dm ON dm.Id = l.LRPGN_ID_DMND WHERE dm.Id BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
+controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.NumeroDemande, 2), ':', l.Ordre, l.EtatSortie, CASE WHEN l.FiniLe IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.NumeroDemande, l.Ordre) FROM rcs.DemandePassage AS l JOIN rcs.DemandeLiee AS dm ON dm.Id = l.IdDemande WHERE dm.Id BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Id BETWEEN 1101001 AND 1101013 AND IdArrivee IS NOT NULL => 0
 # Lot 51, jumeau : D2611001013 porte aussi l'ULT 3MAJKBIS (sa saisie est la copie de celle de D2611001002) mais édite son extrait Kbis
 # (KBISXML_1_PDF : Demande.GetLigneKBis, Demande.cs:1618-1622) : aucun Kbis XML à régénérer.

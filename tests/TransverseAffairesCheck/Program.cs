@@ -83,8 +83,6 @@ await Sql("""
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'RECHAFF'), ('BANC', 'LIBAFFAIRE'), ('BANC', 'EXPCOMPTA'),
                                                          ('SANSINPI', 'RECHAFF'), ('SANSINPI', 'LIBAFFAIRE');
 
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NULL, AFFRE_LIBELLE varchar(70) NULL, AFFRE_INPI_MONTANT_TTC money NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_MONTANT_TTC money NULL);
     CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_NUMERO_TITRE varchar(32) NULL, ENCMT_DESIGNATION_PAYEUR varchar(100) NULL);
@@ -99,14 +97,14 @@ await Sql("""
         PRCLL_NOM_AFFAIRE varchar(255) NULL, PRCLL_DATE_OUVERTURE datetime NULL);
     """);
 
-// Les affaires 1 a 12 (4 et 7 tenues par MARTIN Paul, 8 par l'agent lui-meme, 9 par un compte inconnu, 5 liee a l'INPI), puis 12 « SERIE » de 2025.
+// Les affaires 1 a 12 (4 et 7 tenues par MARTIN Paul, 8 par l'agent lui-meme, 5 liee a l'INPI), puis 12 « SERIE » de 2025.
 await Sql("""
-    INSERT INTO v2.AFFAIRE (AFFRE_LIBELLE, AFFRE_DATE_CREATION, AFFRE_ID_UTLST_EN_COURS, AFFRE_INPI_MONTANT_TTC) VALUES
+    INSERT INTO jeu.Affaire (Libelle, CreeLe, IdCompteEnCours, MontantInpi) VALUES
         ('Affaire ALPHA', '20260110 09:00', NULL, NULL), ('Affaire BETA', '20260215 09:00', NULL, NULL), ('Affaire GAMMA', '20260320 08:00', NULL, NULL),
         ('Affaire DELTA', '20260325 17:30', 102, NULL), ('Affaire EPSILON INPI', '20260401 09:00', NULL, 12.50), ('Affaire ZETA', '20260402 09:00', NULL, NULL),
-        ('Affaire ETA', '20260403 09:00', 102, NULL), ('Affaire THETA', '20260404 09:00', 101, NULL), ('Affaire IOTA', '20260405 09:00', 999, NULL),
+        ('Affaire ETA', '20260403 09:00', 102, NULL), ('Affaire THETA', '20260404 09:00', 101, NULL), ('Affaire IOTA', '20260405 09:00', NULL, NULL),
         ('Affaire KAPPA', '20260406 09:00', NULL, NULL), ('Affaire LAMBDA', '20260407 09:00', NULL, NULL), ('Affaire MU', '20260408 09:00', NULL, NULL);
-    INSERT INTO v2.AFFAIRE (AFFRE_LIBELLE, AFFRE_DATE_CREATION)
+    INSERT INTO jeu.Affaire (Libelle, CreeLe)
     SELECT TOP (12) CONCAT('Affaire SERIE ', ROW_NUMBER() OVER (ORDER BY (SELECT 1))), '20250610' FROM sys.all_objects;
     """);
 async Task Demande(string numero, string nom, int affaire, string? dossier = null)
@@ -204,7 +202,7 @@ async Task<DossierTrouve[]> Trouver(string texte)
 }
 async Task<string> AffaireDe(string demande) => await Val("SELECT IdAffaire FROM rcs.DemandeLiee WHERE NumeroDemande = @n", ("@n", demande));
 async Task<string> Verrou(int affaire)
-    => await Val("SELECT ISNULL(CONVERT(varchar(10), AFFRE_ID_UTLST_EN_COURS), 'libre') FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ("@a", affaire));
+    => await Val("SELECT ISNULL((SELECT CONVERT(varchar(10), k.IdV2) FROM soc.Compte AS k WHERE k.Id = a.IdCompteEnCours), 'libre') FROM rcs.Affaire AS a WHERE a.Id = @a", ("@a", affaire));
 async Task<int> Journal(string famille) => int.Parse(await Val("SELECT COUNT(*) FROM soc.Journal WHERE Famille = @f", ("@f", famille)), CultureInfo.InvariantCulture);
 
 // ============================================================ TRA-006 : rechercher une affaire (avant tout deplacement)
@@ -267,7 +265,7 @@ Exiger(limiteCherche.Code == HttpStatusCode.Forbidden && Motif(limiteCherche.Bru
 
 // LA CONTRE-EPREUVE ROUGE vise ce controle (voir docs/reconstruction/transverse-affaires.md) : la demande seule de son affaire emmene
 // ses ventilations ; l'ancienne affaire est deverrouillee ; une demande parmi d'autres laisse les ventilations la ou elles sont.
-await Sql("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 101 WHERE AFFRE_ID_AFFRE IN (2, 6)");
+await Sql("UPDATE rcs.Affaire SET IdCompteEnCours = (SELECT Id FROM soc.Compte WHERE IdV2 = 101) WHERE Id IN (2, 6)");
 var deplace = await Rattacher("D2600000002", 3);
 var deplaceParmi = await Rattacher("D2600000008", 3);
 var relue = await Rechercher(new(Demande: "D2600000002"));
@@ -311,7 +309,7 @@ var libere = await Liberer(["7"]);
 var v1 = await Verrouillees();
 Exiger(libere.Code == HttpStatusCode.OK && libere.R is { Fait: true, Message: "Affaire n° 7 libérée (elle était tenue par M. Paul MARTIN)." }
        && await Verrou(7) == "libre" && await Journal("affaire") == journalAffaire + 1 && v1.Affaires.Select(a => a.Id).SequenceEqual([4, 8]),
-    $"TRA-007 CA02 : liberee (« {libere.R?.Message} ») : AFFRE_ID_UTLST_EN_COURS vide, au journal ; relue, elle sort de la liste");
+    $"TRA-007 CA02 : liberee (« {libere.R?.Message} ») : IdCompteEnCours vide, au journal ; relue, elle sort de la liste");
 
 var aucune = await Liberer([]);
 var dejaLibre = await Liberer(["7"]);

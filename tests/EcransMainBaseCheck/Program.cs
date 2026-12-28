@@ -110,9 +110,6 @@ await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
-    CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NULL,
-        ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NULL,
-        ARRV_CASE_COURRIER varchar(10) NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL);
@@ -233,7 +230,7 @@ Exiger(Numeros(deux.Lignes) == "2700014,2700012" && deux.Total == 4, $"plafond :
 
 await Sql("""
     INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
-    INSERT INTO v2.ARRIVEE VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
+    INSERT INTO jeu.Arrivee (Id, NumeroArrivee, ModeArrivee, ArriveeLe, Nom, ReferenceExpediteur, EstPaiementJoint, CaseCourrier) VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
                                   (2700102, 'A27000102', 'EDI', @j2, 'INFOGREFFE', 'LIASSE-27', 0, ''),
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
     INSERT INTO v2.DEMAT_LIASSE_CFE VALUES (2700001, 2700111, '1');      -- en attente d'archivage : reste a numeriser
@@ -267,7 +264,7 @@ Exiger(a101 is { ModeLibelle: "Poste", NumDemande: "2700111", TypeDemande: "Depo
 Exiger(courrier.Lignes[1] is { NumDemande: "2700120", Numerise: true, Attestation: false, ModeLibelle: "Edi" },
     "arrivee EDI : sa demande ; demat archivee = numerisee ; un bordereau de numerisation n'est pas une attestation");
 Exiger(courrier.Lignes[2] is { NumDemande: "", TypeDemande: "", Numerise: true, Attestation: false, References: "" }, "une arrivee sans demande : rien a numeriser, aucune demande");
-Exiger(Arr((await Arrivees(mode: "EDI")).Lignes) == "A27000102" && Arr((await Arrivees(mode: "PTT")).Lignes) == "A27000101", "mode : ARRV_MODE_ARRIVEE egal");
+Exiger(Arr((await Arrivees(mode: "EDI")).Lignes) == "A27000102" && Arr((await Arrivees(mode: "PTT")).Lignes) == "A27000101", "mode : ModeArrivee egal");
 Exiger(Arr((await Arrivees(nonNumerise: true)).Lignes) == "A27000101" && Arr((await Arrivees(paiement: true)).Lignes) == "A27000101",
     "reste a numeriser / paiement joint : la seule arrivee concernee");
 Exiger(Arr((await Arrivees(numero: "A27000103")).Lignes) == "A27000103" && Arr((await Arrivees(numero: "2700120")).Lignes) == "A27000102",
@@ -951,10 +948,9 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
 // a sa place : les tables AFFAIRE, VENTILATION et ARTICLE_UTILISE et leurs lignes, que les sections 13 a 22 lisent.
 await Sql("ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL");
 await Sql("""
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_LIBELLE varchar(255) NULL, AFFRE_DATE_CREATION datetime NULL);
     CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_AFFRE int NULL, VENTI_MONTANT money NULL);
     CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NULL);
-    INSERT INTO v2.AFFAIRE VALUES (1642001, 'Immatriculation - AFF ALPHA', '20260201'), (1642002, 'Assignation - AFF BETA', '20260301'),
+    INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (1642001, 'Immatriculation - AFF ALPHA', '20260201'), (1642002, 'Assignation - AFF BETA', '20260301'),
         (1642003, 'Autre - AFF GAMMA', '20260115');
     -- 1642001 : une demande sur le dossier RCS 1641001 (section 7), facturee ; ventile 100,00, articles 142,50 -> solde -42,50.
     -- 1642002 : une instance (role 2026J64201), une demande sans facture ; solde 0. 1642003 : rien.
@@ -1635,7 +1631,6 @@ Exiger((await EcranDocDemat.PiecesAsync(client, GreffeAbsent)) is { Mode: "erreu
 await Sql("""
     IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
     IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_COMPTABILISATION datetime NULL;
-    IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_EN_COURS') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_EN_COURS int NULL;
     IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_ENCMT') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_ENCMT int NULL;
     IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
     IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
@@ -1659,7 +1654,7 @@ await Sql("""
                                         ('VI13', 'Virement du banc', 'VI', 1), ('REG', 'Régularisation', 'RG', 0)) AS m(v, l, t, saisie)
     WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT AS x WHERE x.R_MODEPAIEME_VALEUR = m.v);
     -- 2313001 en cours (tenue par un agent) ; 2313002 non.
-    INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_ID_UTLST_EN_COURS) VALUES
+    INSERT INTO jeu.Affaire (Id, Libelle, IdCompteEnCours) VALUES
         (2313001, 'Compta - AFF ALPHA', 5), (2313002, 'Compta - AFF BETA', NULL);
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire) VALUES
         (2313101, 'D2313101', 'V', 0, 'IMMAT', 2313001), (2313102, 'D2313102', 'V', 0, 'IMMAT', 2313002),
@@ -1764,7 +1759,7 @@ await Sql("""
     -- l'adresse par defaut d'abord ; une seconde adresse, pas par defaut, n'est pas lue
     INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES
         (2201301, '9 rue Secondaire', '80100', 'ABBEVILLE', 0), (2201301, '1 rue Enc', '80000', 'AMIENS', 1);
-    INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201101, 'Affaire enc A', '20260101'), (2201102, 'Affaire enc B', '20260101');
+    INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (2201101, 'Affaire enc A', '20260101'), (2201102, 'Affaire enc B', '20260101');
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201001, 2201201, 'D12E001', 'Encaissement - ALPHA', NULL, 'V', 0, 2201101),
         (2201002, NULL, 'D12E002', 'Encaissement - BETA', 'L12DOS02', 'V', 0, 2201102);
@@ -1792,7 +1787,7 @@ await Sql("""
     -- L12DOS03 : demande D12E003 sans facture, tarifee. 2201405 (D12E003, client 2201302) donne le client ; 2201406 (une autre demande de
     -- la meme affaire, meme client, non facturee) en est aussi ; 2201407 (autre client) et 2201408 (deja facture) n'en sont pas.
     -- L12DOS04 : demande D12E004 sans affaire, ni facture ni tarification.
-    INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201103, 'Affaire tarifee', '20260101');
+    INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (2201103, 'Affaire tarifee', '20260101');
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201003, NULL, 'D12E003', 'Tarification - GAMMA', 'L12DOS03', 'V', 0, 2201103),
         (2201004, NULL, 'D12E004', 'Sans facture - DELTA', 'L12DOS04', 'V', 0, NULL);
@@ -1816,7 +1811,7 @@ await Sql("""
         (2201303, 'ATTENTE', '99999999', 'CLIENT ATTENTE', '', 'C', '', 0, 0), (2201304, 'L12SYN', '411L12SYN', 'CLIENT SYNTHESE', '', 'C', '', 0, 0),
         (2201305, 'L12AUT', '411L12AUT', 'CLIENT AUTRE', '', 'C', '', 0, 0);
     SET IDENTITY_INSERT rec.Client OFF;
-    INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_DATE_CREATION) VALUES (2201104, 'Affaire synthese', '20260101'), (2201105, 'Affaire voisine', '20260101');
+    INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (2201104, 'Affaire synthese', '20260101'), (2201105, 'Affaire voisine', '20260101');
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201005, NULL, 'D12E005', 'Synthese - EPSILON', 'L12DOS05', 'V', 0, 2201104),
         (2201006, NULL, 'D12E006', 'Synthese - seconde facture', NULL, 'V', 0, 2201104),

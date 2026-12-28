@@ -85,19 +85,14 @@ await Sql("""
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'ARRIVEE');
 
     INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('ACC', 'Accueil', 'ACC', 1), ('AUT', 'Autre', 'AUT', 1), ('EDI', 'Edi', 'EDI', 0);
-    CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(7069000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
-        ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
-        ARRV_CASE_COURRIER varchar(10) NULL);
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(5499000, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL, AFFRE_ID_UTLST_EN_COURS int NULL);
+    DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 7069000) WITH NO_INFOMSGS;
+    DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
     -- Ce que la recherche des demandes (ecran Demandes, LectureDemandes.cs) joint, aux types de RIG_DEV (banc TransverseDemandesCheck).
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
     CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY);
     CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_ENCMT int NULL, VENTI_ID_AFFRE int NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
-    CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-        LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-        LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ID_DSRCS int NULL,
         DMTLCF_NUM_GESTION varchar(10) NULL, DMTLCF_ORIGINE varchar(16) NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL, DMTLCF_DATE_CREATION datetime NOT NULL,
         DMTLCF_ETAT_TRAITEMENT varchar(2) NULL);
@@ -214,7 +209,7 @@ async Task<(HttpStatusCode Code, T? Corps, string Brut)> Poster<T>(string route,
 }
 Task<(HttpStatusCode Code, ResultatGeste? Corps, string Brut)> Pli(PliArrivee pli, string compte = Agent) => Poster<ResultatGeste>(RoutesArrivees.Plis, pli, compte);
 async Task<string> Empreinte() => await Val("""
-    SELECT CONCAT((SELECT COUNT(*) FROM v2.ARRIVEE), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.AFFAIRE), '/',
+    SELECT CONCAT((SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM rcs.Affaire), '/',
                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
                   (SELECT ISNULL(SUM(CONVERT(bigint, Chrono)), 0) FROM num.Compteur WHERE Type IN ('ARRD', 'DMD')))
     """);
@@ -232,26 +227,26 @@ Exiger(c1 == HttpStatusCode.OK && r1 is { Fait: true, Ids: [var numPli, var numM
 var numeroPli = r1?.Ids.ElementAtOrDefault(0) ?? "";
 var numeroMere = r1?.Ids.ElementAtOrDefault(1) ?? "";
 var numeroFille = r1?.Ids.ElementAtOrDefault(2) ?? "";
-string IdArrivee(string numero) => $"(SELECT ARRV_ID_ARRV FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = '{numero}')";
+string IdArrivee(string numero) => $"(SELECT Id FROM rcs.Arrivee WHERE NumeroArrivee = '{numero}')";
 string IdDemande(string numero) => $"(SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = '{numero}')";
-Exiger(await Val($"SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', ARRV_CASE_COURRIER, '|', ARRV_PAIEMENT_JOINT, '|', CASE WHEN ABS(DATEDIFF(minute, ARRV_DATEHEURE, @maintenant)) < 5 THEN 'maintenant' ELSE 'autre' END) FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = @n", ("@n", numeroPli), ("@maintenant", DateTime.Now))
+Exiger(await Val($"SELECT CONCAT(ModeArrivee, '|', CaseCourrier, '|', EstPaiementJoint, '|', CASE WHEN ABS(DATEDIFF(minute, ArriveeLe, @maintenant)) < 5 THEN 'maintenant' ELSE 'autre' END) FROM rcs.Arrivee WHERE NumeroArrivee = @n", ("@n", numeroPli), ("@maintenant", DateTime.Now))
        == "PTT|A|0|maintenant",
     "TRA-004 CA01 : le pli sans mode est un courrier PTT (OPE_ARRIVEE.DoInitZoneSaisie), case « A », sans paiement, a l'instant de la saisie");
 
 // La demande d'arrivee (point d'entree du lot 2) : ARRIVEE, validee, sa propre arrivee et sa propre affaire ; l'affaire du pli est celle de sa fille.
 var mere = await Val($"""
     SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', CASE WHEN d.IdTypeDemande = {await idType("ARRIVEE")} THEN 'cat' ELSE 'sans-cat' END, '|',
-                  CASE WHEN d.IdArrivee <> p.ARRV_ID_ARRV THEN 'autre-arrivee' ELSE 'meme-arrivee' END, '|', a.ARRV_MODE_ARRIVEE, '|',
-                  CASE WHEN a.ARRV_DATEHEURE = p.ARRV_DATEHEURE THEN 'meme-date' ELSE 'autre-date' END, '|',
+                  CASE WHEN d.IdArrivee <> p.Id THEN 'autre-arrivee' ELSE 'meme-arrivee' END, '|', a.ModeArrivee, '|',
+                  CASE WHEN a.ArriveeLe = p.ArriveeLe THEN 'meme-date' ELSE 'autre-date' END, '|',
                   CASE WHEN d.IdAffaire <> f.IdAffaire THEN 'sa-propre-affaire' ELSE 'affaires?' END, '|',
                   CASE WHEN d.ValideeLe IS NOT NULL THEN 'validee-le' ELSE 'sans-date' END)
-    FROM rcs.DemandeLiee d JOIN v2.ARRIVEE a ON a.ARRV_ID_ARRV = d.IdArrivee
-    CROSS JOIN v2.ARRIVEE p CROSS JOIN rcs.DemandeLiee f
-    WHERE d.NumeroDemande = @m AND p.ARRV_NUM_ARRIVEE = @p AND f.NumeroDemande = @f
+    FROM rcs.DemandeLiee d JOIN rcs.Arrivee a ON a.Id = d.IdArrivee
+    CROSS JOIN rcs.Arrivee p CROSS JOIN rcs.DemandeLiee f
+    WHERE d.NumeroDemande = @m AND p.NumeroArrivee = @p AND f.NumeroDemande = @f
     """, ("@m", numeroMere), ("@p", numeroPli), ("@f", numeroFille));
 Exiger(mere == "ARRIVEE|V|LA CREPE'RIT (02/06/2026)|cat|autre-arrivee|PTT|meme-date|sa-propre-affaire|validee-le",
     $"TRA-004 CA02 : la demande d'arrivee est au processus ARRIVEE, validee, nommee d'apres sa seule demande, sa propre arrivee au mode et a la date du pli, sa propre affaire (celle du pli se lit sur la demande fille) ({mere})");
-Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(LRPGN_ETAT_DEMANDE_SORTIE), '|', CASE WHEN MAX(LRPGN_HEURE_FIN) IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {IdDemande(numeroMere)}")
+Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(EtatSortie), '|', CASE WHEN MAX(FiniLe) IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandePassage WHERE IdDemande = {IdDemande(numeroMere)}")
        == "1|V|close",
     "TRA-004 CA02 : la demande d'arrivee a sa ligne 1 du rapport general, close a V (RIG_DEV : D2616200073)");
 var (cDem, _, brutDem) = await Poster<object>(RoutesEcransMain.Demandes, new RechercheDemandes(numeroMere, null, null, null, null, [], false, 50));
@@ -261,15 +256,15 @@ Exiger(cDem == HttpStatusCode.OK && brutDem.Contains(numeroMere, StringCompariso
 // La demande saisie : l'arrivee et l'affaire du pli, fille de la demande d'arrivee, le type donne categorie, processus, libelles et etat.
 var fille = await Val($"""
     SELECT CONCAT(f.CodeFonction, '|', f.Etat, '|', f.LibelleEcran, '|', CASE WHEN f.IdTypeDemande = {await idType("DCA")} THEN 'cat' ELSE 'sans-cat' END, '|',
-                  CASE WHEN f.IdArrivee = p.ARRV_ID_ARRV THEN 'arrivee-du-pli' ELSE 'autre-arrivee' END, '|',
+                  CASE WHEN f.IdArrivee = p.Id THEN 'arrivee-du-pli' ELSE 'autre-arrivee' END, '|',
                   CASE WHEN f.IdDemandeMere = m.Id THEN 'fille' ELSE 'orpheline' END, '|',
                   f.EstArriveeSaisie, f.EstEditee, '|', f.Nom, '|', f.NumeroIndicatif, '|', f.IdDossier, '|', c.IdV2)
-    FROM rcs.DemandeLiee f JOIN soc.Compte c ON c.Id = f.IdCompte CROSS JOIN v2.ARRIVEE p CROSS JOIN rcs.DemandeLiee m
-    WHERE f.NumeroDemande = @f AND p.ARRV_NUM_ARRIVEE = @p AND m.NumeroDemande = @m
+    FROM rcs.DemandeLiee f JOIN soc.Compte c ON c.Id = f.IdCompte CROSS JOIN rcs.Arrivee p CROSS JOIN rcs.DemandeLiee m
+    WHERE f.NumeroDemande = @f AND p.NumeroArrivee = @p AND m.NumeroDemande = @m
     """, ("@f", numeroFille), ("@p", numeroPli), ("@m", numeroMere));
 Exiger(fille == $"DCA|Q|DCA depot des comptes annuels|cat|arrivee-du-pli|fille|11|LA CREPE'RIT (02/06/2026)|2020B00030|{idDossierB}|101",
     $"TRA-004 CA03 : la demande saisie est a l'arrivee du pli, fille de la demande d'arrivee, DCA qualifiee (niveau 4), arrivee saisie et editee a 1, son dossier, l'agent ({fille})");
-Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(LRPGN_ETAT_DEMANDE_SORTIE), '|', CASE WHEN MAX(LRPGN_HEURE_FIN) IS NULL THEN 'ouverte' ELSE 'close' END) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {IdDemande(numeroFille)}")
+Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(EtatSortie), '|', CASE WHEN MAX(FiniLe) IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandePassage WHERE IdDemande = {IdDemande(numeroFille)}")
        == "1||ouverte",
     "TRA-004 CA03 : la demande saisie a sa ligne 1 du rapport general OUVERTE (CreateLigneRappGene(false) ; RIG_DEV : D2616200074)");
 Exiger(await Val($"SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = {IdDemande(numeroFille)}") == "0"
@@ -291,7 +286,7 @@ var ids2 = r2?.Ids ?? [];
 Exiger(c2 == HttpStatusCode.OK && ids2.Length == 5 && ids2[0].StartsWith(prefixeArrd, StringComparison.Ordinal)
        && await Val("SELECT Chrono FROM num.Compteur WHERE Type = 'ARRD'") == (int.Parse(chronoAvant, CultureInfo.InvariantCulture) + 2).ToString(CultureInfo.InvariantCulture),
     $"TRA-004 CA01 : un pli du {hier:dd/MM} prend un numero de la serie du JOUR de la saisie (Arrivee.cs:34) ; deux numeros ARRD par pli (le pli, l'arrivee de la demande d'arrivee) ({c2}, « {r2?.Message ?? brut2} »)");
-Exiger(await Val("SELECT CONCAT(ARRV_MODE_ARRIVEE, '|', CONVERT(varchar(16), ARRV_DATEHEURE, 120)) FROM v2.ARRIVEE WHERE ARRV_NUM_ARRIVEE = @n", ("@n", ids2.ElementAtOrDefault(0) ?? ""))
+Exiger(await Val("SELECT CONCAT(ModeArrivee, '|', CONVERT(varchar(16), ArriveeLe, 120)) FROM rcs.Arrivee WHERE NumeroArrivee = @n", ("@n", ids2.ElementAtOrDefault(0) ?? ""))
        == $"ACC|{hier:yyyy-MM-dd} 00:00",
     "TRA-004 CA01 : le mode saisi « acc » est ACC, et la date choisie (un autre jour) est a minuit (le Ult_Date de RIG v2)");
 Exiger(await Val("SELECT Nom FROM rcs.DemandeLiee WHERE NumeroDemande = @m", ("@m", ids2.ElementAtOrDefault(1) ?? "")) == "2020B00030/ACTE DUPON.../COURT",
@@ -403,9 +398,9 @@ Exiger((await EcranArrivee.EnregistrerPliAsync(client, Greffe, new PliVue("PTT",
 // ============================================================ 2. TRA-005 — RECHERCHER UNE ARRIVEE, EDITER LE REGISTRE
 
 var crit = new CriteresArrivee("", "", "", "", "", null, null, false, false, 50);
-await Sql("INSERT INTO v2.ARRIVEE (ARRV_NUM_ARRIVEE, ARRV_MODE_ARRIVEE, ARRV_DATEHEURE, ARRV_PAIEMENT_JOINT, ARRV_CASE_COURRIER) VALUES ('A2600100001', 'PTT', '20260101 09:00', 1, 'C-01')");
+await Sql("INSERT INTO jeu.Arrivee (NumeroArrivee, ModeArrivee, ArriveeLe, EstPaiementJoint, CaseCourrier) VALUES ('A2600100001', 'PTT', '20260101 09:00', 1, 'C-01')");
 var toutes = await EcranArrivee.TrouverAsync(client, Greffe, crit);
-var totalArrivees = int.Parse(await Val("SELECT COUNT(*) FROM v2.ARRIVEE"), CultureInfo.InvariantCulture);
+var totalArrivees = int.Parse(await Val("SELECT COUNT(*) FROM rcs.Arrivee"), CultureInfo.InvariantCulture);
 Exiger(toutes is { Mode: "serveur" } && toutes.Total == totalArrivees && toutes.Lignes.First().Numero == parPont.Ids[0] && toutes.Lignes.Last().Numero == "A2600100001",
     $"TRA-005 CA01 : la recherche sans filtre rend toutes les arrivees ({toutes.Total}/{totalArrivees}), la plus recente en tete");
 var parDemande = await EcranArrivee.TrouverAsync(client, Greffe, crit with { CritNumArrivee = numeroFille });
@@ -539,10 +534,10 @@ horloge.Fixe = HorlogeBanc.SoireeUtc;
 var (cMay, rMay, brutMay) = await Pli(new PliArrivee(null, null, [Demande("IMMAT", "SED-015 MAYOTTE")]));
 horloge.Fixe = null;
 var datesMayotte = await Val("""
-    SELECT CONCAT(CONVERT(varchar(16), a.ARRV_DATEHEURE, 120), '|', CONVERT(varchar(16), m.CreeLe, 120), '|',
+    SELECT CONCAT(CONVERT(varchar(16), a.ArriveeLe, 120), '|', CONVERT(varchar(16), m.CreeLe, 120), '|',
                   CONVERT(varchar(16), f.CreeLe, 120))
-    FROM v2.ARRIVEE AS a, rcs.DemandeLiee AS m, rcs.DemandeLiee AS f
-    WHERE a.ARRV_NUM_ARRIVEE = @a AND m.NumeroDemande = @m AND f.NumeroDemande = @f
+    FROM rcs.Arrivee AS a, rcs.DemandeLiee AS m, rcs.DemandeLiee AS f
+    WHERE a.NumeroArrivee = @a AND m.NumeroDemande = @m AND f.NumeroDemande = @f
     """, ("@a", rMay?.Ids.ElementAtOrDefault(0) ?? ""), ("@m", rMay?.Ids.ElementAtOrDefault(1) ?? ""), ("@f", rMay?.Ids.ElementAtOrDefault(2) ?? ""));
 var lendemain = string.Join("|", Enumerable.Repeat(HorlogeBanc.LendemainMayotte, 3));
 Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
@@ -555,12 +550,10 @@ await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greff
 // Lot 19 du plan-ed72ac5b, 26/12/2026 : ecrite « numero du pli OU EXISTS (numero de la demande) », la recherche relisait l'index des numeros de demande a CHAQUE arrivee
 // et expirait sur la copie de RIG_DEV (14 678 plis). Ici 14 000 plis : la requete revient en une fraction de seconde, ou depasse les 30 s de la connexion.
 await Sql("""
-    SET IDENTITY_INSERT v2.ARRIVEE ON;
-    INSERT INTO v2.ARRIVEE (ARRV_ID_ARRV, ARRV_NUM_ARRIVEE, ARRV_DATEHEURE, ARRV_MODE_ARRIVEE, ARRV_CASE_COURRIER, ARRV_PAIEMENT_JOINT)
+    INSERT INTO jeu.Arrivee (Id, NumeroArrivee, ArriveeLe, ModeArrivee, CaseCourrier, EstPaiementJoint)
     SELECT 5000000 + n.value, CONCAT('A25001', RIGHT(CONCAT('0000', n.value), 5)), DATEADD(minute, n.value, '20250101'), 'PTT', 'A', 0 FROM GENERATE_SERIES(1, 14000) AS n;
-    SET IDENTITY_INSERT v2.ARRIVEE OFF;
     INSERT INTO rcs.Demande (NumeroDemande, Etat, CodeFonction, IdArrivee) SELECT CONCAT('D25001', RIGHT(CONCAT('0000', n.value), 5)), N'V', N'DCA', 5000000 + n.value FROM GENERATE_SERIES(1, 14000) AS n;
-    UPDATE STATISTICS v2.ARRIVEE; UPDATE STATISTICS rcs.Demande;
+    UPDATE STATISTICS rcs.Arrivee; UPDATE STATISTICS rcs.Demande;
     """);
 foreach (var (cherche, quoi) in new[] { ("A2500107777", "le numero du pli"), ("D2500107777", "le numero de sa demande") })
 {

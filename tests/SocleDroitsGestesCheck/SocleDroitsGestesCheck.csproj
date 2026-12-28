@@ -15,6 +15,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- Poser les demandes et les affaires dans jeu.* : un declencheur repartit la ligne. -->
+    <Compile Include="../Communs/LiensDuJeu.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../RigV3Desktop.csproj" />

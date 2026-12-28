@@ -430,7 +430,7 @@ internal static class FormaliteOfficeV2
         if (adresse is not { } idAdresse) return ("facture MOF non créée : impossible de trouver l'adresse du client à facturer (aucun établissement référent adressé)", null, []);
         var client = await FacturationV2.ClientDiversAsync(geste, "", d.AvecCivilite, null, idAdresse, ct);
         var article = d.PersonneMorale ? "204" : "203";
-        var idAffaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
+        var idAffaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
         var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, tarifer, idAffaire,
             new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, idAffaire),
             [new FacturationV2.ArticleDemande(article, 1, client.Nom, numeroDemande)], client, geste.Maintenant, d.Numero, "", ct);

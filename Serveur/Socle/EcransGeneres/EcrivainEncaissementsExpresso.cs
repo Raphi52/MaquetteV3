@@ -134,7 +134,7 @@ internal static class EncaissementsExpresso
         var nonLibres = new List<int>();
         foreach (var affaire in ventilations.Where(v => v.Affaire is not null).Select(v => v.Affaire!.Value).Distinct())
         {
-            await using var r = await geste.LireAsync("SELECT AFFRE_ID_UTLST_EN_COURS FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
+            await using var r = await geste.LireAsync("SELECT IdCompteEnCours FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", affaire));
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) nonLibres.Add(affaire);
         }
         if (nonLibres.Count > 0)
@@ -196,8 +196,8 @@ internal static class EncaissementsExpresso
         await using (var r = await geste.LireAsync("SELECT TOP (1) IdArrivee AS DMND_ID_ARRV FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", affaire)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         // Aucune demande, ou une demande sans arrivee : la premiere arrivee de la base (:2378, :2385).
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARRIVEE", ct)) return e.Arrivee;
-        await using var premiere = await geste.LireAsync("SELECT TOP (1) ARRV_ID_ARRV FROM v2.ARRIVEE ORDER BY ARRV_ID_ARRV", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "rcs.Arrivee", ct)) return e.Arrivee;
+        await using var premiere = await geste.LireAsync("SELECT TOP (1) Id FROM rcs.Arrivee ORDER BY Id", ct);
         return await premiere.ReadAsync(ct) ? Convert.ToInt32(premiere.GetValue(0), CultureInfo.InvariantCulture) : e.Arrivee;
     }
 
@@ -703,8 +703,8 @@ internal sealed class EcrivainAffairesVerrouillees : IEcrivainEcran
         foreach (var id in ids.Distinct())
         {
             await using var r = await geste.LireAsync("""
-                SELECT a.AFFRE_ID_UTLST_EN_COURS, c.Civilite, c.Prenom, c.Nom FROM v2.AFFAIRE AS a WITH (UPDLOCK, HOLDLOCK)
-                LEFT JOIN soc.Compte AS c ON c.IdV2 = a.AFFRE_ID_UTLST_EN_COURS WHERE a.AFFRE_ID_AFFRE = @id
+                SELECT a.IdCompteEnCours, c.Civilite, c.Prenom, c.Nom FROM rcs.Affaire AS a WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN soc.Compte AS c ON c.Id = a.IdCompteEnCours WHERE a.Id = @id
                 """, ct, new SqlParameter("@id", id));
             var cle = id.ToString(CultureInfo.InvariantCulture);
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, $"L'affaire n° {id} n'existe plus dans la base du greffe.")); continue; }
@@ -714,7 +714,7 @@ internal sealed class EcrivainAffairesVerrouillees : IEcrivainEcran
         }
         if (liberer.Count == 0) return IssueGeste.Refuser(erreurs[0].Message, erreurs);
         foreach (var (id, _) in liberer)
-            await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL WHERE AFFRE_ID_AFFRE = @id", ct, new SqlParameter("@id", id));
+            await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @id", ct, new SqlParameter("@id", id));
         var message = liberer.Count == 1 ? $"Affaire n° {liberer[0].Id} libérée (elle était tenue par {liberer[0].Qui})."
                                          : $"{liberer.Count} affaires libérées : n° {string.Join(", ", liberer.Select(l => l.Id))}.";
         return new IssueGeste.Fait(message, [.. liberer.Select(l => new TraceGeste("affaire", $"l'affaire n° {l.Id}", l.Id.ToString(CultureInfo.InvariantCulture),

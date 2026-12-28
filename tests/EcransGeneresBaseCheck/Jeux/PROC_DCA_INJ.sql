@@ -124,14 +124,6 @@ UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_CODE_EVE_PRO_CREA = ''XX18;DCAC18'' WHER
 UPDATE rcs.ReglageDiligence SET Valeur = ''1'' WHERE Id = 1800028;';
 -- L'arrivee, la categorie et la ligne du rapport general de chaque demande creee (CreationV2.EnregistrerDemandeAsync, Demande.cs:476-517),
 -- aux types de RIG_DEV (Source\BaseDeDonnees\RigDatabase\dbo\Tables\ARRIVEE.sql, LIGNE_RAPP_GENE.sql). La serie ARRD est celle de la base V3.
-IF OBJECT_ID(N'v2.ARRIVEE') IS NULL
-    CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
-        ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
-        ARRV_CASE_COURRIER varchar(10) NULL);
-IF OBJECT_ID(N'v2.LIGNE_RAPP_GENE') IS NULL
-    CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-        LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-        LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL);
 IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NOT NULL AND COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LOT') IS NULL
     ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LOT varchar(30) NULL;
 -- La categorie « OPE » (rec.TypeDemande par sa Reference, Metier.CategorieId) : la demande de l'instance la recoit ; « ISURV » n'a pas de

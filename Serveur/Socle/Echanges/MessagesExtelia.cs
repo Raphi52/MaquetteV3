@@ -179,9 +179,9 @@ public static class MessagesExtelia
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, cree.Id, processus, etat, ct, modeArrivee: modeArrivee);
         if (refusArrivee is not null) throw new InvalidOperationException(refusArrivee);
         await geste.EcrireAsync("""
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 70), AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @affaire;
+            UPDATE rcs.Affaire SET Libelle = LEFT(@libelle, 70), IdCompteCreateur = @agent WHERE Id = @affaire;
             UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), EstArriveeSaisie = 1, EstEnCours = 0, ModifieeLe = @le WHERE Id = @demande;
-            """, ct, new SqlParameter("@libelle", libelle), new SqlParameter("@agent", (object?)await CreationV2.IdV2Async(geste, ct) ?? DBNull.Value),
+            """, ct, new SqlParameter("@libelle", libelle), new SqlParameter("@agent", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@affaire", cree.IdAffaire), new SqlParameter("@nom", nom), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@demande", cree.Id));
         return cree;
     }

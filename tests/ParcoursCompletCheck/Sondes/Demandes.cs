@@ -23,11 +23,7 @@ public sealed class SondeDemandes : ISondeEcran
         IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
         IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_CREATION datetime NULL;
         IF OBJECT_ID('v2.EDI_DOSSIER') IS NULL CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
-        IF OBJECT_ID('v2.LIGNE_RAPP_GENE') IS NULL
-            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_DATE_EFFECTIVE datetime NOT NULL,
-                LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL,
-                LRPGN_ID_LRPGN int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY);
+        DBCC CHECKIDENT(N'rcs.DemandePassage', RESEED, 3700001) WITH NO_INFOMSGS;
         EXEC sp_executesql N'
         INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe)
         VALUES (3700001, ''D3700001'', ''SONDE LOT 7 - demande en cours'', ''Q'', 1, ''DCA'', @aujourdhui);',
@@ -45,7 +41,7 @@ public sealed class SondeDemandes : ISondeEcran
         if (!r.Fait) return new(false, false, $"Supprimer l'état en cours de {Numero} : refusé « {r.Message} »");
 
         var relue = (await EcranDemandes.TrouverAsync(c.Client, c.Greffe, criteres, [])).Lignes.SingleOrDefault(l => l.Numero == Numero);
-        var rapport = await c.Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = 3700001 AND LRPGN_ETAT_DEMANDE_SORTIE = 'Q'");
+        var rapport = await c.Valeur($"SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = 3700001 AND EtatSortie = 'Q'");
         return relue is { EnCours: false } && relue.Etat == enCours.Etat
             ? new(true, true, $"Supprimer l'état en cours de {Numero} fait (« {r.Message} »), relu par le pont : plus en cours, état « {relue.Etat} » inchangé"
                               + $" ; {rapport} ligne(s) du rapport général close(s) (agent du greffe seulement)")

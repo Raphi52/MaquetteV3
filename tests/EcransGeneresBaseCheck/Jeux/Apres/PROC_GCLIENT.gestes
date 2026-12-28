@@ -29,7 +29,7 @@ controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFon
 # Lot 54 : la demande GCLIENT finit QUALIFIEE comme dans RIG v2 -- Demande.CreateDemande la cree a Q (Demande.cs:499), le moteur la
 # cloture dans son etat (Processus.moteur.cs:470, :1217 ; Demande.Cloturer, Demande.cs:749-775 : plus en cours, ligne du rapport close a Q) ;
 # RIG_DEV : 9 demandes GCLIENT sur 9 a Q (requete R1 du lot 54 jouee par le chef, 12/12/2026). Rouge avant : la V3 l'ecrivait V et validee.
-controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Création de client BCLI06' => Q|0|sans validation|Q|close
+controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.EtatSortie, '|', CASE WHEN l.FiniLe IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Création de client BCLI06' => Q|0|sans validation|Q|close
 controle: SELECT CAST(AssujettiTva AS varchar(1)) FROM rec.Client WHERE Abrege = 'BCLI06' => 1
 ---
 # Jumeau accepte de la provision : un montant avec point (« 1500.50 ») est lu aussi, et sans mode de paiement la fiche prend CH (EcritureClients :
@@ -63,7 +63,7 @@ resultat: fait
 contient: Client BCLI01 modifié
 controle: SELECT Nom FROM rec.Client WHERE Id = 2208101 => ALPHA SERVICES SARL
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Modification du client BCLI01' => 1
-controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.LRPGN_ETAT_DEMANDE_SORTIE, '|', CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_RAPP_GENE AS l ON l.LRPGN_ID_DMND = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Modification du client BCLI01' => Q|0|sans validation|Q|close
+controle: SELECT CONCAT(d.Etat, '|', CAST(d.EstEnCours AS int), '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans validation' ELSE 'validee' END, '|', l.EtatSortie, '|', CASE WHEN l.FiniLe IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandeLiee AS d JOIN rcs.DemandePassage AS l ON l.IdDemande = d.Id WHERE d.CodeFonction = 'GCLIENT' AND d.Nom = 'Modification du client BCLI01' => Q|0|sans validation|Q|close
 ---
 # Jumeau accepte : BCLI05 transmis a Infogreffe, seul son NOM change (son abrege ne bouge pas).
 geste: Modifier

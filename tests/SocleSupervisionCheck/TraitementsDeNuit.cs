@@ -41,7 +41,8 @@ internal static class BancDeNuit
             await m.Sql(m.Base, """
                 IF SCHEMA_ID('v2') IS NULL EXEC ('CREATE SCHEMA v2');
                 INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('3801', 'EDI', 'EDI');
-                INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive) SELECT 217, 'amiservice', 'AMISERVICE', '', 'AMI', '', '3801', Id, 0 FROM soc.Service;
+                INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
+                SELECT v.Id, v.Compte, v.Nom, '', LEFT(v.Nom, 3), '', '3801', s.Id, 0 FROM (VALUES (217, 'amiservice', 'AMISERVICE'), (149, 'banc.agent', 'BANC')) AS v (Id, Compte, Nom) CROSS JOIN soc.Service AS s;
                 """);
             await m.Sql(m.Commune, """
                 INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe)
@@ -196,7 +197,7 @@ internal static class BancDeNuit
         await using var m = await Monde.CreerAsync(rig, migrations, "Pv");
         foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "PARAMETRE_EDITION", "LOT", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
-        foreach (var t in new[] { "DEMANDE_EDITION", "ARRIVEE", "LIGNE_RAPP_GENE", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
+        foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("v2.INSTANCE", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("v2.EVENEMENT_PROCEDURE", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
@@ -321,11 +322,11 @@ internal static class BancDeNuit
             SELECT CLIEN_ID_CLIEN Id, CLIEN_NUMERO_COMPTE NumeroCompte, CLIEN_ABREGE Abrege, CLIEN_NOM Nom, CLIEN_PRENOM Prenom, CLIEN_TYPE Type, CONVERT(bit, 0) EstComptePc, CONVERT(bit, 0) EstCompteWeb FROM dbo.CLIENT
             WHERE CLIEN_ID_CLIEN IN (SELECT VENTI_ID_CLIEN FROM dbo.VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")}))
             """);
-        await m.Copier("v2.AFFAIRE", "SELECT TOP (50) * FROM dbo.AFFAIRE ORDER BY AFFRE_ID_AFFRE DESC");
+        await m.Copier("jeu.AffaireV2", "SELECT TOP (50) * FROM dbo.AFFAIRE ORDER BY AFFRE_ID_AFFRE DESC");
         await m.Sql(m.Base, $"""
             UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_COMPTABILISATION >= '{Lendemain}';
             UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = NULL WHERE ENCMT_DATE_COMPTABILISATION >= '{Lendemain}';
-            UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 149;
+            UPDATE jeu.AffaireV2 SET AFFRE_ID_UTLST_EN_COURS = 149;
             """);
         var nuit = passage.AddHours(1);
 
@@ -347,11 +348,11 @@ internal static class BancDeNuit
         exiger(!coupee.Fini && coupee.Essais == 1 && pieces == 3, $"coupée à la 4e pièce : le passage reste à finir, les {pieces} pièces validées restent ({await m.Journal()})");
         await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
         // Reprise au matin, greffe ouvert.
-        await m.Sql(m.Base, "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 149 WHERE AFFRE_ID_AFFRE = (SELECT MIN(AFFRE_ID_AFFRE) FROM v2.AFFAIRE)");
+        await m.Sql(m.Base, "UPDATE jeu.AffaireV2 SET AFFRE_ID_UTLST_EN_COURS = 149 WHERE AFFRE_ID_AFFRE = (SELECT MIN(AFFRE_ID_AFFRE) FROM jeu.AffaireV2)");
         await m.Passer(traitement, socle, passage.AddMinutes(570));
         var reprise = await m.Passage(traitement.Nom);
         exiger(reprise is { Fini: true, Essais: 2, Erreurs: 0 }, $"reprise au matin : le passage se finit au 2e essai, sans erreur ({reprise.Bilan})");
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_UTLST_EN_COURS IS NOT NULL") == 1, "les affaires ouvertes sont libérées la nuit ; celle qu'un agent ouvre au matin ne l'est pas par le rattrapage");
+        exiger(await m.Compte("SELECT COUNT(*) FROM jeu.AffaireV2 WHERE AFFRE_ID_UTLST_EN_COURS IS NOT NULL") == 1, "les affaires ouvertes sont libérées la nuit ; celle qu'un agent ouvre au matin ne l'est pas par le rattrapage");
 
         // --- La comparaison : factures et encaissements passes, pieces ligne a ligne.
         var factures = (await LireSur(rig, $"SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {Du19("FACTU_DATE_COMPTABILISATION")} AND FACTU_DATE_CREATION >= '{Jour}' AND FACTU_DATE_CREATION < '{Lendemain}'")).Select(Cle).ToList();
@@ -409,7 +410,7 @@ internal static class BancDeNuit
         await ComptabiliteAsync(m);
         await m.ParametresAsync(("GRPAR_MODE_COMPTABILISATION", "DECALE1"), ("GRPAR_COMPTA_TRESO_USED", true), ("GRPAR_COMPTA_TYPE_COMPTA", "SELARL"));
         await m.Copier("v2.ENCAISSEMENT", "SELECT TOP (0) * FROM dbo.ENCAISSEMENT");
-        await m.Copier("v2.AFFAIRE", "SELECT TOP (0) * FROM dbo.AFFAIRE");
+        await m.Copier("jeu.AffaireV2", "SELECT TOP (0) * FROM dbo.AFFAIRE");
         var filtre = string.Join(" OR ", jours.Select(j => $"(FACTU_DATE_CREATION >= '{j.Jour:yyyyMMdd}' AND FACTU_DATE_CREATION < '{j.Jour.AddDays(1):yyyyMMdd}' AND FACTU_DATE_COMPTABILISATION >= '{j.Debut.AddMinutes(-5):yyyyMMdd HH:mm:ss}' AND FACTU_DATE_COMPTABILISATION < '{j.Fin.AddMinutes(5):yyyyMMdd HH:mm:ss}')"));
         var factures = await m.Copier("v2.FACTURE", $"SELECT * FROM dbo.FACTURE WHERE {filtre}");
         await m.Copier("v2.ARTICLE_UTILISE", $"SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {filtre})");

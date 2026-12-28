@@ -14,7 +14,6 @@
 --   2545326 encaissé 12,00, client L45TPV SANS NOM : 12,00 -- EnCours « Bénéficiaire à compléter ».
 -- La banque de remboursement BQ45 (BANQU_POUR_LC = 1, mode L45RBT de type RBT, compteur 7001, modèle Expresso_LC_BQ45) et le mode de passage en
 -- profit L45PR.
-IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_CLIEN') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_CLIEN int NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_PYEUR') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_PYEUR int NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_UTLST') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_UTLST int NULL;
@@ -48,7 +47,7 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, S
 SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse) VALUES
     (2545221, ''5 rue du Trop Perçu'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'');
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2545321, ''2019-02-01'', ''TP45 A''), (2545322, ''2019-02-02'', ''TP45 B''), (2545323, ''2019-02-03'', ''TP45 C''),
     (2545324, ''2019-02-04'', ''TP45 D''), (2545325, ''2019-01-05'', ''TP45 E''), (2545326, ''2019-02-06'', ''TP45 F'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
@@ -68,7 +67,7 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENT
     (2545125, 2545025, 2545325, 2545221, 15.00, ''2019-01-10''), (2545126, 2545026, 2545326, 2545222, 12.00, ''2019-02-15'');
 
 -- PROC_CLIDIVERS : la facture, l encaissement, la demande expédiée et l affaire de DI45D (2545204), que la fusion fait passer à DI45A.
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (2545301, ''2020-05-06'', ''CD45 A'');
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2545301, ''2020-05-06'', ''CD45 A'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, IdClientExpedition) VALUES
     (2545401, ''20454540001'', ''V'', ''XCD45'', 2545301, 2545204);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES
@@ -80,7 +79,7 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENT
 
 -- PROC_CLIPROVI : deux provisions déjà saisies sur L45CPA (2545211), comme AjoutProvision les écrit -- celle du 10/03/2020 avec son encaissement,
 -- celle du 09/03/2020 sans (la saisie annulée). La procédure du compte PC 26PC0045 (2545215), payeur 2545932.
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2545311, ''2020-03-10T10:00:00'', ''VENTILATION du compte client : 2545211 (L45CPA)''),
     (2545312, ''2020-03-09T10:00:00'', ''VENTILATION du compte client : 2545211 (L45CPA)'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, Nom, CreeLe) VALUES

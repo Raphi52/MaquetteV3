@@ -160,7 +160,7 @@ internal static partial class BancDemat
         if (erreur != "") return ["refusé (" + erreur + ")"];
         var v3 = (await Lignes(cn, $"""
             SELECT s.*, RTRIM(d.DMND_CODE_PROSS) proc_, d.DMND_NUM_LIAISON liasse, d.DMND_NUM_INDICATIF gestion, a.AFFRE_LIBELLE libelle, a.AFFRE_INPI_MONTANT_TTC montant
-            FROM v2.DEMAT_DAS s JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = s.DMTDAS_ID_DMND JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE s.DMTDAS_IDREQUEST = '{req}'
+            FROM v2.DEMAT_DAS s JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = s.DMTDAS_ID_DMND JOIN jeu.AffaireV2 a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE s.DMTDAS_IDREQUEST = '{req}'
             """)).Single();
         static string? Net(object? v) => v?.ToString()?.Replace("\r\n", "\n").TrimEnd() is { Length: > 0 } t ? t : null;
         // Les regularisations recues ensuite, dans l'ordre : la V3 rejoue chacune, le montant de l'affaire est celui de la derniere integree.
@@ -169,7 +169,7 @@ internal static partial class BancDemat
             if (await jouer(req, ZipActe(XElement.Parse((string)s["x"]!), Completer(catalogue)), true) is { Length: > 0 } refus) return ["régularisation refusée (" + refus + ")"];
         if (suites.Count > 0)
         {
-            v3["montant"] = await Scalaire(cn, $"SELECT a.AFFRE_INPI_MONTANT_TTC FROM jeu.DemandeV2 d JOIN v2.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_DMND = {v3["DMTDAS_ID_DMND"]}");
+            v3["montant"] = await Scalaire(cn, $"SELECT a.AFFRE_INPI_MONTANT_TTC FROM jeu.DemandeV2 d JOIN jeu.AffaireV2 a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE WHERE d.DMND_ID_DMND = {v3["DMTDAS_ID_DMND"]}");
             var ordres = await Lignes(cn, $"SELECT MAJFO_NUM_ORDRE ordre, MAJFO_XML_TECHNIQUE x FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTDAS = {v3["DMTDAS_ID_DMTDAS"]} ORDER BY MAJFO_NUM_ORDRE");
             if (!ordres.Select(o => Convert.ToInt32(o["ordre"])).SequenceEqual(suites.Select(s => Convert.ToInt32(s["ordre"])))
                 || !ordres.Zip(suites).All(p => XNode.DeepEquals(XElement.Parse((string)p.First["x"]!), XElement.Parse((string)p.Second["x"]!)))) return ["régularisations"];

@@ -81,12 +81,9 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_PROCESSUS') IS NULL ALTER TABLE 
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(40) NULL;
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION varchar(max) NULL;
 -- Lot 22 du plan-0b5d53ce (09/12/2026) : RIG v2 ne journalise qu'un article sur une affaire (« INNER JOIN AFFAIRE ON ARTUT_ID_AFFRE =
--- AFFRE_ID_AFFRE », frmJournalVente.frm m_PreparerRecordset), comme LecteurJournalVente : les articles du jeu sont sur l'affaire 2300481
--- (la definition de v2.AFFAIRE est celle de PROC_JCAISSE.sql, joue avant).
-IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NOT NULL, AFFRE_LIBELLE varchar(70) NULL);
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (2300481, '20250101', 'AFFAIRE VENTES L13');
+-- Id », frmJournalVente.frm m_PreparerRecordset), comme LecteurJournalVente : les articles du jeu sont sur l'affaire 2300481
+-- (la definition de rcs.Affaire est celle de PROC_JCAISSE.sql, joue avant).
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2300481, '20250101', 'AFFAIRE VENTES L13');
 UPDATE v2.ARTICLE_UTILISE SET ARTUT_ID_AFFRE = 2300481 WHERE ARTUT_ID_ARTUT BETWEEN 2300401 AND 2300412;
 -- Lot 22 du plan-0b5d53ce (10/12/2026) : les éditions « Titre seulement » et « Résumé par titre » (frmJournalVente.frm m_PreparerRecordset
 -- :878-1052). La facture L22F017 du 17/03/2025 (aucun autre jeu n'emploie ce jour) : le TITRE 26-DCA (TI au catalogue du banc, PROC_DCA.sql),

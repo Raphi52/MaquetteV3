@@ -188,7 +188,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.ARRIVEE), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM jeu.ArriveeV2), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([

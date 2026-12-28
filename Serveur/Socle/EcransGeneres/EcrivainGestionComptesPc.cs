@@ -411,7 +411,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) payeur = r.GetInt32(0);
             var cleCompte = c.Id.ToString(CultureInfo.InvariantCulture);
             var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"Solde du compte PC : {cleCompte})", $"SOLDE du Cmpt PC d'ID {cleCompte}",
-                facturee: false, utilisateur, ct);
+                facturee: false, ct);
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
             var mode = c.Solde > 0 ? modeProfit : modePerte;
             if (c.Solde > 0) { profit += c.Solde; nbProfit++; } else { perte += Math.Abs(c.Solde); nbPerte++; }
@@ -482,7 +482,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
 
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"VENTILATION du compte client : {c.Abrege}", $"VENTILATION du Cmpt {c.Abrege}",
-            facturee: false, utilisateur, ct);
+            facturee: false, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         if (tiers == 0)
         {
@@ -585,7 +585,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         foreach (var (taux, (ht, inpi, bodacc, autres, ttc)) in aCreer)
         {
             var (demande, _, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"AVOIR Global du compte PC : {c.Abrege}", $"AVOIR Global du Cmpt PC {c.Abrege}",
-                facturee: true, utilisateur, ct);
+                facturee: true, ct);
             if (demande is null) return IssueGeste.Refuser(refusDemande!);
             var libelle = $"Avoir global à {taux.ToString(CultureInfo.GetCultureInfo("fr-FR"))}%" + (deboursCompris ? "" : " (hors débours)");
             var lignes = new List<FacturationV2.LigneTarifee>

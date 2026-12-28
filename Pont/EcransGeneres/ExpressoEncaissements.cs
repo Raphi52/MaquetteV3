@@ -270,7 +270,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["Avec une demande", "Sans demande"],
             Sections =
             [
-                Marche("Affaires verrouillées", "Les affaires qu'un utilisateur tient ouvertes (AFFRE_ID_UTLST_EN_COURS). « Libérer » les rend " +
+                Marche("Affaires verrouillées", "Les affaires qu'un utilisateur tient ouvertes. « Libérer » les rend " +
                     "libres, sans autre contrôle (FrmLibereAffaire.frm:149-179) ; libérée, une affaire sort de la liste.", true, "N° d'affaire", "Utilisateur"),
             ],
             Lignes =

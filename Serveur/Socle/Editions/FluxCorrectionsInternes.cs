@@ -20,7 +20,7 @@ internal static partial class FluxEditionsRcs
                CASE WHEN k.KBIS_XML_DIFF IS NULL THEN k.KBIS_XML END AS Kbis, p.KBIS_XML AS Precedent
         FROM rcs.RegistreAuthentique AS r JOIN v2.KBIS_XML AS k ON k.KBIS_DATE_GENERATION > r.Du AND k.KBIS_DATE_GENERATION <= r.Au JOIN rcs.Dossier AS d ON d.Id = k.KBIS_ID_DSRCS
         LEFT JOIN rcs.Demande AS m ON m.Id = k.KBIS_ID_DMND
-        OUTER APPLY (SELECT TOP (1) c.Initiales FROM v2.LIGNE_RAPP_GENE AS l JOIN soc.Compte AS c ON c.IdV2 = l.LRPGN_ID_UTLST WHERE l.LRPGN_ID_DMND = m.Id ORDER BY l.LRPGN_HEURE_DEBUT_SAISIE DESC, c.Id) AS u
+        OUTER APPLY (SELECT TOP (1) c.Initiales FROM rcs.DemandePassage AS l JOIN soc.Compte AS c ON c.Id = l.IdCompte WHERE l.IdDemande = m.Id ORDER BY l.DebuteLe DESC, c.Id) AS u
         OUTER APPLY (SELECT TOP (1) x.KBIS_XML FROM v2.KBIS_XML AS x WHERE k.KBIS_XML_DIFF IS NULL AND x.KBIS_ID_DSRCS = k.KBIS_ID_DSRCS AND x.KBIS_ID_KBIS < k.KBIS_ID_KBIS ORDER BY x.KBIS_ID_KBIS DESC) AS p
         WHERE r.Id = @registre AND ISNULL(k.KBIS_HORS_REGISTRE, 0) = 0 AND ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
           AND NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS t WHERE t.MDPRC_CODE_PROSS = m.CodeFonction AND t.MDPRC_TYPE_REGISTRE = 'RCS')

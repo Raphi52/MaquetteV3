@@ -5,9 +5,6 @@
 -- tot cree aussi (ACTE_DEPOSE, ABREGE_PIECE : PROC_ACTREJ_CMD_WEB.sql ; DOSSIER_DEMANDE, AFFAIRE : PROC_CORDJRCS.sql) ou plus
 -- tard (NON_INSCRIT : PROC_VNOTIF.sql) le sont ici a l'IDENTIQUE de leur CREATE, puis recoivent les colonnes de ce lot,
 -- nullables (des lignes d'autres jeux n'en ont pas).
-IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NOT NULL, AFFRE_LIBELLE varchar(70) NULL);
 
 -- Les compteurs (num.Compteur, NUM-001) s'ils manquent : RA1 (arrivee), RD1 et RD2 (depot d'une PM, d'une PP), DMD (demandes).
 -- RD2 porte la lettre D pour distinguer les deux series dans les messages.

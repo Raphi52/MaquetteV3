@@ -47,8 +47,6 @@ internal static class JeuComptable
         IF NOT EXISTS (SELECT 1 FROM soc.CompteRole AS r JOIN soc.Compte AS c ON c.Id = r.IdCompte WHERE c.CompteWindows = '{Agent}')
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'PARCOURS' FROM soc.Compte WHERE CompteWindows = '{Agent}';
         {JeuSonde.Demandes}
-        IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_LIBELLE') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_LIBELLE varchar(70) NULL;
-        IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_EN_COURS') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_EN_COURS int NULL;
         IF OBJECT_ID(N'v2.FACTURE') IS NULL
             CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
         IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;

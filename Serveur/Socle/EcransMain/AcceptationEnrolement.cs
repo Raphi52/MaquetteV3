@@ -168,7 +168,7 @@ internal static class AcceptationEnrolement
             """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@etat", etatFlux), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
             new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));
         await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Instance, instance.Id, ct);
-        await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), 1, "V", ct);
+        await EcrireLigneRapportAsync(geste, idDemande, await DemandesRcs.CompteAsync(geste, ct), 1, "V", ct);
     }
 
     internal static SqlParameter Parametre(string nom, object? v) => v is DateTime ? new SqlParameter(nom, SqlDbType.DateTime) { Value = v } : new SqlParameter(nom, v ?? DBNull.Value);

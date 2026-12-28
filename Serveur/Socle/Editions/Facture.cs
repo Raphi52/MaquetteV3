@@ -408,7 +408,7 @@ public static class Facture
         if (client.Type.ToLowerInvariant() != "c")
         {
             decimal? walli = null, inpi = null;
-            await using (var cmd = cn.Commande("SELECT AFFRE_WALLI_MONTANT_TTC, AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a"))
+            await using (var cmd = cn.Commande("SELECT MontantPortefeuille, MontantInpi FROM rcs.Affaire WHERE Id = @a"))
             {
                 cmd.Parameters.AddWithValue("@a", idAffaire);
                 await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -53,13 +53,13 @@ public static class RattachementAffaire
         string? par;
         bool cibleInpi;
         await using (var r = await geste.LireAsync($"""
-            SELECT a.AFFRE_ID_UTLST_EN_COURS, {(inpi ? "CONVERT(bit, CASE WHEN a.AFFRE_INPI_MONTANT_TTC IS NULL THEN 0 ELSE 1 END)" : "CONVERT(bit, 0)")} AS Inpi,
-                   (SELECT TOP (1) CONCAT(k.Nom, ' ', k.Prenom, ' (', k.Abrege, ')') FROM soc.Compte AS k WHERE k.IdV2 = a.AFFRE_ID_UTLST_EN_COURS ORDER BY k.Id) AS Par
-            FROM v2.AFFAIRE AS a WITH (UPDLOCK) WHERE a.AFFRE_ID_AFFRE = @a
+            SELECT a.IdCompteEnCours, {(inpi ? "CONVERT(bit, CASE WHEN a.MontantInpi IS NULL THEN 0 ELSE 1 END)" : "CONVERT(bit, 0)")} AS Inpi,
+                   (SELECT CONCAT(k.Nom, ' ', k.Prenom, ' (', k.Abrege, ')') FROM soc.Compte AS k WHERE k.Id = a.IdCompteEnCours) AS Par
+            FROM rcs.Affaire AS a WITH (UPDLOCK) WHERE a.Id = @a
             """, ct, new SqlParameter("@a", cible)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Affaire introuvable dans la base du greffe ({cible}).");
-            verrou = r["AFFRE_ID_UTLST_EN_COURS"] as int?;
+            verrou = r["IdCompteEnCours"] as int?;
             par = r["Par"] as string;
             cibleInpi = r["Inpi"] is true;
         }
@@ -96,13 +96,13 @@ public static class RattachementAffaire
 
     private static async Task<bool> ColonneInpiAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT CASE WHEN COL_LENGTH('v2.AFFAIRE', 'AFFRE_INPI_MONTANT_TTC') IS NULL THEN 0 ELSE 1 END", ct);
+        await using var r = await geste.LireAsync("SELECT CASE WHEN COL_LENGTH('rcs.Affaire', 'MontantInpi') IS NULL THEN 0 ELSE 1 END", ct);
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
     }
 
     private static async Task<bool> AffaireInpiAsync(GesteEnCours geste, int affaire, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire));
+        await using var r = await geste.LireAsync("SELECT MontantInpi FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", affaire));
         return await r.ReadAsync(ct) && !r.IsDBNull(0);
     }
 }

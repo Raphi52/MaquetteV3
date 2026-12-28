@@ -278,10 +278,10 @@ public static class GuichetCommandesWeb
             WHERE Id = @d AND EstEnCours = 1
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@d", demande));
         await CreationV2.DaterValidationAsync(geste, demande, ct);
-        var rapport = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
-        if (closes > 0 && rapport.Contains("LRPGN_HEURE_FIN") && rapport.Contains("LRPGN_ETAT_DEMANDE_SORTIE"))
+        var rapport = await EditionsV2.ColonnesAsync(geste, "rcs.DemandePassage", ct);
+        if (closes > 0 && rapport.Contains("FiniLe") && rapport.Contains("EtatSortie"))
             await geste.EcrireAsync("""
-                UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @etat WHERE LRPGN_ID_DMND = @d AND LRPGN_HEURE_FIN IS NULL
+                UPDATE rcs.DemandePassage SET FiniLe = @maintenant, EtatSortie = @etat WHERE IdDemande = @d AND FiniLe IS NULL
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etat), new SqlParameter("@d", demande));
         return closes;
     }
@@ -465,10 +465,10 @@ public static class GuichetCommandesWeb
         }
 
         // EcrireAsync : l'affaire, les lignes COMMANDE, une LPLURI par dossier et sa commande validée.
-        var colonnesAffaire = await EditionsV2.ColonnesAsync(geste, "v2.AFFAIRE", ct);
-        var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?>
+        var colonnesAffaire = await EditionsV2.ColonnesAsync(geste, "rcs.Affaire", ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?>
         {
-            ["AFFRE_LIBELLE"] = Requi, ["AFFRE_DATE_CREATION"] = geste.Maintenant, ["AFFRE_ID_UTLST_CREATION"] = operateur,
+            ["Libelle"] = Requi, ["CreeLe"] = geste.Maintenant, ["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct),
         }.Where(v => colonnesAffaire.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         var commandes = new List<object>();
         foreach (var d in lus)

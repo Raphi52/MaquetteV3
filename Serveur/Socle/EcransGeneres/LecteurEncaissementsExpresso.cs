@@ -272,14 +272,14 @@ internal sealed class LecteurAffairesVerrouillees : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereAffaire, CritereUtilisateur, CritereDemande];
 
     private const string Requete = """
-        SELECT TOP (@plafond) a.AFFRE_ID_AFFRE AS Id, c.Civilite, c.Prenom, c.Nom,
-               STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE
+        SELECT TOP (@plafond) a.Id, c.Civilite, c.Prenom, c.Nom,
+               STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                       ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
                COUNT(*) OVER () AS Total
-        FROM v2.AFFAIRE AS a
-        INNER JOIN soc.Compte AS c ON c.IdV2 = a.AFFRE_ID_UTLST_EN_COURS
-        WHERE a.AFFRE_ID_UTLST_EN_COURS IS NOT NULL /*filtres*/
-        ORDER BY a.AFFRE_ID_AFFRE
+        FROM rcs.Affaire AS a
+        INNER JOIN soc.Compte AS c ON c.Id = a.IdCompteEnCours
+        WHERE a.IdCompteEnCours IS NOT NULL /*filtres*/
+        ORDER BY a.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -289,18 +289,18 @@ internal sealed class LecteurAffairesVerrouillees : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("CONVERT(varchar(12), a.AFFRE_ID_AFFRE) LIKE @texte OR c.Nom LIKE @texte OR c.Prenom LIKE @texte " +
-                      "OR EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande LIKE @texte)",
+            f.Ajouter("CONVERT(varchar(12), a.Id) LIKE @texte OR c.Nom LIKE @texte OR c.Prenom LIKE @texte " +
+                      "OR EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id AND d.NumeroDemande LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (recherche.Critere(CritereAffaire) is { } affaire)
         {
-            if (CriteresConsultation.Entier(affaire) is { } n) f.Ajouter("a.AFFRE_ID_AFFRE = @affaire", ("@affaire", n));
+            if (CriteresConsultation.Entier(affaire) is { } n) f.Ajouter("a.Id = @affaire", ("@affaire", n));
             else f.Ajouter("1 = 0");
         }
         if (recherche.Critere(CritereUtilisateur) is { } u)
             f.Ajouter("c.Nom LIKE @utilisateur OR c.Prenom LIKE @utilisateur OR c.CompteWindows LIKE @utilisateur", ("@utilisateur", FormeLigne.Contient(u)));
         if (recherche.Critere(CritereDemande) is { } d)
-            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.AFFRE_ID_AFFRE AND d.NumeroDemande LIKE @demande)",
+            f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id AND d.NumeroDemande LIKE @demande)",
                 ("@demande", FormeLigne.Contient(d)));
         return Lire(baseGreffe, f, plafond, ct);
     }

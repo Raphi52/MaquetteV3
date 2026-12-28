@@ -105,7 +105,7 @@ geste: Agir Déplacer vers une nouvelle affaire
 ids: DMND2260406
 resultat: fait
 contient: Demande D22GC0006 déplacée de l'affaire 2260305 vers la nouvelle affaire
-controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.IdAffaire INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_ID_ARTUT = 2260507 AND au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE WHERE d.Id = 2260406 AND a.AFFRE_LIBELLE = 'Nouvelle affaire créée par Expresso' AND CAST(a.AFFRE_DATE_CREATION AS date) = CAST(GETDATE() AS date) => 1
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_ID_ARTUT = 2260507 AND au.ARTUT_ID_AFFRE = a.Id WHERE d.Id = 2260406 AND a.Libelle = 'Nouvelle affaire créée par Expresso' AND CAST(a.CreeLe AS date) = CAST(GETDATE() AS date) => 1
 controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = 2260305 => 2
 ---
 # LES MENUS QUI OUVRENT L'ÉDITEUR DE FACTURE DE RIG v2 (lot 22, 10/12/2026) : l'affaire 2260308 de PROC_GCOM.sql -- la tarification D22GC0008

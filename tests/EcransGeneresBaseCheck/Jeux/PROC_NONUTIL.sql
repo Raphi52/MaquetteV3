@@ -17,7 +17,7 @@ SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2271201, ''L22NUD'', ''411L22NUD'', ''DIVERS NON UTILISE'', NULL, NULL, ''D'', ''A'', 0, 0);
 SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2271301, ''20170101'', ''NU22 A''), (2271302, ''20170101'', ''NU22 B''), (2271303, ''20170101'', ''NU22 C''), (2271304, ''20170101'', ''NU22 D'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (2271401, ''26227140001'', ''V'', ''XNU22'', 2271301), (2271402, ''26227140002'', ''A'', ''XNU22'', 2271302),

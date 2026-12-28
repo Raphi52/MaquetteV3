@@ -100,8 +100,7 @@ internal static class BancGuichet
         // Les tables V2 que la saisie lit et ecrit, aux types de RIG_DEV (INFORMATION_SCHEMA de SQL-DEV\DEV, RIG_DEV, lu le 03/12/2026) ;
         // les tarifs a la definition des jeux de EcransGeneresBaseCheck (PROC_ARTICLE.sql, PROC_DCA.sql).
         await Sql("""
-            CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(3190001, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NOT NULL,
-                AFFRE_LIBELLE varchar(70) NULL, AFFRE_ID_UTLST_CREATION int NULL);
+            DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3190001) WITH NO_INFOMSGS;
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int IDENTITY(3190401, 1) NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL,
                 CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL, CMDWB_FAMILLE tinyint NOT NULL,
@@ -154,13 +153,7 @@ internal static class BancGuichet
                 FACTU_LOCALITE_POSTALE_FACTURATION varchar(255) NULL, FACTU_PAYS_FACTURATION varchar(3) NULL, FACTU_MONTANT_TVA money NULL,
                 FACTU_NIVEAU_RELANCE tinyint NOT NULL DEFAULT (0));
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
-            -- fix-ok: cause mesuree : ce banc ne creait ni v2.ARRIVEE, ni v2.LIGNE_RAPP_GENE, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
-            CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
-                ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
-                ARRV_CASE_COURRIER varchar(10) NULL);
-            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-                LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL DEFAULT (''), LRPGN_SERVEUR_APPLI varchar(255) NULL);
+            -- fix-ok: cause mesuree : ce banc ne creait ni rcs.Arrivee, ni rcs.DemandePassage, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
@@ -335,9 +328,9 @@ internal static class BancGuichet
             $"créer : MAN-0042 (après MAN-0041 de ce greffe ; MAN-9999 d'un autre greffe et MAN-3801-0098 ignorées), « à saisir » (S), sa REQUI "
             + $"qualifiée en cours « Guichet — saisie du {jour} » (lu : « {r1.Message} », {await Commande(c1)}, {await Demande(requi)})");
         // La REQUI porte son arrivée (AUT, une seule) et sa ligne du rapport 1, ouverte : Demande.CreateDemande de RIG v2 (frmREQUI.cs:155).
-        var arrivees = await Valeur("SELECT COUNT(*) FROM v2.ARRIVEE");
-        var lignesOuvertes = await Valeur($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {requi} AND LRPGN_NUM_LIGNE = 1 AND LRPGN_HEURE_FIN IS NULL");
-        var modeArrivee = await Valeur($"SELECT a.ARRV_MODE_ARRIVEE FROM v2.ARRIVEE a JOIN rcs.DemandeLiee d ON d.IdArrivee = a.ARRV_ID_ARRV WHERE d.Id = {requi}");
+        var arrivees = await Valeur("SELECT COUNT(*) FROM rcs.Arrivee");
+        var lignesOuvertes = await Valeur($"SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = {requi} AND Ordre = 1 AND FiniLe IS NULL");
+        var modeArrivee = await Valeur($"SELECT a.ModeArrivee FROM rcs.Arrivee a JOIN rcs.DemandeLiee d ON d.IdArrivee = a.Id WHERE d.Id = {requi}");
         Exiger(arrivees == "1" && lignesOuvertes == "1" && modeArrivee == "AUT",
             $"la REQUI du guichet porte son arrivée (mode AUT, une seule) et sa ligne du rapport 1, ouverte (lu : {arrivees} arrivée(s), {lignesOuvertes} ligne(s) ouverte(s), mode « {modeArrivee} »)");
         var (sG, rG) = await Creer(5, "MAN-0042");
@@ -422,9 +415,9 @@ internal static class BancGuichet
         var facture = new ClientChoisiGuichet(3190701, "R-12", "Me X");
         async Task RefusValider(string quoi, int affichee, DossierGuichet[] dossiers, ClientsGuichet? clients, string message)
         {
-            var avant = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
+            var avant = (await Commande(c1), await Commande(c2), await Compter("rcs.Affaire"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             var (s, r) = await Valider(affichee, dossiers, clients);
-            var apres = (await Commande(c1), await Commande(c2), await Compter("v2.AFFAIRE"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
+            var apres = (await Commande(c1), await Commande(c2), await Compter("rcs.Affaire"), await Compter("v2.COMMANDE"), await Journal(), await Compter("rcs.Demande"));
             Exiger(s == HttpStatusCode.UnprocessableEntity && r.Message == message && avant == apres,
                 $"valider, {quoi} : refusé au mot près de NéoRIG, rien d'écrit (lu : {(int)s} « {r.Message} »)");
         }
@@ -455,7 +448,7 @@ internal static class BancGuichet
             $"une commande au guichet ne se valide ni ne se met en attente seule (TraiterCommandeWebService.cs:422-425) (lu : « {rSeule.Message} », « {rAtt.Message} »)");
 
         // --- 5. VALIDER, LE JUMEAU : deux dossiers, client facturé et autre destinataire ; tout s'écrit comme NéoRIG, une seule facture.
-        var affaires0 = int.Parse(await Compter("v2.AFFAIRE"), CultureInfo.InvariantCulture);
+        var affaires0 = int.Parse(await Compter("rcs.Affaire"), CultureInfo.InvariantCulture);
         var destinataire = new ClientChoisiGuichet(dirigeant, "DEST-1", "Mme Y");
         var (sV, rV) = await Valider(c1, [Alpha(c1, ["V"]), Beta(c2)], new(facture, destinataire, true, false, false), "CABINET GUICHET");
         var numeroRequi = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requi}");
@@ -486,8 +479,8 @@ internal static class BancGuichet
         Exiger(await Demande(requi) == $"REQUI|V|0|{num1};{num2}|{affaire}|3190001|2019B19001|3190001|{IdV2Agent}"
                && await Demande(int.Parse(lp1, CultureInfo.InvariantCulture)) == $"LPLURI|V|0|REQUI de la {numeroRequi} - ALPHA GUICHET SARL|{affaire}|3190001|2019B19001|3190001|{IdV2Agent}"
                && await Demande(int.Parse(lp2, CultureInfo.InvariantCulture)) == $"LPLURI|V|0|REQUI de la {numeroRequi} - BETA GUICHET SAS|{affaire}|3190002|2021B19002|3190002|{IdV2Agent}"
-               && int.Parse(await Compter("v2.AFFAIRE"), CultureInfo.InvariantCulture) == affaires0 + 1
-               && await Valeur($"SELECT CONCAT(AFFRE_LIBELLE, '|', AFFRE_ID_UTLST_CREATION) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = {affaire}") == $"REQUI|{IdV2Agent}",
+               && int.Parse(await Compter("rcs.Affaire"), CultureInfo.InvariantCulture) == affaires0 + 1
+               && await Valeur($"SELECT CONCAT(Libelle, '|', (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompteCreateur)) FROM rcs.Affaire WHERE Id = {affaire}") == $"REQUI|{IdV2Agent}",
             $"les demandes : la REQUI close « V » (facturée), nommée des LPLURI, sur le 1er dossier ; une LPLURI close par dossier « REQUI de la "
             + $"{numeroRequi} - … », la même affaire « REQUI », une seule (lu : {await Demande(requi)})");
         var lignesCommande = await Lignes($"""
@@ -522,7 +515,7 @@ internal static class BancGuichet
             $"la facture : une seule, sur la REQUI ({numeroFacture}), au client facturé, TTC 21,46 dont TVA 3,58 (17,88 HT à 20 %), la demande facturée");
         var (sV2, rV2) = await Valider(c1, [Alpha(c1, ["V"]), Beta(c2)], new(facture, destinataire, true, false, false));
         Exiger(sV2 == HttpStatusCode.UnprocessableEntity && rV2.Message == GuichetCommandesWeb.NonModifiable
-               && int.Parse(await Compter("v2.AFFAIRE"), CultureInfo.InvariantCulture) == affaires0 + 1,
+               && int.Parse(await Compter("rcs.Affaire"), CultureInfo.InvariantCulture) == affaires0 + 1,
             $"une seconde validation est refusée, rien n'est recréé (lu : « {rV2.Message} »)");
 
         // --- 6. NON FACTURABLE avec un destinataire seul : passe ; aucun client facturé, aucun article, la REQUI close tout de suite.

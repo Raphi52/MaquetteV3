@@ -117,19 +117,13 @@ internal sealed class EcrivainBilansRejetes : IEcrivainEcran
                     new Dictionary<string, string> { ["Écran ouvert"] = "Dossier RCS", ["Dossier"] = nomDossier }));
         }
         var dossier = await DepotsRcsV2.TrouverAsync(geste, numeroGestion, ct);
-        // L'utilisateur courant de RIG v2 (AFFRE_ID_UTLST_CREATION) : le compte de l'agent, repris de UTILISATEUR (IdV2,
-        // Serveur/Recopie/FichesV3.cs:250) ; un compte sans utilisateur V2 laisse la colonne vide.
-        int? idUtilisateur = null;
-        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                         new SqlParameter("@c", geste.Agent.CompteWindows)))
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) idUtilisateur = r.GetInt32(0);
 
         // 1-3. L'affaire, la demande XDCA, ses parametres (en tete du fichier).
         var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, ProcessusXdca, "Q", ct);
         if (demande is null) return IssueGeste.Refuser(refus!);
         var libelle = "Affaire créée le " + geste.Maintenant.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = @utilisateur WHERE AFFRE_ID_AFFRE = @id", ct,
-            new SqlParameter("@libelle", libelle), new SqlParameter("@utilisateur", (object?)idUtilisateur ?? DBNull.Value),
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdCompteCreateur = @utilisateur WHERE Id = @id", ct,
+            new SqlParameter("@libelle", libelle), new SqlParameter("@utilisateur", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
         var nom = dossier?.Designation ?? "";
         await geste.EcrireAsync($"""

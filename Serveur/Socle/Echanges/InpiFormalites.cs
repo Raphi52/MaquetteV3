@@ -265,7 +265,7 @@ public static class InpiFormalites
                     if (m.Forme.Element("greffesCarts") is { } panier)
                     {
                         if (!int.TryParse(Requis(panier, "total"), out var total)) throw new InvalidDataException("Montant du panier invalide.");
-                        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC=@total WHERE AFFRE_ID_AFFRE=@a", ct,
+                        await geste.EcrireAsync("UPDATE rcs.Affaire SET MontantInpi=@total WHERE Id=@a", ct,
                             new SqlParameter("@total", total / 100m), new SqlParameter("@a", demande.Affaire));
                     }
                     await DeposerAsync(geste, flux, demande.Liasse, !creation, dossierPieces, fichiersCrees, ct);
@@ -339,13 +339,13 @@ public static class InpiFormalites
             ["EtatAction"] = "1",
         }, ct);
         await g.EcrireAsync("""
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE=LEFT(@libelle,70),
-                AFFRE_ID_UTLST_CREATION=(SELECT TOP(1) IdV2 FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id)
-            WHERE AFFRE_ID_AFFRE=@affaire
+            UPDATE rcs.Affaire SET Libelle=LEFT(@libelle,70),
+                IdCompteCreateur=(SELECT TOP(1) Id FROM soc.Compte WHERE CompteWindows=@agent ORDER BY Id)
+            WHERE Id=@affaire
             """, ct, new SqlParameter("@libelle", "Liasse portail avec paiement " + m.Liaison),
             new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire));
         await g.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE='EDI' WHERE ARRV_ID_ARRV=(SELECT IdArrivee FROM rcs.Demande WHERE Id=@id)
+            UPDATE rcs.Arrivee SET ModeArrivee='EDI' WHERE Id=(SELECT IdArrivee FROM rcs.Demande WHERE Id=@id)
             """, ct, new SqlParameter("@id", demande.Id));
         await g.EcrireAsync("""
             UPDATE rcs.Demande SET Nom = @nom, NumeroIndicatif = @gestion, EstArriveeSaisie = 1, NumeroLiaison = @liaison, EstEnCours = 0, Etat = @etat,

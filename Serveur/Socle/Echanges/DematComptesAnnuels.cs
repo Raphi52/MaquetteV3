@@ -349,10 +349,10 @@ public static class DematComptesAnnuels
         var montantInpi = MontantInpi(dca);
         var agent = await AgentEdiAsync(geste, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = LEFT(@libelle, 70), AFFRE_INPI_MONTANT_TTC = ISNULL(@inpi, AFFRE_INPI_MONTANT_TTC),
-                   AFFRE_ID_UTLST_CREATION = @agent WHERE AFFRE_ID_AFFRE = @id
+            UPDATE rcs.Affaire SET Libelle = LEFT(@libelle, 70), MontantInpi = ISNULL(@inpi, MontantInpi),
+                   IdCompteCreateur = @agent WHERE Id = @id
             """, ct, new SqlParameter("@libelle", "DCA Demat "), new SqlParameter("@inpi", SqlDbType.Money) { Value = (object?)montantInpi ?? DBNull.Value },
-            new SqlParameter("@agent", (object?)agent?.IdV2 ?? DBNull.Value), new SqlParameter("@id", cree.IdAffaire));
+            new SqlParameter("@agent", (object?)agent?.Id ?? DBNull.Value), new SqlParameter("@id", cree.IdAffaire));
 
         // La demande : nom « <designation> <id INPI> <liasse> (<cloture>) » (fiche 17488), le numero de gestion du dossier, l'arrivee EDI
         // (Demande.CreateDemande, Demande.cs:476-517 ; ModeArrivee « EDI »), qualifiee et cloturee « Q » (Cloturer, :738-760 : ligne du
@@ -369,7 +369,7 @@ public static class DematComptesAnnuels
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, cree.Id, Processus, CreationV2.EtatQualifiee, ct);
         if (refusArrivee is not null) throw new InvalidOperationException(refusArrivee);
         await geste.EcrireAsync("""
-            UPDATE v2.ARRIVEE SET ARRV_MODE_ARRIVEE = 'EDI' WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
+            UPDATE rcs.Arrivee SET ModeArrivee = 'EDI' WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d)
             """, ct, new SqlParameter("@d", cree.Id));
         await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Nom = NULLIF(LEFT(@nom, 255), ''), NumeroIndicatif = NULLIF(@gestion, ''), EstArriveeSaisie = 1, NumeroLiaison = @liasse, EstEnCours = 0, Etat = @etat,
@@ -457,7 +457,7 @@ public static class DematComptesAnnuels
         }, ct);
         if (MontantInpi(dca) is { } montant)
             await geste.EcrireAsync("""
-                UPDATE v2.AFFAIRE SET AFFRE_INPI_MONTANT_TTC = @m WHERE AFFRE_ID_AFFRE = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
+                UPDATE rcs.Affaire SET MontantInpi = @m WHERE Id = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@m", montant), new SqlParameter("@d", origine.Demande.Id));
         var comptes = dca.E("annualAccount/content/comptesAnnuels") ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
         depot.Remplacer(Path.Combine(dossierPieces, f.CodeGreffe, origine.Id.ToString("D10", CultureInfo.InvariantCulture)));

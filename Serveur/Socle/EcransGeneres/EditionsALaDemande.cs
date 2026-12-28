@@ -48,7 +48,7 @@ internal static class EditionsALaDemande
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
-        int? affaire = d.Affaire ? await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct) : null;
+        int? affaire = d.Affaire ? await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct) : null;
         var valeurs = new Dictionary<string, object?>
         {
             ["NumeroDemande"] = numero, ["Etat"] = "V", ["CodeFonction"] = d.Processus, ["Nom"] = d.Nom.Length > 255 ? d.Nom[..255] : d.Nom, ["NumeroIndicatif"] = d.Indicatif,

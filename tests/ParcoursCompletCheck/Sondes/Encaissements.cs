@@ -38,8 +38,8 @@ public sealed class SondeEncaissements : ISondeEcran
     public const string VariablePause = "RIGV3_SONDE_ENCAISS_PAUSE";
 
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
-        INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200201, @aujourdhui, 'SONDE 12 ENCAISSEMENT');
-        INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200202, @aujourdhui, 'SONDE 12 SECONDE AFFAIRE');
+        INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200201, @aujourdhui, 'SONDE 12 ENCAISSEMENT');
+        INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200202, @aujourdhui, 'SONDE 12 SECONDE AFFAIRE');
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
         VALUES (4200201, 'S12E0000001', 'V', 'IMM', DATEADD(day, -1, @aujourdhui), 4200201, '{Dossier}', 'SONDE 12 ENCAISSEMENT');
         INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_DATE_CREATION, FACTU_ID_CLIEN,

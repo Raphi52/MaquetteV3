@@ -8,7 +8,6 @@ internal static class BancEnveloppes
 {
     // Colonnes du circuit réel de validation. BaseDocuments.cs:119-190 et ReglesRec001.cs:29 (c0cf8be3).
     private const string Jeu = """
-        CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY PRIMARY KEY, AFFRE_DATE_CREATION datetime);
         CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) PRIMARY KEY, PRMED_LIBELLE varchar(100),
             PRMED_RECTO_VERSO bit, PRMED_CODE_PROCESSUS varchar(40), PRMED_CODE_MAQUETTE varchar(40),
             PRMED_TYPE_GENERATION varchar(15), PRMED_TYPE_PAPIER varchar(10));

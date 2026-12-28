@@ -99,11 +99,6 @@ await Sql("""
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
     """, ("@g", Greffe), ("@a", Agent), ("@c", Collegue), ("@h", Chef), ("@av2", AgentV2), ("@cv2", CollegueV2), ("@hv2", ChefV2));
 
-// Les tables de RIG v2 lues : les colonnes lues, aux types de RIG_DEV (copie de dev, lue le 18/12/2026).
-await Sql("""
-    CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL, LRPGN_HEURE_FIN datetime NULL);
-    """);
-
 // ---- Le tableau de bord (TRA-003). « compte » : la ligne que la jauge compte ; un jumeau ne s'en ecarte que par ce que dit son commentaire.
 var h9 = jour.AddHours(9);
 await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
@@ -150,7 +145,7 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
         (7830031, NULL, 7830520, 'D7830031', 'ARAD', 'V', 'ARAD', '20200101'),         -- ne commence pas par « rad » : jumeau ecarte
         (7830040, NULL, NULL, 'D7830040', 'REQUI', 'V', 'requi', '20200101'),          -- requisition : compte
         (7830041, NULL, NULL, 'D7830041', 'REQUIS', 'V', 'REQUIS', '20200101');        -- autre traitement : jumeau ecarte
-    INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_HEURE_FIN) VALUES
+    INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, EtatSortie, FiniLe) VALUES
         (7830001, @a, 'v', @h9), (7830002, @c, 'v', @h9), (7830003, @a, 'v', @hier), (7830004, @a, 'n', @h9), (7830005, @c, 'o', @h9),
         (7830006, @a, 'n', @h9), (7830007, @a, 'v', @h9), (7830010, @a, 'v', @h9), (7830011, @a, 'v', @h9), (7830012, @a, 'n', @h9),
         (7830013, @c, 'o', @h9), (7830020, @a, 'v', @h9), (7830020, @a, 'v', @h10), (7830021, @a, 'v', @h9), (7830022, @a, 'v', @h9),

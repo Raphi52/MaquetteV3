@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- Poser les demandes et les affaires dans jeu.* : un declencheur repartit la ligne. -->
+    <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="../EcransGeneresBaseCheck/ClasseurLu.cs" Link="ClasseurLu.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

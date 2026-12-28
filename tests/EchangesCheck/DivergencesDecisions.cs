@@ -48,7 +48,7 @@ internal static partial class BancDemat
         {
             var (id, dossier, demande, le, issue) = ((int)d["DIVER_ID_DIVER"]!, (int)d["DIVER_ID_DSRCS"]!, (int)d["DIVER_ID_DMND"]!, (DateTime)d["validee"]!, (string)d["DIVER_ETAT_AVANCEMENT"]!);
             await ChargerDivergenceAsync(cn, dossier, id, le, "");
-            await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION; DELETE FROM v2.LIGNE_RAPP_GENE; DELETE FROM rec.FileMessageBatch;");
+            await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION; DELETE FROM jeu.DemandePassageV2; DELETE FROM rec.FileMessageBatch;");
             await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {demande}", "jeu.DemandeV2");
             await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER = {id}", "v2.DIVERGENCE_DEMAT");
             await Jouer(cn, "UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_EN_COURS = 0");
@@ -105,7 +105,7 @@ internal static partial class BancDemat
                 var session = await Scalaire(RigDev, $"SELECT TOP (1) RTRIM(LRPGN_ETAT_DEMANDE_SORTIE) FROM dbo.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {demande} ORDER BY LRPGN_ID_LRPGN DESC");
                 // Jusqu'au 28/11/2025, RIG v2 fermait à « V » la session d'un refus (31 sur 31) ; depuis (FT 18257, ETP_REFUSER.cs), à « O » (40 sur 40).
                 if (issue == "Refuse" && le < new DateTime(2025, 12, 1) && session as string == "V") session = "O";
-                Comparer("session au rapport", session, await Scalaire(cn, "SELECT TOP (1) LRPGN_ETAT_DEMANDE_SORTIE FROM v2.LIGNE_RAPP_GENE ORDER BY LRPGN_ID_LRPGN DESC"));
+                Comparer("session au rapport", session, await Scalaire(cn, "SELECT TOP (1) LRPGN_ETAT_DEMANDE_SORTIE FROM jeu.DemandePassageV2 ORDER BY LRPGN_ID_LRPGN DESC"));
                 // Une lettre éditée un autre jour est une réédition, faite d'un autre écran.
                 var colonnes = string.Join(", ", ColonnesLettre.Select(c => "DMNED_" + c));
                 var (avant, apres) = (await Lignes(RigDev, $"SELECT {colonnes} FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demande} AND DMNED_DATE_CREATION < '{le.Date.AddDays(1):yyyyMMdd}' ORDER BY DMNED_ID_DMNED"), await Lignes(cn, $"SELECT {colonnes} FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demande} ORDER BY DMNED_ID_DMNED"));

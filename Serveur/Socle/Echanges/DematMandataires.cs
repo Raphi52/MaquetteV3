@@ -143,8 +143,8 @@ public static class DematMandataires
         var (_, motif) = await CreationV2.EnregistrerDemandeAsync(g, demande.Id, "DCOFFRE", CreationV2.EtatQualifiee, ct, modeArrivee: "EDI");
         if (motif is not null) throw new InvalidOperationException(motif);
         await g.EcrireAsync("""
-            DECLARE @idAgent int = (SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
-            UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'DOC COFFRE', AFFRE_ID_UTLST_CREATION = @idAgent WHERE AFFRE_ID_AFFRE = @affaire;
+            DECLARE @idAgent int = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id);
+            UPDATE rcs.Affaire SET Libelle = 'DOC COFFRE', IdCompteCreateur = @idAgent WHERE Id = @affaire;
             UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@numero, 14), EstArriveeSaisie = 1, EstEnCours = 0, Etat = 'Q', IdCompte = (SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id),
                 NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent) WHERE Id = @id;
             """, ct, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", demande.Id), new SqlParameter("@numero", affaire ?? ""),

@@ -104,13 +104,6 @@ await Sql("""
         DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
         DMTLCF_XML_COMPLEMENT varchar(max) NULL);
     CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_XML_FONCTIONNEL varchar(max) NULL, MAJFO_XML_TECHNIQUE varchar(max) NULL);
-    CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
-        LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
-        LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, AFFRE_DATE_CREATION datetime NULL, AFFRE_ID_UTLST_EN_COURS int NULL);
-    CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL, ARRV_MODE_ARRIVEE varchar(5) NOT NULL,
-        ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL, ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0),
-        ARRV_CASE_COURRIER varchar(10) NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
         FACTU_DATE_CREATION datetime NULL);
     CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY);
@@ -122,8 +115,8 @@ await Sql("""
     """);
 
 // Les affaires 1 a 20 (la 7 et la 8 verrouillees par MARTIN Paul, 102).
-await Sql("INSERT INTO v2.AFFAIRE (AFFRE_DATE_CREATION) SELECT TOP (20) '20260101' FROM sys.all_objects; " +
-          "UPDATE v2.AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = 102 WHERE AFFRE_ID_AFFRE IN (7, 8);");
+await Sql("INSERT INTO jeu.Affaire (CreeLe) SELECT TOP (20) '20260101' FROM sys.all_objects; " +
+          "UPDATE rcs.Affaire SET IdCompteEnCours = (SELECT Id FROM soc.Compte WHERE IdV2 = 102) WHERE Id IN (7, 8);");
 async Task Demande(string numero, string nom, string etat, bool enCours, string code, string? dossier, int? agent, int affaire,
                    bool inhibee = false, DateTime? validee = null)
     => await Sql("""
@@ -155,24 +148,24 @@ await Sql($"""
     INSERT INTO v2.ENCAISSEMENT VALUES (1), (2);
     INSERT INTO v2.VENTILATION VALUES (1, 1, 12), (2, 2, 13), (3, 2, 14);
     -- D2600000007 : en cours chez MARTIN Paul, sa session ouverte ; D2600000009 : une saisie gardee (mais la demande est inhibee).
-    INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+    INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, EtatSortie, Poste)
     VALUES ({Id("D2600000007")}, 102, '20260310', 1, '20260310 08:00', '', 'PCMARTIN/paul.martin');
     INSERT INTO tra.Interruption (IdDemande, NumeroDemande, Etape, Saisie, Agent, InterrompueLe)
     VALUES ({Id("D2600000009")}, 'D2600000009', 3, CONCAT(NCHAR(123), N'"ancienne":"saisie"', NCHAR(125)), 'banc.second', '20260305 10:00');
     -- L'activite (TRA-002) : la semaine du 02/03/2026, une session hors periode (09/03), et 601 sessions le 10/02/2026.
-    INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
-                                    LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI) VALUES
+    INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
+                                    EtatSortie, Poste) VALUES
         ({Id("D2600000003")}, 101, '20260302', 1, '20260302 09:00', '20260302 09:10', 'V', 'PCBANC/banc.agent'),
         ({Id("D2600000005")}, 102, '20260303', 1, '20260303 10:00', '20260303 10:20', 'I', 'PCMARTIN/paul.martin'),
         ({Id("D2600000005")}, 103, '20260304', 2, '20260304 11:00', '20260304 11:05', 'I', 'PCMARTIN2/paul.martin'),
         ({Id("D2600000006")}, 104, '20260305', 1, '20260305 14:00', '20260305 14:30', 'R', 'PCZOE/zoe.nodroit'),
         ({Id("D2600000004")}, 102, '20260309', 1, '20260309 09:00', '20260309 09:30', 'I', 'PCMARTIN/paul.martin');
-    INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
-                                    LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+    INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
+                                    EtatSortie, Poste)
     SELECT TOP (600) {Id("D2600000014")}, 101, '20260210', ROW_NUMBER() OVER (ORDER BY (SELECT 1)), '20260210 08:00', '20260210 08:01', 'Q', 'PCBANC/banc.agent'
     FROM sys.all_objects a CROSS JOIN sys.all_objects c;
-    INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_ID_UTLST, LRPGN_DATE_EFFECTIVE, LRPGN_NUM_LIGNE, LRPGN_HEURE_DEBUT_SAISIE, LRPGN_HEURE_FIN,
-                                    LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_SERVEUR_APPLI)
+    INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
+                                    EtatSortie, Poste)
     VALUES ({Id("D2600000013")}, 101, '20260210', 1, '20260210 09:00', '20260210 09:01', 'Q', 'PCBANC/banc.agent');
     """);
 
@@ -322,8 +315,8 @@ Exiger(await Ligne("D2600000001", "Nom, NumeroIndicatif, NumeroLiaison, LibelleE
        "Immatriculation - ALPHA BANC SARL|2019B00099|L2026000123|ALPHA BANC SARL"
        && await Ligne("D2600000001", "CONVERT(char(8), ModifieeLe, 112)") == "20260301",
     "TRA-001 CA03 : ecrit dans rcs.Demande ; l'etat n'a pas change, ModifieeLe non plus (le declencheur T_DEMANDE_VALIDATION de RIG v2)");
-Exiger(await Val($"SELECT CONCAT_WS('|', LRPGN_NUM_LIGNE, LRPGN_ETAT_DEMANDE_SORTIE, LRPGN_ID_UTLST, LRPGN_SERVEUR_APPLI, IIF(LRPGN_HEURE_FIN IS NULL, 'ouverte', 'close')) " +
-                 $"FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000001")}") == "1|Q|101|RIG v3/banc.agent/Processus:MDEMANDE|close"
+Exiger(await Val($"SELECT CONCAT_WS('|', Ordre, EtatSortie, (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte), Poste, IIF(FiniLe IS NULL, 'ouverte', 'close')) " +
+                 $"FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000001")}") == "1|Q|101|RIG v3/banc.agent/Processus:MDEMANDE|close"
        && await Val($"SELECT COUNT(*) FROM soc.Journal WHERE Famille = 'demande' AND Objet = 'la demande D2600000001' AND Verbe = 'a modifie' " +
                     "AND Ecran = 'Demandes' AND Avant LIKE '%ALPHA BANC\"%' AND Apres LIKE '%ALPHA BANC SARL%'") == "1",
     "TRA-001 CA03 : la correction a sa ligne au rapport general (M_DMD : close, a l'etat de la demande) et au journal des gestes (avant, apres)");
@@ -339,7 +332,7 @@ var apresV2 = await Corriger(new CorrectionDemande("D2600000001", relue.Empreint
 Exiger(perimee is { Code: HttpStatusCode.UnprocessableEntity, R: { Fait: false, Message: { } mp } } && mp.Contains("a été ouverte ou modifiée", StringComparison.Ordinal)
        && apresV2 is { Code: HttpStatusCode.UnprocessableEntity, R.Fait: false }
        && await Ligne("D2600000001", "Nom") == "Immatriculation - ALPHA BANC SARL" && avantRefus.StartsWith("Immatriculation - ALPHA BANC SARL|", StringComparison.Ordinal)
-       && await Val($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000001")}") == "1",
+       && await Val($"SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000001")}") == "1",
     $"TRA-001 CA06 : une correction partie d'une version perimee (la sienne, ou apres une ecriture de RIG v2) est refusee, rien n'est ecrit (ULT_CTRMDMODIF : « {perimee.R?.Message} »)");
 var fraiche = await Fiche("D2600000001");
 var c1b = await Corriger(new CorrectionDemande("D2600000001", fraiche.Empreinte, Libelle: "Immatriculation ALPHA (corrigee)"));
@@ -417,9 +410,9 @@ async Task<string> EtatsX(string numero)
     => string.Join(",", (await Poster<FicheDemande>(RoutesSocleDemandes.Fiche, new DemandeVisee(numero) { Correction = true }, Agent)).Corps!.EtatsPossibles.Select(e => e.Valeur));
 async Task<string> Trace(string code, string corrigee) => await Val($"""
     SELECT CONCAT_WS('|', t.Nom, t.Etat, t.EstArriveeSaisie, t.EstEditee, t.NomAgent, c.IdV2,
-           IIF(t.ValideeLe IS NULL, 'sans', 'validee'), a.ARRV_MODE_ARRIVEE, IIF(t.IdAffaire IS NULL, 'sans', 'affaire'),
-           (SELECT STRING_AGG(CONCAT(l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE), ',') FROM v2.LIGNE_RAPP_GENE AS l WHERE l.LRPGN_ID_DMND = t.Id))
-    FROM rcs.DemandeLiee AS t LEFT JOIN v2.ARRIVEE AS a ON a.ARRV_ID_ARRV = t.IdArrivee LEFT JOIN soc.Compte AS c ON c.Id = t.IdCompte
+           IIF(t.ValideeLe IS NULL, 'sans', 'validee'), a.ModeArrivee, IIF(t.IdAffaire IS NULL, 'sans', 'affaire'),
+           (SELECT STRING_AGG(CONCAT(l.Ordre, l.EtatSortie), ',') FROM rcs.DemandePassage AS l WHERE l.IdDemande = t.Id))
+    FROM rcs.DemandeLiee AS t LEFT JOIN rcs.Arrivee AS a ON a.Id = t.IdArrivee LEFT JOIN soc.Compte AS c ON c.Id = t.IdCompte
     WHERE t.CodeFonction = '{code}' AND t.IdDemandeVisee = {await Val($"SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = '{corrigee}'")}
     """);
 
@@ -567,16 +560,16 @@ var idAffaire10 = await Val($"SELECT IdAffaire FROM rcs.DemandeLiee WHERE Numero
 var r1 = await Reprendre("D2600000010");
 Exiger(r1 is { Code: HttpStatusCode.OK, R: { Fait: true, Etape: null, Saisie: null, Dossier: "2020B00010", Processus: "IMMAT" } }
        && await Ligne("D2600000010", "EstEnCours, Agent, Etat, NomAgent") == "1|101|Q|RIG v3/banc.agent"
-       && await Val($"SELECT CONCAT_WS('|', LRPGN_NUM_LIGNE, IIF(LRPGN_HEURE_FIN IS NULL, 'ouverte', 'close'), LRPGN_ID_UTLST) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000010")}") == "1|ouverte|101"
-       && await Val($"SELECT AFFRE_ID_UTLST_EN_COURS FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = {idAffaire10}") == "101",
+       && await Val($"SELECT CONCAT_WS('|', Ordre, IIF(FiniLe IS NULL, 'ouverte', 'close'), (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompte)) FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000010")}") == "1|ouverte|101"
+       && await Val($"SELECT (SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = IdCompteEnCours) FROM rcs.Affaire WHERE Id = {idAffaire10}") == "101",
     $"TRA-021 CA03 : « Traiter » une demande qualifiee : en cours au nom de l'agent, une session ouverte au rapport general, l'affaire verrouillee ({r1.R?.Message})");
 
 const string Saisie = """{"etapes":{"DEMANDE":[{"Nom":"Reprise - KAPPA BANC","LibelleEcran":"KAPPA"}],"DIRIGEANT":[{"NOM":"DURAND"},{"NOM":"MARTIN"}]}}""";
 var i1 = await Interrompre("D2600000010", 2, Saisie);
 Exiger(i1 is { Code: HttpStatusCode.OK, R.Fait: true }
        && await Ligne("D2600000010", "Etat, EstEnCours") == "I|0"
-       && await Val($"SELECT CONCAT_WS('|', LRPGN_ETAT_DEMANDE_SORTIE, IIF(LRPGN_HEURE_FIN IS NULL, 'ouverte', 'close')) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000010")} AND LRPGN_NUM_LIGNE = 1") == "I|close"
-       && await Val($"SELECT ISNULL(CONVERT(varchar(10), AFFRE_ID_UTLST_EN_COURS), 'libre') FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = {idAffaire10}") == "libre"
+       && await Val($"SELECT CONCAT_WS('|', EtatSortie, IIF(FiniLe IS NULL, 'ouverte', 'close')) FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000010")} AND Ordre = 1") == "I|close"
+       && await Val($"SELECT ISNULL(CONVERT(varchar(10), IdCompteEnCours), 'libre') FROM rcs.Affaire WHERE Id = {idAffaire10}") == "libre"
        && await Val($"SELECT CONCAT_WS('|', Etape, Agent, IIF(Saisie = @s, 'meme saisie', 'autre')) FROM tra.Interruption WHERE NumeroDemande = 'D2600000010'", ("@s", Saisie)) == "2|banc.agent|meme saisie"
        && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet = 'la demande D2600000010' AND Apres LIKE '%\"etat\":\"I\"%'") == "1",
     $"TRA-021 CA01 : interrompue : etat I, plus en cours, la session close a « I », l'affaire deverrouillee, la saisie et l'etape gardees, au journal ({i1.R?.Message})");
@@ -584,7 +577,7 @@ Exiger(i1 is { Code: HttpStatusCode.OK, R.Fait: true }
 var r2 = await Reprendre("D2600000010");
 Exiger(r2 is { Code: HttpStatusCode.OK, R: { Fait: true, Etape: 2, Saisie: Saisie, InterrompueLe: not null } }
        && await Ligne("D2600000010", "Etat, EstEnCours") == "I|1"
-       && await Val($"SELECT CONCAT_WS('|', LRPGN_NUM_LIGNE, IIF(LRPGN_HEURE_FIN IS NULL, 'ouverte', 'close')) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000010")} AND LRPGN_NUM_LIGNE = 2") == "2|ouverte",
+       && await Val($"SELECT CONCAT_WS('|', Ordre, IIF(FiniLe IS NULL, 'ouverte', 'close')) FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000010")} AND Ordre = 2") == "2|ouverte",
     $"TRA-021 CA03 : reprise, la demande rend son etape (3e, rang 2) et sa saisie telles qu'interrompues ; une 2e session s'ouvre ; elle reste « I » jusqu'a sa sortie ({r2.R?.Message})");
 var i2 = await Interrompre("D2600000010", 4, """{"etapes":{"CONTROLE":[{"MENTION":"a revoir"}]}}""");
 var rAutre = await Reprendre("D2600000010", Second);
@@ -635,7 +628,7 @@ Exiger(requi.Code == HttpStatusCode.Forbidden && Motif(requi.Brut) == "Vous n'ê
 // CA07 : deux agents qui reprennent la meme demande au meme instant : un seul la prend.
 var deux = await Task.WhenAll(Reprendre("D2600000011", Agent), Reprendre("D2600000011", Second));
 Exiger(deux.Count(x => x.R?.Fait == true) == 1 && deux.Count(x => x.R?.Message?.Contains("déjà en cours", StringComparison.Ordinal) == true) == 1
-       && await Val($"SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = {Id("D2600000011")}") == "1",
+       && await Val($"SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = {Id("D2600000011")}") == "1",
     $"TRA-021 CA07 : deux reprises simultanees de la meme demande : une seule passe, l'autre est refusee, une seule session ouverte " +
     $"({string.Join(" / ", deux.Select(x => x.R?.Message))})");
 
@@ -685,7 +678,7 @@ var ancienneAffaire = creee!.IdAffaire;
 var (trace, refusRattacher) = await DansUnGeste(g => DemandesDuGreffe.RattacherAffaireAsync(g, creee.Numero, 17, CancellationToken.None));
 var (_, verrouAutre) = await DansUnGeste(g => DemandesDuGreffe.RattacherAffaireAsync(g, creee.Numero, 7, CancellationToken.None));
 Exiger(trace is { Verbe: "a modifie" } && refusRattacher is null && await Ligne(creee.Numero, "IdAffaire") == "17"
-       && await Val($"SELECT ISNULL(CONVERT(varchar(10), AFFRE_ID_UTLST_EN_COURS), 'libre') FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = {ancienneAffaire}") == "libre"
+       && await Val($"SELECT ISNULL(CONVERT(varchar(10), IdCompteEnCours), 'libre') FROM rcs.Affaire WHERE Id = {ancienneAffaire}") == "libre"
        && verrouAutre is { } va && va.Contains("verrouillée par banc.second", StringComparison.Ordinal),
     $"point d'entree : DemandesDuGreffe.RattacherAffaireAsync rattache la demande a l'affaire 17, libere l'ancienne ({ancienneAffaire}), refuse une affaire verrouillee par un autre (« {verrouAutre} »)");
 

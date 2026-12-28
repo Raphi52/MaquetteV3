@@ -19,4 +19,4 @@ geste: Agir Libérer
 ids: 1400851
 resultat: fait
 contient: Affaire n° 1400851 libérée
-controle: SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = 1400851 AND AFFRE_ID_UTLST_EN_COURS IS NULL => 1
+controle: SELECT COUNT(*) FROM rcs.Affaire WHERE Id = 1400851 AND IdCompteEnCours IS NULL => 1

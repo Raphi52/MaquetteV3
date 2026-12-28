@@ -412,7 +412,7 @@ internal static partial class FluxEditionsRcs
             var demat = await DematAsync(ct);
             var frais = await GreffeEditions.ReglageAsync(cn, demat.Inpi ? "DCA_INPI_CODE_ARTICLE_RECLAM" : "MAJFO_RECLAM_CODE_ARTICLE_NEW", ct) is { Length: > 0 } r ? r : "21-1;801";
             if (frais == "-") return "";
-            var portefeuille = d["DMND_ID_AFFRE"] is int affaire && await ScalaireAsync(cn, "SELECT CASE WHEN AFFRE_WALLI_MONTANT_TTC > 0 THEN 1 ELSE 0 END FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @p", affaire, ct) == "1";
+            var portefeuille = d["DMND_ID_AFFRE"] is int affaire && await ScalaireAsync(cn, "SELECT CASE WHEN MontantPortefeuille > 0 THEN 1 ELSE 0 END FROM rcs.Affaire WHERE Id = @p", affaire, ct) == "1";
             decimal montant;
             if (demat.Inpi || portefeuille) montant = attendu?.Frais ?? 0m;
             else
@@ -438,7 +438,7 @@ internal static partial class FluxEditionsRcs
             {
                 codes.Add("16-1");
                 if (postaux) codes.Add(await GreffeEditions.ReglageAsync(cn, "DCA_LRAR_REFUS", ct) == "1" ? "809" : "804");
-                var reclamations = await ScalaireAsync(cn, "SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @p AND LRPGN_ETAT_DEMANDE_SORTIE = 'N'", idDemande, ct);
+                var reclamations = await ScalaireAsync(cn, "SELECT COUNT(*) FROM rcs.DemandePassage WHERE IdDemande = @p AND EtatSortie = 'N'", idDemande, ct);
                 for (var n = int.Parse(reclamations, CultureInfo.InvariantCulture); n > 0; n--) codes.AddRange(postaux ? ["16-1", "801"] : ["16-1"]);
                 codes.AddRange(await RelancesAFacturerAsync(ct));
             }

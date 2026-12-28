@@ -44,9 +44,9 @@ internal sealed partial class EcrivainInscriptionsMasse
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@numeros", (object?)numeros ?? DBNull.Value), new SqlParameter("@indicatif", (object?)indicatif ?? DBNull.Value),
             new SqlParameter("@inscription", (object?)idInscription ?? DBNull.Value), new SqlParameter("@formalite", (object?)idFormalite ?? DBNull.Value), new SqlParameter("@libelle", Libelle),
             new SqlParameter("@facture", facture), new SqlParameter("@validation", etat == "V" ? geste.Maintenant : DBNull.Value), new SqlParameter("@id", demande.Id));
-        await geste.EcrireAsync("UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = @libelle, AFFRE_ID_UTLST_CREATION = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE AFFRE_ID_AFFRE = @affaire", ct,
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdCompteCreateur = (SELECT d.IdCompte FROM rcs.Demande AS d WHERE d.Id = @id) WHERE Id = @affaire", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id), new SqlParameter("@affaire", demande.IdAffaire));
-        await geste.EcrireAsync("UPDATE v2.ARRIVEE SET ARRV_NOM = @libelle WHERE ARRV_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct,
+        await geste.EcrireAsync("UPDATE rcs.Arrivee SET Nom = @libelle WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct,
             new SqlParameter("@libelle", Libelle), new SqlParameter("@id", demande.Id));
         return (demande, null);
     }
