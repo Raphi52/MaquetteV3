@@ -128,11 +128,17 @@ public static class Nettoyage
     private static readonly Regex Autorisation = new(@"(?i)\b(bearer|basic|negotiate|ntlm)\s+[A-Za-z0-9+/=._~-]{8,}", RegexOptions.CultureInvariant);
     private static readonly Regex Bloc = new(@"[A-Za-z0-9+/]{160,}={0,2}", RegexOptions.CultureInvariant);
 
-    /// <summary>Le texte sans secret ni contenu de piece, borne a <paramref name="max"/> caracteres ; null reste null.</summary>
+    // SQL Server cite la valeur fautive dans son message (doublon 2601/2627, troncature 2628, conversion 245/8114) : un nom, une adresse. En anglais et en francais.
+    private static readonly Regex CleEnDouble = new(@"(?i)(duplicate key value is|valeur de cl\S+ dupliqu\S+ est)\s*\(.*?\)(?=\.|\r|\n|$)", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex ValeurSql = new(@"(?i)(truncated value\s*:|valeur tronqu\S+\s*:|converting the \w+ value|conversion de la valeur \w+)\s*'.*?'(?=\.|\s|$)", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
+    /// <summary>Le texte sans secret, sans valeur citee par SQL Server ni contenu de piece, borne a <paramref name="max"/> caracteres ; null reste null.</summary>
     public static string? Texte(string? texte, int max)
     {
         if (texte is null) return null;
         var t = Secret.Replace(texte, m => m.Groups[1].Value + m.Groups[2].Value + "***");
+        t = CleEnDouble.Replace(t, m => m.Groups[1].Value + " (***)");
+        t = ValeurSql.Replace(t, m => m.Groups[1].Value + " '***'");
         t = Autorisation.Replace(t, m => m.Groups[1].Value + " ***");
         t = Bloc.Replace(t, m => $"[contenu retiré : {m.Length} caractères]");
         return t.Length <= max ? t : t[..(max - 1)] + "…";

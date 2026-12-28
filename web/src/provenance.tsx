@@ -6,10 +6,20 @@
 // En demonstration, la mention va au pied de la liste, a droite (/draft du 17/12/2026, conv-2696) ; un motif de panne reste en tete.
 
 import { Exemple } from './ecrans/formes/commun'
+import { createContext, useContext } from 'react'
 import { AuPied, PointEtat } from './composants/ListeModerne'
 
 /** Le mode de lecture d'un ecran fait main (Pont/LectureEcranMain.cs). */
 export type ModeLecture = 'serveur' | 'demo' | 'sans-greffe' | 'refuse' | 'erreur'
+
+/** Relit l'ecran : il est remonte, sa saisie gardee (plan/Procedure.tsx) ; null hors d'un onglet. */
+export const RelireEcran = createContext<(() => void) | null>(null)
+
+/** « Réessayer » apres une panne : la base revenue, l'ecran ne se relisait qu'en fermant l'onglet (coupure jouee le 26/12/2026). */
+export function BoutonRelire() {
+  const relire = useContext(RelireEcran)
+  return relire && <>{' '}<button type="button" className="rig-bouton" onClick={relire}>Réessayer</button></>
+}
 
 /** La provenance des lignes : rien en base, « exemple » en demonstration, le motif d'une panne sinon. */
 export function ProvenanceEcran({ mode, message, quoi, classe }: {
@@ -35,7 +45,7 @@ export function ProvenanceEcran({ mode, message, quoi, classe }: {
   const etat = mode === 'refuse' ? 'Accès refusé' : mode === 'sans-greffe' ? 'Aucun greffe ouvert' : 'Base injoignable'
   return (
     <p className={note} role="alert">
-      <PointEtat teinte="rouge">{etat}</PointEtat>{' '}{message}
+      <PointEtat teinte="rouge">{etat}</PointEtat>{' '}{message}{mode === 'erreur' && <BoutonRelire />}
     </p>
   )
 }

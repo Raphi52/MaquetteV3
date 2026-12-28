@@ -169,7 +169,7 @@ public static partial class BaseGreffe
         var lignes = new List<string>();
         foreach (var requete in RequetesSchema)
         {
-            await using var cmd = new SqlCommand(requete, cn);
+            await using var cmd = new SqlCommand(requete, cn) { CommandTimeout = 600 };   // une livraison ne s'arrete pas sur un catalogue lent (serveur charge : plus de 30 s le 26/12/2026)
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) lignes.Add(Regex.Replace(r.GetString(0), @"\s+", " ").Trim());
         }

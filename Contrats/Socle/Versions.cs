@@ -37,7 +37,7 @@ public sealed record VersionServeur(string Version, string Site);
 /// <param name="Serveur">Version de la partie serveur.</param>
 /// <param name="Base">Version livree dans la base V3 du greffe ; null si aucune livraison n'y est
 /// enregistree (base de developpement ou creee hors de l'outil de livraison).</param>
-/// <param name="Concordent">Vrai si la base porte la version du serveur, ou si elle n'en porte aucune.</param>
+/// <param name="Concordent">Vrai si le serveur sait servir cette base (<see cref="VersionV3.BaseServie"/>), ou si elle ne porte aucune version.</param>
 /// <param name="Message">Le refus a montrer quand elles ne concordent pas (les deux versions) ; null sinon.</param>
 public sealed record VersionsGreffe(string Greffe, string Serveur, string? Base, bool Concordent, string? Message);
 
@@ -116,6 +116,12 @@ public static class VersionV3
         var pb = Parties(apres);
         return pa.ElementAtOrDefault(0) != pb.ElementAtOrDefault(0) || pa.ElementAtOrDefault(1) != pb.ElementAtOrDefault(1);
     }
+
+    /// <summary>Un serveur en <paramref name="serveur"/> sait-il servir une base en <paramref name="versionBase"/> ? Oui de
+    /// <paramref name="minimale"/> a sa propre version : pendant une mise a jour par vagues, deux versions de base sont en service.
+    /// Une base plus recente que le serveur est toujours refusee.</summary>
+    public static bool BaseServie(string serveur, string minimale, string versionBase)
+        => Comparer(versionBase, minimale) >= 0 && Comparer(versionBase, serveur) <= 0;
 
     /// <summary>Le refus d'une partie serveur ou d'un ecran face a une base d'une autre version (SOC-009 CA05) :
     /// il nomme les deux versions et ce qu'il faut faire, sans erreur de base obscure.</summary>

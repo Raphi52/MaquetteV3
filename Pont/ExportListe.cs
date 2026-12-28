@@ -45,7 +45,7 @@ public static class ExportListe
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return new(null, null, $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}) : la liste ne s'exporte pas.");
+            return new(null, null, "La liste n'est pas exportée. " + LectureEcransMain.ServeurMuet);
         }
     }
 }

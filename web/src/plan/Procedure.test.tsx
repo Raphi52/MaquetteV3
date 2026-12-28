@@ -62,3 +62,23 @@ it('Demandes garde ses zones, ses filtres et sa saisie quand on change les panne
   fireEvent.click(screen.getByTitle("Revenir a l'affaire"))
   expect(plan).toHaveBeenCalledWith('retourDossier')
 })
+
+it('base muette : « Réessayer » relit l’écran une fois la base revenue, et garde ce qui est tapé', async () => {
+  const proc: ProcVue = {
+    code: 'OUVERTURE_DOSSIER', libelle: 'Ouverture',
+    ecran: { valides: [], cleOuverture: 'x', sirenDemande: null, lot: null, motif: null, recherche: null, descripteur: null, dossier: null },
+  }
+  let muette = true
+  installerFauxPont({
+    'EcranOuvertureDossier.Vue': () => muette
+      ? { aujourdhui: '2026-12-26', ouverts: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas pour l’instant.' }
+      : { aujourdhui: '2026-12-26', ouverts: [], mode: 'serveur' },
+  })
+  render(<Procedure proc={proc} plan={vi.fn()} />)
+  expect((await screen.findByRole('alert')).textContent).toContain('ne répond pas pour l’instant')
+  fireEvent.change(screen.getByLabelText('N° SIREN'), { target: { value: '552100554' } })
+  muette = false
+  fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+  await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('552100554')
+})

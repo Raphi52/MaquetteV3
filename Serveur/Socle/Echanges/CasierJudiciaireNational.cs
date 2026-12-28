@@ -253,21 +253,21 @@ public static class CasierJudiciaireNational
 
     /// <summary>IntegrerRig (RIG v2 2026.6.5) : l'etat du casier apres un rejet (a verifier par le greffe, avec ses motifs) ou une reponse (neant, a communiquer au juge), puis son document au dossier
     /// numerique de la formalite (CasierDossierNumerique.cs) ; les dirigeants d'une formalite sont classes ensemble, une fois tous les flux lus.</summary>
-    public static Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct)
-        => IntegrerAsync(commune, baseGreffe, greffe, maintenant, CasierDossierNumerique.EnPdfAsync, ct);
-
-    internal static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, ConversionPdf enPdf, CancellationToken ct)
+    /// <param name="signaler">Recoit l'exception entiere d'un document refuse (SOC-017 CA03) : le bilan n'en porte que la phrase.</param>
+    /// <param name="enPdf">La conversion en PDF ; par defaut, celle du dossier numerique.</param>
+    internal static async Task<BilanRpva> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, Action<Exception> signaler, CancellationToken ct, ConversionPdf? enPdf = null)
     {
         var (integres, aDire, groupes) = (0, new List<string>(), new List<(int Passage, List<CasierDossierNumerique.Reponse> Reponses)>());
         async Task ClasserAsync(IReadOnlyList<CasierDossierNumerique.Reponse> reponses, string libelle)
         {
             try
             {
-                await CasierDossierNumerique.DeposerAsync(commune, baseGreffe, greffe, reponses, libelle, maintenant, enPdf, ct);
+                await CasierDossierNumerique.DeposerAsync(commune, baseGreffe, greffe, reponses, libelle, maintenant, enPdf ?? CasierDossierNumerique.EnPdfAsync, ct);
                 integres += reponses.Count;
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                signaler(e);
                 aDire.Add($"{CodeEdi}, flux {string.Join(", ", reponses.Select(r => r.Flux.Id))} : réponse enregistrée, document pas encore au dossier numérique ({e.Message}) ; nouvel essai au prochain passage");
             }
         }
@@ -348,7 +348,8 @@ public sealed class EchangeCasierJudiciaire(CatalogueGreffes catalogue, BaseRig 
 
     protected override async Task<IReadOnlyList<string>> IntegrerAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
-        var bilan = await CasierJudiciaireNational.IntegrerAsync(commune, baseGreffe, greffe, () => DateTime.Now, ct);
+        var bilan = await CasierJudiciaireNational.IntegrerAsync(commune, baseGreffe, greffe, () => DateTime.Now,
+            e => Log.LogWarning(e, "Casier judiciaire, greffe {Greffe} : document non classé au dossier numérique", greffe), ct);
         if (bilan.Integres > 0) Log.LogInformation("Casier judiciaire, greffe {Greffe} : {Integres} réponses et rejets intégrés", greffe, bilan.Integres);
         return bilan.ADire;
     }

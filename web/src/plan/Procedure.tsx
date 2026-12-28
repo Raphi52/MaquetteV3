@@ -21,10 +21,11 @@
 // Sur la meme ligne, un ecran REVENU avec une saisie qui n'etait pas finie le dit
 // et propose de repartir a vide (22/12/2026, conv-3074), de meme celui dont la saisie gardee ne se lit plus, ou que le serveur refuse.
 
-import { Component, memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, memo, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { SaisieCourante, SaisieDeLEcran, montrerSaisie } from '../brouillons'
 import { HabitDesListes } from '../composants/ListeModerne'
 import { AideTouchesEcran } from '../ecrans/EcranCorrespondances'
+import { RelireEcran } from '../provenance'
 import { Aiguillage } from './Aiguillage'
 import { Reprise } from './Reprise'
 import type { GestePlan, ProcVue } from './types'
@@ -61,6 +62,7 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
   const tenue = saisie ?? (propre.current ??= new SaisieDeLEcran())
   const avis = useSyncExternalStore(tenue.abonner, tenue.avis)
   useLayoutEffect(() => (cachee ? undefined : montrerSaisie(tenue)), [cachee, tenue])
+  const [lecture, relire] = useState(0)
   const montrerAvis = avis !== null && repartir
   return (
     // display:none en ligne : .rig-proc pose display:flex, qui l'emporterait sur l'attribut hidden.
@@ -85,9 +87,11 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
       <SaisieCourante.Provider value={tenue}>
         <EcranVisible.Provider value={!cachee}>
           <HabitDesListes.Provider value="rig-panneau">
+            <RelireEcran.Provider value={() => relire((n) => n + 1)}>
             {repartir
-              ? <LectureDeLaSaisie relue={tenue.estRelue} vider={() => repartir(tenue, true)}><Aiguillage proc={proc} plan={plan} /></LectureDeLaSaisie>
-              : <Aiguillage proc={proc} plan={plan} />}
+              ? <LectureDeLaSaisie key={lecture} relue={tenue.estRelue} vider={() => repartir(tenue, true)}><Aiguillage proc={proc} plan={plan} /></LectureDeLaSaisie>
+              : <Aiguillage key={lecture} proc={proc} plan={plan} />}
+            </RelireEcran.Provider>
           </HabitDesListes.Provider>
         </EcranVisible.Provider>
       </SaisieCourante.Provider>

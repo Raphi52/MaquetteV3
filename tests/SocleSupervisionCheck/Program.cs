@@ -453,6 +453,8 @@ try
 
     // CA02 (c) : un traitement en erreur, alerte avec le greffe de l'element ; (d) une file qui ne baisse plus.
     traitement.Panne = true;
+    // La file etait vide au dernier passage, vieux de plus que le delai (serveur arrete une demi-heure) : elle se remplit, elle n'est pas bloquee.
+    await Task.Delay(TimeSpan.FromSeconds(2.5));
     await moteur.DeposerAsync("Banc", "8002", "ok-2");
     await moteur.DeposerAsync("Banc", "9741", "panne");
     await moteur.DeposerAsync("Banc", "8002", "ok-3");

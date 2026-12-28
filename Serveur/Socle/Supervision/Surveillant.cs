@@ -176,7 +176,9 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
                 USING (SELECT @serveur AS Serveur, @traitement AS Traitement) AS s ON c.Serveur = s.Serveur AND c.Traitement = s.Traitement
                 WHEN MATCHED THEN UPDATE SET Etat = @etat, EnCours = @enCours, EnAttente = @enAttente, EnErreur = @enErreur,
                      CodeGreffe = @greffe, Message = @message, PublieLe = @le,
-                     FileBaisseLe = CASE WHEN @enAttente = 0 OR @enAttente < c.EnAttente THEN @le ELSE c.FileBaisseLe END
+                     FileBaisseLe = CASE WHEN @enAttente = 0 OR @enAttente < c.EnAttente
+                                              OR c.EnAttente = 0 -- elle vient de se remplir : son delai part d'ici, pas du dernier passage (vieux de tout l'arret du serveur)
+                                         THEN @le ELSE c.FileBaisseLe END
                 WHEN NOT MATCHED THEN INSERT (Serveur, Traitement, CodeGreffe, Etat, EnCours, EnAttente, EnErreur, Message, PublieLe, FileBaisseLe)
                      VALUES (@serveur, @traitement, @greffe, @etat, @enCours, @enAttente, @enErreur, @message, @le, @le);
                 INSERT INTO soc.EtatTraitementHistorique (Serveur, Traitement, CodeGreffe, Etat, EnCours, EnAttente, EnErreur, Message, PublieLe)
@@ -540,7 +542,7 @@ internal static class LectureEchecs
                                 r.IsDBNull(4) ? null : r.GetString(4));
                 }
             }
-            catch (SqlException e)
+            catch (Exception e) when (e is SqlException or BaseGreffeInjoignable)
             {
                 panne = $"Échecs non relevés sur {instance.Key} : {e.Message}";
             }

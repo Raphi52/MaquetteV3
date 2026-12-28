@@ -777,9 +777,9 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
     var perdue = await EcranGenere.GesteAsync(client, greffeBanc, codePub, groupePub, Traiter(cinq));
     Note($"reponse perdue : {srv.Envois} envoi, {srv.Ecritures} ecriture, {srv.EnAttente} en attente, {(DateTime.Now - debut).TotalSeconds:0} s, « {perdue.Message} »");
     Exiger(!perdue.Fait && perdue.Avertissement && perdue.Message.StartsWith("Résultat inconnu : ", StringComparison.Ordinal)
-           && perdue.Message.Contains("TaskCanceledException") && perdue.Message.Contains(EcranGenere.AVerifier)
+           && perdue.Message.Contains(EcranGenere.AVerifier) && !perdue.Message.Contains("Exception") && !perdue.Message.Contains("Réessayez")
            && !perdue.Message.Contains("Rien n'est enregistré"),
-        "reponse perdue apres validation : « Résultat inconnu », a verifier (avertissement), jamais « Rien n'est enregistré »");
+        "reponse perdue apres validation : « Résultat inconnu », a verifier (avertissement), jamais « Rien n'est enregistré » ni « Réessayez », sans nom d'erreur");
     Exiger(srv.Envois == 1 && srv.Ecritures == 1 && srv.EnAttente == 173,
         $"reponse perdue : le geste n'est envoye qu'UNE fois, aucune nouvelle tentative automatique ({srv.Envois} envoi, 173 en attente : {srv.EnAttente})");
 

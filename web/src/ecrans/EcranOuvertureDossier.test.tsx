@@ -53,6 +53,18 @@ describe('EcranOuvertureDossier', () => {
   })
 })
 
+it('serveur muet au moment d’ouvrir : la liste déjà lue reste, elle ne dit pas « aucun dossier »', async () => {
+  installerFauxPont({
+    'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [ouvert] }),
+    'EcranOuvertureDossier.Ouvrir': () => ({ message: 'Le serveur de RIG ne répond pas.', bloquant: true, ouverts: [] }),
+  })
+  render(<EcranOuvertureDossier sirenDemande="612345678" />)
+  await screen.findByText('2026B00001')
+  fireEvent.click(screen.getByRole('button', { name: /Ouvrir le dossier/ }))
+  await screen.findByText('Le serveur de RIG ne répond pas.')
+  expect(screen.getByText('2026B00001')).toBeTruthy()
+})
+
 describe('EcranOuvertureDossier en liste moderne', () => {
   const autres: LigneDossierOuvert[] = [
     ouvert,

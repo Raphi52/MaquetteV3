@@ -176,7 +176,8 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
     })
     setMessage(r.message)
     setBloquant(r.bloquant)
-    setOuverts(r.ouverts)
+    // Base ou serveur muet : le refus revient sans liste, celle de l'écran reste (elle disait « aucun dossier ouvert »).
+    if (!r.bloquant || r.ouverts.length > 0) setOuverts(r.ouverts)
     if (!r.bloquant) { reinitialiserChamps(); finDeSaisie() }
   }
 

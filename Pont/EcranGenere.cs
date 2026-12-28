@@ -168,7 +168,7 @@ public static partial class EcranGenere
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
                 rendues.AddRange(Toutes(paquet.Lignes, new ResultatGeste(false,
-                    $"Résultat inconnu : {Motif(e, serveur, greffe)} Cette ligne a pu être écrite : relisez la liste avant de la relancer.")).Lignes);
+                    $"Résultat inconnu : {MotifInconnu(e, serveur, greffe)} Cette ligne a pu être écrite : relisez la liste avant de la relancer.")).Lignes);
                 rendues.AddRange(Toutes(restantes[paquet.Lignes.Length..], new ResultatGeste(false,
                     "Rien n'est enregistré : le lot s'est arrêté au paquet précédent, sans réponse du serveur.")).Lignes);
                 break;
@@ -294,7 +294,7 @@ public static partial class EcranGenere
             // publicités » sur 5 lignes : TaskCanceledException apres 30 s, l'ecran disait « Rien n'est enregistré », et la liste relue deux
             // minutes plus tard n'en avait plus que 173 sur 178 : le serveur avait ecrit. Une reponse perdue n'est jamais un refus.
             return ResultatInconnu(e)
-                ? new ResultatGeste(false, $"Résultat inconnu : {Motif(e, serveur, greffe)} {AVerifier}") { Avertissement = true }
+                ? new ResultatGeste(false, $"Résultat inconnu : {MotifInconnu(e, serveur, greffe)} {AVerifier}") { Avertissement = true }
                 : new ResultatGeste(false, $"Rien n'est enregistré : {Motif(e, serveur, greffe)}");
         }
     }
@@ -327,11 +327,15 @@ public static partial class EcranGenere
     private static VueLignesEcran Exemples(DescripteurEcran d, string mode, string? greffe, string? message)
         => new(mode, message, greffe, d.Lignes, d.Groupes, []);
 
+    /// <summary>Le motif d'une reponse perdue : jamais « Réessayez », le geste a pu etre ecrit et l'agent le ferait deux fois.</summary>
+    private static string MotifInconnu(Exception e, ClientServeur serveur, string greffe)
+        => e is ErreurServeur ? Motif(e, serveur, greffe) : "Le serveur de RIG n'a pas répondu à temps.";
+
     /// <summary>Pourquoi le serveur n'a pas repondu, en mots d'agent.</summary>
     private static string Motif(Exception e, ClientServeur serveur, string greffe)
     {
         if (e is not ErreurServeur s)
-            return $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name}).";
+            return LectureEcransMain.ServeurMuet;
         return s.CodeHttp switch
         {
             // 403 avec un motif : le refus de RIG v2 pour la fonction de l'écran (DroitsDesGestes.cs, lot 20 du plan-78e3a1ea), dit tel quel.

@@ -19,5 +19,10 @@
        n'y mettre que ce qui vaut pour tous. -->
   <PropertyGroup>
     <Version>2026.1.0</Version>
+    <!-- La plus ancienne version de BASE que ce serveur sait servir. Pendant une mise a jour par vagues, les greffes
+         portent deux versions : le serveur neuf sert celles de BaseMinimale a Version, et refuse les autres
+         (VersionV3.BaseServie). La monter dans la version dont le serveur a BESOIN d'une migration neuve, pas a chaque
+         livraison : tant qu'elle ne bouge pas, un greffe en echec reste en service dans sa version d'avant. -->
+    <BaseMinimale>2026.1.0</BaseMinimale>
   </PropertyGroup>
 </Project>

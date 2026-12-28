@@ -152,6 +152,16 @@
     <Delete Files="@(_AncienneSortieWeb)" />
   </Target>
 
+  <!-- La PUBLICATION (ce qui se pose sur un serveur RDS) ne prend que les fichiers connus au depart : sans cette copie, l'ecran partait sans ses
+       pages et s'ouvrait vide (lot 12 du plan-30d57fd7, 26/12/2026). Sans les .map, qui portent les sources. -->
+  <Target Name="PublierWeb" AfterTargets="Publish" DependsOnTargets="ConstruireWeb">
+    <ItemGroup>
+      <_PagesPubliees Include="wwwroot/app/**" Exclude="wwwroot/app/**/*.map" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PagesPubliees)"
+          DestinationFiles="@(_PagesPubliees->'$(PublishDir)wwwroot/app/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
   <ItemGroup>
     <Resource Include="rig.ico" />
   </ItemGroup>

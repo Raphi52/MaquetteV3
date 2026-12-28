@@ -33,7 +33,14 @@ public sealed record BaseCommuneSite(string Instance, string Base);
 /// <param name="Instances">Les instances SQL que ce site atteint sans traverser l'ocean.</param>
 /// <param name="Adresse">L'adresse de sa partie serveur (RIGV3_SERVEUR des serveurs RDS du site) ; null tant
 /// qu'elle n'est pas posee au deploiement.</param>
-public sealed record Site(string Nom, string Lieu, IReadOnlyList<string> Instances, BaseCommuneSite BaseCommune, string? Adresse);
+/// <param name="CertificatVerifie">« certificatVerifie » de sites.json : les instances du site portent un certificat reconnu du serveur, la connexion le verifie. Sinon
+/// elle est chiffree sans que l'identite du SQL Server soit prouvee.</param>
+public sealed record Site(string Nom, string Lieu, IReadOnlyList<string> Instances, BaseCommuneSite BaseCommune, string? Adresse, bool CertificatVerifie = false)
+{
+    /// <summary>La fin de chaine de toute connexion SQL du site.</summary>
+    public string Authentification => CertificatVerifie
+        ? "Integrated Security=True;Encrypt=True;TrustServerCertificate=False" : CatalogueGreffes.AuthentificationParDefaut;
+}
 
 /// <summary>Un greffe et le site qui le sert.</summary>
 public sealed record AffectationSite(string Greffe, string Nom, string Instance, bool EstOutreMer, string? Site);
@@ -59,7 +66,7 @@ public sealed record Sites(Ouverture Ouverture, IReadOnlyList<Site> Liste)
             s["lieu"]!.GetValue<string>(),
             [.. s["instances"]!.AsArray().Select(i => i!.GetValue<string>())],
             new BaseCommuneSite(s["baseCommune"]!["instance"]!.GetValue<string>(), s["baseCommune"]!["base"]!.GetValue<string>()),
-            s["adresse"]?.GetValue<string>())).ToList();
+            s["adresse"]?.GetValue<string>(), s["certificatVerifie"]?.GetValue<bool>() ?? false)).ToList();
         var doublons = sites.SelectMany(s => s.Instances.Select(i => (Instance: i, s.Nom)))
             .GroupBy(x => x.Instance, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToList();
         if (doublons.Count > 0)
@@ -147,9 +154,9 @@ public sealed record Sites(Ouverture Ouverture, IReadOnlyList<Site> Liste)
             },
             ["ConnectionStrings"] = new JsonObject
             {
-                ["RigV3"] = $"Server={site.BaseCommune.Instance};Database={site.BaseCommune.Base};Integrated Security=True;TrustServerCertificate=True",
+                ["RigV3"] = $"Server={site.BaseCommune.Instance};Database={site.BaseCommune.Base};{site.Authentification}",
             },
-            ["Greffes"] = new JsonObject { ["Authentification"] = CatalogueGreffes.AuthentificationParDefaut },
+            ["Greffes"] = new JsonObject { ["Authentification"] = site.Authentification },
         };
         if (site.Adresse is not null) config["Urls"] = site.Adresse;
         return config.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

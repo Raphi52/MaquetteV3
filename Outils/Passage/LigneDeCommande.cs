@@ -7,6 +7,7 @@ using RigV3.Serveur;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Chaines;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Passage;
@@ -37,6 +38,12 @@ public static class LigneDeCommande
                     {
                         var verdict = await Feu.JugerAsync(OptionsDePassage(o, commune, code, coffre, sortie), ct);
                         sortie.WriteLine(Feu.Texte(code, verdict));
+                        // Ce que la V3 ne fera pas seule pour ce greffe : dit, pas bloquant (cela s'allume APRES l'arret de RIG v2).
+                        if (Option("reglages") is { } reglages)
+                        {
+                            var eteints = ReglagesDuSite.Etat(ReglagesDuSite.Configuration(null, reglages), code).Where(e => !e.Allume).Select(e => ReglagesDuSite.NomCourt(e.Cle)).ToList();
+                            sortie.WriteLine(eteints.Count == 0 ? "  Echanges et traitements : tous allumes." : $"  Encore eteints ({eteints.Count}, RigV3.Livraison echanges) : {string.Join(", ", eteints)}.");
+                        }
                         if (verdict.Vert) verts++;
                     }
                     if (codes.Count != 1) sortie.WriteLine($"{verts} greffe(s) vert(s) sur {codes.Count}.");

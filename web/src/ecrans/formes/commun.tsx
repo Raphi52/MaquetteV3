@@ -31,6 +31,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { appeler } from '../../pont'
 import { useBrouillon, useDepotImmediat, useFinDeSaisie, useRepere, type OptionsBrouillon } from '../../brouillons'
 import { EcranVisible } from '../../plan/visibilite'
+import { BoutonRelire } from '../../provenance'
 import {
   AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnCours, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser, rouvrirCriteres,
   telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
@@ -609,7 +610,7 @@ export function Provenance({ vue }: { vue: VueLignesEcran }) {
   }
   return (
     <AuPied>
-      <p className="rig-eg-note" role="note"><Exemple /> Lignes d’exemple : noms fictifs, aucun dossier réel.{suite}</p>
+      <p className="rig-eg-note" role="note"><Exemple /> Lignes d’exemple : noms fictifs, aucun dossier réel.{suite}{vue.mode === 'erreur' && <BoutonRelire />}</p>
     </AuPied>
   )
 }

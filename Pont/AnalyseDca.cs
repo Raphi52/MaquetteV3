@@ -81,7 +81,7 @@ public static class AnalyseDca
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
-            return new("erreur", e is not ErreurServeur s ? $"Le serveur de RIG ne répond pas ({serveur.Adresse}, {e.GetType().Name})."
+            return new("erreur", e is not ErreurServeur s ? LectureEcransMain.ServeurMuet
                 : s.CodeHttp switch
                 {
                     404 => $"Le serveur de RIG ne sait pas encore lire {quoi} : il date d'avant cette fonction, il faut le relancer.",
