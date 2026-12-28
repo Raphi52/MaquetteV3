@@ -30,6 +30,7 @@ public sealed class ImprimanteWindows(string dossier) : IImprimantePhysique
     private readonly ImprimanteFichier _fichiers = new(dossier);
 
     public string Nature => "imprimante Windows";
+    public bool Simulee => false;
 
     public async Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, DateTime maintenant, CancellationToken ct)
     {

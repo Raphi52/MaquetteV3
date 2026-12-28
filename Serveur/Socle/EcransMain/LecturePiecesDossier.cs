@@ -161,7 +161,7 @@ public static class LecturePiecesDossier
 
     /// <summary>Une rubrique, un dépôt, une formalité… pendant qu'on la remplit.</summary>
     /// <param name="origine">Ce que ses pièces disent d'elles : leur dépôt, leur formalité.</param>
-    private sealed class Chemise(string cle, string libelle, DateTime? date = null, string origine = "")
+    private sealed class Chemise(string cle, string libelle, DateTime? date = null, string origine = "", bool confidentielle = false)
     {
         private readonly List<Func<ElementLu>> _contenu = [];
         private readonly Dictionary<string, Chemise> _sousDossiers = new(StringComparer.OrdinalIgnoreCase);
@@ -177,7 +177,9 @@ public static class LecturePiecesDossier
         /// <summary>Une pièce, à sa date, sinon à celle de la chemise.</summary>
         public void Ranger(string cleDeLaPiece, string titre, DateTime? du, DocumentLu document, string? origineDeLaPiece = null)
         {
-            var piece = new ElementLu(cleDeLaPiece, titre, du ?? date, origineDeLaPiece ?? origine, document, []);
+            // Folder.IsConfidentiel de RIG v2 (Nodes\SubfolderDepotRCS.cs:40), et les pièces que leur libellé dit non diffusables.
+            var protegee = confidentielle || titre is NonDiffusable or JustificatifNonDiffusable;
+            var piece = new ElementLu(cleDeLaPiece, titre, du ?? date, origineDeLaPiece ?? origine, document with { Confidentiel = protegee }, []);
             _contenu.Add(() => piece);
         }
 
@@ -229,7 +231,8 @@ public static class LecturePiecesDossier
                 var bilan = T(r, "Categorie") is "B" or "K" or "G" or "J" or "P" || CriteresConsultation.EntierDe(r, "DPTRC_ID_EXRCC") > 0;
                 var du = FormeLigne.DateDe(r, "DPTRC_DATE");
                 var origine = FormeLigne.Joindre($"Dépôt n°{T(r, "DPTRC_NUM_DEPOT")} du {FormeLigne.Date(du)}", MentionsDuDepot(r));
-                depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine));
+                depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine,
+                    CriteresConsultation.Vrai(r, "DPTRC_DIFFUSABILITE_CONFIDENTIELLE")));
                 if (r["DPTRC_GUID_VIDIGED_BordereauMandataire"] is Guid gb) bordereaux.Add((depot, idDepot, CriteresConsultation.EntierDe(r, "DPTRC_VIDI_NB_PAGE"), gb));
             }
             depotDeLAction.TryAdd(Entier(r, "IdAction"), depot);

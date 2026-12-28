@@ -224,7 +224,12 @@ internal static class ImprimeurGroupes
         var fichier = archive is not null ? FichierGed.Extraire(archive, nom, out motif) : null;
         if (fichier is not null && FichierGed.Type(fichier) != "application/pdf" && versionPdf is not null) fichier = versionPdf;
         fichier ??= versionPdf;
-        if (fichier is null) return (null, motif ?? "le fichier du document est illisible.");
+        return fichier is null ? (null, motif ?? "le fichier du document est illisible.") : await EnPdfAsync(fichier, nom, ct);
+    }
+
+    /// <summary>Le fichier en PDF, tel qu'il part sur l'imprimante ; sinon pourquoi il n'y va pas.</summary>
+    internal static async Task<(byte[]? Pdf, string? Motif)> EnPdfAsync(byte[] fichier, string nom, CancellationToken ct)
+    {
         // Un .doc de Word (une minute REDA, un imprime de La Poste) passe en PDF au moment d'imprimer, comme le service Word de RIG v2 (SavePDF,
         // FileTraitementThread.cs:150-155) ; la GED garde son document. Sans le convertisseur, le motif le dit.
         if (fichier.AsSpan().StartsWith(DocumentWord))

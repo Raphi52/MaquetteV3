@@ -2454,6 +2454,16 @@
 .rig-impression.rig-panneau textarea.rig-saisie-champ__saisie {
   height: auto; padding: 8px 14px; border-radius: 14px; resize: vertical; font-family: inherit; line-height: 1.4;
 }
+/* Imprimer ou envoyer les pieces d'un dossier du greffe (web/src/plan/SortiePieces.tsx) : assez large pour le texte d'un mail ; un refus se lit sans se
+   confondre avec ce qui explique. */
+.rig-sortie { width: min(520px, 94vw); max-height: 88vh; overflow: auto; }
+.rig-sortie__champs { display: grid; gap: var(--rig-esp-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rig-sortie__champs:disabled { opacity: .6; }
+.rig-sortie__confidentiel { display: flex; align-items: flex-start; gap: 9px; padding: 9px 14px; border-radius: 14px; font-size: var(--rig-fs-dense); color: var(--rig-texte);
+  background: color-mix(in srgb, var(--rig-alerte) 14%, transparent); cursor: pointer; }
+.rig-sortie__message { padding: 9px 14px; border-radius: 14px; font-size: var(--rig-fs-dense); line-height: 1.45; color: var(--rig-texte); overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--rig-texte) 6%, transparent); }
+.rig-sortie__message--refus { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
 /* « Rattacher à une affaire… » de l'écran Demandes (lot 24 du plan-78e3a1ea) : une fenetre au-dessus de la liste, et non plus un bloc
    glisse dans la liste, qui la tassait a trois lignes sous un titre qui chevauchait la troisieme (capture phase-3-parcours-05). Assez large
    pour le tableau des affaires trouvees ; au-dela de la hauteur de l'ecran, elle defile en elle-meme. */

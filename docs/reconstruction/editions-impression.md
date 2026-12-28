@@ -82,6 +82,7 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
 | Besoin | Point d'entrée |
 | --- | --- |
 | Imprimer un groupe d'impression dans votre geste | `ImprimeurGroupes.ImprimerAsync(geste, greffe, groupe, tout, contexte, ct)` : sorti, retenu, ou le groupe en erreur avec son motif (jamais un refus) |
+| Imprimer les pièces d'un dossier depuis sa page (dossier RCS ou affaire du tribunal) | `SortiePieces.ImprimerAsync` (`Serveur\Socle\EcransMain`), route `RoutesSortiePieces.Imprimer` : une demande VGED et une édition par pièce, chacune sa copie du PDF ; fonction exigée VGED, ou VJUD pour une affaire ; banc `SortiePiecesCheck` |
 | Ranger une édition dans la file ouverte d'un lot | `FilesDifferees.GroupeOuvertAsync(geste, lot, imprimante, ct)` (le groupe repris ou créé), puis `DMNED_NUM_GROUPE` |
 | Savoir sur quelle imprimante physique sort un nom | `ImprimeurGroupes.ImprimanteAsync(geste, nomLogique, ct)` |
 | Brancher une vraie imprimante | le réglage `Impression:Mode` = `Windows` (`ModuleImpression.Choisir`) ; un autre moyen : une autre `IImprimantePhysique` |

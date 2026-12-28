@@ -455,17 +455,7 @@ public sealed partial class SessionPlanTravail
 
     private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, string extension, DemandeCourrier demande, Func<Task>? relire, SaisieCourrier? saisie)
     {
-        var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'écriture du courrier", async (s, g) =>
-        {
-            try
-            {
-                return await s.EnvoyerAsync<DemandeCourrier, ResultatGeste>(RoutesCourriers.EcrirePour(g), demande);
-            }
-            // Les refus de RIG v2 (422 : modele non produit, destinataire manquant...) et ceux d'un dossier ou d'une entite (404, 400) ; un droit
-            // manquant (403) est dit par LireAsync, avec le motif du serveur.
-            catch (ErreurServeur e) when (e.CodeHttp == 422 && RefusDuServeur(e.Corps) is { } refus) { return refus; }
-            catch (ErreurServeur e) when (e.CodeHttp is 400 or 404 && LectureEcransMain.MotifDuRefus(e) is { } motif) { return new ResultatGeste(false, motif); }
-        });
+        var envoi = await EnvoyerAuGreffeAsync(serveur, greffe, "l'écriture du courrier", RoutesCourriers.EcrirePour(greffe), demande);
         var resultat = envoi.Valeur ?? new ResultatGeste(false, envoi.Message ?? "Le serveur du greffe n'a pas répondu.");
         // Ecrit, sa saisie est finie ; refuse, elle reste a corriger. Une panne ne dit pas si le serveur l'a ecrit : elle reste « partie ».
         if (saisie is not null && envoi.Mode != "erreur")
@@ -476,6 +466,20 @@ public sealed partial class SessionPlanTravail
         Planifier(() => PoserCourrierEcrit(greffe, cle, extension, resultat));
         if (resultat.Fait && relire is not null) await relire();
     }
+
+    /// <summary>Un geste du dossier envoye au serveur : son resultat, ou son refus.</summary>
+    private static Task<LectureEcranMain<ResultatGeste>> EnvoyerAuGreffeAsync<T>(ClientServeur serveur, string greffe, string quoi, string route, T demande)
+        => LectureEcransMain.LireAsync(serveur, greffe, quoi, async (s, _) =>
+        {
+            try
+            {
+                return await s.EnvoyerAsync<T, ResultatGeste>(route, demande);
+            }
+            // Les refus de RIG v2 (422 : modele non produit, destinataire manquant...) et ceux d'un dossier ou d'une entite (404, 400) ; un droit
+            // manquant (403) est dit par LireAsync, avec le motif du serveur.
+            catch (ErreurServeur e) when (e.CodeHttp == 422 && RefusDuServeur(e.Corps) is { } refus) { return refus; }
+            catch (ErreurServeur e) when (e.CodeHttp is 400 or 404 && LectureEcransMain.MotifDuRefus(e) is { } motif) { return new ResultatGeste(false, motif); }
+        });
 
     /// <summary>La reponse du serveur arrive : le courrier ecrit devient le document produit de son edition (lu comme une piece du greffe), ou dit
     /// qu'il n'est pas ecrit. L'agent a pu ouvrir une autre piece entre-temps : elle reste affichee.</summary>
