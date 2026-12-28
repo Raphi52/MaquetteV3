@@ -74,6 +74,10 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 2 | la même demande, supprimée, quitte la liste des modifications en cours ; la suivante y entre | lot 19 |
 | GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | la même : une demande de moins dans la liste (656 au lieu de 657) | lot 19 |
 | GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés par un autre plan (INSEE, enrôlements du site web) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 |
+| GET /ecrans-generes/{greffe}/editions/{id}/document | id=4452905 | `contenu.archive.word/document.xml` | 1 | un certificat d'opposition dont la demande ne nomme pas son dossier dans DOSSIER_DEMANDE : la société, vide avant, y est maintenant (guichet.md § 5) ; RIG v2 n'a jamais produit ces 7 éditions | lot 19 |
+| GET /socle/greffes | * | `[].archiveLe` | 1 | la date d'archivage de l'ancienne base, ajoutée par le passage en 11 étapes (442f8be5) : déjà là sur main sans ce plan | conv-3189 |
+| GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même, sur la fiche d'un greffe | conv-3189 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | le numéro de la demande modifiée, rappelé à la première étape : déjà là sur main sans ce plan | réuni avant le 28/12/2026 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

@@ -32,7 +32,7 @@ Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Di
 
 **Sans clé étrangère pour l'instant**, parce que la table visée est encore dans `v2` : de `rcs.DemandeObjet`, `IdProcedure`,
 `IdEvenement`, `IdDepotProcedure` (lot 20), `IdInstance`, `IdDecision` (lot 21), `IdPrevention`, `IdMesure` (lot 22), `IdAnnonceBodacc`,
-`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8) ; `IdArrivee`, `IdAffaire` et `IdTypeDemande` de
+`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ; `IdArrivee`, `IdAffaire` et `IdTypeDemande` de
 `rcs.Demande` (lot 29), `IdClientExpedition` (lot 23). Le lot qui migre la table pose la clé.
 
 ## 3. Lire et écrire
@@ -75,8 +75,13 @@ quitte la liste des modifications en cours ; dans la liste des modes d'arrivée,
 Et une réparation : dans la base de dev V3, 12 demandes avaient perdu le lien vers leur action au registre. L'import le rend : la liste des
 comptes annuels, des actes déposés et des inscriptions montre de nouveau l'exercice, le dépôt ou le montant, comme RIG v2.
 
+Un certificat d'opposition dont la demande ne nommait pas son dossier (7 éditions sur 59 dans RIG_DEV, dont RIG v2 n'a gardé aucun
+document) porte maintenant le nom et le numéro de la société ; la V3 les laissait vides.
+
 ## 6. Pour les lots suivants
 
+- **Lire un lien de la demande** dans une édition : `x.Tete(DemandesRcs.…)`, jamais un code de RIG v2 (« 5E », « J ») : une sorte
+  inconnue est une erreur. Le reçu et le casier sortaient vides pour cette raison ; seul `EditionsCheck` l'a vu.
 - **Lots 8, 20 à 24** : la table que vous migrez est peut-être visée par `rcs.DemandeObjet` (§ 2) : posez la clé étrangère.
 - **Lot 29** : reprendre `INDUIRE` en nature `Induite` de `rcs.LienDemande` ; `EXPRIMER` complète `rcs.Demande` (le demandeur).
 - **Lot 10** (recopie vers RIG v2) : `Serveur/Recopie` lit et écrit encore `v2.DEMANDE` ; il est le seul.
