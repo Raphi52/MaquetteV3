@@ -762,7 +762,7 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
 // « Publicités en attente » → « Traiter les publicités » sur 5 lignes : captures pub-resultat.png (178 en attente, TaskCanceledException,
 // « Rien n'est enregistré ») puis pub-suite.png (173 en attente). Le pont affirmait qu'aucune ecriture n'avait eu lieu alors que la reponse
 // etait seulement perdue (Pont/EcranGenere.cs, EnvoyerGesteAsync). Ici un TRANSPORT LOCAL CONTROLE (ServeurPublicitesBanc, en fin de fichier)
-// joue le serveur : il ecrit les publicites puis, selon le cas, repond, se tait au-dela du delai de 30 s du client, ou refuse avant d'ecrire.
+// joue le serveur : il ecrit les publicites puis, selon le cas, repond, se tait au-dela du delai du client (30 s + 2 s par ligne), ou refuse avant d'ecrire.
 // Il refuse une publicite deja traitee, comme l'ecrivain (EcrivainPublicitesEnAttente, controle 1 ; bloc 8 de
 // tests/EcransGeneresBaseCheck/Jeux/Apres/PROC_EPENATTENTE.gestes sur base jetable).
 {
@@ -774,7 +774,34 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
     var srv = new ServeurPublicitesBanc(178) { Mode = "perte" };
     var client = new ClientServeur(new Uri("http://banc-publicites/"), srv);
     var debut = DateTime.Now;
+    // 0. UN GESTE EN MASSE A LE TEMPS DE FINIR (reception du lot 37 du plan-9ec7f16d, 24/12/2026) : un lot de 149 contestations de creances s'integre en 53 s, et le client
+    // n'attendait que 30 s quel que soit le nombre de lignes -- « Résultat inconnu » alors que tout etait ecrit. Joue pendant l'essai 1, qui attend deja son delai.
+    var srvMasse = new ServeurPublicitesBanc(178) { Mode = "lent" };
+    var masse = EcranGenere.GesteAsync(new ClientServeur(new Uri("http://banc-publicites/"), srvMasse), greffeBanc, codePub, groupePub,
+        Traiter([.. Enumerable.Range(1, 149).Select(i => $"P{i:000}")]));
+    // Les gestes sur plusieurs lignes que d'autres ecrans envoient eux-memes (production des documents, impressions, recommandes) : meme attente.
+    ClientServeur Lent() => new(new Uri("http://banc-lent/"), new ServeurLentBanc());
+    int[] dix = [.. Enumerable.Range(1, 10)];
+    var produits = ProductionALaValidation.ProduireAsync(Lent(), greffeBanc, dix.Select(i => new RigV3.Contrats.Socle.EditionAttenteLue(
+        i, null, "", "", null!, "", "C", "", false, "", "", null!, null!, null!, null!)));
+    var ailleurs = Task.WhenAll(
+        EcranImpressions.AgirAsync(Lent(), greffeBanc, new GesteImpressionsVue(EcranImpressions.MettreEnFile, Lot: "L", Ids: dix)),
+        EcranImpressions.AgirAsync(Lent(), greffeBanc, new GesteImpressionsVue(EcranImpressions.Liberer, Imprimante: "I", Ids: dix)),
+        EcranRecommandes.RetourAsync(Lent(), greffeBanc, new RetourVue([.. dix.Select(i => $"1A{i:000}")], null, null, true)),
+        EcranRecommandes.BordereauAsync(Lent(), greffeBanc, null, dix));
+    var abandon = Task.Run(async () =>
+    {
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+        try { await Lent().LireAsync<ResultatGeste>("/muet"); return -1; }
+        catch (TaskCanceledException) { return chrono.Elapsed.TotalSeconds; }
+    });
     var perdue = await EcranGenere.GesteAsync(client, greffeBanc, codePub, groupePub, Traiter(cinq));
+    var longue = await masse;
+    Exiger(longue.Fait && !longue.Avertissement && longue.Message == "149 publicités traitées." && srvMasse is { Envois: 1, Ecritures: 1 },
+        $"un geste sur 149 lignes qui repond apres 33 s rend son vrai resultat (« {longue.Message} »)");
+    string[] rendus = [await produits ?? "", .. (await ailleurs).Select(r => r.Message)];
+    Exiger(rendus.Length == 5 && rendus.All(m => m == ServeurLentBanc.Reponse),
+        $"production, mise en file, liberation, retour et bordereau sur 10 lignes : la reponse apres 33 s arrive ({string.Join(" | ", rendus)})");
     Note($"reponse perdue : {srv.Envois} envoi, {srv.Ecritures} ecriture, {srv.EnAttente} en attente, {(DateTime.Now - debut).TotalSeconds:0} s, « {perdue.Message} »");
     Exiger(!perdue.Fait && perdue.Avertissement && perdue.Message.StartsWith("Résultat inconnu : ", StringComparison.Ordinal)
            && perdue.Message.Contains(EcranGenere.AVerifier) && !perdue.Message.Contains("Exception") && !perdue.Message.Contains("Réessayez")
@@ -813,10 +840,15 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
         Exiger(!panne.Fait && !panne.Avertissement && panne.Message.StartsWith("Rien n'est enregistré : ", StringComparison.Ordinal) && srvPanne.Ecritures == 0,
             $"{mode} : rien n'a pu etre joue, « Rien n'est enregistré » ({panne.Message})");
     }
-    // 6. Le pont ne re-essaie jamais seul, et ne change pas le delai du client (30 s, Pont/ClientServeur.cs).
+    // 6. Le pont ne re-essaie jamais seul, et l'attente suit la regle decidee par l'utilisateur le 28/12/2026 (conv-3092) : 30 s, plus 2 s par
+    // ligne d'un geste, 10 min au plus. Un appel sans « delai » garde 30 s (essai 7).
     var pontSource = Lire("Pont/EcranGenere.cs");
-    Exiger(Lire("Pont/ClientServeur.cs").Contains("Http.Timeout = TimeSpan.FromSeconds(30);") && !Regex.IsMatch(pontSource, @"\bfor\s*\(.*tentative|Retry|Polly"),
-        "aucune nouvelle tentative automatique ni delai allonge (ClientServeur : 30 s)");
+    Exiger(!Regex.IsMatch(pontSource, @"\bfor\s*\(.*tentative|Retry|Polly"), "aucune nouvelle tentative automatique");
+    double[] attentes = [.. new[] { -1, 0, 1, 5, 149, 285, 5000 }.Select(n => ClientServeur.DelaiDuGeste(n).TotalSeconds)];
+    Exiger(ClientServeur.DelaiCourant.TotalSeconds == 30 && attentes.SequenceEqual([30, 30, 32, 40, 328, 600, 600]),
+        $"l'attente d'un geste : 30 s, plus 2 s par ligne, 600 s au plus ({string.Join(", ", attentes)})");
+    // 7. Une lecture, sans « delai » : le client abandonne toujours a 30 s (commence pendant l'essai 1).
+    Exiger(await abandon is >= 29 and < 33, $"une lecture sans reponse s'arrete toujours a 30 s ({await abandon:0.0} s)");
 }
 
 // Le compte par operation du menu : ce que l'utilisateur voit, operation par operation.
@@ -839,7 +871,8 @@ return 1;
 /// <summary>
 /// Le serveur des publicites en attente, JOUE PAR UN TRANSPORT LOCAL (section 10) : <see cref="EnAttente"/> publicites non traitees. Un POST
 /// de geste : publicites deja traitees -> 422 (le refus de l'ecrivain) ; sinon, selon <see cref="Mode"/> : « succes » (ecrit, 200),
-/// « perte » (ecrit, puis se tait jusqu'a ce que le client abandonne : sa reponse est perdue APRES la validation), « refus » (422 avant
+/// « perte » (ecrit, puis se tait jusqu'a ce que le client abandonne : sa reponse est perdue APRES la validation), « lent » (ecrit, repond
+/// apres <see cref="ServeurLentBanc.Attente"/>), « refus » (422 avant
 /// toute ecriture), « 503 » (base muette, avant toute ecriture), « connexion » (connexion refusee, rien d'envoye). Un GET : les lignes non traitees.
 /// </summary>
 sealed class ServeurPublicitesBanc(int total) : HttpMessageHandler
@@ -869,11 +902,25 @@ sealed class ServeurPublicitesBanc(int total) : HttpMessageHandler
         if (Mode == "refus") return Repondre(HttpStatusCode.UnprocessableEntity, new ResultatGeste(false, MotifRefus));
         traitees.UnionWith(geste.Ids);
         Ecritures++;
-        // La transaction est validee ; la reponse ne part qu'apres le delai du client (30 s), qui abandonne : TaskCanceledException.
+        // La transaction est validee ; la reponse ne part qu'apres le delai du client (30 s + 2 s par ligne), qui abandonne : TaskCanceledException.
         if (Mode == "perte") await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        if (Mode == "lent") await Task.Delay(ServeurLentBanc.Attente, ct);
         return Repondre(HttpStatusCode.OK, new ResultatGeste(true, $"{geste.Ids.Length} publicités traitées.") { Ids = geste.Ids });
     }
 
     private static HttpResponseMessage Repondre(HttpStatusCode code, object corps)
         => new(code) { Content = JsonContent.Create(corps, options: Json) };
+}
+
+/// <summary>Un serveur qui rend toujours le meme succes, mais apres <see cref="Attente"/> : plus que l'attente courante du client (30 s).</summary>
+sealed class ServeurLentBanc : HttpMessageHandler
+{
+    public static readonly TimeSpan Attente = TimeSpan.FromSeconds(33);
+    public const string Reponse = "Fait en 33 s.";
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+    {
+        await Task.Delay(Attente, ct);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new ResultatGeste(true, Reponse)) };
+    }
 }

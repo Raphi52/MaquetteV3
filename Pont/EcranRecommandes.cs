@@ -104,7 +104,7 @@ public static class EcranRecommandes
                 return Task.FromResult(new ResultatGeste(false, $"« {jour} » n'est pas une date."));
             date = d;
         }
-        return GesteAsync(serveur, greffe, RoutesRecommandes.Bordereau, new DemandeBordereau(date, plis));
+        return GesteAsync(serveur, greffe, RoutesRecommandes.Bordereau, new DemandeBordereau(date, plis), plis?.Length ?? 0);
     }
 
     /// <summary>Le retour <paramref name="r"/> envoye au serveur.</summary>
@@ -117,7 +117,8 @@ public static class EcranRecommandes
                 return Task.FromResult(new ResultatGeste(false, $"« Date de réception » n'est pas une date : {r.Date}."));
             date = d;
         }
-        return GesteAsync(serveur, greffe, RoutesRecommandes.Retour, new RetourRecommande(r.Numeros, r.Modalite, date, r.SansDate));
+        return GesteAsync(serveur, greffe, RoutesRecommandes.Retour, new RetourRecommande(r.Numeros, r.Modalite, date, r.SansDate),
+                          r.Numeros?.Length ?? 0);
     }
 
     /// <summary>Le courrier revenu <paramref name="courrier"/> (numero de demande ou de recommande).</summary>
@@ -145,12 +146,13 @@ public static class EcranRecommandes
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { return new VueDossierLettre(Erreur, Panne(e, serveur, greffe), null); }
     }
 
-    /// <summary>Un geste : le resultat, le refus de RIG v2 (422, tel quel) ou de droit (403, son motif), ou la panne -- jamais un faux succes.</summary>
-    public static async Task<ResultatGeste> GesteAsync<T>(ClientServeur? serveur, string? greffe, string route, T corps)
+    /// <summary>Un geste sur <paramref name="lignes"/> plis ou numeros (<see cref="ClientServeur.DelaiDuGeste"/>) : le resultat, le refus de
+    /// RIG v2 (422, tel quel) ou de droit (403, son motif), ou la panne -- jamais un faux succes.</summary>
+    public static async Task<ResultatGeste> GesteAsync<T>(ClientServeur? serveur, string? greffe, string route, T corps, int lignes = 0)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
-        try { return await serveur.EnvoyerAsync<T, ResultatGeste>(RoutesRecommandes.Pour(route, greffe), corps); }
+        try { return await serveur.EnvoyerAsync<T, ResultatGeste>(RoutesRecommandes.Pour(route, greffe), corps, delai: ClientServeur.DelaiDuGeste(lignes)); }
         catch (ErreurServeur e) when (e.CodeHttp == 422 && Lire<ResultatGeste>(e.Corps) is { } refus) { return refus; }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
