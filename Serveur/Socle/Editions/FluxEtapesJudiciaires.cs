@@ -84,8 +84,13 @@ internal sealed partial class ExtractionJudiciaire
 
     // ------------------------------------------------------------------------------------------------------------- ENTITES
 
-    /// <summary>GetTeteDeBranche(code) : la premiere valeur de DOSSIER_DEMANDE pour ce code de sequenceur, en entier.</summary>
-    public int? Tete(string code) => _dossier.TryGetValue(code, out var l) && int.TryParse(l[0], out var id) ? id : null;
+    /// <summary>GetTeteDeBranche : le premier objet de cette sorte que la demande concerne (<see cref="DemandesRcs"/>). Une sorte inconnue, un code de RIG v2 par exemple, est une erreur : elle rendrait
+    /// sinon un document vide sans rien dire.</summary>
+    public int? Tete(string nature)
+    {
+        _ = DemandesRcs.ColonneDe(nature);
+        return _dossier.TryGetValue(nature, out var l) && int.TryParse(l[0], out var id) ? id : null;
+    }
 
     /// <summary>L'evenement de la demande : celui dont l'edition est la source (EVT_PROC, EVNPR_NUMERO_SOURCE), sinon la tete de branche 2V. Deux
     /// feuilles d'une meme demande ont chacune leur evenement en source ; DOSSIER_DEMANDE n'en garde qu'un (lot 1 : demande 7036610 de RIG_DEV, 2V = 1718563, l'edition 4435248 imprime l'evenement 1718564).</summary>

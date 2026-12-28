@@ -118,7 +118,7 @@ public sealed class ReglesDemandes : IReglesImport
         new("2V", "Evenement", "IdEvenement", "EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR"), new("2W", "Decision", "IdDecision", "DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC"),
         new("DECISION_JUD", "Instance", "IdInstance", "INSTANCE", "INSTN_ID_INSTN"), new("2F", "Mesure", "IdMesure", "MESURE", "MSINS_ID_MSINS"), new("2D", "DepotProcedure", "IdDepotProcedure", "DEPOT_PC", "DPTPC_ID_DPTPC"),
         new("2C", "AnnonceBodacc", "IdAnnonceBodacc", "BODACC", "BDCCR_ID_BDCRC"), new("2U", "AnnonceJournal", "IdAnnonceJournal", "PUBLICITE", "PBLCT_ID_PBLCT"), new("2I", "Enrolement", "IdEnrolement", "DEMAT_RPJC_ENR", "RPJCE_ID_RPJCE"),
-        new("3E", "InscriptionRecue", "IdInscriptionRecue", "EDI_IM_INSCRIPTION", "IMINS_ID_IMINS"),
+        new("3E", "InscriptionRecue", "IdInscriptionRecue", "EDI_IM_INSCRIPTION", "IMINS_ID_IMINS"), new("5E", "Encaissement", "IdEncaissement", "ENCAISSEMENT", "ENCMT_ID_ENCMT"),
         new("R", "Dossier", "IdDossier", DossierV2, "DSSRC_ID_DSRCS", "DMND_ID_DSRCS", SelonLaLigne: true), new("N", "NonInscrit", "IdDossier", NonInscritV2, "NINSC_ID_NINSC", "DMND_ID_AUTRE", SelonLaLigne: true),
         new("W", "Action", "IdAction", "ACTION_RCS", "ACTRC_ID_ACTRC", "DMND_ID_ACTRC"), new("E", "Surete", "IdSurete", "INSCRIPTION", "INEDT_ID_INSCR", "DMND_ID_INSCR"), new("G", "Entreprise", "IdIdentite", "ENTREPRISE", "ENTRP_ID_RPRTR", "DMND_ID_AUTRE"),
         new("J", "DemandeCasier", "IdDemandeCasier", "CASIER_JUDICIAIRE", "CSRJD_ID_CSRJD", "DMND_ID_AUTRE"), new("T", "Demande", "IdDemandeVisee", Demande, Cle, "DMND_ID_AUTRE"),
@@ -155,7 +155,7 @@ public sealed class ReglesDemandes : IReglesImport
                 new($"{Code} IN ('2B', 'Y')", "l'affaire ou l'arrivee du pli : ses demandes les portent"),
                 new($"{Code} = 'P'", "le livre paraphe, qui dit lui-meme sa demande (rcs.Paraphe.IdDemande, lot 9)"),
                 new($"{Code} = 'V'", "un avis de l'INSEE d'avant 2009 : aucun ecran de la V3 ne va de la demande a son avis"),
-                new($"{Code} NOT IN ({string.Join(", ", Sequenceurs.Select(s => $"'{s.Code}'"))})", "mandataire, juge, audience, encaissement... : aucune edition ni aucun ecran de la V3 ne va de la demande a cet objet"),
+                new($"{Code} NOT IN ({string.Join(", ", Sequenceurs.Select(s => $"'{s.Code}'"))})", "mandataire, juge, audience... : aucune edition ni aucun ecran de la V3 ne va de la demande a cet objet"),
             ],
             ColonnesEcartees = [new(Valeur, "la valeur en texte, devenue la cle de l'objet (la colonne de sa sorte)", ColonneEcartee.Toutes)],
         }, ("IdDemande", null), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdSurete", null), ("IdIdentite", "ENTREPRISE"), ("IdDemandeCasier", null), ("IdDemandeVisee", null));

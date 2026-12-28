@@ -13,7 +13,7 @@ internal static class DemandesRcs
     /// <summary>Les sortes d'objets (rcs.DemandeObjet.Nature) que les écrans et les éditions nomment.</summary>
     internal const string Dossier = "Dossier", NonInscrit = "NonInscrit", Action = "Action", Surete = "Surete", FormaliteSurete = "FormaliteSurete", DemandeCasier = "DemandeCasier", Entreprise = "Entreprise",
         DemandeVisee = "Demande", Instance = "Instance", Procedure = "Procedure", Prevention = "Prevention", Evenement = "Evenement", Decision = "Decision", Mesure = "Mesure", DepotProcedure = "DepotProcedure",
-        AnnonceBodacc = "AnnonceBodacc", AnnonceJournal = "AnnonceJournal", Enrolement = "Enrolement", InscriptionRecue = "InscriptionRecue";
+        AnnonceBodacc = "AnnonceBodacc", AnnonceJournal = "AnnonceJournal", Enrolement = "Enrolement", InscriptionRecue = "InscriptionRecue", Encaissement = "Encaissement";
 
     /// <summary>Où s'écrit une colonne de <c>rcs.DemandeLiee</c> qui n'est pas une colonne de la demande : la nature de l'objet, son rôle, et sa colonne dans <c>rcs.DemandeObjet</c>.</summary>
     private static readonly IReadOnlyDictionary<string, (string Nature, string Role, string Colonne)> Objets = new Dictionary<string, (string, string, string)>(StringComparer.Ordinal)
@@ -32,7 +32,7 @@ internal static class DemandesRcs
         Dossier or NonInscrit => "IdDossier",
         Entreprise => "IdIdentite",
         DemandeVisee => "IdDemandeVisee",
-        Instance or Procedure or Prevention or Evenement or Decision or Mesure or DepotProcedure or AnnonceBodacc or AnnonceJournal or Enrolement or InscriptionRecue
+        Instance or Procedure or Prevention or Evenement or Decision or Mesure or DepotProcedure or AnnonceBodacc or AnnonceJournal or Enrolement or InscriptionRecue or Encaissement
             or Action or Surete or FormaliteSurete or DemandeCasier => "Id" + nature,
         _ => throw new ArgumentException($"« {nature} » n'est pas une sorte d'objet d'une demande (rcs.DemandeObjet).", nameof(nature)),
     };
@@ -99,11 +99,11 @@ internal static class DemandesRcs
     }
 
     /// <summary>L'objet d'une ligne de <c>rcs.DemandeObjet</c>, quelle que soit sa sorte.</summary>
-    internal const string Valeur = "COALESCE(IdInstance, IdProcedure, IdPrevention, IdEvenement, IdDecision, IdMesure, IdDepotProcedure, IdAnnonceBodacc, IdAnnonceJournal, IdEnrolement, IdInscriptionRecue, IdDossier, " +
+    internal const string Valeur = "COALESCE(IdInstance, IdProcedure, IdPrevention, IdEvenement, IdDecision, IdMesure, IdDepotProcedure, IdAnnonceBodacc, IdAnnonceJournal, IdEnrolement, IdInscriptionRecue, IdEncaissement, IdDossier, " +
         "IdAction, IdSurete, IdFormaliteSurete, IdDemandeCasier, IdIdentite, IdDemandeVisee)";
 
     /// <summary>Les sortes d'objets qu'une demande en cours verrouille : celles que RIG v2 rangeait dans DOSSIER_DEMANDE.</summary>
-    internal const string Verrouillables = "N'Instance', N'Procedure', N'Prevention', N'Evenement', N'Decision', N'Mesure', N'DepotProcedure', N'AnnonceBodacc', N'AnnonceJournal', N'Enrolement', N'InscriptionRecue'";
+    internal const string Verrouillables = "N'Instance', N'Procedure', N'Prevention', N'Evenement', N'Decision', N'Mesure', N'DepotProcedure', N'AnnonceBodacc', N'AnnonceJournal', N'Enrolement', N'InscriptionRecue', N'Encaissement'";
 
     /// <summary>Le même, d'un identifiant porté en texte (la valeur d'un champ d'écran, d'une source d'édition).</summary>
     internal static Task AjouterObjetAsync(GesteEnCours geste, int idDemande, string nature, string valeur, CancellationToken ct)

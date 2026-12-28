@@ -98,7 +98,7 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> CertificatDiversAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CDIV", maintenant, ct);
-        await x.DossierDuRegistreAsync(x.Tete("R"));
+        await x.DossierDuRegistreAsync(x.Tete(DemandesRcs.Dossier));
         await x.InfoGeneraleAsync();
         // La fonction SQL qui rend cette adresse la coupe d'un saut de ligne nu : RIG v2 le laisse tel quel (le document l'imprime sur une ligne) au lieu d'en faire un « ;lf; ».
         foreach (XmlAttribute a in x.Document.SelectNodes("//OPERATION[@LIBELLE='Info sur le Dossier RCS']/ULT[@LIBELLE='Adresse']/@VALEUR")!) a.Value = a.Value.Replace(";lf;", "\n", StringComparison.Ordinal);
@@ -126,7 +126,7 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CJ", maintenant, ct);
         var (instance, pc) = (x.Tete(DemandesRcs.Instance), x.Tete(DemandesRcs.Procedure));
-        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) Id FROM rcs.DemandeCasier WHERE NumeroSource = @s", "J", "CJ"), instance);
+        await x.CasierAsync(await x.SourceAsync("SELECT TOP (1) Id FROM rcs.DemandeCasier WHERE NumeroSource = @s", DemandesRcs.DemandeCasier, "CJ"), instance);
         await FluxActesJudiciaires.ProcedureAsync(x, pc);
         await x.InstanceAsync(instance, ecriteSansInstance: true);
         await x.DestinataireAsync();

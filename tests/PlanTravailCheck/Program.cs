@@ -2024,8 +2024,8 @@ internal static partial class Programme
             var seme = AccueilEtat.Charger();
             seme.Saisies["004176"] = new()
             {
-                ["DEMANDE"] = [new() { ["NumeroDemande"] = "004188", ["NumeroIndicatif"] = "2026B01067",
-                                       ["LibelleEcran"] = "Modification - NORD MARINE SAS", ["Nom"] = "DUPONT Jean" }],
+                ["DEMANDE"] = [new() { ["DMND_NUM_DEMANDE"] = "004188", ["DMND_NUM_INDICATIF"] = "2026B01067",
+                                       ["DMND_LIBELLE_ECRAN"] = "Modification - NORD MARINE SAS", ["DMND_NOM"] = "DUPONT Jean" }],
                 ["IDENTITE"] = [new() { ["DSSRC_SIREN"] = "402 118 447", ["INSPM_DENOMINATION_STATUT"] = "AMIENS BILLARDS",
                                         ["DSSRC_NUM_GESTION"] = "2026B01067", ["DSSRC_TYPE_RCS"] = "Personne morale",
                                         ["DSSRC_DATE_IMMAT"] = JeuDemo.Aujourdhui.ToString("yyyy-MM-dd") }],
@@ -2160,15 +2160,15 @@ internal static partial class Programme
                 + $"({avecFiche.Length} affaires lues ; AMIENS : {string.Join(", ", fuites)} ; 004188 : {string.Join(", ", fuitesDemande)})");
             Exiger(Champ("004151", "IDENTITE", "DSSRC_SIREN") == "318 552 007"
                    && Champ("004151", "IDENTITE", "INSPM_DENOMINATION_STATUT") == "TRANSNORD SA"
-                   && Champ("004151", "DEMANDE", "NumeroDemande") == "004151"
-                   && Champ("004151", "DEMANDE", "LibelleEcran") == "Depot de bilan - TRANSNORD SA"
-                   && Champ("004151", "DEMANDE", "Nom") == "MARCHAND Paul"
+                   && Champ("004151", "DEMANDE", "DMND_NUM_DEMANDE") == "004151"
+                   && Champ("004151", "DEMANDE", "DMND_LIBELLE_ECRAN") == "Depot de bilan - TRANSNORD SA"
+                   && Champ("004151", "DEMANDE", "DMND_NOM") == "MARCHAND Paul"
                    && Champ("004151", "ACTIVITE", "ACTVT_ACTIVITE_DECLAREE") == "Transport routier",
                 $"la fiche neuve de 004151 part de 004151 : SIREN, denomination, sa demande, son dirigeant, son activite "
-                + $"(lu : {Champ("004151", "IDENTITE", "DSSRC_SIREN")} · {Champ("004151", "DEMANDE", "NumeroDemande")} · {Champ("004151", "DEMANDE", "Nom")})");
+                + $"(lu : {Champ("004151", "IDENTITE", "DSSRC_SIREN")} · {Champ("004151", "DEMANDE", "DMND_NUM_DEMANDE")} · {Champ("004151", "DEMANDE", "DMND_NOM")})");
             Exiger(Champ("004182", "IDENTITE", "INSPM_DENOMINATION_STATUT") == "AMIENS BILLARDS"
                    && Champ("004182", "IDENTITE", "DSSRC_SIREN") == "109 678 235"
-                   && Champ("004182", "DEMANDE", "NumeroDemande") == "004182",
+                   && Champ("004182", "DEMANDE", "DMND_NUM_DEMANDE") == "004182",
                 "jumeau : l'affaire d'AMIENS BILLARDS (004182) garde sa societe, au SIREN de son bandeau (cle valide), et sa demande");
             Exiger(Champ("004176", "CAPITAL", "CPTL_MONTANT") == "" && Champ("004176", "CAPITAL", "CPTL_TEXTE_CAPITAL") == ""
                    && Champ("004151", "CAPITAL", "CPTL_MONTANT") == "" && Champ("004151", "CAPITAL", "CPTL_TEXTE_CAPITAL") == "",

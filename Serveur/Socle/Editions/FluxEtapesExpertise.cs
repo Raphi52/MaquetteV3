@@ -147,7 +147,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task EvenementAttenduAsync()
     {
         var etape = Flux.Etape("éditer évènement attendu et motif");
-        if ((Tete("T") ?? Edition.IdDemande) is not int id || await Ligne("SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ("@d", id)) is not { } d) return;
+        if (Edition.IdDemande is not int id || await Ligne("SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ("@d", id)) is not { } d) return;
         var attendu = await Ligne("SELECT TOP (1) EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d ORDER BY EVNAT_ID_EVNAT", ("@d", id));
         // ULT_7EPAIEMENT : les six derniers chiffres hexadecimaux de l'empreinte SHA-1 de l'identifiant de la demande.
 #pragma warning disable CA5350 // le numero que le client saisit sur le site de RIG v2, pas une protection

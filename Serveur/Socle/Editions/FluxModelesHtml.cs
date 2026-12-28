@@ -241,7 +241,7 @@ public static class FluxModelesHtml
         var d = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         if (idDemande is null) return d;
         await using var cmd = new SqlCommand($"""
-            SELECT Nature, {DemandesRcs.Valeur} FROM rcs.DemandeObjet WHERE IdDemande = @d ORDER BY Id
+            SELECT Nature, {DemandesRcs.Valeur} FROM rcs.DemandeObjet WHERE IdDemande = @d ORDER BY CASE Role WHEN N'Cite' THEN 0 ELSE 1 END, Id -- ce que l'edition cite passe avant l'objet principal
             """, cn);
         cmd.Parameters.AddWithValue("@d", idDemande.Value);
         await using var r = await cmd.ExecuteReaderAsync(ct);

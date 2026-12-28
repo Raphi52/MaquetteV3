@@ -119,7 +119,7 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> RecuAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_RECU", maintenant, ct);
-        await x.EncaissementAsync(e.EntiteSource.Equals("ENCAISSEMENT", StringComparison.OrdinalIgnoreCase) && int.TryParse(e.IdSource, out var encaissement) ? encaissement : x.Tete("5E"));
+        await x.EncaissementAsync(e.EntiteSource.Equals("ENCAISSEMENT", StringComparison.OrdinalIgnoreCase) && int.TryParse(e.IdSource, out var encaissement) ? encaissement : x.Tete(DemandesRcs.Encaissement));
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance));
         await x.InfoGeneraleAsync();
         return x.Document;

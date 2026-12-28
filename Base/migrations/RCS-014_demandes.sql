@@ -95,6 +95,7 @@ CREATE TABLE rcs.DemandeObjet (
     IdAnnonceJournal int NULL,                  -- PUBLICITE, jusqu'a edi.Annonce (lot 24)
     IdEnrolement int NULL,                      -- DEMAT_RPJC_ENR, jusqu'a edi.DepotDemat (lot 24)
     IdInscriptionRecue int NULL,                -- EDI_IM_INSCRIPTION, jusqu'a edi.InscriptionRecue (lot 8)
+    IdEncaissement int NULL,                    -- ENCAISSEMENT, jusqu'a sa table du domaine fac : la somme dont la demande edite le recu
     TableV2 nvarchar(128) NULL,
     IdV2 int NULL,
     CONSTRAINT UQ_DemandeObjet_Objet UNIQUE (IdDemande, Nature, Role),
@@ -119,8 +120,9 @@ CREATE TABLE rcs.DemandeObjet (
         WHEN N'AnnonceJournal' THEN IdAnnonceJournal
         WHEN N'Enrolement' THEN IdEnrolement
         WHEN N'InscriptionRecue' THEN IdInscriptionRecue
+        WHEN N'Encaissement' THEN IdEncaissement
         END IS NOT NULL
-        AND CASE WHEN IdDossier IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAction IS NULL THEN 0 ELSE 1 END + CASE WHEN IdSurete IS NULL THEN 0 ELSE 1 END + CASE WHEN IdFormaliteSurete IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDemandeCasier IS NULL THEN 0 ELSE 1 END + CASE WHEN IdIdentite IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDemandeVisee IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInstance IS NULL THEN 0 ELSE 1 END + CASE WHEN IdProcedure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdPrevention IS NULL THEN 0 ELSE 1 END + CASE WHEN IdEvenement IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDecision IS NULL THEN 0 ELSE 1 END + CASE WHEN IdMesure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDepotProcedure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonceBodacc IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonceJournal IS NULL THEN 0 ELSE 1 END + CASE WHEN IdEnrolement IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInscriptionRecue IS NULL THEN 0 ELSE 1 END = 1)
+        AND CASE WHEN IdDossier IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAction IS NULL THEN 0 ELSE 1 END + CASE WHEN IdSurete IS NULL THEN 0 ELSE 1 END + CASE WHEN IdFormaliteSurete IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDemandeCasier IS NULL THEN 0 ELSE 1 END + CASE WHEN IdIdentite IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDemandeVisee IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInstance IS NULL THEN 0 ELSE 1 END + CASE WHEN IdProcedure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdPrevention IS NULL THEN 0 ELSE 1 END + CASE WHEN IdEvenement IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDecision IS NULL THEN 0 ELSE 1 END + CASE WHEN IdMesure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdDepotProcedure IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonceBodacc IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonceJournal IS NULL THEN 0 ELSE 1 END + CASE WHEN IdEnrolement IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInscriptionRecue IS NULL THEN 0 ELSE 1 END + CASE WHEN IdEncaissement IS NULL THEN 0 ELSE 1 END = 1)
 );
 CREATE UNIQUE INDEX UX_DemandeObjet_IdV2 ON rcs.DemandeObjet (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
 CREATE INDEX IX_DemandeObjet_IdDossier ON rcs.DemandeObjet (IdDossier) INCLUDE (IdDemande, Nature, Role) WHERE IdDossier IS NOT NULL;
@@ -141,6 +143,7 @@ CREATE INDEX IX_DemandeObjet_IdAnnonceBodacc ON rcs.DemandeObjet (IdAnnonceBodac
 CREATE INDEX IX_DemandeObjet_IdAnnonceJournal ON rcs.DemandeObjet (IdAnnonceJournal) INCLUDE (IdDemande, Nature, Role) WHERE IdAnnonceJournal IS NOT NULL;
 CREATE INDEX IX_DemandeObjet_IdEnrolement ON rcs.DemandeObjet (IdEnrolement) INCLUDE (IdDemande, Nature, Role) WHERE IdEnrolement IS NOT NULL;
 CREATE INDEX IX_DemandeObjet_IdInscriptionRecue ON rcs.DemandeObjet (IdInscriptionRecue) INCLUDE (IdDemande, Nature, Role) WHERE IdInscriptionRecue IS NOT NULL;
+CREATE INDEX IX_DemandeObjet_IdEncaissement ON rcs.DemandeObjet (IdEncaissement) INCLUDE (IdDemande, Nature, Role) WHERE IdEncaissement IS NOT NULL;
 
 -- ---------------------------------------------------------------------------------------------------- Une demande et une autre
 CREATE TABLE rcs.LienDemande (
