@@ -526,9 +526,20 @@ var (construction, arret, demarrage) = (relance.IndexOf("& dotnet build", String
     relance.IndexOf("Stop-ServeurDev", StringComparison.Ordinal), relance.IndexOf("Start-HorsSession", StringComparison.Ordinal));
 Exiger(construction > 0 && arret > construction && demarrage > arret,
     $"donnees-dev.ps1, Start-ServeurDev : construction dans un dossier neuf (caractere {construction}), PUIS arret de l'ancien ({arret}), PUIS demarrage ({demarrage})");
-// Des donnees de dev, aucune feuille ne sort : ce serveur garde l'imprimante simulee meme si le poste porte « Impression__Mode=Windows ».
-Exiger(System.Text.RegularExpressions.Regex.IsMatch(relance, @"(?m)^\s*'Impression__Mode'\s*=\s*'Simulee'"),
-    "donnees-dev.ps1, Start-ServeurDev : l'impression simulee est imposee au serveur de developpement");
+// Des donnees de dev, aucune feuille ne sort : les deux serveurs (celui du poste, celui partage) gardent l'imprimante simulee meme si le
+// poste porte « Impression__Mode=Windows ».
+string FonctionDonnees(string nom)
+{
+    var debut = texteDonnees.IndexOf("function " + nom, StringComparison.Ordinal);
+    return debut < 0 ? "" : texteDonnees[debut..texteDonnees.IndexOf("\n}", debut, StringComparison.Ordinal)];
+}
+var partage = FonctionDonnees("Start-Partage");
+Exiger(System.Text.RegularExpressions.Regex.IsMatch(FonctionDonnees("Get-EnvServeur"), @"(?m)^\s*'Impression__Mode'\s*=\s*'Simulee'")
+       && relance.Contains("$env_serveur = Get-EnvServeur 'Development'") && partage.Contains("$variables = Get-EnvServeur "),
+    "donnees-dev.ps1, Start-ServeurDev et Start-Partage : l'impression simulee est imposee aux deux serveurs");
+// Ouvert au reseau (2026-12-29, conv-3289) : en Development, l'en-tete X-RigV3-Compte ferait de n'importe qui un administrateur.
+Exiger(partage.Contains("Get-EnvServeur 'Production'") && partage.Contains("DomainAuthenticated") && !partage.Contains("0.0.0.0"),
+    "donnees-dev.ps1, Start-Partage : en Production (session Windows exigee), sur la seule adresse du reseau du domaine");
 
 // Le serveur lance par ce script se reconnait a sa LIGNE DE COMMANDE. Reconnu a une note sur disque, il devenait « pas le notre »
 // des que la note disparaissait : perime, jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404). Get-ServeurDev, lue

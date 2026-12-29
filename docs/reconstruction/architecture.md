@@ -102,7 +102,8 @@ d'avant remis, rouge).
 .\dev.ps1 -Demo                # (ou .\lancer.ps1 -Demo) la démonstration, Metier\JeuDemo.cs, sans serveur
 .\donnees-dev.ps1 -Completer   # chercher de nouveau tout ce que l'élargissement demande, ajouter ce qui manque
 .\donnees-dev.ps1 -Refaire     # refaire la copie en entier : les préférences des agents y sont perdues
-.\donnees-dev.ps1 -Arreter     # arrêter le serveur lancé par le script
+.\donnees-dev.ps1 -Partager    # ouvrir ces données aux collègues (second serveur, port 5081, session Windows exigée)
+.\donnees-dev.ps1 -Arreter     # arrêter le serveur lancé par le script, et le partage
 ```
 
 L'exe lancé seul, sans `RIGV3_SERVEUR` (les bancs, un bureau caché sans le script), reste sur la démonstration :

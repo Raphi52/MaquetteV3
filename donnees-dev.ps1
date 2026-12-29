@@ -6,7 +6,8 @@
 #   .\donnees-dev.ps1 -Lancer    ... puis lance l'application (bin\Debug) branchee
 #   .\donnees-dev.ps1 -Completer cherche de nouveau TOUT ce que l'elargissement demande, et ajoute ce qui manque
 #   .\donnees-dev.ps1 -Refaire   refait la copie en entier : les preferences des agents y sont perdues
-#   .\donnees-dev.ps1 -Arreter   arrete le serveur lance par ce script
+#   .\donnees-dev.ps1 -Partager  ... et ouvre ces donnees aux collegues, sur le reseau d'Amitel (port 5081)
+#   .\donnees-dev.ps1 -Arreter   arrete le serveur lance par ce script, et le partage
 #   .\dev.ps1, .\lancer.ps1      l'appellent d'office (mode par defaut depuis le 2026-11-24 ;
 #                                -Demo pour la demonstration)
 #
@@ -64,6 +65,13 @@
 # Jamais arrete : un serveur lance hors de ce script (message). Repris tel quel, avec un
 # avertissement : une version sans commit, un commit inconnu du depot, git absent.
 #
+# -Partager (2026-12-29, conv-3289) : la maquette de ged2, ouverte par un collegue, ne montrait que ses exemples, le serveur
+# n'ecoutant que ce poste. Un SECOND serveur, meme code et memes bases, ecoute l'adresse de ce poste sur le reseau du domaine
+# (elle seule : ni Tailscale, ni WSL). Il tourne en Production : chacun est reconnu par sa session Windows et l'en-tete
+# RIGV3_COMPTE est ignore ; en Development, n'importe qui s'y dirait administrateur. Une fois ouvert, les appels suivants de ce
+# script le gardent sur le code du 5080. Apres un redemarrage du poste : relancer -Partager.
+# Cote collegue : \\ged2\rig\Projets IA\RIG\Ouvrir RigV3Desktop avec les donnees.cmd.
+#
 # Les variables sont posees dans CE processus PowerShell : appele par "&" ou depuis
 # dev.ps1, l'application lancee ensuite les herite. Docs : docs\reconstruction\architecture.md,
 # "Travailler sur les donnees de developpement".
@@ -73,6 +81,7 @@ param(
     [switch]$Refaire,
     [switch]$Completer,
     [switch]$Arreter,
+    [switch]$Partager,
     [int]$Port = 5080
 )
 
@@ -98,12 +107,20 @@ function Ecrire($texte, $couleur = 'Gray') { Write-Host $texte -ForegroundColor 
 # %LOCALAPPDATA%\RigV3\serveur-dev* sur cette adresse, ce que Start-ServeurDev est seul a lancer. Jamais un autre
 # processus. Reconnu a sa ligne de commande, pas a une note sur disque : la note perdue, notre serveur passait pour
 # celui d'un autre ; perime, il n'etait plus jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404).
-function Get-ServeurDev {
-    $lancement = [regex]::Escape((Join-Path $reglages 'serveur-dev')) + '[^\\"]*\\RigV3\.Serveur\.dll"?\s+--urls\s+' + [regex]::Escape($adresse) + '\s*$'
+function Get-ServeurDev([string]$Motif = [regex]::Escape($adresse)) {
+    $lancement = [regex]::Escape((Join-Path $reglages 'serveur-dev')) + '[^\\"]*\\RigV3\.Serveur\.dll"?\s+--urls\s+' + $Motif + '\s*$'
     $p = Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match $lancement } | Select-Object -First 1
     if ($p) { return Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue }
     return $null
+}
+
+# Le serveur partage, quelle que soit l'adresse que le reseau avait donnee au poste a son lancement.
+$portPartage = 5081
+$motifPartage = "http://(?!127\.)[\d.]+:$portPartage"
+function Stop-Partage {
+    $s = Get-ServeurDev $motifPartage
+    if ($s) { $s.Kill(); $null = $s.WaitForExit(10000); Ecrire "Partage des donnees arrete (pid $($s.Id))." }
 }
 
 function Stop-ServeurDev {
@@ -111,9 +128,9 @@ function Stop-ServeurDev {
     if ($s) { $s.Kill(); $null = $s.WaitForExit(10000); Ecrire "Serveur de developpement arrete (pid $($s.Id))." }
 }
 
-# La sante du serveur sur ce port : $null si rien ne repond.
-function Get-Sante {
-    try { return Invoke-RestMethod -Uri "$adresse/sante" -TimeoutSec 3 }
+# La sante du serveur sur cette adresse : $null si rien ne repond.
+function Get-Sante([string]$Racine = $adresse) {
+    try { return Invoke-RestMethod -Uri "$Racine/sante" -TimeoutSec 3 }
     catch {
         $r = $_.Exception.Response
         if ($r) {   # 503 : le serveur repond, sa base non -- le corps le dit
@@ -170,7 +187,7 @@ function Test-CodeServeur([string]$version, [string]$depot) {
     return $r
 }
 
-if ($Arreter) { Stop-ServeurDev; return }
+if ($Arreter) { if ($Port -eq 5080) { Stop-Partage }; Stop-ServeurDev; return }
 
 # --- 1. Le SQL Server Docker de ce poste ------------------------------------------------
 # Il REPOND : Docker n'est pas interroge (le healthcheck du conteneur fait cette meme connexion, docker-compose.yml).
@@ -277,6 +294,16 @@ function Start-HorsSession([string]$Programme, [string]$Arguments, [string]$Doss
     return [int]$r.ProcessId
 }
 
+function Get-EnvServeur([string]$Environnement) {
+    return @{   # pour le serveur seul : l'app n'herite pas de la chaine sa
+        'ConnectionStrings__RigV3'  = "Server=$($d.serveur);Database=$($d.commune);User ID=sa;Password=$mdp;TrustServerCertificate=True"
+        'Greffes__Authentification' = "User ID=sa;Password=$mdp;TrustServerCertificate=True"   # serveur et base : au catalogue
+        'ASPNETCORE_ENVIRONMENT'    = $Environnement
+        # Jamais une feuille depuis des donnees de dev, meme si le poste porte ce reglage : ses imprimantes sont celles des bureaux (conv-3132).
+        'Impression__Mode'          = 'Simulee'
+    }
+}
+
 # Construit le serveur dans un dossier NEUF (celui du serveur en cours est verrouille par sa dll), PUIS arrete
 # l'ancien (le notre seul : Stop-ServeurDev), PUIS demarre le neuf : la coupure ne dure que son demarrage.
 # Rend $null si la compilation echoue : l'ancien serveur, pas encore arrete, reste alors en service.
@@ -290,13 +317,7 @@ function Start-ServeurDev {
     $ancien = Get-ServeurDev
     Stop-ServeurDev
     $coupe = Get-Date
-    $env_serveur = @{   # pour le serveur seul : l'app n'herite pas de la chaine sa
-        'ConnectionStrings__RigV3'  = "Server=$($d.serveur);Database=$($d.commune);User ID=sa;Password=$mdp;TrustServerCertificate=True"
-        'Greffes__Authentification' = "User ID=sa;Password=$mdp;TrustServerCertificate=True"   # serveur et base : au catalogue
-        'ASPNETCORE_ENVIRONMENT'    = 'Development'                                           # RIGV3_COMPTE ecoute
-        # Jamais une feuille depuis des donnees de dev, meme si le poste porte ce reglage : ses imprimantes sont celles des bureaux (conv-3132).
-        'Impression__Mode'          = 'Simulee'
-    }
+    $env_serveur = Get-EnvServeur 'Development'   # RIGV3_COMPTE ecoute
     # Par cmd, qui ecrit le journal : le serveur ne tient pas les canaux de CE processus, sinon un appelant qui lit la
     # sortie du script (pipe, Tee-Object, un lanceur) attend la fin du serveur, c'est-a-dire jamais (mesure le 2026-11-24 :
     # 14 s bloquees sur un processus de 15 s, 0 s par cmd).
@@ -350,6 +371,40 @@ if ($sante -and $sante.base -eq $d.commune) {
     $lance = Start-ServeurDev   # le notre, sur un jeu precedent, n'est arrete qu'une fois le neuf compile
     if (-not $lance) { throw 'La compilation du serveur a echoue.' }
     Ecrire "Serveur lance sur $adresse (pid $($lance.pid), base $($lance.sante.base), $($lance.sante.migrationsJouees) migrations, code $($lance.commit))."
+}
+
+# --- 3 bis. Le partage aux collegues -----------------------------------------------------
+# Meme dll que le serveur du 5080 : il ne se compile pas, et suit les migrations jouees plus haut.
+function Start-Partage {
+    $carte = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'DomainAuthenticated' | Select-Object -First 1
+    $ip = if ($carte) { (Get-NetIPAddress -InterfaceIndex $carte.InterfaceIndex -AddressFamily IPv4 | Select-Object -First 1).IPAddress }
+    if (-not $ip) { throw "Partage impossible : ce poste n'est pas sur le reseau d'Amitel." }
+    $partage = "http://${ip}:$portPartage"
+    $source = Get-ServeurDev
+    if (-not $source) { throw "Partage impossible : le serveur de $adresse n'a pas ete lance par ce script." }
+    $dll = [regex]::Match((Get-CimInstance Win32_Process -Filter "ProcessId=$($source.Id)").CommandLine, '[A-Za-z]:\\[^"]*RigV3\.Serveur\.dll').Value
+    $enCours = Get-ServeurDev ([regex]::Escape($partage))
+    if ($enCours -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($enCours.Id)").CommandLine.Contains($dll) -and (Get-Sante $partage).base -eq $d.commune) {
+        Ecrire "Donnees deja partagees sur $partage."; return
+    }
+    Stop-Partage
+    $variables = Get-EnvServeur 'Production'
+    # Ce que appsettings.Development.json regle pour le greffe 3801, et que Production ne lit pas.
+    $variables['RechercheNationale__NomDansIndex__3801'] = 'DEV'
+    $variables['AnalyseDepots__Pieces__Greffes__3801'] = '9995'
+    $variables['AnalyseDepots__Signature__Active'] = 'true'
+    $journal = Join-Path $reglages "serveur-dev-$portPartage.log"
+    $null = Start-HorsSession 'cmd.exe' "/c `"dotnet `"$dll`" --urls $partage 1>`"$journal`" 2>`"$journal.err`"`"" (Split-Path $dll) $variables
+    for ($i = 0; $i -lt 60 -and (Get-Sante $partage).etat -ne 'ok'; $i++) { Start-Sleep -Milliseconds 500 }
+    if ((Get-Sante $partage).etat -ne 'ok') { throw "Le partage ne repond pas sur $partage. Journal : $journal (et $journal.err)" }
+    Ecrire "Donnees partagees sur $partage : chaque collegue y entre par sa session Windows." Cyan
+}
+if ($Partager) {
+    if ($Port -ne 5080) { throw '-Partager partage le serveur du port 5080 : ne pas passer -Port.' }
+    Start-Partage
+} elseif ($Port -eq 5080 -and (Get-ServeurDev $motifPartage)) {
+    # Le partage ne retient pas l'application de ce poste : son echec est dit, elle s'ouvre quand meme.
+    try { Start-Partage } catch { Ecrire "Attention : les collegues n'ont plus les donnees. $($_.Exception.Message)" Yellow }
 }
 
 # --- 4. L'application : les variables qu'elle lit ----------------------------------------
