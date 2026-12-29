@@ -283,7 +283,7 @@ public sealed class AccueilEtat
 
     /// <summary>
     /// La taille des textes du nouvel accueil, en pour cent de la taille normale (la jauge de ses reglages,
-    /// 21/12/2026, conv-3058). Bornee comme la jauge (web/src/accueil/nouveau/tailleTextes.ts).
+    /// 21/12/2026, conv-3058). Bornee comme la jauge (web/src/accueil/nouveau/tailles.ts).
     /// </summary>
     public int TailleTextes
     {
@@ -291,6 +291,14 @@ public sealed class AccueilEtat
         set => tailleTextes = Math.Clamp(value, 60, 120);
     }
     private int? tailleTextes;
+
+    /// <summary>La taille de ses icones, de meme (sa propre jauge, 29/12/2026, conv-3288).</summary>
+    public int TailleIcones
+    {
+        get => tailleIcones ?? 100;
+        set => tailleIcones = Math.Clamp(value, 60, 120);
+    }
+    private int? tailleIcones;
 
     /// <summary>
     /// Ancien reglage oui/non (avant le 18/11/2026). Relu une seule fois par
@@ -845,7 +853,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Panneaux), nameof(Icones), nameof(TailleTextes), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
+        nameof(Theme), nameof(Panneaux), nameof(Icones), nameof(TailleTextes), nameof(TailleIcones), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),

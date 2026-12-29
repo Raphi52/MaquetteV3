@@ -16,3 +16,21 @@ describe('la place d\'une carte selon la taille des textes', () => {
     expect([planDe(large + .5, 12).empile, planDe(large + .5, 12, 1.2).empile]).toEqual([false, true])
   })
 })
+
+// La taille des icones (sa jauge, conv-3288).
+describe('la place d\'une carte selon la taille de son dessin', () => {
+  it('plus grand, il pousse le contenu ; plus petit, il reste centre sur ses comptes', () => {
+    const normal = planDe(26, 20), grand = planDe(26, 20, 1, 1.2), petit = planDe(26, 20, 1, .6)
+    expect([grand.dessin, petit.dessin]).toEqual([normal.dessin * 1.2, normal.dessin * .6])
+    expect(grand.gauche - normal.gauche).toBeCloseTo(grand.dessin - normal.dessin)
+    expect([petit.gauche, petit.centre]).toEqual([normal.gauche, normal.centre])
+    for (const p of [normal, grand, petit]) expect(p.centre + p.dessin / 2).toBeLessThan(p.gauche)
+  })
+
+  it('empilee, le contenu commence sous le dessin, et jamais sur le titre', () => {
+    const [petit, normal, grand] = [.6, 1, 1.2].map((i) => planDe(14, 12, 1, i))
+    for (const p of [petit!, normal!, grand!]) expect(p.haut).toBeGreaterThanOrEqual(p.coin + p.dessin)
+    expect(petit!.haut).toBeGreaterThanOrEqual(2.75)
+    expect(normal!.haut).toBe(4.5)
+  })
+})

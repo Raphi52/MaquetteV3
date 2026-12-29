@@ -89,7 +89,7 @@ try {
   let main = { x: 0, y: 0 }
   const souris = (type, plus = {}) => dire('Input.dispatchMouseEvent', { type, ...main, ...plus })
   const versElement = async (selecteur, [px, py] = [.5, .5]) => {
-    const r = await lire(`(e=>{if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width*${px},y:r.top+r.height*${py}}})(document.querySelector(${JSON.stringify(selecteur)}))`)
+    const r = await lire(`(e=>{if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.left+r.width*${px},y:r.top+r.height*${py}}})(document.querySelector(${JSON.stringify(selecteur)}))`)
     if (!r) throw new Error(`introuvable : ${selecteur}`)
     main = r
     await souris('mouseMoved')

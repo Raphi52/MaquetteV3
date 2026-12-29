@@ -98,10 +98,10 @@ describe('le nouvel accueil', () => {
       return v
     }
     const { container, un, gestes, redessiner } = rendre('clair', vue(100))
-    const jauge = un('.na-taille input') as HTMLInputElement, retour = un('.na-taille button') as HTMLButtonElement
-    const lettre = () => un('.rig-na').style.getPropertyValue('--na-lettre'), pleines = () => container.querySelectorAll('.na-taille__pleine').length
+    const jauge = un('.na-taille--textes input') as HTMLInputElement, retour = un('.na-taille--textes button') as HTMLButtonElement
+    const lettre = () => un('.rig-na').style.getPropertyValue('--na-lettre'), pleines = () => container.querySelectorAll('.na-taille--textes .na-taille__pleine').length
     expect([jauge.min, jauge.max, jauge.step, jauge.value, jauge.getAttribute('aria-valuetext')]).toEqual(['60', '120', '5', '100', '100 %'])
-    expect([container.querySelectorAll('.na-taille__jauge i').length, pleines(), lettre(), retour.disabled]).toEqual([13, 9, '1', true])
+    expect([container.querySelectorAll('.na-taille--textes .na-taille__jauge i').length, pleines(), lettre(), retour.disabled]).toEqual([13, 9, '1', true])
     fireEvent.change(jauge, { target: { value: '75' } })
     expect([lettre(), pleines(), retour.textContent, gestes()]).toEqual(['0.75', 4, '75 %', [['tailleTextes', 75]]])
     // Une vue partie avant le choix ne le defait pas ; celle qui le porte le confirme, et la suivante a la main.
@@ -114,63 +114,36 @@ describe('le nouvel accueil', () => {
     expect([lettre(), gestes().at(-1)]).toEqual(['1', ['tailleTextes', 100]])
   })
 
-  it('les jeux d\'icones, six par ligne : la souris posee en essaie un sur l\'accueil, le quitter rend le sien, un clic le garde', async () => {
-    const vue = (icones: string) => {
-      const v = vuePlan({ nouveau: nouvelAccueil({ icones }) })
-      v.entete.panneauOuvert = true
-      v.entete.panneau = panneauTuiles()
-      return v
-    }
+  it('la jauge de la taille des icones : la sienne, a cote de celle des textes ; elle grossit le dessin des cartes', () => {
+    const vue = vuePlan({ nouveau: nouvelAccueil({ tailleTextes: 80 }) })
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles()
+    const { un, gestes } = rendre('clair', vue)
+    const jauge = un('.na-taille--icones input') as HTMLInputElement, page = (nom: string) => un('.rig-na').style.getPropertyValue(nom)
+    const dessin = () => Number(un('.na-w').style.getPropertyValue('--na-dessin')), avant = dessin()
+    expect([jauge.min, jauge.max, jauge.value, page('--na-icones')]).toEqual(['60', '120', '100', '1'])
+    fireEvent.change(jauge, { target: { value: '120' } })
+    expect([page('--na-icones'), page('--na-lettre'), gestes()]).toEqual(['1.2', '0.8', [['tailleIcones', 120]]])
+    expect(dessin()).toBeCloseTo(avant * 1.2)
+  })
+
+  it('les jeux d\'icones, six par ligne, se choisissent comme un fond : les survoler ne change rien, un clic garde', async () => {
+    const vue = vuePlan({ nouveau: nouvelAccueil({ icones: 'vives' }) })
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles()
     vi.useFakeTimers()
-    // ThemeRig (Application.tsx) pose le jeu de l'agent sur la page ; l'accueil n'y pose que l'essai.
     const { dataset } = document.documentElement
     dataset.rigIcones = 'vives'
     try {
-      // Des jeux qui gardent leurs couleurs : leur image se montre sans etre peinte (jsdom ne peint pas).
-      const { un, gestes, redessiner } = rendre('clair', vue('vives'))
-      const bouton = (nom: string) => [...un('.na-icones').querySelectorAll('button')].find((b) => b.textContent === nom)!
-      const carte = () => un('.na-w__dessin').getAttribute('src')!.split('/')[1]
-      const passer = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
-      await passer(0)
-      expect([un('.na-icones').querySelectorAll('button').length, carte(), bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([18, 'vives', 'true'])
-
-      // Le panneau s'ouvre sous une souris immobile (choix « Apparence » de la boite a outils) : rien ne s'essaie.
-      fireEvent.pointerEnter(bouton('Affiche'))
-      await passer(1000)
-      expect([carte(), un('.na-icones').className]).toEqual(['vives', 'na-icones'])
-      fireEvent.pointerMove(bouton('Affiche'))
-
-      // La souris qui ne fait que passer n'essaie rien.
+      const { un, gestes } = rendre('clair', vue)
+      const boutons = [...un('.na-icones').querySelectorAll('button')], bouton = (nom: string) => boutons.find((b) => b.textContent === nom)!
+      expect([boutons.length, bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([18, 'true'])
+      fireEvent.pointerMove(bouton('Vitrail'))
       fireEvent.pointerEnter(bouton('Vitrail'))
-      fireEvent.pointerLeave(un('.na-icones > div'))
-      await passer(1000)
-      expect(carte()).toBe('vives')
-
-      fireEvent.pointerEnter(bouton('Vitrail'))
-      await passer(200)
-      // Toute la page l'essaie : les onglets et les icones des vues lisent le meme attribut.
-      expect([carte(), un('.na-icones').className, dataset.rigIcones]).toEqual(['vitrail', 'na-icones na-icones--essai', 'vitrail'])
-      fireEvent.pointerEnter(bouton('Feutrine'))
-      await passer(0)
-      expect(carte()).toBe('feutrine')
-      fireEvent.click(bouton('Feutrine'))
-      expect(gestes()).toEqual([['icones', 'feutrine']])
-      fireEvent.pointerLeave(un('.na-icones > div'))
-      await passer(0)
-      expect([carte(), un('.na-icones').className]).toEqual(['vives', 'na-icones'])
-      redessiner(vue('feutrine'))
-      dataset.rigIcones = 'feutrine'
-      await passer(0)
-      expect([carte(), bouton('Feutrine').getAttribute('aria-pressed')]).toEqual(['feutrine', 'true'])
-
-      // Le panneau ferme sous la souris : l'essai ne reste pas.
-      fireEvent.pointerEnter(bouton('Vitrail'))
-      await passer(200)
-      const ferme = vue('feutrine')
-      ferme.entete.panneauOuvert = false
-      redessiner(ferme)
-      await passer(0)
-      expect([carte(), dataset.rigIcones]).toEqual(['feutrine', 'feutrine'])
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+      expect([dataset.rigIcones, un('.na-icones').className, gestes()]).toEqual(['vives', 'na-icones', []])
+      fireEvent.click(bouton('Vitrail'))
+      expect(gestes()).toEqual([['icones', 'vitrail']])
     } finally { vi.useRealTimers(); delete dataset.rigIcones }
   })
 

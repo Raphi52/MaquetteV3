@@ -74,6 +74,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     panneaux: 'theme',
     icones: 'or',
     tailleTextes: 100,
+    tailleIcones: 100,
     ...partiel,
   }
 }

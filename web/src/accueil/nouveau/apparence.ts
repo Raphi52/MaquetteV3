@@ -20,7 +20,7 @@ export function habitAffiche() {
   return habitDe(themeAffiche(), rigPanneaux === 'clair' || rigPanneaux === 'sombre' || rigPanneaux === 'verre' ? rigPanneaux : 'theme')
 }
 
-/** Le code du jeu d'icones montre (jeux.ts) : celui que l'agent garde, ou celui que la souris essaie dans les reglages. */
+/** Le code du jeu d'icones montre (jeux.ts) : celui que l'agent garde. */
 export const jeuAffiche = () => document.documentElement.dataset.rigIcones ?? 'or'
 
 const cle = () => [themeAffiche(), jeuAffiche(), habitAffiche().nuit ? 'nuit' : ''].join('|')

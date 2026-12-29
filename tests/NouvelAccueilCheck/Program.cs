@@ -339,6 +339,15 @@ try
     Exiger(AccueilEtat.Charger().TailleTextes == 60, "une taille hors de la jauge s'arrete a son bout");
     Agir("tailleTextes", 100);
 
+    // --- La taille des icones, a sa propre jauge (conv-3288)
+    Exiger(Vue().Nouveau!.TailleIcones == 100, "par defaut, les icones ont leur taille normale");
+    Agir("tailleIcones", 120);
+    Exiger(Vue().Nouveau is { TailleIcones: 120, TailleTextes: 100 } && AccueilEtat.Charger().TailleIcones == 120
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.TailleIcones)), "120 % est montre, retenu, suit l'agent d'un poste a l'autre, et laisse les textes a leur taille");
+    Agir("tailleIcones", 500);
+    Exiger(AccueilEtat.Charger().TailleIcones == 120, "une taille d'icones hors de la jauge s'arrete a son bout");
+    Agir("tailleIcones", 100);
+
     if (args is ["--vue", var fichier])
     {
         Agir("favori", "PROC_COMMANDES_WEB");

@@ -42,20 +42,20 @@ public abstract class RacineWeb : IAsyncDisposable
     protected void Changer() => Change?.Invoke();
 
     private SessionPlanTravail? source;
-    private (string Theme, string Panneaux, string Icones, int TailleTextes)? locale;
+    private (string Theme, string Panneaux, string Icones, int TailleTextes, int TailleIcones)? locale;
 
     // Avant l'admission (ou en lancement autonome), une seule lecture locale pour toutes les valeurs.
     // Dans une fenetre fille, la session de la principale est la seule source, y compris a la reouverture.
-    internal (string Theme, string Panneaux, string Icones, int TailleTextes) Apparence
+    internal (string Theme, string Panneaux, string Icones, int TailleTextes, int TailleIcones) Apparence
     {
         get => source?.Apparence ?? (locale ??= LireApparence());
         init => locale = value;
     }
 
-    private static (string, string, string, int) LireApparence()
+    private static (string, string, string, int, int) LireApparence()
     {
         var etat = AccueilEtat.Charger();
-        return (etat.Theme, etat.Panneaux, etat.Icones, etat.TailleTextes);
+        return (etat.Theme, etat.Panneaux, etat.Icones, etat.TailleTextes, etat.TailleIcones);
     }
 
     public void SuivreApparenceDe(SessionPlanTravail principale)

@@ -203,8 +203,10 @@ interface ProprietesCadre {
   /** La carte, en unites de la page. */
   large: number
   haut: number
-  /** La taille des textes (1 : normale). Le cadre et le dessin n'en dependent pas : l'interieur en montre plus, ou moins. */
+  /** La taille des textes (1 : normale). Le cadre n'en depend pas : l'interieur en montre plus, ou moins. */
   lettre: number
+  /** La taille des icones (1 : normale), pour le dessin de la carte. */
+  icone: number
   vue: NouvelAccueilVue
   heure: number
   /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
@@ -217,8 +219,8 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, haut, lettre, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, lettre)
+const Cadre = memo(function Cadre({ ou, large, haut, lettre, icone, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, lettre, icone)
   const corps = useRef<HTMLDivElement>(null)
   const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
   const mini = large / lettre < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, ligne = (large - plan.titre - 1.05) / lettre
@@ -230,7 +232,7 @@ const Cadre = memo(function Cadre({ ou, large, haut, lettre, vue, heure, prise, 
   const comptes = w.comptes === false ? [] : parts.slice(0, plan.comptes.place), detail = parts.map((p) => `${p.nombre} ${p.nom}`).join(', ')
   return (
     <section className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
-             style={{ ...place(ou), '--na-coin': plan.coin, '--na-dessin': plan.dessin, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
+             style={{ ...place(ou), '--na-coin': plan.coin, '--na-centre': plan.centre, '--na-dessin': plan.dessin, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
       {parts.length > 1 && w.comptes !== false
         ? <button type="button" className="na-w__objet" title={`${detail}. Clique pour n'en garder qu'un état, puis le suivant.`} aria-label={`${w.nom} : ${detail}. Ne garder qu'un état`} aria-pressed={gardee !== null && visee?.cle === gardee} onClick={choisir}>{dessin}</button>
         : <span className="na-w__objet" title={detail}>{dessin}</span>}
@@ -334,7 +336,7 @@ class Rangement extends Component<{ ordre: string, zone: RefObject<HTMLDivElemen
   override render() { return this.props.children }
 }
 
-export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lettre, agir }: { vue: NouvelAccueilVue, grille: GestesGrille, note: GestesNote, maintenant: Date, lettre: number, agir: (a: Action) => void }) {
+export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lettre, icone, agir }: { vue: NouvelAccueilVue, grille: GestesGrille, note: GestesNote, maintenant: Date, lettre: number, icone: number, agir: (a: Action) => void }) {
   const zone = useRef<HTMLDivElement>(null), taille = useTaille(zone), vueDe = useVuesStables(vue)
   const [prise, prendre] = useState<Prise | null>(null), arreter = useRef<() => void>(() => undefined)
   // Celui qu'on vient de lacher : il reste devant ses voisins le temps de rebondir.
@@ -402,7 +404,7 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lett
       {lecture.map(({ id }) => {
         const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
         return (
-          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} lettre={lettre} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} lettre={lettre} icone={icone} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,

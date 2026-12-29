@@ -53,6 +53,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
 
     /// <summary>La taille des textes, en pour cent de la taille normale (AccueilEtat.TailleTextes).</summary>
     public int TailleTextes { get; init; } = 100;
+
+    /// <summary>Celle des icones, de meme (AccueilEtat.TailleIcones).</summary>
+    public int TailleIcones { get; init; } = 100;
 }
 
 public static class NouvelAccueil

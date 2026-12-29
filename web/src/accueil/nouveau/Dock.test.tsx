@@ -51,7 +51,7 @@ describe('le dock du nouvel accueil', () => {
       const ouvrir = () => survoler('Boîte à outils'), choix = () => tous('.na-outillage button')
       ouvrir()
       expect(choix().map((b) => [b.querySelector('strong')!.textContent, b.querySelector('small')!.textContent, b.querySelector('img')!.getAttribute('src')])).toEqual([
-        ['Apparence', 'Thème, icônes, panneaux, taille des textes', 'objets/or/palette.webp'], ['Scanners et imprimantes', 'Choisir son scanner, chercher les appareils', 'objets/or/scanner.webp'],
+        ['Apparence', 'Thème, icônes, panneaux, taille des textes et des icônes', 'objets/or/palette.webp'], ['Scanners et imprimantes', 'Choisir son scanner, chercher les appareils', 'objets/or/scanner.webp'],
       ])
       expect([texte('.na-ecrans__titre'), un('.na-volet'), un('.na-etoile')]).toEqual(['Boîte à outils', null, null])
       fireEvent.click(choix()[0]!)

@@ -248,6 +248,8 @@ export interface NouvelAccueilVue {
   icones: string
   /** La taille des textes, en pour cent de la taille normale (AccueilEtat.TailleTextes). */
   tailleTextes: number
+  /** Celle des icones, de meme (AccueilEtat.TailleIcones). */
+  tailleIcones: number
 }
 
 /** « theme » garde les panneaux du theme ; les autres l'imposent, quel que soit le theme (conv-2845). */

@@ -673,8 +673,8 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 - **Les objets** (conv-3057) : un par carte, un par bouton du dock (`illustrationsDock.tsx`), des images de `wwwroot/objets/<jeu>/`.
   `outils/decouper-objets.py` les découpe dans une planche, au même poids à l'œil. `dessins.test.tsx` refuse une carte sans image
   et une image sans carte, dans chaque jeu.
-- **Les jeux d'icônes** (conv-3066) : dix-huit, choisis dans la popup des thèmes, six par ligne ; la souris en essaie un sur l'accueil,
-  un clic le garde (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
+- **Les jeux d'icônes** (conv-3066) : dix-huit, choisis dans la popup des thèmes, six par ligne ; comme un fond : un clic le garde,
+  le panneau reste entier et la barre du bas visible sous lui (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). Leur taille a sa jauge à côté de celle des textes (`tailles.ts`). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
   prend l'or ou l'accent du thème (`teinte.ts`), ou garde les siennes. Six sont des dessins en traits, refaits par
   `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
   Ajouter un jeu : son dossier, sa ligne dans `JEUX`, ses matières dans `MATIERES` et son code dans `AccueilEtat.JeuxIcones`. Les

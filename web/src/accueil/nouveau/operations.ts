@@ -67,7 +67,7 @@ export function boiteAOutils(ecranScanners: string | undefined): BoutonDock {
   return {
     cle: 'outils', nom: 'Boîte à outils', domaine: 'outils', outils: true, morceaux: [],
     lignes: [
-      choix('apparence', 'Apparence', 'Thème, icônes, panneaux, taille des textes', { geste: 'panneauTuiles' }),
+      choix('apparence', 'Apparence', 'Thème, icônes, panneaux, taille des textes et des icônes', { geste: 'panneauTuiles' }),
       ...(ecranScanners ? [choix('scanners', 'Scanners et imprimantes', 'Choisir son scanner, chercher les appareils', { geste: 'ouvrir', valeur: ecranScanners })] : []),
     ],
   }
