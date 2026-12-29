@@ -174,6 +174,7 @@ internal static class BancJarvitel
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
                 ('REQUI_PRINTER_DEFAULT', 'Imprimante par défaut', 'IMP_A'), ('REQUI_EDITION', 'Edition REQUI', '0');
             """);

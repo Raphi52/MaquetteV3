@@ -32,6 +32,8 @@ public sealed class SondeArrivee : ISondeEcran
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
         EXEC sp_executesql N'
+        -- LiensDuJeu a pu poser le code sans son libelle
+        UPDATE rcs.ModeArrivee SET Libelle = ''Courrier'' WHERE Code = ''PTT'' AND Libelle IS NULL;
         IF NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee WHERE Code = ''PTT'')
             INSERT INTO rcs.ModeArrivee (Code, Libelle, EstActif)
             VALUES (''PTT'', ''Courrier'', 1);

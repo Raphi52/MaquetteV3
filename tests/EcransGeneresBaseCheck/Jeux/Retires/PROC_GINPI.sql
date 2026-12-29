@@ -3,10 +3,6 @@
 -- (SSDT AFFAIRE.sql, DEMANDE.sql, FACTURE.sql, ENCAISSEMENT.sql, VENTILATION.sql) ; tables partagees, colonnes ajoutees NULLables.
 -- Les dates sont celles du MOIS PRECEDENT le jour du banc (la periode de l'ouverture, OPE_SAISIE.cs:64-71) : rien du jour, rien
 -- dans « Encaissements » ni « Remise en banque » ; le mode de l'encaissement INPI n'a pas de type (pas dans « Rejets »).
-IF OBJECT_ID(N'v2.AFFAIRE') IS NULL
-    CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int NOT NULL PRIMARY KEY, AFFRE_ID_UTLST_CREATION int NULL, AFFRE_ID_UTLST_EN_COURS int NULL,
-        AFFRE_DATE_CREATION datetime NOT NULL, AFFRE_LIBELLE varchar(70) NULL);
-IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_INPI_MONTANT_TTC') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_INPI_MONTANT_TTC money NULL;
 -- FACTURE a la forme minimale des autres jeux (PROC_ORDOSIGN.sql, PROC_XXAFF.sql : numero et demande) ; ses autres colonnes, NOT NULL
 -- dans RIG_DEV, sont ajoutees NULLables : ces jeux posent des factures sans montant.
 IF OBJECT_ID(N'v2.FACTURE') IS NULL
@@ -33,7 +29,7 @@ IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_NUMERO_NATIONAL_INPI') IS NULL ALTER TABLE
 
 EXEC sp_executesql N'
 DECLARE @mois datetime = DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(@aujourdhui), MONTH(@aujourdhui), 1));
-INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE, AFFRE_INPI_MONTANT_TTC) VALUES
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, MontantInpi) VALUES
     -- facturee 120 dans la periode, rien recu de l INPI : « En attente de paiement de l INPI »
     (2205301, DATEADD(DAY, 4, @mois), ''GINPI ATTENTE'', 120.00),
     -- facturee 100, l INPI a verse 40 : « Paiement INPI partiel »

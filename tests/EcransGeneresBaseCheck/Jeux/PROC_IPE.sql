@@ -52,7 +52,8 @@ INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChr
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JGAFF'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''JGAFF'', 2026, ''AC'', 4, 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
-    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);';
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ARRD'', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), ''LAQC'', 2, ''A'', 5, 1);';
 
 -- Les references : IP15 (type IP, repertoire general), CT15 (contentieux : refuse pour une IP, OPE_INSTANCE.cs:1663-1664),
 -- IPX15 (type IP, serie JRX15 sans compteur : num.Attribuer refuse). Actes : R15 requete (ISO 02), A15 assignation (ISO 01).

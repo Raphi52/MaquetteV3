@@ -30,7 +30,8 @@ EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JPCEX'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''JPCEX'', 2026, ''ALC'', 4, ''EX'', 4, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
-    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);';
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ARRD'', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), ''LAQC'', 2, ''A'', 5, 1);';
 
 -- Les references : la juridiction J15EX, le type de voie R15 (son libelle d'ecran va dans l'adresse du client).
 EXEC sp_executesql N'

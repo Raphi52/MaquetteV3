@@ -7,6 +7,7 @@
 -- RIG_DEV (ceux de PROC_CORDJRCS.sql et PROC_DBE_RELANCE.sql), et le compteur des demandes (DMD) s'il manque.
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', 2026, 'LAQC', 2, 'D', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
 
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1600701, 'Morale'), (1600702, 'Morale');

@@ -46,7 +46,7 @@ internal static class BancRedactionBodacc
         var v3 = await BaseJetable.CreerAsync(nom);
         await Migrateur.AppliquerAsync(v3.Connexion, Path.Combine(racine, "Base", "migrations"));
         foreach (var t in TablesV2) await B.CopierStructure(structure, "dbo." + t, v3.Connexion, "v2." + t);
-        await B.Sql(v3.Connexion, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('RBOE', @a, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', @a, 'LAQC', 2, 'D', '', 5, 1);", ("@a", DateTime.Today.Year));
+        await B.Sql(v3.Connexion, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('RBOE', @a, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', @a, 'LAQC', 2, 'D', '', 5, 1); IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);", ("@a", DateTime.Today.Year));
         return v3;
     }
 

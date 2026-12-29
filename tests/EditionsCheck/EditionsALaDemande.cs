@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Editions;
 
 // LES EDITIONS A LA DEMANDE (lot 24 du plan-9ec7f16d, 23/12/2026 ; Serveur\Socle\Editions\FluxEditionsALaDemande.cs) : les registres du RCS, le certificat de parution au BODACC et sa

@@ -204,7 +204,8 @@ internal static partial class BancJudiciaire
             // Le second passage ne porte que ses flux.
             var v3 = new Vue(toutV3.Casiers.Where(c => v2.Casiers.ContainsKey(c.Key)).ToDictionary(), toutV3.Flux.Where(f => v2.Flux.ContainsKey(f.Key)).ToDictionary(), [.. toutV3.Annexes.Where(a => !avant.Contains(a.Guid))]);
             var casiersFaux = v2.Casiers.Where(c => v3.Casiers[c.Key] with { Guid = null } != c.Value with { Guid = null } || v3.Casiers[c.Key].Guid is null != c.Value.Guid is null).Select(c => $"{c.Key} {c.Value} et {v3.Casiers[c.Key]}").ToList();
-            var fluxFaux = v2.Flux.Where(f => v3.Flux[f.Key] != f.Value).Select(f => $"{f.Key} {System.Text.RegularExpressions.Regex.Replace($"{f.Value} et {v3.Flux[f.Key]}", "Identite=[^;]*", "Identite=*")}").ToList();
+            // Un flux qui attend garde en V3 la cause de son échec (28da1eb1), que RIG v2 ne note pas : elle est verifiee plus bas, pas comparee ici.
+            var fluxFaux = v2.Flux.Where(f => (v3.Flux[f.Key].Etat == "1" ? v3.Flux[f.Key] with { Erreur = f.Value.Erreur } : v3.Flux[f.Key]) != f.Value).Select(f => $"{f.Key} {System.Text.RegularExpressions.Regex.Replace($"{f.Value} et {v3.Flux[f.Key]}", "Identite=[^;]*", "Identite=*")}").ToList();
             var (g2, g3) = (Groupes(v2), Groupes(v3));
             var annexesFausses = g2.Except(g3).Select(a => "RIG v2 " + a).Concat(g3.Except(g2).Select(a => "V3 " + a)).Select(a => System.Text.RegularExpressions.Regex.Replace(a, "casier [^|]*\\(", "casier * (")).ToList();
             var (seuls, groupes) = (g3.Count(a => a.Contains("|Retour casier ", StringComparison.Ordinal)), g3.Where(a => a.Contains("|Retours casiers|", StringComparison.Ordinal)).ToList());

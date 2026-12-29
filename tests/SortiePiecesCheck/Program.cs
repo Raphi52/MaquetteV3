@@ -97,6 +97,8 @@ internal static class Banc
                 ('VARIABLES_HTML', 'Une pièce', '<p>Affaire <b>$$NomAffaireJud</b></p>$PieceJointe$', 1, 'greffe@banc.example', NULL, 1, 1, 'À variables, mis en forme', 0, NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut)
             SELECT 'DMD', v.Annee, 'LAQC', 2, 'D', 5, 1 FROM (VALUES (YEAR(GETDATE())), (YEAR(GETDATE()) + 1)) v (Annee);
+            INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('AUT', 'Autre');   -- celui des demandes faites au greffe
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(100) NULL, EMAILMOD_ONLY_AMITEL bit NOT NULL DEFAULT 0);
             INSERT INTO v2.EMAIL_MODEL VALUES ('PIECE', 'Une pièce', 0), ('HTML', 'Mis en forme', 0), ('VARIABLES', 'À variables', 0), ('VARIABLES_HTML', 'À variables, mis en forme', 0), ('AMITEL', 'Réservé', 1), ('DISPARU', 'Absent de la messagerie', 0);
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL, GDRG_EXTENSION varchar(10) NOT NULL,

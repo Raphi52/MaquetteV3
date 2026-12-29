@@ -393,6 +393,7 @@ internal static class Banc
             ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_AFFRE int NULL;
             ALTER TABLE v2.GED_RIG ADD GDRG_GUID_VIDIGED uniqueidentifier NULL;
             """);
+        await Executer(b.Greffe.Connexion, "SET IDENTITY_INSERT rcs.Affaire ON; INSERT INTO rcs.Affaire (Id, IdV2) VALUES (@a, @a); SET IDENTITY_INSERT rcs.Affaire OFF;", ("@a", AffaireInstance));
         await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a, INSTN_ID_PRCLL = @p WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@p", ProcedureDeLInstance),
             ("@i", Instance));
     }

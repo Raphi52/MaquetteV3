@@ -10,7 +10,7 @@
 --                elle arrêtait cette validation en décembre 1899.
 EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
-    (2300401, ''19000102'', ''FIGEAGE 23 LIBRE'', NULL), (2300402, ''20000201'', ''FIGEAGE 23 TENUE'', 2300499);
+    (2300401, ''19000102'', ''FIGEAGE 23 LIBRE'', NULL), (2300402, ''20000201'', ''FIGEAGE 23 TENUE'', (SELECT Id FROM soc.Compte WHERE CompteWindows = ''banc.ecrans''));
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (2300411, ''D23FG0001'', ''V'', ''XFG23'', 2300401), (2300412, ''D23FG0002'', ''V'', ''XFG23'', 2300402);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES

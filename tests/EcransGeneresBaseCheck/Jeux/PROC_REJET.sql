@@ -49,7 +49,7 @@ INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Par
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
     (2204301, DATEADD(DAY, -40, @aujourdhui), ''AFF REJET 12'', NULL),
     -- tenue par un utilisateur : l encaissement qui y est ventile ne se supprime pas (MenuEncaissement.cs:255-259)
-    (2204302, DATEADD(DAY, -40, @aujourdhui), ''AFF REJET 12 VERROU'', 2204999);
+    (2204302, DATEADD(DAY, -40, @aujourdhui), ''AFF REJET 12 VERROU'', (SELECT Id FROM soc.Compte WHERE CompteWindows = ''banc.ecrans''));
 
 INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE, ENCMT_MODE_PAIEMENT,
     ENCMT_DESIGNATION_BANQUE, ENCMT_DATE_COMPTABILISATION, ENCMT_ID_ARRV, ENCMT_GUID) VALUES

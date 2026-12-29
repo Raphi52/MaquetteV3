@@ -18,7 +18,8 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RDC'')
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RA1'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES (''RA1'', 2026, ''AC'', 4, 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
-    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);';
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ARRD'', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), ''LAQC'', 2, ''A'', 5, 1);';
 
 -- Les cinq dossiers B1 (personnes morales), leur entreprise (meme identifiant) :
 --   2601001 ALPHA   : exercice 2601101 clos le 31/12/2025 NON depose, sa diligence SDCA 2601201 (sans injonction), et un ancien DCA

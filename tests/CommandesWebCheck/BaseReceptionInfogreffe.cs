@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using RigV3.Contrats.Socle;
 using RigV3.Base;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
@@ -71,13 +72,17 @@ internal static class BancReceptionInfogreffe
                     "DMND_INHIBEE AS EstBloquee, DMND_FACTURE AS EstFacturee, DMND_LIBELLE AS Libelle, DMND_NUM_LIAISON AS NumeroLiaison, DMND_LES_NUMEROS AS Numeros, DMND_TEXTE_PARAMETRE AS Parametre, " +
                     "DMND_DATE_VALIDATION AS ValideeLe, DMND_DATE_CREATION AS CreeLe, DMND_NUM_DEMANDE AS NumeroDemande FROM DEMANDE) AS dem";
 
+    /// <summary>Une table passee au modele neuf, sous ses noms de RIG v2 : la table elle-meme dans RIG v2, la table neuve dans la base V3.</summary>
+    private static string De(string s, string table)
+        => s.Length == 0 ? table : ModeleNeuf.DeV2(table) is { } t ? $"(SELECT {t.ColonnesSousNomsV2("f")} FROM {t.Cible} AS f) AS {table}" : throw new InvalidOperationException(table);
+
     /// <summary>La meme lecture des deux cotes ; {s} : « v2. » ou rien. Ni les identifiants, ni les dates, ni les numeros, ni ce que l'impression change ensuite.</summary>
     private static string Export(string s, string file) => $$"""
         SELECT Id d, 1 o, CONCAT('DEM ', Nom, '|', NumeroIndicatif, '|', Etat, '|', EstEnCours, '|', CodeFonction, '|', IdTypeDemande, '|', Agent, '|', IdDossier, '|', Entreprise, '|', IdAffaire,
           '|', EstArriveeSaisie, EstEditee, EstBloquee, EstFacturee, '|', Libelle, NumeroLiaison, Numeros, Parametre, '|', IIF(ValideeLe IS NULL, 0, 1), IIF(CreeLe IS NULL, 0, 1), '|', LEN(NumeroDemande)) l
         FROM {{(s.Length > 0 ? DemandeV3 : DemandeV2)}} JOIN #d ON idd = Id
-        UNION ALL SELECT idd, 2, CONCAT('ARR ', ARRV_MODE_ARRIVEE, '|', ARRV_NOM, '|', ARRV_REFERENCES, '|', ARRV_PAIEMENT_JOINT, '|', LEN(ARRV_NUM_ARRIVEE), '|', IIF(ARRV_DATEHEURE IS NULL, 0, 1)) FROM {{(s.Length > 0 ? DemandeV3 : DemandeV2)}} JOIN #d ON idd = Id JOIN {{s}}ARRIVEE ON ARRV_ID_ARRV = IdArrivee
-        UNION ALL SELECT idd, 3, CONCAT('RAP ', LRPGN_NUM_LIGNE, '|', LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE, '|', IIF(LRPGN_HEURE_DEBUT_SAISIE IS NULL, 0, 1), IIF(LRPGN_HEURE_FIN IS NULL, 0, 1)) FROM {{s}}LIGNE_RAPP_GENE JOIN #d ON idd = LRPGN_ID_DMND
+        UNION ALL SELECT idd, 2, CONCAT('ARR ', ARRV_MODE_ARRIVEE, '|', ARRV_NOM, '|', ARRV_REFERENCES, '|', ARRV_PAIEMENT_JOINT, '|', LEN(ARRV_NUM_ARRIVEE), '|', IIF(ARRV_DATEHEURE IS NULL, 0, 1)) FROM {{(s.Length > 0 ? DemandeV3 : DemandeV2)}} JOIN #d ON idd = Id JOIN {{De(s, "ARRIVEE")}} ON ARRV_ID_ARRV = IdArrivee
+        UNION ALL SELECT idd, 3, CONCAT('RAP ', LRPGN_NUM_LIGNE, '|', LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE, '|', IIF(LRPGN_HEURE_DEBUT_SAISIE IS NULL, 0, 1), IIF(LRPGN_HEURE_FIN IS NULL, 0, 1)) FROM {{De(s, "LIGNE_RAPP_GENE")}} JOIN #d ON idd = LRPGN_ID_DMND
         UNION ALL SELECT idd, 3 + LGEDT_NUM_ORDRE, CONCAT('LIG ', LGEDT_NUM_ORDRE, '|', LGEDT_CODE_MODELE_DOC, '|', LGEDT_TRANSMISSION, '|', LGEDT_DESTINATION_PHYSIQUE, '|', LGEDT_NOMBRE, '|', LGEDT_IMP_BAC, '|', LGEDT_SCEAU, '|', LGEDT_RECTO_VERSO, LGEDT_DIFFERE, LGEDT_RETENTION, LGEDT_HORS_EDITION_MQT, LGEDT_FICHIER_SOURCE,
           LGEDT_NOMBRE_MODIF, LGEDT_WORD_VISIBLE, LGEDT_CERTIFICAT_ELECTRONIQUE, LGEDT_IMPRIMER, LGEDT_NON_SUPPRESSIBLE, LGEDT_NON_MODIFIABLE, '|', LGEDT_ID_UTLST, '|', LGEDT_ARTICLE, LGEDT_EMAIL_TYPE, LGEDT_PERSONNALISATION, '|',
           CASE WHEN LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE=%;%' THEN STUFF(LGEDT_TEXTE_PARAMETRE, 1, CHARINDEX(';', LGEDT_TEXTE_PARAMETRE, CHARINDEX('FLUX_CODEGREFFE', LGEDT_TEXTE_PARAMETRE)), '') ELSE 'SANS FLUX ' + ISNULL(LGEDT_TEXTE_PARAMETRE, '') END) FROM {{s}}LIGNE_EDITION JOIN #d ON idd = LGEDT_ID_DMND
@@ -188,7 +193,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM jeu.ArriveeV2), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([

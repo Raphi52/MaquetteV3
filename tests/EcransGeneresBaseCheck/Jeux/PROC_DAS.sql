@@ -16,7 +16,8 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RD1'')
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RD2'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''RD2'', 2026, ''ALC'', 4, ''D'', 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
-    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);';
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ARRD'', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), ''LAQC'', 2, ''A'', 5, 1);';
 
 -- Les references : MOD15 (un evenement RCS), NACO (non-approbation des comptes : porte un exercice, ETP_DEPOT.cs:489) ; la piece PV15.
 EXEC sp_executesql N'

@@ -20,7 +20,7 @@ geste: Agir Comptabiliser
 ids: 1900-01-02, 2000-02-01
 resultat: refuse
 message: Votre comptabilisation a été arrêtée car une personne au moins travaillait sur une affaire de la période choisie. Relancez la comptabilisation après vous être assuré que toutes les affaires sont bien libérées.
-erreur: ligne 2000-02-01 = Affaires bloquant la comptabilisation de la journée du 01-02-2000 : Affaire n° 2300402 (D23FG0002).
+erreur: ligne 2000-02-01 = Affaires bloquant la comptabilisation de la journée du 01-02-2000 : Affaire n° 2300402 par M. Ecrans BANC (D23FG0002).
 controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '00-FG23-%' AND FACTU_DATE_COMPTABILISATION IS NULL => 3
 ---
 # 4. Le 02/01/1900 seul : ses deux factures figées (FACTU_DATE_COMPTABILISATION = maintenant) ; celle du 01/02/2000 reste à comptabiliser.

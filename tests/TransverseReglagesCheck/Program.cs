@@ -95,6 +95,8 @@ await Sql(b1.Connexion, $"""
 // numero des demandes, au reglage de RIG_DEV. Sans lui le geste est refuse (« Type de numero inconnu : « DMD » »), et le banc sortait rouge.
 await Sql(b1.Connexion, """
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+    INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('AUT', 'Autre');   -- celui des demandes faites au greffe
+    IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
     """);
 await Sql(b2.Connexion, $"INSERT INTO ref.DateTravail {ColonnesDates} VALUES ('WINS', 'Inscriptions T002', '20260302', NULL, '20260301', 0, 1, 0);");
 

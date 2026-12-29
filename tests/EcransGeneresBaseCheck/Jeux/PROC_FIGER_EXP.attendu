@@ -5,7 +5,7 @@
 # (PROC_RELCLI.sql) à partir du 7 du mois ; du 1er au 6, les deux lignes s'échangent ou se fondent, et ce jeu sort rouge (dit au chef).
 # Le jeu de ce lot (PROC_FIGER_EXP.sql) : 02/01/1900, libre (le jumeau) ; 01/02/2000, l'affaire 2300402 tenue par un agent : la ligne est rouge.
 Journée du 02-01-1900 | 2 factures non comptabilisées (18,00 € TTC) | Factures | AFaire | [] | erreur: aucune
-Journée du 01-02-2000 | 2 factures non comptabilisées (54,00 € TTC) · 1 affaire en cours | Factures | EnCours | [] | erreur: Comptabilisation impossible : Affaire n° 2300402 (D23FG0002). Votre comptabilisation a été arrêtée car une personne au moins travaillait sur une affaire de la période choisie. Relancez la comptabilisation après vous être assuré que toutes les affaires sont bien libérées.
+Journée du 01-02-2000 | 2 factures non comptabilisées (54,00 € TTC) · 1 affaire en cours | Factures | EnCours | [] | erreur: Comptabilisation impossible : Affaire n° 2300402 par M. Ecrans BANC (D23FG0002). Votre comptabilisation a été arrêtée car une personne au moins travaillait sur une affaire de la période choisie. Relancez la comptabilisation après vous être assuré que toutes les affaires sont bien libérées.
 Journée du 05-02-2000 | 1 facture non comptabilisée (10,00 € TTC) | Factures | AFaire | []
 Journée du 06-02-2000 | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
 Journée du 10-02-2000 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []

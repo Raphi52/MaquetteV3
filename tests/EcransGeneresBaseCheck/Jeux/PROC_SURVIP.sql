@@ -141,6 +141,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES ('JGAFF', YEAR(@aujourdhui), 'AC', 4, 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
 
 -- Le reglage de RIG_DEV : la non avenue sans enrolement d'OP cree IPCNAV (IP_NONAVENUE_EVT_SI_PAS_ENROLER_OP) ; la caducite n'a pas
 -- de reglage (NULL dans RIG_DEV) : elle enrole une OP IPCADSO.

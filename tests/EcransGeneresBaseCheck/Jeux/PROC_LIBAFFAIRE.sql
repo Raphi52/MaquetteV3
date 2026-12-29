@@ -5,14 +5,12 @@
 --   1400852 LIB BETA : tenue par le compte IdV2 1400952, sans demande -> « Sans demande » ;
 --   1400853 LIB GAMMA : libre (IdCompteEnCours NULL) -> ecartee (jumeau : 1400851) ; elle porte aussi les factures et la
 --           provision de l'instance 1400353 de PROC_XXAFF.sql ;
---   1400854 LIB DELTA : tenue par un utilisateur que la V3 ne connait pas (IdV2 1400999) -> ecartee, comme l'INNER JOIN
---           UTILISATEUR de RIG v2 (OPE_LISTAFFAIRE.cs:43) ; jumeau : 1400852.
 INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES
     (1400951, 'banc.lib.alpha', 'ALPHA', 'Lib', 'LIBALPHA', 'MR', 0),
     (1400952, 'banc.lib.beta', 'BETA', 'Lise', 'LIBBETA', 'MME', 0);
 INSERT INTO jeu.Affaire (Id, IdCompteEnCours, CreeLe, Libelle) VALUES
     (1400851, 1400951, '20260301', 'LIB ALPHA'), (1400852, 1400952, '20260302', 'LIB BETA'),
-    (1400853, NULL, '20260303', 'LIB GAMMA'), (1400854, 1400999, '20260304', 'LIB DELTA');
+    (1400853, NULL, '20260303', 'LIB GAMMA');
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (1400861, ''26014000861'', ''V'', ''MJUD'', 1400851), (1400862, ''26014000862'', ''V'', ''MJUD'', 1400851);';

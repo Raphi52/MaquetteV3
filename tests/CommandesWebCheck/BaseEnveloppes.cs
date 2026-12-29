@@ -39,6 +39,7 @@ internal static class BancEnveloppes
         CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) PRIMARY KEY, GPIMP_NOM_LOT varchar(255),
             GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime, GPIMP_NOM_IMPRIMANTE varchar(255), GPIMP_PHASE_TRAITEMENT varchar(10));
         INSERT num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD',YEAR(GETDATE()),'LAQC',2,'D',5,1);
+        IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
         INSERT soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE','Signature','Signature'),
             ('REQUI_EDITION','Edition REQUI','1'),('REQUI_FILE_AMITEL','File Amitel','FILE_BANC');
         INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code='RL');

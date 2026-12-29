@@ -229,7 +229,8 @@ Exiger(Numeros(deux.Lignes) == "2700014,2700012" && deux.Total == 4, $"plafond :
 // ============================================================ 1b. ARRIVEES (LectureArrivees.cs)
 
 await Sql("""
-    INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil');
+    MERGE rcs.ModeArrivee AS m USING (VALUES ('PTT', 'Poste'), ('EDI', 'Edi'), ('ACC', 'Accueil')) AS v (Code, Libelle) ON v.Code = m.Code   -- LiensDuJeu pose deja les codes
+        WHEN MATCHED THEN UPDATE SET Libelle = v.Libelle WHEN NOT MATCHED THEN INSERT (Code, Libelle) VALUES (v.Code, v.Libelle);
     INSERT INTO jeu.Arrivee (Id, NumeroArrivee, ModeArrivee, ArriveeLe, Nom, ReferenceExpediteur, EstPaiementJoint, CaseCourrier) VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
                                   (2700102, 'A27000102', 'EDI', @j2, 'INFOGREFFE', 'LIASSE-27', 0, ''),
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
@@ -255,8 +256,8 @@ string Arr(IEnumerable<ArriveeLue> l) => string.Join(",", l.Select(a => a.Numero
 var courrier = await Arrivees();
 Exiger(Arr(courrier.Lignes) == "A27000101,A27000102,A27000103" && courrier.Total == 3 && courrier.ANumeriser == 1,
     $"arrivees : la plus recente en tete, total 3, une seule a numeriser ({Arr(courrier.Lignes)}, {courrier.ANumeriser})");
-Exiger(courrier.Modes.Select(m => m.Code).SequenceEqual(["ACC", "EDI", "PTT"]) && courrier.Modes.First().Libelle == "Accueil",
-    "les modes d'arrivee : MODE_ARRIVEE, par libelle");
+Exiger(courrier.Modes.Where(m => m.Libelle.Length > 0).Select(m => m.Code).SequenceEqual(["ACC", "EDI", "PTT"]) && courrier.Modes.First(m => m.Libelle.Length > 0).Libelle == "Accueil",
+    "les modes d'arrivee : MODE_ARRIVEE, par libelle (sans libelle : un code pose par LiensDuJeu)");
 var a101 = courrier.Lignes[0];
 Exiger(a101 is { ModeLibelle: "Poste", NumDemande: "2700111", TypeDemande: "Depot d'actes", Utilisateur: "DUPONT Marie", Numerise: false, Attestation: true,
                  PaiementJoint: true, Case: "A", References: "REF-ALPHA" },

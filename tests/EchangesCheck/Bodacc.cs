@@ -653,6 +653,7 @@ internal static class BancBodacc
         await Sql(baseNeuve, $"""
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('RBOE', {aujourdhui.Year}, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', {aujourdhui.Year}, 'LAQC', 2, 'D', '', 5, 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
             INSERT INTO rcs.Adresse (CodePostal, Localite, Pays, EstInconnue) VALUES ('38000', 'GRENOBLE', 'FRA', 0);
             INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)

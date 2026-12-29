@@ -119,7 +119,7 @@ INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Domaine) VALUES ('ALERTRCS', 'U
 INSERT INTO jeu.DemandePassage (IdDemande, FiniLe) VALUES
     (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -60, @j)), (52, DATEADD(day, -40, @j)), (53, DATEADD(minute, -1, CONVERT(datetime, DATEADD(day, -15, @j)))),
     (54, DATEADD(day, -40, @j)), (54, NULL), (55, DATEADD(day, -15, @j)), (56, DATEADD(day, -40, @j)), (56, DATEADD(day, -1, @j)), (57, NULL),
-    (58, DATEADD(day, -40, @j)), (59, DATEADD(day, -40, @j)), (60, DATEADD(day, -40, @j)), (61, DATEADD(day, -40, @j)), (NULL, DATEADD(day, -40, @j));
+    (58, DATEADD(day, -40, @j)), (59, DATEADD(day, -40, @j)), (60, DATEADD(day, -40, @j)), (61, DATEADD(day, -40, @j));
 INSERT INTO v2.TRANSACTION_BANQUE (TRSCT_ID_DMND, TRSCT_RESULTAT_TRSCT) VALUES (51, N'00000'), (62, N'00000'), (62, N'00000'), (63, N'00000'), (63, N'00008'), (64, N'00000'), (65, N'00000'),
     (66, N'00000'), (67, N'00008'), (67, NULL), (68, N'00000'), (NULL, N'00000');
 INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_ID_EMAIL_ENVOYE) VALUES

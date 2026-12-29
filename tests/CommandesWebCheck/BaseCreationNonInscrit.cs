@@ -107,6 +107,7 @@ internal static class BancCreationNonInscrit
                 CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES ('WINS', '20251230', NULL, 0, 1), ('WRCS', '20240102', NULL, 0, 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             -- RGNI (docs\reconstruction\numerotation-series.md, NUM-012 : ALC, 4, « NI », 5) : 262 numeros deja donnes en 2025.
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut, Chrono) VALUES ('RGNI', 2025, 'ALC', 4, 'NI', 5, 1, 262);
             """);

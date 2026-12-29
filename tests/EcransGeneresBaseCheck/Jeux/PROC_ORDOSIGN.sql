@@ -248,6 +248,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RA4'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES (''RA4'', 2026, ''LASC'', 4, ''P'', ''/'', 6, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''DMD'', 2026, ''LAQC'', 2, ''D'', 5, 1);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''ARRD'', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), ''LAQC'', 2, ''A'', 5, 1);
 INSERT INTO rcs.PieceParDefaut (TypeEvenement, TypeActe, Ordre, FamilleForme)
 VALUES (''OSDP2'', ''ORDP'', 1, NULL);
 IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT1_CDAS_1_IMP'')

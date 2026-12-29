@@ -352,7 +352,7 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, Num
     (1101013, ''D2611001013'', ''IMMAT11 LAMBDA NAVIGATION J00261100013'', ''Q'', ''B1_C'', DATEADD(day, -6, @aujourdhui), ''J00261100013'', 1101013, 0);
 INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
     EtatSortie, Poste)
-VALUES (1101013, 217, DATEADD(day, -6, CAST(@aujourdhui AS date)), 1, DATEADD(day, -6, @aujourdhui), DATEADD(day, -6, @aujourdhui), ''Q'', ''RIGEDI/EDIService'');
+VALUES (1101013, NULL, DATEADD(day, -6, CAST(@aujourdhui AS date)), 1, DATEADD(day, -6, @aujourdhui), DATEADD(day, -6, @aujourdhui), ''Q'', ''RIGEDI/EDIService'');
 INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD)
     SELECT ETP_ID_ETP + 100, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, 1101013 FROM v2.ETAPE WHERE ETP_IDDMD = 1101002;
 INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE)

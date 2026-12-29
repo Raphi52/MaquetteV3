@@ -8,7 +8,7 @@ Chèque (banc 22) n° G22CH02 · 80,00 € | encaissé le {J-10} · PAYEUR G22B 
 # demande), son chèque 2260004 et sa ventilation. Jumeau : l'affaire 2260301 a cinq encaissements (bloc 3).
 critere: N° d'affaire = 2260302
 lignes:
-Affaire N° 2260302 | AFF GCOM 22 VERROU · client L22CLIA : solde 25,00 € | Affaires | AFaire | []
+Affaire N° 2260302 | AFF GCOM 22 VERROU · client L22CLIA : solde 25,00 € · tenue par banc.ecrans | Affaires | AFaire | []
 Chèque (banc 22) n° G22CH04 · 25,00 € | encaissé le {J-8} · PAYEUR G22D · BANQUE G22 · affaire 2260302 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
 Ventilation de 25,00 € | affaire 2260302 · client L22CLIA / GCOM ALPHA · encaissement n° 2260004 | Ventilations | AFaire | []
 ---
