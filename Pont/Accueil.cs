@@ -1535,7 +1535,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux, Icones = Etat.Icones, TailleTextes = Etat.TailleTextes, TailleIcones = Etat.TailleIcones };
+            ActualitesTuile().Actifs, MesuresVues(), CategorieRepliee) with { Widgets = WidgetsDe(visible), Comptes = Comptes.Vue(), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux, Icones = Etat.Icones, TailleTextes = Etat.TailleTextes, TailleIcones = Etat.TailleIcones };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

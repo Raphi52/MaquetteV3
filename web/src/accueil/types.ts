@@ -203,7 +203,8 @@ export interface TuileVue {
 
 /** Le nouvel accueil (Pont/NouvelAccueil.cs). Un type de dossiers en attente : le geste « alerte » ouvre son ecran. */
 export interface AttenteVue { id: string, nom: string, nombre: number, gravite: number }
-export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[] }
+/** `categorie` : ce que renvoie le geste « repli » ; `repliee` : le widget des alertes n'en montre que le total. */
+export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[], categorie: string, repliee: boolean }
 /** `operation` : celle d'une entree qui ouvre son ecran sur un groupe (EntreeMenu.Groupe), renvoyee avec le code ; null sinon. */
 export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[], operation?: string | null }
 export interface OperationVue { nom: string, domaine: string, ecrans: EcranAttendVue[] }
@@ -242,6 +243,7 @@ export interface NouvelAccueilVue {
   /** Les mesures sont celles de la demonstration (sans serveur) ; sinon celles de la base du greffe (TRA-003). */
   mesuresExemple: boolean
   widgets: WidgetsVue
+  comptes: ComptesVue
   /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
   panneaux: MatierePanneaux
   /** Le jeu d'icones choisi dans la popup des themes (AccueilEtat.Icones ; nouveau/jeux.ts). */

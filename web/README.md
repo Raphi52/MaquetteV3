@@ -653,6 +653,7 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 | la souris, le clavier, les menus, le pense-bête et son rappel | `nouveau/Widgets.tsx` |
 | ce que montre chaque widget selon sa taille | `WIDGETS`, dans `nouveau/contenus.tsx` |
 | ce que lisent délais, audiences, ordonnances, collègues, arrivées | `Pont/WidgetsAccueil.cs`, par les lectures des écrans existants |
+| les alertes : celles de la tuile « A traiter », et leur repli | `Familles`, dans `Pont/NouvelAccueil.cs` ; `AccueilEtat.CategoriesRepliees`, commun aux deux accueils |
 | les tâches de l'agent : ses demandes qui attendent un geste | `Serveur/Socle/EcransMain/LectureTaches.cs` (la règle et ses sources RIG v2 y sont dites) |
 | la grille, la note et les tâches cochées de l'agent | `GrilleAccueil`, dans `AccueilEtat.cs` (préférence `Grille`) |
 | les comptes : le total, sa liste par famille, les pastilles du dock | `Serveur/Socle/EcransMain/LectureAlertes.cs`, lus par `Pont/ComptesAlertes.cs` |

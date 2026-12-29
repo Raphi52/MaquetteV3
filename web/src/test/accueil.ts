@@ -56,9 +56,9 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
   const ecran = (code: string, nom: string, attentes = [] as (typeof regul)[], favori = false) => ({ code, nom, detail: `le detail de ${nom}`, favori, attentes })
   return {
     familles: [
-      { code: 'arrivees', nom: 'Arrivées', attentes: [{ id: 'alerte-243', nom: 'IMR à numériser', nombre: 66, gravite: 1 }] },
-      { code: 'dca', nom: 'DCA', attentes: [regul, comptes] },
-      { code: 'corrections', nom: 'Corrections', attentes: [{ id: 'alerte-32', nom: 'Rejets Kbis', nombre: 1, gravite: 3 }] },
+      { code: 'arrivees', nom: 'Arrivées', categorie: 'Arrivees', repliee: false, attentes: [{ id: 'alerte-243', nom: 'IMR à numériser', nombre: 66, gravite: 1 }] },
+      { code: 'dca', nom: 'DCA', categorie: 'DCA', repliee: false, attentes: [regul, comptes] },
+      { code: 'corrections', nom: 'Corrections', categorie: 'Corrections', repliee: false, attentes: [{ id: 'alerte-32', nom: 'Rejets Kbis', nombre: 1, gravite: 3 }] },
     ],
     operations: [
       { nom: 'DCA', domaine: 'rcs', ecrans: [ecran('CODE_COMPTES', 'Comptes annuels', [comptes]), ecran('CODE_RELANCES', 'Relances comptes annuels', [regul], true)] },
@@ -71,6 +71,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     mesures: [{ libelle: 'Dossiers traités', valeur: '4 / 11', part: 36, statut: 'alerte', objectif: 82, objectifTexte: 'obj. 9', atteinte: 44 }],
     mesuresExemple: true,
     widgets: widgets(),
+    comptes: { connus: true, note: null, detail: null },
     panneaux: 'theme',
     icones: 'or',
     tailleTextes: 100,

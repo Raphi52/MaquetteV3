@@ -66,7 +66,7 @@ function placer(p: Place, o: Occupees, plafond: number): Place | null {
 }
 
 /** Qui prend la place laissée vide : d'abord les listes, qui cachent encore des lignes. */
-const FAIM: Readonly<Record<string, number>> = { ordonnances: 0, taches: 0, delais: 0, favoris: 1, equipe: 1, audiences: 1, collegues: 1, performance: 1, arrivees: 2, actualites: 3, note: 3 }
+const FAIM: Readonly<Record<string, number>> = { alertes: 0, ordonnances: 0, taches: 0, delais: 0, favoris: 1, equipe: 1, audiences: 1, collegues: 1, performance: 1, arrivees: 2, actualites: 3, note: 3 }
 const COTES: [x: number, y: number, l: number, h: number][] = [[-1, 0, 1, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, -1, 0, 1]]
 
 /** Étire les widgets dans les vides ; `sauf` ne bouge pas. */

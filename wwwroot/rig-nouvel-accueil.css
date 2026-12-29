@@ -791,6 +791,15 @@
 .na-w__ligne > em { flex: none; font-size: calc(var(--na-u) * 1.1); font-weight: 680; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--na-c-texte, var(--na-texte)); }
 .na-w__ligne > em.na-w__calme { font-size: calc(var(--na-u) * 1.02); font-weight: 400; color: var(--na-second); }
 .na-w__ligne--passee { opacity: .6; }
+/* Une liste qui se lit colonne par colonne. */
+.na-w__colonne { display: grid; align-content: start; grid-auto-rows: calc(var(--na-u) * var(--na-ligne)); min-width: 0; }
+/* Le titre d'une categorie du widget des alertes : il la replie, le chevron tourne. */
+.na-page .na-w__famille { display: flex; align-items: center; gap: calc(var(--na-u) * .45); min-width: 0; width: 100%; height: 100%; padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .6); text-align: left; font-size: calc(var(--na-u) * 1.02); color: var(--na-second); scroll-snap-align: start; }
+.na-page .na-w__famille:hover { background: var(--na-survol); }
+.na-w__famille > i { flex: none; width: calc(var(--na-u) * .8); text-align: center; font-style: normal; font-weight: 700; transition: transform .2s; }
+.na-w__famille[aria-expanded="true"] > i { transform: rotate(90deg); }
+.na-w__famille > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; }
+.na-w__famille > b { flex: none; font-weight: 640; font-variant-numeric: tabular-nums; }
 .na-w__avatar { flex: none; display: grid; place-items: center; width: calc(var(--na-u) * 1.9); height: calc(var(--na-u) * 1.9); border-radius: 50%; font-size: calc(var(--na-u) * 1); font-weight: 700; text-decoration: none; color: var(--na-accent-texte); background: color-mix(in srgb, var(--na-accent) 14%, var(--na-surface)); }
 /* L'icone d'un ecran favori, sans rond : celle de ses volets. */
 .na-w__vue { flex: none; width: calc(var(--na-u) * 1.9); height: calc(var(--na-u) * 1.9); }

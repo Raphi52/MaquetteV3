@@ -45,7 +45,7 @@ describe('la grille de widgets', () => {
   it('un widget que le profil n\'a pas laisse sa place aux autres et n\'est pas propose', () => {
     const vue = nouvelAccueil({ equipe: null, widgets: widgets({}, { ordonnances: null, audiences: null }) }), { poses, menu, dernier } = rendre(vue)
     expect(poses()).toEqual(['actualites', 'arrivees', 'collegues', 'delais', 'note', 'taches'])
-    expect(menu('Ajouter').map((b) => b.textContent)).toEqual(['Performance', 'Mes favoris'])
+    expect(menu('Ajouter').map((b) => b.textContent)).toEqual(['Alertes', 'Performance', 'Mes favoris'])
     fireEvent.click(menu('Ajouter').concat(menu('Ajouter')).find((b) => b.textContent === 'Performance')!)
     expect([dernier().places.some((p) => p.id === 'performance'), estValide(dernier().places)]).toEqual([true, true])
     expect(permis(vue)).not.toContain('equipe')
@@ -88,9 +88,9 @@ describe('la grille de widgets', () => {
     expect(dernier().places.find((p) => p.id === 'audiences')!.l).toBe(5)
   })
 
-  it('onze widgets poses : le menu le dit', () => {
+  it('douze widgets poses : le menu le dit', () => {
     const { menu, un, w } = rendre()
-    for (let i = 0; i < 3; i++) fireEvent.click(menu('Ajouter')[0]!)
+    for (let i = 0; i < 4; i++) fireEvent.click(menu('Ajouter')[0]!)
     menu('Ajouter')
     expect(un('.na-menu__liste').textContent).toBe('Tous les widgets sont déjà posés.')
     fireEvent.keyDown(un('.na-menu__liste'), { key: 'Escape' })
@@ -221,7 +221,7 @@ describe('ce que montre chaque widget', () => {
 
   it.each(Object.keys(WIDGETS))('%s se dessine de 2 × 2 a toute la grille, plein ou vide, sans nombre perdu', (id) => {
     const vide = liste({})
-    const vides = nouvelAccueil({ favoris: [], equipe: [], actualites: [], widgets: widgets({}, { taches: vide, delais: vide, audiences: vide, ordonnances: vide, collegues: vide, arrivees: { ...vide, heures: Array<number>(24).fill(0) } }) })
+    const vides = nouvelAccueil({ familles: [], favoris: [], equipe: [], actualites: [], widgets: widgets({}, { taches: vide, delais: vide, audiences: vide, ordonnances: vide, collegues: vide, arrivees: { ...vide, heures: Array<number>(24).fill(0) } }) })
     const { un, redessiner } = rendre()
     for (const base of [nouvelAccueil(), vides]) {
       for (const [l, h] of [[2, 2], [2, 6], [3, 2], [4, 2], [4, 3], [6, 4], [12, 2], [12, 6]] as const) {
@@ -230,6 +230,43 @@ describe('ce que montre chaque widget', () => {
         expect(id === 'note' || un(`[data-widget=${id}] .na-w__corps`).textContent!.length > 0, `${l} × ${h} est muet`).toBe(true)
       }
     }
+  })
+})
+
+describe('les alertes, comme la tuile « A traiter » de l\'ancien accueil', () => {
+  const alertes = (partiel: Partial<NouvelAccueilVue> = {}, l = 6, h = 6) => nouvelAccueil({ widgets: widgets({ grille: seul('alertes', l, h) }), ...partiel })
+  const titres = (carte: HTMLElement) => [...carte.querySelectorAll<HTMLElement>('.na-w__famille')]
+
+  it('par categorie avec son total ; un clic sur une alerte ouvre son ecran, sur une categorie la replie', () => {
+    const { w, gestes } = rendre(alertes()), carte = w('alertes')
+    expect(carte.querySelector('header em')!.textContent).toBe('101')
+    expect(titres(carte).map((t) => t.textContent)).toEqual(['›Arrivées66', '›DCA34', '›Corrections1'])
+    expect([...carte.querySelectorAll('.na-w__ligne')].map((l) => l.textContent)).toEqual(['IMR à numériser66', 'Régularisations22', 'Comptes à déposer12', 'Rejets Kbis1'])
+    expect(carte.querySelector('.na-w__objet')!.getAttribute('title')).toContain('1 à relancer, 22 à revoir, 78 à traiter')
+    fireEvent.click(carte.querySelectorAll('.na-w__ligne')[1]!)
+    fireEvent.click(titres(carte)[0]!)
+    expect(gestes()).toEqual([['alerte', 'alerte-59'], ['repli', 'Arrivees']])
+  })
+
+  it('une categorie repliee garde son total et cache ses alertes', () => {
+    const { w } = rendre(alertes({ familles: nouvelAccueil().familles.map((f) => ({ ...f, repliee: f.code === 'dca' })) })), carte = w('alertes')
+    expect(titres(carte).map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'true'])
+    expect(titres(carte)[1]!.textContent).toBe('›DCA34')
+    expect([carte.querySelectorAll('.na-w__ligne').length, carte.querySelector('header em')!.textContent]).toEqual([2, '101'])
+  })
+
+  it('pas encore comptees ou en panne : la note, jamais un zero ; rien en attente se dit', () => {
+    const { w, texte, redessiner } = rendre(alertes({ familles: [], comptes: { connus: false, note: 'Lecture des dossiers en attente…', detail: null } }))
+    expect([texte('alertes'), w('alertes').querySelector('header em')]).toEqual(['Lecture des dossiers en attente…', null])
+    redessiner(alertes({ familles: [] }))
+    expect(texte('alertes')).toBe('Aucune alerte en ce moment.')
+  })
+
+  it('sur toute la largeur, la seconde colonne commence par le titre d\'une categorie', () => {
+    const { w, redessiner } = rendre(alertes({}, 12, 2)), colonnes = () => [...w('alertes').querySelectorAll('.na-w__colonne')].map((c) => [...c.children].map((l) => l.textContent))
+    expect(colonnes()).toEqual([['›Arrivées66', 'IMR à numériser66'], ['›DCA34', 'Régularisations22', 'Comptes à déposer12', '›Corrections1', 'Rejets Kbis1']])
+    redessiner(alertes({ familles: nouvelAccueil().familles.slice(1, 2) }, 12, 2))
+    expect(colonnes()).toEqual([['›DCA34', 'Régularisations22', 'Comptes à déposer12'], []])
   })
 })
 

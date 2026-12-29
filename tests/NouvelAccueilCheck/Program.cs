@@ -83,6 +83,14 @@ try
         "un delai depasse se relance, un rejet se reprend");
     Exiger(n.Familles.All(f => f.Code != "corrections" || f.Attentes.All(a => a.Nom != "Reprises à valider")), "les reprises n'ont de carte que leur compte reel : sans serveur, aucune");
 
+    // Le widget « Alertes » : le repli d'une categorie est celui de la tuile « A traiter », garde pour les deux accueils.
+    var categorie = n.Familles[0].Categorie;
+    Agir("repli", categorie);
+    Exiger(Vue().Nouveau!.Familles.Where(f => f.Repliee).Select(f => f.Categorie).SequenceEqual([categorie]) && Vue().Nouveau!.Familles[0].Attentes.Length == n.Familles[0].Attentes.Length && new SessionAccueil(AccueilEtat.Charger()).Etat.CategoriesRepliees.ContainsValue(true),
+        "une categorie d'alertes repliee le reste apres une relecture, et compte toujours ses dossiers");
+    Agir("repli", categorie);
+    Exiger(Vue().Nouveau!.Familles.All(f => !f.Repliee) && Vue().Nouveau!.Comptes == Vue().Comptes, "un second clic la deplie ; le widget lit les memes comptes que le total");
+
     var conflits = new AlerteGreffe(SessionAccueil.IdAlerteConflits, "3 fiche(s) modifiee(s) des deux cotes", "", "", EcranConflits.Code, "", CatalogueAlertes.Corrections, 3);
     Exiger(NouvelAccueil.Vue([conflits], [], _ => [], [], null, [], []).Familles.Single().Attentes.Single() is { Nom: "Fiches en conflit", Nombre: 3 },
         "les fiches en conflit, relevees par le serveur, ont aussi un nom court : le nombre n'y est pas ecrit deux fois");

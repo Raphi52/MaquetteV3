@@ -95,7 +95,7 @@ public sealed class GrilleAccueil
 
     /// <summary>Les widgets de la page (web/src/accueil/nouveau/contenus.tsx).</summary>
     public static readonly IReadOnlyList<string> Widgets =
-        ["taches", "delais", "audiences", "ordonnances", "collegues", "arrivees", "actualites", "note", "performance", "favoris", "equipe"];
+        ["taches", "delais", "audiences", "ordonnances", "collegues", "arrivees", "actualites", "note", "performance", "favoris", "equipe", "alertes"];
 
     public static readonly IReadOnlyList<string> Metiers = ["formalites", "tribunal", "comptabilite", "responsable"];
 

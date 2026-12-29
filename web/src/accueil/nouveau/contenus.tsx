@@ -7,7 +7,7 @@ import { IconeMenu, type NomIcone } from '../IconeMenu'
 import type { LigneWidgetVue, ListeWidgetVue, NouvelAccueilVue, WidgetsVue } from '../types'
 import { BAS, ETROIT } from './carte'
 import { DESSINS } from './dessins'
-import { insecable, majuscule, somme, TEINTE_ETAT, type Action } from './operations'
+import { insecable, majuscule, somme, TEINTE_ETAT, totalEnAttente, type Action } from './operations'
 
 export interface ProprietesContenu {
   vue: NouvelAccueilVue
@@ -84,11 +84,12 @@ function Petit({ nombre, texte, presse, noms, haut }: { nombre: ReactNode, texte
   )
 }
 
-/** Des lignes entieres, jamais une moitie : la hauteur de chacune s'ajuste a la place. Deux colonnes quand c'est large. */
-function Liste({ lignes, large, haut }: { lignes: ReactNode[], large: number, haut: number }) {
+/** Des lignes entieres, jamais une moitie : la hauteur de chacune s'ajuste a la place. Deux colonnes quand c'est large ;
+ *  `coupe` : elles se lisent alors de haut en bas, la seconde commence a cette ligne. */
+function Liste({ lignes, large, haut, coupe }: { lignes: ReactNode[], large: number, haut: number, coupe?: number }) {
   const tiennent = Math.max(1, Math.floor((haut + .28) / LIGNE)), colonnes = large >= 35 && lignes.length > tiennent ? 2 : 1
-  const rangs = Math.ceil(lignes.length / colonnes), vus = Math.min(tiennent, Math.max(rangs, 2)), hauteur = Math.min(LIGNE_HAUTE, haut / vus)
-  return <div className="na-w__liste" style={{ '--na-ligne': hauteur.toFixed(3), gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, maxHeight: `calc(var(--na-u) * ${(hauteur * tiennent).toFixed(3)})` } as CSSProperties}>{lignes}</div>
+  const enColonnes = colonnes > 1 && coupe, rangs = enColonnes ? Math.max(coupe, lignes.length - coupe) : Math.ceil(lignes.length / colonnes), vus = Math.min(tiennent, Math.max(rangs, 2)), hauteur = Math.min(LIGNE_HAUTE, haut / vus)
+  return <div className="na-w__liste" style={{ '--na-ligne': hauteur.toFixed(3), gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, ...(enColonnes ? { gridAutoRows: 'auto' } : {}), maxHeight: `calc(var(--na-u) * ${(hauteur * tiennent).toFixed(3)})` } as CSSProperties}>{enColonnes ? [lignes.slice(0, coupe), lignes.slice(coupe)].map((l, i) => <div key={i} className="na-w__colonne">{l}</div>) : lignes}</div>
 }
 
 const Vide = ({ children }: { children: ReactNode }) => <p className="na-w__vide">{children}</p>
@@ -192,6 +193,27 @@ function Arrivees({ liste, large, haut, heure }: ProprietesContenu & { liste: Li
   )
 }
 
+/** Les alertes du greffe, comme la tuile « A traiter » de l'ancien accueil : par categorie, repliable ; un clic ouvre l'ecran qui traite l'alerte.
+ *  Large, la liste continue dans une seconde colonne, qui commence toujours par le titre d'une categorie. */
+function Alertes({ vue: { familles, comptes }, large, haut, agir }: ProprietesContenu) {
+  if (!comptes.connus) return <p className="na-w__vide" title={comptes.detail ?? undefined}>{comptes.note}</p>
+  const attentes = familles.flatMap((f) => f.attentes)
+  if (large < ETROIT) return <Petit nombre={somme(attentes)} texte="en attente" presse={attentes.some((a) => a.gravite === 3)} noms={familles.map((f) => [`${somme(f.attentes)} ${f.nom}`, 0])} haut={haut} />
+  if (!familles.length) return <Vide>Aucune alerte en ce moment.</Vide>
+  const debuts: number[] = [], lignes: ReactNode[] = []
+  for (const f of familles) {
+    debuts.push(lignes.length)
+    lignes.push(
+      <button key={f.code} type="button" className="na-w__famille" aria-expanded={!f.repliee} title={`${f.repliee ? 'Déplier' : 'Replier'} : ${f.nom}`} onClick={() => agir({ geste: 'repli', valeur: f.categorie })}>
+        <i aria-hidden="true">›</i><span>{f.nom}</span><b>{somme(f.attentes)}</b>
+      </button>)
+    if (!f.repliee) lignes.push(...f.attentes.map((a) => <Ligne key={a.id} nom={a.nom} repere={a.nombre} gravite={a.gravite} titre={`Ouvrir : ${a.nom}`} ouvrir={() => agir({ geste: 'alerte', valeur: a.id })} />))
+  }
+  // La coupure qui laisse les deux colonnes les plus egales ; une seule categorie reste dans la premiere.
+  const rangs = (d: number) => Math.max(d, lignes.length - d), coupe = debuts.slice(1).reduce((m, d) => (rangs(d) < rangs(m) ? d : m), lignes.length)
+  return <Liste lignes={lignes} large={large} haut={haut} coupe={coupe} />
+}
+
 // ---------------- Le catalogue ----------------
 
 const COCHE = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.4 5 8.8l4.5-5.4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -236,6 +258,15 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
       const cachees = l.total - l.lignes.length
       return [...parEtat(l.lignes.filter((x) => !cochees.includes(x.id)), (n) => pluriel(n, 'urgente', 'urgentes')), ...(cachees > 0 ? [neutre(cachees, 'de plus')] : [])]
     },
+  },
+  alertes: {
+    // La tuile « A traiter » de l'ancien accueil : les memes alertes, le meme repli, le meme clic.
+    nom: 'Alertes', court: 'Alertes', icone: 'cloche', nombre: (vue) => (vue.comptes.connus ? totalEnAttente(vue) : null), exemple: (vue) => vue.comptes.note === 'exemple',
+    parts: ({ familles }) => {
+      const parGravite = (g: number) => somme(familles.flatMap((f) => f.attentes).filter((a) => a.gravite === g))
+      return [part(3, parGravite(3), 'à relancer'), part(2, parGravite(2), 'à revoir'), part(1, parGravite(1), 'à traiter')].filter((p) => p.nombre > 0)
+    },
+    Corps: Alertes,
   },
   delais: {
     nom: 'Délais à tenir', court: 'Délais', icone: 'reveil',

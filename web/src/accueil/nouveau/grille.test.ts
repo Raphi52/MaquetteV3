@@ -79,10 +79,10 @@ describe('le moteur de la grille', () => {
     }
   })
 
-  it('onze widgets tiennent ; une grille pleine de widgets mini refuse, sans rien casser', () => {
+  it('douze widgets tiennent ; une grille pleine de widgets mini refuse, sans rien casser', () => {
     let g: Place[] | null = DEPARTS.tribunal
-    for (const id of ['performance', 'favoris', 'equipe']) g = g && ajouter(g, id)
-    expect([g && estValide(g), g?.length]).toEqual([true, 11])
+    for (const id of ['performance', 'favoris', 'equipe', 'alertes']) g = g && ajouter(g, id)
+    expect([g && estValide(g), g?.length]).toEqual([true, 12])
     const mini = Array.from({ length: 18 }, (_, i) => ({ id: `w${i}`, x: i % 6 * 2, y: Math.floor(i / 6) * 2, l: 2, h: 2 }))
     expect([estValide(mini), ajouter(mini, 'un de plus')]).toEqual([true, null])
     expect(estValide(caser(mini, { ...mini[0]!, x: 10, y: 4 }, true)!)).toBe(true)

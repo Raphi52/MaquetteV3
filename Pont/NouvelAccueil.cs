@@ -19,7 +19,14 @@ namespace RigV3Desktop.Pont;
 public sealed record AttenteVue(string Id, string Nom, int Nombre, int Gravite);
 
 /// <summary>Une famille d'alertes (« Corrections ») et ses types en attente.</summary>
-public sealed record FamilleVue(string Code, string Nom, AttenteVue[] Attentes);
+public sealed record FamilleVue(string Code, string Nom, AttenteVue[] Attentes)
+{
+    /// <summary>La categorie du catalogue : ce que renvoie le geste « repli » du widget des alertes.</summary>
+    public string Categorie { get; init; } = "";
+
+    /// <summary>Repliee dans le widget des alertes comme dans la tuile « A traiter » (AccueilEtat.CategoriesRepliees) : un seul repli pour les deux accueils.</summary>
+    public bool Repliee { get; init; }
+}
 
 /// <summary>Un ecran du menu, avec ce qui attend dedans (les alertes dont il est la destination).</summary>
 public sealed record EcranAttendVue(string Code, string Nom, string Detail, bool Favori, AttenteVue[] Attentes)
@@ -44,6 +51,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
     /// <summary>Les mesures de la performance sont celles de la démonstration (sans serveur) : le widget le dit ; branché, elles sont celles de
     /// la base du greffe (TRA-003, Pont/ChiffresAccueil.cs). Vrai hors de SessionAccueil, comme avant.</summary>
     public bool MesuresExemple { get; init; } = true;
+
+    /// <summary>Ce que l'accueil dit de ses comptes : le widget des alertes montre la note tant qu'ils ne sont pas connus.</summary>
+    public ComptesVue Comptes { get; init; } = new(true, null, null);
 
     /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
     public string Panneaux { get; init; } = AccueilEtat.PanneauxParDefaut;
@@ -122,9 +132,10 @@ public static class NouvelAccueil
                   .Select(Attente).ToArray();
 
     /// <summary>La vue du nouvel accueil, rangee depuis ce que la session tient deja.</summary>
+    /// <param name="repliee">La categorie d'alertes est-elle repliee ; sans lui, aucune ne l'est.</param>
     public static NouvelAccueilVue Vue(AlerteGreffe[] alertes, IEnumerable<MomentMenu> operations,
         Func<MomentMenu, EntreeMenu[]> ecransVisibles, IReadOnlyList<EntreeMenu> favoris, GesteVue[]? equipe,
-        ActualiteVue[] actualites, MesureVue[] mesures)
+        ActualiteVue[] actualites, MesureVue[] mesures, Func<string, bool>? repliee = null)
     {
         var codesFavoris = favoris.Select(f => f.Code).ToHashSet(StringComparer.Ordinal);
         // Les alertes d'un ecran attendent sous son entree sans groupe : une entree a groupe (« Ordonnances du juge-commissaire ») ne les
@@ -134,7 +145,7 @@ public static class NouvelAccueil
                { Operation = e.Groupe is null ? null : operation };
 
         return new NouvelAccueilVue(
-            Familles.Select(f => new FamilleVue(f.Code, f.Nom, Attentes(alertes.Where(a => a.Categorie == f.Categorie))))
+            Familles.Select(f => new FamilleVue(f.Code, f.Nom, Attentes(alertes.Where(a => a.Categorie == f.Categorie))) { Categorie = f.Categorie, Repliee = repliee?.Invoke(f.Categorie) ?? false })
                     .Where(f => f.Attentes.Length > 0)
                     .OrderByDescending(f => f.Attentes.Sum(a => a.Nombre))
                     .ToArray(),

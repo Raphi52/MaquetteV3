@@ -264,7 +264,7 @@ const Cadre = memo(function Cadre({ ou, large, haut, lettre, icone, vue, heure, 
 
 /** Ce qu'un widget lit dans la vue : le reste peut changer sans le redessiner. */
 const LUS: Readonly<Record<string, (v: NouvelAccueilVue) => unknown>> = {
-  taches: (v) => [v.widgets.lectures.taches, v.widgets.cochees], actualites: (v) => v.actualites, performance: (v) => v.mesures, favoris: (v) => v.favoris, equipe: (v) => v.equipe, note: () => 0,
+  taches: (v) => [v.widgets.lectures.taches, v.widgets.cochees], actualites: (v) => v.actualites, performance: (v) => v.mesures, favoris: (v) => v.favoris, equipe: (v) => v.equipe, alertes: (v) => [v.familles, v.comptes], note: () => 0,
   delais: (v) => v.widgets.lectures.delais, audiences: (v) => v.widgets.lectures.audiences, ordonnances: (v) => v.widgets.lectures.ordonnances, collegues: (v) => v.widgets.lectures.collegues, arrivees: (v) => v.widgets.lectures.arrivees,
 }
 /** La derniere vue ou le contenu du widget a change : la meme reference tant que rien ne bouge pour lui. */
