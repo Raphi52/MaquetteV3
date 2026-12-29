@@ -351,15 +351,14 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFA'' AND Annee = 2025)
 
 -- ============================================================ LOT 52 : CE QUE LES GESTES DE PROC_CINS LISENT EN PLUS (joues apres tous les .sql)
 -- Ici et non dans PROC_CINS.sql : CODE_MOTIF est cree par PROC_DCA.sql, joue apres PROC_CINS.sql. Le motif RSMPIECE, a son code Infogreffe 1 : une formalite
--- RSM ne prend que les motifs traduisibles vers Infogreffe (R_CODEMOTIF_ID_CMIFG renseigne, ULT_COMBO_CODE_MOTIF.cs:26 ; VALEUR DE BANC, comme les RSM... de la
+-- RSM ne prend que les motifs traduisibles vers Infogreffe (MotifInfogreffe renseigne, ULT_COMBO_CODE_MOTIF.cs:26 ; VALEUR DE BANC, comme les RSM... de la
 -- copie de RIG_DEV : RSMATTAUT 15, RSMAUTRE 6...).
 -- LA VILLE DU RCS : 7501 et 3801, greffes utilisables en saisie (ULT_COMBO_CODE_GREFFE.cs:9-10), aux libellés de la copie de RIG_DEV ; la table a la forme des
 -- autres jeux (PROC_DEP.sql) si aucun ne l'a encore créée.
-IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_ID_CMIFG') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_ID_CMIFG int NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE, R_CODEMOTIF_ID_CMIFG)
+INSERT INTO ref.Motif (Code, Libelle, LibelleDeveloppe, EstActif, MotifInfogreffe)
 SELECT ''RSMPIECE'', ''Pièce manquante (RSM)'', ''Une pièce manque à la formalité'', 1, 1
-WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = ''RSMPIECE'');
+WHERE NOT EXISTS (SELECT 1 FROM ref.Motif WHERE Code = ''RSMPIECE'');
 UPDATE ref.Greffe SET EstActif = 1, Libelle = ISNULL(Libelle, CASE Code
     WHEN ''7501'' THEN ''GTAE Paris'' ELSE ''GTC Grenoble'' END) WHERE Code IN (''7501'', ''3801'');
 INSERT INTO ref.Greffe (Code, Libelle, EstActif)

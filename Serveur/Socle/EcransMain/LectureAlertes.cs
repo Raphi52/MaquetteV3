@@ -69,8 +69,8 @@ public static class LectureAlertes
 
     /// <summary>La dernière relance de la demande : une réponse du déclarant (MAJFO_SENS = 'E') compte à partir d'elle.</summary>
     private const string DerniereRelance = """
-        (SELECT MAX(EVATDT_DATE_TRAITEMENT) FROM v2.EVENEMENT_ATTENDU INNER JOIN v2.EVENEMENT_ATTENDU_DETAIL ON EVATDT_ID_EVNAT = EVNAT_ID_EVNAT
-         WHERE EVNAT_ID_DMND = d.Id)
+        (SELECT MAX(suite.TraiteeLe) FROM rcs.Reclamation AS reclamation INNER JOIN rcs.ReclamationSuite AS suite ON suite.IdReclamation = reclamation.Id
+         WHERE reclamation.IdDemande = d.Id)
         """;
 
     /// <summary>Les dossiers et leurs mentions : une ligne par mention, comme dans RIG v2. RIG v2 y joint aussi les inscrits, qui n'y filtrent rien : un dossier en a au plus un
@@ -102,9 +102,9 @@ public static class LectureAlertes
         // Une ligne par motif pas encore survenu des événements attendus qui ont reçu une réponse, comme dans RIG v2.
         new(245, $"""
             FROM rcs.Demande AS d {TypeDeLaDemande}
-            INNER JOIN v2.EVENEMENT_ATTENDU ON EVNAT_ID_DMND = d.Id INNER JOIN v2.MOTIF_EVENEMENT ON MTFEV_ID_EVNAT = EVNAT_ID_EVNAT
-            WHERE d.Etat = 'N' AND MTFEV_ETAT_SURVENU = 0 AND {LiasseNumerisee} AND {FormaliteImr}
-              AND EXISTS (SELECT 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = EVNAT_ID_EVNAT AND EVATDT_DATE_RECEPTION IS NOT NULL)
+            INNER JOIN rcs.Reclamation AS reclamation ON reclamation.IdDemande = d.Id INNER JOIN rcs.ReclamationMotif AS motif ON motif.IdReclamation = reclamation.Id
+            WHERE d.Etat = 'N' AND motif.EstLeve = 0 AND {LiasseNumerisee} AND {FormaliteImr}
+              AND EXISTS (SELECT 1 FROM rcs.ReclamationSuite AS suite WHERE suite.IdReclamation = reclamation.Id AND suite.RecueLe IS NOT NULL)
             """) { Greffes = GreffesArrivee },
         new(235, $"FROM rcs.Demande AS d {TypeDeLaDemande} WHERE d.Etat IN ('Q', 'A') AND {LiasseNumerisee} AND {FormaliteImr}") { Greffes = GreffesArrivee },
 

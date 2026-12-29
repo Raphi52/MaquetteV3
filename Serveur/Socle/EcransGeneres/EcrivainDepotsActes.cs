@@ -383,7 +383,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         ReclamationRefusV2.MotifSaisi? motif = null;
         if (!valider)
         {
-            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DAS_RECL", "R_CODEMOTIF_DAS_REF", ct);
+            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationActes", "EstRefusActes", ct);
             erreurs.AddRange(erreursMotif);
             motif = lu;
         }
@@ -903,7 +903,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
                 r.IsDBNull(5) ? null : r.GetString(5).Trim(), r.IsDBNull(6) ? null : r.GetDateTime(6).Date, null, false);
         }
         if (await ReclamationRefusV2.EvenementAsync(geste, lue.Id, "RINFO", ct) is not { } evenement) return lue;
-        await using var d = await geste.LireAsync("SELECT 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
+        await using var d = await geste.LireAsync("SELECT 1 FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'N'", ct,
             new SqlParameter("@e", evenement));
         return lue with { Evenement = evenement, Reclamee = await d.ReadAsync(ct) };
     }

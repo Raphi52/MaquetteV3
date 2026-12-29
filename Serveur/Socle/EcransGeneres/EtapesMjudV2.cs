@@ -295,16 +295,12 @@ internal static class EtapesMjudV2
         if (lues is not [var seule] || seule.Etat != "N" || seule.Processus != "MJUD" || seule.EnCours) return null;
         int? evenement = null;
         await using (var e = new SqlCommand("""
-            SELECT TOP (1) EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d AND EVNAT_TYPE_EVENEMENT = @t ORDER BY EVNAT_ID_EVNAT
+            SELECT TOP (1) Id FROM rcs.Reclamation WHERE IdDemande = @d AND TypeReclamation = @t ORDER BY Id
             """, cn, tx))
         {
-            await using var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.EVENEMENT_ATTENDU')", cn, tx);
-            if (await existe.ExecuteScalarAsync(ct) is not (null or DBNull))
-            {
-                e.Parameters.AddWithValue("@d", seule.Id);
-                e.Parameters.AddWithValue("@t", TypeEvenement);
-                evenement = await e.ExecuteScalarAsync(ct) is int id ? id : null;
-            }
+            e.Parameters.AddWithValue("@d", seule.Id);
+            e.Parameters.AddWithValue("@t", TypeEvenement);
+            evenement = await e.ExecuteScalarAsync(ct) is int id ? id : null;
         }
         return new DemandeReclamee(seule.Id, seule.Numero, evenement);
     }
@@ -369,7 +365,7 @@ internal static class EtapesMjudV2
         DateTime? reception, CancellationToken ct)
     {
         const string e = ReclamationRefusV2.Etape;
-        var (motif, erreurs) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct);
+        var (motif, erreurs) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationRegistre", "EstRefusRegistre", ct);
         if (motif is null) return (null, erreurs);
         var recommande = Saisi(geste, e, ChampRecommande) is "oui" or "true" or "1";
         if (await DemandeurAsync(geste, i, ct) is not { } destinataire)

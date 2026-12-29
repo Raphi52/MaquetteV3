@@ -24,9 +24,9 @@ internal static partial class FluxEditionsRcs
             LEFT JOIN rcs.InscriptionRegistre AS r ON r.Id = x.IdInscriptionRegistre WHERE x.Rang = 1 ORDER BY x.NumeroArrivee, x.Id
             """, ct, ("@du", du), ("@au", au));
         var etapes = (await LignesAsync(cn, $"""
-            SELECT a.Id, e.EVATDT_ETAT_DEMANDE AS Etat, e.EVATDT_DATE_TRAITEMENT AS Traite, e.EVATDT_DATE_RECEPTION AS Regularise
-            {actions.Replace("WHERE", "JOIN v2.EVENEMENT_ATTENDU AS n ON n.EVNAT_ID_DMND = d.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS e ON e.EVATDT_ID_EVNAT = n.EVNAT_ID_EVNAT\nWHERE", StringComparison.Ordinal)}
-              AND ISNULL(e.EVATDT_ETAT_DEMANDE, '') <> '' ORDER BY e.EVATDT_ID_EVATDT
+            SELECT a.Id, e.EtatDemande AS Etat, e.TraiteeLe AS Traite, e.RecueLe AS Regularise
+            {actions.Replace("WHERE", "JOIN rcs.Reclamation AS n ON n.IdDemande = d.Id JOIN rcs.ReclamationSuite AS e ON e.IdReclamation = n.Id\nWHERE", StringComparison.Ordinal)}
+              AND ISNULL(e.EtatDemande, '') <> '' ORDER BY e.Id
             """, ct, ("@du", du), ("@au", au))).ToLookup(e => (int)e["Id"]!);
         var libelles = (await LignesAsync(cn, $"SELECT e.Code, e.Libelle FROM {DemandesRcs.Etats} AS e", ct)).ToDictionary(l => FluxModelesHtml.Texte(l["Code"]).Trim(), l => FluxModelesHtml.Texte(l["Libelle"]));
 

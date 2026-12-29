@@ -4,8 +4,10 @@ Lot 19 du plan-ed72ac5b, 25 et 26/12/2026 (conv-3194). Migration `Base/migration
 `Serveur/Import/ReglesDemandes.cs`, écriture commune `Serveur/Socle/EcransGeneres/DemandesRcs.cs`.
 Règles communes : `regles.md` ; modèle : `modele-cible.md` § 4.6.
 
-**Périmètre, réduit par le chef du plan** : `DEMANDE`, `DOSSIER_DEMANDE`, `ETAT_DEMANDE`, `MODE_ARRIVEE`. Le reste du guichet
-(l'affaire, l'arrivée, le demandeur, le rapport général, les réclamations, la saisie en cours, le type de demande) est au **lot 29**.
+Lot 29 du même plan, 28 et 29/12/2026 (conv-3255) : l'affaire, l'arrivée et les passages (`RCS-015_affaires.sql`, `ReglesAffaires.cs`,
+`ReglesPassages.cs`), les réclamations (`RCS-016_reclamations.sql`, `ReglesReclamations.cs`).
+
+**Périmètre** : le lot 19 a repris `DEMANDE`, `DOSSIER_DEMANDE`, `ETAT_DEMANDE` et `MODE_ARRIVEE` ; le lot 29, le reste du guichet.
 
 ## 1. Ce qui change, en clair
 
@@ -25,6 +27,13 @@ Règles communes : `regles.md` ; modèle : `modele-cible.md` § 4.6.
 | `rcs.DemandeObjet` | une chose que la demande concerne | `Nature` dit laquelle, **une seule** colonne est remplie (contrôle de la base) ; `Role` : `Principal`, `Secondaire` (la seconde action), `Cite` (un objet que seules ses éditions nomment) |
 | `rcs.LienDemande` | un lien entre deux demandes | une demande a au plus une mère et une bloquante ; la nature `Induite` (`INDUIRE`, 140 716 lignes) arrive au lot 29 |
 | `rcs.ModeArrivee` | un moyen d'arrivée | huit codes |
+| `rcs.Affaire` | des demandes facturées ensemble à un client | `MontantInpi` rempli = elle vient du guichet unique ; `IdCompteEnCours` = l'agent qui la tient ouverte |
+| `rcs.Arrivee` | un pli reçu, numéroté | `NumeroArrivee` n'est pas unique (8 453 lignes portent un numéro déjà pris) |
+| `rcs.DemandePassage` | un passage d'un agent sur une demande (le rapport général de RIG v2) | `Ordre` n'est pas unique dans la demande ; `FiniLe` vide = la demande est encore ouverte |
+| `rcs.Reclamation` | une demande mise en attente, réclamée ou refusée, avec ses frais | `TypeReclamation` dit ce qui manque ; `EstSurvenue` à 0 = une mise en attente, rien n'est parti |
+| `rcs.ReclamationMotif` | un motif de la réclamation, avec son texte | `EstLeve` = la réponse est venue, il ne s'imprime plus ; `Ordre` n'est pas unique (96 doublons) |
+| `rcs.ReclamationSuite` | un jour où la demande a été réclamée, mise en attente ou refusée | `RecueLe` = la réponse du demandeur ; vide : on l'attend encore |
+| `ref.Motif`, `rcs.TypeReclamation` | un motif proposé à l'agent ; une sorte de réclamation | les colonnes `EstReclamation…`, `EstRefus…` disent dans quel écran le motif se choisit |
 | `rcs.DemandeLiee` (vue) | la demande avec ses liens courants en colonnes | pour **lire** : `IdDossier`, `IdAction`, `IdActionSecondaire`, `IdSurete`, `IdFormaliteSurete`, `IdNonInscrit`, `IdEntreprise`, `IdDemandeVisee`, `IdDemandeCasier`, `IdDemandeMere`, `IdDemandeBloquante` |
 
 Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Divergence`, `rcs.CommandeEtatSurete`,
@@ -32,8 +41,8 @@ Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Di
 
 **Sans clé étrangère pour l'instant**, parce que la table visée est encore dans `v2` : de `rcs.DemandeObjet`, `IdProcedure`,
 `IdEvenement`, `IdDepotProcedure` (lot 20), `IdInstance`, `IdDecision` (lot 21), `IdPrevention`, `IdMesure` (lot 22), `IdAnnonceBodacc`,
-`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ; `IdArrivee`, `IdAffaire` et `IdTypeDemande` de
-`rcs.Demande` (lot 29), `IdClientExpedition` (lot 23). Le lot qui migre la table pose la clé.
+`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ; `IdTypeDemande`
+(lot 29) et `IdClientExpedition` (lot 23) de `rcs.Demande` ; `IdClient` de `rcs.Affaire` (lot 23). Le lot qui migre la table pose la clé.
 
 ## 3. Lire et écrire
 
@@ -66,6 +75,15 @@ Lecture seule, 25/12/2026.
 | 163 264 demandes mères, 14 188 bloquantes dont 9 369 déjà levées | `Bloquante` garde l'histoire ; ce qui bloque aujourd'hui se lit dans `EstBloquee` |
 | 2 165 instances, 4 682 évènements, 114 procédures, 366 formalités, 38 secondes actions visés mais effacés de RIG v2 | lien écarté, la demande entre |
 | `FOCUS`, `ETAT_PROSS`, `ID_ADRBS`, `CODE_PARTENAIRE` | non reprises : la V3 les écrivait sans les relire |
+
+Lot 29, 28 et 29/12/2026 :
+
+| Mesure | Décision |
+|---|---|
+| 273 605 réclamations, toutes avec leur demande ; 7 d'un type « zRETz » que la liste n'a pas | le type entre désactivé |
+| la date attendue, le traitement attendu, la date de réponse et le numéro d'arrivée d'une réclamation : vides partout | non repris |
+| la fiche « dossier attendu », « demande attendue » d'une réclamation : du texte tapé | gardé en texte, sans lien |
+| 132 motifs ; le plus long texte proposé fait 963 caractères | `LibelleDeveloppe` à 1 000 ; le texte écrit par l'agent (5 734 au plus) n'a pas de limite |
 
 ## 5. Ce qui change pour l'agent
 

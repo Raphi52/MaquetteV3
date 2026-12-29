@@ -185,7 +185,7 @@ contient: ; frais tarifés de 12,24 € TTC, facturés plus tard, pour le client
 contient: ; éditions mises dans la file : Courrier retour DCA, Facture.
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstFacturee), '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande AND a.ARTUT_NUMERO_FACTURE IS NULL AND a.ARTUT_ID_CLIEN = 2603602)) FROM rcs.DemandeLiee AS d WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2015)' => O|1|0|3
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2015)' => 26-RCDCARET:0.00:titre:DCA26 ZETA SARL - 31/12/2015,26-50:6.06:26-RCDCARET:-,804:6.18:26-RCDCARET:-
-controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN rcs.Exercice AS x ON x.Id = r.RRAFA_ID_EXRCC WHERE x.IdDossier = 2601006 AND x.DateCloture = '2015-12-31')) FROM v2.EVENEMENT_ATTENDU AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.EVNAT_ID_DMND WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2015)' => PDCA|12.24|0
+controle: SELECT CONCAT(e.TypeReclamation, '|', CAST(e.FraisRefus AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN rcs.Exercice AS x ON x.Id = r.RRAFA_ID_EXRCC WHERE x.IdDossier = 2601006 AND x.DateCloture = '2015-12-31')) FROM rcs.Reclamation AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2015)' => PDCA|12.24|0
 controle: SELECT STRING_AGG(CONCAT(n.DMNED_CODE_MAQUETTE, '>', n.DMNED_LIBELLE_DOCUMENT, '>', n.DMNED_LIBELLE_SOURCE, '>', CONVERT(int, n.DMNED_IMPRESSION)), ' ; ') WITHIN GROUP (ORDER BY n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMNED_ID_DMND WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2015)' => ARECLARET_8_IMP>Courrier retour DCA>31/12/2015>1 ; FACT_3_IMP>Facture>2001B26006>1
 ---
 # 11. Meme borne, autre cote : « Facturer » (le mode par defaut) sur un refus facture. Les memes articles, cette fois sur une FACTURE au client
@@ -205,7 +205,7 @@ contient: Refus du dépôt des comptes de l'exercice clos le 31/12/2014 enregist
 contient: de 12,24 € TTC (dont TVA 2,04 €) pour le client L3CPT, articles 26-RCDCARET, 26-50, 804 ;
 contient: ; éditions mises dans la file : Courrier retour DCA, Facture.
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstFacturee), '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)) FROM rcs.DemandeLiee AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2014)' => O|1|12.24|2.04|2603602|3
-controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN rcs.Exercice AS x ON x.Id = r.RRAFA_ID_EXRCC WHERE x.IdDossier = 2601006 AND x.DateCloture = '2014-12-31')) FROM v2.EVENEMENT_ATTENDU AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.EVNAT_ID_DMND WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2014)' => PDCA|12.24|0
+controle: SELECT CONCAT(e.TypeReclamation, '|', CAST(e.FraisRefus AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN rcs.Exercice AS x ON x.Id = r.RRAFA_ID_EXRCC WHERE x.IdDossier = 2601006 AND x.DateCloture = '2014-12-31')) FROM rcs.Reclamation AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2014)' => PDCA|12.24|0
 controle: SELECT STRING_AGG(CONCAT(n.DMNED_CODE_MAQUETTE, '>', n.DMNED_LIBELLE_DOCUMENT, '>', n.DMNED_LIBELLE_SOURCE, '>', CONVERT(int, n.DMNED_IMPRESSION)), ' ; ') WITHIN GROUP (ORDER BY n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMNED_ID_DMND WHERE d.IdDossier = 2601006 AND d.Nom = 'DCA26 ZETA SARL (31/12/2014)' => ARECLARET_8_IMP>Courrier retour DCA>31/12/2014>1 ; FACT_3_IMP>Facture>2001B26006>1
 ---
 # 12. Remet DCA_GENERE_FACTURE_REFUS a 0 (comme RIG_DEV) pour la suite du banc, sur le jumeau refuse du bloc 10 : la meme saisie « Tarifer »
@@ -321,8 +321,8 @@ valeur: Réclamation ou refus › Autres motifs = 9LIB : Le rapport de gestion m
 valeur: Réclamation ou refus › Frais de réclamation = 24,00
 resultat: fait
 contient: motif INPMANQ : Une pièce est manquante, non valide ou illisible., 9LIB : Le rapport de gestion manque.
-controle: SELECT STRING_AGG(CONCAT(m.MTFEV_NUM_ORDRE, ':', m.MTFEV_CODE_MOTIF), ',') WITHIN GROUP (ORDER BY m.MTFEV_NUM_ORDRE) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2635103 => 1:INPMANQ,2:9LIB
-controle: SELECT CAST(MAX(t.EVATDT_FRAIS_RECLAMATION) AS decimal(9,2)) FROM v2.EVENEMENT_ATTENDU_DETAIL AS t JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = t.EVATDT_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2635103 => 24.00
+controle: SELECT STRING_AGG(CONCAT(m.Ordre, ':', m.Motif), ',') WITHIN GROUP (ORDER BY m.Ordre) FROM rcs.ReclamationMotif AS m JOIN rcs.Reclamation AS e ON e.Id = m.IdReclamation WHERE e.IdDemande = 2635103 => 1:INPMANQ,2:9LIB
+controle: SELECT CAST(MAX(t.FraisReclamation) AS decimal(9,2)) FROM rcs.ReclamationSuite AS t JOIN rcs.Reclamation AS e ON e.Id = t.IdReclamation WHERE e.IdDemande = 2635103 => 24.00
 ---
 # 19. Un autre motif inconnu : nomme, rien n'est ecrit.
 geste: Creer
@@ -334,7 +334,7 @@ valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = INPMANQ
 valeur: Réclamation ou refus › Autres motifs = ZZZ : inconnu
 resultat: refuse
-erreur: Réclamation ou refus › Autres motifs = Aucun motif « ZZZ » dans les motifs du greffe (CODE_MOTIF).
+erreur: Réclamation ou refus › Autres motifs = Aucun motif « ZZZ » dans les motifs du greffe.
 ---
 # 20. LE DEPOSANT S'EST TROMPE D'EXERCICE (D13 ; 180 depots sur 15 107 depuis juin 2025) : le flux de CHI est au 29/02/2024, le depot au 28/02/2024. Avant : refuse, « aucun dépôt dématérialisé ».
 geste: Creer
@@ -377,7 +377,7 @@ valeur: Exercices › Malgré les avertissements = oui
 valeur: Réclamation ou refus › Date de réception = 2026-11-10
 resultat: fait
 contient: exercice clos le 31/12/2021
-controle: SELECT CONCAT(d.Etat, '|', CONVERT(varchar(10), MAX(t.EVATDT_DATE_RECEPTION), 103)) FROM rcs.DemandeLiee AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = d.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS t ON t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE d.Id = 2635106 GROUP BY d.Etat => V|10/11/2026
+controle: SELECT CONCAT(d.Etat, '|', CONVERT(varchar(10), MAX(t.RecueLe), 103)) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS t ON t.IdReclamation = e.Id WHERE d.Id = 2635106 GROUP BY d.Etat => V|10/11/2026
 ---
 # 24. DES COMPTES CONSOLIDES annonces par le XML du flux (D16 ; 45 flux « CONSO » sur 47 sont des DCACO dans RIG_DEV). Avant : un depot social, « Dépôt des comptes annuels ».
 geste: Creer

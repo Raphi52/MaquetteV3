@@ -964,8 +964,7 @@ erDiagram
     }
     Reclamation {
         int Id PK
-        int IdDemande FK, UK
-        int Ordre UK
+        int IdDemande FK
     }
     ReclamationMotif {
         int Id PK
@@ -990,8 +989,8 @@ erDiagram
 | `rcs.DemandePassage` | un passage d'un agent sur une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`, IdCompte → `soc.Compte`? | EtatSortie (mêmes valeurs que Demande.Etat) | DebuteLe, FiniLe |
 | `rcs.SaisieDemande` | une valeur tapée dans une demande pas encore validée | `IdDemande`, `Champ`, `Rang` | IdDemande → `rcs.Demande` | — | SaisieLe |
 | `rcs.Commande` | un produit commandé dans une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`?, IdDossier → `rcs.Dossier`? | TypeCommande ; Provenance | CommandeeLe |
-| `rcs.Reclamation` | une demande mise en attente ou refusée, avec ses frais | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande` | TypeReclamation ; Etat borné | TransmiseLe |
-| `rcs.ReclamationMotif` | un motif d'une réclamation | `IdReclamation`, `Ordre` | IdReclamation → `rcs.Reclamation` | Motif (ref.Motif) ; EstSurvenu | — |
+| `rcs.Reclamation` | une demande mise en attente ou refusée, avec ses frais | aucune (RIG v2 n'en a pas) | IdDemande → `rcs.Demande` | TypeReclamation ; EstSurvenue | TransmiseLe |
+| `rcs.ReclamationMotif` | un motif d'une réclamation | `IdReclamation`, `Ordre`, sans unicité (96 doublons) | IdReclamation → `rcs.Reclamation` | Motif (ref.Motif) ; EstLeve | — |
 | `rcs.ReclamationSuite` | une suite reçue à une réclamation | `IdReclamation`, `TraiteeLe` | IdReclamation → `rcs.Reclamation` | EtatDemande | TraiteeLe, RecueLe |
 
 **Réunions et découpages** (fichiers : annexe B)

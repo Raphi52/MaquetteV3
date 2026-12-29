@@ -56,7 +56,7 @@ internal static partial class Programme
         [4450578] = (MentionsV3, ""),
         [4450580] = (MentionsV3, ""),
         // Le motif de la réclamation, encore attendu ce jour-là, a été satisfait depuis.
-        [4450577] = ("UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE MTFEV_ID_MTFEV = 397841", ""),
+        [4450577] = ("UPDATE rcs.ReclamationMotif SET EstLeve = 0 WHERE Id = 397841", ""),
     };
 
     private const string MentionsV3 = "UPDATE rcs.FormaliteSurete SET IdSurete = 170100 WHERE IdSurete = 245789 AND Nature = N'Mention' AND Id <> 235201";

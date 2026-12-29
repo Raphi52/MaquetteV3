@@ -184,7 +184,8 @@ internal static class LiensDuJeu
         """;
 
     /// <summary>Les tables d'une seule ligne par numero : leur nom V2, leur nom V3. Un jeu ecrit jeu.&lt;V3&gt; (sans SET IDENTITY_INSERT) ; un banc qui recopie RIG v2, jeu.&lt;V3&gt;V2, sous les noms de RIG v2.</summary>
-    private static readonly (string V2, string V3)[] Simples = [("AFFAIRE", "Affaire"), ("ARRIVEE", "Arrivee"), ("LIGNE_RAPP_GENE", "DemandePassage")];
+    private static readonly (string V2, string V3)[] Simples = [("AFFAIRE", "Affaire"), ("ARRIVEE", "Arrivee"), ("LIGNE_RAPP_GENE", "DemandePassage"),
+        ("EVENEMENT_ATTENDU", "Reclamation"), ("MOTIF_EVENEMENT", "ReclamationMotif"), ("EVENEMENT_ATTENDU_DETAIL", "ReclamationSuite")];
 
     /// <summary>jeu.&lt;table&gt; : une ligne sans numero prend le suivant, une ligne deja la est completee, une colonne obligatoire non dite vaut son DEFAULT, sinon 0 ou le 1er janvier 2026.</summary>
     private const string Simple = """
@@ -289,7 +290,7 @@ internal static class LiensDuJeu
                      N'WHERE NOT EXISTS (SELECT 1 FROM ' + n.Liste + N' AS c WHERE c.Code = x.value);'
         FROM (VALUES
             (N'ref.TypeAdresse', N'SPM EPM EC EPP ESM APA APS HRM HRP NQ NQS ASM AEPM AEC AEPP AESM AAPA AAPS AHRM AHRP'), (N'EtatEtablissement', N'C F L M O R S T X Y'),
-            (N'CategorieEtablissement', N'EP ES PEF S SEP'), (N'DestinationEtablissement', N'A F S SI V'), (N'TypeOrigineFonds', N'A AFA AP C LG'), (N'ModeExploitation', N'D LG'), (N'RoleEntourage', N'ASU'),
+            (N'CategorieEtablissement', N'EP ES PEF S SEP'), (N'DestinationEtablissement', N'A F S SI V'), (N'TypeOrigineFonds', N'A AFA AP C LG'), (N'ModeExploitation', N'D LG'), (N'RoleEntourage', N'ASU'), (N'TypeReclamation', N'RINFO PDCA EIMQPIE RATT JURECLAM RETOURNER'),
             (N'TypeInscriptionRegistre', N'B C I M N R S'), (N'TypeExercice', N'1 2 3 4 5'), (N'MotifImmatriculation', N'1 2 3 4 5 6 C E F L N T'), (N'CategorieDepot', N'A B P'),
             (N'TypeActe', N'BILA BILAS CONFI RESUL SIMPL AVIS BANQ BEN DAP DAPCPT DCEIRLAG DCEIRLRM DIV EXP LSOU PV RIMPO STC STE STMJ ACTE AGE AGO BILA1 CONC DASU FICHE ORD ORDP'),
             (N'TypeEvenementRegistre', N'9999 APAF ASSO BEF BEN BENH BENM CAC CAPI CCREB CES CES40 CESM CLOT DAP DBEN DCA DCACO DECES DENO DISS DIV DOMID DSTE EXER ICRE INSAI IRCRE ISCRB ITRCB MBE MOF NACO NANT NANTD OETSC PEEXE PEXE PFUS PFUTR PSCIS PTRAT RADIA RCAP RIMPO ROSS SEPR TEPMH TEPPM TSSEP TUPA AACT CONS CPAR DELAI DURE IEPCB ISACB ISLGB MACTM OETSA OETSL ORDRE PERT RLUNI UNIRL'),

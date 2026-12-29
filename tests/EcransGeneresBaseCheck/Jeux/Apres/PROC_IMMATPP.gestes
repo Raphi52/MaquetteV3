@@ -147,7 +147,7 @@ valeur: Réclamation ou refus › Motif = Attestation de la chambre de métiers 
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de PETIT Jean enregistrée dans la base du greffe : demande D2629001008 en attente
-controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.NumeroDemande = 'D2629001008' => W|A1_C|W|0
+controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EtatDemande, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2629001008' => W|A1_C|W|0
 ---
 # A1_T. LE TRANSFERT (lot 3 du plan-9ec7f16d, 22/12/2026), validé sur le seul numéro de la demande du guichet unique, la notification et le client.
 #    Comparé à l'A1_T 7027124 de RIG_DEV (D2607903261, micro-entrepreneuse, facture 26-019090) : dossier A1 de motif T, première immatriculation d'origine ;

@@ -547,16 +547,13 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     }
 
     /// <summary>Les réclamations de la demande (demande.EvenementAttendu.EvenementsAttenduDetail.Count, PROC_IPE.cs:294-295) : les détails
-    /// de son événement attendu ; 0 sans les tables.</summary>
+    /// de son événement attendu.</summary>
     internal static async Task<int> ReclamationsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU_DETAIL", ct)).Contains("EVATDT_ID_EVNAT")
-           && (await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_ATTENDU", ct)).Contains("EVNAT_ID_DMND")
-            ? Convert.ToInt32(await RelancesRsurv.Scalaire(geste, """
-                SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
-                WHERE d.EVATDT_ID_EVNAT = (SELECT TOP (1) a.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU AS a
-                                           WHERE a.EVNAT_ID_DMND = @d AND ISNULL(a.EVNAT_TYPE_EVENEMENT, '') <> 'RETOURNER' ORDER BY a.EVNAT_ID_EVNAT)
-                """, ct, new SqlParameter("@d", idDemande)), CultureInfo.InvariantCulture)
-            : 0;
+        => Convert.ToInt32(await RelancesRsurv.Scalaire(geste, """
+                SELECT COUNT(*) FROM rcs.ReclamationSuite AS d
+                WHERE d.IdReclamation = (SELECT TOP (1) a.Id FROM rcs.Reclamation AS a
+                                           WHERE a.IdDemande = @d AND ISNULL(a.TypeReclamation, '') <> 'RETOURNER' ORDER BY a.Id)
+                """, ct, new SqlParameter("@d", idDemande)), CultureInfo.InvariantCulture);
 
     private static string Texte(IReadOnlyDictionary<string, object?> partie, string colonne)
         => partie.TryGetValue(colonne, out var v) && v is not null ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";

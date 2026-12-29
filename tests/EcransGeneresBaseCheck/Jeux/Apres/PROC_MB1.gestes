@@ -140,7 +140,7 @@ contient: Refus de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBU
 contient: lettre de refus, copie de la lettre de refus au CFE, facture
 controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 3201010 => O
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,ARECLARET_33_IMP:2,FACT_3_IMP:8,ILRARRET_1_IMP:7
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = 3201010 AND EVNAT_TYPE_EVENEMENT = 'RETOURNER' => 1
+controle: SELECT COUNT(*) FROM rcs.Reclamation WHERE IdDemande = 3201010 AND TypeReclamation = 'RETOURNER' => 1
 ---
 # Lot 17 du plan-ed72ac5b (22/12/2026) : un type de voie hors de sa liste. RIG v2 l'acceptait ; la base de la V3 l'interdit (FK_Adresse_TypeVoie), l'écran
 # le dit au lieu de tomber en erreur. Son jumeau accepté est le bloc suivant (« BD »), mêmes valeurs sinon.

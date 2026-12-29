@@ -139,14 +139,14 @@ internal static partial class FluxEditionsRcs
     private static async Task<Attendu?> AttenduAsync(SqlConnection cn, int idDemande, CancellationToken ct)
     {
         if (await FluxModelesHtml.LigneAsync(cn, """
-                SELECT TOP (1) e.EVNAT_ID_EVNAT, e.EVNAT_DATE_TRANSMIS, e.EVNAT_FRAIS_RECLAMATION, t.R_TYPEEVENEM_DEVELOPPE_EDIT, t.R_TYPEEVENEM_UTILISABLE_SAISIE
-                FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.TYPE_EVENEMENT AS t ON t.R_TYPEEVENEM_VALEUR = e.EVNAT_TYPE_EVENEMENT
-                WHERE e.EVNAT_ID_DMND = @d AND ISNULL(e.EVNAT_TYPE_EVENEMENT, '') <> 'RETOURNER' ORDER BY e.EVNAT_ID_EVNAT
+                SELECT TOP (1) e.Id, e.TransmiseLe, e.FraisReclamation, t.LibelleDeveloppe, t.EstActif
+                FROM rcs.Reclamation AS e LEFT JOIN rcs.TypeReclamation AS t ON t.Code = e.TypeReclamation
+                WHERE e.IdDemande = @d AND ISNULL(e.TypeReclamation, '') <> 'RETOURNER' ORDER BY e.Id
                 """, ct, ("@d", idDemande)) is not { } e) return null;
-        var id = (int)e["EVNAT_ID_EVNAT"]!;
+        var id = (int)e["Id"]!;
         var motifs = new List<(string, string)>();
         await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(MTFEV_CODE_MOTIF, ''), ISNULL(MTFEV_TEXTE_MOTIF, '') FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @e AND MTFEV_ETAT_SURVENU = 0 ORDER BY MTFEV_ID_MTFEV
+            SELECT ISNULL(Motif, ''), ISNULL(Texte, '') FROM rcs.ReclamationMotif WHERE IdReclamation = @e AND EstLeve = 0 ORDER BY Id
             """, cn))
         {
             cmd.Parameters.AddWithValue("@e", id);
@@ -154,13 +154,13 @@ internal static partial class FluxEditionsRcs
             while (await r.ReadAsync(ct)) motifs.Add((r.GetString(0).Trim(), r.GetString(1)));
         }
         var suites = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT (SELECT TOP (1) EVATDT_DATE_TRAITEMENT FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N' ORDER BY EVATDT_ID_EVATDT DESC) AS Rejet,
-                   (SELECT MAX(EVATDT_DATE_TRAITEMENT) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N') AS Derniere,
-                   (SELECT TOP (1) EVATDT_FRAIS_RECLAMATION FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_DATE_RECEPTION IS NULL ORDER BY EVATDT_ID_EVATDT) AS Frais
+            SELECT (SELECT TOP (1) TraiteeLe FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'N' ORDER BY Id DESC) AS Rejet,
+                   (SELECT MAX(TraiteeLe) FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'N') AS Derniere,
+                   (SELECT TOP (1) FraisReclamation FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND RecueLe IS NULL ORDER BY Id) AS Frais
             """, ct, ("@e", id));
-        var saisissable = e["R_TYPEEVENEM_UTILISABLE_SAISIE"] is true;
-        return new Attendu(saisissable ? FluxModelesHtml.Texte(e["R_TYPEEVENEM_DEVELOPPE_EDIT"]) : "", saisissable ? FluxModelesHtml.Texte(e["EVNAT_DATE_TRANSMIS"]) : "",
-            FluxModelesHtml.Texte(suites?["Rejet"]), suites?["Derniere"] as DateTime?, e["EVNAT_FRAIS_RECLAMATION"] as decimal? ?? 0m, suites?["Frais"] as decimal? ?? 0m, motifs);
+        var saisissable = e["EstActif"] is true;
+        return new Attendu(saisissable ? FluxModelesHtml.Texte(e["LibelleDeveloppe"]) : "", saisissable ? FluxModelesHtml.Texte(e["TransmiseLe"]) : "",
+            FluxModelesHtml.Texte(suites?["Rejet"]), suites?["Derniere"] as DateTime?, e["FraisReclamation"] as decimal? ?? 0m, suites?["Frais"] as decimal? ?? 0m, motifs);
     }
 
     /// <summary>EvtAttenduAndMotifEvt : l'evenement, puis un motif par operation, precede d'un tiret, suivi d'un retour a la ligne.</summary>

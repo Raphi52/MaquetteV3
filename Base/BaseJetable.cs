@@ -228,7 +228,7 @@ public sealed class BaseJetable : IAsyncDisposable
         if (coupe >= 0) hote = hote[..coupe];
         hote = hote.Trim();
         return hote.Length > 0 && (
-            hote is "." or "127.0.0.1" or "::1" or "[::1]" ||
+            hote == "." || System.Net.IPAddress.TryParse(hote, out var ip) && System.Net.IPAddress.IsLoopback(ip) ||   // 127.0.0.1, 127.1, ::1... : le poste lui-meme
             hote.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
             hote.Equals("(local)", StringComparison.OrdinalIgnoreCase) ||
             hote.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase));

@@ -1565,7 +1565,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var gratuite = demande.Code == EcrivainFormaliteOffice.Ry;
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         var jour = geste.Maintenant.Date;
-        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct, attenteAdmise: true);
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationRegistre", "EstRefusRegistre", ct, attenteAdmise: true);
         var erreurs = new List<ChampEnErreur>(erreursMotif);
         var decision = ReclamationRefusV2.Decision(geste);
         var (refus, attente) = (decision == ReclamationRefusV2.Refuser, decision == ReclamationRefusV2.Attendre);
@@ -1673,9 +1673,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         FacturationV2.Facturation? facture = null;
         int? idClientCree = null;
         if (refus)
-            await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.Reclamation", "Id", new Dictionary<string, object?>
             {
-                ["EVNAT_ID_DMND"] = demande.Id, ["EVNAT_TYPE_EVENEMENT"] = TypeEvenementRetour, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
+                ["IdDemande"] = demande.Id, ["TypeReclamation"] = TypeEvenementRetour, ["EstSurvenue"] = true, ["TransmiseLe"] = geste.Maintenant,
             }, ct);
         if (facturation is not null)
         {
@@ -2200,7 +2200,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Vrai si l'évènement attendu <paramref name="evenement"/> a déjà été réclamé (un détail N).</summary>
     private static async Task<bool> ReclameeAsync(GesteEnCours geste, int evenement, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'N'", ct,
             new SqlParameter("@e", evenement));
         return await r.ReadAsync(ct);
     }
@@ -2218,11 +2218,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (dans) frais += a.Ttc;
         }
         if (frais == 0) return;
-        await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_RECLAMATION = @f WHERE EVNAT_ID_EVNAT = @e", ct,
+        await geste.EcrireAsync("UPDATE rcs.Reclamation SET FraisReclamation = @f WHERE Id = @e", ct,
             new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
         await geste.EcrireAsync("""
-            UPDATE v2.EVENEMENT_ATTENDU_DETAIL SET EVATDT_FRAIS_RECLAMATION = @f
-            WHERE EVATDT_ID_EVATDT = (SELECT MAX(EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N')
+            UPDATE rcs.ReclamationSuite SET FraisReclamation = @f
+            WHERE Id = (SELECT MAX(Id) FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'N')
             """, ct, new SqlParameter("@f", frais), new SqlParameter("@e", evenement));
     }
 

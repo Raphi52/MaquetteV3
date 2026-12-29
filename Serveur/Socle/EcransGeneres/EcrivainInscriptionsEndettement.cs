@@ -405,7 +405,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>La colonne de CODE_MOTIF des motifs ouverts aux inscriptions (ULT_COMBO_CODE_MOTIF.cs:21), en réclamation comme en refus ; pour une formalité RSM,
     /// le code Infogreffe du motif (R_CODEMOTIF_ID_CMIFG, ULT_COMBO_CODE_MOTIF.cs:26 : renseigné, le motif est ouvert).</summary>
-    internal const string ColonneMotif = "R_CODEMOTIF_INS", ColonneMotifRsm = "R_CODEMOTIF_ID_CMIFG";
+    internal const string ColonneMotif = "EstInscription", ColonneMotifRsm = "MotifInfogreffe";
 
     /// <summary>Le libellé de la source des éditions d'une inscription (PROC_INSCRIPTION_GENERIQUE.cs:546-551).</summary>
     internal const string Inscriptions = "Inscriptions";
@@ -2211,8 +2211,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<int?> DernierDetailAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) dt.EVATDT_ID_EVATDT FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT
-            WHERE e.EVNAT_ID_DMND = @d AND e.EVNAT_TYPE_EVENEMENT = @t ORDER BY dt.EVATDT_ID_EVATDT DESC
+            SELECT TOP (1) dt.Id FROM rcs.Reclamation AS e JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = e.Id
+            WHERE e.IdDemande = @d AND e.TypeReclamation = @t ORDER BY dt.Id DESC
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@t", TypeEvenement));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }

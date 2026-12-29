@@ -391,6 +391,26 @@ public static class Referentiels
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNE TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE")),
         },
+        // Les motifs d'une reclamation ou d'un refus : le registre, les comptes, les actes, les suretes et le judiciaire s'en servent (RCS-016, lot 29).
+        new("CODE_MOTIF", "Motif", "R_CODEMOTIF_VALEUR",
+        [
+            ("R_CODEMOTIF_VALEUR", "Code"), ("R_CODEMOTIF_LIBELLE_ECRAN", "Libelle"), ("R_CODEMOTIF_ABREGE_EDIT", "LibelleAbrege"),
+            ("R_CODEMOTIF_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CODEMOTIF_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CODEMOTIF_UTILISABLE_SAISIE", "EstActif"),
+            ("R_CODEMOTIF_RCS_RECL", "EstReclamationRegistre"), ("R_CODEMOTIF_RCS_REF", "EstRefusRegistre"), ("R_CODEMOTIF_DCA_RECL", "EstReclamationComptes"),
+            ("R_CODEMOTIF_DCA_REF", "EstRefusComptes"), ("R_CODEMOTIF_DAS_RECL", "EstReclamationActes"), ("R_CODEMOTIF_DAS_REF", "EstRefusActes"),
+            ("R_CODEMOTIF_INS", "EstInscription"), ("R_CODEMOTIF_JUDICIAIRE", "EstJudiciaire"), ("R_CODEMOTIF_ID_CMI", "MotifInpi"), ("R_CODEMOTIF_ID_CMIFG", "MotifInfogreffe")
+        ])
+        {
+            EstListe = true,
+            HorsListe = new([new("MOTIF_EVENEMENT", "MTFEV_CODE_MOTIF")]),
+            Ecartees = EcartsDeListe.Ecarter("R_CODEMOTIF_",
+                (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX ORIENTATION"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
+                ("droit du motif avant que RIG v2 ne separe la reclamation du refus : les colonnes _RECL et _REF l'ont remplace", "RCS DCA DAS"),
+                ("reglage de l'ancien ecran, qu'aucun ecran de la V3 ne lit", "PJ_DMAT AP")),
+        },
         new("ENTITE", "Entite", "ENTT_CODE_ENTITE",
         [
             ("ENTT_CODE_ENTITE", "Code"), ("ENTT_LIBELLE", "Libelle"), ("ENTT_TETE_DE_BRANCHE", "TeteDeBranche")

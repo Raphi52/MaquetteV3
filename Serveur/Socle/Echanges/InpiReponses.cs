@@ -158,18 +158,18 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         {
             await using var cmd = new SqlCommand($"""
                 SELECT d.Id, d.Etat, x.{g.Id}, RTRIM(x.{g.Requete}), RTRIM(x.{g.National}), {(g.Liasse is null ? "NULL" : $"RTRIM(x.{g.Liasse})")},
-                    {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}, e.EVNAT_ID_EVNAT, s.EVATDT_ID_EVATDT
+                    {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}, e.Id, s.Id
                 FROM rcs.DemandeLiee d JOIN {g.Table} x ON x.{g.Demande} = d.Id
                 LEFT JOIN rcs.Action a ON a.Id = d.IdAction AND a.CodeProcessus = d.CodeFonction
-                OUTER APPLY (SELECT TOP (1) v.EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU v WHERE v.EVNAT_ID_DMND = d.Id AND v.EVNAT_TYPE_EVENEMENT <> 'RETOURNER' ORDER BY v.EVNAT_ID_EVNAT) e
-                OUTER APPLY (SELECT TOP (1) t.EVATDT_ID_EVATDT FROM v2.EVENEMENT_ATTENDU_DETAIL t WHERE t.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT
-                    {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.EVATDT_ID_EVATDT))" : "")}
-                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.Etat = 'N' THEN t.EVATDT_DATE_TRAITEMENT END, " : "")}t.EVATDT_ID_EVATDT DESC) s
+                OUTER APPLY (SELECT TOP (1) v.Id FROM rcs.Reclamation v WHERE v.IdDemande = d.Id AND v.TypeReclamation <> 'RETOURNER' ORDER BY v.Id) e
+                OUTER APPLY (SELECT TOP (1) t.Id FROM rcs.ReclamationSuite t WHERE t.IdReclamation = e.Id
+                    {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.Id))" : "")}
+                    ORDER BY {(g.EstFormalite ? "CASE WHEN d.Etat = 'N' THEN t.TraiteeLe END, " : "")}t.Id DESC) s
                 WHERE d.Etat IN ('V', 'O', 'N') AND d.ModifieeLe < DATEADD(hour, -@delai, @maintenant) AND {g.Filtre}
-                  AND (d.Etat = 'V' OR s.EVATDT_ID_EVATDT IS NOT NULL {(g.EstFormalite ? "OR d.Etat = 'O'" : "")})
+                  AND (d.Etat = 'V' OR s.Id IS NOT NULL {(g.EstFormalite ? "OR d.Etat = 'O'" : "")})
                   AND NOT EXISTS (SELECT 1 FROM {g.Suivi} m WHERE m.{g.Lien} = x.{g.Id} AND (d.Etat = 'V' AND (m.{g.Objet} = {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}
                         {(g.Edi == "INPI_DAS" ? "OR x.DMTDAS_NUMERO_NATIONAL_INPI LIKE 'B%' AND m.MAJFO_EMETTEUR = 'INPI_DAS_FIN'" : "")})
-                      OR d.Etat <> 'V' AND m.MAJFO_ID_EVATDT = s.EVATDT_ID_EVATDT))
+                      OR d.Etat <> 'V' AND m.MAJFO_ID_EVATDT = s.Id))
                 ORDER BY d.Id
                 """, greffe) { CommandTimeout = 120 };
             cmd.Parameters.AddWithValue("@delai", delaiHeures);
@@ -403,7 +403,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
     private static async Task<bool> RefusDejaDitAsync(GesteEnCours g, Due due, CancellationToken ct)
     {
         if (!due.Genre.EstFormalite) return false;
-        await using var r = await g.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'O'", ct, new SqlParameter("@e", due.Evenement!.Value));
+        await using var r = await g.LireAsync("SELECT TOP (1) 1 FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND EtatDemande = 'O'", ct, new SqlParameter("@e", due.Evenement!.Value));
         return await r.ReadAsync(ct);
     }
 
@@ -412,15 +412,15 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         var (reclamation, refus, affaire) = (0m, 0m, (decimal?)null);
         static decimal D(object v) => v is DBNull ? 0m : Convert.ToDecimal(v, CultureInfo.InvariantCulture);
         await using (var r = await g.LireAsync("""
-            SELECT e.EVNAT_FRAIS_RECLAMATION, e.EVNAT_FRAIS_REFUS, a.Id, a.MontantInpi FROM rcs.Demande d LEFT JOIN v2.EVENEMENT_ATTENDU e ON e.EVNAT_ID_EVNAT = @e
+            SELECT e.FraisReclamation, e.FraisRefus, a.Id, a.MontantInpi FROM rcs.Demande d LEFT JOIN rcs.Reclamation e ON e.Id = @e
             LEFT JOIN rcs.Affaire a ON a.Id = d.IdAffaire WHERE d.Id = @d
             """, ct, new SqlParameter("@e", (object?)due.Evenement ?? DBNull.Value), new SqlParameter("@d", due.Demande)))
             if (await r.ReadAsync(ct)) (reclamation, refus, affaire) = (D(r[0]), D(r[1]), r.IsDBNull(2) ? null : D(r[3]));
         var motifs = new List<MotifSaisi>();
         await using (var r = await g.LireAsync($"""
-            SELECT RTRIM(m.MTFEV_CODE_MOTIF), m.MTFEV_TEXTE_MOTIF, m.MTFEV_ETAT_SURVENU, m.MTFEV_NUM_ORDRE, m.MTFEV_MONTANT_MANQUANT, i.CMI_ID_CMI, RTRIM(i.CMI_CODE_MOTIF), i.CMI_{due.Genre.Droit}_RECL, i.CMI_{due.Genre.Droit}_REF
-            FROM v2.MOTIF_EVENEMENT m LEFT JOIN v2.CODE_MOTIF c ON c.R_CODEMOTIF_VALEUR = m.MTFEV_CODE_MOTIF LEFT JOIN v2.CODE_MOTIF_INPI i ON i.CMI_ID_CMI = c.R_CODEMOTIF_ID_CMI
-            WHERE m.MTFEV_ID_EVNAT = @e ORDER BY m.MTFEV_ID_MTFEV
+            SELECT RTRIM(m.Motif), m.Texte, m.EstLeve, m.Ordre, m.MontantManquant, i.CMI_ID_CMI, RTRIM(i.CMI_CODE_MOTIF), i.CMI_{due.Genre.Droit}_RECL, i.CMI_{due.Genre.Droit}_REF
+            FROM rcs.ReclamationMotif m LEFT JOIN ref.Motif c ON c.Code = m.Motif LEFT JOIN v2.CODE_MOTIF_INPI i ON i.CMI_ID_CMI = c.MotifInpi
+            WHERE m.IdReclamation = @e ORDER BY m.Id
             """, ct, new SqlParameter("@e", (object?)due.Evenement ?? DBNull.Value)))
             while (await r.ReadAsync(ct))
                 motifs.Add(new(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), Convert.ToBoolean(r[2]), Convert.ToInt32(r[3]), D(r[4]), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetString(6),

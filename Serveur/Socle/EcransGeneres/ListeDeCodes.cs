@@ -31,7 +31,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CATEGORIE_ETBLS_CFE"] = "rcs.CategorieEtablissement", ["DESTINATION_ETBLS_CFE"] = "rcs.DestinationEtablissement", ["ETAT_ETBLS_CFE"] = "rcs.EtatEtablissement",
         ["LIEU_EXERCICE_CFE"] = "rcs.LieuExercice", ["MODE_EXPLOITATION"] = "rcs.ModeExploitation", ["NATURE_ACTIVITES"] = "rcs.NatureActivite", ["ORIGINE_FONDS"] = "rcs.TypeOrigineFonds",
         ["ROLE_ENTOURAGE"] = "rcs.RoleEntourage",
-        ["MODE_ARRIVEE"] = "rcs.ModeArrivee", ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_RCS"] = "rcs.TypeRcs",
+        ["MODE_ARRIVEE"] = "rcs.ModeArrivee", ["TYPE_INS_RCS"] = "rcs.TypeInscriptionRegistre", ["TYPE_NON_INSCRIT"] = "rcs.MotifNonInscrit", ["TYPE_EVENEMENT"] = "rcs.TypeReclamation", ["CODE_MOTIF"] = "ref.Motif", ["TYPE_RCS"] = "rcs.TypeRcs",
         ["CODE_ACTE_END"] = "rcs.TypeActeSurete", ["TYPE_BIEN"] = "rcs.TypeBien", ["TYPE_CATEGORIE_BIEN"] = "rcs.CategorieBien", ["TYPE_INSCRIPTION"] = "rcs.TypeSurete",
         ["TYPE_MMA"] = "rcs.TypeMentionSurete", ["TYPE_PATRIMOINE_EI"] = "rcs.TypePatrimoine", ["TYPE_REGISTRE"] = "rcs.TypeRegistre",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",

@@ -131,15 +131,11 @@ internal static class ReclamationRefusV2
     /// <summary>Le texte d'office du motif <paramref name="code"/> (son libelle developpe), ou pourquoi il ne peut pas servir a cette decision.</summary>
     private static async Task<(string? Developpe, string? Refus)> TexteDuMotifAsync(GesteEnCours geste, string code, string colonne, string decision, CancellationToken ct)
     {
-        if (!await  DemandeClotureeV2.TableAsync(geste, "v2.CODE_MOTIF", ct)) return (null, null);
-        var avecColonne = await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_MOTIF", colonne, ct);
         await using var r = await geste.LireAsync($"""
-            SELECT ISNULL(R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_LIBELLE_ECRAN) AS Texte,
-                   CONVERT(bit, ISNULL(R_CODEMOTIF_UTILISABLE_SAISIE, 1)) AS Utilisable,
-                   {(avecColonne ? $"CONVERT(bit, ISNULL({colonne}, 0))" : "CONVERT(bit, 1)")} AS Ouvert
-            FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = @c
+            SELECT ISNULL(LibelleDeveloppe, Libelle) AS Texte, EstActif AS Utilisable, CONVERT(bit, IIF({colonne} <> 0, 1, 0)) AS Ouvert
+            FROM ref.Motif WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
-        return !await r.ReadAsync(ct) ? (null, $"Aucun motif « {code} » dans les motifs du greffe (CODE_MOTIF).")
+        return !await r.ReadAsync(ct) ? (null, $"Aucun motif « {code} » dans les motifs du greffe.")
             : r["Utilisable"] is false ? (null, $"Le motif « {code} » n'est pas utilisable en saisie.")
             : r["Ouvert"] is false ? (null, $"Le motif « {code} » n'est pas proposé pour {(decision == Reclamer ? "une réclamation" : decision == Attendre ? "une mise en attente" : "un refus")} de ce dépôt.")
             : (r.IsDBNull(0) ? null : r.GetString(0).Trim(), null);
@@ -149,9 +145,8 @@ internal static class ReclamationRefusV2
     /// en a pas.</summary>
     internal static async Task<int?> EvenementAsync(GesteEnCours geste, int idDemande, string type, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.EVENEMENT_ATTENDU", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d AND EVNAT_TYPE_EVENEMENT = @t ORDER BY EVNAT_ID_EVNAT
+            SELECT TOP (1) Id FROM rcs.Reclamation WHERE IdDemande = @d AND TypeReclamation = @t ORDER BY Id
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@t", type));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
@@ -169,34 +164,34 @@ internal static class ReclamationRefusV2
         DateTime? reception, CancellationToken ct, decimal? frais = null, IReadOnlyList<MotifSaisi>? autres = null)
     {
         var existant = await EvenementAsync(geste, idDemande, type, ct);
-        var evenement = existant ?? await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+        var evenement = existant ?? await geste.InsererAsync("rcs.Reclamation", "Id", new Dictionary<string, object?>
         {
-            ["EVNAT_ID_DMND"] = idDemande, ["EVNAT_TYPE_EVENEMENT"] = type, ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = geste.Maintenant,
-            ["EVNAT_FRAIS_RECLAMATION"] = frais ?? 0m,
+            ["IdDemande"] = idDemande, ["TypeReclamation"] = type, ["EstSurvenue"] = true, ["TransmiseLe"] = geste.Maintenant,
+            ["FraisReclamation"] = frais ?? 0m,
         }, ct);
         if (existant is not null)
         {
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_DATE_TRANSMIS = @m, EVNAT_FRAIS_RECLAMATION = ISNULL(@f, EVNAT_FRAIS_RECLAMATION) WHERE EVNAT_ID_EVNAT = @e", ct,
+            await geste.EcrireAsync("UPDATE rcs.Reclamation SET TransmiseLe = @m, FraisReclamation = ISNULL(@f, FraisReclamation) WHERE Id = @e", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@f", System.Data.SqlDbType.Decimal) { Precision = 18, Scale = 2, Value = (object?)frais ?? DBNull.Value },
                 new SqlParameter("@e", evenement));
             if (reception is { } date) await ReceptionAsync(geste, evenement, date, survenus: false, ct);
         }
-        var detail = await geste.InsererAsync("v2.EVENEMENT_ATTENDU_DETAIL", "EVATDT_ID_EVATDT", new Dictionary<string, object?>
+        var detail = await geste.InsererAsync("rcs.ReclamationSuite", "Id", new Dictionary<string, object?>
         {
-            ["EVATDT_ID_EVNAT"] = evenement, ["EVATDT_DATE_TRAITEMENT"] = geste.Maintenant, ["EVATDT_ETAT_DEMANDE"] = etat,
-            ["EVATDT_FRAIS_RECLAMATION"] = frais ?? 0m,
+            ["IdReclamation"] = evenement, ["TraiteeLe"] = geste.Maintenant, ["EtatDemande"] = etat,
+            ["FraisReclamation"] = frais ?? 0m,
         }, ct);
         short ordre;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MTFEV_NUM_ORDRE), 0) + 1 FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @e", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) + 1 FROM rcs.ReclamationMotif WHERE IdReclamation = @e", ct,
                          new SqlParameter("@e", evenement)))
         {
             await r.ReadAsync(ct);
             ordre = Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture);
         }
-        Task<int> EcrireMotifAsync(MotifSaisi m, short rang) => geste.InsererAsync("v2.MOTIF_EVENEMENT", "MTFEV_ID_MTFEV", new Dictionary<string, object?>
+        Task<int> EcrireMotifAsync(MotifSaisi m, short rang) => geste.InsererAsync("rcs.ReclamationMotif", "Id", new Dictionary<string, object?>
         {
-            ["MTFEV_ID_EVNAT"] = evenement, ["MTFEV_CODE_MOTIF"] = m.Code, ["MTFEV_NUM_ORDRE"] = rang, ["MTFEV_TEXTE_MOTIF"] = m.Texte,
-            ["MTFEV_ETAT_SURVENU"] = false, ["MTFEV_MONTANT_MANQUANT"] = m.MontantManquant,
+            ["IdReclamation"] = evenement, ["Motif"] = m.Code, ["Ordre"] = rang, ["Texte"] = m.Texte,
+            ["EstLeve"] = false, ["MontantManquant"] = m.MontantManquant,
         }, ct);
         var idMotif = await EcrireMotifAsync(motif, ordre);
         foreach (var m in autres ?? []) await EcrireMotifAsync(m, ++ordre);
@@ -208,11 +203,11 @@ internal static class ReclamationRefusV2
     internal static async Task ReceptionAsync(GesteEnCours geste, int evenement, DateTime reception, bool survenus, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.EVENEMENT_ATTENDU_DETAIL SET EVATDT_DATE_RECEPTION = @r
-            WHERE EVATDT_ID_EVATDT = (SELECT MAX(EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_DATE_RECEPTION IS NULL)
+            UPDATE rcs.ReclamationSuite SET RecueLe = @r
+            WHERE Id = (SELECT MAX(Id) FROM rcs.ReclamationSuite WHERE IdReclamation = @e AND RecueLe IS NULL)
             """, ct, new SqlParameter("@r", reception.Date), new SqlParameter("@e", evenement));
         if (survenus)
-            await geste.EcrireAsync("UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 1 WHERE MTFEV_ID_EVNAT = @e AND MTFEV_ETAT_SURVENU = 0", ct,
+            await geste.EcrireAsync("UPDATE rcs.ReclamationMotif SET EstLeve = 1 WHERE IdReclamation = @e AND EstLeve = 0", ct,
                 new SqlParameter("@e", evenement));
     }
 
@@ -226,9 +221,9 @@ internal static class ReclamationRefusV2
     internal static async Task<int?> RetournerAsync(GesteEnCours geste, int idDemande, DateTime dateTravail, CancellationToken ct)
     {
         if (await EvenementAsync(geste, idDemande, "RETOURNER", ct) is not null) return null;
-        return await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+        return await geste.InsererAsync("rcs.Reclamation", "Id", new Dictionary<string, object?>
         {
-            ["EVNAT_ID_DMND"] = idDemande, ["EVNAT_TYPE_EVENEMENT"] = "RETOURNER", ["EVNAT_ETAT"] = true, ["EVNAT_DATE_TRANSMIS"] = dateTravail.Date,
+            ["IdDemande"] = idDemande, ["TypeReclamation"] = "RETOURNER", ["EstSurvenue"] = true, ["TransmiseLe"] = dateTravail.Date,
         }, ct);
     }
 
@@ -242,12 +237,12 @@ internal static class ReclamationRefusV2
         // externe et une colonne interne. Le DCA ne l'avait jamais joue (DCA_GENERE_FACTURE_REFUS = 0 au banc). Meme somme, la reference
         // externe sortie de l'agregat : les frais des details, plus ceux de l'evenement pour chaque detail qui n'en a pas.
         => await geste.EcrireAsync("""
-            UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_FRAIS_REFUS = @ttc
-                - ISNULL((SELECT SUM(d.EVATDT_FRAIS_RECLAMATION) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
-                          WHERE d.EVATDT_ID_EVNAT = @e AND d.EVATDT_ETAT_DEMANDE = 'N'), 0)
-                - ISNULL(EVNAT_FRAIS_RECLAMATION, 0) * (SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d
-                                                        WHERE d.EVATDT_ID_EVNAT = @e AND d.EVATDT_ETAT_DEMANDE = 'N' AND d.EVATDT_FRAIS_RECLAMATION IS NULL)
-            WHERE EVNAT_ID_EVNAT = @e
+            UPDATE rcs.Reclamation SET FraisRefus = @ttc
+                - ISNULL((SELECT SUM(d.FraisReclamation) FROM rcs.ReclamationSuite AS d
+                          WHERE d.IdReclamation = @e AND d.EtatDemande = 'N'), 0)
+                - ISNULL(FraisReclamation, 0) * (SELECT COUNT(*) FROM rcs.ReclamationSuite AS d
+                                                        WHERE d.IdReclamation = @e AND d.EtatDemande = 'N' AND d.FraisReclamation IS NULL)
+            WHERE Id = @e
             """, ct, new SqlParameter("@ttc", ttcFacture), new SqlParameter("@e", evenement));
 
     /// <summary>La reclamation ou le refus a facturer plus tard (DossierRCS.AddReclamationRefus, DossierRCS.cs:329-340) ; null si la base n'a

@@ -512,20 +512,20 @@ internal sealed partial class FluxInscriptions
     private async Task EvenementAttenduAsync(Ligne demande)
     {
         if (await UneAsync("""
-            SELECT TOP (1) e.*, t.R_TYPEEVENEM_VALEUR AS Type, t.R_TYPEEVENEM_DEVELOPPE_EDIT AS LibelleType, t.R_TYPEEVENEM_UTILISABLE_SAISIE AS Utilisable,
-                   (SELECT TOP (1) d.EVATDT_DATE_TRAITEMENT FROM v2.EVENEMENT_ATTENDU_DETAIL AS d WHERE d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT AND d.EVATDT_ETAT_DEMANDE = 'N'
-                    ORDER BY d.EVATDT_ID_EVATDT DESC) AS DateRejet
-            FROM v2.EVENEMENT_ATTENDU AS e LEFT JOIN v2.TYPE_EVENEMENT AS t ON t.R_TYPEEVENEM_VALEUR = e.EVNAT_TYPE_EVENEMENT
-            WHERE e.EVNAT_ID_DMND = @p AND ISNULL(e.EVNAT_TYPE_EVENEMENT, '') <> 'RETOURNER' ORDER BY e.EVNAT_ID_EVNAT
+            SELECT TOP (1) e.*, t.Code AS Type, t.LibelleDeveloppe AS LibelleType, t.EstActif AS Utilisable,
+                   (SELECT TOP (1) d.TraiteeLe FROM rcs.ReclamationSuite AS d WHERE d.IdReclamation = e.Id AND d.EtatDemande = 'N'
+                    ORDER BY d.Id DESC) AS DateRejet
+            FROM rcs.Reclamation AS e LEFT JOIN rcs.TypeReclamation AS t ON t.Code = e.TypeReclamation
+            WHERE e.IdDemande = @p AND ISNULL(e.TypeReclamation, '') <> 'RETOURNER' ORDER BY e.Id
             """, demande.N("Id")) is not { } evenement) return;
         var etape = Etape("éditer évènement attendu et motif");
         var utilisable = evenement.B("Utilisable");
-        etape.Operation("EVENEMENT_ATTENDU").Ult("EVNAT_TYPE_EVENEMENT", utilisable ? evenement.T("LibelleType") : "").Ult("EVNAT_DATE_TRANSMIS", utilisable ? evenement.D("EVNAT_DATE_TRANSMIS") : "")
+        etape.Operation("EVENEMENT_ATTENDU").Ult("EVNAT_TYPE_EVENEMENT", utilisable ? evenement.T("LibelleType") : "").Ult("EVNAT_DATE_TRANSMIS", utilisable ? evenement.D("TransmiseLe") : "")
             .Ult("DATE_REJET", evenement.DOuVide("DateRejet")).Ult("DMND_NUM_DEMANDE", demande.T("NumeroDemande"));
-        foreach (var motif in await LignesAsync("SELECT * FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @p AND ISNULL(MTFEV_ETAT_SURVENU, 0) = 0 ORDER BY MTFEV_ID_MTFEV", evenement.N("EVNAT_ID_EVNAT")))
+        foreach (var motif in await LignesAsync("SELECT * FROM rcs.ReclamationMotif WHERE IdReclamation = @p AND ISNULL(EstLeve, 0) = 0 ORDER BY Id", evenement.N("Id")))
         {
-            var texte = motif.T("MTFEV_TEXTE_MOTIF");
-            etape.Operation("MOTIF_EVENEMENT").Ult("MTFEV_CODE_MOTIF", motif.T("MTFEV_CODE_MOTIF")).Ult("MTFEV_TEXTE_MOTIF", texte == "" ? "" : (texte.StartsWith('-') ? "" : "- ") + texte + "|");
+            var texte = motif.T("Texte");
+            etape.Operation("MOTIF_EVENEMENT").Ult("MTFEV_CODE_MOTIF", motif.T("Motif")).Ult("MTFEV_TEXTE_MOTIF", texte == "" ? "" : (texte.StartsWith('-') ? "" : "- ") + texte + "|");
         }
     }
 

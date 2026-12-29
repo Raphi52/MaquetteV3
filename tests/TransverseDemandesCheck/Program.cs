@@ -89,17 +89,8 @@ await Sql("""
     -- BANC a tout, sauf REQUI (le processus d'une demande que l'agent n'a pas le droit de traiter, TRA-021 CA06).
     INSERT INTO soc.RoleFonction (Role, Fonction) SELECT 'BANC', Code FROM soc.Fonction WHERE Code IN ('MDEMANDE', 'XDEMANDE', 'RAP_DEM', 'CTRLACT', 'IMMAT', 'DCA', 'MODIF');
 
-    CREATE TABLE v2.TYPE_EVENEMENT (R_TYPEEVENEM_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEEVENEM_LIBELLE_ECRAN varchar(35) NULL, R_TYPEEVENEM_UTILISABLE_SAISIE bit NULL);
-    INSERT INTO v2.TYPE_EVENEMENT VALUES ('RINFO', N'Demande d''informations', 1), ('VDA', N'Validation d''une demande', 1), ('VIEUX', N'Ancien', 0);
-    CREATE TABLE v2.CODE_MOTIF (R_CODEMOTIF_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEMOTIF_LIBELLE_ECRAN varchar(35) NULL, R_CODEMOTIF_DEVELOPPE_EDIT varchar(max) NULL,
-        R_CODEMOTIF_UTILISABLE_SAISIE bit NULL);
-    INSERT INTO v2.CODE_MOTIF VALUES ('9LIB', N'Motif libre', 'Veuillez', 1), ('TJOUIS', N'Titre de jouissance', 'Copie du justificatif', 1);
-    CREATE TABLE v2.EVENEMENT_ATTENDU (EVNAT_ID_DMND int NULL, EVNAT_TYPE_EVENEMENT varchar(10) NOT NULL, EVNAT_DEMANDE_ATTENDUE varchar(10) NULL, EVNAT_DOSSIER_ATTENDU varchar(10) NULL,
-        EVNAT_ETAT bit NOT NULL, EVNAT_DATE_TRANSMIS datetime NULL, EVNAT_ID_EVNAT int IDENTITY(1, 1) NOT NULL PRIMARY KEY);
-    CREATE TABLE v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVATDT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, EVATDT_ID_EVNAT int NULL, EVATDT_DATE_TRAITEMENT datetime NULL,
-        EVATDT_ETAT_DEMANDE varchar(1) NULL, EVATDT_DATE_RECEPTION datetime NULL);
-    CREATE TABLE v2.MOTIF_EVENEMENT (MTFEV_ID_EVNAT int NULL, MTFEV_CODE_MOTIF varchar(10) NOT NULL, MTFEV_NUM_ORDRE smallint NOT NULL, MTFEV_TEXTE_MOTIF varchar(max) NULL,
-        MTFEV_ETAT_SURVENU bit NOT NULL, MTFEV_ID_MTFEV int IDENTITY(1, 1) NOT NULL PRIMARY KEY);
+    INSERT INTO rcs.TypeReclamation (Code, Libelle, EstActif) VALUES ('RINFO', N'Demande d''informations', 1), ('VDA', N'Validation d''une demande', 1), ('VIEUX', N'Ancien', 0);
+    INSERT INTO ref.Motif (Code, Libelle, LibelleDeveloppe, EstActif) VALUES ('9LIB', N'Motif libre', 'Veuillez', 1), ('TJOUIS', N'Titre de jouissance', 'Copie du justificatif', 1);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ORIGINE varchar(20) NOT NULL, DMTLCF_CODE_EMETTEUR varchar(8) NULL,
         DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
         DMTLCF_XML_COMPLEMENT varchar(max) NULL);
@@ -490,25 +481,25 @@ var attendu = await Corriger(new CorrectionDemande("D2600000101", qualifiee2.Emp
     Evenements = [new EvenementAttendu(null, "RINFO", true, null, null, "ignoree", [], [new MotifAttendu(null, "9LIB", "Donne le fonds"), new MotifAttendu(null, "TJOUIS", "")])],
 });
 async Task<string> Attendus() => await Val($"""
-    SELECT STRING_AGG(CONCAT_WS('|', e.EVNAT_TYPE_EVENEMENT, e.EVNAT_ETAT, ISNULL(CONVERT(varchar(8), e.EVNAT_DATE_TRANSMIS, 112), '-'), ISNULL(e.EVNAT_DEMANDE_ATTENDUE, '-'),
-               m.MTFEV_NUM_ORDRE, m.MTFEV_CODE_MOTIF, m.MTFEV_TEXTE_MOTIF), ';') WITHIN GROUP (ORDER BY m.MTFEV_NUM_ORDRE)
-    FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = {Id("D2600000101")}
+    SELECT STRING_AGG(CONCAT_WS('|', e.TypeReclamation, e.EstSurvenue, ISNULL(CONVERT(varchar(8), e.TransmiseLe, 112), '-'), ISNULL(e.DemandeAttendue, '-'),
+               m.Ordre, m.Motif, m.Texte), ';') WITHIN GROUP (ORDER BY m.Ordre)
+    FROM rcs.Reclamation AS e JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE e.IdDemande = {Id("D2600000101")}
     """);
 Exiger(attendu.R is { Fait: true } && await Attendus() == "RINFO|1|-|-|1|9LIB|Donne le fonds;RINFO|1|-|-|2|TJOUIS|Copie du justificatif"
        && await Ligne("D2600000101", "Agent") == "102" && await Val("SELECT CONVERT(char(10), DateArrivee, 103) FROM rcs.Action WHERE NumeroArrivee = '26r000001'") == "27/02/2026",
     $"MDEMANDE : un evenement attendu se cree sans date de transmission, comme 262595 de RIG_DEV, un motif sans texte prend son libelle developpe (3CDD) ; l'agent et l'arrivee au registre changent ({await Attendus()} ; {attendu.R?.Message})");
-await Sql($"INSERT INTO v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) SELECT EVNAT_ID_EVNAT, '20260305 10:00', 'N' FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = {Id("D2600000101")}");
+await Sql($"INSERT INTO rcs.ReclamationSuite (IdReclamation, TraiteeLe, EtatDemande) SELECT Id, '20260305 10:00', 'N' FROM rcs.Reclamation WHERE IdDemande = {Id("D2600000101")}");
 var avecSuite = await Fiche("D2600000101");
 var ev = avecSuite.Modification!.Evenements.Single();
 var regularisee = await Corriger(new CorrectionDemande("D2600000101", avecSuite.Empreinte)
     { Evenements = [ev with { Suites = [ev.Suites[0] with { Reception = new DateTime(2026, 3, 9), Suite = "triche", Traitement = null }], Motifs = [ev.Motifs[1] with { Texte = "Bail" }] }] });
 Exiger(ev.Suites is [{ Suite: "Réclamation", Reception: null }] && regularisee.R is { Fait: true } && await Attendus() == "RINFO|1|-|-|2|TJOUIS|Bail"
-       && await Val("SELECT CONCAT_WS('|', EVATDT_ETAT_DEMANDE, CONVERT(char(16), EVATDT_DATE_TRAITEMENT, 120), CONVERT(char(8), EVATDT_DATE_RECEPTION, 112)) FROM v2.EVENEMENT_ATTENDU_DETAIL") == "N|2026-03-05 10:00|20260309"
+       && await Val("SELECT CONCAT_WS('|', EtatDemande, CONVERT(char(16), TraiteeLe, 120), CONVERT(char(8), RecueLe, 112)) FROM rcs.ReclamationSuite") == "N|2026-03-05 10:00|20260309"
        && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet = 'la demande D2600000101' AND Avant LIKE '%Donne le fonds%' AND Apres LIKE '%Bail%'") == "1",
     "MDEMANDE : la reception de la regularisation se saisit, la suite et sa date se lisent seulement ; un motif se corrige ou se retire, l'ancienne valeur reste au journal");
 var typeFaux = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte) { Evenements = [new EvenementAttendu(null, "RIEN", true, null, null, null, [], [])] });
 var futur = await Corriger(new CorrectionDemande("D2600000101", (await Fiche("D2600000101")).Empreinte) { ArriveeRegistre = DateTime.Today.AddDays(40) });
-Exiger(typeFaux.R is { Fait: false } && futur.R is { Fait: false } && await Val($"SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = {Id("D2600000101")}") == "1",
+Exiger(typeFaux.R is { Fait: false } && futur.R is { Fait: false } && await Val($"SELECT COUNT(*) FROM rcs.Reclamation WHERE IdDemande = {Id("D2600000101")}") == "1",
     $"MDEMANDE (jumeau) : un type inconnu, une arrivee dans le futur sont refuses (« {typeFaux.R?.Message} » ; « {futur.R?.Message} »)");
 
 var traces = await Val("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MDEMANDE'");

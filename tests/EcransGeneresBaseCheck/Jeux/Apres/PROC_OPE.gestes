@@ -195,7 +195,7 @@ valeur: Réclamation › Code du motif = JUKB2
 resultat: fait
 contient: Requête de OPE RECLAMEE réclamée dans la base du greffe
 controle: SELECT CONCAT(d.Etat, '|', ISNULL(d.NumeroIndicatif, 'sans'), '|', ISNULL(i.INSTN_NUM_ROLE, 'sans'), '|', (SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = i.INSTN_ID_INSTN), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = i.INSTN_ID_INSTN)) FROM rcs.DemandeLiee AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = d.IdAffaire WHERE i.INSTN_NOM_COURANT = 'OPE RECLAMEE' => N|sans|sans|1|0
-controle: SELECT CONCAT(a.EVNAT_TYPE_EVENEMENT, '|', x.EVATDT_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(8), x.EVATDT_DATE_RECEPTION, 112), 'attendue'), '|', m.MTFEV_CODE_MOTIF, '|', CAST(m.MTFEV_ETAT_SURVENU AS int)) FROM v2.EVENEMENT_ATTENDU AS a JOIN v2.EVENEMENT_ATTENDU_DETAIL AS x ON x.EVATDT_ID_EVNAT = a.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = a.EVNAT_ID_EVNAT JOIN rcs.DemandeLiee AS d ON d.Id = a.EVNAT_ID_DMND WHERE d.Nom = 'OPE RECLAMEE' => JURECLAM|N|attendue|JUKB2|0
+controle: SELECT CONCAT(a.TypeReclamation, '|', x.EtatDemande, '|', ISNULL(CONVERT(varchar(8), x.RecueLe, 112), 'attendue'), '|', m.Motif, '|', CAST(m.EstLeve AS int)) FROM rcs.Reclamation AS a JOIN rcs.ReclamationSuite AS x ON x.IdReclamation = a.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = a.Id JOIN rcs.DemandeLiee AS d ON d.Id = a.IdDemande WHERE d.Nom = 'OPE RECLAMEE' => JURECLAM|N|attendue|JUKB2|0
 ---
 # 22. Une demande réclamée inconnue. Jumeau : Apres/PROC_OPE.gestes joue la reprise dans l'outil « rejouer » sur la copie de dev (le numéro n'est connu qu'à l'exécution).
 geste: Creer

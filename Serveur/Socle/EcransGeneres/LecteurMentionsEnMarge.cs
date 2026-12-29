@@ -129,13 +129,11 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
     /// <summary>Le dernier motif de l'evenement attendu de la demande (EIMQPIE, ReclamationRefusV2) : son code et son texte, vides sans motif.</summary>
     private static async Task<(string Code, string Texte)> DernierMotifAsync(SqlConnection baseGreffe, int idDemande, CancellationToken ct)
     {
-        if (await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.MOTIF_EVENEMENT')", ct) is null
-            || await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.EVENEMENT_ATTENDU')", ct) is null) return ("", "");
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT TOP (1) m.MTFEV_CODE_MOTIF, m.MTFEV_TEXTE_MOTIF FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT
-            WHERE e.EVNAT_ID_DMND = @d AND e.EVNAT_TYPE_EVENEMENT = 'EIMQPIE' ORDER BY m.MTFEV_ID_MTFEV DESC
+            SELECT TOP (1) m.Motif, m.Texte FROM rcs.Reclamation AS e JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id
+            WHERE e.IdDemande = @d AND e.TypeReclamation = 'EIMQPIE' ORDER BY m.Id DESC
             """, ct, new SqlParameter("@d", idDemande));
-        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "MTFEV_CODE_MOTIF"), FormeLigne.Texte(r, "MTFEV_TEXTE_MOTIF")) : ("", "");
+        return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Motif"), FormeLigne.Texte(r, "Texte")) : ("", "");
     }
 
     private static LigneLue Ligne(SqlDataReader r)

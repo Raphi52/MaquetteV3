@@ -277,7 +277,7 @@ partial class Program
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 42,
+        ["dossiers RCS"] = 21,
         ["procédures collectives et audiences"] = 747,
         ["facturation"] = 349,
         ["éditions et échanges"] = 348,

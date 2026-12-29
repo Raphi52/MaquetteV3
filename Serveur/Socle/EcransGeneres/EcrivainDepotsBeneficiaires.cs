@@ -298,7 +298,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             if (lue.Date > jour) return Rouge(EtapeActes, ChampDateArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour.");
             arrivee = lue.Date;
         }
-        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DAS_RECL", "R_CODEMOTIF_DAS_REF", ct);
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationActes", "EstRefusActes", ct);
         if (erreursMotif.Count > 0) return IssueGeste.Refuser([.. erreursMotif]);
         var lrar = refus ? "DASBEN_REFUS_LRAR" : "DASBEN_RECLAM_LRAR";
         if (await FacturationV2.ReglageAsync(geste, lrar, ct) == "1")

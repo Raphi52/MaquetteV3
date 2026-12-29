@@ -18,7 +18,7 @@ using RigV3.Serveur.Socle.Echanges;
 internal static partial class BancDemat
 {
     private static readonly string[] TablesReponses = ["DEMANDE", "AFFAIRE", "DEMAT_LIASSE_CFE", "DEMAT_DCA", "DEMAT_DAS", "DEMAT_MAJFO", "DEMAT_MAJFO_DCA", "EVENEMENT_ATTENDU", "EVENEMENT_ATTENDU_DETAIL",
-        "MOTIF_EVENEMENT", "FACTURE", "DEMANDE_EDITION", "LIGNE_EDITION", "INFO_DESTINATAIRE", "GED_RIG", "CODE_MOTIF", "CODE_MOTIF_INPI", "CODE_MODELE_DOC"];
+        "MOTIF_EVENEMENT", "FACTURE", "DEMANDE_EDITION", "LIGNE_EDITION", "INFO_DESTINATAIRE", "GED_RIG", "CODE_MOTIF_INPI", "CODE_MODELE_DOC"];
 
     public static async Task ReponsesAsync(string racine, Action<bool, string> exiger, int parSorte)
     {
@@ -72,10 +72,10 @@ internal static partial class BancDemat
                 INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_ACTRC, DMND_ID_AFFRE, DMND_DATE_MODIFICATION) VALUES (1, 'D26001', 'ESSAI', '{etat}', 'MB1', 5, 7, '20261224'); 
                 INSERT INTO jeu.AffaireV2 (AFFRE_ID_AFFRE, AFFRE_INPI_MONTANT_TTC) VALUES (7, 10);
                 SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, CodeProcessus, EtatAction) VALUES (5, 55, 66, 'MB1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
-                SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU ON; INSERT INTO v2.EVENEMENT_ATTENDU (EVNAT_ID_EVNAT, EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_FRAIS_RECLAMATION, EVNAT_FRAIS_REFUS) VALUES (3, 1, 'RINFO', {frais}, 10.66); SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU OFF;
-                SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU_DETAIL ON; INSERT INTO v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (4, 3, '20261223', '{etat}'); SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU_DETAIL OFF;
-                DELETE FROM v2.CODE_MOTIF; DELETE FROM v2.CODE_MOTIF_INPI;
-                INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_ID_CMI) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 8), ('9PAYINPI', 8);
+                INSERT INTO jeu.ReclamationV2 (EVNAT_ID_EVNAT, EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_FRAIS_RECLAMATION, EVNAT_FRAIS_REFUS) VALUES (3, 1, 'RINFO', {frais}, 10.66);
+                INSERT INTO jeu.ReclamationSuiteV2 (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (4, 3, '20261223', '{etat}');
+                DELETE FROM ref.Motif; DELETE FROM v2.CODE_MOTIF_INPI;
+                INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 8), ('9PAYINPI', 8);
                 SET IDENTITY_INSERT v2.CODE_MOTIF_INPI ON;
                 INSERT INTO v2.CODE_MOTIF_INPI (CMI_ID_CMI, CMI_CODE_MOTIF, CMI_RCS_RECL, CMI_RCS_REF, CMI_DAS_RECL, CMI_DAS_REF, CMI_DCA_RECL, CMI_DCA_REF) VALUES (9, 'MISSING_ATTACHMENTS', 1, 1, 1, 1, 1, 1), (8, 'PAYMENT_ISSUE', 0, 0, 0, 0, 0, 0);
                 SET IDENTITY_INSERT v2.CODE_MOTIF_INPI OFF;
@@ -92,7 +92,7 @@ internal static partial class BancDemat
             if (pdf) await Jouer(cn, "INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER) VALUES ('doc1', 'l.pdf', 'pdf', @p), ('doc2', 'f.pdf', 'pdf', @p)", ("@p", Pdf("lettre")));
         }
         static string Motif(string code, bool survenu, int ordre, string texte = "à revoir", string manquant = "NULL")
-            => $"INSERT INTO v2.MOTIF_EVENEMENT (MTFEV_ID_EVNAT, MTFEV_CODE_MOTIF, MTFEV_NUM_ORDRE, MTFEV_TEXTE_MOTIF, MTFEV_ETAT_SURVENU, MTFEV_MONTANT_MANQUANT) VALUES (3, '{code}', {ordre}, '{texte}', {(survenu ? 1 : 0)}, {manquant});";
+            => $"INSERT INTO jeu.ReclamationMotifV2 (MTFEV_ID_EVNAT, MTFEV_CODE_MOTIF, MTFEV_NUM_ORDRE, MTFEV_TEXTE_MOTIF, MTFEV_ETAT_SURVENU, MTFEV_MONTANT_MANQUANT) VALUES (3, '{code}', {ordre}, '{texte}', {(survenu ? 1 : 0)}, {manquant});";
         const string Facture = "INSERT INTO v2.FACTURE (FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES ('D26001', 5, '20261201'), ('D26001', 58.415, '20261202');";
 
         await Poser('N', Motif("PIECE", false, 1) + Motif("LIBRE", true, 2), phase: "I");
@@ -112,7 +112,7 @@ internal static partial class BancDemat
         await Jouer(cn, "DELETE FROM v2.DEMAT_MAJFO");
         exiger((await PreparerReponsesAsync(greffe, commune)).Count == 0 && await N(edi, "edi.FichierSortant") == 1 && await N(cn, "v2.DEMAT_MAJFO m WHERE m.MAJFO_ID_FLUSOR IS NOT NULL") == 1, "coupure entre les deux bases : la réponse déjà composée est reprise, pas refaite");
         // Une deuxième suite de la même réclamation : une seconde réponse, de rang 2.
-        await Jouer(cn, "SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU_DETAIL ON; INSERT INTO v2.EVENEMENT_ATTENDU_DETAIL (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (6, 3, '20261224', 'N'); SET IDENTITY_INSERT v2.EVENEMENT_ATTENDU_DETAIL OFF;");
+        await Jouer(cn, "INSERT INTO jeu.ReclamationSuiteV2 (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (6, 3, '20261224', 'N');");
         exiger((await PreparerReponsesAsync(greffe, commune)).Count == 0 && await N(edi, "edi.FichierSortant") == 2 && await N(cn, "v2.DEMAT_MAJFO WHERE MAJFO_NUM_ORDRE = 2 AND MAJFO_ID_EVATDT = 6") == 1, "nouvelle réclamation de la même demande : une réponse de plus, de rang 2");
 
         await Poser('N', Motif("9PAYINPI", false, 1, manquant: "20") + Motif("9PAYINPI", false, 2, manquant: "3"), genre: "INPI_DCA");
@@ -191,8 +191,9 @@ internal static partial class BancDemat
 
     private static async Task ReponsesReellesAsync(string cn, string edi, SqlConnection commune, SqlConnection greffe, Action<bool, string> exiger, int parSorte)
     {
-        await Jouer(cn, "DELETE FROM v2.CODE_MOTIF; DELETE FROM v2.CODE_MOTIF_INPI; DELETE FROM v2.CODE_MODELE_DOC;");
-        foreach (var t in new[] { "CODE_MOTIF", "CODE_MOTIF_INPI", "CODE_MODELE_DOC" }) await CopierLignes(RigDev, cn, "dbo." + t, "1=1", "v2." + t);
+        await Jouer(cn, "DELETE FROM ref.Motif; DELETE FROM v2.CODE_MOTIF_INPI; DELETE FROM v2.CODE_MODELE_DOC;");
+        foreach (var t in new[] { "CODE_MOTIF_INPI", "CODE_MODELE_DOC" }) await CopierLignes(RigDev, cn, "dbo." + t, "1=1", "v2." + t);
+        await BancBodacc.CopierSelection(RigDev, cn, "ref.Motif", ModeleNeuf.DeV2("CODE_MOTIF")!.SourceV2);
         foreach (var g in GenreReponse.Tous)
         foreach (var etat in "VON")
         {
@@ -243,7 +244,7 @@ internal static partial class BancDemat
         await Copier("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = {demande})");
         // Le dépôt était encore ouvert ; les autres demandes de l'affaire ne sont pas jouées.
         await Jouer(cn, $"UPDATE {g.Table} SET {g.Etat} = '5'; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'X' WHERE DMND_ID_DMND <> {demande};");
-        if (etat == 'N') await Jouer(cn, $"UPDATE v2.MOTIF_EVENEMENT SET MTFEV_ETAT_SURVENU = 0 WHERE EXISTS (SELECT 1 FROM jeu.DemandeV2 WHERE DMND_ID_DMND = {demande} AND DMND_ETAT_DEMANDE <> 'N'); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'N' WHERE DMND_ID_DMND = {demande};");
+        if (etat == 'N') await Jouer(cn, $"UPDATE jeu.ReclamationMotifV2 SET MTFEV_ETAT_SURVENU = 0 WHERE EXISTS (SELECT 1 FROM jeu.DemandeV2 WHERE DMND_ID_DMND = {demande} AND DMND_ETAT_DEMANDE <> 'N'); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'N' WHERE DMND_ID_DMND = {demande};");
         if (m["action_"] is int action)
             await Jouer(cn, "SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, CodeProcessus, EtatAction) VALUES (@a, @i, @d, @p, '1'); SET IDENTITY_INSERT rcs.Action OFF;",
                 ("@a", action), ("@i", m["inscription"]), ("@d", m["depot"]), ("@p", m["processus"]?.ToString()?.Trim()));

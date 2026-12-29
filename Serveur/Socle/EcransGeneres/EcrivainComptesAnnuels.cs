@@ -697,9 +697,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 $"« {modeFacturation} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
         var tarifer = modeFacturation == FacturationV2.ModeTarifer;
         // 8. La decision, son motif ; une reclamation ne se facture pas a sa saisie.
-        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationComptes", "EstRefusComptes", ct);
         if (motif is null) return IssueGeste.Refuser(erreursMotif.ToArray());
-        var (autresMotifs, refusAutres) = await ReclamationRefusV2.AutresMotifsAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
+        var (autresMotifs, refusAutres) = await ReclamationRefusV2.AutresMotifsAsync(geste, "EstReclamationComptes", "EstRefusComptes", ct);
         if (refusAutres is not null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampAutresMotifs, refusAutres));
         var refus = ReclamationRefusV2.Decision(geste) == ReclamationRefusV2.Refuser;
         var etat = refus ? "O" : "N";
@@ -1129,7 +1129,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (s.Flux is null) return "LOT1_ARECLARET_8_IMP";
         if (!s.Flux.Inpi) return "LOT1_ARECLARET_6_IMP";
         var evenement = await ReclamationRefusV2.EvenementAsync(geste, s.Flux.IdDemande, TypeEvenementAttendu, ct);
-        return evenement is { } e && await ExisteAsync(geste, "SELECT 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @d AND EVATDT_ETAT_DEMANDE = 'N'", e, ct)
+        return evenement is { } e && await ExisteAsync(geste, "SELECT 1 FROM rcs.ReclamationSuite WHERE IdReclamation = @d AND EtatDemande = 'N'", e, ct)
             ? "REFUS_DCA_DEMAT_STD" : "REFUS_DCA_DEMAT_DIR";
     }
 

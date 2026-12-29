@@ -148,15 +148,15 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("éditer évènement attendu et motif");
         if (Edition.IdDemande is not int id || await Ligne("SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ("@d", id)) is not { } d) return;
-        var attendu = await Ligne("SELECT TOP (1) EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d ORDER BY EVNAT_ID_EVNAT", ("@d", id));
+        var attendu = await Ligne("SELECT TOP (1) Id FROM rcs.Reclamation WHERE IdDemande = @d ORDER BY Id", ("@d", id));
         // ULT_7EPAIEMENT : les six derniers chiffres hexadecimaux de l'empreinte SHA-1 de l'identifiant de la demande.
 #pragma warning disable CA5350 // le numero que le client saisit sur le site de RIG v2, pas une protection
         var empreinte = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(id.ToString(CultureInfo.InvariantCulture))));
 #pragma warning restore CA5350
         etape.Operation("évènement attendu").Ult("N° de demande", T(d, "DMND_NUM_DEMANDE")).Ult("Num ePaiement", empreinte[^6..]);
         if (attendu is null) return;
-        foreach (var m in await Lignes("SELECT MTFEV_ID_MTFEV, MTFEV_CODE_MOTIF, MTFEV_TEXTE_MOTIF FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT = @e AND MTFEV_ETAT_SURVENU = 0 ORDER BY MTFEV_ID_MTFEV", ("@e", attendu["EVNAT_ID_EVNAT"]!)))
-            etape.Operation("motif évènement").Ult("code motif", T(m, "MTFEV_CODE_MOTIF")).Ult("éditer texte motif", T(m, "MTFEV_TEXTE_MOTIF"));
+        foreach (var m in await Lignes("SELECT Id, Motif, Texte FROM rcs.ReclamationMotif WHERE IdReclamation = @e AND EstLeve = 0 ORDER BY Id", ("@e", attendu["Id"]!)))
+            etape.Operation("motif évènement").Ult("code motif", T(m, "Motif")).Ult("éditer texte motif", T(m, "Texte"));
     }
 
     /// <summary>Operation « Paiement site local » de l'etape « Encaissement » (5E1) : la carte bancaire du site, son courriel et l'heure de la banque.</summary>

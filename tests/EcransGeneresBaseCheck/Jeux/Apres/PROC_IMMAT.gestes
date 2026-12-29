@@ -418,7 +418,7 @@ valeur: Réclamation ou refus › Motif = Extrait Kbis du greffe d'origine manqu
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Réclamation de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistrée dans la base du greffe : demande D2611001015 en réclamation
-controle: SELECT CONCAT(m.Etat, '|', m.Nom, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande), '|', d.EVATDT_ETAT_DEMANDE) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.NumeroDemande = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
+controle: SELECT CONCAT(m.Etat, '|', m.Nom, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande), '|', d.EtatDemande) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
 ---
 # 2 nonies (Apres). LE REFUS DU TRANSFERT après sa réclamation, la lettre « Réclamation non régularisée » : comme le refus B1_T D2605400965 de
 #    RIG_DEV, la facture porte les frais de la réclamation (RCREJ « PM <dénomination> » et son acte 1) puis la décision de refus RCRET, son acte 1
@@ -446,7 +446,7 @@ valeur: Réclamation ou refus › Motif = Décision de transfert du greffe d'ori
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE enregistrée dans la base du greffe : demande D2611001016 en attente
-controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.Id JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.NumeroDemande = 'D2611001016' => W|B1_T|W|0
+controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EtatDemande, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001016' => W|B1_T|W|0
 ---
 # 34 A (Apres, lot 34). LA TRANSFORMATION de l'immatriculation secondaire « BOIS ET SCIERIES » (dossier B2 3401010 de PROC_IMMATSEC.sql, siège à
 #    Chambéry, greffe 7301) en immatriculation principale : la demande MB2B1 du guichet unique D2634001011, rattachée au dossier dès son arrivée. Ce que

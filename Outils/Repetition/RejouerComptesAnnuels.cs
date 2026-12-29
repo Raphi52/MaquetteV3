@@ -90,7 +90,7 @@ internal static partial class RejouerFormalite
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
                 DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d AND @etat <> 'I' AND EXISTS (SELECT 1 FROM rcs.Demande WHERE Id = @d AND CodeFonction = 'DCADEMAT');
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
-                UPDATE v2.EVENEMENT_ATTENDU SET EVNAT_ID_DMND = @autre WHERE EVNAT_ID_DMND = @d;
+                UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
                 UPDATE rcs.Demande SET Etat = @etat, CreeLe = DATEADD(day, @age, CreeLe), Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,
                        Parametre = NULL, IdClientExpedition = NULL, NomAgent = CASE WHEN CodeFonction = 'DCADEMAT' THEN 'AMISERVICE' ELSE NomAgent END WHERE Id = @d;

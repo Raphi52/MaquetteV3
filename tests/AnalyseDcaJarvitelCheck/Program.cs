@@ -505,8 +505,8 @@ internal static class Programme
         var executeeR = await s.Fin(Texte(carteR.Corps, "id"));
         var etatR = await Valeur<string>(v3.Connexion, "SELECT Etat FROM rcs.DemandeLiee WHERE Id = @d;", ("@d", flux[FluxReclame].IdDemande));
         var motifs = await Lignes(v3.Connexion, """
-            SELECT CONCAT(m.MTFEV_CODE_MOTIF, '|', m.MTFEV_TEXTE_MOTIF) FROM v2.MOTIF_EVENEMENT AS m
-            JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = @d ORDER BY m.MTFEV_ID_MTFEV DESC;
+            SELECT CONCAT(m.Motif, '|', m.Texte) FROM rcs.ReclamationMotif AS m
+            JOIN rcs.Reclamation AS e ON e.Id = m.IdReclamation WHERE e.IdDemande = @d ORDER BY m.Id DESC;
             """, ("@d", flux[FluxReclame].IdDemande));
         var etatAutre = await Valeur<string>(v3.Connexion, "SELECT Etat FROM rcs.DemandeLiee WHERE Id = @d;", ("@d", flux[FluxValide].IdDemande));
         Exiger(Texte(executeeR, "statut") == "execute" && etatR == "N" && motifs.FirstOrDefault() == $"{CodeMotif}|{texte}" && etatAutre == "V",

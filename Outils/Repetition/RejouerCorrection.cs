@@ -74,10 +74,10 @@ internal static partial class RejouerFormalite
             WHERE Id = @d;
             UPDATE rcs.Action SET EtatAction = @etatAction WHERE Id = @action;
             DECLARE @neufs TABLE (Id int);   -- l'evenement du passage, ou celui d'un rejeu precedent
-            INSERT INTO @neufs SELECT EVNAT_ID_EVNAT FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = @d
-                AND EVNAT_ID_EVNAT NOT IN ({string.Join(", ", evenementsV2.Where(e => e != cree).Select(e => e.Id!.Value).DefaultIfEmpty(0))});
-            DELETE FROM v2.MOTIF_EVENEMENT WHERE MTFEV_ID_EVNAT IN (SELECT Id FROM @neufs);
-            DELETE FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_EVNAT IN (SELECT Id FROM @neufs);
+            INSERT INTO @neufs SELECT Id FROM rcs.Reclamation WHERE IdDemande = @d
+                AND Id NOT IN ({string.Join(", ", evenementsV2.Where(e => e != cree).Select(e => e.Id!.Value).DefaultIfEmpty(0))});
+            DELETE FROM rcs.ReclamationMotif WHERE IdReclamation IN (SELECT Id FROM @neufs);
+            DELETE FROM rcs.Reclamation WHERE Id IN (SELECT Id FROM @neufs);
             """, ("@d", id), ("@ligne", sienne["LRPGN_ID_LRPGN"]), ("@etat", etatAvant), ("@ouverte", ouverte), ("@modifiee", apresV2["DMND_DATE_MODIFICATION"] is DateTime m && m >= debut ? apresV2["DMND_DATE_CREATION"] : apresV2["DMND_DATE_MODIFICATION"]),
             ("@poste", corrige ? apresV2["DMND_NOM_UTILISATEUR"] : precedente?["LRPGN_SERVEUR_APPLI"]), ("@agent", precedente?["LRPGN_ID_UTLST"] ?? apresV2["DMND_ID_UTLST"]), ("@action", apresV2["DMND_ID_ACTRC"]),
             ("@etatAction", !corrige && avecAction ? "1" : (await LireAsync(v2, "SELECT ACTRC_ETAT_ACTION FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a", ("@a", apresV2["DMND_ID_ACTRC"]))).SingleOrDefault()?["ACTRC_ETAT_ACTION"]));

@@ -35,7 +35,7 @@ internal sealed partial class EcrivainOrdonnancePresident
         if (ReclamationRefusV2.Decision(geste, EtapeReclamation) != ReclamationRefusV2.Reclamer)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
                 $"« {ReclamationRefusV2.Reclamer} » attendu, ou vide pour enregistrer l'ordonnance. Une requête du tribunal digital se refuse à l'étape « {EcrivainInjonctionsDePayer.EtapeTribunalDigital} »."));
-        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_JUDICIAIRE", "R_CODEMOTIF_JUDICIAIRE", ct, etape: EtapeReclamation);
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstJudiciaire", "EstJudiciaire", ct, etape: EtapeReclamation);
         if (motif is null) return IssueGeste.Refuser([.. erreursMotif]);
 
         Reprise? reprise = null;

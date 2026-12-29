@@ -190,13 +190,13 @@ internal sealed partial class EcrivainInscriptionsMasse
         await LierAsync(geste, demande.Id, i, ct);
         if (i.Etat == "N")
         {
-            var evenement = await geste.InsererAsync("v2.EVENEMENT_ATTENDU", "EVNAT_ID_EVNAT", new Dictionary<string, object?>
+            var evenement = await geste.InsererAsync("rcs.Reclamation", "Id", new Dictionary<string, object?>
             {
-                ["EVNAT_ID_DMND"] = demande.Id, ["EVNAT_TYPE_EVENEMENT"] = "RATT", ["EVNAT_ETAT"] = "0", ["EVNAT_DATE_TRANSMIS"] = date,
+                ["IdDemande"] = demande.Id, ["TypeReclamation"] = "RATT", ["EstSurvenue"] = false, ["TransmiseLe"] = date,
             }, ct);
-            await geste.InsererAsync("v2.MOTIF_EVENEMENT", "MTFEV_ID_MTFEV", new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.ReclamationMotif", "Id", new Dictionary<string, object?>
             {
-                ["MTFEV_ID_EVNAT"] = evenement, ["MTFEV_NUM_ORDRE"] = (short)1, ["MTFEV_CODE_MOTIF"] = "9LIB", ["MTFEV_TEXTE_MOTIF"] = i.LibelleMotif, ["MTFEV_ETAT_SURVENU"] = false,
+                ["IdReclamation"] = evenement, ["Ordre"] = (short)1, ["Motif"] = "9LIB", ["Texte"] = i.LibelleMotif, ["EstLeve"] = false,
             }, ct);
         }
         await geste.EcrireAsync("""

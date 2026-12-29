@@ -607,7 +607,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>L'evenement attendu <paramref name="evenement"/> a-t-il deja un detail (une reclamation ou une attente precedente) ?</summary>
     private static async Task<bool> DetailAsync(GesteEnCours geste, int evenement, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.ReclamationSuite WHERE IdReclamation = @e", ct,
             new SqlParameter("@e", evenement));
         return await r.ReadAsync(ct);
     }

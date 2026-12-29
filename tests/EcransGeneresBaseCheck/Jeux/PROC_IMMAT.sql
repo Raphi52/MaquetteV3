@@ -173,17 +173,15 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, Val
 --   1101013 D2611001013  Q  guichet unique J00261100013, action d'arrivee 1101013 (2026000913) -- validee par lot (son seul numero)
 --   (1101009 D2611001009, guichet sans action, est refusee sans reclamation : lettre ARECLARET_24_IMP.)
 -- Les tables d'evenements attendus, de motifs et de lettres recommandees sont celles de PROC_DCA.sql (joue avant) ; les colonnes RCS des
--- motifs (R_CODEMOTIF_RCS_RECL, _RCS_REF) et le client d'expedition de la demande sont aux types de RIG_DEV.
-IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_RECL') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_RECL bit NULL;
-IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_RCS_REF') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_RCS_REF bit NULL;
+-- motifs (EstReclamationRegistre, EstRefusRegistre) et le client d'expedition de la demande sont aux types de RIG_DEV.
 EXEC sp_executesql N'
 -- Les motifs RCS de RIG_DEV (9LIB et ADECEC ouverts aux reclamations et aux refus) ; L11NOREF, un motif de reclamation que le refus n''admet pas.
-INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE)
+INSERT INTO ref.Motif (Code, Libelle, LibelleDeveloppe, EstActif)
 SELECT v.c, v.l, v.d, 1 FROM (VALUES (''9LIB'', ''motif à saisie libre'', NULL), (''ADECEC'', ''Extrait d''''acte de décès du conjoint'', ''Extrait d''''acte de décès du conjoint''),
     (''L11NOREF'', ''Pièce à compléter'', ''Une pièce est à compléter.'')) AS v (c, l, d)
-WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MOTIF AS x WHERE x.R_CODEMOTIF_VALEUR = v.c);
-UPDATE v2.CODE_MOTIF SET R_CODEMOTIF_RCS_RECL = 1, R_CODEMOTIF_RCS_REF = 1 WHERE R_CODEMOTIF_VALEUR IN (''9LIB'', ''ADECEC'');
-UPDATE v2.CODE_MOTIF SET R_CODEMOTIF_RCS_RECL = 1, R_CODEMOTIF_RCS_REF = 0 WHERE R_CODEMOTIF_VALEUR = ''L11NOREF'';
+WHERE NOT EXISTS (SELECT 1 FROM ref.Motif AS x WHERE x.Code = v.c);
+UPDATE ref.Motif SET EstReclamationRegistre = 1, EstRefusRegistre = 1 WHERE Code IN (''9LIB'', ''ADECEC'');
+UPDATE ref.Motif SET EstReclamationRegistre = 1, EstRefusRegistre = 0 WHERE Code = ''L11NOREF'';
 
 -- Les articles du refus et de la reclamation (tarif 2026 de RIG_DEV, facture 26-018077 du refus D2607700107) : les titres 26-RCREJ (composition
 -- 26-1) et 26-RCRET (composition 26-1, 806 LRAR, 26-9) ; correspondances 21 -> 24 -> 26.
