@@ -112,6 +112,9 @@ document) porte maintenant le nom et le numéro de la société ; la V3 les lais
 Deux réparations du lot 29 : le choix « par service » des lettres-chèques, des remboursements et des notifications agit enfin (la V3 n'avait
 jamais recopié les types de demande, il ne filtrait rien) ; une réquisition retrouve les actes d'un non-inscrit.
 
+Dans la liste des motifs d'une réclamation, huit motifs changent de place : le tri par libellé, dans une table au format Unicode, passe « Copie de la… »
+avant « Copie de l'acte… ». Les motifs et leurs textes sont les mêmes.
+
 ## 6. Pour les lots suivants
 
 - **Lire un lien de la demande** dans une édition : `x.Tete(DemandesRcs.…)`, jamais un code de RIG v2 (« 5E », « J ») : une sorte
@@ -136,3 +139,7 @@ Ce parcours a montré la recherche de pli trop lente (§ 6), qu'aucun banc ne vo
 
 **Toutes les listes et recherches**, sur les deux serveurs : 785 lectures sans critère ou par texte, 1 558 par critère. Mêmes codes,
 aucune lenteur nouvelle, mêmes contenus, aux changements du § 5 près.
+
+**Lot 29, 29/12/2026** : le code d'avant sur la base de dev partagée, celui du lot sur une copie migrée et importée. 476 demandes (trois par traitement, celles qui
+ont le plus de passages), cinq lectures chacune (fiche, rapport, liasses, affaire, liste) : 1 179 712 valeurs. Seuls écarts : l'ordre des huit motifs (§ 5), et huit demandes que
+le jeu de dev n'avait pas (il s'est élargi aux saisies en cours, `DonneesDev.cs`). La fiche d'une demande et son rapport de 34 passages : la même image avant et après.
