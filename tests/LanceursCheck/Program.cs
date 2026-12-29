@@ -540,6 +540,11 @@ Exiger(System.Text.RegularExpressions.Regex.IsMatch(FonctionDonnees("Get-EnvServ
 // Ouvert au reseau (2026-12-29, conv-3289) : en Development, l'en-tete X-RigV3-Compte ferait de n'importe qui un administrateur.
 Exiger(partage.Contains("Get-EnvServeur 'Production'") && partage.Contains("DomainAuthenticated") && !partage.Contains("0.0.0.0"),
     "donnees-dev.ps1, Start-Partage : en Production (session Windows exigee), sur la seule adresse du reseau du domaine");
+// Une fenetre SQL en cours (fenetre-sql.ps1) eteint a la fin la base qu'elle a allumee, sauf si son repere a disparu : le partage
+// le retire avant tout, meme deja ouvert, sinon les collegues perdent les donnees a la fin des essais d'un agent (2026-12-29).
+Exiger(partage.IndexOf("Remove-Item (Join-Path $reglages 'sql-fenetre.txt')", StringComparison.Ordinal) is > 0 and var retrait
+       && retrait < partage.IndexOf("Donnees deja partagees", StringComparison.Ordinal),
+    "donnees-dev.ps1, Start-Partage : reprend la base a une fenetre SQL en cours, qui ne l'eteindra plus");
 
 // Le serveur lance par ce script se reconnait a sa LIGNE DE COMMANDE. Reconnu a une note sur disque, il devenait « pas le notre »
 // des que la note disparaissait : perime, jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404). Get-ServeurDev, lue

@@ -12,6 +12,7 @@
 #     d'un coup. Sans cet ordre, le 29/12/2026, une fenetre a attendu 1 h 17 et une autre, arrivee 50 min apres, est passee.
 #   - Base deja allumee par quelqu'un d'autre : elle est laissee allumee a la fin. Allumee par une fenetre tuee avant la fin
 #     (repere sql-fenetre.txt = la date de demarrage du conteneur) : elle est reprise, et eteinte.
+#   - Donnees partagees aux collegues pendant la fenetre (donnees-dev.ps1 -Partager retire le repere) : elle reste allumee.
 #   - Docker ne la rallume plus tout seul au redemarrage du poste (docker update --restart no). S'il vient de le faire apres une
 #     fenetre coupee (repere present, conteneur encore en rallumage automatique), elle est reprise de meme, et eteinte.
 [CmdletBinding()]
@@ -56,10 +57,10 @@ try {
         if (-not $aEteindre) { Write-Host "$nom etait deja allume : il le restera." }
     }
     else {
-        $aEteindre = $true
         & docker start $nom | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "docker start $nom a echoue (code $LASTEXITCODE)." }
         Set-Content $repere (Lire '{{.State.StartedAt}}')
+        $aEteindre = $true
     }
     $limite = (Get-Date).AddMinutes(5)
     while ((Lire '{{.State.Health.Status}}') -ne 'healthy') {
@@ -76,7 +77,8 @@ try {
 }
 catch { Write-Host "ECHEC : $_" -ForegroundColor Red; $rouges++ }
 finally {
-    if ($aEteindre) {
+    if ($aEteindre -and -not (Test-Path $repere)) { Write-Host "$nom reste allume : ses donnees ont ete partagees entre-temps." }
+    elseif ($aEteindre) {
         & docker stop $nom | Out-Null
         if ($LASTEXITCODE -eq 0) { Remove-Item $repere -ErrorAction SilentlyContinue; Write-Host "$nom eteint, apres $([math]::Round(((Get-Date) - $debut).TotalMinutes, 1)) min." }
         else { Write-Host "ECHEC : $nom est reste allume (docker stop, code $LASTEXITCODE)." -ForegroundColor Red; $rouges++ }

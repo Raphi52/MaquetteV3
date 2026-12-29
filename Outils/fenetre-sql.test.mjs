@@ -73,6 +73,12 @@ test('la base que Docker a rallumee tout seul apres une fenetre coupee est etein
   assert.equal(r.allume, false, r.sortie)
   assert.equal(r.politique, 'no')
 })
+test('la base allumee par la fenetre, puis partagee aux collegues pendant qu elle joue, reste allumee', () => {
+  // Start-Partage (donnees-dev.ps1) retire le repere : la base n'est plus a la fenetre.
+  const r = jouer(["Remove-Item (Join-Path $env:LOCALAPPDATA 'RigV3\\sql-fenetre.txt'); cmd /c exit 0"])
+  assert.equal(r.code, 0, r.sortie)
+  assert.equal(r.allume, true, r.sortie)
+})
 test("la base rallumee par quelqu'un apres une fenetre coupee reste allumee", () => {
   assert.equal(jouer(['cmd /c exit 0'], { allume: true, repere: 'date-0', politique: 'no' }).allume, true)
 })
