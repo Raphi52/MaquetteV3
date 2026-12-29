@@ -18,8 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     « Du » et « Au », la veille par défaut, six mois en EDI, m_dtpInitialiser :2417-2433 et Form_Activate :2279), à régler (NTFXML_ID_ENCMT
 //     NULL, 0 en EDI), plus les rejetées (-1, « Inclure les rejets », coché par défaut), les supprimées (1), les payées (&gt; 1) ; les gratuites
 //     (R_TYPENOTIFI_MONTANT = 0) seulement si on les inclut ; un SIREN saisi inclut tout. En EDI, un greffe choisi (son code). Les services
-//     (m_VerifService :1020-1064 : une demande de l'affaire d'une catégorie de domaine choisie ; tous par défaut, sans filtre) -- le filtre lit
-//     v2.CATEGORIE, que la reprise des bases de la V3 ne recopie pas aujourd'hui : sans elle, il ne filtre pas (comme LecteurLettresCheques.cs).
+//     (m_VerifService :1020-1064 : une demande de l'affaire d'une catégorie de domaine choisie ; tous par défaut, sans filtre).
 //     Une notification à plusieurs factures n'a qu'une ligne : la plus grande facture (ORDER BY … FACTU_NUMERO_FACTURE DESC, :862-901).
 //     LE MONTANT (RetournerMontantNotif :970-999) : le code tarif du type de notification, sauf s'il est dans « CodesTarifsHorsCorresp »
 //     (MetierFactory.GetCodeTarif, RigMetierCom\MetierFactory.cs:817-824, lu dans commun.RIG_PARAMETRE : la ligne du greffe, sinon la ligne
@@ -130,8 +129,7 @@ internal static class NotificationsLcV2
             INNER JOIN v2.TYPE_NOTIFICATION AS t ON t.R_TYPENOTIFI_VALEUR = n.NTFXML_TYPE_NOTIFICATION
             INNER JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.IdDossier
-            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
-            INNER JOIN rec.Client AS cn ON cn.Id = x.X_EXPRM_ID_CLIEN
+            INNER JOIN rec.Client AS cn ON cn.Id = d.IdClient
             INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.NumeroDemande
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
@@ -172,10 +170,7 @@ internal static class NotificationsLcV2
             parametres.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime) { Value = c.Au.AddDays(1).AddSeconds(-1) });
             if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.R_TYPENOTIFI_MONTANT > 0");
             if (c.Siren.Length > 0) { filtres.Add("s.Siren = @siren"); parametres.Add(new SqlParameter("@siren", c.Siren)); }
-            if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length && await LecteurArticles.TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-                filtres.Add("EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
-                            "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = d.IdAffaire " +
-                            $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))");
+            if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length) filtres.Add(DemandesRcs.DUnService("d.IdAffaire", c.Services));
         }
         var sql = Requete.Replace("/*filtres*/", filtres.Count == 0 ? "1 = 1" : string.Join(" AND ", filtres), StringComparison.Ordinal);
         var lues = new List<(Notification N, string CodeTarif, DateTime? Cfe, DateTime? Arrivee, decimal Tva)>();

@@ -571,13 +571,12 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         return articles;
     }
 
-    /// <summary>Les tarifs du dépôt au registre (PARAMETRAGE_OP_RCS) de l'événement RCS du code affaire ; vide sans tarif, null sans paramétrage.</summary>
+    /// <summary>Les tarifs du dépôt au registre (rcs.DepotOrdonnance) de l'événement RCS du code affaire ; vide sans tarif, null sans paramétrage.</summary>
     private static async Task<string?> TarifsDepotAsync(GesteEnCours geste, string evenementRcs, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRAGE_OP_RCS')", ct) is null or DBNull) return null;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(p.R_PARAMOPRCS_CODES_TARIF_DEPOT_RCS, '') FROM rcs.TypeEvenementRegistre AS e
-            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = e.ParametreOperation WHERE e.Code = @e
+            SELECT ISNULL(p.CodesTarif, '') FROM rcs.TypeEvenementRegistre AS e
+            JOIN rcs.DepotOrdonnance AS p ON p.Code = e.ParametreOperation WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenementRcs));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }

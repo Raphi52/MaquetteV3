@@ -112,10 +112,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     {
         await Sql(TablesEdition);
         await Sql("""
-            IF OBJECT_ID('v2.COMMANDE') IS NULL
-                CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
-                    CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
-                    CMMDE_PROVENANCE varchar(10) NULL, CMMDE_GUICHET bit NULL);
+            DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3700001) WITH NO_INFOMSGS;
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             """);
@@ -127,7 +124,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.CertifNonFaillite)] = "1",
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.DateCertifNonFaillite)] = "2026-11-02",
         }) { Nom = "Terminer" };
-        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.Affaire))");
+        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.Affaire))");
 
         // Refus : sans « Guichet », rien d'ecrit, rien au journal.
         var (avant, journal) = (await Ecrit(), await Journal());
@@ -142,9 +139,9 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         Exiger(s1 == HttpStatusCode.OK && r1 is { Fait: true } && numero.StartsWith('D') && int.Parse(await Journal()) == int.Parse(journal) + 1,
             $"Terminer au guichet : fait ({(int)s1} « {r1?.Message} »), demande {numero}, une ligne au journal");
         Exiger(await Valeur($"""
-                SELECT STRING_AGG(CONCAT(c.CMMDE_TYPE, ' x', c.CMMDE_QTE, ' ', c.CMMDE_ID_DSRCS, ' ', c.CMMDE_PROVENANCE, ' ', CONVERT(int, c.CMMDE_GUICHET)), ', ')
-                    WITHIN GROUP (ORDER BY c.CMMDE_ID_CMMDE)
-                FROM v2.COMMANDE AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMMDE_ID_DMND WHERE d.NumeroDemande = '{numero}'
+                SELECT STRING_AGG(CONCAT(c.TypeCommande, ' x', c.Quantite, ' ', c.IdDossier, ' ', c.Provenance, ' ', CONVERT(int, c.EstAuGuichet)), ', ')
+                    WITHIN GROUP (ORDER BY c.Id)
+                FROM rcs.Commande AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE d.NumeroDemande = '{numero}'
                 """) == "KBIS x2 2700001 REQUI 1, CNF x1 2700001 REQUI 1",
             "Terminer : les lignes de COMMANDE de RIG v2 (InsererCommande, frmREQUI.cs:2528-2543) sur la demande REQUI");
         Exiger(await Valeur($"""

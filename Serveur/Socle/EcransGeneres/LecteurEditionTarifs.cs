@@ -269,7 +269,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     {
         var (from, where) = Versions(s, c, ids);
         var pr = processus
-            ? $"JOIN (SELECT DISTINCT MDPRC_CODE_PROSS, MDPRC_LIBELLE, ARTCL_CODE_ARTICLE_RIG AS CodeRig {Modeles(s)}) AS mp ON mp.CodeRig = v.ARTCL_CODE_ARTICLE_RIG"
+            ? $"JOIN (SELECT tra.Code AS MDPRC_CODE_PROSS, tra.Libelle AS MDPRC_LIBELLE, ajo.value AS CodeRig {QuiAjoutent}) AS mp ON mp.CodeRig = v.ARTCL_CODE_ARTICLE_RIG"
             : "";
         var categorie = categories
             ? $"(SELECT STRING_AGG(CONCAT(ca.ARTCA_LIBELLE, ' - ', REPLACE(CONVERT(varchar(20), CAST(vc.X_ARTVC_TAUX_IMPUTATION AS float)), '.', ','), '%'), CHAR(13) + CHAR(10)) FROM {s}ARTICLE_CATEGORIE AS ca JOIN {s}ARTICLE_VENTIL_CATEGORIE AS vc ON ca.ARTCA_ID_ARTCA = vc.X_ARTVC_ID_ARTCA WHERE vc.X_ARTVC_ID_ARTCL = v.ARTCL_ID_ARTCL)"
@@ -295,21 +295,14 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
             """;
     }
 
-    /// <summary>Les processus qui ajoutent un article (ULT ADD_ART : frmEditionTarif.frm:332-343 et :631-639) : le FROM et le WHERE de RIG v2.</summary>
-    private static string Modeles(string s) => $"""
-        FROM {s}MODELE_OPERATION INNER JOIN {s}ADAPTATEUR_OPERATION ON MDOPR_ID_MDOPR = ADPOP_ID_MDOPR
-        INNER JOIN {s}ADAPTATEUR_ULT ON MDOPR_ID_MDOPR = ADPUL_ID_MDOPR
-        INNER JOIN {s}MODELE_ETAPE ON ADPOP_ID_MDLTP = MDETP_ID_MDLTP
-        INNER JOIN {s}MODELE_PROCESSUS INNER JOIN {s}ADAPTATEUR_ETAPE ON MDPRC_ID_MDPRC = ADPET_ID_MDPRC ON MDETP_ID_MDLTP = ADPET_ID_MDLTP
-        INNER JOIN {s}ARTICLE ON ADPUL_ATTRIBUT_EN_SORTIE = ARTCL_CODE_ARTICLE_RIG
-        WHERE ADPUL_CODE = 'ADD_ART'
-        """;
+    /// <summary>Chaque traitement (« tra ») et chaque article qu'il ajoute (« ajo.value », son code RIG : ULT ADD_ART, frmEditionTarif.frm:332-343 et :631-639), un par ligne.</summary>
+    private const string QuiAjoutent = "FROM rcs.Traitement AS tra CROSS APPLY STRING_SPLIT(tra.CodesArticles, N'|') AS ajo";
 
     /// <summary>« Articles - Processus » (m_PreparerRecordset2, frmEditionTarif.frm:613-652) : la requete de RIG v2, limitee aux codes edites.</summary>
     internal static string RequeteArticlesProcessus(string s, IReadOnlyCollection<string> codes) => $"""
-        SELECT DISTINCT ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, MDPRC_CODE_PROSS, MDPRC_LIBELLE
-        {Modeles(s)}
-          AND ARTCL_CODE_ARTICLE_GREFFE IN ({string.Join(", ", codes.Select(c => "'" + c.Replace("'", "''", StringComparison.Ordinal) + "'"))})
+        SELECT DISTINCT ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, tra.Code AS MDPRC_CODE_PROSS, tra.Libelle AS MDPRC_LIBELLE
+        {QuiAjoutent} JOIN {s}ARTICLE ON ARTCL_CODE_ARTICLE_RIG = ajo.value
+        WHERE ARTCL_CODE_ARTICLE_GREFFE IN ({string.Join(", ", codes.Select(c => "'" + c.Replace("'", "''", StringComparison.Ordinal) + "'"))})
         ORDER BY ARTCL_CODE_ARTICLE_GREFFE, MDPRC_CODE_PROSS
         """;
 }

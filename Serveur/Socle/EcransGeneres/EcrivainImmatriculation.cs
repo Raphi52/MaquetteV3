@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Mode d'emploi des ecrivains : EcrivainEcran.cs. Plan-0b5d53ce, lot 11 (03/12/2026).
 ///
 /// SOURCE (ancien RIG) : la saisie est le MODELE du processus B1_C du moteur VB6 (MODELE_PROCESSUS 962), instancie par demande dans
-/// v2.ETAPE / OPERATION / ULT -- chaque champ y nomme sa TABLE et sa COLONNE (lu dans RIG_DEV le 03/12/2026 sur la demande 7035482, ARCH
+/// rcs.SaisieDemande -- chaque champ y nomme sa TABLE et sa COLONNE (lu dans RIG_DEV le 03/12/2026 sur la demande 7035482, ARCH
 /// MARKET) ; et ce qu'une B1_C VALIDEE a ecrit, table par table (demande 7029838, A PLUS DANS LE BUS, dossier 214692, action 1549833 ;
 /// meme profil sur les 300 B1_C validees les plus recentes de RIG_DEV). Sources VB6 : D:\RigApplication\Source\VB6\Bin Ult.
 ///
@@ -104,7 +104,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     3 361 B1_C validees depuis 2025 ; 26-BEIMM et 26-84-1 sur la facture de 7029838).
 ///
 /// LA REPRISE DE CE QUE LA DEMANDE PORTE (RepriseAsync) : une demande du guichet unique arrive avec SA saisie du moteur VB6 deja remplie par le
-/// flux INPI (v2.ETAPE / OPERATION / ULT de la demande, ULT_TABLE et ULT_ATTRIBUT nommant la colonne, ULT_VALEUR la valeur : 7035482, ARCH
+/// flux INPI (rcs.SaisieDemande : TableVisee et ColonneVisee nomment la colonne, Valeur la valeur : 7035482, ARCH
 /// MARKET). Un champ que l'agent laisse vide prend cette valeur ; « Vérifier » (l'ecran le joue en quittant la premiere etape) la rend en
 /// proposition, meme refuse. PAR LOT (les demandes de l'INPI arrivent en nombre : 3 577 des 3 582 B1_C recues depuis 2025) : la route
 /// /lots joue chaque ligne par ce meme ecrivain ; l'ecran declare « Demande reçue › N° de la demande » champ de REPRISE
@@ -149,7 +149,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LE KBIS XML (lot 51, reprise Opus du lot 18, 15/12/2026) : la regeneration du Kbis d'une formalite validee est l'etape ULT « 3MAJKBIS »
 /// (ULT_3MAJKBIS.PostValidation, Bin Ult Dot Net\ULT_RCS_ADMIN_NET\ULT\ULT3\ULT_3MAJKBIS.cs:15-24), que le moteur appelle par le code de l'ULT
 /// (« ULTRIG.ULT_ » + code, CPP\Moteur\infoult.cpp:278-279) : elle n'a donc pas d'appelant dans la source C#, mais un dans la SAISIE de la demande
-/// (v2.ETAPE / OPERATION / ULT). Si cette saisie porte l'ULT 3MAJKBIS et que la demande n'a pas de ligne d'edition Kbis (KBISXML_1_PDF, ou un
+/// (rcs.SaisieDemande). Si cette saisie porte l'ULT 3MAJKBIS et que la demande n'a pas de ligne d'edition Kbis (KBISXML_1_PDF, ou un
 /// modele « K.._n_IMP » : case « Sans Kbis » cochee), le message « Regeneration KBIS de &lt;dossier&gt; » part avec le numero de la demande, sans
 /// forcage (MessagesBatchV2.KbisApresValidationAsync) ; le message du geste le nomme parmi les editions. Une demande dont l'extrait Kbis est
 /// edite n'en pose pas : le service des editions de RIG v2 regenere le Kbis XML pour le produire.
@@ -628,7 +628,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        // Ce que la demande recue porte deja (RepriseAsync : les valeurs que le guichet unique pose dans v2.ULT, la date d'arrivee) : la
+        // Ce que la demande recue porte deja (RepriseAsync : les valeurs que le guichet unique pose dans rcs.SaisieDemande, la date d'arrivee) : la
         // valeur d'un champ que l'agent laisse vide -- en saisie unitaire, proposee des la premiere etape ; par lot, une demande par ligne.
         var reprises = new Dictionary<string, string>();
         string S(string etape, string champ) => Saisi(geste, etape, champ) is { Length: > 0 } saisi ? saisi : reprises.GetValueOrDefault(GesteEcran.Cle(etape, champ), "");
@@ -2226,28 +2226,23 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>
     /// CE QUE LA DEMANDE RECUE PORTE DEJA, cle « Section › Libelle » de l'ecran : sa date d'arrivee, et les valeurs que le flux du guichet
-    /// unique (INPI) a posees dans SA saisie du moteur VB6 -- v2.ETAPE (ETP_IDDMD), OPERATION, ULT : chaque ULT nomme sa table, sa colonne
-    /// (ULT_TABLE, ULT_ATTRIBUT) et porte sa valeur (ULT_VALEUR), comme la demande 7035482 de RIG_DEV (ARCH MARKET : SIREN, forme, capital,
+    /// unique (INPI) a posees dans SA saisie du moteur VB6 (rcs.SaisieDemande) : chaque champ nomme sa table et sa colonne
+    /// (TableVisee, ColonneVisee) et porte sa valeur, comme la demande 7035482 de RIG_DEV (ARCH MARKET : SIREN, forme, capital,
     /// siege, activite, dirigeant BRAUN, beneficiaires et leurs pourcentages). Une adresse y vaut « id@lignes » (S6EF01) : celle de
-    /// rcs.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une base sans ces tables, ou une
-    /// demande sans saisie (une arrivee au guichet), ne rend que la date d'arrivee.
+    /// rcs.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une
+    /// demande sans saisie (une arrivee au guichet) ne rend que la date d'arrivee.
     /// </summary>
     /// <summary>Une valeur de la saisie du moteur VB6 d'une demande : son étape et son occurrence, son opération, sa table, sa colonne.</summary>
     private sealed record UltLue(string Etape, int Occurrence, string Operation, string Table, string Attribut, string Valeur);
 
-    /// <summary>La saisie du moteur VB6 de la demande <paramref name="idDemande"/> (v2.ETAPE / OPERATION / ULT : les ULT qui nomment leur table et
-    /// portent une valeur), dans l'ordre du modèle ; vide pour une base sans ces tables ou une demande sans saisie.</summary>
+    /// <summary>La saisie du moteur VB6 de la demande <paramref name="idDemande"/> (rcs.SaisieDemande : les champs qui nomment leur table et
+    /// portent une valeur), dans l'ordre de l'écran ; vide pour une demande sans saisie.</summary>
     private static async Task<List<UltLue>> UltsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         var ults = new List<UltLue>();
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ULT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.OPERATION", ct)
-            || !await DemandeClotureeV2.TableAsync(geste, "v2.ETAPE", ct))
-            return ults;
         await using var r = await geste.LireAsync("""
-            SELECT e.ETP_CODE, e.ETP_NUM_OCCURENCE, o.OPRTN_CODE, u.ULT_TABLE, ISNULL(u.ULT_ATTRIBUT, ''), CONVERT(varchar(max), u.ULT_VALEUR)
-            FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
-            WHERE e.ETP_IDDMD = @d AND u.ULT_TABLE IS NOT NULL AND u.ULT_VALEUR IS NOT NULL AND CONVERT(varchar(max), u.ULT_VALEUR) <> ''
-            ORDER BY e.ETP_NUM_ORDRE, e.ETP_NUM_OCCURENCE, o.OPRTN_NUM_ORDRE, u.ULT_NUM_ORDRE
+            SELECT Etape, Occurrence, Operation, TableVisee, ISNULL(ColonneVisee, ''), Valeur FROM rcs.SaisieDemande
+            WHERE IdDemande = @d AND TableVisee IS NOT NULL AND Valeur <> '' ORDER BY Rang
             """, ct, new SqlParameter("@d", idDemande));
         while (await r.ReadAsync(ct))
             ults.Add(new UltLue(r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetString(2).Trim(), r.GetString(3).Trim(),

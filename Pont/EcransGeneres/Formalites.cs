@@ -3,7 +3,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // LES FORMALITES RCS (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 11, 03/12/2026) : les
 // formalites que RIG v2 saisit dans son MOTEUR VB6 (PROCESSUS_ET_FONCTIONALITE.PROCF_TYPE = PROCVB6), pas dans un processus .NET.
 // Elles n'ont donc ni fiche Documentation\reference\proc ni dossier PROC_* : leur saisie est le MODELE du processus (MODELE_PROCESSUS,
-// ses etapes, operations et ULT), instancie pour chaque demande dans v2.ETAPE / OPERATION / ULT. Le descripteur reprend ce modele, lu
+// ses etapes, operations et ULT), instancie pour chaque demande dans rcs.SaisieDemande. Le descripteur reprend ce modele, lu
 // dans RIG_DEV le 03/12/2026 sur la demande B1_C 7035482 (ARCH MARKET, 41 etapes, la table et la colonne de chaque champ) et sur la
 // demande validee 7029838 (A PLUS DANS LE BUS, dossier 214692) : ce qu'elle a ecrit, table par table, fait foi pour l'ecrivain
 // (Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs, qui cite chaque source).

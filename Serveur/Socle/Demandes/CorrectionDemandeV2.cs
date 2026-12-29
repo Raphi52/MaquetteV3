@@ -144,11 +144,9 @@ internal static class CorrectionDemandeV2
     internal static async Task<(string Libelle, string LibelleEcran, string Etat)> SuivreTraitementAsync(GesteEnCours geste, DemandeLue d, string processus,
         string libelle, string libelleEcran, string etat, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "rec.TypeDemande", ct)).IsSupersetOf(["Niveau", "Libelle", "LibelleEcran"]))
-            return (libelle, libelleEcran, etat);
         async Task<(string Libelle, string Ecran, int Niveau)?> TypeAsync(string code)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) Libelle, LibelleEcran, Niveau FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct, new SqlParameter("@p", code));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Libelle, LibelleEcran, Niveau FROM rcs.TypeDemande WHERE Reference = @p ORDER BY Id", ct, new SqlParameter("@p", code));
             return await r.ReadAsync(ct)
                 ? (LectureDemande.Texte(r, "Libelle"), LectureDemande.Texte(r, "LibelleEcran"), r["Niveau"] is DBNull ? 0 : Convert.ToInt32(r["Niveau"], CultureInfo.InvariantCulture)) : null;
         }
@@ -229,13 +227,12 @@ internal static class CorrectionDemandeV2
             WHERE Id = (SELECT IdAction FROM rcs.DemandeLiee WHERE Id = @id) AND CodeProcessus = @ancien
             """, ct, new SqlParameter("@nouveau", nouveau), new SqlParameter("@ancien", ancien), new SqlParameter("@id", id));
 
-    /// <summary>L'activite et le domaine du traitement (CATEGORIE.CTGR_ID_CTGR_ACTIVITE et _DOMAINE, dans rec.TypeDemande) ; null s'il n'a pas de categorie.</summary>
+    /// <summary>L'activite et le domaine du traitement (CATEGORIE.CTGR_ID_CTGR_ACTIVITE et _DOMAINE, dans rcs.TypeDemande) ; null s'il n'a pas de categorie.</summary>
     internal static async Task<(string Activite, string Domaine)?> ActiviteAsync(SqlConnection cn, SqlTransaction? tx, string processus, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(cn, tx, "rec.TypeDemande", ct)).IsSupersetOf(["IdActivite", "IdDomaine"])) return null;
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) ISNULL(RTRIM(a.Reference), ''), ISNULL(RTRIM(d.Reference), '')
-            FROM rec.TypeDemande AS t LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite LEFT JOIN rec.TypeDemande AS d ON d.Id = t.IdDomaine
+            FROM rcs.TypeDemande AS t LEFT JOIN rcs.TypeDemande AS a ON a.Id = t.IdActivite LEFT JOIN rcs.TypeDemande AS d ON d.Id = t.IdDomaine
             WHERE t.Reference = @p ORDER BY t.Id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@p", processus);

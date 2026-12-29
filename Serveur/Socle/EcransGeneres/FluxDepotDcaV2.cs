@@ -136,21 +136,8 @@ internal static class FluxDepotDcaV2
     /// refus -- 30 128 des 30 139 DCA et DCADEMAT valides depuis 2025. Une demande qui l'a deja (arrivee, reclamation) le met a jour pour CE client seulement, comme le UPDATE de RIG v2
     /// (Exprimer.Sauve : WHERE demande AND client).
     /// </summary>
-    internal static async Task ExprimerAsync(GesteEnCours geste, int idDemande, int idClient, FacturationV2.Interlocuteur? i, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.EXPRIMER", ct)) return;
-        SqlParameter[] Parametres() => [new("@d", idDemande), new("@c", idClient), new("@r", (object?)i?.References ?? DBNull.Value), new("@a", (object?)i?.Attention ?? DBNull.Value)];
-        const string categorie = "CASE WHEN (SELECT Type FROM rec.Client WHERE Id = @c) = 'D' THEN 'DIVERS' ELSE 'COMPTE' END";
-        await geste.EcrireAsync($"""
-            UPDATE v2.EXPRIMER SET X_EXPRM_ALATTENTION = @a, X_EXPRM_REFERENCES = @r, X_EXPRM_TYPE_ADRESSE = 'P', X_EXPRM_CATEGORIE_CLIENT = {categorie}
-            WHERE X_EXPRM_ID_DMND = @d AND X_EXPRM_ID_CLIEN = @c
-            """, ct, Parametres());
-        // X_EXPRM_DESIGNATION et _LOCALITE_POSTALE : NOT NULL, a leur DEFAULT ('') dans RIG v2, que la base V3 ne recopie pas (EcrivainParaphes.ExprimerAsync).
-        await geste.EcrireAsync($"""
-            INSERT INTO v2.EXPRIMER (X_EXPRM_ALATTENTION, X_EXPRM_REFERENCES, X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN, X_EXPRM_TYPE_ADRESSE, X_EXPRM_CATEGORIE_CLIENT, X_EXPRM_DESIGNATION, X_EXPRM_LOCALITE_POSTALE)
-            SELECT @a, @r, @d, @c, 'P', {categorie}, '', '' WHERE NOT EXISTS (SELECT 1 FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d)
-            """, ct, Parametres());
-    }
+    internal static Task ExprimerAsync(GesteEnCours geste, int idDemande, int idClient, FacturationV2.Interlocuteur? i, CancellationToken ct)
+        => DemandesRcs.DemandeurAsync(geste, idDemande, idClient, i?.References, i?.Attention, ct);
 
     // ------------------------------------------------------------ LE COURRIEL AU DEPOSANT
 

@@ -76,9 +76,9 @@ public static class LectureEntreprisesRequi
         LEFT JOIN OPENJSON(@ids) WITH (Id int, Adresse int, Rang int) AS ch ON ch.Id = s.Id
         LEFT JOIN rcs.Adresse AS a ON a.Id = COALESCE(ch.Adresse, {adresse})
         CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DateFraicheur, da.DateFraicheur, dd.DateFraicheur)
-                                     FROM rec.TypeDemande AS t
-                                     LEFT JOIN rec.TypeDemande AS td ON td.Id = t.IdDomaine
-                                     LEFT JOIN rec.TypeDemande AS ta ON ta.Id = t.IdActivite
+                                     FROM rcs.TypeDemande AS t
+                                     LEFT JOIN rcs.TypeDemande AS td ON td.Id = t.IdDomaine
+                                     LEFT JOIN rcs.TypeDemande AS ta ON ta.Id = t.IdActivite
                                      LEFT JOIN ref.DateTravail AS db ON db.Code = t.CodeDateTravail
                                      LEFT JOIN ref.DateTravail AS da ON da.Code = ta.CodeDateTravail
                                      LEFT JOIN ref.DateTravail AS dd ON dd.Code = td.CodeDateTravail

@@ -124,8 +124,7 @@ await Sql("""
     INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
     DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 7069000) WITH NO_INFOMSGS;
     DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
-    CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MDPRC_CODE_PROSS varchar(40) NOT NULL, MDPRC_LIBELLE varchar(255) NULL);
-    INSERT INTO v2.MODELE_PROCESSUS (MDPRC_CODE_PROSS, MDPRC_LIBELLE) VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),
+    INSERT INTO rcs.Traitement (Code, Libelle) VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),
         ('JLR', N'Edition de LR et LRAR'), ('NPAI', N'Traitement des NPAI');
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3980001, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_DATE_CREATION datetime NULL,
         DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,

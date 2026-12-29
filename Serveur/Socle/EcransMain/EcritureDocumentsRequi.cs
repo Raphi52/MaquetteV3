@@ -221,7 +221,7 @@ internal static class EcritureDocumentsRequi
         }
         // Le sceau proposé : la famille de dossier de la catégorie LEGAL ; la lettre prend sa seule partie « signature » (RetournerSignatureSsSceau).
         string sceau;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) FamilleDossier FROM rec.TypeDemande WHERE Abrege = 'LEGAL'", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) FamilleDossier FROM rcs.TypeDemande WHERE Abrege = 'LEGAL'", ct))
             sceau = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "FamilleDossier").Trim() : "";
         var debut = sceau.IndexOf("signature", StringComparison.OrdinalIgnoreCase);
         return (new(await ReglageAsync(geste, "REQUI_PRINTER_DEFAULT", ct) ?? ImprimanteParDefaut, sceau, debut > 0 ? sceau[debut..] : sceau,

@@ -49,14 +49,9 @@ public static class LectureAlertes
     /// <summary>L'essai du guichet d'arrivée numérisé (235, 236, 243, 245).</summary>
     private static readonly string[] GreffesArrivee = ["9995", "9999", "9871"];
 
-    /// <summary>CATEGORIE, le type d'une demande : rcs.Demande.IdTypeDemande garde le numéro de RIG v2, rec.TypeDemande a les siens
-    /// (TypesDemande.cs) ; la correspondance passe de l'un à l'autre.</summary>
+    /// <summary>Le type de la demande, et l'activité dont il relève.</summary>
     private const string TypeDeLaDemande = """
-        INNER JOIN (SELECT c.IdV2, t.Reference, a.Reference AS Activite
-                    FROM rec.Correspondance AS c
-                    INNER JOIN rec.TypeDemande AS t ON t.Id = TRY_CONVERT(int, c.IdV3)
-                    LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite
-                    WHERE c.TableV2 = N'CATEGORIE' AND c.TableV3 = N'rec.TypeDemande') AS genre ON genre.IdV2 = CONVERT(nvarchar(200), d.IdTypeDemande)
+        INNER JOIN (SELECT t.Id, t.Reference, a.Reference AS Activite FROM rcs.TypeDemande AS t LEFT JOIN rcs.TypeDemande AS a ON a.Id = t.IdActivite) AS genre ON genre.Id = d.IdTypeDemande
         """;
 
     private const string FormaliteImr = "(genre.Activite IN ('IMMAT', 'MODIF', 'RADIA', 'RADINS') OR genre.Reference IN ('IMMAT', 'MODIF', 'RADIA', 'RADINS'))";

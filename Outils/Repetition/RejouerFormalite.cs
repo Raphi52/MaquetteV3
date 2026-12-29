@@ -46,7 +46,7 @@ internal static partial class RejouerFormalite
     private sealed record Table(string Nom, string V2, string V3, string Ordre);
 
     /// <summary>La table V3 qui remplace <paramref name="v2"/>, ses colonnes sous leur nom V2 : la carte de l'import (<see cref="ModeleNeuf"/>) ; v2.&lt;TABLE&gt; si elle n'a pas bouge.</summary>
-    private static string Cote(string v2) => ModeleNeuf.DeV2(v2) is not { } t ? $"v2.{v2}"
+    private static string Cote(string v2) => v2 == "EXPRIMER" ? "(SELECT Id AS X_EXPRM_ID_DMND, IdClient AS X_EXPRM_ID_CLIEN, ReferenceClient AS X_EXPRM_REFERENCES, AttentionClient AS X_EXPRM_ALATTENTION FROM rcs.Demande WHERE IdClient IS NOT NULL) AS EXPRIMER" : ModeleNeuf.DeV2(v2) is not { } t ? $"v2.{v2}"
         : $"(SELECT {t.ColonnesSousNomsV2("f")}{(v2 == "MENTION_OBSERVATION" ? ", f.Texte AS OBSRC_TEXTE_MENTION" : "")} FROM {t.Cible} AS f WHERE {t.FiltreSur("f")}) AS {v2}";
 
     /// <summary>Le dossier <c>@s</c> de la demande de numero <c>@n</c>, pose ou change.</summary>

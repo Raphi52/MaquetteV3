@@ -163,10 +163,10 @@ internal static partial class Programme
     private static async Task RemplirRequisitionsAsync(SqlConnection v3, SqlConnection v2, SqlConnection cn, string editions)
     {
         foreach (var schema in new[] { "v2", "ref", "rcs", "soc", "rec", "edi" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
-        foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.FormeJuridique", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "soc.Compte", "rec.TypeDemande", "rcs.TypeActe",
+        foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.FormeJuridique", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "soc.Compte", "rcs.TypeActe",
                                       "rcs.TypeEvenementRegistre", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION" })
             await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
-        await RecopierAsync(v3, "SELECT * FROM rec.Correspondance WHERE TableV2 = N'CATEGORIE'", cn, "rec.Correspondance");
+        await RecopierAsync(v2, ModeleNeuf.DeV2("CATEGORIE")!.SourceV2, cn, "rcs.TypeDemande");
         await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM v2.ELEMENT_FUSION)", cn, "v2.GED_RIG");
 
         // Les cles, resolues une fois : le dossier d'une demande est le sien, a defaut celui de son action.

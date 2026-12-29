@@ -133,16 +133,16 @@ public static class EcritureRequisitions
 
         foreach (var c in commandes)
             foreach (var (type, quantite) in EcritureDocumentsRequi.LignesCommande(c))
-                await geste.InsererAsync("v2.COMMANDE", "CMMDE_ID_CMMDE", new Dictionary<string, object?>
+                await geste.InsererAsync("rcs.Commande", "Id", new Dictionary<string, object?>
                 {
-                    ["CMMDE_DATE"] = maintenant, ["CMMDE_TYPE"] = type, ["CMMDE_QTE"] = checked((short)quantite), ["CMMDE_ID_DMND"] = requi.Value.Id,
-                    ["CMMDE_ID_DSRCS"] = c.Cible.Dossier, ["CMMDE_ID_NINSC"] = c.Cible.NonInscrit, ["CMMDE_PROVENANCE"] = "REQUI", ["CMMDE_GUICHET"] = guichet,
+                    ["CommandeeLe"] = maintenant, ["TypeCommande"] = type, ["Quantite"] = quantite, ["IdDemande"] = requi.Value.Id,
+                    ["IdDossier"] = await DossierDeAsync(geste, c.Cible, ct), ["Provenance"] = "REQUI", ["EstAuGuichet"] = guichet,
                 }, ct);
 
         // Le client et ses adresses, puis les articles et la facture (la fenêtre de facturation précède les documents).
         var (info, toque) = destinataireChoisi is null ? (null, false) : await GuichetCommandesWeb.DestinataireAsync(geste, destinataireChoisi, ct);
         if (destinataireChoisi is not null && info is null && !guichet) return IssueGeste.Refuser(GuichetCommandesWeb.ClientSansAdresse);
-        if ((clients.Facture ?? destinataireChoisi) is { } client) await GuichetCommandesWeb.ExprimerAsync(geste, requi.Value.Id, client.Id, ct);
+        if ((clients.Facture ?? destinataireChoisi) is { } client) await DemandesRcs.DemandeurAsync(geste, requi.Value.Id, client.Id, ct);
         EcritureFactures.FactureEcrite? facture = null;
         if (!clients.SansFacture)
         {
@@ -246,6 +246,14 @@ public static class EcritureRequisitions
         }, ct);
         if (id is null) return (null, refusArrivee);
         return ((id.Value, numero), null);
+    }
+
+    /// <summary>Le dossier de la commande : celui du registre, ou celui du non-inscrit.</summary>
+    private static async Task<int?> DossierDeAsync(GesteEnCours geste, EcritureDocumentsRequi.Cible cible, CancellationToken ct)
+    {
+        if (cible.NonInscrit is not { } numero) return cible.Dossier;
+        await using var r = await geste.LireAsync($"SELECT {EtablissementsRcs.Dossier(true, "@n")}", ct, new SqlParameter("@n", numero));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 
     /// <summary>Le dossier (aucun pour un non-inscrit), l'entreprise et le numéro de gestion de la commande sur la demande (PROC_RECH_LET.cs:968-995).</summary>

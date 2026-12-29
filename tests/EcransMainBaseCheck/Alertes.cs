@@ -101,12 +101,6 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
             await ExecuterAsync(cn, "CREATE VIEW dbo." + Regex.Replace(commune, @"\bFROM (?=\w+\.\w)", "FROM " + source));
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PARAMETRAGE AS SELECT Code AS PARAM_CODE, Valeur AS PARAM_VALEUR FROM {source}soc.Reglage");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PROCESSUS_ET_FONCTIONALITE AS SELECT Code AS PROCF_CODE_PROC, Domaine AS PROCF_DOMAINE FROM {source}soc.Fonction");
-        await ExecuterAsync(cn, $"""
-            CREATE VIEW dbo.CATEGORIE AS SELECT TRY_CONVERT(int, c.IdV2) AS CTGR_ID_CTGR, t.Reference AS CTGR_REFERENCE, TRY_CONVERT(int, a.IdV2) AS CTGR_ID_CTGR_ACTIVITE
-            FROM {source}rec.Correspondance AS c INNER JOIN {source}rec.TypeDemande AS t ON t.Id = TRY_CONVERT(int, c.IdV3)
-            LEFT JOIN {source}rec.Correspondance AS a ON a.TableV2 = N'CATEGORIE' AND a.TableV3 = N'rec.TypeDemande' AND a.IdV3 = CONVERT(nvarchar(200), t.IdActivite)
-            WHERE c.TableV2 = N'CATEGORIE' AND c.TableV3 = N'rec.TypeDemande'
-            """);
         // Ses trois colonnes d'historique (5 depots sur 1 011 380 en portent un) ne sont pas dans le modele neuf : rendues vides, aucune alerte ne les lit.
         await ExecuterAsync(cn, Regex.Replace(Jeu(racine, "ViewDcaEnAnomalie.sql"), @"= DPTRC_HISTO_\w+", "= NULL"));
     }

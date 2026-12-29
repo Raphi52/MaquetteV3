@@ -37,7 +37,7 @@ public static class PiecesRequi
         LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
         LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
         LEFT JOIN rcs.TypeActe AS t ON t.Code = ad.TypeActe
-        WHERE a.{(nonInscrit ? "IdNonInscrit" : "IdDossier")} = @id AND p.NumeroDepotRemplace IS NULL AND UPPER(p.CategorieDepot) IN ('A', 'D', 'E', 'F', 'N', {Bilans})
+        WHERE a.{(nonInscrit ? "IdNonInscrit" : "IdDossier")} = {EtablissementsRcs.Dossier(nonInscrit, "@id")} AND p.NumeroDepotRemplace IS NULL AND UPPER(p.CategorieDepot) IN ('A', 'D', 'E', 'F', 'N', {Bilans})
         """;
 
     private const string Ordre = $" ORDER BY CASE WHEN UPPER(p.CategorieDepot) IN ({Bilans}) THEN 1 ELSE 0 END, p.DateDepot DESC, p.NumeroDepot DESC, ad.Ordre, ad.Id";

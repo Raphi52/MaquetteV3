@@ -42,10 +42,7 @@ public sealed class SondeRequisitions : ISondeEcran
         -- Ce que « Terminer » ecrit (Serveur/Socle/EcransMain/EcritureRequisitions.cs), aux types de RIG_DEV (RigDatabase\dbo\Tables\
         -- AFFAIRE.sql, DEMANDE.sql, COMMANDE.sql, PSEUDO_VARIABLE.sql, LIGNE_EDITION.sql).
         DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3700001) WITH NO_INFOMSGS;
-        IF OBJECT_ID('v2.COMMANDE') IS NULL
-            CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
-                CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
-                CMMDE_PROVENANCE varchar(10) NULL, CMMDE_GUICHET bit NULL);
+        DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3700001) WITH NO_INFOMSGS;
         IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
@@ -95,7 +92,7 @@ public sealed class SondeRequisitions : ISondeEcran
                         SELECT STRING_AGG(x.t + '.' + x.c, ', ') FROM (VALUES
                           ('rcs.Surete','Id'),('rcs.Surete','DatePeremption'),('rcs.Surete','DateDiffusion'),
                           ('rcs.Adresse','Id'),('rcs.Adresse','NumeroVoie'),('rcs.Adresse','TypeVoie'),('rcs.Adresse','NomVoie'),('rcs.Adresse','CodePostal'),('rcs.Adresse','Localite'),
-                          ('rec.TypeDemande','Id'),('rec.TypeDemande','IdDomaine'),('rec.TypeDemande','IdActivite'),('rec.TypeDemande','CodeDateTravail'),('rec.TypeDemande','Reference'),
+                          ('rcs.TypeDemande','Id'),('rcs.TypeDemande','IdDomaine'),('rcs.TypeDemande','IdActivite'),('rcs.TypeDemande','CodeDateTravail'),('rcs.TypeDemande','Reference'),
                           ('rcs.Dossier','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
                           ('rcs.PartieSurete','IdSurete'),('rcs.FormaliteSurete','DateEffet'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
                           ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)

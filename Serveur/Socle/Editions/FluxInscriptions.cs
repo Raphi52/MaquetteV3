@@ -473,7 +473,7 @@ internal sealed partial class FluxInscriptions
         var attention = "";
         if (principale is not null)
         {
-            attention = (await UneAsync("SELECT TOP (1) X_EXPRM_ALATTENTION FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @p", principale.N("Id")))?.T("X_EXPRM_ALATTENTION") ?? "";
+            attention = (await UneAsync("SELECT AttentionClient FROM rcs.Demande WHERE Id = @p", principale.N("Id")))?.T("AttentionClient") ?? "";
             var idClient = principale["IdClientExpedition"] ?? (await FactureAsync(principale))?["FACTU_ID_CLIEN"];
             if (idClient is not null) client = await UneAsync("SELECT Civilite FROM rec.Client WHERE Id = @p", idClient);
         }

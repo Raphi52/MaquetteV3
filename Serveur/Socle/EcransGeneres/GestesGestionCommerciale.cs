@@ -43,8 +43,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     « Régul. de l'encmt du jj-mm-aaaa », et +montant au client de destination, « Transfert de l'encmt du jj-mm-aaaa », chacune avec sa
 //     ventilation (même affaire, même tiers payeur, datée du jour) -- les dates sans heure (Format(Now, "DD-MM-YYYY")).
 //   - AJOUTER UN ENCAISSEMENT (MnuAjoutEncmt_Click FGG:2863-3110 -> FSE enacm_AddEncmt) : l'affaire et le client du nœud (facture ou avoir :
-//     son client ; tarification : le client de son premier article, sinon celui d'EXPRIMER ; demande : le client de sa facture, sinon
-//     d'EXPRIMER ; encaissement : le client de sa ventilation s'il n'en a qu'une ; affaire : son client s'il n'en a qu'un ; sinon le client
+//     son client ; tarification : le client de son premier article, sinon celui de sa demande ; demande : le client de sa facture, sinon
+//     le sien ; encaissement : le client de sa ventilation s'il n'en a qu'une ; affaire : son client s'il n'en a qu'un ; sinon le client
 //     d'attente, compte 99999999) ; une affaire sans demande, « L'ajout d'encaissement est impossible si l'affaire ne contient aucune
 //     demande. ». Les saisies de FSE et leurs contrôles (m_VerifierSaisie :1861-1922, m_TesterDate :2479-2524, m_TesterReleveClient
 //     :2550-2568) : le mode (un mode de MODE_PAIEMENT utilisable en saisie, m_cboInit :1377-1398 ; par défaut celui du client, sinon « CH »),
@@ -473,16 +473,14 @@ internal static class GestesGestionCommerciale
             {
                 var affaire = await Entier("SELECT IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE Id = @x", cle);
                 var client = await Entier("SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = @x", cle)
-                             ?? (await DemandeClotureeV2.TableAsync(geste, "v2.EXPRIMER", ct)
-                                 ? await Entier("SELECT TOP (1) X_EXPRM_ID_CLIEN FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @x", cle) : null);
+                             ?? await Entier("SELECT IdClient FROM rcs.Demande WHERE Id = @x", cle);
                 return (affaire, client, affaire is null ? Incompatible : null);
             }
             case Noeud.Tarification:
             {
                 var affaire = await Entier("SELECT TOP (1) IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @x", cle);
                 var client = await Entier("SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @x ORDER BY ARTUT_ID_ARTUT", cle)
-                             ?? (await DemandeClotureeV2.TableAsync(geste, "v2.EXPRIMER", ct)
-                                 ? await Entier("SELECT TOP (1) e.X_EXPRM_ID_CLIEN FROM v2.EXPRIMER AS e INNER JOIN rcs.Demande AS d ON d.Id = e.X_EXPRM_ID_DMND WHERE d.NumeroDemande = @x", cle) : null);
+                             ?? await Entier("SELECT TOP (1) IdClient FROM rcs.Demande WHERE NumeroDemande = @x AND IdClient IS NOT NULL ORDER BY Id", cle);
                 return client is null || affaire is null ? (null, null, Incompatible) : (affaire, client, null);
             }
             case Noeud.Affaire:
@@ -1332,12 +1330,9 @@ internal static class GestesGestionCommerciale
             ["ValideeLe"] = geste.Maintenant, ["EstEnCours"] = false, ["NomAgent"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
             ["Nom"] = nom.Length > 255 ? nom[..255] : nom, ["IdAffaire"] = affaire, ["IdArrivee"] = arrivee,
         };
-        if (await DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
-        {
-            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'FACT' ORDER BY Id", ct);
-            if (await r.ReadAsync(ct)) valeurs["IdTypeDemande"] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
-        }
-        return (await DemandesRcs.CreerAsync(geste, valeurs, ct), numero);
+        var id = await DemandesRcs.CreerAsync(geste, valeurs, ct);
+        await DemandesRcs.TyperAsync(geste, id, "FACT", ct);
+        return (id, numero);
     }
 
     // ---- Nouvelle facture (MnuNewFact_Click FGG:4767-4793, nœud FACT : « c'est une NOUVELLE FACTURE dans l'affaire avec le client de la facture

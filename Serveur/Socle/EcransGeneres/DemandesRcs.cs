@@ -98,6 +98,25 @@ internal static class DemandesRcs
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@n", nature), new SqlParameter("@v", valeur));
     }
 
+    /// <summary>Le type d'une demande : celui dont <paramref name="reference"/> est le code de traitement, le plus ancien s'il y en a plusieurs. Aucun : elle garde le sien.</summary>
+    internal static Task<int> TyperAsync(GesteEnCours geste, int idDemande, string reference, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = ISNULL((SELECT TOP (1) t.Id FROM rcs.TypeDemande AS t WHERE t.Reference = @r ORDER BY t.Id), IdTypeDemande) WHERE Id = @d", ct,
+            new SqlParameter("@r", reference), new SqlParameter("@d", idDemande));
+
+    /// <summary>Le client pour qui la demande est faite. Une demande qui en a déjà un autre le garde (RIG v2 : une seule ligne d'EXPRIMER par demande).</summary>
+    internal static Task<int> DemandeurAsync(GesteEnCours geste, int idDemande, int client, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET IdClient = @c WHERE Id = @d AND IdClient IS NULL", ct, new SqlParameter("@c", client), new SqlParameter("@d", idDemande));
+
+    /// <summary>Le même, avec sa référence et la personne à qui l'adresser : remplacées s'il est déjà le client de la demande.</summary>
+    internal static Task<int> DemandeurAsync(GesteEnCours geste, int idDemande, int client, string? reference, string? attention, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE rcs.Demande SET IdClient = @c, ReferenceClient = @r, AttentionClient = @a WHERE Id = @d AND (IdClient IS NULL OR IdClient = @c)", ct,
+            new SqlParameter("@c", client), new SqlParameter("@r", (object?)reference ?? DBNull.Value), new SqlParameter("@a", (object?)attention ?? DBNull.Value), new SqlParameter("@d", idDemande));
+
+    /// <summary>En SQL : une demande de l'affaire <paramref name="affaire"/> relève d'un de ces services (le domaine de son type : ADM, LEGAL, RCS...).</summary>
+    internal static string DUnService(string affaire, IEnumerable<string> services)
+        => "EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN rcs.TypeDemande AS ca ON ca.Reference = ds.CodeFonction INNER JOIN rcs.TypeDemande AS cb ON cb.Id = ca.IdDomaine " +
+           $"WHERE ds.IdAffaire = {affaire} AND cb.Reference IN ({string.Join(", ", services.Select(s => $"N'{s}'"))}))";
+
     /// <summary>L'objet d'une ligne de <c>rcs.DemandeObjet</c>, quelle que soit sa sorte.</summary>
     internal const string Valeur = "COALESCE(IdInstance, IdProcedure, IdPrevention, IdEvenement, IdDecision, IdMesure, IdDepotProcedure, IdAnnonceBodacc, IdAnnonceJournal, IdEnrolement, IdInscriptionRecue, IdEncaissement, IdDossier, " +
         "IdAction, IdSurete, IdFormaliteSurete, IdDemandeCasier, IdIdentite, IdDemandeVisee)";

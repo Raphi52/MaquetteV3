@@ -37,6 +37,15 @@ public sealed class ReglesDemandes : IReglesImport
 
     // ------------------------------------------------------------------------------------------------ La demande
 
+    /// <summary>Le demandeur : une ligne d'EXPRIMER par demande au plus, 1 513 145 dans RIG_DEV le 29/12/2026, toutes avec leur demande et leur client.</summary>
+    private static readonly TableFondue Demandeur = new("EXPRIMER", "X_EXPRM_ID_DMND", "X_EXPRM_ID_DMND = DMND_ID_DMND")
+    {
+        Ecartees = EcartsDeListe.Ecarter("X_EXPRM_",
+            ("le nom et l'adresse du demandeur, saisis a la main avant 2003 (58 738 lignes, aucune depuis) et qu'aucun ecran ne lit : ils restent dans l'archive, le client et le courrier disent les leurs",
+                "DESIGNATION COMPLEMENT_DESIGNATION CIVILITE NOM PRENOM NUM_VOIE COMPLEMENT_NO TYPE_VOIE SUITE_ADRESSE BOITE_POSTALE CODE_POSTAL LOCALITE_POSTALE CEDEX DIVISION_TERRIT PAYS ADRESSE_ID LIGNE_ADRESSE TYPE_ADRESSE"),
+            ("la sorte de demandeur, que sa fiche de client dit, et qu'aucun ecran ne lit ici", "APAR_ID TYPE_INTERVENANT TYPE_CLI_DIVERS CATEGORIE_CLIENT")),
+    };
+
     private static TableImport LesDemandes => ReglesPersonnes.Regle("rcs.Demande", null, new OrigineV2(Demande, Cle,
         [
             new(Cle, "Id"), new("DMND_NUM_DEMANDE", "NumeroDemande"), new("DMND_ID_ARRV", "IdArrivee"), new("DMND_ID_AFFRE", "IdAffaire"), new("DMND_ID_CTGR", "IdTypeDemande"), new("DMND_CODE_PROSS", "CodeFonction"),
@@ -44,11 +53,15 @@ public sealed class ReglesDemandes : IReglesImport
                 "CASE WHEN {0} IN ('A', 'Q', 'I', 'N', 'W', 'V', 'T', 'O', 'R', 'X') THEN {0} WHEN DMND_DATE_VALIDATION IS NOT NULL THEN 'V' ELSE 'X' END")),
             new("DMND_EN_COURS", "EstEnCours"), new("DMND_INHIBEE", "EstBloquee"), new("DMND_TEXTE_INHIBITEUR", "MotifBlocage"), new("DMND_NOM", "Nom"), new("DMND_NUM_INDICATIF", "NumeroIndicatif"),
             new("DMND_LES_NUMEROS", "Numeros"), new("DMND_NUM_LIAISON", "NumeroLiaison"), new("DMND_LIBELLE", "Libelle"), new("DMND_LIBELLE_ECRAN", "LibelleEcran"), new("DMND_ID_UTLST", "IdCompte"),
-            new("DMND_NOM_UTILISATEUR", "NomAgent"), new("DMND_ID_CLIENT_EXPEDITION", "IdClientExpedition"), new("DMND_ARRIVEE_SAISIE", "EstArriveeSaisie"), new("DMND_EDITION", "EstEditee"),
+            new("DMND_NOM_UTILISATEUR", "NomAgent"), new("DMND_ID_CLIENT_EXPEDITION", "IdClientExpedition"),
+            new("", "IdClient", new Conversion("son client (EXPRIMER)", "X_EXPRM_ID_CLIEN")), new("", "ReferenceClient", new Conversion("sa reference (EXPRIMER)", "NULLIF(X_EXPRM_REFERENCES, '')")),
+            new("", "AttentionClient", new Conversion("à l'attention de (EXPRIMER)", "NULLIF(X_EXPRM_ALATTENTION, '')")),
+            new("DMND_ARRIVEE_SAISIE", "EstArriveeSaisie"), new("DMND_EDITION", "EstEditee"),
             new("DMND_FACTURE", "EstFacturee"), new("DMND_TEXTE_PARAMETRE", "Parametre"), new("DMND_INTERROMPU", "SaisieInterrompue"), new("DMND_DATE_CREATION", "CreeLe"),
             new("DMND_DATE_MODIFICATION", "ModifieeLe"), new("DMND_DATE_VALIDATION", "ValideeLe"),
         ])
         {
+            Jointure = "LEFT JOIN dbo.EXPRIMER ON X_EXPRM_ID_DMND = DMND_ID_DMND", Jointes = [Demandeur],
             ColonnesEcartees = EcartsDeListe.Ecarter("DMND_",
                 ("ou en etait l'ecran de RIG v2 (son curseur, son moteur) : la V3 l'ecrivait sans le relire", "FOCUS ETAT_PROSS"),
                 ("l'adresse du dossier ce jour-la, que la V3 ecrivait sans la relire : l'adresse envoyee est sur le courrier", "ID_ADRBS"),

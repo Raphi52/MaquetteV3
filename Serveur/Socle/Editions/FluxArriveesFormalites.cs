@@ -15,7 +15,7 @@ internal static partial class FluxEditionsRcs
         if (Date(p, ParamDu) is not { } du || Date(p, ParamAu) is not { } au) return false;
         const string actions = """
             FROM rcs.Action AS a JOIN rcs.DemandeLiee AS d ON d.IdAction = a.Id
-            WHERE a.DateArrivee >= @du AND a.DateArrivee <= @au AND EXISTS (SELECT 1 FROM rec.TypeDemande AS t WHERE t.Reference = a.CodeProcessus AND t.RegistreArrivee = 1)
+            WHERE a.DateArrivee >= @du AND a.DateArrivee <= @au AND EXISTS (SELECT 1 FROM rcs.TypeDemande AS t WHERE t.Reference = a.CodeProcessus AND t.EstRegistreArrivee = 1)
             """;
         var lignes = await LignesAsync(cn, $"""
             SELECT x.*, s.NumeroGestion, m.Denomination, i.Civilite, i.NomUsage, i.Prenom, r.DateFormalite FROM (

@@ -85,7 +85,7 @@ public static class MessagesBatchV2
 
     // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : le Kbis XML d'une formalite validee etait « a qualifier »
     // (EcrivainImmatriculation, lot 18 : 3MAJKBIS sans appelant dans la source). Son appelant est le moteur : il appelle PostValidation sur les ULT
-    // de la saisie de la demande, par leur code (infoult.cpp:278-279) ; la V3 lit cette saisie (v2.ETAPE / OPERATION / ULT de la demande).
+    // de la saisie de la demande, par leur code (infoult.cpp:278-279) ; la V3 lit cette saisie (rcs.SaisieDemande).
     /// <summary>
     /// LE KBIS XML APRES LA VALIDATION D'UNE FORMALITE, comme ULT_3MAJKBIS.PostValidation (Bin Ult Dot Net\ULT_RCS_ADMIN_NET\ULT\ULT3\
     /// ULT_3MAJKBIS.cs:15-24) : si la saisie du moteur de la demande <paramref name="idDemande"/> porte l'ULT « 3MAJKBIS » et que la demande n'a
@@ -98,13 +98,11 @@ public static class MessagesBatchV2
         CancellationToken ct)
     {
         await using (var t = await geste.LireAsync("""
-            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.ETAPE') IS NULL OR OBJECT_ID(N'v2.OPERATION') IS NULL OR OBJECT_ID(N'v2.ULT') IS NULL
-                                       OR OBJECT_ID(N'v2.LIGNE_EDITION') IS NULL THEN 0 ELSE 1 END)
+            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.LIGNE_EDITION') IS NULL THEN 0 ELSE 1 END)
             """, ct))
             if (!await t.ReadAsync(ct) || !t.GetBoolean(0)) return (null, null);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
-            WHERE e.ETP_IDDMD = @d AND LTRIM(RTRIM(u.ULT_CODE)) = @ult
+            SELECT TOP (1) 1 FROM rcs.SaisieDemande WHERE IdDemande = @d AND Champ = @ult
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@ult", UltMajKbis)))
             if (!await r.ReadAsync(ct)) return (null, null);
         var lignes = new List<string>();

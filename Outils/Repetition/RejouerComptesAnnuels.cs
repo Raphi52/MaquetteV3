@@ -88,7 +88,7 @@ internal static partial class RejouerFormalite
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = 'D0000000000' WHERE ARTUT_NUM_DEMANDE = @n;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = 'D0000000000' WHERE FACTU_NUM_DEMANDE = @n;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
-                DELETE FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d AND @etat <> 'I' AND EXISTS (SELECT 1 FROM rcs.Demande WHERE Id = @d AND CodeFonction = 'DCADEMAT');
+                UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL WHERE Id = @d AND @etat <> 'I' AND CodeFonction = 'DCADEMAT';
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;

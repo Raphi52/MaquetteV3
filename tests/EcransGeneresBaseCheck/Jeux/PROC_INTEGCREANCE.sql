@@ -37,7 +37,7 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_CR_CIVILITE_CREANC
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_LIEU_CONTEST')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_LIEU_CONTEST', 'Banc EcransGeneresBase lot 8', 'la salle d’audience du banc');
 -- ============================================================ LOT 8 (suite, 03/12/2026) : CE QUE L'INTEGRATION ECRIT AVEC LA CREANCE
--- La demande : sa categorie (Metier.CategorieId(« INTCREA ») : rec.TypeDemande de reference INTCREA, IdTypeDemande) et sa ligne du rapport
+-- La demande : sa categorie (Metier.CategorieId(« INTCREA ») : rcs.TypeDemande de reference INTCREA, IdTypeDemande) et sa ligne du rapport
 -- general, ouverte (LIGNE_RAPP_GENE, colonnes de RIG_DEV ; Demande.CreateLigneRappGene). Le creancier : la reference du mandataire
 -- (CREPC_REFERENCES_MAND). La transitoire 2202110 n'a que les LIGNES de son mandataire et de l'adresse du creancier (ni CRTRA_ID_MNDTR ni
 -- CRTRA_ID_ADRBS_CR) : l'integration cree leurs fiches (IntegrationCreances.cs:146-150, ChargerAdresseCreancier).
@@ -45,12 +45,11 @@ IF COL_LENGTH('v2.CREANCIER_PC', 'CREPC_REFERENCES_MAND') IS NULL ALTER TABLE v2
 IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_LIGNE_ADRESSE_CR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_LIGNE_ADRESSE_CR varchar(255) NULL;
 IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_CP_CR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_CP_CR varchar(32) NULL;
 IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_VILLE_CR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_VILLE_CR varchar(255) NULL;
-IF NOT EXISTS (SELECT 1 FROM rec.TypeDemande WHERE Reference = 'INTCREA')
+IF NOT EXISTS (SELECT 1 FROM rcs.TypeDemande WHERE Reference = 'INTCREA')
 BEGIN
-    SET IDENTITY_INSERT rec.TypeDemande ON;
-    INSERT INTO rec.TypeDemande (Id, Reference, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution,
-        PrioriteGroupe, RegistreArrivee) VALUES (2202901, 'INTCREA', 1, 'Intégration créances banc', 0, 0, 0, 0, 0, 0);
-    SET IDENTITY_INSERT rec.TypeDemande OFF;
+    SET IDENTITY_INSERT rcs.TypeDemande ON;
+    INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, LibelleEcran, EstRegistreArrivee) VALUES (2202901, 'INTCREA', 1, 'Intégration créances banc', 0);
+    SET IDENTITY_INSERT rcs.TypeDemande OFF;
 END;
 EXEC sp_executesql N'
 INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_NUM_PC, CRTRA_CIVILITE_CR,

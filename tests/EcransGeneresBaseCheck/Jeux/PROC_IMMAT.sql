@@ -236,15 +236,6 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, Num
 -- Comme la base V3 de dev (lue le 09/12/2026 : sys.columns, is_nullable 0, sans defaut) : un dirigeant personne morale dont le representant
 -- n'a pas ces deux colonnes est refuse par SQL (erreur 500 NAFF-VTG6 sur la copie de dev) ; la table est vide ici, la colonne s'ajoute sans defaut.
 -- Les autres parts des modalites (09/12/2026) : nue-propriete, usufruit, indivision (BEN_EFFEC_MODAL_CTRL.sql:19-37 de RIG v2, FLOAT(53)).
--- La saisie du moteur VB6 d'une demande (v2.ETAPE / OPERATION / ULT, colonnes lues par EcrivainImmatriculation.RepriseAsync).
-IF OBJECT_ID(N'v2.ETAPE') IS NULL
-    CREATE TABLE v2.ETAPE (ETP_ID_ETP int NOT NULL PRIMARY KEY, ETP_CODE varchar(10) NOT NULL, ETP_NUM_ORDRE smallint NOT NULL,
-        ETP_NUM_OCCURENCE smallint NOT NULL, ETP_IDDMD int NOT NULL);
-IF OBJECT_ID(N'v2.OPERATION') IS NULL
-    CREATE TABLE v2.OPERATION (OPRTN_ID_OPRTN int NOT NULL PRIMARY KEY, OPRTN_ID_ETP int NOT NULL, OPRTN_CODE varchar(10) NOT NULL, OPRTN_NUM_ORDRE smallint NOT NULL);
-IF OBJECT_ID(N'v2.ULT') IS NULL
-    CREATE TABLE v2.ULT (ULT_ID_ULT int NOT NULL PRIMARY KEY, ULT_ID_OPRTN int NOT NULL, ULT_CODE varchar(10) NOT NULL, ULT_NUM_ORDRE smallint NOT NULL,
-        ULT_VALEUR varchar(max) NULL, ULT_TABLE varchar(32) NULL, ULT_ATTRIBUT varchar(32) NULL);
 EXEC sp_executesql N'
 -- Le titre 26-BEIMM « Dépôt relatif au bénéficiaire effectif lors de l''immatriculation » (TI, composition 26-84-1 de 16,11 HT : tarif 2026
 -- de RIG_DEV, facture de 7029838) ; correspondances 21 -> 24 -> 26 (R-16-BEIMM, R-16-40-1).
@@ -265,73 +256,63 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (1103504, ''12'', ''AV'', ''des Voyages'', ''38000'', ''GRENOBLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;
-INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES
-    (1105001, ''1RBC'', 2, 1, 1101002), (1105002, ''2RIPM_1'', 5, 1, 1101002), (1105003, ''2RPAC_2'', 6, 1, 1101002), (1105004, ''ETB_SIEGE'', 7, 1, 1101002),
-    (1105005, ''ETB_PCPEC'', 8, 1, 1101002), (1105006, ''2RDIR_S1'', 11, 1, 1101002), (1105007, ''BEEFFECTIF'', 12, 1, 1101002),
-    (1105008, ''BEEFFECTIF'', 12, 2, 1101002), (1105009, ''1REXEPM'', 15, 1, 1101002), (1105010, ''2RACT_S'', 20, 1, 1101002), (1105011, ''2RACT_S'', 20, 2, 1101002);
-INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE) VALUES
-    (1106001, 1105001, ''1RBC'', 1), (1106002, 1105002, ''2RIPM_1'', 1), (1106003, 1105003, ''2RPAC_2'', 1), (1106004, 1105004, ''ETB_SIEGE'', 1),
-    (1106005, 1105005, ''ETB_PCPEC'', 1), (1106006, 1105006, ''RDPP_1C'', 1), (1106007, 1105007, ''INFIDBEEFF'', 3), (1106008, 1105007, ''MODCTRLBE'', 4),
-    (1106009, 1105008, ''INFIDBEEFF'', 3), (1106010, 1105008, ''MODCTRLBE'', 4), (1106011, 1105009, ''1REXEPM'', 1), (1106012, 1105010, ''2RACT_S'', 1),
-    (1106013, 1105011, ''2RACT_S'', 1);
-INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR) VALUES
-    (1107001, 1106001, ''1DT02'', 1, ''ACTION_RCS'', ''DATE_ARRIVEE'', ''01/12/2026''),
-    (1107002, 1106001, ''G1SIR02'', 2, ''DOSSIER_RCS'', ''SIREN'', ''111001012''),
-    (1107003, 1106001, ''1CD22'', 3, ''DOSSIER_RCS'', ''TYPE_RCS'', ''B1''),
-    (1107004, 1106002, ''1AP21'', 1, ''INSCRIT_PM'', ''DENOMINATION_USAGE'', ''IMMAT11 DELTA VOYAGES''),
-    (1107005, 1106002, ''1CD02'', 2, ''INSCRIT_PM'', ''FORME_JURIDIQUE_UTI'', ''SAS''),
-    (1107006, 1106002, ''1CC01'', 3, ''INSCRIT_PM'', ''ASSOCIE_UNIQUE'', ''0''),
-    (1107007, 1106002, ''1DU01'', 4, ''INSCRIT_PM'', ''DUREE'', ''99''),
-    (1107008, 1106002, ''1MNT'', 5, ''CAPITAL'', ''MONTANT'', ''1000''),
-    (1107009, 1106002, ''1MN02'', 6, ''CAPITAL'', ''MONNAIE'', ''EUR''),
-    (1107010, 1106002, ''1CC01_R'', 7, ''CAPITAL'', ''VARIABLE'', ''0''),
-    (1107011, 1106003, ''1TL01'', 1, ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Agence de voyages.''),
-    (1107012, 1106003, ''1CD02'', 2, ''ACTIVITE'', ''CODE_NAF'', ''7911Z''),
-    (1107013, 1106004, ''S6EF01'', 1, ''ADRESSE_BASE'', ''ID_ADRBS'', ''1103504@12 avenue des Voyages'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
-    (1107014, 1106005, ''1DT01'', 1, ''ETABLISSEMENT'', ''DATE_DEBUT'', ''25/11/2026''),
-    (1107015, 1106005, ''1AP01'', 2, ''ETABLISSEMENT'', ''ENSEIGNE'', ''DELTA VOYAGES''),
-    (1107016, 1106005, ''1AP01'', 3, ''ETABLISSEMENT'', ''NOM_COMMERCIAL'', ''DELTA VOYAGES''),
-    (1107017, 1106006, ''1CD02'', 1, ''DIRIGEANT'', ''FONCTION_DIRIGEANT'', ''PRPM''),
-    (1107018, 1106006, ''1CC01_R'', 2, ''DIRIGEANT'', ''PERSONNE_PHYSIQUE'', ''1''),
-    (1107019, 1106006, ''S6EF01'', 3, ''ADRESSE_BASE'', ''ID_ADRBS'', ''1103990@3 avenue des Voyages'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
-    (1107020, 1106006, ''1CV01'', 4, ''DIRIGEANT_PP'', ''CIVILITE'', ''MME''),
-    (1107021, 1106006, ''2APUSAG'', 5, ''DIRIGEANT_PP'', ''PATRONYME'', ''DELTA''),
-    (1107022, 1106006, ''1AP13'', 6, ''DIRIGEANT_PP'', ''PRENOMS_ETAT_CIVIL'', ''Claire''),
-    (1107023, 1106006, ''1AP11'', 7, ''DIRIGEANT_PP'', ''NOM_USAGE'', ''DELTA''),
-    (1107024, 1106006, ''1DTNC'', 8, ''DIRIGEANT_PP'', ''DATE_NAISSANCE'', ''15/06/1990''),
-    (1107025, 1106006, ''1LI01'', 9, ''DIRIGEANT_PP'', ''LIEU_NAISSANCE'', ''GRENOBLE''),
-    (1107026, 1106006, ''1LI11'', 10, ''DIRIGEANT_PP'', ''DEPARTEMENT_NAISS'', ''38''),
-    (1107027, 1106006, ''G1ADR21'', 11, ''DIRIGEANT_PP'', ''PAYS'', ''FRA''),
-    (1107028, 1106006, ''1NT01'', 12, ''DIRIGEANT_PP'', ''NATIONALITE'', ''FRA''),
-    (1107029, 1106007, ''1DT01'', 1, ''BENEFICIAIRE_EFFECTIF'', ''DATE_EFFET'', ''25/11/2026''),
-    (1107030, 1106007, ''1CV01'', 2, ''BENEFICIAIRE_EFFECTIF'', ''CIVILITE'', ''MME''),
-    (1107031, 1106007, ''2APUSAG'', 3, ''BENEFICIAIRE_EFFECTIF'', ''PATRONYME'', ''DELTA''),
-    (1107032, 1106007, ''1AP13'', 4, ''BENEFICIAIRE_EFFECTIF'', ''PRENOM_ETAT_CIVIL'', ''Claire''),
-    (1107033, 1106007, ''1DTNC'', 5, ''BENEFICIAIRE_EFFECTIF'', ''DATE_NAISSANCE'', ''15/06/1990''),
-    (1107034, 1106008, ''SAISIEMT'', 1, ''BEN_EFFEC_MODAL_CTRL'', ''CAPITAL_PCT_TOTAL'', ''60.0''),
-    (1107035, 1106008, ''DRTT'', 2, ''BEN_EFFEC_MODAL_CTRL'', ''DROITVOTE_PCT_TOTAL'', ''60.0''),
-    (1107036, 1106009, ''1DT01'', 1, ''BENEFICIAIRE_EFFECTIF'', ''DATE_EFFET'', ''25/11/2026''),
-    (1107037, 1106009, ''1CV01'', 2, ''BENEFICIAIRE_EFFECTIF'', ''CIVILITE'', ''MR''),
-    (1107038, 1106009, ''2APUSAG'', 3, ''BENEFICIAIRE_EFFECTIF'', ''PATRONYME'', ''OMEGA''),
-    (1107039, 1106009, ''1AP13'', 4, ''BENEFICIAIRE_EFFECTIF'', ''PRENOM_ETAT_CIVIL'', ''Paul''),
-    (1107040, 1106009, ''1DTNC'', 5, ''BENEFICIAIRE_EFFECTIF'', ''DATE_NAISSANCE'', ''12/04/1985''),
-    (1107041, 1106009, ''1LI01'', 6, ''BENEFICIAIRE_EFFECTIF'', ''LIEU_NAISSANCE'', ''LYON''),
-    (1107042, 1106009, ''1LI11'', 7, ''BENEFICIAIRE_EFFECTIF'', ''DEPARTEMENT_NAISS'', ''69''),
-    (1107043, 1106009, ''1NT01'', 8, ''BENEFICIAIRE_EFFECTIF'', ''NATIONALITE'', ''FRA''),
-    (1107044, 1106009, ''S6EF01'', 9, ''ADRESSE_BASE'', ''ID_ADRBS'', ''0@8 rue des Associés'' + CHAR(13) + CHAR(10) + ''69001 LYON''),
-    (1107045, 1106010, ''SAISIEMT'', 1, ''BEN_EFFEC_MODAL_CTRL'', ''CAPITAL_PCT_TOTAL'', ''40.0''),
-    (1107046, 1106010, ''DRTT'', 2, ''BEN_EFFEC_MODAL_CTRL'', ''DROITVOTE_PCT_TOTAL'', ''40.0''),
-    (1107047, 1106010, ''S6EF01'', 3, ''ADRESSE_BASE'', ''ID_ADRBS'', ''0@1 rue de la Gestion'' + CHAR(13) + CHAR(10) + ''75001 PARIS''),
-    (1107048, 1106011, ''1DT01'', 1, ''EXERCICE'', ''DATE_CLOTURE'', ''31/12/2027''),
-    (1107049, 1106012, ''1CD02'', 1, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''STC''),
-    (1107050, 1106012, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''25/11/2026''),
-    (1107051, 1106013, ''1CD02'', 1, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''BANQ''),
-    (1107052, 1106013, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''20/11/2026'');
+INSERT INTO rcs.SaisieDemande (IdDemande, Rang, Etape, Occurrence, Operation, Champ, TableVisee, ColonneVisee, Valeur) VALUES
+    (1101002, 1, ''1RBC'', 1, ''1RBC'', ''1DT02'', ''ACTION_RCS'', ''DATE_ARRIVEE'', ''01/12/2026''),
+    (1101002, 2, ''1RBC'', 1, ''1RBC'', ''G1SIR02'', ''DOSSIER_RCS'', ''SIREN'', ''111001012''),
+    (1101002, 3, ''1RBC'', 1, ''1RBC'', ''1CD22'', ''DOSSIER_RCS'', ''TYPE_RCS'', ''B1''),
+    (1101002, 4, ''2RIPM_1'', 1, ''2RIPM_1'', ''1AP21'', ''INSCRIT_PM'', ''DENOMINATION_USAGE'', ''IMMAT11 DELTA VOYAGES''),
+    (1101002, 5, ''2RIPM_1'', 1, ''2RIPM_1'', ''1CD02'', ''INSCRIT_PM'', ''FORME_JURIDIQUE_UTI'', ''SAS''),
+    (1101002, 6, ''2RIPM_1'', 1, ''2RIPM_1'', ''1CC01'', ''INSCRIT_PM'', ''ASSOCIE_UNIQUE'', ''0''),
+    (1101002, 7, ''2RIPM_1'', 1, ''2RIPM_1'', ''1DU01'', ''INSCRIT_PM'', ''DUREE'', ''99''),
+    (1101002, 8, ''2RIPM_1'', 1, ''2RIPM_1'', ''1MNT'', ''CAPITAL'', ''MONTANT'', ''1000''),
+    (1101002, 9, ''2RIPM_1'', 1, ''2RIPM_1'', ''1MN02'', ''CAPITAL'', ''MONNAIE'', ''EUR''),
+    (1101002, 10, ''2RIPM_1'', 1, ''2RIPM_1'', ''1CC01_R'', ''CAPITAL'', ''VARIABLE'', ''0''),
+    (1101002, 11, ''2RPAC_2'', 1, ''2RPAC_2'', ''1TL01'', ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Agence de voyages.''),
+    (1101002, 12, ''2RPAC_2'', 1, ''2RPAC_2'', ''1CD02'', ''ACTIVITE'', ''CODE_NAF'', ''7911Z''),
+    (1101002, 13, ''ETB_SIEGE'', 1, ''ETB_SIEGE'', ''S6EF01'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''1103504@12 avenue des Voyages'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
+    (1101002, 14, ''ETB_PCPEC'', 1, ''ETB_PCPEC'', ''1DT01'', ''ETABLISSEMENT'', ''DATE_DEBUT'', ''25/11/2026''),
+    (1101002, 15, ''ETB_PCPEC'', 1, ''ETB_PCPEC'', ''1AP01'', ''ETABLISSEMENT'', ''ENSEIGNE'', ''DELTA VOYAGES''),
+    (1101002, 16, ''ETB_PCPEC'', 1, ''ETB_PCPEC'', ''1AP01'', ''ETABLISSEMENT'', ''NOM_COMMERCIAL'', ''DELTA VOYAGES''),
+    (1101002, 17, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1CD02'', ''DIRIGEANT'', ''FONCTION_DIRIGEANT'', ''PRPM''),
+    (1101002, 18, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1CC01_R'', ''DIRIGEANT'', ''PERSONNE_PHYSIQUE'', ''1''),
+    (1101002, 19, ''2RDIR_S1'', 1, ''RDPP_1C'', ''S6EF01'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''1103990@3 avenue des Voyages'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
+    (1101002, 20, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1CV01'', ''DIRIGEANT_PP'', ''CIVILITE'', ''MME''),
+    (1101002, 21, ''2RDIR_S1'', 1, ''RDPP_1C'', ''2APUSAG'', ''DIRIGEANT_PP'', ''PATRONYME'', ''DELTA''),
+    (1101002, 22, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1AP13'', ''DIRIGEANT_PP'', ''PRENOMS_ETAT_CIVIL'', ''Claire''),
+    (1101002, 23, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1AP11'', ''DIRIGEANT_PP'', ''NOM_USAGE'', ''DELTA''),
+    (1101002, 24, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1DTNC'', ''DIRIGEANT_PP'', ''DATE_NAISSANCE'', ''15/06/1990''),
+    (1101002, 25, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1LI01'', ''DIRIGEANT_PP'', ''LIEU_NAISSANCE'', ''GRENOBLE''),
+    (1101002, 26, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1LI11'', ''DIRIGEANT_PP'', ''DEPARTEMENT_NAISS'', ''38''),
+    (1101002, 27, ''2RDIR_S1'', 1, ''RDPP_1C'', ''G1ADR21'', ''DIRIGEANT_PP'', ''PAYS'', ''FRA''),
+    (1101002, 28, ''2RDIR_S1'', 1, ''RDPP_1C'', ''1NT01'', ''DIRIGEANT_PP'', ''NATIONALITE'', ''FRA''),
+    (1101002, 29, ''BEEFFECTIF'', 1, ''INFIDBEEFF'', ''1DT01'', ''BENEFICIAIRE_EFFECTIF'', ''DATE_EFFET'', ''25/11/2026''),
+    (1101002, 30, ''BEEFFECTIF'', 1, ''INFIDBEEFF'', ''1CV01'', ''BENEFICIAIRE_EFFECTIF'', ''CIVILITE'', ''MME''),
+    (1101002, 31, ''BEEFFECTIF'', 1, ''INFIDBEEFF'', ''2APUSAG'', ''BENEFICIAIRE_EFFECTIF'', ''PATRONYME'', ''DELTA''),
+    (1101002, 32, ''BEEFFECTIF'', 1, ''INFIDBEEFF'', ''1AP13'', ''BENEFICIAIRE_EFFECTIF'', ''PRENOM_ETAT_CIVIL'', ''Claire''),
+    (1101002, 33, ''BEEFFECTIF'', 1, ''INFIDBEEFF'', ''1DTNC'', ''BENEFICIAIRE_EFFECTIF'', ''DATE_NAISSANCE'', ''15/06/1990''),
+    (1101002, 34, ''BEEFFECTIF'', 1, ''MODCTRLBE'', ''SAISIEMT'', ''BEN_EFFEC_MODAL_CTRL'', ''CAPITAL_PCT_TOTAL'', ''60.0''),
+    (1101002, 35, ''BEEFFECTIF'', 1, ''MODCTRLBE'', ''DRTT'', ''BEN_EFFEC_MODAL_CTRL'', ''DROITVOTE_PCT_TOTAL'', ''60.0''),
+    (1101002, 36, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1DT01'', ''BENEFICIAIRE_EFFECTIF'', ''DATE_EFFET'', ''25/11/2026''),
+    (1101002, 37, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1CV01'', ''BENEFICIAIRE_EFFECTIF'', ''CIVILITE'', ''MR''),
+    (1101002, 38, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''2APUSAG'', ''BENEFICIAIRE_EFFECTIF'', ''PATRONYME'', ''OMEGA''),
+    (1101002, 39, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1AP13'', ''BENEFICIAIRE_EFFECTIF'', ''PRENOM_ETAT_CIVIL'', ''Paul''),
+    (1101002, 40, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1DTNC'', ''BENEFICIAIRE_EFFECTIF'', ''DATE_NAISSANCE'', ''12/04/1985''),
+    (1101002, 41, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1LI01'', ''BENEFICIAIRE_EFFECTIF'', ''LIEU_NAISSANCE'', ''LYON''),
+    (1101002, 42, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1LI11'', ''BENEFICIAIRE_EFFECTIF'', ''DEPARTEMENT_NAISS'', ''69''),
+    (1101002, 43, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''1NT01'', ''BENEFICIAIRE_EFFECTIF'', ''NATIONALITE'', ''FRA''),
+    (1101002, 44, ''BEEFFECTIF'', 2, ''INFIDBEEFF'', ''S6EF01'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''0@8 rue des Associés'' + CHAR(13) + CHAR(10) + ''69001 LYON''),
+    (1101002, 45, ''BEEFFECTIF'', 2, ''MODCTRLBE'', ''SAISIEMT'', ''BEN_EFFEC_MODAL_CTRL'', ''CAPITAL_PCT_TOTAL'', ''40.0''),
+    (1101002, 46, ''BEEFFECTIF'', 2, ''MODCTRLBE'', ''DRTT'', ''BEN_EFFEC_MODAL_CTRL'', ''DROITVOTE_PCT_TOTAL'', ''40.0''),
+    (1101002, 47, ''BEEFFECTIF'', 2, ''MODCTRLBE'', ''S6EF01'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''0@1 rue de la Gestion'' + CHAR(13) + CHAR(10) + ''75001 PARIS''),
+    (1101002, 48, ''1REXEPM'', 1, ''1REXEPM'', ''1DT01'', ''EXERCICE'', ''DATE_CLOTURE'', ''31/12/2027''),
+    (1101002, 49, ''2RACT_S'', 1, ''2RACT_S'', ''1CD02'', ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''STC''),
+    (1101002, 50, ''2RACT_S'', 1, ''2RACT_S'', ''1DT01'', ''ACTE_DEPOSE'', ''DATE'', ''25/11/2026''),
+    (1101002, 51, ''2RACT_S'', 2, ''2RACT_S'', ''1CD02'', ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''BANQ''),
+    (1101002, 52, ''2RACT_S'', 2, ''2RACT_S'', ''1DT01'', ''ACTE_DEPOSE'', ''DATE'', ''20/11/2026'');
 -- Lot 51 : l''etape ULT 3MAJKBIS de la validation (ULT_3MAJKBIS.PostValidation : le Kbis XML regenere si la demande n''edite pas de Kbis),
 -- sans table ni valeur (la reprise ne la lit pas) ; copiee avec la saisie sur D2611001013 (plus bas), qui edite son Kbis : le jumeau.
-INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES (1105012, ''3VALID'', 30, 1, 1101002);
-INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE) VALUES (1106014, 1105012, ''3VALID'', 1);
-INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR) VALUES (1107053, 1106014, ''3MAJKBIS'', 1, NULL, NULL, NULL);';
+INSERT INTO rcs.SaisieDemande (IdDemande, Rang, Etape, Occurrence, Operation, Champ, TableVisee, ColonneVisee, Valeur) VALUES
+    (1101002, 101, ''3VALID'', 1, ''3VALID'', ''3MAJKBIS'', NULL, NULL, NULL);';
 
 -- ---------------------------------------------------------------- PAR LOT, LES DEMANDES DE L'INPI ET LA LIGNE DU RAPPORT (lot 11, 3e reprise)
 -- Le lien de la demande validee a l'action des beneficiaires (IdActionSecondaire, aux types de RIG_DEV : int NULL ; ULT_7FORMALBE.cs:413).
@@ -351,19 +332,13 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, Num
 INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, FiniLe,
     EtatSortie, Poste)
 VALUES (1101013, NULL, DATEADD(day, -6, CAST(@aujourdhui AS date)), 1, DATEADD(day, -6, @aujourdhui), DATEADD(day, -6, @aujourdhui), ''Q'', ''RIGEDI/EDIService'');
-INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD)
-    SELECT ETP_ID_ETP + 100, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, 1101013 FROM v2.ETAPE WHERE ETP_IDDMD = 1101002;
-INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE)
-    SELECT o.OPRTN_ID_OPRTN + 100, o.OPRTN_ID_ETP + 100, o.OPRTN_CODE, o.OPRTN_NUM_ORDRE FROM v2.OPERATION AS o JOIN v2.ETAPE AS e ON e.ETP_ID_ETP = o.OPRTN_ID_ETP
-    WHERE e.ETP_IDDMD = 1101002;
-INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR)
-    SELECT u.ULT_ID_ULT + 100, u.ULT_ID_OPRTN + 100, u.ULT_CODE, u.ULT_NUM_ORDRE, u.ULT_TABLE, u.ULT_ATTRIBUT,
-        CASE WHEN u.ULT_ATTRIBUT = ''SIREN'' THEN ''111001061''
-             WHEN u.ULT_ATTRIBUT = ''CIVILITE'' AND u.ULT_VALEUR = ''MME'' THEN ''MR''
-             WHEN u.ULT_ID_ULT = 1107013 THEN ''0@5 quai du Port'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''
-             ELSE REPLACE(REPLACE(REPLACE(u.ULT_VALEUR, ''DELTA VOYAGES'', ''LAMBDA NAVIGATION''), ''DELTA'', ''LAMBDA''), ''Claire'', ''Marc'') END
-    FROM v2.ULT AS u JOIN v2.OPERATION AS o ON o.OPRTN_ID_OPRTN = u.ULT_ID_OPRTN JOIN v2.ETAPE AS e ON e.ETP_ID_ETP = o.OPRTN_ID_ETP
-    WHERE e.ETP_IDDMD = 1101002;', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO rcs.SaisieDemande (IdDemande, Rang, Etape, Occurrence, Operation, Champ, TableVisee, ColonneVisee, Valeur)
+    SELECT 1101013, Rang, Etape, Occurrence, Operation, Champ, TableVisee, ColonneVisee,
+        CASE WHEN ColonneVisee = ''SIREN'' THEN ''111001061''
+             WHEN ColonneVisee = ''CIVILITE'' AND Valeur = ''MME'' THEN ''MR''
+             WHEN Etape = ''ETB_SIEGE'' THEN ''0@5 quai du Port'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''
+             ELSE REPLACE(REPLACE(REPLACE(Valeur, ''DELTA VOYAGES'', ''LAMBDA NAVIGATION''), ''DELTA'', ''LAMBDA''), ''Claire'', ''Marc'') END
+    FROM rcs.SaisieDemande WHERE IdDemande = 1101002;', N'@aujourdhui datetime', @aujourdhui;
 -- ================================================================ LA SOCIETE CIVILE (D1, D1_T ; lot 3 du plan-9ec7f16d, 22/12/2026)
 -- Les demandes : 9030001 D2690300001 (D1, guichet) et 9030002 D2690300002 (D1_T, guichet unique, sa saisie a la forme de la D1_T 7035614 et des cinq
 -- D1_T de RIG_DEV qui la gardent : l'ANCIEN siege d'abord, le nouveau en occurrence 2). Validees dans Apres/PROC_IMMAT.gestes.
@@ -393,27 +368,38 @@ SET IDENTITY_INSERT rcs.Action OFF;
 INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, NumeroLiaison, IdAction, EstEnCours) VALUES
     (9030001, ''D2690300001'', ''SCI DU BANC'', ''A'', ''D1'', DATEADD(day, -11, @aujourdhui), NULL, NULL, 0),
     (9030002, ''D2690300002'', ''SCI VENUE D AILLEURS J00269030002'', ''Q'', ''D1_T'', DATEADD(day, -12, @aujourdhui), ''J00269030002'', 9030002, 0);
-INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES
-    (9035001, ''1RD'', 4, 1, 9030002), (9035002, ''2RACT_S'', 6, 1, 9030002), (9035003, ''2RACT_S'', 6, 2, 9030002), (9035004, ''2RIPM_1'', 9, 1, 9030002),
-    (9035005, ''2RPAC_1'', 10, 1, 9030002), (9035006, ''2RDIR_S1'', 11, 1, 9030002), (9035007, ''ETB_SIEGE'', 13, 1, 9030002), (9035008, ''ETB_SIEGE'', 13, 2, 9030002),
-    (9035009, ''ETB_PCPEC'', 14, 1, 9030002), (9035010, ''ETB_PCPEC'', 14, 2, 9030002);
-INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE)
-SELECT ETP_ID_ETP + 1000, ETP_ID_ETP, ETP_CODE, 1 FROM v2.ETAPE WHERE ETP_ID_ETP BETWEEN 9035001 AND 9035010;
-INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR)
-SELECT 9037000 + v.n, 9036000 + v.e, ''BANC'', v.n, v.t, v.a, v.v FROM (VALUES
-    (1, 1, ''ACTION_RCS'', ''DATE_ARRIVEE'', ''20/11/2026''), (2, 1, ''DOSSIER_RCS'', ''SIREN'', ''903000024''), (3, 1, ''DOSSIER_RCS'', ''DATE_PREMIERE_IMMATRICULATION'', ''12/12/2012''),
-    (4, 1, ''EVENEMENT_RCS'', ''DATE_EFFET'', ''01/11/2026''), (5, 2, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''STMJ''), (6, 2, ''ACTE_DEPOSE'', ''DATE'', ''01/11/2026''),
-    (7, 3, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''LSSA''), (8, 3, ''ACTE_DEPOSE'', ''DATE'', ''02/11/2026''), (9, 4, ''INSCRIT_PM'', ''DENOMINATION_USAGE'', ''SCI VENUE D AILLEURS''),
-    (10, 4, ''INSCRIT_PM'', ''FORME_JURIDIQUE_UTI'', ''CI_IM''), (11, 4, ''CAPITAL'', ''MONTANT'', ''1500''), (12, 5, ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Location de logements.''),
-    (13, 5, ''ACTIVITE'', ''CODE_NAF'', ''6820A''), (14, 6, ''DIRIGEANT'', ''FONCTION_DIRIGEANT'', ''GERAN''), (15, 6, ''DIRIGEANT_PP'', ''CIVILITE'', ''MME''),
-    (16, 6, ''DIRIGEANT_PP'', ''PATRONYME'', ''PASSAGE''), (17, 6, ''DIRIGEANT_PP'', ''PRENOMS_ETAT_CIVIL'', ''Irène''), (18, 6, ''DIRIGEANT_PP'', ''DATE_NAISSANCE'', ''03/03/1971''),
-    (19, 6, ''DIRIGEANT_PP'', ''LIEU_NAISSANCE'', ''VALENCE''), (20, 6, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033999@6 rue du Pont'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
-    (21, 7, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''ASM''), (22, 7, ''ETABLISSEMENT'', ''CODE_GREFFE'', ''2602''), (23, 7, ''ETABLISSEMENT'', ''NIC'', ''00015''),
-    (24, 7, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033998@1 place Ancienne'' + CHAR(13) + CHAR(10) + ''26000 VALENCE''),
-    (25, 8, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''SPM''), (26, 8, ''ETABLISSEMENT'', ''NIC'', ''00023''),
-    (27, 8, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033997@6 rue du Pont'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
-    (28, 9, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''AEPM''), (29, 9, ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033998@1 place Ancienne'' + CHAR(13) + CHAR(10) + ''26000 VALENCE''),
-    (30, 10, ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''EPM''), (31, 10, ''ETABLISSEMENT'', ''DATE_DEBUT'', ''20/11/2012'')) AS v (n, e, t, a, v);', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO rcs.SaisieDemande (IdDemande, Rang, Etape, Occurrence, Operation, Champ, TableVisee, ColonneVisee, Valeur) VALUES
+    (9030002, 1, ''1RD'', 1, ''1RD'', ''BANC'', ''ACTION_RCS'', ''DATE_ARRIVEE'', ''20/11/2026''),
+    (9030002, 2, ''1RD'', 1, ''1RD'', ''BANC'', ''DOSSIER_RCS'', ''SIREN'', ''903000024''),
+    (9030002, 3, ''1RD'', 1, ''1RD'', ''BANC'', ''DOSSIER_RCS'', ''DATE_PREMIERE_IMMATRICULATION'', ''12/12/2012''),
+    (9030002, 4, ''1RD'', 1, ''1RD'', ''BANC'', ''EVENEMENT_RCS'', ''DATE_EFFET'', ''01/11/2026''),
+    (9030002, 5, ''2RACT_S'', 1, ''2RACT_S'', ''BANC'', ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''STMJ''),
+    (9030002, 6, ''2RACT_S'', 1, ''2RACT_S'', ''BANC'', ''ACTE_DEPOSE'', ''DATE'', ''01/11/2026''),
+    (9030002, 7, ''2RACT_S'', 2, ''2RACT_S'', ''BANC'', ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''LSSA''),
+    (9030002, 8, ''2RACT_S'', 2, ''2RACT_S'', ''BANC'', ''ACTE_DEPOSE'', ''DATE'', ''02/11/2026''),
+    (9030002, 9, ''2RIPM_1'', 1, ''2RIPM_1'', ''BANC'', ''INSCRIT_PM'', ''DENOMINATION_USAGE'', ''SCI VENUE D AILLEURS''),
+    (9030002, 10, ''2RIPM_1'', 1, ''2RIPM_1'', ''BANC'', ''INSCRIT_PM'', ''FORME_JURIDIQUE_UTI'', ''CI_IM''),
+    (9030002, 11, ''2RIPM_1'', 1, ''2RIPM_1'', ''BANC'', ''CAPITAL'', ''MONTANT'', ''1500''),
+    (9030002, 12, ''2RPAC_1'', 1, ''2RPAC_1'', ''BANC'', ''ACTIVITE'', ''ACTIVITE_DECLAREE'', ''Location de logements.''),
+    (9030002, 13, ''2RPAC_1'', 1, ''2RPAC_1'', ''BANC'', ''ACTIVITE'', ''CODE_NAF'', ''6820A''),
+    (9030002, 14, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT'', ''FONCTION_DIRIGEANT'', ''GERAN''),
+    (9030002, 15, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT_PP'', ''CIVILITE'', ''MME''),
+    (9030002, 16, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT_PP'', ''PATRONYME'', ''PASSAGE''),
+    (9030002, 17, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT_PP'', ''PRENOMS_ETAT_CIVIL'', ''Irène''),
+    (9030002, 18, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT_PP'', ''DATE_NAISSANCE'', ''03/03/1971''),
+    (9030002, 19, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''DIRIGEANT_PP'', ''LIEU_NAISSANCE'', ''VALENCE''),
+    (9030002, 20, ''2RDIR_S1'', 1, ''2RDIR_S1'', ''BANC'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033999@6 rue du Pont'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
+    (9030002, 21, ''ETB_SIEGE'', 1, ''ETB_SIEGE'', ''BANC'', ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''ASM''),
+    (9030002, 22, ''ETB_SIEGE'', 1, ''ETB_SIEGE'', ''BANC'', ''ETABLISSEMENT'', ''CODE_GREFFE'', ''2602''),
+    (9030002, 23, ''ETB_SIEGE'', 1, ''ETB_SIEGE'', ''BANC'', ''ETABLISSEMENT'', ''NIC'', ''00015''),
+    (9030002, 24, ''ETB_SIEGE'', 1, ''ETB_SIEGE'', ''BANC'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033998@1 place Ancienne'' + CHAR(13) + CHAR(10) + ''26000 VALENCE''),
+    (9030002, 25, ''ETB_SIEGE'', 2, ''ETB_SIEGE'', ''BANC'', ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''SPM''),
+    (9030002, 26, ''ETB_SIEGE'', 2, ''ETB_SIEGE'', ''BANC'', ''ETABLISSEMENT'', ''NIC'', ''00023''),
+    (9030002, 27, ''ETB_SIEGE'', 2, ''ETB_SIEGE'', ''BANC'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033997@6 rue du Pont'' + CHAR(13) + CHAR(10) + ''38000 GRENOBLE''),
+    (9030002, 28, ''ETB_PCPEC'', 1, ''ETB_PCPEC'', ''BANC'', ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''AEPM''),
+    (9030002, 29, ''ETB_PCPEC'', 1, ''ETB_PCPEC'', ''BANC'', ''ADRESSE_BASE'', ''ID_ADRBS'', ''9033998@1 place Ancienne'' + CHAR(13) + CHAR(10) + ''26000 VALENCE''),
+    (9030002, 30, ''ETB_PCPEC'', 2, ''ETB_PCPEC'', ''BANC'', ''ETABLISSEMENT'', ''TYPE_ADRESSE'', ''EPM''),
+    (9030002, 31, ''ETB_PCPEC'', 2, ''ETB_PCPEC'', ''BANC'', ''ETABLISSEMENT'', ''DATE_DEBUT'', ''20/11/2012'');', N'@aujourdhui datetime', @aujourdhui;
 -- LE TEXTE DES MENTIONS (rcs.TypeMention : textes par defaut de RIG_DEV, jetons compris), les codes que ces gestes posent et les colonnes des cas du 22/12/2026.
 EXEC(N'INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) SELECT ''STCCONF'', ''Statuts constitutifs (confidentiel)''
 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''STCCONF'');

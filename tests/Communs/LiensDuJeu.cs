@@ -23,7 +23,7 @@ namespace RigV3.Bancs;
 /// UNE DEMANDE (lot 19, 25/12/2026) : jeu.Demande, aux colonnes de rcs.DemandeLiee, s'ecrit et se corrige (UPDATE) d'un coup ; ce qu'elle concerne va dans rcs.DemandeObjet, sa mere et celle qui la
 /// bloque dans rcs.LienDemande. IdNonInscrit : le numero V2 du non-inscrit, ou son dossier. jeu.DemandeObjet (IdDemande, Nature, Valeur) : une ligne par objet, a poser ou a relire.
 /// UNE AFFAIRE, UNE ARRIVEE, UN PASSAGE (lot 29, 28/12/2026) : jeu.Affaire, jeu.Arrivee, jeu.DemandePassage (<see cref="Simples"/>), aux colonnes de leur table, au numero du jeu ou au suivant. L'affaire et
-/// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides ; le jeu qui les pose ensuite les complete.
+/// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// </summary>
 internal static class LiensDuJeu
 {
@@ -185,7 +185,7 @@ internal static class LiensDuJeu
 
     /// <summary>Les tables d'une seule ligne par numero : leur nom V2, leur nom V3. Un jeu ecrit jeu.&lt;V3&gt; (sans SET IDENTITY_INSERT) ; un banc qui recopie RIG v2, jeu.&lt;V3&gt;V2, sous les noms de RIG v2.</summary>
     private static readonly (string V2, string V3)[] Simples = [("AFFAIRE", "Affaire"), ("ARRIVEE", "Arrivee"), ("LIGNE_RAPP_GENE", "DemandePassage"),
-        ("EVENEMENT_ATTENDU", "Reclamation"), ("MOTIF_EVENEMENT", "ReclamationMotif"), ("EVENEMENT_ATTENDU_DETAIL", "ReclamationSuite")];
+        ("EVENEMENT_ATTENDU", "Reclamation"), ("MOTIF_EVENEMENT", "ReclamationMotif"), ("EVENEMENT_ATTENDU_DETAIL", "ReclamationSuite"), ("CATEGORIE", "TypeDemande"), ("COMMANDE", "Commande")];
 
     /// <summary>jeu.&lt;table&gt; : une ligne sans numero prend le suivant, une ligne deja la est completee, une colonne obligatoire non dite vaut son DEFAULT, sinon 0 ou le 1er janvier 2026.</summary>
     private const string Simple = """
@@ -256,7 +256,8 @@ internal static class LiensDuJeu
             UNION ALL SELECT l.Id, l.IdDemandeBloquante, N''Bloquante'' FROM #l AS l WHERE l.IdDemandeBloquante IS NOT NULL;';
         DECLARE @a nvarchar(max) = N'
             INSERT INTO jeu.Affaire (Id) SELECT DISTINCT l.IdAffaire FROM #l AS l WHERE l.IdAffaire IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = l.IdAffaire);
-            INSERT INTO jeu.Arrivee (Id) SELECT DISTINCT l.IdArrivee FROM #l AS l WHERE l.IdArrivee IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Arrivee AS a WHERE a.Id = l.IdArrivee);';
+            INSERT INTO jeu.Arrivee (Id) SELECT DISTINCT l.IdArrivee FROM #l AS l WHERE l.IdArrivee IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Arrivee AS a WHERE a.Id = l.IdArrivee);
+            INSERT INTO jeu.TypeDemande (Id, Reference, LibelleEcran) SELECT DISTINCT l.IdTypeDemande, N'''', N'''' FROM #l AS l WHERE l.IdTypeDemande IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.TypeDemande AS a WHERE a.Id = l.IdTypeDemande);';
         SET @s = N'CREATE TRIGGER jeu.PoserDemande ON jeu.Demande INSTEAD OF INSERT AS
             SET NOCOUNT ON;
             SELECT * INTO #l FROM inserted;' + @a + N'
@@ -291,7 +292,7 @@ internal static class LiensDuJeu
         FROM (VALUES
             (N'ref.TypeAdresse', N'SPM EPM EC EPP ESM APA APS HRM HRP NQ NQS ASM AEPM AEC AEPP AESM AAPA AAPS AHRM AHRP'), (N'EtatEtablissement', N'C F L M O R S T X Y'),
             (N'CategorieEtablissement', N'EP ES PEF S SEP'), (N'DestinationEtablissement', N'A F S SI V'), (N'TypeOrigineFonds', N'A AFA AP C LG'), (N'ModeExploitation', N'D LG'), (N'RoleEntourage', N'ASU'), (N'TypeReclamation', N'RINFO PDCA EIMQPIE RATT JURECLAM RETOURNER'),
-            (N'TypeInscriptionRegistre', N'B C I M N R S'), (N'TypeExercice', N'1 2 3 4 5'), (N'MotifImmatriculation', N'1 2 3 4 5 6 C E F L N T'), (N'CategorieDepot', N'A B P'),
+            (N'TypeInscriptionRegistre', N'B C I M N R S'), (N'TypeExercice', N'1 2 3 4 5'), (N'TypeCommande', N'AN CB CNF CNO CNRAC CNRCS D DAS DCA DCAN DJCOPIE DJEXPE F G HF HISTO IN JF K KBIS L LDAS NJA NP PECN PNOM PT PV Q R SCZ SF SM SP SS U W WA X'), (N'MotifImmatriculation', N'1 2 3 4 5 6 C E F L N T'), (N'CategorieDepot', N'A B P'),
             (N'TypeActe', N'BILA BILAS CONFI RESUL SIMPL AVIS BANQ BEN DAP DAPCPT DCEIRLAG DCEIRLRM DIV EXP LSOU PV RIMPO STC STE STMJ ACTE AGE AGO BILA1 CONC DASU FICHE ORD ORDP'),
             (N'TypeEvenementRegistre', N'9999 APAF ASSO BEF BEN BENH BENM CAC CAPI CCREB CES CES40 CESM CLOT DAP DBEN DCA DCACO DECES DENO DISS DIV DOMID DSTE EXER ICRE INSAI IRCRE ISCRB ITRCB MBE MOF NACO NANT NANTD OETSC PEEXE PEXE PFUS PFUTR PSCIS PTRAT RADIA RCAP RIMPO ROSS SEPR TEPMH TEPPM TSSEP TUPA AACT CONS CPAR DELAI DURE IEPCB ISACB ISLGB MACTM OETSA OETSL ORDRE PERT RLUNI UNIRL'),
             (N'TypeMention', N'AAAAC ADM AIRM APAF ASCS ASCS2 ASNC ASSO BEF CAC CAPI CCREB CES40 CESM COP DAP DECES DENO DISS DIV DOMID DSTE DUREE EXER ICRE INSAI IRCRE ISCRB ITRCB JAL MBE OETSC PEEXE RAD ROSS SEPR TEPPM TSSEP TUPA AACT CONS DURE IEPCB ISACB ISLGB MACTM OETSA OETSL PERT RLUNI UNIRL')) AS l (Nom, Lus) CROSS APPLY (SELECT CASE WHEN l.Nom LIKE N'ref.%' THEN l.Nom ELSE N'rcs.' + l.Nom END) AS n (Liste);
@@ -354,7 +355,7 @@ internal static class LiensDuJeu
     public static string CibleDe(string table) => Vues.FirstOrDefault(v => string.Equals(v.V2, table, StringComparison.OrdinalIgnoreCase)).Vue ?? table;
 
     private static readonly (string V2, string Vue)[] Vues =
-        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2"))];
+        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2"))];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
@@ -397,7 +398,18 @@ internal static class LiensDuJeu
             FROM (SELECT i.DSSDM_ID_DMND AS IdDemande, CASE RTRIM(i.DSSDM_CODE_SEQUENCEUR) {string.Join(" ", ReglesDemandes.CodesDesObjets.Select(c => $"WHEN '{c.Code}' THEN '{c.Nature}'"))} END AS Nature, i.DSSDM_VALEUR_SEQUENCEUR AS Valeur FROM inserted AS i) AS v
             WHERE v.Nature IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS x WHERE x.IdDemande = v.IdDemande AND x.Nature = v.Nature AND x.Role = 'Principal');
             """);
-
+        // Le demandeur : une ligne d'EXPRIMER est sur sa demande. Son nom et son adresse ne sont pas repris : ils se lisent NULL.
+        yield return """
+            IF COL_LENGTH(N'rcs.Demande', N'IdClient') IS NOT NULL AND OBJECT_ID(N'jeu.DemandeurV2') IS NULL EXEC (N'
+                CREATE VIEW jeu.DemandeurV2 AS SELECT f.Id + 0 AS X_EXPRM_ID_DMND, f.IdClient AS X_EXPRM_ID_CLIEN, f.ReferenceClient AS X_EXPRM_REFERENCES, f.AttentionClient AS X_EXPRM_ALATTENTION, CAST(NULL AS varchar(255)) AS X_EXPRM_DESIGNATION,
+                    CAST(NULL AS varchar(35)) AS X_EXPRM_LOCALITE_POSTALE, CAST(NULL AS varchar(15)) AS X_EXPRM_CATEGORIE_CLIENT, CAST(NULL AS varchar(1)) AS X_EXPRM_TYPE_ADRESSE
+                FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.Demande AS f ON 1 = 1 WHERE f.IdClient IS NOT NULL');
+            """;
+        yield return Declencheur("PoserDemandeurV2", "DemandeurV2", "INSERT", """
+            IF EXISTS (SELECT 1 FROM inserted AS i WHERE NOT EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.Id = i.X_EXPRM_ID_DMND)) THROW 51000, N'jeu.DemandeurV2 : la demande se pose avant son demandeur', 1;
+            UPDATE d SET IdClient = i.X_EXPRM_ID_CLIEN, ReferenceClient = NULLIF(i.X_EXPRM_REFERENCES, ''), AttentionClient = NULLIF(i.X_EXPRM_ALATTENTION, '') FROM rcs.Demande AS d JOIN inserted AS i ON i.X_EXPRM_ID_DMND = d.Id;
+            """);
+        yield return Declencheur("RetirerDemandeurV2", "DemandeurV2", "DELETE", "UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL WHERE Id IN (SELECT X_EXPRM_ID_DMND FROM deleted);");
     }
 
     /// <summary>Une table <see cref="Simples"/> sous ses noms de RIG v2, a lire comme a ecrire : les noms viennent de la carte de l'import, un agent (IdCompte...) est son numero V2.</summary>
@@ -405,7 +417,8 @@ internal static class LiensDuJeu
     {
         var (t, vue) = (ModeleNeuf.DeV2(table.V2)!, table.V3 + "V2");
         var cle = t.Colonnes.Single(c => c.V3 == "Id").V2;
-        string Ecrite((string V2, string V3) c) => c.V3.StartsWith("IdCompte", StringComparison.Ordinal) ? $"(SELECT MIN(c.Id) FROM soc.Compte AS c WHERE c.IdV2 = i.{c.V2})" : $"i.{c.V2}";
+        // Une commande vise un dossier du registre ou celui d'un non-inscrit : une seule colonne, au numero du dossier.
+        string Ecrite((string V2, string V3) c) => c.V2 == "CMMDE_ID_DSRCS" ? "ISNULL(i.CMMDE_ID_DSRCS, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.CMMDE_ID_NINSC))" : c.V3.StartsWith("IdCompte", StringComparison.Ordinal) ? $"(SELECT MIN(c.Id) FROM soc.Compte AS c WHERE c.IdV2 = i.{c.V2})" : $"i.{c.V2}";
         yield return $"IF OBJECT_ID(N'jeu.{table.V3}') IS NOT NULL AND OBJECT_ID(N'jeu.{vue}') IS NULL EXEC (N'{Echappe($"CREATE VIEW jeu.{vue} AS SELECT {SansIdentite(t)} FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.{table.V3} AS f ON 1 = 1 WHERE f.Id IS NOT NULL")}');";
         yield return Declencheur("Poser" + vue, vue, "INSERT", $"INSERT INTO jeu.{table.V3} ({string.Join(", ", t.Colonnes.Select(c => c.V3))}) SELECT {string.Join(", ", t.Colonnes.Select(Ecrite))} FROM inserted AS i;");
         yield return Declencheur("Corriger" + vue, vue, "UPDATE", $"UPDATE d SET {string.Join(", ", t.Colonnes.Where(c => c.V3 != "Id").Select(c => $"{c.V3} = {Ecrite(c)}"))} FROM rcs.{table.V3} AS d JOIN inserted AS i ON i.{cle} = d.Id;");

@@ -5,7 +5,9 @@ Lot 19 du plan-ed72ac5b, 25 et 26/12/2026 (conv-3194). Migration `Base/migration
 Règles communes : `regles.md` ; modèle : `modele-cible.md` § 4.6.
 
 Lot 29 du même plan, 28 et 29/12/2026 (conv-3255) : l'affaire, l'arrivée et les passages (`RCS-015_affaires.sql`, `ReglesAffaires.cs`,
-`ReglesPassages.cs`), les réclamations (`RCS-016_reclamations.sql`, `ReglesReclamations.cs`).
+`ReglesPassages.cs`), les réclamations (`RCS-016_reclamations.sql`, `ReglesReclamations.cs`), les types de demande, les commandes et le
+demandeur (`RCS-017_types-commandes.sql`, `ReglesCommandes.cs`), la saisie en cours, les traitements et le dépôt d'une ordonnance
+(`RCS-018_saisies-traitements.sql`, `ReglesSaisies.cs`).
 
 **Périmètre** : le lot 19 a repris `DEMANDE`, `DOSSIER_DEMANDE`, `ETAT_DEMANDE` et `MODE_ARRIVEE` ; le lot 29, le reste du guichet.
 
@@ -23,9 +25,11 @@ Lot 29 du même plan, 28 et 29/12/2026 (conv-3255) : l'affaire, l'arrivée et le
 
 | Table | Une ligne = | À savoir |
 |---|---|---|
-| `rcs.Demande` | une demande faite au greffe | son `Id` est celui de RIG v2 ; `NumeroDemande` n'est pas unique (584 numéros en double dans RIG_DEV) ; `IdV2` vide = née dans la V3 |
+| `rcs.Demande` | une demande faite au greffe | le demandeur y est (`IdClient`, `ReferenceClient`, `AttentionClient`) ; son `Id` est celui de RIG v2 ; `NumeroDemande` n'est pas unique (584 numéros en double dans RIG_DEV) ; `IdV2` vide = née dans la V3 |
 | `rcs.DemandeObjet` | une chose que la demande concerne | `Nature` dit laquelle, **une seule** colonne est remplie (contrôle de la base) ; `Role` : `Principal`, `Secondaire` (la seconde action), `Cite` (un objet que seules ses éditions nomment) |
-| `rcs.LienDemande` | un lien entre deux demandes | une demande a au plus une mère et une bloquante ; la nature `Induite` (`INDUIRE`, 140 716 lignes) arrive au lot 29 |
+| `rcs.LienDemande` | un lien entre deux demandes | une demande a au plus une mère et une bloquante ; `Induite` (`INDUIRE`, 140 716 lignes) : l'origine l'a entraînée, et elles peuvent être plusieurs |
+| `rcs.TypeDemande` | ce que l'on peut demander au greffe, rangé par domaine, famille et activité | `Reference` (« IMMAT ») n'est pas unique : trois références sont portées par deux ou trois types, le plus ancien fait foi |
+| `rcs.TypeCommande`, `rcs.Commande` | un document que l'on peut commander ; un document commandé | `IdDossier` vise un dossier du registre **ou** un non-inscrit : les deux sont dans `rcs.Dossier`, `Genre` dit lequel. `IdDemande` vide = RIG v2 a effacé la demande (1 389) |
 | `rcs.ModeArrivee` | un moyen d'arrivée | huit codes |
 | `rcs.Affaire` | des demandes facturées ensemble à un client | `MontantInpi` rempli = elle vient du guichet unique ; `IdCompteEnCours` = l'agent qui la tient ouverte |
 | `rcs.Arrivee` | un pli reçu, numéroté | `NumeroArrivee` n'est pas unique (8 453 lignes portent un numéro déjà pris) |
@@ -34,6 +38,9 @@ Lot 29 du même plan, 28 et 29/12/2026 (conv-3255) : l'affaire, l'arrivée et le
 | `rcs.ReclamationMotif` | un motif de la réclamation, avec son texte | `EstLeve` = la réponse est venue, il ne s'imprime plus ; `Ordre` n'est pas unique (96 doublons) |
 | `rcs.ReclamationSuite` | un jour où la demande a été réclamée, mise en attente ou refusée | `RecueLe` = la réponse du demandeur ; vide : on l'attend encore |
 | `ref.Motif`, `rcs.TypeReclamation` | un motif proposé à l'agent ; une sorte de réclamation | les colonnes `EstReclamation…`, `EstRefus…` disent dans quel écran le motif se choisit |
+| `rcs.SaisieDemande` | une valeur tapée dans une demande pas encore validée | `Rang` = l'ordre des champs à l'écran ; `TableVisee`, `ColonneVisee` disent ce que la valeur remplit, sous les noms de RIG v2. Un champ vide n'a pas de ligne |
+| `rcs.Traitement` | un traitement de RIG v2 | le nom d'une demande dont la fonction n'existe plus dans la V3 ; `CodesArticles` = les articles qu'il ajoute, séparés par « \| » : l'édition des tarifs les lit |
+| `rcs.DepotOrdonnance` | le dépôt qu'une ordonnance signée entraîne | deux codes, que l'évènement du registre vise (`rcs.TypeEvenementRegistre.ParametreOperation`) |
 | `rcs.DemandeLiee` (vue) | la demande avec ses liens courants en colonnes | pour **lire** : `IdDossier`, `IdAction`, `IdActionSecondaire`, `IdSurete`, `IdFormaliteSurete`, `IdNonInscrit`, `IdEntreprise`, `IdDemandeVisee`, `IdDemandeCasier`, `IdDemandeMere`, `IdDemandeBloquante` |
 
 Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Divergence`, `rcs.CommandeEtatSurete`,
@@ -41,8 +48,8 @@ Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Di
 
 **Sans clé étrangère pour l'instant**, parce que la table visée est encore dans `v2` : de `rcs.DemandeObjet`, `IdProcedure`,
 `IdEvenement`, `IdDepotProcedure` (lot 20), `IdInstance`, `IdDecision` (lot 21), `IdPrevention`, `IdMesure` (lot 22), `IdAnnonceBodacc`,
-`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ; `IdTypeDemande`
-(lot 29) et `IdClientExpedition` (lot 23) de `rcs.Demande` ; `IdClient` de `rcs.Affaire` (lot 23). Le lot qui migre la table pose la clé.
+`IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ;
+`IdClient` et `IdClientExpedition` (lot 23) de `rcs.Demande` ; `IdClient` de `rcs.Affaire` (lot 23). Le lot qui migre la table pose la clé.
 
 ## 3. Lire et écrire
 
@@ -84,6 +91,12 @@ Lot 29, 28 et 29/12/2026 :
 | la date attendue, le traitement attendu, la date de réponse et le numéro d'arrivée d'une réclamation : vides partout | non repris |
 | la fiche « dossier attendu », « demande attendue » d'une réclamation : du texte tapé | gardé en texte, sans lien |
 | 132 motifs ; le plus long texte proposé fait 963 caractères | `LibelleDeveloppe` à 1 000 ; le texte écrit par l'agent (5 734 au plus) n'a pas de limite |
+| `EXPRIMER` : une ligne par demande, 1 513 145 | le demandeur est sur la demande ; son nom et son adresse tapés (58 738 lignes, aucune depuis 2002, aucun lecteur) restent dans l'archive |
+| la V3 et RIG v2 écrivent onze codes de commande que la liste n'a pas (`CNRAC`, `DJCOPIE`, `SF`…) | déclarés dans `ReglesCommandes.cs` : ils entrent désactivés, même dans un greffe qui ne les a jamais utilisés |
+| 492 demandes ouvertes gardent leur écran : 1 431 636 champs, dont 412 697 remplis, sur trois étages (`ETAPE`, `OPERATION`, `ULT`) | une seule table, les valeurs remplies ; les étages sont trois colonnes |
+| l'ordre des identifiants n'est pas celui de l'écran pour 25 703 champs | `Rang` est calculé à l'import dans l'ordre de l'écran |
+| 819 traitements, dont 436 absents de `soc.Fonction` et portés par 155 710 demandes | `MODELE_PROCESSUS` est reprise (elle était classée « archive ») : sans elle, ces demandes n'ont plus de nom |
+| l'édition des tarifs lisait six tables du moteur de RIG v2 pour un seul fait : quel traitement ajoute quel article (130 traitements, 382 couples) | `rcs.Traitement.CodesArticles` |
 
 ## 5. Ce qui change pour l'agent
 
@@ -96,12 +109,14 @@ comptes annuels, des actes déposés et des inscriptions montre de nouveau l'exe
 Un certificat d'opposition dont la demande ne nommait pas son dossier (7 éditions sur 59 dans RIG_DEV, dont RIG v2 n'a gardé aucun
 document) porte maintenant le nom et le numéro de la société ; la V3 les laissait vides.
 
+Deux réparations du lot 29 : le choix « par service » des lettres-chèques, des remboursements et des notifications agit enfin (la V3 n'avait
+jamais recopié les types de demande, il ne filtrait rien) ; une réquisition retrouve les actes d'un non-inscrit.
+
 ## 6. Pour les lots suivants
 
 - **Lire un lien de la demande** dans une édition : `x.Tete(DemandesRcs.…)`, jamais un code de RIG v2 (« 5E », « J ») : une sorte
   inconnue est une erreur. Le reçu et le casier sortaient vides pour cette raison ; seul `EditionsCheck` l'a vu.
 - **Lots 8, 20 à 24** : la table que vous migrez est peut-être visée par `rcs.DemandeObjet` (§ 2) : posez la clé étrangère.
-- **Lot 29** : reprendre `INDUIRE` en nature `Induite` de `rcs.LienDemande` ; `EXPRIMER` complète `rcs.Demande` (le demandeur).
 - **Lot 10** (recopie vers RIG v2) : `Serveur/Recopie` lit et écrit encore `v2.DEMANDE` ; il est le seul.
 - **Lot 31** : `v2.DEMANDE`, `v2.DOSSIER_DEMANDE`, `v2.ETAT_DEMANDE` et `v2.MODE_ARRIVEE` n'ont plus d'autre lecteur.
 - **Une recherche** ne s'écrit pas « colonne LIKE @x OR EXISTS (SELECT 1 FROM rcs.Demande … LIKE @x) » : SQL Server relit alors l'index des

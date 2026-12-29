@@ -84,7 +84,7 @@ internal static class CourriersRevenus
         await using var lecture = new SqlCommand("""
             SELECT d.Id AS DMND_ID_DMND, ISNULL(d.NumeroDemande, ''), ISNULL(d.Nom, ''), ISNULL(d.CodeFonction, ''), d.ValideeLe AS DMND_DATE_VALIDATION,
                    ISNULL(d.Parametre, ''), d.IdAction,
-                   ISNULL((SELECT TOP (1) m.MDPRC_LIBELLE FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = d.CodeFonction ORDER BY m.MDPRC_ID_MDPRC), ''),
+                   ISNULL((SELECT t.Libelle FROM rcs.Traitement AS t WHERE t.Code = d.CodeFonction), ''),
                    s.Id, s.NumeroGestion, e.Civilite, e.Denomination, e.Prenom, s.DateRadiation, s.DateCessation,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
             FROM rcs.DemandeLiee AS d

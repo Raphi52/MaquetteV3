@@ -138,7 +138,7 @@ public static class ModeleNeuf
     /// roles (pcol, lot 6), registre (rcs, lot 18), inscrits et
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
-        .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables];
+        .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
@@ -153,6 +153,10 @@ public static class ModeleNeuf
             "f.ChiffreAffaires AS [CHPSL_CHIFFRE_AFFAIRE], f.Resultat AS [CHPSL_RESULTAT], f.NombreSalaries AS [CHPSL_N_SALARIES], f.CapitauxPropres AS [CHPSL_TOTAL_CAPITAUX_PROPRES], " +
             "f.AutresFondsPropres AS [CHPSL_TOTAL_AUTRES_FONDS_PROPRES], f.CapitalSocial AS [CHPSL_CAPITAL_SOCIAL] FROM rcs.Exercice AS f WHERE f.Monnaie IS NOT NULL)",
         ["OBSERVATION_RCS"] = "OBSERVATION_RCS AS (SELECT f.Id AS [OBSRC_ID_OBSRC], f.Texte AS [OBSRC_TEXTE_MENTION] FROM rcs.Mention AS f WHERE f.Texte IS NOT NULL)",
+        ["EXPRIMER"] = "EXPRIMER AS (SELECT f.Id AS [X_EXPRM_ID_DMND], f.IdClient AS [X_EXPRM_ID_CLIEN], f.ReferenceClient AS [X_EXPRM_REFERENCES], f.AttentionClient AS [X_EXPRM_ALATTENTION] " +
+            "FROM rcs.Demande AS f WHERE f.IdClient IS NOT NULL)",
+        ["INDUIRE"] = "INDUIRE AS (SELECT f.Id AS [X_INDR_ID_X_INDR], f.IdDemande AS [X_INDR_ID_DMND_DEMANDE_INDUITE], f.IdDemandeOrigine AS [X_INDR_ID_DMND_DEMANDE_INDUCTR] " +
+            "FROM rcs.LienDemande AS f WHERE f.Nature = N'Induite')",
     };
 
     /// <summary>Les colonnes V2 que portaient quatre tables de RIG v2 a cote de la mention, et leur nom dans rcs.Mention (ReglesRegistre.cs, Jointure) : la fiche

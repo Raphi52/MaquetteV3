@@ -328,7 +328,7 @@ public sealed record DescripteurEcran
     public string[] ChampsParLigne { get; init; } = [];
 
     /// <summary>Par lot : le champ par ligne (cle « Etape › Libelle ») qui designe un objet dont l'ecrivain REPREND la saisie -- la demande
-    /// recue du guichet unique, que le flux INPI arrive deja saisie (v2.ETAPE / OPERATION / ULT ; EcrivainImmatriculation.RepriseAsync).
+    /// recue du guichet unique, que le flux INPI arrive deja saisie (rcs.SaisieDemande ; EcrivainImmatriculation.RepriseAsync).
     /// Une ligne qui le porte part sans les champs obligatoires, ni communs ni siens (les formats se controlent) : l'ecrivain prend ceux de
     /// l'objet et met en rouge, ligne par ligne, ce qu'il ne porte pas (web/src/ecrans/formes/SaisieParLot.tsx). Null : tout champ exige
     /// se saisit. Le banc tests/EcransGeneresCheck exige un champ par ligne. Lot 11 du plan-0b5d53ce (03/12/2026).</summary>

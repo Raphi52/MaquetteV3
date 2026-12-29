@@ -782,8 +782,7 @@ internal sealed class LecteurProvisionsClients : IRechercheEcran
             SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.CreeLe AS DMND_DATE_CREATION, c.Abrege, c.NumeroCompte, c.EstComptePc,
                    e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, COUNT(*) OVER () AS Total
             FROM rcs.Demande AS d
-            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
-            INNER JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN
+            INNER JOIN rec.Client AS c ON c.Id = d.IdClient
             OUTER APPLY (SELECT TOP (1) en.ENCMT_MONTANT, en.ENCMT_MODE_PAIEMENT, en.ENCMT_NUMERO_TITRE, en.ENCMT_DATE_ENCAISSEMENT
                          FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS en ON en.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                          WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = c.Id ORDER BY v.VENTI_ID_VENTI) AS e
@@ -926,10 +925,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
               "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
             : "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = s.Affaire AND ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
         var service = "";
-        if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length && await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-            service = " AND EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
-                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = s.Affaire " +
-                      $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))";
+        if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length) service = " AND " + DemandesRcs.DUnService("s.Affaire", c.Services);
         var maximum = "";
         if (c.RompuMax is { } max) { maximum = " AND s.Encaisse - s.Facture < @max"; parametres.Add(new SqlParameter("@max", max)); }
         // Le compte de l'agent : celui de la dernière facture (FACTU_ID_UTLST, un numéro RIG v2), sinon le créateur de l'affaire.
@@ -1364,7 +1360,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     /// <summary>Les tables dont une ligne « utilise » un client (cmdRechStats_Click :2182-2189).</summary>
     internal static readonly (string Table, string Colonne)[] Utilisations =
     [
-        ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.VENTILATION", "VENTI_ID_CLIEN"),
+        ("rcs.Demande", "IdClient"), ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.VENTILATION", "VENTI_ID_CLIEN"),
         ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
         ("rcs.Affaire", "IdClient"),
     ];
@@ -1375,15 +1371,14 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         var clauses = new System.Text.StringBuilder();
         foreach (var (table, col) in Utilisations)
             if (await colonne(table, col)) clauses.Append($" AND NOT EXISTS (SELECT 1 FROM {table} AS u WHERE u.{col} = c.Id)");
-        return clauses.Append(await ClauseUltAsync(colonne)).ToString();
+        return clauses.Append(ClauseSaisies).ToString();
     }
 
-    /// <summary>Aucune ULT « ID CLIENT DIVERS EN COURS » / « ID CLIENT INTERESSE EN COURS » ne désigne le client c (:2190, :2318-2319).</summary>
-    internal static async Task<string> ClauseUltAsync(Func<string, string, Task<bool>> colonne)
-        => await colonne("v2.ULT", "ULT_VALEUR") && await colonne("v2.ULT", "ULT_LIBELLE")
-            ? " AND NOT EXISTS (SELECT 1 FROM v2.ULT AS u WHERE u.ULT_LIBELLE IN ('ID CLIENT DIVERS EN COURS', 'ID CLIENT INTERESSE EN COURS') " +
-              "AND u.ULT_VALEUR = CAST(c.Id AS varchar(10)))"
-            : "";
+    /// <summary>Le client divers et le client intéressé d'une demande encore ouverte, tels que sa saisie les nomme (« ID CLIENT DIVERS EN COURS », « ID CLIENT INTERESSE EN COURS » de RIG v2).</summary>
+    internal const string ClientsEnCours = "('CLIENTDIVERS', 'CLIENTINTERESSE')";
+
+    /// <summary>Aucune demande encore ouverte n'a choisi le client c (:2190, :2318-2319).</summary>
+    internal const string ClauseSaisies = $" AND NOT EXISTS (SELECT 1 FROM rcs.SaisieDemande AS u WHERE u.TableVisee IN {ClientsEnCours} AND u.Valeur = CAST(c.Id AS nvarchar(10)))";
 
     private const string AdresseParDefaut = """
         OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
@@ -1477,7 +1472,6 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     {
         var f = new FiltresRecherche();
         FiltreTexte(f, texte);
-        var ult = await ClauseUltAsync((t, c) => ColonneAsync(cn, t, c, ct));
         // Les encaissements qui comptent (:2306-2308) : hors mode de type REG (une régularisation) et hors PV.
         var mode = await ColonneAsync(cn, "v2.MODE_PAIEMENT", "R_MODEPAIEME_TYPE", ct)
             ? "INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT AND mp.R_MODEPAIEME_TYPE <> 'REG'" : "";
@@ -1494,7 +1488,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
                                 ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id), 0) AS Ventile) AS m
             WHERE c.Type = 'D' AND c.Statut = 'A' AND c.DateDerniereModification < @limite AND LTRIM(RTRIM(c.Nom)) <> @annulation
               AND ISNULL(m.DerniereFacture, '2000-01-01') < @limite AND ISNULL(m.DernierEncaissement, '2000-01-01') < @limite AND m.Facture = m.Ventile
-              {ult} {f.EnSuite}
+              {ClauseSaisies} {f.EnSuite}
             ORDER BY c.DateDerniereModification, c.Id
             """, r =>
         {

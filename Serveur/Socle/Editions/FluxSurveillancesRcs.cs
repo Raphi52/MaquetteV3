@@ -58,9 +58,8 @@ internal static partial class FluxEditionsRcs
     public static async Task<XmlDocument?> AttestationProvisoireAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct)
     {
         var d = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, ds.NumeroGestion, ds.Siren, p.MDPRC_LIBELLE_ECRAN, x.X_EXPRM_ID_CLIEN
-            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier LEFT JOIN v2.MODELE_PROCESSUS AS p ON p.MDPRC_CODE_PROSS = d.CodeFonction
-            LEFT JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.Id
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, ds.NumeroGestion, ds.Siren, p.LibelleAbrege AS Traitement, d.IdClient
+            FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier LEFT JOIN rcs.Traitement AS p ON p.Code = d.CodeFonction
             WHERE d.NumeroDemande = @n
             """, ct, ("@n", e.Reference));
         if (d is null) return null;
@@ -70,10 +69,10 @@ internal static partial class FluxEditionsRcs
         flux.Etape("Demande", false).Operation("Demande").Ult("Numéro demande", V("DMND_NUM_DEMANDE")).Ult("Nom demande", V("DMND_NOM"));
         flux.Etape("Dossier RCS", false).Operation("Dossier RCS").Ult("Numéro gestion", V("NumeroGestion")).Ult("Numéro siren", V("Siren"));
         flux.Etape("Texte attestation", false).Operation("Demande arrivée")
-            .Ult("Site local", FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe", ct))?["SiteLocal"])).Ult("Processus", V("MDPRC_LIBELLE_ECRAN"));
+            .Ult("Site local", FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) SiteLocal FROM ref.InformationGreffe", ct))?["SiteLocal"])).Ult("Processus", V("Traitement"));
         // CaracteristiquesClientDemande : le client qui a exprime la demande, sa designation et son adresse.
         var client = "";
-        if (d["X_EXPRM_ID_CLIEN"] is int idClient && await FluxModelesHtml.LigneAsync(cn, """
+        if (d["IdClient"] is int idClient && await FluxModelesHtml.LigneAsync(cn, """
                 SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, cv.LibelleAbrege, a.IdAdresse FROM rec.Client AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite
                 LEFT JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE c.Id = @c ORDER BY a.ParDefaut DESC, a.Id
                 """, ct, ("@c", idClient)) is { } c)

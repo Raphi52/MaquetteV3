@@ -66,7 +66,7 @@ internal sealed partial class EcrivainImmatriculation
     /// sont celles d'une B1_C (ARECLAREJ_9_IMP, ARECLARET_23/22/24_IMP, FACT_3_IMP rang 8, ILRARRET_1_IMP rang 9 : 49 refus B2 depuis 2025).
     ///
     /// PAR LOT : la route /lots joue chaque ligne par ce même écrivain (une ligne, une B2, résultat ligne par ligne). L'écran ne déclare pas de champ
-    /// de reprise : la saisie que le guichet unique pose dans une B2 (v2.ULT) n'a pas été relevée -- aucune B2 ouverte avec sa saisie dans RIG_DEV ni
+    /// de reprise : la saisie que le guichet unique pose dans une B2 (rcs.SaisieDemande) n'a pas été relevée -- aucune B2 ouverte avec sa saisie dans RIG_DEV ni
     /// dans la copie de dev (requête lot34\q11.sql du 10/12/2026) ; chaque ligne porte donc ses champs obligatoires.
     ///
     /// NON REPRIS (nommés, le message du geste les répète) : l'immatriculation secondaire par ACHAT (ISACB/OETSA et IEPAB, 28 des 371 : l'acte de vente, l'ancien propriétaire,

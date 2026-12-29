@@ -144,21 +144,18 @@ await Sql("""
 // tombait sur main depuis 864a43bc (en-tete sans « Greffe du Tribunal de Commerce », rejoue sur e934967a par le lot 35).
 await ImportReferentiels.ImporterAsync(b.Connexion, "TYPE_GREFFE", "CODE_GREFFE");
 
-// Les types de demande (rec.TypeDemande, la CATEGORIE de RIG v2 ; RIG_DEV : IMMAT 736 niveau 2, A1_C 778 niveau 4 activite IMMAT, ARRIVEE 829,
+// Les types de demande (rcs.TypeDemande, la CATEGORIE de RIG v2 ; RIG_DEV : IMMAT 736 niveau 2, A1_C 778 niveau 4 activite IMMAT, ARRIVEE 829,
 // DAS 889, DCA 892, CERTIREG « Acte authentique » ; SaisieArrivee et Abrege comme ULT_COMBO_CATEGORIE les filtre).
 await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
-    INSERT INTO rec.TypeDemande (Reference, Niveau, Abrege, Nom, Libelle, LibelleEcran, FamilleDossier, CreationDossier, AffichageTous,
-                                 DistributionAuto, AffichageDistribution, PrioriteGroupe, SaisieArrivee, RegistreArrivee)
-    VALUES ('IMMAT', 2, 'IMMAT', 'Immatriculation', 'immatriculations R,C,S,', 'immatriculations R,C,S,', 'A,B', 0, 0, 0, 0, 0, 1, 1),
-           ('ARRIVEE', 4, 'ARRIVEE', 'Saisie des arrivees', 'Saisie des arrivees', 'Saisie des arrivees', NULL, 0, 0, 0, 0, 0, 0, 0),
-           ('DAS', 4, 'DAS', 'DAS depot d''actes', 'DAS depot d''actes', 'DAS depot d''actes', 'B', 0, 0, 0, 0, 0, 1, 0),
-           ('DCA', 4, 'DCA', 'DCA depot des comptes annuels', 'DCA depot des comptes annuels', 'DCA depot des comptes annuels', 'B', 0, 0, 0, 0, 0, 1, 0),
-           ('CERTIREG', 4, 'CERTIREG', 'Acte authentique', 'Acte authentique', 'Acte authentique', NULL, 0, 0, 0, 0, 0, 1, 0),
-           ('MASQUE', 4, NULL, 'Type sans abrege', 'Type sans abrege', 'Type sans abrege', NULL, 0, 0, 0, 0, 0, 1, 0);
-    INSERT INTO rec.TypeDemande (Reference, Niveau, IdActivite, Abrege, Nom, Libelle, LibelleEcran, FamilleDossier, CreationDossier, AffichageTous,
-                                 DistributionAuto, AffichageDistribution, PrioriteGroupe, SaisieArrivee, RegistreArrivee)
-    SELECT 'A1_C', 4, Id, 'A1_C', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1', 'A', 0, 0, 0, 0, 0, 1, 1
-    FROM rec.TypeDemande WHERE Reference = 'IMMAT';
+    INSERT INTO rcs.TypeDemande (Reference, Niveau, Abrege, Nom, Libelle, LibelleEcran, FamilleDossier, EstSaisieArrivee, EstRegistreArrivee)
+    VALUES ('IMMAT', 2, 'IMMAT', 'Immatriculation', 'immatriculations R,C,S,', 'immatriculations R,C,S,', 'A,B', 1, 1),
+           ('ARRIVEE', 4, 'ARRIVEE', 'Saisie des arrivees', 'Saisie des arrivees', 'Saisie des arrivees', NULL, 0, 0),
+           ('DAS', 4, 'DAS', 'DAS depot d''actes', 'DAS depot d''actes', 'DAS depot d''actes', 'B', 1, 0),
+           ('DCA', 4, 'DCA', 'DCA depot des comptes annuels', 'DCA depot des comptes annuels', 'DCA depot des comptes annuels', 'B', 1, 0),
+           ('CERTIREG', 4, 'CERTIREG', 'Acte authentique', 'Acte authentique', 'Acte authentique', NULL, 1, 0),
+           ('MASQUE', 4, NULL, 'Type sans abrege', 'Type sans abrege', 'Type sans abrege', NULL, 1, 0);
+    INSERT INTO rcs.TypeDemande (Reference, Niveau, IdActivite, Abrege, Nom, Libelle, LibelleEcran, FamilleDossier, EstSaisieArrivee, EstRegistreArrivee)
+    SELECT 'A1_C', 4, Id, 'A1_C', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1 creation', 'A1_C Immatriculation A1', 'A', 1, 1 FROM rcs.TypeDemande WHERE Reference = 'IMMAT';
     SET IDENTITY_INSERT rcs.Adresse ON;
     INSERT INTO rcs.Adresse (Id, Localite) VALUES (8801, 'GRENOBLE'), (8802, 'GRENOBLE');
     SET IDENTITY_INSERT rcs.Adresse OFF;
@@ -172,7 +169,7 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     FROM (VALUES ('LA CREPE''RIT', 'B', '2020B00030'), ('DUPONT JEAN', 'A', '2019A00001')) AS v (Denomination, TypeRcs, Numero)
     JOIN rcs.Identite e ON e.Denomination = v.Denomination;
     """));
-var idType = async (string reference) => await Val("SELECT Id FROM rec.TypeDemande WHERE Reference = @r", ("@r", reference));
+var idType = async (string reference) => await Val("SELECT Id FROM rcs.TypeDemande WHERE Reference = @r", ("@r", reference));
 var idDossierB = await Val("SELECT Id FROM rcs.Dossier WHERE NumeroGestion = '2020B00030'");
 
 // Le greffe T001 au catalogue : sa base V3 est cette base jetable.

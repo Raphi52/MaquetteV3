@@ -126,13 +126,12 @@ UPDATE rcs.ReglageDiligence SET Valeur = ''1'' WHERE Id = 1800028;';
 -- aux types de RIG_DEV (Source\BaseDeDonnees\RigDatabase\dbo\Tables\ARRIVEE.sql, LIGNE_RAPP_GENE.sql). La serie ARRD est celle de la base V3.
 IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NOT NULL AND COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LOT') IS NULL
     ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LOT varchar(30) NULL;
--- La categorie « OPE » (rec.TypeDemande par sa Reference, Metier.CategorieId) : la demande de l'instance la recoit ; « ISURV » n'a pas de
+-- La categorie « OPE » (rcs.TypeDemande par sa Reference, Metier.CategorieId) : la demande de l'instance la recoit ; « ISURV » n'a pas de
 -- type ici : la demande du lot reste sans categorie, comme RIG v2 sans CATEGORIE de ce code (jumeau).
-SET IDENTITY_INSERT rec.TypeDemande ON;
-INSERT INTO rec.TypeDemande (Id, Reference, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution,
-    PrioriteGroupe, RegistreArrivee)
-SELECT 1800099, 'OPE', 3, 'Ouverture instance banc lot 5', 0, 0, 0, 0, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM rec.TypeDemande WHERE Reference = 'OPE');
-SET IDENTITY_INSERT rec.TypeDemande OFF;
+SET IDENTITY_INSERT rcs.TypeDemande ON;
+INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, LibelleEcran, EstRegistreArrivee)
+SELECT 1800099, 'OPE', 3, 'Ouverture instance banc lot 5', 0 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeDemande WHERE Reference = 'OPE');
+SET IDENTITY_INSERT rcs.TypeDemande OFF;
 -- La serie ARRD du jour (un compteur par jour), declaree comme le banc des ecrans faits main (tests\EcransMainBaseCheck\ParcoursLot7.cs:188-190).
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD')
     INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)

@@ -584,7 +584,7 @@ controle: SELECT STRING_AGG(CONCAT(ac.CodeProcessus, ':', ac.NumeroArrivee, ':',
 controle: SELECT STRING_AGG(CONCAT(b.Civilite, ':', b.Patronyme, ':', b.Prenoms, ':', b.NomUsage, ':', CONVERT(char(10), b.DateNaissance, 23), ':', b.LieuNaissance, ':', b.DepartementNaissance, ':', b.PaysNaissance, ':', b.Nationalite, ':', CONVERT(char(10), b.DateEffet, 23), ':', b.TypeModification, ':', CONVERT(int, b.EstSupprime), ':', CASE WHEN b.IdDirigeant = dr.Id THEN 'dirigeant' ELSE '?' END, ':', CASE WHEN b.IdAdresse = dr.IdAdresse THEN 'domicile' ELSE '?' END, ':', CAST(b.PartCapital AS float), '/', CAST(b.PartVotes AS float), '/', CAST(b.CapitalDirectPlein AS float), '/', CAST(b.VotesDirectPlein AS float), '/', CONVERT(int, b.PeutNommer), CONVERT(int, b.EstRepresentantLegal)), ',') WITHIN GROUP (ORDER BY b.Id) FROM rcs.BeneficiaireNomme AS b JOIN rcs.Dossier AS d ON d.Id = b.IdDossier JOIN rcs.DirigeantNomme AS dr ON dr.Id = b.IdDirigeant WHERE d.Siren = '111001004' => MR:BREBION:Arnaud Jean-Claude:BREBION:1976-02-02:LE MANS:72:FRA:FRA:2026-11-23:N:0:dirigeant:domicile:50/50/50/50/00,MME:BRILLANT:Nathalie:BRILLANT:1977-05-03:LE MANS:72:FRA:FRA:2026-11-23:N:0:dirigeant:domicile:50/50/50/50/00
 ---
 # 8 bis. La demande du guichet unique D2611001002 seule, ce que l'écran envoie en quittant la première étape (« Vérifier ») : ce que le flux
-#        INPI a posé dans SA saisie du moteur VB6 (v2.ETAPE / OPERATION / ULT, comme la demande 7035482 de RIG_DEV) revient en propositions,
+#        INPI a posé dans SA saisie du moteur VB6 (rcs.SaisieDemande, comme la demande 7035482 de RIG_DEV) revient en propositions,
 #        qui remplissent les étapes ; le siège est l'adresse de rcs.Adresse qu'elle nomme, le domicile et l'associé sont lus dans leurs lignes,
 #        l'adresse de la société de gestion (MODCTRLBE) est ignorée. Seul le client manque. Jumeau : bloc 10, la même validée sans rien ressaisir.
 geste: Creer
@@ -959,7 +959,7 @@ controle: SELECT CONCAT(l.LTREC_REFERENCES_1, '|', CASE WHEN l.LTREC_ID_ACTRC = 
 # ================================================ PAR LOT, LES DEMANDES DE L'INPI ; LA DEMANDE TRAITÉE (lot 11, 3e reprise)
 # 21. La demande du guichet unique D2611001013 validée sur son SEUL numéro et le client : ce qu'une ligne de « Par lot » envoie (son
 #     numéro ; le client, champ commun du lot), l'écran déclarant le numéro champ de reprise (RepriseParLigne). L'écrivain prend tout le
-#     reste de ce que le flux INPI a posé dans SA saisie (v2.ULT) : la société IMMAT11 LAMBDA NAVIGATION, son siège lu dans ses lignes, son
+#     reste de ce que le flux INPI a posé dans SA saisie (rcs.SaisieDemande) : la société IMMAT11 LAMBDA NAVIGATION, son siège lu dans ses lignes, son
 #     président M. LAMBDA, ses deux bénéficiaires, ses actes, son exercice. La date d'arrivée est celle de la demande.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001013

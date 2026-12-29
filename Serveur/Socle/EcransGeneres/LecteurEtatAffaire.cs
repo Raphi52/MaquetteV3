@@ -77,21 +77,14 @@ internal static class EtatAffaireExpresso
         if (texte.Length == 0) return new Saisie(null, null, null);
         if (texte.StartsWith('D'))
         {
-            int? affaire, idDemande;
-            await using (var cmd = new SqlCommand("SELECT TOP (1) Id AS DMND_ID_DMND, IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande WHERE NumeroDemande = @n", cnx, tx))
+            int? affaire, client;
+            await using (var cmd = new SqlCommand("SELECT TOP (1) IdAffaire, IdClient FROM rcs.Demande WHERE NumeroDemande = @n", cnx, tx))
             {
                 cmd.Parameters.AddWithValue("@n", texte);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 if (!await r.ReadAsync(ct)) return new Saisie(null, null, DemandeInconnue);
-                idDemande = CriteresConsultation.EntierDe(r, "DMND_ID_DMND");
-                affaire = CriteresConsultation.EntierDe(r, "DMND_ID_AFFRE");
-            }
-            int? client = null;
-            if (idDemande is { } d && await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.EXPRIMER", ct))
-            {
-                await using var cmd = new SqlCommand("SELECT TOP (1) X_EXPRM_ID_CLIEN FROM v2.EXPRIMER WHERE X_EXPRM_ID_DMND = @d", cnx, tx);
-                cmd.Parameters.AddWithValue("@d", d);
-                if (await cmd.ExecuteScalarAsync(ct) is int c) client = c;
+                affaire = CriteresConsultation.EntierDe(r, "IdAffaire");
+                client = CriteresConsultation.EntierDe(r, "IdClient");
             }
             return affaire is null ? new Saisie(null, null, AffaireInconnue) : new Saisie(affaire, client, null);
         }
@@ -195,14 +188,13 @@ internal static class EtatAffaireExpresso
         }
         idFacture ??= clients.Count > 0 ? clients[^1] : null;
         var clientFacture = idFacture is { } cf ? await ClientEtatAsync(cnx, tx, cf, ct) : null;
-        var exprimer = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.EXPRIMER", ct);
         var commentaires = await ColonneAsync(cnx, tx, "v2.ARTICLE_UTILISE", "ARTUT_COMMENTAIRE", ct);
 
         var lignes = new List<LigneEtat>();
         foreach (var idClient in clients)
         {
             var client = await ClientEtatAsync(cnx, tx, idClient, ct) ?? new ClientEtat(idClient, "", "", "", "", "", "", "", "", null, null);
-            await LireFacturesAsync(cnx, tx, affaire, client, exprimer, commentaires, lignes, ct);
+            await LireFacturesAsync(cnx, tx, affaire, client, commentaires, lignes, ct);
             await LireVentilationsAsync(cnx, tx, affaire, client, lignes, ct);
             await LireTarifsAsync(cnx, tx, affaire, client, lignes, ct);
         }
@@ -210,15 +202,13 @@ internal static class EtatAffaireExpresso
     }
 
     /// <summary>LES FACTURES ET AVOIRS du client sur l'affaire (:325-395).</summary>
-    private static async Task LireFacturesAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, ClientEtat client, bool exprimer, bool commentaires,
+    private static async Task LireFacturesAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, ClientEtat client, bool commentaires,
         List<LigneEtat> lignes, CancellationToken ct)
     {
-        var reference = exprimer ? "(SELECT TOP (1) x.X_EXPRM_REFERENCES FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.Id)" : "CAST(NULL AS varchar(100))";
-        var avecReference = exprimer ? "(SELECT COUNT(*) FROM v2.EXPRIMER AS x WHERE x.X_EXPRM_ID_DMND = d.Id)" : "0";
         var commentaire = commentaires
             ? "(SELECT TOP (1) au.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)" : "CAST(NULL AS varchar(255))";
         await using var cmd = new SqlCommand($"""
-            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, {reference} AS Ref, {avecReference} AS AvecRef, {commentaire} AS Comm,
+            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, d.ReferenceClient AS Ref, CASE WHEN d.IdClient IS NULL THEN 0 ELSE 1 END AS AvecRef, {commentaire} AS Comm,
                    (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE) AS AvecComm
             FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c ORDER BY f.FACTU_NUMERO_FACTURE

@@ -495,8 +495,8 @@ public static class CommandesInfogreffe
     private static async Task<string> SceauAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) COALESCE(NULLIF(f.FamilleDossier, ''), d.FamilleDossier, '') FROM rec.TypeDemande AS t
-            JOIN rec.TypeDemande AS f ON f.Id = t.IdFamille JOIN rec.TypeDemande AS d ON d.Id = f.IdDomaine WHERE t.Reference = @p ORDER BY t.Id
+            SELECT TOP (1) COALESCE(NULLIF(f.FamilleDossier, ''), d.FamilleDossier, '') FROM rcs.TypeDemande AS t
+            JOIN rcs.TypeDemande AS f ON f.Id = t.IdFamille JOIN rcs.TypeDemande AS d ON d.Id = f.IdDomaine WHERE t.Reference = @p ORDER BY t.Id
             """, ct, new SqlParameter("@p", Processus));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
     }

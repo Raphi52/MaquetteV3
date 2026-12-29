@@ -262,7 +262,7 @@ controle: SELECT CONCAT(FACTU_LIGNE_ADRESSE_FACTURATION, '|', ISNULL(FACTU_SUITE
 # Le XML de la facture en GED (D14 ; toutes les factures de RIG v2 depuis le 11/03/2026) ; avant : aucun.
 controle: SELECT CONCAT(g.GDRG_EXTENSION, '|', g.GDRG_REFERENCE) FROM v2.FACTURE AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.FACTU_NUMERO_GED_DONNEES_XML WHERE f.FACTU_NUM_DEMANDE = 'D2635101' => xml|FACTURE.FACTU_NUMERO_GED_DONNEES_XML
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_READ_ONLY), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 2635101 AND e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%' => FACT_3_IMP:1
-controle: SELECT CONCAT(COUNT(*), '|', MAX(x.X_EXPRM_TYPE_ADRESSE), '|', MAX(x.X_EXPRM_CATEGORIE_CLIENT), '|', MAX(CASE WHEN x.X_EXPRM_ID_CLIEN = f.FACTU_ID_CLIEN THEN 'client de la facture' END)) FROM v2.EXPRIMER AS x JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D2635101' WHERE x.X_EXPRM_ID_DMND = 2635101 => 1|P|DIVERS|client de la facture
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CASE WHEN x.X_EXPRM_ID_CLIEN = f.FACTU_ID_CLIEN THEN 'client de la facture' END)) FROM jeu.DemandeurV2 AS x JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D2635101' WHERE x.X_EXPRM_ID_DMND = 2635101 => 1|client de la facture
 ---
 # 15. LA CONFIDENTIALITE DU FLUX (C) : les colonnes d'OMEGA sont a 0, comme RIG v2 les laisse, son XML dit « résultat confidentiel ». « Vérifier » coche la case et propose le payeur, ses
 #    references et son courriel (D7, D9). Avant : rien de propose, le depot paraissait public.
@@ -306,7 +306,7 @@ valeur: Exercices › Date d'arrivée = 2026-11-04
 resultat: fait
 contient: courriel préparé pour depot.lot35@exemple.fr, non envoyé
 controle: SELECT CONCAT(CONVERT(int, p.EstResultatConfidentiel), CONVERT(int, p.EstConfidentiel), '|', CONVERT(int, p.EstEnvoyeInpi)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE d.Id = 2635102 => 10|1
-controle: SELECT CONCAT(c.Nom, '|', c.Email, '|', x.X_EXPRM_REFERENCES, '|', f.FACTU_LIGNE_ADRESSE_FACTURATION) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = 2635102 AND x.X_EXPRM_ID_CLIEN = c.Id WHERE f.FACTU_NUM_DEMANDE = 'D2635102' => CABINET PAYEUR LOT35|depot.lot35@exemple.fr|REFLOT35|4 rue du Payeur
+controle: SELECT CONCAT(c.Nom, '|', c.Email, '|', x.X_EXPRM_REFERENCES, '|', f.FACTU_LIGNE_ADRESSE_FACTURATION) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN jeu.DemandeurV2 AS x ON x.X_EXPRM_ID_DMND = 2635102 AND x.X_EXPRM_ID_CLIEN = c.Id WHERE f.FACTU_NUM_DEMANDE = 'D2635102' => CABINET PAYEUR LOT35|depot.lot35@exemple.fr|REFLOT35|4 rue du Payeur
 controle: SELECT CONCAT(MIN(m.DMEEE_TYPE), '|', MIN(m.DMEEE_TO), '|', COUNT(m.DMEEE_DATE_ENVOI), ' envoyé') FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED WHERE e.DMNED_ID_DMND = 2635102 => LOT35DEPOT|depot.lot35@exemple.fr|0 envoyé
 ---
 # 18. PLUSIEURS MOTIFS (D15 ; 2 299 des 8 983 DCA reclames ou refuses depuis 2025 ; avant : saisie non lue) et LES FRAIS d'une demande de l'INPI (D10 ; avant : vides).

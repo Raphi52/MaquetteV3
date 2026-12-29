@@ -309,7 +309,7 @@ internal static class CreancesPcV2
 
     /// <summary>
     /// Ce que Demande.CreateDemandeSeule et CreateLigneRappGene ecrivent avec la demande d'une creance (Demande.cs:657-683 et :625-631 ;
-    /// IntegrationCreances.cs:131-138) : sa CATEGORIE (Metier.CategorieId(« INTCREA ») -- dans la base V3 le type de demande rec.TypeDemande de
+    /// IntegrationCreances.cs:131-138) : sa CATEGORIE (Metier.CategorieId(« INTCREA ») -- le type de demande (rcs.TypeDemande) de
     /// reference INTCREA ; aucun, rien, comme RIG_DEV ou aucune CATEGORIE n'a cette reference) et sa LIGNE DU RAPPORT GENERAL (LigneRappGene.cs:53-74 :
     /// la demande, l'agent, la date du jour, ligne 1, l'heure de debut, le poste), qui reste OUVERTE. Ni arrivee ni verrou
     /// d'affaire : mesure sur RIG_DEV le 03/12/2026 (demandes 7024785, 7024786 : sans arrivee, affaire sans agent, ligne sans heure de fin).
@@ -318,15 +318,7 @@ internal static class CreancesPcV2
     /// </summary>
     internal static async Task CategorieEtLigneAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        if (await EcransMain.DemandeClotureeV2.ColonneAsync(geste, "rec.TypeDemande", "Reference", ct))
-        {
-            int? categorie;
-            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = 'INTCREA' ORDER BY Id", ct))
-                categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
-            if (categorie is { } c)
-                await geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = @c WHERE Id = @d", ct,
-                    new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
-        }
+        await DemandesRcs.TyperAsync(geste, idDemande, "INTCREA", ct);
         var colLigne = await RelancesRsurv.ColonnesAsync(geste, "rcs.DemandePassage", ct);
         if (colLigne.Count == 0) return;
         var ligne = new Dictionary<string, object?>

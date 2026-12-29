@@ -38,12 +38,7 @@ internal static class AvoirV2
             await r.ReadAsync(ct);
             (source, client, creee) = (r.GetInt32(0), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "FACTU_DATE_CREATION"));
         }
-        // Les colonnes que RIG v2 laisse à leur DEFAULT (EXPRIMER.sql), que la base V3 ne recopie pas.
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.EXPRIMER", ct)).Count > 0)
-            await geste.EcrireAsync("""
-                INSERT INTO v2.EXPRIMER (X_EXPRM_ID_CLIEN, X_EXPRM_ID_DMND, X_EXPRM_DESIGNATION, X_EXPRM_LOCALITE_POSTALE, X_EXPRM_CATEGORIE_CLIENT, X_EXPRM_TYPE_ADRESSE)
-                VALUES (@c, @d, '', '', 'COMPTE', 'P')
-                """, ct, new SqlParameter("@c", client), new SqlParameter("@d", idDemande));
+        await DemandesRcs.DemandeurAsync(geste, idDemande, client, ct);
 
         var ligne = await LigneFactureAsync(geste, source, ct);
         if (ligne is null)

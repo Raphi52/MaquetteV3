@@ -104,7 +104,7 @@ describe('Saisie par lot : une décision commune n’exige pas les champs de la 
 })
 
 // PAR LOT, LES DEMANDES DE L'INPI (lot 11 du plan-0b5d53ce, 3e reprise) : elles arrivent en nombre, deja saisies par le flux du guichet
-// unique (v2.ETAPE / OPERATION / ULT) ; l'ecran declare « Demande reçue › N° de la demande » champ de reprise (DescripteurEcran.
+// unique (rcs.SaisieDemande) ; l'ecran declare « Demande reçue › N° de la demande » champ de reprise (DescripteurEcran.
 // RepriseParLigne) : une ligne qui porte son numero part sans les champs exiges, l'ecrivain prend ceux de la demande (RepriseAsync) et met
 // en rouge ce qu'elle ne porte pas. Jumeaux : une ligne sans numero, ou un ecran sans champ de reprise, exige toujours les champs.
 describe('Saisie par lot : une ligne qui porte sa demande reçue (INPI) part sans ressaisie', () => {

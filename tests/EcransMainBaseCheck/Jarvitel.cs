@@ -164,7 +164,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
 
         // ------------------------------------------------------------ C. RÉQUISITIONS
         Task<string> CommandesEcrites() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.COMMANDE), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|',
                           (SELECT ISNULL(SUM(Chrono), 0) FROM num.Compteur WHERE Type = 'DMD'), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         var (codeR, trouvees) = await Lire("requisitions-chercher", """{"raisonSociale":"REQUI"}""");
@@ -221,9 +221,9 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
                && Texte(resultatR, "relu").Contains("commande KBIS x2, CNF x1", StringComparison.Ordinal),
             $"exécutée : la demande {demande}, deux lignes de COMMANDE, une au journal, relue comme l'écran ({Texte(finR, "statut")} « {Texte(resultatR, "relu")}{Texte(finR, "erreur")} »)");
         Exiger(await Valeur($"""
-                SELECT STRING_AGG(CONCAT(c.CMMDE_TYPE, ' x', c.CMMDE_QTE, ' ', c.CMMDE_ID_DSRCS, ' ', c.CMMDE_PROVENANCE, ' ', CONVERT(int, c.CMMDE_GUICHET)), ', ')
-                    WITHIN GROUP (ORDER BY c.CMMDE_ID_CMMDE)
-                FROM v2.COMMANDE AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMMDE_ID_DMND WHERE d.NumeroDemande = '{demande}'
+                SELECT STRING_AGG(CONCAT(c.TypeCommande, ' x', c.Quantite, ' ', c.IdDossier, ' ', c.Provenance, ' ', CONVERT(int, c.EstAuGuichet)), ', ')
+                    WITHIN GROUP (ORDER BY c.Id)
+                FROM rcs.Commande AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE d.NumeroDemande = '{demande}'
                 """) == "KBIS x2 1643002 REQUI 1, CNF x1 1643002 REQUI 1",
             "les lignes de COMMANDE écrites sont celles de la carte : 2 Kbis et 1 certificat sur le dossier 1643002, au guichet");
 

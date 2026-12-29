@@ -749,9 +749,9 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         await DemandesAsync("-- CLIENT EXPEDITION (Nouveaux processus) --",
             "SELECT IdAffaire AS DMND_ID_AFFRE, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE IdClientExpedition = @c ORDER BY Id");
         await DemandesAsync("-- CLIENTS PAR DEFAUT --", """
-            SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.EXPRIMER AS x INNER JOIN rcs.Demande AS d ON x.X_EXPRM_ID_DMND = d.Id
-            WHERE x.X_EXPRM_ID_CLIEN = @c
-              AND x.X_EXPRM_ID_DMND NOT IN (SELECT d2.Id FROM rcs.Demande AS d2 INNER JOIN v2.FACTURE AS f ON d2.NumeroDemande = f.FACTU_NUM_DEMANDE
+            SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande AS d
+            WHERE d.IdClient = @c
+              AND d.Id NOT IN (SELECT d2.Id FROM rcs.Demande AS d2 INNER JOIN v2.FACTURE AS f ON d2.NumeroDemande = f.FACTU_NUM_DEMANDE
                                            WHERE f.FACTU_ID_CLIEN = @c)
             ORDER BY d.Id
             """);
@@ -805,7 +805,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     private static readonly (string Table, string Colonne)[] Reprises =
     [
         ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
-        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
+        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("rcs.Demande", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
         ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("rcs.Affaire", "IdClient"),
     ];
 
@@ -856,18 +856,15 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         var reprises = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (table, colonne) in Reprises)
             if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
-                reprises[table] = await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @m WHERE {colonne} = @c", ct,
+                reprises[table] = reprises.GetValueOrDefault(table) + await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @m WHERE {colonne} = @c", ct,
                     new SqlParameter("@m", idMaitre), new SqlParameter("@c", idCopie));
         var traces = new List<TraceGeste>();
         // PARAMETRAGE IM_ID_CLIENT_EXPERIAN (:3851-3852) : le réglage du greffe, s'il désigne ce client.
         if (await FacturationV2.ReglageAsync(geste, "IM_ID_CLIENT_EXPERIAN", ct) is { } experian && experian.Trim() == idCopie.ToString(CultureInfo.InvariantCulture)
             && await geste.ModifierReglageAsync("IM_ID_CLIENT_EXPERIAN", idMaitre.ToString(CultureInfo.InvariantCulture), ct) is ReglageEcrit.Modifie modifie)
             traces.Add(modifie.Trace);
-        // Les deux colonnes lues (:3818) : la v2.ULT des bancs n'a pas ULT_LIBELLE (SQL 207 « Invalid column name », banc du 11/12/2026).
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_VALEUR", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_LIBELLE", ct))
-            reprises["v2.ULT"] = await geste.EcrireAsync("""
-                UPDATE v2.ULT SET ULT_VALEUR = @m WHERE ULT_VALEUR = @c AND (ULT_LIBELLE = 'ID CLIENT DIVERS EN COURS' OR ULT_LIBELLE = 'ID CLIENT INTERESSE EN COURS')
-                """, ct, new SqlParameter("@m", idMaitre.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@c", idCopie.ToString(CultureInfo.InvariantCulture)));
+        // Le client choisi dans une demande encore ouverte (:3818).
+        reprises["rcs.SaisieDemande"] = await geste.EcrireAsync($"UPDATE rcs.SaisieDemande SET Valeur = @m WHERE Valeur = @c AND TableVisee IN {LecteurStatistiquesClientsDivers.ClientsEnCours}", ct, new SqlParameter("@m", idMaitre.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@c", idCopie.ToString(CultureInfo.InvariantCulture)));
         await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", idCopie));
         await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", idCopie));
         return (reprises, traces);
@@ -1030,9 +1027,7 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
             new SqlParameter("@libelle", $"VENTILATION du compte client : {idClient} ({client.Abrege})"), new SqlParameter("@agent", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@id", demande.IdAffaire));
         await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct, new SqlParameter("@nom", LecteurProvisionsClients.PrefixeDemande + idClient), new SqlParameter("@id", demande.Id));
-        // :334 n'écrit que le client et la demande ; le reste vient des DEFAULT de RIG v2 (EXPRIMER.sql), absents de la base V3 : SQL 515
-        // « Cannot insert the value NULL into column 'X_EXPRM_DESIGNATION' » sur la copie de dev, capture du 11/12/2026.
-        await GuichetCommandesWeb.ExprimerAsync(geste, demande.Id, client.Id, ct);
+        await DemandesRcs.DemandeurAsync(geste, demande.Id, client.Id, ct);
 
         // 4. L'encaissement et sa ventilation (le tiers payeur de la PC d'un compte PC).
         int? payeurPc = null;

@@ -673,7 +673,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// pas (une base sans le parametrage OP RCS : la chaine de RIG v2 s'arrete sur un objet nul).</summary>
     private static async Task<string?> ProagAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
-        if (c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct)
+        if (c.CodeAffaire.Length == 0 || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct)
             || !await TableAsync(geste, "v2.CHEF_DEMANDE", ct))
             return null;
         bool depotDpr, accepte;
@@ -681,8 +681,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             SELECT CONVERT(bit, CASE WHEN EXISTS (
                        SELECT 1 FROM v2.CODE_AFFAIRE AS ca
                        JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.R_CODEAFFAIR_CODE_EVE_RCS
-                       JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.ParametreOperation
-                       WHERE ca.R_CODEAFFAIR_VALEUR = @a AND p.R_PARAMOPRCS_CODE_PROC_DEPOT_RCS = 'DPR') THEN 1 ELSE 0 END) AS Dpr,
+                       JOIN rcs.DepotOrdonnance AS p ON p.Code = ce.ParametreOperation
+                       WHERE ca.R_CODEAFFAIR_VALEUR = @a AND p.CodeFonction = 'DPR') THEN 1 ELSE 0 END) AS Dpr,
                    CONVERT(bit, ISNULL((SELECT TOP (1) CONVERT(int, ISNULL(td.R_TYPEDECISI_ACCEPTE, 0)) FROM v2.DECISION_JUDICIAIRE AS d
                                         JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
                                         WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC), 0)) AS Accepte
@@ -1579,20 +1579,20 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// RCS (:5032), instance qui a deja son action du registre (:5012-5026) ; le refus de ce que la V3 ne sait pas ecrire.</summary>
     private static async Task<(DepotInduit? Induit, string? Refus)> DepotInduitAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
-        if (c.SansType || c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct))
+        if (c.SansType || c.CodeAffaire.Length == 0 || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct))
             return (null, null);
         var avecAccepte = (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_ACCEPTE");
         var avecDeveloppe = (await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct)).Contains("LibelleDeveloppe");
         string code, evenement, developpe;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(p.R_PARAMOPRCS_CODE_PROC_DEPOT_RCS, '') AS Processus, ce.Code AS Evenement,
+            SELECT ISNULL(p.CodeFonction, '') AS Processus, ce.Code AS Evenement,
                    CONVERT(bit, {(avecAccepte ? "ISNULL(td.R_TYPEDECISI_ACCEPTE, 1)" : "1")}) AS Accepte,
                    {(avecDeveloppe ? "ce.LibelleDeveloppe" : "CAST(NULL AS varchar(1))")} AS Developpe
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
             JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = @a
             JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.R_CODEAFFAIR_CODE_EVE_RCS
-            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.ParametreOperation
+            JOIN rcs.DepotOrdonnance AS p ON p.Code = ce.ParametreOperation
             WHERE d.DCJDC_ID_DCJDC = @d
             """, ct, new SqlParameter("@a", c.CodeAffaire), new SqlParameter("@d", o.Id)))
         {

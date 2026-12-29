@@ -874,14 +874,13 @@ erDiagram
 ```mermaid
 erDiagram
     fac_Client |o--o{ Affaire : "IdClient"
-    soc_Service |o--o{ TypeDemande : "IdService"
     TypeDemande |o--o{ TypeDemande : "IdFamille"
     TypeDemande |o--o{ TypeDemande : "IdDomaine"
+    TypeDemande |o--o{ TypeDemande : "IdActivite"
     Arrivee |o--o{ Demande : "IdArrivee"
     Affaire |o--o{ Demande : "IdAffaire"
     TypeDemande |o--o{ Demande : "IdTypeDemande"
     fac_Client |o--o{ Demande : "IdClient"
-    rcs_Identite |o--o{ Demande : "IdIdentiteDemandeur"
     Demande ||--o{ DemandeObjet : "IdDemande"
     rcs_Dossier |o--o{ DemandeObjet : "IdDossier"
     rcs_Surete |o--o{ DemandeObjet : "IdSurete"
@@ -909,10 +908,10 @@ erDiagram
     }
     TypeDemande {
         int Id PK
-        nvarchar Reference UK
-        int IdService FK
-        int IdFamille FK
+        nvarchar Reference
         int IdDomaine FK
+        int IdFamille FK
+        int IdActivite FK
     }
     Demande {
         int Id PK
@@ -921,7 +920,6 @@ erDiagram
         int IdAffaire FK
         int IdTypeDemande FK
         int IdClient FK
-        int IdIdentiteDemandeur FK
     }
     DemandeObjet {
         int Id PK
@@ -958,8 +956,7 @@ erDiagram
     }
     Commande {
         int Id PK
-        int IdDemande FK, UK
-        int Ordre UK
+        int IdDemande FK
         int IdDossier FK
     }
     Reclamation {
@@ -982,13 +979,15 @@ erDiagram
 |---|---|---|---|---|---|
 | `rcs.Arrivee` | une arrivée au greffe, numérotée (guichet, courrier, portail) | `NumeroArrivee` | — | ModeArrivee | ArriveeLe |
 | `rcs.Affaire` | un ensemble de demandes facturé à un client | — | IdClient → `fac.Client`?, IdCompteCreateur → `soc.Compte`? | — | CreeLe |
-| `rcs.TypeDemande` | un type de demande proposé au guichet | `Reference` | IdService → `soc.Service`?, IdFamille → `rcs.TypeDemande`?, IdDomaine → `rcs.TypeDemande`? | Niveau | — |
-| `rcs.Demande` | une demande faite au greffe et le demandeur tel qu'il s'est présenté (le demandeur : lot 29) | `NumeroDemande`, sans unicité (584 doublons dans RIG_DEV) | IdArrivee → `rcs.Arrivee`?, IdAffaire → `rcs.Affaire`?, IdTypeDemande → `rcs.TypeDemande`?, IdCompte → `soc.Compte`?, IdClient → `fac.Client`?, IdIdentiteDemandeur → `rcs.Identite`?, IdAdresseDemandeur → `rcs.Adresse`? | Etat (dix états, CHECK) ; CodeFonction (soc.Fonction) | CreeLe, ModifieeLe, ValideeLe |
+| `rcs.TypeDemande` | un type de demande proposé au guichet | `Reference`, sans unicité (3 en double) | IdDomaine, IdFamille, IdActivite → `rcs.TypeDemande`?, CodeDateTravail → `ref.DateTravail`? | Niveau | — |
+| `rcs.Demande` | une demande faite au greffe et le demandeur tel qu'il s'est présenté | `NumeroDemande`, sans unicité (584 doublons dans RIG_DEV) | IdArrivee → `rcs.Arrivee`?, IdAffaire → `rcs.Affaire`?, IdTypeDemande → `rcs.TypeDemande`?, IdCompte → `soc.Compte`?, IdClient → `fac.Client`? | Etat (dix états, CHECK) ; CodeFonction (soc.Fonction) | CreeLe, ModifieeLe, ValideeLe |
 | `rcs.DemandeObjet` | une chose que la demande concerne : dossier, sûreté, action, entreprise, demande corrigée, casier, instance, procédure, prévention, événement, décision, mesure, dépôt, annonce, enrôlement (une seule ; `guichet.md`) | `IdDemande`, `Nature`, `Role` | IdDemande → `rcs.Demande`, IdDossier → `rcs.Dossier`?, IdSurete → `rcs.Surete`?, IdAction → `rcs.Action`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdEvenement → `pcol.Evenement`? | CHECK : un seul lien rempli, celui que `Nature` dit ; `Role` : Principal, Secondaire, Cite | — |
-| `rcs.LienDemande` | une demande née d'une autre, ou bloquée par elle | `IdDemande`, `Nature` (à élargir au lot 29 pour `Induite`) | IdDemande → `rcs.Demande`, IdDemandeOrigine → `rcs.Demande` | Nature : Fille, Bloquante ; Induite au lot 29 | — |
+| `rcs.LienDemande` | une demande née d'une autre, ou bloquée par elle | `IdDemande`, `Nature`, `IdDemandeOrigine` ; une seule `Fille` et une seule `Bloquante` par demande | IdDemande → `rcs.Demande`, IdDemandeOrigine → `rcs.Demande` | Nature : Fille, Bloquante, Induite | — |
 | `rcs.DemandePassage` | un passage d'un agent sur une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`, IdCompte → `soc.Compte`? | EtatSortie (mêmes valeurs que Demande.Etat) | DebuteLe, FiniLe |
-| `rcs.SaisieDemande` | une valeur tapée dans une demande pas encore validée | `IdDemande`, `Champ`, `Rang` | IdDemande → `rcs.Demande` | — | SaisieLe |
-| `rcs.Commande` | un produit commandé dans une demande | `IdDemande`, `Ordre` | IdDemande → `rcs.Demande`?, IdDossier → `rcs.Dossier`? | TypeCommande ; Provenance | CommandeeLe |
+| `rcs.SaisieDemande` | une valeur tapée dans une demande pas encore validée | `IdDemande`, `Rang` | IdDemande → `rcs.Demande` | — | — (RIG v2 ne date pas la saisie) |
+| `rcs.Traitement` | un traitement de RIG v2 : son nom, le registre qu'il tient, les articles qu'il ajoute | `Code` | TypeRegistre → `rcs.TypeRegistre`? | — | — |
+| `rcs.DepotOrdonnance` | le dépôt qu'une ordonnance signée entraîne au registre | `Code` | — | — | — |
+| `rcs.Commande` | un produit commandé dans une demande | aucune (RIG v2 n'en a pas) | IdDemande → `rcs.Demande`?, IdDossier → `rcs.Dossier`? | TypeCommande (rcs.TypeCommande) ; Provenance | CommandeeLe |
 | `rcs.Reclamation` | une demande mise en attente ou refusée, avec ses frais | aucune (RIG v2 n'en a pas) | IdDemande → `rcs.Demande` | TypeReclamation ; EstSurvenue | TransmiseLe |
 | `rcs.ReclamationMotif` | un motif d'une réclamation | `IdReclamation`, `Ordre`, sans unicité (96 doublons) | IdReclamation → `rcs.Reclamation` | Motif (ref.Motif) ; EstLeve | — |
 | `rcs.ReclamationSuite` | une suite reçue à une réclamation | `IdReclamation`, `TraiteeLe` | IdReclamation → `rcs.Reclamation` | EtatDemande | TraiteeLe, RecueLe |
@@ -1001,6 +1000,8 @@ erDiagram
 | `rcs.DemandeObjet` | `DOSSIER_DEMANDE` | 3 millions de couples code/valeur en texte (2J = instance, 2P = procédure…) sans contrôle : un objet relié par une vraie clé étrangère. | 18 |
 | `rcs.LienDemande` | `INDUIRE` | Demande née d'une autre (140 716). Aucune n'est déjà dans la « demande mère » : les deux liens se rejoignent ici, avec leur nature. | 0 |
 | `rcs.SaisieDemande` | `ULT`, `ETAPE`, `OPERATION` | Les champs de l'écran en cours : 412 697 valeurs saisies sur 1 431 636 lignes. Une ligne V3 = une valeur saisie d'une demande non validée. | 4 |
+| `rcs.Traitement` | `MODELE_PROCESSUS` | Le nom d'un traitement, son registre et les articles qu'il ajoute ; 155 710 demandes en portent un que `soc.Fonction` n'a pas. | 3 |
+| `rcs.DepotOrdonnance` | `PARAMETRAGE_OP_RCS` | Une liste de deux codes, que sept évènements du registre visent. | 2 |
 
 ### 4.7 Procédures collectives et prévention
 
@@ -2848,7 +2849,7 @@ erDiagram
 | `soc.ModeleMessageListe` | `EMAIL_MODEL_LISTE_DISTRIB_DEFAUT` | Déjà la même table dans la V3 (SOC-006). | 0 |
 | `soc.ParametreGreffe` | `GREFFE_PARAMETRE` | Déjà reprise (SOC-003). | 0 |
 | `soc.Preference` | `PARAMETRE_UTILISATEUR` | Un réglage personnel de plus : même objet que soc.Preference (SOC-013). ref.ParametreUtilisateur (lot 4) disparaît, son seul lecteur (EcrivainRequetesMetier.cs) change de table. | 2 |
-| `soc.Reglage` | `PARAMETRAGE`, `PARAMETRAGE_OP_RCS`, `WEB_PARAMETRAGE` | Déjà reprise : réglages du greffe (SOC-003), avec leur texte d'origine. | 1 |
+| `soc.Reglage` | `PARAMETRAGE`, `WEB_PARAMETRAGE` | Déjà reprise : réglages du greffe (SOC-003), avec leur texte d'origine. | 1 |
 | `soc.Role` | `HABILIT_ROLE_USER`, `UTILISATEUR_ROLE` | Déjà reprise : rôles (SOC-002). | 0 |
 | `soc.RoleFonction` | `HABILIT_ROLE_USER_PROCESSUS`, `COMPOSER_HABILITATION` | Déjà reprise : droits d'un rôle (SOC-002). | 0 |
 | `soc.Service` | `SERVICE` | Déjà reprise (SOC-004). | 0 |

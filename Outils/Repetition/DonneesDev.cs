@@ -1569,6 +1569,8 @@ public static partial class PreparationDonneesDev
             // L'adresse d'un creancier et celle d'un creancier du repertoire, sans cle elles aussi : la V3 en a une (rcs.PartieSurete, rcs.Identite, lot 28).
             new("CREANCIER", ["CREND_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             new("CREANCIER_REPERTO", ["CRRPR_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // La demande d'une saisie en cours, sans cle elle aussi (rcs.SaisieDemande, lot 29).
+            new("ETAPE", ["ETP_IDDMD"], "DEMANDE", ["DMND_ID_DMND"]),
         ],
         Enfants =
         [
@@ -1709,9 +1711,20 @@ public static partial class PreparationDonneesDev
             .. OrdonnancesEtResultatsDeReference(),
             .. ContestationsJugeCommissaireACabinet(),
             .. TemoinsPetitsEcarts.Tous(),
+            // La saisie des demandes encore ouvertes (rcs.SaisieDemande) : la copie n'en avait que 200 etapes sans leurs champs. Les huit plus recentes, 1,4 million de champs dans RIG_DEV, 5 495 remplis pour ces huit.
+            new("saisie des demandes encore ouvertes", "ULT",
+                "ULT_VALEUR <> '' AND ULT_ID_OPRTN IN (SELECT o.OPRTN_ID_OPRTN FROM dbo.OPERATION o JOIN dbo.ETAPE e ON e.ETP_ID_ETP = o.OPRTN_ID_ETP " +
+                "WHERE e.ETP_IDDMD IN (SELECT TOP (8) s.ETP_IDDMD FROM dbo.ETAPE s GROUP BY s.ETP_IDDMD ORDER BY s.ETP_IDDMD DESC))", 8000),
+            // Les articles qu'un traitement ajoute (rcs.Traitement.CodesArticles) : les champs ADD_ART du moteur et ce qui y mene, 447, 123 et 207 lignes.
+            new("articles ajoutes par un traitement : champs", "ADAPTATEUR_ULT", "ADPUL_CODE = 'ADD_ART'", 2000),
+            new("articles ajoutes par un traitement : operations", "ADAPTATEUR_OPERATION", $"ADPOP_ID_MDOPR IN ({OperationsQuiAjoutent})", 2000),
+            new("articles ajoutes par un traitement : etapes", "ADAPTATEUR_ETAPE",
+                $"ADPET_ID_MDLTP IN (SELECT a.ADPOP_ID_MDLTP FROM dbo.ADAPTATEUR_OPERATION a WHERE a.ADPOP_ID_MDOPR IN ({OperationsQuiAjoutent}))", 2000),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };
+
+    private const string OperationsQuiAjoutent = "SELECT u.ADPUL_ID_MDOPR FROM dbo.ADAPTATEUR_ULT u WHERE u.ADPUL_CODE = 'ADD_ART'";
 
     /// <summary>Tous les dirigeants des dossiers des 200 premiers dirigeants (le cas « index de mots des premiers dirigeants »).</summary>
     private const string DirigeantsIndexes = "SELECT a.DRGNT_ID_DRGNT FROM dbo.DIRIGEANT AS a WHERE a.DRGNT_ID_DSRCS IN (SELECT TOP (200) g.DRGNT_ID_DSRCS FROM dbo.DIRIGEANT AS g ORDER BY g.DRGNT_ID_DRGNT)";

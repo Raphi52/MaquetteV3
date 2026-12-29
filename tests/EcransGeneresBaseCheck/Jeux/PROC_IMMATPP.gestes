@@ -131,7 +131,7 @@ erreur: Réclamation ou refus › Lettre de refus = La lettre de refus est oblig
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé).
 ---
 # 10. PAR LOT, la demande du guichet unique D2629001002 seule (ce qu'une ligne de « Par lot » envoie : son numéro ; le client, champ commun),
-#     vérifiée : l'écrivain prend ce que le flux INPI a posé dans SA saisie (v2.ULT, comme l'A1_C D2608300073 de RIG_DEV) et le propose ; un
+#     vérifiée : l'écrivain prend ce que le flux INPI a posé dans SA saisie (rcs.SaisieDemande, comme l'A1_C D2608300073 de RIG_DEV) et le propose ; un
 #     micro-entrepreneur sans réclamation n'a pas de facture (ULT_ART_MICROE.cs). Rien n'est écrit. Jumeau validé : bloc B du jeu Apres.
 geste: Creer
 verifier: oui

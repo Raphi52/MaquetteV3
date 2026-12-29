@@ -1002,10 +1002,9 @@ await Sql("""
     """);
 await Sql("""
     INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur) VALUES ('WBANC', '20260630', '20260630');
-    SET IDENTITY_INSERT rec.TypeDemande ON;
-    INSERT INTO rec.TypeDemande (Id, Reference, Niveau, CodeDateTravail, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto,
-        AffichageDistribution, PrioriteGroupe, RegistreArrivee) VALUES (1643101, 'ENDETT', 1, 'WBANC', 'Endettement banc', 0, 0, 0, 0, 0, 0);
-    SET IDENTITY_INSERT rec.TypeDemande OFF;
+    SET IDENTITY_INSERT rcs.TypeDemande ON;
+    INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, CodeDateTravail, LibelleEcran, EstRegistreArrivee) VALUES (1643101, 'ENDETT', 1, 'WBANC', 'Endettement banc', 0);
+    SET IDENTITY_INSERT rcs.TypeDemande OFF;
     INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('SA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
     SET IDENTITY_INSERT rcs.Personne ON;
     INSERT INTO rcs.Personne (Id, Nature) VALUES (1643104, 'Morale'), (1643105, 'Morale'), (1643106, 'Morale'), (1643107, 'Morale'), (1643108, 'Morale');

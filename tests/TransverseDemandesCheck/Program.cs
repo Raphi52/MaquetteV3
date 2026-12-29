@@ -380,12 +380,12 @@ Exiger(enCoursCorrigee.R is { Fait: true, Avertissement: { } av } && av.Contains
 Console.WriteLine("--- MDEMANDE et XDEMANDE : la demande du passage, l'action RCS, la correction");
 await Sql("""
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('RA1', 2026, 'ALC', 2, 'r', '', 6, 1);
-    INSERT INTO rec.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, RegistreArrivee)
-    VALUES ('RCS', 'RCS', 'Registre', 1, '', 0, 0, 0, 0, 0, 0), ('MODIFRCS', 'MODIFRCS', 'Modifications', 3, '', 0, 0, 0, 0, 0, 0);
-    INSERT INTO rec.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, RegistreArrivee, IdActivite, IdDomaine)
-    SELECT v.Code, v.Code, v.Code, 4, '', 0, 0, 0, 0, 0, 0, a.Id, d.Id FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
-    CROSS JOIN (SELECT Id FROM rec.TypeDemande WHERE Reference = 'MODIFRCS') AS a CROSS JOIN (SELECT Id FROM rec.TypeDemande WHERE Reference = 'RCS') AS d;
-    UPDATE rec.TypeDemande SET Reference = 'MODIF' WHERE Reference = 'MODIFRCS';
+    INSERT INTO rcs.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, EstRegistreArrivee)
+    VALUES ('RCS', 'RCS', 'Registre', 1, '', 0), ('MODIFRCS', 'MODIFRCS', 'Modifications', 3, '', 0);
+    INSERT INTO rcs.TypeDemande (Reference, Nom, Libelle, Niveau, LibelleEcran, EstRegistreArrivee, IdActivite, IdDomaine)
+    SELECT v.Code, v.Code, v.Code, 4, '', 0, a.Id, d.Id FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
+    CROSS JOIN (SELECT Id FROM rcs.TypeDemande WHERE Reference = 'MODIFRCS') AS a CROSS JOIN (SELECT Id FROM rcs.TypeDemande WHERE Reference = 'RCS') AS d;
+    UPDATE rcs.TypeDemande SET Reference = 'MODIF' WHERE Reference = 'MODIFRCS';
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) SELECT v.Code, v.Code, 'PROCVB6' FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction AS f WHERE f.Code = v.Code);
     INSERT INTO rcs.TypeRcs (Code) SELECT 'D1' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = 'D1');
@@ -509,8 +509,8 @@ Exiger(telle.R is { Fait: true, Message: { } sansRien } && sansRien.Contains("sa
     $"MDEMANDE : enregistree sans changement, la demande laisse quand meme sa trace, comme 14 des 24 passages tires au hasard ({telle.R?.Message})");
 
 await Sql("""
-    UPDATE rec.TypeDemande SET Libelle = 'Modification MB1', LibelleEcran = 'Modif MB1' WHERE Reference = 'MB1';
-    UPDATE rec.TypeDemande SET Libelle = 'Modification MD1', LibelleEcran = 'Modif MD1' WHERE Reference = 'MD1';
+    UPDATE rcs.TypeDemande SET Libelle = 'Modification MB1', LibelleEcran = 'Modif MB1' WHERE Reference = 'MB1';
+    UPDATE rcs.TypeDemande SET Libelle = 'Modification MD1', LibelleEcran = 'Modif MD1' WHERE Reference = 'MD1';
     INSERT INTO rcs.Personne (Nature) VALUES (N'Morale');
     INSERT INTO rcs.Adresse (Localite) VALUES (N'Grenoble');
     INSERT INTO rcs.Identite (IdPersonne, EstCourante, IdAdresse, Denomination) SELECT MAX(p.Id), 1, (SELECT MAX(Id) FROM rcs.Adresse), N'SOCIETE DU BANC AVEC UN NOM DE PLUS DE TRENTE-CINQ LETTRES' FROM rcs.Personne AS p;

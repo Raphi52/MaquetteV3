@@ -474,10 +474,10 @@ public static class GuichetCommandesWeb
         foreach (var d in lus)
             foreach (var ligne in LignesCommande(d.Saisi))
             {
-                await geste.InsererAsync("v2.COMMANDE", "CMMDE_ID_CMMDE", new Dictionary<string, object?>
+                await geste.InsererAsync("rcs.Commande", "Id", new Dictionary<string, object?>
                 {
-                    ["CMMDE_DATE"] = geste.Maintenant, ["CMMDE_TYPE"] = ligne.Type, ["CMMDE_QTE"] = checked((short)ligne.Quantite), ["CMMDE_ID_DMND"] = requi,
-                    ["CMMDE_ID_DSRCS"] = d.Saisi.Dossier, ["CMMDE_PROVENANCE"] = Requi, ["CMMDE_GUICHET"] = clients.RemiseAuGuichet,
+                    ["CommandeeLe"] = geste.Maintenant, ["TypeCommande"] = ligne.Type, ["Quantite"] = ligne.Quantite, ["IdDemande"] = requi,
+                    ["IdDossier"] = d.Saisi.Dossier, ["Provenance"] = Requi, ["EstAuGuichet"] = clients.RemiseAuGuichet,
                 }, ct);
                 commandes.Add(new { Dossier = d.Gestion, ligne.Type, ligne.Quantite });
             }
@@ -501,7 +501,7 @@ public static class GuichetCommandesWeb
         // EcrireClientsAsync : le destinataire (INFO_DESTINATAIRE) et le client facturé (EXPRIMER), uniques, sur la REQUI.
         var (infoDestinataire, toque) = await DestinataireAsync(geste, destinataire!, ct);
         if (infoDestinataire is null && !clients.RemiseAuGuichet) return IssueGeste.Refuser(ClientSansAdresse);
-        if (!clients.SansFacture) await ExprimerAsync(geste, requi, facture!.Id, ct);
+        if (!clients.SansFacture) await DemandesRcs.DemandeurAsync(geste, requi, facture!.Id, ct);
 
         // La REQUI reprend le premier dossier, comme la V2, et porte le nom des LPLURI (TracerDemandeAsync) ; les LPLURI se closent.
         await RattacherAsync(geste, requi, affaire, lus[0], ct);
@@ -690,21 +690,6 @@ public static class GuichetCommandesWeb
         var id = await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS",
             valeurs.Where(v => v.Key == "INFDS_TRANSMISSION" || presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return (id, toque);
-    }
-
-    /// <summary>EXPRIMER (X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN) : le client facturé de la demande, avec les DEFAULT de RIG_DEV que la base V3 ne
-    /// recopie pas (désignation et localité vides, catégorie « COMPTE », adresse « P »), pour les colonnes que la table porte. Repris par la provision
-    /// d'un compte (EcrivainProvisionsClients, lot 45).</summary>
-    internal static async Task ExprimerAsync(GesteEnCours geste, int demande, int client, CancellationToken ct)
-    {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EXPRIMER", ct);
-        var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["X_EXPRM_ID_DMND"] = demande, ["X_EXPRM_ID_CLIEN"] = client, ["X_EXPRM_DESIGNATION"] = "", ["X_EXPRM_LOCALITE_POSTALE"] = "",
-            ["X_EXPRM_CATEGORIE_CLIENT"] = "COMPTE", ["X_EXPRM_TYPE_ADRESSE"] = "P",
-        }.Where(v => v.Key is "X_EXPRM_ID_DMND" or "X_EXPRM_ID_CLIEN" || colonnes.Contains(v.Key)).ToList();
-        await geste.EcrireAsync($"INSERT INTO v2.EXPRIMER ({string.Join(", ", valeurs.Select(v => v.Key))}) VALUES ({string.Join(", ", valeurs.Select(v => "@" + v.Key))})",
-            ct, [.. valeurs.Select(v => new SqlParameter("@" + v.Key, v.Value ?? DBNull.Value))]);
     }
 
     // ------------------------------------------------------------------------- 4. LES ARTICLES DE LA FACTURE

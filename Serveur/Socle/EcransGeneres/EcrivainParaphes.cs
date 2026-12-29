@@ -113,7 +113,7 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
             }, ct);
         var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, affaire), ct);
         if (facture is null) return IssueGeste.Refuser(refusFacture!);
-        await ExprimerAsync(geste, demande.Id, facture.Facture.Client, facturation.Client.Type, ct);
+        await DemandesRcs.DemandeurAsync(geste, demande.Id, facture.Facture.Client, ct);
 
         var editions = new List<string>();
         var destinataire = await DestinataireClientAsync(geste, facture.Facture.Client, ct);
@@ -147,15 +147,6 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return geste.Agent.NomAffiche;
         var auteur = string.Join(" ", new[] { FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "Prenom").Trim(), FormeLigne.Texte(r, "Nom").Trim().ToUpperInvariant() }.Where(t => t.Length > 0));
         return auteur.Length > 50 ? auteur[..50] : auteur;
-    }
-
-    /// <summary>Le client de la demande (EXPRIMER) : sa catégorie, en compte ou divers ; les colonnes que RIG v2 laisse à leur DEFAULT.</summary>
-    private static async Task ExprimerAsync(GesteEnCours geste, int demande, int client, string type, CancellationToken ct)
-    {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.EXPRIMER", ct)).Count > 0)
-            await geste.EcrireAsync("""
-                INSERT INTO v2.EXPRIMER (X_EXPRM_ID_CLIEN, X_EXPRM_ID_DMND, X_EXPRM_DESIGNATION, X_EXPRM_LOCALITE_POSTALE, X_EXPRM_CATEGORIE_CLIENT, X_EXPRM_TYPE_ADRESSE) VALUES (@c, @d, '', '', @t, 'P')
-                """, ct, new SqlParameter("@c", client), new SqlParameter("@d", demande), new SqlParameter("@t", type == "C" ? "COMPTE" : "DIVERS"));
     }
 
     /// <summary>Le client en destinataire d'une édition, son adresse détaillée et son bloc (INFO_DESTINATAIRE, tel que le moteur VB6 l'écrit).</summary>

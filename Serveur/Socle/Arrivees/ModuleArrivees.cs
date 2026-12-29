@@ -75,7 +75,7 @@ internal sealed class ModuleArrivees : IModuleServeur
         await using (var r = await LectureV2.LireAsync(cn, $"""
             SELECT t.Reference, MIN(ISNULL(t.Nom, t.LibelleEcran)) AS Nom,
                    MAX(CASE WHEN t.Reference IN ({numerises}) OR a.Reference IN ({numerises}) THEN 1 ELSE 0 END) AS Numerisation
-            FROM rec.TypeDemande AS t LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite
+            FROM rcs.TypeDemande AS t LEFT JOIN rcs.TypeDemande AS a ON a.Id = t.IdActivite
             WHERE {PlisArrivee.OffertALArrivee}
             GROUP BY t.Reference ORDER BY MIN(ISNULL(t.Nom, t.LibelleEcran))
             """, ct))

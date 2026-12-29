@@ -184,7 +184,7 @@ controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER IN
 # Lot 8 (suite, 03/12/2026). La transitoire 2202110 n'a que les LIGNES de son mandataire et de l'adresse du creancier : l'integration cree
 # le mandataire (civilite ME, son adresse, ville « GRENOBLE France » -> GRENOBLE, FRA) et l'adresse du creancier, les pose sur la transitoire
 # et sur le creancier PC (presente par un mandataire : RA), avec la reference du mandataire (CREPC_REFERENCES_MAND, IntegrationCreances.cs:182).
-# La demande « Admission créance » : categorie INTCREA (rec.TypeDemande 2202901), ligne du rapport general OUVERTE (ni heure de fin ni etat
+# La demande « Admission créance » : categorie INTCREA (rcs.TypeDemande 2202901), ligne du rapport general OUVERTE (ni heure de fin ni etat
 # de sortie), sans arrivee, validee a la fin (_CloturerDemandes) -- comme les demandes 7024785 et 7024786 de RIG_DEV. Son avis d'admission va
 # a son MANDATAIRE (CREAN_MDJ, le MANDATAIRE cree), avec son adresse ; le libelle source reste le creancier (demande 6985490 de RIG_DEV).
 geste: Agir Intégrer les créances sélectionnées

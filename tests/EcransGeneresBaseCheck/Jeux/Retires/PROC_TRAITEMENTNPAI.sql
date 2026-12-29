@@ -1,14 +1,11 @@
 -- Jeu de LecteurCourriersNpai (« Courriers revenus NPAI », PROC_TRAITEMENTNPAI), lot 2 du plan « ecrans retrouves
 -- branches sur la base ». Identifiants 2003xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_TRAITEMENTNPAI.attendu.
 -- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs), aux noms de rcs.Demande.
--- Le libelle du processus du courrier d'origine (MODELE_PROCESSUS de RIG_DEV : cle MDPRC_ID_MDPRC, libelles tels quels).
-IF OBJECT_ID(N'v2.MODELE_PROCESSUS') IS NULL
-    CREATE TABLE v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC int NOT NULL PRIMARY KEY, MDPRC_TYPE_MODELE varchar(3) NOT NULL,
-        MDPRC_CODE_PROSS varchar(40) NOT NULL, MDPRC_LIBELLE varchar(70) NULL);
-INSERT INTO v2.MODELE_PROCESSUS (MDPRC_ID_MDPRC, MDPRC_TYPE_MODELE, MDPRC_CODE_PROSS, MDPRC_LIBELLE)
-SELECT v.Id, 'P', v.Code, v.Libelle FROM (VALUES (200391, 'SDCA', N'Surveillances des dépôts de comptes annuels'),
-                                                 (200392, 'SASSOSCI', N'Surveillance SCI sans Associés')) AS v (Id, Code, Libelle)
-WHERE NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = v.Code);
+-- Le libelle du processus du courrier d'origine (rcs.Traitement ; libelles de RIG_DEV, tels quels).
+INSERT INTO rcs.Traitement (Code, Libelle)
+SELECT v.Code, v.Libelle FROM (VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),
+                                                 ('SASSOSCI', N'Surveillance SCI sans Associés')) AS v (Code, Libelle)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.Traitement AS m WHERE m.Code = v.Code);
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant).
 SET IDENTITY_INSERT rcs.Personne ON;

@@ -171,6 +171,7 @@ public static class Registre
         {
             EstListe = true,
             HorsListe = new([new("EVENEMENT_RCS", "EVNRC_CODE_EVENEMENT_RCS")]),
+            Liens = ["ParametreOperation"], Conversions = new() { ["R_CODEEVENEM_PARAMETRE_OP_RCS"] = Conversion.VideEnNull },
             Ecartees = EcartsDeListe.Ecarter("R_CODEEVENEM_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AGORA GAGI PARIS SYNONYME_BODACC"),
                 (EcartsDeListe.AideSaisie, "CONSIGNES COMPA_FAMILLE COMPA_ORIGINE HORS_CFE CARDINALITE_MAXI ORIENTATION CONTROLE_CODE CONTROLE_PROG DATE_EFFET_OBL TEXTE_AIDE"),

@@ -2,7 +2,6 @@ Fichier	Table	Nombre	Commit	Note
 Contrats/Socle/EnvoiDocuments.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
 Serveur/Socle/Affaires/LectureAffaires.cs	ARTICLE_UTILISE	1	fe9825c5	
 Serveur/Socle/Affaires/LectureAffaires.cs	ENCAISSEMENT	1	fe9825c5	
-Serveur/Socle/Affaires/LectureAffaires.cs	EXPRIMER	1	fe9825c5	
 Serveur/Socle/Affaires/LectureAffaires.cs	FACTURE	1	fe9825c5	
 Serveur/Socle/Affaires/LectureAffaires.cs	INSTANCE	1	fe9825c5	
 Serveur/Socle/Affaires/LectureAffaires.cs	PROCEDURE_COLLECTIVE	1	fe9825c5	
@@ -110,8 +109,6 @@ Serveur/Socle/Editions/FluxEtapesActes.cs	VOIE_RECOURS	1	198ff225	conv-3072 : do
 Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	BODACC	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	NOTE_PROCEDURE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxSurveillancesRcs.cs	CODE_CHEF	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxSurveillancesRcs.cs	EXPRIMER	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxSurveillancesRcs.cs	MODELE_PROCESSUS	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/ModelesCourriers.cs	DEMANDE_EDITION	1	198ff225	conv-3072 : dernière édition du modèle, pour l’essai sur un vrai dossier
 Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE_EDITION	1	5e62f6ae	
 Serveur/Socle/Editions/MoteurEditions.cs	GED_RIG	1	5e62f6ae	
@@ -150,10 +147,8 @@ Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_NOTIF	1	e67579a7
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_RSM	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DOCUMENT_DOSSIER	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	ELEMENT_FUSION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	EXPRIMER	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	FACTURE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	GED_RIG	1	e67579a7	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	INDUIRE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	INFO_DESTINATAIRE	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	LETTRE_RECOMMANDEE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_EDITION	1	e67579a7	
@@ -204,7 +199,6 @@ Serveur/Socle/Impression/RetenuesPaperCut.cs	IMPRIMANTE_EDITION	1	3fb8b385
 Serveur/Socle/Recommandes/BordereauxRecommandes.cs	DEMANDE_EDITION	1	f1f92e18	
 Serveur/Socle/Recommandes/BordereauxRecommandes.cs	LRAR_INFOS	1	f1f92e18	
 Serveur/Socle/Recommandes/CourriersRevenus.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Recommandes/CourriersRevenus.cs	MODELE_PROCESSUS	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE_EDITION	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	LRAR_INFOS	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	PARAM_LRAR_INFOS	1	f1f92e18	
@@ -230,7 +224,6 @@ Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DOSSIER_JUDICIAIRE	1	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	FACTURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	INSTANCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARAMETRAGE_OP_RCS	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	TYPE_DECISION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	DECISION_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
@@ -253,7 +246,6 @@ Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_MOTIF_REJET	1	c87420cf	plan-9e
 Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_ORIGINE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	FACTURE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	MAQUETTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EXPRIMER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxReclamations.cs	CFE_LOT_ACTION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
 Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
@@ -321,7 +313,6 @@ Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	(dynamique)	1	plan-30
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	SYNONYME_AVISIR	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	TYPE_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/EcransGeneres/LecteurCorrectionFormalite.cs	ETAT_BODACC	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
-Serveur/Socle/EcransGeneres/AvoirV2.cs	EXPRIMER	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
 Serveur/Socle/EcransGeneres/AvoirV2.cs	FACTURE	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
 Serveur/Socle/EcransGeneres/AvoirV2.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
@@ -332,7 +323,6 @@ Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	MANDATAIRE_PC	1	plan-9ec7f16
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	PREVENTION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	PROCEDURE_COLLECTIVE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	VIDIGED_PARAMETRAGE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
-Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	EXPRIMER	1	plan-9ec7f16d lot 7	le paraphe des livres
 Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 7	le paraphe des livres
 Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	LISTE_PARAPHES	1	plan-9ec7f16d lot 7	le paraphe des livres
 Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	PARAPHE	1	plan-9ec7f16d lot 7	le paraphe des livres
@@ -599,7 +589,6 @@ Serveur/Socle/Editions/CourrierLrar.cs	LRAR_INFOS	2	plan-30d57fd7 lot 3
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
-Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	EXPRIMER	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de4	plan-9ec7f16d lot 37
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	MANDATAIRE	1	968fbcd5	plan-9ec7f16d lot 34
 Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
@@ -703,7 +692,6 @@ Serveur/Socle/EcransGeneres/EcrivainProceduresCollectives.cs	FACTURE	2	lot 38	pl
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	DEMANDE_EDITION_TRIBUNAL_DIGITAL	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/EcransGeneres/EditionTribunalDigital.cs	TRIBUNAL_DIGITAL_NATURE_DOC	1	lot 29	plan-9ec7f16d lot 29
-Serveur/Socle/Editions/FluxCorrectionsInternes.cs	MODELE_PROCESSUS	1	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/Editions/RegistreDesPc.cs	APPEL_AFFAIRE	1	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/Editions/RegistreDesPc.cs	AUDIENCE_CABINET	1	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/Editions/RegistreDesPc.cs	CHIFFRES_PC	1	lot 39	plan-9ec7f16d lot 39

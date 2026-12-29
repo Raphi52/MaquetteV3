@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
 /// Les entites dans la base V3 : la demande (rcs.Demande), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
 /// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
-/// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
+/// la categorie (rcs.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).
 /// </summary>
@@ -252,12 +252,8 @@ internal static partial class FluxEditionsRcs
         etape.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Votre interlocuteur :").Ult("interlocuteur", interlocuteur);
     }
 
-    /// <summary>Le type de demande V3 de la CATEGORIE RIG v2 « @p » d'une demande (DMND_ID_CTGR) : son libelle d'edition, puis son libelle.</summary>
-    internal const string TypeDeDemande = """
-        SELECT TOP (1) t.LibelleEdition, t.Libelle FROM rec.TypeDemande AS t
-        WHERE t.Id = ISNULL((SELECT TOP (1) TRY_CONVERT(int, k.IdV3) FROM rec.Correspondance AS k
-                             WHERE k.TableV2 = N'CATEGORIE' AND k.TableV3 = N'rec.TypeDemande' AND k.IdV2 = CONVERT(nvarchar(20), @p)), @p)
-        """;
+    /// <summary>Le type « @p » d'une demande : son libelle d'edition, puis son libelle.</summary>
+    internal const string TypeDeDemande = "SELECT LibelleEdition, Libelle FROM rcs.TypeDemande WHERE Id = @p";
 
     /// <summary>TexteLettre.EtpTexteLettre (demande principale = la demande, ses demandes filles comprises) : la civilite, l'objet, les pieces jointes.</summary>
     private static async Task TexteLettreAsync(FluxXml flux, SqlConnection cn, MoteurModelesHtml.Edition e, Demande d, CancellationToken ct)
@@ -320,8 +316,6 @@ internal static partial class FluxEditionsRcs
     /// <summary>TexteLettre.ObjetEnvoi : la categorie de la demande, precedee de « de » (« d' » devant une voyelle).</summary>
     private static async Task<string> DeCategorieAsync(SqlConnection cn, Demande d, CancellationToken ct)
     {
-        // La categorie : DMND_ID_CTGR est le numero RIG v2 de la CATEGORIE (ReglesRecopie.NumerosV2) ; son type de demande V3 par rec.Correspondance
-        // (Recopie\TypesDemande.TypeV3Async), a defaut (base nee dans la V3) le numero lui-meme.
         var categorie = d.IdCategorie is { } idC ? await ScalaireAsync(cn, TypeDeDemande, idC, ct) : "";
         return (categorie.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(categorie[0]), StringComparison.Ordinal) ? "d'" : "de ") + categorie;
     }

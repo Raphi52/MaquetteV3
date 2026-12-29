@@ -113,7 +113,7 @@ ligne, tous les lecteurs d'une table ensemble (lectures et fichiers comptés par
 | Bénéficiaires effectifs | BENEFICIAIRE_EFFECTIF, BEN_EFFEC_MODAL_CTRL, RBE_DATA, DIVERGENCE… (8) | 21 | 11 |
 | Événements, mentions, casier | EVENEMENT_RCS, MENTION_OBSERVATION, OBSERVATION_RCS, ACTION_RCS (déjà en partie dans `rec.ActionRegistre`), CASIER_JUDICIAIRE… (10) | 52 | 31 |
 | Inscriptions et sûretés | INSCRIPTION_RCS, DEBITEUR_END, FORMALITE_ENDETTEMENT, CREANCIER, BIEN_CONCERNE… (14) | 53 | 31 |
-| Guichet des demandes | AFFAIRE, DEMANDE, DOSSIER_DEMANDE, ARRIVEE, ETAPE, OPERATION, ULT, LIGNE_RAPP_GENE… (12) | 253 | 156 |
+| Guichet des demandes | AFFAIRE, DEMANDE, DOSSIER_DEMANDE, ARRIVEE, ETAPE, OPERATION, ULT, LIGNE_RAPP_GENE… (12) : **fait**, lots 19 et 29 (`guichet.md`) | 253 | 156 |
 
 Pour chacun : la méthode de `pilote.md` § 5, et en plus ce que ce lot a appris :
 

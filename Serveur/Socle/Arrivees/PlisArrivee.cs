@@ -60,7 +60,7 @@ public static class PlisArrivee
     /// <summary>Le nombre de bordereaux de numérisation (réglage du greffe, soc.Reglage : PARAMETRAGE de RIG v2, PROC_ARRIVEE.cs:115-119 ; 1 sans réglage).</summary>
     public const string ReglageExemplaires = "ARRIVEE_NB_EX_BDXNUM";
 
-    /// <summary>Un type de demande saisi à l'arrivée (rec.TypeDemande, la CATEGORIE de RIG v2).</summary>
+    /// <summary>Un type de demande saisi à l'arrivée (rcs.TypeDemande, la CATEGORIE de RIG v2).</summary>
     internal sealed record TypeSaisi(int Id, string Reference, string Nom, string Libelle, string LibelleEcran, int Niveau, string FamilleDossier,
                                      string ReferenceActivite)
     {
@@ -230,7 +230,7 @@ public static class PlisArrivee
         await using var cmd = new SqlCommand($"""
             SELECT TOP (1) t.Id, t.Reference, ISNULL(t.Nom, t.LibelleEcran) AS Nom, ISNULL(t.Libelle, t.LibelleEcran) AS Libelle, t.LibelleEcran, t.Niveau,
                    ISNULL(t.FamilleDossier, '') AS FamilleDossier, ISNULL(a.Reference, '') AS Activite
-            FROM rec.TypeDemande AS t LEFT JOIN rec.TypeDemande AS a ON a.Id = t.IdActivite
+            FROM rcs.TypeDemande AS t LEFT JOIN rcs.TypeDemande AS a ON a.Id = t.IdActivite
             WHERE {OffertALArrivee} AND t.Reference = @r ORDER BY t.Niveau DESC, t.Id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@r", reference);
@@ -242,7 +242,7 @@ public static class PlisArrivee
     }
 
     /// <summary>Le filtre de la liste des types de RIG v2 (ULT_COMBO_CATEGORIE.cs : WHERE CTGR_SAISIE_ARRIVEE = 1 AND NOT CTGR_ABREGE IS NULL).</summary>
-    internal const string OffertALArrivee = "t.SaisieArrivee = 1 AND t.Abrege IS NOT NULL";
+    internal const string OffertALArrivee = "t.EstSaisieArrivee = 1 AND t.Abrege IS NOT NULL";
 
     private static async Task<DossierSaisi?> DossierAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
@@ -287,7 +287,7 @@ public static class PlisArrivee
         {
             ["NumeroDemande"] = numero, ["Etat"] = EtatInitial(d.Type), ["EstEnCours"] = false,
             ["CodeFonction"] = d.Type.Reference, ["Libelle"] = Tronque(d.Type.Libelle, 70), ["LibelleEcran"] = Tronque(d.Type.LibelleEcran, 35),
-            ["IdTypeDemande"] = await CreationV2.NumeroCategorieV2Async(geste, d.Type.Id, ct),
+            ["IdTypeDemande"] = d.Type.Id,
             ["IdArrivee"] = idArrivee, ["IdAffaire"] = idAffaire, ["IdDemandeMere"] = idMere,
             ["EstArriveeSaisie"] = true, ["EstEditee"] = true,
             ["Nom"] = d.Nom, ["NumeroIndicatif"] = d.Dossier?.NumeroGestion, ["IdDossier"] = d.Dossier?.Id,

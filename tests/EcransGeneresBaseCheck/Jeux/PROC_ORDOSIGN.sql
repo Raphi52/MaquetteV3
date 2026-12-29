@@ -174,17 +174,14 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC) 
 -- LES CONTROLES DE LA CASE « Décision rendue » (lot 10 du plan-0b5d53ce, 03/12/2026 ; _CocherDecision, OPE_LISTE_ORDONNANCES.cs:1590-1665).
 -- Quatre OP de plus, prevues apres les autres (J+21 a J+24) :
 --   2000121 et 2000122 : code affaire OPD20, dont le parametrage OP RCS depose un DPR (CODE_AFFAIRE.R_CODEAFFAIR_CODE_EVE_RCS ->
---     CODE_EVENEMENT_RCS.R_CODEEVENEM_PARAMETRE_OP_RCS -> PARAMETRAGE_OP_RCS), decision d'un type accepte : 2000121 sans chef PROAG
+--     CODE_EVENEMENT_RCS.R_CODEEVENEM_PARAMETRE_OP_RCS -> rcs.DepotOrdonnance), decision d'un type accepte : 2000121 sans chef PROAG
 --     (refus), 2000122 avec un chef PROAG sans sa 2e date (refus) ;
 --   2000123 : le meme, son chef PROAG complet (jumeau des deux refus PROAG), mais l'evenement de son type est « avec dépôt » (refus de
 --     _verifierEvePro ; jumeau : 2000101, OSEVE20 sans depot) ;
 --   2000124 : OP ordinaire (OPX20, type sans evenement), 2 copies facturees aux intervenants pour 1 intervenant avec copie (refus du
 --     bouton rouge ; jumeau : 2000108, sans copie facturee). Ses intervenants n'ont qu'un nom (PRT_NOM) : hors de la liste des parties
 --     (LecteurPartiesInstance : PRT_DESIGNATION renseignee).
--- Colonnes aux types de RIG_DEV (CODE_EVENEMENT_RCS.sql, PARAMETRAGE_OP_RCS.sql, CHEF_DEMANDE.sql, DECISION_JUDICIAIRE.sql), s'il manque.
-IF OBJECT_ID(N'v2.PARAMETRAGE_OP_RCS') IS NULL
-    CREATE TABLE v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_PARAMOPRCS_LIBELLE_ECRAN varchar(100) NULL,
-        R_PARAMOPRCS_CODE_PROC_DEPOT_RCS varchar(10) NULL);
+-- Colonnes aux types de RIG_DEV (CODE_EVENEMENT_RCS.sql, CHEF_DEMANDE.sql, DECISION_JUDICIAIRE.sql), s'il manque.
 IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_EVE_RCS') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_EVE_RCS varchar(5) NULL;
 IF OBJECT_ID(N'v2.CHEF_DEMANDE') IS NULL
     CREATE TABLE v2.CHEF_DEMANDE (CHFDM_ID_CHFDM int NOT NULL PRIMARY KEY, CHFDM_ID_INSTN int NOT NULL);
@@ -197,7 +194,7 @@ IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_DEPOT') IS NULL ALTER TABLE 
 IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_NB_COPIE_FACT_INTERV') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_NB_COPIE_FACT_INTERV smallint NULL;
 IF COL_LENGTH('v2.PARTIE', 'PRT_COPIE_DECISION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_COPIE_DECISION bit NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPD20'', ''Prorogation du banc'', ''DPR'');
+INSERT INTO rcs.DepotOrdonnance (Code, Libelle, CodeFonction) VALUES (''OPD20'', ''Prorogation du banc'', ''DPR'');
 INSERT INTO rcs.TypeEvenementRegistre (Code, ParametreOperation) VALUES (''OSDP2'', ''OPD20'');
 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_CODE_EVE_RCS)
 VALUES (''OPD20'', ''Prorogation d''''AG du banc lot 10'', ''RP'', ''OSDP2'');
@@ -323,7 +320,7 @@ N'@aujourdhui datetime', @aujourdhui;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = ''ORDP'')
     INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) VALUES (''ORDP'', N''Ordonnance du Président'');
-INSERT INTO v2.PARAMETRAGE_OP_RCS (R_PARAMOPRCS_VALEUR, R_PARAMOPRCS_LIBELLE_ECRAN, R_PARAMOPRCS_CODE_PROC_DEPOT_RCS) VALUES (''OPB20'', ''Scission du banc'', ''DAS'');
+INSERT INTO rcs.DepotOrdonnance (Code, Libelle, CodeFonction) VALUES (''OPB20'', ''Scission du banc'', ''DAS'');
 INSERT INTO rcs.TypeEvenementRegistre (Code, ParametreOperation, LibelleDeveloppe, LibelleEdition, CodeInpi)
 VALUES (''OSDA2'', ''OPB20'', N''Nomination de commissaire à la scission'', ''1'', ''1'');
 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_CODE_EVE_RCS)

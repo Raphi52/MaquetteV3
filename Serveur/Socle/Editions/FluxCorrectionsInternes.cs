@@ -23,7 +23,7 @@ internal static partial class FluxEditionsRcs
         OUTER APPLY (SELECT TOP (1) c.Initiales FROM rcs.DemandePassage AS l JOIN soc.Compte AS c ON c.Id = l.IdCompte WHERE l.IdDemande = m.Id ORDER BY l.DebuteLe DESC, c.Id) AS u
         OUTER APPLY (SELECT TOP (1) x.KBIS_XML FROM v2.KBIS_XML AS x WHERE k.KBIS_XML_DIFF IS NULL AND x.KBIS_ID_DSRCS = k.KBIS_ID_DSRCS AND x.KBIS_ID_KBIS < k.KBIS_ID_KBIS ORDER BY x.KBIS_ID_KBIS DESC) AS p
         WHERE r.Id = @registre AND ISNULL(k.KBIS_HORS_REGISTRE, 0) = 0 AND ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
-          AND NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS t WHERE t.MDPRC_CODE_PROSS = m.CodeFonction AND t.MDPRC_TYPE_REGISTRE = 'RCS')
+          AND NOT EXISTS (SELECT 1 FROM rcs.Traitement AS t WHERE t.Code = m.CodeFonction AND t.TypeRegistre = 'RCS')
           AND NOT EXISTS (SELECT 1 FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = d.Id AND i.IdRegistreAuthentique = r.Id)
         ORDER BY k.KBIS_DATE_GENERATION DESC, k.KBIS_ID_KBIS DESC
         """;

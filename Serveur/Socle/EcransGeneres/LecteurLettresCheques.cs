@@ -18,8 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     ModGeneral.bas:2448-2487 : aucune demande hors des états V, T, R, O, X et aucun article tarifé non facturé au client) et, si tous les
 //     services ne sont pas cochés, d'un service choisi (m_VerifService :896-940 : la catégorie de domaine d'une demande de l'affaire). Le
 //     bénéficiaire : le client à son adresse par défaut, « civilité nom prénom » sans « PM » (:834-848). Ordre : affaire, client (:752).
-//     Les services : ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS, séparés par des virgules ; vide = tous (le défaut de la fenêtre). Le filtre
-//     lit v2.CATEGORIE, que la reprise des bases de la V3 ne recopie pas aujourd'hui : sans elle, il ne filtre pas (comme « tous »).
+//     Les services : ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS, séparés par des virgules ; vide = tous (le défaut de la fenêtre).
 //     REGLE D'ETAT : un bénéficiaire nommé -> AFaire « À rembourser » ; sans nom -> EnCours « Bénéficiaire à compléter » (l'avertissement
 //     « Nom client vide », :697-700). Une affaire remboursée sort de la liste (son solde tombe sous le rompu). Id = « affaire:client ».
 // Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN) et CLIENT_ADRESSE rec.ClientAdresse.
@@ -120,12 +119,9 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
               "WHERE dd.IdAffaire = s.Affaire AND (ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
               "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
             : "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = s.Affaire AND ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
-        // m_VerifService : seulement si tous les services ne sont pas choisis, et si la base a la table des catégories.
+        // m_VerifService : seulement si tous les services ne sont pas choisis.
         var service = "";
-        if (services.Count < Services.Length && await TableAsync(cnx, tx, "v2.CATEGORIE", ct))
-            service = " AND EXISTS (SELECT 1 FROM rcs.Demande AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.CodeFonction " +
-                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.IdAffaire = s.Affaire " +
-                      $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", services.Select(x => "'" + x + "'"))}))";
+        if (services.Count < Services.Length) service = " AND " + DemandesRcs.DUnService("s.Affaire", services);
         var sql = $"""
             WITH s AS (
                 SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.CreeLe AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,

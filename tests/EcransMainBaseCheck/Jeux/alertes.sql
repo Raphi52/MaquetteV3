@@ -24,13 +24,11 @@ CREATE TABLE v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEEE int NOT NULL, DMEER_
 -- ============================================================ 2. LES LIGNES
 DECLARE @j date = CONVERT(date, GETDATE()), @g uniqueidentifier = NEWID();
 
--- Les types de demande : 101 immatriculation, 102 range sous elle, 103 ni l'un ni l'autre. La V3 a ses propres numeros.
-SET IDENTITY_INSERT rec.TypeDemande ON;
-INSERT INTO rec.TypeDemande (Id, Reference, Niveau, IdActivite, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, RegistreArrivee)
-    VALUES (1, 'IMMAT', 3, NULL, 'Immatriculation', 0, 0, 0, 0, 0, 0), (2, 'CREA', 4, 1, 'Creation', 0, 0, 0, 0, 0, 0), (3, 'DEPOT', 3, NULL, 'Depot', 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.TypeDemande OFF;
-INSERT INTO rec.Correspondance (BaseV2, TableV2, IdV2, TableV3, IdV3, IdTransfert)
-    VALUES ('RIG_BANC_ALERTES', 'CATEGORIE', '101', 'rec.TypeDemande', '1', 1), ('RIG_BANC_ALERTES', 'CATEGORIE', '102', 'rec.TypeDemande', '2', 1), ('RIG_BANC_ALERTES', 'CATEGORIE', '103', 'rec.TypeDemande', '3', 1);
+-- Les types de demande : 101 immatriculation, 102 range sous elle, 103 ni l'un ni l'autre.
+SET IDENTITY_INSERT rcs.TypeDemande ON;
+INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, IdActivite, LibelleEcran, EstRegistreArrivee)
+    VALUES (101, 'IMMAT', 3, NULL, 'Immatriculation', 0), (102, 'CREA', 4, 101, 'Creation', 0), (103, 'DEPOT', 3, NULL, 'Depot', 0);
+SET IDENTITY_INSERT rcs.TypeDemande OFF;
 
 INSERT INTO jeu.Demande (Id, NumeroDemande, IdTypeDemande, Etat, CodeFonction, NumeroLiaison) VALUES
     (1, 'D1', 103, 'Q', NULL, NULL),          -- compte 243 : arrivee du guichet, sans piece

@@ -22,7 +22,8 @@ public static class LectureCommandesRequi
         """;
 
     private const string Lignes = """
-        SELECT CMMDE_TYPE, CMMDE_QTE, CMMDE_ID_DSRCS, CMMDE_GUICHET FROM v2.COMMANDE WHERE CMMDE_ID_DMND = @id ORDER BY CMMDE_ID_CMMDE
+        SELECT c.TypeCommande, c.Quantite, d.Id AS IdDossier, c.EstAuGuichet FROM rcs.Commande AS c LEFT JOIN rcs.Dossier AS d ON d.Id = c.IdDossier AND d.Genre = N'Rcs'
+        WHERE c.IdDemande = @id ORDER BY c.Id
         """;
 
     private const string Lpluri = """
@@ -44,8 +45,8 @@ public static class LectureCommandesRequi
         var lignes = new List<LigneCommandeRequiLue>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, Lignes, ct, new SqlParameter("@id", idRequi)))
             while (await r.ReadAsync(ct))
-                lignes.Add(new LigneCommandeRequiLue(Chaine(r, "CMMDE_TYPE"), r["CMMDE_QTE"] is DBNull ? 0 : Convert.ToInt32(r["CMMDE_QTE"], CultureInfo.InvariantCulture),
-                    r["CMMDE_ID_DSRCS"] is int d ? d : null, r["CMMDE_GUICHET"] is true));
+                lignes.Add(new LigneCommandeRequiLue(Chaine(r, "TypeCommande"), r["Quantite"] is int q ? q : 0,
+                    r["IdDossier"] is int d ? d : null, r["EstAuGuichet"] is true));
 
         var lpluri = affaire is { } a ? await DemandesAsync(baseGreffe, Lpluri, new SqlParameter("@affaire", a), ct) : [];
         return new CommandeRequiLue(lue, [.. lignes], [.. lpluri.Select(x => x.Lue)]);

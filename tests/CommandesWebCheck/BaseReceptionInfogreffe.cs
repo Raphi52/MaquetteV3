@@ -139,12 +139,10 @@ internal static class BancReceptionInfogreffe
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('3801', 'EDI', 'EDI');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive) SELECT 94, 'amiservice', 'AMISERVICE', '', 'AMI', '', '3801', Id, 0 FROM soc.Service;
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('DIFFERE_PROCESSUS_CMD_WEB', 'File des commandes web', 'AMITEL');
-            SET IDENTITY_INSERT rec.TypeDemande ON;
-            INSERT INTO rec.TypeDemande (Id, Reference, Niveau, IdFamille, IdDomaine, Abrege, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto, AffichageDistribution, PrioriteGroupe, FamilleDossier, RegistreArrivee) VALUES
-                (1, 'ADM', 1, NULL, NULL, 'ADM', 'Administration', 0, 0, 0, 0, 0, 'sceau-et-signature', 0), (2, 'OUTILS', 2, NULL, 1, 'OUTILS', 'Outils', 0, 0, 0, 0, 0, NULL, 0), (3, 'CMD_WEB', 4, 2, 1, 'CMD_WEB', 'Commande infogreffe', 0, 0, 0, 0, 0, NULL, 0);
-            SET IDENTITY_INSERT rec.TypeDemande OFF;
-            ALTER TABLE rec.Correspondance NOCHECK CONSTRAINT ALL;
-            INSERT INTO rec.Correspondance (BaseV2, TableV2, IdV2, TableV3, IdV3, IdTransfert) VALUES ('RIG_DEV', 'CATEGORIE', '2309', 'rec.TypeDemande', '3', 1);
+            SET IDENTITY_INSERT rcs.TypeDemande ON;
+            INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, IdFamille, IdDomaine, Abrege, LibelleEcran, FamilleDossier, EstRegistreArrivee) VALUES
+                (1, 'ADM', 1, NULL, NULL, 'ADM', 'Administration', 'sceau-et-signature', 0), (2, 'OUTILS', 2, NULL, 1, 'OUTILS', 'Outils', NULL, 0), (2309, 'CMD_WEB', 4, 2, 1, 'CMD_WEB', 'Commande infogreffe', NULL, 0);
+            SET IDENTITY_INSERT rcs.TypeDemande OFF;
             INSERT INTO v2.FILE_EDITION (FLEDT_LIBELLE, FLEDT_DEFAUT, FLEDT_ACTIVE, FLEDT_NUM_ORDRE, FLEDT_IMPRESSION_AUTO, FLEDT_IMPRIMANTE1, FLEDT_NOM_RIG, FLEDT_REPARTIR, FLEDT_METHODE_TRI) VALUES ('Editions AMITEL Commandes', 0, 1, 1, 0, 'Production', 'AMITEL', 0, '0');
             """);
 

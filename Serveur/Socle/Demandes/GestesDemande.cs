@@ -164,7 +164,7 @@ internal static class GestesDemande
             cmd.Parameters.AddWithValue("@id", d.Id);
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        if (processus != d.Processus) await CategorieAsync(cn, tx, d.Id, processus, ct);
+        if (processus != d.Processus) await DemandesRcs.TyperAsync(geste, d.Id, processus, ct);
         if (dossier != d.Dossier && await CorrectionDemandeV2.RattacherDossierAsync(geste, d, processus, dossier, nomSaisi: x is not null || nom != d.Nom, ct) is { } refusDossier)
             return IssueDemande.Refus(refusDossier);
         if (x is null)
@@ -210,33 +210,6 @@ internal static class GestesDemande
         await using var cmd = new SqlCommand("SELECT COUNT(*) FROM soc.Fonction WHERE Code = @c", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 40) { Value = code });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
-    }
-
-    /// <summary>
-    /// LA CATEGORIE du traitement choisi (M_DMD : la combo « Categorie » et 0CP_CTGR qui en copie le code processus) : le type de demande
-    /// rec.TypeDemande de meme Reference, ecrit sous son numero RIG v2 (rec.Correspondance vers CATEGORIE) ; sans correspondance de
-    /// CATEGORIE dans la base, son numero V3. Meme regle que CreationV2.NumeroCategorieV2Async (Serveur/Socle/EcransGeneres/CreationV2.cs,
-    /// privee la-bas) -- a reunir quand ce fichier, tenu par d'autres lots, sera libre (transverse-demandes.md, « Reste »). Sans type :
-    /// DMND_ID_CTGR ne change pas.
-    /// </summary>
-    private static async Task CategorieAsync(SqlConnection cn, SqlTransaction tx, int idDemande, string processus, CancellationToken ct)
-    {
-        if (!(await LectureDemande.ColonnesAsync(cn, tx, "rec.TypeDemande", ct)).IsSupersetOf(["Id", "Reference"])) return;
-        var correspondance = (await LectureDemande.ColonnesAsync(cn, tx, "rec.Correspondance", ct)).IsSupersetOf(["TableV3", "IdV3", "TableV2", "IdV2", "Le"]);
-        await using var cmd = new SqlCommand($"""
-            DECLARE @type int = (SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id);
-            DECLARE @numero int = @type;
-            {(correspondance ? """
-                IF EXISTS (SELECT 1 FROM rec.Correspondance WHERE TableV3 = N'rec.TypeDemande' AND TableV2 = N'CATEGORIE')
-                    SET @numero = TRY_CONVERT(int, (SELECT TOP (1) IdV2 FROM rec.Correspondance
-                                                    WHERE TableV3 = N'rec.TypeDemande' AND IdV3 = CONVERT(nvarchar(40), @type) AND TableV2 = N'CATEGORIE'
-                                                    ORDER BY Le DESC));
-                """ : "")}
-            IF @numero IS NOT NULL UPDATE rcs.Demande SET IdTypeDemande = @numero WHERE Id = @id;
-            """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@p", SqlDbType.VarChar, 40) { Value = processus });
-        cmd.Parameters.AddWithValue("@id", idDemande);
-        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     // ------------------------------------------------------------------ TRA-021 : interrompre, reprendre
