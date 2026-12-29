@@ -52,6 +52,7 @@ import {
 } from './commun'
 import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
 import { Dca, PanneauAnalyseDca, panneauAnalyseDca, saisiesReclamation } from '../analyseDca/PanneauAnalyseDca'
+import { Intitule, Vignette } from '../../composants/Vignette'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -257,6 +258,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
                   <button type="button" className="rig-frise__bouton" aria-current={k === courante ? 'step' : undefined}
                           onClick={() => mosaique.mener(k)}>
                     <span className="rig-frise__pastille">{faite ? '✓' : k + 1}</span>
+                    <Vignette de={e.titre} />
                     <span className="rig-frise__libelle">{e.titre}</span>
                     {dit !== '' && <span className="rig-eg-saisie__dit">{dit}</span>}
                   </button>
@@ -333,7 +335,7 @@ function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message
   const saisies = Object.entries(recap.saisies)
   return (
     <section className="rig-eg-recap" aria-label="Récapitulatif de la saisie enregistrée">
-      <div className="rig-kicker">Enregistré — récapitulatif (lecture seule)</div>
+      <Intitule className="rig-kicker">Enregistré — récapitulatif (lecture seule)</Intitule>
       <p className="rig-eg-recap__message">{recap.message}</p>
       <dl className="rig-eg-recap__saisies">
         {saisies.map(([cle, valeur]) => (

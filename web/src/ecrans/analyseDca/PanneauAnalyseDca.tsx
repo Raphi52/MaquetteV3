@@ -20,6 +20,7 @@ import { Pastille, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue, MarcheEcranVue } from '../../plan/types'
 import { cleChamp, partiesDe, type Saisies } from '../formes/commun'
+import { Intitule } from '../../composants/Vignette'
 
 // ------------------------------------------------------------------------------------------------------------------------------
 // Ce que le pont rend (Contrats/Socle/AnalyseDepots.cs, Pont/AnalyseDca.cs ; JSON camelCase)
@@ -277,7 +278,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   return (
     <section className="rig-adca" aria-label="Analyse du dépôt" data-saisie-tenue="">
       <div className="rig-adca__barre">
-        <span className="rig-kicker">Analyse du dépôt dématérialisé</span>
+        <Intitule balise="span" className="rig-kicker">Analyse du dépôt dématérialisé</Intitule>
         <span className="rig-eg-espace" />
         <button type="button" className="rig-lm-outil" aria-expanded={ouvert} onClick={() => poserOuvert(!ouvert)}>
           {ouvert ? 'Masquer l’analyse' : 'Afficher l’analyse'}
@@ -321,7 +322,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
           {annonce && <p className="rig-eg-annonce" role="status">{annonce}</p>}
           {analyse?.etat === 'Finie' && groupes(resultats).map((g) => (
             <section key={g.theme} className="rig-adca__theme" aria-label={`Contrôles : ${g.theme}`}>
-              <h4 className="rig-adca__titre-theme">{g.theme}</h4>
+              <Intitule balise="h4" className="rig-adca__titre-theme">{g.theme}</Intitule>
               <ul className="rig-adca__controles">
                 {g.controles.map((r) => (
                   <Controle key={r.id} r={r} avis={avisDe(r.id)} ferme={avisFermes} occupe={occupe}

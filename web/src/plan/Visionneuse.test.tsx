@@ -27,8 +27,8 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
     expect([...container.querySelector('.rig-vged > .rig-vged__entete')!.children].map((e) => e.className)).toEqual(['rig-ruban__tete', 'rig-ruban rig-ruban--dossier'])
     const entete = container.querySelector('.rig-vged__entete > .rig-ruban__tete')!
     // L'identite, les onglets, « Toutes les actions » (conv-3132), les points a corriger, la croix.
-    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<div>', '<div>', '<button>', '<div>', '<button>'])
-    expect([...entete.children].slice(3, 5).map((e) => e.textContent)).toEqual(['Dossier', 'Toutes les actions'])
+    expect(morceaux(entete)).toEqual(['<button>', ' ', '<span>', ' ', '<img>', ' ', '<div>', '<div>', '<button>', '<div>', '<button>'])
+    expect([...entete.children].slice(4, 6).map((e) => e.textContent)).toEqual(['Dossier', 'Toutes les actions'])
     expect(entete.children[1]!.className).toBe('rig-filet-v rig-filet-v--alerte')
     // Le numero est un bouton : un clic le copie (barre d'actions du dossier, 20/11/2026).
     expect(morceaux(entete.querySelector('.rig-vged__titre')!)).toEqual(['<button>', ' ', '<span>'])
@@ -39,7 +39,7 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
   it('dans la fenetre d\'un onglet sorti, pas de fleche « Retour » (il n\'y a pas d\'accueil) ; la croix reste', () => {
     const { container, gestes } = rendre(dossier({ sortie: true }))
     const entete = container.querySelector('.rig-vged__entete > .rig-ruban__tete')!
-    expect(morceaux(entete)).toEqual([' ', '<span>', ' ', '<div>', '<div>', '<div>', '<button>'])
+    expect(morceaux(entete)).toEqual([' ', '<span>', ' ', '<img>', ' ', '<div>', '<div>', '<div>', '<button>'])
     expect(container.querySelector('[aria-label="Retour a l\'accueil"]')).toBeNull()
     fireEvent.click(entete.lastElementChild!)
     expect(gestes()).toEqual([['fermerDossier', null]])
@@ -408,7 +408,7 @@ describe('Visionneuse : la saisie guidee en accordeon, numeros en colonne, contr
     expect(sections[1]!.getAttribute('data-etape')).toBe('1')
     expect(sections[3]!.className).toBe('rig-accordeon__etape rig-accordeon__etape--partiel')
     const identite = sections[1]!.querySelector('.rig-accordeon__ligne')!
-    expect(morceaux(identite)).toEqual(['<span>', ' ', '<span>', ' ', '<span>', ' ', '<span>', '<svg>'])
+    expect(morceaux(identite)).toEqual(['<span>', ' ', '<img>', ' ', '<span>', ' ', '<span>', ' ', '<span>', '<svg>'])
     expect(identite.getAttribute('aria-expanded')).toBe('true')
     expect(identite.getAttribute('title')).toBe('Identite')
     expect(identite.querySelector('.rig-accordeon__pastille')!.textContent).toBe('!')
@@ -543,7 +543,7 @@ describe('Visionneuse : le document et le mode tache', () => {
   it('l\'apercu : kicker en morceaux, six actions nommees, valeurs saisies sur la 1re feuille, folio', () => {
     const { container, gestes } = rendre()
     const a = container.querySelector('.rig-apercu')!
-    expect(morceaux(a.querySelector('.rig-kicker')!)).toEqual(['PDF', ' · ', '2', ' page(s)', ' · ', '12/03/2024'])
+    expect(morceaux(a.querySelector('.rig-kicker')!)).toEqual(['<img>', 'PDF', ' · ', '2', ' page(s)', ' · ', '12/03/2024'])
     const actions = [...a.querySelectorAll('.rig-apercu__actions button')]
     expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Imprimer', 'Éditer', 'Détacher', 'Sauvegarder', 'Envoyer par mail', 'Fermer'])
     actions.forEach((b) => fireEvent.click(b))

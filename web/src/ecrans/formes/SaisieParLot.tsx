@@ -29,6 +29,7 @@ import {
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { SANS_CRITERE } from './FicheParLot'
+import { Intitule } from '../../composants/Vignette'
 
 /** Le resultat d'une ligne du lot (Contrats ResultatLigneLot) : celui de son geste unitaire. */
 export interface ResultatLigneLotVue { cle: string; resultat: ResultatGesteVue }
@@ -450,7 +451,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                        {aCorrigerN > 0 && <> · À corriger : {aCorrigerN}</>}</>} mode={mode} />
         <div className="rig-eg-parlot">
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
-            <h3 className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</h3>
+            <Intitule balise="h3" className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</Intitule>
             <Sections sections={requises} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
             {facultatives.length > 0 && (
               <details className="rig-eg-parlot__facultatives" open={facultativesOuvertes || facultativeAMontrer}

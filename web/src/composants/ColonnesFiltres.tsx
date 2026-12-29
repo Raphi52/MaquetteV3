@@ -18,6 +18,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { normaliser } from '../format'
 import type { Facette } from './ListeModerne'
 import { champsDuPanneau, departs, ecrireChamp, etatChamp, texteDe } from './panneauDeFiltres'
+import { Intitule } from './Vignette'
 
 /** Au-dela, une liste reste deroulante et une colonne s'arrete a ses valeurs les plus fournies : les autres s'ecrivent dans la barre. */
 const VALEURS_MAX = 12
@@ -441,7 +442,7 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
         const champ = hotes.get(titre)
         return champ ? createPortal(sous, champ, titre) : createPortal(
           <div className="rig-filtres-colonne" data-colonne="" role="group" aria-label={titre}>
-            <div className="rig-kicker">{titre}</div>
+            <Intitule className="rig-kicker">{titre}</Intitule>
             {sous}
           </div>, panneau, titre)
       })}

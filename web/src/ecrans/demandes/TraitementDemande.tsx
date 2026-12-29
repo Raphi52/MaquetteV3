@@ -18,6 +18,7 @@ import { choixDe, useFicheModifiee } from '../ficheModifiee'
 import { AvisDeChangement } from '../guichet/saisie'
 import { Annonce, useErreurs, type CompteRendu } from '../formes/commun'
 import { EvenementsAttendus, isoDe, jourDe, LiasseXml, type ComplementModification, type EvenementAttendu } from './EvenementsAttendus'
+import { Intitule } from '../../composants/Vignette'
 
 export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
 export interface EtatPossible { valeur: string; libelle: string }
@@ -183,7 +184,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   const gardable = ['W', 'I', 'N'].includes(saisie.etat)
   return (
     <div className="rig-demande-traitement" data-saisie-tenue="" style={Cadre} ref={rouges.racine} aria-label={`${titre} ${fiche.numero}`}>
-      <div className="rig-kicker">{titre}</div>
+      <Intitule className="rig-kicker">{titre}</Intitule>
       {fiche.enCours && <p className="rig-eg-annonce" role="status">{`En cours${fiche.enCoursPar}.`}</p>}
       {fiche.saisieGardee && <p className="rig-eg-annonce" role="status">Une saisie interrompue attend sa reprise (« Traiter »).</p>}
       <AvisCroises choix={choix} />
@@ -279,7 +280,7 @@ export function PanneauRapport({ numero }: { numero: string }) {
   const h = vue.valeur
   return (
     <div className="rig-demande-traitement" style={Cadre} aria-label={`Rapport de la demande ${h.numero}`}>
-      <div className="rig-kicker">{`Rapport général · ${h.lignes.length} session(s) · ${h.etat}`}</div>
+      <Intitule className="rig-kicker">{`Rapport général · ${h.lignes.length} session(s) · ${h.etat}`}</Intitule>
       {/* Une session sur deux lignes : le panneau de la ligne depliee est etroit, un tableau a 7 colonnes y collait ses cellules
           (capture du 18/12/2026, copie de dev, demande D2632000017). */}
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--rig-esp-2)' }}>
@@ -316,7 +317,7 @@ export function PanneauReprise({ reprise, ouvrir, qualifier }: { reprise: Repris
   const saisie = lignesSaisie(reprise.saisie)
   return (
     <div className="rig-demande-traitement" style={Cadre} aria-label="Reprise de la demande">
-      <div className="rig-kicker">Traiter</div>
+      <Intitule className="rig-kicker">Traiter</Intitule>
       <Annonce texte={compteRendu(reprise.fait, reprise.message)} />
       {reprise.etape !== null && (
         <>
@@ -361,7 +362,7 @@ export function PanneauActivite({ traitements, libellesTraitements, fermer }: {
   const a = vue?.valeur ?? null
   return (
     <section className="rig-demande-traitement rig-demande-traitement--activite" style={Cadre} aria-label="Activité des agents">
-      <div className="rig-kicker">Activité des agents</div>
+      <Intitule className="rig-kicker">Activité des agents</Intitule>
       <div className="rig-criteres__paire">
         <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Du</span>
           <input className="rig-saisie-champ__saisie" type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>

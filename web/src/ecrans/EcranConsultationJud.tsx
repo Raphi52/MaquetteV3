@@ -48,6 +48,7 @@ import {
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 interface DossierJud {
   affaire: string
@@ -346,7 +347,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres de consultation</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres de consultation</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">État de dématérialisation</span>
@@ -365,7 +366,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Dates</div>
+          <Intitule className="rig-kicker">Dates</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Création à partir du</span>
             <input className="rig-saisie-champ__saisie" type="date" value={critCreationDu}
@@ -487,7 +488,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         {disparue && <p className="rig-eg-note" role="note">L’affaire que vous traitiez n’est plus dans la liste : votre saisie attend une autre affaire en attente, ou « Repartir à vide ».</p>}
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">Détail de {s.affaire}</div>
+            <Intitule className="rig-kicker">Détail de {s.affaire}</Intitule>
             {enSaisie && s.etatTraitement !== 'En attente' && (
               <p className="rig-eg-note" role="note">{s.affaire} n’est plus en attente ({s.etatTraitement}) : votre saisie ne s’y applique pas, elle attend une autre affaire.</p>
             )}

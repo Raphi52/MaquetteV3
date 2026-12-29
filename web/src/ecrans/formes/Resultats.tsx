@@ -21,6 +21,7 @@ import {
 } from './commun'
 import { ChoixDuDossier, direCode } from './choixDuDossier'
 import { useRechercheEtFacettes } from './facettes'
+import { Intitule } from '../../composants/Vignette'
 
 /** Ce que l'apercu d'une ligne sait faire : le libelle du bouton qui ouvre la fiche entiere, et les gestes nommes. */
 export interface GestesApercu {
@@ -67,7 +68,7 @@ function Apercu({ d, l, vue, fermer, ouvrir, gestes }: {
       {fiche?.lectureSeule && fiche.motif && <p className="rig-eg-note" role="note">Verrouillé : {fiche.motif}.</p>}
       {sections.map((s) => (
         <section key={s.titre}>
-          {sections.length > 1 && <h3 className="rig-lm-fiche__section">{s.titre}</h3>}
+          {sections.length > 1 && <Intitule balise="h3" className="rig-lm-fiche__section">{s.titre}</Intitule>}
           <ChampsFiche champs={s.champs.map((c) => ({ libelle: c.libelle, valeur: dire(s.titre, c.libelle, c.valeur.trim()) }))} />
         </section>
       ))}

@@ -32,6 +32,7 @@ import {
   BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 /** Une ligne de la grille (Contrats/EcransMain/ControleVidiged.cs, ControleVidigedLu). */
 export interface ControleVidigedLu {
@@ -159,7 +160,7 @@ export function StockageV3() {
   const cochees = anomalies.filter((a) => selection.estCochee(cleAnomalie(a)))
   return (
     <section className="rig-criteres__bloc" aria-label="Stockage des documents de RIG v3" style={{ padding: 'var(--rig-esp-3)' }}>
-      <div className="rig-kicker">Stockage des documents de RIG v3</div>
+      <Intitule className="rig-kicker">Stockage des documents de RIG v3</Intitule>
       {vue !== null && vue.mode !== 'serveur' && (
         <p className="rig-nonmaq__texte">{vue.mode === 'demo' ? 'Sans serveur, aucun document rangé à contrôler.' : vue.message ?? 'Le contrôle ne se lit pas.'}</p>
       )}
@@ -317,10 +318,10 @@ export function EcranControleVidiged() {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Greffes</div>
+          <Intitule className="rig-kicker">Greffes</Intitule>
           {greffesConnus.map((g) => (
             <button key={g} className={`rig-bascule${criteres.greffes.includes(g) ? ' rig-bascule--actif' : ''}`} onClick={() => basculer('greffes', g)}>
               <span className="rig-bascule__temoin"></span><span>{g}</span>
@@ -329,7 +330,7 @@ export function EcranControleVidiged() {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Bases VidiGED</div>
+          <Intitule className="rig-kicker">Bases VidiGED</Intitule>
           {bases.map((b) => (
             <button key={b} className={`rig-bascule${criteres.bases.includes(b) ? ' rig-bascule--actif' : ''}`} onClick={() => basculer('bases', b)}>
               <span className="rig-bascule__temoin"></span><span>{b}</span>
@@ -371,7 +372,7 @@ export function EcranControleVidiged() {
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Pagination</div>
+          <Intitule className="rig-kicker">Pagination</Intitule>
           <div className="rig-criteres__actions">
             <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.max(1, page - 1))}>Precedent</button>{' '}
             <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.min(lus?.pages ?? 1, page + 1))}>Suivant</button>

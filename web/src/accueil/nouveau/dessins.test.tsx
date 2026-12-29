@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGETS } from './contenus'
 import { DESSINS, Objet } from './dessins'
 import { OBJETS_COURRIERS } from '../../ecrans/modelesCourriers/Cartes'
+import { OBJETS_SUJETS } from '../../composants/sujets'
 import { FAMILLES } from '../../ecrans/modelesCourriers/familles'
 import { OBJETS_DOCK, OBJETS_HORS_MENU, OBJETS_OUTILS } from './illustrationsDock'
 import { imageDe, JEUX } from './jeux'
@@ -55,7 +56,7 @@ describe('les objets de l\'accueil', () => {
   })
 
   it('chaque objet montre a son image dans chaque jeu, chaque image est montree', () => {
-    const noms = [...Object.keys(DESSINS).map((id) => /objets\/or\/(.+)\.webp$/.exec(image(id).getAttribute('src')!)![1]!), ...Object.values(OBJETS_DOCK), ...Object.values(OBJETS_HORS_MENU), ...Object.values(OBJETS_OUTILS), ...FAMILLES.map((f) => f.objet), ...OBJETS_COURRIERS]
+    const noms = [...Object.keys(DESSINS).map((id) => /objets\/or\/(.+)\.webp$/.exec(image(id).getAttribute('src')!)![1]!), ...Object.values(OBJETS_DOCK), ...Object.values(OBJETS_HORS_MENU), ...Object.values(OBJETS_OUTILS), ...FAMILLES.map((f) => f.objet), ...OBJETS_COURRIERS, ...OBJETS_SUJETS]
     const montres = JEUX.flatMap((jeu) => noms.map((nom) => imageDe(nom, jeu)))
     expect([...new Set(montres)].sort()).toEqual(fichiers.map((f) => `objets/${f}`).sort())
     expect(readdirSync(dossier).sort()).toEqual(JEUX.map((j) => j.code).sort())

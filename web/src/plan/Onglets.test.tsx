@@ -67,10 +67,10 @@ describe('Onglets : le dessin de l\'operation', () => {
     expect([dessin('PROC_DEMANDE'), dessin('PROC_AUDIENCE'), dessin('PROC_TARIF')]).toEqual(['Formalités', 'Audiences', 'compta'])
   })
 
-  it('un ecran neuf hors du menu qui a son propre objet le montre ; les autres n\'ont que leur nom', () => {
-    const hors = (code: string): OngletBarreVue => ({ code, libelle: code, actif: false, detache: false, glisse: false, verbe: null })
-    const { container } = render(<Onglets onglets={[hors('PROC_MODELES_COURRIERS'), hors('PROC_PARAMETRES'), hors('PROC_TACHES_LOT')]} finsDeGlisse={0} plan={vi.fn()} />)
-    expect([...container.querySelectorAll('.rig-vonglet')].map((o) => o.querySelector('.rig-vonglet__verbe img')?.getAttribute('src') ?? null)).toEqual(['objets/or/modele.webp', 'objets/or/scanner.webp', null])
+  it('hors du menu, chaque onglet a son objet : le sien, le dossier, ou le sujet de son titre', () => {
+    const hors = (code: string, libelle = code): OngletBarreVue => ({ code, libelle, actif: false, detache: false, glisse: false, verbe: null })
+    const { container } = render(<Onglets onglets={[hors('PROC_MODELES_COURRIERS'), hors('PROC_PARAMETRES'), hors('AFFAIRE:2026J1', 'BANQUE DUPONT'), hors('PROC_ACTEURS', 'Acteurs'), hors('X', 'Xyz')]} finsDeGlisse={0} plan={vi.fn()} />)
+    expect([...container.querySelectorAll('.rig-vonglet')].map((o) => o.querySelector('.rig-vonglet__verbe img')?.getAttribute('src') ?? null)).toEqual(['objets/or/modele.webp', 'objets/or/scanner.webp', 'objets/or/dossiers-rcs.webp', 'objets/or/identite.webp', 'objets/or/feuille.webp'])
   })
 
   it('son survol nomme le verbe ; l\'onglet garde son aide', () => {
@@ -80,11 +80,11 @@ describe('Onglets : le dessin de l\'operation', () => {
     expect(arrivee.getAttribute('title')).toContain('Glissez l onglet')
   })
 
-  it('une vue hors du menu n\'a pas de pastille', () => {
+  it('une vue hors du menu a son dessin, sans nom d\'operation au survol', () => {
     const { container } = rendre()
     const lot = container.querySelector('[data-rig-onglet="PROC_TACHES_LOT"]')!
-    expect(lot.querySelector('.rig-vonglet__verbe')).toBeNull()
-    expect(morceaux(lot)).toEqual(['<span>', '<button>'])
+    expect(lot.querySelector('.rig-vonglet__verbe')!.hasAttribute('title')).toBe(false)
+    expect(morceaux(lot)).toEqual(['<span>', '<span>', '<button>'])
   })
 
   it('un clic sur la pastille active l\'onglet, comme un clic sur son titre', () => {

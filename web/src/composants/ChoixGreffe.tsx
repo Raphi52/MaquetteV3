@@ -15,6 +15,7 @@
 
 import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
+import { Intitule } from './Vignette'
 
 /** Un greffe propose (Pont/RacineChoixGreffe.cs, GreffePropose). */
 export interface GreffePropose {
@@ -116,7 +117,7 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, choisir, fermer, deplacer }: ApparenceRig & {
+export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, icones, choisir, fermer, deplacer }: ApparenceRig & {
   compte: string
   greffes: GreffePropose[]
   nonProposes: GreffeNonPropose[]
@@ -157,11 +158,11 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, cho
 
   return (
     <div className="rig-choix-greffe rig-fenetre-peinte">
-      <ThemeRig theme={theme} panneaux={panneaux} />
+      <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
       <section className="rig-choix-greffe__carte rig-panneau" aria-labelledby="rig-choix-greffe-titre">
         <div className="rig-choix-greffe__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
-          <span className="rig-kicker">RIG · ouverture de session</span>
-          <span className="rig-kicker">Session Windows</span>
+          <Intitule balise="span" className="rig-kicker">RIG · ouverture de session</Intitule>
+          <Intitule balise="span" className="rig-kicker">Session Windows</Intitule>
         </div>
         <div style={CORPS}>
           <div style={PASTILLE} aria-hidden="true">
@@ -173,14 +174,14 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, cho
             </svg>
           </div>
           <div style={{ minWidth: 0 }}>
-            <h1 id="rig-choix-greffe-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>
+            <Intitule balise="h1" id="rig-choix-greffe-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>
               Choisissez votre greffe
-            </h1>
+            </Intitule>
             <p style={{ margin: '6px 0 0', lineHeight: 1.45, color: 'var(--rig-texte-2)' }}>
               Votre compte est déclaré dans {greffes.length} greffes de ce poste.
             </p>
             <div className="rig-choix-greffe__compte" style={COMPTE}>
-              <span className="rig-kicker">Compte Windows</span>
+              <Intitule balise="span" className="rig-kicker">Compte Windows</Intitule>
               <b style={{ fontFamily: 'var(--rig-font-mono)' }}>{compte}</b>
             </div>
             <div className="rig-choix-greffe__liste" role="listbox" aria-label="Greffes de ce poste"
@@ -198,7 +199,7 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, cho
             </div>
             {nonProposes.length > 0 && (
               <div className="rig-choix-greffe__non-proposes" style={NON_PROPOSES}>
-                <span className="rig-kicker">Non proposés</span>
+                <Intitule balise="span" className="rig-kicker">Non proposés</Intitule>
                 {nonProposes.map((g) => (
                   <div key={g.code}><b style={{ fontFamily: 'var(--rig-font-mono)' }}>{g.code}</b>{' · '}{g.raison}</div>
                 ))}

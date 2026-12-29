@@ -22,6 +22,7 @@
 import type { CSSProperties } from 'react'
 import { AvisGreffe } from '../composants/AvisGreffe'
 import type { AvisDossierVue, GestePlan, PieceHistoriqueVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 export interface ProprietesHistorique {
   pieces: PieceHistoriqueVue[]
@@ -52,7 +53,7 @@ export function HistoriqueDossier({ pieces, plan, avis }: ProprietesHistorique) 
   return (
     <section className="rig-chrono rig-panneau" aria-label="Historique des pièces">
       <div className="rig-chrono__entete">
-        <span className="rig-chrono__titre">Historique des pièces <b>{pieces.length}</b></span>
+        <Intitule balise="span" className="rig-chrono__titre">Historique des pièces <b>{pieces.length}</b></Intitule>
       </div>
       {avis && <AvisPieces {...avis} plan={plan} />}
       <ol className="rig-chrono__liste">

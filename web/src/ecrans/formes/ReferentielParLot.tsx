@@ -25,6 +25,7 @@ import {
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { SANS_CRITERE, useModifiables, type Modifiables } from './FicheParLot'
+import { Intitule } from '../../composants/Vignette'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -195,7 +196,7 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
           <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                        cases={coches} />
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
-            <h3 className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</h3>
+            <Intitule balise="h3" className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</Intitule>
             {(choisies.length === 0 || modifiables.enLecture) && (
               <p className="rig-eg-note" role="note">
                 {choisies.length === 0 ? 'Cochez des lignes : les champs que leurs fiches laissent modifier s’affichent ici.' : 'Lecture des fiches cochées…'}
@@ -209,7 +210,7 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
           </section>
           {d.ajout !== false && (
             <section className="rig-eg-parlot__neuves" aria-label="Lignes neuves du lot">
-              <h3 className="rig-eg-parlot__titre">Lignes neuves</h3>
+              <Intitule balise="h3" className="rig-eg-parlot__titre">Lignes neuves</Intitule>
               {d.groupes.length > 1 && (
                 <label>Groupe des lignes neuves
                   <select value={groupeNeuves} onChange={(e) => poserGroupeNeuves(e.target.value)}>

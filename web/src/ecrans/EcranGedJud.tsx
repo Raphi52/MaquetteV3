@@ -63,6 +63,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
+import { Intitule } from '../composants/Vignette'
 
 interface DocGed {
   decision: string
@@ -517,7 +518,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
     <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents de la GED</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents de la GED</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Nature du document</span>
@@ -536,7 +537,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date de réception</div>
+          <Intitule className="rig-kicker">Date de réception</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -699,7 +700,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">{s.decision} — {s.id === undefined ? `minute ${s.minute}` : `${s.typeEntite ?? ''} ${s.instance}`.trim()}</div>
+            <Intitule className="rig-kicker">{s.decision} — {s.id === undefined ? `minute ${s.minute}` : `${s.typeEntite ?? ''} ${s.instance}`.trim()}</Intitule>
             <div className="rig-criteres__actions">
               <button className="rig-bouton" onClick={() => void afficher(s)}>Afficher le document</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Imprimer')}>Imprimer</button>{' '}
@@ -718,7 +719,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             </div>
             {modification !== null && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">Modifier le document</div>
+                <Intitule className="rig-kicker">Modifier le document</Intitule>
                 <AvisCroises choix={choix} />
                 <ZoneSaisir titre="Modifier le document" nombre={(modification.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
                   {natures.length > 0 && (
@@ -754,7 +755,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             {volet !== null && volet.genre !== 'depot' && horsGed(s) !== null && <p className="rig-eg-note" role="note">{horsGed(s)}</p>}
             {decisionsDuDocument !== null && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">Lier à une décision judiciaire</div>
+                <Intitule className="rig-kicker">Lier à une décision judiciaire</Intitule>
                 <ZoneSaisir titre="Décisions de l'affaire" nombre={decisionsDuDocument.length}>
                   {decisionsDuDocument.map((d) => (
                     <label key={d.id} className="rig-saisie-champ rig-saisie-champ--pleine">
@@ -776,7 +777,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             )}
             {volet?.genre === 'diffusion' && horsGed(s) === null && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">{`Envoyer par e-mail — ${numeros.length} document${numeros.length > 1 ? 's' : ''}`}</div>
+                <Intitule className="rig-kicker">{`Envoyer par e-mail — ${numeros.length} document${numeros.length > 1 ? 's' : ''}`}</Intitule>
                 {numeros.length < numerosVoulus.length && (
                   <p className="rig-eg-note" role="note">{numerosVoulus.length - numeros.length > 1 ? `${numerosVoulus.length - numeros.length} documents à envoyer ne sont plus` : '1 document à envoyer n’est plus'} dans la GED : {numerosVoulus.length - numeros.length > 1 ? 'ils ne partiront pas' : 'il ne partira pas'}.</p>
                 )}
@@ -857,7 +858,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             )}
             {volet?.genre === 'depot' && (
               <div className="rig-criteres__bloc">
-                <div className="rig-kicker">{`Insérer un document — ${`${s.typeEntite ?? ''} ${s.instance}`.trim()}`}</div>
+                <Intitule className="rig-kicker">{`Insérer un document — ${`${s.typeEntite ?? ''} ${s.instance}`.trim()}`}</Intitule>
                 <ZoneSaisir titre="Document reçu" nombre={natures.length > 0 ? 3 : 2}>
                   <label className="rig-saisie-champ rig-saisie-champ--pleine">
                     <span className="rig-saisie-champ__libelle">Fichier (PDF, JPG, PNG, TIFF)</span>

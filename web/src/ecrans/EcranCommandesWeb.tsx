@@ -76,6 +76,7 @@ import { ApercuCommande, type PieceApercue } from '../plan/Apercu'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
 import { Automate, Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
+import { Intitule } from '../composants/Vignette'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -419,7 +420,7 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
   return (
     <section className="rig-tcw__zone">
       <div className="rig-tcw__zone-tete">
-        <span className="rig-tcw__section">{r.debiteur ? 'Débiteur — rapprochement' : 'Dossier concerné'}</span>
+        <Intitule balise="span" className="rig-tcw__section">{r.debiteur ? 'Débiteur — rapprochement' : 'Dossier concerné'}</Intitule>
         {!r.debiteur && !resume && r.pourquoi === null && (
           <span className="rig-tcw__discret">{r.faillite
             ? 'Résolution directe par le n° de gestion reçu : aucune recherche à faire dans le cas nominal.'
@@ -510,7 +511,7 @@ function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
     <section className="rig-tcw__zone"
              title={InfobulleTypes}>
       <div className="rig-tcw__zone-tete">
-        <span className="rig-tcw__section">Types d'inscription commandés</span>
+        <Intitule balise="span" className="rig-tcw__section">Types d'inscription commandés</Intitule>
       </div>
       <div className="rig-tcw__discret">Travail {t.dateTravail} · Fraîcheur {t.dateTravail}</div>
       {t.items.length === 0 ? (
@@ -551,7 +552,7 @@ function ZoneNonOpposition({ n, decision, geste }: { n: NonOppositionCw; decisio
   return (
     <>
       <section className="rig-tcw__zone">
-        <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Type de certificat de non-opposition</span></div>
+        <div className="rig-tcw__zone-tete"><Intitule balise="span" className="rig-tcw__section">Type de certificat de non-opposition</Intitule></div>
         <FaceType n={n} geste={geste} />
         <div className="rig-tcw__discret">Coché d'après le sous-type reçu dans le flux ; les autres s'ajoutent à la main. CNO-IP reste affiché mais non sélectionnable : il relève du processus IP suivi.</div>
         {n.sousTypes.length >= 4 && (
@@ -581,7 +582,7 @@ function ZoneNonOpposition({ n, decision, geste }: { n: NonOppositionCw; decisio
       </section>
 
       {!decision && <section className="rig-tcw__zone">
-        <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Contrôle de délivrance</span></div>
+        <div className="rig-tcw__zone-tete"><Intitule balise="span" className="rig-tcw__section">Contrôle de délivrance</Intitule></div>
         {controle === null ? (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{n.sansControle}</div>
         ) : (
@@ -610,7 +611,7 @@ function ZoneCertificats({ c, geste }: { c: CertificatsCw; geste: Geste }) {
   return (
     <section className="rig-tcw__zone">
       <div className="rig-tcw__zone-tete">
-        <span className="rig-tcw__section">Certificats</span>
+        <Intitule balise="span" className="rig-tcw__section">Certificats</Intitule>
         <span className="rig-tcw__discret">Travail {c.dateTravail}</span>
       </div>
       <FiltreCases etiquette="certificats" total={c.lignes.length} valeur={filtre} changer={setFiltre} />
@@ -780,7 +781,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
           <section className="rig-tcw__zone">
             <div className="rig-tcw__zone-tete">
-              <span className="rig-tcw__section">Informations saisies</span>
+              <Intitule balise="span" className="rig-tcw__section">Informations saisies</Intitule>
             </div>
             <div className="rig-tcw__saisie">
               <label className="rig-saisie-champ">
@@ -810,7 +811,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
           </section>
         ) : (
           <details className="rig-tcw__zone rig-tcw__recues">
-            <summary className="rig-tcw__section">Données reçues</summary>
+            <Intitule balise="summary" className="rig-tcw__section">Données reçues</Intitule>
             <dl className="rig-tcw__champs">
               {p.donneesRecues.map((d, i) => [<dt key={`t${i}`}>{d.libelle}</dt>, <dd key={`d${i}`}>{d.valeur}</dd>])}
             </dl>
@@ -819,7 +820,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
 
         {p.traitee ? (
           <section className="rig-tcw__zone">
-            <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">{titreTraitement(p.traitee)}</span></div>
+            <div className="rig-tcw__zone-tete"><Intitule balise="span" className="rig-tcw__section">{titreTraitement(p.traitee)}</Intitule></div>
             {p.traitee.rattachement && <div className="rig-tcw__ligne-statut">{p.traitee.rattachement}</div>}
             {p.traitee.rejetee ? (
               <>
@@ -853,7 +854,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
                 <Marche e={choix}>
                   {choix.faite && !p.choixDeplie ? (
                     <div className="rig-tcw__marche-ligne">
-                      <span className="rig-tcw__section">{choix.nom}</span>
+                      <Intitule balise="span" className="rig-tcw__section">{choix.nom}</Intitule>
                       <span className="rig-tcw__marche-resume">{choix.resume}</span>
                       <button className="rig-tcw__lien" onClick={() => geste('Basculer', 'ChoixDeplie')}>Modifier</button>
                     </div>

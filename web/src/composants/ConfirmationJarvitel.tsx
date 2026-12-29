@@ -12,6 +12,7 @@
 
 import { useState } from 'react'
 import { appeler } from '../pont'
+import { Intitule } from './Vignette'
 
 /** Une demande d'ecriture qui attend l'agent (Pont/PorteJarvitel.cs, DemandeJarvitelVue). */
 export interface DemandeEcriture {
@@ -67,7 +68,7 @@ export function ConfirmationJarvitel({ confirmation: { demande, decision }, deci
 
   return (
     <section className={'rig-confirmation rig-confirmation--' + decision.etat} aria-label="Jarvitel demande votre accord">
-      <span className="rig-kicker">{decision.etat === 'attente' ? 'À confirmer' : 'Demande d’écriture'}</span>
+      <Intitule balise="span" className="rig-kicker">{decision.etat === 'attente' ? 'À confirmer' : 'Demande d’écriture'}</Intitule>
       <p className="rig-confirmation__resume">{demande.resume}</p>
       {aEcrire.length > 0 && (
         <ul className="rig-confirmation__lignes" aria-label="Ce qui sera écrit">

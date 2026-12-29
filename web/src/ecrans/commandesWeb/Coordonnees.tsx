@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Saisie, type Geste } from '../../session'
 import { filtrerSuggestions } from '../../composants/ChampSuggere'
 import { usePlaceListe } from '../../composants/placeListe'
+import { Intitule } from '../../composants/Vignette'
 
 interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
 interface Localite { codeInsee: string; localite: string; codePostal: string }
@@ -112,7 +113,7 @@ export function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
     <div className="rig-voile" onClick={fermer}>
       <div className="rig-tcw__dialogue rig-panneau" role="dialog" aria-label="Coordonnées du destinataire" onClick={(e) => e.stopPropagation()}
            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); fermer() } }}>
-        <div className="rig-tcw__dialogue-titre">Coordonnées du destinataire</div>
+        <Intitule className="rig-tcw__dialogue-titre">Coordonnées du destinataire</Intitule>
         {d.lectureSeule && (
           <div className="rig-tcw__discret">Commande déjà traitée : l'adresse se consulte sans se modifier.</div>
         )}

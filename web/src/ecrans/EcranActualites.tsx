@@ -43,6 +43,7 @@ import {
   actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Exemple, ZoneSaisir } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 /** La pastille du type : la teinte la plus proche de la couleur de son filet (rig-charte.css, .rig-actualite__type--…).
  *  Le socle n'a pas de dore : Procedure prend l'orange, comme Panne. Le tableau d'avant les montrait deja en deux
@@ -165,7 +166,7 @@ export function EcranActualites() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</Intitule>
 
         <ZoneSaisir titre={edition.titre} nombre={branchee ? 6 : 5}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
@@ -249,7 +250,7 @@ export function EcranActualites() {
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">{branchee ? 'Source' : 'Source partagee'}</div>
+          <Intitule className="rig-kicker">{branchee ? 'Source' : 'Source partagee'}</Intitule>
           <div className="rig-alerte__detail">{vue.cheminPartage}</div>
         </div>
       </aside>

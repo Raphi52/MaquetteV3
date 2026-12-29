@@ -53,6 +53,7 @@ import {
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { PreuveLrar, titresLrar, type PieceLrar } from './PreuveLrar'
+import { Intitule } from '../../composants/Vignette'
 
 /** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
 export const A_CORRIGER = 'À corriger'
@@ -273,7 +274,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
   const saisiesAction = champs.length > 0 && (
     <div className="rig-eg-saisies-action" data-saisies-action>
-      <div className="rig-kicker">Saisies de l’action</div>
+      <Intitule className="rig-kicker">Saisies de l’action</Intitule>
       {champs.map((c) => (
         <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
                      changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />

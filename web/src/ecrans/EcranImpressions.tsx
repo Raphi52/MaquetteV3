@@ -23,6 +23,7 @@ import {
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 // ---- Ce que le pont rend (Contrats/Socle/Impression.cs, Pont/EcranImpressions.cs).
 export interface DocumentEnFileVue { idEdition: number; libelle: string; destinataire: string; exemplaires: number | null; imprimer: boolean; produit: boolean; phase: string }
@@ -235,7 +236,7 @@ export function EcranImpressions() {
 
         {partie === 'files' && vue?.files.valeur && (
           <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Mettre en file">
-            <div className="rig-kicker">Accumuler dans une file</div>
+            <Intitule className="rig-kicker">Accumuler dans une file</Intitule>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">File</span>
               <select className="rig-saisie-champ__saisie" aria-label="File" value={lotChoisi} onChange={(e) => setEnFile((s) => avecChamp(s, 'lot', e.target.value, ''))}>
@@ -253,7 +254,7 @@ export function EcranImpressions() {
 
         {partie === 'imprimantes' && vue?.imprimantes.valeur && (
           <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Déclarer une imprimante">
-            <div className="rig-kicker">Déclarer ou rediriger</div>
+            <Intitule className="rig-kicker">Déclarer ou rediriger</Intitule>
             <datalist id="rig-imp-noms">{aDeclarer.map((n) => <option key={n.nom} value={n.nom} />)}</datalist>
             {champ('Nom utilisé par les documents', saisie.nom, (v) => declarer('nom', v), 'rig-imp-noms')}
             {champ('Imprimante physique', saisie.physique, (v) => declarer('physique', v))}
@@ -267,7 +268,7 @@ export function EcranImpressions() {
 
         {partie === 'attente' && attente?.actif && (
           <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Imprimantes partagées">
-            <div className="rig-kicker">Retenir mes impressions</div>
+            <Intitule className="rig-kicker">Retenir mes impressions</Intitule>
             {attente.imprimantes.map((i) => (
               <button key={i.physique} type="button" className={`rig-bascule${i.retenir ? ' rig-bascule--actif' : ''}`} aria-pressed={i.retenir} disabled={envoi}
                       onClick={() => void jouer({ action: 'retenir', imprimante: i.physique, retenir: !i.retenir })}>
@@ -439,7 +440,7 @@ export function EcranImpressions() {
 
         {partie === 'lots' && (vue?.lots.valeur?.travaux.length ?? 0) > 0 && (
           <section aria-label="Derniers travaux d'impression" style={{ marginTop: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">Derniers travaux d'impression</div>
+            <Intitule className="rig-kicker">Derniers travaux d'impression</Intitule>
             <table className="rig-table">
               <thead><tr><th>Travail</th><th>Imprimante</th><th>Statut</th><th>Pages</th><th>Sortie ou raison</th></tr></thead>
               <tbody>

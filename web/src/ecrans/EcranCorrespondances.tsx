@@ -29,6 +29,7 @@ import {
   BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneCorrespondance {
   numero: number
@@ -155,7 +156,7 @@ export function EcranCorrespondances({ ouvrir }: ProprietesEcranCorrespondances)
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Chercher dans la fiche</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Chercher dans la fiche</Intitule>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Chercher une touche, un écran, un geste</span>
           <input className="rig-saisie-champ__saisie" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
@@ -309,7 +310,7 @@ function FenetreAide({ lignes, fermer }: { lignes: LigneCorrespondance[]; fermer
       <div ref={boite} className="rig-impression rig-vged__aide rig-panneau" role="dialog" aria-modal="true"
            aria-label="Touches de cet écran" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
-          <div className="rig-kicker">Touches de cet écran · avec l'ancienne touche</div>
+          <Intitule className="rig-kicker">Touches de cet écran · avec l'ancienne touche</Intitule>
           <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Echap)"
                   aria-label="Fermer l'aide" onClick={fermer}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>

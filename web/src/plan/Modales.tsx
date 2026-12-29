@@ -16,6 +16,7 @@ import { IconeGed } from '../composants/IconeGed'
 import { Saisie } from '../session'
 import { Reprise } from './Reprise'
 import type { EcritureCourrierVue, EnvoiMailVue, GestePlan, ImpressionVue, MenuNoeudVue, NouveauVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 function retenir(e: MouseEvent): void { e.stopPropagation() }
 
@@ -29,7 +30,7 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerImpression')}>
       <div className="rig-impression rig-panneau" onClick={retenir}>
-        <div className="rig-kicker">{'Imprimer « '}{vue.libelle}{' »'}</div>{' '}
+        <Intitule className="rig-kicker">{'Imprimer « '}{vue.libelle}{' »'}</Intitule>{' '}
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">File ou imprimante</span>{' '}
@@ -85,7 +86,7 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerCourrier')}>
       <div className="rig-impression rig-panneau" role="dialog" aria-label={'Écrire « ' + vue.libelle + ' »'} onClick={retenir}>
-        <div className="rig-kicker">{'Écrire « '}{vue.libelle}{' »'}</div>{' '}
+        <Intitule className="rig-kicker">{'Écrire « '}{vue.libelle}{' »'}</Intitule>{' '}
         <div className="rig-apercu__message">{vue.dossier}</div>{' '}
         <Reprise texte={vue.reprise} repartir={() => plan('courrierRepartir')} className="rig-reprise--dans" />
 
@@ -163,7 +164,7 @@ export function EnvoiMail({ vue, plan }: { vue: EnvoiMailVue, plan: GestePlan })
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerMail')}>
       <div className="rig-impression rig-panneau" onClick={retenir}>
-        <div className="rig-kicker">{'Envoyer par mail « '}{vue.libelle}{' »'}</div>{' '}
+        <Intitule className="rig-kicker">{'Envoyer par mail « '}{vue.libelle}{' »'}</Intitule>{' '}
         <Reprise texte={vue.reprise} repartir={() => plan('mailRepartir')} className="rig-reprise--dans" />
 
         <label className="rig-saisie-champ">
@@ -200,7 +201,7 @@ export function Nouveau({ vue, plan }: { vue: NouveauVue, plan: GestePlan }) {
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerNouveau')}>
       <div className="rig-impression rig-impression--large rig-panneau" onClick={retenir}>
-        <div className="rig-kicker">{'Nouvel element dans « '}{vue.cible}{' »'}</div>{' '}
+        <Intitule className="rig-kicker">{'Nouvel element dans « '}{vue.cible}{' »'}</Intitule>{' '}
         <div className="rig-natures">
           {vue.natures.map((n) => (
             <button key={n.code} type="button" className="rig-tuile-nature" title={n.titre}
@@ -254,7 +255,7 @@ export function MenuNoeud({ vue, plan }: { vue: MenuNoeudVue, plan: GestePlan })
       <div className="rig-voile rig-voile--transparent" onClick={() => plan('fermerMenu')}
            onContextMenu={(e) => { e.preventDefault(); plan('fermerMenu') }}></div>{' '}
       <div ref={cadre} className="rig-ctx rig-panneau" style={{ left: `${place.x}px`, top: `${place.y}px` }} onClick={retenir}>
-        <div className="rig-ctx__titre">{vue.titre}</div>{' '}
+        <Intitule className="rig-ctx__titre">{vue.titre}</Intitule>{' '}
         {vue.estPiece && <button className="rig-ctx__item" {...refuse(vue.refus?.detacher)} onClick={() => plan('menuFenetre')}>Ouvrir dans une fenêtre</button>}
         {contenu && <button className="rig-ctx__item" {...refuse(vue.refus?.imprimer)} onClick={() => plan('menuImprimer')}>{'Imprimer' + combien}</button>}
         {contenu && <button className="rig-ctx__item" {...refuse(vue.refus?.envoiMail)} onClick={() => plan('menuEnvoyer')}>{'Envoyer par mail' + combien}</button>}

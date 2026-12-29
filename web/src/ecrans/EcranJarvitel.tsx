@@ -12,6 +12,7 @@ import { DemandesJarvitel, IconeCarnet } from './DemandesJarvitel'
 import { fil as filDe, statut, type GesteCarnet, type VueCarnet } from './carnet/modele'
 // La fenêtre charge uniquement rig-iles.js. Embarquer la feuille de cette racine dans le module.
 import styles from './Jarvitel.css?inline'
+import { Intitule } from '../composants/Vignette'
 
 const etats = {
   Attente: 'À traiter', Analyse: 'Analyse en cours', Correction: 'Correction en cours', Tests: 'Tests en cours',
@@ -113,7 +114,7 @@ function Propositions({ conseil, retenir }: Pick<Trace, 'conseil'> & { retenir?:
 
 function Historique({ dossier, reduit = false }: { dossier: Intervention, reduit?: boolean }) {
   return <section>
-    {!reduit && <h3>Historique des interventions</h3>}
+    {!reduit && <Intitule balise="h3">Historique des interventions</Intitule>}
     <ol className="jv-historique">{dossier.carnet.map((t, i) =>
       <li key={i}>
         <div className="jv-ligne"><strong>{t.action ? actions[t.action][3] : etats[t.etat]}</strong>
@@ -130,7 +131,7 @@ function Contexte({ dossier: d }: { dossier: Intervention }) {
   if (!premier) return <p className="jv-objet">{titre(d)}</p>
   if (d.messages.length === 1) return <p className="jv-objet">{premier.texte}</p>
   return <section>
-    <h3>Échange avec le déclarant</h3>
+    <Intitule balise="h3">Échange avec le déclarant</Intitule>
     {d.messages.map((m, i) => <p key={i}>
       <b>{m.source === 'Declarant' ? 'Déclarant' : 'Jarvitel'}</b> · <DateHeure instant={m.instant} />{'\n'}{m.texte}
     </p>)}
@@ -163,7 +164,7 @@ function Arbitrer({ dossier: d, limite, bloque, commencee, garder, envoyer }: Sa
   const interdit = bloque || aRelire || !texte.trim() || texte.length > limite
   return <>
     {blocage && <section>
-      <h3>Pourquoi le travail est suspendu</h3>
+      <Intitule balise="h3">Pourquoi le travail est suspendu</Intitule>
       <p>{blocage.motif}</p>
       {bloque || brouillons.Trancher ? <Propositions conseil={blocage.conseil} /> :
         <Propositions conseil={blocage.conseil} retenir={choix => {
@@ -214,7 +215,7 @@ export function EcranJarvitel(props: Props) {
   return <SaisieCourante.Provider value={useSaisieAPart(depot, 'CARNET_JARVITEL')}><Carnet {...props} /></SaisieCourante.Provider>
 }
 
-function Carnet({ theme, panneaux, limite, distant = false, fenetre }: Props) {
+function Carnet({ theme, panneaux, icones, limite, distant = false, fenetre }: Props) {
   const [liste, afficher] = useState<Intervention[]>([])
   const [vueChoisie, ouvrirOnglet] = useRepere<Onglet>('vue', 'interventions')
   const [pilote, avecPilote] = useState(true)
@@ -365,11 +366,11 @@ function Carnet({ theme, panneaux, limite, distant = false, fenetre }: Props) {
 
   return <main data-saisie-tenue="" className={duChat ? 'jv jv-carnet' : 'jv rig-fenetre-peinte'} data-rig-theme={theme}>
     <style>{styles}</style>
-    <ThemeRig theme={theme} panneaux={panneaux} />
+    <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
     <div className="rig-filet-marque" />
     <header className="rig-barre rig-panneau">
       <div className="jv-titre" onMouseDown={e => { if (e.button === 0) fenetre('deplacer') }}>
-        <h1>Jarvitel</h1><span>{pilote ? 'Exploitation Amitel · Pilote local' : 'Exploitation Amitel · Carnet'}</span>
+        <Intitule balise="h1">Jarvitel</Intitule><span>{pilote ? 'Exploitation Amitel · Pilote local' : 'Exploitation Amitel · Carnet'}</span>
       </div>
       {duChat && <>
         <div className="jv-recherche"><IconeCarnet nom="chercher" />
@@ -417,7 +418,7 @@ function Carnet({ theme, panneaux, limite, distant = false, fenetre }: Props) {
       {!dossier ? !occupe && !erreur && <p className="jv-vide rig-panneau">{recherche.trim() ? 'Aucun suivi correspondant.' :
         decisions ? 'Aucune décision en attente.' : 'Aucune intervention enregistrée.'}</p> :
         <article className="rig-panneau" key={dossier.suivi + '-' + dossier.revision} aria-label={'Détail du suivi ' + dossier.suivi} tabIndex={0}>
-          <div className="jv-ligne"><h2>{dossier.suivi}</h2><Statut etat={dossier.etat} />
+          <div className="jv-ligne"><Intitule balise="h2">{dossier.suivi}</Intitule><Statut etat={dossier.etat} />
             <span>{origine(dossier)} · Rév. {dossier.revision}</span>
             <DateHeure instant={dossier.carnet[0]!.instant} /></div>
           <Contexte dossier={dossier} />

@@ -6,6 +6,7 @@ import { Liste } from '../accueil/Liste'
 import { Saisie } from '../session'
 import { Reprise } from './Reprise'
 import type { GestePlan, SortiePiecesVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 const pieces = (n: number) => `${n} pièce${n > 1 ? 's' : ''}`
 
@@ -68,7 +69,7 @@ export function SortiePieces({ vue: v, plan }: { vue: SortiePiecesVue, plan: Ges
   return (
     <div className="rig-voile rig-voile--haut" onClick={fermer}>
       <div className="rig-impression rig-panneau rig-sortie" role="dialog" aria-label={titre} aria-busy={v.etat === 'lecture' || v.etat === 'envoi'} onClick={(e) => e.stopPropagation()}>
-        <div className="rig-kicker">{titre}</div>{' '}
+        <Intitule className="rig-kicker">{titre}</Intitule>{' '}
         {(v.pieces > 1 || v.sansFichier > 0) && (
           <div className="rig-apercu__message">
             {pieces(v.pieces)}{v.mail ? ', un seul mail par destinataire' : ', en un seul envoi'}{v.sansFichier > 0 && ` ; ${pieces(v.sansFichier)} sans fichier, laissée${v.sansFichier > 1 ? 's' : ''} de côté`}.

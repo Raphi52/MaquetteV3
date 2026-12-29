@@ -34,6 +34,7 @@ import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie,
   normaliser, useSelectionListe,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 export interface LotVue {
   code: string
@@ -156,7 +157,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</Intitule>
 
         {vue.lots.map((lot) => (
           <button key={lot.code}

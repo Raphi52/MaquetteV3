@@ -28,6 +28,7 @@ import {
   teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneVerrou {
   dossier: string
@@ -117,7 +118,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Verrous</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Verrous</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Mon login</span>
@@ -146,7 +147,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Detenteurs</div>
+          <Intitule className="rig-kicker">Detenteurs</Intitule>
           {(vue?.detenteurs ?? []).map((d) => (
             <div className="rig-alerte" key={d.utilisateur}>
               <span className="rig-filet-v rig-filet-v--attente"></span>

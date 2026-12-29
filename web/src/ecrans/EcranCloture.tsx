@@ -73,6 +73,7 @@ import {
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 interface LigneClot {
   role: string
@@ -634,7 +635,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres d'examen</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres d'examen</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Chambre</span>
@@ -645,7 +646,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">{enBase ? "Limite d'examen" : "Date d'audience"}</div>
+          <Intitule className="rig-kicker">{enBase ? "Limite d'examen" : "Date d'audience"}</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -659,7 +660,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Type de classement</div>
+          <Intitule className="rig-kicker">Type de classement</Intitule>
           {Classements.map((v) => (
             <button key={v} className={`rig-bascule${critTypes.has(v) ? ' rig-bascule--actif' : ''}`}
                     onClick={() => basculer(v)}>
@@ -954,7 +955,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         {etapeSelection && lignesEnrolement.length > 0 && (
           // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
           <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-            <div className="rig-kicker">Enrolement sur saisine d'office : une ligne par liquidateur</div>
+            <Intitule className="rig-kicker">Enrolement sur saisine d'office : une ligne par liquidateur</Intitule>
             <table className="rig-table">
               <thead>
                 <tr>
@@ -1020,7 +1021,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           // L'« Enrôlement sur requête » de RIG v2 (2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : une requête PAR PC, par lot. Chaque ligne
           // part seule (son refus n'empêche pas les autres) ; un champ refusé est rouge avec son message, une ligne écrite montre ce qu'elle a fait.
           <section aria-label="Enrolement sur requete" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-            <div className="rig-kicker">Enrôlement sur requête : une requête par procédure ({lignesRequetes.length})</div>
+            <Intitule className="rig-kicker">Enrôlement sur requête : une requête par procédure ({lignesRequetes.length})</Intitule>
             <div className="rig-table-cadre">
               <table className="rig-table rig-eg-table rig-eg-parlot__grille">
                 <thead>

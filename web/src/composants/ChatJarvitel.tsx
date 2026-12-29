@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
 import { ConfirmationJarvitel, type ConfirmationJarvitel as Confirmation, type DecisionJarvitel } from './ConfirmationJarvitel'
 import type { EcranOuvert } from './SignalementDefaut'
+import { Intitule } from './Vignette'
 
 /** La reponse du pont (Pont/ChatJarvitel.cs, ReponseChat). */
 export interface ReponseChat {
@@ -234,7 +235,7 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
     <>
       <div className="rig-chat__tete">
         <strong className="rig-chat__titre"><MarqueJarvitel />Jarvitel</strong>
-        {numero && <span className="rig-chat__fil"><span className="rig-kicker">Conversation</span> n° {numero}</span>}
+        {numero && <span className="rig-chat__fil"><Intitule balise="span" className="rig-kicker">Conversation</Intitule> n° {numero}</span>}
         <button type="button" className="rig-chat__fermer" onClick={fermer}>Fermer</button>
       </div>
       <div ref={liste} className="rig-chat__liste" role="log" aria-label="Échange avec Jarvitel">

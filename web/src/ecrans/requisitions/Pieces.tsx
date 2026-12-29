@@ -3,6 +3,7 @@
 // refus viennent du pont (Pont/EcranRequisitionsPieces.cs) ; ici, l'affichage et les gestes.
 
 import { Saisie, type Geste } from '../../session'
+import { Intitule } from '../../composants/Vignette'
 
 export interface PieceCommandeeRequi { rang: number; libelle: string; quantite: number; format: string | null }
 export interface PieceProposee { rang: number; depot: string; libelle: string; refus: string | null }
@@ -20,7 +21,7 @@ const formats = [['BC', 'Complet'], ['BM', 'Moyen'], ['BS', 'Simplifié']] as co
 export function PiecesDeLaCommande({ pieces, choix, geste }: { pieces: PieceCommandeeRequi[]; choix: ChoixPieces | null; geste: Geste }) {
   return (
     <div className="rig-eg-groupe" role="group" aria-label="Actes et bilans déposés">
-      <div className="rig-kicker">Actes et bilans déposés</div>
+      <Intitule className="rig-kicker">Actes et bilans déposés</Intitule>
       {pieces.length > 0 && (
         <table className="rig-table">
           <tbody>

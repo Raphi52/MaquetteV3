@@ -50,6 +50,7 @@ import {
   PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
 import { avecChamp, useNombreRepere, useSaisieDepliee } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 interface DepotCoffre {
   code: string
@@ -202,7 +203,7 @@ export function EcranCoffreFort() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Nom du coffre</span>
@@ -222,7 +223,7 @@ export function EcranCoffreFort() {
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Periode</div>
+          <Intitule className="rig-kicker">Periode</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -238,7 +239,7 @@ export function EcranCoffreFort() {
         {/* v2 : ult_Archive, ult_Audience, ult_Erreur, ult_GedJud,
             ult_Message, ult_Reda -- les natures de contenu recherchees. */}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Nature du contenu</div>
+          <Intitule className="rig-kicker">Nature du contenu</Intitule>
           {Natures.map((nature) => (
             <button key={nature} className={`rig-bascule${naturesActives.has(nature) ? ' rig-bascule--actif' : ''}`}
                     onClick={() => basculerNature(nature)}>
@@ -249,7 +250,7 @@ export function EcranCoffreFort() {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Historique</div>
+          <Intitule className="rig-kicker">Historique</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Nombre de lignes d'historique</span>
             <input className="rig-saisie-champ__saisie" type="number" min="1" max="200"
@@ -258,7 +259,7 @@ export function EcranCoffreFort() {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Parametrage du coffre</div>
+          <Intitule className="rig-kicker">Parametrage du coffre</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Coffre par defaut</span>
             <input className="rig-saisie-champ__saisie" value={saisie.coffreDefaut ?? CoffreParDefaut}
@@ -358,7 +359,7 @@ export function EcranCoffreFort() {
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">Historique de {s.code} ({nbLignes.valeur} ligne(s) au plus)</div>
+            <Intitule className="rig-kicker">Historique de {s.code} ({nbLignes.valeur} ligne(s) au plus)</Intitule>
             <ul className="rig-historique__liste">
               {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}
             </ul>

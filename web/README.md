@@ -680,6 +680,9 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
   Ajouter un jeu : son dossier, sa ligne dans `JEUX`, ses matières dans `MATIERES` et son code dans `AccueilEtat.JeuxIcones`. Les
   gestes se jouent avec `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
+- **Une icône sur chaque titre** (conv-3290) : un titre, une section ou un intertitre s'écrit `<Intitule className="rig-kicker">Dates</Intitule>`
+  (`src/composants/Vignette.tsx`), jamais dans une balise nue. Le mot du titre choisit le dessin (`sujets.ts`) : un même sujet a la même icône
+  partout. `Vignette.test.tsx` refuse un titre du menu, d'un écran généré ou d'un écran écrit à la main sans sujet connu.
 - **Le jeu habille toute l'application** : `ThemeRig` le pose sur `<html>` (`data-rig-icones`), `apparence.ts` le lit. Un onglet montre
   l'image de son bouton (`illustrationsBarre.tsx` ; l'or a ses dessins à 20 px). L'icône d'une vue (`IconeMenu` avec `operation` ou
   `ecran` : volets du dock, favoris, menu de gauche, recherche) garde son trait et prend la matière du jeu : sa recette est dans

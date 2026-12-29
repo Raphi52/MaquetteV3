@@ -6,6 +6,7 @@ import { useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { Annonce } from '../formes/commun'
 import { horodatage, type ChoixActivite, type VueTraitement } from './TraitementDemande'
+import { Intitule } from '../../composants/Vignette'
 
 export interface SuiteAttendue { id: number; traitement: string | null; suite: string; reception: string | null }
 export interface MotifAttendu { id: number | null; code: string; texte: string | null }
@@ -37,7 +38,7 @@ export function EvenementsAttendus({ evenements, types, motifs, fige, changer }:
   const poser = (i: number, maj: Partial<EvenementAttendu>) => changer(evenements.map((e, j) => (j === i ? { ...e, ...maj } : e)))
   return (
     <fieldset disabled={fige} style={{ ...Bloc, border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-      <legend className="rig-kicker" style={{ padding: 0 }}>Évènement attendu</legend>
+      <Intitule balise="legend" className="rig-kicker" style={{ padding: 0 }}>Évènement attendu</Intitule>
       {evenements.map((e, i) => {
         const motif = (j: number, maj: Partial<MotifAttendu>) => poser(i, { motifs: e.motifs.map((m, k) => (k === j ? { ...m, ...maj } : m)) })
         return (

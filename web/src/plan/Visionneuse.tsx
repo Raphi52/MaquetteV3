@@ -33,6 +33,7 @@ import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi
 import { TacheDossier } from './Tache'
 import { BoutonToutesActions, ToutesActions } from './ToutesActions'
 import type { DefilementVue, DossierVue, GestePlan } from './types'
+import { Intitule, Vignette } from '../composants/Vignette'
 
 /**
  * Le style des colonnes calcule par le C# (StyleCorps), en objet React :
@@ -158,6 +159,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           )}{' '}
           <span className={'rig-filet-v rig-filet-v--' + statutFilet}></span>{' '}
           {/* L'IDENTITE, puis les onglets du ruban : « Dossier », et l'element choisi. */}
+          <Vignette de="Dossier" classe="rig-vged__vignette" />{' '}
           <div className="rig-vged__titre">
             <button type="button" className="rig-vged__numero" title="Copier le n°"
                     onClick={() => copier(d.numero, 'n°')}>{d.numero}</button>{' '}<span title={d.objet}>{d.objet}</span>
@@ -329,7 +331,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             {d.avis && (
               <div key="avis" className={'rig-vged__avis rig-vged__avis--' + d.avis.etat} role={d.avis.etat === 'panne' ? 'alert' : 'status'}>
                 <div className="rig-vged__avis-tete">
-                  <div className="rig-kicker">{d.avis.titre}</div>
+                  <Intitule className="rig-kicker">{d.avis.titre}</Intitule>
                   <button type="button" className="rig-guide__fermer" title="Fermer" aria-label="Fermer" onClick={() => plan('ficheFermer')}>&times;</button>
                 </div>
                 <p>{d.avis.texte}</p>
@@ -456,7 +458,7 @@ export function VisionneuseDocument({ document: d, pivoter, enCours = false, fer
     <div className="rig-apercu" style={{ width: '100%', height: '100%', boxShadow: 'none' }} aria-label={`Document — ${d.titre}`}>
       <div className="rig-apercu__entete">
         <div>
-          <div className="rig-kicker">{pdf ? 'PDF' : 'Image'}{' · '}{pages}{pages > 1 ? ' pages' : ' page'}</div>{' '}
+          <Intitule sujet="Document" className="rig-kicker">{pdf ? 'PDF' : 'Image'}{' · '}{pages}{pages > 1 ? ' pages' : ' page'}</Intitule>{' '}
           <div className="rig-apercu__titre" title={d.titre}>{d.titre}</div>
           {d.origine && <div className="rig-guide__source">{d.origine}</div>}
         </div>{' '}

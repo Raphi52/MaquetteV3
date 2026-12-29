@@ -18,6 +18,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 import { Annonce, type CompteRendu } from './formes/commun'
 import { avecChamp, useSaisieDepliee } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 /** L'ecran ouvert (Pont/EcranEtiquettes.cs, VueEtiquettes) : le jour propose et, sans la fonction RETIQ1, le refus du serveur. */
 export interface VueEtiquettes { mode: ModeLecture; message: string | null; jour: string; refus: string | null }
@@ -81,7 +82,7 @@ export function EcranEtiquettes() {
   return (
     <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Étiquettes des déclarations</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Étiquettes des déclarations</Intitule>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Jour des formalités</span>
           <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des formalités" value={jour}

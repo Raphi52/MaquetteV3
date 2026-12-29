@@ -8,6 +8,7 @@
 // affiche et remonte les gestes.
 
 import { Saisie, type Geste } from '../../session'
+import { Intitule } from '../../composants/Vignette'
 
 export interface OptionGuichetCw { valeur: string; libelle: string }
 export interface ClientRetenuCw {
@@ -62,7 +63,7 @@ function ClientRetenu({ libelle, role, c, geste }: { libelle: string; role: stri
   return (
     <div className="rig-tcw__client" aria-label={libelle}>
       <div className="rig-tcw__client-ligne">
-        <span className="rig-tcw__section">{libelle}</span>
+        <Intitule balise="span" className="rig-tcw__section">{libelle}</Intitule>
         {c ? (
           <span className="rig-tcw__client-nom">
             <b>{c.nom}</b> <span className="rig-tcw__discret">{c.abrege} · {c.enCompte ? 'Client en compte' : 'Client divers'}</span>
@@ -122,7 +123,7 @@ export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
     <>
       <section className="rig-tcw__zone rig-tcw__guichet" aria-label="Client et envoi">
         <div className="rig-tcw__zone-tete">
-          <span className="rig-tcw__section">Client et envoi</span>
+          <Intitule balise="span" className="rig-tcw__section">Client et envoi</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Type de commande</span>
             <select className="rig-saisie-champ__saisie" value={g.famille} onChange={(e) => geste('ChoisirTypeSaisi', e.currentTarget.value)}>
@@ -133,7 +134,7 @@ export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
         <ClientsEtEnvoi g={g} geste={geste} />
       </section>
       <section className="rig-tcw__zone" aria-label="Commandes en cours">
-        <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Commandes en cours</span></div>
+        <div className="rig-tcw__zone-tete"><Intitule balise="span" className="rig-tcw__section">Commandes en cours</Intitule></div>
         <table className="rig-table rig-tcw__table">
           <thead><tr><th>Dossier</th><th>Produits</th>{plusieurs && <th />}</tr></thead>
           <tbody>
@@ -161,7 +162,7 @@ export function CarteGuichet({ g, geste }: { g: GuichetCw; geste: Geste }) {
       {g.annulation && (
         <div className="rig-voile" onClick={() => geste('GarderSaisie')}>
           <div className="rig-tcw__dialogue" role="alertdialog" aria-label="Annuler la commande" onClick={(e) => e.stopPropagation()}>
-            <div className="rig-tcw__dialogue-titre">Annuler la commande</div>
+            <Intitule className="rig-tcw__dialogue-titre">Annuler la commande</Intitule>
             <div>{g.annulation}</div>
             <div className="rig-tcw__dialogue-pied">
               <button className="rig-bouton rig-bouton--fort" onClick={() => geste('ConfirmerAnnulerSaisie')}>Annuler la commande</button>
@@ -188,19 +189,19 @@ export function ChoixClient({ c, geste }: { c: ChoixClientCw; geste: Geste }) {
   return (
     <div className="rig-voile" onClick={() => geste('FermerChoixClient')}>
       <div className="rig-tcw__dialogue" role="dialog" aria-label={c.titre} onClick={(e) => e.stopPropagation()}>
-        <div className="rig-tcw__dialogue-titre">{c.titre}</div>
+        <Intitule className="rig-tcw__dialogue-titre">{c.titre}</Intitule>
         <div className="rig-tcw__discret">
           Un client qui n'existe pas encore est enregistré comme client divers dès qu'il est retenu, comme en V2 ; un client identique est repris.
         </div>
         {c.erreur && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente" role="alert">{c.erreur}</div>}
 
-        <div className="rig-tcw__section">Personnes de la commande</div>
+        <Intitule className="rig-tcw__section">Personnes de la commande</Intitule>
         {c.interesse && personne("L'intéressé", c.interesse, 'RetenirInteresse')}
         {c.dirigeant && personne('Le dirigeant', c.dirigeant, 'RetenirDirigeant')}
         {c.sansPersonne && <div className="rig-tcw__discret">{c.sansPersonne}</div>}
         {c.sansDirigeant && <div className="rig-tcw__discret">{c.sansDirigeant}</div>}
 
-        <div className="rig-tcw__section">Client existant</div>
+        <Intitule className="rig-tcw__section">Client existant</Intitule>
         <div className="rig-tcw__client-ligne">
           <Saisie className="rig-saisie-champ__saisie" aria-label="Nom ou abrégé du client" placeholder="Nom ou abrégé du client"
                   valeur={c.recherche} changer={champ('Recherche')}
@@ -226,7 +227,7 @@ export function ChoixClient({ c, geste }: { c: ChoixClientCw; geste: Geste }) {
           <button className="rig-bouton" disabled={!choisi} onClick={() => geste('RetenirClientSelectionne')}>Retenir le client sélectionné</button>
         </div>
 
-        <div className="rig-tcw__section">Nouveau client divers</div>
+        <Intitule className="rig-tcw__section">Nouveau client divers</Intitule>
         <div className="rig-tcw__adresse">
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Civilité</span>

@@ -20,6 +20,7 @@ import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
 import { RepriseDeLaSaisie } from '../plan/Reprise'
 import { FilJarvitel } from './FilJarvitel'
+import { Intitule } from './Vignette'
 
 export interface ContexteSignalement {
   mode: 'serveur' | 'demo'
@@ -229,7 +230,7 @@ function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, ferme
 
   return (
     <>
-      <div className="rig-kicker">Signaler un défaut à Amitel</div>
+      <Intitule className="rig-kicker">Signaler un défaut à Amitel</Intitule>
       {pilote
         ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={formulaire} occupe={occupe}
                        nouveau={() => { setResultat(null); setPhrase(''); ouvrirFormulaire(true) }} limite={PHRASE_AU_PLUS}>

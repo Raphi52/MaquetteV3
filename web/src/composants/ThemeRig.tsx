@@ -18,14 +18,21 @@
 
 import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
+import { useImage } from '../accueil/nouveau/dessins'
 
-export interface ApparenceRig { theme: string, panneaux?: MatierePanneaux | undefined }
+export interface ApparenceRig { theme: string, panneaux?: MatierePanneaux | undefined, icones?: string | undefined }
 
-export function ThemeRig({ theme, panneaux = 'theme', icones = 'or' }: ApparenceRig & { icones?: string }) {
+export function ThemeRig({ theme, panneaux = 'theme', icones = 'or' }: ApparenceRig) {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-rig-theme', theme)
     document.documentElement.setAttribute('data-rig-panneaux', panneaux)
   }, [theme, panneaux])
   useLayoutEffect(() => document.documentElement.setAttribute('data-rig-icones', icones), [icones])
+  // L'objet des listes vides (rig-listes.css, --rig-objet-vide) : leur texte est ecrit dans quatre-vingts endroits, le dessin s'y pose par
+  // la feuille. Adresse entiere : relative, elle se lirait depuis la feuille.
+  const vide = useImage('essai')
+  useLayoutEffect(() => {
+    if (vide) document.documentElement.style.setProperty('--rig-objet-vide', `url("${new URL(vide, document.baseURI).href}")`)
+  }, [vide])
   return null
 }

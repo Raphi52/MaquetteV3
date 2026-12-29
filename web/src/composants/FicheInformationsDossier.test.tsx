@@ -49,7 +49,7 @@ describe('FicheInformationsDossier', () => {
     await screen.findByText('Informations du dossier')
     expect(pont.appels).toHaveBeenCalledWith('FicheInformationsDossier.Vue', 's1')
     expect(morceaux(container.querySelector('.rig-guide__entete .rig-kicker')))
-      .toEqual(['Dossier RCS', ' · ', '523', ' champs · ', '6', ' étapes · ', '31', ' blocs'])
+      .toEqual(['<img>', 'Dossier RCS', ' · ', '523', ' champs · ', '6', ' étapes · ', '31', ' blocs'])
     expect(morceaux(container.querySelector('.rig-guide__source')))
       .toEqual(['004176', ' · source RIG v2 : ', 'REPRIAC, REPRIPP'])
     // Ni « Actions » ni « Historique » dans l'en-tete (04/12/2026) : le panneau
@@ -84,7 +84,7 @@ describe('FicheInformationsDossier', () => {
     expect(choix[2]!.className).toBe('rig-infos__vue-choix rig-infos__vue-choix--actif')
     const details = container.querySelector('details.rig-infos__section')!
     expect(details.hasAttribute('open')).toBe(true)
-    expect(morceaux(details.querySelector('summary.rig-infos__titre'))).toEqual(['Dossier RCS', '<span>', '<span>'])
+    expect(morceaux(details.querySelector('summary.rig-infos__titre'))).toEqual(['<img>', 'Dossier RCS', '<span>', '<span>'])
     const label = details.querySelector('label.rig-saisie-champ.rig-saisie-champ--moitie')!
     expect(label.getAttribute('title')).toBe('REPRIAC')
     expect((label.querySelector('input.rig-saisie-champ__saisie') as HTMLInputElement).value).toBe('Actif')
@@ -213,7 +213,7 @@ describe('FicheInformationsDossier', () => {
     const { container } = monter({ 'FicheInformationsDossier.Vue': () => guide(1, 1), 'FicheInformationsDossier.Agir': agir })
     await screen.findByText("Date d'immatriculation")
     const kicker = container.querySelector('.rig-guidee .rig-kicker')!
-    expect(morceaux(kicker)).toEqual(['<span>', ' · ', 'Identite', ' · ', 'Dossier RCS', ' · champ ', '1', ' / ', '116'])
+    expect(morceaux(kicker)).toEqual(['<img>', '<span>', ' · ', 'Identite', ' · ', 'Dossier RCS', ' · champ ', '1', ' / ', '116'])
     expect(morceaux(kicker.querySelector('.rig-guidee__requis'))).toEqual(['Requis ', '1', ' / ', '3'])
     // La portion obligatoire du parcours : sa longueur seule, sa couleur est l'alerte du panneau, dans la feuille.
     expect(container.querySelector('.rig-guidee__jauge')!.getAttribute('style')).toBe('--rig-guidee-requis: 2%;')

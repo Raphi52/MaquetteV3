@@ -161,8 +161,8 @@ describe('Application : la barre d\'onglets', () => {
     expect(b!.className).toBe('rig-vonglet rig-vonglet--actif rig-vonglet--sorti rig-vonglet--glisse')
     expect(a!.getAttribute('title')).toBe('Glissez l onglet hors de la fenetre pour le sortir sur un autre ecran')
     expect(b!.getAttribute('title')).toBe('Ouvert dans sa propre fenetre')
-    expect(morceaux(a!)).toEqual(['<span>', '<button>'])
-    expect(morceaux(b!)).toEqual(['<span>', '<span>', '<button>'])
+    expect(morceaux(a!)).toEqual(['<span>', '<span>', '<button>'])
+    expect(morceaux(b!)).toEqual(['<span>', '<span>', '<span>', '<button>'])
     expect(b!.querySelector('.rig-vonglet__sorti')!.textContent).toBe('↗')
     expect(a!.querySelector('.rig-vonglet__fermer')!.getAttribute('aria-label')).toBe('Fermer Factures')
     // Une croix dessinee, et non plus le caractere « × » : le dessin « Fine »,

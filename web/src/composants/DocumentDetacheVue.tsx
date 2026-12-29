@@ -24,6 +24,7 @@ import type { CSSProperties } from 'react'
 import { AvisGreffe, type AvisGreffeVue } from './AvisGreffe'
 import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
+import { Intitule } from './Vignette'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
 export interface ValeurDocumentVue {
@@ -207,7 +208,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   return (
     <aside className="rig-detache__pieces rig-panneau" aria-label="Pièces du dossier">
       <div className="rig-detache__pieces-entete">
-        <span className="rig-kicker">Pièces du dossier &middot; {total}</span>
+        <Intitule balise="span" className="rig-kicker">Pièces du dossier &middot; {total}</Intitule>
         <button type="button" className="rig-detache__bascule" title="Masquer la liste des pieces"
                 aria-label="Masquer la liste des pieces" onClick={replier}>&lsaquo;</button>
       </div>
@@ -284,15 +285,15 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   )
 }
 
-export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir, theme = 'clair', panneaux }: ProprietesDocumentDetacheVue) {
+export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir, theme = 'clair', panneaux, icones }: ProprietesDocumentDetacheVue) {
   // La liste laterale se replie pour rendre toute la largeur au document.
   const [listeVisible, setListeVisible] = useState(true)
 
   const apercu = piece === null ? (
     <div className="rig-guide__entete rig-panneau">
       <div>
-        <div className="rig-kicker">Document</div>
-        <h3 className="rig-guide__titre">Aucune pièce ouverte</h3>
+        <Intitule className="rig-kicker">Document</Intitule>
+        <Intitule balise="h3" className="rig-guide__titre">Aucune pièce ouverte</Intitule>
         <div className="rig-guide__source">Cliquez une pièce dans l'arbre de la fenêtre principale.</div>
       </div>
     </div>
@@ -300,7 +301,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
     <div className="rig-apercu rig-apercu--detache">
       <div className="rig-apercu__entete rig-panneau">
         <div>
-          <div className="rig-kicker">{piece.extension}{piece.pages > 0 && <> &middot; {piece.pages} page(s)</>}{piece.date && <> &middot; {piece.date}</>}</div>
+          <Intitule sujet="Document" className="rig-kicker">{piece.extension}{piece.pages > 0 && <> &middot; {piece.pages} page(s)</>}{piece.date && <> &middot; {piece.date}</>}</Intitule>
           <div className="rig-apercu__titre">{piece.libelle}</div>
         </div>
       </div>
@@ -330,7 +331,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
 
   return (
     <div className="rig-document-detache rig-fenetre-peinte">
-      <ThemeRig theme={theme} panneaux={panneaux} />
+      <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
       {sommaire.length === 0 || !choisir ? apercu : (
         <div className="rig-detache">
           {listeVisible ? (

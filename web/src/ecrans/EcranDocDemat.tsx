@@ -27,6 +27,7 @@ import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { TuileLue, ZoneLire, refus, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 interface Piece {
   dossier: string
@@ -164,7 +165,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une pièce, un dossier…' }} />
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dematerialises</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dematerialises</Intitule>
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Pièces" /> : <ProvenanceEcran mode="demo" quoi="Pièces" />}
 
         {groupes.map(([groupe, piecesDuGroupe]) => {
@@ -196,7 +197,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
 
       <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Piece dematerialisee</div>
+          <Intitule className="rig-kicker">Piece dematerialisee</Intitule>
           <span className="rig-resultats-proc__compte">{selection?.libelle ?? 'aucune piece selectionnee'}</span>
         </div>
 

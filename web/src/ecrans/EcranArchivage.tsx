@@ -48,6 +48,7 @@ import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 interface LigneArchi {
   dossier: string
@@ -193,7 +194,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dates de radiation</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dates de radiation</Intitule>
 
         <div className="rig-criteres__paire">
           <label className="rig-saisie-champ">
@@ -207,7 +208,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Selection</div>
+          <Intitule className="rig-kicker">Selection</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Type RCS</span>
             <select className="rig-saisie-champ__saisie" value={typeRcs} onChange={(e) => setTypeRcs(e.target.value)}>
@@ -242,7 +243,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Bordereau</div>
+          <Intitule className="rig-kicker">Bordereau</Intitule>
           <ZoneSaisir titre="Bordereau" nombre={enBase ? 2 : 3}>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Libelle de la liste</span>

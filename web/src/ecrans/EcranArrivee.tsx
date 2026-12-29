@@ -55,6 +55,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { avecChamp, useNombreRepere } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 export interface OptionArrivee {
   code: string
@@ -329,7 +330,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Arrivee</span>
@@ -364,7 +365,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date d arrivee</div>
+          <Intitule className="rig-kicker">Date d arrivee</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>

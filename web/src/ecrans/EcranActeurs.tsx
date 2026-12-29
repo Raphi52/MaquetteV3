@@ -54,6 +54,7 @@ import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, useErreurs, ty
 import { FicheJuge } from './FicheJuge'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
+import { Intitule } from '../composants/Vignette'
 
 interface Acteur {
   abrege: string
@@ -230,7 +231,7 @@ function Acteurs() {
     <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'un acteur</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'un acteur</Intitule>
         <div className="rig-criteres__paire">
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Chambre</span>
@@ -341,7 +342,7 @@ function Acteurs() {
             {/* v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq. */}
             {Roles[a.type] && (
               <section>
-                <h3 className="rig-lm-fiche__section">{a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire'}</h3>
+                <Intitule balise="h3" className="rig-lm-fiche__section">{a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire'}</Intitule>
                 {Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}
               </section>
             )}

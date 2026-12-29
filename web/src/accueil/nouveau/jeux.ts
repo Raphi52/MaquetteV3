@@ -31,18 +31,18 @@ export interface Jeu {
 }
 
 export const JEUX: readonly Jeu[] = [
-  { code: 'vives', nom: 'Couleurs vives', emprunte: true },
-  { code: 'porcelaine', nom: 'Porcelaine', teinte: { vif: .19, angle: 266, jour: .1, vers: (p) => p.accent }, emprunte: true },
-  { code: 'origami', nom: 'Origami', teinte: { vif: .135, angle: 48, vers: (p) => p.metal[0] }, emprunte: true },
-  { code: 'vitrail', nom: 'Vitrail', emprunte: true },
-  { code: 'peinture', nom: 'Peinture', emprunte: true },
-  { code: 'affiche', nom: 'Affiche', emprunte: true },
+  { code: 'vives', nom: 'Couleurs vives' },
+  { code: 'porcelaine', nom: 'Porcelaine', teinte: { vif: .19, angle: 266, jour: .1, vers: (p) => p.accent } },
+  { code: 'origami', nom: 'Origami', teinte: { vif: .135, angle: 48, vers: (p) => p.metal[0] } },
+  { code: 'vitrail', nom: 'Vitrail' },
+  { code: 'peinture', nom: 'Peinture' },
+  { code: 'affiche', nom: 'Affiche' },
 
-  { code: 'trait', nom: 'Trait', teinte: { vif: .2, angle: 266, nuit: .3, vers: (p) => p.accent }, emprunte: true },
-  { code: 'givre', nom: 'Verre givré', emprunte: true },
-  { code: 'laque', nom: 'Laque', sombre: true, emprunte: true },
-  { code: 'feutrine', nom: 'Feutrine', emprunte: true },
-  { code: 'bd', nom: 'Bande dessinée', emprunte: true },
+  { code: 'trait', nom: 'Trait', teinte: { vif: .2, angle: 266, nuit: .3, vers: (p) => p.accent } },
+  { code: 'givre', nom: 'Verre givré' },
+  { code: 'laque', nom: 'Laque', sombre: true },
+  { code: 'feutrine', nom: 'Feutrine' },
+  { code: 'bd', nom: 'Bande dessinée' },
   { code: 'or', nom: 'Objets d\'or', teinte: 'or' },
 
   { code: 'encre', nom: 'Encre et or', teinte: 'or', sombre: true },
@@ -57,14 +57,5 @@ const parCode = new Map(JEUX.map((j) => [j.code, j]))
 /** Le jeu d'un code ; un code inconnu rend les objets d'or, comme le C#. */
 export const jeuDe = (code: string): Jeu => parCode.get(code) ?? parCode.get('or')!
 
-/** Les cinq cartes que l'agent peut ajouter, et l'icone la plus proche d'un jeu qui ne les a pas encore. */
-export const EMPRUNTS: Readonly<Record<string, string>> = {
-  favoris: 'affaires',
-  performance: 'dca',
-  collegues: 'dossiers-rcs',
-  equipe: 'dbe',
-  note: 'feuille',
-}
-
 /** L'image d'un objet dans un jeu. */
-export const imageDe = (nom: string, jeu: Jeu) => `objets/${jeu.code}/${jeu.emprunte ? EMPRUNTS[nom] ?? nom : nom}.webp`
+export const imageDe = (nom: string, jeu: Jeu) => `objets/${jeu.code}/${nom}.webp`

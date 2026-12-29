@@ -18,6 +18,7 @@ import { ListeModerne } from '../../composants/ListeModerne'
 import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
 import { Sections, champLu, requisDeSection, type ErreursMontrees, type FicheVue, type Saisies } from './commun'
+import { Intitule, Vignette } from '../../composants/Vignette'
 
 /** Les sous-listes (Tableau) de la section lues avec la fiche. */
 const listesLues = (s: MarcheEcranVue, fiche: FicheVue | null) =>
@@ -124,6 +125,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
               title={i < 9 ? `Ctrl+${i + 1}` : undefined}
               className={`rig-eg-sommaire__entree${estActive ? ' rig-eg-sommaire__entree--active' : ''}${enRouge(s.titre) ? ' rig-eg-sommaire__entree--erreur' : ''}`}>
         <span className="rig-eg-sommaire__rang">{i + 1}</span>
+        <Vignette de={s.titre} />
         <span className="rig-eg-sommaire__titre">{s.titre}</span>
         {compte !== null && (
           <span className="rig-eg-sommaire__compte" title={r > 0 ? pluriel(r, 'champ') + ' à remplir' : pluriel(lignes, 'ligne') + ' lue' + (lignes > 1 ? 's' : '')}>
@@ -140,7 +142,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
       <aside className="rig-eg-passeport rig-panneau" aria-label="Passeport de la fiche">
         <button type="button" className="rig-eg-passeport__retour" onClick={passeport.retour}>← Résultats</button>
         <div className="rig-eg-passeport__identite">
-          <span className="rig-eg-passeport__procedure">{passeport.procedure}</span>
+          <Intitule balise="span" className="rig-eg-passeport__procedure">{passeport.procedure}</Intitule>
           <span className="rig-eg-passeport__nom">{passeport.nom}</span>
           {passeport.precisions && <span className="rig-eg-passeport__precisions">{passeport.precisions}</span>}
         </div>

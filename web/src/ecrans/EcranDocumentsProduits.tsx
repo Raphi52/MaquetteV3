@@ -29,6 +29,7 @@ import {
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 import { Annonce, type CompteRendu, type DocumentFicheVue, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 /** Un document produit (Contrats/Socle/EditionsSuivi.cs, DocumentProduit). */
 export interface DocumentProduitVue {
@@ -257,12 +258,12 @@ export function EcranDocumentsProduits() {
   return (
     <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents produits</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents produits</Intitule>
         {champ('numero', 'Dossier, demande ou n° d\'édition')}
         {champ('libelle', 'Libellé')}
         {champ('destinataire', 'Destinataire ou courriel')}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date de création</div>
+          <Intitule className="rig-kicker">Date de création</Intitule>
           {champ('du', 'Du', 'date')}
           {champ('au', 'Au', 'date')}
         </div>
@@ -328,7 +329,7 @@ export function EcranDocumentsProduits() {
               {!ligne.supprimee && ligne.courriel && (
                 <div role="group" aria-label="Courriel du document" style={{ display: 'grid', gap: 'var(--rig-esp-2)' }}>
                   <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className="rig-kicker">Courriel</span>
+                    <Intitule balise="span" className="rig-kicker">Courriel</Intitule>
                     {ligne.courriel.libelle
                       ? <PointEtat teinte={teinteCourriel(ligne.courriel)}>{ligne.courriel.libelle}</PointEtat>
                       : <span className="rig-eg-note">Aucun courriel envoyé pour ce document.</span>}

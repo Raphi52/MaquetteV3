@@ -44,6 +44,7 @@ import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 export interface Decision {
   id: number
@@ -207,7 +208,7 @@ export function EcranRedaction() {
                             valider: () => { if (appels[0]) setSelection(appels[0].id) } }} />
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Appels d'affaires</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Appels d'affaires</Intitule>
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Décisions" />}
         {vue && (vue.total ?? 0) > decisions.length && (
           // fix-ok: liste coupee sans le dire -- la route de dev rend total 689 pour 500 lignes (LectureRedaction.Plafond) et le
@@ -244,7 +245,7 @@ export function EcranRedaction() {
 
       <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Decision judiciaire</div>
+          <Intitule className="rig-kicker">Decision judiciaire</Intitule>
           <span className="rig-resultats-proc__compte">
             {d ? `Decision judiciaire liee a ${d.documents} documents` : 'aucune decision selectionnee'}
           </span>
@@ -263,7 +264,7 @@ export function EcranRedaction() {
                   </div>
                 ) : (
                   <>
-                    <div className="rig-kicker">Décision judiciaire — Valider</div>
+                    <Intitule className="rig-kicker">Décision judiciaire — Valider</Intitule>
                     <AvisCroises choix={choix} />
                     <ZoneSaisir titre="Décision judiciaire" nombre={listes.length + 4}
                                 requis={{ total: exigees.length, faits: exigees.filter((l) => (valeurs[l.champ] ?? '') !== '').length }}>
@@ -316,7 +317,7 @@ export function EcranRedaction() {
             </div>
 
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <div className="rig-kicker">Caracteres de la decision</div>
+              <Intitule className="rig-kicker">Caracteres de la decision</Intitule>
               {/* Le bloc parent est une colonne flexible : sans ce conteneur,
                   chaque pastille serait etiree sur toute la largeur. */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)' }}>
@@ -327,7 +328,7 @@ export function EcranRedaction() {
             </div>
 
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <div className="rig-kicker">Mesures d'instruction liees</div>
+              <Intitule className="rig-kicker">Mesures d'instruction liees</Intitule>
               {d.mesures.length === 0
                 ? <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>Aucune mesure liee a cette decision.</div>
                 : d.mesures.map((m) => <div key={m} className="rig-table__mono">{m}</div>)}

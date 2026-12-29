@@ -17,6 +17,7 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { jouerAction } from './ActionsDossier'
 import { ecouterEchapDabord, ecouterRaccourcis } from './clavier'
 import type { GestePlan, VerbeActionsVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 /** Les touches de toute la page, apres celles des actions. */
 export const TOUCHES_DE_LA_PAGE: [string, string][] = [
@@ -98,7 +99,7 @@ export function AideClavier({ verbes, numero, toutesActions = false, fermer }: P
       <div ref={boite} className="rig-impression rig-vged__aide rig-panneau" role="dialog" aria-modal="true"
            aria-label="Raccourcis clavier" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
-          <div className="rig-kicker">Raccourcis clavier · dossier {numero}</div>
+          <Intitule className="rig-kicker">Raccourcis clavier · dossier {numero}</Intitule>
           <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Echap)"
                   aria-label="Fermer l'aide" onClick={fermer}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
@@ -107,13 +108,13 @@ export function AideClavier({ verbes, numero, toutesActions = false, fermer }: P
         <div className="rig-vged__aide-verbes">
           {verbes.map((v) => (
             <section key={v.verbe} className="rig-vged__aide-verbe" aria-label={v.verbe}>
-              <h3 className="rig-vged__aide-legende">{v.verbe}</h3>
+              <Intitule balise="h3" className="rig-vged__aide-legende">{v.verbe}</Intitule>
               <ul>{v.actions.flatMap((a) => a.touche === null ? [] : [ligne(a.touche, a.libelle)])}</ul>
             </section>
           ))}
         </div>
         <section className="rig-vged__aide-verbe rig-vged__aide-partout" aria-label="Toute la page">
-          <h3 className="rig-vged__aide-legende">Toute la page</h3>
+          <Intitule balise="h3" className="rig-vged__aide-legende">Toute la page</Intitule>
           <ul>{TOUCHES_DE_LA_PAGE.filter(([t]) => t !== '+' || toutesActions).map(([t, libelle]) => ligne(t, libelle))}</ul>
         </section>
         <p className="rig-vged__aide-note">

@@ -8,6 +8,7 @@ import { appeler } from '../pont'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { Annonce, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 interface ChampJuge {
   titre: string; section: string; nature: 'texte' | 'date' | 'case' | 'choix'; taille: number | null; obligatoire: boolean; valeur: string
@@ -104,7 +105,7 @@ export function FicheJuge({ id, nom, precisions, fermer, ecrit }: {
         <Annonce texte={annonce ?? (vue && !vue.fiche && vue.message ? { refus: vue.message } : null)} />
         {[...new Set(champs.map((c) => c.section))].map((section) => (
           <section key={section}>
-            <h3 className="rig-lm-fiche__section">{section}</h3>
+            <Intitule balise="h3" className="rig-lm-fiche__section">{section}</Intitule>
             <ZoneSaisir titre={section} nombre={champs.filter((c) => c.section === section).length}>{champs.filter((c) => c.section === section).map(champ)}</ZoneSaisir>
           </section>
         ))}

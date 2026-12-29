@@ -14,6 +14,7 @@
 
 import { Reprise } from './Reprise'
 import type { GestePlan, TacheVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 /** Case desactivee : aucun geste (le .razor n'en branchait pas), sans attribut de plus dans le DOM. */
 function rien(): void { /* la coche vient de la trace du dossier */ }
@@ -22,7 +23,7 @@ function rien(): void { /* la coche vient de la trace du dossier */ }
 export function TacheDossier({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
   return (
     <section className="rig-tache" aria-label="Tache ouverte">
-      <div className="rig-suivi__titre">Tache ouverte</div>
+      <Intitule className="rig-suivi__titre">Tache ouverte</Intitule>
       <Reprise texte={tache.reprise} repartir={() => plan('tacheRepartir')} className="rig-reprise--dans" />
       <BandeauTache tache={tache} plan={plan} />
       <ChecklistsTache tache={tache} plan={plan} />
@@ -92,12 +93,12 @@ function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) 
   return (
     <>
       <div className="rig-tache__effets">
-        <div className="rig-tache__effets-titre">
+        <Intitule className="rig-tache__effets-titre">
           {' A saisir '}
           <span className="rig-tache__effets-compte">
             {tache.casesFaites}{'\n / '}{tache.casesExigees}{' renseignes\n'}
           </span>
-        </div>
+        </Intitule>
         {tache.cases.map((c, i) => (
           <div key={i}
                className={'rig-tache__effet ' + (c.exige ? '' : 'rig-tache__effet--facultatif') + ' ' + (c.rempli ? 'rig-tache__effet--prouve' : '')}
@@ -110,12 +111,12 @@ function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) 
         ))}
       </div>{' '}
       <div className="rig-tache__effets">
-        <div className="rig-tache__effets-titre">
+        <Intitule className="rig-tache__effets-titre">
           {' Ce que ce changement entraine '}
           <span className="rig-tache__effets-compte">
             {tache.effetsTraites}{'\n / '}{tache.effetsObligatoires}{' traites\n'}
           </span>
-        </div>
+        </Intitule>
         {tache.effets.map((e, i) => (
           <div key={i}
                className={'rig-tache__effet ' + (e.obligatoire ? '' : 'rig-tache__effet--facultatif') + ' ' + (e.atteste ? 'rig-tache__effet--prouve' : '') + ' ' + (e.cible ? 'rig-tache__effet--cible' : '')}

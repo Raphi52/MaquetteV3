@@ -10,6 +10,7 @@
 import { useState } from 'react'
 import { appeler } from '../../pont'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from '../formes/commun'
+import { Intitule } from '../../composants/Vignette'
 
 export interface AffaireTrouvee {
   id: number
@@ -103,7 +104,7 @@ export function RechercheAffaire({ demande, fermer, rattachee }: ProprietesReche
 
   return (
     <section className="rig-recherche-affaire" aria-label={`Rattacher la demande ${demande} à une affaire`}>
-      <div className="rig-kicker">{`Rattacher la demande ${demande} à une affaire`}</div>
+      <Intitule className="rig-kicker">{`Rattacher la demande ${demande} à une affaire`}</Intitule>
       <div className="rig-criteres__paire">
         {champ("N° d'affaire", 'affaire')}
         {champ('N° de demande', 'demande')}
