@@ -71,13 +71,19 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | POST /ecrans-main/{greffe}/arrivees | * | `(ordre) modes[]` | 8 | la liste des modes d'arrivée est triée par libellé dans une table au format Unicode (rcs.ModeArrivee) : « Edi » passe avant « e-Mail » ; les huit modes et leurs libellés sont les mêmes | lot 19 |
 | POST /ecrans-main/{greffe}/demandes | demande=D200400212 | `lignes[].etat` | 1 | une demande de 2002 porte un état « C » que RIG v2 n'a pas dans sa liste (deux demandes sur 5 084 090) : sans date de validation, l'import la dit supprimée, et l'écran écrit « Supprimé » au lieu d'une lettre nue | lot 19 |
 | GET /ecrans-generes/{greffe}/PROC_GCOM/lignes | * | `lignes[].precisions` | 1 | la même demande, dans la recherche de la gestion commerciale : son état y a maintenant un nom | lot 19 |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 2 | la même demande, supprimée, quitte la liste des modifications en cours ; la suivante y entre | lot 19 |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | la même : une demande de moins dans la liste (656 au lieu de 657) | lot 19 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 32 | la liste montre aussi les modifications d'établissement secondaire (MB2) et les notifications d'un autre greffe (MY), ajoutées par un autre plan : 16 demandes plus récentes prennent la place de 16 anciennes, dont la demande supprimée du lot 19 | 07c1ebeb (conv-3231), réuni le 29/12/2026 |
+| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | les mêmes MB2 et MY, moins la demande supprimée du lot 19 : 809 au lieu de 657 | 07c1ebeb (conv-3231) et lot 19 |
 | GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés par un autre plan (INSEE, enrôlements du site web) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 |
 | GET /ecrans-generes/{greffe}/editions/{id}/document | id=4452905 | `contenu.archive.word/document.xml` | 1 | un certificat d'opposition dont la demande ne nomme pas son dossier dans DOSSIER_DEMANDE : la société, vide avant, y est maintenant (guichet.md § 5) ; RIG v2 n'a jamais produit ces 7 éditions | lot 19 |
 | GET /socle/greffes | * | `[].archiveLe` | 1 | la date d'archivage de l'ancienne base, ajoutée par le passage en 11 étapes (442f8be5) : déjà là sur main sans ce plan | conv-3189 |
 | GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même, sur la fiche d'un greffe | conv-3189 |
 | GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | le numéro de la demande modifiée, rappelé à la première étape : déjà là sur main sans ce plan | réuni avant le 28/12/2026 |
+| GET /socle/greffes/{greffe}/arrivees/choix | * | `(ordre) types[]` | 1 | les types de demande sont triés par libellé dans une table au format Unicode (rcs.TypeDemande) : tirets et apostrophes s'y rangent autrement ; les 239 types sont les mêmes | lot 29 |
+| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].document.confidentiel` | 739 | chaque pièce dit si elle est confidentielle, ajouté par un autre plan : déjà là sur main sans ce plan | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].document.confidentiel` | 427 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].elements[].document.confidentiel` | 217 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.documents[].document.confidentiel` | 12 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.editions[].document.confidentiel` | 11 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 
