@@ -172,4 +172,7 @@ l'accueil) tenait le processus graphique de la page à 42 % d'un cœur, fenêtre
 
 ## Tests
 
+**SQL Server du poste éteint par défaut** (demande de l'utilisateur, 29/12/2026) : écrire et compiler base éteinte, puis jouer tous
+les tests dans une seule fenêtre : `.\fenetre-sql.ps1 '.\tests.ps1 A,B' '…'` allume `rigv3-sql`, joue tout, l'éteint. Pas de `docker start` à la main.
+
 `.\tests.ps1`
