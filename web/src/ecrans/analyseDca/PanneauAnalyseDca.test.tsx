@@ -338,7 +338,9 @@ const dca: DescripteurEcranVue = {
 }
 const base = { mode: 'base', message: null, greffe: '3801', lignes: [], exemples: [] }
 const etapeFrise = (c: HTMLElement, titre: string) => [...c.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent?.includes(titre))!
-const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[aria-label="${libelle}"]`)
+/** Un champ de la saisie ; le panneau de l'analyse a son propre « Flux analysé ». */
+const saisieDe = (c: HTMLElement, libelle: string) =>
+  [...c.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[aria-label="${libelle}"]`)].find((e) => !e.closest('.rig-adca')) ?? null
 
 async function ecranDca(descripteur = dca, plus: Record<string, (...a: unknown[]) => unknown> = {}) {
   const pont = installerFauxPont({
@@ -379,8 +381,8 @@ describe('dans l’écran des comptes annuels', () => {
     expect(saisieDe(container, 'Flux analysé')!.value).toBe('89220')
     expect(container.textContent).toContain('Rien n’est encore enregistré.')
     expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(false)
-    // Le panneau n'est que sous « Pièces jointes ».
-    expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
+    // Le panneau n'est que dans le bloc « Pièces jointes ».
+    expect([...container.querySelectorAll('[aria-label="Analyse du dépôt"]')].map((p) => p.closest('.rig-eg-bloc')?.getAttribute('aria-label'))).toEqual(['Pièces jointes'])
   })
 
   it('un autre flux choisi dans l’écran, puis « Réclamer avec ces motifs » : ni décision ni motif posés, la réclamation n’est pas préremplie', async () => {

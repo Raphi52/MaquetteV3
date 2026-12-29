@@ -998,7 +998,7 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       </div>
     )
   return (
-    <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+    <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}${champ.obligatoire && !lecture && valeur.trim() === '' ? ' rig-saisie-champ--attendu' : ''}`}>
       <span className="rig-saisie-champ__libelle">
         {champ.libelle}{champ.obligatoire && !lecture && <> <span className="rig-saisie-champ__requis">requis</span></>}
       </span>
@@ -1298,6 +1298,40 @@ type ProprietesSections = {
   onglets?: Onglets | undefined
   /** Ce qui se montre avant les champs d'une section : les inscrits du dossier (InscritsDuDossier.tsx). */
   avant?: (s: MarcheEcranVue) => ReactNode
+  /** Une Saisie : toutes ses sections en blocs teintes, deux par deux quand elles sont petites (FormeSaisie.tsx). */
+  mosaique?: Mosaique | undefined
+}
+
+/** LA MOSAÏQUE d'une Saisie (/draft du 29/12/2026, conv-3290, proposition 4) : le bloc actif et ce que chaque bloc porte de sa section. */
+export interface Mosaique {
+  active: number; teintes: readonly Teinte[]; larges: readonly boolean[]
+  /** L'agent entre dans un bloc : un clic, ou le curseur dans l'un de ses champs. */
+  entrer: (rang: number) => void
+  /** Ce qui se montre apres les champs d'une section : l'analyse des pieces d'un depot de comptes. */
+  apres?: (s: MarcheEcranVue) => ReactNode
+}
+
+/** Ou en est une section dans une Saisie : faite (quelque chose de rempli, rien d'exige qui manque) et ce que l'agent en lit. */
+export function etatDeSection(s: MarcheEcranVue, saisies: Saisies): { faite: boolean; reste: number; dit: string } {
+  const { total, faits } = requisDeSection(s, saisies, null, false)
+  const remplie = saisissable(s) && sectionFaite(s, saisies)
+  if (total > 0) return { faite: remplie && faits === total, reste: total - faits, dit: faits === 0 ? `${total} requis` : `${faits} / ${total}` }
+  // Obligatoire sans champ exige : l'un de ses champs, au choix.
+  const attendue = !!s.obligatoire && saisissable(s) && !remplie
+  return { faite: remplie, reste: attendue ? 1 : 0, dit: attendue ? 'requis' : '' }
+}
+
+/** La consigne d'un bloc : deux lignes, puis la suite a la demande -- certaines font plusieurs paragraphes. */
+function ConsigneRepliee({ texte }: { texte: string }) {
+  const [entiere, poser] = useState(false)
+  if (texte === '') return null
+  const longue = texte.length > 150
+  return (
+    <div className="rig-eg-bloc__aide">
+      <p className={`rig-eg-section__consigne${longue && !entiere ? ' rig-eg-section__consigne--courte' : ''}`}>{texte}</p>
+      {longue && <button type="button" className="rig-eg-bloc__suite" aria-expanded={entiere} onClick={() => poser(!entiere)}>{entiere ? 'Réduire' : 'Lire la suite'}</button>}
+    </div>
+  )
 }
 
 /**
@@ -1331,7 +1365,7 @@ export function Sections(props: ProprietesSections) {
   return useContext(RepliLire) ? <SectionsDeLEcran {...props} /> : <RepliLireEcran><SectionsDeLEcran {...props} /></RepliLireEcran>
 }
 
-function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets, avant }: ProprietesSections) {
+function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets, avant, mosaique }: ProprietesSections) {
   const choix = useContext(ChoixDuDossier)
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
@@ -1346,6 +1380,20 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {corps}
     </section>
   )
+  const bloc = (m: Mosaique, s: MarcheEcranVue, i: number) => {
+    const { faite, dit } = etatDeSection(s, saisies)
+    return (
+      <section key={s.titre} aria-label={s.titre} data-etape={i} onFocus={() => m.entrer(i)} onClick={() => m.entrer(i)}
+               className={`${classeSection(s)} rig-eg-bloc rig-lm-t-${m.teintes[i]}${m.larges[i] ? ' rig-eg-bloc--large' : ''}${m.active === i ? ' rig-eg-bloc--actif' : ''}`}>
+        <header className="rig-eg-section__tete">
+          <span className="rig-eg-bloc__pastille" aria-hidden="true">{faite ? '✓' : i + 1}</span>
+          <span className="rig-eg-section__titre">{s.titre}</span>
+          {dit !== '' && <span className="rig-eg-bloc__etat">{dit}</span>}
+        </header>
+        <div className="rig-eg-bloc__corps">{corps(s)}{m.apres?.(s)}</div>
+      </section>
+    )
+  }
   const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
   // Une case cochee decoche celles qu'elle exclut (si elles le sont) ; une case decochee vide les champs qu'elle montre, et
   // ceux qu'ils montrent a leur tour (une fois chacun) : decochee par exclusion, « Ouverture » vide aussi ce qu'elle montre.
@@ -1408,7 +1456,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   const corps = (s: MarcheEcranVue) => {
     const { champs, valeurs, lireEnRouge } = partager(s)
     return <>
-      <p className="rig-eg-section__consigne">{s.consigne}</p>
+      {mosaique ? <ConsigneRepliee texte={s.consigne} /> : <p className="rig-eg-section__consigne">{s.consigne}</p>}
       {erreurSection(s)}
       {avant?.(s)}
       {champs.length > 0 && (
@@ -1418,6 +1466,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {valeurs.length > 0 && <ZoneLire titre={s.titre} enRouge={lireEnRouge}>{valeurs}</ZoneLire>}
     </>
   }
+  if (mosaique) return <div className="rig-eg-mosaique">{sections.map((s, i) => bloc(mosaique, s, i))}</div>
   return (
     <div className="rig-eg-sections">
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}

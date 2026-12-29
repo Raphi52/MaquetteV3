@@ -349,8 +349,9 @@ describe('Forme Saisie : creer en etapes, aux vrais champs', () => {
   it('la frise montre les etapes ; chacune porte ses champs ; Creer controle les etapes obligatoires', async () => {
     const { container, bouton, annonce } = await monter(saisie())
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Instance', 'Parties', 'Décision'])
-    fireEvent.click(bouton('Suivant'))
     expect(container.querySelector('input[aria-label="Aide juridictionnelle"]')).not.toBeNull()
+    fireEvent.click([...container.querySelectorAll('.rig-frise__bouton')].find((b) => b.textContent!.includes('Parties'))!)
+    expect(container.querySelector('.rig-eg-bloc--actif')?.getAttribute('aria-label')).toBe('Parties')
     fireEvent.click(bouton('Créer'))
     // Lot 1 du plan-0b5d53ce : l'etape obligatoire vide est EN ROUGE avec son message (plus une phrase en bas d'ecran), la saisie y revient.
     expect(annonce()).toBe('Refus 1 erreur à corriger, en rouge : rien n’est envoyé.')
@@ -1342,7 +1343,8 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
   })
 
   const habit = lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css'))
-  const permis = jetonsDuPanneauCss()
+  // Et la teinte posee par une classe .rig-lm-t-* : elle vient de --rig-liste-*, que rig-listes.css re-declare dans le panneau.
+  const permis = new Set([...jetonsDuPanneauCss(), '--rig-lm-teinte', '--rig-lm-teinte-fond', '--rig-lm-teinte-texte'])
   // lireRegles inclut les règles à 1 100 px. Les appliquer au DOM de la liste étroite.
   function listeEtroite(container: HTMLElement) {
     const style = document.createElement('style')

@@ -2,6 +2,10 @@
 // d'etapes y est legitime -- la fiche RIG v2 cree en plusieurs ecrans --, mais chaque etape porte de VRAIS champs
 // (texte, date, liste, case), pas des puces, et on la parcourt librement par la frise. Creer controle les etapes
 // obligatoires de la fiche. Sous le formulaire, les saisies du greffe (les lignes) en liste moderne.
+// LA MOSAÏQUE (/draft du 29/12/2026, conv-3290, proposition 4 choisie par l'utilisateur) : tout le formulaire se voit, les sections en
+// blocs teintes par famille (famillesSaisie.ts), les petites deux par deux. La liste de gauche y mene et leur bloc se surligne ; elle suit
+// le defilement et le curseur (useMosaique.ts). « Prochain champ » mene au premier champ exige encore vide, Entree au champ suivant. L'etape
+// « courante » est le bloc surligne : elle ne cache plus les autres.
 // Creer va a l'ecrivain de la procedure (type Creer, les champs remplis) ; cree, la saisie se vide et la liste est relue
 // (plan « RIG v3 100 % fonctionnel », lot 2). Sans ecrivain ou sans serveur : « Demonstration », la saisie reste.
 // LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Creer controle d'abord chaque etape -- un champ exige vide, un format faux
@@ -28,10 +32,12 @@
 // les créances » ne montrait pas les avis qu'elle met dans la file (r12\c3.png) ; le tableau des editions du recapitulatif sort dans
 // TableauEditionsGeste.tsx pour que la File s'en serve, une seule copie.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { PdfDuGreffe } from './PdfDuGreffe'
+import { blocsLarges, famillesDe } from './famillesSaisie'
+import { useMosaique } from './useMosaique'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
 import { InscritsDuDossier } from './InscritsDuDossier'
@@ -40,8 +46,8 @@ import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeMode
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES,
-  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
-  partiesDe, refus, saisissable, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, useSaisiesDeDepart, versLaBase, type EditionGesteVue, type Erreurs,
+  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps, etatDeSection,
+  partiesDe, refus, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, useSaisiesDeDepart, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
@@ -73,7 +79,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const montrer = (e: Erreurs) => {
     rouges.poser(e)
     const premiere = etapes.findIndex((x) => enErreur(x.titre, e))
-    if (premiere >= 0) poserCourante(premiere)
+    if (premiere >= 0) mosaique.mener(premiere, false)
   }
   // Les controles avant l'envoi : chaque champ de chaque etape, puis la regle de la fiche RIG v2 -- une etape obligatoire sans aucun
   // champ rempli, en rouge sur l'etape quand aucun de ses champs n'est exige (sinon ce champ le dit deja).
@@ -113,7 +119,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       annoncer({ refus: 'Une saisie est commencée : terminez-la, ou videz ses champs, avant d’ouvrir une autre ligne.' })
       return
     }
-    poserRecap(null); rouges.poser({}); annoncer(null); poserCourante(0)
+    poserRecap(null); rouges.poser({}); annoncer(null); mosaique.mener(0)
     poserSaisies({ ...apportees }); poserReprise({ ...apportees }); poserProposees({})
     const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: apportees, verifier: true }
     if (versLaBase(vue, g)) void envoyerGeste(d, g).then((r) => {
@@ -122,22 +128,23 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     })
   }
   // En silence : ce que RIG v2 pre-remplit une fois la premiere etape remplie (un « Vérifier » dont seules les propositions servent).
+  // Le curseur et le defilement passent souvent de la premiere section aux autres : une seule demande par jeu de valeurs.
+  const demandees = useRef('')
   const preremplir = () => {
     const premiere = etapes[0]
     if (!premiere || !sectionFaite(premiere, saisies)) return
+    const valeurs = JSON.stringify(premiere.champs.map((c) => saisies[cleChamp(premiere.titre, c.libelle)] ?? ''))
+    if (valeurs === demandees.current) return
+    demandees.current = valeurs
     const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true }
     if (versLaBase(vue, g)) void envoyerGeste(d, g).then(proposer)
-  }
-  const aller = (k: number) => {
-    if (courante === 0 && k > 0) preremplir()
-    poserCourante(k)
   }
   const creer = () => {
     if (bloque()) return
     const valeurs = remplies()
     void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs },
       refus('Créer', ': rien n’est créé dans la base, la saisie reste à l’écran'),
-      () => { poserSaisies({}); poserProposees({}); poserCourante(0); relire() }).then((r) => {
+      () => { poserSaisies({}); poserProposees({}); demandees.current = ''; poserCourante(0); relire() }).then((r) => {
       if (r?.fait) { poserRecap({ saisies: valeurs, message: r.message, editions: r.editions ?? [] }); return }
       montrer(erreursDeChamps(r))
       proposer(r)
@@ -197,13 +204,28 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   // L'ANALYSE DU DEPOT (plan-d1e0a60a, lot 5) : sous l'etape « Pièces jointes » d'un DCA dematerialise, le panneau de l'analyse prouvee.
   // « Réclamer avec ces motifs » pose la decision, le motif et le flux analyse dans l'etape « Réclamation ou refus » et y mene l'agent :
   // rien n'est envoye, il choisit le code du motif et enregistre par « Créer » ; sans decision, « Créer » valide le depot comme avant.
-  const analyseDca = panneauAnalyseDca(d, etape, saisies)
+  // Pas tant que l'agent est dans « Dossier RCS » : chaque caractere du numero lancerait une lecture.
+  const analyseDca = etape?.titre === Dca.numero.split(' › ')[0] ? null : panneauAnalyseDca(d, etapes.find((e) => e.titre === Dca.etapePieces), saisies)
   const reclamerAvec = (texte: string, idFlux: number) => {
     for (const [cle, v] of Object.entries(saisiesReclamation(texte, idFlux))) changer(cle, v)
     const k = etapes.findIndex((e) => e.titre === Dca.etapeReclamation)
-    if (k >= 0) poserCourante(k)
+    if (k >= 0) mosaique.mener(k)
     annoncer('Décision « Réclamer » et motif préremplis depuis l’analyse : choisissez le code du motif, relisez, puis « Créer ». Rien n’est encore enregistré.')
   }
+
+  const familles = famillesDe(etapes)
+  const etats = etapes.map((e) => etatDeSection(e, saisies))
+  const restent = etats.reduce((n, e) => n + e.reste, 0)
+  const mosaique = useMosaique({
+    etapes, saisies, courante,
+    choisir: (k) => {
+      if (courante === 0 && k > 0) preremplir()
+      if (k !== courante) poserCourante(k)
+    },
+  })
+  // Le focus sur le premier rouge (useErreurs) defile aussi l'ecran : le formulaire y revient en entier, sa liste et son pied visibles.
+  const { recadrer } = mosaique
+  useEffect(() => { if (rouges.tour > 0) recadrer() }, [rouges.tour, recadrer])
 
   // LE DOCUMENT RECU AU COFFRE-FORT (PROC_DCOFFRE, OPE_DCOFFRE.cs) : l'agent le lit avant de l'accepter ou de le refuser ; l'ouvrir coche « Document consulté », comme « Vu » dans RIG v2.
   const demandeRecue = d.documentAConsulter ? (saisies[cleChamp('Document reçu', 'N° de la demande')] ?? '').trim() : ''
@@ -220,20 +242,23 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   return (
     <ChoixDuDossier.Provider value={choix}><div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>}
+        <EnteteListe titre={d.titre} synthese={restent > 0 ? <><b>{restent}</b> {restent > 1 ? 'champs requis restent' : 'champ requis reste'}</> : 'Rien de requis ne manque'}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
         <div className="rig-saisie rig-eg-saisie">
           <ol className="rig-frise" aria-label="Étapes de la saisie">
             {etapes.map((e, k) => {
-              const faite = saisissable(e) && sectionFaite(e, saisies)
+              const { faite, dit } = etats[k]!
+              const famille = familles[k]!
               const fautive = enErreur(e.titre, rouges.erreurs)
               return (
-                <li key={e.titre} className={`rig-frise__pas${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}${fautive ? ' rig-frise__pas--erreur' : ''}`}>
+                <li key={e.titre} className={`rig-frise__pas rig-lm-t-${famille.teinte}${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}${fautive ? ' rig-frise__pas--erreur' : ''}`}>
+                  {/* Le nom d'une famille se dit une fois ; plus bas, sa teinte suffit. */}
+                  {familles.indexOf(famille) === k && <span className="rig-eg-saisie__famille">{famille.nom}</span>}
                   <button type="button" className="rig-frise__bouton" aria-current={k === courante ? 'step' : undefined}
-                          onClick={() => aller(k)}>
+                          onClick={() => mosaique.mener(k)}>
                     <span className="rig-frise__pastille">{faite ? '✓' : k + 1}</span>
                     <span className="rig-frise__libelle">{e.titre}</span>
-                    {e.obligatoire && saisissable(e) && <span className="rig-saisie-champ__requis">requis</span>}
+                    {dit !== '' && <span className="rig-eg-saisie__dit">{dit}</span>}
                   </button>
                 </li>
               )
@@ -241,19 +266,23 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
           </ol>
           <div className="rig-eg-etape">
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
-            {recap === null && etape && (
-              <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
+            {recap === null && (
+              <div className="rig-eg-defile" {...mosaique.zone}>
+              <Sections sections={etapes} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
+                        mosaique={{ active: courante, teintes: familles.map((f) => f.teinte), larges: blocsLarges(etapes), entrer: mosaique.entrer,
+                                    apres: (s) => analyseDca && s.titre === Dca.etapePieces
+                                      && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} /> }}
                         avant={(s) => <InscritsDuDossier etape={s} etapes={etapes} choix={choix} lire={(k) => saisies[k] ?? ''}
                                                          changer={(v) => { for (const [k, x] of Object.entries(v)) changer(k, x) }}
-                                                         aller={(titre) => poserCourante(etapes.findIndex((e) => e.titre === titre))} />} />
+                                                         aller={(titre) => mosaique.mener(etapes.findIndex((e) => e.titre === titre))} />} />
+              </div>
             )}
-            {recap === null && analyseDca && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} />}
             <Annonce texte={annonce} />
             <PiedListe>
-              {recap === null && courante === 0 && demandeRecue !== '' &&
+              {recap === null && demandeRecue !== '' &&
                 <button type="button" className="rig-lm-outil" onClick={() => lireDocument(demandeRecue)}>Lire le document</button>}
-              <button type="button" className="rig-lm-outil" disabled={recap !== null || courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>
-              <button type="button" className="rig-lm-outil" disabled={recap !== null || courante >= etapes.length - 1} onClick={() => aller(courante + 1)}>Suivant</button>
+              {recap === null && mosaique.prochain &&
+                <button type="button" className="rig-lm-outil rig-eg-prochain" onClick={mosaique.allerAuProchain}>Prochain champ : <b>{mosaique.prochain}</b> →</button>}
               <span className="rig-eg-espace" />
               {/* Le recapitulatif est en lecture seule : rien a verifier ni a creer avant « Nouvelle saisie ». */}
               <button type="button" className="rig-lm-outil" onClick={verifier} disabled={recap !== null}

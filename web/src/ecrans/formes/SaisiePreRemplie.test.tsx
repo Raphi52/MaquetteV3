@@ -27,6 +27,8 @@ const dca: DescripteurEcranVue = {
 }
 const base = { mode: 'base', message: null, greffe: '3801', lignes: [], exemples: [] }
 const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
+/** Quitter l'etape du dossier : un clic sur la suivante, dans la liste de gauche (la mosaïque, conv-3290). */
+const auxExercices = (c: HTMLElement) => fireEvent.click([...c.querySelectorAll('.rig-frise__bouton')].find((b) => b.textContent!.includes('Exercices'))!)
 const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement>(`input[aria-label="${libelle}"]`)
 const refusPropose = {
   fait: false, sansEcrivain: false, ids: [], message: '« Exercices › Date de clôture » est obligatoire.',
@@ -40,7 +42,7 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
     const { container } = render(<EcranGenere descripteur={dca} />)
     await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
     fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2001B26001' } })
-    fireEvent.click(bouton(container, 'Suivant'))
+    auxExercices(container)
     await waitFor(() => expect(saisieDe(container, 'Date de clôture')?.value).toBe('2025-12-31'))
     expect(saisieDe(container, 'Date d’arrivée')?.value).toBe('2026-12-02')
     // En silence : un « Vérifier » dont seules les propositions servent -- ni rouge, ni annonce de refus.
@@ -56,7 +58,7 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
     const { container } = render(<EcranGenere descripteur={dca} />)
     await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
     fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2001B26001' } })
-    fireEvent.click(bouton(container, 'Suivant'))
+    auxExercices(container)
     fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '2024-12-31' } })
     await waitFor(() => expect(saisieDe(container, 'Date d’arrivée')?.value).toBe('2026-12-02'))
     expect(saisieDe(container, 'Date de clôture')?.value).toBe('2024-12-31')
@@ -74,7 +76,7 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
     const { container } = render(<EcranGenere descripteur={dca} />)
     await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
     fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2001B26001' } })
-    fireEvent.click(bouton(container, 'Suivant'))
+    auxExercices(container)
     await waitFor(() => expect(saisieDe(container, 'Date de clôture')?.value).toBe('2025-12-31'))
     fireEvent.click(bouton(container, 'Créer'))
     const recap = await waitFor(() => {
@@ -113,7 +115,7 @@ describe('Saisie : ce que RIG v2 pré-remplit, puis le récapitulatif en lecture
     expect(container.querySelector('section[aria-label="Récapitulatif de la saisie enregistrée"]')).toBeNull()
     cliquer(container, 'RECU B')
     await waitFor(() => expect(saisieDe(container, 'Numéro de gestion')?.value).toBe('2002B26002'))
-    fireEvent.click(bouton(container, 'Suivant'))
+    auxExercices(container)
     await waitFor(() => expect(saisieDe(container, 'Date de clôture')?.value).toBe('2025-12-31'))
   })
 

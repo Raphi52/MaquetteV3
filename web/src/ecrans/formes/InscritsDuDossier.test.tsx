@@ -2,7 +2,7 @@
 // ni aucun nom inscrit n'est tape, et l'ecrivain recoit les memes valeurs qu'avant (les grilles d'EcrivainModificationRcs). Le faux pont joue EcranGenere.Choix (LecteurModificationRcs).
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
 import type { ChampEcranVue, ChoixEcranVue, DescripteurEcranVue, GesteInscritVue, TypeChampVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
@@ -64,12 +64,15 @@ const ouvrir = async (reponse: ChoixEcranVue = choix) => {
 }
 const etape = (v: { container: HTMLElement }, titre: string) => fireEvent.click([...v.container.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent!.includes(titre))!)
 
+/** Une section : toutes sont a l'ecran (la mosaïque, conv-3290), et une personne se montre dans chacune de celles qui la changent. */
+const dans = (v: { container: HTMLElement }, titre: string) => within(v.container.querySelector<HTMLElement>(`.rig-eg-bloc[aria-label="${titre}"]`)!)
+
 describe('les inscrits du dossier se choisissent', () => {
   it('un gérant part, un autre arrive, un associé déménage : l’écrivain reçoit les codes et les noms de la base, sans qu’aucun soit tapé', async () => {
     const v = await ouvrir()
     etape(v, 'Dirigeants')
     // Sa fonction en clair, jamais le code ; la liste vide « Dirigeants qui partent » n'encombre pas l'étape.
-    const gerant = await v.findByLabelText('Ce qui arrive à MODELE Anne (Gérant)')
+    const gerant = await dans(v, 'Dirigeants').findByLabelText('Ce qui arrive à MODELE Anne (Gérant)')
     expect(v.queryByText('Dirigeants qui partent')).toBeNull()
     fireEvent.change(gerant, { target: { value: '0' } })
     expect((v.getByRole('checkbox', { name: 'Dirigeants (DSTE)' }) as HTMLInputElement).checked).toBe(true)
@@ -81,8 +84,9 @@ describe('les inscrits du dossier se choisissent', () => {
     fireEvent.click(v.getByRole('option', { name: 'Gérant (GERAN)' }))
     fireEvent.change(v.getByLabelText('Nom 1'), { target: { value: 'NEUVE' } })
 
-    fireEvent.change(v.getByLabelText('Ce qui arrive à EXEMPLE Paul (Associé)'), { target: { value: '1' } })
+    fireEvent.change(dans(v, 'Dirigeants').getByLabelText('Ce qui arrive à EXEMPLE Paul (Associé)'), { target: { value: '1' } })
     fireEvent.click(v.getByRole('button', { name: 'Déménage : compléter →' }))
+    expect(v.container.querySelector('.rig-eg-bloc--actif')?.getAttribute('aria-label')).toBe('Adresse')
     // Menée à l'étape qui le complète : sa voie seule est demandée, sa date d'effet est repliée.
     fireEvent.change(v.getByLabelText('Voie 1'), { target: { value: 'Rue Neuve' } })
     expect(v.queryByLabelText('Date d’effet 1')).toBeNull()
@@ -100,8 +104,8 @@ describe('les inscrits du dossier se choisissent', () => {
   it('annuler un choix retire sa ligne et décoche la case que plus rien ne demande', async () => {
     const v = await ouvrir()
     etape(v, 'Dirigeants')
-    fireEvent.change(await v.findByLabelText('Ce qui arrive à MODELE Anne (Gérant)'), { target: { value: '0' } })
-    fireEvent.change(v.getByLabelText('Ce qui arrive à EXEMPLE Paul (Associé)'), { target: { value: '0' } })
+    fireEvent.change(await dans(v, 'Dirigeants').findByLabelText('Ce qui arrive à MODELE Anne (Gérant)'), { target: { value: '0' } })
+    fireEvent.change(dans(v, 'Dirigeants').getByLabelText('Ce qui arrive à EXEMPLE Paul (Associé)'), { target: { value: '0' } })
     fireEvent.click(v.getByRole('button', { name: 'Annuler « Part » pour MODELE Anne' }))
     expect((v.getByRole('checkbox', { name: 'Dirigeants (DSTE)' }) as HTMLInputElement).checked).toBe(false)
     expect((v.getByRole('checkbox', { name: 'Associés (ASCI)' }) as HTMLInputElement).checked).toBe(true)
@@ -133,7 +137,7 @@ describe('les inscrits du dossier se choisissent', () => {
   it('taper le code marche toujours, et le libellé s’affiche en quittant le champ', async () => {
     const v = await ouvrir()
     etape(v, 'Dirigeants')
-    await v.findByLabelText('Ce qui arrive à MODELE Anne (Gérant)')
+    await dans(v, 'Dirigeants').findByLabelText('Ce qui arrive à MODELE Anne (Gérant)')
     fireEvent.click(v.getByRole('button', { name: 'Ajouter un dirigeant' }))
     const fonction = v.getByLabelText('Fonction 1') as HTMLInputElement
     fireEvent.focus(fonction)

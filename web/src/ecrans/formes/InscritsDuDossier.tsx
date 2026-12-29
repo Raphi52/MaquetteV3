@@ -19,6 +19,8 @@ export function InscritsDuDossier({ etape, etapes, choix, lire, changer, aller }
 }) {
   const sources = [...new Set(etape.champs.flatMap((c) => (c.inscrits ?? []).map((g) => g.source)))]
   if (sources.length === 0) return null
+  // Sans dossier connu, une seule section le dit : toutes sont a l'ecran ensemble (la mosaïque, conv-3290).
+  if (!choix?.dossier && etapes.find((e) => e.champs.some((c) => (c.inscrits ?? []).length > 0)) !== etape) return null
   if (!choix?.dossier)
     return <p className="rig-inscrits__vide" role="note">{choix?.motif ?? 'Saisissez d’abord la demande : ce qui est inscrit au dossier s’affichera ici.'}</p>
   return (

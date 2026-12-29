@@ -105,7 +105,7 @@ export function ChampCommune({ libelle, codePostal, pays, valeur, changer, chois
   useEffect(() => { if (seule && !lecture) choisir(seule.nom, seule.codePostal) }, [seule, lecture, choisir])
   const aide = erreur ?? (enFrance(pays) && codePostal.trim().length >= 2 ? message : null)
   return (
-    <label className={`rig-saisie-champ rig-saisie-commune${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+    <label className={`rig-saisie-champ rig-saisie-commune${erreur ? ' rig-saisie-champ--erreur' : ''}${requis && !lecture && valeur.trim() === '' ? ' rig-saisie-champ--attendu' : ''}`}>
       <span className="rig-saisie-champ__libelle">
         {libelle}{requis && !lecture && <> <span className="rig-saisie-champ__requis">requis</span></>}
       </span>
