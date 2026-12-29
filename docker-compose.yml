@@ -59,6 +59,8 @@ services:
       timeout: 5s
       retries: 30
       start_period: 20s
+    # fenetre-sql.ps1 retire ce redemarrage automatique du conteneur en place (la base reste eteinte par defaut). Ne pas
+    # ecrire « no » ici : « docker compose up -d » recreerait alors le conteneur, sous les bancs d'une autre copie de travail.
     restart: unless-stopped
 
 volumes:
