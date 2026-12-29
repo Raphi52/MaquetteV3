@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Echanges;
 
 // Nos réponses de fond à l'INPI (lot 15 du plan-9ec7f16d, Serveur/Socle/Echanges/InpiReponses.cs) : validations, refus et réclamations des formalités, des comptes et des actes.
