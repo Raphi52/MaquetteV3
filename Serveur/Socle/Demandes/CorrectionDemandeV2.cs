@@ -73,8 +73,8 @@ internal static class CorrectionDemandeV2
     }
 
     /// <summary>La demande que le passage laisse (voir l'en-tete, LA TRACE), nommee <paramref name="nom"/> (le numero de la demande corrigee pour MDEMANDE et XDEMANDE,
-    /// l'entreprise pour XACTION) ; son identifiant et son numero, ou le refus de la numerotation.</summary>
-    internal static async Task<(int Id, string? Numero, string? Refus)> TracerAsync(GesteEnCours geste, string processus, string nom, int idCorrigee, CancellationToken ct)
+    /// l'entreprise pour XACTION, vide pour XDAS et XDCA) ; <paramref name="idCorrigee"/> null : un depot ancien dont la demande n'existe plus ; son identifiant et son numero, ou le refus de la numerotation.</summary>
+    internal static async Task<(int Id, string? Numero, string? Refus)> TracerAsync(GesteEnCours geste, string processus, string nom, int? idCorrigee, CancellationToken ct)
     {
         var (trace, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, processus, "V", ct);
         if (trace is null) return (0, null, refus);
@@ -83,7 +83,7 @@ internal static class CorrectionDemandeV2
             {DemandesRcs.Lier("IdDemandeVisee", "@id", "@trace")}
             -- Le moteur VB6 pose l'arrivee « PTT » (les 6 165 passages MDEMANDE et XDEMANDE de RIG_DEV depuis 2025) ; « AUT » est celle des processus DLL.
             UPDATE rcs.Arrivee SET ModeArrivee = 'PTT' WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @trace)
-            """, ct, new SqlParameter("@corrigee", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@id", idCorrigee), new SqlParameter("@poste", geste.Agent.AuteurV2),
+            """, ct, new SqlParameter("@corrigee", nom.Length > 255 ? nom[..255] : nom), new SqlParameter("@id", System.Data.SqlDbType.Int) { Value = (object?)idCorrigee ?? DBNull.Value }, new SqlParameter("@poste", geste.Agent.AuteurV2),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@trace", trace.Id));
         return (trace.Id, trace.Numero, null);
     }

@@ -30,3 +30,16 @@ it("l'aperçu dit une date, une case et une liste comme la fiche ouverte", async
   expect(container.textContent).toContain('1 · Changement')
   expect(container.textContent).not.toMatch(/\[|2025-10-14/)
 })
+
+it("l'aperçu dit le libellé d'un code du greffe, pas le code (« Type d'exercice : 2 », PROC_XDCA)", async () => {
+  installerFauxPont({
+    'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [{ nom: 'CORRIGE ALPHA', precisions: '', groupe: 'Sans annonce', etat: 'AFaire', faites: [], id: '1' }], exemples: [] }),
+    'EcranGenere.Choix': () => ({ dossier: null, motif: null, inscrits: {}, listes: { typesExercice: [{ code: '2', libelle: 'Exercice statutaire standard' }] } }),
+    'EcranGenere.Fiche': () => ({ mode: 'base', message: null, greffe: '3801', fiche: { procedure: 'PROC_XDCA', id: '1', nom: 'CORRIGE ALPHA', lectureSeule: false, motif: null,
+      sections: [{ titre: 'Exercice', champs: [{ libelle: "Type d'exercice", valeur: '2', modifiable: true, colonnes: [], lignes: [] }] }] } }),
+  })
+  render(<EcranGenere descripteur={{ ...d, code: 'PROC_XDCA', sections: [{ titre: 'Exercice', consigne: '', obligatoire: false, champs: [{ ...champ("Type d'exercice", 'Texte'), listeDeCodes: 'typesExercice' } as ChampEcranVue] }] }} />)
+  await waitFor(() => expect(screen.getByText('CORRIGE ALPHA')).toBeTruthy())
+  fireEvent.click(screen.getByText('CORRIGE ALPHA'))
+  await waitFor(() => expect(screen.getByText('Exercice statutaire standard (2)')).toBeTruthy())
+})

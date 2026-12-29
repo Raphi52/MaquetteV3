@@ -332,13 +332,13 @@ internal sealed partial class EcrivainModificationRcs
             return ouverts.Count;
         }
 
-        private static async Task<bool> AvecSirenAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+        internal static async Task<bool> AvecSirenAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
         {
             await using var r = await geste.LireAsync("SELECT Siren FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier));
             return await r.ReadAsync(ct) && FormeLigne.Texte(r, "Siren").Trim().Length > 0;
         }
 
-        private static async Task<BodaccV2.Commercant?> CommercantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+        internal static async Task<BodaccV2.Commercant?> CommercantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
         {
             var adresse = await DestinataireDossierV2.AdresseReferentAsync(geste, idDossier, ct) ?? 0;
             // Le nom commercial publié est celui de l'établissement (940 sur 940).

@@ -136,7 +136,7 @@ internal static partial class RejouerFormalite
             }
             if (EstDemandee(code) || code == "RY")
             {
-                numero = await PoserDemandeAsync(v3, d, code, dossier, new() { ["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date)) });
+                numero = await PoserDemandeAsync(v2, v3, d, code, dossier, new() { ["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (_jourSource - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date)) });
                 await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET CreeLe = DATEADD(day, -@j, GETDATE()) WHERE NumeroDemande = @n; " + SonDossier, ("@s", dossier), ("@n", numero),
                     ("@j", (_jourSource - Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).Date).Days));
                 saisie[code == "RY" ? "Dossier RCS › N° de la notification reçue" : "Demande reçue › N° de la demande"] = numero;

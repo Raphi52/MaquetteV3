@@ -1538,12 +1538,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// la serie du numero, les pieces par defaut de l'evenement RCS, la prorogation d'un DPR (le chef PROAG), le destinataire du certificat
     /// de depot et les parametres d'edition du certificat et du Kbis.</summary>
     private sealed record DepotInduit(string CodeProcessus, string CodeEvenement, DepotsRcsV2.EntiteRcs Entite, string Categorie, string Serie,
-        IReadOnlyList<string> Pieces, DateTime? Cloture, DateTime? LimiteAgo, string Designation, int? IdAdresse, string ValeurDestinataire,
+        IReadOnlyList<string> Pieces, DateTime? Cloture, DateTime? LimiteAgo, string Designation, int? IdAdresse, string ValeurDestinataire, string Reference,
         EditionsV2.ParametreEdition Certificat, EditionsV2.ParametreEdition? Kbis, string DeveloppeEvenement);
 
     /// <summary>Le premier demandeur de l'instance (ListePartiesDemandeur : PRT_QUALIF_PARTIE « D », par PRT_NUM_ORDRE) : son dossier RCS
     /// et le destinataire du certificat -- son postulant s'il en a un, lui sinon (Instance.cs:5114-5127).</summary>
-    private sealed record Demandeur(int? IdDossier, string Designation, int? IdAdresse, string Valeur);
+    private sealed record Demandeur(int? IdDossier, string Designation, int? IdAdresse, string Valeur, string Reference);
 
     private static async Task<Demandeur?> DemandeurAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
@@ -1553,7 +1553,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         string M(string c) => colMandataire.Contains(c) ? $"m.{c}" : "NULL";
         string P(string c) => colPartie.Contains(c) ? $"p.{c}" : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) {P("PRT_ID_DSRCS")} AS IdDossier, p.PRT_DESIGNATION, {P("PRT_ID_ADRBS")} AS AdressePartie, {P("PRT_NUMERO_SOURCE")} AS Source,
+            SELECT TOP (1) {P("PRT_ID_DSRCS")} AS IdDossier, p.PRT_DESIGNATION, {P("PRT_ID_ADRBS")} AS AdressePartie, {P("PRT_NUMERO_SOURCE")} AS Source, {P("PRT_REFERENCES")} AS Reference,
                    {M("MNDTR_ID_MNDTR")} AS IdMandataire, {M("MNDTR_CIVILITE")} AS Civilite, {M("MNDTR_NOM")} AS NomMandataire,
                    {M("MNDTR_ID_ADRBS")} AS AdresseMandataire,
                    {(civilites ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
@@ -1569,9 +1569,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // Mandataire.NomComplet : Outils.FormerNomComplet (Outils.cs:663-669), l'abrege de la civilite sauf PM et ND.
             var civilite = FormeLigne.Texte(r, "Civilite").Trim();
             var nom = civilite is "PM" or "ND" ? FormeLigne.Texte(r, "NomMandataire") : $"{FormeLigne.Texte(r, "Abrege")} {FormeLigne.Texte(r, "NomMandataire")}";
-            return new Demandeur(idDossier, nom.Trim(), Entier("AdresseMandataire"), mandataire.ToString(CultureInfo.InvariantCulture));
+            return new Demandeur(idDossier, nom.Trim(), Entier("AdresseMandataire"), mandataire.ToString(CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Reference"));
         }
-        return new Demandeur(idDossier, FormeLigne.Texte(r, "PRT_DESIGNATION"), Entier("AdressePartie"), FormeLigne.Texte(r, "Source"));
+        return new Demandeur(idDossier, FormeLigne.Texte(r, "PRT_DESIGNATION"), Entier("AdressePartie"), FormeLigne.Texte(r, "Source"), FormeLigne.Texte(r, "Reference"));
     }
 
     /// <summary>Le depot induit de l'ordonnance <paramref name="o"/> (voir <see cref="DepotInduit"/>) ; (null, null) quand RIG v2 n'en ecrit
@@ -1658,7 +1658,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         EditionsV2.ParametreEdition? kbis = null;
         if (code == "DPR" && (kbis = await EditionsV2.ParametreAsync(geste, "LOT1_KBISXML_1_PDF", ct)) is null) return (null, Absent("LOT1_KBISXML_1_PDF"));
         return (new DepotInduit(code, evenement, entite, categorie, serie, pieces, cloture, limiteAgo, demandeur.Designation, demandeur.IdAdresse,
-                                demandeur.Valeur, certificat, kbis, developpe), null);
+                                demandeur.Valeur, demandeur.Reference.Trim(), certificat, kbis, developpe), null);
     }
 
     /// <summary>
@@ -1734,20 +1734,41 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             new SqlParameter("@nom", $"{designation} - {d.CodeProcessus} suite à OPE n° {o.Role}"), new SqlParameter("@numeros", "-" + depot.NumeroDepot),
             new SqlParameter("@id", depot.IdDemande));
 
-        var bloc = d.IdAdresse is { } adresse ? await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct) : "";
-        await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, d.Certificat with { TypeGeneration = "RIG_LOT_UN" }, "Certificat de dépôt", "INSTANCE",
-            c.Instance.NumeroSource, null, null, ct, new Dictionary<string, object?>
-            {
-                ["DMNED_CODE_ENTITE_DESTINATAIRE"] = "PART_AVD", ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation,
-                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc.Length == 0 ? null : bloc, ["DMNED_VALEUR_ID_DESTINATAIRE"] = d.ValeurDestinataire,
-                ["DMNED_BATCH_POST_EDITION"] = "GedJudiciaireToRcs",
-            });
-        if (d.Kbis is { } kbis)
-            await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, kbis, kbis.Libelle, "INSTANCE", c.Instance.NumeroSource, null, null, ct,
-                new Dictionary<string, object?> { ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne });
         string numeroDemande;
         await using (var r = await geste.LireAsync("SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", depot.IdDemande)))
             numeroDemande = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "DMND_NUM_DEMANDE") : "";
+
+        // Ce que chaque edition garde de son parametre et de l'affaire : processus, maquette, papier, recto verso, parametres de generation, source, numeros (206 DPR sur 206 depuis 2025).
+        async Task<Dictionary<string, object?>> DuReglageAsync(EditionsV2.ParametreEdition parametre)
+        {
+            var colonnes = new Dictionary<string, object?>
+            {
+                ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+                {
+                    ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, parametre.Code, ct), ["NUM_DEMANDE"] = numeroDemande,
+                }),
+                ["DMNED_LIBELLE_SOURCE"] = c.Nom, ["DMNED_LES_NUMEROS"] = c.LesNumeros,
+            };
+            if (await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct) is not { } reglage) return colonnes;
+            string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
+            foreach (var cle in new[] { "CODE_PROCESSUS", "CODE_MAQUETTE", "TYPE_PAPIER" })
+                if (P(cle).Length > 0) colonnes["DMNED_" + cle] = P(cle);
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+            return colonnes;
+        }
+
+        var bloc = d.IdAdresse is { } adresse ? await EditionsEvenement.BlocAdresseAsync(geste, adresse, ct) : "";
+        await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, d.Certificat with { TypeGeneration = "RIG_LOT_UN" }, "Certificat de dépôt", "INSTANCE",
+            c.Instance.NumeroSource, null, null, ct, new Dictionary<string, object?>(await DuReglageAsync(d.Certificat))
+            {
+                ["DMNED_CODE_ENTITE_DESTINATAIRE"] = "PART_AVD", ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation,
+                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc.Length == 0 ? null : bloc, ["DMNED_VALEUR_ID_DESTINATAIRE"] = d.ValeurDestinataire,
+                ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference.Length == 0 ? null : d.Reference,
+                ["DMNED_BATCH_POST_EDITION"] = "GedJudiciaireToRcs",
+            });
+        if (d.Kbis is { } kbis)
+            await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, kbis with { TypeGeneration = "RIG_LOT_UN" }, "KBis", "INSTANCE", c.Instance.NumeroSource, null, null, ct,
+                new Dictionary<string, object?>(await DuReglageAsync(kbis)) { ["DMNED_GROUPAGE_AUTOMATIQUE"] = false, ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne });
         return ($"Dépôt RCS induit pour le rôle {o.Role} : {d.CodeProcessus} n° {depot.NumeroDepot} sur le dossier {d.Entite.Numero}"
                 + (exercice is null ? "" : $", exercice clos le {FormeLigne.Date(d.Cloture!.Value)} prorogé au {FormeLigne.Date(d.LimiteAgo!.Value)}")
                 + $" (demande {numeroDemande}), certificat de dépôt{(d.Kbis is null ? "" : " et Kbis")} dans la file des éditions.", null);

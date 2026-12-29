@@ -49,7 +49,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     private static readonly string[] EvenementsNommes = ["PFUS", "APAF", "PSCIS", "PFUTR", "PTRAT"];
 
     /// <summary>Une ligne saisie d'une grille : son id (null : neuve) et ses valeurs par colonne de la base.</summary>
-    private sealed record LigneSaisie(int? Id, Dictionary<string, object?> Valeurs);
+    internal sealed record LigneSaisie(int? Id, Dictionary<string, object?> Valeurs);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -220,20 +220,21 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     }
 
     /// <summary>La valeur a ecrire d'une saisie, ou ce qui l'empeche.</summary>
-    private static async Task<(object? Valeur, string? Erreur)> ValeurAsync(GesteEnCours geste, Genre genre, int max, string? liste, bool requis, string libelle, string texte, CancellationToken ct)
+    internal static async Task<(object? Valeur, string? Erreur)> ValeurAsync(GesteEnCours geste, Genre genre, int max, string? liste, bool requis, string libelle, string texte, CancellationToken ct)
     {
         if (genre == Genre.Case) return (texte == "oui", null);
         if (texte.Length == 0) return requis ? (null, CreationV2.Obligatoire(libelle)) : (null, null);
         if (genre == Genre.Date) return ListeSaisie.Date(texte) is { } d && d.Year is > 1752 and < 9999 ? (d, null) : (null, $"« {libelle} » : {texte} n'est pas une date.");
         if (genre == Genre.Montant)
             return decimal.TryParse(texte.Replace(" ", "", StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var m) ? (m, null) : (null, $"« {libelle} » : {texte} n'est pas un montant.");
+        if (genre == Genre.Entier && !int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out _)) return (null, $"« {libelle} » : {texte} n'est pas un nombre entier.");
         if (max > 0 && texte.Length > max) return (null, $"« {libelle} » : {max} caractères au plus.");
         if (liste is not null && !await CodeConnuAsync(geste, liste, texte, ct)) return (null, $"« {libelle} » : le code « {texte} » n'existe pas.");
         return (texte, null);
     }
 
     /// <summary>La longueur que la base donne a une colonne de texte ; 0, sans limite. Un texte trop long se dit sur son champ, au lieu d'une erreur de la base.</summary>
-    private static async Task<int> LongueurAsync(GesteEnCours geste, string table, string colonne, CancellationToken ct)
+    internal static async Task<int> LongueurAsync(GesteEnCours geste, string table, string colonne, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA + '.' + TABLE_NAME = @t AND COLUMN_NAME = @c", ct, new SqlParameter("@t", table), new SqlParameter("@c", colonne));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Math.Max(0, r.GetInt32(0)) : 0;
@@ -256,7 +257,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     }
 
     /// <summary>Les lignes saisies d'une grille ; null si l'ecran ne l'envoie pas ou l'envoie telle que lue.</summary>
-    private static async Task<List<LigneSaisie>?> GrilleAsync(GesteEnCours geste, string table, string section, string champ, Colonne[] colonnes, List<Dictionary<string, object?>> lues, string cle,
+    internal static async Task<List<LigneSaisie>?> GrilleAsync(GesteEnCours geste, string table, string section, string champ, Colonne[] colonnes, List<Dictionary<string, object?>> lues, string cle,
                                                               List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         if (geste.Valeur(section, champ) is not { } saisi) return null;
@@ -265,6 +266,8 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         catch (JsonException) { erreurs.Add(IssueGeste.Champ(section, champ, $"« {champ} » est illisible : rien n'est enregistré.")); return null; }
         var rendues = new List<LigneSaisie>();
         var change = lignes.Count != lues.Count;
+        // Le dernier numero d'ordre de la liste : une ligne sans numero prend le suivant.
+        var dernier = lignes.Select(l => int.TryParse(l.GetValueOrDefault("Ordre"), NumberStyles.None, CultureInfo.InvariantCulture, out var o) ? o : 0).DefaultIfEmpty(0).Max();
         foreach (var (ligne, rang) in lignes.Where(l => l.Any(c => c.Value.Length > 0)).Select((l, i) => (l, i + 1)))
         {
             var id = ligne.TryGetValue("id", out var i) && int.TryParse(i, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : (int?)null;
@@ -276,13 +279,14 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
                 var texte = ligne.GetValueOrDefault(c.Titre) ?? "";
                 if (lue is not null && texte == Cellule(c.Genre, lue.GetValueOrDefault(c.Nom))) { valeurs[c.Nom] = lue.GetValueOrDefault(c.Nom) is string t ? t.Trim() : lue.GetValueOrDefault(c.Nom); continue; }
                 change = true;
+                if (lue is null && texte.Length == 0) texte = c.Defaut;
                 if (c.Genre == Genre.Case && texte.ToLowerInvariant() is not ("" or "oui" or "non" or "o" or "n"))
                 { erreurs.Add(IssueGeste.Champ(section, champ, $"Ligne {rang}, « {c.Titre} » : écrivez oui ou non.")); continue; }
                 if (c.Nom == "Ordre")
                 {
                     // Vide : a la suite (1NU01, numero d'ordre a l'edition).
                     if (texte.Length > 0 && !int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out _)) erreurs.Add(IssueGeste.Champ(section, champ, $"Ligne {rang}, « Ordre » : un nombre est attendu."));
-                    else valeurs[c.Nom] = texte.Length > 0 ? int.Parse(texte, CultureInfo.InvariantCulture) : rang;
+                    else valeurs[c.Nom] = texte.Length > 0 ? int.Parse(texte, CultureInfo.InvariantCulture) : ++dernier;
                     continue;
                 }
                 var (valeur, erreur) = await ValeurAsync(geste, c.Genre, await LongueurAsync(geste, table, c.Nom, ct), c.Liste, c.Requis, c.Titre, c.Genre == Genre.Case ? texte.StartsWith("o", StringComparison.OrdinalIgnoreCase) ? "oui" : "" : texte, ct);
@@ -297,15 +301,15 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     private static async Task<object?> ColonneAsync(GesteEnCours geste, object? valeur, CancellationToken ct)
         => valeur is (string voie, string cp, string commune) ? await DirigeantsV2.AdresseAsync(geste, "", "", voie, "", cp, commune, ct) : valeur;
 
-    private static async Task MettreAJourAsync(GesteEnCours geste, string table, int cle, Dictionary<string, object?> valeurs, CancellationToken ct)
+    internal static async Task MettreAJourAsync(GesteEnCours geste, string table, int cle, Dictionary<string, object?> valeurs, CancellationToken ct)
     {
         var p = new List<SqlParameter> { new("@cle", cle) };
         foreach (var (v, i) in valeurs.Values.ToList().Select((v, i) => (v, i))) p.Add(new SqlParameter("@v" + i, await ColonneAsync(geste, v, ct) ?? DBNull.Value));
-        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", valeurs.Keys.Select((c, i) => $"{c} = @v{i}"))} WHERE {Cles[table]} = @cle", ct, [.. p]);
+        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", valeurs.Keys.Select((c, i) => $"{c} = @v{i}"))} WHERE {Cles.GetValueOrDefault(table, "Id")} = @cle", ct, [.. p]);
     }
 
     /// <summary>Corrige, ajoute et retire les lignes d'une grille ; <paramref name="liens"/> : ce que porte une ligne neuve en plus de sa saisie.</summary>
-    private static async Task EcrireGrilleAsync(GesteEnCours geste, string table, string cle, List<Dictionary<string, object?>> lues, List<LigneSaisie> saisies, Dictionary<string, object?> liens, CancellationToken ct)
+    internal static async Task EcrireGrilleAsync(GesteEnCours geste, string table, string cle, List<Dictionary<string, object?>> lues, List<LigneSaisie> saisies, Dictionary<string, object?> liens, CancellationToken ct)
     {
         foreach (var retiree in lues.Select(l => Convert.ToInt32(l[cle], CultureInfo.InvariantCulture)).Where(i => saisies.All(s => s.Id != i)))
             await geste.EcrireAsync($"DELETE FROM {table} WHERE {cle} = @id", ct, new SqlParameter("@id", retiree));

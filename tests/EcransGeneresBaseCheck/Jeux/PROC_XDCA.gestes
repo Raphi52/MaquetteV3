@@ -1,0 +1,24 @@
+# Les refus de « Correction d'un dépôt de comptes » (EcrivainCorrectionDepot) ; leurs jumeaux : Apres/PROC_XDCA.gestes. Dépôts : PROC_XDCA.sql.
+# Le bilan est obligatoire (VPIECEBILA). Jumeau accepté : Apres, l'annexe retirée.
+geste: Enregistrer
+ids: 9020501
+valeur: Actes › Actes déposés = [{"id": "9020502", "Ordre": "2", "Pièce": "ANNEX"}]
+resultat: refuse
+erreur: Actes › Actes déposés = La saisie d'une pièce BILA est nécessaire pour la validation.
+---
+# Une seule des trois cases (ULT_XDCACONF01.cs). Jumeau accepté : Apres, le résultat confidentiel.
+geste: Enregistrer
+ids: 9020501
+valeur: Dépôt › Comptes confidentiels = oui
+valeur: Dépôt › Présentation simplifiée = oui
+resultat: refuse
+erreur: Dépôt › Comptes confidentiels = Une seule case à la fois : « Comptes confidentiels », « Résultat confidentiel » ou « Présentation simplifiée ».
+---
+# Les dates dans l'ordre (DTDEPOT) ; des chiffres sans monnaie. Jumeaux acceptés : Apres.
+geste: Enregistrer
+ids: 9020501
+valeur: Exercice › Date de clôture = 31/07/2026
+valeur: Chiffres des comptes › Total de l'actif = 1000
+resultat: refuse
+erreur: Exercice › Date de clôture = La date de clôture doit être antérieure à la date limite d'AGO.
+erreur: Chiffres des comptes › Monnaie = Des chiffres sont saisis : choisissez leur monnaie.

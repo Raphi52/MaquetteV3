@@ -30,6 +30,7 @@ internal static class Rejeux
     [
         new("rejouer-formalite", "immatriculation, reprise, modification, radiation ou mention d'office", (id, t) => R.ExecuterAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-correction", "MDEMANDE, XDEMANDE ; XACTION avec --formalites", (id, t) => t.Formalites ? R.CorrectionFormaliteAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source) : R.CorrectionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-correction-depot", "corriger un depot, XDAS et XDCA", (id, t) => R.CorrectionDepotAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-audience", "resultat d'audience, MJUDS", (id, t) => R.AudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-publicites", "publicite en attente, EPENATTENTE", (id, t) => R.PublicitesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-ordonnance", "ordonnance du president, OPE", (id, t) => R.OrdonnanceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
@@ -48,6 +49,7 @@ internal static class Rejeux
         new("rejouer-juge", "creation ou modification de la fiche d'un juge, GJUGE", (id, t) => R.JugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-comptes-annuels", "depot de comptes annuels, DCA et DCADEMAT", (id, t) => R.ComptesAnnuelsAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-signature", "signature des ordonnances en masse, ORDOSIGN (jeu : demandes-a-soi --judiciaires)", (id, t) => R.SignatureAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-prorogation", "prorogation du delai d'assemblee, DPR (jeu : la demande et sa signature, demandes-a-soi puis --judiciaires)", (id, t) => R.ProrogationAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-creances", "integration des creances recues, INTCREA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.CreanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-affaire", "modification d'une affaire, MJUD (jeu : demandes-a-soi --judiciaires)", (id, t) => R.AffaireAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-procedure", "modification d'une procedure collective, MPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ProcedureCollectiveAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),

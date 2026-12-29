@@ -198,6 +198,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Dossiers RCS
   PROC_VDOSSIER: 'chemise-ouverte',
   PROC_MB1: 'carre-stylo',
+  PROC_MA1: 'personne-ronde',
   PROC_MDIL: 'liste-cochee',
   PROC_REPRIPM: 'reprise',
   PROC_IMMATSEC: 'tour',
@@ -244,6 +245,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RNSURVDEMAT: 'enveloppe-cochee',
   PROC_CJRECT: 'bouclier-barre',
   PROC_XACTION: 'carre-stylo',
+  PROC_XDAS: 'carre-stylo',
+  PROC_XDCA: 'carre-stylo',
   // Affaires
   PROC_VJUD: 'mallette',
   PROC_XAFF: 'feuille-plus',

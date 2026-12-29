@@ -113,13 +113,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // 2RPAC_2 « principales activités » (RPAC_1C) et RAEE_1C « activité » de l'établissement.
                 Marche("Activité", "L'activité déclarée de la société (son objet), telle qu'elle figurera sur le Kbis, et son code NAF ; celle de l'établissement principal si elle est plus étroite, que publie alors l'annonce BODACC.", true,
                     Champ.Zone("Activité déclarée").Requis(), "Code NAF", Champ.Zone("Activité de l'établissement, si différente"),
-                    Champ.Liste("Nature de l'activité", "04 — fabrication", "06 — réparation", "07 — transport", "08 — import-export", "09 — commerce de gros",
-                        "10 — commerce de détail en magasin", "16 — commerce de détail sur marché", "17 — commerce de détail sur Internet",
-                        "11 — profession libérale", "12 — services", "14 — bâtiment, travaux publics", "01 — travaux du bâtiment", "02 — travaux publics",
-                        "03 — extraction", "05 — montage", "13 — location de meublés", "15 — services aux entreprises", "20 — location de logements",
-                        "21 — location de terrains et autres biens immobiliers", "22 — promotion immobilière de bureaux", "23 — promotion immobilière de logements",
-                        "24 — promotion immobilière d'autres bâtiments", "25 — réalisation de programme de construction",
-                        "26 — support de patrimoine familial immobilier sans activité de location", "99 — autre"),
+                    Champ.Liste("Nature de l'activité", _natures),
                     Champ.Case("Activité ambulante"), Champ.ListeEditable("Observations au registre", "Mention", "Texte", "Diffusée sur l'extrait (oui ou non)")),
                 // 2RDIR_S1 : RDIR_1S « typer dirigeant », RDPP_1C « saisir dirigeant PP » (VRFAGEPP), RCJU_1C « casier judiciaire ».
                 Marche("Dirigeants", "Le premier dirigeant, personne physique : sa fonction (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), son identité, sa naissance et son domicile. Moins de 18 ans ou plus de 90 ans est signalé. Les autres dirigeants personnes physiques : une ligne chacun dans la grille « Autres dirigeants » (« Ajouter une ligne »), tout obligatoire sauf le département de naissance, la nationalité, le nom d'usage, le pays de naissance et la pièce d'identité (CNI, PSP, TSE, TIE ou ATN). Chaque dirigeant part au casier judiciaire. Une personne morale dirigeante (président, directeur général…) : une ligne de la grille « Dirigeants personnes morales », sa forme juridique en code de RIG v2 (AS pour une SAS, RL pour une SARL…), son SIREN facultatif ; son représentant permanent, s'il en a un, dans la grille « Représentants permanents », au numéro de la ligne de sa personne morale (1 pour la première). Son rang parmi tous les dirigeants, s'il n'est pas à la suite des personnes physiques. Une personne morale peut être seule dirigeante : le premier dirigeant personne physique est alors facultatif. Une date de naissance de grille s'écrit jj/mm/aaaa. Si un dirigeant demande la confidentialité de son domicile et dépose des actes occultés, cochez la case.", true,
@@ -246,22 +240,33 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Date("Date d'immatriculation hors ressort").Requis() with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Date("Date d'effet du transfert").Requis() with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Texte("Ancien établissement — voie").Requis() with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — complément d'adresse") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Texte("Ancien établissement — code postal").Requis() with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Texte("Ancien établissement — commune").Requis() with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Texte("Ancien établissement — NIC") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Liste("Ancien établissement — devenir", "Fermé", "Supprimé", "Vendu", "Devient un établissement secondaire", "Autre") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — précision du devenir") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Date("Ancien établissement — fin d'emploi des salariés") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Date("Ancien établissement — début d'activité") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Zone("Ancien établissement — activité") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Liste("Ancien établissement — nature de l'activité", _natures) with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Case("Ancien établissement — activité ambulante") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Case("Ancien établissement — présence de salariés") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — nom commercial") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — enseigne") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Liste("Ancien établissement — statut du local", "R — au domicile du représentant", "P — provisoirement au domicile du représentant", "D — contrat de domiciliation",
+                        "J — jouissance privative du local", "G — siège d'une société du même groupe", "E — ambulant, ressortissant de l'Union européenne") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — domiciliataire") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Texte("Ancien établissement — SIREN du domiciliataire") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Date("Ancien établissement — date de domiciliation") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
                     Champ.Liste("Notification au greffe d'origine", "PTS — transfert, ancien principal supprimé", "PTM — transfert, ancien principal maintenu",
                         "PTP — transfert vers un secondaire préexistant", "NGR — notification gratuite") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
-                    Champ.Case("Chèque à l'ordre du greffe extérieur") with { VisibleSi = "Immatriculation par transfert (A1_T)" }),
+                    Champ.Case("Chèque à l'ordre du greffe extérieur") with { VisibleSi = "Immatriculation par transfert (A1_T)" },
+                    Champ.Zone("Texte de la mention, s'il est retouché") with { VisibleSi = "Immatriculation par transfert (A1_T)" }),
                 // 2RPAC_PP « Code activité PP » : l'activité de l'établissement et le code NAF du dossier.
                 Marche("Activité", "L'activité déclarée, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
                     Champ.Zone("Activité déclarée").Requis(), "Code NAF",
-                    Champ.Liste("Nature de l'activité", "04 — fabrication", "06 — réparation", "07 — transport", "08 — import-export", "09 — commerce de gros",
-                        "10 — commerce de détail en magasin", "16 — commerce de détail sur marché", "17 — commerce de détail sur Internet",
-                        "11 — profession libérale", "12 — services", "14 — bâtiment, travaux publics", "01 — travaux du bâtiment", "02 — travaux publics",
-                        "03 — extraction", "05 — montage", "13 — location de meublés", "15 — services aux entreprises", "20 — location de logements",
-                        "21 — location de terrains et autres biens immobiliers", "22 — promotion immobilière de bureaux", "23 — promotion immobilière de logements",
-                        "24 — promotion immobilière d'autres bâtiments", "25 — réalisation de programme de construction",
-                        "26 — support de patrimoine familial immobilier sans activité de location", "99 — autre"),
+                    Champ.Liste("Nature de l'activité", _natures),
                     Champ.Case("Activité ambulante"), Champ.ListeEditable("Observations au registre", "Mention", "Texte", "Diffusée sur l'extrait (oui ou non)")),
                 // RCSIMPPP « Facturation sur immatriculation PP principale » : FacturationV2.cs (lot 3).
                 Marche("Facturation", "Le client à facturer est obligatoire (l'étape « Sélection du client » de RIG v2) : son abrégé. Articles : « Vérifier » les calcule comme RIG v2 (l'immatriculation d'une personne physique, la création d'une entreprise ; les frais d'une réclamation) et les pose ici, modifiables avant « Créer ». Un micro-entrepreneur ne paie que les frais d'une réclamation : sans réclamation, aucune facture. Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur.", true,
@@ -331,13 +336,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // RAEE_1C « activité » de l'établissement.
                 Marche("Activité", "L'activité déclarée de l'établissement, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
                     Champ.Zone("Activité déclarée").Requis(), "Code NAF",
-                    Champ.Liste("Nature de l'activité", "04 — fabrication", "06 — réparation", "07 — transport", "08 — import-export", "09 — commerce de gros",
-                        "10 — commerce de détail en magasin", "16 — commerce de détail sur marché", "17 — commerce de détail sur Internet",
-                        "11 — profession libérale", "12 — services", "14 — bâtiment, travaux publics", "01 — travaux du bâtiment", "02 — travaux publics",
-                        "03 — extraction", "05 — montage", "13 — location de meublés", "15 — services aux entreprises", "20 — location de logements",
-                        "21 — location de terrains et autres biens immobiliers", "22 — promotion immobilière de bureaux", "23 — promotion immobilière de logements",
-                        "24 — promotion immobilière d'autres bâtiments", "25 — réalisation de programme de construction",
-                        "26 — support de patrimoine familial immobilier sans activité de location", "99 — autre")),
+                    Champ.Liste("Nature de l'activité", _natures)),
                 // RCSIMPMS1 « Facturation sur immatriculation PM secondaire » : FacturationV2.cs (lot 3).
                 Marche("Facturation", "Une immatriculation secondaire est toujours facturée. Le client à facturer est obligatoire (l'étape « Sélection du client » de RIG v2) : son abrégé. Articles : « Vérifier » les calcule comme RIG v2 (l'immatriculation d'une personne morale, l'immatriculation secondaire, la mise à jour des renseignements et la notification au greffe principal ; les frais d'une réclamation) et les pose ici, modifiables avant « Créer ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur.", true,
                     Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
@@ -484,8 +483,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // saisit dans « Dirigeants » (le gérant qui devient liquidateur, ou un nouveau dirigeant LIQ).
                 Marche("Dissolution", "La société est dissoute à la date d'effet. Le liquidateur se nomme dans « Dirigeants ». Le patrimoine transmis à l'associé unique (TUPA) : remplissez seulement sa liste.", false,
                     Champ.Case("Dissolution (DISS)"),
-                    Champ.Texte("Journal d'annonces légales").Requis() with { VisibleSi = "Dissolution (DISS)" },
-                    Champ.Date("Date de parution au JAL").Requis() with { VisibleSi = "Dissolution (DISS)" },
+                    // Exigés par l'écrivain, sauf d'une société immatriculée ici à titre secondaire (MB2).
+                    Champ.Texte("Journal d'annonces légales") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Date("Date de parution au JAL") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Liste("Lieu de liquidation", "Siège", "Adresse du liquidateur", "Autre adresse") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Avant la voie (lieu-dit, bâtiment)") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("N° de voie") with { VisibleSi = "Dissolution (DISS)" },
@@ -509,8 +509,8 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // ETB_PCPEC et 2RMOB_1 : un établissement se ferme et sa copie porte la modification.
                 Marche("Établissements", "Dites ce qui change pour chaque établissement, ou ajoutez celui qui ouvre. Un « - » retire une enseigne ou un nom commercial.", false,
                     Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)",
-                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
-                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)"] }),
+                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Greffe") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
+                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Greffe"] }),
                 // BEEFFECTIF, FORMALBE : les bénéficiaires effectifs (EcrivainModificationRcs.Beneficiaires.cs).
                 Marche("Bénéficiaires effectifs", "Dites ce qui change pour chaque bénéficiaire, ou ajoutez-en un. Sans date, celle de la modification.", false,
                     Champ.Liste("Nature de la déclaration", "Modification", "Modification gratuite", "Régularisation", "Première déclaration"), Champ.Date("Date d'effet"),
@@ -571,6 +571,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
     /// <summary>Une personne inscrite, dans une liste : sa fonction, son nom, ses prénoms, tels que l'écrivain la retrouve.</summary>
     private static readonly Dictionary<string, string> Personne = new() { ["Fonction"] = "@fonction", ["Nom"] = "@nom", ["Prénoms"] = "@prenoms" };
 
+    /// <summary>Les natures d'activité de RIG v2 (NATURE_ACTIVITE) : leur code est le début de l'option.</summary>
+    private static readonly string[] _natures =
+        ["04 — fabrication", "06 — réparation", "07 — transport", "08 — import-export", "09 — commerce de gros", "10 — commerce de détail en magasin", "16 — commerce de détail sur marché", "17 — commerce de détail sur Internet", "11 — profession libérale", "12 — services", "14 — bâtiment, travaux publics", "01 — travaux du bâtiment", "02 — travaux publics", "03 — extraction", "05 — montage", "13 — location de meublés", "15 — services aux entreprises", "20 — location de logements", "21 — location de terrains et autres biens immobiliers", "22 — promotion immobilière de bureaux", "23 — promotion immobilière de logements", "24 — promotion immobilière d'autres bâtiments", "25 — réalisation de programme de construction", "26 — support de patrimoine familial immobilier sans activité de location", "99 — autre"];
+
     private static readonly string[] _adresse = ["N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune"], _activite = ["Activité", "Code NAF", "Nature de l'activité"],
         _occupation = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Date de domiciliation"];
 
@@ -584,7 +588,15 @@ public sealed class DomaineFormalites : IDomaineEcrans
             ("Nom commercial retiré", "SNCOM", "principal", []), ("Date de début d'activité", "MDDA", "principal", ["Date de début"]), ("Rue renommée par la commune", "RUE", "principal", _adresse), ("Transféré", "TETS", "principal", [.. _adresse, "NIC"]),
             ("Activité ajoutée", "AACTS", "secondaire", _activite), ("Activité supprimée", "SACT", "secondaire", _activite), ("Enseigne", "ENSE", "secondaire", ["Enseigne"]), ("Nom commercial", "NOCOM", "secondaire", ["Nom commercial"]),
             ("Nom commercial retiré", "SNCOM", "secondaire", []), ("Rue renommée par la commune", "RUE", "secondaire", _adresse), ("Transféré", "TETS", "secondaire", [.. _adresse, "NIC"]), ("Fermé", "FETS", "secondaire", []),
+            ("Mis en location-gérance", "MLGE", "secondaire", []), ("Origine du fonds", "ORIG", "secondaire", ["Origine du fonds"]),
+            // Une société immatriculée ici à titre secondaire (MB2) : son siège est dans un autre ressort, son principal peut être chez nous.
+            ("Transféré", "TSSM", "siège hors ressort", [.. _adresse, "Greffe"]), ("Rue renommée par la commune", "RUEN", "siège hors ressort", _adresse),
+            ("Activité modifiée", "AACT2", "principal d'une secondaire", _activite), ("Enseigne", "ENSE", "principal d'une secondaire", ["Enseigne"]), ("Nom commercial", "NOCOM", "principal d'une secondaire", ["Nom commercial"]),
+            ("Rue renommée par la commune", "RUE", "principal d'une secondaire", _adresse), ("Transféré", "TETS", "principal d'une secondaire", [.. _adresse, "NIC"]), ("Mis en location-gérance", "MLGE", "principal d'une secondaire", []),
+            // La notification d'un autre greffe (MY).
+            ("Transféré dans un autre ressort", "TETSN", "principal", ["Greffe", "NIC"]),
         }.Select(g => new GesteInscrit("etablissements", g.Libelle, new Dictionary<string, string> { ["Évènements"] = g.Code, ["Établissement"] = "@designation" }) { Cumule = "Évènements", Si = ["genre", g.Genre], Demande = g.Demande }),
+        new GesteInscrit("exterieures", "Fermé, sur la notification de ce greffe", new Dictionary<string, string> { ["Évènements"] = "FETSN", ["Greffe"] = "@greffe" }) { Demande = [] },
     ];
 
     private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>

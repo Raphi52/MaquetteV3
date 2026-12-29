@@ -2,6 +2,10 @@
 # en cours (I), en reclamation (N), enfin closes (O, V). La supprimee (3201007, X) n'est pas une ligne : le filtre Etat <> 'X'
 # (son jumeau accepte : toutes les autres). Une demande sans dossier (3201008) est « En cours » sur sa seule marche 0 ; son jumeau avec dossier
 # n'existe pas en I (une MB1 porte son dossier des l'arrivee). Le nom est la denomination du dossier, sinon le nom de la demande.
+# Lot 4 du plan-30d57fd7 : l'établissement secondaire (MB2) et la notification d'un autre greffe (MY), reçues ce jour.
+MY KAPPA | Demande D2690302003 · dossier 2023 B 90322 · SIREN 903 020 209 · reçue le {J+0} | Guichet | AFaire | []
+MY KAPPA | Demande D2690302002 · dossier 2023 B 90322 · SIREN 903 020 209 · reçue le {J+0} | Guichet | AFaire | []
+MB2 IOTA | Demande D2690302001 · dossier 2023 B 90321 · SIREN 903 020 100 · reçue le {J+0} | Guichet | AFaire | []
 MB1 ALPHA DISTRIBUTION | Demande D2632001010 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-1} | Guichet | AFaire | []
 # Lot 44 : les demandes DENO (3200913), CESM + DISS + DSTE (3200912) et DOMID (3200911), reçues le même jour que la 3201010 : à id plus
 # petit, après elle, la plus grande en tête.

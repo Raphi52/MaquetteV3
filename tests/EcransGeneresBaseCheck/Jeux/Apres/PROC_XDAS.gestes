@@ -1,0 +1,23 @@
+# Les corrections de « Correction d'un dépôt d'actes » (EcrivainCorrectionDepot) ; les refus : ../PROC_XDAS.gestes. Dépôts : ../PROC_XDAS.sql.
+# Un acte corrigé, un retiré (gardé dans soc.LigneSupprimee), un ajouté ; l'évènement corrigé : les actes repartent à Infogreffe, et ceux sans document attendent l'INPI ; la demande XDAS et ses quatre documents,
+# le seul certificat à imprimer.
+geste: Enregistrer
+ids: 9020401
+valeur: Actes › Actes déposés = [{"id": "9020401", "Ordre": "1", "Pièce": "STATU", "Description": "Statuts mis à jour", "Nombre d'exemplaires": "1", "Commandable (oui ou non)": "oui"}, {"Ordre": "2", "Pièce": "STATU", "Description": "Statuts signés"}]
+valeur: Évènements › Évènements de la formalité = [{"id": "9020401", "Ordre": "1", "Évènement": "XEVT2", "Date d'effet": "01/06/2026", "Objet du dépôt (oui ou non)": "oui", "Texte": "Texte juste"}]
+valeur: Éditions › Imprimer le certificat de dépôt = oui
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(Ordre, RTRIM(TypeActe), ':', Description, ':', EtatInfogreffe, ':', EtatInpi), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.ActeDepose WHERE IdDepot = 9020401 => 1STATU:Statuts mis à jour:1:0,2STATU:Statuts signés:1:
+controle: SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'rcs.ActeDepose' AND IdLigne = 9020402 => 1
+controle: SELECT CONCAT(RTRIM(TypeEvenement), '|', Texte) FROM rcs.EvenementRegistre WHERE IdAction = 9020401 => XEVT2|Texte juste
+controle: SELECT CONCAT(Etat, '|', Nom, '|', Numeros, '|', NumeroIndicatif, '|', IdDossier) FROM rcs.DemandeLiee WHERE CodeFonction = 'XDAS' AND IdAction = 9020401 => V||F26/904001-A2026/904001|2020B90401|9020401
+controle: SELECT STRING_AGG(CONCAT(RTRIM(l.LGEDT_CODE_MODELE_DOC), ':', CAST(l.LGEDT_IMPRIMER AS int)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XDAS' AND d.IdAction = 9020401 => CDAS_1_IMP:1,KBISXML_1_PDF:0,CDAS_2_IMP:0,PUDAS_1_IMP:0
+---
+# Le dépôt retiré de la transmission à l'INPI entraîne ses actes ; un dépôt de bénéficiaires a son certificat (TT_CERTDAS).
+geste: Enregistrer
+ids: 9020404
+valeur: Dépôt › Non transmis à l'INPI = oui
+valeur: Dépôt › Date du dépôt = 02/06/2026
+resultat: fait
+controle: SELECT CONCAT(CAST(d.EstEnvoyeInpi AS int), '|', CONVERT(char(10), d.DateDepot, 23), '|', a.EtatInpi, '|', a.EtatInfogreffe) FROM rcs.Depot AS d JOIN rcs.ActeDepose AS a ON a.IdDepot = d.Id WHERE d.Id = 9020404 => 1|2026-06-02|0|3
+controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XDAS' AND d.IdAction = 9020404 AND l.LGEDT_CODE_MODELE_DOC = 'CDAS_3_IMP' => 1

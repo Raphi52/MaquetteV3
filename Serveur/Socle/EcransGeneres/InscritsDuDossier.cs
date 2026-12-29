@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class InscritsDuDossier
 {
-    internal const string Dirigeants = "dirigeants", Representants = "representants", Etablissements = "etablissements", Beneficiaires = "beneficiaires";
+    internal const string Dirigeants = "dirigeants", Representants = "representants", Etablissements = "etablissements", Beneficiaires = "beneficiaires", Exterieures = "exterieures", Commercant = "commercant";
 
     /// <summary>Le dossier de la demande <paramref name="demande"/>, sinon celui du numero de gestion ; null s'il n'y en a pas.</summary>
     internal static async Task<(int Id, string Nom, string Type)?> DossierAsync(SqlConnection cn, string demande, string gestion, CancellationToken ct)
@@ -47,6 +47,17 @@ internal static class InscritsDuDossier
                 new Dictionary<string, string> { ["fonction"] = fonction, ["nom"] = nom, ["prenoms"] = prenoms, ["case"] = caseDe(fonction), ["personne"] = physique ? "physique" : "morale" });
         }, ct);
 
+    /// <summary>La personne inscrite elle-meme : son nom, son nom d'usage, son domicile, son conjoint collaborateur ; ce qu'une modification de commercant remplace.</summary>
+    internal static Task<InscritAuDossier[]> CommercantAsync(SqlConnection cn, int dossier, CancellationToken ct) => LireAsync(cn, """
+        SELECT ISNULL(RTRIM(i.Patronyme), '') AS Nom, ISNULL(RTRIM(i.Prenoms), '') AS Prenoms, ISNULL(RTRIM(i.NomUsage), '') AS Usage, i.DateNaissance, ISNULL(p.EstConjointCollaborateur, 0) AS Conjoint, d.TypeRcs,
+               a.*, COALESCE(NULLIF(RTRIM(tv.LibelleDeveloppe), ''), a.TypeVoie) AS TypeVoieClair
+        FROM rcs.InscritPhysique AS i JOIN rcs.Dossier AS d ON d.Id = i.IdDossier LEFT JOIN rcs.DossierPhysique AS p ON p.IdDossier = i.IdDossier LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresseDomicile LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
+        WHERE i.IdDossier = @d ORDER BY i.IdInscrit
+        """, dossier, r => new InscritAuDossier(T(r, "TypeRcs") == "AC" ? "Agent commercial" : "Commerçant", $"{T(r, "Nom")} {T(r, "Prenoms")}".Trim(),
+            FormeLigne.Joindre(T(r, "Usage") is { Length: > 0 } usage ? $"nom d'usage {usage}" : null, FormeLigne.DateDe(r, "DateNaissance") is { } ne ? $"né(e) le {FormeLigne.Date(ne)}" : null,
+                Adresse(r) is { Length: > 0 } domicile ? $"domicile {domicile}" : null, r.GetBoolean(r.GetOrdinal("Conjoint")) ? "conjoint collaborateur" : null),
+            new Dictionary<string, string>()), ct);
+
     /// <summary>Les representants permanents actifs des dirigeants personnes morales.</summary>
     internal static Task<InscritAuDossier[]> RepresentantsAsync(SqlConnection cn, int dossier, Func<string, string> caseDe, CancellationToken ct) => LireAsync(cn, """
         SELECT d.Fonction, ISNULL(RTRIM(d.Denomination), '') AS Societe, ISNULL(RTRIM(COALESCE(r.Patronyme, r.Denomination)), '') AS Nom, ISNULL(RTRIM(r.Prenoms), '') AS Prenoms
@@ -57,19 +68,32 @@ internal static class InscritsDuDossier
 
     /// <summary>Le siege, le principal et les secondaires ouverts, designes comme l'ecrivain les attend : vide, « siège », le NIC d'un secondaire, sinon sa voie.</summary>
     internal static Task<InscritAuDossier[]> EtablissementsAsync(SqlConnection cn, int dossier, CancellationToken ct) => LireAsync(cn, """
-        SELECT RTRIM(e.TypeAdresse) AS Type, ISNULL(RTRIM(e.Nic), '') AS Nic, ISNULL(RTRIM(e.Enseigne), '') AS Enseigne, ISNULL(RTRIM(e.NomCommercial), '') AS NomCommercial,
+        SELECT RTRIM(e.TypeAdresse) AS Type, ISNULL(RTRIM(e.Nic), '') AS Nic, CONVERT(varchar(10), e.Ordre) AS Rang,
+               CASE WHEN EXISTS (SELECT 1 FROM rcs.Etablissement AS x LEFT JOIN rcs.Adresse AS y ON y.Id = x.IdAdresse WHERE x.IdDossier = e.IdDossier AND x.Id <> e.Id AND x.EstSupprime = 0 AND x.TypeAdresse IN ('EC', 'EPAM')
+                    AND (x.Nic = e.Nic OR ISNULL(e.Nic, '') = '' AND y.NomVoie = a.NomVoie)) THEN '1' ELSE '' END AS EnDouble, ISNULL(RTRIM(e.Enseigne), '') AS Enseigne, ISNULL(RTRIM(e.NomCommercial), '') AS NomCommercial,
                ISNULL((SELECT TOP (1) CONVERT(nvarchar(90), v.ActiviteDeclaree) FROM rcs.Activite AS v WHERE v.IdEtablissement = e.Id ORDER BY v.Id DESC), '') AS Activite, a.*, COALESCE(NULLIF(RTRIM(tv.LibelleDeveloppe), ''), a.TypeVoie) AS TypeVoieClair
         FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
-        WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'EC', 'EPAM') AND e.EstSupprime = 0
-        ORDER BY CASE RTRIM(e.TypeAdresse) WHEN 'SPM' THEN 0 WHEN 'EPM' THEN 1 ELSE 2 END, e.Ordre, e.Id
+        WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'EC', 'EPAM', 'EPP', 'APA', 'ESM', 'HRM') AND e.EstSupprime = 0
+        ORDER BY CASE WHEN RTRIM(e.TypeAdresse) IN ('SPM', 'HRM') THEN 0 WHEN RTRIM(e.TypeAdresse) IN ('EPM', 'EPP', 'APA', 'ESM') THEN 1 ELSE 2 END, e.Ordre, e.Id
         """, dossier, r =>
         {
-            var (type, nic) = (T(r, "Type"), T(r, "Nic"));
-            return new InscritAuDossier(type switch { "SPM" => "Siège", "EPM" => "Établissement principal", _ => "Établissement secondaire" }, Adresse(r),
+            var (nic, type) = (T(r, "Nic"), T(r, "Type") is var t && EcrivainModificationRcs.EstSiege(t) ? "siège" : EcrivainModificationRcs.EstPrincipal(t) ? "principal" : "secondaire");
+            var sien = nic.Length > 0 ? nic : T(r, "NomVoie");
+            // Un NIC ou une voie que portent plusieurs secondaires se précise du rang au dossier.
+            if (T(r, "EnDouble").Length > 0) sien = $"{sien} (rang {T(r, "Rang")})";
+            return new InscritAuDossier(type switch { "siège" => "Siège", "principal" => "Établissement principal", _ => "Établissement secondaire" }, Adresse(r),
                 FormeLigne.Joindre(nic.Length > 0 ? $"NIC {nic}" : null, T(r, "Enseigne") is { Length: > 0 } enseigne ? $"enseigne {enseigne}" : null, T(r, "NomCommercial") is { Length: > 0 } nom ? $"nom commercial {nom}" : null,
                     T(r, "Activite") is { Length: > 0 } activite ? activite.ReplaceLineEndings(" ") : null),
-                new Dictionary<string, string> { ["designation"] = type switch { "SPM" => "siège", "EPM" => "principal", _ => nic.Length > 0 ? nic : T(r, "NomVoie") }, ["genre"] = type switch { "SPM" => "siège", "EPM" => "principal", _ => "secondaire" } });
+                new Dictionary<string, string> { ["designation"] = type != "secondaire" ? type : sien, ["genre"] = T(r, "Type") switch { "HRM" => "siège hors ressort", "ESM" => "principal d'une secondaire", _ => type } });
         }, ct);
+
+    /// <summary>Les greffes où la société est immatriculée à titre secondaire : ce que ferme la notification d'un autre greffe (FETSN).</summary>
+    internal static Task<InscritAuDossier[]> ExterieuresAsync(SqlConnection cn, int dossier, CancellationToken ct) => LireAsync(cn, """
+        SELECT RTRIM(x.CodeGreffe) AS Greffe, COALESCE(NULLIF(RTRIM(g.LibelleEdition), ''), RTRIM(x.CodeGreffe)) AS Nom, ISNULL(RTRIM(x.NumeroGestion), '') AS Gestion
+        FROM rcs.ImmatriculationExterieure AS x LEFT JOIN ref.Greffe AS g ON g.Code = x.CodeGreffe
+        WHERE x.IdDossier = @d AND x.EstSupprimee = 0 AND x.EstAncienSiege = 0 AND x.CodeGreffe <> '' ORDER BY x.Ordre, x.Id
+        """, dossier, r => new InscritAuDossier("Établissement hors ressort", $"Greffe de {T(r, "Nom")}", T(r, "Gestion") is { Length: > 0 } gestion ? $"n° {FormeLigne.NumeroGestion(gestion)}" : "",
+            new Dictionary<string, string> { ["greffe"] = T(r, "Greffe") }), ct);
 
     internal static Task<InscritAuDossier[]> BeneficiairesAsync(SqlConnection cn, int dossier, CancellationToken ct) => LireAsync(cn, """
         SELECT ISNULL(RTRIM(b.Patronyme), '') AS Nom, ISNULL(RTRIM(b.Prenoms), '') AS Prenoms, b.PartCapital AS Capital, b.PartVotes AS Votes, b.DateNaissance

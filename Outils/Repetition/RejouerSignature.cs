@@ -113,7 +113,7 @@ internal static partial class RejouerFormalite
             // Depuis la date de RIG v2, pas celle du jeu : une decision rejouee avec sa mere puis seule reculait deux fois.
             var prevue = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE_PREVUE) AS e FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single()["e"];
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, @prevue, CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
+                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, CONVERT(int, @prevue), CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
                 UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i);
                 """, ("@prevue", prevue), ("@j", decision), ("@i", instance));
         }

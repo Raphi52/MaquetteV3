@@ -50,24 +50,27 @@ internal sealed partial class EcrivainModificationRcs
                 continue;
             }
             if (autres.Any(a => a.Code == code) && precise) { Rouge($"« {code} » est déjà précisé sur une autre ligne : une deuxième ne donne qu'une autre date d'effet, à des dirigeants."); continue; }
-            if (!precise && Evenements.FirstOrDefault(e => e.Code == code) is { Champ: { } champ, Etape: { } etape }) { Rouge($"« {code} » se saisit dans « {etape} » (« {champ} »)."); continue; }
-            if (!precise && Etape(code) is { } sienne) { Rouge($"« {code} » se saisit dans « {sienne} »."); continue; }
-            if (!precise && !SansDonnee.Contains(code) && !Automatiques.Contains(code))
+            // Une rue renommée s'écrit à la main pour un commerçant : elle n'a pas de dirigeant à désigner (6930898).
+            var libre = dossier.Physique && code == "RUEDI";
+            if (!precise && !libre && Evenements.FirstOrDefault(e => e.Code == code) is { Champ: { } champ, Etape: { } etape }) { Rouge($"« {code} » se saisit dans « {etape} » (« {champ} »)."); continue; }
+            if (!precise && !libre && Etape(code) is { } sienne) { Rouge($"« {code} » se saisit dans « {sienne} »."); continue; }
+            if (!precise && !SansDonnee.Contains(code) && !Automatiques.Contains(code) && !libre)
             {
                 Rouge($"« {code} » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : {string.Join(", ", SansDonnee.Concat(Automatiques))}.");
                 continue;
             }
             if (!precise && await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) { Rouge(refus); continue; }
             DateTime? effet = null;
-            if (l[ColonneDateEffet].Length > 0 && ((effet = ListeSaisie.Date(l[ColonneDateEffet])) is null || effet > jour))
+            if (l[ColonneDateEffet].Length > 0 && ((effet = ListeSaisie.Date(l[ColonneDateEffet])) is null || effet > jour && !dossier.Physique))
             {
                 Rouge($"« {l[ColonneDateEffet]} » n'est pas une date (jj/mm/aaaa) antérieure ou égale à la date du jour.");
                 continue;
             }
+            if (code == "MDAP" && (await PatrimoinesAsync(geste, dossier.Id, ct)).Count == 0) { Rouge("le dossier n'a pas de patrimoine affecté : il n'y a pas de déclaration à modifier."); continue; }
             var texte = NulSiVide(l[ColonneTexteMention]);
-            var defaut = await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
+            var defaut = await EcrivainImmatriculation.TexteMentionAsync(geste, CodeMention(code), ct);
             if (texte is not null && texte != Retiree && defaut is null) { Rouge($"« {code} » n'a pas de mention au registre : videz son texte."); continue; }
-            if (!precise && texte is null && defaut?.Replace("[DATE_EFFET]", "", StringComparison.Ordinal).Contains('[') == true)
+            if (!precise && texte is null && defaut?.Replace("[DATE_EFFET]", "", StringComparison.Ordinal).Replace("[DAP_DENO]", "", StringComparison.Ordinal).Contains('[') == true)
             {
                 Rouge($"la mention de « {code} » n'a pas de texte tout fait : saisissez-le (« {defaut.ReplaceLineEndings(" ")} »).");
                 continue;
@@ -86,7 +89,8 @@ internal sealed partial class EcrivainModificationRcs
     private static string? Etape(string code) => EvenementsEtablissement.ContainsKey(code) ? EtapeEtablissements : code switch
     {
         "FORM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}",
-        "MBE" or "MBEG" or "BEFH" or "BEF" => EtapeBeneficiaires, "OBS" => $"{EtapeAutres} › {ChampObservations}", _ => null,
+        "MBE" or "MBEG" or "BEFH" or "BEF" => EtapeBeneficiaires, "OBS" => $"{EtapeAutres} › {ChampObservations}",
+        "DOMI" or "RUEPP" or "NUSA" or "NOPA" or "COLL" or "CTEM" => EtapeCommercant, _ => null,
     };
 
     /// <summary>Le refus d'un evenement que RIG v2 n'admet pas pour ce type de dossier (R_CODEEVENEM_TYPE_RCS : ASCI, les associes, une societe civile
@@ -143,6 +147,7 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>« - Publicité dans un journal d'annonces légales : Affiches.fr du 31/01/2026 » (TagJAL).</summary>
     private static async Task<string> JournalEcritAsync(GesteEnCours geste, string code, DateTime? date, CancellationToken ct)
     {
+        if (code.Length == 0) return "";
         var nom = code;
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.JOURNAL_ANNONCES", "R_JOURNALANN_DEVELOPPE_EDIT", ct))
         {

@@ -1,0 +1,24 @@
+# Les corrections de « Correction d'un dépôt de comptes » (EcrivainCorrectionDepot) ; les refus : ../PROC_XDCA.gestes. Dépôts : ../PROC_XDCA.sql.
+# La clôture corrigée : la saisie du bilan est à refaire (AUTORETNUM) ; les chiffres et leur monnaie ; le résultat confidentiel ajoute ses deux pièces (ULT_XDCACONF01.cs), qui attendent leur numérisation ;
+# l'annexe retirée est gardée dans soc.LigneSupprimee ; les documents en différé.
+geste: Enregistrer
+ids: 9020501
+valeur: Exercice › Date de clôture = 30/11/2025
+valeur: Chiffres des comptes › Monnaie = EUR
+valeur: Chiffres des comptes › Total de l'actif = 1000
+valeur: Dépôt › Résultat confidentiel = oui
+valeur: Actes › Actes déposés = [{"id": "9020501", "Ordre": "1", "Pièce": "BILA", "Description": "Comptes annuels", "Nombre d'exemplaires": "1", "Commandable (oui ou non)": "oui"}]
+valeur: Éditions › Différer l'impression = oui
+resultat: fait
+controle: SELECT CONCAT(CONVERT(char(10), DateCloture, 23), '|', Monnaie, '|', CAST(TotalActif AS int)) FROM rcs.Exercice WHERE Id = 9020501 => 2025-11-30|EUR|1000
+controle: SELECT STRING_AGG(CONCAT(Ordre, RTRIM(TypeActe), ':', EtatInfogreffe, ':', CASE WHEN SaisieBilanTermineeLe IS NULL THEN 'a refaire' ELSE 'faite' END), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.ActeDepose WHERE IdDepot = 9020501 => 1BILA:1:a refaire,2CONFI:1:a refaire,3RESUL:1:a refaire
+controle: SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'rcs.ActeDepose' AND IdLigne = 9020502 => 1
+controle: SELECT CONCAT(Etat, '|', Numeros, '|', NumeroIndicatif) FROM rcs.DemandeLiee WHERE CodeFonction = 'XDCA' AND IdAction = 9020501 => V|-B2026/905001|2020B90501
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CAST(l.LGEDT_DIFFERE AS int))) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XDCA' AND d.IdAction = 9020501 => 5|5
+---
+# La case retirée retire ses pièces.
+geste: Enregistrer
+ids: 9020501
+valeur: Dépôt › Résultat confidentiel = 
+resultat: fait
+controle: SELECT STRING_AGG(RTRIM(TypeActe), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.ActeDepose WHERE IdDepot = 9020501 => BILA

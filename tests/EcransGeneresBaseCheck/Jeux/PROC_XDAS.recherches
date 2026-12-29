@@ -1,0 +1,9 @@
+# Le numéro du dépôt, sans limite de date (jumeau : 9020403, absent de la liste).
+critere: N° de dépôt = A2026/904003
+lignes:
+DEPOT GAMMA | Dépôt A2026/904003 du {J-100} · dossier 2020 B 90403 · 1 acte | Pas encore à l'INPI | AFaire | []
+---
+# Le dossier, par son numéro de gestion.
+critere: Dossier ou dénomination = 2020 B 90402
+lignes:
+DEPOT BETA | Dépôt A2026/904002 du {J-4} · dossier 2020 B 90402 · 1 acte | Des pièces sont à l'INPI | AFaire | []

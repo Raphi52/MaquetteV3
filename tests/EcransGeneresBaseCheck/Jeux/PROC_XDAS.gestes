@@ -1,0 +1,36 @@
+# Les refus de « Correction d'un dépôt d'actes » (EcrivainCorrectionDepot) ; leurs jumeaux : Apres/PROC_XDAS.gestes. Dépôts : PROC_XDAS.sql.
+# Un acte parti à l'INPI ne se retire pas (ULT_K1_SUPPACT.cls). Jumeau accepté : Apres, 9020401.
+geste: Enregistrer
+ids: 9020402
+valeur: Actes › Actes déposés = [{"Ordre": "1", "Pièce": "STATU"}]
+resultat: refuse
+erreur: Actes › Actes déposés = Impossible de supprimer cet acte car il a été envoyé à l'INPI.
+---
+# Un ordre nul, un ordre en double (XRACT).
+geste: Enregistrer
+ids: 9020401
+valeur: Actes › Actes déposés = [{"id": "9020401", "Ordre": "0", "Pièce": "STATU"}, {"id": "9020402", "Ordre": "2", "Pièce": "PVAG"}, {"Ordre": "2", "Pièce": "STATU"}]
+resultat: refuse
+erreur: Actes › Actes déposés = Numéro d'ordre 0 non autorisé. Veuillez saisir un autre numéro.
+erreur: Actes › Actes déposés = Numéro d'ordre 2 en doublon. Veuillez saisir un autre numéro.
+---
+# Un acte parti fige la transmission du dépôt (ULT_R0ENVINPI.cls). Jumeau accepté : Apres, 9020401.
+geste: Enregistrer
+ids: 9020402
+valeur: Dépôt › Non transmis à l'INPI = oui
+resultat: refuse
+erreur: Dépôt › Non transmis à l'INPI = État incompatible : des documents sont en cours de transmission, ou déjà transmis à l'INPI.
+---
+# Un dépôt reçu de l'INPI ne lui repart pas.
+geste: Enregistrer
+ids: 9020403
+valeur: Dépôt › Non transmis à l'INPI = 
+resultat: refuse
+erreur: Dépôt › Non transmis à l'INPI = Un dépôt reçu de l'INPI ne lui est pas transmis : la case reste cochée.
+---
+# La date obligatoire, vidée.
+geste: Enregistrer
+ids: 9020401
+valeur: Dépôt › Date du dépôt = 
+resultat: refuse
+erreur: Dépôt › Date du dépôt = « Date du dépôt » est obligatoire.

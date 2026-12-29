@@ -203,6 +203,9 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
 /// <param name="Remplit">Par colonne, ce que la ligne y pose : une donnee de l'inscrit (« @nom »), ou une valeur telle quelle (« FETS »).</param>
 public sealed record GesteInscrit(string Source, string Libelle, IReadOnlyDictionary<string, string> Remplit)
 {
+    /// <summary>Rien a choisir : l'etape montre seulement ce qui est inscrit (le domicile et le nom d'un commercant, avant de les changer).</summary>
+    public static GesteInscrit Montre(string source) => new(source, "", new Dictionary<string, string>());
+
     /// <summary>La case de l'etape que ce geste coche (« Adresse d'un dirigeant (DOMID) »), ou une donnee de l'inscrit qui la nomme (« @case ») ; null : aucune.</summary>
     public string? Coche { get; init; }
 
@@ -239,7 +242,7 @@ public static class Champ
         ["Civilité"] = "civilites", ["Pays"] = "pays", ["Pays de naissance"] = "pays", ["Domicile — pays"] = "pays", ["Siège — pays"] = "pays", ["Nationalité"] = "nationalites", ["Département de naissance"] = "departements",
         ["Type de voie"] = "voies", ["Pièce d'identité"] = "pieces", ["Pièce"] = "actes", ["Greffe"] = "greffes", ["Greffe du domiciliataire"] = "greffes", ["Nature de l'activité"] = "natures",
         ["Origine du fonds"] = "origines", ["Journal d'annonces légales"] = "journaux", ["Évènement"] = "evenements", ["Évènements"] = "evenementsEtablissement", ["Mention"] = "mentions", ["Monnaie"] = "monnaies",
-        ["Occupation du local"] = "locaux", ["Mode"] = "modes",
+        ["Occupation du local"] = "locaux", ["Mode"] = "modes", ["Forme de la pièce"] = "formesPiece", ["Nature de l'acte"] = "naturesActe", ["Type d'exercice"] = "typesExercice",
     };
 
     /// <summary>L'etape, ses champs de texte et ses colonnes a code relies a leur liste (ChoixEcran.Listes) : une Saisie dont le lecteur est un IChoixEcran.</summary>

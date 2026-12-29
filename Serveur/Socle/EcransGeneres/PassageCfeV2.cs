@@ -175,7 +175,7 @@ internal static class PassageCfeV2
     /// socle annule alors le geste).
     /// </summary>
     internal static async Task<(string? Message, string? Refus)> EcrireAsync(GesteEnCours geste, Passage p, int idDemande, int idAction, int idDossier,
-        string denomination, int idClient, CancellationToken ct)
+        string denomination, int? idClient, CancellationToken ct)
     {
         var maintenant = geste.Maintenant;
         Dictionary<string, object?> signature = [];
@@ -253,13 +253,13 @@ internal static class PassageCfeV2
     }
 
     /// <summary>Le client (le mandataire, ULT_COPIADRSIG.cls:154-189) : « civilite nom prenom » et son adresse par defaut (rec.ClientAdresse).</summary>
-    private static async Task<(string? Nom, int? Adresse)> ClientAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    private static async Task<(string? Nom, int? Adresse)> ClientAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) ISNULL(RTRIM(c.Civilite), ''), ISNULL(RTRIM(c.Nom), ''), ISNULL(RTRIM(c.Prenom), ''), a.IdAdresse
             FROM rec.Client AS c LEFT JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id AND a.IdAdresse IS NOT NULL
             WHERE c.Id = @c ORDER BY CASE WHEN a.ParDefaut = 1 THEN 0 ELSE 1 END, a.Id
-            """, ct, new SqlParameter("@c", idClient));
+            """, ct, new SqlParameter("@c", (object?)idClient ?? DBNull.Value));
         if (!await r.ReadAsync(ct)) return (null, null);
         var nom = string.Join(' ', new[] { Civilite(r.GetString(0)), r.GetString(1), r.GetString(2) }.Where(m => m.Length > 0));
         return (nom.Length > 0 ? nom : null, r.IsDBNull(3) ? null : r.GetInt32(3));

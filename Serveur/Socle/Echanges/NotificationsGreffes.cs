@@ -22,6 +22,14 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// </summary>
 public static class NotificationsGreffes
 {
+    /// <summary>La référence de la formalité de l'autre greffe et le SIREN que porte la notification dont cette demande est née ; null : elle n'est pas née d'une notification.</summary>
+    internal static async Task<(string Reference, string Siren)?> FormaliteRecueAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) DMTNTF_REFERENCE_FORMALITE, ISNULL(DMTNTF_SIREN, '') FROM v2.DEMAT_NOTIF WHERE DMTNTF_ID_DMND = @d AND DMTNTF_REFERENCE_FORMALITE > '' ORDER BY DMTNTF_ID_DMTNTF DESC",
+            ct, new SqlParameter("@d", idDemande));
+        return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : null;
+    }
+
     public const string Reception = "NOTIFICATIONS", Rcs = "NOTIFICATIONS_RCS", Judiciaire = "NOTIFICATIONS_JUD", CleGreffes = "Echanges:Notifications:Greffes";
 
     /// <summary>Le processus des notifications que rien ne qualifie : la demande reste « arrivee » (A), a traiter par l'agent.</summary>

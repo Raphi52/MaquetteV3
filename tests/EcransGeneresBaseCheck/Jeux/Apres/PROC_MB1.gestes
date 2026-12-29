@@ -468,3 +468,32 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT STRING_AGG(m.TypeMention, ',') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 3200926 => DSTE
 controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), g.DateEntree, 103), 'aucune'), '|', CONVERT(char(10), g.DateEffetModification, 103)) FROM rcs.DemandeLiee AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.IdAction WHERE d.Id = 3200926 => aucune|05/12/2026
+---
+# Lot 4 du plan-30d57fd7 : l'enseigne d'un établissement secondaire (MB2 du guichet) : l'ESM recopié, RCMPM et 44, jamais d'annonce ni de dépôt.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690302001
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Établissements › Établissements modifiés = [{"Évènements": "ENSE", "Établissement": "principal", "Enseigne": "LES CIMES"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT Enseigne FROM rcs.Etablissement WHERE IdDossier = 9030201 AND TypeAdresse = 'ESM' AND EstSupprime = 0 => LES CIMES
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690302001' => 26-RCMPM,26-44
+controle: SELECT CONCAT(COUNT(a.IdAnnonceBodacc), '|', COUNT(a.IdDepot)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 9030201 => 0|0
+---
+# Chambéry notifie l'établissement que la société y ouvre (OETSN), puis sa fermeture (FETSN) : seule la liste des immatriculations hors ressort change ; MY et 47.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690302002
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Établissements › Établissements modifiés = [{"Évènements": "OETSN", "Greffe": "7301"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(CodeGreffe, '|', RTRIM(TypeRcs), '|', Ordre, '|', CAST(EstSupprimee AS int)) FROM rcs.ImmatriculationExterieure WHERE IdDossier = 9030202 => 7301|B2|1|0
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690302002' => 26-MY,26-47
+---
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690302003
+valeur: Évènements › Date d'effet = 2026-11-20
+valeur: Établissements › Établissements modifiés = [{"Évènements": "FETSN", "Greffe": "7301"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(CodeGreffe, '|', CAST(EstSupprimee AS int)) FROM rcs.ImmatriculationExterieure WHERE IdDossier = 9030202 => 7301|1

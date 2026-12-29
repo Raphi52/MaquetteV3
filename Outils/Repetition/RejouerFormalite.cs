@@ -56,7 +56,7 @@ internal static partial class RejouerFormalite
     /// <summary>« {DEMANDE} » et « {DOSSIER_DEMANDE} » dans une requete posee a la base V3 : la demande et ce qu'elle concerne, sous leurs noms V2 (<see cref="Cote"/>), pour les lire seulement.</summary>
     private static string SousNomsV2(string sql) => Demandes.Replace(sql, m => m.Groups[2] is { Success: true } alias ? Cote(m.Groups[1].Value)[..^m.Groups[1].Length] + alias.Value : Cote(m.Groups[1].Value));
 
-    private static readonly System.Text.RegularExpressions.Regex Demandes = new(@"\{(DEMANDE|DOSSIER_DEMANDE)\}(?: AS (\w+))?");
+    private static readonly System.Text.RegularExpressions.Regex Demandes = new(@"\{(DEMANDE|DOSSIER_DEMANDE|ARRIVEE|LIGNE_RAPP_GENE)\}(?: AS (\w+))?");
 
     /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
     private static Table Meme(string nom, string filtre, string ordre)
@@ -109,7 +109,8 @@ internal static partial class RejouerFormalite
         "IAC" => "PROC_IMMATAC",
         "B2" => "PROC_IMMATSEC",
         "REPRIPM" or "REPRIPM2" or "REPRIPP" => "PROC_REPRIPM",
-        "MB1" or "MD1" => "PROC_MB1",
+        "MB1" or "MD1" or "MB2" or "MY" => "PROC_MB1",
+        "MA1" or "MAC" => "PROC_MA1",
         _ when EstRadiation(code) => "PROC_RADIATION",
         _ => null,
     };
@@ -132,10 +133,15 @@ internal static partial class RejouerFormalite
         foreach (var t in await LireAsync(v3, "SELECT Code, Libelle FROM ref.TypeVoie")) TypesVoie[T(t, "Code")] = T(t, "Libelle");
         _jourSource = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         if (EstRadiation(code)) return await RadiationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
-        if (ecran == "PROC_MB1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
+        if (ecran is "PROC_MB1" or "PROC_MA1") return await ModificationAsync(v2, v3, d, dossier, code, adresse, bases.Greffe, bases.Compte, sortie);
+        if (code == "A1_T" && !DOrigine(await LireAsync(v2, "SELECT * FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @s ORDER BY ETBLS_ID_ETBLS", ("@s", dossier)), d, "ETBLS").Any(e => T(e, "ETBLS_TYPE_ADRESSE") == "AEPP"))
+        {
+            sortie.WriteLine($"  {code} {idDemande} : 1 ecart(s) -- NON REJOUEE, le dossier de RIG v2 ne garde pas l'ancien etablissement que l'ecran demande");
+            return 2;
+        }
         var valeurs = await SaisieAsync(v2, v3, d, dossier, code);
         valeurs[EtatAction] = T((await LireAsync(v2, "SELECT ACTRC_ETAT_ACTION FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a", ("@a", d["DMND_ID_ACTRC"]))).FirstOrDefault() ?? [], "ACTRC_ETAT_ACTION");
-        var numero = await PoserDemandeAsync(v3, d, code, dossier, valeurs);
+        var numero = await PoserDemandeAsync(v2, v3, d, code, dossier, valeurs);
         valeurs.Remove(EtatAction);
         valeurs["Demande reçue › N° de la demande"] = numero;
         foreach (var vide in valeurs.Where(v => v.Value.Length == 0).Select(v => v.Key).ToList()) valeurs.Remove(vide);
@@ -162,7 +168,7 @@ internal static partial class RejouerFormalite
         var (facturesV2, facturesV3) = (await LignesAsync(v2, factures.V2, factures.Ordre, d), await LignesAsync(v3, factures.V3, factures.Ordre, ecrite));
         await AuTarifAsync(v2, articlesV2, facturesV2, jourV2, vraie: true);
         await AuTarifAsync(v2, articlesV3, facturesV3, jourV3, vraie: false);
-        if (RetirerAffranchissement(articlesV2)) sortie.WriteLine("  NON COMPARE : l'affranchissement 801 des reclamations, que RIG v2 ne facture plus depuis juillet 2025");
+        if (!articlesV3.Any(a => T(a, "ARTUT_CODE_ARTICLE") == "801") && RetirerAffranchissement(articlesV2)) sortie.WriteLine("  NON COMPARE : l'affranchissement 801 des reclamations, que RIG v2 ne facture plus depuis juillet 2025");
         // Un geste change le rang des mentions : AIRM et AAAAC precedent ou suivent BEF selon l'etape saisie d'abord (419 fois et 373) ; elles se comparent alors par code.
         var parCode = !reprise && (await LireAsync(v2, "SELECT 1 AS n FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_ACTRC = @a AND MNTOB_CODE_MENTION IN ('AIRM', 'AAAAC')", ("@a", d["DMND_ID_ACTRC"]))).Count > 0;
         foreach (var brute in Tables)
@@ -191,6 +197,9 @@ internal static partial class RejouerFormalite
                         && (jourV2.Date - le.Date).Days == (jourV3.Date - la.Date).Days)
                         (x, y) = colonne == "EVNRC_DATE_EFFET" ? ("", "") : (x.Replace(Jj(le), "ARRIVEE"), y.Replace(Jj(la), "ARRIVEE"));
                     if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Le seul etablissement ferme du dossier porte le premier rang des fermes ; RIG v2 en saute parfois, sans qu'aucune ligne ait porte le rang saute (RejouerModification, meme regle).
+                    if (colonne == "ETBLS_NUM_ORDRE" && y == "100001" && avant.Count(e => T(e, "ETBLS_NUM_ORDRE") is { Length: 6 }) == 1)
+                    { sortie.WriteLine($"  NOTE {colonne} : RIG v2 a saute un rang d'etablissement ferme, qu'aucune ligne du dossier ne porte (V2 « {x} », V3 « {y} »)"); continue; }
                     if (Vecu(t.Nom, colonne, suites) is { } cause) { vecus.Add($"{t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} » [{cause}]"); continue; }
                     ecarts++;
                     sortie.WriteLine($"  ECART {t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} »");
@@ -228,7 +237,7 @@ internal static partial class RejouerFormalite
         {
             const string e = "Transfert depuis un autre ressort › ";
             var (ancienSiege, ancienPrincipal) = (Etab("ASM", "AEPP")!, Etab("AEPM", "AEPP"));
-            s[e + "Greffe d'origine"] = T(ancienSiege, "ETBLS_CODE_GREFFE");
+            s[e + "Greffe d'origine"] = T(ancienSiege, "ETBLS_CODE_GREFFE") is "3801" ? "9995" : T(ancienSiege, "ETBLS_CODE_GREFFE"); // notre greffe : 9995 dans la copie (Normaliser)
             // Une date egale au jour de la validation reste ce jour.
             var premiere = rcs["DSSRC_DATE_PREMIERE_IMMATRICULATION"] as DateTime?;
             s[e + "Date d'immatriculation hors ressort"] = Jour(premiere?.Date == Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date ? DateTime.Today : premiere);
@@ -240,7 +249,25 @@ internal static partial class RejouerFormalite
             var (maj, notifie) = code == "A1_T" ? ("-46", "-48") : ("-47", "-49");
             var type = articles.Any(x => x.EndsWith(maj, StringComparison.Ordinal)) ? "TM" : articles.Any(x => x.EndsWith(notifie, StringComparison.Ordinal)) ? "TS" : "";
             s[e + "Notification au greffe d'origine"] = type.Length == 0 ? "" : (code == "A1_T" ? "P" : "M") + type + " — transfert";
-            if (code != "A1_T")
+            if (code == "A1_T")
+            {
+                // L'ancien etablissement de RIG v2, et le texte de la mention quand l'agent a garde celui de la creation (« ICRE ») au lieu de celui du transfert.
+                var cle = e + ou + " — ";
+                s[cle + "devenir"] = T(ancienSiege, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", "SEC" => "Devient un établissement secondaire", _ => "Fermé" };
+                (s[cle + "précision du devenir"], s[cle + "fin d'emploi des salariés"]) = (T(ancienSiege, "ETBLS_DESTINATION_AUTRE"), Jour(ancienSiege["ETBLS_DATE_CES_EMPLOI_SALARIE"]));
+                s[cle + "début d'activité"] = Jour(ancienSiege["ETBLS_DATE_DEBUT"]);
+                (s[cle + "complément d'adresse"], s[cle + "présence de salariés"]) = (T(a, "ADRBS_SUITE_ADRESSE"), Vrai(ancienSiege["ETBLS_PRESENCE_SALARIE_OUI"]) ? "true" : "");
+                (s[cle + "nom commercial"], s[cle + "enseigne"]) = (T(ancienSiege, "ETBLS_NOM_COMMERCIAL"), T(ancienSiege, "ETBLS_ENSEIGNE"));
+                s[cle + "statut du local"] = T(ancienSiege, "ETBLS_STATUT_LOCAL");
+                (s[cle + "domiciliataire"], s[cle + "SIREN du domiciliataire"], s[cle + "date de domiciliation"]) =
+                    (T(ancienSiege, "ETBLS_DOMICILIATAIRE"), T(ancienSiege, "ETBLS_SIREN_DOMICI"), Jour(ancienSiege["ETBLS_DATE_DOMICILIATION"]));
+                var ancienneActivite = (await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", ancienSiege["ETBLS_ID_ACTVT"] ?? DBNull.Value))).FirstOrDefault() ?? [];
+                (s[cle + "activité"], s[cle + "nature de l'activité"]) = (T(ancienneActivite, "ACTVT_ACTIVITE_DECLAREE"), T(ancienneActivite, "ACTVT_NATURE_ACTIVITES"));
+                s[cle + "activité ambulante"] = Vrai(ancienneActivite.GetValueOrDefault("ACTVT_ACTIVITE_AMBULANTE")) ? "true" : "";
+                var texte = T((await Q("SELECT o.OBSRC_TEXTE_MENTION FROM dbo.MENTION_OBSERVATION AS m JOIN dbo.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC WHERE m.MNTOB_ID_ACTRC = @a AND m.MNTOB_CODE_MENTION = 'ITRCA'")).FirstOrDefault() ?? [], "OBSRC_TEXTE_MENTION");
+                if (texte.StartsWith("Immatriculation principale d'une personne physique", StringComparison.Ordinal)) { s[e + "Texte de la mention, s'il est retouché"] = texte; Console.WriteLine("  le rejeu ressaisit le texte de la mention : celui de la création, gardé par l'agent"); }
+            }
+            else
             {
                 s[e + "N° de gestion hors ressort"] = "0000B00000";
                 if (ancienPrincipal is not null && !Equals(ancienPrincipal["ETBLS_ID_ADRBS"], ancienSiege["ETBLS_ID_ADRBS"]))
@@ -488,7 +515,7 @@ internal static partial class RejouerFormalite
 
     /// <summary>La demande telle qu'elle arrive : son code, son etat Q, sa liaison INPI et son action (un numero d'arrivee), comme avant la validation de RIG v2 ;
     /// pour une reprise, le dossier du meme type que la copie porte deja.</summary>
-    private static async Task<string> PoserDemandeAsync(SqlConnection v3, Dictionary<string, object?> d, string code, int dossier, Dictionary<string, string> valeurs)
+    private static async Task<string> PoserDemandeAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string code, int dossier, Dictionary<string, string> valeurs)
     {
         var numero = "D99" + (DateTime.Now.Ticks / 1_000_000 % 100_000_000).ToString("00000000", CultureInfo.InvariantCulture);
         var reprise = code.StartsWith("REPRI", StringComparison.Ordinal);
@@ -518,6 +545,12 @@ internal static partial class RejouerFormalite
             // Une demande dont l'agent avait corrige le type avant de la valider (MDEMANDE : CorrectionDemandeV2) porte son libelle et l'etat 2 : 285 des 285 immatriculations libellees depuis 2025.
             ("@libelle", d["DMND_LIBELLE"]), ("@ecran", d["DMND_LIBELLE_ECRAN"]), ("@etat", (d["DMND_ID_ACTRC"] is { } vraie && !reprise ? (string?)valeurs.GetValueOrDefault(EtatAction) : null) ?? "1"), ("@code", code), ("@nom", d["DMND_NOM"]), ("@liaison", d["DMND_NUM_LIAISON"]), ("@cible", cible),
             ("@arrivee", reprise ? DateTime.Now : DateTime.Parse(valeurs["Demande reçue › Date d'arrivée"], CultureInfo.InvariantCulture)));
+        // La notification d'un autre greffe dont la demande est nee (DEMAT_NOTIF) : sa reference passe sur la facture.
+        foreach (var n in await LireAsync(v2, "SELECT * FROM dbo.DEMAT_NOTIF WHERE DMTNTF_ID_DMND = @i", ("@i", d["DMND_ID_DMND"])))
+            await ExecuterSqlAsync(v3, """
+                INSERT INTO v2.DEMAT_NOTIF (DMTNTF_DATE_CREATION, DMTNTF_ETAT_TRAITEMENT, DMTNTF_ID_DMND, DMTNTF_CODE_GREFFE_EMETTEUR, DMTNTF_REFERENCE_FORMALITE, DMTNTF_TYPE_NOTIF, DMTNTF_SIREN, DMTNTF_TEXTE_MENTION)
+                SELECT GETDATE(), '2', Id, @g, @r, @t, @s, @m FROM rcs.Demande WHERE NumeroDemande = @n
+                """, ("@n", numero), ("@g", n["DMTNTF_CODE_GREFFE_EMETTEUR"]), ("@r", n["DMTNTF_REFERENCE_FORMALITE"]), ("@t", n["DMTNTF_TYPE_NOTIF"]), ("@s", n["DMTNTF_SIREN"]), ("@m", n["DMTNTF_TEXTE_MENTION"]));
         return numero;
     }
 

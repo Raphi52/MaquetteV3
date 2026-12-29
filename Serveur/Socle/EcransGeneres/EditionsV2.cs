@@ -30,6 +30,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class EditionsV2
 {
+    /// <summary>Les éditions pas encore produites des demandes de cette action se recomposent : la correction d'un dépôt de comptes a changé sa confidentialité (XDCA).</summary>
+    internal static Task RecomposerAsync(GesteEnCours geste, int idAction, string codeFonction, CancellationToken ct) => geste.EcrireAsync("""
+        UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'C'
+        WHERE ISNULL(DMNED_PHASE_TRAITEMENT, '') <> 'E' AND DMNED_ID_DMND IN (SELECT Id FROM rcs.DemandeLiee WHERE IdAction = @action AND CodeFonction = @fonction)
+        """, ct, new SqlParameter("@action", idAction), new SqlParameter("@fonction", codeFonction));
+
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe (une base de banc n'en porte qu'une partie).</summary>
     internal static Task<HashSet<string>> ColonnesAsync(GesteEnCours geste, string table, CancellationToken ct) => geste.ColonnesAsync(table, ct);
 
