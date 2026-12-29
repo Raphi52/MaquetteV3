@@ -131,7 +131,8 @@ public static class Referentiels
             ("R_CODEGREFFE_PAYS", "Pays"), ("R_CODEGREFFE_MONNAIE", "Monnaie"), ("R_CODEGREFFE_TAUX_TVA", "TauxTva"),
             ("R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION", "PiedPageLigne1"), ("R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN", "PiedPageLigne2"),
             ("R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE", "PiedPageLigne3"), ("R_CODEGREFFE_EDI_NOTIF_PC", "ANotificationEdiPc"),
-            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel"), ("R_CODEGREFFE_CODE_CJN", "CodeCasierJudiciaire")
+            ("R_CODEGREFFE_INFOGREFFE", "CodeInfogreffe"), ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_ETAT", "Etat"), ("R_CODEGREFFE_EMAIL", "Courriel"), ("R_CODEGREFFE_CODE_CJN", "CodeCasierJudiciaire"),
+            ("R_CODEGREFFE_DEPARTEMENT", "Departement")
         ])
         {
             EstListe = true,
@@ -144,7 +145,7 @@ public static class Referentiels
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
-                ("ressort du greffe : la V3 le lit commune par commune (ref.Commune)", "DEPARTEMENT DEPARTEMENT_ENTIER"),
+                ("ressort du greffe : la V3 le lit commune par commune (ref.Commune)", "DEPARTEMENT_ENTIER"),
                 ("telephones et telecopie des autres greffes, qu'aucun ecran ne lit", "PHONE_STANDARD PHONE_RCS PHONE_JUDICIAIRE FAX CODE_ROUTAGE")),
         },
         new("ANCIEN_CODE_GREFFE", "AncienCodeGreffe", "ANCIEN_CODE",

@@ -307,15 +307,19 @@ public static class Registre
             ("ACTRC_ID_ACTRC", "Id"), ("ACTRC_ID_DSRCS", "IdDossier"), ("ACTRC_ID_DPTRC", "IdDepot"), ("ACTRC_ID_BDCRC", "IdAnnonceBodacc"),
             ("ACTRC_ID_INSRC", "IdInscriptionRegistre"), ("ACTRC_ID_PSSCF", "IdPassageCfe"), ("ACTRC_ID_NINSC", "IdNonInscrit"),
             ("ACTRC_ID_INSTN", "IdInstance"), ("ACTRC_NUM_ARRIVEE", "NumeroArrivee"), ("ACTRC_DATE_ARRIVEE", "DateArrivee"),
-            ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction")
+            ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction"), ("ACTRC_SUR_NOTIFICATION", "EstSurNotification")
         ])
         {
             Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit"],
             // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
-            Rendues = new() { ["ACTRC_ID_NINSC"] = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdNonInscrit)" },
+            Rendues = new()
+            {
+                ["ACTRC_ID_NINSC"] = "(SELECT n.NumeroNonInscrit FROM rcs.Dossier AS n WHERE n.Id = f.IdNonInscrit)",
+                // Une action nee dans la V3 : le processus dit s'il fait suite a la notification d'un autre greffe (MY, RY, ou cinq lettres finissant par 2), comme RIG v2 le decide a la saisie.
+                ["ACTRC_SUR_NOTIFICATION"] = "CAST(COALESCE(f.EstSurNotification, CASE WHEN f.CodeProcessus LIKE 'MY%' OR f.CodeProcessus LIKE 'RY%' OR (LEN(f.CodeProcessus) = 5 AND f.CodeProcessus LIKE '%2') THEN 1 ELSE 0 END) AS bit)",
+            },
             Ecartees = EcartsDeListe.Ecarter("ACTRC_",
                 (Saisie, "ETAT_INFO"),
-                ("drapeau de l'arrivee par notification, qu'aucun ecran de la V3 ne lit", "SUR_NOTIFICATION"),
                 ("un depot supprime : soc.LigneSupprimee le garde", "ID_DPTRCH")),
             Numeros = ["NumeroArrivee"],
             Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT" },

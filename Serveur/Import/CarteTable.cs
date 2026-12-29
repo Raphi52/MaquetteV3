@@ -180,9 +180,9 @@ public static class ModeleNeuf
     public static IEnumerable<string> CommunesPour(Func<string, bool> demandee)
         => Tables.Where(t => demandee(t.V2)).Select(t => t.TableCommuneV2).Concat(Reunies.Where(r => demandee(r.Key)).Select(r => r.Value));
 
-    /// <summary>Les tables qu'un texte SQL de RIG v2 nomme : le nom V2 en mot entier, sans point devant (« x.PAYS » est une colonne).</summary>
+    /// <summary>Les tables qu'un texte SQL de RIG v2 nomme : le nom V2 en mot entier, seul ou sous « dbo. », sans autre point devant (« x.PAYS » est une colonne).</summary>
     private static IReadOnlyList<string> NommeesDans(string sqlV2)
-        => [.. NomsV2.Where(t => Regex.IsMatch(sqlV2, $@"(?<![\w.$@#]){t}(?![\w$#])", RegexOptions.IgnoreCase))];
+        => [.. NomsV2.Where(t => Regex.IsMatch(sqlV2, $@"(?<![\w.$@#])(?:dbo\.)?{t}(?![\w$#])", RegexOptions.IgnoreCase))];
 
     /// <summary>
     /// Un texte SQL de RIG v2 (un SELECT seul, ou WITH ... SELECT) precede des tables communes des tables neuves qu'il nomme

@@ -550,7 +550,7 @@ public static class AnnoncesBodacc
     /// ligne ; null si le document est valide. Le texte de chaque erreur est celui du runtime : .NET Framework en francais dans la
     /// V2, .NET 10 en anglais ici (l'ecart est nomme dans traitements.md).
     /// </summary>
-    private static string? Valider(byte[] xml, XmlSchemaSet schemas)
+    internal static string? Valider(byte[] xml, XmlSchemaSet schemas)
     {
         var erreurs = new StringBuilder();
         var parametres = new XmlReaderSettings { ValidationType = ValidationType.Schema, Schemas = schemas };

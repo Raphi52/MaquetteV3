@@ -56,14 +56,14 @@ public static class Audiences
             ("R_CHAMBRE_VALEUR", "Code"), ("R_CHAMBRE_LIBELLE_ECRAN", "Libelle"), ("R_CHAMBRE_ABREGE_EDIT", "LibelleAbrege"),
             ("R_CHAMBRE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CHAMBRE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CHAMBRE_UTILISABLE_SAISIE", "EstActif"),
             ("R_CHAMBRE_PARAMETRAGE_SECTION", "AParametrageSection"), ("R_CHAMBRE_AVEC_COMPO", "AComposition"),
-            ("R_CHAMBRE_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_CHAMBRE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant")
+            ("R_CHAMBRE_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_CHAMBRE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_CHAMBRE_CNG_RUBRIQUE", "RubriqueCng")
         ])
         {
             EstListe = true,
             HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CHAMBRE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CHAMBRE_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
-                (EcartsDeListe.Partenaire, "CNG_RUBRIQUE INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
+                (EcartsDeListe.Partenaire, "INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
@@ -78,7 +78,7 @@ public static class Audiences
         [
             ("R_SECTION_VALEUR", "Code"), ("R_SECTION_LIBELLE_ECRAN", "Libelle"), ("R_SECTION_ABREGE_EDIT", "LibelleAbrege"),
             ("R_SECTION_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_SECTION_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_SECTION_UTILISABLE_SAISIE", "EstActif"),
-            ("R_SECTION_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_SECTION_PREAUD_INS_ASC", "APreaudienceOrdreCroissant")
+            ("R_SECTION_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_SECTION_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_SECTION_CNG_RUBRIQUE", "RubriqueCng")
         ])
         {
             EstListe = true,
@@ -101,14 +101,14 @@ public static class Audiences
             ("R_CODECABINE_VALEUR", "Code"), ("R_CODECABINE_LIBELLE_ECRAN", "Libelle"), ("R_CODECABINE_ABREGE_EDIT", "LibelleAbrege"),
             ("R_CODECABINE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CODECABINE_DEVELOPPE_EDIT", "LibelleDeveloppe"),
             ("R_CODECABINE_UTILISABLE_SAISIE", "EstActif"), ("R_CODECABINE_CALCUL_NUM_APPEL", "ACalculNumeroAppel"),
-            ("R_CODECABINE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant")
+            ("R_CODECABINE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_CODECABINE_CNG_RUBRIQUE", "RubriqueCng")
         ])
         {
             EstListe = true,
             HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CODE_CABINET")]),
             Ecartees = EcartsDeListe.Ecarter("R_CODECABINE_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
-                (EcartsDeListe.Partenaire, "CNG_RUBRIQUE INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
+                (EcartsDeListe.Partenaire, "INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),

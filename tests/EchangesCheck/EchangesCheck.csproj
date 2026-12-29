@@ -39,6 +39,8 @@
     <Compile Include="LiassesRegent.cs" />
     <Compile Include="InpiInscriptions.cs" />
     <Compile Include="InscriptionsRecues.cs" />
+    <Compile Include="ReponseSurveillances.cs" />
+    <Compile Include="ObservatoireActivite.cs" />
     <Compile Include="ArchivageDepotsRecus.cs" />
     <Compile Include="ChiffresClesRecus.cs" />
     <Compile Include="RecusFabriques.cs" />

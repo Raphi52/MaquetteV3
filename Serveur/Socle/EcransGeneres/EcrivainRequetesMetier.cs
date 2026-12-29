@@ -168,7 +168,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         var lecture = avecTop || limite <= 0 ? int.MaxValue : limite;
         // Les tables des domaines passes au modele neuf (CIVILITE, CODE_GREFFE... en ref.*, lot 4 du plan-ed72ac5b ; DILIGENCE_RCS, RELANCE_RCS...
         // en rcs.*, lot 5) : la requete les lit par une table commune a leur nom V2 (ModeleNeuf.AvecTablesCommunes), les autres tables prennent « v2. ».
-        var tablesV2 = await TablesV2Async(geste, ct);
+        var tablesV2 = await TablesV2Async(geste.Base, geste.Transaction, ct);
         tablesV2.ExceptWith(ModeleNeuf.NomsV2);
         sql = ModeleNeuf.AvecTablesCommunes(SchemaV2(sql, tablesV2).Trim());
         try { LectureV2.ExigerLecture(sql); }
@@ -498,10 +498,11 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         string.Concat(titre.Select(c => c < ' ' || "\\/:*?\"<>|".Contains(c) ? '-' : c)) + ".xlsx";
 
     /// <summary>Les tables et vues du schema v2 de la base du greffe : celles de RIG v2 qu'elle a reprises.</summary>
-    internal static async Task<HashSet<string>> TablesV2Async(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<HashSet<string>> TablesV2Async(SqlConnection baseGreffe, SqlTransaction? tx, CancellationToken ct)
     {
         var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync("SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID(N'v2') AND o.type IN ('U', 'V')", ct);
+        await using var cmd = new SqlCommand("SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID(N'v2') AND o.type IN ('U', 'V')", baseGreffe, tx);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) tables.Add(r.GetString(0));
         return tables;
     }

@@ -475,6 +475,8 @@ static class Refonte
 
     private const string ParLaFiche = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)";
 
+    private const string ParLObservatoire = "lue par l'observatoire statistique (ObservatoireActivite.cs) sous son nom de RIG v2 : les requêtes du greffe (v2.CNG_REQUETES) la nomment, la carte l'y rend";
+
     /// <summary>R14, par table : les colonnes que rien ne nomme et la raison qu'elles partagent (lot 26 du plan-ed72ac5b, RCS-008 et RCS-009).</summary>
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
     [
@@ -497,6 +499,8 @@ static class Refonte
             "TypeDeclaration CodeRetour DateActe CodeFormeJuridique FormeJuridique AdresseSiege CodePostalSiege CommuneSiege PaysSiege CommuneInseeSiege NombreBeneficiaires Civilite Patronyme " +
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
+        // Lot 17 du plan-30d57fd7 (RCS-217) : ce que l'observatoire statistique compte.
+        ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("rcs.Action", ParLObservatoire, "EstSurNotification"),
         // Lot 28 (RCS-013) : le navire grevé.
         ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
     ];

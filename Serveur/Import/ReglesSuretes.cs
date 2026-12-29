@@ -405,13 +405,22 @@ public sealed class ReglesSuretes : IReglesImport
                 new(Mention, CleMention, $"{CleMention} = FMEDT_ID_MNMRG") { Seules = new("1 = 1", "une mention sans formalite a sa ligne a elle") },
                 new(Radiation, CleRadiation, $"{CleRadiation} = FMEDT_ID_RDTTL") { Seules = new("1 = 1", "une radiation sans formalite a sa ligne a elle") },
             ],
+            Reunions = [NumeroReservi],
             ColonnesEcartees = EcartsDeListe.Ecarter("FMEDT_",
                 (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_DOC VIDI_TAILLE_DOC_PJ VIDI_EXTENSION VIDI_SOURCE"),
                 ("traitement de nuit et suivi de RIG v2 : 10 formalites sur 230 891, qu'aucun ecran de la V3 ne lit", "TRAITEMENT_SURV DATE_TRAITEMENT_SURV IS_DEMAT DATE_CREATION NOM_UTILISATEUR_CREATION")),
         }, LiensFormalite) with { Adopte = true, Numeros = [new("NumeroRegistre", $"SELECT CASE WHEN f.FMEDT_ID_MNMRG IS NOT NULL THEN m.MNMRG_NUM_REGISTRE WHEN f.FMEDT_ID_RDTTL IS NOT NULL THEN r.RDTTL_NUM_REGISTRE ELSE f.FMEDT_NUM_REGISTRE END " +
             $"FROM dbo.{Formalite} AS f LEFT JOIN dbo.{Mention} AS m ON m.{CleMention} = f.FMEDT_ID_MNMRG LEFT JOIN dbo.{Radiation} AS r ON r.{CleRadiation} = f.FMEDT_ID_RDTTL")] };
 
-    private static Reunion DansSaFormalite(string cle, string lien) => new($"SELECT fmx.{lien} AS IdReunie, MIN(fmx.FMEDT_ID_FMEDT) AS IdGardee FROM dbo.{Formalite} AS fmx WHERE fmx.{lien} IS NOT NULL " +
+    /// <summary>
+    /// Deux formalites pour une radiation : le numero de la premiere, effacee, a resservi (Saint-Etienne, 203 formalites de 2013 a 2017 sans numero de registre, visees par aucune demande ;
+    /// aucune dans RIG_DEV ni a Lyon). La radiation est celle de la derniere ; sans cela elle serait comptee deux fois.
+    /// </summary>
+    private static readonly Reunion NumeroReservi = new($"SELECT anc.FMEDT_ID_FMEDT AS IdReunie, der.IdGardee FROM dbo.{Formalite} AS anc JOIN (SELECT fmy.FMEDT_ID_RDTTL AS Lien, MAX(fmy.FMEDT_ID_FMEDT) AS IdGardee " +
+        $"FROM dbo.{Formalite} AS fmy WHERE fmy.FMEDT_ID_RDTTL IS NOT NULL GROUP BY fmy.FMEDT_ID_RDTTL) AS der ON der.Lien = anc.FMEDT_ID_RDTTL AND anc.FMEDT_ID_FMEDT < der.IdGardee " +
+        "WHERE anc.FMEDT_ID_MNMRG IS NULL", "sa radiation a ete effacee, et le numero a resservi a celle d'une autre formalite");
+
+    private static Reunion DansSaFormalite(string cle, string lien) => new($"SELECT fmx.{lien} AS IdReunie, MAX(fmx.FMEDT_ID_FMEDT) AS IdGardee FROM dbo.{Formalite} AS fmx WHERE fmx.{lien} IS NOT NULL " +
         $"AND EXISTS (SELECT 1 FROM dbo.{cle[..cle.IndexOf('.')]} AS vis WHERE vis.{cle[(cle.IndexOf('.') + 1)..]} = fmx.{lien}) GROUP BY fmx.{lien}", "sa formalite la porte") { TableV2Gardee = Formalite };
 
     private static TableImport MentionsSansFormalite => ReglesPersonnes.Regle("rcs.FormaliteSurete", Mention, new OrigineV2(Mention, CleMention,

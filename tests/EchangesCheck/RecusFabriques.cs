@@ -224,9 +224,9 @@ internal static partial class BancDemat
         var (baseRig, supervision) = (new BaseRig(cxEdi), new ReglagesSupervision());
         var (catalogue, journal) = (new CatalogueGreffes(baseRig, vide), new JournalErreurs(baseRig, Microsoft.Extensions.Logging.Abstractions.NullLogger<JournalErreurs>.Instance));
         EchangePlanifie[] echanges = [new EchangeInscriptions(catalogue, baseRig, new DistributeurNumeros(), journal, supervision, vide), new EchangeArchivageDepots(catalogue, baseRig, journal, supervision, vide),
-            new EchangeChiffresCles(catalogue, baseRig, journal, supervision, vide), new EchangeGelAvoirs(catalogue, baseRig, journal, supervision, vide)];
+            new EchangeChiffresCles(catalogue, baseRig, journal, supervision, vide), new EchangeGelAvoirs(catalogue, baseRig, journal, supervision, vide), new EchangeReponseSurveillances(catalogue, baseRig, journal, supervision, vide), new EchangeObservatoire(catalogue, baseRig, journal, supervision, vide)];
         var avant = await Combien(cxEdi, "edi.FluxEntrant");
         foreach (var e in echanges) await e.TraiterAsync(new ElementFile(1, e.Nom, Greffe, "integrer", 0), default);
-        exiger(echanges.All(e => !e.EstActif(Greffe)) && await Combien(cxEdi, "edi.FluxEntrant") == avant, "éteints par défaut : inscriptions, archivage, chiffres clés et gel des avoirs, aucun greffe actif sans réglage");
+        exiger(echanges.All(e => !e.EstActif(Greffe)) && await Combien(cxEdi, "edi.FluxEntrant") == avant, "éteints par défaut : inscriptions, archivage, chiffres clés, gel des avoirs, réponse aux surveillances et observatoire, aucun greffe actif sans réglage");
     }
 }

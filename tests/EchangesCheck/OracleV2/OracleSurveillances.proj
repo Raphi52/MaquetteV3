@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE LA REPONSE DES SURVEILLANCES (lot 17 du plan-30d57fd7), compile TEL QUEL sous .NET Framework 4.8 : l'extracteur d'origine (EdiExtracteurSurvInscr) et sa reprise de la version
+       2026.6.5 (EdiSerpentEdiSortant.Surveillance.cs). SocleSurveillances.cs ne remplace que la connexion ; les procedures EdiIs*.sql sont celles de RIG v2, creees par le banc dans une base jetable. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleSurveillances</AssemblyName>
+    <RootNamespace>OracleSurveillances</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Compile Include="SocleSurveillances.cs" />
+    <Compile Include="$(SourcesV2)\EdiOld\DLL\EdiExtracteurSurvInscr\ExtracteurSurvInscr.cs" Link="V2\ExtracteurSurvInscr.cs" />
+    <Compile Include="$(SourcesV2)\EdiOld\DLL\EdiExtracteurSurvInscr\DataSetExtracteurSurvInscr.Designer.cs" Link="V2\DataSetExtracteurSurvInscr.Designer.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiSerpent\EdiSerpentEdiSortant.Surveillance.cs" Link="V2\EdiSerpentEdiSortant.Surveillance.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiSerpent\EnregistrementSerpent.cs" Link="V2\EnregistrementSerpent.cs" />
+  </ItemGroup>
+
+</Project>

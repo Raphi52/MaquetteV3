@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //     Entre les deux, l'agent contrôle, valide, facture et imprime les bordereaux : écran INS_M (EcrivainInscriptionsMasse.cs), qui écrit par le même écrivain
 //     d'inscription que la saisie (EcrivainInscriptionsEndettement.cs).
 //   INS_S, les mises sous surveillance d'Infogreffe (EdiInscriptionInsSEdiEntrant) : un dossier par débiteur (lignes 02, 42, 97) ; seul un mouvement « 00 » (en attente) entre,
-//     un lot et un débiteur à traiter. Aucun fichier de réponse : EDI_SORTANT n'a pas d'INS_S et ISLOT_ID_TRANSMISSION_DEPART est vide sur les 277 lots depuis 2025.
+//     un lot et un débiteur à traiter. Sa réponse : ReponseSurveillances.cs.
 //
 // ÉCARTS VOULUS : un même fichier reçu deux fois est refusé (RIG v2 le relisait sans rien écrire) ; la date de dernière réception s'écrit à l'intégration du greffe, pas au
 // découpage ; les mouvements INS_S ignorés vont au journal technique au lieu d'un courriel.

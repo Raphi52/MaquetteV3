@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE L'OBSERVATOIRE STATISTIQUE (lot 17 du plan-30d57fd7), compile TEL QUEL sous .NET Framework 4.8 : l'extraction, la construction du fichier, l'accuse, les classes des quatre schemas,
+       la lecture de CNG_REQUETES, la serialisation et la validation. SocleObsCng.cs ne remplace que la connexion et le rangement des flux (en memoire) : les requetes lisent la vraie base du greffe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleObsCng</AssemblyName>
+    <RootNamespace>OracleObsCng</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591;CS0162</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="SocleObsCng.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiObsCng\EdiObsCng*.cs" Link="V2\%(Filename)%(Extension)" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiObsCng\XSD\activite2023.cs;$(SourcesV2)\Edi\DLL\EdiMetier\EdiObsCng\XSD\activite2026_*.cs;$(SourcesV2)\Edi\DLL\EdiMetier\EdiObsCng\XSD\argreffe.cs" Link="V2\XSD\%(Filename)%(Extension)" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\Divers\CngRequetes.cs" Link="V2\CngRequetes.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\XML\RigXml.cs" Link="V2\RigXml.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
+  </ItemGroup>
+
+</Project>

@@ -132,7 +132,7 @@ CLIENT_SOLDE	reprise	fac.SoldeClient	23	Table saine : une ligne = un solde arrê
 CMD_MINITEL	archive	-	19	Commandes passées par Minitel, la dernière du 07/11/2016 ; aucun lecteur. [10 col., 1 vides, 9 sans lecteur]
 CNBF_CORRESP_STRUCTURE	reprise	edi.StructureAvocat	24	Une ligne = la structure (SIREN) où exerce un avocat, reçue du RPVA (1 730). [5 col., 5 sans lecteur]
 CNG_PARAMETRAGE_REQUETES	archive	-	8	Réglages des requêtes statistiques en SQL V2, avec CNG_REQUETES. [5 col., 5 sans lecteur]
-CNG_REQUETES	archive	-	8	491 requêtes statistiques écrites en SQL sur les tables V2 : ne peuvent pas marcher sur le modèle neuf ; à réécrire si l'écran revient. [11 col., 11 sans lecteur]
+CNG_REQUETES	archive	-	8	491 requêtes statistiques écrites en SQL sur les tables V2 : gardées telles quelles dans v2, propres à chaque greffe ; l'observatoire (ObservatoireActivite.cs) les joue sur les tables neuves sous leurs noms d'origine (ModeleNeuf.AvecTablesCommunes). [11 col., 6 sans lecteur]
 CNG_REQUETES_OLD	archive	-	9	Ancienne version de CNG_REQUETES (suffixe _OLD), aucune écriture depuis le 15/07/2026 ; seul l'outil Judiciaire\Outils\CNGRequete la nomme ; aucune lecture V3. [9 col., 9 sans lecteur]
 CNG_RUBRIQUE	reprise	pcol.RubriqueStatistique	21	Une ligne = une rubrique des statistiques du Conseil national, lue par le contrôle des instances. [5 col., 3 sans lecteur]
 CNG_RUBRIQUE_CONTROLE_RIG	reprise	pcol.ControleRubrique	21	Une ligne = un contrôle de saisie qu'impose une rubrique ; nomme des colonnes V2, à réécrire en noms V3. [9 col.]

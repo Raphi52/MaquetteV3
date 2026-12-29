@@ -99,6 +99,10 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EnvoiInscriptionsInpi>(services);
         // Lot 6 du plan-30d57fd7 : inscriptions en masse et surveillances reçues par fichier, réponse préparée, éteintes par défaut (InscriptionsRecues.cs).
         Planifier<EchangeInscriptions>(services);
+        // Lot 17 du plan-30d57fd7 : la réponse aux organismes de surveillance, éteinte par défaut (ReponseSurveillances.cs).
+        Planifier<EchangeReponseSurveillances>(services);
+        // Lot 17 du plan-30d57fd7 : l'observatoire statistique du Conseil national des greffes, éteint par défaut (ObservatoireActivite.cs).
+        Planifier<EchangeObservatoire>(services);
         // Lot 6 du plan-30d57fd7 : les dépôts reçus rangés dans la GED du dossier, éteint par défaut (ArchivageDepotsRecus.cs).
         Planifier<EchangeArchivageDepots>(services);
         // Lot 6 du plan-30d57fd7 : les chiffres clés des comptes annuels reçus d'Infogreffe, éteints par défaut (ChiffresClesRecus.cs).
