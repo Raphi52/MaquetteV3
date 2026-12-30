@@ -3,6 +3,7 @@
 # rien ; chaque refus a son jumeau accepte : le bloc 5, sur 1200005 (libre, aucune autre demande ne la tient).
 # Chaque correction enregistree repete ce que l'ecran ne reprend pas de PROC_XAFF (EcrivainNouvelleInstance.NonRepris ; objection du juge,
 # 04/12/2026 : les 12 etapes de PROC_XAFF.Designer.cs:26-42 que la V3 ne saisit pas). Rouge avec l'ancien message.
+# Le rang de la demande n'est pas figé : il suit les demandes que créent les jeux joués avant (PROC_RENTP, PROC_TRA_INS ; 30/12/2026).
 
 # 1. 1200002 tenue par une demande EN COURS sur le sequenceur 2J (VerrouDemandeV2) : refusee, au message de RIG v2.
 geste: Enregistrer
@@ -37,7 +38,8 @@ valeur: Corriger l'instance › Code affaire = CT14
 valeur: Corriger l'instance › Nature de l'affaire = N13
 valeur: Corriger l'instance › Nature particulière de l'affaire = P12
 resultat: fait
-message: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire », « Nature particulière de l'affaire » ; demande D{QUANTIEME}00255 validée.
+contient: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire », « Nature particulière de l'affaire » ; demande D{QUANTIEME}
+contient: validée.
 fiche: 1200005
 Corriger l'instance › Code affaire = CT14 · Contentieux N13 du banc
 Corriger l'instance › Nature de l'affaire = N13 · Autre nature du banc
@@ -73,7 +75,8 @@ ids: 1200005
 valeur: Corriger l'instance › Code affaire = CT13
 valeur: Corriger l'instance › Nature de l'affaire = N12
 resultat: fait
-message: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire » ; demande D{QUANTIEME}00256 validée.
+contient: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire » ; demande D{QUANTIEME}
+contient: validée.
 controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 => CT13|N12|R12
 ---
 # 2g. La nature videe : obligatoire (ComboNatAff.MetierObligatoire, OPE_CORRECT_INSTANCE.Designer.cs:166), en rouge.
@@ -107,7 +110,8 @@ valeur: Corriger l'instance › Date première audience = 2026-02-10
 valeur: Corriger l'instance › Délivrance de l'acte = D12
 valeur: Corriger l'instance › Texte sur l'acte introductif = Texte du banc, lot 5
 resultat: fait
-message: Instance 2026J12005 corrigée dans la base du greffe : « Date première audience », « Délivrance de l'acte », « Texte sur l'acte introductif » ; demande D{QUANTIEME}00257 validée.
+contient: Instance 2026J12005 corrigée dans la base du greffe : « Date première audience », « Délivrance de l'acte », « Texte sur l'acte introductif » ; demande D{QUANTIEME}
+contient: validée.
 fiche: 1200005
 Corriger l'instance › Date première audience = 2026-02-10
 Corriger l'instance › Délivrance de l'acte = D12
@@ -128,7 +132,8 @@ geste: Enregistrer
 ids: 1200007
 valeur: Corriger l'instance › Nom courant =
 resultat: fait
-message: Instance 2026I12007 corrigée dans la base du greffe : « Nom courant » ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SAS » ; demande D{QUANTIEME}00258 validée.
+contient: Instance 2026I12007 corrigée dans la base du greffe : « Nom courant » ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SAS » ; demande D{QUANTIEME}
+contient: validée.
 controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SAS
 controle: SELECT CONCAT(d.Nom, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT STRING_AGG(CONCAT(x.Nature, ':', x.Valeur), ',') FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'XAFF' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200007') => <Inconnu> # KAPPA BANC SAS|2026I12007|2026I12007|Instance:1200007
 ---
