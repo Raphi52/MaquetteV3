@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE L'INTERCONNEXION DES JURIDICTIONS (lot 18 du plan-30d57fd7) : tout EdiINTERJCT compile TEL QUEL sous .NET Framework 4.8, avec les vraies DLL de RIG v2
+       installees sur le poste (BinRigV2). ProgrammeInterjct.cs ne remplace que les adresses : une base d'essai sur 127.0.0.1, tout autre serveur est refuse avant la premiere lecture. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyName>OracleInterjct</AssemblyName>
+    <RootNamespace>OracleInterjct</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <BinRigV2 Condition="'$(BinRigV2)' == ''">C:\Rig\Bin Dot Net Gac</BinRigV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591;CS0162;CS0436;MSB3270;MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeInterjct.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINTERJCT\EdiINTERJCT*.cs" Link="V2\%(Filename)%(Extension)" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINTERJCT\ClasseXML\*.cs" Link="V2\ClasseXML\%(Filename)%(Extension)" />
+    <Reference Include="System.Data" />
+    <Reference Include="AmiSystem;RigBaseGreffeInterface;RigBaseGreffe;RigMetier;RigToolsInterface;RigTools;EdiBase;EdiTools" Private="false">
+      <HintPath>$(BinRigV2)\%(Identity).dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

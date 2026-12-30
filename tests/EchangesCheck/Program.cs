@@ -68,6 +68,8 @@ if (args is ["--inscriptions-recues"]) { await BancDemat.InscriptionsRecuesAsync
 if (args is ["--reponse-surveillances", ..]) { await BancDemat.ReponseSurveillancesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 120); return Fin(); }   // lot 17 du plan-30d57fd7
 // « --observatoire » : les chiffres mensuels du Conseil national des greffes contre RIG v2, six mois de 3801 et deux de Lyon et Saint-Étienne ; « --observatoire-temoin » : RIG v2 seul, base éteinte (lot 17, ObservatoireActivite.cs).
 if (args is ["--observatoire" or "--observatoire-temoin"]) { await BancDemat.ObservatoireAsync(racine, sourcesV2, Exiger, args[0] == "--observatoire-temoin"); return Fin(); }
+// « --interjct [extraction] [n] » : l'activité judiciaire envoyée à l'interconnexion des juridictions, n vrais cas de chaque extraction contre RIG v2 (lot 18, InterJuridictions.cs).
+if (args is ["--interjct", ..]) { await BancDemat.InterJuridictionsAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "60")); return Fin(); }
 if (args is ["--archivage-depots"]) { await BancDemat.ArchivageDepotsAsync(racine, Exiger); return Fin(); }
 if (args is ["--chiffres-cles"]) { await BancDemat.ChiffresClesAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).

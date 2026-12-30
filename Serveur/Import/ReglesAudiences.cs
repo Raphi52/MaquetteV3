@@ -56,45 +56,47 @@ public static class Audiences
             ("R_CHAMBRE_VALEUR", "Code"), ("R_CHAMBRE_LIBELLE_ECRAN", "Libelle"), ("R_CHAMBRE_ABREGE_EDIT", "LibelleAbrege"),
             ("R_CHAMBRE_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_CHAMBRE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CHAMBRE_UTILISABLE_SAISIE", "EstActif"),
             ("R_CHAMBRE_PARAMETRAGE_SECTION", "AParametrageSection"), ("R_CHAMBRE_AVEC_COMPO", "AComposition"),
-            ("R_CHAMBRE_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_CHAMBRE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_CHAMBRE_CNG_RUBRIQUE", "RubriqueCng")
+            ("R_CHAMBRE_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_CHAMBRE_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_CHAMBRE_CNG_RUBRIQUE", "RubriqueCng"), ("R_CHAMBRE_SALLE_AUDIENCE", "SalleAudience"),
+            ("R_CHAMBRE_AUDIENCE_PLACEMENT", "EstDePlacement"), ("R_CHAMBRE_AUDIENCE_DIFFUSABLE", "EstDiffusable")
         ])
         {
             EstListe = true,
             HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CHAMBRE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CHAMBRE_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
-                (EcartsDeListe.Partenaire, "INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
+                (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.HoraireType,
                     """
                     JOUR_DEFAUT HEURE_DEFAUT CHAQUE_SEMAINE SEMAINE_PAIRE SEMAINE_IMPAIRE PREMIER_DUMOIS DEUXIEME_DUMOIS TROISIEME_DUMOIS
-                    QUATRIEME_DUMOIS CINQUIEME_DUMOIS CALCUL_H_APPEL ORDRE_PAR_TYPE AUDIENCE_PLACEMENT
+                    QUATRIEME_DUMOIS CINQUIEME_DUMOIS CALCUL_H_APPEL ORDRE_PAR_TYPE
                     """),
-                ("diffusion, salle et numerisation du plumitif, qu'aucun ecran de la V3 ne lit", "AUDIENCE_DIFFUSABLE SALLE_AUDIENCE NUMERISATION_PLUMITIF")),
+                ("numerisation du plumitif, qu'aucun ecran de la V3 ne lit", "NUMERISATION_PLUMITIF")),
         },
         new("SECTION", "Section", "R_SECTION_VALEUR",
         [
             ("R_SECTION_VALEUR", "Code"), ("R_SECTION_LIBELLE_ECRAN", "Libelle"), ("R_SECTION_ABREGE_EDIT", "LibelleAbrege"),
             ("R_SECTION_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_SECTION_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_SECTION_UTILISABLE_SAISIE", "EstActif"),
-            ("R_SECTION_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_SECTION_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_SECTION_CNG_RUBRIQUE", "RubriqueCng")
+            ("R_SECTION_CALCUL_NUM_APPEL", "ACalculNumeroAppel"), ("R_SECTION_PREAUD_INS_ASC", "APreaudienceOrdreCroissant"), ("R_SECTION_CNG_RUBRIQUE", "RubriqueCng"), ("R_SECTION_SALLE_AUDIENCE", "SalleAudience"),
+            ("R_SECTION_AUDIENCE_PLACEMENT", "EstDePlacement"), ("R_SECTION_AUDIENCE_DIFFUSABLE", "EstDiffusable")
         ])
         {
             EstListe = true,
             HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_SECTION")]),
             Ecartees = EcartsDeListe.Ecarter("R_SECTION_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
-                (EcartsDeListe.Partenaire, "INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
+                (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
                 (EcartsDeListe.HoraireType,
                     """
                     JOUR_DEFAUT HEURE_DEFAUT CHAQUE_SEMAINE SEMAINE_PAIRE SEMAINE_IMPAIRE PREMIER_DUMOIS DEUXIEME_DUMOIS TROISIEME_DUMOIS
-                    QUATRIEME_DUMOIS CINQUIEME_DUMOIS CALCUL_H_APPEL ORDRE_PAR_TYPE AUDIENCE_PLACEMENT
+                    QUATRIEME_DUMOIS CINQUIEME_DUMOIS CALCUL_H_APPEL ORDRE_PAR_TYPE
                     """),
-                ("diffusion et numerisation du plumitif, qu'aucun ecran de la V3 ne lit", "AUDIENCE_DIFFUSABLE NUMERISATION_PLUMITIF")),
+                ("numerisation du plumitif, qu'aucun ecran de la V3 ne lit", "NUMERISATION_PLUMITIF")),
         },
         new("CODE_CABINET", "Cabinet", "R_CODECABINE_VALEUR",
         [
@@ -108,7 +110,7 @@ public static class Audiences
             HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CODE_CABINET")]),
             Ecartees = EcartsDeListe.Ecarter("R_CODECABINE_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
-                (EcartsDeListe.Partenaire, "INFOGREFFE_J22 TOP_EXPERIAN DATE_EXPERIAN"),
+                (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
@@ -126,12 +128,11 @@ public static class Audiences
             ("AUDNC_NOMBRE_APPELS", "NombreAppels"), ("AUDNC_NUM_APPEL_ATTRIB", "ANumerosAppelAttribues"), ("AUDNC_PUBLIQUE", "EstPublique"),
             ("AUDNC_CHAMBRE", "Chambre"), ("AUDNC_SECTION", "Section"), ("AUDNC_ETAT_AUDIENCE", "EtatAudience"), ("AUDNC_DEBUT_REEL", "DebutReel"),
             ("AUDNC_ID_JUG", "IdJuge"), ("AUDNC_ID_GRASS", "IdGreffierAssermente"), ("AUDNC_CODE_CABINET", "Cabinet"), ("AUDNC_ETAT_CABINET", "EtatCabinet"),
-            ("AUDNC_TOP_DIFFUSION", "EstDiffusee"), ("AUDNC_NON_DISPONIBLE_WEB", "EstNonDisponibleWeb")
+            ("AUDNC_TOP_DIFFUSION", "EstDiffusee"), ("AUDNC_NON_DISPONIBLE_WEB", "EstNonDisponibleWeb"),
+            ("AUDNC_DATE_DIFFUSION", "DiffuseeLe") // l'interconnexion des juridictions (InterJuridictionsExtractions.cs)
         ])
         {
             Liens = ["TypeAudience", "Chambre", "Section", "Cabinet", "IdGreffierAssermente"],
-            Ecartees = EcartsDeListe.Ecarter("AUDNC_",
-                ("date d'envoi de l'audience a Infogreffe : va dans edi.Transmission (lot 24), qui la relit dans la V2", "DATE_DIFFUSION")),
         },
         new("APPEL_AFFAIRE", "AppelAffaire", "APPAF_ID_APPAF",
         [

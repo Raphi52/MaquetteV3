@@ -9,7 +9,7 @@ public sealed class ReglesLignesSupprimees : IReglesImport
 {
     public string Domaine => "soc";
 
-    /// <summary>L'audience supprimee, aux colonnes de pcol.Audience. DiffuseeLe n'y est plus (edi.Transmission, lot 24) : l'ecran des audiences
+    /// <summary>L'audience supprimee, aux colonnes de pcol.Audience. DiffuseeLe est la date d'envoi a l'interconnexion (EDI-218) : l'ecran des audiences
     /// supprimees la montre, elle reste donc dans la ligne gardee.</summary>
     private const string Audience = """
         (SELECT AUDNCS_AUDIENCE AS EstAudience, AUDNCS_TYPE_AUD_CAB AS TypeAudience, AUDNCS_TYPE_CLASSEMENT_ADMIS AS TypesClassementAdmis, AUDNCS_DATE AS DateAudience,

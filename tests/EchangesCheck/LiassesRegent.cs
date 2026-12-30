@@ -318,10 +318,20 @@ internal static partial class BancDemat
         }
     }
 
+    /// <summary>La source, avec la table des lignes déjà en place (vide : la base d'essai est neuve) quand la règle de l'import la nomme.</summary>
+    private static async Task<SqlConnection> OuvrirSourceAsync(string sql)
+    {
+        var source = new SqlConnection(sourceRegent);
+        await source.OpenAsync();
+        if (!sql.Contains(EnPlace.Table, StringComparison.Ordinal)) return source;
+        await using var cmd = new SqlCommand($"CREATE TABLE {EnPlace.Table} (TableV3 nvarchar(128) COLLATE DATABASE_DEFAULT, TableV2 nvarchar(128) COLLATE DATABASE_DEFAULT, IdV2 nvarchar(400) COLLATE DATABASE_DEFAULT)", source);
+        await cmd.ExecuteNonQueryAsync();
+        return source;
+    }
+
     private static async Task VerserAsync(string cible, string table, string sql)
     {
-        await using var source = new SqlConnection(sourceRegent);
-        await source.OpenAsync();
+        await using var source = await OuvrirSourceAsync(sql);
         await using var cmd = new SqlCommand(sql, source) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
         using var copie = new SqlBulkCopy(cible, SqlBulkCopyOptions.KeepIdentity) { DestinationTableName = table, BulkCopyTimeout = 300 };

@@ -250,13 +250,14 @@ internal static partial class BancDemat
     /// <summary>Les lignes d'une règle de l'import qui passent <paramref name="filtre"/> (noms neufs), réduites aux colonnes que les requêtes nomment, que la table exige, ou qui disent quelles lignes se montrent (DateFormalite).</summary>
     private static async Task VerserRegleAsync(string cn, TableImport regle, string? filtre, HashSet<string> mots)
     {
+        var origine = System.Text.RegularExpressions.Regex.Replace(regle.Source, @"\sORDER BY [\w, ]+$", "", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)); // un tri final n'a pas sa place dans une sous-requête
         var exigees = await ExigeesAsync(cn, regle.Cible);
         var lues = regle.Origine!.Colonnes.Where(c => c.V2.Length == 0 || c.V3 is "Id" or "DateFormalite" or "Code" or "Genre" or "Ville" or "Departement" || mots.Contains(c.V2.ToUpperInvariant()) || exigees.ContainsKey(c.V3)).Select(c => c.V3).Distinct().ToList();
         // Un lien qui change de table d'une ligne à l'autre s'écrit « TABLE|numéro » : le moteur de l'import le résout ; ici un dossier garde son numéro V2, un non-inscrit prend le sien, décalé.
         var selon = regle.Liens.Where(l => l.TableV2Visee == LienImport.SelonLaLigne).Select(l => l.Colonne).ToHashSet();
         var choix = string.Join(", ", lues.Select(c => selon.Contains(c) ? $"CAST(SUBSTRING({c}, CHARINDEX('|', {c}) + 1, 20) AS int) + CASE WHEN {c} LIKE 'DOSSIER[_]RCS|%' THEN 0 ELSE 1500000000 END {c}" : c));
-        if (regle.TableV2 is { } t && await Scalaire(cn, $"SELECT COL_LENGTH('{regle.Cible}', 'TableV2')") is not (null or DBNull)) await VerserCompleteAsync(cn, regle.Cible, $"SELECT {choix}, N'{t}' TableV2 FROM ({regle.Source}) AS s WHERE {filtre ?? "1 = 1"}");
-        else await VerserCompleteAsync(cn, regle.Cible, $"SELECT {choix} FROM ({regle.Source}) AS s WHERE {filtre ?? "1 = 1"}");
+        if (regle.TableV2 is { } t && await Scalaire(cn, $"SELECT COL_LENGTH('{regle.Cible}', 'TableV2')") is not (null or DBNull)) await VerserCompleteAsync(cn, regle.Cible, $"SELECT {choix}, N'{t}' TableV2 FROM ({origine}) AS s WHERE {filtre ?? "1 = 1"}");
+        else await VerserCompleteAsync(cn, regle.Cible, $"SELECT {choix} FROM ({origine}) AS s WHERE {filtre ?? "1 = 1"}");
     }
 
     /// <summary>Verse <paramref name="sql"/> ; une colonne que la table exige et que la source ne donne pas (aucune requête ne la lit) prend une valeur neutre.</summary>
@@ -264,9 +265,8 @@ internal static partial class BancDemat
     {
         var exigees = await ExigeesAsync(cn, cible);
         var colonnes = new List<string>();
-        await using (var source = new SqlConnection(sourceRegent))
+        await using (var source = await OuvrirSourceAsync(sql))
         {
-            await source.OpenAsync();
             await using var cmd = new SqlCommand($"SELECT TOP (0) * FROM ({sql}) AS q", source);
             await using var r = await cmd.ExecuteReaderAsync();
             for (var i = 0; i < r.FieldCount; i++)

@@ -458,7 +458,6 @@ static class Refonte
         ["pcol.Chambre.APreaudienceOrdreCroissant"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
         ["pcol.Section.ACalculNumeroAppel"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
         ["pcol.Section.APreaudienceOrdreCroissant"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
-        ["pcol.Audience.DebutReel"] = "l'heure relevee au retour d'audience (5 431 audiences de RIG_DEV), gardee par le modele cible (§ 4.9) ; aucun ecran ne la montre encore",
         ["rcs.DiligenceExclue.ExclueLe"] = "quand un dossier a ete ecarte des relances : trace d'une decision du greffe, gardee par le modele cible (§ 4.4)",
         ["rcs.DiligenceExclue.IdCompte"] = "qui l'a ecarte : meme trace",
         ["rcs.Dossier.FinalGestion"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
