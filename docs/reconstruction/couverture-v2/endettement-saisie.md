@@ -52,10 +52,28 @@ O = obligatoire, F = facultatif, — = absent pour ce type, dans RIG v2 **et** d
 - **Date de péremption** : calculée dans les deux logiciels et en lecture seule dans RIG v2 pour ces types (`OPE_INSCRIPTION.cs:99-116`). Une péremption provisoire se demande par « Nantissement judiciaire ».
 - **Faculté de déplacer les choses fongibles** : le réglage existe dans RIG v2 sans champ derrière ; la V3 l'offre aux types qui l'activent (gage).
 - **Choses fongibles, parts sociales, action résolutoire, pacte commissoire, échéance, convention de l'article 244, prix, matériel déplacé, facture annexée** : absents de C, N et S dans RIG v2 comme ici ; la V3 les montre aux types que RIG v2 désigne.
-- **Bateaux et navires** : autre lot du même plan.
+- **Bateaux et navires** : voir ci-dessous (lot 7).
 - **Article facturé** : la V3 le lit dans `RIG_PARAMETRE` comme RIG v2. Quand la base commune n'est pas reprise (base de développement), une inscription ou un renouvellement prend l'article que `TYPE_INSCRIPTION` et `TYPE_CATEGORIE_BIEN` portent, aux bornes d'origine 7 800, 20 800 et 41 600 € (`Inscription.cs:2187-2191`). Les mentions en marge n'ont pas ce repli.
 - **Hors du ressort** : jugé sur `CodeGreffePourAdresse` (`DataEntreprise.cs:880`), pas sur le code du greffe : 3801 pour la base de développement 9995.
 - **Récapitulatif** : une ligne d'article montre son montant hors taxes, composants compris. La TVA s'arrondit sur toute la facture, des lignes TTC n'en feraient pas toujours le total.
+
+## Bateaux et navires (lot 7, 30/12/2026)
+
+| Type | Ce qu'il grève | Numéro cherché |
+|---|---|---|
+| Hypothèque maritime (Q), saisie de navire (SM) | un navire, en copropriété | numéro d'enregistrement |
+| Hypothèque fluviale (H), saisie (SF), jugement de propriété (JF) | un bateau fluvial | numéro d'immatriculation |
+
+Repris de RIG v2 : l'étape suit les réglages `EtatBateau` et `EtatBateauHF` (`OPEG_INSCRIPTION`), les champs et leurs longueurs (`OPEG_BATEAU`, `OPE_BATEAU_HF`), les parts à 100 % (`OPE_COPROPRIETE`), une nouvelle fiche à chaque correction d'un navire (`Bateau.cs:265`), l'inscription sur la dernière fiche et le débiteur relié à sa part (`Inscription.cs:1691-1830`), la commande de l'état du navire (`PROC_CINS.cs:217-256`). Mention en marge, radiation, renouvellement, correction et suppression sont ouverts.
+
+Écarts, avec leur raison :
+
+- **L'envoi à la blockchain des hypothèques maritimes est ÉTEINT dans ce lot** (`Inscription.cs:876-881`) : rien ne part vers un tiers. Dans RIG_DEV, `IsBlockchain` vaut 0 pour tous les types.
+- **La fiche du bateau** se tient dans « Bateaux et navires », l'inscription la choisit : RIG v2 la saisissait dans l'inscription.
+- **« Interroger la DAM »** : service externe, non repris, ni le contrôle de compétence du port qui en venait.
+- **Le débiteur copropriétaire** est reconnu par son SIREN, sinon par son nom ; RIG v2 le faisait cliquer. Une part inférieure à 100 % est dite avant d'inscrire.
+- **L'état par bateau** n'existe que pour un navire (`Bateau.cs:354-385`) : un bateau fluvial sort dans l'état de son débiteur.
+- **Données fabriquées** : la base de développement n'a ni bateau ni inscription sur bateau. Le jeu `tests/EcransGeneresBaseCheck/Jeux/PROC_BATEAU.sql` est inventé ; aucune comparaison avec une vraie inscription de RIG v2 n'a été possible.
 
 ## Parcours joués à l'écran (30/12/2026, copie de RIG_DEV)
 

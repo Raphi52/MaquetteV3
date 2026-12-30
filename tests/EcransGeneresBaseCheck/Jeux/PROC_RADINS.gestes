@@ -28,21 +28,14 @@ valeur: Décision › Décision = Radier
 resultat: refuse
 contient: est close
 ---
-# 5. Un bateau.
-geste: Enregistrer
-ids: I1102008
-valeur: Décision › Décision = Radier
-resultat: refuse
-contient: porte sur un bateau
----
-# 6. Une réclamation sans motif.
+# 5. Une réclamation sans motif.
 geste: Enregistrer
 ids: I1102001
 valeur: Décision › Décision = Réclamer
 resultat: refuse
 erreur: Décision › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
-# 7. La réponse à une réclamation veut sa date de réception.
+# 6. La réponse à une réclamation veut sa date de réception.
 geste: Enregistrer
 ids: D1102602
 valeur: Décision › Décision = Radier

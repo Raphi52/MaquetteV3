@@ -8,6 +8,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// UNE DEMANDE SUR UNE INSCRIPTION EXISTANTE : ce que PROC_RADINS (radier), PROC_REN (renouveler) et PROC_XINS (corriger) partagent dans RIG v2 par leur mère
 /// PROC_INSCRIPTION_GENERIQUE et leur étape d'entrée OPE_NUM_INSCRIPTION. Lot 11 du plan-9ec7f16d, 23/12/2026.
 ///
+/// UNE INSCRIPTION SUR BATEAU se traite comme les autres (lot 7 du plan-502d009e) : dans RIG v2, seule une hypothèque maritime TRANSMISE à la blockchain ne se modifie plus (Inscription.IsModifiable,
+/// Inscription.cs:2096-2150), et cet envoi reste éteint (EcrivainInscriptionsEndettement.Bateau.cs).
+///
 /// L'agent part de l'INSCRIPTION (« I&lt;id&gt; ») : la demande naît avec sa décision. Une demande réclamée ou en attente se reprend par sa ligne (« D&lt;id&gt; »).
 /// </summary>
 internal static class DemandeInscriptionV2
@@ -34,16 +37,12 @@ internal static class DemandeInscriptionV2
         }
         if (await LireAsync(geste.LireAsync, idInscription, true, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
         if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : elle se relit, rien ne s'y enregistre."));
-        // Le chemin des bateaux (hypothèques maritimes et fluviales) suit l'état de transmission à la blockchain : la V3 ne le reprend pour aucune inscription.
-        if (SurBateau(i)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
         var debiteur = "";
         await using (var r = await geste.LireAsync($"SELECT TOP (1) COALESCE(NULLIF(Denomination, ''), Designation, '') AS Nom FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct,
                          new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) debiteur = FormeLigne.Texte(r, "Nom");
-        return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero, false) { Processus = processus, Quoi = quoi }), null);
+        return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero) { Processus = processus, Quoi = quoi }), null);
     }
-
-    internal static bool SurBateau(Inscription i) => i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type);
 
     /// <param name="verrou">Vrai : l'inscription est tenue jusqu'à la fin de la transaction du geste.</param>
     internal static async Task<Inscription?> LireAsync(Lecture lire, int id, bool verrou, CancellationToken ct)

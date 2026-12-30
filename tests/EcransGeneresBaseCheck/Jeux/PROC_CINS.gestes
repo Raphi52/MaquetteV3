@@ -10,8 +10,7 @@ erreur: Débiteur › Numéro de gestion = « Numéro de gestion » est obligato
 erreur: Inscription › Type d'inscription = « Type d'inscription » est obligatoire.
 erreur: Créancier › Nom du créancier = « Nom du créancier » est obligatoire pour valider l'inscription (une réclamation ou un refus s'en passe).
 ---
-# 2. Une hypotheque fluviale (H) : inscription sur bateau, non reprise par la V3 (le bateau, sa copropriete, Inscription.cs:1691-1708). Jumeau
-#    accepte : bloc 4, une location.
+# 2. Une hypotheque fluviale (H) sans son bateau (OPE_BATEAU_HF.cs, EtatBateauHF = 1 ; lot 7 du plan-502d009e). Jumeau accepte : Apres « Lot 7 (H) ».
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = H · Hypothèque fluviale
@@ -23,7 +22,22 @@ valeur: Créancier › Ville = Paris
 valeur: Créance › Montant total = 1000
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Inscription › Type d'inscription = Une inscription sur bateau ne se saisit pas encore sur cet écran.
+erreur: Bateau › Numéro du bateau = « Numéro du bateau » est obligatoire pour « Hypothèque fluviale ».
+---
+# 2 bis. Une hypotheque maritime (Q) sur l'immatriculation d'un bateau FLUVIAL : aucun navire ne porte ce numero. Jumeau accepte : Apres « Lot 7 (Q) ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = Q · Hypothèque maritime
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Bateau › Numéro du bateau = BX000701F
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 1000
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Bateau › Numéro du bateau = Aucun navire ne porte le numéro d'enregistrement BX000701F : créez sa fiche dans « Bateaux et navires ».
 ---
 # 3. Un dossier inconnu, un nantissement (N) sans montant (montant exige : colonne d'origine R_TYPEINSCRI_MONTANT_OBLIGATOIRE) et un creancier
 #    sans adresse (IsObliCreancierAdresse du defaut) : trois champs en rouge a la fois, puis le bien que le type exige (EtatBienCon du defaut ; ReglesInscription, plan-502d009e ; jumeau accepte : Apres « Lot 39 (N1) », le bien saisi). Jumeau accepte : bloc 4 (dossier connu, location sans

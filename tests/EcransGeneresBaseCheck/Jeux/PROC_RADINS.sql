@@ -1,11 +1,11 @@
 -- Le jeu des trois écrans d'une inscription existante (PROC_RADINS, PROC_REN, PROC_XINS ; lot 11 du plan-9ec7f16d, 23/12/2026) : identifiants 1102xxx. Joué après PROC_CINS.sql,
 -- PROC_INS_M.sql et PROC_MMA.sql, dont il garde les tables, les types et les séries. Aucune donnée réelle.
--- 001 à radier ; 002 à renouveler ; 003 à corriger ; 004 radiée ; 005 périmée ; 006 du Trésor ; 007 non renouvelable ; 008 sur un bateau ; 009 en réclamation (RAD_INS). Péremptions en 2100 : PROC_GESTDATE pose la fraîcheur WINS en 2099.
+-- 001 à radier ; 002 à renouveler ; 003 à corriger ; 004 radiée ; 005 périmée ; 006 du Trésor ; 007 non renouvelable ; 008 sur un bateau (PENICHE DU BANC, PROC_BATEAU.sql) ; 009 en réclamation (RAD_INS). Péremptions en 2100 : PROC_GESTDATE pose la fraîcheur WINS en 2099.
 EXEC(N'
 INSERT INTO rcs.TypeActeSurete (Code, Libelle, TexteParDefaut, EstDateObligatoire)
     SELECT ''BR'', ''Bordereau de radiation'', ''bordereau de radiation'', 0 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActeSurete WHERE Code = ''BR'');
 INSERT INTO rcs.ActeParTypeSurete (TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation, EstAuteurObligatoire) VALUES
-    (''C'', ''BR'', 0, 1, 0),
+    (''C'', ''BR'', 0, 1, 0), (''H'', ''BR'', 0, 1, 0),
     (''C'', ''SSP'', 1, 0, 0);
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS)
     SELECT ''LOT2_CRADINS_1_IMP'', ''certificat de radiation'', ''certificat de radiation'', ''LOT2_CRADINS_1_IMP'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'' WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CRADINS_1_IMP'');
@@ -21,7 +21,7 @@ INSERT INTO rcs.Surete (Id, IdNavire, NumeroInscription, TypeSurete, EstParTrans
     (1102005, NULL, ''2015C910005'', ''C'', 0, ''20150305'', ''20200305'', NULL, 1, ''20150305'', ''15e0910005''),
     (1102006, NULL, ''2022T910006'', ''T'', 0, ''20220306'', ''21000306'', NULL, 1, ''20220306'', ''22e0910006''),
     (1102007, NULL, ''2022C910007'', ''C'', 0, ''20220307'', ''21000307'', NULL, 0, ''20220307'', ''22e0910007''),
-    (1102008, NULL, ''2022H910008'', ''H'', 0, ''20220308'', ''21000308'', NULL, 1, ''20220308'', ''22e0910008''),
+    (1102008, 2307003, ''2022H910008'', ''H'', 0, ''20220308'', ''21000308'', NULL, 1, ''20220308'', ''22e0910008''),
     (1102009, NULL, ''2022C910009'', ''C'', 0, ''20220309'', ''21000309'', NULL, 1, ''20220309'', ''22e0910009'');
 SET IDENTITY_INSERT rcs.Surete OFF;
 UPDATE rcs.Surete SET EstLiquide = 1, Monnaie = ''EUR'', MontantTotal = 1000 * (Id - 1102000) WHERE Id IN (1102001, 1102002, 1102003);

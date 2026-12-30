@@ -364,9 +364,6 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                           EditionRequisition = "Réquisition de mention en marge", SansCertificatMention = EcrivainMentionsEnMarge.SansCertificat,
                           SansCertificatTransfert = "Sans certificat de transfert de warrant";
 
-    /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
-    internal static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
-
     /// <summary>TYPE_INSCRIPTION.GetCodeProcessus (TableRef\TYPE_INSCRIPTION.cs:125-180) : la fin du nom de la demande validée.</summary>
     private static readonly IReadOnlyDictionary<string, string> CodesProcessus = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -391,8 +388,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     // fix-ok: correction (lot 39, 09/12/2026) -- cause : les mentions NJP et NJD, les éditions sur demande et les frais postaux au poids d'un lot sont faits ici.
     // fix-ok: correction (lot 52, 12/12/2026) -- cause : la réponse RSM à Infogreffe et l'acteur avisé sont faits (PorterDecisionRsmAsync, LireActeurAsync).
     // fix-ok: correction (lot 52, 12/12/2026, refus du chef) -- cause : le commentaire publiable (OPE_COMMENTAIRE) et les avertissements du certificat de
-    // non-faillite (CertificatAvertissementAsync) sont faits ; seules restent les inscriptions sur bateau, hors de la V3.
-    internal const string NonRepris = "Les inscriptions sur bateau ne se saisissent pas encore ici.";
+    // non-faillite (CertificatAvertissementAsync) sont faits. Les inscriptions sur bateau le sont aussi (EcrivainInscriptionsEndettement.Bateau.cs).
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
     internal const string TypeTresor = "T";
@@ -438,6 +434,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         public DateTime? Naissance { get; init; }
         public string LieuNaissance { get; init; } = "";
         public string? Matricule { get; init; }
+
+        /// <summary>Sa part du navire grevé (rcs.CoproprieteNavire ; DBEND_ID_COPBT).</summary>
+        public int? Copropriete { get; init; }
 
         public string Designation => (Denomination.Length > 0 ? Denomination : $"{Patronyme} {Prenom}".Trim()) + (Siren.Length > 0 ? $" ({Siren})" : "");
     }
@@ -515,8 +514,6 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         var code = saisiType.Split(" · ", 2)[0].Trim().ToUpperInvariant();
         TypeLu? type = null;
         if (code.Length == 0) erreurs.Add(IssueGeste.Champ(Inscription, ChampType, CreationV2.Obligatoire(ChampType)));
-        else if (TypesBateau.Contains(code))
-            erreurs.Add(IssueGeste.Champ(Inscription, ChampType, "Une inscription sur bateau ne se saisit pas encore sur cet écran."));
         else if ((type = await TypeAsync(geste, code, ct)) is null)
             erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"« {ChampType} » : {code} n'est pas un type d'inscription du greffe."));
 
@@ -735,6 +732,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // Ce que le type exige et qui manque, ou ce qu'il ne montre pas et qui est saisi ; une réclamation, une attente ou un refus n'enregistre pas l'inscription.
         if (decision.Length == 0 && regle is not null) ReglesDeSaisie.Controler(regle, Saisie, erreurs);
+        var bateau = decision.Length == 0 ? await LireBateauAsync(geste, type?.Code, erreurs, ct) : null;
 
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var t = type!;
@@ -860,6 +858,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (commander) commandesFacturees.Add((new CommandeSaisie(kbis, certificat, typesSaisis), typesSaisis.Length > 0 ? typesSaisis : [t.Code]));
         foreach (var autre in autresDebiteurs)
             if (autre.Commande is { } suivante) commandesFacturees.Add((suivante, suivante.Types.Length > 0 ? suivante.Types : [t.Code]));
+        if (bateau is { CommanderEtat: true }) commandesFacturees.Add((new CommandeSaisie(false, false, []), [t.Code]));
         articles.AddRange(await ArticlesCommandesAsync(geste, deb, commandesFacturees, fraisPostaux && !envoiDejaDuLot, ct));
         // FT 13429 (PROC_CINS.cs:1029-1037) : un seul 801 et un seul 802 sur la facture ; RIG v2 retire les premiers.
         foreach (var envoi in new[] { "801", "802" })
@@ -946,7 +945,8 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         if (!enLot)
             ProposerRecapitulatif(geste, deb, dateInscription, peremption, EditionsRcsV2.Retenues(geste, Prevues(0, 0, 0, "", null)).Select(e => e.Parametre),
-                await AvertissementsAsync(geste, t.Code, dateInscription, montant, monnaie, monnaieParDefaut, new[] { acte }.Concat(autresActes).Select(a => a?.DateActe), ct));
+                (await AvertissementsAsync(geste, t.Code, dateInscription, montant, monnaie, monnaieParDefaut, new[] { acte }.Concat(autresActes).Select(a => a?.DateActe), ct))
+                    .Concat(AvisBateau(bateau, [deb, .. autresDebiteurs.Select(a => a.Dossier)])));
 
         // ---------------------------------------------------------------- Écritures (aucun contrôle après).
         var (numeroInscription, refusNumero) = await CreationV2.NumeroAsync(geste, serie.Trim(), dateInscription.Year, ct);
@@ -955,7 +955,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
 
         var idInscription = await EcrireInscriptionAsync(geste, new InscriptionAEcrire(t.Code, numeroInscription, registre, dateInscription, peremption, diffusion, renouvelable)
-            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant, Complements = complements.Surete }, ct);
+            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant, Navire = bateau?.Id, Complements = complements.Surete }, ct);
 
         // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : 1, 2, 3...) : chacun son adresse et son domicile élu. L'adresse saisie écrite ici
         // sert aussi au client divers qui la reprend (une seule, comme RIG v2 où le client du créancier pointe CREND_ID_ADRBS, ETP_FACTU_INS.cs:105-120).
@@ -995,7 +995,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         foreach (var autre in autresDebiteurs) debiteurs.Add(autre.Dossier.Nouveau ? await CreerDebiteurAsync(geste, autre.Dossier, adressesEcrites, ct) : autre.Dossier);
         var idsDebiteurs = new List<int>();
         for (var i = 0; i < debiteurs.Count; i++)
-            idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, i + 1, debiteurs[i], ct));
+            idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, i + 1, debiteurs[i] with { Copropriete = PartDe(bateau, debiteurs[i])?.Id }, ct));
         var emettrice = t.Code == TypeNantissementParts ? parts.FirstOrDefault() : null;
         if (emettrice is not null)
             await EcrireEmettriceAsync(geste, idInscription, emettrice.Siren, emettrice.Denomination, emettrice.IdDossier, ct);
@@ -1106,7 +1106,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         for (var i = 0; i < autresDebiteurs.Count; i++)
             choixDebiteurs.Add((i + 2, autresDebiteurs[i].Commande, autresDebiteurs[i].Commande is { Types.Length: > 0 } cs ? string.Join(",", cs.Types) : t.Code));
         await EcrireTexteParametreAsync(geste, demande.Id, TexteParametre(demandees, !Coche(geste.Valeur(EditionsRcsV2.Etape, SansLettreEnvoi)),
-            !Coche(geste.Valeur(EditionsRcsV2.Etape, SansRecepisse)), t.Code, choixDebiteurs), ct);
+            !Coche(geste.Valeur(EditionsRcsV2.Etape, SansRecepisse)), t.Code, choixDebiteurs, bateau is { CommanderEtat: true }), ct);
 
         // La facture. Hors lot : celle de la demande (FacturationV2.EcrireAsync). Dans un lot : les frais de la ligne sont TARIFÉS sur la demande
         // mère, sans numéro de facture (FacturationV2.TarifierAsync) ; la dernière ligne du lot (GesteEcran.FinDuLot) écrit la facture unique
@@ -1163,7 +1163,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         for (var i = 0; i < autresDebiteurs.Count; i++)
             if (autresDebiteurs[i].Commande is { } commandeSuivante) commandes.Add((debiteurs[i + 1], idsDebiteurs[i + 1], commandeSuivante));
         var commandesEcrites = new List<TraceGeste>();
-        if (commandes.Count > 0)
+        if (commandes.Count > 0 || bateau is { CommanderEtat: true })
             await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
             {
                 ["PSDVR_ID_DEMANDE"] = demande.Id, ["PSDVR_NOM_VARIABLE"] = "DATE_CERTIFICAT",
@@ -1180,6 +1180,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             commandesEcrites.Add(new TraceGeste("dossier", $"la commande d'état d'endettement de {debiteurCommande.Designation}", idCommande.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Kbis = c.Kbis, CertificatNonFaillite = c.Certificat, Facture = facture.Numero, Etat = "En attente" }));
         }
+        if (bateau is { CommanderEtat: true }) commandesEcrites.Add(await CommanderEtatNavireAsync(geste, bateau, demande.Id, idInscription, t.Code, facture.Numero, ct));
         var editions = await EditionsRcsV2.EcrireAsync(geste, null,
             [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, mere?.Id ?? 0, idInscription, numeroInscription,
                 await DestinataireAsync(geste, facture.Client, ct)))], parametres, "", ct);
@@ -1188,6 +1189,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         var nomsCreanciers = string.Join(", ", creanciers.Select(c => c.Nom));
         var nombreActes = actesProjetes.Count + (acte is null ? 0 : 1) + autresActes.Count;
         var message = $"Inscription {numeroInscription} ({t.Libelle}) du {FormeLigne.Date(dateInscription)} enregistrée sur {string.Join(", ", debiteurs.Select(d => d.Designation))} " +
+                      (bateau is null ? "" : $"pour le {(TypesNavire.Contains(t.Code) ? "navire" : "bateau")} {bateau.Nom} ({bateau.Numero}) ") +
                       $"{(creanciers.Count > 0 ? $"au profit de {nomsCreanciers} " : "")}(registre {registre}{(peremption is { } p ? $", péremption le {FormeLigne.Date(p)}" : "")}) ; demande {demande.Numero} validée" +
                       (reclamee is null ? "" : $", réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (rsm is null ? "" : $", formalité RSM reprise ({actesProjetes.Count} acte{(actesProjetes.Count > 1 ? "s" : "")} de ses pièces), en attente d'archivage, {reponseRsm}") +
@@ -1198,6 +1200,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                  "renouvelable, une mention en marge sur chacune") +
                       $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}" +
                       (commandes.Count == 0 ? "" : $" ; {(commandes.Count > 1 ? $"{commandes.Count} certificats d'endettement commandés" : "certificat d'endettement commandé")}, en attente de traitement") +
+                      (bateau is { CommanderEtat: true } ? " ; état des inscriptions du navire commandé, en attente de traitement" : "") +
                       $".{avisPoids}{avisCertificat}{avisPeremption}";
         var repris = reclamee is not null || rsm is not null;
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
@@ -1976,6 +1979,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["Denomination"] = pm ? Vide(d.Denomination) : null, ["Patronyme"] = pm ? null : d.Patronyme, ["Prenoms"] = pm ? null : Vide(d.Prenom), ["Siren"] = Vide(d.Siren),
         };
         if (d.Matricule is not null) valeurs["MatriculeEmployeur"] = d.Matricule;
+        if (d.Copropriete is not null) valeurs["IdCoproprieteNavire"] = d.Copropriete;
         if (d.Naissance is not null) valeurs["DateNaissance"] = d.Naissance;
         if (d.LieuNaissance.Length > 0) valeurs["LieuNaissance"] = d.LieuNaissance;
         return SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Debiteur, valeurs, ct, ordre, connue: d.IdEntreprise);
@@ -1996,6 +2000,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         public int? IdPrecedente { get; init; }
         public WarrantSaisi? Warrant { get; init; }
 
+        /// <summary>La fiche du bateau grevé (rcs.Navire).</summary>
+        public int? Navire { get; init; }
+
         /// <summary>Les colonnes de rcs.Surete que les compléments de la saisie remplissent (leur date d'effet, sinon celle de l'inscription).</summary>
         public IReadOnlyDictionary<string, object?>? Complements { get; init; }
     }
@@ -2008,6 +2015,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             ["IdSuretePrecedente"] = i.IdPrecedente, ["NumeroInscription"] = i.Numero, ["TypeSurete"] = i.Type, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
             ["EstRenouvelable"] = i.Renouvelable, ["DateDiffusion"] = i.Diffusion, ["ModifieeLe"] = geste.Maintenant.Date, ["NumeroRegistre"] = i.Registre,
         };
+        if (i.Navire is { } navire) valeurs["IdNavire"] = navire;
         if (i.Creance is { } c) (valeurs["EstLiquide"], valeurs["Monnaie"], valeurs["MontantTotal"], valeurs["DateExpiration"]) = (true, Vide(c.Monnaie ?? ""), c.Montant, c.Expiration);
         if (i.Warrant is { } w)
             foreach (var (colonne, valeur) in new (string, object?)[]
@@ -2971,7 +2979,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// fins de ligne CRLF, deux espaces d'indentation, les textes nuls omis, 74 sauts de ligne pour un débiteur sans commande.
     /// </summary>
     private static string TexteParametre(EditionsDemandees e, bool lettreEnvoi, bool recepisse, string typeInscription,
-                                         IReadOnlyList<(int Ordre, CommandeSaisie? Commande, string Types)> debiteurs)
+                                         IReadOnlyList<(int Ordre, CommandeSaisie? Commande, string Types)> debiteurs, bool etatNavire = false)
     {
         static string B(bool v) => v ? "true" : "false";
         var x = new System.Text.StringBuilder();
@@ -2986,7 +2994,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             ("CertificatDeclarationCreance", "Certificat déclaration de créance", typeInscription == "D"),
             ("BordereauNumerisation", "Bordereau de numérisation", true), ("CertificatTransfertWA", "Certificat transfert warrant agricole", e.TransfertWarrant),
         ];
-        void Commande(int retrait, IEnumerable<(string Nom, string Libelle, bool Valeur)> editions, bool etat, bool kbis, bool certificat, string? types)
+        void Commande(int retrait, IEnumerable<(string Nom, string Libelle, bool Valeur)> editions, bool etat, bool kbis, bool certificat, string? types, bool navire = false)
         {
             foreach (var (nom, _, valeur) in editions) L(retrait, $"<{nom}>{B(valeur)}</{nom}>");
             L(retrait, $"<EtatEndettement>{B(etat)}</EtatEndettement>");
@@ -2994,7 +3002,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             L(retrait, $"<CertifNonFailliteCheckedCommandeEtatEndettement>{B(certificat)}</CertifNonFailliteCheckedCommandeEtatEndettement>");
             if (types is not null) L(retrait, types.Length == 0 ? "<TypeInsCommandeEtatEndettement />" : $"<TypeInsCommandeEtatEndettement>{System.Security.SecurityElement.Escape(types)}</TypeInsCommandeEtatEndettement>");
             L(retrait, "<AllTypeInsCheckCommandeEtatEndettement>false</AllTypeInsCheckCommandeEtatEndettement>");
-            L(retrait, "<EtatEndettementBateau>false</EtatEndettementBateau>");
+            L(retrait, $"<EtatEndettementBateau>{B(navire)}</EtatEndettementBateau>");
         }
         var aucune = etape.Select(t => (t.Nom, t.Libelle, false)).ToArray();
         x.Append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
@@ -3013,7 +3021,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         L(1, "<EDITIONS_BATEAU>");
         L(2, "<CommandeEtats>");
-        Commande(3, aucune, false, false, false, null);
+        Commande(3, aucune, false, false, false, null, etatNavire);
         L(2, "</CommandeEtats>");
         L(1, "</EDITIONS_BATEAU>");
         var cochees = etape.Where(t => t.Valeur).Select(t => t.Libelle).ToList();

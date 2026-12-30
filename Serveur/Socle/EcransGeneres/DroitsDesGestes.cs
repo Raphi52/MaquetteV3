@@ -46,6 +46,8 @@ public static class DroitsDesGestes
         ["PROC_ARTGROUPE"] = new(["ARTGROUPE"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:712"),
         ["PROC_ARTICLE"] = new(["ARTICLE"], @"RIG\DLL\Processus\PROC_ARTICLE\PROC_ARTICLE.Designer.cs:60"),
         ["PROC_ARTTVA"] = new(["ARTTVA"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:722"),
+        // La fiche s'ecrit par CNAV et XNAV, les entrees du menu (un bateau : CBAT et XBAT, que le menu de RIG_DEV n'a pas) ; RECH_NAV ne fait que chercher.
+        ["PROC_BATEAU"] = new(["CNAV", "XNAV"], @"RIG\DLL\Processus\Inscriptions\PROC_BATEAU\PROC_BATEAU\PROC_BATEAU.cs:82"),
         ["PROC_BE"] = new(["CDIBE"], @"RIG\DLL\Processus\PROC_BE\FORM_BE.cs:44"),
         ["PROC_CENTRAVOC"] = new(["CENTRAVOC"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:948"),
         ["PROC_CHM"] = new(["CHJCM"], @"RIG\DLL\Processus\PROC_CHM\PROC_CHJCM\PROC_CHJCM.Designer.cs:88"),

@@ -112,6 +112,12 @@ public static class ReglesInscription
         Dit(Cle(Bien, ChampBiensSuivants), R("EtatBienCon") is null || Multiple("EtatBienCon") ? facultatif : masque);
         Dit(SectionParts, np ? bien : gage && bien != masque ? facultatif : masque);
         Dit(parts, np ? bien : facultatif);
+        // Le bateau grevé, à la place du bien : un navire (EtatBateau) ou un bateau fluvial (EtatBateauHF) ; seul un navire a un état des inscriptions (EcrivainInscriptionsEndettement.Bateau.cs).
+        var navire = Etat("EtatBateau", TypesNavire.Contains(type.Code) ? obligatoire : masque);
+        var bateau = navire != masque ? navire : Etat("EtatBateauHF", TypesBateau.Contains(type.Code) && !TypesNavire.Contains(type.Code) ? obligatoire : masque);
+        Dit(SectionBateau, bateau);
+        Dit(Cle(SectionBateau, ChampBateau), bateau);
+        Dit(Cle(SectionBateau, ChampEtatNavire), navire == masque ? masque : facultatif);
         if (Multiple("EtatBienCon")) multiples.Add(Bien);
 
         // Un acte exige l'est aussi par un acte suivant, ou par ceux de la formalite reçue (PROC_CINS._DeduireActesRsmDesPieces). La date et l'auteur suivent le code de l'acte.
@@ -219,11 +225,13 @@ public static class ReglesInscription
     internal static async Task<Dictionary<string, CodeAChoisir[]>> ListesAsync(SqlConnection cn, CancellationToken ct)
     {
         Task<CodeAChoisir[]> Codes(string table, string condition = "") => InscritsDuDossier.CodesAsync(cn, ListeDeCodes.ChoixSql(table, condition), ct);
+        // RIG v2 garde les types sur bateau hors de sa liste de saisie (R_TYPEINSCRI_UTILISABLE_SAISIE = 0) : ils ont leurs propres entrees de menu (INSBAT, INS_HF). Ici, une seule liste.
+        CodeAChoisir[] types = await Codes("rcs.TypeSurete");
+        types = [.. types, .. (await InscritsDuDossier.CodesAsync(cn, $"SELECT Code, Libelle FROM rcs.TypeSurete WHERE Code IN ({string.Join(", ", TypesBateau.Select(t => $"N'{t}'"))}) ORDER BY Libelle", ct)).Where(b => types.All(t => t.Code != b.Code))];
         var listes = new Dictionary<string, CodeAChoisir[]>(StringComparer.Ordinal)
         {
-            // Les types sur bateau ne se saisissent pas encore ici (l'ecrivain les refuse) ; un etat les porte.
-            [TypesInscription] = [.. (await Codes("rcs.TypeSurete")).Where(c => !TypesBateau.Contains(c.Code))],
-            [TypesEtat] = await Codes("rcs.TypeSurete"),
+            [TypesInscription] = types,
+            [TypesEtat] = types,
             [TypesMention] = await Codes("rcs.TypeMentionSurete"),
             [Actes] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisInscription = 1)"),
             [MotifsRadiation] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisRadiation = 1)"),

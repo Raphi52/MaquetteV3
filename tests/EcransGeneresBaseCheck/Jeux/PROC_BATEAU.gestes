@@ -1,0 +1,110 @@
+# Les gestes de EcrivainBateaux (« Bateaux et navires »), sur PROC_BATEAU.sql (données fabriquées). « Éditer l'état des inscriptions » crée une demande : Apres/PROC_BATEAU.gestes.
+# 1. Un navire sans rien : numéro, nom et port (OPEG_BATEAU.cs), au moins un copropriétaire (OPE_COPROPRIETE.cs). Jumeau : bloc 5.
+geste: Ajouter
+valeur: Bateau › Nature = Navire
+resultat: refuse
+erreur: Bateau › Numéro d'enregistrement = « Numéro d'enregistrement » est obligatoire.
+erreur: Bateau › Nom = « Nom » est obligatoire.
+erreur: Bateau › Port = « Port » est obligatoire.
+erreur: Copropriété › Copropriétaires = La somme des parts est différente de 100 (0).
+---
+# 2. Un numéro déjà pris, un port hors de la liste, 90 % seulement. Jumeau : bloc 5.
+geste: Ajouter
+valeur: Bateau › Nature = Navire
+valeur: Bateau › Numéro d'enregistrement = bx 7001
+valeur: Bateau › Nom = Double
+valeur: Bateau › Port = ZZ
+valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT NEUF","Part (%)":"90"}]
+resultat: refuse
+erreur: Copropriété › Copropriétaires = La somme des parts est différente de 100 (90).
+erreur: Bateau › Port = « ZZ » n'est pas un port de la liste.
+erreur: Bateau › Numéro d'enregistrement = Le numéro BX7001 est déjà celui de MISTRAL DU BANC : ouvrez sa fiche pour la corriger.
+---
+# 3. Une part nulle, une personne physique sans prénom (OPE_COPROPRIETE.cs). Jumeau : bloc 5.
+geste: Ajouter
+valeur: Bateau › Nature = Navire
+valeur: Bateau › Numéro d'enregistrement = LR7005
+valeur: Bateau › Nom = Goéland du banc
+valeur: Bateau › Port = LR
+valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT NEUF","Part (%)":"0"},{"Civilité":"MR","Nom ou raison sociale":"PETIT","Part (%)":"100"}]
+resultat: refuse
+erreur: Copropriété › Copropriétaires = Copropriétaire 1 : Les parts de détention ne peuvent pas être égales à 0. Copropriétaire 2 : « Prénoms » est obligatoire.
+---
+# 4. Un bateau fluvial sans immatriculation (OPE_BATEAU_HF.cs). Jumeau : bloc 6.
+geste: Ajouter
+valeur: Bateau › Nature = Bateau fluvial
+valeur: Bateau › Nom = Chaland du banc
+resultat: refuse
+erreur: Bateau › Numéro d'immatriculation = « Numéro d'immatriculation » est obligatoire.
+---
+# 5. LE NAVIRE CRÉÉ : trois parts qui font 100 (33,33 deux fois et 33,34), en capitales.
+geste: Ajouter
+valeur: Bateau › Nature = Navire
+valeur: Bateau › Numéro d'enregistrement = lr7005
+valeur: Bateau › Nom = Goéland du banc
+valeur: Bateau › Port = LR
+valeur: Bateau › Domaine de commerce = PLAISANCE
+valeur: Bateau › Longueur = 9,75
+valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT NEUF","SIREN":"912 003 035","Forme juridique":"SARL","Part (%)":"33,33","Gérant":"oui","Adresse":"1 quai Neuf","Code postal":"17000","Ville":"La Rochelle"},{"Civilité":"MR","Nom ou raison sociale":"PETIT","Prénoms":"Jean","Part (%)":"33,33"},{"Civilité":"PM","Nom ou raison sociale":"SECOND ARMEMENT","Part (%)":"33,34"}]
+resultat: fait
+message: Navire GOÉLAND DU BANC (LR7005) enregistré.
+controle: SELECT CONCAT(EstNavire, '|', EstDerniere, '|', Abrege, '|', Port, '|', DomaineCommerce, '|', FORMAT(Longueur, '0.##', 'en-US')) FROM rcs.Navire WHERE NumeroEnregistrement = 'LR7005' => 1|1|LR7005|LR|PLAISANCE|9.75
+controle: SELECT STRING_AGG(CONCAT(COALESCE(i.Denomination, i.Patronyme), ':', FORMAT(c.Part, '0.##', 'en-US'), ':', CAST(c.EstGerant AS int)), ' / ') WITHIN GROUP (ORDER BY c.Id) FROM rcs.CoproprieteNavire AS c JOIN rcs.Navire AS b ON b.Id = c.IdNavire JOIN rcs.Identite AS i ON i.Id = c.IdIdentite WHERE b.NumeroEnregistrement = 'LR7005' => ARMEMENT NEUF:33.33:1 / PETIT:33.33:0 / SECOND ARMEMENT:33.34:0
+controle: SELECT CONCAT(a.NomVoie, '|', a.Localite) FROM rcs.CoproprieteNavire AS c JOIN rcs.Navire AS b ON b.Id = c.IdNavire JOIN rcs.Adresse AS a ON a.Id = c.IdAdresse WHERE b.NumeroEnregistrement = 'LR7005' => 1 quai Neuf|LA ROCHELLE
+---
+# 6. LE BATEAU FLUVIAL CRÉÉ : ni port ni copropriété.
+geste: Ajouter
+valeur: Bateau › Nature = Bateau fluvial
+valeur: Bateau › Numéro d'immatriculation = pa000702f
+valeur: Bateau › Nom = Chaland du banc
+valeur: Bateau › Date d'immatriculation = 02/03/2018
+valeur: Bateau › Propriétaire = TRANSPORTS DU BANC
+resultat: fait
+message: Bateau CHALAND DU BANC (PA000702F) enregistré.
+controle: SELECT CONCAT(EstNavire, '|', NumeroEnregistrement, '|', CONVERT(varchar(8), DateImmatriculation, 112), '|', Proprietaire) FROM rcs.Navire WHERE Abrege = 'PA000702F' => 0||20180302|TRANSPORTS DU BANC
+---
+# 7. Le numéro d'un navire déjà grevé ne change plus : l'état par navire cherche par ce numéro (Bateau.cs:354-385). Jumeau : bloc 9.
+geste: Modifier
+ids: 2307002
+valeur: Bateau › Numéro d'enregistrement = BX7009
+resultat: refuse
+erreur: Bateau › Numéro d'enregistrement = Des inscriptions sont prises sous ce numéro : il ne change plus. Créez un autre navire si c'en est un autre.
+---
+# 8. Rien de changé ; une fiche dépassée. Jumeau : bloc 9.
+geste: Modifier
+ids: 2307002
+valeur: Bateau › Nom = MISTRAL DU BANC
+resultat: refuse
+message: Rien n'a changé : le bateau garde sa fiche.
+---
+geste: Modifier
+ids: 2307001
+valeur: Bateau › Nom = AUTRE NOM
+resultat: refuse
+message: Cette fiche a été remplacée par une plus récente : rouvrez le navire depuis la liste.
+---
+# 9. UN NAVIRE CORRIGÉ FAIT UNE NOUVELLE FICHE (Bateau.cs:265 et suivantes), sa copropriété avec elle ; une vieille fiche sans copropriétaire en reçoit un.
+geste: Modifier
+ids: 2307004
+valeur: Bateau › Nom = PINASSE NEUVE
+valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT D'ARCACHON","Part (%)":"100"}]
+resultat: fait
+message: Navire PINASSE NEUVE (AC7004) corrigé. Les inscriptions déjà prises gardent la fiche précédente.
+controle: SELECT STRING_AGG(CONCAT(Nom, ':', CAST(EstDerniere AS int), ':', Port), ' / ') WITHIN GROUP (ORDER BY Id) FROM rcs.Navire WHERE NumeroEnregistrement = 'AC7004' => PINASSE DU BANC:0:AC / PINASSE NEUVE:1:AC
+---
+# 10. Un bateau fluvial se corrige sur place : la même fiche.
+geste: Modifier
+ids: 2307003
+valeur: Bateau › Description = Automoteur de 38 mètres
+resultat: fait
+message: Bateau PENICHE DU BANC (BX000701F) corrigé.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(Historique)) FROM rcs.Navire WHERE Abrege = 'BX000701F' => 1|Automoteur de 38 mètres
+fiche: 2307003
+Bateau › Nature = Bateau fluvial
+Bateau › Description = Automoteur de 38 mètres
+---
+# 11. L'état par navire n'existe pas pour un bateau fluvial (Bateau.cs:354-385). Jumeau : Apres/PROC_BATEAU.gestes.
+geste: Agir Éditer l'état des inscriptions
+ids: 2307003
+resultat: refuse
+contient: L'état par bateau n'existe que pour un navire.

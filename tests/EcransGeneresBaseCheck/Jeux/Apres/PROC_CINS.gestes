@@ -588,3 +588,40 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 24-PNLM
 resultat: refuse
 erreur: Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Privilège de la sécurité sociale ».
+---
+# Lot 7 du plan-502d009e (H). Une hypothèque FLUVIALE sur PENICHE DU BANC (données fabriquées, PROC_BATEAU.sql) : l'inscription porte le bateau, sa péremption est à 10 ans. Jumeau refusé : PROC_CINS.gestes, bloc 2.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = H · Hypothèque fluviale
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Bateau › Numéro du bateau = BX000701F
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 45000
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: PENICHE DU BANC
+contient: péremption le 12/06/2035
+controle: SELECT CONCAT(i.TypeSurete, '|', i.NumeroInscription, '|', i.IdNavire, '|', (SELECT COUNT(*) FROM rcs.BienGreve WHERE IdSurete = i.Id)) FROM rcs.Surete AS i WHERE i.Id = (SELECT MAX(Id) FROM rcs.Surete) => H|2025H000001|2307003|0
+---
+# Lot 7 (Q). Une hypothèque MARITIME sur MISTRAL DU BANC, avec l'état du navire commandé : la dernière fiche du numéro, le débiteur relié à sa part (60 %, dit au récapitulatif), la commande EN ATTENTE sur le navire,
+# facturée. Rien ne part vers la blockchain. Jumeau refusé : PROC_CINS.gestes, bloc 2 bis.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = Q · Hypothèque maritime
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Bateau › Numéro du bateau = bx7001
+valeur: Bateau › Commander l'état des inscriptions du navire = oui
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 45000
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: MISTRAL DU BANC
+contient: état des inscriptions du navire commandé
+controle: SELECT CONCAT(i.TypeSurete, '|', i.NumeroInscription, '|', i.IdNavire, '|', (SELECT FORMAT(c.Part, '0.##', 'en-US') FROM rcs.PartieSurete AS p JOIN rcs.CoproprieteNavire AS c ON c.Id = p.IdCoproprieteNavire WHERE p.IdSurete = i.Id AND p.Qualite = 'Debiteur')) FROM rcs.Surete AS i WHERE i.Id = (SELECT MAX(Id) FROM rcs.Surete) => Q|2025Q000001|2307002|60
+controle: SELECT CONCAT(c.Objet, '|', c.NumeroNavire, '|', c.TypesSurete, '|', c.Etat, '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdSurete = (SELECT MAX(Id) FROM rcs.Surete) => Navire|BX7001|Q|1|facturee

@@ -28,9 +28,8 @@ namespace RigV3.Serveur.Socle.Editions;
 /// Ce que RIG v2 ÉCRIT en même temps qu'il extrait (les mentions marquées éditées, la date de l'état commandé) est à part :
 /// <see cref="ApresProductionAsync"/>, appelé quand le document est rangé. Une extraction seule ne change rien à la base.
 ///
-/// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; le port d'un
-/// navire sort par son code, la table des quartiers maritimes étant dans la base commune de RIG v2 (RIG_DEV n'a ni bateau ni inscription maritime :
-/// ces branches suivent la source, sans cas réel comparé) ; depuis le 28/08/2026 RIG v2 dev fait
+/// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; RIG_DEV n'a ni bateau
+/// ni inscription maritime : ces branches suivent la source, comparées à un jeu fabriqué, jamais à un cas réel ; depuis le 28/08/2026 RIG v2 dev fait
 /// le récépissé d'inscription avec un modèle Word (réglage MQTT_USE_DOCX), la V3 avec son modèle HTML ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
 /// </summary>
 internal sealed partial class FluxInscriptions
@@ -656,7 +655,7 @@ internal sealed partial class FluxInscriptions
     private static void Bateau(FluxXml.Noeud etape, Ligne b, List<Ligne>? debiteurs)
     {
         var navire = b.B("EstNavire");
-        var (nom, numero, port) = (b.T("Nom"), b.T(navire ? "NumeroEnregistrement" : "Abrege"), b.T("Port"));
+        var (nom, numero, port) = (b.T("Nom"), b.T(navire ? "NumeroEnregistrement" : "Abrege"), EcransGeneres.QuartiersMaritimes.Nom(b.T("Port")));
         var (lieu, date) = (b.T("LieuImmatriculation"), b.DOuVide("DateImmatriculation"));
         var immatriculation = date != "" ? "Immatriculé le " + date + (lieu != "" ? " à/au " + lieu : "") : lieu != "" ? "Lieu d'immatriculation : " + lieu : "";
         var fraction = (debiteurs ?? []).Sum(d => d["Part"] is { } p ? Convert.ToDecimal(p, CultureInfo.InvariantCulture) : 0m);

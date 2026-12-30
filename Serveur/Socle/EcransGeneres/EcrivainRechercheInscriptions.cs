@@ -15,8 +15,6 @@ internal sealed class EcrivainRechercheInscriptions : IEcrivainEcran
 {
     internal const string Radier = "Radier", Renouveler = "Renouveler", Corriger = "Corriger", Mention = "Ajouter une mention";
 
-    private const string Bateau = "Inscription sur un bateau : ce traitement n'est pas disponible ici.";
-
     public string Procedure => LecteurRechercheInscriptions.CodeProcedure;
     public string Ecran => "Rechercher une inscription";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
@@ -39,8 +37,7 @@ internal sealed class EcrivainRechercheInscriptions : IEcrivainEcran
     }
 
     private static async Task<string?> RaisonAsync(DemandeInscriptionV2.Lecture lire, DemandeInscriptionV2.Inscription i, string bouton, int mention, CancellationToken ct)
-        => bouton == Mention ? i.Bateau ? Bateau : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, mention, false, false, DemandeInscriptionV2.LibelleTraitement, ct)
-         : DemandeInscriptionV2.SurBateau(i) ? Bateau
+        => bouton == Mention ? await DemandeInscriptionV2.RefusEntreeAsync(lire, i, mention, false, false, DemandeInscriptionV2.LibelleTraitement, ct)
          : bouton == Renouveler && i.Type == EcrivainInscriptionsEndettement.TypeTresor ? "Une inscription du Trésor se renouvelle en saisissant la nouvelle inscription."
          : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, 0, bouton != Corriger, bouton == Renouveler, DemandeInscriptionV2.LibelleTraitement, ct);
 
@@ -69,7 +66,7 @@ internal sealed class EcrivainRechercheInscriptions : IEcrivainEcran
         var neuve = mention == 0;
         if (neuve)
         {
-            var (creee, refus) = await EcrivainMentionsEnMarge.CreerAsync(geste, new(0, "", $"MMA sur l'inscription {i.Numero}", "A", "Arrivée", id, i.Numero, false), ct);
+            var (creee, refus) = await EcrivainMentionsEnMarge.CreerAsync(geste, new(0, "", $"MMA sur l'inscription {i.Numero}", "A", "Arrivée", id, i.Numero), ct);
             if (creee is null) return IssueGeste.Refuser(refus!);
             mention = creee.Id;
         }

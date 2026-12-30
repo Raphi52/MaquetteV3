@@ -14,7 +14,6 @@ static class ReglesParType
     static readonly Dictionary<string, string> Ecarts = new()
     {
         ["GererCreancierResolution"] = "0 pour tous les types de RIG v2 : aucun greffe ne montre ce champ",
-        ["EtatBateau"] = "types sur bateau, non saisissables dans la V3 : lot 7", ["EtatBateauHF"] = "types sur bateau, non saisissables dans la V3 : lot 7",
         ["NbAnneeDeValiditeProv"] = "peremption provisoire d'un nantissement judiciaire : calculee par l'ecrivain, rien a montrer", ["NbMoisDeValiditeProv"] = "idem NbAnneeDeValiditeProv",
         ["NbJourMaxApresActeEndDate"] = "delai entre l'acte et l'inscription, controle de l'ecrivain, rien a montrer", ["NbJoursAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain",
         ["NbMoisAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain", ["IsObliDatePeremption"] = "la peremption est calculee, jamais saisie dans la V3",
@@ -30,6 +29,8 @@ static class ReglesParType
         "EtatDateEffet", "EtatDebEndMatriculeEmplo", "EtatBienConAdresse", "EtatBienConDesignContrat", "EtatBienConImmatBien", "EtatBienConPrix", "EtatBienConAutresElements", "GererBienConDeplacement",
         "GererBienConFactuAnnexBor", "EtatCreEndTauxInteret", "EtatCreEndCreancesFutures", "EtatCreEndDateEcheance", "EtatCreEndActionResol", "EtatCreEndAlienerFongible", "EtatCreEndAlienerParSoc",
         "EtatCreEndConvPartArt244", "EtatCreEndDeplaceFongible", "EtatCreEndDisposPart", "EtatCreEndElementsPropInt", "EtatCreEndExistePacteCom", "GererCreEndSaufMemoire",
+        // Le lot 7 : un navire (EtatBateau) ou un bateau fluvial (EtatBateauHF).
+        "EtatBateau", "EtatBateauHF",
     ];
 
     const string Masque = "Masque", Facultatif = "Facultatif", Obligatoire = "Obligatoire";
@@ -52,6 +53,8 @@ static class ReglesParType
         var prix = A("EtatBienConPrix") == Masque ? Masque : Obligatoire;
         return new()
         {
+            ["Bateau"] = A("EtatBateau") != Masque ? A("EtatBateau") : A("EtatBateauHF"), ["Bateau › Numéro du bateau"] = A("EtatBateau") != Masque ? A("EtatBateau") : A("EtatBateauHF"),
+            ["Bateau › Commander l'état des inscriptions du navire"] = Si(p("EtatBateau") != "0"),
             ["Débiteur"] = Obligatoire, ["Inscription"] = Obligatoire, ["Inscription › N° de l'inscription renouvelée"] = Si(type == "T"),
             ["Créancier"] = creancier, ["Créancier › Nom du créancier"] = Sous(creancier, Obligatoire),
             ["Créancier › Adresse du créancier"] = Sous(creancier, p("IsObliCreancierAdresse") == "1" ? Obligatoire : Facultatif),

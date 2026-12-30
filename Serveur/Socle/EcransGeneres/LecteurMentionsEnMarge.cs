@@ -92,7 +92,6 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
         if (await DemandeInscriptionV2.LireAsync(lire, inscription, false, ct) is not { } i || await ListeInscriptions.ViseeAsync(baseGreffe, inscription, ct) is not { } visee) return null;
         var motif = etat is "V" or "T" or "O" ? ListeInscriptions.Close(libelle)
             : !parInscription ? null
-            : i.Bateau ? "cette inscription porte sur un bateau, ses mentions ne se saisissent pas encore ici"
             : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, 0, false, false, DemandeInscriptionV2.LibelleTraitement, ct) is { } refus ? ListeInscriptions.EnPhrase(refus) : null;
         var ouverte = motif is null;
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(lire, maintenant, ct);
@@ -163,7 +162,6 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
     /// <summary>Ce que « Valider » fera : la mention portée, l'inscription qui reste en vigueur, sa péremption si la mention la change, les éditions.</summary>
     private static async Task<string> EffetAsync(SqlConnection cn, DemandeInscriptionV2.Inscription i, ListeInscriptions.Visee visee, DateTime travail, CancellationToken ct)
     {
-        if (i.Bateau) return "Une mention sur un bateau ne se valide pas encore ici ; la demande peut être réclamée, mise en attente ou refusée.";
         var peremption = "";
         if (i.Type == "N" && (await ReglesInscription.TypesAsync(cn, null, i.Date, i.Type, ct)).FirstOrDefault() is { } type
             && EcrivainRenouvellementInscription.Peremption(travail, type.Reglages.GetValueOrDefault("NbAnneeDeValidite"), type.Reglages.GetValueOrDefault("NbMoisDeValidite")) is { } p)
@@ -199,20 +197,20 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
     private static async Task<string[][]> BateauAsync(SqlConnection baseGreffe, int? bateau, CancellationToken ct)
     {
         if (bateau is null) return [];
-        await using var r = await LectureV2.LireAsync(baseGreffe, """
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
             SELECT Abrege, NumeroEnregistrement, Nom, DateImmatriculation, LieuImmatriculation, Proprietaire, Historique, NumeroMatriculeDouane,
-                   NumeroOmi, NumeroCoque, Port, Registre, DomaineCommerce, Longueur, Jauge, Nationalite, NomGardien
-            FROM rcs.Navire WHERE Id = @b
+                   NumeroOmi, NumeroCoque, Port, Registre, COALESCE(d.Libelle, DomaineCommerce) AS DomaineCommerce, Longueur, Jauge, Nationalite, NomGardien
+            FROM rcs.Navire AS b LEFT JOIN {ListeDeCodes.Fermees["TYPE_DOMAINE_COMMERCE_NAVIRE"]} AS d ON d.Code = b.DomaineCommerce WHERE b.Id = @b
             """, ct, new SqlParameter("@b", bateau.Value));
         if (!await r.ReadAsync(ct)) return [];
-        string T(string colonne) => FormeLigne.Texte(r, colonne);
+        string T(string colonne) => FormeLigne.Texte(r, colonne); string N(string colonne) => FicheBateau.Nombre(CriteresConsultation.Decimal(r, colonne));
         return
         [
             ["Abrégé", T("Abrege")], ["N° d'enregistrement", T("NumeroEnregistrement")], ["Nom du bateau", T("Nom")],
             ["Date d'immatriculation", FormeLigne.Date(FormeLigne.DateDe(r, "DateImmatriculation"))], ["Lieu d'immatriculation", T("LieuImmatriculation")],
             ["Propriétaire", T("Proprietaire")], ["Historique", T("Historique")], ["Numéro matricule douane", T("NumeroMatriculeDouane")],
-            ["Numéro OMI", T("NumeroOmi")], ["Numéro CIN", T("NumeroCoque")], ["Port", T("Port")], ["Registre", T("Registre")],
-            ["Domaine de commerce", T("DomaineCommerce")], ["Longueur", T("Longueur")], ["Jauge", T("Jauge")], ["Nationalité", T("Nationalite")],
+            ["Numéro OMI", T("NumeroOmi")], ["Numéro CIN", T("NumeroCoque")], ["Port", QuartiersMaritimes.Nom(T("Port"))], ["Registre", T("Registre")],
+            ["Domaine de commerce", T("DomaineCommerce")], ["Longueur", N("Longueur")], ["Jauge", N("Jauge")], ["Nationalité", T("Nationalite")],
             ["Nom du gardien", T("NomGardien")],
         ];
     }

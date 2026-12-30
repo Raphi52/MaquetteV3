@@ -120,7 +120,7 @@ public static class EcranCorrespondances
         ["PROC_RIGPARAMACCUEIL"] = "PROC_ACCUEIL_PARAM",
         ["PROC_VGED"] = PageDossier,
         ["PROC_VDOSSIER"] = PageDossier,
-        ["PROC_BATEAU"] = "PROC_RECHERCHE_BATEAU",
+        ["PROC_RECHERCHE_BATEAU"] = "PROC_BATEAU",
         // Meme fonction, autre code au menu de la maquette (correspondance a valider par le referent) : la gestion des
         // experts et des juges, les divergences BEN, les habilitations (les droits des comptes, SOC-002).
         ["PROC_GEXPERT"] = "PROC_EXPERT",
