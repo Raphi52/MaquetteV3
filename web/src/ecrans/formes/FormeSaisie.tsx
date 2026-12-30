@@ -3,9 +3,9 @@
 // (texte, date, liste, case), pas des puces, et on la parcourt librement par la frise. Creer controle les etapes
 // obligatoires de la fiche. Sous le formulaire, les saisies du greffe (les lignes) en liste moderne.
 // LA MOSAÏQUE (/draft du 29/12/2026, conv-3290, proposition 4 choisie par l'utilisateur) : tout le formulaire se voit, les sections en
-// blocs teintes par famille (famillesSaisie.ts), les petites deux par deux. La liste de gauche y mene et leur bloc se surligne ; elle suit
-// le defilement et le curseur (useMosaique.ts). « Prochain champ » mene au premier champ exige encore vide, Entree au champ suivant. L'etape
-// « courante » est le bloc surligne : elle ne cache plus les autres.
+// blocs teintes par famille, les petites deux par deux. La liste de gauche y mene et leur bloc se surligne ; elle suit le defilement et le
+// curseur (morceaux communs : composants/Mosaique.tsx, blocs.ts, useMosaique.ts). « Prochain champ » (useProchainChamp.ts) mene au
+// premier champ exige encore vide, Entree au champ suivant. L'etape « courante » est le bloc surligne : elle ne cache plus les autres.
 // Creer va a l'ecrivain de la procedure (type Creer, les champs remplis) ; cree, la saisie se vide et la liste est relue
 // (plan « RIG v3 100 % fonctionnel », lot 2). Sans ecrivain ou sans serveur : « Demonstration », la saisie reste.
 // LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : Creer controle d'abord chaque etape -- un champ exige vide, un format faux
@@ -36,8 +36,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { PdfDuGreffe } from './PdfDuGreffe'
-import { blocsLarges, famillesDe } from './famillesSaisie'
-import { useMosaique } from './useMosaique'
+import { useProchainChamp } from './useProchainChamp'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
 import { InscritsDuDossier } from './InscritsDuDossier'
@@ -53,7 +52,10 @@ import {
 } from './commun'
 import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
 import { Dca, PanneauAnalyseDca, panneauAnalyseDca, saisiesReclamation } from '../analyseDca/PanneauAnalyseDca'
-import { Intitule, Vignette } from '../../composants/Vignette'
+import { blocsLarges, famillesDe, tailleDeSection } from '../../composants/blocs'
+import { CadreDefilant, Parcours, SectionsAGauche } from '../../composants/Mosaique'
+import { useMosaique } from '../../composants/useMosaique'
+import { Intitule } from '../../composants/Vignette'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -217,16 +219,17 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     annoncer('Décision « Réclamer » et motif préremplis depuis l’analyse : choisissez le code du motif, relisez, puis « Créer ». Rien n’est encore enregistré.')
   }
 
-  const familles = famillesDe(etapes)
+  const familles = famillesDe(etapes.map((e) => e.titre))
   const etats = etapes.map((e) => etatDeSection(e, saisies))
   const restent = etats.reduce((n, e) => n + e.reste, 0)
   const mosaique = useMosaique({
-    etapes, saisies, courante,
+    nombre: etapes.length, courante,
     choisir: (k) => {
       if (courante === 0 && k > 0) preremplir()
       if (k !== courante) poserCourante(k)
     },
   })
+  const prochain = useProchainChamp({ etapes, saisies, courante, mosaique })
   // Le focus sur le premier rouge (useErreurs) defile aussi l'ecran : le formulaire y revient en entier, sa liste et son pied visibles.
   const { recadrer } = mosaique
   useEffect(() => { if (rouges.tour > 0) recadrer() }, [rouges.tour, recadrer])
@@ -248,52 +251,26 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={restent > 0 ? <><b>{restent}</b> {restent > 1 ? 'champs requis restent' : 'champ requis reste'}</> : 'Rien de requis ne manque'}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
-        <div className="rig-saisie rig-eg-saisie">
-          <div className="rig-eg-saisie__gauche">
-          {/* L'avancement d'un coup d'œil : un trait par section, plein quand elle est faite. La liste dessous dit la meme chose en mots. */}
-          <div className="rig-eg-avancement" aria-hidden="true">
-            {etapes.map((e, k) => <i key={e.titre} className={`rig-lm-t-${familles[k]!.teinte}`} data-fait={etats[k]!.faite || undefined} data-ici={k === courante || undefined} />)}
-          </div>
-          <ol className="rig-frise" aria-label="Étapes de la saisie">
-            {etapes.map((e, k) => {
-              const { faite, dit } = etats[k]!
-              const famille = familles[k]!
-              const fautive = enErreur(e.titre, rouges.erreurs)
-              return (
-                <li key={e.titre} className={`rig-frise__pas rig-lm-t-${famille.teinte}${faite ? ' rig-frise__pas--complet' : ''}${k === courante ? ' rig-frise__pas--courant' : ''}${fautive ? ' rig-frise__pas--erreur' : ''}`}>
-                  {/* Le nom d'une famille se dit une fois ; plus bas, sa teinte suffit. */}
-                  {familles.indexOf(famille) === k && <span className="rig-eg-saisie__famille">{famille.nom}</span>}
-                  <button type="button" className="rig-frise__bouton" aria-current={k === courante ? 'step' : undefined}
-                          onClick={() => mosaique.mener(k)}>
-                    <span className="rig-frise__pastille">{faite ? '✓' : k + 1}</span>
-                    <Vignette de={e.titre} />
-                    <span className="rig-frise__libelle">{e.titre}</span>
-                    {dit !== '' && <span className="rig-eg-saisie__dit">{dit}</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-          </div>
-          <div className="rig-eg-etape">
+        <Parcours gauche={<SectionsAGauche etiquette="Étapes de la saisie" avancement courante={courante} mener={mosaique.mener}
+                                           sections={etapes.map((e, k) => ({ titre: e.titre, famille: familles[k]!, faite: etats[k]!.faite, dit: etats[k]!.dit, enErreur: enErreur(e.titre, rouges.erreurs) }))} />}>
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
             {recap === null && (
-              <div className={`rig-eg-defile${mosaique.vise ? ' rig-eg-defile--vise' : ''}`} {...mosaique.zone}>
+              <CadreDefilant mosaique={mosaique} auCurseur={prochain.suivreCurseur}>
               <Sections sections={etapes} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
-                        mosaique={{ active: courante, teintes: familles.map((f) => f.teinte), larges: blocsLarges(etapes), entrer: mosaique.entrer,
+                        mosaique={{ active: courante, teintes: familles.map((f) => f.teinte), larges: blocsLarges(etapes.map(tailleDeSection)), entrer: mosaique.entrer,
                                     apres: (s) => analyseDca && s.titre === Dca.etapePieces
                                       && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} /> }}
                         avant={(s) => <InscritsDuDossier etape={s} etapes={etapes} choix={choix} lire={(k) => saisies[k] ?? ''}
                                                          changer={(v) => { for (const [k, x] of Object.entries(v)) changer(k, x) }}
                                                          aller={(titre) => mosaique.mener(etapes.findIndex((e) => e.titre === titre))} />} />
-              </div>
+              </CadreDefilant>
             )}
             <Annonce texte={annonce} />
             <PiedListe>
               {recap === null && demandeRecue !== '' &&
                 <button type="button" className="rig-lm-outil" onClick={() => lireDocument(demandeRecue)}>Lire le document</button>}
-              {recap === null && mosaique.prochain &&
-                <button type="button" className="rig-lm-outil rig-eg-prochain" onClick={mosaique.allerAuProchain}>Prochain champ : <b>{mosaique.prochain}</b> →</button>}
+              {recap === null && prochain.libelle &&
+                <button type="button" className="rig-lm-outil rig-eg-prochain" onClick={prochain.aller}>Prochain champ : <b>{prochain.libelle}</b> →</button>}
               <span className="rig-eg-espace" />
               {/* Le recapitulatif est en lecture seule : rien a verifier ni a creer avant « Nouvelle saisie ». */}
               <button type="button" className="rig-lm-outil" onClick={verifier} disabled={recap !== null}
@@ -301,8 +278,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
               <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={creer} disabled={recap !== null}
                       title={`Dans RIG v2 : « ${d.valider} »`}>Créer</button>
             </PiedListe>
-          </div>
-        </div>
+        </Parcours>
       </ListeModerne>
 
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
