@@ -49,6 +49,37 @@ internal static class SuretesRcs
         await geste.EcrireAsync("DELETE FROM rcs.FormaliteSurete WHERE Id = @f", ct, new SqlParameter("@f", idFormalite));
     }
 
+    /// <summary>Ce qui part avec une inscription supprimée, dans l'ordre où cela s'efface (les lignes qui en visent d'autres d'abord) : la table, et ses lignes pour l'inscription « @i ».</summary>
+    internal static readonly (string Table, string Lignes)[] Dependances =
+    [
+        ("rcs.CommandeEtatSurete", "IdSurete = @i OR IdPartieSurete IN (SELECT Id FROM rcs.PartieSurete WHERE IdSurete = @i)"),
+        ("rcs.ActeSurete", "IdSurete = @i OR IdFormalite IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i)"),
+        ("rcs.PartsNanties", "IdBienGreve IN (SELECT Id FROM rcs.BienGreve WHERE IdSurete = @i)"),
+        ("rcs.BienGreve", "IdSurete = @i"), ("rcs.Note", "IdSurete = @i"), ("rcs.FormaliteSurete", "IdSurete = @i"), ("rcs.PartieSurete", "IdSurete = @i"),
+    ];
+
+    /// <summary>Les tables dont une suppression d'inscription garde la copie (<see cref="GesteEnCours.RangerSupprimeeAsync"/>).</summary>
+    internal static readonly string[] TablesSupprimees = [.. Dependances.Select(d => d.Table), "rcs.Surete"];
+
+    /// <summary>L'inscription supprimée avec tout ce qu'elle porte (Inscription.Delete, Inscription.cs:1485-1680), copiée d'abord dans les lignes supprimées. Les demandes restent, sans elle ; l'inscription qui la
+    /// renouvelait reste, sans précédente ; les adresses et le bateau restent.</summary>
+    internal static async Task SupprimerAsync(GesteEnCours geste, int idSurete, CancellationToken ct)
+    {
+        SqlParameter Id() => new("@i", idSurete);
+        await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdSurete = @i OR IdFormaliteSurete IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i)", ct, Id());
+        await geste.EcrireAsync("UPDATE rcs.Surete SET IdSuretePrecedente = NULL WHERE IdSuretePrecedente = @i", ct, Id());
+        foreach (var (table, lignes) in Dependances)
+        {
+            var ids = new List<int>();
+            await using (var r = await geste.LireAsync($"SELECT Id FROM {table} WHERE {lignes} ORDER BY Id", ct, Id()))
+                while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+            foreach (var id in ids) await geste.RangerSupprimeeAsync(table, id, ct);
+            if (ids.Count > 0) await geste.EcrireAsync($"DELETE FROM {table} WHERE {lignes}", ct, Id());
+        }
+        await geste.RangerSupprimeeAsync("rcs.Surete", idSurete, ct);
+        await geste.EcrireAsync("DELETE FROM rcs.Surete WHERE Id = @i", ct, Id());
+    }
+
     /// <summary>L'inscription a changé aujourd'hui.</summary>
     internal static Task ToucherAsync(GesteEnCours geste, int idSurete, CancellationToken ct, bool nonRenouvelable = false)
         => geste.EcrireAsync($"UPDATE rcs.Surete SET {(nonRenouvelable ? "EstRenouvelable = 0, " : "")}ModifieeLe = @jour WHERE Id = @i", ct, new SqlParameter("@jour", geste.Maintenant.Date),

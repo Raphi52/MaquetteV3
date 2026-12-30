@@ -1,0 +1,26 @@
+# 1. LE CHOIX D'UN CREANCIER A LA SAISIE : « État » = Actif. MARTIN BANC, desactive, n'y est pas ; son jumeau : bloc 2.
+texte: BANC
+critere: État = Actif
+lignes:
+BANQUE BANC ALPHA | L6BQA · 912 003 019 · PARIS · 1 inscription | Personnes morales | AFaire | []
+CREDIT BANC BETA | L6DBL · 0 inscription | Personnes morales | AFaire | []
+CREDIT BANC GAMMA | L6DBL · 0 inscription | Personnes morales | AFaire | []
+---
+# 2. Les desactives seuls.
+critere: État = Désactivé
+lignes:
+MARTIN BANC | L6MART · DIJON · 1 inscription | Personnes physiques | EnCours | []
+---
+# 3. Par l'abrege, sans la casse.
+texte: l6mart
+lignes:
+MARTIN BANC | L6MART · DIJON · 1 inscription | Personnes physiques | EnCours | []
+---
+# 4. Par le SIREN, ecrit avec ses blancs.
+texte: 912 003 019
+lignes:
+BANQUE BANC ALPHA | L6BQA · 912 003 019 · PARIS · 1 inscription | Personnes morales | AFaire | []
+---
+# 5. L'entree d'un autre usage ne se trouve pas, meme par son abrege.
+texte: L6AUTRE
+lignes:

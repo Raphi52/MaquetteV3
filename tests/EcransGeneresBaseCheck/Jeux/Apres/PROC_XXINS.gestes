@@ -1,0 +1,32 @@
+# Les gestes acceptés de « Supprimer une inscription ». Source : PROC_XXINS.cs, Inscription.Delete (Inscription.cs:1485-1680).
+# 1. Avec son contenu, et son numéro libéré : tout part, l'inscription suivante perd son lien, l'ancienne demande reste sans elle ; la demande de suppression, validée, porte le nom de RIG v2.
+geste: Confirmer
+ids: I1106001
+valeur: Suppression › Libérer le numéro d'inscription = true
+resultat: fait
+contient: Inscription 2026Z000012 supprimée, numéro libéré
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106001), (SELECT COUNT(*) FROM rcs.PartieSurete WHERE IdSurete = 1106001), (SELECT COUNT(*) FROM rcs.BienGreve WHERE IdSurete = 1106001), (SELECT COUNT(*) FROM rcs.Note WHERE IdSurete = 1106001), (SELECT COUNT(*) FROM rcs.ActeSurete WHERE IdSurete = 1106001), (SELECT COUNT(*) FROM rcs.FormaliteSurete WHERE IdSurete = 1106001), (SELECT COUNT(*) FROM rcs.DemandeObjet WHERE IdSurete = 1106001)) => 0000000
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(30), IdSuretePrecedente), 'sans précédente'), '|', NumeroInscription) FROM rcs.Surete WHERE Id = 1106002 => sans précédente|2026Z000013
+controle: SELECT CONCAT(Etat, '|', Nom, '|', ISNULL(CONVERT(varchar(30), IdSurete), 'sans inscription')) FROM rcs.DemandeLiee WHERE Id = 1106701 => V|DEPART DU BANC (511060301)|sans inscription
+controle: SELECT CONCAT(Etat, '|', CONVERT(int, EstEnCours), '|', Nom, '|', NumeroIndicatif, '|', ISNULL(CONVERT(varchar(30), IdSurete), 'sans inscription')) FROM rcs.DemandeLiee WHERE CodeFonction = 'XXINS' AND NumeroIndicatif = '2026Z000012' => V|0|Suppression de l'inscription 2026Z000012 - Avec libération du numéro 2026Z000012|2026Z000012|sans inscription
+controle: SELECT CONCAT(Evenement, '|', Explication) FROM num.Journal WHERE Serie = 'EZZ' AND Numero = '2026Z000012' => restitution|Suppression Inscription avec libération du numéro
+controle: SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'rcs.Surete' AND IdLigne = 1106001 => 1
+---
+# 2. Sans libérer le numéro : la série n'en sait rien.
+geste: Confirmer
+ids: I1106005
+resultat: fait
+contient: Inscription 2026Z000014 supprimée, numéro gardé
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106005), '|', (SELECT COUNT(*) FROM num.Journal WHERE Serie = 'EZZ' AND Numero = '2026Z000014')) => 0|0
+controle: SELECT Nom FROM rcs.Demande WHERE CodeFonction = 'XXINS' AND NumeroIndicatif = '2026Z000014' => Suppression de l'inscription 2026Z000014 - Sans libération du numéro 2026Z000014
+---
+# 3. Une inscription radiée et périmée se supprime aussi (IsSupprimable ne le regarde pas).
+geste: Confirmer
+ids: I1106008
+resultat: fait
+contient: Inscription 2018C920008 supprimée
+---
+# 4. Rejouée : elle n'existe plus.
+geste: Confirmer
+ids: I1106001
+resultat: refuse

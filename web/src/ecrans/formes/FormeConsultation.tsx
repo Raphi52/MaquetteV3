@@ -10,9 +10,11 @@
 import { useContext, useState } from 'react'
 import { PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
+import { ChoixDuDossier, useChoixDuDossier } from './choixDuDossier'
 import { Resultats } from './Resultats'
+import { ResultatsEnColonnes } from './ResultatsEnColonnes'
 import { FicheSommaire } from './FicheSommaire'
-import { Annonce, DossierDeLEcran, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes, type LigneTenue,
+import { Annonce, DossierDeLEcran, OuvrirDossier, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes, type LigneTenue,
 } from './commun'
 
 /** Une fiche en lecture n'a jamais de rouge : le meme objet a chaque rendu (FicheSommaire compare ses rouges d'un rendu a l'autre). */
@@ -30,15 +32,26 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
   const sel = ouverteParGeste ?? (ouverte === null ? undefined : lignes.find((l) => l.i === ouverte))
   const { fiche } = useFiche(d, sel, vue)
+  const codes = useChoixDuDossier(d, '', '')
+  const ouvrirPage = useContext(OuvrirDossier)
 
   const gestes = gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher')
   const agir = (g: string, l: LigneTenue) => void jouer({ type: 'Agir', nom: g, groupe: l.groupe, ids: [l.id], valeurs: {} }, refus(g, `: « ${l.nom} »`), relire)
   if (!sel) {
+    if (d.colonnes.length > 0) {
+      return <ChoixDuDossier.Provider value={codes}>
+        <ResultatsEnColonnes d={d} lignes={lues} annonce={annonce} ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
+      </ChoixDuDossier.Provider>
+    }
     return <Resultats d={d} lignes={lues} forme="Consultation" invite="Choisissez une ligne pour lire sa fiche." annonce={annonce}
                       gestes={{ ouvrir: () => 'Ouvrir la fiche', gestes: (l) => gestes.map((g) => ({ libelle: g, agir: () => agir(g, l) })) }}
                       ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
   }
   const etat = etatDe(d, sel)
+  // Un bouton gris dit pourquoi, sous la barre et au survol ; une meme raison pour plusieurs boutons ne se dit qu'une fois.
+  const inactifs = fiche?.fiche?.gestesInactifs ?? {}
+  const raisons = [...new Set(gestes.flatMap((g) => inactifs[g] ?? []))].map((r) => `${gestes.filter((g) => inactifs[g] === r).join(', ')} : ${r}`)
+  const page = fiche?.fiche?.numeroDeLaPage
   const retour = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
@@ -51,15 +64,17 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
                      }}
                      entete={<>
                        {gestes.length > 0 && <div className="rig-lm-outils">
+                         {page && ouvrirPage && <button type="button" className="rig-lm-outil" onClick={() => ouvrirPage(page)}>Voir les pièces et éditions</button>}
                          <span className="rig-eg-espace" />
                          {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »
                              n'en sont pas sur une fiche en lecture. fix-ok: mesure (releve des 11 descripteurs Consultation) -- aucun
                              ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
                              n'affichait rien. */}
                          {gestes.map((g) => (
-                           <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g, sel)}>{g}</button>
+                           <button key={g} type="button" className="rig-lm-outil" disabled={!!inactifs[g]} title={inactifs[g]} onClick={() => agir(g, sel)}>{g}</button>
                          ))}
                        </div>}
+                       {raisons.map((r) => <p key={r} className="rig-eg-note" role="note">{r}</p>)}
                        <Annonce texte={annonce} />
                        {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
                      </>} />

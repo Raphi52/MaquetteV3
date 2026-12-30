@@ -391,7 +391,7 @@
     transition: background-color .12s;
   }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) > span:not(.rig-bascule__temoin) { overflow: hidden; text-overflow: ellipsis; }
-  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):not([aria-pressed="true"], .rig-bascule--actif):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
   & .rig-filtre-valeur[data-teinte]::before, & [data-valeurs] > .rig-bascule[data-teinte]::before {
     content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte);

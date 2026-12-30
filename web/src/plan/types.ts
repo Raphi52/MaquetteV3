@@ -325,6 +325,8 @@ export interface DescripteurEcranVue {
   /** Une Operation qui vise UN seul objet, que la fiche RIG v2 RECOIT d'un autre ecran : aucune liste, il se designe par
    * son numero dans le seul critere. */
   objetUnique?: boolean
+  /** Une Operation ou l'objet coche se lit en entier aux consequences, ses champs modifiables s'y corrigent (DescripteurEcran.FicheAuxConsequences). */
+  ficheAuxConsequences?: boolean
   /** Un Referentiel dont la fiche RIG v2 n'ajoute pas de ligne (faux) : pas de bouton « Ajouter ». Absent = vrai. */
   ajout?: boolean
   /** Un Referentiel dont la fiche RIG v2 ne supprime pas de ligne (faux) : pas de « Supprimer » au menu de ligne. Absent = vrai. */

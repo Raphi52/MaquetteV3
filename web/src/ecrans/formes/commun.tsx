@@ -89,6 +89,10 @@ export interface FicheVue {
   /** Les sections dont le metier de l'objet se sert (Contrats/EcransGeneres/FicheEcran.cs, SectionsUtiles) : montrees d'abord, les autres
    *  repliees sous « Autres étapes » (FicheSommaire.tsx). Absent ou null : toutes. */
   sectionsUtiles?: string[] | null
+  /** Les gestes que l'etat de l'objet interdit, et pourquoi (Contrats FicheEcran.GestesInactifs) : leurs boutons sont gris. */
+  gestesInactifs?: Readonly<Record<string, string>>
+  /** Le numero de la page ou s'ouvrent les pieces et les editions de l'objet ; null : il n'en a pas. */
+  numeroDeLaPage?: string | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }
@@ -421,7 +425,8 @@ export function FicheLue({ d, l, vue, sections }: {
     <>
       {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
       {fiche?.fiche?.lectureSeule && fiche.fiche.motif && <p className="rig-eg-note" role="note">Verrouillé : {fiche.fiche.motif}.</p>}
-      <Sections sections={sections ?? d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+      <Sections sections={d.ficheAuxConsequences && fiche?.fiche ? sectionsDeLaFiche(sections ?? d.sections, fiche.fiche) : sections ?? d.sections}
+                saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
     </>
   )
 }
@@ -1014,6 +1019,10 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     </label>
   )
 }
+
+/** Les sections et les champs que la fiche porte, elle seule : ce que l'objet n'a pas (un warrant, des parts nanties) ne se montre pas. */
+export const sectionsDeLaFiche = (sections: MarcheEcranVue[], fiche: FicheVue): MarcheEcranVue[] =>
+  sections.map((s) => ({ ...s, champs: s.champs.filter((c) => champLu(fiche, s.titre, c.libelle)) })).filter((s) => s.champs.length > 0)
 
 /** Le champ lu d'une fiche, a la section et au libelle du descripteur ; undefined si la V3 ne le lit pas. */
 export const champLu = (fiche: FicheVue | null | undefined, section: string, libelle: string) =>

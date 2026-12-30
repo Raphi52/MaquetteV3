@@ -20,10 +20,12 @@
 // (ResultatGesteVue.erreurs sans id : « Retour › Date de réception » d'un AR d'opposition) -- l'ecran revient aux CONSEQUENCES, ou le
 // champ se corrige -- et chaque objet coche qu'il refuse (avec son id : un pli de surveillance), l'ecran revenant au CHOIX ; la
 // synthese compte « À corriger : N ». Un champ corrige perd son rouge.
+// L'OBJET AVANT DE CONFIRMER (descripteur.ficheAuxConsequences, plan-502d009e lot 5) : aux CONSEQUENCES, la fiche de l'objet coche, entiere, et ses champs
+// modifiables deja remplis ; une valeur lue que l'agent vide part vide. Plusieurs objets : leurs noms, et les seuls champs a remplir.
 // LE PROGRAMME ROUVERT (plan-faba250a, lot 3, 22/12/2026) : les objets choisis, les consequences, le temps et le mode « Par lot » reviennent. Des
 // objets choisis, plus un seul n'est la : l'ecran revient au CHOIX et le dit ; les consequences saisies restent.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -31,7 +33,7 @@ import {
   SAISIES,
   Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
-  useRecherche, useRienPourLeDossier, useTexteDeDepart, versLaBase, type DemandeGeste, type Saisies,
+  champLu, sectionsDeLaFiche, useRecherche, useRienPourLeDossier, useTexteDeDepart, versLaBase, type DemandeGeste, type Saisies,
   actionsCopieLignes, sansFichiers, useCocheesVisibles,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
@@ -72,6 +74,19 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const temps = sansObjet ? 0 : tempsGarde
   useEffect(() => { if (sansObjet) poserTemps(0) }, [sansObjet, poserTemps])
   const gestes = gestesDe(d)
+  const seul = d.ficheAuxConsequences && temps > 0 && choisies.length === 1 ? choisies[0] : undefined
+  const { fiche } = useFiche(d, seul, vue)
+  const lue = seul ? fiche?.fiche ?? null : null
+  // Un AUTRE objet : ce qui etait corrige sur le premier ne passe pas sur lui.
+  const dernier = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!seul) return
+    if (dernier.current !== undefined && dernier.current !== seul.id) poserSaisies({})
+    dernier.current = seul.id
+  }, [seul?.id, poserSaisies])
+  const sections = !d.ficheAuxConsequences ? d.sections : lue ? sectionsDeLaFiche(d.sections, lue)
+    : d.sections.map((s) => ({ ...s, champs: s.champs.filter((c) => c.type !== 'Tableau') })).filter((s) => s.champs.length > 0)
+  const videe = (cle: string) => sections.some((s) => s.champs.some((c) => cleChamp(s.titre, c.libelle) === cle && !!champLu(lue, s.titre, c.libelle)?.valeur))
   // LES CONTROLES AVANT L'ENVOI (lot 1 du plan-0b5d53ce, repasse du lot 46) : chaque champ des sections (exige vide, format faux) et
   // chaque section obligatoire de la fiche RIG v2 sans aucun champ rempli passent en ROUGE, l'ecran revient aux CONSEQUENCES et l'agent
   // est amene au premier ; rien ne part. « Vérifier » (verifier vrai) controle les formats seuls, puis l'ecrivain joue ses controles sans
@@ -89,7 +104,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     // Les criteres de la recherche partent aussi, sous leur libelle (comme les parametres d'une audience) : un geste RIG v2
     // qui porte sur toute la liste recherchee (les listes BODACC, OPE_LST_LISTE_REJ.cs:73-94) les lit ; les champs des
     // sections ont la cle « Section › Libelle », sans collision.
-    const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([, v]) => v.trim() !== ''))
+    const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([cle, v]) => v.trim() !== '' || videe(cle)))
     const groupe = choisies[0]?.groupe ?? d.titre
     const demande: DemandeGeste = { type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies, verifier }
     const part = !verifier && versLaBase(vue, demande)
@@ -148,8 +163,14 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                                      ...actionsCopieLignes(d, () => choisies)]} />
           </>
         )}
+        {temps === 1 && d.ficheAuxConsequences && (
+          <div className="rig-eg-recap" aria-label="Objets de l’opération">
+            <ul>{choisies.map((l) => <li key={l.i}><b>{l.nom}</b> — {l.precisions}</li>)}</ul>
+          </div>
+        )}
+        {temps === 1 && seul && fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
         {temps === 1 && (
-          <Sections sections={d.sections} saisies={saisies} erreurs={rouges.erreurs}
+          <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} fiche={lue}
                     changer={(cle, v) => { poserSaisies((avant) => ({ ...avant, [cle]: v })); rouges.retirer(cle) }} />
         )}
         {temps === 2 && (

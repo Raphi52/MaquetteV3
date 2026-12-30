@@ -1,0 +1,1 @@
+-- Ses données : PROC_TRA_INS.sql, joué avec tous les jeux ; ce fichier fait lire PROC_XXINS.attendu.
