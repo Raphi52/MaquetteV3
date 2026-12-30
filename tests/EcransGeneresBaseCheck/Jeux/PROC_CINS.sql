@@ -385,3 +385,17 @@ IF OBJECT_ID(N''v2.DEMAT_RSM_LOG'') IS NULL
         DMTLOG_ETAT_DEMANDE varchar(1) NULL, DMTLOG_ID_UTLST int NULL);';
 EXEC sp_executesql N'
 INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES (''W'', ''EtatActIns'', ''2'', ''18000101'');';
+
+-- LOT 2 du plan-502d009e (30/12/2026) : LES CHAMPS DE RIG v2 QUE L'ECRAN N'AVAIT PAS. Le type S (Securite sociale) aux valeurs de RIG_DEV (2 ans 6 mois, matricule employeur obligatoire, aucun bien) ;
+-- le nantissement N a plusieurs biens (EtatBienCon 3), « Un fonds de commerce » par defaut (TypeDefautBienCon). Le creancier L6DBL est celui de PROC_CREANREP.sql.
+EXEC sp_executesql N'
+INSERT INTO rcs.TypeBien (Code, Libelle) SELECT v.c, v.l FROM (VALUES (''FC'', ''Un fonds de commerce''), (''NPA'', ''Des parts'')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeBien AS t WHERE t.Code = v.c);
+INSERT INTO ref.Civilite (Code) SELECT ''MR'' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MR'');
+INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
+SELECT ''S'', ''Privilège de la sécurité sociale'', ''EPS'', 2, 1, 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = ''S'');
+INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
+    (''N'', ''EtatBienCon'', ''3'', ''18000101''), (''N'', ''TypeDefautBienCon'', ''FC'', ''18000101''),
+    (''S'', ''TypeNumeroMetier'', ''EPS'', ''18000101''), (''S'', ''NbAnneeDeValidite'', ''2'', ''18000101''), (''S'', ''NbMoisDeValidite'', ''6'', ''18000101''),
+    (''S'', ''EtatDebEndMatriculeEmplo'', ''1'', ''18000101''), (''S'', ''EtatBienCon'', ''0'', ''18000101''), (''S'', ''FacturerFraisPostaux'', ''0'', ''18000101'');
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EPS'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EPS'', 2025, ''ALC'', 4, ''S'', 6, 1);';

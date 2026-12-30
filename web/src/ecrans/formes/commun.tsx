@@ -41,6 +41,7 @@ import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import { aChoisir, type ChoixCroises } from './entreTemps'
 import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
 import { ChampCode } from './ChampCode'
+import { ChampCodes } from './ChampCodes'
 import { ChoixDuDossier, listeSansObjet } from './choixDuDossier'
 import { Intitule, Vignette } from '../../composants/Vignette'
 
@@ -995,7 +996,8 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     }
     default:
       // Un champ a code (ChampEcran.ListeDeCodes) : l'agent choisit le libelle, la saisie garde le code.
-      controle = codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={changer} />
+      controle = codes.length > 0 && champ.plusieurs ? <ChampCodes {...commun} codes={codes} valeur={valeur} changer={changer} />
+        : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={changer} />
         : <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}{message}</>

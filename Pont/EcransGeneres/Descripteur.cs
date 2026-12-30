@@ -125,6 +125,13 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     /// <summary>Les colonnes rarement remplies : repliees sous « Plus de champs », sauf celles qui ont une valeur.</summary>
     public string[] ColonnesEnPlus { get; init; } = [];
 
+    /// <summary>Les colonnes qui sont une case a cocher ; sa cellule vaut « oui » ou rien, sans que le titre de la colonne le dise.</summary>
+    public string[] ColonnesCases { get; init; } = [];
+
+    /// <summary>Plusieurs codes de la liste, separes par des virgules : ce champ, ou ces colonnes d'une liste editable.</summary>
+    public bool Plusieurs { get; init; }
+    public string[] ColonnesPlusieurs { get; init; } = [];
+
     /// <summary>La liste de codes de chaque colonne d'une <see cref="TypeChamp.ListeEditable"/>, par titre de colonne (ChoixEcran.Listes) : l'agent choisit un libelle, le code reste accepte.</summary>
     public IReadOnlyDictionary<string, string> ListesColonnes { get; init; } = new Dictionary<string, string>();
 
