@@ -48,6 +48,7 @@ import {
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface DossierJud {
@@ -488,86 +489,89 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         {disparue && <p className="rig-eg-note" role="note">L’affaire que vous traitiez n’est plus dans la liste : votre saisie attend une autre affaire en attente, ou « Repartir à vide ».</p>}
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <Intitule className="rig-kicker">Détail de {s.affaire}</Intitule>
             {enSaisie && s.etatTraitement !== 'En attente' && (
               <p className="rig-eg-note" role="note">{s.affaire} n’est plus en attente ({s.etatTraitement}) : votre saisie ne s’y applique pas, elle attend une autre affaire.</p>
             )}
-            {s.etatTraitement === 'En attente' && (
-              <>
-                <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : s.id ? 7 : 1}>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">État traitement</span>
-                    <select className="rig-saisie-champ__saisie" value={traitement.etat}
-                            onChange={(e) => changer('etat', e.target.value)}>
-                      <option value="A">Accepté</option>
-                      <option value="R">Refusé</option>
-                    </select>
-                  </label>
-                  {traitement.etat === 'R' && (
-                    <>
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Type rejet</span>
-                        <select className="rig-saisie-champ__saisie" value={traitement.type}
-                                onChange={(e) => changer('type', e.target.value)}>
-                          <option value="MQPIECE">Manque pièce</option>
-                          <option value="PAIEMENT">Paiement incorrect</option>
-                        </select>
-                      </label>
-                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                        <span className="rig-saisie-champ__libelle">Motif rejet</span>
-                        <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={300} value={traitement.motif}
-                                  onChange={(e) => changer('motif', e.target.value)} />
-                      </label>
-                    </>
-                  )}
-                  {traitement.etat === 'A' && s.id && (
-                    <>
-                      {(['code', 'nature', 'dateActe', 'deposant', 'client'] as const).map((champ) => (
-                        <label key={champ} className="rig-saisie-champ">
-                          <span className="rig-saisie-champ__libelle">{ChampsAcceptation[champ]}</span>
-                          <input className="rig-saisie-champ__saisie" type={champ === 'dateActe' ? 'date' : 'text'} value={valeurAcceptation(champ)}
-                                 onChange={(e) => changer(champ, e.target.value)} />
+            <Mosaique>
+              {s.etatTraitement === 'En attente' && (
+                <Bloc titre="Saisie de la demande" teinte="bleu" large>
+                  <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : s.id ? 7 : 1}>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">État traitement</span>
+                      <select className="rig-saisie-champ__saisie" value={traitement.etat}
+                              onChange={(e) => changer('etat', e.target.value)}>
+                        <option value="A">Accepté</option>
+                        <option value="R">Refusé</option>
+                      </select>
+                    </label>
+                    {traitement.etat === 'R' && (
+                      <>
+                        <label className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">Type rejet</span>
+                          <select className="rig-saisie-champ__saisie" value={traitement.type}
+                                  onChange={(e) => changer('type', e.target.value)}>
+                            <option value="MQPIECE">Manque pièce</option>
+                            <option value="PAIEMENT">Paiement incorrect</option>
+                          </select>
                         </label>
-                      ))}
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">{ChampsAcceptation.mode}</span>
-                        <select className="rig-saisie-champ__saisie" value={valeurAcceptation('mode')} onChange={(e) => changer('mode', e.target.value)}>
-                          {valeurAcceptation('mode') === '' && <option value=""></option>}
-                          {ModesFacturation.map((m) => <option key={m} value={m}>{m}</option>)}
-                        </select>
-                      </label>
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Demande de provision</span>
-                        <select className="rig-saisie-champ__saisie" value={traitement.provision} onChange={(e) => changer('provision', e.target.value)}>
-                          <option value="">Non</option>
-                          <option value="1">Oui</option>
-                        </select>
-                      </label>
-                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                        <span className="rig-saisie-champ__libelle">{ChampsAcceptation.articles}</span>
-                        <textarea className="rig-saisie-champ__saisie" rows={3} value={valeurAcceptation('articles')}
-                                  onChange={(e) => changer('articles', e.target.value)} />
-                      </label>
-                    </>
+                        <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                          <span className="rig-saisie-champ__libelle">Motif rejet</span>
+                          <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={300} value={traitement.motif}
+                                    onChange={(e) => changer('motif', e.target.value)} />
+                        </label>
+                      </>
+                    )}
+                    {traitement.etat === 'A' && s.id && (
+                      <>
+                        {(['code', 'nature', 'dateActe', 'deposant', 'client'] as const).map((champ) => (
+                          <label key={champ} className="rig-saisie-champ">
+                            <span className="rig-saisie-champ__libelle">{ChampsAcceptation[champ]}</span>
+                            <input className="rig-saisie-champ__saisie" type={champ === 'dateActe' ? 'date' : 'text'} value={valeurAcceptation(champ)}
+                                   onChange={(e) => changer(champ, e.target.value)} />
+                          </label>
+                        ))}
+                        <label className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{ChampsAcceptation.mode}</span>
+                          <select className="rig-saisie-champ__saisie" value={valeurAcceptation('mode')} onChange={(e) => changer('mode', e.target.value)}>
+                            {valeurAcceptation('mode') === '' && <option value=""></option>}
+                            {ModesFacturation.map((m) => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        </label>
+                        <label className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">Demande de provision</span>
+                          <select className="rig-saisie-champ__saisie" value={traitement.provision} onChange={(e) => changer('provision', e.target.value)}>
+                            <option value="">Non</option>
+                            <option value="1">Oui</option>
+                          </select>
+                        </label>
+                        <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                          <span className="rig-saisie-champ__libelle">{ChampsAcceptation.articles}</span>
+                          <textarea className="rig-saisie-champ__saisie" rows={3} value={valeurAcceptation('articles')}
+                                    onChange={(e) => changer('articles', e.target.value)} />
+                        </label>
+                      </>
+                    )}
+                  </ZoneSaisir>
+                  {traitement.etat === 'A' && s.id && (
+                    <p className="rig-eg-note" role={proposition?.refus ? 'alert' : 'note'}>
+                      {proposition === null ? 'Lecture de la facturation prévue…' : proposition.message}</p>
                   )}
-                </ZoneSaisir>
-                {traitement.etat === 'A' && s.id && (
-                  <p className="rig-eg-note" role={proposition?.refus ? 'alert' : 'note'}>
-                    {proposition === null ? 'Lecture de la facturation prévue…' : proposition.message}</p>
-                )}
-                <div style={{ padding: 'var(--rig-esp-2) 0' }}>
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(s)}>Valider</button>
+                  <div style={{ padding: 'var(--rig-esp-2) 0' }}>
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(s)}>Valider</button>
+                  </div>
+                </Bloc>
+              )}
+              <Bloc titre={`Détail de ${s.affaire}`} teinte="orange" sujet="Affaire" large>
+                <ZoneLire titre={`Détail de ${s.affaire}`}>
+                  <TuileLue libelle="Anomalies" valeur={anomaliesDe(s) || 'Aucune anomalie'} pleine />
+                  <TuileLue libelle="Motif de rejet" valeur={s.motifRejet} pleine />
+                </ZoneLire>
+                <div className="rig-criteres__actions">
+                  <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la pièce</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setXmlOuvert(!xmlOuvert)}>Visualiser le XML</button>
                 </div>
-              </>
-            )}
-            <ZoneLire titre={`Détail de ${s.affaire}`}>
-              <TuileLue libelle="Anomalies" valeur={anomaliesDe(s) || 'Aucune anomalie'} pleine />
-              <TuileLue libelle="Motif de rejet" valeur={s.motifRejet} pleine />
-            </ZoneLire>
-            <div className="rig-criteres__actions">
-              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la pièce</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setXmlOuvert(!xmlOuvert)}>Visualiser le XML</button>
-            </div>
+              </Bloc>
+            </Mosaique>
             <Annonce texte={annonce} />
             {xmlOuvert && <pre className="rig-code">{xmlDe(s)}</pre>}
           </div>
