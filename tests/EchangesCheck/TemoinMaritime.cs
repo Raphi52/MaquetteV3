@@ -30,7 +30,7 @@ internal static class TemoinMaritime
                    n.DomaineCommerce BTEAU_DOMAINE_COMMERCE, n.Nationalite BTEAU_NATIONALITE, n.NomGardien BTEAU_NOM_GARDIEN, n.Jauge BTEAU_JAUGE, q.Libelle QRTMAR_QUARTIER,
                    i.MontantTotal CNEND_MONTANT_TOTAL, i.Monnaie CNEND_MONNAIE, i.TauxInteret CNEND_TAUX_INTERET, i.DateExpiration CNEND_DATE_EXPIRATION, i.AvecArticle244 CNEND_ARTICLE_244,
                    i.AvecDispositionsParticulieres CNEND_DISPOSITIONS_PARTICULIERES, (SELECT TOP (1) f.DateEffet FROM rcs.FormaliteSurete f WHERE f.IdSurete = i.Id AND f.Nature = 'Radiation' ORDER BY f.Id) RDTTL_DATE_RADIATION
-            FROM rcs.Surete i LEFT JOIN edi.EnvoiHypothequeMaritime e ON e.IdSurete = i.Id LEFT JOIN rcs.Navire n ON n.Id = i.IdNavire LEFT JOIN rcs.Surete p ON p.Id = i.IdSuretePrecedente
+            FROM rcs.Surete i LEFT JOIN rcs.EnvoiHypothequeMaritime e ON e.IdSurete = i.Id LEFT JOIN rcs.Navire n ON n.Id = i.IdNavire LEFT JOIN rcs.Surete p ON p.Id = i.IdSuretePrecedente
             LEFT JOIN {ListeDeCodes.Fermees[ListeDeCodes.QuartierMaritime]} q ON q.Code = n.Port WHERE i.Id = @i
             """)).Single();
         colonnes["actes"] = await Lire("SELECT a.TypeActe code, t.Libelle libelle, a.DateActe [date] FROM rcs.ActeSurete a LEFT JOIN rcs.TypeActeSurete t ON t.Code = a.TypeActe WHERE a.IdSurete = @i ORDER BY a.Id");

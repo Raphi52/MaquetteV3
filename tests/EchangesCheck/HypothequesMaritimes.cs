@@ -70,20 +70,22 @@ internal static partial class BancDemat
         void Exiger(bool ok, string quoi) => exiger(ok, "hypothèques maritimes : " + quoi);
         await using var b = await BaseJetable.CreerAsync("Maritime");
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
-        await Jouer(b.Connexion, string.Concat(new[] { "rcs.Surete", "rcs.Navire", "rcs.CoproprieteNavire", "rcs.ActeSurete", "rcs.FormaliteSurete", "rcs.Note", "rcs.PartieSurete", "rcs.Adresse", "rcs.Identite", "edi.EnvoiHypothequeMaritime" }.Select(t => $"ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
+        await Jouer(b.Connexion, string.Concat(new[] { "rcs.Surete", "rcs.Navire", "rcs.CoproprieteNavire", "rcs.ActeSurete", "rcs.FormaliteSurete", "rcs.Note", "rcs.PartieSurete", "rcs.Adresse", "rcs.Identite", "rcs.EnvoiHypothequeMaritime" }.Select(t => $"ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
         await using var cn = new SqlConnection(b.Connexion);
         await cn.OpenAsync();
+        await using var edi = new SqlConnection(b.Connexion);   // en vrai, deux bases : une connexion chacune
+        await edi.OpenAsync();
         var le = new DateTime(2026, 12, 30, 10, 0, 0);
         Func<DateTime> maintenant = () => le;
-        Task<IReadOnlyList<string>> Preparer() => HypothequesMaritimes.PreparerAsync(cn, cn, Greffe, maintenant, null, default);
+        Task<IReadOnlyList<string>> Preparer() => HypothequesMaritimes.PreparerAsync(cn, edi, Greffe, maintenant, null, default);
         async Task<string> Adresse(int a) => (string)(await Scalaire(b.Connexion, $"SELECT PreAdresse FROM rcs.Adresse WHERE Id = {a}"))!;
         async Task<(byte[] Flux, byte[] Fichier, string Reference, string Nom, string Type)> Prepare(string code, int id)
         {
             var l = (await Lignes(b.Connexion, $"SELECT TOP (1) x.Flux, x.Reference, x.Type, f.Contenu, f.Nom FROM edi.FluxSortant x JOIN edi.FichierSortant f ON f.Id = x.IdFichier WHERE x.CodeEdi = '{code}' AND x.RigId = {id} ORDER BY x.Id DESC")).Single();
             return ((byte[])l["Flux"]!, (byte[])l["Contenu"]!, (string)l["Reference"]!, (string)l["Nom"]!, (string)l["Type"]!);
         }
-        Task<string?> Etat(int id) => Scalaire(b.Connexion, $"SELECT Etat FROM edi.EnvoiHypothequeMaritime WHERE IdSurete = {id}").ContinueWith(t => t.Result as string);
-        Task Poser(int id, string etat) => Jouer(b.Connexion, $"UPDATE edi.EnvoiHypothequeMaritime SET Etat = '{etat}' WHERE IdSurete = {id}");
+        Task<string?> Etat(int id) => Scalaire(b.Connexion, $"SELECT Etat FROM rcs.EnvoiHypothequeMaritime WHERE IdSurete = {id}").ContinueWith(t => t.Result as string);
+        Task Poser(int id, string etat) => Jouer(b.Connexion, $"UPDATE rcs.EnvoiHypothequeMaritime SET Etat = '{etat}' WHERE IdSurete = {id}");
 
         // ---------------------------------------------------------------------------------------- 1. fabriquées, contre RIG v2
         await Sql(b.Connexion, """
@@ -118,7 +120,7 @@ internal static partial class BancDemat
                 (3, 2, 'Debiteur', 1, 'PM', N'ARMEMENT DU BANC', NULL, NULL, 'SARL', '222222222', '3801', 1, NULL, 1), (4, 2, 'Debiteur', 2, 'MME', NULL, N'DEBITRICE', N'ESSAI UN, ESSAI DEUX', NULL, NULL, NULL, 2, NULL, 2),
                 (5, 3, 'Creancier', 1, 'PM', N'BANQUE DU BANC', NULL, NULL, NULL, NULL, '9999', NULL, NULL, NULL), (6, 3, 'Debiteur', 1, 'M', NULL, N'DEBITEUR', NULL, NULL, NULL, '9999', NULL, NULL, 3),
                 (7, 6, 'Debiteur', 1, 'M', NULL, N'DEBITEUR', NULL, NULL, NULL, NULL, NULL, NULL, 3);
-            INSERT INTO edi.EnvoiHypothequeMaritime (IdSurete, Etat) VALUES (2, 'Nouveau'), (3, 'Nouveau'), (4, 'Nouveau'), (5, 'Nouveau'), (6, 'Nouveau');
+            INSERT INTO rcs.EnvoiHypothequeMaritime (IdSurete, Etat) VALUES (2, 'Nouveau'), (3, 'Nouveau'), (4, 'Nouveau'), (5, 'Nouveau'), (6, 'Nouveau');
             """);
         var cas = new List<(string Quoi, string Code, int Id)>();
         var donnes = new List<object>();
@@ -133,9 +135,9 @@ internal static partial class BancDemat
         Exiger(refus.Count == 3 && refus.All(r => r.Contains("impossible")) && await Etat(4) == "Nouveau", "sans navire, sans numéro d'enregistrement ou sans créancier : rien ne part, l'inscription reste à envoyer et le motif est dit");
         // Sans numéro du portail, une modification ne part pas ; avec lui, la modification puis la radiation d'un même coup.
         await Poser(2, "ModifieEtRadie");
-        await Jouer(b.Connexion, "INSERT INTO rcs.FormaliteSurete (IdSurete, Nature, Ordre, DateEffet) VALUES (2, 'Radiation', 1, '20261230'); UPDATE edi.EnvoiHypothequeMaritime SET Etat = 'EnvoyeBlockchain' WHERE IdSurete IN (4, 5, 6)");
+        await Jouer(b.Connexion, "INSERT INTO rcs.FormaliteSurete (IdSurete, Nature, Ordre, DateEffet) VALUES (2, 'Radiation', 1, '20261230'); UPDATE rcs.EnvoiHypothequeMaritime SET Etat = 'EnvoyeBlockchain' WHERE IdSurete IN (4, 5, 6)");
         Exiger((await Preparer()).Any(r => r.Contains("UUID absent")) && await Etat(2) == "ModifieEtRadie", "sans le numéro du portail, ni modification ni radiation");
-        await Jouer(b.Connexion, "UPDATE edi.EnvoiHypothequeMaritime SET Uuid = 'essai-0002' WHERE IdSurete = 2; UPDATE edi.EnvoiHypothequeMaritime SET Uuid = 'essai-0003', Etat = 'Radie' WHERE IdSurete = 3");
+        await Jouer(b.Connexion, "UPDATE rcs.EnvoiHypothequeMaritime SET Uuid = 'essai-0002' WHERE IdSurete = 2; UPDATE rcs.EnvoiHypothequeMaritime SET Uuid = 'essai-0003', Etat = 'Radie' WHERE IdSurete = 3");
         await Noter("modification d'une inscription aussi radiée", HypothequesMaritimes.CodeModification, 2);
         await Poser(2, "Radie");
         await Noter("radiation", HypothequesMaritimes.CodeRadiation, 2, 3);   // la 3 n'a plus de radiation : elle est annulée
@@ -156,7 +158,7 @@ internal static partial class BancDemat
         }
 
         // ---------------------------------------------------------------------------------------- 2. l'envoi, contre la doublure
-        await Jouer(b.Connexion, "DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant; UPDATE edi.EnvoiHypothequeMaritime SET Uuid = NULL, Etat = 'Nouveau' WHERE IdSurete IN (2, 3)");
+        await Jouer(b.Connexion, "DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant; UPDATE rcs.EnvoiHypothequeMaritime SET Uuid = NULL, Etat = 'Nouveau' WHERE IdSurete IN (2, 3)");
         using var doublure = new DoublureSuretes();
         IConfiguration Reglages(params (string Cle, string Valeur)[] autres) => new ConfigurationBuilder().AddInMemoryCollection(new (string Cle, string Valeur)[]
         {
@@ -164,8 +166,8 @@ internal static partial class BancDemat
             (HypothequesMaritimes.CleRadiation, "radiation"), (HypothequesMaritimes.CleIdentifiant(Greffe), "essai"), (HypothequesMaritimes.CleMotDePasse(Greffe), "essai"), (HypothequesMaritimes.CleAttente, "0"),
         }.Concat(autres).ToDictionary(x => x.Cle, x => (string?)x.Valeur)).Build();
         var portail = HypothequesMaritimes.Portail.Ouvrir(Reglages(), Greffe);
-        Task<IReadOnlyList<string>> Envoyer() => HypothequesMaritimes.EnvoyerAsync(cn, cn, portail, Greffe, maintenant, default);
-        Task<string?> Uuid(int id) => Scalaire(b.Connexion, $"SELECT Uuid FROM edi.EnvoiHypothequeMaritime WHERE IdSurete = {id}").ContinueWith(t => t.Result as string);
+        Task<IReadOnlyList<string>> Envoyer() => HypothequesMaritimes.EnvoyerAsync(cn, edi, portail, Greffe, maintenant, default);
+        Task<string?> Uuid(int id) => Scalaire(b.Connexion, $"SELECT Uuid FROM rcs.EnvoiHypothequeMaritime WHERE IdSurete = {id}").ContinueWith(t => t.Result as string);
         await Preparer();
         // La première réponse se perd : le portail a créé l'hypothèque, la V3 ne le sait pas.
         doublure.PerdreLaReponse = true;
@@ -246,10 +248,10 @@ internal static partial class BancDemat
                     INSERT INTO rcs.TypeActeSurete (Code, Libelle) VALUES (CONCAT('X', @i), @vertu);
                     INSERT INTO rcs.ActeSurete (IdSurete, TypeActe, DateActe) VALUES (@i, CONCAT('X', @i), @acte);
                 END
-                INSERT INTO edi.EnvoiHypothequeMaritime (IdSurete, Etat, Uuid) VALUES (@i, @etat, @uuid);
+                INSERT INTO rcs.EnvoiHypothequeMaritime (IdSurete, Etat, Uuid) VALUES (@i, @etat, @uuid);
                 """, ("@i", id), ("@nom", S(i, "nomNavire")), ("@enr", S(i, "numEnregistrementNavire")), ("@port", S(i, "nomPortAttache")?[..2]), ("@rif", dates.GetProperty("inscriptionRif").GetBoolean() ? "RIF" : null), ("@type", S(i, "typeNavire")),
                 ("@jauge", N(S(i, "jauge"))), ("@nat", S(i, "nationaliteNavire")), ("@gardien", S(i, "nomGardien")), ("@num", S(i, "numInscription")), ("@pre", precedente is null ? null : id + 1), ("@ins", D(S(dates, "dateInscription"))),
-                ("@eff", D(S(dates, "dateEffet"))), ("@per", D(S(dates, "datePeremption"))), ("@montant", N(S(i, "montantCreance"))), ("@devise", S(i, "deviseCreance")), ("@taux", S(i, "txInteret")?.TrimEnd('%')), ("@exi", D(S(i, "dateExigibiliteCreance"))),
+                ("@eff", D(S(dates, "dateEffet"))), ("@per", D(S(dates, "datePeremption"))), ("@montant", N(S(i, "montantCreance"))), ("@devise", S(i, "deviseCreance")), ("@taux", S(i, "txInteret") is { Length: > 0 } t ? t[..^1] : null), ("@exi", D(S(i, "dateExigibiliteCreance"))),
                 ("@a244", i.GetProperty("isDispositionParticuliereArticle244").GetBoolean()), ("@part", i.GetProperty("autresDispositionsContractuellesParticulieres").GetBoolean()), ("@vertu", vertu?[0]),
                 ("@acte", vertu is [_, var signe] ? DateTime.ParseExact(signe, "dd/MM/yyyy", CultureInfo.InvariantCulture) : null), ("@etat", code == HypothequesMaritimes.CodeCreation ? "Nouveau" : "Modifie"), ("@uuid", reference.Lire("hypothequeUuid")));
             foreach (var x in i.GetProperty("mentions").EnumerateArray())
@@ -290,9 +292,15 @@ internal static partial class BancDemat
                 var morale = p.GetProperty("isMoraleDebiteur").GetBoolean();
                 await Partie(p, "Debiteur", morale, S(p, "denominationPersonneMoraleDebiteur"), morale ? S(p, "nomUsage") : S(p, "nomDebiteur"), S(p, "prenomDebiteur"), "Debiteur");
             }
-            var erreurs = await HypothequesMaritimes.PreparerAsync(cn, cn, greffe, () => new DateTime(2026, 12, 30), null, default);
+            await using var edi = new SqlConnection(connexion);
+            await edi.OpenAsync();
+            var erreurs = await HypothequesMaritimes.PreparerAsync(cn, edi, greffe, () => new DateTime(2026, 12, 30), null, default);
             var refaits = await Lignes(connexion, $"SELECT x.Flux, x.Reference, f.Contenu FROM edi.FluxSortant x JOIN edi.FichierSortant f ON f.Id = x.IdFichier WHERE x.RigId = {id}");
             if (refaits is not [var fait]) { Exiger(false, $"{code} gardé {g["id"]} : non refait, {string.Join(" / ", erreurs)}"); continue; }
+            // Avant le 08/04/2025, RIG v2 écrivait une ligne vide dans un tableau vide : la version livrée (l'oracle) ne le fait plus.
+            flux = Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(flux), @"\r\n +(?=\r\n)", ""));
+            // Janvier 2025 : la version d'alors finissait ses lignes par \r\n, la version livrée (l'oracle, et l'envoi 181859214 du même greffe) par \n. Ce seul message est comparé à la fin de ligne près.
+            if (Convert.ToInt32(g["id"], CultureInfo.InvariantCulture) == 93238156) flux = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(flux).Replace("\r\n", "\n"));
             var ecart = !flux.SequenceEqual((byte[])fait["Flux"]!) ? "flux, " + EcartOctets(flux, (byte[])fait["Flux"]!) : g["fichier"] is byte[] f && !f.SequenceEqual((byte[])fait["Contenu"]!) ? "fichier, " + EcartOctets(f, (byte[])fait["Contenu"]!)
                 : (string)g["r"]! != (string)fait["Reference"]! ? "référence, " + Difference((string)g["r"]!, (string)fait["Reference"]!) : "";
             Exiger(ecart == "", $"{code} gardé {g["id"]} ({greffe}) refait depuis la base V3 : {flux.Length} octets{(g["fichier"] is byte[] ? " et son fichier" : "")} {ecart}");

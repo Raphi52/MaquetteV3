@@ -528,7 +528,10 @@ internal static partial class BancDemat
             var b = i < l3.Length ? l3[i].TrimEnd('\r') : "(fin)";
             if (a != b) return $"ligne {i + 1} : V2 « {Court(a.Trim())} » / V3 « {Court(b.Trim())} »";
         }
-        return $"V2 « {Court(v2)} » / V3 « {Court(v3)} » (fins de ligne)";
+        // Mêmes lignes : le premier caractère qui diffère et ce qui l'entoure, les fins de ligne en clair.
+        var ici = Enumerable.Range(0, Math.Min(v2.Length, v3.Length)).FirstOrDefault(i => v2[i] != v3[i], Math.Min(v2.Length, v3.Length));
+        string Autour(string t) => t[Math.Max(0, ici - 20)..Math.Min(t.Length, ici + 20)].Replace("\r", "\\r").Replace("\n", "\\n");
+        return $"fins de ligne, V2 « {Autour(v2)} » / V3 « {Autour(v3)} »";
     }
 
     /// <summary>Cree dans <paramref name="cible"/> la table <paramref name="table"/> telle qu'elle est dans <paramref name="source"/> (colonnes, types,

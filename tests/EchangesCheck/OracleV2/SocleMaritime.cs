@@ -155,7 +155,8 @@ namespace RIG.METIER
         public DBString S(string c) => new DBString(Lu(c) as string);
         public DBInt I(string c) => Lu(c) is int v ? new DBInt { Valeur = v } : new DBInt();
         public DBBool B(string c) => Lu(c) is bool v ? new DBBool { Valeur = v } : new DBBool();
-        public DBMoney M(string c) => Lu(c) is object v ? new DBMoney { Valeur = Convert.ToDecimal(v, CultureInfo.InvariantCulture) } : new DBMoney();
+        // SetObj (DBObject.cs:349) reçoit un double : les trois envois gardés portent « 125244,14 », « 150000 » et « 100 », sans zéro de fin.
+        public DBMoney M(string c) => Lu(c) is object v ? new DBMoney { Valeur = (decimal)Convert.ToDouble(v, CultureInfo.InvariantCulture) } : new DBMoney();
         public DBFloat F(string c) => Lu(c) is object v ? new DBFloat { Valeur = Convert.ToDouble(v, CultureInfo.InvariantCulture) } : new DBFloat();
         public DBDateTime D(string c) => Lu(c) is string v ? new DBDateTime { Valeur = DateTime.Parse(v, CultureInfo.InvariantCulture) } : new DBDateTime();
         public List<T> Liste<T>(string c, Func<Ligne, T> lire) => ((IEnumerable)Lu(c) ?? new object[0]).Cast<Dictionary<string, object>>().Select(x => lire(new Ligne(x))).ToList();

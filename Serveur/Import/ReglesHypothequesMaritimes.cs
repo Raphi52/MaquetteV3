@@ -8,7 +8,7 @@ public sealed class ReglesHypothequesMaritimes : IReglesImport
 
     public IEnumerable<TableImport> Tables =>
     [
-        ReglesPersonnes.Regle("edi.EnvoiHypothequeMaritime", "INSCRIPTION (envois)", new OrigineV2("INSCRIPTION", "INEDT_ID_INSCR",
+        ReglesPersonnes.Regle("rcs.EnvoiHypothequeMaritime", "INSCRIPTION (envois)", new OrigineV2("INSCRIPTION", "INEDT_ID_INSCR",
             [new("INEDT_ID_INSCR", "IdSurete"), new("INEDT_ETAT_TRAITEMENT", "Etat"), new("INEDT_DATE_TRAITEMENT", "TraiteLe"), new("INEDT_UUID", "Uuid", Conversion.VideEnNull)])
             { EstComplement = true, Filtre = "INEDT_ETAT_TRAITEMENT <> ''" }, ("IdSurete", null)),
     ];

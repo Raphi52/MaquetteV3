@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class EtatMaritimeV2
 {
-    internal const string Type = "Q", Table = "edi.EnvoiHypothequeMaritime";
+    internal const string Type = "Q", Table = "rcs.EnvoiHypothequeMaritime";
     internal const string Nouveau = "Nouveau", Envoye = "EnvoyeBlockchain", Modifie = "Modifie", Radie = "Radie", ModifieEtRadie = "ModifieEtRadie";
 
     internal const string EnTransmission = "Des données de l'inscription sont en cours de transmission au portail de consultation des suretés mobilières. Merci de réessayer plus tard.";
