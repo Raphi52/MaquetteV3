@@ -483,7 +483,6 @@ static class Refonte
         ("rcs.Activite", ParLaFiche, "Importance PieceAttendue"),
         ("rcs.Etablissement", ParLaFiche, "TexteLibre NombreApprentis DateEmbauche PieceAttendue"),
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert NomRegistre LoiEtrangere"),
-        ("rcs.OrigineFonds", ParLaFiche, "GreffeCreances EstDispenseConditions"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
         ("rcs.PatrimoineAffecte", "l'héritier ou l'ayant droit d'un patrimoine affecté (EIRL), devenu une personne comme le veut le modèle cible (§ 4.2) ; aucun écran ne le montre encore", "IdIdentiteHeritier"),
         // Lot 27 (RCS-012) : les passages au centre de formalités, les notes, les saisines du juge, les registres scellés.
@@ -499,7 +498,7 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 17 du plan-30d57fd7 (RCS-217) : ce que l'observatoire statistique compte.
-        ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("pcol.MotifCloture", ParLObservatoire, "RubriqueCng"), ("pcol.TypeEvenement", ParLObservatoire, "RubriqueCng"), ("rcs.Action", ParLObservatoire, "EstSurNotification"),
+        ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("pcol.MotifCloture", ParLObservatoire, "RubriqueCng"), ("pcol.TypeEvenement", ParLObservatoire, "RubriqueCng"),
         // Lot 20 (PCOL-003) : les procédures collectives, leurs évènements et leurs codes.
         ("pcol.EffetEtat", "ce qu'un acte, une décision ou un évènement fait de l'état d'une PC (124 règles dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne l'applique encore",
             "Id TypeActeProcedure TypeDecision TypeEvenement TypeEvenementNonInscrit TypeEvenementMorale TypeEvenementPhysique"),
