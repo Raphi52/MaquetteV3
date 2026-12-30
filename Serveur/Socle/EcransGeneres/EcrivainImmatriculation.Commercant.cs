@@ -162,7 +162,7 @@ internal sealed partial class EcrivainImmatriculation
             .. new[] { ChampAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEffet, ChampSalaries, ChampEnseigne, ChampNic, ChampStatutLocal,
                        ChampDomiciliataire, ChampSirenDomiciliataire, ChampDateDomiciliation }
                 .Select(c => GesteEcran.Cle(EtapeEtablissement, c)),
-            .. (AgentCommercial ? [] : new[] { GesteEcran.Cle(EtapeEtablissement, ChampCommercantAmbulant) }),
+            .. (AgentCommercial ? [] : new[] { GesteEcran.Cle(EtapeEtablissement, ChampCommercantAmbulant) }), .. (AgentCommercial ? [] : SaisiesFonds),
             .. (AgentCommercial ? [] : ChampsTransfertPp.Append(ChampTransfertPp)).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
             .. new[] { ChampActivite, ChampNaf, ChampNature, ChampAmbulante, ChampObservations }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
             .. (AgentCommercial ? new[] { GesteEcran.Cle(EtapeActivite, ChampActiviteEtablissement), GesteEcran.Cle(EtapeActivite, ChampDebutActivite), GesteEcran.Cle(EtapeActivite, ChampDebutDeclaree), GesteEcran.Cle(EtapeEtablissement, ChampFondsCree), GesteEcran.Cle(EtapeDossier, ChampEffetDossier) } : []),
@@ -191,14 +191,19 @@ internal sealed partial class EcrivainImmatriculation
             DemandeRecue? demande = null;
             if (S(EtapeDemande, ChampDemande) is { Length: > 0 } numeroDemande)
             {
-                var (lue, refusDemande) = await DemandeAsync(geste, numeroDemande, ct, AgentCommercial ? [FormaliteAgent] : [FormaliteCommercant, TransfertCommercant, FormaliteEirl]);
+                var (lue, refusDemande) = await DemandeAsync(geste, numeroDemande, ct, AgentCommercial ? [FormaliteAgent] : [FormaliteCommercant, TransfertCommercant, FormaliteEirl, CommercantAvecAchat, CommercantAvecLocation]);
                 if (lue is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
                 demande = lue;
             }
             // La formalité : le code de la demande, sinon la case cochée d'une formalité neuve.
             var transfert = !AgentCommercial && (demande is null ? Coche(Saisi(geste, EtapeTransfert, ChampTransfertPp)) : demande.Code == TransfertCommercant.Code);
             var eirl = !AgentCommercial && (demande is null ? Coche(Saisi(geste, EtapeDossier, ChampEirl)) : demande.Code == FormaliteEirl.Code);
-            var formalite = AgentCommercial ? FormaliteAgent : transfert ? TransfertCommercant : eirl ? FormaliteEirl : FormaliteCommercant;
+            var natureFonds = AgentCommercial ? null : NatureChoisie(geste) ?? demande?.Code switch
+            {
+                LecteurImmatriculation.CodeCommercantAchat => NatureFonds.Achat, LecteurImmatriculation.CodeCommercantLocation => NatureFonds.Location, _ => (NatureFonds?)null,
+            };
+            var formalite = AgentCommercial ? FormaliteAgent : transfert ? TransfertCommercant : eirl ? FormaliteEirl
+                          : natureFonds is { } reprise ? reprise is NatureFonds.Achat or NatureFonds.Apport ? CommercantAvecAchat : CommercantAvecLocation : FormaliteCommercant;
             if (!AgentCommercial && Coche(Saisi(geste, EtapeTransfert, ChampTransfertPp)) && (!transfert || eirl))
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransfertPp, demande is null
                     ? $"Une formalité est un transfert (A1_T) ou une EIRL (I1), pas les deux : décochez « {ChampTransfertPp} » ou « {ChampEirl} »."
@@ -411,6 +416,10 @@ internal sealed partial class EcrivainImmatriculation
             if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
                 erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
                     "Le client à facturer est obligatoire : une immatriculation se rattache au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
+            var fonds = AgentCommercial ? null : await LireFondsAsync(geste, transfert: false, erreurs, ct);
+            if (natureFonds is not null && (transfert || eirl)) Rouge(EtapeFonds, ChampOrigineFonds, "RIG v2 ne reprend un fonds ni dans le transfert d'un commerçant, ni pour une EIRL.");
+            else if (demande is not null && fonds is null && natureFonds is not null && erreurs.Count == 0) Rouge(EtapeFonds, ChampOrigineFonds, $"La demande {demande.Numero} ({demande.Code}) reprend un fonds : choisissez son origine.");
+            else if (demande is not null && fonds is not null && demande.Code != formalite.Code) Rouge(EtapeFonds, ChampOrigineFonds, $"La demande {demande.Numero} est une {demande.Code} : cette origine est celle d'une {formalite.Code}.");
             foreach (var etapeVoie in new[] { EtapeEtablissement })
                 if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
             if (await PersonnesRcs.PaysInconnuAsync(geste, S(EtapePersonne, ChampPays), ct) is { } paysInconnu) Rouge(EtapePersonne, ChampPays, paysInconnu);
@@ -420,6 +429,8 @@ internal sealed partial class EcrivainImmatriculation
             // 6. L'annonce BODACC de l'évènement, en personne physique (A0010, catégorie CPP), avant toute écriture.
             var evenement = AgentCommercial ? EvenementAgent : transfert ? EvenementTransfertPp : eirl ? EvenementEirl
                           : motif == MotifReprise ? EvenementReprisePp : EvenementCreationPp;
+            var evenementFonds = fonds is null ? default : EvenementFonds(fonds.Nature, false, physique: true, motif == MotifReprise);
+            if (fonds is not null) evenement = evenementFonds.Code;
             // Un agent commercial (429 sur 429) et une EIRL n'ont pas d'annonce : leur évènement n'a aucun type BODACC (CODE_EVENEMENT_RCS).
             BodaccV2.Annonce? annonce = null;
             if (!AgentCommercial && !eirl)
@@ -448,7 +459,8 @@ internal sealed partial class EcrivainImmatriculation
             else
             {
                 articles = [new("21-RCIPP", 1, commentaire)];
-                if (!micro) articles.Add(new FacturationV2.ArticleDemande(transfert ? "21-39" : "21-41", 1));
+                if (!micro) articles.Add(new FacturationV2.ArticleDemande(transfert || fonds is not null ? "21-39" : "21-41", 1));
+                if (fonds is not null) articles.Add(new FacturationV2.ArticleDemande("21-55", 1));
                 if (!micro && notification is { } typeNotification)
                     articles.AddRange(ArticlesNotification(typeNotification, greffeOrigine, Coche(S(EtapeTransfert, ChampChequeGreffe)))
                         .Select(code => new FacturationV2.ArticleDemande(code, 1)));
@@ -463,7 +475,7 @@ internal sealed partial class EcrivainImmatriculation
             var reclamee = demande?.Etat == "N" && evenementEnAttente is not null;
             if (reclamee) articles.AddRange(FraisReclamations(await NombreReclamationsAsync(geste, evenementEnAttente!.Value, ct)));
             if (eirl && demande?.Inpi == true) articles.Add(new FacturationV2.ArticleDemande("801", 1));
-            var facturable = AgentCommercial || eirl || transfert || !micro || reclamee || attestation is not null || Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
+            var facturable = AgentCommercial || eirl || transfert || fonds is not null || !micro || reclamee || attestation is not null || Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
             FacturationV2.Preparation? facturation = null;
             if (facturable)
             {
@@ -572,7 +584,7 @@ internal sealed partial class EcrivainImmatriculation
             {
                 ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = evenement, ["DateEffet"] = effet ?? dateEffet,
                 ["EstObjetDepot"] = !AgentCommercial,
-                ["Texte"] = evenement switch
+                ["Texte"] = fonds is not null ? $"{evenementFonds.Texte} du {dateEffet:dd/MM/yyyy}" : evenement switch
                 {
                     EvenementReprisePp => $"Reprise de l'activité non salariée du {dateEffet:dd/MM/yyyy}",
                     EvenementTransfertPp => $"Immatriculation principale d'une personne physique suite à transfert du {effet:dd/MM/yyyy}",
@@ -642,10 +654,11 @@ internal sealed partial class EcrivainImmatriculation
                 ["EstCommercial"] = !AgentCommercial, ["EstSupprime"] = false, ["CodeGreffe"] = greffe, ["Etat"] = transfert ? null : "O",
                 ["Categorie"] = "EP", ["DateDebut"] = debut,
                 // Un agent commercial n'a pas de mode d'exploitation (419 sur 419) ; son fonds est « créé » si la saisie le dit (239 sur 419).
-                ["OrigineFonds"] = !AgentCommercial || Coche(S(EtapeEtablissement, ChampFondsCree)) ? "C" : null, ["ModeExploitation"] = AgentCommercial ? null : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
+                ["OrigineFonds"] = fonds is not null ? fonds.Origine : !AgentCommercial || Coche(S(EtapeEtablissement, ChampFondsCree)) ? "C" : null, ["ModeExploitation"] = AgentCommercial ? null : fonds is { Location: true } ? "LG" : "D", ["Enseigne"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
                 ["NomCommercial"] = nomCommercial, ["EstAmbulant"] = !AgentCommercial && Coche(S(EtapeEtablissement, ChampCommercantAmbulant)),
             }, ct);
             await EtablissementsRcs.AjouterActiviteAsync(geste, idDossier, idEtablissement, Activite(deLInscrit: false), ct);
+            var adresseAncien = fonds is null ? null : await EcrireFondsAsync(geste, fonds, idDossier, idEtablissement, ct);
 
             // Le casier judiciaire du commerçant (RCJU : état 1 « à envoyer », motif IRC, comme la demande 7028686 de RIG_DEV).
             if (numCasier is not null)
@@ -720,10 +733,11 @@ internal sealed partial class EcrivainImmatriculation
                 {
                     Etat = BodaccV2.AEnvoyer, StatutRcs = "A", Denomination = null, Forme = null, Sigle = null, AdresseSiege = null, CodeGreffe = greffe,
                 };
+                var annonceFonds = fonds is null ? default : await AnnonceFondsAsync(geste, fonds, false, adresseEtablissement, adresseAncien, domicile, ct);
                 idAnnonce = await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
                     new BodaccV2.Immatriculation(null, null, false, transfert ? null : activite, transfert ? null : debut, []), ct,
-                    transfert ? DescriptifTransfertPp : null, // L'annonce d'un transfert ne nomme pas le nom commercial (26 des 27 A1_T qui en ont un, depuis le 01/09/2025) ; celle d'une création, si (1 111 sur 1 111).
-                    new BodaccV2.Commercant(nom, prenoms, nomUsage ?? nom, transfert ? null : nomCommercial, adresseEtablissement));
+                    fonds is not null ? annonceFonds.Texte : transfert ? DescriptifTransfertPp : null, // L'annonce d'un transfert ne nomme pas le nom commercial (26 des 27 A1_T qui en ont un, depuis le 01/09/2025) ; celle d'une création, si (1 111 sur 1 111).
+                    new BodaccV2.Commercant(nom, prenoms, nomUsage ?? nom, transfert ? null : nomCommercial, adresseEtablissement), annonceFonds.Fonds);
             }
 
             var message = $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {designation} " +

@@ -80,6 +80,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// B2 (210), B1 et D2 (1 et 1) pour REPRIPM2 ; un seul extrait, KBISXML_1_PDF au rang 2 -- un exemplaire pour 1 286 et 134 d'entre elles --, avec la
 /// lettre EFORMA1_1_IMP au choix de l'agent (778 sur 1 322, 169 sur 212). Le code de la reprise se déduit du type du dossier (<see cref="CodeDuType"/>) :
 /// l'agent ne choisit pas entre trois écrans. ÉCART : plus strict que RIG v2 sur le type, comme REPRIPM.
+/// Lot 11 du plan-30d57fd7 (30/12/2026) : REPRIAC, l'agent commercial (type AC, 13 demandes validées depuis 2025), et REPRIPP2, l'établissement secondaire d'une personne physique (type A2, une) :
+/// la même validation, un seul extrait au rang 2 sur les 14, la lettre sur 2 d'entre elles, aucune facture.
 ///
 /// NON REPRIS (nommés ; le refus du contrôle 4 le dit à l'agent quand sa demande est concernée) :
 ///   - le CHARGEMENT DES BÉNÉFICIAIRES RBE (ULT_RBEHISTO.cs:41-96) : RIG v2 recopie les lignes RBE_DATA de la demande dans l'étape des
@@ -102,14 +104,18 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     internal const string CodeProcessus = "REPRIPM";
 
     /// <summary>Les deux autres reprises (MODELE_PROCESSUS 1325 et 1322) : voir LES AUTRES REPRISES.</summary>
-    internal const string CodePersonnePhysique = "REPRIPP", CodeMoraleSecondaire = "REPRIPM2";
+    internal const string CodePersonnePhysique = "REPRIPP", CodeMoraleSecondaire = "REPRIPM2", CodeAgentCommercial = "REPRIAC", CodePhysiqueSecondaire = "REPRIPP2";
 
-    /// <summary>La reprise d'un dossier de type <paramref name="type"/> ; null pour un type que RIG v2 ne reprend pas ainsi (A2, AC, I2...).</summary>
+    private static bool EstReprise(string code) => code is CodeProcessus or CodePersonnePhysique or CodeMoraleSecondaire or CodeAgentCommercial or CodePhysiqueSecondaire;
+
+    /// <summary>La reprise d'un dossier de type <paramref name="type"/> ; null pour un type que RIG v2 ne reprend pas ainsi.</summary>
     internal static string? CodeDuType(string type) => type.Trim() switch
     {
         "B1" or "C1" or "D1" => CodeProcessus,
         "B2" or "C2" or "D2" => CodeMoraleSecondaire,
         "A1" or "I1" => CodePersonnePhysique,
+        "A2" or "I2" => CodePhysiqueSecondaire,
+        "AC" => CodeAgentCommercial,
         _ => null,
     };
     internal const string SectionDemande = "Demande reçue", ChampDemande = "N° de la demande";
@@ -125,9 +131,11 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         CodeProcessus => PasPm,
         CodeMoraleSecondaire => "Le dossier n'est pas de type B2, C2 ou D2.",
         CodePersonnePhysique => "Le dossier n'est pas de type A1 ou I1.",
-        _ => $"Un dossier de type {type.Trim()} ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2) ou physique (A1, I1).",
+        CodePhysiqueSecondaire => "Le dossier n'est pas de type A2 ou I2.",
+        CodeAgentCommercial => "Le dossier n'est pas celui d'un agent commercial (AC).",
+        _ => $"Un dossier de type {type.Trim()} ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2), physique (A1, I1, A2, I2) ou un agent commercial (AC).",
     };
-    internal const string PasREPRIPM = "Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2 ou REPRIPP).";
+    internal const string PasREPRIPM = "Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2, REPRIPP, REPRIPP2 ou REPRIAC).";
     internal const string SansDemande = "Aucune demande ne porte ce numéro.";
     /// <summary>Le refus d'une demande qui porte un historique RBE (contrôle 4) : RIG v2 en charge les bénéficiaires, la V3 pas encore.</summary>
     internal static string AvecHistoriqueRbe(int lignes) =>
@@ -165,7 +173,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         {
             recue = await LireDemandeAsync(geste, numeroDemande, ct);
             if (recue is null) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, SansDemande));
-            else if (recue.Code is not (CodeProcessus or CodePersonnePhysique or CodeMoraleSecondaire)) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, PasREPRIPM));
+            else if (!EstReprise(recue.Code)) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, PasREPRIPM));
             else if (recue.Etat != "Q") erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, $"Cette reprise n'est pas à valider : elle est {LibelleEtat(recue.Etat)}."));
             else if (numeroSaisi.Length > 0 && recue.NumeroGestion is { } portee && portee != numeroSaisi)
                 erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, $"Ce n'est pas le dossier de cette demande ({portee})."));
@@ -179,7 +187,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         DossierReprise? dossier = null;
         if (numero.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, SansDossier));
         else if ((dossier = await LireDossierAsync(geste, numero, ct)) is null) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, DossierInconnu));
-        else if (CodeDuType(dossier.Type) is not { } duType || (recue is { Code: CodeProcessus or CodePersonnePhysique or CodeMoraleSecondaire } && recue.Code != duType))
+        else if (CodeDuType(dossier.Type) is not { } duType || (recue is not null && EstReprise(recue.Code) && recue.Code != duType))
             erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, MauvaisType(recue?.Code, dossier.Type)));
         if (erreurs.Count > 0 || dossier is null) return IssueGeste.Refuser(MessageRefus, erreurs);
 

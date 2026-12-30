@@ -67,3 +67,33 @@ valeur: Étendue › Date de fin = 2026-06-03
 resultat: fait
 contient: Registre des arrivées des formalités du 01/06/2026 au 03/06/2026 édité, demande 
 controle: SELECT CONCAT(d.Nom, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR') GROUP BY d.Id, d.Nom => Registre des arrivées des formalités : du 01/06/2026 au 03/06/2026|LRDADF_1_IMP 14|1
+---
+# Le registre general de l'endettement (REGE) : par dates seulement.
+geste: Creer
+valeur: Registre › Registre à éditer = Registre général de l'endettement
+valeur: Étendue › Du n° = 26e0000001
+resultat: refuse
+erreur: Étendue › Du n° = « Registre général de l'endettement » s'édite par dates.
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Registre général de l'endettement
+valeur: Étendue › Date de début = 2026-05-01
+valeur: Étendue › Date de fin = 2026-05-31
+resultat: fait
+contient: Registre général de l'endettement du 01/05/2026 au 31/05/2026 édité, demande 
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGE') => REGE|registre général|LENTREE_2_IMP 5|affaire
+---
+# Les casiers par etat (VCJNETAT) : le rejet, propose d'office ; l'autre casier envoye ce mois-la est revenu.
+geste: Creer
+valeur: Registre › Registre à éditer = Casiers judiciaires par état
+valeur: Étendue › Date de début = 1999-04-01
+resultat: refuse
+erreur: Étendue › État des casiers = Aucun casier à cet état envoyé du 01/04/1999 au 01/04/1999.
+---
+geste: Creer
+valeur: Registre › Registre à éditer = Casiers judiciaires par état
+valeur: Étendue › Date de début = 1999-03-01
+valeur: Étendue › Date de fin = 1999-03-31
+resultat: fait
+contient: Casiers judiciaires par état du 01/03/1999 au 31/03/1999, 1 casier(s) édité, demande 
+controle: SELECT CONCAT(d.CodeFonction, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN CHARINDEX('CASIERS="9740001"', CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION)) > 0 THEN 'le rejet' ELSE 'AUTRE' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'VCJNETAT') => VCJNETAT|ACJNETAT_1_IMP 1|le rejet

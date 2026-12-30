@@ -44,7 +44,7 @@ internal sealed partial class EcrivainModificationRcs
             if (code.Length == 0) { Rouge(Manquent([ColonneEvenement])); continue; }
             var precise = saisis.Contains(code);
             // Des dirigeants qui changent à deux dates font deux évènements (73 modifications de dirigeants sur 2 590 depuis le 01/09/2025 ; 6805490) : une ligne chacun, la deuxième avec sa seule date.
-            if (autres.Any(a => a.Code == code) && precise && code is "DSTE" or "ASCI" or "ASSO" or "CAC" && ListeSaisie.Date(l[ColonneDateEffet]) is { } seconde && seconde <= jour && l[ColonneTexteMention].Length == 0)
+            if (autres.Any(a => a.Code == code) && precise && code is "DSTE" or "ASCI" or "ASSO" or "CAC" or "DGIE" or "MGIE" && ListeSaisie.Date(l[ColonneDateEffet]) is { } seconde && seconde <= jour && l[ColonneTexteMention].Length == 0)
             {
                 autres.Add(new AutreEvenement(code, seconde, null));
                 continue;
@@ -59,7 +59,7 @@ internal sealed partial class EcrivainModificationRcs
                 Rouge($"« {code} » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : {string.Join(", ", SansDonnee.Concat(Automatiques))}.");
                 continue;
             }
-            if (!precise && await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) { Rouge(refus); continue; }
+            if (!precise && await CompatibleAsync(geste, code, dossier.Types, ct) is { } refus) { Rouge(refus); continue; }
             DateTime? effet = null;
             if (l[ColonneDateEffet].Length > 0 && ((effet = ListeSaisie.Date(l[ColonneDateEffet])) is null || effet > jour && !dossier.Physique))
             {
@@ -100,8 +100,8 @@ internal sealed partial class EcrivainModificationRcs
         if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "TypesRcs", ct)) return null;
         await using var r = await geste.LireAsync("SELECT ISNULL(TypesRcs, '') FROM rcs.TypeEvenementRegistre WHERE Code = @c", ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct) || r.GetString(0) is not { Length: > 0 } types) return null;
-        return types.Split(';', StringSplitOptions.TrimEntries).Contains(typeRcs) ? null
-            : $"l'évènement « {code} » ne concerne pas un dossier de type {typeRcs} ({types.Replace(";", ", ", StringComparison.Ordinal)}).";
+        return types.Split(';', StringSplitOptions.TrimEntries).Intersect(typeRcs.Split(';')).Any() ? null
+            : $"l'évènement « {code} » ne concerne pas un dossier de type {typeRcs.Replace(";", " ou ", StringComparison.Ordinal)} ({types.Replace(";", ", ", StringComparison.Ordinal)}).";
     }
 
     // ------------------------------------------------------------------ LES PHRASES

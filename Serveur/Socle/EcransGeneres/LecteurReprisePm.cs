@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// UNE LIGNE = une demande : son nom est la dénomination de l'entreprise du dossier, à défaut le numéro de la demande. Cochée pour « Par lot »,
 /// elle apporte le numéro de sa demande à la ligne du lot (LigneLue.Saisies, « Demande reçue › N° de la demande »).
-/// GROUPE : « Reprises de personnes morales » (REPRIPM, REPRIPM2) ou « Reprises de personnes physiques » (REPRIPP).
+/// GROUPE : « Reprises de personnes morales » (REPRIPM, REPRIPM2) ou « Reprises de personnes physiques » (REPRIPP, REPRIPP2, REPRIAC).
 /// </summary>
 internal sealed class LecteurReprisePm : IRechercheEcran
 {
@@ -36,7 +36,7 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         FROM rcs.DemandeLiee AS d
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.CodeFonction IN ('REPRIPM', 'REPRIPM2', 'REPRIPP') AND d.Etat IN ('Q', 'V') /*filtres*/
+        WHERE d.CodeFonction IN ('REPRIPM', 'REPRIPM2', 'REPRIPP', 'REPRIPP2', 'REPRIAC') AND d.Etat IN ('Q', 'V') /*filtres*/
         ORDER BY CASE WHEN d.Etat = 'Q' THEN 0 ELSE 1 END,
                  d.CreeLe DESC, d.Id DESC
         """;
@@ -92,7 +92,7 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         // Une reprise validée a son dossier fait (marche 1) ; une reprise à valider n'a encore aucune marche.
         // Cochée pour « Par lot », la ligne apporte le numéro de SA demande (LigneLue.Saisies, lot 19) : l'écrivain en prend le dossier. Sans lui,
         // la ligne du lot restait vide (l'écran ne reconnaît ni « D2600731 » ni « 2018 B 70006 », blancs compris, comme un numéro à reprendre).
-        return new LigneLue(nom, precisions, FormeLigne.Texte(r, "DMND_CODE_PROSS") == EcrivainReprisePm.CodePersonnePhysique ? GroupePhysique : Groupe, etat, validee ? [1] : [])
+        return new LigneLue(nom, precisions, FormeLigne.Texte(r, "DMND_CODE_PROSS") is EcrivainReprisePm.CodePersonnePhysique or EcrivainReprisePm.CodePhysiqueSecondaire or EcrivainReprisePm.CodeAgentCommercial ? GroupePhysique : Groupe, etat, validee ? [1] : [])
         {
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
             Saisies = new Dictionary<string, string> { [GesteEcran.Cle(EcrivainReprisePm.SectionDemande, EcrivainReprisePm.ChampDemande)] = numeroDemande },

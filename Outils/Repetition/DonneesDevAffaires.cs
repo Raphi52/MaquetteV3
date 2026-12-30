@@ -46,10 +46,15 @@ public static partial class PreparationDonneesDev
         var instances = $"SELECT TRY_CONVERT(int, d.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS d WHERE d.DSSDM_CODE_SEQUENCEUR = '2J' AND d.DSSDM_ID_DMND IN ({ids})";
         var decisions = $"SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_ID_INSTN IN ({instances})";
         var integrees = $"SELECT DMND_NUM_INDICATIF FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids}) UNION SELECT LEFT(DMND_LES_NUMEROS, 10) FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'INTCREA' AND DMND_ID_DMND IN ({ids})";
+        var liens = "SELECT v.* FROM dbo.VIDIGED_DJ AS v JOIN dbo.VIDIGED_INDEX AS x ON x.VGIDX_GUID_DOCUMENT = v.VGDDJ_GUID_DOCUMENT AND x.VGIDX_DATE_RECEPTION >= '20250101' "
+            + $"WHERE EXISTS (SELECT 1 FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'GED_LIER_DJ' AND DMND_ID_DMND IN ({nommees}))";
         static IEnumerable<(string, string)> Acteurs(string procedures) => new[] { ("DIRIGEANT_PC", "DRGPC"), ("GERER_PC", "GRRPC"), ("ENTOURAGE_PC", "ERGPC"), ("INTERVENANT_PC", "INTRP"), ("ETRE_JUGE_COMM", "ETJCM") }
             .Select(t => (t.Item1, $"{t.Item2}_ID_PRCLL IN ({procedures})"));
         (string Table, string Filtre)[] tables =
         [
+            // GED_LIER_DJ : la demande ne nomme rien, tout l'effet est VIDIGED_DJ : les liens des documents recus depuis 2025, avec le document, la decision et son instance (lot 11 du plan-30d57fd7).
+            ("INSTANCE", $"INSTN_ID_INSTN IN (SELECT VGDDJ_ID_INSTN FROM ({liens}) AS l)"), ("DECISION_JUDICIAIRE", $"DCJDC_ID_DCJDC IN (SELECT VGDDJ_ID_DCJDC FROM ({liens}) AS l)"),
+            ("VIDIGED_INDEX", $"VGIDX_GUID_DOCUMENT IN (SELECT VGDDJ_GUID_DOCUMENT FROM ({liens}) AS l)"), ("VIDIGED_DJ", $"VGDDJ_ID_VGDDJ IN (SELECT VGDDJ_ID_VGDDJ FROM ({liens}) AS l)"),
             ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({ids})"),
             // L'injonction d'une surveillance : sa relance et la nature de sa diligence decident du recto verso de la facture (OPE_LISTE_ORDONNANCES.cs:2811-2815, lot 36).
             ("DILIGENCE_RCS", $"DLGRC_ID_DLGRC IN (SELECT RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS WHERE RLCRC_ID_INSTN IN ({instances}))"), ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({instances})"),

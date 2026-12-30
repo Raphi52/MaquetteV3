@@ -76,10 +76,10 @@ internal sealed class LecteurAvisPrealables() : LecteurDemandesFormalite("PROC_B
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct) => ChercherLesDemandesAsync(baseGreffe, recherche, plafond, ct);
 }
 
-/// <summary>Les lignes de « Radiation d'une entreprise » (PROC_RADIATION) : les demandes RA1, RB1, RB2, RD1 et RADAC ; la facturation n'est pas une marche d'une RA1, gratuite.</summary>
-internal sealed class LecteurRadiationsDemandees() : LecteurDemandesFormalite("PROC_RADIATION", ["RA1", "RB1", "RB2", "RD1", "RADAC"], [0, 1, 2, 4], 6, "radiée")
+/// <summary>Les lignes de « Radiation d'une entreprise » (PROC_RADIATION) : les demandes de radiation que l'écrivain joue (RA1, RB1, RB2, RD1, RADAC et leurs formes rares) ; la facturation n'est pas une marche d'une RA1, gratuite.</summary>
+internal sealed class LecteurRadiationsDemandees() : LecteurDemandesFormalite("PROC_RADIATION", [.. EcrivainModificationRcs.Radiation.Processus.Keys], [0, 1, 2, 4], 6, "radiée")
 {
-    protected override int[] Faites(string code) => code == "RA1" ? [0, 1, 2] : base.Faites(code);
-    protected override string? Precision(string code) => code switch { "RA1" => "commerçant", "RB2" => "immatriculation secondaire", "RD1" => "société civile", "RADAC" => "agent commercial", _ => null };
+    protected override int[] Faites(string code) => code is "RA1" or "RI1" ? [0, 1, 2] : base.Faites(code);
+    protected override string? Precision(string code) => code switch { "RA1" => "commerçant", "RB2" => "immatriculation secondaire", "RD1" => "société civile", "RC1" => "groupement", "RC2" => "secondaire d'un groupement", "RD2" => "secondaire d'une société civile", "RA2" => "secondaire d'un commerçant", "RI1" => "EIRL", "RADAC" => "agent commercial", _ => null };
     protected override bool DateDeLaDemande => true;
 }

@@ -53,12 +53,12 @@ public sealed class DomaineRadiations : IDomaineEcrans
             Groupes = ["Guichet", "Guichet unique (INPI)"],
             Marches =
             [
-                Marche("Demande reçue", "Le numéro (D…) d'une demande de radiation : commerçant (RA1), société commerciale (RB1), société civile (RD1), immatriculation secondaire (RB2) ou agent commercial (RADAC). Vide, la date d'arrivée est celle de la demande.", true,
+                Marche("Demande reçue", "Le numéro (D…) d'une demande de radiation : commerçant (RA1), société commerciale (RB1), société civile (RD1), groupement (RC1), immatriculation secondaire (RB2, RD2, RC2, RA2), EIRL (RI1) ou agent commercial (RADAC). Vide, la date d'arrivée est celle de la demande.", true,
                     Champ.Requis("N° de la demande"), Champ.Date("Date d'arrivée")),
                 Marche("Dossier RCS", "Vide : le dossier de la demande. Un dossier déjà radié est refusé.", false,
                     "Numéro de gestion"),
-                Marche("Radiation", "Le dossier est radié au jour de la validation, et cessé à la date d'effet s'il ne l'était pas encore. Le motif se choisit pour une société ; vide, c'est RADI pour un commerçant, RAC pour un agent commercial et RAPM2 pour une secondaire. Les établissements d'une société ou d'un agent commercial encore ouverts sont fermés (le siège aussi, pour une fusion). Le texte vide est celui du motif ; un texte à compléter vous est rendu ici.", true,
-                    Champ.Liste("Motif", "RADI — cessation d'activité d'un commerçant", "RAPM — clôture de la liquidation", "RTUPA — transmission universelle du patrimoine", "RAFU — fusion", "RAPM2 — fermeture de l'établissement secondaire",
+                Marche("Radiation", "Le dossier est radié au jour de la validation, et cessé à la date d'effet s'il ne l'était pas encore. Le motif se choisit pour une société ; vide, c'est RADI pour un commerçant, RAC pour un agent commercial et RAPM2 (RADI2 pour un commerçant) pour une secondaire. Les établissements d'une société ou d'un agent commercial encore ouverts sont fermés (le siège aussi, pour une fusion). Le texte vide est celui du motif ; un texte à compléter vous est rendu ici.", true,
+                    Champ.Liste("Motif", "RADI — cessation d'activité d'un commerçant ou d'une EIRL", "RAPM — clôture de la liquidation", "RTUPA — transmission universelle du patrimoine", "RAFU — fusion", "RAPM2 — fermeture de l'établissement secondaire", "RADI2 — fermeture de l'établissement secondaire d'un commerçant",
                         "RAC — radiation d'un agent commercial"),
                     Champ.Requis("Date d'effet"), Champ.Date("Date de cessation d'activité"), Champ.Date("Date de l'assemblée"), Champ.Date("Fin de l'emploi de salariés"),
                     Champ.Liste("Devenir de l'établissement principal", "Fermé", "Supprimé", "Vendu", "Autre"), Champ.Zone("Texte de la mention")),

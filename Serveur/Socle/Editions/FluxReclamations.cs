@@ -352,13 +352,9 @@ internal static partial class FluxEditionsRcs
         actes.Operation("Inscription").Ult("type inscription", FluxModelesHtml.Texte(inscription["Type"])).Ult("date d'inscription", FluxModelesHtml.Texte(inscription["DateInscription"]));
         if (int.TryParse(await ScalaireAsync(cn, "SELECT TOP (1) IdAdresse FROM rcs.BienGreve WHERE IdSurete = @p ORDER BY Id", idInscription, ct), out var idAdresse))
             actes.Operation("Adresse bien").Ult("ETIQUETTE ADRESSE", await EtiquetteAsync(cn, idAdresse, ct));
-        // 7MNC : un montant de plus de trois caracteres avec ses milliers et ses centimes (« 1 235,00 »), un plus court tel quel (« 100 »).
         if (inscription["Montant"] is decimal montant)
-        {
-            var brut = montant.ToString("0.####", FluxModelesHtml.Fr);
-            actes.Operation("Montant inscription").Ult("montant total", brut.Length > 3 ? montant.ToString("#,##0.00", FluxModelesHtml.Fr).Replace('\u202F', ' ').Replace('\u00A0', ' ') : brut)
+            actes.Operation("Montant inscription").Ult("montant total", MontantMnc(montant))
                 .Ult("monnaie", FluxModelesHtml.Texte(inscription["Monnaie"]));
-        }
         return true;
     }
 
@@ -475,6 +471,13 @@ internal static partial class FluxEditionsRcs
     // ------------------------------------------------------------------------------------------------------------- OUTILS DU LOT 1
 
     private static string Capitale(string s) => s.Length == 0 ? "" : char.ToUpper(s[0], FluxModelesHtml.Fr) + s[1..];
+
+    /// <summary>7MNC : un montant de plus de trois caracteres avec ses milliers et ses centimes (« 1 235,00 »), un plus court tel quel (« 100 »).</summary>
+    private static string MontantMnc(decimal montant)
+    {
+        var brut = montant.ToString("0.####", FluxModelesHtml.Fr);
+        return brut.Length > 3 ? montant.ToString("#,##0.00", FluxModelesHtml.Fr).Replace('\u202F', ' ').Replace('\u00A0', ' ') : brut;
+    }
 
     /// <summary>ULT_ETIQUETTE : l'adresse sur une ligne, le type de voie en minuscules, la voie et la localite en capitales initiales, le pays en capitales (France comprise).</summary>
     private static async Task<string> EtiquetteAsync(SqlConnection cn, int id, CancellationToken ct)

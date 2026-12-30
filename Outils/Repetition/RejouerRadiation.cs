@@ -34,7 +34,7 @@ internal static partial class RejouerFormalite
 
     private static bool EstRadiation(string code) => code is "EDI_MOF" or "EDI_ROF" or "ROF" or "MOF" or "RY" || EstDemandee(code);
 
-    private static bool EstDemandee(string code) => code is "RA1" or "RB1" or "RB2" or "RD1" or "RADAC";
+    private static bool EstDemandee(string code) => code is "RA1" or "RB1" or "RB2" or "RD1" or "RADAC" or "RC1" or "RC2" or "RD2" or "RA2" or "RI1";
 
     private static async Task<int> RadiationAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, int dossier, string code, string adresse, string greffe,
                                                   string compte, TextWriter sortie)
@@ -119,7 +119,7 @@ internal static partial class RejouerFormalite
                 saisie["Actes déposés › Actes déposés"] = Grille((await Q("SELECT * FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = (SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a) ORDER BY ACTDP_NUM_ORDRE"))
                     .Select(a => new Dictionary<string, string> { ["Pièce"] = T(a, "ACTDP_ABREGE_PIECE"), ["Date de l'acte"] = JourFr(a["ACTDP_DATE"]) }).ToList());
                 saisie["Éditions › Sans lettre d'envoi"] = Sans("EFORMA1_1_IMP");
-                if (code is "RB1" or "RD1" && editions.Any(e => e.Modele == "ANOTIF_1_IMP")) saisie["Éditions › Notification à un autre greffe"] = "true";
+                if (code is "RB1" or "RD1" or "RC1" && editions.Any(e => e.Modele == "ANOTIF_1_IMP")) saisie["Éditions › Notification à un autre greffe"] = "true";
                 saisie["Éditions › Sans annonce BODACC"] = action["ACTRC_ID_BDCRC"] is null ? "true" : "";
                 reclamations = Convert.ToInt32((await Q("SELECT ISNULL(MAX(ARTUT_QUANTITE), 0) AS n FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n AND ARTUT_CODE_ARTICLE LIKE '%RCREJ'")).Single()["n"], CultureInfo.InvariantCulture);
                 saisie["Facturation › Client à facturer"] = T((await LireAsync(v3, """

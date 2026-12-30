@@ -58,6 +58,10 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// des lignes de l'écran du commerçant. L'agent commercial (IAC, modèle 1077) : son écran (<see cref="LecteurImmatriculationAgent"/>).</summary>
     internal const string CodeCivile = "D1", CodeCivileTransfert = "D1_T", CodeCommercantTransfert = "A1_T", CodeEirl = "I1", CodeAgentCommercial = "IAC";
 
+    /// <summary>Lot 11 du plan-30d57fd7 (30/12/2026). Une société ou un commerçant qui reprend un fonds : acheté ou apporté (B1_A, A1_A), loué (B1_L, A1_L ; A1_L aussi pour une donation), et leurs transferts
+    /// (B1_TA, B1_TL). Et le groupement d'intérêt économique (C1) : des lignes des mêmes écrans (EcrivainImmatriculation.Fonds.cs).</summary>
+    internal const string CodeAchat = "B1_A", CodeLocation = "B1_L", CodeTransfertAchat = "B1_TA", CodeTransfertLocation = "B1_TL", CodeGroupement = "C1", CodeCommercantAchat = "A1_A", CodeCommercantLocation = "A1_L";
+
     /// <summary>Les groupes du descripteur, au mot pres.</summary>
     internal const string Guichet = "Guichet", GuichetUnique = "Guichet unique (INPI)";
 
@@ -69,7 +73,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         FROM rcs.DemandeLiee AS d
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE d.CodeFonction IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T') AND d.Etat <> 'X'
+        WHERE d.CodeFonction IN ('B1_C', 'B1_T', 'MB2B1', 'D1', 'D1_T', 'B1_A', 'B1_L', 'B1_TA', 'B1_TL', 'C1') AND d.Etat <> 'X'
         ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
                       WHEN d.Etat IN ('N', 'W') THEN 2
                       WHEN d.Etat IN ('V', 'T', 'O') THEN 3
@@ -103,7 +107,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         var avecDossier = FormeLigne.Texte(r, "NumeroGestion").Length > 0;
         var transformation = FormeLigne.Texte(r, "DMND_CODE_PROSS") == CodeTransformation;
-        var transfert = transformation || FormeLigne.Texte(r, "DMND_CODE_PROSS") is CodeTransfert or CodeCivileTransfert;
+        var transfert = transformation || FormeLigne.Texte(r, "DMND_CODE_PROSS") is CodeTransfert or CodeCivileTransfert or CodeTransfertAchat or CodeTransfertLocation;
         var civile = FormeLigne.Texte(r, "DMND_CODE_PROSS") is CodeCivile or CodeCivileTransfert;
         var (etat, faites) = Etat(etatV2, avecDossier, transfert, civile);
         var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
@@ -155,7 +159,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
 /// (désignation « ZEGHOUBI Lais »).
 /// </summary>
 internal sealed class LecteurImmatriculationCommercant() : LecteurDemandesFormalite("PROC_IMMATPP",
-    [LecteurImmatriculation.CodeCommercant, LecteurImmatriculation.CodeCommercantTransfert, LecteurImmatriculation.CodeEirl], Obligatoires, MarcheReclamation, "immatriculé")
+    [LecteurImmatriculation.CodeCommercant, LecteurImmatriculation.CodeCommercantTransfert, LecteurImmatriculation.CodeEirl, LecteurImmatriculation.CodeCommercantAchat, LecteurImmatriculation.CodeCommercantLocation], Obligatoires, MarcheReclamation, "immatriculé")
 {
     /// <summary>Les marches obligatoires de l'écran du commerçant (0 à 6 sauf le transfert, 4), la marche « Transfert depuis un autre ressort » (4), faite
     /// pour une A1_T seulement, et la marche « Réclamation ou refus » (8).</summary>
@@ -194,7 +198,7 @@ internal sealed class LecteurImmatriculationAgent() : LecteurDemandesFormalite("
 /// (obligatoires), 7 « Éditions », 8 « Réclamation ou refus ». Relevé RIG_DEV du 09/12/2026 (chef conv-687, lot34\q-b2-rigdev.txt) : 427 B2 créées
 /// depuis 2025 -- V 371, O 51, Q 3, N 1, W 1 ; validée, son dossier B2 et son entreprise (D2608300552 : dossier 2026B00882, NOW CONNECTED).
 /// </summary>
-internal sealed class LecteurImmatriculationSecondaire() : LecteurDemandesFormalite("PROC_IMMATSEC", [LecteurImmatriculation.CodeSecondaire], Obligatoires,
+internal sealed class LecteurImmatriculationSecondaire() : LecteurDemandesFormalite("PROC_IMMATSEC", [LecteurImmatriculation.CodeSecondaire, "C2", "D2"], Obligatoires,
                                                                                      MarcheReclamation, "immatriculée")
 {
     /// <summary>Les marches obligatoires de l'écran de l'immatriculation secondaire (0 à 6) et la marche « Réclamation ou refus » (8).</summary>

@@ -27,4 +27,7 @@ INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, CodeProcessus, Eta
 SET IDENTITY_INSERT rcs.Action OFF;
 ', N'@aujourdhui date', @aujourdhui;
 EXEC sp_executesql N'
+SET IDENTITY_INSERT rcs.DemandeCasier ON;
+INSERT INTO rcs.DemandeCasier (Id, IdAction, IdIdentite, Etat, EnvoyeeLe, CodesRejet) VALUES (9740001, 9740001, 9740001, ''2'', ''19990315'', ''0111''), (9740002, 9740001, 9740001, ''8'', ''19990316'', NULL);
+SET IDENTITY_INSERT rcs.DemandeCasier OFF;
 INSERT INTO jeu.InscritMoral (IdDossier, IdInscrit, Denomination) VALUES (9740001, 9740001, ''REGISTRE ALPHA'');';

@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static partial class FluxEditionsRcs
 {
     /// <summary>Les parametres d'une edition a la demande.</summary>
-    internal const string ParamRegistre = "REGISTRE", ParamDu = "DU", ParamAu = "AU", ParamDuNumero = "DU_NUMERO", ParamAuNumero = "AU_NUMERO", ParamBodacc = "BODACC", ParamCasiers = "CASIERS", ParamSans = "SANS";
+    internal const string ParamRegistre = "REGISTRE", ParamDu = "DU", ParamAu = "AU", ParamDuNumero = "DU_NUMERO", ParamAuNumero = "AU_NUMERO", ParamBodacc = "BODACC", ParamCasiers = "CASIERS", ParamEtat = "ETAT", ParamSans = "SANS";
 
     private const string SirenAttendu = "Numéro de SIREN en cours d'attribution";
 
@@ -37,6 +37,8 @@ internal static partial class FluxEditionsRcs
             "ECOURRIER_1_IMP" => await CourrierVideAsync(flux, cn, e, p, ct),
             "LBODCP_1_IMP" => await ListeParutionsAsync(flux, cn, p, ct),
             "ACJNREPONS_1_IMP" or "ACJNREJET_1_IMP" or "ACSCJN_1_IMP" => await RetourCasierAsync(flux, cn, e.Maquette, p, ct),
+            "LENTREE_2_IMP" => await RegistreEndettementAsync(flux, cn, p, ct),
+            "ACJNETAT_1_IMP" => await CasiersParEtatAsync(flux, cn, p, ct),
             _ => false,
         };
         return fait ? flux.Document : null;
@@ -399,6 +401,91 @@ internal static partial class FluxEditionsRcs
             .Ult("'nom mère'", "Nom mère :").Ult("nom de la mère", f["NomMere"]).Ult("'prénom mère'", "Prénom mère :").Ult("prénoms de la mère", f["PrenomMere"])
             .Ult("'service'", "Service :").Ult("service", "REGISTRE DU COMMERCE (INSCRIPTION)").Ult("'référence'", "V/Réf :").Ult("'motif'", "Motif :")
             .Ult("Référence casier", reference).Ult("néant", reponse);
+
+    // ------------------------------------------------------------------------------------------------------------- LE REGISTRE GENERAL DE L'ENDETTEMENT (REGE)
+
+    /// <summary>LENTREE_2 : une ligne par formalite de surete de la periode (inscription, mention, radiation), dans l'ordre ou le greffe les a faites. RIG v2 ne remplit le numero et le montant de l'inscription
+    /// que pour la formalite d'inscription elle-meme ; ses creanciers et debiteurs sortent, selon la nature, d'une des trois operations du modele.</summary>
+    private static async Task<bool> RegistreEndettementAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        if (Date(p, ParamDu) is not { } du || Date(p, ParamAu) is not { } au) return false;
+        flux.Etape("registre des entrées", false).Operation("appel des ID sélectionnés").Ult("nom_registre", "REGISTRE GENERAL").Ult("libelle_ecran", $"DU {Jour(du)} AU {Jour(au)}");
+        const string periode = "f.DateFormalite >= @du AND f.DateFormalite <= @au";
+        var parties = (await LignesAsync(cn, $"""
+            SELECT p.IdSurete, p.Qualite, p.Civilite, p.Designation, p.Denomination, p.IdAdresse, fj.AbregeFrancais AS Forme
+            FROM rcs.PartieSureteNommee AS p LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = p.FormeJuridique
+            WHERE p.Qualite IN (N'Creancier', N'Debiteur') AND p.IdSurete IN (SELECT f.IdSurete FROM rcs.FormaliteSurete AS f WHERE {periode}) ORDER BY p.IdSurete, p.Ordre, p.Id
+            """, ct, ("@du", du), ("@au", au))).ToLookup(x => ((int)x["IdSurete"]!, FluxModelesHtml.Texte(x["Qualite"])));
+        foreach (var f in await LignesAsync(cn, $"""
+            SELECT f.IdSurete, f.Nature, f.NumeroRegistre, f.DateFormalite, f.DateEffet, f.Texte, s.NumeroInscription, s.MontantTotal, s.Monnaie, t.LibelleEdition, t.LibelleDeveloppe
+            FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS s ON s.Id = f.IdSurete LEFT JOIN rcs.TypeSurete AS t ON t.Code = s.TypeSurete WHERE {periode} ORDER BY f.Id
+            """, ct, ("@du", du), ("@au", au)))
+        {
+            string V(string c) => FluxModelesHtml.Texte(f[c]).Trim();
+            var (mention, radiation) = (V("Nature") == "Mention", V("Nature") == "Radiation");
+            var inscription = !mention && !radiation;
+            var etape = flux.Etape("collecte des données", false);
+            etape.Operation("données du registre").Ult("Num reg", V("NumeroRegistre")).Ult("Numreg mma", mention ? V("NumeroRegistre") : "").Ult("Date for", Jour(f["DateFormalite"]))
+                .Ult("N°INS", inscription ? V("NumeroInscription") : "")
+                .Ult("nat formalite", mention ? "MENTION EN MARGE/ " + V("LibelleDeveloppe") : radiation ? "RADIATION TOTALE/ " + V("LibelleDeveloppe") : "INSCRIPTION/ " + V("LibelleEdition"))
+                .Ult("montant", inscription && f["MontantTotal"] is decimal m ? MontantMnc(m) : "").Ult("monnaie", inscription ? V("Monnaie") : "")
+                .Ult("'txtmention'", mention ? "|Mention : " : "").Ult("'txtrad'", radiation ? "|Radiation : " : "").Ult("date mention", mention ? Jour(f["DateEffet"]) : "").Ult("mention", mention ? V("Texte") : "")
+                .Ult("Date rad", radiation ? Jour(f["DateEffet"]) : "").Ult("Texte Radiation", radiation ? V("Texte") : "");
+            foreach (var c in parties[((int)f["IdSurete"]!, "Creancier")])
+            {
+                var (nom, civilite) = (FluxModelesHtml.Texte(c["Denomination"]).Trim(), FluxModelesHtml.Texte(c["Civilite"]).Trim());
+                if (inscription) etape.Operation("identité créancier").Ult("nom du créancier", nom);
+                else if (mention) etape.Operation("creancier MMA").Ult("civilité mma", civilite).Ult("nom du créancier mma", nom);
+                else etape.Operation("edition données créancier rad.tot.").Ult("civilité rtt", civilite).Ult("nom du créancier/rrt", nom);
+            }
+            foreach (var d in parties[((int)f["IdSurete"]!, "Debiteur")])
+            {
+                var (operation, designation, denomination, forme, adresse) = inscription ? ("identité débiteur", "désignation du débiteur", "dénomination", "forme juridique", "ETIQUETTE D'ADRESSE")
+                    : mention ? ("debiteur MMA", "désignation /mm", @"dénomination\mm", "forme juridique/mm", "adresse /mm") : ("edition données débiteur rad.tot.", "désignation rrt", "dénomination rrt", "forme juridique rtt", "adresse rrt");
+                etape.Operation(operation).Ult(designation, FluxModelesHtml.Texte(d["Designation"]).Trim()).Ult(denomination, FluxModelesHtml.Texte(d["Denomination"]).Trim()).Ult(forme, FluxModelesHtml.Texte(d["Forme"]).Trim())
+                    .Ult(adresse, d["IdAdresse"] is int a ? await EtiquetteAsync(cn, a, ct) : "");
+            }
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- LES CASIERS PAR ETAT (VCJNETAT)
+
+    /// <summary>ACJNETAT : les casiers retenus au moment du geste (CASIERS), avec leur identifiant (dossier et rang, sinon la demande d'immatriculation de l'agent commercial) et leurs motifs de rejet.</summary>
+    private static async Task<bool> CasiersParEtatAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
+    {
+        var ids = Identifiants(p, ParamCasiers);
+        if (ids.Length == 0) return false;
+        flux.Etape("Id selection casier / ETAT", false).Operation("ID selectionnes").Ult("etat_cjn", EtatsCasier.GetValueOrDefault(p.GetValueOrDefault(ParamEtat) ?? "", ""));
+        var motifs = (await LignesAsync(cn, "SELECT Code, LibelleEdition FROM rcs.MotifRejetCasier", ct)).ToDictionary(m => FluxModelesHtml.Texte(m["Code"]).Trim(), m => FluxModelesHtml.Texte(m["LibelleEdition"]).Trim());
+        foreach (var c in await LignesAsync(cn, $"""
+            SELECT c.*, d.NumeroGestion, iac.NumeroDemande AS DemandeIac FROM rcs.DemandeCasierNommee AS c LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            OUTER APPLY (SELECT TOP (1) x.NumeroDemande FROM rcs.DemandeLiee AS x WHERE x.IdAction = a.Id AND x.CodeFonction = 'IAC' ORDER BY x.Id) AS iac
+            WHERE c.Id IN ({string.Join(", ", ids)}) ORDER BY c.Id
+            """, ct))
+        {
+            string V(string col) => FluxModelesHtml.Texte(c[col]).Trim();
+            flux.Etape("Casier / ETAT_CJN", false).Operation("casier judiciaire").Ult("identifiant", V("NumeroGestion").Length > 0 ? $"{V("NumeroGestion")}/{V("Ordre")}" : V("DemandeIac"))
+                .Ult("patronyme", V("Patronyme")).Ult("prénoms", V("Prenoms")).Ult("date d'envoi", Jour(c["EnvoyeeLe"])).Ult("date retour", Jour(c["RecueLe"])).Ult("date rejet", Jour(c["RejeteeLe"]))
+                .Ult("code rejet", MotifsRejet(V("CodesRejet"), motifs));
+        }
+        return true;
+    }
+
+    /// <summary>R0CODANO : les codes se suivent deux caracteres par deux, « 00 » pour rien.</summary>
+    private static string MotifsRejet(string codes, Dictionary<string, string> motifs)
+    {
+        if (codes.Length == 0) return "";
+        var connus = codes.Chunk(2).Select(c => new string(c)).Where(c => c != "00").Select(c => motifs.GetValueOrDefault(c, "")).Where(l => l.Length > 0).ToList();
+        return connus.Count > 0 ? string.Join("|", connus) : codes.Trim('0').Length == 0 ? "" : $"Code(s) rejet(s) inconnu(s) : {codes}";
+    }
+
+    /// <summary>R_ETATCJN_EXHAUSTIF_EDIT de RIG v2 : l'etat, tel que la liste l'ecrit.</summary>
+    private static readonly Dictionary<string, string> EtatsCasier = new()
+    {
+        ["0"] = "à envoyer par la poste", ["1"] = "à envoyer au CJN", ["2"] = "rejet casier (à corriger)", ["3"] = "à recevoir par courrier", ["4"] = "consulter le parquet", ["5"] = "en attente d'une réponse",
+        ["6"] = "modification en cours", ["7"] = "radiation en cours", ["8"] = "reçus : néant", ["9"] = "terminer, à archiver",
+    };
 
     /// <summary>ETAT_CJN de RIG v2 (CasierJudiciaireEtat) : « 8 » pas de casier, « 3 » a communiquer au juge, « 2 » rejet a corriger.</summary>
     internal const string CasierNeant = "8", CasierACommuniquer = "3", CasierRejete = "2";

@@ -10,6 +10,20 @@ internal static partial class RejouerFormalite
 {
     private static readonly string[] HorsRessort = ["OETSN", "FETSN", "TETSN", "DAN"];
 
+    /// <summary>Un dossier secondaire, ou qui le devient.</summary>
+    private static bool EstSecondaire(string code) => code is "MB2" or "MY" or "MC2" or "MD2" or "MA2" or "MD2B2" || DevientSecondaire(code);
+
+    private static bool DevientSecondaire(string code) => code is "MB1B2" or "MD1D2" or "MA1A2";
+
+    /// <summary>Une transformation (« MD1B1 » : de D1 a B1) : le dossier reprend son type de depart et, s'il a change de registre, son numero d'alors.</summary>
+    private static async Task TransformationAvantAsync(SqlConnection v2, SqlConnection v3, string code, int dossier)
+    {
+        if (code.Length != 5 || code[0] != 'M' || Ecran(code) is null) return;
+        var anterieur = T((await LireAsync(v2, "SELECT DSSRC_NUM_ANTERIEUR AS n FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = @s", ("@s", dossier))).Single(), "n");
+        await ExecuterSqlAsync(v3, "UPDATE rcs.Dossier SET TypeRcs = @t, NumeroGestion = COALESCE(@n, NumeroGestion), NumeroAnterieur = CASE WHEN @n IS NULL THEN NumeroAnterieur END WHERE Id = @s",
+            ("@t", code[1..3]), ("@n", code is "MD1B1" or "MB1D1" or "MD2B2" && anterieur.Length > 0 ? anterieur : null), ("@s", dossier));
+    }
+
     /// <summary>Par evenement, le greffe que la demande notifie.</summary>
     private static Dictionary<string, string> _notifies = [];
 

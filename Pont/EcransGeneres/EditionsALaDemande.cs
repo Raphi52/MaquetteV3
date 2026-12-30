@@ -14,13 +14,15 @@ public sealed class DomaineEditionsALaDemande : IDomaineEcrans
             Valider = "Éditer le registre",
             Rang = 1,
             Etats = EtatsEcran.Trois("À éditer", "Commencé", "Édité"),
-            Groupes = ["Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités", "Autre registre"],
+            Groupes = ["Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités", "Registre général de l'endettement", "Casiers judiciaires par état", "Autre registre"],
             Marches =
             [
                 new("Registre", "Le registre chronologique liste les formalités ; le registre certifié leur donne en plus un numéro de registre définitif.", true,
-                    [Champ.Liste("Registre à éditer", "Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités").Requis()]),
-                new("Étendue", "Des dates (une seule suffit pour un jour) ou des numéros. Le registre certifié commence à la fin du précédent : choisissez seulement sa date de fin.", true,
-                    ["Date de début", "Date de fin", "Du n°", "Au n°"]),
+                    [Champ.Liste("Registre à éditer", "Registre chronologique", "Registre des dépôts d'actes", "Registre des formalités certifié", "Registre des dépôts de comptes", "Registre des arrivées des formalités",
+                        "Registre général de l'endettement", "Casiers judiciaires par état").Requis()]),
+                new("Étendue", "Des dates (une seule suffit pour un jour) ou des numéros. Le registre certifié commence à la fin du précédent : choisissez seulement sa date de fin. Les casiers se prennent à leur date d'envoi.", true,
+                    ["Date de début", "Date de fin", "Du n°", "Au n°", Champ.Liste("État des casiers", "rejet casier (à corriger)", "à envoyer par la poste", "à envoyer CJN", "à communiquer juge", "consulter parquet", "régularisation en cours",
+                        "modification en cours", "radiation en cours", "pas de casier", "terminer, à archiver")]),
             ],
             Lignes =
             [

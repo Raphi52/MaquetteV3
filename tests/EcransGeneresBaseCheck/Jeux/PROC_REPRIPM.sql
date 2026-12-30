@@ -56,19 +56,26 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdDossier, CreeL
 EXEC sp_executesql N'INSERT INTO rcs.DeclarationRbe (Siren, Patronyme, DateDepot, CodeRetour, IdDossier, IdDemande, NumeroDemande)
     VALUES (''523007070'', ''BENEFICIAIRE ETA'', ''20210615'', ''0'', 2300707, 2300718, ''D2600707'');';
 -- ================================================================ REPRIPP ET REPRIPM2 (lot 3 du plan-9ec7f16d, 22/12/2026)
--- Un commercant (A1 : D2690300021 a valider), une societe secondaire (B2 : D2690300022), et un dossier A2 qu'aucune reprise ne prend (2018A90023).
-SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9030021, 'Physique'), (9030022, 'Morale'), (9030023, 'Physique'); SET IDENTITY_INSERT rcs.Personne OFF;
+-- Un commercant (A1 : D2690300021 a valider), une societe secondaire (B2 : D2690300022), un etablissement secondaire de commercant
+-- (A2 : D2690300023), un agent commercial (AC : D2690300024 ; lot 11 du plan-30d57fd7), et un dossier HRP qu'aucune reprise ne prend (2018X90025).
+EXEC(N'INSERT INTO rcs.TypeRcs (Code) SELECT x.value FROM STRING_SPLIT(N''A1 A2 B2 AC HRP'', N'' '') AS x WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs AS c WHERE c.Code = x.value);');
+SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9030021, 'Physique'), (9030022, 'Morale'), (9030023, 'Physique'), (9030024, 'Physique'), (9030025, 'Physique'); SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (9030021, 9030021, '903000212', NULL, N'REPRISE Louise'),
-    (9030022, 9030022, '903000220', NULL, N'REPRISE SECONDAIRE SAS'), (9030023, 9030023, '903000238', NULL, N'REPRISE Annexe');
+    (9030022, 9030022, '903000220', NULL, N'REPRISE SECONDAIRE SAS'), (9030023, 9030023, '903000238', NULL, N'REPRISE Annexe'),
+    (9030024, 9030024, '903000246', NULL, N'REPRISE Agent'), (9030025, 9030025, '903000253', NULL, N'REPRISE Hors registre');
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl,
     EstAutoEntrepreneurRegularise) VALUES
     (9030021, 9030021, 'A1', '2018A90021', '903000212', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0),
     (9030022, 9030022, 'B2', '2018B90022', '903000220', '20180101', '5', 0, '20180101', '1', 0, 0, 0, 0, 0),
-    (9030023, 9030023, 'A2', '2018A90023', '903000238', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0);
+    (9030023, 9030023, 'A2', '2018A90023', '903000238', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (9030024, 9030024, 'AC', '2018AC90024', '903000246', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (9030025, 9030025, 'HRP', '2018X90025', '903000253', '20180101', '1', 0, '20180101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdDossier, CreeLe, Nom, NumeroIndicatif) VALUES
     (9030021, ''D2690300021'', ''Q'', ''REPRIPP'', 9030021, ''20261125 09:00'', ''REPRISE Louise'', ''2018A90021''),
-    (9030022, ''D2690300022'', ''Q'', ''REPRIPM2'', 9030022, ''20261124 09:00'', ''REPRISE SECONDAIRE SAS'', ''2018B90022'');';
+    (9030022, ''D2690300022'', ''Q'', ''REPRIPM2'', 9030022, ''20261124 09:00'', ''REPRISE SECONDAIRE SAS'', ''2018B90022''),
+    (9030023, ''D2690300023'', ''Q'', ''REPRIPP2'', 9030023, ''20261123 09:00'', ''REPRISE Annexe'', ''2018A90023''),
+    (9030024, ''D2690300024'', ''Q'', ''REPRIAC'', 9030024, ''20261122 09:00'', ''REPRISE Agent'', ''2018AC90024'');';

@@ -22,8 +22,8 @@ erreur: Demande reçue › N° de la demande = La demande D2632001004 est déjà
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001001
 resultat: refuse
-message: La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY).
-erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY).
+message: La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY, MC1, MC2, MD2, MA2, MI1, MD1B1, MB1D1, MD2B2, MB1B2, MD1D2, MA1A2).
+erreur: Demande reçue › N° de la demande = La demande D2611001001 est une formalité « B1_C », pas une modification du registre (MB1, MD1, MA1, MAC, MB2, MY, MC1, MC2, MD2, MA2, MI1, MD1B1, MB1D1, MD2B2, MB1B2, MD1D2, MA1A2).
 ---
 # Le dossier d'une MB1 est une société principale B1 : le dossier 3201002 est un B2 (jumeau : le dossier 3201001, B1, Apres).
 geste: Creer
