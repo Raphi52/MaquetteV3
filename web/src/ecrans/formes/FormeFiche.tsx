@@ -24,9 +24,8 @@
 // au-dessus de sa liste ; par lot, FicheParLot.tsx coche plusieurs lignes et joue le MEME geste unitaire sur chacune. fix-ok: ajout,
 // pas un correctif a l'aveugle -- lu le 04/12/2026 : le mode par lot du lot 2 ne valait que pour une Saisie (Pont/EcransGeneres/
 // Descripteur.cs, ParLot : « Sans effet hors d'une Saisie ») ; une Fiche (PROC_MMA, PROC_MDIL) ne traitait qu'un objet a la fois.
-// LE PASSEPORT ET « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477, proposition 3 du tour 3 ; il remplace le sommaire sombre de
-// conv-2476) : l'objet ouvert et ses sections numerotees dans un passeport habille comme le menu de gauche, une section a la fois, coupee
-// en champs a saisir et valeurs a lire -- FicheSommaire.tsx et Sections (commun.tsx).
+// LE PASSEPORT ET LA MOSAÏQUE (plan-3f307c79, lot 2, 30/12/2026) : l'objet ouvert et ses sections numerotees a gauche ; a droite toutes ses
+// sections en blocs teintes, chacune coupee en champs a saisir et valeurs a lire -- FicheSommaire.tsx et Sections (commun.tsx).
 // UNE FICHE QUITTEE GARDE SA SAISIE (22/12/2026, conv-3074) : chaque objet a la sienne (useBrouillon, src/brouillons.tsx). « ← Résultats »
 // ne l'efface plus : rouverte, la fiche la montre et le dit ; « Abandonner la saisie » remet les valeurs de la base.
 // LE PROGRAMME ROUVERT (22/12/2026, conv-3081) : la fiche ouverte et sa section reviennent avec la saisie (useRepere). Seuls ses identifiants
@@ -237,7 +236,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const raisons = [...new Set(gestes.flatMap((g) => inactifs[g] ?? []))].map((r) => `${gestes.filter((g) => inactifs[g] === r).join(', ')} : ${r}`)
   return (
     <ChoixDuDossier.Provider value={codes}><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
-      {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
+      {/* Le passeport et les sections en blocs, deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
       <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
                      erreurs={{ ...rouges.erreurs, ...enErreurs(choix) }} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${nom}`}
                      sectionGardee={section?.fiche === cleFiche(sel) ? section.titre : undefined}

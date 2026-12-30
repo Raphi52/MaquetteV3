@@ -21,7 +21,11 @@ describe('Modales du plan de travail', () => {
     }} />)
     const cadre = container.querySelector('.rig-impression')!
     expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Imprimer « ', 'Kbis a jour', ' »'])
-    expect(morceaux(cadre)).toEqual(['<div>', ' ', '<label>', ' ', '<label>', ' ', '<label>', ' ', '<label>', ' ', '<button>', ' ', '<div>'])
+    // Deux blocs teintes, leurs champs dans l'ordre d'avant.
+    expect(morceaux(cadre)).toEqual(['<div>', ' ', '<section>', ' ', '<section>', ' ', '<div>'])
+    expect([...cadre.querySelectorAll('.rig-bloc')].map((b) => [b.getAttribute('aria-label'), morceaux(b.querySelector('.rig-bloc__corps')!)])).toEqual([
+      ['Où imprimer', ['<label>', ' ', '<label>']], ['Comment', ['<label>', ' ', '<label>', ' ', '<button>']],
+    ])
     expect(morceaux(cadre.querySelector('label')!)).toEqual(['<span>', ' ', '<select>'])
     expect(cadre.querySelector('.rig-bascule')!.className).toBe('rig-bascule ')
     fireEvent.change(cadre.querySelector('select')!, { target: { value: 'FILE2' } })

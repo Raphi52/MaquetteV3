@@ -166,7 +166,7 @@ describe('EcranActeurs', () => {
     ligne('MR J14ANOM')
     const tel = await screen.findByLabelText('Telephone') as HTMLInputElement
     // « À saisir / À lire » (conv-2576) : les trois coordonnees se saisissent, le reste de la fiche se lit.
-    expect(libellesZone('Identite', 'à saisir')).toEqual(['Telephone', 'Fax', 'E-mail'])
+    expect(libellesZone('Coordonnees', 'à saisir')).toEqual(['Telephone', 'Fax', 'E-mail'])
     expect(libellesZone('Identite', 'à lire')).toEqual(['Civilite', 'Abrege', 'Nom', 'Prenom', 'Complement de nom', 'Adresse'])
     expect(libellesZone('Fonction', 'à saisir')).toBeNull()
     fireEvent.change(tel, { target: { value: '12' } })

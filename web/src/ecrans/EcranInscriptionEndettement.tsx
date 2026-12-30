@@ -4,15 +4,16 @@
 // « Récapitulatif › … » et « Facturation › Articles » se lisent a droite. L'envoi, le brouillon, le lot et les demandes en cours sont ceux de FormeSaisie.tsx, aux memes cles.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBrouillon, useRepere } from '../brouillons'
+import { blocsLarges, famillesDe, tailleDeSection } from '../composants/blocs'
 import { EnCours } from '../composants/ListeModerne'
+import { Mosaique } from '../composants/Mosaique'
 import { ChampCommune } from '../composants/SaisieAdresse'
-import { Intitule } from '../composants/Vignette'
-import { appeler } from '../pont'
+import { Intitule, Vignette } from '../composants/Vignette'
 import type { ChampEcranVue, DescripteurEcranVue, MarcheEcranVue } from '../plan/types'
 import {
   AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CLIENT_EXPEDITION, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, FACTURATION, GESTION,
   HORS_RCS, INSCRIPTION, LA_DECISION, MENTION, MENTION_VISIBLE, MONNAIE, MONTANT, NOM_CREANCIER, NOM_DEBITEUR, RECAPITULATIF, REPERTOIRE, SIREN_DEBITEUR, TYPE, TYPES_COURANTS, court, chercher, lireArticles,
-  lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
+  lireEditions, lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
 } from './endettement/inscription'
 import { ChoixArticles, ChoixClient, ChoixPersonne, REGISTRE, REPERTOIRE_CREANCIERS, Recherche, Suivants, creancierDe, estDebiteur, estPhysique, horsRcsDe, identiteDe } from './endettement/Personnes'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
@@ -27,6 +28,8 @@ import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 
 /** Les etapes qu'on ne remplit pas d'habitude : repliees, leur resume suffit. */
 const REPLIEES = new Set([INSCRIPTION, 'Autres débiteurs', AUTRES_CREANCIERS, MENTION, FACTURATION, EDITIONS, "Commande d'état", DECISION])
+/** Ceux qui portent des recherches, des lignes ou des articles : toute la largeur. */
+const EN_LARGE = new Set([DEBITEUR, CREANCIER, EDITIONS, FACTURATION, DECISION])
 const ORDRE = [DEBITEUR, CREANCIER, CREANCE, BIEN, 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
 const TITRES: Readonly<Record<string, string>> = { [INSCRIPTION]: 'Dates', [DECISION]: 'Dossier incomplet ou irrecevable' }
 const VALIDER: Readonly<Record<string, string>> = { '': 'Valider l’inscription', Réclamer: 'Enregistrer la réclamation', Refuser: 'Enregistrer le refus', 'Mettre en attente': 'Mettre la demande en attente' }
@@ -174,11 +177,11 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
     const montres = e.champs.filter((c) => !sauf.includes(c.libelle))
     const cases = montres.filter((c) => c.type === 'Case'), autres = montres.filter((c) => c.type !== 'Case')
     return <>
-      {autres.length > 0 && <div className="rig-insm__champs">{autres.map((c) => champ(e, c))}</div>}
+      {autres.length > 0 && <div className="rig-insm__champs rig-bloc__champs">{autres.map((c) => champ(e, c))}</div>}
       {cases.length > 0 && <div className="rig-insc__cases">{cases.map((c) => champ(e, c))}</div>}
     </>
   }
-  const parmi = (e: MarcheEcranVue, libelles: readonly string[]) => <div className="rig-insm__champs">{e.champs.filter((c) => libelles.includes(c.libelle)).map((c) => champ(e, c))}</div>
+  const parmi = (e: MarcheEcranVue, libelles: readonly string[]) => <div className="rig-insm__champs rig-bloc__champs">{e.champs.filter((c) => libelles.includes(c.libelle)).map((c) => champ(e, c))}</div>
 
   const debiteur = (e: MarcheEcranVue) => {
     const [gestion, siren] = [lire(GESTION).trim(), lire(SIREN_DEBITEUR).trim()]
@@ -189,7 +192,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
         <div className="rig-insc__tete"><b>Débiteur non inscrit au registre</b><button type="button" className="rig-lm-outil" onClick={() => poser(sansDebiteur(e))}>Chercher au registre</button></div>
         <ChoixPersonne nom="Le débiteur est" civilite={lire(CIVILITE_DEBITEUR)} changer={(c) => poser({ [CIVILITE_DEBITEUR]: c, ...(estPhysique(c) ? { [cleChamp(DEBITEUR, 'Forme juridique du débiteur')]: '' }
           : { [cleChamp(DEBITEUR, 'Prénoms du débiteur')]: '', [cleChamp(DEBITEUR, 'Date de naissance du débiteur')]: '', [cleChamp(DEBITEUR, 'Lieu de naissance du débiteur')]: '' }) })} />
-        <div className="rig-insm__champs">
+        <div className="rig-insm__champs rig-bloc__champs">
           {e.champs.filter((c) => (physique ? ['Dénomination du débiteur', 'Prénoms du débiteur', 'Date de naissance du débiteur', 'Lieu de naissance du débiteur', 'SIREN'] : ['Dénomination du débiteur', 'Forme juridique du débiteur', 'SIREN']).includes(c.libelle))
             .map((c) => champ(e, c, c.libelle === 'Dénomination du débiteur' && physique ? { libelle: 'Nom' } : {}))}
         </div>
@@ -249,7 +252,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       {lire(REPERTOIRE) !== '' && <p className="rig-insc__note">Créancier répertorié : l’inscription sera rattachée à ses autres inscriptions.</p>}
       <ChoixPersonne nom="Le créancier est" civilite={lire(CIVILITE_CREANCIER)} changer={(c) => poser({ [CIVILITE_CREANCIER]: c, [REPERTOIRE]: '', ...(estPhysique(c) ? { [cleChamp(CREANCIER, 'Forme juridique')]: '' }
         : { [cleChamp(CREANCIER, 'Prénoms du créancier')]: '', [cleChamp(CREANCIER, "Nom d'usage du créancier")]: '' }) })} />
-      <div className="rig-insm__champs">
+      <div className="rig-insm__champs rig-bloc__champs">
         {e.champs.filter((c) => ['Nom du créancier', 'Prénoms du créancier', "Nom d'usage du créancier", 'SIREN du créancier', ...(physique ? [] : ['Forme juridique', 'Ville du RCS'])].includes(c.libelle))
           // Un autre nom n'est plus celui du repertoire.
           .map((c) => champ(e, c, cleChamp(CREANCIER, c.libelle) === NOM_CREANCIER ? { libelle: physique ? 'Nom' : 'Dénomination', changer: (v) => poser({ [NOM_CREANCIER]: v, [REPERTOIRE]: '' }) } : {}))}
@@ -281,7 +284,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   const facturation = (e: MarcheEcranVue) => {
     const articles = lire(ARTICLES) !== ''
     return <>
-      <div className="rig-insm__champs">
+      <div className="rig-insm__champs rig-bloc__champs">
         {[CLIENT, CLIENT_EXPEDITION].map((cle) => <div key={cle} data-cle={cle}><ChoixClient libelle={cle.split(' › ')[1]!} abrege={lire(cle).trim()} erreur={rouges.erreurs[cle]} changer={(v) => poser({ [cle]: v })} /></div>)}
       </div>
       <p className="rig-insc__note">Sans client, la facture va au créancier{propose(CLIENT) ? ` (compte ${propose(CLIENT)})` : ''}.</p>
@@ -310,12 +313,14 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
 
   const cartes = [...etapes].filter((e) => e.titre !== AUTRES_DEBITEURS && e.titre !== AUTRES_CREANCIERS && (e.titre !== CREANCIER || e.champs.length > 0))
     .sort((a, b) => ORDRE.indexOf(a.titre) - ORDRE.indexOf(b.titre))
+  // Un bloc garde sa largeur, replie ou ouvert : son titre ne se deplace pas sous le clic.
+  const familles = famillesDe(cartes.map((e) => TITRES[e.titre] ?? e.titre)), larges = blocsLarges(cartes.map((e) => ({ ...tailleDeSection(e), ...(EN_LARGE.has(e.titre) ? { liste: true } : {}) })))
   const choisitUnType = !type || choisitType
   return (
     <ChoixDuDossier.Provider value={choix}><div className="rig-proc__corps rig-eg rig-insm rig-insc" data-forme="Inscription d'endettement" data-saisie-tenue ref={rouges.racine}
       onKeyDown={(e) => { if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); void valider() } }}>
       <section className="rig-zone rig-panneau rig-insc__saisie" aria-label="Saisie de l’inscription">
-        <header className="rig-insc__barre">
+        <header className="rig-insc__barre rig-gestes-hauts">
           <ChoixMode parLot={false} basculer={poserParLot} />
           <span className="rig-eg-espace" />
           <button type="button" className="rig-lm-outil" aria-pressed={demandes} onClick={() => montrerDemandes(!demandes)}>{demandes ? 'Revenir à la saisie' : `Demandes du greffe${enCours > 0 ? ` (${enCours} en cours)` : ''}`}</button>
@@ -328,29 +333,31 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
             <TableLignes d={d} vue={vue} lignes={lignes.map((l) => ({ ...l, nom: nomDeDemande(l.nom, types) }))} total={lignes.length} ouvrir={(l) => {
               if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
               if (!figee(l.etat) && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
-              void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id).then((lus) => { montrerDemandes(false); poserFini({ message: `${l.nom} — ${l.precisions}`, editions: lus ?? [] }) })
+              void lireEditions(l.id).then((editions) => { montrerDemandes(false); poserFini({ message: `${l.nom} — ${l.precisions}`, editions }) })
             }} />
           </> : fini ? <Faite fini={fini} nouvelle={() => { poserFini(null); annoncer(null) }} />
             : choisitUnType ? <ChoixType types={types} actuel={type} choisir={(t) => { poser({ [TYPE]: t.valeur }); poserChoisitType(false) }} />
               : <>
-                <div className="rig-insc__type"><div><Intitule className="rig-kicker">Type d’inscription</Intitule><h2>{type.nom}</h2></div>
+                <div className="rig-insc__type rig-gestes-hauts"><div><Intitule className="rig-kicker">Type d’inscription</Intitule><h2>{type.nom}</h2></div>
                   <button type="button" className="rig-lm-outil" onClick={() => poserChoisitType(true)}>Changer de type</button></div>
-                {cartes.map((e) => {
+                <Mosaique>
+                {cartes.map((e, k) => {
                   const titre = TITRES[e.titre] ?? e.titre, repliable = REPLIEES.has(e.titre)
                   const nombre = e.champs.filter((c) => lire(cleChamp(e.titre, c.libelle)).trim() !== '' && cleChamp(e.titre, c.libelle) !== TYPE).length
                   const ouverte = !repliable || ouvertes.includes(e.titre) || sectionEnErreur(e.titre, rouges.erreurs)
                   const faite = !manque.some((x) => x.cle === e.titre || x.cle.startsWith(`${e.titre} › `)) && (e.titre === DEBITEUR || sectionFaite(e, saisies))
                   return (
-                    <section key={e.titre} data-etape={e.titre} className={`rig-insc__carte${repliable ? ' rig-insc__carte--repliable' : ''}`} aria-label={titre}>
+                    <section key={e.titre} data-etape={e.titre} className={`rig-bloc rig-lm-t-${familles[k]!.teinte}${larges[k] ? ' rig-bloc--large' : ''}${repliable ? ' rig-insc__carte--repliable' : ''}${sectionEnErreur(e.titre, rouges.erreurs) ? ' rig-bloc--erreur' : ''}`} aria-label={titre}>
                       {repliable ? (
-                        <button type="button" className="rig-insc__titre" aria-expanded={ouverte} onClick={() => poserOuvertes((avant) => (avant.includes(e.titre) ? avant.filter((t) => t !== e.titre) : [...avant, e.titre]))}>
-                          <b>{titre}</b><span>{resume(e.titre, nombre, lire, decision)}</span>
+                        <button type="button" className="rig-insc__titre rig-bloc__tete" aria-expanded={ouverte} onClick={() => poserOuvertes((avant) => (avant.includes(e.titre) ? avant.filter((t) => t !== e.titre) : [...avant, e.titre]))}>
+                          <Vignette de={titre} /><b className="rig-bloc__titre">{titre}</b><span className="rig-insc__resume">{resume(e.titre, nombre, lire, decision)}</span>
                         </button>
-                      ) : <div className="rig-insc__titre"><b>{titre}</b>{faite ? <span className="rig-insc__faite">Complet</span> : !e.obligatoire && <span>Facultatif</span>}</div>}
-                      {ouverte && <><p className="rig-insc__note">{e.consigne}</p>{rouges.erreurs[e.titre] && <p className="rig-insm__alerte" role="alert">{rouges.erreurs[e.titre]}</p>}{contenu(e)}</>}
+                      ) : <div className="rig-insc__titre rig-bloc__tete"><Vignette de={titre} /><b className="rig-bloc__titre">{titre}</b>{faite ? <span className="rig-insc__faite">Complet</span> : !e.obligatoire && <span className="rig-insc__resume">Facultatif</span>}</div>}
+                      {ouverte && <div className="rig-bloc__corps"><p className="rig-insc__note">{e.consigne}</p>{rouges.erreurs[e.titre] && <p className="rig-insm__alerte" role="alert">{rouges.erreurs[e.titre]}</p>}{contenu(e)}</div>}
                     </section>
                   )
                 })}
+                </Mosaique>
               </>}
         </div>
       </section>
@@ -366,7 +373,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
                   : calcule?.controlesPasses ? <b className="rig-insc__faite">Tout est prêt.</b> : <span className="rig-insm__alerte">{calcule?.message ?? 'Le calcul n’a pas abouti : réessayez.'}</span>}
           {aJour && propose(cleChamp(RECAPITULATIF, 'À vérifier')) && <><b>À vérifier</b><ul>{propose(cleChamp(RECAPITULATIF, 'À vérifier')).split('\n').map((x) => <li key={x}>{x}</li>)}</ul></>}
         </div>}
-        <footer>
+        <footer className="rig-gestes-hauts">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || !type || fini !== null || demandes} onClick={() => void valider()}>{VALIDER[decision] ?? VALIDER['']}</button>
           {occupe ? <EnCours>Enregistrement…</EnCours> : <span>Ctrl+Entrée</span>}
         </footer>

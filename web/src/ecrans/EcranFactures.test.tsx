@@ -29,7 +29,7 @@ function ouvrir() {
 
 // La synthese de la tete de liste (socle des listes modernes, lot 4) : le compte et les totaux.
 const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
-const solde = (c: HTMLElement) => c.querySelector<HTMLElement>('section > .rig-criteres__bloc > .rig-etat')!
+const solde = (c: HTMLElement) => c.querySelector<HTMLElement>('section > .rig-criteres__bloc .rig-bloc__corps > .rig-etat')!
 /** Les cellules de chaque ligne d'article affichee (hors lignes depliees) ; la cellule d'identite en « libelle · code ». */
 const lignes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) =>
@@ -344,7 +344,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     const sans = ouvrirPour(null)
     expect(screen.queryByText('Pour le dossier')).toBeNull()
     expect(screen.queryByLabelText('N de dossier')).toBeNull()
-    expect(sans.container.querySelector('.rig-criteres > .rig-kicker')!.textContent).toBe('Informations client')
+    expect(sans.container.querySelector('.rig-criteres .rig-bloc__titre')!.textContent).toBe('Informations client')
   })
 
   it('004182, une immatriculation : l\'article d\'immatriculation du tarif, sa demande, son client', async () => {

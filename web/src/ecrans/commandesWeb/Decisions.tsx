@@ -1,5 +1,6 @@
 import type { Geste } from '../../session'
 import type { PanneauCw } from '../EcranCommandesWeb'
+import { Bloc } from '../../composants/Mosaique'
 import { Intitule } from '../../composants/Vignette'
 
 interface Projet { cle: string; code: string; dateEffet: string | null; numero: string | null; dateFormalite: string | null }
@@ -47,11 +48,12 @@ export function DecisionCertificat({ p, d, geste }: { p: PanneauCw; d: DecisionC
   const n = p.nonOpposition
   const controle = n?.controle
   const tup = n?.sousTypes.some(s => s.coche && s.valeur === 'TransmissionUniverselle') && !n.certificatDOpposition
-  return <section className="rig-tcw__zone" aria-label="Contrôle de délivrance">
-    <div className="rig-tcw__zone-tete">
-      <Intitule balise="span" className="rig-tcw__section">Contrôle de délivrance</Intitule>
+  return <section className="rig-tcw__zone rig-bloc rig-lm-t-orange" aria-label="Contrôle de délivrance">
+    <div className="rig-tcw__zone-tete rig-bloc__tete">
+      <Intitule balise="span" className="rig-tcw__section rig-bloc__titre">Contrôle de délivrance</Intitule>
       <button className="rig-tcw__lien" onClick={() => geste('Recontroler')}>Actualiser le contrôle</button>
     </div>
+    <div className="rig-bloc__corps">
     <div className="rig-tcw__mesures" style={{ flexWrap: 'wrap' }}>
       {d.dateTravail && <div><span className="rig-tcw__libelle-fiche">Date de travail</span><b>{date(d.dateTravail)}</b></div>}
       {controle && <>
@@ -81,6 +83,7 @@ export function DecisionCertificat({ p, d, geste }: { p: PanneauCw; d: DecisionC
       </select>
     </label>}
     {d.pieces.length > 0 && <Pieces d={d} />}
+    </div>
   </section>
 }
 
@@ -99,8 +102,10 @@ export function ConfirmationDecision({ p, d, geste }: { p: PanneauCw; d: Decisio
          }}>
       <Intitule className="rig-tcw__dialogue-titre">Délivrer malgré la réserve ?</Intitule>
       <div>{p.reference} · {p.rapprochement?.retenue?.code} {p.rapprochement?.retenue?.designation ?? p.nom}</div>
-      <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{d.reserve}</div>
-      <Pieces d={d} />
+      <Bloc titre="La réserve" teinte="orange" sujet="Contrôle">
+        <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{d.reserve}</div>
+      </Bloc>
+      {(d.remplacement || d.pieces.length > 0) && <Bloc titre="Ce qui sera délivré" teinte="bleu" sujet="Certificat"><Pieces d={d} /></Bloc>}
       <div className="rig-tcw__dialogue-pied">
         <button autoFocus className="rig-bouton" onClick={annuler}>Annuler</button>
         <button className="rig-bouton rig-bouton--fort" onClick={() => geste('ConfirmerDecision', d.confirmation)}>Confirmer la délivrance</button>

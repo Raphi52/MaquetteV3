@@ -68,7 +68,7 @@ import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -530,85 +530,85 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
       `}</style>
 
       <aside className="rig-criteres rig-panneau">
-        {dossier && <PourLeDossier dossier={dossier} />}
+        <Mosaique>
+          {dossier && <PourLeDossier dossier={dossier} />}
 
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Informations client</Intitule>
+          <Bloc titre="Informations client" teinte="violet">
+            <ZoneSaisir titre="Informations client" nombre={2}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Nom du client</span>
+                <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => saisir('client', e.target.value, depart.client)}>
+                  {fiches.map((c) => (
+                    <option key={c.nom} value={c.nom}>{c.nom}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">N de demande</span>
+                <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => saisir('numDemande', e.target.value, depart.numDemande)} />
+              </label>
+            </ZoneSaisir>
+            <ZoneLire titre="Informations client">
+              <TuileLue libelle="Abrege" valeur={fiche.abrege} />
+              <TuileLue libelle="Type de client" valeur={fiche.typeClient} />
+              <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
+            </ZoneLire>
 
-        <ZoneSaisir titre="Informations client" nombre={2}>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Nom du client</span>
-            <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => saisir('client', e.target.value, depart.client)}>
-              {fiches.map((c) => (
-                <option key={c.nom} value={c.nom}>{c.nom}</option>
-              ))}
-            </select>
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">N de demande</span>
-            <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => saisir('numDemande', e.target.value, depart.numDemande)} />
-          </label>
-        </ZoneSaisir>
-        <ZoneLire titre="Informations client">
-          <TuileLue libelle="Abrege" valeur={fiche.abrege} />
-          <TuileLue libelle="Type de client" valeur={fiche.typeClient} />
-          <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
-        </ZoneLire>
-
-        {/* Bloc NON flex : bouton et pastille sont en ligne, l'espace qui les
-            separe se voit. Razor le gardait ; JSX supprime un blanc qui contient
-            un retour a la ligne, d'ou le {' '} explicite (capture du 18/11 :
-            pastille decalee de la largeur d'une espace sans lui). */}
-        <div className="rig-criteres__actions">
-          <button className="rig-bouton" onClick={changerClient}>Changer de client</button>{' '}
-          {fiche.solde !== null && (
-            <span className={`rig-etat rig-etat--${fiche.solde > 0 ? 'attente' : 'ok'}`}>
-              Solde client {nombre(fiche.solde, 2)} EUR
-            </span>
-          )}
-        </div>
-
-        {/* v2 : ult_Facturer_Tarifer, un choix exclusif dont la valeur vaut
-            « F » (facturer) ou « T » (tarifer). */}
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Mode</Intitule>
-          {!sansArticle && (
-            <div className="rig-onglets">
-              <button className={`rig-onglet${tarifer ? '' : ' rig-onglet--actif'}`}
-                      onClick={() => saisir('tarifer', false, false)}>Facturer</button>
-              <button className={`rig-onglet${tarifer ? ' rig-onglet--actif' : ''}`}
-                      onClick={() => saisir('tarifer', true, false)}>Tarifer</button>
+            {/* Bloc NON flex : bouton et pastille sont en ligne, l'espace qui les
+                separe se voit. Razor le gardait ; JSX supprime un blanc qui contient
+                un retour a la ligne, d'ou le {' '} explicite (capture du 18/11 :
+                pastille decalee de la largeur d'une espace sans lui). */}
+            <div className="rig-criteres__actions">
+              <button className="rig-bouton" onClick={changerClient}>Changer de client</button>{' '}
+              {fiche.solde !== null && (
+                <span className={`rig-etat rig-etat--${fiche.solde > 0 ? 'attente' : 'ok'}`}>
+                  Solde client {nombre(fiche.solde, 2)} EUR
+                </span>
+              )}
             </div>
-          )}
-          <p className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
-            {sansArticle
-              ? 'Aucune facture ne sera emise.'
-              : tarifer
-                ? 'Tarifer : le montant est calcule sans emettre de facture.'
-                : 'Facturer : une facture numerotee sera emise.'}
-          </p>
-        </div>
+          </Bloc>
 
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Infos complementaires</Intitule>
-          <ZoneSaisir titre="Infos complementaires" nombre={3}>
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Tiers payeur</span>
-              <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, '')}>
-                {Payeurs.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">References client</span>
-              <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => saisir('references', e.target.value, '')} />
-            </label>
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">A l'attention de</span>
-              <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => saisir('attention', e.target.value, '')} />
-            </label>
-          </ZoneSaisir>
-        </div>
+          {/* v2 : ult_Facturer_Tarifer, un choix exclusif dont la valeur vaut
+              « F » (facturer) ou « T » (tarifer). */}
+          <Bloc titre="Mode" teinte="cyan" sujet="Facture">
+            {!sansArticle && (
+              <div className="rig-onglets">
+                <button className={`rig-onglet${tarifer ? '' : ' rig-onglet--actif'}`}
+                        onClick={() => saisir('tarifer', false, false)}>Facturer</button>
+                <button className={`rig-onglet${tarifer ? ' rig-onglet--actif' : ''}`}
+                        onClick={() => saisir('tarifer', true, false)}>Tarifer</button>
+              </div>
+            )}
+            <p className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
+              {sansArticle
+                ? 'Aucune facture ne sera emise.'
+                : tarifer
+                  ? 'Tarifer : le montant est calcule sans emettre de facture.'
+                  : 'Facturer : une facture numerotee sera emise.'}
+            </p>
+          </Bloc>
+
+          <Bloc titre="Infos complementaires" teinte="orange">
+            <ZoneSaisir titre="Infos complementaires" nombre={3}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Tiers payeur</span>
+                <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, '')}>
+                  {Payeurs.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">References client</span>
+                <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => saisir('references', e.target.value, '')} />
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">A l'attention de</span>
+                <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => saisir('attention', e.target.value, '')} />
+              </label>
+            </ZoneSaisir>
+          </Bloc>
+        </Mosaique>
       </aside>
 
       <ListeModerne etiquette="Articles de la facture">
@@ -754,50 +754,53 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         ]} />
 
         {!sansArticle && <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-          <Intitule className="rig-kicker">Encaissement</Intitule>
-          <ZoneSaisir titre="Encaissement" nombre={6}>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Montant encaisse</span>
-              <input ref={champMontant} className="rig-saisie-champ__saisie" type="number" step="0.01"
-                     value={encaisseTexte} onChange={(e) => saisirEncaisse(e.target.value)} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Date d'encaissement</span>
-              <input className="rig-saisie-champ__saisie" type="date"
-                     value={dateEncaissement} onChange={(e) => saisir('date', e.target.value, dateDuJour)} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Mode de paiement</span>
-              <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => saisir('mode', e.target.value, 'Compte')}>
-                <option>Compte</option>
-                <option>Cheque</option>
-                <option>{ParCarte}</option>
-                <option>Virement</option>
-                <option>Especes</option>
-              </select>
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Banque</span>
-              <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, '')} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">N de titre</span>
-              <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, '')} />
-            </label>
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Commentaire</span>
-              <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
-                        onChange={(e) => saisir('commentaire', e.target.value, '')}></textarea>
-            </label>
-          </ZoneSaisir>
-          <ZoneLire titre="Encaissement">
-            <TuileLue libelle="Identifiant de ventilation" valeur={ventilationId} />
-          </ZoneLire>
-          {/* alignSelf : le bloc est une colonne flex qui ETIRE ses enfants ; la pastille courait sur toute la largeur
-              de la carte (capture orange a 900x700, lot 8 des listes modernes ; meme correction qu'Experts au lot 2). */}
-          <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start', marginTop: 'var(--rig-esp-2)' }}>
-            {reste <= 0 ? 'Facture soldee' : `Solde restant ${euros(reste)} EUR`}
-          </span>
+          <Mosaique>
+            <Bloc titre="Encaissement" teinte="cyan" large>
+              <ZoneSaisir titre="Encaissement" nombre={6}>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+                  <input ref={champMontant} className="rig-saisie-champ__saisie" type="number" step="0.01"
+                         value={encaisseTexte} onChange={(e) => saisirEncaisse(e.target.value)} />
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Date d'encaissement</span>
+                  <input className="rig-saisie-champ__saisie" type="date"
+                         value={dateEncaissement} onChange={(e) => saisir('date', e.target.value, dateDuJour)} />
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Mode de paiement</span>
+                  <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => saisir('mode', e.target.value, 'Compte')}>
+                    <option>Compte</option>
+                    <option>Cheque</option>
+                    <option>{ParCarte}</option>
+                    <option>Virement</option>
+                    <option>Especes</option>
+                  </select>
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Banque</span>
+                  <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, '')} />
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">N de titre</span>
+                  <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, '')} />
+                </label>
+                <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                  <span className="rig-saisie-champ__libelle">Commentaire</span>
+                  <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
+                            onChange={(e) => saisir('commentaire', e.target.value, '')}></textarea>
+                </label>
+              </ZoneSaisir>
+              <ZoneLire titre="Encaissement">
+                <TuileLue libelle="Identifiant de ventilation" valeur={ventilationId} />
+              </ZoneLire>
+              {/* alignSelf : le bloc est une colonne flex qui ETIRE ses enfants ; la pastille courait sur toute la largeur
+                  de la carte (capture orange a 900x700, lot 8 des listes modernes ; meme correction qu'Experts au lot 2). */}
+              <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start', marginTop: 'var(--rig-esp-2)' }}>
+                {reste <= 0 ? 'Facture soldee' : `Solde restant ${euros(reste)} EUR`}
+              </span>
+            </Bloc>
+          </Mosaique>
         </div>}
 
         {!sansArticle && (

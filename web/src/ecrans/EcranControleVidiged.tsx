@@ -33,6 +33,7 @@ import {
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 /** Une ligne de la grille (Contrats/EcransMain/ControleVidiged.cs, ControleVidigedLu). */
 export interface ControleVidigedLu {
@@ -159,61 +160,59 @@ export function StockageV3() {
   const selection = useSelectionListe(anomalies.map(cleAnomalie))
   const cochees = anomalies.filter((a) => selection.estCochee(cleAnomalie(a)))
   return (
-    <section className="rig-criteres__bloc" aria-label="Stockage des documents de RIG v3" style={{ padding: 'var(--rig-esp-3)' }}>
-      <Intitule className="rig-kicker">Stockage des documents de RIG v3</Intitule>
-      {vue !== null && vue.mode !== 'serveur' && (
-        <p className="rig-nonmaq__texte">{vue.mode === 'demo' ? 'Sans serveur, aucun document rangé à contrôler.' : vue.message ?? 'Le contrôle ne se lit pas.'}</p>
-      )}
-      {enBase && (
-        <p className="rig-nonmaq__texte">
-          {c.id === 0
-            ? <>{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) dans la GED du greffe, jamais contrôlés.'}</>
-            : <>{'Dernier contrôle le '}{dateHeure(c.le)}{' par '}{c.par}{' : '}<b>{nombre(c.documents, 0)}</b>{' document(s) lu(s), '}<b>{nombre(c.lisibles, 0)}</b>
-                {' présent(s) et lisible(s), '}<b>{nombre(c.anomalies.length, 0)}</b>{' anomalie(s)'}{c.reste ? ' — d\'autres documents restent à contrôler.' : '.'}
-                {' '}{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) en tout.'}</>}
-        </p>
-      )}
-      <div className="rig-criteres__actions">
-        <button className="rig-bouton rig-bouton--fort" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', false)}
-                title="Contrôle les documents rangés après le dernier contrôlé (tous la première fois)">Poursuivre le contrôle</button>{' '}
-        <button className="rig-bouton" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', true)}
-                title="Contrôle à nouveau toute la GED, depuis le premier document">Reprendre le contrôle de zéro</button>{' '}
-        <button className="rig-bouton rig-bouton--plat" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.ReprendreGed')}
-                title="Range dans la GED de RIG v3 les documents que RIG v2 a laissés dans la base du greffe">Reprendre la GED de RIG v2</button>
-      </div>
-      {annonce !== null && (
-        <div className="rig-alerte" role="status">
-          <span className={`rig-filet-v rig-filet-v--${annonce.refus ? 'alerte' : 'ok'}`}></span>
-          <span className="rig-alerte__corps"><span className="rig-alerte__detail">{annonce.texte}</span></span>
+    <div className="rig-registre-fiche">
+      <MosaiqueDe groupes={[{ titre: 'Stockage des documents de RIG v3', champs: 3, liste: true, teinte: 'cyan', contenu: <>
+        {vue !== null && vue.mode !== 'serveur' && (
+          <p className="rig-registre-dit">{vue.mode === 'demo' ? 'Sans serveur, aucun document rangé à contrôler.' : vue.message ?? 'Le contrôle ne se lit pas.'}</p>
+        )}
+        {enBase && (
+          <p className="rig-registre-dit">
+            {c.id === 0
+              ? <>{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) dans la GED du greffe, jamais contrôlés.'}</>
+              : <>{'Dernier contrôle le '}{dateHeure(c.le)}{' par '}{c.par}{' : '}<b>{nombre(c.documents, 0)}</b>{' document(s) lu(s), '}<b>{nombre(c.lisibles, 0)}</b>
+                  {' présent(s) et lisible(s), '}<b>{nombre(c.anomalies.length, 0)}</b>{' anomalie(s)'}{c.reste ? ' — d\'autres documents restent à contrôler.' : '.'}
+                  {' '}{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) en tout.'}</>}
+          </p>
+        )}
+        <div className="rig-registre-gestes rig-gestes-hauts">
+          <button className="rig-lm-outil rig-lm-outil--fort" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', false)}
+                  title="Contrôle les documents rangés après le dernier contrôlé (tous la première fois)">Poursuivre le contrôle</button>
+          <button className="rig-lm-outil" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', true)}
+                  title="Contrôle à nouveau toute la GED, depuis le premier document">Reprendre le contrôle de zéro</button>
+          <button className="rig-lm-outil" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.ReprendreGed')}
+                  title="Range dans la GED de RIG v3 les documents que RIG v2 a laissés dans la base du greffe">Reprendre la GED de RIG v2</button>
         </div>
-      )}
-      {anomalies.length > 0 && (
-        <div className="rig-table-cadre">
-          <table className="rig-table rig-lm-table" aria-label="Anomalies du stockage">
-            <thead><tr>
-              <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} />
-              <th>Document</th><th>Anomalie</th><th>Détail</th>
-            </tr></thead>
-            <tbody>
-              {anomalies.map((a) => (
-                <tr key={cleAnomalie(a)}>
-                  <CelluleCase cochee={selection.estCochee(cleAnomalie(a))} basculer={(plage) => selection.basculer(cleAnomalie(a), plage)}
-                               libelle={`Cocher l'anomalie de ${a.libelle || a.numero}`} />
-                  <td title={a.numero}>{a.libelle || a.numero}</td>
-                  <td><PointEtat teinte={NaturesAnomalie[a.nature]?.teinte ?? 'gris'}>{NaturesAnomalie[a.nature]?.libelle ?? a.nature}</PointEtat></td>
-                  <td title={a.detail}>{a.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
-        fichier: 'anomalies-stockage-selection.csv',
-        entetes: ['Document', 'Numero', 'Anomalie', 'Detail'],
-        lignes: () => cochees.map((a) => [a.libelle, a.numero, NaturesAnomalie[a.nature]?.libelle ?? a.nature, a.detail]),
-      })} />
-    </section>
+        {annonce !== null && (
+          <p className={`rig-etat rig-etat--${annonce.refus ? 'alerte' : 'ok'} rig-etat--phrase`} role="status">{annonce.texte}</p>
+        )}
+        {anomalies.length > 0 && (
+          <div className="rig-table-cadre">
+            <table className="rig-table rig-lm-table" aria-label="Anomalies du stockage">
+              <thead><tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} />
+                <th>Document</th><th>Anomalie</th><th>Détail</th>
+              </tr></thead>
+              <tbody>
+                {anomalies.map((a) => (
+                  <tr key={cleAnomalie(a)}>
+                    <CelluleCase cochee={selection.estCochee(cleAnomalie(a))} basculer={(plage) => selection.basculer(cleAnomalie(a), plage)}
+                                 libelle={`Cocher l'anomalie de ${a.libelle || a.numero}`} />
+                    <td title={a.numero}>{a.libelle || a.numero}</td>
+                    <td><PointEtat teinte={NaturesAnomalie[a.nature]?.teinte ?? 'gris'}>{NaturesAnomalie[a.nature]?.libelle ?? a.nature}</PointEtat></td>
+                    <td title={a.detail}>{a.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+          fichier: 'anomalies-stockage-selection.csv',
+          entetes: ['Document', 'Numero', 'Anomalie', 'Detail'],
+          lignes: () => cochees.map((a) => [a.libelle, a.numero, NaturesAnomalie[a.nature]?.libelle ?? a.nature, a.detail]),
+        })} />
+      </> }]} />
+    </div>
   )
 }
 

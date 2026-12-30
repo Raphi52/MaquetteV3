@@ -111,8 +111,8 @@ export function ChoixClient({ libelle, abrege, erreur, changer }: { libelle: str
 
 /** Les articles d'une facture, au nom du tarif et a la quantite : le texte garde la forme que lit FacturationV2.ArticlesSaisis (« code x quantité · libellé »), et la composition (« ↳ », « = ») suit son titre. */
 export function ChoixArticles({ texte, erreur, changer }: { texte: string; erreur?: ReactNode; changer: (texte: string) => void }) {
-  const blocs: string[][] = []
-  for (const l of texte.split('\n').filter((x) => x.trim() !== '')) if (/^\s*[↳=]/.test(l) && blocs.length > 0) blocs.at(-1)!.push(l); else blocs.push([l])
+  const blocs = texte.split('\n').filter((x) => x.trim() !== '')
+    .reduce<string[][]>((faits, l) => (/^\s*[↳=]/.test(l) && faits.length > 0 ? [...faits.slice(0, -1), [...faits.at(-1)!, l]] : [...faits, [l]]), [])
   const ecrire = (suite: string[][]) => changer(suite.flat().join('\n'))
   return (
     <div className="rig-insc__articles">
@@ -178,7 +178,7 @@ export function Suivants({ champ, choix, valeur, changer, titre, colonnes, repli
           <div key={l.id ?? `suivant-${i}`} className="rig-insc__personne" role="group" aria-label={`${champ.libelle} : ligne ${i + 1}`}>
             <div className="rig-insc__tete"><b>{titre(l, rang)}</b><button type="button" className="rig-lm-outil" onClick={() => { poserOuvertes(new Set()); ecrire(lignes.filter((_, j) => j !== i)) }}>Retirer</button></div>
             {avant?.(l, poser, rang)}
-            <div className="rig-insm__champs">
+            <div className="rig-insm__champs rig-bloc__champs">
               {colonnes(l).filter((c) => !enPlus.includes(c)).map((c) => <Cellule key={c} champ={champ} choix={choix} colonne={c} ligne={l} rang={rang} lecture={false} changer={poser} />)}
             </div>
             {enPlus.length > 0 && <button type="button" className="rig-insc__lien" onClick={() => poserOuvertes(new Set([...ouvertes, i]))}>Compléter : {enPlus.map((c) => c.toLowerCase()).join(', ')}</button>}

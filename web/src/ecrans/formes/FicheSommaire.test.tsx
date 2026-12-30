@@ -1,19 +1,20 @@
-// LA FICHE EN « PASSEPORT ET ONGLETS » (/draft du 11/12/2026, conv-2477 : Raphael a choisi la proposition 3 du tour 3, « À saisir / À
-// lire », pour toutes les vues de saisie et de lecture ; elle remplace le sommaire sombre aux cartes de conv-2476). Maquette :
-// D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3). FicheSommaire.tsx, monte par FormeFiche.tsx et FormeConsultation.tsx.
+// LA FICHE EN MOSAÏQUE (« La coulée nette », plan-3f307c79 lot 2) : FicheSommaire.tsx, monte par FormeFiche.tsx et FormeConsultation.tsx.
 // Ce qui est prouve : le passeport porte l'objet ouvert (procedure, nom, precisions, etat, source), ses sections numerotees avec leurs
-// champs requis ou leurs lignes lues, et le bilan ; une seule section est montree, la premiere d'abord ; un clic dans le passeport ou
-// Ctrl+chiffre en montre une autre ; une section qui porte un champ en rouge se montre d'elle-meme et l'agent est amene au champ ;
-// « ← Résultats » du passeport revient a la liste. Le partage « À saisir / À lire » d'une section : SaisirLire.test.tsx.
+// champs requis ou leurs lignes lues, et le bilan ; TOUTES les sections se voient, en blocs teintes ; un clic a gauche ou Ctrl+chiffre
+// mene au bloc et le surligne ; un refus mene au premier champ en rouge ; « Autres étapes » ferme cache ses blocs ; une frappe ne redessine
+// que son bloc ; « ← Résultats » revient a la liste. Le partage « À saisir / À lire » d'une section : SaisirLire.test.tsx.
+// jsdom ne mesure rien : ou defile le cadre se lit sur les appels a scrollTo.
 
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { FicheSommaire } from './FicheSommaire'
 import type { FicheVue } from './commun'
 import { EcranVisible } from '../../plan/visibilite'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { petitsTextesDe } from '../../test/textes'
 import { horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../../test/feuille'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -66,15 +67,30 @@ async function ouvrir(geste?: () => unknown, sectionsUtiles?: string[]) {
 }
 
 const passeport = (c: HTMLElement) => c.querySelector<HTMLElement>('aside.rig-eg-passeport')!
-const entrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('nav.rig-eg-sommaire .rig-eg-sommaire__entree')]
-const entree = (c: HTMLElement, titre: string) => entrees(c).find((b) => b.querySelector('.rig-eg-sommaire__titre')?.textContent === titre)!
-const section = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(`section.rig-eg-onglet[aria-label="${titre}"]`)!
-const montrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('section.rig-eg-onglet')].filter((s) => !s.hidden).map((s) => s.getAttribute('aria-label'))
+const libelle = (b: HTMLElement) => b.querySelector('.rig-frise__libelle')!.textContent
+const entrees = (c: HTMLElement) => [...passeport(c).querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')]
+const entree = (c: HTMLElement, titre: string) => entrees(c).find((b) => libelle(b) === titre)!
+const enErreur = (c: HTMLElement, titre: string) => entree(c, titre).closest('li')!.classList.contains('rig-frise__pas--erreur')
+const section = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(`section.rig-bloc[aria-label="${titre}"]`)!
+const titres = (blocs: Iterable<Element>) => [...blocs].map((s) => s.getAttribute('aria-label'))
+/** Les blocs que la fiche montre : tous, sauf ceux de « Autres étapes » tant que le pli est ferme. */
+const montrees = (c: HTMLElement) => titres([...c.querySelectorAll('section.rig-bloc')].filter((s) => !s.closest('[hidden]')))
+/** Le bloc surligne : lui seul, et la meme entree a gauche. */
+const surligne = (c: HTMLElement) => {
+  const actifs = titres(c.querySelectorAll('.rig-bloc--actif'))
+  expect(entrees(c).filter((b) => b.getAttribute('aria-current') === 'step').map(libelle)).toEqual(actifs)
+  return actifs
+}
+const defilement = (c: HTMLElement) => {
+  const defiler = vi.fn()
+  c.querySelector<HTMLElement>('.rig-parcours__defile')!.scrollTo = defiler as unknown as HTMLElement['scrollTo']
+  return defiler
+}
 const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
 
-it('la fiche ouverte : le passeport et la section sont deux panneaux côte à côte, comme Commandes web', async () => {
+it('la fiche ouverte : le passeport et les sections sont deux panneaux côte à côte, comme Commandes web', async () => {
   const { c } = await ouvrir()
-  const fiche = c.querySelector('.rig-eg-fiche')!
+  const fiche = c.querySelector('.rig-parcours__defile')!
   // Deux zones sous la racine, chacune son panneau (web/README.md, « Habit des écrans ») ; rien d'autre n'y tombe sur la peinture.
   expect([...c.querySelectorAll('.rig-eg > *')].map((e) => [e.tagName, e.classList.contains('rig-panneau')]))
     .toEqual([['ASIDE', true], ['SECTION', true]])
@@ -90,92 +106,106 @@ it('la fiche ouverte : le passeport et la section sont deux panneaux côte à c�
   expect(horsDuPanneau(fiche, regles, jetonsDuPanneauCss())).toEqual([])
 })
 
-describe('Fiche : passeport et une section a la fois', () => {
+describe('Fiche : passeport et toutes les sections en blocs', () => {
   it('le passeport porte l’objet ouvert, ses sections numerotees (requis, lignes lues), son etat, sa source et le bilan', async () => {
     const { c } = await ouvrir()
     const p = passeport(c)
     expect(p.querySelector('.rig-eg-passeport__procedure')!.textContent).toBe('Modifier une instance')
     expect(p.querySelector('.rig-eg-passeport__nom')!.textContent).toBe('DURAND c/ MARTIN')
     expect(p.querySelector('.rig-eg-passeport__precisions')!.textContent).toBe('Rôle 2026OP01716')
-    expect(entrees(c).map((b) => [b.querySelector('.rig-eg-sommaire__rang')!.textContent, b.querySelector('.rig-eg-sommaire__titre')!.textContent]))
+    expect(entrees(c).map((b) => [b.querySelector('.rig-frise__pastille')!.textContent, libelle(b)]))
       .toEqual([['1', 'Instance'], ['2', 'Parties'], ['3', 'Note sur l’instance']])
-    expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('2 requis')
-    expect(entree(c, 'Parties').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('3')
-    expect(entree(c, 'Note sur l’instance').querySelector('.rig-eg-sommaire__compte')).toBeNull()
+    expect(entree(c, 'Instance').querySelector('.rig-parcours__dit')!.textContent).toBe('2 requis')
+    expect(entree(c, 'Parties').querySelector('.rig-parcours__dit')!.textContent).toBe('3')
+    expect(entree(c, 'Note sur l’instance').querySelector('.rig-parcours__dit')).toBeNull()
     const pied = p.querySelector('.rig-eg-passeport__pied')!
     expect(pied.querySelector('.rig-lm-etat')!.textContent).toBe('À modifier')
     expect(pied.textContent).toContain('Fiche lue dans la base du greffe 3801.')
-    expect(pied.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('3 sections · 2 champs requis')
+    expect(pied.querySelector('.rig-eg-passeport__bilan')!.textContent).toBe('3 sections · 2 champs requis')
     // L'ancien en-tete de liste a quitte la fiche : l'objet ouvert n'est ecrit qu'une fois.
     expect(c.querySelector('.rig-lm-titre')).toBeNull()
   })
 
-  it('une seule section est montree, la premiere d’abord, son rang et son titre en tete ; les autres restent dans la page, cachees', async () => {
+  it('toutes les sections sont montrees, en blocs a la teinte de leur entree ; la premiere est surlignee', async () => {
     const { c } = await ouvrir()
-    expect(montrees(c)).toEqual(['Instance'])
-    expect(entree(c, 'Instance').getAttribute('aria-current')).toBe('true')
-    expect(section(c, 'Instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('1 · Instance')
-    expect(section(c, 'Parties').hidden).toBe(true)
-    // Cachee, une section garde ses champs : une saisie ou un rouge y tient.
-    expect(section(c, 'Note sur l’instance').querySelector('textarea[aria-label="Texte de la note"]')).not.toBeNull()
+    expect(montrees(c)).toEqual(['Instance', 'Parties', 'Note sur l’instance'])
+    expect(surligne(c)).toEqual(['Instance'])
+    for (const [titre, teinte] of [['Instance', 'bleu'], ['Parties', 'violet'], ['Note sur l’instance', 'orange']] as const) {
+      expect(section(c, titre).classList).toContain(`rig-lm-t-${teinte}`)
+      expect(entree(c, titre).closest('li')!.classList).toContain(`rig-lm-t-${teinte}`)
+    }
+    expect(section(c, 'Parties').querySelector('.rig-bloc__compte')!.textContent).toBe('3 lignes')
+    expect(section(c, 'Instance').querySelector('.rig-eg-zone--saisir')).not.toBeNull()
+    expect(section(c, 'Instance').querySelector('.rig-eg-zone--lire')).not.toBeNull()
   })
 
-  it('un clic dans le passeport montre sa section et la marque ; Ctrl+chiffre montre la section de ce rang', async () => {
+  it('un clic a gauche mene au bloc et le surligne ; Ctrl+chiffre de meme, au rang ecrit', async () => {
     const { c } = await ouvrir()
+    const defiler = defilement(c)
     fireEvent.click(entree(c, 'Parties'))
-    expect(montrees(c)).toEqual(['Parties'])
-    expect(entree(c, 'Parties').getAttribute('aria-current')).toBe('true')
-    expect(entree(c, 'Instance').getAttribute('aria-current')).toBeNull()
+    expect(surligne(c)).toEqual(['Parties'])
+    expect(defiler).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(window, { key: '3', ctrlKey: true })
-    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    expect(surligne(c)).toEqual(['Note sur l’instance'])
+    expect(defiler).toHaveBeenCalledTimes(2)
     fireEvent.keyDown(window, { key: '1', ctrlKey: true })
-    expect(montrees(c)).toEqual(['Instance'])
+    expect(surligne(c)).toEqual(['Instance'])
     // Un rang sans section ne change rien.
     fireEvent.keyDown(window, { key: '7', ctrlKey: true })
-    expect(montrees(c)).toEqual(['Instance'])
+    expect(surligne(c)).toEqual(['Instance'])
+    expect(montrees(c)).toHaveLength(3)
   })
 
-  it('une section cachee qui porte un champ en rouge se montre d’elle-meme, et l’agent est amene au champ', async () => {
+  it('le curseur dans un champ surligne son bloc', async () => {
+    const { c } = await ouvrir()
+    fireEvent.focus(c.querySelector('textarea[aria-label="Texte de la note"]')!)
+    expect(surligne(c)).toEqual(['Note sur l’instance'])
+  })
+
+  it('un refus mene a la section qui porte le champ en rouge, et le curseur y est', async () => {
     const motif = '« Texte de la note » : 100 caractères au plus.'
     const { c } = await ouvrir(() => ({ fait: false, message: motif, sansEcrivain: false, ids: [],
       erreurs: [{ champ: 'Note sur l’instance › Texte de la note', message: motif }] }))
     fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
-    expect(montrees(c)).toEqual(['Instance'])
+    expect(surligne(c)).toEqual(['Instance'])
     fireEvent.click(bouton(c, 'Enregistrer'))
-    await waitFor(() => expect(montrees(c)).toEqual(['Note sur l’instance']))
-    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
+    await waitFor(() => expect(surligne(c)).toEqual(['Note sur l’instance']))
+    expect(enErreur(c, 'Note sur l’instance')).toBe(true)
+    expect(section(c, 'Note sur l’instance').classList).toContain('rig-bloc--erreur')
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note')
   })
 
   // Relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg, objection majeure) : deux sections en rouge, l'agent
-  // corrige celle qui est montree -- a la premiere frappe, la fiche passait sur l'autre et le champ en cours disparaissait.
+  // corrige la premiere -- a la premiere frappe, la fiche passait sur l'autre et le champ en cours disparaissait.
   const deuxRouges = () => ({ fait: false, message: 'Refusé par RIG v2.', sansEcrivain: false, ids: [], erreurs: [
     { champ: 'Instance › Date de l’acte', message: 'La date de l’acte dépasse l’enrôlement.' },
     { champ: 'Note sur l’instance › Texte de la note', message: '« Texte de la note » : 100 caractères au plus.' },
   ] })
 
-  it('corriger un champ rouge garde la section montree, meme quand une autre section garde un rouge', async () => {
+  it('corriger un champ rouge garde la section choisie, meme quand une autre section garde un rouge', async () => {
     const { c } = await ouvrir(deuxRouges)
     fireEvent.change(c.querySelector('input[aria-label="Date de l’acte"]')!, { target: { value: '2026-10-07' } })
     fireEvent.click(bouton(c, 'Enregistrer'))
-    await waitFor(() => expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur'))
-    expect(montrees(c)).toEqual(['Instance'])
+    await waitFor(() => expect(enErreur(c, 'Note sur l’instance')).toBe(true))
+    expect(surligne(c)).toEqual(['Instance'])
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Date de l’acte')
-    // La correction retire le rouge du champ : la section montree ne change pas, l'autre garde son filet rouge.
+    // La correction retire le rouge du champ : le surlignage ne bouge pas, l'autre section garde le sien.
+    const defiler = defilement(c)
     fireEvent.change(c.querySelector('input[aria-label="Date de l’acte"]')!, { target: { value: '2026-10-05' } })
-    expect(montrees(c)).toEqual(['Instance'])
-    expect(entree(c, 'Instance').className).not.toContain('rig-eg-sommaire__entree--erreur')
-    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
+    expect(surligne(c)).toEqual(['Instance'])
+    expect(defiler).not.toHaveBeenCalled()
+    expect(enErreur(c, 'Instance')).toBe(false)
+    expect(enErreur(c, 'Note sur l’instance')).toBe(true)
   })
 
-  it('la section montree porte un rouge et une section placee avant elle aussi : l’agent est amene au champ de la section montree', async () => {
+  it('deux sections en rouge, l’agent sur la seconde : il est mene a la premiere, son champ sous le curseur', async () => {
     const { c } = await ouvrir(deuxRouges)
     fireEvent.keyDown(window, { key: '3', ctrlKey: true })
     fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
     fireEvent.click(bouton(c, 'Enregistrer'))
-    await waitFor(() => expect(entree(c, 'Instance').className).toContain('rig-eg-sommaire__entree--erreur'))
-    expect(montrees(c)).toEqual(['Note sur l’instance'])
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note'))
+    await waitFor(() => expect(enErreur(c, 'Instance')).toBe(true))
+    expect(surligne(c)).toEqual(['Instance'])
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Date de l’acte'))
   })
 
   it('« ← Résultats » du passeport referme la fiche et revient a la liste', async () => {
@@ -191,9 +221,9 @@ describe('Fiche : passeport et une section a la fois', () => {
 // Note sur l'instance n'est pas utile (comme pour le juge-commissaire, 0,7 % des MJUD) ; aucune section n'est retiree.
 describe('Fiche : les sections utiles du metier d’abord, les autres sous « Autres étapes »', () => {
   const utilesSansNote = ['Instance', 'Parties']
-  const pli = (c: HTMLElement) => c.querySelector<HTMLDetailsElement>('nav.rig-eg-sommaire details.rig-eg-sommaire__autres')
-  const repliees = (c: HTMLElement) => [...(pli(c)?.querySelectorAll('.rig-eg-sommaire__entree .rig-eg-sommaire__titre') ?? [])].map((t) => t.textContent)
-  const depliees = (c: HTMLElement) => entrees(c).filter((b) => !b.closest('details')).map((b) => b.querySelector('.rig-eg-sommaire__titre')!.textContent)
+  const pli = (c: HTMLElement) => c.querySelector<HTMLDetailsElement>('aside details.rig-parcours__pli')
+  const repliees = (c: HTMLElement) => entrees(c).filter((b) => b.closest('details')).map(libelle)
+  const depliees = (c: HTMLElement) => entrees(c).filter((b) => !b.closest('details')).map(libelle)
 
   it('les sections utiles sont numerotees d’abord, hors du pli ; les autres sont dans le pli, ferme ; aucune n’est retiree', async () => {
     const { c } = await ouvrir(undefined, utilesSansNote)
@@ -201,11 +231,12 @@ describe('Fiche : les sections utiles du metier d’abord, les autres sous « Au
     expect(repliees(c)).toEqual(['Note sur l’instance'])
     expect(pli(c)!.open).toBe(false)
     expect(pli(c)!.querySelector('summary')!.textContent).toBe('Autres étapes1')
-    expect(entrees(c).map((b) => b.querySelector('.rig-eg-sommaire__rang')!.textContent)).toEqual(['1', '2', '3'])
+    expect(entrees(c).map((b) => b.querySelector('.rig-frise__pastille')!.textContent)).toEqual(['1', '2', '3'])
     // Repliee, la section reste dans la fiche avec ses champs, et le bilan la compte.
     expect(section(c, 'Note sur l’instance').querySelector('textarea[aria-label="Texte de la note"]')).not.toBeNull()
-    expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('3 sections · 2 champs requis')
-    expect(montrees(c)).toEqual(['Instance'])
+    expect(c.querySelector('.rig-eg-passeport__bilan')!.textContent).toBe('3 sections · 2 champs requis')
+    expect(montrees(c)).toEqual(['Instance', 'Parties'])
+    expect(surligne(c)).toEqual(['Instance'])
   })
 
   it('une section utile n’est jamais dans le pli, quel que soit son rang dans le descripteur', async () => {
@@ -214,32 +245,53 @@ describe('Fiche : les sections utiles du metier d’abord, les autres sous « Au
     expect(depliees(c)).toEqual(['Instance', 'Note sur l’instance'])
     expect(repliees(c)).toEqual(['Parties'])
     fireEvent.keyDown(window, { key: '2', ctrlKey: true })
-    expect(montrees(c)).toEqual(['Note sur l’instance'])
-    expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('2 · Note sur l’instance')
+    expect(surligne(c)).toEqual(['Note sur l’instance'])
+    expect(montrees(c)).toEqual(['Instance', 'Note sur l’instance'])
+    expect(section(c, 'Note sur l’instance').querySelector('.rig-bloc__pastille')!.textContent).toBe('2')
   })
 
-  it('une section repliee s’atteint : un clic sur son entree, ou Ctrl+chiffre, la montre et ouvre le pli', async () => {
+  it('une section repliee s’atteint : Ctrl+chiffre ouvre le pli, montre son bloc et y mene', async () => {
     const { c } = await ouvrir(undefined, utilesSansNote)
+    const defiler = defilement(c)
     fireEvent.keyDown(window, { key: '3', ctrlKey: true })
-    expect(montrees(c)).toEqual(['Note sur l’instance'])
-    expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('3 · Note sur l’instance')
+    expect(montrees(c)).toEqual(['Instance', 'Parties', 'Note sur l’instance'])
+    expect(surligne(c)).toEqual(['Note sur l’instance'])
+    expect(section(c, 'Note sur l’instance').querySelector('.rig-bloc__pastille')!.textContent).toBe('3')
     expect(pli(c)!.open).toBe(true)
-    expect(entree(c, 'Note sur l’instance').getAttribute('aria-current')).toBe('true')
-    fireEvent.click(entree(c, 'Instance'))
-    fireEvent.click(entree(c, 'Note sur l’instance'))
-    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    expect(defiler).toHaveBeenCalledTimes(1)
   })
 
-  it('un champ rouge dans une section repliee ouvre le pli, montre la section, et l’agent est amene au champ', async () => {
+  it('le pli montre et cache ses blocs ; referme sur la section choisie, la premiere reprend le surlignage', async () => {
+    const { c } = await ouvrir(undefined, utilesSansNote)
+    const cliquerPli = () => fireEvent.click(pli(c)!.querySelector('summary')!)
+    cliquerPli()
+    expect(pli(c)!.open).toBe(true)
+    expect(montrees(c)).toHaveLength(3)
+    // L'ouvrir ne deplace pas l'agent ; le refermer non plus s'il est ailleurs.
+    expect(surligne(c)).toEqual(['Instance'])
+    fireEvent.click(entree(c, 'Parties'))
+    cliquerPli()
+    expect(montrees(c)).toEqual(['Instance', 'Parties'])
+    expect(surligne(c)).toEqual(['Parties'])
+    cliquerPli()
+    fireEvent.click(entree(c, 'Note sur l’instance'))
+    cliquerPli()
+    expect(pli(c)!.open).toBe(false)
+    expect(montrees(c)).toEqual(['Instance', 'Parties'])
+    expect(surligne(c)).toEqual(['Instance'])
+  })
+
+  it('un champ rouge dans une section repliee ouvre le pli, montre son bloc, et l’agent est amene au champ', async () => {
     const motif = '« Texte de la note » : 100 caractères au plus.'
     const { c } = await ouvrir(() => ({ fait: false, message: motif, sansEcrivain: false, ids: [],
       erreurs: [{ champ: 'Note sur l’instance › Texte de la note', message: motif }] }), utilesSansNote)
     fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
     expect(pli(c)!.open).toBe(false)
     fireEvent.click(bouton(c, 'Enregistrer'))
-    await waitFor(() => expect(montrees(c)).toEqual(['Note sur l’instance']))
+    await waitFor(() => expect(surligne(c)).toEqual(['Note sur l’instance']))
     expect(pli(c)!.open).toBe(true)
-    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
+    expect(montrees(c)).toHaveLength(3)
+    expect(enErreur(c, 'Note sur l’instance')).toBe(true)
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note')
   })
 
@@ -271,8 +323,8 @@ describe('Fiche : le passeport et l’anneau comptent les memes champs requis', 
       <FicheSommaire sections={sections} saisies={{}} changer={() => {}} lecture={false} fiche={fiche} erreurs={{}} etiquette="X"
                      passeport={{ procedure: 'Modifier une instance', nom: 'X', retour: () => {}, etat: null }} />)
     expect(c.querySelector('section[aria-label="Instance"] .rig-eg-requis')!.textContent).toBe('Champs requis 1 / 1')
-    expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('1 requis')
-    expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('1 section · 1 champ requis')
+    expect(entree(c, 'Instance').querySelector('.rig-parcours__dit')!.textContent).toBe('1 requis')
+    expect(c.querySelector('.rig-eg-passeport__bilan')!.textContent).toBe('1 section · 1 champ requis')
   })
 })
 
@@ -292,7 +344,7 @@ describe('Fiche : un onglet cache ne ressent ni le repli de « À lire » ni Ctr
   }
   /** Les tuiles « À lire » de l'onglet : cachees (vrai) ou montrees. */
   const repliees = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)
-  const replier = (e: HTMLElement) => fireEvent.click(e.querySelector<HTMLButtonElement>('section:not([hidden]) .rig-eg-zone__replier')!)
+  const replier = (e: HTMLElement) => fireEvent.click(e.querySelector<HTMLButtonElement>('.rig-eg-zone__replier')!)
 
   it('« Replier » dans l’onglet montre ne replie pas l’onglet cache ; Alt+L ne joue que sur l’onglet montre', async () => {
     const { A, B } = deuxOnglets()
@@ -321,8 +373,8 @@ describe('Fiche : un onglet cache ne ressent ni le repli de « À lire » ni Ctr
     await ouvrirFiche(A)
     await ouvrirFiche(B)
     fireEvent.keyDown(window, { key: '3', ctrlKey: true })
-    expect(montrees(A)).toEqual(['Note sur l’instance'])
-    expect(montrees(B)).toEqual(['Instance'])
+    expect(surligne(A)).toEqual(['Note sur l’instance'])
+    expect(surligne(B)).toEqual(['Instance'])
   })
 
   it('dans un meme ecran, une fiche rouverte apres un repli demarre repliee : le choix vaut pour l’ecran', async () => {
@@ -336,19 +388,71 @@ describe('Fiche : un onglet cache ne ressent ni le repli de « À lire » ni Ctr
   })
 })
 
-// Relecture du 11/12/2026 (run judge-1-corrige-repli-lire-doit-mxj939ju, remarque retenue par le controle final) : dans une fiche, Alt+L
-// tenait compte des zones « À lire » des sections CACHEES -- sur une section sans valeur a lire, il basculait le choix sans rien changer a
-// l'ecran, et l'agent le decouvrait en changeant de section.
-describe('Fiche : Alt+L ne joue que sur ce que montre la section affichee', () => {
-  it('sur une section sans zone « À lire », Alt+L ne fait rien ; revenue sur une section a lire, ses tuiles sont restees depliees', async () => {
-    const { c } = await ouvrir()
-    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+// Relecture du 11/12/2026 (run judge-1-corrige-repli-lire-doit-mxj939ju, remarque retenue par le controle final) : Alt+L tenait compte des
+// zones « À lire » des sections CACHEES -- il basculait le choix sans rien changer a l'ecran, et l'agent le decouvrait plus tard.
+describe('Fiche : Alt+L ne joue que sur ce que la fiche montre', () => {
+  it('la seule zone « À lire » est dans le pli ferme : Alt+L ne fait rien ; le pli ouvert, il la replie', async () => {
+    const { c } = await ouvrir(undefined, ['Note sur l’instance'])
     expect(montrees(c)).toEqual(['Note sur l’instance'])
     expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-zone--lire')).toBeNull()
+    const tuiles = () => [...section(c, 'Instance').querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)
     const alt = new KeyboardEvent('keydown', { key: 'l', altKey: true, bubbles: true, cancelable: true })
-    window.dispatchEvent(alt)
+    act(() => { window.dispatchEvent(alt) })
     expect(alt.defaultPrevented).toBe(false)
-    fireEvent.keyDown(window, { key: '1', ctrlKey: true })
-    expect([...section(c, 'Instance').querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)).toEqual([false])
+    fireEvent.keyDown(window, { key: '2', ctrlKey: true })
+    expect(tuiles()).toEqual([false])
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    expect(tuiles()).toEqual([true])
   })
+})
+
+describe('Fiche : beaucoup de sections, rien ne fige', () => {
+  /** Une fiche ou chaque lecture des lignes d'une sous-liste se compte : une section redessinee les relit. */
+  function grande() {
+    const lectures: Record<string, number> = {}
+    const noms = Array.from({ length: 12 }, (_, i) => `Étape ${i + 1}`)
+    const sections = noms.map((titre) => ({ titre, consigne: '', obligatoire: false, champs: [champ('Motif'), champ('Lignes', 'Tableau')] })) as unknown as MarcheEcranVue[]
+    const fiche = { procedure: 'X', id: '1', nom: 'X', lectureSeule: false, motif: null, sections: noms.map((titre) => {
+      const lignes = Array.from({ length: 40 }, (_, k) => [`${titre} ligne ${k}`])
+      return { titre, champs: [lu('Motif', ''), { ...liste('Lignes', lignes), get lignes() { lectures[titre] = (lectures[titre] ?? 0) + 1; return lignes } }] }
+    }) } as unknown as FicheVue
+    return { lectures, sections, fiche }
+  }
+  function Vue({ sections, fiche }: { sections: MarcheEcranVue[]; fiche: FicheVue }) {
+    const [saisies, poser] = useState<Record<string, string>>({})
+    return <FicheSommaire sections={sections} saisies={saisies} changer={(cle, v) => poser((s) => ({ ...s, [cle]: v }))} lecture={false} fiche={fiche} erreurs={{}} etiquette="X"
+                          passeport={{ procedure: 'X', nom: 'X', retour: () => {}, etat: null }} />
+  }
+
+  it('une frappe ne redessine que le bloc touche, et la valeur tapee s’y voit', () => {
+    const { lectures, sections, fiche } = grande()
+    const { container: c } = render(<Vue sections={sections} fiche={fiche} />)
+    for (const n of Object.keys(lectures)) lectures[n] = 0
+    const motif = section(c, 'Étape 3').querySelector<HTMLInputElement>('input[aria-label="Motif"]')!
+    fireEvent.change(motif, { target: { value: 'abc' } })
+    expect(motif.value).toBe('abc')
+    expect(Object.keys(lectures).filter((n) => lectures[n]! > 0)).toEqual(['Étape 3'])
+    // La section d'un clic a gauche ne redessine aucun contenu.
+    lectures['Étape 3'] = 0
+    fireEvent.click(entree(c, 'Étape 9'))
+    expect(Object.keys(lectures).filter((n) => lectures[n]! > 0)).toEqual([])
+  })
+
+  it('Entree passe au champ suivant sans traverser le filtre des listes a lire', () => {
+    const { sections, fiche } = grande()
+    const { container: c } = render(<Vue sections={sections} fiche={fiche} />)
+    const motif = (n: number) => section(c, `Étape ${n}`).querySelector<HTMLInputElement>('input[aria-label="Motif"]')!
+    expect(section(c, 'Étape 1').querySelectorAll('.rig-eg-zone--lire input').length).toBeGreaterThan(0)
+    motif(1).focus()
+    fireEvent.keyDown(motif(1), { key: 'Enter' })
+    expect(document.activeElement).toBe(motif(2))
+  })
+})
+
+it('aucun texte sous 13 px dans une fiche, une consultation, une liste de lignes, les inscrits et une adresse', () => {
+  expect(petitsTextesDe('wwwroot/rig-ecrans-generes.css', [
+    /\.rig-eg-(zone|requis|tuile|lu__valeur|non-lu|tableau|section|case|periode|note|annonce|passeport|principaux)/,
+    /\.rig-(inscrits|fiche-ligne|liste-editable|saisie-adresse|saisie-commune)/,
+  ])).toEqual([])
+  expect(petitsTextesDe('wwwroot/rig-blocs.css')).toEqual([])
 })
