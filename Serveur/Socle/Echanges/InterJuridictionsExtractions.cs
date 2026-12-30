@@ -175,13 +175,13 @@ public static partial class InterJuridictions
         WHERE i.INSTN_ID_INSTN = @id;
 
         SELECT p.Id, p.IdAudience, p.NumeroOrdre, p.HeureAppel, p.CodePlumitif, a.DateAudience, a.Heure, a.EstAudience, a.IdJuge, a.EstDiffusee, a.DiffuseeLe, c.CMPST_ID_CMAUD AS IdComposition,
-               g.Id AS IdGreffier, q.PRQTR_ID_PRQTR AS IdParquetier
+               g.Id AS IdGreffier, q.Numero AS IdParquetier
         FROM pcol.AppelAffaire AS p JOIN pcol.Audience AS a ON a.Id = p.IdAudience LEFT JOIN v2.COMPOSITION AS c ON c.CMPST_ID_CMAUD = p.IdComposition
-             LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS LEFT JOIN v2.PARQUETIER AS q ON q.PRQTR_ID_PRQTR = c.CMPST_ID_PRQTR
+             LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS LEFT JOIN pcol.Parquetier AS q ON q.Numero = c.CMPST_ID_PRQTR
         WHERE p.IdInstance = @id ORDER BY a.DateAudience, ISNULL(a.Heure, ''), p.NumeroOrdre, p.Id;
 
         SELECT s.SGR_ID_CMAUD AS IdComposition, s.SGR_ID_JUG AS IdJuge, s.SGR_TITRE_SIEGEANT AS Titre
-        FROM v2.SIEGER AS s JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.SGR_ID_JUG WHERE s.SGR_ID_CMAUD IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.SGR_ID_CMAUD, s.SGR_NUM_ORDRE, s.SGR_ID_SGR;
+        FROM v2.SIEGER AS s JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG WHERE s.SGR_ID_CMAUD IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.SGR_ID_CMAUD, s.SGR_NUM_ORDRE, s.SGR_ID_SGR;
 
         SELECT d.DCJDC_ID_DCJDC AS Id, d.DCJDC_ID_APPAF_PRONONCER AS IdAppel, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Date, d.DCJDC_TYPE_DECISION AS Type, d.DCJDC_NUM_REPERTOIRE AS Repertoire,
                d.DCJDC_AVANT_DIRE_DROIT AS AvantDireDroit, d.DCJDC_ETAT_REDACTION AS Redaction, d.DCJDC_DEBAT_PUBLIC AS DebatPublic, t.R_TYPEDECISI_VALEUR AS CodeType, t.R_TYPEDECISI_DECISION_AVEC_REDACTION AS ARediger,

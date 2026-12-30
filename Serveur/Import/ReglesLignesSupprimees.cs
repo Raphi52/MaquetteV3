@@ -65,7 +65,7 @@ public sealed class ReglesLignesSupprimees : IReglesImport
         new("soc.LigneSupprimee", $"""
             SELECT AUDNCS_ID_AUDNCS AS IdV2, N'pcol.Audience' AS TableV3, AUDNCS_ID_AUDNC AS IdLigne, {Audience} AS Contenu,
                    AUDNCS_AUTEUR_SUPPRESSION AS SupprimeePar, AUDNCS_DATE_SUPPRESSION AS SupprimeeLe
-            FROM dbo.AUDIENCE_CABINET_SUPPRIMEE ORDER BY AUDNCS_ID_AUDNCS
+            FROM dbo.AUDIENCE_CABINET_SUPPRIMEE
             """, "SELECT COUNT(*) FROM dbo.AUDIENCE_CABINET_SUPPRIMEE")
         {
             TableV2 = "AUDIENCE_CABINET_SUPPRIMEE",

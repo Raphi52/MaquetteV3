@@ -65,7 +65,7 @@ INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_D
 -- (PARAMETRAGE de RIG v2, ParametrageCreance.cs:320-337) mettent les avis du creancier ET des mandataires sans coffre dans la file
 -- Amitel AMICREANCES ; l'avis au LIQ part au coffre (code CFEC AVIS_ADM_CREANCE, sans impression), comme EditionCreances.cs:991-1006.
 EXEC sp_executesql N'
-INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION, GRRPC_NUMERO_INTERNE) VALUES
+INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION, GRRPC_NUMERO_INTERNE) VALUES
     (2202951, 1400551, 2202001, 1, ''LIQ'', 0, ''LIQ-2202''), (2202952, 1516372, 2202001, 2, ''ADJ'', 0, NULL), (2202953, 1516372, 2202001, 3, ''MDJ'', 1, NULL);';
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_EDITION_FILE_AMITEL')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_EDITION_FILE_AMITEL', 'Banc EcransGeneresBase lot 8', 'AMICREANCES');
@@ -252,10 +252,9 @@ EXEC (N'UPDATE jeu.TypeEvenementV2 SET R_CODEEVEPRO_AVEC_CONVOC = 1, R_CODEEVEPR
 EXEC (N'UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_CLIEN = 990301 WHERE PRCLL_NUM_PC = ''L12PC0001''');
 -- Le juge d'un defaut de reponse se choisit parmi les juges EN MISSION de la PC (RIG v2 : UltDGV_DefautReponse.cs:163-174, ETJCM_FIN_MISSION = 0).
 -- JEN27 est en mission sur L12PC0001 (juge du defaut, bloc 15) ; JMIS27 a sa mission finie sur la meme PC (refuse, bloc 14c). La table
--- v2.ETRE_JUGE_COMM est creee par Retires/PROC_CHM.sql, joue avant ce jeu. Les INSERT passent par EXEC : la colonne JUG_ABREGE est ajoutee ci-dessus.
-IF COL_LENGTH('v2.JUGE', 'JUG_ABREGE') IS NULL ALTER TABLE v2.JUGE ADD JUG_ABREGE varchar(16) NULL;
-EXEC (N'INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (2202611, ''JEN27'', ''M.'', ''JUGE EN MISSION 27'', ''Hugo'', 1), (2202612, ''JMIS27'', ''MME'', ''JUGE MISSION FINIE 27'', ''Ida'', 1)');
-EXEC (N'INSERT INTO v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM, ETJCM_ID_JUG, ETJCM_ID_PRCLL, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION) VALUES (2202621, 2202611, (SELECT PRCLL_ID_PRCLL FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 0), (2202622, 2202612, (SELECT PRCLL_ID_PRCLL FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 1)');
+-- jeu.JugeDesigneV2 est creee par Retires/PROC_CHM.sql, joue avant ce jeu. Les INSERT passent par EXEC : la colonne JUG_ABREGE est ajoutee ci-dessus.
+EXEC (N'INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (2202611, ''JEN27'', ''M.'', ''JUGE EN MISSION 27'', ''Hugo'', 1), (2202612, ''JMIS27'', ''MME'', ''JUGE MISSION FINIE 27'', ''Ida'', 1)');
+EXEC (N'INSERT INTO jeu.JugeDesigneV2 (ETJCM_ID_ETJCM, ETJCM_ID_JUG, ETJCM_ID_PRCLL, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION) VALUES (2202621, 2202611, (SELECT PRCLL_ID_PRCLL FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 0), (2202622, 2202612, (SELECT PRCLL_ID_PRCLL FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = ''L12PC0001''), ''JC'', 1)');
 
 -- LOT 27 (06/12/2026) : LES EDITIONS DE LA CONTESTATION ET DU DEFAUT. Maquettes DU BANC, comme celles des autres jeux (PROC_GCONV.sql) : la
 -- convocation du debiteur (2CONCECDEB), celle du creancier (2CONCEC, 2CONCEC8 de la facture) et l'ordonnance du type JCCRENRRJT. Destinataire

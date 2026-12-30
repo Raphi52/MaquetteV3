@@ -71,8 +71,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (:528), puis les articles de l'evenement du type de decision (EvenementProcedure.CreateArticles : CEP_ARTICLE de type « I », dans
 ///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), FACTURES si le reglage ModeFactu de la nature vaut « F » (RIG_DEV : SDCA), TARIFES
 ///     sinon (sans facture : ORDOSIGN ou le depot qui regularise la facturent ; RIG_DEV : SDBE ; PROC_ISURV.cs:567-571, lot 49) pour le
-///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync ;
-///   - LES MOTS DIRECTEURS de l'instance (_AfterSauve, :725-731 : Instance.GenererMotDirecteur) -- MotsDirecteursV2.GenererAsync.
+///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync.
 /// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5) et pour SDBE (EcrivainInjonctionsBeneficiaires, lot 18).
 ///
 /// AJOUTES PAR LE LOT 5 DU PLAN-0b5d53ce (03/12/2026, objections du controle) :
@@ -268,7 +267,7 @@ internal static class InjonctionsIsurv
         var juge = jugeCabinet;
         if (S(ParametreJuge) is { Length: > 0 } abregeJuge)
         {
-            juge = await PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abregeJuge, ct);
+            juge = await PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", abregeJuge, ct);
             if (juge is null)
                 return Rouge($"Le juge « {abregeJuge} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).", ParametreJuge);
         }
@@ -720,9 +719,6 @@ internal static class InjonctionsIsurv
             }
         }
 
-        // LES MOTS DIRECTEURS de l'instance (_AfterSauve, PROC_ISURV.cs:725-731 : Instance.GenererMotDirecteur ; MotsDirecteursV2.cs).
-        var mots = await MotsDirecteursV2.GenererAsync(geste, idInstance, ct);
-
         var trace = new TraceGeste("affaire", $"l'injonction {role} du dossier {d.NumeroGestion}", idInstance.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new Dictionary<string, string?>
             {
@@ -731,7 +727,7 @@ internal static class InjonctionsIsurv
                 ["Decision"] = c.Type.Valeur, ["DatePrevue"] = FormeLigne.Date(c.Saisie.DatePrevue), ["Evenements"] = string.Join(", ", evenements),
                 ["Relance"] = $"{typeRelance} n° {relances} (diligence {idDiligence}, état relance {etatRelance})",
                 ["Ordonnance"] = ordonnance ?? "aucune : pas de paramètre d'édition", ["Editions"] = editionsDeposees.ToString(CultureInfo.InvariantCulture), ["Arrivee"] = arrivee,
-                ["Facture"] = compteRendu ?? "aucun article pour l'événement de la décision", ["MotsDirecteurs"] = mots,
+                ["Facture"] = compteRendu ?? "aucun article pour l'événement de la décision",
             });
         return (new Enjointe(idInstance, role, repertoire, ordonnance, [trace, .. tracesFacture, .. (traceCabinet is null ? Array.Empty<TraceGeste>() : [traceCabinet])], numeroFacture, compteRendu), null);
     }

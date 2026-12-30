@@ -79,10 +79,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     depuis 2025 saisissent ainsi un evenement de la procedure) ;
 ///   - prevention (v2.PREVENTION) : la date ; et comme Prevention.Sauve (Prevention.cs:2393-2402) : acte de procedure copie de
 ///     la premiere instance s'il est vide, compteur + 1, date de mise a jour ;
-///   - LES MOTS DIRECTEURS de la PC ou de la prevention, que RIG v2 regenere a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246,
-///     ProcedureCollective.GenererMotDirecteur :5626-5768 ; OPE_PREVENTION.cs:523-529, Prevention.GenererMotDirecteur :2536-2694) :
-///     MotsDirecteursPcV2.cs (la chaine completee, les dates reecrites -- une date vide s'ecrit NULL, comme sur RIG_DEV --, les dates
-///     d'audience supprimees ; un enregistrement absent est cree). Lot 8 du plan-0b5d53ce, 04/12/2026.
 ///   - L'EVENEMENT SURVENU (EVENEMENT_PROCEDURE, son code et sa date, EcrireSurvenuAsync : son texte, l'evenement a venir que son code porte,
 ///     la renumerotation), son ANNONCE BODACC (BODACC, BDCCR_ID_EVNPR = l'evenement : EcrireAnnonceEvenementAsync), et ses EVENEMENTS A VENIR
 ///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
@@ -130,7 +126,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'INSTANCE LIÉE (lot 48, 10/12/2026) : la ligne cochée du tableau des instances de la PC ouvre sa fiche « Modifier une instance » (PROC_MJUD), où ses
 ///     étapes (parties, appels, décision, chef de demande, réponse du défendeur, évènements, note, coffre-fort : PROC_MPC.cs:194-306) s'écrivent par
 ///     EcrivainInstanceJudiciaire et EtapesInstanceV2 ; sous une demande MPC au nom et aux numéros de l'instance et de la procédure, comme RIG v2 (lot 38 du plan-9ec7f16d) ;
-///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
+///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
 ///   - PC : le NOMBRE D'ETABLISSEMENTS, recompte a la sauvegarde parce que l'etape « Etablissements de la procédure » de PROC_MPC
@@ -1049,12 +1045,6 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             foreach (var (libelle, valeur) in suite.Avant) avant[libelle] = valeur;
             foreach (var (libelle, valeur) in suite.Apres) apres[libelle] = valeur;
         }
-        void TracerMots(MotsDirecteursV2.MotsEcrits m)
-        {
-            if (m.Avant == m.Apres) return;
-            avant["Mots directeurs"] = m.Avant ?? "";
-            apres["Mots directeurs"] = m.Apres;
-        }
         // Les établissements (lot 30 ; lot 48 du 10/12/2026 : l'ajout et l'adresse recopiée), écrits AVANT la PC ou la prévention : leur sauvegarde
         // les recompte (PRCLL_NOMBRE_ETABLISSEMENT, ProcedureCollective.Sauve :3005, plus bas) et l'adresse suit celle de l'établissement d'ordre 1.
         (List<TraceGeste> Traces, string Message)? etablissementEcrit = etablissementPrevu is { } prevuEtablissement
@@ -1123,12 +1113,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // que la sauvegarde recompte (ListeEtablissementsPC, :945-951 : ceux qui ont un type d'adresse). Lot 8 du plan-0b5d53ce.
             // fix-ok: cause lue le 03/12/2026 -- un type d'adresse '' est « vide » pour la V2 (DBString : chaine vide = isNull, DBObject.cs:158-166) ;
             // le recomptage par IS NOT NULL le comptait. Banc : PROC_MPC.sql pose un etablissement sans type (bloc 10 de PROC_MPC.gestes).
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct)).Contains("ETBPC_TYPE_ADRESSE")
+            if ((await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct)).Contains("TypeAdresse")
                 && (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NombreEtablissements"))
             {
                 int? avantNombre = null, nombre = 0;
                 await using (var r = await geste.LireAsync("""
-                    SELECT p.NombreEtablissements AS PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = p.Id AND ISNULL(e.ETBPC_TYPE_ADRESSE, '') <> '')
+                    SELECT p.NombreEtablissements AS PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM pcol.EtablissementProcedure AS e WHERE e.IdProcedure = p.Id AND ISNULL(e.TypeAdresse, '') <> '')
                     FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
                     """, ct, new SqlParameter("@id", p.Id)))
                     if (await r.ReadAsync(ct)) { avantNombre = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); nombre = r.GetInt32(1); }
@@ -1145,20 +1135,19 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // une PC sauvegardée, ouverte, en solution ou en sortie de crise a des juges-commissaires (JC -> JCT) ; sinon, en rétablissement professionnel,
             // un juge commis (JCT -> JC). Lot 30 du 08/12/2026.
             // La date de solution aussi (PRCLL_DATE_SOLUTION_AfterChangementValeur, OPE_PROCEDURE_COLLECTIVE.cs:663-665 ; SuitePcV2).
-            if ((ouvertureChange || autresDatesChangees.Count > 0 || suitePrevue?.RelanceJuges == true)
-                && (await EditionsV2.ColonnesAsync(geste, "v2.ETRE_JUGE_COMM", ct)).Contains("ETJCM_FONCTION_PC"))
+            if ((ouvertureChange || autresDatesChangees.Count > 0 || suitePrevue?.RelanceJuges == true))
             {
                 var (de, vers) = p.Sauvegarde is not null || p.Ouverture is not null || p.Solution is not null || p.SortieDeCrise is not null ? ("JC", "JCT")
                     : p.RetablissementProfessionnel is not null ? ("JCT", "JC") : (null, null);
                 if (de is not null
-                    && await geste.EcrireAsync("UPDATE v2.ETRE_JUGE_COMM SET ETJCM_FONCTION_PC = @vers WHERE ETJCM_ID_PRCLL = @id AND ETJCM_FONCTION_PC = @de", ct,
+                    && await geste.EcrireAsync("UPDATE pcol.JugeDesigne SET FonctionOrgane = @vers WHERE IdProcedure = @id AND FonctionOrgane = @de", ct,
                         new SqlParameter("@vers", vers), new SqlParameter("@id", p.Id), new SqlParameter("@de", de)) is var juges and > 0)
                 {
                     avant["Fonction des juges"] = $"{de} ({juges})";
                     apres["Fonction des juges"] = $"{vers} ({juges})";
                 }
             }
-            // Les autres champs de l'étape PC (ChampsPcV2), écrits AVANT les mots directeurs, qui lisent le nom de l'affaire.
+            // Les autres champs de l'étape PC (ChampsPcV2).
             if (champsPc is not null)
             {
                 await ChampsPcV2.EcrireAsync(geste, p, champsPc, ct);
@@ -1171,8 +1160,6 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // ProcedureCollective.cs:3038-3053), sur la PC telle qu'elle vient d'être écrite (codes, dates, régime d'ouverture).
             var (histoAvant, histoApres) = await SuitePcV2.EcrireHistoAsync(geste, p, histoPrevu, ct);
             if (histoAvant != histoApres) { avant["Historique d'état"] = histoAvant; apres["Historique d'état"] = histoApres; }
-            // Les mots directeurs de la PC, regeneres a la validation de l'etape (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246) : MotsDirecteursPcV2.cs.
-            TracerMots(await MotsDirecteursV2.GenererPcAsync(geste, p.Id, ct));
             // La modification facturee ou tarifee : sa demande MPC validee, rattachee a la PC (DOSSIER_DEMANDE 2P, comme DepotsPcV2.EcrireAsync),
             // puis sa facture au compte de la PC avec son encaissement et son recu (FacturationV2.EcrireAsync) et son edition Facture, ou sa
             // tarification sans facture (FacturationV2.TarifierAsync).
@@ -1225,9 +1212,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 WHERE PREVE_ID_PREVE = @id AND PREVE_CODE_ACTE_PROCE IS NULL
                   AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id)
                 """, ct, new SqlParameter("@id", p.Id));
-            // Les mots directeurs de la prevention, regeneres a la validation de l'etape (OPE_PREVENTION.cs:523-529) : MotsDirecteursPcV2.cs.
             if (suitePrevue is not null) await EcrireSuiteAsync(suitePrevue);
-            TracerMots(await MotsDirecteursV2.GenererPreventionAsync(geste, p.Id, ct));
         }
 
         // Les evenements saisis (lot 30), ecrits comme RIG v2 les pose (OPE_EVENEMENT) : le survenu (EcrireSurvenuAsync : l'evenement, son texte,
@@ -1720,9 +1705,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         CancellationToken ct)
     {
         var depots = new List<(int Id, string Numero, string Source)>();
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_PC", ct)).Contains("DPTPC_NUMERO_SOURCE"))
-            await using (var r = await geste.LireAsync("SELECT DPTPC_ID_DPTPC, ISNULL(DPTPC_NUM_DEPOT, '') AS Numero, ISNULL(DPTPC_NUMERO_SOURCE, '') AS Source " +
-                                                       "FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e ORDER BY DPTPC_ID_DPTPC", ct, new SqlParameter("@e", cible.Id)))
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DepotProcedure", ct)).Contains("NumeroSource"))
+            await using (var r = await geste.LireAsync("SELECT Id, ISNULL(NumeroDepot, '') AS Numero, ISNULL(NumeroSource, '') AS Source " +
+                                                       "FROM pcol.DepotProcedure WHERE IdEvenement = @e ORDER BY Id", ct, new SqlParameter("@e", cible.Id)))
                 while (await r.ReadAsync(ct)) depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "Numero").Trim(), FormeLigne.Texte(r, "Source").Trim()));
         if (depots.Count == 0) return (new ReeditionPrevue(null), null);
         if (depots.Count > 1)
@@ -1734,19 +1719,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // Le déposant de la pièce numérisée (EVNPR_ID_DEPOSANT_GED, un mandataire en mission sur la procédure), s'il n'est pas « AUTRE » (:268-276).
         DepotsPcV2.Deposant? deposant = null;
         var colEv = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
-        if (colEv.Contains("IdDeposant") && colEv.Contains("TypeDeposant")
-            && (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_FONCTION_PC"))
+        if (colEv.Contains("IdDeposant") && colEv.Contains("TypeDeposant"))
         {
             var porteur = p.Pc ? "PRCLL" : "PREVE";
-            var reference = (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_NUMERO_INTERNE") ? "g.GRRPC_NUMERO_INTERNE" : "CAST(NULL AS varchar(40))";
             (string Fonction, int Id, string Abrege, string? Reference)? organe = null;
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {reference} AS Reference
+                SELECT TOP (1) g.FonctionOrgane AS GRRPC_FONCTION_PC, g.IdMandataireJudiciaire AS GRRPC_ID_MNDPC, ISNULL(RTRIM(m.Abrege), '') AS Abrege, g.NumeroInterne AS Reference
                 FROM pcol.Evenement AS ev
-                JOIN v2.GERER_PC AS g ON g.GRRPC_ID_MNDPC = ev.IdDeposant AND g.GRRPC_ID_{porteur} = @p AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
+                JOIN pcol.MandataireDesigne AS g ON g.IdMandataireJudiciaire = ev.IdDeposant AND g.{OrganesPc.Porteur(porteur)} = @p AND ISNULL(g.EstMissionTerminee, 0) = 0
+                JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
                 WHERE ev.Id = @e AND ev.APieceNumerisee = 1 AND ISNULL(ev.TypeDeposant, '') <> 'AUTRE'
-                ORDER BY g.GRRPC_NUM_ORDRE
+                ORDER BY g.Ordre
                 """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@e", cible.Id)))
                 if (await r.ReadAsync(ct))
                     organe = (FormeLigne.Texte(r, "GRRPC_FONCTION_PC").Trim(), r.GetInt32(1), FormeLigne.Texte(r, "Abrege"),

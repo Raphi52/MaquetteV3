@@ -494,7 +494,7 @@ INSTANCE_SUPPRIMEE	fusion	soc.LigneSupprimee	21	22 instances supprimées : table
 INSTANCE_TGI	archive	-	21	Table d'arrivée d'une reprise des tribunaux de grande instance, vide. [22 col., table vide]
 INTERVENANT	codes	rcs.IntervenantRelance	16	À qui la relance s'adresse ou de qui elle vient : 6 codes, sur les 213 827 relances ; reçoit AUTEUR, qui en répète trois. [26 col., 18 vides, 8 sans lecteur]
 INTERVENANT_PC	fusion	pcol.ActeurProcedure;rcs.Personne;rcs.Identite;rcs.Adresse	20	Intervenant désigné : ActeurProcedure, Qualite = Intervenant. [27 col., 12 vides, 3 sans lecteur]
-INTERVENANT_PC_REPER	fusion	rcs.Repertoire;rcs.Identite	20	Répertoire des intervenants habituels (3 lignes) : même usage que celui des parties et des créanciers. [16 col., 9 vides]
+INTERVENANT_PC_REPER	fusion	rcs.Repertoire;rcs.Personne;rcs.Identite	20	Répertoire des intervenants habituels (3 lignes) : même usage que celui des parties et des créanciers. [16 col., 9 vides]
 JET_NP	archive	-	7	Journal technique signé non permanent de la V2, avec JET_P ; son écrivain passe à soc.EvenementTechnique. [8 col., 1 sans lecteur]
 JET_P	archive	-	7	Journal technique signé de la V2 (norme NF525) : la V3 ouvre ses propres chaînes, vides, au passage (socle-chaines.md) ; celles de la V2 restent vérifiables dans la base V2 gardée. Son écrivain (SignatureNf525V2.cs) passe à soc.EvenementTechnique. [8 col., 2 sans lecteur]
 JET_STAGING	archive	-	7	File d'attente du journal technique V2 (826 lignes), avec JET_P. [10 col., 1 vides, 9 sans lecteur]

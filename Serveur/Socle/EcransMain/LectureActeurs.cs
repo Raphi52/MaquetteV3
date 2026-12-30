@@ -35,46 +35,46 @@ public static class LectureActeurs
     /// dans le modele neuf (ref.GreffierAssermente) : son identifiant est celui de RIG v2, que les tables encore en v2.* visent.</summary>
     private static readonly (string Type, string Table, string Sql)[] Types =
     [
-        ("Juge", "v2.JUGE", $"""
-            SELECT TOP (@plafond) a.JUG_ID_JUG AS Id, a.JUG_ABREGE AS Abrege, a.JUG_CIVILITE AS Civilite, a.JUG_NOM AS Nom, a.JUG_PRENOM AS Prenom,
-                   '' AS ComplementNom, {Adresse("a.JUG_ID_ADRBS")} AS Adresse, a.JUG_TELEPHONE AS Telephone, a.JUG_FAX AS Fax,
-                   a.JUG_ADRESSE_MAIL AS Mail, '' AS Qualification, a.JUG_STATUT AS Statut, a.JUG_CHAMBRE AS Chambre, a.JUG_SECTION AS Section,
-                   a.JUG_DATE_DEBUT AS Debut, a.JUG_DATE_FIN AS Fin, a.JUG_BUREAU AS Bureau, '' AS NomCoffre, CAST(a.JUG_ACTIF AS bit) AS Actif,
+        ("Juge", "pcol.Juge", $"""
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Patronyme AS Nom, a.Prenom,
+                   '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone, a.Fax,
+                   a.Courriel AS Mail, '' AS Qualification, a.Statut, a.Chambre, a.Section,
+                   a.DateDebut AS Debut, a.DateFin AS Fin, a.Bureau, '' AS NomCoffre, CAST(a.EstActif AS bit) AS Actif,
                    '' AS Siren, '' AS Utilisateur
-            FROM v2.JUGE AS a ORDER BY a.JUG_ABREGE, a.JUG_ID_JUG
+            FROM pcol.Juge AS a ORDER BY a.Abrege, a.Id
             """),
-        ("Mandataire", "v2.MANDATAIRE_PC", $"""
-            SELECT TOP (@plafond) a.MNDPC_ID_MNDPC AS Id, a.MNDPC_ABREGE AS Abrege, a.MNDPC_CIVILITE AS Civilite, a.MNDPC_NOM AS Nom, '' AS Prenom,
-                   a.MNDPC_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.MNDPC_ID_ADRBS")} AS Adresse, a.MNDPC_TELEPHONE AS Telephone,
-                   a.MNDPC_FAX AS Fax, a.MNDPC_ADRESSE_MAIL AS Mail, a.MNDPC_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
-                   '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, a.MNDPC_NOM_COFFRE AS NomCoffre,
-                   CAST(a.MNDPC_ACTIF AS bit) AS Actif, a.MNDPC_SIREN AS Siren, '' AS Utilisateur
-            FROM v2.MANDATAIRE_PC AS a ORDER BY a.MNDPC_ABREGE, a.MNDPC_ID_MNDPC
+        ("Mandataire", "pcol.MandataireNomme", $"""
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
+                   '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, a.NomCoffre,
+                   CAST(a.EstActif AS bit) AS Actif, a.Siren, '' AS Utilisateur
+            FROM pcol.MandataireNomme AS a ORDER BY a.Abrege, a.Id
             """),
-        ("Parquetier", "v2.PARQUETIER", $"""
-            SELECT TOP (@plafond) a.PRQTR_ID_PRQTR AS Id, a.PRQTR_ABREGE AS Abrege, a.PRQTR_CIVILITE AS Civilite, a.PRQTR_NOM AS Nom,
-                   a.PRQTR_PRENOM AS Prenom, '' AS ComplementNom, {Adresse("a.PRQTR_ID_ADRBS")} AS Adresse, a.PRQTR_TELEPHONE AS Telephone,
-                   a.PRQTR_FAX AS Fax, a.PRQTR_ADRESSE_MAIL AS Mail, '' AS Qualification, a.PRQTR_STATUT AS Statut, '' AS Chambre, '' AS Section,
-                   CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, CAST(a.PRQTR_ACTIF AS bit) AS Actif,
+        ("Parquetier", "pcol.Parquetier", $"""
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Patronyme AS Nom,
+                   a.Prenom, '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, '' AS Qualification, a.Statut, '' AS Chambre, '' AS Section,
+                   CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, CAST(a.EstActif AS bit) AS Actif,
                    '' AS Siren, '' AS Utilisateur
-            FROM v2.PARQUETIER AS a ORDER BY a.PRQTR_ABREGE, a.PRQTR_ID_PRQTR
+            FROM pcol.Parquetier AS a ORDER BY a.Abrege, a.Id
             """),
         ("Greffier", "ref.GreffierAssermente", """
-            SELECT TOP (@plafond) a.Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Nom AS Nom,
-                   a.Prenom AS Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone AS Telephone, a.Fax AS Fax,
-                   a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, '' AS Chambre, '' AS Section,
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Nom,
+                   a.Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone, a.Fax,
+                   a.Courriel AS Mail, '' AS Qualification, a.Statut, '' AS Chambre, '' AS Section,
                    CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, a.EstActif AS Actif,
                    '' AS Siren, CAST(c.IdV2 AS varchar(12)) AS Utilisateur
             FROM ref.GreffierAssermente AS a LEFT JOIN soc.Compte AS c ON c.Id = a.IdCompte ORDER BY a.Abrege, a.Id
             """),
         // L'intervenant PC n'a pas de colonne « actif » (INTERVENANT_PC_REPER.cs) : il est toujours propose, comme dans RIG v2.
-        ("Intervenant", "v2.INTERVENANT_PC_REPER", $"""
-            SELECT TOP (@plafond) a.INTRPR_ID_INTRPR AS Id, a.INTRPR_ABREGE AS Abrege, a.INTRPR_CIVILITE AS Civilite, a.INTRPR_NOM AS Nom, '' AS Prenom,
-                   a.INTRPR_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.INTRPR_ID_ADRBS")} AS Adresse, a.INTRPR_TELEPHONE AS Telephone,
-                   a.INTRPR_FAX AS Fax, a.INTRPR_ADRESSE_MAIL AS Mail, a.INTRPR_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
-                   '' AS Section, a.INTRPR_DATE_DEMARRAGE_COFFRE AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau,
-                   a.INTRPR_NOM_COFFRE AS NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
-            FROM v2.INTERVENANT_PC_REPER AS a ORDER BY a.INTRPR_ABREGE, a.INTRPR_ID_INTRPR
+        ("Intervenant", "rcs.IntervenantHabituel", $"""
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
+                   '' AS Section, a.DateDebutCoffre AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau,
+                   a.NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
+            FROM rcs.IntervenantHabituel AS a ORDER BY a.Abrege, a.Id
             """),
         ("Expert", "v2.EXPERT", $"""
             SELECT TOP (@plafond) a.EXPRT_ID_EXPRT AS Id, a.EXPRT_ABREGE AS Abrege, a.EXPRT_CIVILITE AS Civilite, a.EXPRT_NOM AS Nom, '' AS Prenom,

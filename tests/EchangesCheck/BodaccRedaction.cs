@@ -161,7 +161,7 @@ internal static class BancRedactionBodacc
         async Task Judiciaire(int id, string genre, int? rcs, int? nonInscrit, string type = "J1", string? rm = null, int? precedente = null, string etat = "1", bool etablissement = true) => await B.Sql(v3.Connexion, """
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_DSRCS, PRCLL_ID_NINSC, PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_DEPARTEMENT_RM) VALUES (@id, 'PC', @rcs, @ni, CASE WHEN @rm IS NULL THEN 0 ELSE 1 END, @rm);
             INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_DATE) VALUES (@id, @id, '20260110');
-            IF @etab = 1 INSERT INTO v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ID_ADRBS, ETBPC_ENSEIGNE, ETBPC_ACTIVITE) VALUES (@id, 1, 'SPM', 1, 'AUX LILAS', 'Vente/Pose');
+            IF @etab = 1 INSERT INTO jeu.EtablissementProcedureV2 (ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ID_ADRBS, ETBPC_ENSEIGNE, ETBPC_ACTIVITE) VALUES (@id, 1, 'SPM', 1, 'AUX LILAS', 'Vente/Pose');
             SET IDENTITY_INSERT v2.BODACC ON;
             INSERT INTO v2.BODACC (BDCCR_ID_BDCRC, BDCCR_ID_EVNPR, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_ETAT_XML, BDCCR_TYPE_BODACC, BDCCR_COUT_BODACC, BDCCR_MONNAIE, BDCCR_ID_PREC_BOD, BDCCR_DATE_ENVOI, BDCCR_IDENTIFIANT_CLIENT, BDCCR_FLUX_XML, BDCCR_AP_SUR_NI)
                 VALUES (@id, @id, @genre, @etat, CASE WHEN @etat = '3' THEN '2' ELSE '1' END, @type, 0, 'EUR', @prec, '20260111', CONCAT('3801PC', @id), @jgt, 0);
@@ -180,7 +180,7 @@ internal static class BancRedactionBodacc
         await Judiciaire(209, "C", 1, null, etablissement: false);   // refuse : pas d'etablissement (jumeau : 207)
         await Judiciaire(210, "C", null, 4, rm: "38");               // refuse : un artisan sans SIREN (jumeau : 204)
         // La procedure 208 est etendue le jour du jugement au dossier 2, et un autre jour au non-inscrit 3 : l'avis ne nomme que le premier.
-        await B.Sql(v3.Connexion, "INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_PRCLL, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (208, 2, NULL, 2, 1, '20260110', 0), (208, NULL, 3, 3, 2, '20250601', 0);");
+        await B.Sql(v3.Connexion, "INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_PRCLL, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR, DBTAT_ID_ADRBS, DBTAT_NUM_ORDRE, DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (208, 2, NULL, 2, 1, 1, '20260110', 0), (208, NULL, 3, 3, 1, 2, '20250601', 0);");
         // Rejetee puis renvoyee par un agent : elle garde son ancien bordereau et son ancien avis ; elle est redigee de nouveau.
         await Registre(111, "C", "A1", etat: "8");
         await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
@@ -387,7 +387,7 @@ internal static class BancRedactionBodacc
         // Le SIREN d'un non-inscrit qui n'en a pas est celui de sa fiche ENTREPRISE, que l'import range dans son identite.
         foreach (var l in await B.Lignes(Dev, $"SELECT NINSC_ID_NINSC, ENTRP_SIREN FROM NON_INSCRIT JOIN ENTREPRISE ON ENTRP_ID_RPRTR = NINSC_ID_RPRTR WHERE NINSC_NUM_SIREN IS NULL AND ENTRP_SIREN IS NOT NULL AND NINSC_ID_NINSC IN ({nonInscrits})"))
             await B.Sql(v3.Connexion, "UPDATE i SET SirenDeclare = @s FROM rcs.Identite AS i JOIN rcs.Dossier AS d ON d.IdIdentite = i.Id WHERE d.NumeroNonInscrit = @i", ("@s", l[1]), ("@i", l[0]));
-        await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc); CREATE INDEX IX_BancDetail ON v2.BODACC_RCS_XML_DET (BDCRCXD_ID_BDCRCX); CREATE INDEX IX_BancTexte ON v2.BODACC_RCS_XML (BDCRCX_ID_BDCRC); CREATE UNIQUE INDEX IX_BancAnnonce ON v2.BODACC (BDCCR_ID_BDCRC); CREATE INDEX IX_BancEtab ON v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL);");
+        await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc); CREATE INDEX IX_BancDetail ON v2.BODACC_RCS_XML_DET (BDCRCXD_ID_BDCRCX); CREATE INDEX IX_BancTexte ON v2.BODACC_RCS_XML (BDCRCX_ID_BDCRC); CREATE UNIQUE INDEX IX_BancAnnonce ON v2.BODACC (BDCCR_ID_BDCRC);");
         await B.Sql(v3.Connexion, "CREATE TABLE dbo.Choisies (Id int PRIMARY KEY);");
         foreach (var lot in prises.Chunk(1000)) await B.Sql(v3.Connexion, $"INSERT INTO dbo.Choisies VALUES {string.Join(",", lot.Select(i => $"({i})"))};");
         await B.Sql(v3.Connexion, """

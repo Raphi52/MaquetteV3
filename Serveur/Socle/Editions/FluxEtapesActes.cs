@@ -30,11 +30,11 @@ internal sealed partial class ExtractionJudiciaire
     private const string ColonnesDecision = """
         SELECT d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_CONTRADICTOIRE, d.DCJDC_RESSORT, d.DCJDC_TYPE_DECISION,
                d.DCJDC_AVEC_PIECE_NUMERISE, d.DCJDC_NATURE_DOC_GED, d.DCJDC_TYPE_DEPOSANT_GED, d.DCJDC_ID_DEPOSANT_GED, d.DCJDC_NOM_DEPOSANT_GED,
-               x.R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.JUG_CIVILITE, j.JUG_PRENOM, j.JUG_NOM, j.JUG_STATUT,
+               x.Nom AS R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Prenom AS JUG_PRENOM, j.Patronyme AS JUG_NOM, j.Statut AS JUG_STATUT,
                t.R_TYPEDECISI_TEXTE_LOI, i.INSTN_DATE_SAISINE_GREFFE
-        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
+        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN pcol.Juge AS j ON j.Id = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
         LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-        LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = d.DCJDC_JURIDICTION_EXTERIEURE
+        LEFT JOIN ref.Juridiction AS x ON x.Code = d.DCJDC_JURIDICTION_EXTERIEURE
         """;
 
     /// <summary>Les ULT d'une decision, communes a « décision judiciaire » et a « Premiere Decision ». Sans juge : « * » et « juge » (valeurs initiales de M_ULT) ; sans
@@ -95,9 +95,9 @@ internal sealed partial class ExtractionJudiciaire
         if (type == "AUTRE") return nomSaisi;
         var requete = type switch
         {
-            "JUGE" => "SELECT TOP (1) JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @id",
+            "JUGE" => "SELECT TOP (1) Civilite, Patronyme, Prenom FROM pcol.Juge WHERE Id = @id",
             "MANDATAIRE" => "SELECT TOP (1) MNDTR_CIVILITE, MNDTR_NOM, '' AS Prenom FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id",
-            "MANDATAIRE_PC" or "ADMINISTRATEUR" => "SELECT TOP (1) MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE MNDPC_ID_MNDPC = @id",
+            "MANDATAIRE_PC" or "ADMINISTRATEUR" => "SELECT TOP (1) Civilite, Denomination, ComplementDenomination FROM pcol.MandataireNomme WHERE Id = @id",
             _ => null,
         };
         if (requete is null || !int.TryParse(idDeposant, out var id) || await Ligne(requete, ("@id", id)) is not { } d) return "";
@@ -110,8 +110,8 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Changement Juge");
         if (idDecision is not int id || await Ligne("""
-                SELECT TOP (1) ETJCMA_ID_ETJCMA, ETJCMA_TYPE_CHANGEMENT_JUGE, ETJCMA_ID_JUG_A_REMPLACER, ETJCMA_ID_JUG_NOUVEAU FROM v2.ETRE_JUGE_COMM_EN_ATTENTE
-                WHERE ETJCMA_ID_DCJDC = @d ORDER BY ETJCMA_ID_ETJCMA
+                SELECT TOP (1) Id AS ETJCMA_ID_ETJCMA, Nature AS ETJCMA_TYPE_CHANGEMENT_JUGE, IdMagistratAncien AS ETJCMA_ID_JUG_A_REMPLACER, IdMagistratNouveau AS ETJCMA_ID_JUG_NOUVEAU FROM pcol.ChangementJuge
+                WHERE IdDecision = @d ORDER BY Id
                 """, ("@d", id)) is not { } c) return;
         var type = T(c, "ETJCMA_TYPE_CHANGEMENT_JUGE");
         etape.Operation("Changement Juge").Ult("chemin de consultation", T(c, "ETJCMA_ID_ETJCMA")).Ult("code type changement", type)
@@ -122,7 +122,7 @@ internal sealed partial class ExtractionJudiciaire
 
     private async Task JugeAsync(FluxXml.Noeud etape, string operation, string cle, object? idJuge)
     {
-        if (idJuge is not int id || await Ligne("SELECT JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @id", ("@id", id)) is not { } j) return;
+        if (idJuge is not int id || await Ligne("SELECT Civilite AS JUG_CIVILITE, Patronyme AS JUG_NOM, Prenom AS JUG_PRENOM FROM pcol.Juge WHERE Id = @id", ("@id", id)) is not { } j) return;
         etape.Operation(operation).Ult(cle, id.ToString(CultureInfo.InvariantCulture)).Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE")))
             .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT")).Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM"));
     }
@@ -208,8 +208,8 @@ internal sealed partial class ExtractionJudiciaire
     private async Task JugesEnChargeAsync(FluxXml.Noeud etape, int idInstance)
     {
         foreach (var j in await Lignes("""
-                SELECT i.JUGIN_ID_JUGIN, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, j.JUG_STATUT
-                FROM v2.INSTANCE_JUGE AS i JOIN v2.JUGE AS j ON j.JUG_ID_JUG = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = 'PRINC' ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
+                SELECT i.JUGIN_ID_JUGIN, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, j.Statut AS JUG_STATUT
+                FROM v2.INSTANCE_JUGE AS i JOIN pcol.Juge AS j ON j.Id = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = 'PRINC' ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
                 """, ("@i", idInstance)))
             etape.Operation("Juge en charge").Ult("ID_JUGIN : id juge instance", T(j, "JUGIN_ID_JUGIN")).Ult("qualif juge instance", "Juge en Charge").Ult("id juge", T(j, "JUG_ID_JUG"))
                 .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT"))
@@ -220,8 +220,8 @@ internal sealed partial class ExtractionJudiciaire
     public async Task AppelsAsync(int? idInstance)
     {
         var appels = idInstance is int id ? await Lignes("""
-            SELECT p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, c.LibelleDeveloppe AS Chambre, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM
-            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN pcol.Chambre AS c ON c.Code = a.Chambre LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = a.IdJuge
+            SELECT p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, c.LibelleDeveloppe AS Chambre, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM
+            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN pcol.Chambre AS c ON c.Code = a.Chambre LEFT JOIN pcol.Juge AS j ON j.Id = a.IdJuge
             WHERE p.IdInstance = @i ORDER BY a.DateAudience, a.Heure, p.Id
             """, ("@i", id)) : [];
         if (appels.Count == 0) appels = [new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)];
@@ -337,11 +337,11 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Depot PC");
         if (idDepot is not int id || await Ligne("""
-                SELECT d.DPTPC_NUM_DEPOT, d.DPTPC_DATE, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
-                FROM v2.DEPOT_PC AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
+                SELECT d.NumeroDepot, d.DateDepot, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
+                FROM pcol.DepotProcedure AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @d
                 """, ("@d", id)) is not { } d) return;
         var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
-        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Date Dépôt", T(d, "DPTPC_DATE")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
+        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "NumeroDepot")).Ult("Date Dépôt", T(d, "DateDepot")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
             .Ult("Date", T(d, "EVNPR_DATE")).Ult("avec pièce numérisée", piece).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
     }
 }

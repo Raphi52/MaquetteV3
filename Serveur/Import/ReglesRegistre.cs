@@ -90,7 +90,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("DEPOT_RCS", "DPTRC_CATEGORIE_DEPOT")]),
+            HorsListe = new([new("DEPOT_RCS", "DPTRC_CATEGORIE_DEPOT"), new("DEPOT_PC", "DPTPC_CATEGORIE_DEPOT", "DPTPC_CATEGORIE_DEPOT <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_CATEGORIED_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.AideSaisie, "CONSIGNES"),

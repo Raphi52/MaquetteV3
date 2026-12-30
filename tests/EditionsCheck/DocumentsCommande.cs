@@ -205,7 +205,7 @@ internal static partial class Programme
         var editions = new List<MoteurModelesHtml.Edition>();
         foreach (var id in ids) editions.Add((await MoteurModelesHtml.EditionAsync(cn, id, CancellationToken.None, type: "FUSION_CRYSTAL"))!);
         var sources = string.Join(", ", editions.SelectMany(e => Regex.Matches(e.Parametres["SQL"], "'[0-9A-F-]{36}'").Select(m => m.Value)).Distinct());
-        await RecopierAsync(v2, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({sources})", cn, "v2.DEPOT_PC");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({sources})", cn, "pcol.DepotProcedure");
         await RecopierAsync(v2, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({sources}))", cn, "pcol.Evenement");
         await RecopierAsync(v2, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN (SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e JOIN dbo.DEPOT_PC AS d ON d.DPTPC_ID_EVNPR = e.EVNPR_ID_EVNPR WHERE d.DPTPC_NUMERO_SOURCE IN ({sources}))", cn, "pcol.ProcedureCollective");
         var identiques = 0;

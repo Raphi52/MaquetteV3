@@ -270,18 +270,18 @@ internal sealed partial class ExtractionJudiciaire
         const string heure = "CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END";
         const string derniere = """
              FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
-             LEFT OUTER JOIN v2.JUGE ON a.IdJuge = JUG_ID_JUG WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
+             LEFT OUTER JOIN pcol.Juge ON a.IdJuge = Juge.Id WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
             """;
         op.Ult("audience future", FluxModelesHtml.Texte(await Scalaire($"""
             SELECT TOP 1 CASE EstAudience
                 WHEN 1 THEN 'à l''audience du ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + LibelleDeveloppe
-                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
+                ELSE 'au cabinet de ' + ISNULL(Juge.Civilite, ' ') + ' ' + ISNULL(Juge.Patronyme, ' ') + ', le ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
         op.Ult("audience future sans le jour", FluxModelesHtml.Texte(await Scalaire($"""
             SELECT TOP 1 CASE EstAudience
                 WHEN 1 THEN 'à l''audience du ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + LibelleDeveloppe
-                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
+                ELSE 'au cabinet de ' + ISNULL(Juge.Civilite, ' ') + ' ' + ISNULL(Juge.Patronyme, ' ') + ', le ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
         op.Ult("audience future jour mois", FluxModelesHtml.Texte(await Scalaire($"""
@@ -306,8 +306,8 @@ internal sealed partial class ExtractionJudiciaire
             """, ("@i", id))));
         op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ("@i", id))));
         op.Ult("juge du cabinet futur", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT TOP 1 ISNULL(JUG_CIVILITE + ' ', '') + JUG_NOM FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
-            INNER JOIN v2.JUGE ON a.IdJuge = JUG_ID_JUG WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
+            SELECT TOP 1 ISNULL(Juge.Civilite + ' ', '') + Juge.Patronyme FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+            INNER JOIN pcol.Juge ON a.IdJuge = Juge.Id WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
             """, ("@i", id))));
         op.Ult("date 1er appel", FluxModelesHtml.Texte(await Scalaire("""
             SELECT TOP 1 CONVERT(varchar(10), a.DateAudience, 103) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
@@ -438,7 +438,7 @@ internal sealed partial class ExtractionJudiciaire
             return (await Lire("SELECT MNDTR_CIVILITE FROM v2.MANDATAIRE WHERE CONVERT(varchar(20), MNDTR_ID_MNDTR) = @v"), "", "");
         if (Est(";JCT;JCS;JCP;") || Est(";JC;"))
         {
-            var c = await Lire("SELECT JUG_CIVILITE FROM v2.JUGE WHERE CONVERT(varchar(20), JUG_ID_JUG) = @v");
+            var c = await Lire("SELECT Civilite AS JUG_CIVILITE FROM pcol.Juge WHERE CONVERT(varchar(20), Id) = @v");
             var titre = Est(";JC;") ? "le juge commis" : "le juge commissaire";
             return c switch
             {
@@ -451,9 +451,9 @@ internal sealed partial class ExtractionJudiciaire
         if (Est(";ADJ;CEP;CON;COP;LIQ;LQJ;MAH;MDJ;RDC;")) return ("", "Maître", "");
         // Un courrier cree dans l'application : son destinataire est saisi librement, sans fiche dont lire la civilite.
         if (Est($";{CourriersNeufs.DestinataireLibre};")) return ("", "Madame, Monsieur", "Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.");
-        if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT ERGPC_CIVILITE FROM v2.ENTOURAGE_PC WHERE ERGPC_NUMERO_SOURCE = @v"), "", "");
-        if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT INTRP_CIVILITE FROM v2.INTERVENANT_PC WHERE INTRP_NUMERO_SOURCE = @v"), "", "");
-        if (Est(";DIR;PDIR;")) return (await Lire("SELECT DRGPC_CIVILITE FROM v2.DIRIGEANT_PC WHERE DRGPC_NUMERO_SOURCE = @v"), "", "");
+        if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT Civilite FROM pcol.EntourageProcedure WHERE NumeroSource = @v"), "", "");
+        if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT Civilite FROM pcol.IntervenantProcedure WHERE NumeroSource = @v"), "", "");
+        if (Est(";DIR;PDIR;")) return (await Lire("SELECT Civilite FROM pcol.DirigeantProcedure WHERE NumeroSource = @v"), "", "");
         if (Est(";CREAN;")) return (await Lire("SELECT CREPC_CIVILITE FROM v2.CREANCIER_PC WHERE CONVERT(varchar(20), CREPC_ID_CREPC) = @v"), "", "");
         if (Est(";PC;"))
             return (await Lire("SELECT e.Civilite FROM pcol.ProcedureCollective AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
@@ -553,7 +553,7 @@ internal sealed partial class ExtractionJudiciaire
         if (coutIp) etape.Dernier.Ult("Cout IP", await CoutIpAsync(derniere));
         // « voie de recours IP » : l'opposition portee devant un autre greffe (I1408), la premiere ; l'operation n'est pas ecrite sans elle.
         if (await Ligne("""
-                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = r.VRCRS_JURIDICTION_EXTERIEURE
+                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN ref.Juridiction AS x ON x.Code = r.VRCRS_JURIDICTION_EXTERIEURE
                 WHERE r.VRCRS_ID_DCJDC = @d AND r.VRCRS_TYPE_RECOURS = 'I1408' ORDER BY r.VRCRS_NUM_ORDRE
                 """, ("@d", derniere["DCJDC_ID_DCJDC"]!)) is { } recours && T(recours, "VRCRS_JURIDICTION_EXTERIEURE").Length > 0)
             etape.Operation("voie de recours IP").Ult("type recours", T(recours, "VRCRS_TYPE_RECOURS")).Ult("code juridiction extérieure", T(recours, "VRCRS_JURIDICTION_EXTERIEURE"))
@@ -598,9 +598,9 @@ internal sealed partial class ExtractionJudiciaire
         if (idInstance is int id)
         {
             a = await Ligne("""
-                SELECT TOP 1 p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM,
+                SELECT TOP 1 p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM,
                        CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END AS HEURE_APPEL
-                FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = a.IdJuge
+                FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN pcol.Juge AS j ON j.Id = a.IdJuge
                 WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC
                 """, ("@i", id));
             derniere = await Scalaire("""
@@ -649,7 +649,7 @@ internal sealed partial class ExtractionJudiciaire
             var phrase = "Jugement du " + FluxModelesHtml.Texte(await Scalaire("SELECT NomTribunal FROM ref.Greffe WHERE Code = @c",
                                                                                 ("@c", await CodeGreffeAsync())));
             if (T(pc, "PRCLL_JURIDICTION_EXTERIEURE").Length > 0
-                && await Ligne("SELECT R_JURIDICTIO_LIBELLE_ECRAN, R_JURIDICTIO_NOM_TRIBUNAL FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @j",
+                && await Ligne("SELECT Libelle AS R_JURIDICTIO_LIBELLE_ECRAN, NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM ref.Juridiction WHERE Code = @j",
                                ("@j", T(pc, "PRCLL_JURIDICTION_EXTERIEURE"))) is { } j)
             {
                 numPc += " (" + T(j, "R_JURIDICTIO_LIBELLE_ECRAN") + ")";
@@ -734,39 +734,39 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>Etape « Affichage établissement » : le « Premier établissement » (ETABLISSEMENT_PC de NUM_ORDRE 1 de la PC ou de la prevention, 2P5), les suivants (tous, puis ceux du
     /// ressort et ceux d'un autre greffe a part) et « ETB2_Titre », qui n'annonce que les genres presents.</summary>
-    public async Task EtablissementsAsync(int? idEntite, string colonne = "ETBPC_ID_PRCLL")
+    public async Task EtablissementsAsync(int? idEntite, string colonne = "IdProcedure")
     {
         var etape = Flux.Etape("Affichage établissement");
         var tous = idEntite is int id ? await Lignes($"""
-            SELECT e.ETBPC_ID_ETBPC, e.ETBPC_NUM_ORDRE, e.ETBPC_ACTIVITE, e.ETBPC_ENSEIGNE, e.ETBPC_SIGLE, e.ETBPC_NOM_COMMERCIAL, e.ETBPC_ID_ADRBS, e.ETBPC_NB_SALARIES,
-                   e.ETBPC_TYPE_ADRESSE, e.ETBPC_CODE_GREFFE, e.ETBPC_NUM_GESTION_HORS_RESSORT, g.LibelleEdition AS Greffe
-            FROM v2.ETABLISSEMENT_PC AS e LEFT JOIN ref.Greffe AS g ON g.Code = e.ETBPC_CODE_GREFFE
-            WHERE e.{colonne} = @p AND e.ETBPC_NUM_ORDRE >= 1 ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
+            SELECT e.Id, e.Ordre, e.Activite, e.Enseigne, e.Sigle, e.NomCommercial, e.IdAdresse, e.NombreSalaries,
+                   e.TypeAdresse, e.CodeGreffe, e.NumeroGestion, g.LibelleEdition AS Greffe
+            FROM pcol.EtablissementProcedure AS e LEFT JOIN ref.Greffe AS g ON g.Code = e.CodeGreffe
+            WHERE e.{colonne} = @p AND e.Ordre >= 1 ORDER BY e.Ordre, e.Id
             """, ("@p", id)) : [];
-        if (tous.FirstOrDefault(e => T(e, "ETBPC_NUM_ORDRE") == "1") is { } premier) await EtablissementAsync(etape.Operation("Premier établissement"), premier);
-        var suivants = tous.Where(e => T(e, "ETBPC_NUM_ORDRE") != "1").ToList();
+        if (tous.FirstOrDefault(e => T(e, "Ordre") == "1") is { } premier) await EtablissementAsync(etape.Operation("Premier établissement"), premier);
+        var suivants = tous.Where(e => T(e, "Ordre") != "1").ToList();
         foreach (var e in suivants) await EtablissementAsync(etape.Operation("Etablissement suivant"), e);
-        var duRessort = suivants.Where(e => T(e, "ETBPC_CODE_GREFFE").Length == 0).ToList();
+        var duRessort = suivants.Where(e => T(e, "CodeGreffe").Length == 0).ToList();
         var horsRessort = suivants.Except(duRessort).ToList();
         var titre = etape.Operation("ETB2_Titre");
         if (duRessort.Count > 0) titre.Ult("Annoncer Ets DR", "Etablissement dans le ressort :");
         if (horsRessort.Count > 0) titre.Ult("Annoncer Ets HR", "Etablissement hors ressort :");
         foreach (var e in duRessort) await EtablissementAsync(etape.Operation("Ets suivant dans le ressort"), e);
         foreach (var e in horsRessort)
-            etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC"))
-                .Ult("Adresse Ligne", e["ETBPC_ID_ADRBS"] is int adresse ? await FluxModelesHtml.AdresseAsync(_cn, adresse, FluxModelesHtml.AdresseHorsRessort, _ct) : "").Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"))
-                .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
+            etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "Id"))
+                .Ult("Adresse Ligne", e["IdAdresse"] is int adresse ? await FluxModelesHtml.AdresseAsync(_cn, adresse, FluxModelesHtml.AdresseHorsRessort, _ct) : "").Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "NumeroGestion"))
+                .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "NumeroGestion"));
     }
 
     private async Task EtablissementAsync(FluxXml.Noeud op, Dictionary<string, object?> e)
     {
         static string Intitule(string titre, string valeur) => valeur.Length > 0 ? titre + " : " + valeur : "";
-        var (enseigne, sigle, nom) = (T(e, "ETBPC_ENSEIGNE"), T(e, "ETBPC_SIGLE"), T(e, "ETBPC_NOM_COMMERCIAL"));
-        op.Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC")).Ult("Activité", T(e, "ETBPC_ACTIVITE"))
+        var (enseigne, sigle, nom) = (T(e, "Enseigne"), T(e, "Sigle"), T(e, "NomCommercial"));
+        op.Ult("ID_ETBPC : ID Etablissement PC", T(e, "Id")).Ult("Activité", T(e, "Activite"))
           .Ult("Enseigne", enseigne).Ult("Enseigne avec texte fixe", Intitule("Enseigne", enseigne)).Ult("Sigle", sigle).Ult("Sigle avec texte fixe", Intitule("Sigle", sigle))
-          .Ult("Nom commercial", nom).Ult("Nom commercial avec texte fixe", Intitule("Nom commercial", nom)).Ult("Nombre salaries", T(e, "ETBPC_NB_SALARIES"))
-          .Ult("Lib Type Adresse", await Reference("TYPE_ADRESSE", "TYPEADRESS", T(e, "ETBPC_TYPE_ADRESSE")))
-          .Ult("Adresse", await AdresseLignes(e["ETBPC_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"])).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
+          .Ult("Nom commercial", nom).Ult("Nom commercial avec texte fixe", Intitule("Nom commercial", nom)).Ult("Nombre salaries", T(e, "NombreSalaries"))
+          .Ult("Lib Type Adresse", await Reference("TYPE_ADRESSE", "TYPEADRESS", T(e, "TypeAdresse")))
+          .Ult("Adresse", await AdresseLignes(e["IdAdresse"])).Ult("Adresse Ligne", await AdresseLigne(e["IdAdresse"])).Ult("Num gestion HR", T(e, "NumeroGestion"));
     }
 
     /// <summary>Etape « Evenements de procedure », « Fin période observation futur » (ecrite une fois) : la fin de periode d'observation non
@@ -819,31 +819,31 @@ internal sealed partial class ExtractionJudiciaire
         await JugesAsync(etape, "juge commissaire titulaire", id, "'JCT', 'JC'", false, false);
         await JugesAsync(etape, "juge commissaire suppleant", id, "'JCS'", false, false);
         // Le script « CacherADJsiLIQ » de « liquidateur judiciaire » : le greffe (reglage MPROCESS_EDITION_MASQUER_ADJ_SI_LIQ) tait l'administrateur des qu'un liquidateur est en mission.
-        var liquidateur = await Scalaire("SELECT TOP (1) 1 FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @p AND GRRPC_FONCTION_PC IN ('LQJ', 'LIQ') AND ISNULL(GRRPC_FIN_MISSION, 0) = 0", ("@p", id)) is not null;
+        var liquidateur = await Scalaire("SELECT TOP (1) 1 FROM pcol.MandataireDesigne WHERE IdProcedure = @p AND FonctionOrgane IN ('LQJ', 'LIQ') AND ISNULL(EstMissionTerminee, 0) = 0", ("@p", id)) is not null;
         if (!liquidateur || await GreffeEditions.ReglageAsync(_cn, "MPROCESS_EDITION_MASQUER_ADJ_SI_LIQ", _ct) != "1") await MandatairesPcAsync(etape, "Administrateur judiciaire", id, "'ADJ'");
         await MandatairesPcAsync(etape, "commissaire a l execution du plan", id, "'CEP'");
         await MandatairesPcAsync(etape, "representant des creanciers", id, "'RDC', 'LQJ', 'MDJ', 'LIQ', 'MJ'");
         await MandatairesPcAsync(etape, "liquidateur judiciaire", id, "'LQJ', 'LIQ'");
         foreach (var e in await Lignes("""
-                SELECT ERGPC_ID_ERGPC, ERGPC_CIVILITE, ERGPC_PATRONYME, ERGPC_PRENOMS, ERGPC_NOM_USAGE, ERGPC_ID_ADRBS
-                FROM v2.ENTOURAGE_PC WHERE ERGPC_ID_PRCLL = @p AND ERGPC_ROLE_ENTOURAGE = 'RSAL' ORDER BY ERGPC_NUM_ORDRE, ERGPC_ID_ERGPC
+                SELECT Id, Civilite, Patronyme, Prenoms, NomUsage, IdAdresse
+                FROM pcol.EntourageProcedure WHERE IdProcedure = @p AND RoleEntourage = 'RSAL' ORDER BY Ordre, Id
                 """, ("@p", id)))
-            etape.Operation("representant des salaries").Ult("Id entourage", T(e, "ERGPC_ID_ERGPC"))
-                .Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(e, "ERGPC_CIVILITE")))
-                .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "ERGPC_CIVILITE"), "ABREGE_EDIT"))
-                .Ult("Patronyme", T(e, "ERGPC_PATRONYME")).Ult("Prenoms", T(e, "ERGPC_PRENOMS")).Ult("Nom usage", T(e, "ERGPC_NOM_USAGE"))
-                .Ult("Adresse", await AdresseLigne(e["ERGPC_ID_ADRBS"]));
+            etape.Operation("representant des salaries").Ult("Id entourage", T(e, "Id"))
+                .Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite")))
+                .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite"), "ABREGE_EDIT"))
+                .Ult("Patronyme", T(e, "Patronyme")).Ult("Prenoms", T(e, "Prenoms")).Ult("Nom usage", T(e, "NomUsage"))
+                .Ult("Adresse", await AdresseLigne(e["IdAdresse"]));
         await JugesAsync(fin, "Dernier juge titulaire remplace", id, "'JCT', 'JC'", true, true);
         await JugesAsync(fin, "Dernier juge suppleant remplace", id, "'JCS'", true, true);
     }
 
-    private async Task JugesAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, bool finMission, bool dernier, string colonne = "ETJCM_ID_PRCLL")
+    private async Task JugesAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, bool finMission, bool dernier, string colonne = "IdProcedure")
     {
         var juges = await Lignes($"""
-            SELECT e.ETJCM_ID_ETJCM, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, j.JUG_STATUT
-            FROM v2.ETRE_JUGE_COMM AS e INNER JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
-            WHERE e.{colonne} = @p AND e.ETJCM_FONCTION_PC IN ({fonctions}) AND ISNULL(e.ETJCM_FIN_MISSION, 0) = @f
-            ORDER BY {(dernier ? "" : "e.ETJCM_DATE_DEBUT, ")}e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM
+            SELECT e.Id AS ETJCM_ID_ETJCM, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, j.Statut AS JUG_STATUT
+            FROM pcol.JugeDesigne AS e INNER JOIN pcol.Juge AS j ON j.Id = e.IdMagistrat
+            WHERE e.{colonne} = @p AND e.FonctionOrgane IN ({fonctions}) AND ISNULL(e.EstMissionTerminee, 0) = @f
+            ORDER BY {(dernier ? "" : "e.DateDebut, ")}e.Ordre, e.Id
             """, ("@p", idPc), ("@f", finMission));
         // « Dernier … remplace » : une operation au plus (cardinalite 0..1), la premiere ligne du sequenceur (NUM_ORDRE) -- PC 24602 de RIG_DEV :
         // DEYMONNAZ (NUM_ORDRE 2) et non DENU (3).
@@ -855,13 +855,13 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM")).Ult("libelle statut juge", await Reference("STATUT", "STATUT", T(j, "JUG_STATUT")));
     }
 
-    private async Task MandatairesPcAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, string colonne = "GRRPC_ID_PRCLL")
+    private async Task MandatairesPcAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, string colonne = "IdProcedure")
     {
         foreach (var m in await Lignes($"""
-                SELECT g.GRRPC_ID_GRRPC, g.GRRPC_FONCTION_PC, g.GRRPC_CODE_MISSION, m.MNDPC_ID_MNDPC, m.MNDPC_CIVILITE, m.MNDPC_NOM, m.MNDPC_COMPLEMENT_NOM, m.MNDPC_ID_ADRBS
-                FROM v2.GERER_PC AS g INNER JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                WHERE g.{colonne} = @p AND g.GRRPC_FONCTION_PC IN ({fonctions}) AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-                ORDER BY g.GRRPC_DATE_DEBUT, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
+                SELECT g.Id AS GRRPC_ID_GRRPC, g.FonctionOrgane AS GRRPC_FONCTION_PC, g.TypeMission AS GRRPC_CODE_MISSION, m.Id AS MNDPC_ID_MNDPC, m.Civilite AS MNDPC_CIVILITE, m.Denomination AS MNDPC_NOM, m.ComplementDenomination AS MNDPC_COMPLEMENT_NOM, m.IdAdresse AS MNDPC_ID_ADRBS
+                FROM pcol.MandataireDesigne AS g INNER JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
+                WHERE g.{colonne} = @p AND g.FonctionOrgane IN ({fonctions}) AND ISNULL(g.EstMissionTerminee, 0) = 0
+                ORDER BY g.DateDebut, g.Ordre, g.Id
                 """, ("@p", idPc)))
             etape.Operation(operation).Ult("Id gérer PC", T(m, "GRRPC_ID_GRRPC")).Ult("id mandataire PC", T(m, "MNDPC_ID_MNDPC"))
                 .Ult("fonction PC", await Reference("FONCTION_PC", "FONCTIONPC", T(m, "GRRPC_FONCTION_PC")))
@@ -878,24 +878,24 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape(libelle);
         if (idEntite is not int id) return;
         foreach (var d in await Lignes($"""
-                SELECT DRGPC_ID_DRGPC, DRGPC_NUM_ORDRE, DRGPC_CIVILITE, DRGPC_NOM_USAGE, DRGPC_PATRONYME, DRGPC_PRENOMS, DRGPC_DENOMINATION, DRGPC_FONCTION_DIRIGEANT,
-                       DRGPC_ID_ADRBS
-                FROM v2.DIRIGEANT_PC WHERE {colonne} = @e ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                SELECT Id, Ordre, Civilite, NomUsage, Patronyme, Prenoms, Denomination, FonctionDirigeant,
+                       IdAdresse
+                FROM pcol.DirigeantProcedure WHERE {colonne} = @e ORDER BY Ordre, Id
                 """, ("@e", id)))
         {
-            var op = etape.Operation(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Premier Dirigeant" : "Dirigeant Suivant")
-                .Ult("ID_DRGPC : ID Dirigeant", T(d, "DRGPC_ID_DRGPC"));
-            var civilite = T(d, "DRGPC_CIVILITE");
+            var op = etape.Operation(T(d, "Ordre") == "1" ? "Premier Dirigeant" : "Dirigeant Suivant")
+                .Ult("ID_DRGPC : ID Dirigeant", T(d, "Id"));
+            var civilite = T(d, "Civilite");
             var pm = civilite == "PM";
             // Un dirigeant personne morale : sa civilite, ses noms et ses prenoms sont ecrits vides, sa denomination seule est remplie (PC 30675 de RIG_DEV).
-            op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "DRGPC_NOM_USAGE"))
-              .Ult("Patronyme", pm ? "" : T(d, "DRGPC_PATRONYME")).Ult("Prenoms", pm ? "" : T(d, "DRGPC_PRENOMS"));
-            if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
+            op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "NomUsage"))
+              .Ult("Patronyme", pm ? "" : T(d, "Patronyme")).Ult("Prenoms", pm ? "" : T(d, "Prenoms"));
+            if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "Denomination"));
             // Le premier dirigeant ecrit « Adresse cartouche », les suivants « Adresse Cartouche ».
-            op.Ult(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Adresse cartouche" : "Adresse Cartouche", await AdresseLignes(d["DRGPC_ID_ADRBS"], espaceApresVoie: true));
+            op.Ult(T(d, "Ordre") == "1" ? "Adresse cartouche" : "Adresse Cartouche", await AdresseLignes(d["IdAdresse"], espaceApresVoie: true));
             op.Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", civilite, "ABREGE_EDIT"))
-              .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "DRGPC_FONCTION_DIRIGEANT")))
-              .Ult("Adresse", await AdresseLigne(d["DRGPC_ID_ADRBS"]));
+              .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "FonctionDirigeant")))
+              .Ult("Adresse", await AdresseLigne(d["IdAdresse"]));
         }
     }
 
@@ -935,7 +935,7 @@ internal sealed partial class ExtractionJudiciaire
         await InscritPmAsync(etape, p?.GetValueOrDefault("PREVE_ID_DSRCS"));
         var organes = Flux.Etape("Organes de la prévention");
         if (p is null) return;
-        await JugesAsync(organes, "juge de la prévention", (int)p["PREVE_ID_PREVE"]!, "'JCP'", false, true, "ETJCM_ID_PREVE");
-        await MandatairesPcAsync(organes, "Mandataire adhoc ou conciliateur", (int)p["PREVE_ID_PREVE"]!, "'MAH', 'CON'", "GRRPC_ID_PREVE");
+        await JugesAsync(organes, "juge de la prévention", (int)p["PREVE_ID_PREVE"]!, "'JCP'", false, true, "IdPrevention");
+        await MandatairesPcAsync(organes, "Mandataire adhoc ou conciliateur", (int)p["PREVE_ID_PREVE"]!, "'MAH', 'CON'", "IdPrevention");
     }
 }

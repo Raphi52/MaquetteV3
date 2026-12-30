@@ -1421,7 +1421,6 @@ public static partial class PreparationDonneesDev
             ("INTERVENANT_PC", $"INTRP_ID_PRCLL IN ({pc})"),
             ("NOTE_PROCEDURE", $"NTPRC_ID_PRCLL IN ({pc}) OR NTPRC_ID_INSTN IN ({instances})"),
             ("PC_ETAT_HISTO", $"PETHT_ID_PRCLL IN ({pc})"),
-            ("RIG_MOTS_DIRECTEUR_PCINST", $"MDPCI_ID_PRCLL IN ({pc}) OR MDPCI_ID_INSTN IN ({instances})"),
             ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})"),
             ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})"),
             ("CHEF_DEMANDE", $"CHFDM_ID_INSTN IN ({instances})"),

@@ -31,7 +31,7 @@ public static partial class TransmissionsInfogreffe
     /// <summary>EdiKbisXmlNiEdiSortant._NonInscritsAExtraire ; depuis la version 2026.6.5 (fiche 2372, 15/12/2026), le non-inscrit qui n'est que « débiteur autre » de la procedure aussi.</summary>
     private const string NonInscritsAEnvoyer = """
         SELECT DISTINCT n.Id FROM pcol.ProcedureCollective AS p
-            JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier OR n.Id IN (SELECT a.DBTAT_ID_NINSC FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_PRCLL = p.Id)
+            JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier OR n.IdDossier IN (SELECT a.IdDossier FROM pcol.DebiteurEtendu AS a WHERE a.IdProcedure = p.Id)
         WHERE p.EstEnvoyeeInfogreffe = 0 OR p.ModifieeLe > p.EnvoyeeInfogreffeLe ORDER BY n.Id
         """;
 
@@ -187,7 +187,7 @@ public static partial class TransmissionsInfogreffe
             // Un jugement a venir : la procedure reste « a envoyer », l'extrait repart demain.
             marque = aVenir ? "" : """
                 UPDATE pcol.ProcedureCollective SET pcol.ProcedureCollective.EstEnvoyeeInfogreffe = 1, pcol.ProcedureCollective.EnvoyeeInfogreffeLe = @le
-                WHERE IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR pcol.ProcedureCollective.Id IN (SELECT DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC = @id);
+                WHERE IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR pcol.ProcedureCollective.Id IN (SELECT a.IdProcedure FROM pcol.DebiteurEtendu AS a WHERE a.IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id));
                 """;
         }
         await ExecuterAsync(commune, tx, "UPDATE edi.FluxSortant SET Flux = @x, Reference = @ref WHERE Id = @id;", ct, ("@x", octets), ("@id", flux), ("@ref", FluxEntrants.Couper(reference, FluxEntrants.LongueurReference)));

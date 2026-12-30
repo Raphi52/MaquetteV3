@@ -160,7 +160,7 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 saisie en cours, traitements) au lot 29. **Plus aucune lecture** du domaine « dossiers RCS » dans `v2` depuis le 29/12/2026 (259 avant ces deux lots).
 
 **Sans lecteur, et dans aucun lot** : `PASSAGE_CFE_COR` (5 454 lignes, les corrections de liasse que RIG v2 a renvoyées), `DEMEURE_RCS`, `COMPATIBILITE_FJUR_FDIR`.
-Aucun écran de la V3 ne les lit. `rcs.Repertoire` (RCS-218) est lue par « Créanciers répertoriés » pour les créanciers seulement.
+Aucun écran de la V3 ne les lit. `rcs.Repertoire` (RCS-218) est lue par « Créanciers répertoriés », et depuis le lot 30 par les écrans des procédures collectives pour les intervenants.
 
 **Sept tables étaient rangées dans « dossiers RCS » à tort** ; `inventaire.md` les a remises dans leur domaine : `DEBITEUR_AUTRE`, `AUTRE_CHIFFRE` et `CODE_CHIFFRE` aux procédures collectives ;
 `BRIS_NOTIF`, `DEBITEUR_TRANSCOD_NUMDEB`, `CODE_MOTIF_INPI` et `DIVERGENCE_DEMAT` aux éditions et échanges.

@@ -148,7 +148,7 @@ internal static class DepotsInstanceV2
     {
         foreach (var (entite, nature, table, id, numero) in new[]
                  {
-                     ("DEPOT_PC", DemandesRcs.DepotProcedure, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", DemandesRcs.Evenement, "pcol.Evenement", "Id", "NumeroSource"),
+                     ("DEPOT_PC", DemandesRcs.DepotProcedure, "pcol.DepotProcedure", "Id", "NumeroSource"), ("EVT_PROC", DemandesRcs.Evenement, "pcol.Evenement", "Id", "NumeroSource"),
                      ("BODACC", DemandesRcs.AnnonceBodacc, "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", DemandesRcs.AnnonceJournal, "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
                  })
         {

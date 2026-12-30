@@ -20,16 +20,16 @@ internal static partial class LiensDuJeu
     /// </summary>
     public static async Task<(string Sql, string Table)> EnTableNeuveAsync(string sql, Microsoft.Data.SqlClient.SqlConnection cible, string table)
     {
-        if (Procedures.Tables.FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
+        if (DesProcedures.FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
-        var colonnes = neuve.Colonnes.Select(c => c.V2 == "PRCLL_ID_DSRCS" ? "COALESCE(x.PRCLL_ID_DSRCS, -x.PRCLL_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
+        var colonnes = neuve.Colonnes.Select(c => c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
         if (!neuve.EstListe && neuve.ColonneV3(neuve.CleV2) is null) colonnes = colonnes.Prepend($"x.{neuve.CleV2} AS Id");
         return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x", neuve.Cible);
     }
 
-    private static IEnumerable<string> ProceduresSousNomsV2() => Procedures.Tables.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),
-        $"IF OBJECT_ID(N'jeu.{t.V3}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{t.V3}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{t.V3}V2 ON jeu.{t.V3}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE FROM {t.Cible} WHERE {Cle(t)} IN (SELECT {t.CleV2} FROM deleted);');" });
+    private static IEnumerable<string> ProceduresSousNomsV2() => DesProcedures.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),
+        $"IF OBJECT_ID(N'jeu.{t.V3}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{t.V3}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{t.V3}V2 ON jeu.{t.V3}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)};');" });
 
     private static string Cle(CarteTable t) => t.EstListe ? "Code" : "Id";
 
@@ -38,20 +38,21 @@ internal static partial class LiensDuJeu
 
     private static string VueDe(CarteTable t)
     {
-        var ecartees = t.Ecartees.Where(e => !t.Rendues.ContainsKey(e.V2)).Select(e => $", CAST(NULL AS sql_variant) AS {e.V2}");   // sql_variant : une recopie en masse de RIG v2 y pose un nombre comme un texte
+        var ecartees = t.Ecartees.Where(e => !t.Rendues.ContainsKey(e.V2)).Select(e => e.V2).Concat(t is Organes.Role ? SansSuite.GetValueOrDefault(t.V2, []) : []).Select(e => $", CAST(NULL AS sql_variant) AS {e}");   // sql_variant : une recopie en masse de RIG v2 y pose un nombre comme un texte
         var colonnes = t.Conversions.Where(c => c.Value == Conversion.OuiNon).Aggregate(SansIdentite(t), (s, c) => s.Replace($"f.{t.ColonneV3(c.Key)} AS [{c.Key}]", $"CAST(f.{t.ColonneV3(c.Key)} AS varchar(5)) AS [{c.Key}]", StringComparison.Ordinal));   // un oui/non que RIG v2 ecrit en texte
         return $"""
             IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
             IF OBJECT_ID(N'{t.Cible}') IS NOT NULL AND OBJECT_ID(N'jeu.{t.V3}V2') IS NULL
-                EXEC (N'{Echappe($"CREATE VIEW jeu.{t.V3}V2 AS SELECT {colonnes}{string.Concat(ecartees)} FROM (SELECT 1 AS u) AS u LEFT JOIN {t.Cible} AS f ON 1 = 1 WHERE f.{Cle(t)} IS NOT NULL{Definis(t)}")}');
+                EXEC (N'{Echappe($"CREATE VIEW jeu.{t.V3}V2 AS SELECT {colonnes}{string.Concat(ecartees)} FROM (SELECT 1 AS u) AS u LEFT JOIN {t.Cible} AS f ON 1 = 1 WHERE f.{t.ColonneV3(t.CleV2) ?? Cle(t)} IS NOT NULL{Definis(t)}")}');
             """;
     }
 
     /// <summary>La valeur qu'un jeu dit pour cette colonne, en V3 (<paramref name="i"/> : la ligne posee, sous ses noms V2).</summary>
     private static string Dite(CarteTable t, (string V2, string V3) c, string i) => c.V2 switch
     {
-        "PRCLL_ID_DSRCS" => $"ISNULL({i}.PRCLL_ID_DSRCS, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.PRCLL_ID_NINSC))",
+        "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
         _ when c.V3 == "IdCompte" => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
+        _ when t is Organes.Role && CodesDunRole.Contains(c.V3) => $"NULLIF({i}.{c.V2}, '')",
         _ when ReferenceEquals(t.Conversions.GetValueOrDefault(c.V2), Conversion.VideEnNull) => $"NULLIF({i}.{c.V2}, '')",
         _ when t.Conversions.GetValueOrDefault(c.V2) == Conversion.OuiNon => Conversion.OuiNon.Sql($"{i}.{c.V2}"),
         _ => $"{i}.{c.V2}",
@@ -79,41 +80,43 @@ internal static partial class LiensDuJeu
 
     private static string Pose(CarteTable t)
     {
-        var (vue, cle, dites) = ($"{t.V3}V2", Cle(t), string.Join(", ", t.Colonnes.Select(c => $"{Dite(t, c, "i")} AS {c.V3}")));
+        var (vue, cle, dites) = ($"{t.V3}V2", Cle(t), string.Join(", ", t.Colonnes.Select(c => $"{Dite(t, c, "i")} AS {c.V3}").Concat(EnPlus(t).Select(c => $"{c.Valeur} AS {c.V3}"))));
         // La valeur gardee d'une colonne : celle du jeu, sinon, si elle est obligatoire, son DEFAULT, 0 ou vide ; le code qu'elle nomme entre dans sa liste comme les autres.
         var valeur = $"""
             LEFT JOIN sys.default_constraints AS k ON k.object_id = c.default_object_id
             CROSS APPLY (SELECT CASE WHEN c.is_nullable = 1 OR c.name = N'{cle}' THEN N'l.' + c.name
-                ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, CASE WHEN c.name = N'Etat' THEN N'N''1''' WHEN c.name = N'NomAffaire' THEN N'N''''' WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' ELSE N'0' END) + N')' END AS Valeur) AS n
+                ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, CASE WHEN c.name = N'Etat' THEN N'N''1''' WHEN c.name IN (N'NomAffaire', N'Abrege') THEN N'N''''' WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' ELSE N'0' END) + N')' END AS Valeur) AS n
             """;
         // Le corps du declencheur, a trous : @u, @d et @x sont les colonnes de la table, lues dans la base (leur DEFAULT, leur type).
-        var numeros = t.EstListe ? "" : $"DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM {t.Cible}); UPDATE #l{t.V3} SET @n = Id = @n + 1 WHERE Id IS NULL;";
-        string Identite(string etat) => t.EstListe ? "" : $"SET IDENTITY_INSERT {t.Cible} {etat};";
+        var numeros = t.EstListe ? "" : $"DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM {Ecrite(t)}); UPDATE #l{t.V3} SET @n = Id = @n + 1 WHERE Id IS NULL;";
+        // Une table porte plusieurs roles : les colonnes d'un autre role ne sont pas dans la ligne posee.
+        var posees = string.Join(", ", t.Colonnes.Select(c => c.V3).Concat(EnPlus(t).Select(c => c.V3)).Select(c => $"N'{c}'"));
+        string Identite(string etat) => t.EstListe ? "" : $"SET IDENTITY_INSERT {Ecrite(t)} {etat};";
         return $"""
             IF OBJECT_ID(N'jeu.{vue}') IS NULL OR OBJECT_ID(N'jeu.Poser{vue}') IS NOT NULL RETURN;
             DECLARE @d nvarchar(max), @x nvarchar(max), @u nvarchar(max), @c nvarchar(max), @s nvarchar(max);
             SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id), @x = STRING_AGG(CAST(n.Valeur AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id),
                    @u = STRING_AGG(CAST(CASE WHEN c.name <> N'{cle}' THEN c.name + N' = ' + n.Valeur END AS nvarchar(max)), N', ')
             FROM sys.columns AS c {valeur}
-            WHERE c.object_id = OBJECT_ID(N'{t.Cible}') AND c.name IN ({string.Join(", ", t.Colonnes.Select(c => $"N'{c.V3}'"))});
+            WHERE c.object_id = OBJECT_ID(N'{Ecrite(t)}') AND c.name IN ({posees});
             -- Les codes que les lignes posees nomment et que leur liste n'a pas.
             SELECT @c = STRING_AGG(CAST(N'INSERT INTO ' + v.Liste + N' (Code' + v.Actif + N') SELECT x.Code' + v.Zero + N' FROM (SELECT DISTINCT ' + v.Valeur + N' AS Code FROM #l{t.V3} AS l) AS x WHERE x.Code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM '
                 + v.Liste + N' AS c WHERE c.Code = x.Code);' AS nvarchar(max)), N' ')
             FROM (SELECT f.Liste, n.Valeur, IIF(COL_LENGTH(f.Liste, N'EstActif') IS NULL, N'', N', EstActif') AS Actif, IIF(COL_LENGTH(f.Liste, N'EstActif') IS NULL, N'', N', 0') AS Zero
                   FROM sys.foreign_key_columns AS e CROSS APPLY (SELECT OBJECT_SCHEMA_NAME(e.referenced_object_id) + N'.' + OBJECT_NAME(e.referenced_object_id) AS Liste) AS f
                   JOIN sys.columns AS c ON c.object_id = e.parent_object_id AND c.column_id = e.parent_column_id {valeur}
-                  WHERE e.parent_object_id = OBJECT_ID(N'{t.Cible}') AND COL_NAME(e.referenced_object_id, e.referenced_column_id) = N'Code') AS v;
+                  WHERE e.parent_object_id = OBJECT_ID(N'{Ecrite(t)}') AND COL_NAME(e.referenced_object_id, e.referenced_column_id) = N'Code' AND c.name IN ({posees})) AS v;
             SET @s = N'CREATE TRIGGER jeu.Poser{vue} ON jeu.{vue} INSTEAD OF INSERT AS
                 SET NOCOUNT ON;
                 IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
                 SELECT {Echappe(dites)} INTO #l{t.V3} FROM inserted AS i;
                 {numeros}
-                {(t == Procedures.Procedure ? Echappe(Entreprise) : "")}
+                {Echappe(t == Procedures.Procedure ? Entreprise : Preparer(t))}
                 ' + ISNULL(@c, N'') + N'
-                UPDATE t SET ' + @u + N' FROM {t.Cible} AS t JOIN #l{t.V3} AS l ON l.{cle} = t.{cle};
-                DELETE l FROM #l{t.V3} AS l WHERE EXISTS (SELECT 1 FROM {t.Cible} AS t WHERE t.{cle} = l.{cle});
+                UPDATE t SET ' + @u + N' FROM {Ecrite(t)} AS t JOIN #l{t.V3} AS l ON l.{cle} = t.{cle};
+                DELETE l FROM #l{t.V3} AS l WHERE EXISTS (SELECT 1 FROM {Ecrite(t)} AS t WHERE t.{cle} = l.{cle});
                 {Identite("ON")}
-                INSERT INTO {t.Cible} (' + @d + N') SELECT ' + @x + N' FROM #l{t.V3} AS l;
+                INSERT INTO {Ecrite(t)} (' + @d + N') SELECT ' + @x + N' FROM #l{t.V3} AS l;
                 {Identite("OFF")}';
             EXEC (@s);
             """;
@@ -122,9 +125,10 @@ internal static partial class LiensDuJeu
     /// <summary>Un UPDATE ne corrige que les colonnes qu'il nomme : les autres (le numero d'agent, l'heure d'un envoi) ne sont pas reecrites a l'identique.</summary>
     private static string Correction(CarteTable t)
     {
-        var (vue, cle) = ($"{t.V3}V2", Cle(t));
+        var (vue, cle) = ($"{t.V3}V2", t.ColonneV3(t.CleV2) ?? Cle(t));
         var gestes = t.Colonnes.Where(c => c.V3 != cle)
-            .Select(c => $"IF UPDATE({c.V2}){(c.V2 == "PRCLL_ID_DSRCS" ? " OR UPDATE(PRCLL_ID_NINSC)" : "")} UPDATE d SET {c.V3} = {Dite(t, c, "i")} FROM {t.Cible} AS d JOIN inserted AS i ON i.{t.CleV2} = d.{cle};");
+            .Select(c => $"IF UPDATE({c.V2}){(c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
+                + $" FROM {Ecrite(t)} AS d JOIN inserted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)}{(t is Organes.Role && DuNom.Contains(c.V3) ? " JOIN rcs.Identite AS n ON n.Id = d.IdIdentite" : "")};");
         return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {Echappe(string.Join(" ", gestes))}');";
     }
 }

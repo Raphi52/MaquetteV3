@@ -50,11 +50,11 @@ internal static partial class RejouerFormalite
         var articles = await LireAsync(v2, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_NUMERO_FACTURE FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", d["DMND_NUM_DEMANDE"]));
 
         // La PC d'avant le geste : l'ancien juge dans sa fonction, sans changement en attente.
-        var sienne = (await LireAsync(v3, "SELECT TOP (1) ETJCM_ID_ETJCM AS Id, ETJCM_ID_JUG AS Juge FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @p AND ETJCM_FONCTION_PC = @f AND ISNULL(ETJCM_FIN_MISSION, 0) = 0 ORDER BY ETJCM_ID_ETJCM DESC",
+        var sienne = (await LireAsync(v3, "SELECT TOP (1) Id, IdMagistrat AS Juge FROM pcol.JugeDesigne WHERE IdProcedure = @p AND FonctionOrgane = @f AND EstMissionTerminee = 0 ORDER BY Id DESC",
             ("@p", pc), ("@f", fonction))).Single();
         // Le client de la PC, mis en sommeil depuis, est actif comme au jour du geste.
         await ExecuterSqlAsync(v3, "UPDATE c SET Statut = 'A' FROM pcol.ProcedureCollective AS p JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.Id = @p", ("@p", pc));
-        await ExecuterSqlAsync(v3, "UPDATE v2.ETRE_JUGE_COMM SET ETJCM_ID_JUG = @j WHERE ETJCM_ID_ETJCM = @e; DELETE FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_PRCLL = @p;", ("@j", ancien["JUG_ID_JUG"]), ("@e", sienne["Id"]), ("@p", pc));
+        await ExecuterSqlAsync(v3, "UPDATE pcol.OrganeProcedure SET IdMagistrat = @j WHERE Id = @e; DELETE FROM pcol.ChangementJuge WHERE IdProcedure = @p;", ("@j", ancien["JUG_ID_JUG"]), ("@e", sienne["Id"]), ("@p", pc));
         try
         {
             var dj = decisions.First();
@@ -106,7 +106,7 @@ internal static partial class RejouerFormalite
         }
         finally
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.ETRE_JUGE_COMM SET ETJCM_ID_JUG = @j WHERE ETJCM_ID_ETJCM = @e", ("@j", sienne["Juge"]), ("@e", sienne["Id"]));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.OrganeProcedure SET IdMagistrat = @j WHERE Id = @e", ("@j", sienne["Juge"]), ("@e", sienne["Id"]));
         }
     }
 }

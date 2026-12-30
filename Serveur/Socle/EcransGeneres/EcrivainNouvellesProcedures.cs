@@ -49,15 +49,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// traitee (OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif, :149-170 : etat 2 « Traité par le greffe », date de traitement, demande),
 /// que le service CFEC de RIG v2 reprend pour sa reponse (etat 3). Une notification REFUSEE (DoValider → Refuser, PROC_NPC.cs:161-167)
 /// n'ecrit pas de PC : la demande NPC refusee (O) au nom « Notification <type> pour le siren <siren> rejeté (Référence formalitée :
-/// <ref>) » et la notification traitee avec son motif. Enfin LES MOTS DIRECTEURS de la PC, que RIG v2 genere a la validation de l'etape
-/// « Procédure collective » (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246 ; MotsDirecteursPcV2.cs). Trace : famille « affaire », « a cree ».
+/// <ref>) » et la notification traitee avec son motif.
+/// Trace : famille « affaire », « a cree ».
 /// L'historique des etats (PC_ETAT_HISTO) n'est pas ecrit par une creation (ProcedureCollective.Sauve, :2988-3003 : seulement quand
 /// l'etape d'etat pose un nouvel etat, PROC_MPCS ; mesure sur RIG_DEV : 0 ligne pour les 15 dernieres NPC).
 ///
 /// LA PREVENTION (case « Prévention (NPR) », PROC_NPC.cs:96-144) : JouerPreventionAsync -- la demande NPR validee sur la prevention (2R), le
 /// numero JPRV, la prevention, son client « compte » de groupe PR et son tiers payeur, ses etablissements et dirigeants recopies, son adresse
-/// (premier etablissement), ses organes (CON, MAH, JCP), chiffres, note et evenements, puis ses mots directeurs (OPE_PREVENTION.cs:523-529 ;
-/// MotsDirecteursPcV2.cs) ; pas de facture (MetierFacture = false, :136). Mesure sur
+/// (premier etablissement), ses organes (CON, MAH, JCP), chiffres, note et evenements
+/// ; pas de facture (MetierFacture = false, :136). Mesure sur
 /// RIG_DEV (03/12/2026) : 5 demandes NPR en tout, la derniere en 2021 ; les preventions de 2026 viennent d'une instance (EPR, lot 16).
 ///
 /// LA MENTION D'OFFICE (MentionsOfficeV2, l'etape « Evenement » de RIG v2 : RefreshAffichageMOF_BDF et ValidationSauver, OPE_EVENEMENT.cs) :
@@ -105,7 +105,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     private static readonly (string Champ, string Fonction)[] Mandataires =
         [(ChampMandataire, "MDJ"), (ChampAdministrateur, "ADJ"), (ChampLiquidateur, "LIQ")];
 
-    /// <summary>Les missions d'un administrateur (GERER_PC.GRRPC_CODE_MISSION, mesure sur RIG_DEV le 03/12/2026).</summary>
+    /// <summary>Les missions d'un administrateur (pcol.TypeMission, mesure sur RIG_DEV le 03/12/2026).</summary>
     internal static readonly string[] Missions = ["ASS", "SUR", "ADM", "GER", "ASP"];
 
     /// <summary>Les seules saisies que « Enregistrer la procédure » lit ; toute autre saisie remplie refuse le geste (controle 0).</summary>
@@ -342,11 +342,6 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
                 new { Etat = "1" }, new { Etat = "2", Demande = pc.Demande.Numero }));
         }
 
-        // Les mots directeurs de la PC, a la validation de l'etape « Procédure collective » (OPE_PROCEDURE_COLLECTIVE.cs:1240-1246).
-        var motsPc = await MotsDirecteursV2.GenererPcAsync(geste, pc.Id, ct);
-        traces.Add(new TraceGeste("affaire", $"les mots directeurs de la PC {pc.Numero}".TrimEnd(), motsPc.Id.ToString(CultureInfo.InvariantCulture), "a cree",
-            null, new { Mots = motsPc.Apres }));
-
         var client = pc.ClientExistant ? $"client existant {pc.Abrege}" : (pc.Numero is null ? "client compte PC créé" : $"client compte PC {pc.Abrege} créé");
         var quoi = pc.Numero is null
             ? "Procédure collective extérieure enregistrée sans numéro (aucune date de jugement)"
@@ -432,29 +427,21 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         return (survenus, aVenir, null);
     }
 
-    /// <summary>Les organes (GERER_PC) et les juges (ETRE_JUGE_COMM) de la PC ou de la prevention (<paramref name="porteur"/> : PRCLL ou PREVE),
+    /// <summary>Les mandataires et les juges (pcol.OrganeProcedure) de la PC ou de la prevention (<paramref name="porteur"/> : PRCLL ou PREVE),
     /// numerotes par fonction.</summary>
     private static async Task EcrireOrganesAsync(GesteEnCours geste, string porteur, int id, List<Organe> organes, List<JugePc> juges, CancellationToken ct)
     {
         foreach (var groupe in organes.GroupBy(o => o.Fonction))
         {
-            short ordre = 0;
+            var ordre = 0;
             foreach (var o in groupe)
-                await InsererAsync(geste, "v2.GERER_PC", "GRRPC_ID_GRRPC", new Dictionary<string, object?>
-                {
-                    ["GRRPC_ID_MNDPC"] = o.IdMandataire, ["GRRPC_ID_" + porteur] = id, ["GRRPC_NUM_ORDRE"] = ++ordre, ["GRRPC_FONCTION_PC"] = o.Fonction,
-                    ["GRRPC_CODE_MISSION"] = o.Mission, ["GRRPC_FIN_MISSION"] = false,
-                }, ct);
+                await OrganesPc.NommerAsync(geste, juge: false, o.IdMandataire, porteur, id, o.Fonction, ++ordre, o.Mission, null, ct);
         }
         foreach (var groupe in juges.GroupBy(j => j.Fonction))
         {
-            short ordre = 0;
+            var ordre = 0;
             foreach (var j in groupe)
-                await InsererAsync(geste, "v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", new Dictionary<string, object?>
-                {
-                    ["ETJCM_ID_JUG"] = j.IdJuge, ["ETJCM_ID_" + porteur] = id, ["ETJCM_FONCTION_PC"] = j.Fonction, ["ETJCM_FIN_MISSION"] = false,
-                    ["ETJCM_NUM_ORDRE"] = ++ordre,
-                }, ct);
+                await OrganesPc.NommerAsync(geste, juge: true, j.IdJuge, porteur, id, j.Fonction, ++ordre, null, null, ct);
         }
     }
 
@@ -488,7 +475,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     /// (:98-104, :130) ; la facture n'est pas faite (:133-136, MetierFacture = false). Controles avant toute ecriture : le debiteur et le nom
     /// (Nom de l'affaire obligatoire, OPE_PREVENTION.Designer.cs:149), le type (:240, obligatoire), l'adresse de la prevention (OPE_PREVENTION.cs:
     /// 410-418, au mot pres), les organes (actifs, du repertoire), la categorie juridique (CATEGORIE_JURIDIQUE), les chiffres et les evenements
-    /// (codes connus). Puis CreationPcV2.CreerPreventionAsync, les organes (GERER_PC.GRRPC_ID_PREVE, ETRE_JUGE_COMM.ETJCM_ID_PREVE), les
+    /// (codes connus). Puis CreationPcV2.CreerPreventionAsync, les organes (pcol.OrganeProcedure.IdPrevention), les
     /// chiffres (CHFPC_ID_PREVE), la note (NTPRC_ID_PREVE) et les evenements (EVNPR_ID_PREVE ; Prevention.Sauve, Prevention.cs:2405-2496).
     /// </summary>
     private static async Task<IssueGeste> JouerPreventionAsync(GesteEnCours geste, CancellationToken ct)
@@ -577,10 +564,6 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         var bilans = new List<EditionsEvenement.Bilan>();
         foreach (var idSurvenu in idSurvenus)
             bilans.Add(await EditionsEvenement.CreerPcAsync(geste, prv.Demande.Id, prv.Demande.Numero, prv.Id, prevention: true, contextePrv, idSurvenu, ct));
-        // Les mots directeurs de la prevention, a la validation de l'etape « Prévention » (OPE_PREVENTION.cs:523-529).
-        var motsPrv = await MotsDirecteursV2.GenererPreventionAsync(geste, prv.Id, ct);
-        traces.Add(new TraceGeste("affaire", $"les mots directeurs de la prévention {prv.Numero}", motsPrv.Id.ToString(CultureInfo.InvariantCulture), "a cree",
-            null, new { Mots = motsPrv.Apres }));
 
         var client = prv.ClientExistant ? $"client existant {prv.Abrege}" : $"client compte {prv.Abrege} créé";
         var message = $"Prévention {prv.Numero} enregistrée dans la base du greffe pour {saisie.NomAffaire} ({debiteur.Numero}, " +

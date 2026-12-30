@@ -786,7 +786,7 @@ resultat: fait
 contient: son dépôt n° DC15
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', NumeroIndicatif, '|', Numeros, '|', (SELECT STRING_AGG(Nature, '+') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee))) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|DepotProcedure+Instance+Procedure
 controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|-|Document interne|2027J38101 2027P38001
-controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', LEFT(DPTPC_NUM_DEPOT, 4), '|', EVNPR_ID_INSTN) FROM v2.DEPOT_PC JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => S5C|DC15|1338101
+controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', LEFT(DPTPC_NUM_DEPOT, 4), '|', EVNPR_ID_INSTN) FROM jeu.DepotProcedureV2 JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => S5C|DC15|1338101
 ---
 # 38-2. Le certificat a la partie choisie. Jumeau : 38-3 (« Aucun »).
 geste: Enregistrer
@@ -807,7 +807,7 @@ valeur: Événements › Destinataires du certificat = Aucun
 resultat: fait
 contient: son dépôt n° DC15
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', NumeroIndicatif, '|', Numeros, '|', (SELECT STRING_AGG(Nature, '+') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee))) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|Instance+Procedure
-controle: SELECT COUNT(*) FROM v2.DEPOT_PC JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => 3
+controle: SELECT COUNT(*) FROM jeu.DepotProcedureV2 JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => 3
 ---
 # 38-4. LES DESTINATAIRES DES EDITIONS : sans choix, ceux du reglage. Jumeaux : 38-5 (un seul garde), 38-6 (le seul code barre).
 geste: Enregistrer

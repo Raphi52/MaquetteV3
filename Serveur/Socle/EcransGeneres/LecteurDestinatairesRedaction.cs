@@ -145,7 +145,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
 
     /// <summary>Les tables que lit la famille des references (une base de banc n'en porte qu'une partie, une base de greffe toutes).</summary>
     private static readonly string[] TablesReferences =
-        ["v2.INSTANCE", "v2.PREVENTION", "pcol.ProcedureCollective", "v2.INTERVENANT_PC", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
+        ["v2.INSTANCE", "v2.PREVENTION", "pcol.ProcedureCollective", "pcol.IntervenantProcedure", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
 
     /// <summary>
     /// Les destinataires « references » de l'instance que les supplements du document nomment, comme RIG v2 les ajoute a la grille
@@ -158,7 +158,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     /// qu'il calcule (ReqGlob, :195, inutilisee) -- a SqlRigConnection.select (Outils\DLL\RigTools\SQL\SqlRigConnection.cs:696-725 :
     /// ExecuteReader), dont le lecteur n'avance jamais au resultat suivant (SqlRigDataReader.Read, SqlRigDataReader.cs:576-578, aucun
     /// NextResult). Seule la PREMIERE famille est donc lue : la prevention liee « PRV » (:79-87) ; sinon, PC liee, ses intervenants
-    /// (INTERVENANT_PC, code INTRP_FONCTION_PC, « EXP » devenu « EXPPC », :90-99) ; sinon, sans PC ni prevention, les participants « EXP » de
+    /// (INTERVENANT_PC, code FonctionOrgane, « EXP » devenu « EXPPC », :90-99) ; sinon, sans PC ni prevention, les participants « EXP » de
     /// la mesure la plus recente des decisions de l'instance (Instance.ListeMesures, Instance.cs:2505-2509 ; :175-185). Les juges, mandataires,
     /// entourage, dirigeants et etablissements de la PC (:110-170) et le juge de l'expertise (:186-194) ne sont jamais lus.
     /// Et les destinataires institutionnels n'y entrent pas : DestinatairePlusList.ChargerDestiInstitutionnels (:55-73) n'a aucun appel dans
@@ -186,13 +186,13 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                 SELECT 'PRV', {Espaces("pv.PREVE_NOM_AFFAIRE")}, {Adresse("v2.PREVENTION", "pv", "PREVE_ID_ADRBS")}
                 FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = ri.INSTN_ID_PREVE
                 """);
-        if (pc && A("v2.INTERVENANT_PC", "INTRP_ID_PRCLL", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM") && A("ref.Civilite", "Code"))
+        if (pc && A("pcol.IntervenantProcedure", "IdProcedure", "FonctionOrgane", "Civilite", "Denomination") && A("ref.Civilite", "Code"))
             familles.Add($"""
-                SELECT CASE WHEN ip.INTRP_FONCTION_PC = 'EXP' THEN 'EXPPC' ELSE ip.INTRP_FONCTION_PC END,
-                       {Espaces($"{civilite} + ip.INTRP_NOM + ' ' + ISNULL({Ou("v2.INTERVENANT_PC", "ip", "INTRP_COMPLEMENT_NOM")}, '')")},
-                       {Adresse("v2.INTERVENANT_PC", "ip", "INTRP_ID_ADRBS")}
-                FROM v2.INTERVENANT_PC AS ip JOIN ref.Civilite AS cv ON cv.Code = ip.INTRP_CIVILITE
-                WHERE ip.INTRP_ID_PRCLL = ri.INSTN_ID_PRCLL AND NOT {aPrevention} AND {aPc}
+                SELECT CASE WHEN ip.FonctionOrgane = 'EXP' THEN 'EXPPC' ELSE ip.FonctionOrgane END,
+                       {Espaces($"{civilite} + ip.Denomination + ' ' + ISNULL({Ou("pcol.IntervenantProcedure", "ip", "ComplementDenomination")}, '')")},
+                       {Adresse("pcol.IntervenantProcedure", "ip", "IdAdresse")}
+                FROM pcol.IntervenantProcedure AS ip JOIN ref.Civilite AS cv ON cv.Code = ip.Civilite
+                WHERE ip.IdProcedure = ri.INSTN_ID_PRCLL AND NOT {aPrevention} AND {aPc}
                 """);
         if (A("v2.PARTICIPANT", "PRTCP_ID_MSINS", "PRTCP_NOM", "PRTCP_COMPLEMENT_NOM", "PRTCP_CIVILITE") && A("v2.MESURE", "MSINS_ID_MSINS", "MSINS_ID_DCJDC", "MSINS_NUM_MESURE")
             && A("ref.Civilite", "Code"))

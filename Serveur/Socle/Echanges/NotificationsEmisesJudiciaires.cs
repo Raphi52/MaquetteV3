@@ -138,7 +138,7 @@ public sealed partial class NotificationsEmises
             SELECT n.*, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateReference,
                 e.Id AS EVNPR_ID_EVNPR, e.DateEvenement AS EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.Code AS Evenement, c.ANotificationGreffe AS ANotifier, c.AAnnonceBodacc AS AvecBodacc,
                 c.CodeMention AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
-                CASE WHEN EXISTS (SELECT 1 FROM v2.ETABLISSEMENT_PC x WHERE x.ETBPC_ID_PRCLL = p.Id AND x.ETBPC_CODE_GREFFE = n.NTFJUDXML_CODE_GREFFE AND x.ETBPC_CODE_GREFFE <> @greffe AND x.ETBPC_TYPE_ADRESSE IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
+                CASE WHEN EXISTS (SELECT 1 FROM pcol.EtablissementProcedure x WHERE x.IdProcedure = p.Id AND x.CodeGreffe = n.NTFJUDXML_CODE_GREFFE AND x.CodeGreffe <> @greffe AND x.TypeAdresse IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
             FROM v2.NOTIFICATION_JUD_XML n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.NTFJUDXML_ID_PRCLL LEFT JOIN pcol.Evenement e ON e.Id = n.NTFJUDXML_ID_EVNPR
             LEFT JOIN rcs.Demande d ON d.Id = n.NTFJUDXML_ID_DMND
             OUTER APPLY (SELECT TOP (1) * FROM pcol.TypeEvenement k WHERE k.Code IN (n.NTFJUDXML_CODE_EVE_PRO, CASE WHEN n.NTFJUDXML_CODE_EVE_PRO LIKE '%NI' THEN LEFT(n.NTFJUDXML_CODE_EVE_PRO, LEN(n.NTFJUDXML_CODE_EVE_PRO) - 2) + 'PP' END)
@@ -238,7 +238,7 @@ public sealed partial class NotificationsEmises
         if (string.IsNullOrEmpty(gestion))
         {
             var d = (await LireAsync(greffe, """
-                SELECT r.NumeroGestion, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, pr.NumeroGestion AS GestionPc, ni.Id AS NonInscrit, ni.Siren AS SirenNonInscrit, (SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE a WHERE a.DBTAT_ID_PRCLL = p.Id) AS Autres
+                SELECT r.NumeroGestion, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, pr.NumeroGestion AS GestionPc, ni.Id AS NonInscrit, ni.Siren AS SirenNonInscrit, (SELECT COUNT(*) FROM pcol.DebiteurEtendu a WHERE a.IdProcedure = p.Id) AS Autres
                 FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND LEFT JOIN rcs.Dossier r ON r.Id = d.IdDossier
                 LEFT JOIN rcs.DemandeObjet s ON s.IdDemande = d.Id AND s.Nature = N'Procedure'
                 LEFT JOIN pcol.ProcedureCollective p ON p.Id = s.IdProcedure LEFT JOIN rcs.Dossier pr ON pr.Id = p.IdDossier AND pr.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit ni ON ni.IdDossier = p.IdDossier

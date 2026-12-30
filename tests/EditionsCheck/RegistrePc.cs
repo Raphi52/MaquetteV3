@@ -45,11 +45,11 @@ internal static partial class Programme
         var periode = string.Join(" OR ", lus.Select(g => choix[g.Edition]!).SelectMany(c => dates.Select(d => $"PRCLL_DATE_{d} BETWEEN '{c.Du:yyyyMMdd}' AND '{c.Au:yyyyMMdd}'")));
         var pc = $"SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}";
         await RecopierAsync(v2, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}", cn, "pcol.ProcedureCollective");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL IN ({pc})", cn, "v2.ETRE_JUGE_COMM");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.GERER_PC WHERE GRRPC_ID_PRCLL IN ({pc})", cn, "v2.GERER_PC");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL IN ({pc})", cn, "pcol.JugeDesigne");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.GERER_PC WHERE GRRPC_ID_PRCLL IN ({pc})", cn, "pcol.MandataireDesigne");
         await RecopierAsync(v2, $"SELECT * FROM dbo.CHIFFRES_PC WHERE CHFPC_ID_PRCLL IN ({pc})", cn, "v2.CHIFFRES_PC");
-        await RecopierAsync(v2, "SELECT * FROM dbo.JUGE", cn, "v2.JUGE");
-        await RecopierAsync(v2, "SELECT * FROM dbo.MANDATAIRE_PC", cn, "v2.MANDATAIRE_PC");
+        await RecopierAsync(v2, "SELECT * FROM dbo.JUGE", cn, "pcol.Juge");
+        await RecopierAsync(v2, "SELECT * FROM dbo.MANDATAIRE_PC", cn, "pcol.MandataireNomme");
         await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})", cn, "v2.INSTANCE");
         await RecopierAsync(v2, $"SELECT * FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc}))", cn, "v2.APPEL_AFFAIRE");
         await RecopierAsync(v2, "SELECT * FROM dbo.AUDIENCE_CABINET", cn, "v2.AUDIENCE_CABINET");

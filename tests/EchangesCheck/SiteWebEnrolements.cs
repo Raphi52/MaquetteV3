@@ -223,7 +223,7 @@ internal static partial class BancJudiciaire
         }) await Copier(b, sql, table);
         foreach (var t in new[] { "PROCEDURE_COLLECTIVE", "GERER_PC", "MANDATAIRE_PC", "ETRE_JUGE_COMM", "JUGE", "TYPE_PC", "CODE_SOLUTION", "CODE_CLOTURE" })
         {
-            var (sql, table) = await LiensDuJeu.EnTableNeuveAsync("SELECT * FROM dbo." + t, g, Procedures.Tables.FirstOrDefault(p => p.V2 == t)?.Cible ?? "v2." + t);
+            var (sql, table) = await LiensDuJeu.EnTableNeuveAsync("SELECT * FROM dbo." + t, g, Procedures.Tables.Concat<CarteTable>(Organes.Roles).FirstOrDefault(p => p.V2 == t)?.Cible ?? "v2." + t);
             await Copier(b, sql, table);
         }
 

@@ -35,7 +35,7 @@ internal static class FluxEpi
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
         await x.EvenementsPcAsync(pc);
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
         await x.InfoGeneraleAsync();
         return x.Document;
     }

@@ -163,28 +163,17 @@ internal static partial class MentionsOfficeV2
 
         // Les organes en mission (ListeMandatairesPC_PCFiltre(f, false), ProcedureCollective.cs:2499-2514), par date de debut puis ordre
         // (ListMandatairePCForMOF, EvenementProcedure.cs:4700-4704) ; les juges en mission (ListeJuges_PCFiltre, :2227-2230), par ordre.
-        var gerer = await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct);
         var organes = new List<(string Fonction, int Id, string? Mission)>();
-        if (gerer.Contains("GRRPC_ID_PRCLL"))
-        {
-            var debut = gerer.Contains("GRRPC_DATE_DEBUT") ? "g.GRRPC_DATE_DEBUT" : "NULL";
-            var mission = gerer.Contains("GRRPC_CODE_MISSION") ? "g.GRRPC_CODE_MISSION" : "NULL";
-            await using var r = await geste.LireAsync($"""
-                SELECT g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, {mission} AS Mission FROM v2.GERER_PC AS g
-                WHERE g.GRRPC_ID_PRCLL = @pc AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY {debut}, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
-                """, ct, new SqlParameter("@pc", idPc));
+        await using (var r = await geste.LireAsync("""
+            SELECT g.FonctionOrgane, g.IdMandataireJudiciaire, g.TypeMission FROM pcol.MandataireDesigne AS g
+            WHERE g.IdProcedure = @pc AND g.EstMissionTerminee = 0 ORDER BY g.DateDebut, g.Ordre, g.Id
+            """, ct, new SqlParameter("@pc", idPc)))
             while (await r.ReadAsync(ct))
-                organes.Add((FormeLigne.Texte(r, "GRRPC_FONCTION_PC").Trim(), Convert.ToInt32(r["GRRPC_ID_MNDPC"], CultureInfo.InvariantCulture),
-                    FormeLigne.Texte(r, "Mission").Trim() is { Length: > 0 } m ? m : null));
-        }
+                organes.Add((FormeLigne.Texte(r, "FonctionOrgane").Trim(), r.GetInt32(1), FormeLigne.Texte(r, "TypeMission").Trim() is { Length: > 0 } m ? m : null));
         var juges = new List<(string Fonction, int Id)>();
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.ETRE_JUGE_COMM", ct)).Contains("ETJCM_ID_PRCLL"))
-            await using (var r = await geste.LireAsync("""
-                SELECT ETJCM_FONCTION_PC, ETJCM_ID_JUG FROM v2.ETRE_JUGE_COMM
-                WHERE ETJCM_ID_PRCLL = @pc AND ISNULL(ETJCM_FIN_MISSION, 0) = 0 ORDER BY ETJCM_NUM_ORDRE, ETJCM_ID_ETJCM
-                """, ct, new SqlParameter("@pc", idPc)))
-                while (await r.ReadAsync(ct))
-                    juges.Add((FormeLigne.Texte(r, "ETJCM_FONCTION_PC").Trim(), Convert.ToInt32(r["ETJCM_ID_JUG"], CultureInfo.InvariantCulture)));
+        await using (var r = await geste.LireAsync("SELECT FonctionOrgane, IdMagistrat FROM pcol.JugeDesigne WHERE IdProcedure = @pc AND EstMissionTerminee = 0 ORDER BY Ordre, Id", ct,
+                         new SqlParameter("@pc", idPc)))
+            while (await r.ReadAsync(ct)) juges.Add((FormeLigne.Texte(r, "FonctionOrgane").Trim(), r.GetInt32(1)));
 
         if (changements is not null)
         {
@@ -193,8 +182,8 @@ internal static partial class MentionsOfficeV2
             juges.RemoveAll(j => changements.Fins.Any(f => f.Organe.Juge && f.Organe.Fonction == j.Fonction && f.Organe.Id == j.Id));
             juges.AddRange(changements.Ajouts.Where(a => a.Juge).Select(a => (a.Fonction, a.Id)));
         }
-        var autres = (await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_ID_PRCLL")
-                     && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
+        var autres = (await EditionsV2.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct)).Contains("IdProcedure")
+                     && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.DebiteurEtendu WHERE IdProcedure = @pc", ct,
                          new SqlParameter("@pc", idPc)) is int n && n > 0;
         var balises = new BalisesPc(
             await DeveloppeAsync(geste, "pcol.RegimeProcedure", regime, ct) ?? "",
@@ -273,17 +262,17 @@ internal static partial class MentionsOfficeV2
     {
         string? civilite = null, denomination = null, patronyme = null, prenoms = null;
         var retires = changements?.Retraits.Select(r => r.Id).ToHashSet() ?? [];
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_PRCLL"))
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct)).Contains("IdProcedure"))
         {
             await using var r = await geste.LireAsync("""
-                SELECT DRGPC_ID_DRGPC, RTRIM(DRGPC_CIVILITE) AS Civilite, DRGPC_DENOMINATION, DRGPC_PATRONYME, DRGPC_PRENOMS FROM v2.DIRIGEANT_PC
-                WHERE DRGPC_ID_PRCLL = @pc AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                SELECT Id, RTRIM(Civilite) AS Civilite, Denomination, Patronyme, Prenoms FROM pcol.DirigeantProcedure
+                WHERE IdProcedure = @pc AND ISNULL(Civilite, '') <> '' ORDER BY Ordre, Id
                 """, ct, new SqlParameter("@pc", idPc));
             while (await r.ReadAsync(ct))
             {
-                if (retires.Contains(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture))) continue;
-                (civilite, denomination, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "DRGPC_DENOMINATION"),
-                    FormeLigne.Texte(r, "DRGPC_PATRONYME"), FormeLigne.Texte(r, "DRGPC_PRENOMS"));
+                if (retires.Contains(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture))) continue;
+                (civilite, denomination, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"),
+                    FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms"));
                 break;
             }
         }
@@ -305,28 +294,28 @@ internal static partial class MentionsOfficeV2
     /// par ordre) ; vide sans etablissement.</summary>
     private static async Task<string> ActiviteAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
-        if (!colonnes.Contains("ETBPC_ID_PRCLL") || !colonnes.Contains("ETBPC_ACTIVITE")) return "";
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct);
+        if (!colonnes.Contains("IdProcedure") || !colonnes.Contains("Activite")) return "";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(ETBPC_ACTIVITE, '') FROM v2.ETABLISSEMENT_PC
-            WHERE ETBPC_ID_PRCLL = @pc AND ISNULL(ETBPC_TYPE_ADRESSE, '') <> '' ORDER BY ETBPC_NUM_ORDRE, ETBPC_ID_ETBPC
+            SELECT TOP (1) ISNULL(Activite, '') FROM pcol.EtablissementProcedure
+            WHERE IdProcedure = @pc AND ISNULL(TypeAdresse, '') <> '' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@pc", idPc));
         return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)! : "";
     }
 
-    /// <summary>&lt;NOMGREFFE&gt; d'une PC exterieure (:4362-4366) : JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_GREFFE ; vide sans elle.</summary>
+    /// <summary>&lt;NOMGREFFE&gt; d'une PC exterieure (:4362-4366) : ref.Juridiction.NomGreffe ; vide sans elle.</summary>
     private static async Task<string> NomGreffeExterieurAsync(GesteEnCours geste, string juridiction, CancellationToken ct)
-        => juridiction.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct)).Contains("R_JURIDICTIO_NOM_GREFFE") ? ""
-            : await Valeur(geste, "SELECT TOP (1) R_JURIDICTIO_NOM_GREFFE FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @v", juridiction, ct);
+        => juridiction.Length == 0 ? ""
+            : await Valeur(geste, "SELECT TOP (1) NomGreffe FROM ref.Juridiction WHERE Code = @v", juridiction, ct);
 
     /// <summary>Les noms des autres debiteurs de la PC (ListeDebiteursPCAutres, DBTAT_NOM_DEBITEUR), par ordre.</summary>
     private static async Task<List<string>> DebiteursAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
         var liste = new List<string>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
-        if (!colonnes.Contains("DBTAT_ID_PRCLL") || !colonnes.Contains("DBTAT_NOM_DEBITEUR")) return liste;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct);
+        if (!colonnes.Contains("IdProcedure") || !colonnes.Contains("NomDebiteur")) return liste;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(DBTAT_NOM_DEBITEUR, '') FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_NUM_ORDRE, DBTAT_ID_DBTAT
+            SELECT ISNULL(NomDebiteur, '') FROM pcol.DebiteurEtendu WHERE IdProcedure = @pc ORDER BY Ordre, Id
             """, ct, new SqlParameter("@pc", idPc));
         while (await r.ReadAsync(ct)) liste.Add(r.GetString(0));
         return liste;
@@ -357,17 +346,17 @@ internal static partial class MentionsOfficeV2
     }
 
     /// <summary>&lt;NomTC&gt; (EvenementProcedure.cs:4359-4377) : une PC exterieure, le nom du tribunal de sa juridiction
-    /// (JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_TRIBUNAL) ; sinon le tribunal du greffe, RigGreffe.ParametresEdition.TypeEtNomTribunalMin
+    /// (ref.Juridiction.NomTribunal) ; sinon le tribunal du greffe, RigGreffe.ParametresEdition.TypeEtNomTribunalMin
     /// (RigTools\TOOLS\RigGreffe.cs:1586) : TYPE_GREFFE.NomTribunalMinuscule du CODE_GREFFE du greffe (INFO_GREFFE.CODE_GREFFE), une
     /// espace, PARAM_EDITIONS.PRMED_DE_NOM_MIN (« | » devenus « &lt;BR&gt; », :1541). Vide : la balise manque.</summary>
     internal static async Task<string> TribunalAsync(GesteEnCours geste, bool exterieure, string juridiction, CancellationToken ct)
     {
         if (exterieure)
         {
-            if (juridiction.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct)).Contains("R_JURIDICTIO_NOM_TRIBUNAL")) return "";
-            await using var j = await geste.LireAsync("SELECT TOP (1) R_JURIDICTIO_NOM_TRIBUNAL FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @j", ct,
+            if (juridiction.Length == 0) return "";
+            await using var j = await geste.LireAsync("SELECT TOP (1) NomTribunal FROM ref.Juridiction WHERE Code = @j", ct,
                 new SqlParameter("@j", juridiction));
-            return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "R_JURIDICTIO_NOM_TRIBUNAL").Trim() : "";
+            return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "NomTribunal").Trim() : "";
         }
         var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
             ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
@@ -381,24 +370,22 @@ internal static partial class MentionsOfficeV2
     }
 
     /// <summary>Les mandataires (MANDATAIRE_PC) mis en forme pour la mention : civilite (developpe), nom, complement, adresse
-    /// (AdresseBase.AdresseCompleteForBodacc) ; la mission (CODE_MISSION, developpe).</summary>
+    /// (AdresseBase.AdresseCompleteForBodacc) ; la mission (pcol.TypeMission, developpe).</summary>
     internal static async Task<List<OrganeMof>> OrganesAsync(GesteEnCours geste, IEnumerable<(string Fonction, int Id, string? Mission)> organes, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
-        string M(string nom) => colonnes.Contains(nom) ? $"m.{nom}" : $"NULL AS {nom}";
         var liste = new List<OrganeMof>();
         foreach (var (fonction, id, mission) in organes)
         {
             string civilite, nom, complement;
             int? adresse;
             await using (var r = await geste.LireAsync($"""
-                SELECT {M("MNDPC_CIVILITE")}, {M("MNDPC_NOM")}, {M("MNDPC_COMPLEMENT_NOM")}, {M("MNDPC_ID_ADRBS")}
-                FROM v2.MANDATAIRE_PC AS m WHERE m.MNDPC_ID_MNDPC = @m
+                SELECT m.Civilite, m.Denomination, m.ComplementDenomination, m.IdAdresse
+                FROM pcol.MandataireNomme AS m WHERE m.Id = @m
                 """, ct, new SqlParameter("@m", id)))
             {
                 if (!await r.ReadAsync(ct)) continue;
-                (civilite, nom, complement) = (FormeLigne.Texte(r, "MNDPC_CIVILITE").Trim(), FormeLigne.Texte(r, "MNDPC_NOM"), FormeLigne.Texte(r, "MNDPC_COMPLEMENT_NOM"));
-                adresse = r["MNDPC_ID_ADRBS"] is int a ? a : null;
+                (civilite, nom, complement) = (FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "Denomination"), FormeLigne.Texte(r, "ComplementDenomination"));
+                adresse = r["IdAdresse"] is int a ? a : null;
             }
             var tokens = new List<string>();
             if (await CiviliteAsync(geste, civilite, ct) is { Length: > 0 } c) tokens.Add(c);
@@ -418,7 +405,7 @@ internal static partial class MentionsOfficeV2
         foreach (var (fonction, id) in juges)
         {
             string civilite, nom, prenom;
-            await using (var r = await geste.LireAsync("SELECT JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct, new SqlParameter("@j", id)))
+            await using (var r = await geste.LireAsync("SELECT Civilite AS JUG_CIVILITE, Patronyme AS JUG_NOM, Prenom AS JUG_PRENOM FROM pcol.Juge WHERE Id = @j", ct, new SqlParameter("@j", id)))
             {
                 if (!await r.ReadAsync(ct)) continue;
                 (civilite, nom, prenom) = (FormeLigne.Texte(r, "JUG_CIVILITE").Trim(), FormeLigne.Texte(r, "JUG_NOM"), FormeLigne.Texte(r, "JUG_PRENOM"));
@@ -441,10 +428,10 @@ internal static partial class MentionsOfficeV2
 
     private static async Task<string?> MissionAsync(GesteEnCours geste, string? mission, CancellationToken ct)
     {
-        if (mission is null || !(await EditionsV2.ColonnesAsync(geste, "v2.CODE_MISSION", ct)).Contains("R_CODEMISSIO_DEVELOPPE_EDIT")) return null;
-        await using var r = await geste.LireAsync("SELECT R_CODEMISSIO_DEVELOPPE_EDIT FROM v2.CODE_MISSION WHERE R_CODEMISSIO_VALEUR = @m", ct,
+        if (mission is null) return null;
+        await using var r = await geste.LireAsync("SELECT LibelleDeveloppe FROM pcol.TypeMission WHERE Code = @m", ct,
             new SqlParameter("@m", mission));
-        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEMISSIO_DEVELOPPE_EDIT").Trim() is { Length: > 0 } d ? d : null;
+        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "LibelleDeveloppe").Trim() is { Length: > 0 } d ? d : null;
     }
 
     /// <summary>AdresseBase.AdresseCompleteForBodacc (RigMetier\ADRESSE\AdresseBase.cs) sur rcs.Adresse : type special (Toque, Case, Boîte
@@ -805,10 +792,10 @@ internal static partial class MentionsOfficeV2
         // Les dossiers et non-inscrits : celui de la PC, puis ceux des autres debiteurs (DEBITEUR_AUTRE).
         var debiteurs = new List<(int? Dossier, int? NonInscrit, int? Entreprise)> { (pc.IdDossier, pc.IdNonInscrit, pc.IdEntreprise) };
         if (pc.AutresDebiteurs)
-            await using (var r = await geste.LireAsync("SELECT DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_ID_DBTAT",
+            await using (var r = await geste.LireAsync($"SELECT {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit, IdIdentite FROM pcol.DebiteurEtendu AS d WHERE IdProcedure = @pc ORDER BY Id",
                        ct, new SqlParameter("@pc", idPc)))
                 while (await r.ReadAsync(ct))
-                    debiteurs.Add((r["DBTAT_ID_DSRCS"] as int?, r["DBTAT_ID_NINSC"] as int?, r["DBTAT_ID_RPRTR"] as int?));
+                    debiteurs.Add((r["IdRcs"] as int?, r["IdNonInscrit"] as int?, r["IdIdentite"] as int?));
         var reglageRadie = await CreationPcV2.ParametreAsync(geste, ReglageRadie, ct);
 
         if (p.Mention && p.Code.TypeMention == "S" && p.Suppression is { } parametre)

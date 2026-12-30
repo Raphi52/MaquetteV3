@@ -73,8 +73,8 @@ public static class EcritureCoffreFort
             Guid? avant;
             await using (var r = await geste.LireAsync("""
                 SELECT c.CFEC_ETAT, c.CFEC_TYPE_ENTITE, c.CFEC_ID_ENTITE, c.CFEC_NUM_ENTITE, c.CFEC_NATURE_DOC, c.CFEC_GUID_DOCUMENT,
-                       COALESCE(NULLIF(LTRIM(RTRIM(m.MNDPC_NOM)), ''), c.CFEC_TYPE_DE_DESTINATAIRE) AS Destinataire
-                FROM v2.DEMAT_CFEC AS c WITH (UPDLOCK) LEFT JOIN v2.MANDATAIRE_PC AS m ON c.CFEC_ID_DESTINATAIRE = m.MNDPC_ID_MNDPC
+                       COALESCE(NULLIF(LTRIM(RTRIM(m.Denomination)), ''), c.CFEC_TYPE_DE_DESTINATAIRE) AS Destinataire
+                FROM v2.DEMAT_CFEC AS c WITH (UPDLOCK) LEFT JOIN pcol.MandataireNomme AS m ON c.CFEC_ID_DESTINATAIRE = m.Id
                 WHERE c.CFEC_ID_CFEC = @id
                 """, ct, new SqlParameter("@id", id)))
             {

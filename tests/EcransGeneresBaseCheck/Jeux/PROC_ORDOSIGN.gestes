@@ -269,9 +269,9 @@ geste: Agir Signer la sélection
 ids: 2000128
 valeur: Date de décision › 2000128 = {J+0}
 resultat: fait
-controle: SELECT CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / ' + CASE WHEN e.ETJCM_DATE_FIN = d.DCJDC_DATE THEN 'fin à la date de la décision' ELSE 'autre' END FROM v2.ETRE_JUGE_COMM AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_ETJCM = 1400706 AND d.DCJDC_ID_DCJDC = 2000128 => 1 / rang 2 / fin à la date de la décision
-controle: SELECT e.ETJCM_FONCTION_PC + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / fin ' + CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / ' + CASE WHEN e.ETJCM_DATE_DEBUT = d.DCJDC_DATE THEN 'depuis la date de la décision' ELSE 'autre' END FROM v2.ETRE_JUGE_COMM AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_PRCLL = 1400105 AND e.ETJCM_ID_JUG = 1400503 AND d.DCJDC_ID_DCJDC = 2000128 => JCT / rang 1 / fin 0 / depuis la date de la décision
-controle: SELECT CASE WHEN ETJCMA_DATE_ORDOSIGN IS NOT NULL AND ISNULL(ETJCMA_AUTEUR_ORDOSIGN, '') <> '' THEN 'signé, avec son auteur' ELSE 'non signé' END FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_DCJDC = 2000128 => signé, avec son auteur
+controle: SELECT CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / ' + CASE WHEN e.ETJCM_DATE_FIN = d.DCJDC_DATE THEN 'fin à la date de la décision' ELSE 'autre' END FROM jeu.JugeDesigneV2 AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_ETJCM = 1400706 AND d.DCJDC_ID_DCJDC = 2000128 => 1 / rang 2 / fin à la date de la décision
+controle: SELECT e.ETJCM_FONCTION_PC + ' / rang ' + CONVERT(varchar(5), e.ETJCM_NUM_ORDRE) + ' / fin ' + CONVERT(varchar(1), e.ETJCM_FIN_MISSION) + ' / ' + CASE WHEN e.ETJCM_DATE_DEBUT = d.DCJDC_DATE THEN 'depuis la date de la décision' ELSE 'autre' END FROM jeu.JugeDesigneV2 AS e, v2.DECISION_JUDICIAIRE AS d WHERE e.ETJCM_ID_PRCLL = 1400105 AND e.ETJCM_ID_JUG = 1400503 AND d.DCJDC_ID_DCJDC = 2000128 => JCT / rang 1 / fin 0 / depuis la date de la décision
+controle: SELECT CASE WHEN ETJCMA_DATE_ORDOSIGN IS NOT NULL AND ISNULL(ETJCMA_AUTEUR_ORDOSIGN, '') <> '' THEN 'signé, avec son auteur' ELSE 'non signé' END FROM jeu.ChangementJugeV2 WHERE ETJCMA_ID_DCJDC = 2000128 => signé, avec son auteur
 ---
 # Jumeau refuse du « Juge RCS » (bloc 4) : 2000113 est un RC avec une relance RCS, que la recherche de RIG v2 ecarte (« on exclu toutes
 # les instances liées à une relance », _ChargerRC, :787) : hors de la liste a signer, rien n'est ecrit.

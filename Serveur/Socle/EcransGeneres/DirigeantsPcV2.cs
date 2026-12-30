@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : OPE_DIRIGEANTS_PC.cs (Rig_Etape_Instance\PROCEDURE_COLLECTIVE\Saisie\ETP_DIRIGEANTS_PC), DirigeantPC.cs
 /// (Outils\DLL\RigMetier\JUDICIAIRE), ProcedureCollective.Sauve (ProcedureCollective.cs:3077-3086) et Prevention.Sauve :
-///   - la liste : les dirigeants dont la civilité est renseignée, dans l'ordre DRGPC_NUM_ORDRE (ListeDirigeantsPC, ProcedureCollective.cs:1035) ;
+///   - la liste : les dirigeants dont la civilité est renseignée, dans l'ordre Ordre (ListeDirigeantsPC, ProcedureCollective.cs:1035) ;
 ///     leur code PDIR (le premier), puis DIR + ordre (DirigeantPC.CboSynonyme, :397) ;
 ///   - l'AJOUT d'un dirigeant (ChangementMetierBase, OPE_DIRIGEANTS_PC.cs:229-243 : DRGPC_ETAT_INFO « 1 ») ; sa SUPPRESSION (Deleted, :257-259 :
 ///     DoDelete) ; la MODIFICATION EN PLACE d'un dirigeant existant (la zone de saisie liée à l'objet, DoInitZoneSaisie :115-150 ; DirigeantPC.Sauve
@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// La V3 : le dirigeant à modifier ou supprimer se choisit en COCHANT sa ligne (ChampFiche.Choix : son code remplit « Code du dirigeant à
 /// modifier ») ; « Nouvelle saisie du dirigeant » le réécrit en entier, dans le format du dépôt (une ligne « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS ;
 /// clé=valeur… », que la colonne « Saisie actuelle » du tableau donne toute prête) ; « Dirigeants à ajouter » en ajoute, un par ligne. RIG v2 tronque
-/// un texte trop long (TronquageAuto) ; la V3 le refuse en rouge, à la longueur de sa colonne (v2.DIRIGEANT_PC).
+/// un texte trop long (TronquageAuto) ; la V3 le refuse en rouge, à la longueur de sa colonne (pcol.DirigeantProcedure).
 /// </summary>
 internal static class DirigeantsPcV2
 {
@@ -35,28 +35,28 @@ internal static class DirigeantsPcV2
     /// <summary>Un dirigeant de la PC ou de la prévention : son id, son ordre, son code (PDIR, DIR2…), ce que le tableau montre, et sa saisie actuelle.</summary>
     internal sealed record Dirigeant(int Id, short Ordre, string Code, string Fonction, string Nom, DateTime? Naissance, string Adresse, string Saisie)
     {
-        /// <summary>Son adresse dans l'annuaire (DRGPC_ID_ADRBS) : gardée quand la nouvelle saisie la répète telle quelle.</summary>
+        /// <summary>Son adresse dans l'annuaire (IdAdresse) : gardée quand la nouvelle saisie la répète telle quelle.</summary>
         public int? IdAdresse { get; init; }
     }
 
-    /// <summary>Les dirigeants de la PC (DRGPC_ID_PRCLL) ou de la prévention (DRGPC_ID_PREVE) à civilité renseignée, dans leur ordre.</summary>
+    /// <summary>Les dirigeants de la PC (IdProcedure) ou de la prévention (IdPrevention) à civilité renseignée, dans leur ordre.</summary>
     internal static async Task<IReadOnlyList<Dirigeant>> LireAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
         var liste = new List<Dirigeant>();
         var sql = $"""
-            SELECT d.DRGPC_ID_DRGPC AS Id, ISNULL(d.DRGPC_NUM_ORDRE, 0) AS Ordre, ISNULL(RTRIM(d.DRGPC_FONCTION_DIRIGEANT), '') AS Fonction,
-                   RTRIM(d.DRGPC_CIVILITE) AS Civilite, ISNULL(RTRIM(d.DRGPC_PATRONYME), '') AS Patronyme, ISNULL(RTRIM(d.DRGPC_PRENOMS), '') AS Prenoms,
-                   ISNULL(RTRIM(d.DRGPC_NOM_USAGE), '') AS NomUsage, ISNULL(RTRIM(d.DRGPC_DENOMINATION), '') AS Denomination,
-                   ISNULL(RTRIM(d.DRGPC_SIGLE), '') AS Sigle, d.DRGPC_DATE_NAISSANCE AS Naissance, ISNULL(RTRIM(d.DRGPC_LIEU_NAISSANCE), '') AS Lieu,
-                   ISNULL(RTRIM(d.DRGPC_DEPARTEMENT_NAISS), '') AS Departement, ISNULL(RTRIM(d.DRGPC_ARROND_NAISSANCE), '') AS Arrondissement,
-                   ISNULL(RTRIM(d.DRGPC_PAYS), '') AS Pays, ISNULL(RTRIM(d.DRGPC_NATIONALITE), '') AS Nationalite,
-                   ISNULL(RTRIM(d.DRGPC_TELEPHONE), '') AS Telephone, ISNULL(RTRIM(d.DRGPC_ADRESSE_MAIL), '') AS Courriel,
-                   ISNULL(RTRIM(d.DRGPC_FONCTION_CLAIR), '') AS Precision, ISNULL(d.DRGPC_TEXTE_REPPM, '') AS Representant,
-                   ISNULL({EtablissementsPcV2.AdresseLue}, '') AS Adresse, d.DRGPC_ID_ADRBS AS IdAdresse
-            FROM v2.DIRIGEANT_PC AS d
-            LEFT JOIN rcs.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS
-            WHERE d.DRGPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id AND ISNULL(d.DRGPC_CIVILITE, '') <> ''
-            ORDER BY d.DRGPC_NUM_ORDRE, d.DRGPC_ID_DRGPC
+            SELECT d.Id, ISNULL(d.Ordre, 0) AS Ordre, ISNULL(RTRIM(d.FonctionDirigeant), '') AS Fonction,
+                   RTRIM(d.Civilite) AS Civilite, ISNULL(RTRIM(d.Patronyme), '') AS Patronyme, ISNULL(RTRIM(d.Prenoms), '') AS Prenoms,
+                   ISNULL(RTRIM(d.NomUsage), '') AS NomUsage, ISNULL(RTRIM(d.Denomination), '') AS Denomination,
+                   ISNULL(RTRIM(d.Sigle), '') AS Sigle, d.DateNaissance AS Naissance, ISNULL(RTRIM(d.LieuNaissance), '') AS Lieu,
+                   ISNULL(RTRIM(d.DepartementNaissance), '') AS Departement, ISNULL(RTRIM(d.ArrondissementNaissance), '') AS Arrondissement,
+                   ISNULL(RTRIM(d.PaysNaissance), '') AS Pays, ISNULL(RTRIM(d.Nationalite), '') AS Nationalite,
+                   ISNULL(RTRIM(d.Telephone), '') AS Telephone, ISNULL(RTRIM(d.Courriel), '') AS Courriel,
+                   ISNULL(RTRIM(d.FonctionEnClair), '') AS Precision, ISNULL(d.TexteRepresentation, '') AS Representant,
+                   ISNULL({EtablissementsPcV2.AdresseLue}, '') AS Adresse, d.IdAdresse
+            FROM pcol.DirigeantProcedure AS d
+            LEFT JOIN rcs.Adresse AS a ON a.Id = d.IdAdresse
+            WHERE d.{(p.Pc ? "IdProcedure" : "IdPrevention")} = @id AND ISNULL(d.Civilite, '') <> ''
+            ORDER BY d.Ordre, d.Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -107,7 +107,7 @@ internal static class DirigeantsPcV2
 
     private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
 
-    /// <summary>Les longueurs des colonnes texte de v2.DIRIGEANT_PC (lues sur la copie de dev, 10/12/2026) : RIG v2 tronque, la V3 refuse.</summary>
+    /// <summary>Les longueurs des colonnes texte de pcol.DirigeantProcedure (lues sur la copie de dev, 10/12/2026) : RIG v2 tronque, la V3 refuse.</summary>
     private static readonly (string Libelle, Func<DepotsPcV2.DirigeantSaisi, string?> Valeur, int Maximum)[] Longueurs =
     [
         ("Le nom", d => d.Patronyme, 35), ("Les prénoms", d => d.Prenoms, 62), ("Le nom d'usage", d => d.NomUsage, 35), ("Le sigle", d => d.Sigle, 35),
@@ -116,7 +116,7 @@ internal static class DirigeantsPcV2
 
     private static string? Trop(DepotsPcV2.DirigeantSaisi d)
         => Longueurs.Select(l => (l.Libelle, Texte: l.Valeur(d), l.Maximum)).FirstOrDefault(l => l.Texte is { } t && t.Length > l.Maximum) is { Texte: { } texte } trop
-            ? $"{trop.Libelle} du dirigeant « {d.Nom} » a {texte.Length} caractères, {trop.Maximum} au plus (v2.DIRIGEANT_PC)."
+            ? $"{trop.Libelle} du dirigeant « {d.Nom} » a {texte.Length} caractères, {trop.Maximum} au plus."
             : null;
 
     /// <summary>
@@ -193,17 +193,13 @@ internal static class DirigeantsPcV2
                 : await ImportFichierCreances.AdresseAsync(geste, adr.Voie, adr.CodePostal, adr.Localite, "FRA", "", ct);
             var valeurs = new Dictionary<string, object?>
             {
-                ["DRGPC_FONCTION_DIRIGEANT"] = a.Fonction, ["DRGPC_CIVILITE"] = a.Civilite, ["DRGPC_PATRONYME"] = a.Patronyme, ["DRGPC_PRENOMS"] = a.Prenoms,
-                ["DRGPC_NOM_USAGE"] = a.NomUsage, ["DRGPC_DENOMINATION"] = a.Denomination, ["DRGPC_SIGLE"] = a.Sigle, ["DRGPC_DATE_NAISSANCE"] = a.Naissance,
-                ["DRGPC_LIEU_NAISSANCE"] = a.Lieu, ["DRGPC_DEPARTEMENT_NAISS"] = a.Departement, ["DRGPC_ARROND_NAISSANCE"] = a.Arrondissement,
-                ["DRGPC_PAYS"] = a.Pays, ["DRGPC_NATIONALITE"] = a.Nationalite, ["DRGPC_ID_ADRBS"] = idAdresse, ["DRGPC_TELEPHONE"] = a.Telephone,
-                ["DRGPC_ADRESSE_MAIL"] = a.Mail, ["DRGPC_FONCTION_CLAIR"] = a.Precision, ["DRGPC_TEXTE_REPPM"] = a.Representant,
+                ["FonctionDirigeant"] = a.Fonction, ["Civilite"] = a.Civilite, ["Patronyme"] = a.Patronyme, ["Prenoms"] = a.Prenoms,
+                ["NomUsage"] = a.NomUsage, ["Denomination"] = a.Denomination, ["Sigle"] = a.Sigle, ["DateNaissance"] = a.Naissance,
+                ["LieuNaissance"] = a.Lieu, ["DepartementNaissance"] = a.Departement, ["ArrondissementNaissance"] = a.Arrondissement,
+                ["PaysNaissance"] = a.Pays, ["Nationalite"] = a.Nationalite, ["IdAdresse"] = idAdresse, ["Telephone"] = a.Telephone,
+                ["Courriel"] = a.Mail, ["FonctionEnClair"] = a.Precision, ["TexteRepresentation"] = a.Representant,
             };
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
-            var presentes = valeurs.Where(kv => colonnes.Contains(kv.Key)).ToList();
-            await geste.EcrireAsync(
-                $"UPDATE v2.DIRIGEANT_PC SET {string.Join(", ", presentes.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE DRGPC_ID_DRGPC = @id AND DRGPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @pc",
-                ct, [.. presentes.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", cible.Id), new SqlParameter("@pc", p.Id)]);
+            await PersonnesRcs.ChangerRoleAsync(geste, "pcol.DirigeantProcedure", cible.Id, valeurs, ct);
             traces.Add(new TraceGeste("affaire", $"le dirigeant {cible.Code} {cible.Nom} de {p.Numero}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Saisie = cible.Saisie }, new { Saisie = (await LireAsync(geste.Base, geste.Transaction, p, ct)).First(d => d.Id == cible.Id).Saisie, Adresse = idAdresse }));
             messages.Add($"dirigeant {cible.Code} modifié ({a.Fonction} {a.Nom})");

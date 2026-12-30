@@ -68,12 +68,10 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
     /// <summary>« prenom nom » du juge ou du greffier <paramref name="id"/> (SignJudDecision.LibelleJuge / LibelleGreffier).</summary>
-    private static async Task<string> PrenomNomAsync(GesteEnCours geste, string table, string prefixe, int? id, CancellationToken ct)
+    private static async Task<string> PrenomNomAsync(GesteEnCours geste, int? idJuge, CancellationToken ct)
     {
-        if (id is null) return "";
-        await using var r = await geste.LireAsync(
-            $"SELECT LTRIM(RTRIM(ISNULL({prefixe}_PRENOM, '') + ' ' + ISNULL({prefixe}_NOM, ''))) FROM {table} WHERE {prefixe}_ID_{prefixe} = @id",
-            ct, new SqlParameter("@id", id.Value));
+        if (idJuge is null) return "";
+        await using var r = await geste.LireAsync("SELECT LTRIM(RTRIM(ISNULL(Prenom, '') + ' ' + ISNULL(Patronyme, ''))) FROM pcol.Juge WHERE Id = @id", ct, new SqlParameter("@id", idJuge.Value));
         return await r.ReadAsync(ct) ? r.GetString(0) : "";
     }
 
@@ -207,7 +205,7 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
         foreach (var (_, paquet) in paquets)
         {
             var n = paquet.Count;
-            signataires.Add($"{n} {(n == 1 ? "décision" : "décisions")} à signer par le juge {await PrenomNomAsync(geste, "v2.JUGE", "JUG", paquet[0].IdJuge, ct)} "
+            signataires.Add($"{n} {(n == 1 ? "décision" : "décisions")} à signer par le juge {await PrenomNomAsync(geste, paquet[0].IdJuge, ct)} "
                             + $"({paquet[0].AbregeJuge}){(n == 1 ? ", a été envoyée." : ", ont étés envoyées.")}");
         }
         // Le greffier : sa demande « n décisions signées par le greffier <nom> » est le resultat de CertSign (:1027, :1116-1140), que la V3

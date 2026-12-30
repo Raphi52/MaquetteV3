@@ -22,7 +22,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["ENTITE"] = "ref.Entite", ["FORME_JURIDIQUE_UTI"] = "ref.FormeJuridique", ["MENU_SOUSMENU"] = "ref.MenuSousMenu", ["MONNAIE"] = "ref.Monnaie",
         ["NATIONALITE"] = "ref.Nationalite", ["PAYS"] = "ref.Pays", ["PIECE_IDENTITE"] = "ref.PieceIdentite", ["QUALIF_PROFESSION"] = "ref.QualificationProfession",
         ["SENS_DATE_ENTOURAGE"] = "ref.SensDateEntourage", ["STATUT"] = "ref.Statut", ["STATUT_LOCAL"] = "ref.StatutLocal", ["TYPE_ADRESSE"] = "ref.TypeAdresse",
-        ["TYPE_GREFFE"] = "ref.TypeGreffe", ["TYPE_VOIE"] = "ref.TypeVoie",
+        ["TYPE_GREFFE"] = "ref.TypeGreffe", ["JURIDICTION_EXTERIEURE"] = "ref.Juridiction", ["TYPE_VOIE"] = "ref.TypeVoie",
         ["MOTIF_DILIGENCE"] = "rcs.MotifDiligence", ["NATURE_DILIGENCE"] = "rcs.NatureDiligence", ["NATURE_DILIGENCE_GESTION"] = "rcs.GestionDiligence",
         ["NATURE_DILIGENCE_GROUPE"] = "rcs.GroupeDiligence", ["TYPE_RELANCE"] = "rcs.TypeRelance",
         ["ABREGE_PIECE"] = "rcs.TypeActe", ["CODE_DUREE_SOCIETE"] = "rcs.DureeSociete", ["CATEGORIE_DEPOT"] = "rcs.CategorieDepot", ["CODE_EVENEMENT_RCS"] = "rcs.TypeEvenementRegistre", ["CODE_MENTION"] = "rcs.TypeMention",
@@ -37,7 +37,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
         ["CATEGORIE_TAE"] = "pcol.CategorieTae", ["CODE_ACTE_PROCE"] = "pcol.TypeActeProcedure", ["CODE_CLOTURE"] = "pcol.MotifCloture", ["CODE_EVE_PRO"] = "pcol.TypeEvenement", ["CODE_SOLUTION"] = "pcol.Solution",
         ["LIEN_CODEACTEPROCE_ENTITEPC"] = "pcol.RoleProcedure", ["LIEN_PRINCIPALE"] = "pcol.LienProcedure", ["PC_ETAT"] = "pcol.EtatProcedure", ["REGIME_PC"] = "pcol.RegimeProcedure",
-        ["TYPE_EVE_PRO"] = "pcol.FamilleEvenement", ["TYPE_PC"] = "pcol.TypeProcedure",
+        ["FONCTION_PC"] = "pcol.FonctionOrgane", ["CODE_MISSION"] = "pcol.TypeMission", ["TYPE_EVE_PRO"] = "pcol.FamilleEvenement", ["TYPE_PC"] = "pcol.TypeProcedure",
     };
 
     /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>

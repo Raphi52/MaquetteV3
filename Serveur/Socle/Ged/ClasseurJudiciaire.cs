@@ -275,12 +275,12 @@ internal static class ClasseurJudiciaire
         }
         foreach (var l in await ServiceCourriels.ListesVisiblesAsync(geste.Base, geste.Agent.CompteWindows, ct, transaction: geste.Transaction))
             if (l.Actif) Ajouter(GroupesDestinatairesGed.Listes, l.Libelle, l.Adresses);
-        await LireAsync(GroupesDestinatairesGed.Mandataires, "v2.MANDATAIRE_PC",
-            "SELECT CONVERT(varchar(255), CONCAT(MNDPC_CIVILITE + ' ', MNDPC_NOM)), CONVERT(varchar(1000), MNDPC_ADRESSE_MAIL) FROM v2.MANDATAIRE_PC WHERE MNDPC_ACTIF = 1", "MNDPC_NOM",
-            "MNDPC_CIVILITE", "MNDPC_NOM", "MNDPC_ADRESSE_MAIL", "MNDPC_ACTIF");
-        await LireAsync(GroupesDestinatairesGed.Juges, "v2.JUGE",
-            "SELECT CONVERT(varchar(255), CONCAT(JUG_CIVILITE + ' ', JUG_PRENOM + ' ', JUG_NOM)), CONVERT(varchar(1000), JUG_ADRESSE_MAIL) FROM v2.JUGE WHERE JUG_ACTIF = 1", "JUG_NOM",
-            "JUG_CIVILITE", "JUG_PRENOM", "JUG_NOM", "JUG_ADRESSE_MAIL", "JUG_ACTIF");
+        await LireAsync(GroupesDestinatairesGed.Mandataires, "pcol.MandataireNomme",
+            "SELECT CONVERT(varchar(255), CONCAT(Civilite + ' ', Denomination)), CONVERT(varchar(1000), Courriel) FROM pcol.MandataireNomme WHERE EstActif = 1", "Denomination",
+            "Civilite", "Denomination", "Courriel", "EstActif");
+        await LireAsync(GroupesDestinatairesGed.Juges, "pcol.Juge",
+            "SELECT CONVERT(varchar(255), CONCAT(Civilite + ' ', Prenom + ' ', Patronyme)), CONVERT(varchar(1000), Courriel) FROM pcol.Juge WHERE EstActif = 1", "Patronyme",
+            "Civilite", "Prenom", "Patronyme", "Courriel", "EstActif");
         return [.. liste];
     }
 

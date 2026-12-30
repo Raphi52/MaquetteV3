@@ -14,10 +14,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     audience, PROC_COMPO.cs:134 ; BtnCompoAudience.Visible = AUDNC_AUDIENCE, proc_retaud.md:406) ;
 ///   - les juges : 1 au moins, 99 au plus (ETP_COMPO_AUDIENCE.cs:240-241) ; « Un juge est requis au minimum » (:123), « Un juge
 ///     a été sélectionné 2 fois pour une composition » (:108) ; un juge se choisit dans la liste ULT_COMBO_JUGE (abrege non vide,
-///     utilisable en saisie = JUG_ACTIF : ULT_COMBO_JUGE.cs:128-132, Juge.cs:88) ;
+///     utilisable en saisie = EstActif : ULT_COMBO_JUGE.cs:128-132, Juge.cs:88) ;
 ///   - le greffier : un seul, obligatoire (:249-250) ; « Le greffier est obligatoire » (:137) ; liste ULT_COMBO_GREFFIER
 ///     (Abrege non vide, utilisable en saisie = EstActif, ULT_COMBO_GREFFIER.cs:18-25) ;
-///   - le parquetier : zero ou un (:256-257) ; liste ULT_COMBO_PARQUETIER (PRQTR_ABREGE non vide, PRQTR_ACTIF,
+///   - le parquetier : zero ou un (:256-257) ; liste ULT_COMBO_PARQUETIER (abrege non vide, actif,
 ///     ULT_COMBO_PARQUETIER.cs:18-25) ;
 ///   - l'ecriture (DoPreparerSauvegarde, ETP_COMPO_AUDIENCE.cs:299-343 ; Composition.Sauve, Composition.cs:348-383) : sans
 ///     composition, RIG v2 en propose une vide (PROC_COMPO.cs:216-217) ; a l'enregistrement de l'audience, ses compositions sont
@@ -85,7 +85,7 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         var juges = new List<Personne>();
         foreach (var abrege in abreges)
         {
-            if (await PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abrege, ct) is not { } juge)
+            if (await PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", abrege, ct) is not { } juge)
                 return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, $"Le juge « {abrege} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
             if (juges.Any(x => x.Id == juge.Id)) return IssueGeste.Refuser(new ChampEnErreur(ParametreJuges, "Un juge a été sélectionné 2 fois pour une composition"));
             juges.Add(juge);
@@ -104,7 +104,7 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         if (saisiParquetier.Length > 0)
         {
             if (Liste(saisiParquetier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, "Une composition a zéro ou un parquetier."));
-            parquetier = await PersonneAsync(geste, "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR_ABREGE", "PRQTR_ACTIF", saisiParquetier, ct);
+            parquetier = await PersonneAsync(geste, "pcol.Parquetier", "Numero", "Abrege", "EstActif", saisiParquetier, ct);
             if (parquetier is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, $"Le parquetier « {saisiParquetier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
         }
 

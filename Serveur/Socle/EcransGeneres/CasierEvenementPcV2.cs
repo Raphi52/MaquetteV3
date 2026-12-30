@@ -194,8 +194,8 @@ internal static class CasierEvenementPcV2
             }
         }
         // Une PC à débiteurs autres (DEBITEUR_AUTRE) : rien n'est proposé (:197-198).
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_ID_PRCLL")
-            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct, new SqlParameter("@pc", idPc)) is int autres && autres > 0)
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct)).Contains("IdProcedure")
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.DebiteurEtendu WHERE IdProcedure = @pc", ct, new SqlParameter("@pc", idPc)) is int autres && autres > 0)
             return propose;
         // L'inscrit PP du dossier RCS (:199-219), sinon le non-inscrit (:220-236).
         var (table, cle, valeurCle) = dossier is not null && inscritPp ? ("rcs.InscritPhysique", "IdDossier", dossier.Value)

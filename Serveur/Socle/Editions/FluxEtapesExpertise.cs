@@ -24,9 +24,9 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Mesure");
         if (idMesure is not int id || await Ligne("""
-                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_INFORMATIONS, m.MSINS_TYPE_MESURE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM,
+                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_INFORMATIONS, m.MSINS_TYPE_MESURE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM,
                        d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE
-                FROM v2.MESURE AS m LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = m.MSINS_ID_JUG LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_MSINS = @m
+                FROM v2.MESURE AS m LEFT JOIN pcol.Juge AS j ON j.Id = m.MSINS_ID_JUG LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_MSINS = @m
                 """, ("@m", id)) is not { } m) return;
         etape.Operation("Mesure").Ult("2F - mesure", T(m, "MSINS_ID_MSINS")).Ult("Num mesure", T(m, "MSINS_NUM_MESURE")).Ult("Informations", T(m, "MSINS_INFORMATIONS"))
             .Ult("Type mesure", T(m, "MSINS_TYPE_MESURE")).Ult("Date limite dépôt rapport", T(m, "MSINS_DATE_LIM_DEPOT_RAPPORT"));
@@ -194,8 +194,8 @@ internal sealed partial class ExtractionJudiciaire
     private async Task InstanceRareAsync(FluxXml.Noeud op, int id, Dictionary<string, object?> i)
     {
         var appel = await Ligne("""
-            SELECT TOP 1 p.Id, a.EstAudience, a.DateAudience, CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END AS Heure, j.JUG_CIVILITE, j.JUG_NOM
-            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = a.IdJuge WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
+            SELECT TOP 1 p.Id, a.EstAudience, a.DateAudience, CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END AS Heure, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM
+            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN pcol.Juge AS j ON j.Id = a.IdJuge WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
             """, ("@i", id));
         var futur = "";
         if (appel?["DateAudience"] is DateTime le)
@@ -224,8 +224,8 @@ internal sealed partial class ExtractionJudiciaire
         if (idAppel is not int id) return ("", "");
         async Task<string> Lire(string sql) => FluxModelesHtml.Texte(await Scalaire(sql, ("@a", id)));
         return (await Lire("""
-                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(j.JUG_PRENOM + ' ', '') + j.JUG_NOM FROM pcol.AppelAffaire AS p INNER JOIN v2.SIEGER AS s ON s.SGR_ID_CMAUD = p.IdComposition
-                INNER JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.SGR_ID_JUG LEFT JOIN ref.Civilite AS c ON c.Code = j.JUG_CIVILITE WHERE s.SGR_NUM_ORDRE = 1 AND p.Id = @a
+                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(j.Prenom + ' ', '') + j.Patronyme FROM pcol.AppelAffaire AS p INNER JOIN v2.SIEGER AS s ON s.SGR_ID_CMAUD = p.IdComposition
+                INNER JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG LEFT JOIN ref.Civilite AS c ON c.Code = j.Civilite WHERE s.SGR_NUM_ORDRE = 1 AND p.Id = @a
                 """),
             await Lire("""
                 SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(g.Prenom + ' ', '') + g.Nom FROM pcol.AppelAffaire AS p INNER JOIN v2.COMPOSITION AS m ON m.CMPST_ID_CMAUD = p.IdComposition

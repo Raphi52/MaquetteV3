@@ -15,11 +15,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - LES CONTRÔLES (DoVerifier :89-119) : civilité et nom obligatoires, l'abrégé aussi quand le juge est actif (:47-49) ; ni abrégé ni prénom ; abrégé unique quand il change ;
 ///     sans abrégé, civilité + nom + prénom uniques ; un rôle ne passe pas à « non » quand le juge le tient déjà dans une procédure (ETRE_JUGE_COMM : JC ou JCT, JCS, JCP) ;
 ///     date de début après la date de fin ; téléphone, fax et courriels ;
-///   - VALIDER (:125-172) : JUG_TOP_EXPERIAN à 0, les types d'instance signés accolés dans l'ordre des cases (« IP;RP;JC;09;08;07;RC;PR; »), la demande GJUGE « Création du juge : … »
+///   - VALIDER (:125-172) : les types d'instance signés accolés dans l'ordre des cases (« IP;RP;JC;09;08;07;RC;PR; »), la demande GJUGE « Création du juge : … »
 ///     ou « Modification du juge : … », suivie de l'abrégé ;
 ///   - CRÉER (:259-281) : actif, les douze rôles « 9 - Indéterminé » ;
 ///   - SUPPRIMER (:174-198) : refusé quand le juge est lié à une audience, une instance, une décision, une procédure, une mesure, un événement ou un document
-///     (Juge.HaveLiaisonEntite :496-511) ; sinon la demande « Suppression du juge : … », sa trace dans ACTEUR_SUPP (:222-230), puis la ligne.
+///     (Juge.HaveLiaisonEntite :496-511) ; sinon la demande « Suppression du juge : … », sa trace (:222-230 : le journal de la V3, avec la fiche entiere), puis la ligne.
 /// ÉCARTS : une valeur trop longue est refusée avec la longueur de la colonne (RIG v2 la coupe en silence) ; le remplacement d'un juge lié, que RIG v2 ouvre alors
 /// (PROC_SUPP_ACTEUR_JUD), est un autre écran : le refus dit par quoi le juge est tenu.
 /// </summary>
@@ -39,21 +39,21 @@ internal static class FichesJuge
     /// <summary>Les champs de la fiche, dans l'ordre de RIG v2 (_LinkDonnees :241-298) ; tailles des colonnes de RIG_DEV.</summary>
     private static readonly Champ[] Colonnes =
     [
-        new(Civilite, Identite, Choix, "JUG_CIVILITE", 7, true), new(Nom, Identite, Texte, "JUG_NOM", 35, true), new(Prenom, Identite, Texte, "JUG_PRENOM", 20),
-        new(Abrege, Identite, Texte, "JUG_ABREGE", 16), new(Actif, Identite, Case, "JUG_ACTIF"), new(Telephone, Identite, Texte, "JUG_TELEPHONE", 15), new(Fax, Identite, Texte, "JUG_FAX", 15),
-        new(Mail, Identite, Texte, "JUG_ADRESSE_MAIL", 70),
-        new(Statut, Fonctions, Choix, "JUG_STATUT", 3), new(Chambre, Fonctions, Choix, "JUG_CHAMBRE", 5), new(Section, Fonctions, Choix, "JUG_SECTION", 10),
-        new(Debut, Fonctions, Date, "JUG_DATE_DEBUT"), new(Fin, Fonctions, Date, "JUG_DATE_FIN"), new("Bureau", Fonctions, Texte, "JUG_BUREAU", 100), new("Texte lié", Fonctions, Texte, "JUG_TEXTE_LIE", 128),
+        new(Civilite, Identite, Choix, "Civilite", 7, true), new(Nom, Identite, Texte, "Patronyme", 35, true), new(Prenom, Identite, Texte, "Prenom", 20),
+        new(Abrege, Identite, Texte, "Abrege", 16), new(Actif, Identite, Case, "EstActif"), new(Telephone, Identite, Texte, "Telephone", 15), new(Fax, Identite, Texte, "Fax", 15),
+        new(Mail, Identite, Texte, "Courriel", 70),
+        new(Statut, Fonctions, Choix, "Statut", 3), new(Chambre, Fonctions, Choix, "Chambre", 5), new(Section, Fonctions, Choix, "Section", 10),
+        new(Debut, Fonctions, Date, "DateDebut"), new(Fin, Fonctions, Date, "DateFin"), new("Bureau", Fonctions, Texte, "Bureau", 100), new("Texte lié", Fonctions, Texte, "TexteLie", 128),
         .. new[]
         {
-            (Prevention, "JUG_JUGE_PREVENTION"), (Suppleant, "JUG_JUGE_COMMISS_SUPPLEANT"), (Commissaire, "JUG_JUGE_COMMISSAIRE"), ("Juge chargé du RCS civil", "JUG_JUGE_RCS_CIVIL"),
-            ("Juge chargé du RCS commercial", "JUG_JUGE_RCS_COMMERCE"), ("Juge rapporteur", "JUG_JUGE_RAPPORTEUR"), ("Juge des expertises", "JUG_JUGE_EXPERTISES"),
-            ("Juge des injonctions de payer", "JUG_JUGE_IP"), ("Juge des ordonnances présidentielles", "JUG_JUGE_ORDO"), ("Présidence des référés", "JUG_PRESIDENCE_REFERE"),
-            ("Présidence d'audience", "JUG_PRESIDENCE_AUDIENCE"), ("Présidence de la juridiction", "JUG_PRESIDENCE_JURIDICTION"),
+            (Prevention, "JugePrevention"), (Suppleant, "JugeCommissaireSuppleant"), (Commissaire, "JugeCommissaire"), ("Juge chargé du RCS civil", "JugeRcsCivil"),
+            ("Juge chargé du RCS commercial", "JugeRcsCommerce"), ("Juge rapporteur", "JugeRapporteur"), ("Juge des expertises", "JugeExpertises"),
+            ("Juge des injonctions de payer", "JugeInjonctions"), ("Juge des ordonnances présidentielles", "JugeOrdonnances"), ("Présidence des référés", "PresidenceRefere"),
+            ("Présidence d'audience", "PresidenceAudience"), ("Présidence de la juridiction", "PresidenceJuridiction"),
         }.Select(r => new Champ(r.Item1, Roles, Choix, r.Item2, 1, true)),
     ];
 
-    /// <summary>L'adresse (Ult_Adresse, JUG_ID_ADRBS -> rcs.Adresse), champ par champ.</summary>
+    /// <summary>L'adresse (Ult_Adresse, IdAdresse -> rcs.Adresse), champ par champ.</summary>
     private static readonly (string Titre, string Colonne, int Taille)[] ChampsAdresse =
     [
         ("Numéro de voie", "NumeroVoie", 15), ("Complément de numéro", "ComplementNumero", 7), (TypeVoie, "TypeVoie", 4), ("Voie", "NomVoie", 70), ("Suite d'adresse", "SuiteAdresse", 255),
@@ -116,7 +116,7 @@ internal static class FichesJuge
         if (id == 0) return v;
         int? adresse;
         string signees;
-        await using (var r = await lire($"SELECT {string.Join(", ", Colonnes.Select(c => c.Colonne))}, JUG_ID_ADRBS, JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @id", [new SqlParameter("@id", id)]))
+        await using (var r = await lire($"SELECT {string.Join(", ", Colonnes.Select(c => c.Colonne))}, IdAdresse, TypesInstanceSignes FROM pcol.Juge WHERE Id = @id", [new SqlParameter("@id", id)]))
         {
             if (!await r.ReadAsync(ct)) return null;
             foreach (var c in Colonnes)
@@ -127,8 +127,8 @@ internal static class FichesJuge
                     DateTime d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     var x => Convert.ToString(x, CultureInfo.InvariantCulture)!.Trim(),
                 };
-            adresse = r["JUG_ID_ADRBS"] as int?;
-            signees = FormeLigne.Texte(r, "JUG_SIGNATURE_DEMAT_TYPE_INSTANCES");
+            adresse = r["IdAdresse"] as int?;
+            signees = FormeLigne.Texte(r, "TypesInstanceSignes");
         }
         foreach (var s in Signatures) v[CleSignature(s.Titre)] = signees.Contains(s.Code, StringComparison.Ordinal) ? "oui" : "";
         if (adresse is { } a2)
@@ -147,7 +147,7 @@ internal static class FichesJuge
         var id = 0;
         if (!creation && !int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out id)) return IssueGeste.Refuser("Choisissez un juge.");
         if (!creation)
-            await using (var r = await geste.LireAsync("SELECT JUG_ID_JUG FROM v2.JUGE WITH (UPDLOCK) WHERE JUG_ID_JUG = @id", ct, new SqlParameter("@id", id)))
+            await using (var r = await geste.LireAsync("SELECT Id FROM pcol.Juge WITH (UPDLOCK) WHERE Id = @id", ct, new SqlParameter("@id", id)))
                 if (id == 0 || !await r.ReadAsync(ct)) return IssueGeste.Refuser($"Juge introuvable dans la base du greffe ({geste.Demande.Ids.FirstOrDefault()}).");
         var avant = (await ValeursAsync((sql, p) => geste.LireAsync(sql, ct, p), id, ct))!;
         if (geste.Demande.Type == TypeGeste.Supprimer) return await SupprimerAsync(geste, id, avant, ct);
@@ -172,14 +172,11 @@ internal static class FichesJuge
             if (ChampsAdresse.Any(a => apres[a.Titre].Length > 0)
                 && (adresse = await EcrivainNotificationsLc.AdresseBaseAsync(geste, A("NumeroVoie"), A("ComplementNumero"), A("TypeVoie"), A("NomVoie"), A("CodePostal"), A("Localite"), A("SuiteAdresse"), A("BoitePostale"), ct)) is null)
                 return IssueGeste.Refuser(IssueGeste.Champ(Adresse, "Code postal", "Adresse incomplète : il faut le code postal et la localité, et une voie avec un numéro."));
-            ligne["JUG_ID_ADRBS"] = adresse;
+            ligne["IdAdresse"] = adresse;
         }
-        ligne["JUG_SIGNATURE_DEMAT_TYPE_INSTANCES"] = string.Concat(Signatures.Where(s => apres[CleSignature(s.Titre)] == "oui").Select(s => s.Code + ";"));
-        ligne["JUG_TOP_EXPERIAN"] = false;
-        if (creation) id = await CreationV2.InsererAsync(geste, "v2.JUGE", "JUG_ID_JUG", ligne, ct);
-        else
-            await geste.EcrireAsync($"UPDATE v2.JUGE SET {string.Join(", ", ligne.Keys.Select((c, i) => $"{c} = @p{i}"))} WHERE JUG_ID_JUG = @id", ct,
-                [.. ligne.Values.Select((x, i) => new SqlParameter($"@p{i}", x ?? DBNull.Value)), new SqlParameter("@id", id)]);
+        ligne["TypesInstanceSignes"] = string.Concat(Signatures.Where(s => apres[CleSignature(s.Titre)] == "oui").Select(s => s.Code + ";"));
+        if (creation) id = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.Juge", ligne, ct);
+        else await PersonnesRcs.ChangerRoleAsync(geste, "pcol.Juge", id, ligne, ct);
 
         var qui = apres[Abrege].Length > 0 ? apres[Abrege] : apres[Nom];
         var (_, _, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, Procedure, $"{(creation ? "Création" : "Modification")} du juge : {apres[Abrege]}".TrimEnd(), ct);
@@ -219,17 +216,17 @@ internal static class FichesJuge
         if (apres[Abrege].Length > 0)
         {
             if (apres[Abrege] != avant[Abrege])
-                await using (var r = await geste.LireAsync("SELECT 1 FROM v2.JUGE WHERE JUG_ABREGE = @a AND JUG_ID_JUG <> @id", ct, new SqlParameter("@a", apres[Abrege]), new SqlParameter("@id", id)))
+                await using (var r = await geste.LireAsync("SELECT 1 FROM pcol.Juge WHERE Abrege = @a AND Id <> @id", ct, new SqlParameter("@a", apres[Abrege]), new SqlParameter("@id", id)))
                     if (await r.ReadAsync(ct)) return Refus(Abrege, "Saisir un abrégé différent : L'abrégé d'un juge doit être unique.");
         }
         else if (new[] { Civilite, Nom, Prenom }.Any(t => apres[t] != avant[t]))
-            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.JUGE WHERE JUG_CIVILITE = @c AND JUG_NOM = @n AND JUG_PRENOM = @p AND JUG_ID_JUG <> @id", ct, new SqlParameter("@c", apres[Civilite]),
+            await using (var r = await geste.LireAsync("SELECT 1 FROM pcol.Juge WHERE Civilite = @c AND Patronyme = @n AND Prenom = @p AND Id <> @id", ct, new SqlParameter("@c", apres[Civilite]),
                              new SqlParameter("@n", apres[Nom]), new SqlParameter("@p", apres[Prenom]), new SqlParameter("@id", id)))
                 if (await r.ReadAsync(ct)) return Refus(Civilite, "Saisir une combinaison civilité, nom et prénom différente : La combinaison civilité, nom et prénom d'un juge doit être unique.");
         foreach (var (titre, fonctions, tenu) in new[] { (Commissaire, "'JC', 'JCT'", "juge commis ou commissaire titulaire"), (Suppleant, "'JCS'", "juge commissaire suppléant"),
                      (Prevention, "'JCP'", "juge commissaire de la prévention") })
             if (apres[titre] == "0" && id > 0)
-                await using (var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_JUG = @id AND ETJCM_FONCTION_PC IN ({fonctions})", ct, new SqlParameter("@id", id)))
+                await using (var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM pcol.JugeDesigne WHERE IdMagistrat = @id AND FonctionOrgane IN ({fonctions})", ct, new SqlParameter("@id", id)))
                     if (await r.ReadAsync(ct)) return Refus(titre, $"Propriété incorrecte : Le Juge est déjà {tenu}. Impossible de mettre la propriété à non.");
         if (apres[Debut].Length > 0 && apres[Fin].Length > 0 && string.CompareOrdinal(apres[Debut], apres[Fin]) > 0)
             return Refus(Debut, "Date : La date de début ne peut pas être inférieure à la date de fin.");
@@ -244,7 +241,7 @@ internal static class FichesJuge
     [
         ("v2.SIEGER", "SGR_ID_JUG = @id", "une composition d'audience"), ("v2.AUDIENCE_CABINET", "AUDNC_ID_JUG = @id", "une audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
         ("v2.INSTANCE", "INSTN_ID_JUG = @id", "une instance"), ("v2.DECISION_JUDICIAIRE", "DCJDC_ID_JUG = @id OR DCJDC_TYPE_DEPOSANT_GED = 'JUGE' AND DCJDC_ID_DEPOSANT_GED = @id", "une décision"),
-        ("v2.ETRE_JUGE_COMM", "ETJCM_ID_JUG = @id", "une procédure collective ou une prévention"), ("v2.MESURE", "MSINS_ID_JUG = @id", "une mesure"), ("v2.INSTANCE_JUGE", "JUGIN_ID_JUG = @id", "une instance"),
+        ("pcol.JugeDesigne", "IdMagistrat = @id", "une procédure collective ou une prévention"), ("v2.MESURE", "MSINS_ID_JUG = @id", "une mesure"), ("v2.INSTANCE_JUGE", "JUGIN_ID_JUG = @id", "une instance"),
         ("pcol.Evenement", "TypeDeposant = 'JUGE' AND IdDeposant = @id", "un événement de procédure"),
         ("v2.VIDIGED_INDEX", "VGIDX_TYPE_DEPOSANT = 'JUGE' AND VGIDX_ID_DEPOSANT = @id", "un document numérisé"), ("v2.DOCUMENT_DOSSIER", "DCMDS_ID_JUG = @id", "un document de dossier"),
         ("v2.DEMAT_CFEC_AJMJ_VIDIGED", "CFECAJV_TYPE_DEPOSANT = 'JUGE' AND CFECAJV_ID_DEPOSANT = @id", "un échange dématérialisé"),
@@ -265,14 +262,7 @@ internal static class FichesJuge
         var nom = $"{(fiche[Civilite] is "PM" or "ND" ? "" : civilite)} {fiche[Nom]} {fiche[Prenom]}".Trim();                                             // Outils.FormerNomComplet
         var (_, _, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, Procedure, $"Suppression du juge : {nom}", ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
-        static string Couper(string s, int n) => s.Length <= n ? s : s[..n];
-        await geste.InsererAsync("v2.ACTEUR_SUPP", "ACTSUP_ID_ACTSUP", new Dictionary<string, object?>
-        {
-            ["ACTSUP_TABLE_SUPP"] = "JUGE", ["ACTSUP_ID_SUPP"] = id, ["ACTSUP_REQUETE"] = "Aucune mise à jour à faire", ["ACTSUP_DATE_CREATION"] = geste.Maintenant,
-            ["ACTSUP_AUTEUR"] = Couper($"{geste.Agent.NomAffiche} ({geste.Agent.CompteWindows})", 128),
-            ["ACTSUP_SUPP_DESIGNATION"] = $"{nom} {(fiche[Abrege].Length > 0 ? $"({fiche[Abrege]})" : "")}", ["ACTSUP_REMPL_DESIGNATION"] = "",
-        }, ct);
-        await geste.EcrireAsync("DELETE FROM v2.JUGE WHERE JUG_ID_JUG = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("DELETE FROM pcol.Magistrat WHERE Id = @id", ct, new SqlParameter("@id", id));
         return IssueGeste.Ecrit($"Juge {nom} supprimé.", [id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("reglage", $"le juge {nom}", $"Juge-{id}", "a supprime", fiche.Where(x => x.Value.Length > 0).ToDictionary(x => x.Key, x => x.Value), null));
     }

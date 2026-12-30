@@ -224,13 +224,13 @@ public static class MinutesAudience
             """),
         ["SIGNATAIRE_1"] = new("bb2363bc9246578d", """
             IF (SELECT ISNULL(DCMDS_SIGNATAIRE_1, '') FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd) = ''
-                SELECT JUG_PRENOM AS Prenom, JUG_NOM AS Nom, CAST(1 AS bit) AS Siege
+                SELECT Juge.Prenom AS Prenom, Juge.Patronyme AS Nom, CAST(1 AS bit) AS Siege
                 FROM v2.SIEGER
                 INNER JOIN v2.COMPOSITION ON SGR_ID_CMAUD = CMPST_ID_CMAUD
-                INNER JOIN v2.JUGE ON SGR_ID_JUG = JUG_ID_JUG
+                INNER JOIN pcol.Juge ON SGR_ID_JUG = Juge.Id
                 INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
                 INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
-                LEFT OUTER JOIN ref.Civilite AS cv ON JUG_CIVILITE = cv.Code
+                LEFT OUTER JOIN ref.Civilite AS cv ON Juge.Civilite = cv.Code
                 WHERE DCJDC_ID_DCJDC = @dj AND SGR_TITRE_SIEGEANT = 'PAU'
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_1 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
@@ -581,12 +581,12 @@ public static class MinutesAudience
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
             SELECT OBJECT_SCHEMA_NAME(object_id) + '.' + OBJECT_NAME(object_id) + '.' + name FROM sys.columns
-            WHERE object_id IN (OBJECT_ID(N'v2.TYPE_DECISION'), OBJECT_ID(N'v2.DECISION_JUDICIAIRE'), OBJECT_ID(N'v2.DOCUMENT_DOSSIER'), OBJECT_ID(N'v2.JUGE'))
+            WHERE object_id IN (OBJECT_ID(N'v2.TYPE_DECISION'), OBJECT_ID(N'v2.DECISION_JUDICIAIRE'), OBJECT_ID(N'v2.DOCUMENT_DOSSIER'))
             """, cn, tx))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
         string Col(string table, string alias, string colonne) => colonnes.Contains($"v2.{table}.{colonne}") ? $"{alias}.{colonne}" : $"CAST(NULL AS varchar(10))";
-        var avecDocument = colonnes.Contains("v2.DOCUMENT_DOSSIER.DCMDS_ID_JUG") && colonnes.Contains("v2.JUGE.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES");
+        var avecDocument = colonnes.Contains("v2.DOCUMENT_DOSSIER.DCMDS_ID_JUG");
         string role = "", repertoire = "", typeInstance = "";
         object? natureTd = null, coffre = null;
         int? juge = null;
@@ -594,13 +594,13 @@ public static class MinutesAudience
         await using (var cmd = new SqlCommand($"""
             SELECT i.INSTN_NUM_ROLE, {Col("DECISION_JUDICIAIRE", "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.INSTN_TYPE_INSTANCE,
                    {Col("TYPE_DECISION", "td", "R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC")} AS NatureTd, {Col("TYPE_DECISION", "td", "R_TYPEDECISI_TYPE_DECISION_COFFRE")} AS Coffre,
-                   {(avecDocument ? "dd.DCMDS_ID_JUG, j.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES" : "CAST(NULL AS int) AS DCMDS_ID_JUG, CAST(NULL AS varchar(10)) AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")}
+                   {(avecDocument ? "dd.DCMDS_ID_JUG, j.TypesInstanceSignes AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES" : "CAST(NULL AS int) AS DCMDS_ID_JUG, CAST(NULL AS varchar(10)) AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")}
             FROM v2.DECISION_JUDICIAIRE AS dj
             LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
             {(avecDocument ? """
             OUTER APPLY (SELECT TOP (1) x.DCMDS_ID_JUG FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = @c AND x.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd
-            LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = dd.DCMDS_ID_JUG
+            LEFT JOIN pcol.Juge AS j ON j.Id = dd.DCMDS_ID_JUG
             """ : "")}
             WHERE dj.DCJDC_ID_DCJDC = @dj
             """, cn, tx))

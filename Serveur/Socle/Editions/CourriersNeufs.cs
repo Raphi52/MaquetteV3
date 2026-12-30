@@ -314,7 +314,7 @@ internal static class CourriersNeufs
             await x.OrganesPcAsync(id);
             await x.EtablissementsAsync(id);
             await x.EvenementsPcAsync(id);
-            await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", id);
+            await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", id);
             await x.DestinataireAsync();
             await x.InfoGeneraleAsync();
         }

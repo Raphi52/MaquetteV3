@@ -24,7 +24,7 @@ public sealed class ReglesInterJuridictions : IReglesImport
     private static (string, string, string, string) Personne(string table, string prefixe) => (table, prefixe, $"{prefixe}_ID_{prefixe}", "");
 
     /// <summary>Celles que la V3 lit encore dans v2 : seul le suivi de leurs envois en est repris. La regle qui les reprendra les retire d'ici.</summary>
-    private static readonly string[] EncoreEnV2 = ["NATURE_AFFAIRE", "TYPE_DECISION", "CODE_PLUMITIF", "TYPE_CLASSEMENT", "JUGE", "PARQUETIER"];
+    private static readonly string[] EncoreEnV2 = ["NATURE_AFFAIRE", "TYPE_DECISION", "CODE_PLUMITIF", "TYPE_CLASSEMENT"];
 
     /// <summary>Le code est un texte ; celui d'une personne ou d'une audience est son numéro.</summary>
     private static readonly Conversion EnTexte = Conversion.EnType("nvarchar(20)");

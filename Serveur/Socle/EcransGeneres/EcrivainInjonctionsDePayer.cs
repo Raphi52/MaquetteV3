@@ -241,7 +241,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         int? idJuge = prec?.IdJuge;
         if (S(EtapeDecision, ChampJuge) is { Length: > 0 } abregeJuge)
         {
-            idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abregeJuge, ct);
+            idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", abregeJuge, ct);
             if (idJuge is null)
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeDecision, ChampJuge, $"Le juge « {abregeJuge} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
         }
@@ -425,8 +425,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         {
             var sourceDecision = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @d", ct,
                                                               new SqlParameter("@d", decision.Id)) as string;
-            var demat = idJuge is { } j && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")
-                        && (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+            var demat = idJuge is { } j && (await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                                                          new SqlParameter("@j", j)) as string ?? "").Contains(code.TypeInstance, StringComparison.Ordinal);
             await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreOrdonnance, null, "DECI_JUDICIAIRE", sourceDecision, null, null, ct,
                 new Dictionary<string, object?>

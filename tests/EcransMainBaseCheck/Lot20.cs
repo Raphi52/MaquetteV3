@@ -110,13 +110,6 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
     {
         await Sql("""
             IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
-            IF OBJECT_ID(N'v2.MANDATAIRE_PC') IS NULL
-                CREATE TABLE v2.MANDATAIRE_PC (MNDPC_ID_MNDPC int NOT NULL PRIMARY KEY, MNDPC_CIVILITE varchar(7) NOT NULL, MNDPC_NOM varchar(100) NOT NULL,
-                    MNDPC_COMPLEMENT_NOM varchar(100) NULL);
-            IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_ABREGE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_ABREGE varchar(10) NULL;
-            IF OBJECT_ID(N'v2.GERER_PC') IS NULL
-                CREATE TABLE v2.GERER_PC (GRRPC_ID_GRRPC int NOT NULL PRIMARY KEY, GRRPC_ID_MNDPC int NOT NULL, GRRPC_ID_PRCLL int NULL,
-                    GRRPC_NUM_ORDRE smallint NOT NULL, GRRPC_FONCTION_PC varchar(5) NOT NULL, GRRPC_FIN_MISSION bit NOT NULL, GRRPC_ID_PREVE int NULL);
             """, []);
         await Sql("""
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_CODE_AFFAIRE', 'Cloture sur requete', 'FCLOT20'),
@@ -138,9 +131,9 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                 (3000191, 3000109, NULL, '3CLOT', @j1, 0, 0, NULL, NULL, @jm5);
             INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_CODE_AFFAIRE, INSTN_ID_PRCLL) VALUES
                 (3000172, '2026J30001', 'FCLOT20', 3000107), (3000182, '2026J30002', 'AUTRE20', 3000108);
-            INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_ABREGE) VALUES
+            INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_ABREGE) VALUES
                 (3000191, 'MAITRE', 'LIQUIDE', 'Jean', 'LIQ20'), (3000192, 'MAITRE', 'PARTI', NULL, 'PAR20'), (3000193, 'MAITRE', 'JUDICIAIRE', NULL, 'MDJ20');
-            INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
+            INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
                 (3000195, 3000191, 3000101, 1, 'LIQ', 0), (3000196, 3000192, 3000101, 2, 'LIQ', 1), (3000197, 3000193, 3000101, 3, 'MDJ', 0);
             """, [("@j1", Jour.AddDays(-30)), ("@j2", Jour.AddDays(-20)), ("@j5", Jour.AddDays(5)), ("@j10", Jour.AddDays(10)),
                   ("@j20", Jour.AddDays(20)), ("@j40", Jour.AddDays(40)), ("@jm5", Jour.AddDays(-5))]);

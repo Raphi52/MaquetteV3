@@ -33,13 +33,6 @@ public sealed class SondeDepotsJud : ISondeEcran
         IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
         IF OBJECT_ID(N'v2.NATURE_AFFAIRE') IS NULL
             CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREAFFA_LIBELLE_ECRAN varchar(100) NULL);
-        IF OBJECT_ID(N'v2.DEPOT_PC') IS NULL CREATE TABLE v2.DEPOT_PC (DPTPC_ID_DPTPC int NOT NULL PRIMARY KEY, DPTPC_ID_EVNPR int NOT NULL);
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_NUM_DEPOT') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_NUM_DEPOT varchar(15) NULL;
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_DATE') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_DATE datetime NULL;
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_CATEGORIE_DEPOT') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_CATEGORIE_DEPOT varchar(3) NULL;
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_ETAT_INFO') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_ETAT_INFO varchar(1) NULL;
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_NUMERO_SOURCE') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_NUMERO_SOURCE varchar(36) NULL;
-        IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_TOP_EXPERIAN') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_TOP_EXPERIAN bit NULL;
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JD38S')
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD38S', YEAR(@aujourdhui), 'LC', 4, 'DP38', 5, 1);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
@@ -101,12 +94,12 @@ public sealed class SondeDepotsJud : ISondeEcran
         var ligne = vue.Lignes.FirstOrDefault(l => l.Numero == Role);
         var attendu = $"Dépôt de requête (sonde) ({c.Jour:dd/MM/yyyy})";
         var depot = await c.Valeur("""
-            SELECT TOP (1) d.DPTPC_NUM_DEPOT FROM v2.DEPOT_PC AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
+            SELECT TOP (1) d.DPTPC_NUM_DEPOT FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
             WHERE e.EVNPR_ID_INSTN = 3800501 AND e.EVNPR_CODE_EVE_PRO = 'DJ38' AND d.DPTPC_CATEGORIE_DEPOT = 'S38'
             """);
         var certificat = await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
-            JOIN v2.DEPOT_PC AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+            JOIN jeu.DepotProcedureV2 AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE de.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt - {depot.Replace("'", "''", StringComparison.Ordinal)}' AND dm.CodeFonction = 'DEPOTJUD'
               AND de.DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC' AND de.DMNED_ENVOI_AU_COFFRE = 1 AND de.DMNED_PHASE_TRAITEMENT = 'C'
               AND d.DPTPC_NUM_DEPOT = N'{depot.Replace("'", "''", StringComparison.Ordinal)}'

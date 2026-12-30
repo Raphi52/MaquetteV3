@@ -36,9 +36,9 @@ internal static class FluxActesRares
     public static async Task<XmlDocument?> DepotDePreventionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DPTPR", maintenant, ct);
-        if (await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s", DemandesRcs.DepotProcedure, "DEPOT_PC") is not { } depot) return null;
+        if (await x.SourceAsync("SELECT TOP (1) Id FROM pcol.DepotProcedure WHERE NumeroSource = @s", DemandesRcs.DepotProcedure, "DEPOT_PC") is not { } depot) return null;
         // Le script « TB_EDITION » d'EDIT0 : la prevention de l'evenement du depot, sinon celle de l'instance de cet evenement.
-        var evenement = await x.EntierAsync("SELECT DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @id", depot);
+        var evenement = await x.EntierAsync("SELECT IdEvenement FROM pcol.DepotProcedure WHERE Id = @id", depot);
         var instance = await x.EntierAsync("SELECT IdInstance AS EVNPR_ID_INSTN FROM pcol.Evenement WHERE Id = @id", evenement) ?? x.Tete(DemandesRcs.Instance);
         var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? await x.EntierAsync(PreventionDeLInstance, instance) ?? x.Tete(DemandesRcs.Prevention);
         await x.DepotAsync(depot);
@@ -165,7 +165,7 @@ internal static class FluxActesRares
     private static async Task PreventionAsync(ExtractionJudiciaire x, int? prevention)
     {
         await x.PreventionAsync(prevention);
-        await x.EtablissementsAsync(prevention, "ETBPC_ID_PREVE");
-        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", prevention);
+        await x.EtablissementsAsync(prevention, "IdPrevention");
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "IdPrevention", prevention);
     }
 }

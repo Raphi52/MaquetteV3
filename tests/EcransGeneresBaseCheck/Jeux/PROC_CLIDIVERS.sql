@@ -17,6 +17,7 @@ EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''M.'', ''M.'');
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''MME'', ''Mme'');
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', '''');
+UPDATE ref.Civilite SET LibelleAbrege = CASE Code WHEN ''M.'' THEN ''M.'' ELSE ''Mme'' END WHERE Code IN (''M.'', ''MME'') AND LibelleAbrege IS NULL;
 UPDATE ref.Civilite SET EstActif = 1 WHERE Code IN (''M.'', ''MME'', ''PM'');
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES

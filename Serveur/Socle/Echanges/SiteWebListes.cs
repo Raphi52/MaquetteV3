@@ -26,10 +26,10 @@ public static class ListesSiteWeb
     public sealed record Liste(string Article, string Nom, string Libelle, int Nombre, byte[] Contenu);
 
     private const string Organe = """
-        (SELECT TOP (1) ISNULL(m.MNDPC_CIVILITE, '') + ' ' + ISNULL(m.MNDPC_NOM, '') + ' ' + ISNULL(m.MNDPC_COMPLEMENT_NOM, '') + ' '
+        (SELECT TOP (1) ISNULL(m.Civilite, '') + ' ' + ISNULL(m.Denomination, '') + ' ' + ISNULL(m.ComplementDenomination, '') + ' '
                 + LTRIM(ISNULL(x.NumeroVoie, '') + ' ' + ISNULL(x.TypeVoie, '') + ' ' + ISNULL(x.NomVoie, '') + ' ' + ISNULL(x.CodePostal, '') + ' ' + ISNULL(x.Localite, ''))
-         FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC LEFT JOIN rcs.Adresse AS x ON x.Id = m.MNDPC_ID_ADRBS
-         WHERE g.GRRPC_FONCTION_PC IN ({0}) AND g.GRRPC_ID_PRCLL = p.Id ORDER BY g.GRRPC_NUM_ORDRE)
+         FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire LEFT JOIN rcs.Adresse AS x ON x.Id = m.IdAdresse
+         WHERE g.FonctionOrgane IN ({0}) AND g.IdProcedure = p.Id ORDER BY g.Ordre)
         """;
 
     private const string Procedures = """
@@ -95,7 +95,7 @@ public static class ListesSiteWeb
             foreach (var p in Toutes)
             {
                 var organes = !p.AvecOrganes ? "" : ", " + string.Join(", ", new[] { "'CEP'", "'ADJ'", "'LIQ', 'LQJ', 'RDC', 'MDJ'" }.Select(f => string.Format(CultureInfo.InvariantCulture, Organe, f)))
-                    + ", (SELECT TOP (1) ISNULL(j.JUG_CIVILITE, '') + ' ' + ISNULL(j.JUG_NOM, '') + ' ' + ISNULL(j.JUG_PRENOM, '') FROM v2.ETRE_JUGE_COMM AS k JOIN v2.JUGE AS j ON j.JUG_ID_JUG = k.ETJCM_ID_JUG WHERE k.ETJCM_FONCTION_PC = 'JCT' AND k.ETJCM_ID_PRCLL = p.Id)";
+                    + ", (SELECT TOP (1) ISNULL(j.Civilite, '') + ' ' + ISNULL(j.Patronyme, '') + ' ' + ISNULL(j.Prenom, '') FROM pcol.JugeDesigne AS k JOIN pcol.Juge AS j ON j.Id = k.IdMagistrat WHERE k.FonctionOrgane = 'JCT' AND k.IdProcedure = p.Id)";
                 var sql = Procedures.Replace("{dates}", p.Dates, StringComparison.Ordinal).Replace("{organes}", organes, StringComparison.Ordinal).Replace("{choix}", p.Choix, StringComparison.Ordinal)
                     .Replace("{date}", p.Date, StringComparison.Ordinal).Replace("{ordre}", p.Ordre, StringComparison.Ordinal);
                 var lignes = await LireAsync(baseGreffe, sql, le.Date.AddDays(-delai), le.Date.AddDays(1).AddSeconds(-1), ct);

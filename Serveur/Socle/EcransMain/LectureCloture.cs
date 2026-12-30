@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx) : les procédures collectives dont l'examen de clôture approche,
-/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, v2.INSTANCE, v2.GERER_PC recopiées ;
+/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, pcol.MandataireDesigne, v2.INSTANCE recopiée ;
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_CLOT\PROC_CLOT\1-4-5 Selection PC\OPE_SELECT_PC.cs,
@@ -102,7 +102,7 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<AffaireClotureLue>();
         var total = 0;
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "ref.Civilite");
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "pcol.IntervenantProcedure", "rcs.IntervenantHabituel", "ref.Civilite");
         await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(HuissierPc(colonnes, "p")), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
@@ -120,12 +120,12 @@ public static class LectureCloture
         var huissiers = new List<HuissierRepertorie>();
         if (RepertoireLisible(colonnes))
             await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
-                SELECT h.INTRPR_ID_INTRPR,
-                       {NomDestinataire(colonnes, "h.INTRPR_CIVILITE", "h.INTRPR_NOM", Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_COMPLEMENT_NOM"))} AS Nom
-                FROM v2.INTERVENANT_PC_REPER AS h WHERE h.INTRPR_QUALIF_PROFESSION = 'HUI' ORDER BY Nom, h.INTRPR_ID_INTRPR
+                SELECT h.Id,
+                       {NomDestinataire(colonnes, "h.Civilite", "h.Denomination", Colonne(colonnes, "rcs.IntervenantHabituel", "h", "ComplementDenomination"))} AS Nom
+                FROM rcs.IntervenantHabituel AS h WHERE h.QualificationProfession = 'HUI' ORDER BY Nom, h.Id
                 """, ct))
                 while (await r.ReadAsync(ct))
-                    huissiers.Add(new HuissierRepertorie(Convert.ToInt32(r["INTRPR_ID_INTRPR"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nom")));
+                    huissiers.Add(new HuissierRepertorie(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nom")));
         return new AffairesClotureLues([.. lignes], total, [.. huissiers]);
     }
 
@@ -151,7 +151,7 @@ public static class LectureCloture
 
     /// <summary>Le répertoire des huissiers se lit : INTERVENANT_PC_REPER porte son identifiant, sa civilité, son nom et sa profession.</summary>
     internal static bool RepertoireLisible(HashSet<string> colonnes)
-        => new[] { "INTRPR_ID_INTRPR", "INTRPR_CIVILITE", "INTRPR_NOM", "INTRPR_QUALIF_PROFESSION" }.All(c => colonnes.Contains($"v2.INTERVENANT_PC_REPER.{c}"));
+        => new[] { "Id", "Civilite", "Denomination", "QualificationProfession" }.All(c => colonnes.Contains($"rcs.IntervenantHabituel.{c}"));
 
     /// <summary>
     /// NomDestinataire d'un intervenant (IntervenantPC.cs:28-45, IntervenantPCReper.cs:48-62) : PM et ND, le nom et son complément ; sinon
@@ -171,18 +171,18 @@ public static class LectureCloture
     /// OPE_SELECT_PC.cs:644) : son nom de destinataire ; vide sans huissier, ou si la base n'a pas INTERVENANT_PC.</summary>
     internal static string HuissierPc(HashSet<string> colonnes, string pc)
     {
-        if (!new[] { "INTRP_ID_PRCLL", "INTRP_CIVILITE", "INTRP_NOM", "INTRP_FONCTION_PC" }.All(c => colonnes.Contains($"v2.INTERVENANT_PC.{c}")))
+        if (!new[] { "IdProcedure", "Civilite", "Denomination", "FonctionOrgane" }.All(c => colonnes.Contains($"pcol.IntervenantProcedure.{c}")))
             return "CAST('' AS varchar(1))";
         return $"""
-            ISNULL((SELECT TOP (1) {NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", Colonne(colonnes, "v2.INTERVENANT_PC", "h", "INTRP_COMPLEMENT_NOM"))}
-                    FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = {pc}.Id AND h.INTRP_FONCTION_PC = 'HUI'
+            ISNULL((SELECT TOP (1) {NomDestinataire(colonnes, "h.Civilite", "h.Denomination", Colonne(colonnes, "pcol.IntervenantProcedure", "h", "ComplementDenomination"))}
+                    FROM pcol.IntervenantProcedure AS h WHERE h.IdProcedure = {pc}.Id AND h.FonctionOrgane = 'HUI'
                     ORDER BY {OrdreHuissiers(colonnes)}), '')
             """;
     }
 
     /// <summary>L'ordre des huissiers d'une PC (alias h) : leur numéro d'ordre s'il existe, puis leur identifiant.</summary>
     internal static string OrdreHuissiers(HashSet<string> colonnes)
-        => colonnes.Contains("v2.INTERVENANT_PC.INTRP_NUM_ORDRE") ? "h.INTRP_NUM_ORDRE, h.INTRP_ID_INTRP" : "h.INTRP_ID_INTRP";
+        => colonnes.Contains("pcol.IntervenantProcedure.Ordre") ? "h.Ordre, h.Id" : "h.Id";
 
     // ================================================================ LES ENRÔLEMENTS (onglet « Enrôlement / requête »)
 
