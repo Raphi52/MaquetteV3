@@ -306,9 +306,9 @@
 .na-uni--choisi { font-weight: 650; }
 .na-themes .na-uni--choisi span { box-shadow: 0 0 0 2px var(--rig-fond), 0 0 0 4px var(--na-accent); }
 .na-uni:has(input:focus-visible) span { outline: 2px solid var(--rig-focus); outline-offset: 5px; }
-/* Les jeux d'icones (conv-3066), six par ligne. Ils se choisissent comme un fond, d'un clic : le panneau reste entier. */
+/* Les jeux d'icones (conv-3066), sept par ligne. Ils se choisissent comme un fond, d'un clic : le panneau reste entier. */
 .na-icones { margin: 0 0 8px; padding: 0 0 4px; border-radius: 14px; }
-.na-icones > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px 6px; }
+.na-icones > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 6px; }
 .na-icones button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 2px 5px; border-radius: 12px; color: var(--rig-texte-2); font: 500 12.5px/1.2 "Segoe UI", system-ui, sans-serif; }
 .na-icones__objet { width: 44px; height: 44px; margin-bottom: -2px; transition: transform .25s cubic-bezier(.3, 1.7, .5, 1); }
 .na-icones button:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--na-accent) 13%, transparent); }
@@ -316,7 +316,7 @@
 .na-icones button[aria-pressed="true"] { font-weight: 650; color: var(--rig-texte); box-shadow: inset 0 0 0 2px var(--na-accent); }
 .na-icones button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
 /* Une fenetre basse : le nom a cote de l'icone et des fonds moins hauts, pour defiler le moins possible. */
-@container (max-height: 860px) {
+@container (max-height: 1000px) {
   .na-themes { gap: 4px 8px; margin-bottom: 6px; }
   .na-themes span { aspect-ratio: 36 / 13; margin-bottom: 3px; }
   .na-icones button { flex-direction: row; gap: 6px; padding: 0 6px; text-align: left; }

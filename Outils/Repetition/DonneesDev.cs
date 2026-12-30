@@ -1594,6 +1594,12 @@ public static partial class PreparationDonneesDev
             // 03/12 06:37 sans cette regle, DI00571350 « adresse: "" » ; copie du 03/12 11:10 avec elle, « 10 Rue du Louvasset 38500 VOIRON »,
             // et le DCA de NVO RH y facture DI00571350, le client de la facture RIG v2 26-022773.
             new("CLIENT_ADRESSE", ["CLIAD_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"]),
+            // Les parties d'une inscription, et la commande d'une demande d'etat. fix-ok: cause mesuree le 30/12/2026 (lot 10 du plan-502d009e) -- la copie avait
+            // INSCRIPTION sans ses parties : 1 007 inscriptions sur 1 376 sans debiteur (260863, 260862, 260021... en ont un dans RIG_DEV), et 126 etats
+            // d'endettement sans leur commande : « État demandé » vide au registre des requisitions.
+            new("DEBITEUR_END", ["DBEND_ID_INSCR"], "INSCRIPTION", ["INEDT_ID_INSCR"]),
+            new("CREANCIER", ["CREND_ID_INSCR"], "INSCRIPTION", ["INEDT_ID_INSCR"]),
+            new("COMMANDE_ETAT_ENDETTEMENT", ["CMDEND_ID_DMND"], "DEMANDE", ["DMND_ID_DMND"]),
         ],
         Cas =
         [
