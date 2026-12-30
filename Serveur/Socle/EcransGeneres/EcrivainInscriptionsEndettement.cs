@@ -304,6 +304,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Le nom de l'écran : le journal des gestes le porte, et la demande mère d'un lot se retrouve par lui (LotEnCoursAsync-like).</summary>
     internal const string NomEcran = "Inscriptions d'endettement";
 
+    /// <summary>Le début du refus d'une inscription sans article réglé ; EcrivainRenouvellementTresor y nomme le renouvellement.</summary>
+    internal const string SansArticle = "Aucun article n'est réglé pour ce type d'inscription";
+
     // L'acte d'endettement (lot 28 du plan-0b5d53ce, 07/12/2026 ; OPE_ACTE_ENDETTEMENT.cs ; paramètre EtatActeEnd du type, Inscription.parametre.cs:523-532) :
     // visible pour un type dont EtatActeEnd vaut 1 à 4 (0 : masqué), obligatoire pour 1 et 3 ; 3 et 4 admettent PLUSIEURS actes (eTypeAffichage
     // VisibleObligatoireCardinaliteMultiple et VisibleNonObligatoireCardinaliteMultiple, Inscription.parametre.cs:525-535) : les « Actes suivants » (lot 38).
@@ -865,7 +868,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         // calcul) : le message cite les autres articles calculés (éditions, commandes d'état, envoi), à saisir avec lui pour ne pas les perdre.
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
-                "Aucun article n'est réglé pour ce type d'inscription : choisissez-le dans « Facturation »" +
+                SansArticle + " : choisissez-le dans « Facturation »" +
                 (articles.Count == 0 ? "." : $", puis ceux déjà calculés : {string.Join(", ", articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"))}.")));
         // Le créancier proposé en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174) : sans « Client à facturer », la facture
         // va à son client divers, de son nom et de son adresse, créé à l'écriture ; sans adresse, « n'a pas d'adresse » comme RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).

@@ -390,7 +390,7 @@ INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES (
 -- le nantissement N a plusieurs biens (EtatBienCon 3), « Un fonds de commerce » par defaut (TypeDefautBienCon). Le creancier L6DBL est celui de PROC_CREANREP.sql.
 EXEC sp_executesql N'
 INSERT INTO rcs.TypeBien (Code, Libelle) SELECT v.c, v.l FROM (VALUES (''FC'', ''Un fonds de commerce''), (''NPA'', ''Des parts'')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeBien AS t WHERE t.Code = v.c);
-INSERT INTO ref.Civilite (Code) SELECT ''MR'' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MR'');
+INSERT INTO ref.Civilite (Code, LibelleAbrege) SELECT ''MR'', ''M.'' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MR'');
 INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
 SELECT ''S'', ''Privilège de la sécurité sociale'', ''EPS'', 2, 1, 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeSurete WHERE Code = ''S'');
 INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
