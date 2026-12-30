@@ -273,7 +273,7 @@ partial class Program
     /// Procédures collectives et audiences : 747 avec ces trois tables, 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; 567 avec le lot 20 (PCOL-003), 398
     /// depuis le lot 30 (30/12/2026 : les juges, les mandataires, les dirigeants, l'entourage, les intervenants, les établissements et les dépôts d'une procédure,
-    /// PCOL-004 à PCOL-007, RCS-019) ; il reste les instances et leur suite (docs/reconstruction/modele-v3/audiences.md § 5).
+    /// PCOL-004 à PCOL-007, RCS-219) ; il reste les instances et leur suite (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {

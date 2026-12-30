@@ -1,5 +1,5 @@
 -- PCOL-007 : LES PERSONNES AUTOUR D'UNE PROCEDURE (lot 30 du plan-ed72ac5b, 30/12/2026 ; docs/reconstruction/modele-v3/procedures.md, « Les personnes autour de la procedure »).
--- apres: PCOL-006, RCS-019_repertoire
+-- apres: PCOL-006, RCS-219_intervenants-habituels
 --     pcol.ActeurProcedure   un dirigeant (DIRIGEANT_PC), quelqu'un de l'entourage (ENTOURAGE_PC) ou un intervenant designe (INTERVENANT_PC), dans une procedure ou une prevention
 -- Son nom est une identite (rcs.Identite), que seul PersonnesRcs ecrit ; une vue par qualite le rend a cote.
 

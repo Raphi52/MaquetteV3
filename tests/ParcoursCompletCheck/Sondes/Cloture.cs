@@ -234,8 +234,8 @@ public sealed class SondeCloture : ISondeEcran
                (5200112, {PcCaptureSecond}, '4CLO', NULL, 0, 0, DATEADD(DAY, 12, @aujourdhui), '4', 1);
         INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (5200195, 5200191, {PcSecond}, 1, 'LIQ', 0), (5200196, 5200191, {PcCaptureSecond}, 1, 'LIQ', 0);
-        INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION)
-        VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI');
+        INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_ABREGE)
+        VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI', 'HUIC'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI', 'HUIA');
         SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (5200131, DATEADD(DAY, 21, @aujourdhui), '14:00', 1, 'AUD'); SET IDENTITY_INSERT pcol.Audience OFF;
 
         -- P4100103 : la même, laissée à l'écran pour la preuve en image (PauseCaptureAsync) ; la sonde n'y touche pas.

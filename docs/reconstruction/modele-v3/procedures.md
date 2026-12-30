@@ -70,7 +70,7 @@ autour d'elle (juges, mandataires, dirigeants, intervenants), ses établissement
 | `ETRE_JUGE_COMM_EN_ATTENTE` | `pcol.ChangementJuge` |
 | `DEBITEUR_AUTRE`, `ETABLISSEMENT_PC`, `DEPOT_PC` | `pcol.DebiteurEtendu`, `pcol.EtablissementProcedure`, `pcol.DepotProcedure` (`Base/migrations/PCOL-006_debiteurs-etablissements-depots.sql`) |
 | `DIRIGEANT_PC`, `ENTOURAGE_PC`, `INTERVENANT_PC` | `pcol.ActeurProcedure` (`Base/migrations/PCOL-007_acteurs.sql`), sa colonne `Qualite` dit laquelle ; lus par `pcol.DirigeantProcedure`, `pcol.EntourageProcedure`, `pcol.IntervenantProcedure` |
-| `INTERVENANT_PC_REPER` | `rcs.Repertoire`, usage « Intervenant » (`Base/migrations/RCS-019_repertoire.sql`) ; lu par `rcs.IntervenantHabituel`. Les parties et les créanciers habituels y auront leur usage |
+| `INTERVENANT_PC_REPER` | `rcs.Repertoire` (créée par `RCS-218` pour les créanciers), usage « Intervenant » (`Base/migrations/RCS-219_intervenants-habituels.sql`) ; lu par `rcs.IntervenantHabituel`. Les parties habituelles y auront leur usage (lot 21) |
 | `RIG_MOTS_DIRECTEUR_*`, `ACTEUR_SUPP` | archive : plus rien ne les écrit |
 
 Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
