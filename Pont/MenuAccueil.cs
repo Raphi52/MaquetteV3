@@ -289,6 +289,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
+                new("Rechercher une inscription", "sa fiche et son historique",      "PROC_RECHERCHE_INSCRIPTIONS"),
                 // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
                 new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
                 // INS_S, lot 6 du plan-30d57fd7 : les surveillances demandees par fichier (Pont/EcransGeneres/SurveillancesRecues.cs).
@@ -299,6 +300,16 @@ public static class MenuAccueil
                 new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS"),
                 // CREANREP et XCREANREP, lot 6 du plan-502d009e : retire du menu le 03/12/2026, rouvert le 30/12/2026 (Pont/EcransGeneres/CreanciersRepertories.cs).
                 new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP")
+            ])
+        ]),
+        // XXINS, TRA_INS et RENTP, lot 5 du plan-502d009e (Pont/EcransGeneres/GestesInscriptions.cs) : « Endettement » a deja six ecrans, le maximum est huit.
+        new("Endettement, cas particuliers", "jud", "N",
+        [
+            new("",
+            [
+                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS"),
+                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
+                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.

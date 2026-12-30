@@ -32,10 +32,10 @@ internal static class DemandeInscriptionV2
             (idDemande, idInscription) = (id, r.GetInt32(0));
             (numero, etat, libelle) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "EtatLibelle"));
         }
-        if (await LireAsync(geste, idInscription, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
+        if (await LireAsync(geste.LireAsync, idInscription, true, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
         if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : RIG v2 la rouvre en consultation, rien ne s'y enregistre."));
         // Le chemin des bateaux (hypothèques maritimes et fluviales) suit l'état de transmission à la blockchain : la V3 ne le reprend pour aucune inscription.
-        if (i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
+        if (SurBateau(i)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
         var debiteur = "";
         await using (var r = await geste.LireAsync($"SELECT TOP (1) COALESCE(NULLIF(Denomination, ''), Designation, '') AS Nom FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct,
                          new SqlParameter("@i", i.Id)))
@@ -43,38 +43,57 @@ internal static class DemandeInscriptionV2
         return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero, false) { Processus = processus, Quoi = quoi }), null);
     }
 
-    private static async Task<Inscription?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static bool SurBateau(Inscription i) => i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type);
+
+    /// <param name="verrou">Vrai : l'inscription est tenue jusqu'à la fin de la transaction du geste.</param>
+    internal static async Task<Inscription?> LireAsync(Lecture lire, int id, bool verrou, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT Id, NumeroInscription, TypeSurete, DateInscription, DatePeremption, EstRenouvelable, IdNavire, NumeroRegistre FROM rcs.Surete WITH (UPDLOCK, HOLDLOCK) WHERE Id = @i
+        await using var r = await lire($"""
+            SELECT Id, NumeroInscription, TypeSurete, DateInscription, DatePeremption, EstRenouvelable, IdNavire, NumeroRegistre FROM rcs.Surete {(verrou ? "WITH (UPDLOCK, HOLDLOCK) " : "")}WHERE Id = @i
             """, ct, new SqlParameter("@i", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Inscription(id, FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"), r.GetDateTime(3), r.IsDBNull(4) ? null : r.GetDateTime(4), r["EstRenouvelable"] is true,
             r["IdNavire"] is not DBNull, FormeLigne.Texte(r, "NumeroRegistre") is { Length: > 0 } registre ? registre : null);
     }
 
+    /// <summary>Lire, dans la transaction d'un geste (GesteEnCours.LireAsync) ou hors de tout geste (une fiche, LectureV2).</summary>
+    internal delegate Task<SqlDataReader> Lecture(string sql, CancellationToken ct, params SqlParameter[] parametres);
+
     /// <summary>
     /// LES REFUS D'ENTRÉE, dans l'ordre et aux mots de RIG v2 (OPE_NUM_INSCRIPTION.cs:149-186) : une autre demande est en cours ; <paramref name="ouverte"/> : l'inscription est radiée ou périmée,
     /// sauf pour une demande en réclamation ; <paramref name="renouvelable"/> : elle ne se renouvelle pas, ou l'est déjà. Null : l'inscription passe.
     /// </summary>
-    internal static async Task<string?> RefusEntreeAsync(GesteEnCours geste, Cible c, bool ouverte, bool renouvelable, CancellationToken ct)
+    internal static Task<string?> RefusEntreeAsync(GesteEnCours geste, Cible c, bool ouverte, bool renouvelable, CancellationToken ct)
+        => RefusEntreeAsync(geste.LireAsync, c.Inscription, c.Demande.Id, ouverte && c.Demande.Etat != "N", renouvelable, "CodeFonction", ct);
+
+    /// <summary>Les mêmes refus, pour qui n'a pas de geste : la fiche d'une inscription grise ses boutons par eux (LecteurRechercheInscriptions.cs).</summary>
+    /// <param name="traitement">La colonne qui nomme la demande en cours : son code de fonction, ou son libellé (<see cref="LibelleTraitement"/>).</param>
+    internal static async Task<string?> RefusEntreeAsync(Lecture lire, Inscription i, int idDemande, bool ouverte, bool renouvelable, string traitement, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) NumeroDemande AS DMND_NUM_DEMANDE, CodeFonction AS DMND_CODE_PROSS FROM rcs.DemandeLiee WHERE IdSurete = @i AND EstEnCours = 1 AND Id <> @d", ct,
-                         new SqlParameter("@i", c.Inscription.Id), new SqlParameter("@d", c.Demande.Id)))
-            if (await r.ReadAsync(ct)) return $"Une demande est en cours sur cette inscription : {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} ({FormeLigne.Texte(r, "DMND_CODE_PROSS")}).";
-        if (ouverte && c.Demande.Etat != "N")
+        await using (var r = await lire($"SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, d.{traitement} AS Traitement FROM (SELECT x.*, {LibelleSql} AS {LibelleTraitement} FROM rcs.DemandeLiee AS x) AS d WHERE d.IdSurete = @i AND d.EstEnCours = 1 AND d.Id <> @d", ct,
+                         new SqlParameter("@i", i.Id), new SqlParameter("@d", idDemande)))
+            if (await r.ReadAsync(ct)) return $"Une demande est en cours sur cette inscription : {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")} ({FormeLigne.Texte(r, "Traitement")}).";
+        if (ouverte)
         {
-            await using (var r = await geste.LireAsync($"SELECT TOP (1) DateEffet FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Radiation}' ORDER BY Ordre", ct, new SqlParameter("@i", c.Inscription.Id)))
+            await using (var r = await lire($"SELECT TOP (1) DateEffet FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Radiation}' ORDER BY Ordre", ct, new SqlParameter("@i", i.Id)))
                 if (await r.ReadAsync(ct)) return $"Inscription radiée le {FormeLigne.Date(r.GetDateTime(0))}.";
-            DateTime? fraicheur = null;
-            await using (var r = await geste.LireAsync("SELECT DateFraicheur FROM ref.DateTravail WHERE Code = 'WINS' AND EstActif = 1", ct))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) fraicheur = r.GetDateTime(0);
-            if (c.Inscription.Peremption is { } p && fraicheur > p) return $"Inscription périmée le {FormeLigne.Date(p)}.";
+            if (i.Peremption is { } p && await FraicheurAsync(lire, ct) > p) return $"Inscription périmée le {FormeLigne.Date(p)}.";
         }
         if (!renouvelable) return null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) DateInscription, NumeroInscription FROM rcs.Surete WHERE IdSuretePrecedente = @i ORDER BY Id DESC", ct, new SqlParameter("@i", c.Inscription.Id)))
+        await using (var r = await lire("SELECT TOP (1) DateInscription, NumeroInscription FROM rcs.Surete WHERE IdSuretePrecedente = @i ORDER BY Id DESC", ct, new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) return $"Inscription déjà renouvelée le {FormeLigne.Date(r.GetDateTime(0))} sous le numéro {FormeLigne.Texte(r, "NumeroInscription")}.";
-        return c.Inscription.Renouvelable ? null : "Inscription non renouvelable.";
+        return i.Renouvelable ? null : "Inscription non renouvelable.";
+    }
+
+    /// <summary>Le libellé du traitement d'une demande « x » (soc.Fonction), à défaut son code.</summary>
+    internal const string LibelleTraitement = "LibelleTraitement";
+    private const string LibelleSql = "COALESCE((SELECT f.Libelle FROM soc.Fonction AS f WHERE f.Code = x.CodeFonction), x.CodeFonction)";
+
+    /// <summary>La date de fraîcheur des inscriptions (« WINS ») : une péremption d'avant elle est périmée. Null : la base n'en a pas.</summary>
+    internal static async Task<DateTime?> FraicheurAsync(Lecture lire, CancellationToken ct)
+    {
+        await using var r = await lire("SELECT DateFraicheur FROM ref.DateTravail WHERE Code = 'WINS' AND EstActif = 1", ct);
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0) : null;
     }
 
     /// <summary>L'inscription radiée : sa radiation passe au registre sous le numéro de l'inscription (Inscription.Sauve l'impose à la radiation, Inscription.cs:1784-1790). Rend son identifiant.</summary>

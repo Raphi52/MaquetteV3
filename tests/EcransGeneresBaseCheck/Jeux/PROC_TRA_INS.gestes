@@ -1,0 +1,50 @@
+# Les refus de « Transférer des inscriptions » (EcrivainTransfertInscriptions). Données : PROC_TRA_INS.sql. Leurs jumeaux acceptés : Apres/PROC_TRA_INS.gestes.
+# 1. Sans débiteur d'arrivée.
+geste: Confirmer
+ids: P1106206
+resultat: refuse
+erreur: Transfert › Débiteur d'arrivée = « Débiteur d'arrivée » est obligatoire.
+---
+# 2. Un nom que deux entreprises portent : les deux sont nommées.
+geste: Confirmer
+ids: P1106206
+valeur: Transfert › Débiteur d'arrivée = HOMONYME DU BANC
+resultat: refuse
+erreur: Transfert › Débiteur d'arrivée = Plusieurs entreprises se nomment « HOMONYME DU BANC » : donnez le numéro de gestion ou le SIREN de la bonne. HOMONYME DU BANC, n° de gestion 2020 B 61303, SIREN 511 060 303 ; HOMONYME DU BANC, n° de gestion 2020 B 61304, SIREN 511 060 304.
+---
+# 3. Une entreprise inconnue.
+geste: Confirmer
+ids: P1106206
+valeur: Transfert › Débiteur d'arrivée = PERSONNE NE PORTE CE NOM
+resultat: refuse
+erreur: Transfert › Débiteur d'arrivée = Aucune entreprise du greffe ne répond à « PERSONNE NE PORTE CE NOM » : donnez son numéro de gestion, son SIREN ou son nom exact.
+---
+# 4. Le débiteur de départ lui-même.
+geste: Confirmer
+ids: P1106206
+valeur: Transfert › Débiteur d'arrivée = 2020 B 61301
+resultat: refuse
+contient: est déjà le débiteur de ces inscriptions
+---
+# 5. TOUT OU RIEN : 006 et 007 passeraient, 009 a déjà l'arrivée pour débiteur ; aucune ne change.
+geste: Confirmer
+ids: P1106206,P1106207,P1106209
+valeur: Transfert › Débiteur d'arrivée = 511060302
+resultat: refuse
+erreur: ligne P1106209 = ARRIVEE DU BANC est déjà débiteur de l'inscription 2026C920009 : décochez-la.
+controle: SELECT COUNT(*) FROM rcs.PartieSurete AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite WHERE p.Id IN (1106206, 1106207, 1106209) AND i.IdPersonne = 1106301 => 3
+---
+# 6. Deux débiteurs de départ.
+geste: Confirmer
+ids: P1106206,P1106210
+valeur: Transfert › Débiteur d'arrivée = 2020B61302
+resultat: refuse
+contient: Les inscriptions cochées sont à des débiteurs différents
+---
+# 7. « Vérifier » dit qui a été reconnu, et n'écrit rien.
+geste: Confirmer
+ids: P1106206,P1106207
+valeur: Transfert › Débiteur d'arrivée = arrivee du banc
+verifier: oui
+resultat: verifie
+contient: Transfert de 2 inscriptions de DEPART DU BANC à ARRIVEE DU BANC, n° de gestion 2020 B 61302, SIREN 511 060 302.

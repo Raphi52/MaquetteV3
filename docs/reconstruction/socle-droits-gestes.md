@@ -247,6 +247,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_PREAUD` | `PREAUD`, `PREAUDPC`, `PRECAB` | `RIG\DLL\Processus\PROC_PREAUD\PREAUD\PROC_PREAUD.Designer.cs:45` |
 | `PROC_RECAPPCPYEUR` | `CPTEMANDATAIRE` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:806` |
 | `PROC_RECHENC` | `RECHENC` | `RIG\DLL\Processus\PROC_RECHENC\PROC_RECHENC.Designer.cs:53` |
+| `PROC_RECHERCHE_INSCRIPTIONS` | `RECH_INS`, `VINS` | `RIG\DLL\Processus\Inscriptions\PROC_RECHERCHE_INSCRIPTIONS\PROC_RECHERCHE_INSCRIPTIONS.Designer.cs:61` |
 | `PROC_REDA_MASSE` | `REDA_MASSE` | `RIG\DLL\Processus\PROC_REDA_MASSE\PROC_REDA_MASSE.Designer.cs:47` |
 | `PROC_REGENLIGNE` | `REGENLIGNE` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:638` |
 | `PROC_REJET` | `REJET` | `RIG\DLL\Processus\PROC_REJET\PROC_REJET.Designer.cs:42` |
@@ -274,3 +275,6 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_XAFF` | `XAFF` | `RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269` |
 | `PROC_XEX` | `XEX` | `RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56` |
 | `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |
+| `PROC_XXINS` | `XXINS` | `RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68` |
+| `PROC_TRA_INS` | `TRA_INS` | menu V2 (RIG_DEV) |
+| `PROC_RENTP` | `RENTP` | menu V2 (RIG_DEV) |

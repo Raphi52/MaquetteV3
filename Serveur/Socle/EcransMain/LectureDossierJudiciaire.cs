@@ -341,7 +341,7 @@ public static class LectureDossierJudiciaire
             avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : debiteurs.Select(x => x.T("SirenDebiteur")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")),
             radiee is not null ? $"radiée le {Jour(radiee)}" : peremption is { } fin && fin.Date < DateTime.Today ? $"périmée le {Jour(fin)}" : "",
-            Remplis(champs), [], [.. mentions], [.. documents]);
+            Remplis(champs), [], [.. mentions], [.. documents]) { Editions = await EditionsAsync(cn, DemandesRcs.Surete, id, ct) };
     }
 
     // ================= Les listes partagées =================
