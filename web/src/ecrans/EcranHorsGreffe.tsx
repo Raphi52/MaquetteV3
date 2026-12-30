@@ -52,7 +52,7 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
             </>}
         </Bloc></Mosaique>
 
-        <ul className="rig-hg__sources" aria-label="Fichiers hors du greffe">
+        <ul className="rig-hg__sources rig-mosaique" aria-label="Fichiers hors du greffe">
           {vue.sources.map((s) => (
             <li key={s.code} className="rig-hg__source"
                 aria-current={s.code === vue.choisie ? 'true' : undefined}>

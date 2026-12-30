@@ -235,7 +235,7 @@ export function EcranImpressions() {
           ))}
         </div>
 
-        <div className="rig-panneau rig-cadre-blocs"><Mosaique>
+        <div className="rig-cadre-blocs"><Mosaique>
         {partie === 'files' && vue?.files.valeur && (
           <div role="group" aria-label="Mettre en file">
             <Bloc titre="Accumuler dans une file" teinte="orange">

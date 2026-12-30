@@ -147,7 +147,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
           </button>
         )}
 
-        <Mosaique><Bloc titre="Detenteurs" teinte="violet" compte={vue?.detenteurs?.length || undefined} large>
+        <Mosaique><Bloc titre="Detenteurs" teinte="violet" classe="rig-cadre-bloc" compte={vue?.detenteurs?.length || undefined} large>
           {(vue?.detenteurs ?? []).map((d) => (
             <div className="rig-alerte" key={d.utilisateur}>
               <span className="rig-filet-v rig-filet-v--attente"></span>

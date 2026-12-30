@@ -148,10 +148,9 @@
   display: flex;
   align-items: center;
   gap: 3px;
+  flex-wrap: wrap; /* une petite fenetre renvoie la fin a la ligne au lieu de la couper */
   padding: 10px 16px 6px;
   white-space: nowrap;
-  overflow-x: auto;
-  scrollbar-width: thin;
   flex: none;
 }
 .rig-palette__source {
@@ -178,7 +177,7 @@
 .rig-palette__pastille {
   position: absolute;
   left: 0;
-  top: 50%;
+  top: 23px;
   z-index: 0;
   width: 0;
   height: 30px;
@@ -208,10 +207,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
   padding: 10px 10px 4px;
   white-space: nowrap;
-  overflow-x: auto;
-  scrollbar-width: thin;
   flex: none;
 }
 .rig-palette__filtre {
@@ -287,13 +285,11 @@
   align-items: center;
   gap: 8px;
   padding: 10px 8px 4px;
-  font: 700 var(--rig-lettre-petite)/1.3 var(--rig-font-mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--rig-texte-3);
+  font: 650 var(--rig-lettre)/1.35 var(--rig-font);
+  color: var(--rig-texte-2);
   white-space: nowrap;
 }
-.rig-palette__titre b { color: var(--rig-focus); letter-spacing: 0; }
+.rig-palette__titre b { color: var(--rig-focus); }
 .rig-palette__apercu .rig-palette__titre { padding-left: 0; }
 .rig-palette__sep { margin-top: 8px; }
 
@@ -591,7 +587,7 @@
     border-radius: 16px;
     box-shadow: none;
   }
-  .rig-palette__titre { color: var(--pv-accent-texte); font: 650 var(--rig-lettre)/1.35 var(--rig-font); letter-spacing: normal; text-transform: none; }
+  .rig-palette__titre { color: var(--pv-accent-texte); }
   .rig-palette__apercu > .rig-palette__titre:first-child { padding-top: 0; }
   .rig-palette__picto { color: var(--pv-accent-texte); width: 18px; height: 18px; }
   .rig-palette__an .rig-palette__picto {
@@ -870,7 +866,7 @@
    celui de la ligne cliquee marque d'un filet. Le cadre et les textes sont ceux de l'ecran « a venir » (.rig-nonmaq).
    ============================================================ */
 .rig-hg__societe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 14px; font-size: var(--rig-lettre); color: var(--rig-texte-2); }
-.rig-hg__sources { list-style: none; margin: 0; padding: 0; }
+.rig-hg__sources { list-style: none; margin: 0; padding: 16px 0 0; }
 .rig-hg__source { display: grid; }
 .rig-hg__objet { margin-bottom: 2px; }
 .rig-hg__ecran { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

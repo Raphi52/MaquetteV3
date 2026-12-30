@@ -4,10 +4,14 @@
    ============================================================ */
 .rig-cadre-blocs { flex: none; padding: 0 16px 16px; }
 .rig-cadre-suite { display: grid; gap: 10px; align-content: start; }
-.rig-cadre-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rig-cadre-gestes { font-size: var(--rig-lettre); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rig-cadre-gestes--pied { margin-top: 14px; }
 /* Les boutons d'un bloc, a la hauteur de ses champs. */
-.rig-bloc .rig-bouton:not(.rig-bouton--plat) { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: var(--rig-lettre); }
+.rig-bloc .rig-bouton { min-height: 40px; padding: 5px 16px; font-size: var(--rig-lettre); }
+.rig-bloc .rig-bouton--plat { min-height: 34px; padding: 4px 13px; }
+/* fix-ok: feuille montee ecran par ecran ; chaque regle vient d un defaut mesure sur capture (bloc seul a demi-largeur, chemin qui deborde, bloc coupe dans les filtres). */
+/* Un bloc sans voisin prend toute la ligne. */
+.rig-mosaique > .rig-bloc:only-child { grid-column: 1 / -1; }
 .rig-bloc__champs > :is(.rig-bouton, .rig-cadre-gestes) { justify-self: start; }
 
 /* Les choix de l'accueil (Apparence, comptes) : des bandeaux bas, pour ne rien faire defiler de plus. */
@@ -16,3 +20,12 @@
 .rig-cadre-bloc > .rig-bloc__tete > .rig-vignette { width: 28px; height: 28px; }
 .rig-cadre-bloc .rig-bloc__titre { font-size: calc(var(--rig-lettre) * 1.12); }
 .rig-cadre-bloc > .rig-bloc__corps { padding: 10px 12px; }
+
+/* « Signaler un défaut » : la seule fenetre flottante du cadre ; les regles communes de .rig-impression restent en petites capitales de 10 px. */
+.rig-signalement.rig-impression > .rig-kicker { font: 650 var(--rig-lettre)/1.3 var(--rig-font); letter-spacing: normal; }
+.rig-signalement.rig-impression .rig-saisie-champ__libelle { font-size: var(--rig-lettre-libelle); }
+/* Un chemin de fichier ou un identifiant sans espace passe a la ligne au lieu de depasser du bloc. */
+.rig-mosaique > .rig-bloc > .rig-bloc__corps { overflow-wrap: anywhere; }
+/* Dans la barre de filtres deroulee d'une liste (lignes de 27 px, en colonnes), un bloc prend sa propre colonne sur toute la hauteur. */
+.rig-proc__corps:has(> .rig-lm--filtres) > .rig-criteres > .rig-mosaique { grid-row: 1 / span 4; min-width: 290px; padding-top: 0; align-content: start; }
+.rig-widget__exemple { font-size: var(--rig-lettre-petite); }

@@ -96,7 +96,7 @@ export function EcranEtiquettes() {
                      synthese={planche ? <>{nombre(planche.etiquettes)}{' · déclarations du '}{enClair(planche.jour)}</> : 'aucune planche éditée'} />
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Étiquettes" />}
         {/* Le geste, dans la zone principale : la liste replie le panneau des criteres derriere « Filtres » (le jour y reste, en puce). */}
-        <div className="rig-panneau rig-cadre-blocs"><Mosaique><Bloc titre="Éditer les étiquettes" teinte="orange" large>
+        <div className="rig-cadre-blocs"><Mosaique><Bloc titre="Éditer les étiquettes" teinte="orange" large>
           <div className="rig-cadre-gestes">
           <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || jour === ''}
                   title={refus ?? 'Une étiquette par inscription au RCS de ce jour'}
