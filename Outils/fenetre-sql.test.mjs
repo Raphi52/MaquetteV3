@@ -16,9 +16,11 @@ function poste() {
   mkdirSync(join(d, 'RigV3'))
   writeFileSync(join(d, 'docker.ps1'), `
 $on = Join-Path $PSScriptRoot 'on'
-Add-Content (Join-Path $PSScriptRoot 'journal') "$args"
+# Plusieurs fenetres l'appellent au meme instant : une ligne refusee se reecrit.
+foreach ($i in 1..100) { try { [IO.File]::AppendAllText((Join-Path $PSScriptRoot 'journal'), "$args\`n"); break } catch { Start-Sleep -Milliseconds 20 } }
 if ($args[0] -eq 'start') { New-Item $on | Out-Null }
 elseif ($args[0] -eq 'stop') { Remove-Item $on }
+elseif ($args[0] -eq 'info') { Get-Content (Join-Path $PSScriptRoot 'coeurs') -ErrorAction SilentlyContinue }
 elseif ("$args" -match 'Running') { "$(Test-Path $on)".ToLower() }
 elseif ("$args" -match 'StartedAt') { 'date-1' }
 elseif ("$args" -match 'Health') { 'healthy' }
@@ -116,6 +118,36 @@ test("les fenetres passent dans l'ordre d'arrivee, une fenetre tuee perd sa plac
     assert.deepEqual(await Promise.all([a.fin, b.fin, c.fin]), [0, 0, 0])
     assert.deepEqual(readFileSync(join(d, 'ordre'), 'utf8').trim().split(/\r?\n/), ['A', 'B', 'C'])
   } finally {
+    for (const f of enCours) { f.p.kill(); await f.fin }
+    rmSync(d, { recursive: true, force: true })
+  }
+})
+test('sans reglage, autant de places que Docker a de coeurs ; chaque commande laisse sa duree au journal', async () => {
+  const d = poste()
+  const enCours = []
+  try {
+    writeFileSync(join(d, 'politique'), 'no')
+    writeFileSync(join(d, 'coeurs'), '2')
+    const ouvrir = nom => {
+      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while (-not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 3`]), options(d, ''))
+      const f = { p, sortie: '', fin: new Promise(ok => p.on('exit', ok)) }
+      p.stdout.on('data', x => { f.sortie += x })
+      enCours.push(f)
+      return f
+    }
+    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, quoi); await attendre(100) } }
+    ;['A', 'B'].forEach(ouvrir)
+    await jusqua(() => ['A', 'B'].every(n => existsSync(join(d, `joue-${n}`))), 'deux fenetres ensemble')
+    const c = ouvrir('C')
+    await jusqua(() => c.sortie.includes('Les 2 places SQL sont prises'), 'la troisieme attend')
+    writeFileSync(join(d, 'libre'), '')
+    await Promise.all(enCours.map(f => f.fin))
+    const lignes = readFileSync(join(d, 'RigV3', 'sql-durees.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l))
+    assert.equal(lignes.length, 3)
+    for (const l of lignes) { assert.equal(l.code, 3); assert.equal(l.places, 2); assert.ok(l.secondes >= 0); assert.match(l.commande, /joue-/) }
+    assert.ok(lignes.some(l => l.ensemble === 2), JSON.stringify(lignes))
+  } finally {
+    writeFileSync(join(d, 'libre'), '')
     for (const f of enCours) { f.p.kill(); await f.fin }
     rmSync(d, { recursive: true, force: true })
   }
