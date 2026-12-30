@@ -89,6 +89,8 @@ internal static partial class LiensDuJeu
             """;
         // Le corps du declencheur, a trous : @u, @d et @x sont les colonnes de la table, lues dans la base (leur DEFAULT, leur type).
         var numeros = t.EstListe ? "" : $"DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM {Ecrite(t)}); UPDATE #l{t.V3} SET @n = Id = @n + 1 WHERE Id IS NULL;";
+        // Une table porte plusieurs roles : les colonnes d'un autre role ne sont pas dans la ligne posee.
+        var posees = string.Join(", ", t.Colonnes.Select(c => c.V3).Concat(EnPlus(t).Select(c => c.V3)).Select(c => $"N'{c}'"));
         string Identite(string etat) => t.EstListe ? "" : $"SET IDENTITY_INSERT {Ecrite(t)} {etat};";
         return $"""
             IF OBJECT_ID(N'jeu.{vue}') IS NULL OR OBJECT_ID(N'jeu.Poser{vue}') IS NOT NULL RETURN;
@@ -96,14 +98,14 @@ internal static partial class LiensDuJeu
             SELECT @d = STRING_AGG(CAST(c.name AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id), @x = STRING_AGG(CAST(n.Valeur AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id),
                    @u = STRING_AGG(CAST(CASE WHEN c.name <> N'{cle}' THEN c.name + N' = ' + n.Valeur END AS nvarchar(max)), N', ')
             FROM sys.columns AS c {valeur}
-            WHERE c.object_id = OBJECT_ID(N'{Ecrite(t)}') AND c.name IN ({string.Join(", ", t.Colonnes.Select(c => c.V3).Concat(EnPlus(t).Select(c => c.V3)).Select(c => $"N'{c}'"))});
+            WHERE c.object_id = OBJECT_ID(N'{Ecrite(t)}') AND c.name IN ({posees});
             -- Les codes que les lignes posees nomment et que leur liste n'a pas.
             SELECT @c = STRING_AGG(CAST(N'INSERT INTO ' + v.Liste + N' (Code' + v.Actif + N') SELECT x.Code' + v.Zero + N' FROM (SELECT DISTINCT ' + v.Valeur + N' AS Code FROM #l{t.V3} AS l) AS x WHERE x.Code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM '
                 + v.Liste + N' AS c WHERE c.Code = x.Code);' AS nvarchar(max)), N' ')
             FROM (SELECT f.Liste, n.Valeur, IIF(COL_LENGTH(f.Liste, N'EstActif') IS NULL, N'', N', EstActif') AS Actif, IIF(COL_LENGTH(f.Liste, N'EstActif') IS NULL, N'', N', 0') AS Zero
                   FROM sys.foreign_key_columns AS e CROSS APPLY (SELECT OBJECT_SCHEMA_NAME(e.referenced_object_id) + N'.' + OBJECT_NAME(e.referenced_object_id) AS Liste) AS f
                   JOIN sys.columns AS c ON c.object_id = e.parent_object_id AND c.column_id = e.parent_column_id {valeur}
-                  WHERE e.parent_object_id = OBJECT_ID(N'{Ecrite(t)}') AND COL_NAME(e.referenced_object_id, e.referenced_column_id) = N'Code') AS v;
+                  WHERE e.parent_object_id = OBJECT_ID(N'{Ecrite(t)}') AND COL_NAME(e.referenced_object_id, e.referenced_column_id) = N'Code' AND c.name IN ({posees})) AS v;
             SET @s = N'CREATE TRIGGER jeu.Poser{vue} ON jeu.{vue} INSTEAD OF INSERT AS
                 SET NOCOUNT ON;
                 IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
