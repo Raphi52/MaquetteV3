@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// CE QUI N'EST PAS REPRIS ICI : un intervenant HORS répertoire (RIG v2 le cherche par SIREN, chez Infogreffe, un service externe que la V3 n'appelle
 /// pas ; sa saisie manuelle d'identité et d'adresse, car la V3 ne crée pas d'adresse). Une prévention n'a pas d'intervenant : la table INTERVENANT_PC
-/// n'a pas de rattachement à la prévention (INTERVENANT_PC.cs, colonnes INTRP_ID_PRCLL seules).
+/// n'a pas de rattachement à la prévention (INTERVENANT_PC.cs, INTRP_ID_PRCLL seul).
 ///
 /// LA LISTE DES FONCTIONS : la fonction se contrôle contre FONCTION_PC (toute la table). La liste que RIG v2 propose dans cboFonctionPC n'a pas été relue.
 /// </summary>
@@ -36,7 +36,7 @@ internal static class IntervenantsPcV2
         GesteEcran.Cle(Section, ChampNouvelleFonction), GesteEcran.Cle(Section, ChampSupprimer),
     ];
 
-    /// <summary>Un intervenant de la PC : son identifiant (INTRP_ID_INTRP), sa fonction, son rang, son abrégé du répertoire (vide hors répertoire), son identité
+    /// <summary>Un intervenant de la PC : son identifiant (Id), sa fonction, son rang, son abrégé du répertoire (vide hors répertoire), son identité
     /// et ses dates.</summary>
     internal sealed record Intervenant(int Id, string Fonction, short? Ordre, int? IdRepertoire, string Abrege, string Civilite, string Nom,
                                        DateTime? DateDebut, DateTime? DateFin);
@@ -57,11 +57,11 @@ internal static class IntervenantsPcV2
         var liste = new List<Intervenant>();
         if (!p.Pc) return liste;
         const string sql = """
-            SELECT i.INTRP_ID_INTRP AS Id, ISNULL(RTRIM(i.INTRP_FONCTION_PC), '') AS Fonction, i.INTRP_NUM_ORDRE AS Ordre,
-                   i.INTRP_ID_INTRPR AS IdRep, ISNULL(RTRIM(r.INTRPR_ABREGE), '') AS Abrege, ISNULL(RTRIM(i.INTRP_CIVILITE), '') AS Civilite,
-                   ISNULL(RTRIM(i.INTRP_NOM), '') AS Nom, i.INTRP_DATE_DEBUT AS DateDebut, i.INTRP_DATE_FIN AS DateFin
-            FROM v2.INTERVENANT_PC AS i LEFT JOIN v2.INTERVENANT_PC_REPER AS r ON r.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR
-            WHERE i.INTRP_ID_PRCLL = @id ORDER BY i.INTRP_NUM_ORDRE, i.INTRP_ID_INTRP
+            SELECT i.Id, ISNULL(RTRIM(i.FonctionOrgane), '') AS Fonction, i.Ordre,
+                   i.IdRepertoire AS IdRep, ISNULL(RTRIM(r.Abrege), '') AS Abrege, ISNULL(RTRIM(i.Civilite), '') AS Civilite,
+                   ISNULL(RTRIM(i.Denomination), '') AS Nom, i.DateDebut, i.DateFin
+            FROM pcol.IntervenantProcedure AS i LEFT JOIN rcs.IntervenantHabituel AS r ON r.Id = i.IdRepertoire
+            WHERE i.IdProcedure = @id ORDER BY i.Ordre, i.Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -84,11 +84,10 @@ internal static class IntervenantsPcV2
     /// <summary>Un refus qui met en rouge le champ « Intervenant de la PC › Libellé » et son message.</summary>
     private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
 
-    /// <summary>La fonction figure dans FONCTION_PC (sans cette table, aucune fonction n'est reconnue : refus).</summary>
+    /// <summary>La fonction figure dans pcol.FonctionOrgane.</summary>
     private static async Task<bool> FonctionAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.FONCTION_PC", ct)).Contains("R_FONCTIONPC_VALEUR")) return false;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @f", ct, new SqlParameter("@f", fonction));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.FonctionOrgane WHERE Code = @f", ct, new SqlParameter("@f", fonction));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }
 
@@ -97,13 +96,13 @@ internal static class IntervenantsPcV2
     private static async Task<Ajout?> RepertoireAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_COMPLEMENT_NOM, INTRPR_ID_ADRBS, INTRPR_ADRESSE_MAIL, INTRPR_TELEPHONE, INTRPR_FAX
-            FROM v2.INTERVENANT_PC_REPER WHERE INTRPR_ABREGE = @a ORDER BY INTRPR_ID_INTRPR
+            SELECT TOP (1) Id, Civilite, Denomination, ComplementDenomination, IdAdresse, Courriel, Telephone, Fax
+            FROM rcs.IntervenantHabituel WHERE Abrege = @a ORDER BY Id
             """, ct, new SqlParameter("@a", abrege));
         if (!await r.ReadAsync(ct)) return null;
-        return new(r.GetInt32(0), abrege, "", FormeLigne.Texte(r, "INTRPR_CIVILITE"), FormeLigne.Texte(r, "INTRPR_NOM"),
-            Vide(FormeLigne.Texte(r, "INTRPR_COMPLEMENT_NOM")), r.IsDBNull(4) ? null : r.GetInt32(4), Vide(FormeLigne.Texte(r, "INTRPR_ADRESSE_MAIL")),
-            Vide(FormeLigne.Texte(r, "INTRPR_TELEPHONE")), Vide(FormeLigne.Texte(r, "INTRPR_FAX")));
+        return new(r.GetInt32(0), abrege, "", FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"),
+            Vide(FormeLigne.Texte(r, "ComplementDenomination")), r.IsDBNull(4) ? null : r.GetInt32(4), Vide(FormeLigne.Texte(r, "Courriel")),
+            Vide(FormeLigne.Texte(r, "Telephone")), Vide(FormeLigne.Texte(r, "Fax")));
     }
 
     private static string? Vide(string? texte) => string.IsNullOrEmpty(texte) ? null : texte;
@@ -174,11 +173,11 @@ internal static class IntervenantsPcV2
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["INTRP_ID_PRCLL"] = p.Id, ["INTRP_NUM_ORDRE"] = (short)(liste.Count + 1), ["INTRP_FONCTION_PC"] = a.Fonction,
-                ["INTRP_ID_INTRPR"] = a.IdRepertoire, ["INTRP_CIVILITE"] = a.Civilite, ["INTRP_NOM"] = a.Nom, ["INTRP_COMPLEMENT_NOM"] = a.Complement,
-                ["INTRP_ID_ADRBS"] = a.IdAdresse, ["INTRP_ADRESSE_MAIL"] = a.Mail, ["INTRP_TELEPHONE"] = a.Telephone, ["INTRP_FAX"] = a.Fax,
+                ["Qualite"] = "Intervenant", ["IdProcedure"] = p.Id, ["Ordre"] = (short)(liste.Count + 1), ["FonctionOrgane"] = a.Fonction,
+                ["IdRepertoire"] = a.IdRepertoire, ["Civilite"] = a.Civilite, ["Denomination"] = a.Nom, ["ComplementDenomination"] = a.Complement,
+                ["IdAdresse"] = a.IdAdresse, ["Courriel"] = a.Mail, ["Telephone"] = a.Telephone, ["Fax"] = a.Fax,
             };
-            var id = await CreationV2.InsererAsync(geste, "v2.INTERVENANT_PC", "INTRP_ID_INTRP", valeurs, ct);
+            var id = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.IntervenantProcedure", valeurs, ct);
             traces.Add(new TraceGeste("affaire", $"l'intervenant {a.Abrege} de {p.EnMots}", id.ToString(CultureInfo.InvariantCulture), "a cree",
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["Fonction"] = a.Fonction, ["Abrégé"] = a.Abrege }, null));
             return (traces, $"intervenant {a.Abrege} ({a.Fonction}) ajouté");
@@ -189,17 +188,17 @@ internal static class IntervenantsPcV2
         var ligne = m.Cible.Id.ToString(CultureInfo.InvariantCulture);
         if (m.Supprimer)
         {
-            await geste.EcrireAsync("DELETE FROM v2.INTERVENANT_PC WHERE INTRP_ID_INTRP = @id", ct, new SqlParameter("@id", m.Cible.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.ActeurProcedure WHERE Id = @id", ct, new SqlParameter("@id", m.Cible.Id));
             var restants = liste.Where(i => i.Id != m.Cible.Id).ToList();
             for (var i = 0; i < restants.Count; i++)
-                await geste.EcrireAsync("UPDATE v2.INTERVENANT_PC SET INTRP_NUM_ORDRE = @o WHERE INTRP_ID_INTRP = @id AND ISNULL(INTRP_NUM_ORDRE, 0) <> @o",
+                await geste.EcrireAsync("UPDATE pcol.ActeurProcedure SET Ordre = @o WHERE Id = @id AND ISNULL(Ordre, 0) <> @o",
                     ct, new SqlParameter("@o", (short)(i + 1)), new SqlParameter("@id", restants[i].Id));
             traces.Add(new TraceGeste("affaire", objet, ligne, "a supprime",
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["Fonction"] = m.Cible.Fonction, ["Abrégé"] = m.Cible.Abrege }, null));
             return (traces, $"intervenant n° {m.Rang} supprimé");
         }
 
-        await geste.EcrireAsync("UPDATE v2.INTERVENANT_PC SET INTRP_FONCTION_PC = @f WHERE INTRP_ID_INTRP = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.ActeurProcedure SET FonctionOrgane = @f WHERE Id = @id", ct,
             new SqlParameter("@f", m.NouvelleFonction!), new SqlParameter("@id", m.Cible.Id));
         traces.Add(new TraceGeste("affaire", objet, ligne, "a modifie",
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Fonction"] = m.Cible.Fonction },

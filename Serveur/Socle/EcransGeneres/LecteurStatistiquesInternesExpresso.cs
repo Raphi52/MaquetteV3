@@ -72,7 +72,7 @@ internal static partial class StatistiquesInternes
 
     // Les tables du SQL de RIG v2 encore dans le schema v2 (prefixees « v2. » a la lecture). Les appels et les audiences sont au modele neuf
     // (pcol.AppelAffaire, pcol.Audience : lot 6 du plan-ed72ac5b) : Jugements les nomme sous leurs noms V3.
-    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(INSTANCE|NATURE_AFFAIRE|DECISION_JUDICIAIRE|SOUS_RUBRIQUE_NAF|ETABLISSEMENT_PC|EQUIV_NAF|CHIFFRES_PC)\b",
+    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(INSTANCE|NATURE_AFFAIRE|DECISION_JUDICIAIRE|SOUS_RUBRIQUE_NAF|EQUIV_NAF|CHIFFRES_PC)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TablesV2();
 
@@ -215,12 +215,12 @@ internal static partial class StatistiquesInternes
     // ------------------------------------------------------------ « Ouvertures par activité » (m_GenererStatsActivites :1864-2138)
 
     private static string ActivitesCommun(string n) =>
-        "FROM ETABLISSEMENT_PC WITH (NOLOCK) RIGHT OUTER JOIN pcol.ProcedureCollective WITH (NOLOCK) ON ETBPC_ID_PRCLL = Id LEFT OUTER JOIN " +
-        "CHIFFRES_PC WITH (NOLOCK) ON Id = CHFPC_ID_PRCLL LEFT OUTER JOIN SOUS_RUBRIQUE_NAF WITH (NOLOCK) INNER JOIN EQUIV_NAF WITH (NOLOCK) " +
-        $"ON SRNAF_CODE = ISNULL(EQNAF_NIV_{n}, '') ON ETBPC_CODE_NAF = EQNAF_NIV_5 WHERE (EstExterieure = 0) AND (" +
+        "FROM pcol.EtablissementProcedure AS etb WITH (NOLOCK) RIGHT OUTER JOIN pcol.ProcedureCollective AS pc WITH (NOLOCK) ON etb.IdProcedure = pc.Id LEFT OUTER JOIN " +
+        "CHIFFRES_PC WITH (NOLOCK) ON pc.Id = CHFPC_ID_PRCLL LEFT OUTER JOIN SOUS_RUBRIQUE_NAF WITH (NOLOCK) INNER JOIN EQUIV_NAF WITH (NOLOCK) " +
+        $"ON SRNAF_CODE = ISNULL(EQNAF_NIV_{n}, '') ON etb.CodeNaf = EQNAF_NIV_5 WHERE (EstExterieure = 0) AND (" +
         "(DateSauvegarde BETWEEN {DU} AND {AU}) OR ((DateSauvegarde IS NULL) AND ((DateSolution BETWEEN {DU} AND {AU} AND Solution LIKE 'LIJI%') OR " +
         "(DateSecondeSolution BETWEEN {DU} AND {AU} AND SecondeSolution LIKE 'LIJI%'))) OR ((DateOuverture BETWEEN {DU} AND {AU}) AND (DateSauvegarde IS NULL) " +
-        "AND (Solution IS NULL OR Solution NOT LIKE 'LIJI%') AND (SecondeSolution IS NULL OR SecondeSolution NOT LIKE 'LIJI%'))) AND ETBPC_NUM_ORDRE = 1 ";
+        "AND (Solution IS NULL OR Solution NOT LIKE 'LIJI%') AND (SecondeSolution IS NULL OR SecondeSolution NOT LIKE 'LIJI%'))) AND etb.Ordre = 1 ";
 
     private static string ActivitesRequete(string n, string[] plages) => string.Join(" UNION ALL ", plages.Select((condition, k) =>
         $"SELECT '{k + 1}' AS plage, ISNULL(EQNAF_NIV_{n}, '') AS NIV_31,COUNT(DISTINCT NumeroProcedure) AS [NB], ISNULL(SRNAF_LIBELLE,'Sans activité ou activité inconnue') AS libelle " +

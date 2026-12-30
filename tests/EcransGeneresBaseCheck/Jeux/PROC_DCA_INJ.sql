@@ -8,17 +8,6 @@
 -- injonction EST un depot ; PROC_DCA n'a pas de .attendu, le banc ne controle ses lignes qu'avant les jeux. Le jumeau
 -- « relance IDCA SANS instance » est dans PROC_DCA_RELANCE.sql (dossier 1100412, demande 1100458) : sa diligence est
 -- une relance, elle appartient a cet ecran-la.
--- Les mots directeurs que l'injonction ecrit (MotsDirecteursV2.cs, lot 5 du plan-0b5d53ce) : les tables de PROC_MDJUD.sql et
--- PROC_XXAFF.sql (jouees apres ce jeu), creees ici a l'identique, plus les colonnes de RIG_DEV qu'elles n'ont pas (date d'audience, chambre).
-IF OBJECT_ID(N'v2.RIG_MOTS_DIRECTEUR_PCINST') IS NULL
-    CREATE TABLE v2.RIG_MOTS_DIRECTEUR_PCINST (MDPCI_ID_MDPCI int NOT NULL PRIMARY KEY, MDPCI_ID_PRCLL int NULL, MDPCI_ID_INSTN int NULL,
-        MDPCI_MOTS varchar(max) NULL, MDPCI_ID_PREVE int NULL);
-IF COL_LENGTH('v2.RIG_MOTS_DIRECTEUR_PCINST', 'MDPCI_DATE_AUD') IS NULL ALTER TABLE v2.RIG_MOTS_DIRECTEUR_PCINST ADD MDPCI_DATE_AUD datetime NULL;
-IF OBJECT_ID(N'v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE') IS NULL
-    CREATE TABLE v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE (MDAUD_ID_MDAUD int NOT NULL PRIMARY KEY, MDAUD_ID_MDPCI int NOT NULL);
-IF COL_LENGTH('v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE', 'MDAUD_DATE_AUDIENCE') IS NULL
-    ALTER TABLE v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE ADD MDAUD_DATE_AUDIENCE datetime NULL;
-IF COL_LENGTH('v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE', 'MDAUD_CHAMBRE') IS NULL ALTER TABLE v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE ADD MDAUD_CHAMBRE varchar(10) NULL;
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant) et l'action de chaque diligence.
 SET IDENTITY_INSERT rcs.Identite ON;

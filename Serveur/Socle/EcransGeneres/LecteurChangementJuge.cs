@@ -68,7 +68,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 
     private const string FonctionsTitulaire = "('JCT', 'JC')", FonctionsSuppleant = "('JCS')";
 
-    private const string JugeCherche = "(j.JUG_NOM LIKE {0} OR j.JUG_PRENOM LIKE {0} OR j.JUG_ABREGE LIKE {0})";
+    private const string JugeCherche = "(j.Patronyme LIKE {0} OR j.Prenom LIKE {0} OR j.Abrege LIKE {0})";
 
     // Une ligne par PC. Le juge a remplacer present plusieurs fois (:195) : un juge de la fonction recherchee, cherche, qui a
     // plusieurs lignes en mission dans la PC (toutes fonctions, la liste JugesCommissaire de :303-317).
@@ -77,19 +77,19 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
                p.EstAuForfait AS Forfait, c.Type AS TypeClient, c.Statut AS StatutClient, c.EstComptePc,
                (SELECT COUNT(*) FROM rec.ClientAdresse AS ca WHERE ca.IdClient = c.Id) AS AdressesClient,
                {OrganesPc.Juges("p", "JCT", justeNom: false)} AS Jct, {OrganesPc.Juges("p", "JCS", justeNom: false)} AS Jcs,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                                 WHERE ej.ETJCM_ID_PRCLL = p.Id AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge}
-                                   AND (SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM AS e2 WHERE e2.ETJCM_ID_PRCLL = p.Id
-                                        AND e2.ETJCM_FIN_MISSION = 0 AND e2.ETJCM_ID_JUG = ej.ETJCM_ID_JUG) > 1) THEN 1 ELSE 0 END AS JugeEnDouble,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a JOIN v2.ETRE_JUGE_COMM AS ej ON ej.ETJCM_ID_JUG = a.ETJCMA_ID_JUG_A_REMPLACER
-                                 JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                                 WHERE a.ETJCMA_ID_PRCLL = p.Id AND a.ETJCMA_DATE_ORDOSIGN IS NULL AND ej.ETJCM_ID_PRCLL = p.Id
-                                   AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge}) THEN 1 ELSE 0 END AS EnAttente,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+                                 WHERE ej.IdProcedure = p.Id AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge}
+                                   AND (SELECT COUNT(*) FROM pcol.JugeDesigne AS e2 WHERE e2.IdProcedure = p.Id
+                                        AND e2.EstMissionTerminee = 0 AND e2.IdMagistrat = ej.IdMagistrat) > 1) THEN 1 ELSE 0 END AS JugeEnDouble,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.ChangementJuge AS a JOIN pcol.JugeDesigne AS ej ON ej.IdMagistrat = a.IdMagistratAncien
+                                 JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+                                 WHERE a.IdProcedure = p.Id AND a.SigneLe IS NULL AND ej.IdProcedure = p.Id
+                                   AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge}) THEN 1 ELSE 0 END AS EnAttente,
                COUNT(*) OVER () AS Total
         FROM pcol.ProcedureCollective AS p
         JOIN rec.Client AS c ON c.Id = p.IdClient
-        WHERE EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                      WHERE ej.ETJCM_ID_PRCLL = p.Id AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge})
+        WHERE EXISTS (SELECT 1 FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+                      WHERE ej.IdProcedure = p.Id AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge})
           {filtres}
         ORDER BY p.NumeroProcedure, p.Id
         """;
@@ -100,7 +100,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
     /// <summary>Pour l'ecrivain (EcrivainChangementJuge.cs) : la ligne de la PC @id dans la recherche du juge @juge (son id) dans la
     /// fonction titulaire ou suppleante, aux colonnes de la liste (ErreursBloquantes, EnAttente).</summary>
     internal static string RequetePc(bool suppleant)
-        => Requete(suppleant ? FonctionsSuppleant : FonctionsTitulaire, "AND j.JUG_ID_JUG = @juge", "AND p.Id = @id")
+        => Requete(suppleant ? FonctionsSuppleant : FonctionsTitulaire, "AND j.Id = @juge", "AND p.Id = @id")
             .Replace("TOP (@plafond)", "TOP (1)", StringComparison.Ordinal);
 
     /// <summary>Les fonctions du juge a remplacer (:190-200) : titulaire 'JCT', 'JC' ; suppleant 'JCS'.</summary>
@@ -121,9 +121,9 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
         {
             // « andAutreJuge » (:203-205), comparaison « égal » : l'autre juge tient l'AUTRE fonction dans la PC.
             filtres.Add($"""
-                EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ea JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ea.ETJCM_ID_JUG
-                        WHERE ea.ETJCM_ID_PRCLL = p.Id AND ea.ETJCM_FIN_MISSION = 0
-                          AND ea.ETJCM_FONCTION_PC IN {(suppleant ? FonctionsTitulaire : FonctionsSuppleant)}
+                EXISTS (SELECT 1 FROM pcol.JugeDesigne AS ea JOIN pcol.Juge AS j ON j.Id = ea.IdMagistrat
+                        WHERE ea.IdProcedure = p.Id AND ea.EstMissionTerminee = 0
+                          AND ea.FonctionOrgane IN {(suppleant ? FonctionsTitulaire : FonctionsSuppleant)}
                           AND {string.Format(CultureInfo.InvariantCulture, JugeCherche, "@autre")})
                 """);
             parametres.Add(new SqlParameter("@autre", FormeLigne.Contient(autre)));
@@ -180,13 +180,13 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 
     // Les juges et les mandataires en mission de la PC (requeteSqlJugePc et requeteSqlMandataire, :229-249).
     private const string Organes = """
-        SELECT ej.ETJCM_FONCTION_PC AS Fonction, LTRIM(RTRIM(ISNULL(j.JUG_NOM, '') + ' ' + ISNULL(j.JUG_PRENOM, ''))) AS Nom, ej.ETJCM_ID_ETJCM AS Ordre, 1 AS Rang
-        FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-        WHERE ej.ETJCM_ID_PRCLL = @id AND ej.ETJCM_FIN_MISSION = 0
+        SELECT ej.FonctionOrgane AS Fonction, LTRIM(RTRIM(ISNULL(j.Patronyme, '') + ' ' + ISNULL(j.Prenom, ''))) AS Nom, ej.Id AS Ordre, 1 AS Rang
+        FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+        WHERE ej.IdProcedure = @id AND ej.EstMissionTerminee = 0
         UNION ALL
-        SELECT g.GRRPC_FONCTION_PC, mp.MNDPC_NOM + ISNULL(' ' + mp.MNDPC_COMPLEMENT_NOM, ''), g.GRRPC_ID_GRRPC, 2
-        FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-        WHERE g.GRRPC_ID_PRCLL = @id AND g.GRRPC_FONCTION_PC IN ('MDJ', 'RDC', 'LQJ', 'LIQ', 'MJ') AND g.GRRPC_FIN_MISSION = 0
+        SELECT g.FonctionOrgane, mp.Denomination + ISNULL(' ' + mp.ComplementDenomination, ''), g.Id, 2
+        FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+        WHERE g.IdProcedure = @id AND g.FonctionOrgane IN ('MDJ', 'RDC', 'LQJ', 'LIQ', 'MJ') AND g.EstMissionTerminee = 0
         ORDER BY Rang, Ordre
         """;
 
@@ -221,16 +221,16 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 
     // Le changement en attente le plus recent de la PC (sans ordonnance signee) : ce qu'il a saisi (en tete du fichier, FICHE).
     private const string EnAttente = """
-        SELECT TOP (1) n.JUG_ABREGE AS Nouveau, i.INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.JUG_ABREGE AS JugeDecision, gd.Abrege AS GreffierDecision,
+        SELECT TOP (1) n.Abrege AS Nouveau, i.INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.Abrege AS JugeDecision, gd.Abrege AS GreffierDecision,
                d.DCJDC_NATURE_DOC_GED, d.DCJDC_NOM_DEPOSANT_GED
-        FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a
-        JOIN v2.JUGE AS n ON n.JUG_ID_JUG = a.ETJCMA_ID_JUG_NOUVEAU
-        LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC
+        FROM pcol.ChangementJuge AS a
+        JOIN pcol.Juge AS n ON n.Id = a.IdMagistratNouveau
+        LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.IdDecision
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-        LEFT JOIN v2.JUGE AS jd ON jd.JUG_ID_JUG = d.DCJDC_ID_JUG
+        LEFT JOIN pcol.Juge AS jd ON jd.Id = d.DCJDC_ID_JUG
         LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
-        WHERE a.ETJCMA_ID_PRCLL = @id AND a.ETJCMA_DATE_ORDOSIGN IS NULL
-        ORDER BY a.ETJCMA_DATE_CREATION DESC, a.ETJCMA_ID_ETJCMA DESC
+        WHERE a.IdProcedure = @id AND a.SigneLe IS NULL
+        ORDER BY a.CreeLe DESC, a.Id DESC
         """;
 
     /// <summary>« Paramètres », « Nouveau juge » et « Décision » de la PC <paramref name="pc"/> (en tete du fichier, FICHE).</summary>

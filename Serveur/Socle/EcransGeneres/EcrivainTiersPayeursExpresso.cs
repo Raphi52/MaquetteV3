@@ -199,7 +199,7 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
     private static async Task<int?> MandataireAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         if (abrege.Length == 0) return null;
-        await using var r = await geste.LireAsync("SELECT MNDPC_ID_MNDPC FROM v2.MANDATAIRE_PC WHERE MNDPC_ABREGE = @m", ct, new SqlParameter("@m", abrege));
+        await using var r = await geste.LireAsync("SELECT Id AS MNDPC_ID_MNDPC FROM pcol.MandataireJudiciaire WHERE Abrege = @m", ct, new SqlParameter("@m", abrege));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
@@ -207,8 +207,8 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT p.PYEUR_ID_PYEUR, p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE, p.PYEUR_CODE_POSTAL,
-                   p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, p.PYEUR_ID_MNDPC, m.MNDPC_ABREGE
-            FROM v2.PAYEUR AS p WITH (UPDLOCK) LEFT JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = p.PYEUR_ID_MNDPC
+                   p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, p.PYEUR_ID_MNDPC, m.Abrege AS MNDPC_ABREGE
+            FROM v2.PAYEUR AS p WITH (UPDLOCK) LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
             WHERE p.PYEUR_ID_PYEUR = @id AND p.PYEUR_IS_PRINCIPAL = 1
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

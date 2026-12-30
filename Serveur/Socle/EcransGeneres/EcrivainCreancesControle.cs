@@ -378,7 +378,7 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
 ///     (LancerEditionContestations, …Debiteur, …LRAR) -- les éditions des évènements de l'instance (EditionsEvenement.CreerAsync, lot 20), sur la
 ///     demande de la contestation (celle de l'affaire de l'instance) ;
 ///   - « SUPPRIMER » (cmdSuppr_Click :513-734), après la question de RIG v2 (descripteur) : contestée, sa créance transitoire « Supprimée » ; puis
-///     l'instance et ce qui en dépend (décision, dépôt, évènements, parties, appels, mots directeurs et leurs dates, destinataires lot 2, notes,
+///     l'instance et ce qui en dépend (décision, dépôt, évènements, parties, appels, destinataires lot 2, notes,
 ///     chefs de demande et leurs décisions, l'instance) ; admise, la créance PC et son créancier ; enfin le numéro de rôle (JRJC) et le numéro
 ///     de dépôt (JDOJC) rendus au compteur dans leur année (« Annulation adm créances »).
 /// Un numéro qui ne se rend pas n'arrête pas la suppression : RIG v2 l'annonce (« Une erreur est survenue lors de la libération du n° de JC … »,
@@ -545,18 +545,18 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             // 1 - le dépôt de l'instance (:576-589) ; 2 - les suppressions (:592-660).
             int? idDepot = null;
             var numDepot = "";
-            if (instance is { } inst && await DemandeClotureeV2.TableAsync(geste, "v2.DEPOT_PC", ct))
+            if (instance is { } inst && await DemandeClotureeV2.TableAsync(geste, "pcol.DepotProcedure", ct))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) d.DPTPC_ID_DPTPC, d.DPTPC_NUM_DEPOT FROM pcol.Evenement AS e INNER JOIN v2.DEPOT_PC AS d ON e.Id = d.DPTPC_ID_EVNPR
+                    SELECT TOP (1) d.Id, d.NumeroDepot FROM pcol.Evenement AS e INNER JOIN pcol.DepotProcedure AS d ON e.Id = d.IdEvenement
                     WHERE e.IdInstance = @i
                     """, ct, new SqlParameter("@i", inst)))
-                    if (await r.ReadAsync(ct)) { idDepot = r.GetInt32(0); numDepot = FormeLigne.Texte(r, "DPTPC_NUM_DEPOT"); }
+                    if (await r.ReadAsync(ct)) { idDepot = r.GetInt32(0); numDepot = FormeLigne.Texte(r, "NumeroDepot"); }
             if (transitoire is { } idTransitoire)
                 await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = 'Supprimée' WHERE CRTRA_ID_CRTRA = @t", ct, new SqlParameter("@t", idTransitoire));
             if (instance is { } i)
             {
                 await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", i));
-                if (idDepot is { } dep) await geste.EcrireAsync("DELETE FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @d", ct, new SqlParameter("@d", dep));
+                if (idDepot is { } dep) await geste.EcrireAsync("DELETE FROM pcol.DepotProcedure WHERE Id = @d", ct, new SqlParameter("@d", dep));
                 await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", i, ct);
                 await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", i));
                 foreach (var (table, sql) in Dependances)
@@ -598,8 +598,6 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     private static readonly (string Table, string Sql)[] Dependances =
     [
         ("pcol.AppelAffaire", "DELETE FROM pcol.AppelAffaire WHERE IdInstance = @i"),
-        ("v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE", "DELETE FROM v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE WHERE MDAUD_ID_MDPCI IN (SELECT MDPCI_ID_MDPCI FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i)"),
-        ("v2.RIG_MOTS_DIRECTEUR_PCINST", "DELETE FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i"),
         ("v2.DESTINATAIRES_EDITIONS_LOT2", "DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i"),
         ("v2.NOTE_PROCEDURE", "DELETE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_INSTN = @i"),
         ("v2.CHEF_DECISION", "DELETE FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM IN (SELECT CHFDM_ID_CHFDM FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i)"),

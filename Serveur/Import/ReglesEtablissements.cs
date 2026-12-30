@@ -370,10 +370,10 @@ public static class Etablissements
     private static CodePorte Porte(string table, string colonne) => new(table, colonne, $"{colonne} <> ''");
 
     internal static readonly CodePorte[]
-        TypesAdresse = [Porte("ETABLISSEMENT", "ETBLS_TYPE_ADRESSE"), Porte("BRANCHE_ACTIVITE", "BRACT_TYPE_ADRESSE")], StatutsLocal = [Porte("ETABLISSEMENT", "ETBLS_STATUT_LOCAL")],
+        TypesAdresse = [Porte("ETABLISSEMENT", "ETBLS_TYPE_ADRESSE"), Porte("BRANCHE_ACTIVITE", "BRACT_TYPE_ADRESSE"), Porte("ETABLISSEMENT_PC", "ETBPC_TYPE_ADRESSE")], StatutsLocal = [Porte("ETABLISSEMENT", "ETBLS_STATUT_LOCAL")],
         Greffes = [Porte("ETABLISSEMENT", "ETBLS_CODE_GREFFE"), Porte("ETABLISSEMENT", "ETBLS_CODE_GREFFE_2"), Porte("ENTOURAGE", "ENTRG_CODE_GREFFE"), Porte("MUTATION_FONDS", "MTFND_CODE_GREFFE"),
-                   Porte("HORS_RESSORT", "HRRSS_CODE_GREFFE")],
-        Nafs = [Porte("ACTIVITE", "ACTVT_CODE_NAF"), Porte("BRANCHE_ACTIVITE", "BRACT_CODE_NAF")], Apes = [Porte("ACTIVITE", "ACTVT_CODE_APE"), Porte("BRANCHE_ACTIVITE", "BRACT_CODE_APE")],
+                   Porte("HORS_RESSORT", "HRRSS_CODE_GREFFE"), Porte("ETABLISSEMENT_PC", "ETBPC_CODE_GREFFE")],
+        Nafs = [Porte("ACTIVITE", "ACTVT_CODE_NAF"), Porte("BRANCHE_ACTIVITE", "BRACT_CODE_NAF"), Porte("ETABLISSEMENT_PC", "ETBPC_CODE_NAF")], Apes = [Porte("ACTIVITE", "ACTVT_CODE_APE"), Porte("BRANCHE_ACTIVITE", "BRACT_CODE_APE")],
         SensDates = [Porte("ENTOURAGE", "ENTRG_SENS_DATE_ENTOURAGE")], Pays = [Porte("ENTOURAGE", "ENTRG_PAYS"), Porte("HORS_RESSORT", "HRRSS_PAYS")], Monnaies = [Porte("MUTATION_FONDS", "MTFND_MONNAIE")],
         Civilites = [Porte("ENTOURAGE", "ENTRG_CIVILITE")], Nationalites = [Porte("ENTOURAGE", "ENTRG_NATIONALITE")], FormesJuridiques = [Porte("ENTOURAGE", "ENTRG_FORME_JURIDIQUE_UTI")],
         TypesRcs = [Porte("HORS_RESSORT", "HRRSS_TYPE_RCS")], NaturesActe = [Porte("MUTATION_FONDS", "MTFND_NATURE_ACTE")];
@@ -386,7 +386,7 @@ public static class Etablissements
         new("MODE_EXPLOITATION", "ModeExploitation", "R_MODEEXPLOI_VALEUR",
             [("R_MODEEXPLOI_VALEUR", "Code"), ("R_MODEEXPLOI_LIBELLE_ECRAN", "Libelle"), ("R_MODEEXPLOI_ABREGE_EDIT", "LibelleAbrege"), ("R_MODEEXPLOI_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_MODEEXPLOI_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_MODEEXPLOI_UTILISABLE_SAISIE", "EstActif"), ("R_MODEEXPLOI_INFOGREFFE", "CodeInfogreffe")])
         {
-            EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_MODE_EXPLOITATION"), Porte("BRANCHE_ACTIVITE", "BRACT_MODE_EXPLOITATION")]),
+            EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_MODE_EXPLOITATION"), Porte("BRANCHE_ACTIVITE", "BRACT_MODE_EXPLOITATION"), Porte("ETABLISSEMENT_PC", "ETBPC_MODE_EXPLOITATION")]),
             Ecartees = EcartsDeListe.Ecarter("R_MODEEXPLOI_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
@@ -399,7 +399,7 @@ public static class Etablissements
         new("ORIGINE_FONDS", "TypeOrigineFonds", "R_ORIGINEFON_VALEUR",
             [("R_ORIGINEFON_VALEUR", "Code"), ("R_ORIGINEFON_LIBELLE_ECRAN", "Libelle"), ("R_ORIGINEFON_ABREGE_EDIT", "LibelleAbrege"), ("R_ORIGINEFON_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ORIGINEFON_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_ORIGINEFON_UTILISABLE_SAISIE", "EstActif"), ("R_ORIGINEFON_INFOGREFFE", "CodeInfogreffe"), ("R_ORIGINEFON_VALEUR_NFEAI_RECEP", "CodesInpi")])
         {
-            EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_ORIGINE_FONDS"), Porte("BRANCHE_ACTIVITE", "BRACT_ORIGINE_FONDS")]),
+            EstListe = true, HorsListe = new([Porte("ETABLISSEMENT", "ETBLS_ORIGINE_FONDS"), Porte("BRANCHE_ACTIVITE", "BRACT_ORIGINE_FONDS"), Porte("ETABLISSEMENT_PC", "ETBPC_ORIGINE_FONDS")]),
             Ecartees = EcartsDeListe.Ecarter("R_ORIGINEFON_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
@@ -413,7 +413,7 @@ public static class Etablissements
         new("ROLE_ENTOURAGE", "RoleEntourage", "R_ROLEENTOUR_VALEUR",
             [("R_ROLEENTOUR_VALEUR", "Code"), ("R_ROLEENTOUR_LIBELLE_ECRAN", "Libelle"), ("R_ROLEENTOUR_ABREGE_EDIT", "LibelleAbrege"), ("R_ROLEENTOUR_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ROLEENTOUR_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_ROLEENTOUR_UTILISABLE_SAISIE", "EstActif"), ("R_ROLEENTOUR_INFOGREFFE", "CodeInfogreffe")])
         {
-            EstListe = true, HorsListe = new([Porte("ENTOURAGE", "ENTRG_ROLE_ENTOURAGE")]),
+            EstListe = true, HorsListe = new([Porte("ENTOURAGE", "ENTRG_ROLE_ENTOURAGE"), .. Organes.RolesEntourage]),
             Ecartees = EcartsDeListe.Ecarter("R_ROLEENTOUR_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),

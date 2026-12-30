@@ -66,8 +66,8 @@ internal sealed class EcrivainDepotsCoffre : IEcrivainEcran
             Proposer(EcrivainDepotsEvenementPc.EtapeEvenement, EcrivainDepotsEvenementPc.ChampDate, jour);
             // Le déposant : l'organe en mission sur la procédure dont le coffre est celui du dépôt.
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) CONCAT(RTRIM(g.GRRPC_FONCTION_PC), ' ', RTRIM(m.MNDPC_ABREGE)) AS Organe FROM pcol.ProcedureCollective AS p JOIN v2.GERER_PC AS g ON g.GRRPC_ID_PRCLL = p.Id
-                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE p.NumeroProcedure = @n AND m.MNDPC_NOM_COFFRE = @c AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY g.GRRPC_NUM_ORDRE
+                SELECT TOP (1) CONCAT(RTRIM(g.FonctionOrgane), ' ', RTRIM(m.Abrege)) AS Organe FROM pcol.ProcedureCollective AS p JOIN pcol.MandataireDesigne AS g ON g.IdProcedure = p.Id
+                JOIN pcol.MandataireJudiciaire AS m ON m.Id = g.IdMandataireJudiciaire WHERE p.NumeroProcedure = @n AND m.NomCoffre = @c AND ISNULL(g.EstMissionTerminee, 0) = 0 ORDER BY g.Ordre
                 """, ct, new SqlParameter("@n", Saisi(geste, EcrivainDepotsEvenementPc.EtapeProcedure, EcrivainDepotsEvenementPc.ChampNumero) is { Length: > 0 } pc ? pc : affaire), new SqlParameter("@c", coffre));
             if (coffre.Length > 0 && await r.ReadAsync(ct)) Proposer(EcrivainDepotsEvenementPc.EtapeEvenement, DepotsPcV2.ChampDeposant, r.GetString(0).Trim());
         }

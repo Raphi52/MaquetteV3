@@ -32,7 +32,7 @@ internal static class AudiencesV2
     internal const string Libelle = """
         CASE WHEN a.EstAudience = 0
              THEN 'Cabinet du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
-                  + ISNULL(LTRIM(RTRIM(jc.JUG_NOM + ISNULL(' ' + jc.JUG_PRENOM, ''))), '')
+                  + ISNULL(LTRIM(RTRIM(jc.Patronyme + ISNULL(' ' + jc.Prenom, ''))), '')
              ELSE 'Audience du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
                   + CASE WHEN se.Code IS NOT NULL THEN 'Section ' + se.Libelle + ' (' + a.Section + ')'
                          WHEN ch.Code IS NOT NULL THEN 'Chambre ' + ch.Libelle + ' (' + a.Chambre + ')'
@@ -44,7 +44,7 @@ internal static class AudiencesV2
     internal const string Jointures = """
         LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
         LEFT JOIN pcol.Section AS se ON se.Code = a.Section
-        LEFT JOIN v2.JUGE AS jc ON jc.JUG_ID_JUG = a.IdJuge
+        LEFT JOIN pcol.Juge AS jc ON jc.Id = a.IdJuge
         """;
 
     /// <summary>Le mode « Audience » (AUDNC_AUDIENCE = 1) ou « Cabinet » (0) d'un critere saisi ; null s'il n'est ni l'un ni l'autre.</summary>

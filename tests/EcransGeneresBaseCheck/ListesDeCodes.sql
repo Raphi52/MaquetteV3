@@ -10,3 +10,11 @@ INSERT INTO pcol.TypeAudience (Code, EstActif, EstAudience) VALUES ('AUD', 0, 1)
 -- Les types de voie et les pays des adresses des jeux, sans libelle (RCS-003 : rcs.Adresse les exige). Un code qu'un jeu pose lui-meme reste a lui.
 INSERT INTO ref.TypeVoie (Code) VALUES ('AV'), ('BD'), ('R'), ('RUE');
 INSERT INTO ref.Pays (Code, EstCee) VALUES ('BEL', 1), ('CHE', 0), ('DEU', 1), ('FRA', 1);
+-- Les fonctions des organes et des intervenants d'une procedure : la liste de RIG_DEV (FONCTION_PC, lue le 30/12/2026), que les jeux et les gestes nomment.
+INSERT INTO pcol.FonctionOrgane (Code, Libelle, EstOrgane, TypeFonction, TypeCoffre) VALUES
+    (N'ADJ', N'administrateur judiciaire', 1, N'2', N'AJMJ'), (N'CEP', N'commissaire à l''exécution du plan', 1, N'2', N'AJMJ'), (N'CI', N'chargé d''inventaire', 0, N'0', NULL),
+    (N'COMP', N'co-contractant', 0, N'0', NULL), (N'CON', N'conciliateur', 1, N'4', N'AJMJ'), (N'COP', N'chargé d''inventaire', 1, N'2', N'C-Priseurs'), (N'CREAN', N'Créancier', 0, N'0', NULL),
+    (N'CTRL', N'contrôleur', 0, N'0', NULL), (N'EXP', N'expert', 0, N'0', NULL), (N'HUI', N'huissier', 0, N'0', N'Huissiers'), (N'JC', N'juge commis', 1, N'1', NULL),
+    (N'JCP', N'juge de la prévention', 1, N'3', NULL), (N'JCS', N'juge commissaire suppléant', 1, N'1', NULL), (N'JCT', N'juge commissaire titulaire', 1, N'1', NULL),
+    (N'LIQ', N'liquidateur judiciaire', 1, N'2', N'AJMJ'), (N'LQJ', N'RDC - liquidateur judiciaire', 1, N'2', N'AJMJ'), (N'MAH', N'mandataire ad hoc', 1, N'4', N'AJMJ'),
+    (N'MDJ', N'mandataire judiciaire', 1, N'2', N'AJMJ'), (N'MJ', N'mandataire de justice - TSC', 0, N'2', NULL), (N'RDC', N'représentant des créanciers', 1, N'2', N'AJMJ'), (N'SYN', N'Syndic', 0, N'0', NULL);

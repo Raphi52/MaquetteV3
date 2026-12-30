@@ -54,17 +54,17 @@ public static class LectureBodacc
         FROM pcol.Evenement AS ev
         INNER JOIN v2.BODACC AS b ON ev.Id = b.BDCCR_ID_EVNPR
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = ev.IdProcedure
-        LEFT JOIN v2.ETABLISSEMENT_PC AS epc ON pc.Id = epc.ETBPC_ID_PRCLL
+        LEFT JOIN pcol.EtablissementProcedure AS epc ON pc.Id = epc.IdProcedure
         LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = ev.IdPrevention
-        LEFT JOIN v2.ETABLISSEMENT_PC AS eprv ON pv.PREVE_ID_PREVE = eprv.ETBPC_ID_PREVE
+        LEFT JOIN pcol.EtablissementProcedure AS eprv ON pv.PREVE_ID_PREVE = eprv.IdPrevention
         LEFT JOIN v2.BORDEREAU AS bo ON bo.BRDRC_ID_BRDRC = b.BDCCR_ID_BRDRC
         LEFT JOIN edi.BodaccEnvoi AS en ON en.IdBordereau = bo.BRDRC_ID_BRDRC
           AND ((bo.BRDRC_TYPE_BODACC = 'A_PCL' AND en.IdAnnonce IS NULL)
             OR (bo.BRDRC_TYPE_BODACC <> 'A_PCL' AND en.IdAnnonce = b.BDCCR_ID_BDCRC))
         LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.IdDossier, pv.PREVE_ID_DSRCS) AND ds.Genre = N'Rcs'
         WHERE b.BDCCR_ETAT_BODACC <> '9'
-          AND ((ISNULL(epc.ETBPC_NUM_ORDRE, 1) = 1 AND pc.NumeroProcedure IS NOT NULL)
-               OR (ISNULL(eprv.ETBPC_NUM_ORDRE, 1) = 1 AND pv.PREVE_NUM_PRV IS NOT NULL))
+          AND ((ISNULL(epc.Ordre, 1) = 1 AND pc.NumeroProcedure IS NOT NULL)
+               OR (ISNULL(eprv.Ordre, 1) = 1 AND pv.PREVE_NUM_PRV IS NOT NULL))
 
         """;
 

@@ -246,7 +246,7 @@ public static class Dirigeants
 
     public static readonly Registre.Table
         Fonction = AvecColonnes(Liste("FONCTION_DIRIGEANT", "FonctionDirigeant", "R_FONCTIONDI_",
-                new([new("DIRIGEANT", "DRGNT_FONCTION_DIRIGEANT"), new("DIRIGEANT", "DRGNT_ANC_FONCTION_DIRIGEANT"), new("REPRESENTANT_PM", "RPPM_FONCTION_DIRIGEANT")]),
+                new([new("DIRIGEANT", "DRGNT_FONCTION_DIRIGEANT"), new("DIRIGEANT", "DRGNT_ANC_FONCTION_DIRIGEANT"), new("REPRESENTANT_PM", "RPPM_FONCTION_DIRIGEANT"), .. Organes.Fonctions]),
                 (EcartsDeListe.Partenaire, "CODE_NFEAI VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP CODE_INPI VALEUR_INPI INFOGREFFE_RECEP"),
                 ("ce que la fonction rend obligatoire ou fausse a la saisie dans RIG v2 : aucun ecran de la V3 ne le lit, le dirigeant porte sa propre reponse",
                  "ORIENTATION ORGANE_COLLEGIAL TYPE_COLLEGIAL TOUJOURS_PERS_PHY ASSOCIE_ISR DIRECTION_ADMINI SURVEILLANCE CONTROLE_EXTERNE COMPA_FJ SAISIE_NAIS SAISIE_IMR TNS_OUI REGIME_MAT ENGAGE_STE_AFF VERIF_PIECE_IDENT")),

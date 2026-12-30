@@ -314,7 +314,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, "DELETE FROM pcol.Evenement WHERE IdProcedure = @p AND Id >= @e AND TypeEvenement = @c AND DateEvenement = CONVERT(date, @j)", ("@p", e["EVNPR_ID_PRCLL"]), ("@e", e["EVNPR_ID_EVNPR"]), ("@c", e["EVNPR_CODE_EVE_PRO"]), ("@j", e["EVNPR_DATE"]));
         if (articles.Count > 0) await ExecuterSqlAsync(v3, "UPDATE pcol.ProcedureCollective SET EstAuForfait = 0 WHERE Id = @p", ("@p", e["EVNPR_ID_PRCLL"]));
         // Le deposant etait en mission ce jour-la ; sa mission a pu finir depuis.
-        await ExecuterSqlAsync(v3, "UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0 WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m", ("@p", e["EVNPR_ID_PRCLL"]), ("@m", e["EVNPR_ID_DEPOSANT_GED"]));
+        await ExecuterSqlAsync(v3, "UPDATE pcol.OrganeProcedure SET EstMissionTerminee = 0 WHERE IdProcedure = @p AND IdMandataireJudiciaire = @m", ("@p", e["EVNPR_ID_PRCLL"]), ("@m", e["EVNPR_ID_DEPOSANT_GED"]));
         // La demande telle qu'elle etait a l'arrivee du document : qualifiee, sans le nom de l'affaire ; sa fiche a traiter.
         var numero = "X" + T(d, "DMND_NUM_DEMANDE")[1..];
         // Un rejeu precedent a pris ce numero : sa demande et sa facture en changent.
@@ -377,9 +377,10 @@ internal static partial class RejouerFormalite
         var colonnes = (await LireAsync(v3, "SELECT name AS n FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", ("@t", "v2." + table))).Select(x => T(x, "n")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var identite = (await LireAsync(v3, "SELECT 1 AS n FROM sys.identity_columns WHERE object_id = OBJECT_ID(@t)", ("@t", "v2." + table))).Count > 0;
         var n = 0;
-        var carte = Procedures.Tables.FirstOrDefault(t => t.V2 == table);
+        var carte = Procedures.Tables.Concat<CarteTable>(Organes.Roles).FirstOrDefault(t => t.V2 == table);
         foreach (var l in await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", [.. p.Where(x => filtre.Contains(x.Item1, StringComparison.Ordinal))]))
         {
+            if (carte is Organes.Role role) { n += await ApporterRoleAsync(v3, role, l); continue; }
             if (carte is not null) { n += await ApporterAsync(v3, carte, l); continue; }
             var c = l.Where(x => colonnes.Contains(x.Key) && x.Value is not null).ToList();
             var sql = $"IF NOT EXISTS (SELECT 1 FROM v2.{table} WHERE {cle} = @cle) BEGIN {(identite ? $"SET IDENTITY_INSERT v2.{table} ON; " : "")}INSERT INTO v2.{table} ({string.Join(", ", c.Select(x => x.Key))}) VALUES ({string.Join(", ", c.Select((_, i) => "@c" + i))}); {(identite ? $"SET IDENTITY_INSERT v2.{table} OFF; " : "")}SELECT 1 AS n END";
@@ -403,6 +404,38 @@ internal static partial class RejouerFormalite
                 SELECT 1 AS n;
             END
             """, [("@cle", ligne[carte.CleV2]), ("@dossier", ligne.GetValueOrDefault("PRCLL_ID_DSRCS")), .. c.Select((x, i) => ("@c" + i, ligne[x.V2]))])).Count;
+    }
+
+    /// <summary>Un juge, un mandataire ou un organe nomme de RIG v2, s'il n'y est pas : sa ligne dans la table du role et, pour une personne, son identite. Seuls un parquetier et un mandataire nomme
+    /// prennent un numero neuf, comme a l'import (ReglesOrganes).</summary>
+    private static async Task<int> ApporterRoleAsync(SqlConnection v3, Organes.Role role, Dictionary<string, object?> ligne)
+    {
+        string[] duNom = ["Civilite", "Patronyme", "Prenom", "Denomination", "ComplementDenomination", "Siren"];
+        var c = role.Colonnes.Where(x => x.V2 != role.CleV2 && ligne.GetValueOrDefault(x.V2) is { } v && !(v is string s && s.Trim().Length == 0)).Select((x, i) => (x.V2, x.V3, P: "@c" + i)).ToList();
+        var (nom, propres) = (c.Where(x => duNom.Contains(x.V3)).ToList(), c.Where(x => !duNom.Contains(x.V3)).Select(x => (x.V3, x.P)).ToList());
+        var (table, estPersonne, sorte) = ($"{role.Schema}.{role.Neuve}", role.Colonnes.Any(x => x.V3 == "Civilite"), role.Neuve == "MandataireJudiciaire" ? "" : $" AND TableV2 = N'{role.V2}'");
+        var gardeLeNumero = role != Organes.Parquetier && role != Organes.MandataireDesigne;
+        propres.Add(("IdV2", "@cle"));
+        if (sorte.Length > 0) propres.Add(("TableV2", $"N'{role.V2}'"));
+        if (estPersonne) propres.Add(("IdIdentite", "@identite"));
+        if (role.Neuve == "Magistrat") propres.Add(("EstParquet", role == Organes.Parquetier ? "1" : "0"));
+        if (gardeLeNumero) propres.Add(("Id", "@cle"));
+        var identite = $"""
+                INSERT INTO rcs.Personne (Nature, EstEntreprise) VALUES (N'{(role == Organes.Mandataire ? "Morale" : "Physique")}', 0);
+                DECLARE @personne int = CAST(SCOPE_IDENTITY() AS int);
+                INSERT INTO rcs.Identite (IdPersonne, EstCourante{string.Concat(nom.Select(x => ", " + (x.V3 == "Siren" ? "SirenDeclare" : x.V3)))}) VALUES (@personne, 1{string.Concat(nom.Select(x => ", " + x.P))});
+                DECLARE @identite int = CAST(SCOPE_IDENTITY() AS int);
+            """;
+        return (await LireAsync(v3, $"""
+            IF NOT EXISTS (SELECT 1 FROM {table} WHERE IdV2 = @cle{sorte})
+            BEGIN
+                {(estPersonne ? identite : "")}
+                {(gardeLeNumero ? $"SET IDENTITY_INSERT {table} ON;" : "")}
+                INSERT INTO {table} ({string.Join(", ", propres.Select(x => x.V3))}) VALUES ({string.Join(", ", propres.Select(x => x.P))});
+                {(gardeLeNumero ? $"SET IDENTITY_INSERT {table} OFF;" : "")}
+                SELECT 1 AS n;
+            END
+            """, [("@cle", ligne[role.CleV2]), .. c.Select(x => (x.P, ligne[x.V2]))])).Count;
     }
 
     /// <summary>Une ligne du jeu recopiee sous un identifiant neuf, avec ces valeurs a la place ; rend l'identifiant.</summary>

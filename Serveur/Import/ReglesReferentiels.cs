@@ -52,7 +52,7 @@ public static class Referentiels
         {
             EstListe = true,
             HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE"), new("INSCRIT_PP", "INSPP_CIVILITE"), new("NON_INSCRIT", "NINSC_CIVILITE"),
-                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites]),
+                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites, .. Organes.Civilites]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -81,7 +81,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("JURIDICTION_EXTERIEURE", "R_JURIDICTIO_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEVOIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS INS_M_INS_S"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -99,7 +99,7 @@ public static class Referentiels
             EstListe = true,
             HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS"), new("INSCRIT_PP", "INSPP_PAYS"), new("NON_INSCRIT", "NINSC_PAYS"),
                 new("DIRIGEANT_PP", "DRGPP_PAYS"), new("REPRESENTANT_PM", "RPPM_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS_2"), new("SITUATION_MATRIMO", "MTRMN_PAYS_3"),
-                .. Etablissements.Pays, .. Casiers.Pays, .. Suretes.Pays]),
+                .. Etablissements.Pays, .. Casiers.Pays, .. Suretes.Pays, .. Organes.Pays]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),
@@ -136,7 +136,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([.. Etablissements.Greffes, new("NON_INSCRIT", "NINSC_CODE_GREFFE")]),
+            HorsListe = new([.. Etablissements.Greffes, .. Organes.Greffes, new("NON_INSCRIT", "NINSC_CODE_GREFFE")]),
             Liens = ["TypeGreffe", "TypeVoie", "Pays", "Monnaie"],
             Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = Conversion.EnType("decimal(9,4)") },
             Ecartees = EcartsDeListe.Ecarter("R_CODEGREFFE_",
@@ -147,6 +147,23 @@ public static class Referentiels
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
                 ("ressort du greffe : la V3 le lit commune par commune (ref.Commune)", "DEPARTEMENT_ENTIER"),
                 ("telephones et telecopie des autres greffes, qu'aucun ecran ne lit", "PHONE_STANDARD PHONE_RCS PHONE_JUDICIAIRE FAX CODE_ROUTAGE")),
+        },
+        new("JURIDICTION_EXTERIEURE", "Juridiction", "R_JURIDICTIO_VALEUR",
+        [
+            ("R_JURIDICTIO_VALEUR", "Code"), ("R_JURIDICTIO_LIBELLE_ECRAN", "Libelle"), ("R_JURIDICTIO_ABREGE_EDIT", "LibelleAbrege"), ("R_JURIDICTIO_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_JURIDICTIO_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_JURIDICTIO_UTILISABLE_SAISIE", "EstActif"), ("R_JURIDICTIO_NOM_JURIDICTION", "Nom"), ("R_JURIDICTIO_NOM_GREFFE", "NomGreffe"),
+            ("R_JURIDICTIO_NOM_TRIBUNAL", "NomTribunal"), ("R_JURIDICTIO_VILLE", "Ville"), ("R_JURIDICTIO_NUM_VOIE", "NumeroVoie"), ("R_JURIDICTIO_COMPLEMENT_NO", "ComplementNumero"),
+            ("R_JURIDICTIO_TYPE_VOIE", "TypeVoie"), ("R_JURIDICTIO_NOM_VOIE", "NomVoie"), ("R_JURIDICTIO_SUITE_ADRESSE", "SuiteAdresse"), ("R_JURIDICTIO_BOITE_POSTALE", "BoitePostale"),
+            ("R_JURIDICTIO_CODE_POSTAL", "CodePostal"), ("R_JURIDICTIO_LOCALITE_POSTALE", "LocalitePostale"), ("R_JURIDICTIO_CEDEX", "Cedex")
+        ])
+        {
+            EstListe = true, Liens = ["TypeVoie"], Conversions = new() { ["R_JURIDICTIO_TYPE_VOIE"] = Conversion.VideEnNull },
+            HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_JURIDICTION_EXTERIEURE", "PRCLL_JURIDICTION_EXTERIEURE <> ''")]),
+            Ecartees = EcartsDeListe.Ecarter("R_JURIDICTIO_",
+                (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE")),
         },
         new("ANCIEN_CODE_GREFFE", "AncienCodeGreffe", "ANCIEN_CODE",
         [
@@ -201,7 +218,7 @@ public static class Referentiels
             EstListe = true,
             HorsListe = new([new("INSCRIT_PP", "INSPP_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE"), new("INSCRIT_PM", "INSPM_NATIONALITE_2"), new("NON_INSCRIT", "NINSC_NATIONALITE"),
                 new("DIRIGEANT_PP", "DRGPP_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE"), new("DIRIGEANT_PM", "DRGPM_NATIONALITE_2"), new("REPRESENTANT_PM", "RPPM_NATIONALITE"),
-                new("SITUATION_MATRIMO", "MTRMN_NATIONALITE"), .. Etablissements.Nationalites, .. Casiers.Nationalites, .. Suretes.Nationalites]),
+                new("SITUATION_MATRIMO", "MTRMN_NATIONALITE"), .. Etablissements.Nationalites, .. Casiers.Nationalites, .. Suretes.Nationalites, .. Organes.Nationalites]),
             Ecartees = EcartsDeListe.Ecarter("R_NATIONALIT_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP VALEUR_NFEAI_EMIS"),
@@ -326,7 +343,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_STATUT")]),
+            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_STATUT"), .. Organes.Statuts]),
             Ecartees = EcartsDeListe.Ecarter("R_STATUT_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -357,7 +374,7 @@ public static class Referentiels
             ("R_QUALIFPROF_UTILISABLE_SAISIE", "EstActif")
         ])
         {
-            EstListe = true,
+            EstListe = true, HorsListe = new([.. Organes.Qualifications]),
             Ecartees = EcartsDeListe.Ecarter("R_QUALIFPROF_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),

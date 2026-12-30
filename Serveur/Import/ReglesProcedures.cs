@@ -119,7 +119,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''"), new("DEBITEUR_AUTRE", "DBTAT_LIEN_PRINCIPALE", "DBTAT_LIEN_PRINCIPALE <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_LIENPRINCI_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -261,7 +261,7 @@ public static class Procedures
     ])
     {
         Liens = ["IdDossier", "IdIdentite", "IdAdresse", "IdProcedureJointe", "TypeProcedure", "RegimeOuverture", "RegimeProcedure", "TypeActeProcedure", "Solution", "SecondeSolution", "MotifCloture",
-            "SecondMotifCloture", "LienProcedure", "CategorieJuridique", "TypePatrimoine", "CategorieTae"],
+            "SecondMotifCloture", "LienProcedure", "CategorieJuridique", "TypePatrimoine", "CategorieTae", "JuridictionExterieure"],
         Visees = new() { ["IdDossier"] = LienImport.SelonLaLigne, ["IdIdentite"] = "ENTREPRISE", ["IdAdresse"] = "ADRESSE_BASE" },
         Numeros = ["NumeroProcedure"],
         Conversions = new()
@@ -270,7 +270,7 @@ public static class Procedures
             ["PRCLL_REGIME_PC_OUV"] = Conversion.VideEnNull, ["PRCLL_REGIME_PC"] = Conversion.VideEnNull, ["PRCLL_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["PRCLL_CODE_SOLUTION"] = Conversion.VideEnNull,
             ["PRCLL_CODE_SOLUTION_2"] = Conversion.VideEnNull, ["PRCLL_CODE_CLOTURE"] = Conversion.VideEnNull, ["PRCLL_CODE_CLOTURE_2"] = Conversion.VideEnNull, ["PRCLL_LIEN_PRINCIPALE"] = Conversion.VideEnNull,
             ["PRCLL_CATEGORIE_JURIDIQUE"] = Conversion.VideEnNull, ["PRCLL_TYPE_PATRIMOINE_EI"] = Conversion.VideEnNull, ["PRCLL_CATEGORIE_TAE"] = Conversion.VideEnNull,
-            ["PRCLL_MODALITE_INSOLVABILITE"] = Conversion.VideEnNull,
+            ["PRCLL_MODALITE_INSOLVABILITE"] = Conversion.VideEnNull, ["PRCLL_JURIDICTION_EXTERIEURE"] = Conversion.VideEnNull,
         },
         Rendues = new()
         {
@@ -342,6 +342,6 @@ public static class Procedures
     public static readonly Audiences.Table[] Tables =
     [
         FamilleEvenement, MotifCloture, Solution, TypeProcedure, RegimeProcedure, LienProcedure, CategorieTae, RoleProcedure, TypeActeProcedure, TypeEvenement, EtatProcedure,
-        Procedure, Evenement, EvenementEnAttente, HistoriqueEtat, SuiteEtat, EffetEtat,
+        Procedure, Evenement, EvenementEnAttente, HistoriqueEtat, SuiteEtat, EffetEtat, .. Organes.Tables,
     ];
 }

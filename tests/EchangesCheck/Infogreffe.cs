@@ -101,7 +101,7 @@ internal static partial class BancInfogreffe
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '1';
             UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 1, INSTN_DATE_EXPERIAN = '20260101';
             UPDATE pcol.ProcedureCollective SET EstEnvoyeeExperian = 1, EnvoyeeExperianLe = '20260101';
-            UPDATE v2.DEPOT_PC SET DPTPC_TOP_EXPERIAN = 1, DPTPC_DATE_EXPERIAN = '20260101';
+            UPDATE pcol.DepotProcedure SET EstEnvoyeExperian = 1, EnvoyeExperianLe = '20260101';
             """);
         await ComparerAsync(TransmissionsInfogreffe.CodeRcs, "actes et bilans déposés", actes, 0.9);
         await ComparerAsync(TransmissionsInfogreffe.CodeJudiciaire, "pièces judiciaires", pieces, 0.9);

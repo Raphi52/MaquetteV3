@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //       ORDOTPG_TYPE_INSTN = JC ; ses qualifications et son type de rôle lus dans CODE_AFFAIRE, sinon CP / GD), le nom courant « <greffier> #
 //       <entreprise> » (GRPAR_TPG_NOM_GREFFIER), enrôlement, saisine et acte du jour, un numéro source GUID, le numéro de rôle et le répertoire
 //       général (JGAFF), la nature (ORDOTPG_NATURE_AFFAIRE), l'acte (ORDOTPG_CODE_ACTE_PROCE), état Z, info 3, VAX 0101, transmission F, type
-//       RP ; ses MOTS DIRECTEURS (MotsDirecteursV2.GenererAsync) ; la DÉCISION (ordre 1, du jour, catégorie I, numéro de répertoire de son type
+//       RP ; la DÉCISION (ordre 1, du jour, catégorie I, numéro de répertoire de son type
 //       -- JGOP sans type --, ORDOTPG_TYPE_DECISION, sens ACCTT ou REJTT) ; les deux PARTIES (le demandeur : le client du greffe et son adresse,
 //       PM, sinon le greffier, ME ; le défendeur : l'entreprise, son adresse ; présentation EP, qualifiants D et F) ; l'ÉVÈNEMENT
 //       (ORDOTPG_CODE_EVE_PRO, survenu, texte « Le <jour>, <développé du code 4NOTOPTPG> », ordre 1) ;
@@ -158,7 +158,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         return new IssueGeste.Fait(message, [.. traces], [.. aDemander.Select(a => a.Pc.Client.ToString(CultureInfo.InvariantCulture))]) { Erreurs = [.. erreurs] };
     }
 
-    /// <summary>CreeOrdoPartieDecision (:1908-2085) : l'instance, ses mots directeurs, sa décision, ses parties et son évènement. Rend l'instance
+    /// <summary>CreeOrdoPartieDecision (:1908-2085) : l'instance, sa décision, ses parties et son évènement. Rend l'instance
     /// et son numéro de rôle, ou le refus de la numérotation.</summary>
     private static async Task<(int? Instance, string? Role, string? Refus)> CreerOrdonnanceAsync(GesteEnCours geste, PcTresor pc, int affaire, string typeInstn,
         string greffier, DateTime jour, CancellationToken ct)
@@ -194,7 +194,6 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             ["INSTN_CODE_ACTE_PROCE"] = Dq(acte), ["INSTN_DATE_ACTE"] = jour, ["INSTN_ETAT_INSTANCE"] = "Z", ["INSTN_ETAT_INFO"] = "3",
             ["INSTN_ETAT_VAX"] = "0101", ["INSTN_ETAT_TRANSMISSION"] = "F", ["INSTN_TYPE_INSTANCE"] = "RP",
         }, ct);
-        await MotsDirecteursV2.GenererAsync(geste, instance, ct);
 
         // La décision (:1985-2015).
         // « strTYPEDECISI_ACCEPTE = "" & R_TYPEDECISI_ACCEPTE » puis « = "0" » (:1992-2012) : la colonne est un bit dans RIG_DEV (lue le 10/12/2026), que la
@@ -305,9 +304,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
 ///     numéro de son type de décision) et le numéro de rôle (le type du code affaire), dans l'année du rôle (« Annulation demande TPG »), et date la PC
 ///     (PRCLL_DATE_MAJ) ; « … en gardant l'ordonnance » (Non) ne touche pas l'instance.
 /// ÉCARTS NOMMÉS : RIG v2 fait chaque UPDATE seul, puis la suppression de l'instance dans sa transaction ; la V3 fait tout dans la transaction du
-/// geste (un numéro non rendu annule tout). RIG v2 supprime les mots directeurs sans leurs dates d'audience (RIG_MOTS_DIRECTEUR_DATE_AUDIENCE, clé
-/// étrangère vers RIG_MOTS_DIRECTEUR_PCINST dans RIG_DEV, lue le 10/12/2026) : la V3 les supprime d'abord, comme frmCreancesReedit cmdSuppr_Click
-/// (:617-627). Une ordonnance dont la décision a une ligne TPG_ORDONNANCE (écrite par le processus PROC_ORDOTPG de RIG .NET, pas par Expresso) ne se
+/// geste (un numéro non rendu annule tout). Une ordonnance dont la décision a une ligne TPG_ORDONNANCE (écrite par le processus PROC_ORDOTPG de RIG .NET, pas par Expresso) ne se
 /// supprime pas : sa ligne est refusée en rouge, où RIG v2 s'arrêterait sur l'erreur de la clé étrangère.
 /// NON REPRIS (nommés au chef) : les deux courriels d'annulation (EnvoyerMailAnnulTPG, :1306-1394 -- envoyés directement par SMTP, sans file que
 /// la V3 pourrait poser) ; le détail d'une PC ou d'une facture (m_RemplirLsv, lsvPCTPG : annuler UNE écriture) ; « Editer » (cmdImpr_Click
@@ -447,14 +444,6 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
         await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.RIG_MOTS_DIRECTEUR_PCINST", ct))
-        {
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE", ct))
-                await geste.EcrireAsync("""
-                    DELETE FROM v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE WHERE MDAUD_ID_MDPCI IN (SELECT MDPCI_ID_MDPCI FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i)
-                    """, ct, new SqlParameter("@i", o.Instance));
-            await geste.EcrireAsync("DELETE FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
-        }
         if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
             await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await geste.EcrireAsync("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));

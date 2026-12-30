@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurProceduresCollectives;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -311,13 +312,12 @@ internal static class SuitesSuppressionPcV2
                          new SqlParameter("@p", p.Id)))
             if (await r.ReadAsync(ct)) (dossier, nonInscrit, cessation) = (r["PRCLL_ID_DSRCS"] as int?, r["PRCLL_ID_NINSC"] as int?, FormeLigne.DateDe(r, "PRCLL_DATE_CESS_PAIEMENT"));
         var debiteurs = new List<(int? Dossier, int? NonInscrit)> { (dossier, nonInscrit) };
-        var colAutres = await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
-        if (colAutres.Contains("DBTAT_ID_PRCLL"))
+        if (await DemandeClotureeV2.TableAsync(geste, "pcol.DebiteurEtendu", ct))
             await using (var r = await geste.LireAsync($"""
-                SELECT DBTAT_ID_DSRCS, {(colAutres.Contains("DBTAT_ID_NINSC") ? "DBTAT_ID_NINSC" : "CAST(NULL AS int) AS DBTAT_ID_NINSC")} FROM v2.DEBITEUR_AUTRE
-                WHERE DBTAT_ID_PRCLL = @p ORDER BY {(colAutres.Contains("DBTAT_NUM_ORDRE") ? "DBTAT_NUM_ORDRE, " : "")}DBTAT_ID_DBTAT
+                SELECT {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit FROM pcol.DebiteurEtendu AS d
+                WHERE d.IdProcedure = @p ORDER BY d.Ordre, d.Id
                 """, ct, new SqlParameter("@p", p.Id)))
-                while (await r.ReadAsync(ct)) debiteurs.Add((r["DBTAT_ID_DSRCS"] as int?, r["DBTAT_ID_NINSC"] as int?));
+                while (await r.ReadAsync(ct)) debiteurs.Add((r["IdRcs"] as int?, r["IdNonInscrit"] as int?));
         var lignes = new List<Dictionary<string, object?>>();
         foreach (var (d, n) in debiteurs)
         {

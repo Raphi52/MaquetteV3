@@ -304,12 +304,12 @@ internal static class BodaccRedaction
     private const string Judiciaire = Commun + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
-            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.R_JURIDICTIO_VILLE AS VilleExterieure, j.R_JURIDICTIO_NOM_TRIBUNAL AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
+            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.Ville AS VilleExterieure, j.NomTribunal AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
         FROM v2.BODACC b
         JOIN pcol.Evenement ev ON ev.Id=b.BDCCR_ID_EVNPR
         LEFT JOIN v2.TYPE_BODACC ty ON ty.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
         LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=ev.IdProcedure
-        LEFT JOIN v2.JURIDICTION_EXTERIEURE j ON j.R_JURIDICTIO_VALEUR=pc.JuridictionExterieure
+        LEFT JOIN ref.Juridiction j ON j.Code=pc.JuridictionExterieure
         """ + DuGreffe;
 
     /// <summary>Le débiteur de la procédure d'abord, puis chaque débiteur à qui elle est étendue (d'un jugement d'extension : ceux de ce jour-là). Un non-inscrit l'emporte sur un dossier (LignePersonne).</summary>
@@ -321,8 +321,8 @@ internal static class BodaccRedaction
         FROM (
             SELECT 0 AS Ordre, CONVERT(int,NULL) AS IdDebiteur, (SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = pcol.ProcedureCollective.IdDossier AND dos.Genre = N'Rcs') AS IdRcs, (SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = pcol.ProcedureCollective.IdDossier) AS IdNonInscrit, pcol.ProcedureCollective.EstInscriteMetiers AS InscritRm, pcol.ProcedureCollective.DepartementMetiers AS DepartementRm, CONVERT(int,NULL) AS IdAdresse
             FROM pcol.ProcedureCollective WHERE pcol.ProcedureCollective.Id=@pc
-            UNION ALL SELECT ISNULL(DBTAT_NUM_ORDRE,0)+1, DBTAT_ID_DBTAT, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_DEPARTEMENT_RM, NULL
-            FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL=@pc AND DBTAT_ID_RPRTR IS NOT NULL AND (DBTAT_ID_DSRCS IS NOT NULL OR DBTAT_ID_NINSC IS NOT NULL) AND (@extension IS NULL OR DBTAT_DATE_EXTENSION=@extension)
+            UNION ALL SELECT x.Ordre+1, x.Id, (SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = x.IdDossier AND dos.Genre = N'Rcs'), (SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = x.IdDossier), x.EstInscritMetiers, x.DepartementMetiers, NULL
+            FROM pcol.DebiteurEtendu AS x WHERE x.IdProcedure=@pc AND x.IdDossier IS NOT NULL AND (@extension IS NULL OR x.DateExtension=@extension)
             UNION ALL SELECT 0, NULL, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_INSCRIT_REGISTRE_METIER, PREVE_DEPARTEMENT_RM, PREVE_ID_ADRBS
             FROM v2.PREVENTION WHERE PREVE_ID_PREVE=@prevention AND @pc IS NULL
         ) AS s
@@ -340,9 +340,9 @@ internal static class BodaccRedaction
 
     // ProcedureCollective.ListeEtablissementsPC, Prevention.ListeEtablissementsPC : un établissement sans type d'adresse ne compte pas.
     private const string Etablissements = """
-        SELECT e.ETBPC_ID_DBTAT AS IdDebiteur, e.ETBPC_NUM_ORDRE AS Ordre, e.ETBPC_ID_ADRBS AS IdAdresse, e.ETBPC_ENSEIGNE AS Enseigne, e.ETBPC_ACTIVITE AS Activite, g.Ville
-        FROM v2.ETABLISSEMENT_PC e LEFT JOIN ref.Greffe g ON g.Code=e.ETBPC_CODE_GREFFE
-        WHERE (e.ETBPC_ID_PRCLL=@pc OR (@pc IS NULL AND e.ETBPC_ID_PREVE=@prevention)) AND e.ETBPC_TYPE_ADRESSE IS NOT NULL ORDER BY e.ETBPC_NUM_ORDRE
+        SELECT e.IdDebiteurEtendu AS IdDebiteur, e.Ordre AS Ordre, e.IdAdresse AS IdAdresse, e.Enseigne AS Enseigne, e.Activite AS Activite, g.Ville
+        FROM pcol.EtablissementProcedure e LEFT JOIN ref.Greffe g ON g.Code=e.CodeGreffe
+        WHERE (e.IdProcedure=@pc OR (@pc IS NULL AND e.IdPrevention=@prevention)) AND e.TypeAdresse IS NOT NULL ORDER BY e.Ordre
         """;
 
     private static async Task<Avis> JudiciaireAsync(GesteEnCours geste, int id, string greffe, FamilleBodacc f, CancellationToken ct)

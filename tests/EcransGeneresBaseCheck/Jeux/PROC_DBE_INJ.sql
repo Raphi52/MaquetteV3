@@ -191,7 +191,7 @@ INSERT INTO rcs.FonctionDirigeant (Code, Libelle, EstRepresentantLegal) VALUES
 -- .gestes sont litterales), chambre CB18, son juge et son greffier, un seul type de classement admis (CJ : recopie quand le geste
 -- n''en saisit pas). 1800052 : une AUDIENCE (1) le meme jour, meme chambre -- ecartee (jumeau 1800051). 1800053 : un cabinet PASSE
 -- (15/01/2001), chambre CB18 -- refuse s''il est choisi (jumeau 1800051).
-INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES
+INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES
     (1800061, ''JGI18'', ''MR'', ''JUGEINJ'', ''Marc''), (1800062, ''JGB18'', ''MME'', ''JUGEBIS'', ''Lea'');
 SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom, EstActif) VALUES
     (1800071, ''GRI18'', ''MME'', ''GREFFINJ'', ''Ines'', 1); SET IDENTITY_INSERT ref.GreffierAssermente OFF;

@@ -5,7 +5,7 @@ using RigV3Desktop.Pont;
 namespace ParcoursCompletCheck;
 
 // fix-ok: mesuré au banc du 28/11/2026 14:58 -- « Invalid column name 'INTRP_NUM_ORDRE' / 'INTRP_CIVILITE' / 'INTRP_FONCTION_PC' » (erreur 207
-// du Jeu) : la v2.INTERVENANT_PC du banc vient de PROC_SUPP_ACTEUR_JUD.sql:34, sans ces colonnes ; le Jeu les ajoute.
+// du Jeu) : la jeu.IntervenantProcedureV2 du banc vient de PROC_SUPP_ACTEUR_JUD.sql:34, sans ces colonnes ; le Jeu les ajoute.
 // fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, l'en-tête « NON REPRIS » d'EcritureCloture.EnrolerAsync ;
 // la sonde joue désormais deux PC de deux liquidateurs, chacune son audience, l'une sans huissier (jeu, jumelle, relecture : un même ajout).
 
@@ -114,9 +114,6 @@ public sealed class SondeCloture : ISondeEcran
         IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
         IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
         IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
-        IF OBJECT_ID(N'v2.JUGE') IS NULL
-            CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL);
-        IF COL_LENGTH('v2.JUGE', 'JUG_PRENOM') IS NULL ALTER TABLE v2.JUGE ADD JUG_PRENOM varchar(20) NULL;
         IF OBJECT_ID(N'v2.COMPOSITION') IS NULL
             CREATE TABLE v2.COMPOSITION (CMPST_ID_CMAUD int NOT NULL PRIMARY KEY, CMPST_ID_ADNC int NOT NULL);
         IF OBJECT_ID(N'v2.TYPE_CLASSEMENT') IS NULL
@@ -129,29 +126,8 @@ public sealed class SondeCloture : ISondeEcran
         IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NATURE_AFF') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NATURE_AFF varchar(10) NULL;
         IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_ACTE_PRO') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_ACTE_PRO varchar(3) NULL;
         IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NAT_AFF_PART') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NAT_AFF_PART varchar(5) NULL;
-        IF OBJECT_ID(N'v2.MANDATAIRE_PC') IS NULL
-            CREATE TABLE v2.MANDATAIRE_PC (MNDPC_ID_MNDPC int NOT NULL PRIMARY KEY, MNDPC_CIVILITE varchar(7) NOT NULL, MNDPC_NOM varchar(100) NOT NULL,
-                MNDPC_COMPLEMENT_NOM varchar(100) NULL);
-        IF OBJECT_ID(N'v2.GERER_PC') IS NULL
-            CREATE TABLE v2.GERER_PC (GRRPC_ID_GRRPC int NOT NULL PRIMARY KEY, GRRPC_ID_MNDPC int NOT NULL, GRRPC_ID_PRCLL int NULL,
-                GRRPC_NUM_ORDRE smallint NOT NULL, GRRPC_FONCTION_PC varchar(5) NOT NULL, GRRPC_FIN_MISSION bit NOT NULL, GRRPC_ID_PREVE int NULL);
-        IF OBJECT_ID(N'v2.INTERVENANT_PC') IS NULL
-            CREATE TABLE v2.INTERVENANT_PC (INTRP_ID_INTRP int NOT NULL PRIMARY KEY, INTRP_ID_PRCLL int NOT NULL, INTRP_NUM_ORDRE smallint NOT NULL,
-                INTRP_CIVILITE varchar(7) NOT NULL, INTRP_NOM varchar(35) NOT NULL, INTRP_FONCTION_PC varchar(5) NOT NULL, INTRP_ID_INTRPR int NULL);
         -- Celle du banc (PROC_SUPP_ACTEUR_JUD.sql:34) n'a que l'id, la PC, le nom et l'intervenant répertorié (mesuré le 28/11/2026).
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_NUM_ORDRE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_NUM_ORDRE smallint NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_CIVILITE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_CIVILITE varchar(7) NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_FONCTION_PC') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_FONCTION_PC varchar(5) NULL;
         -- Lot 22 : l'huissier de la PC tel que la grille et la convocation le lisent, et le répertoire des huissiers (types de RIG_DEV).
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_COMPLEMENT_NOM varchar(35) NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_ID_INTRPR') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_ID_INTRPR int NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_NUMERO_SOURCE varchar(36) NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_ID_ADRBS') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_ID_ADRBS int NULL;
-        IF OBJECT_ID(N'v2.INTERVENANT_PC_REPER') IS NULL
-            CREATE TABLE v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR int NOT NULL PRIMARY KEY, INTRPR_CIVILITE varchar(7) NOT NULL, INTRPR_NOM varchar(35) NOT NULL,
-                INTRPR_QUALIF_PROFESSION varchar(5) NOT NULL);
-        IF COL_LENGTH('v2.INTERVENANT_PC_REPER', 'INTRPR_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.INTERVENANT_PC_REPER ADD INTRPR_COMPLEMENT_NOM varchar(35) NULL;
-        IF COL_LENGTH('v2.INTERVENANT_PC_REPER', 'INTRPR_ID_ADRBS') IS NULL ALTER TABLE v2.INTERVENANT_PC_REPER ADD INTRPR_ID_ADRBS int NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
@@ -235,31 +211,31 @@ public sealed class SondeCloture : ISondeEcran
         VALUES (4100111, {Pc}, '4CLOT', DATEADD(DAY, -20, @aujourdhui), 0, 0, DATEADD(DAY, 10, @aujourdhui), 'F', 1),
                (4100112, {PcSo}, '4CLO', NULL, 0, 0, DATEADD(DAY, 10, @aujourdhui), '4', 1),
                (5200142, {PcMulti}, '4CLO', NULL, 0, 0, DATEADD(DAY, 10, @aujourdhui), '4', 1);
-        INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (4100191, 'MAITRE', 'SONDE', 'Liquidateur');
-        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
+        INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (4100191, 'MAITRE', 'SONDE', 'Liquidateur');
+        INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (4100195, 4100191, {Pc}, 1, 'LIQ', 0), (4100196, 4100191, {PcSo}, 1, 'LIQ', 0), (5200143, 4100191, {PcMulti}, 1, 'LIQ', 0);
         -- Son huissier, hors du répertoire (« NON_REPERTORIE », :660) : personne morale, nommé « SONDE HUISSIER ».
-        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
+        INSERT INTO jeu.IntervenantProcedureV2 (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
         VALUES (4100181, {PcSo}, 1, 'PM', 'SONDE HUISSIER', 'HUI', 'SONDE-HUISSIER-4100181');
         -- Lot 25 : P5200141 a DEUX huissiers, tous deux hors répertoire, le premier d'abord : RIG v2 ne remplace pas ses « HUI » (OPE_SELECT_PC.cs:1955)
         -- et la convocation va à chacun (ListePcAsync).
-        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
+        INSERT INTO jeu.IntervenantProcedureV2 (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
         VALUES (5200144, {PcMulti}, 1, 'PM', 'SONDE HUISSIER MULTI 1', 'HUI', 'SONDE-HUISSIER-MULTI-5200144'),
                (5200145, {PcMulti}, 2, 'PM', 'SONDE HUISSIER MULTI 2', 'HUI', 'SONDE-HUISSIER-MULTI-5200145');
 
         -- Lot 22 : P5200101, d'un SECOND liquidateur et SANS huissier, et P5200102, la même laissée à l'écran (PauseCaptureAsync) ;
         -- le répertoire des huissiers (deux, de profession HUI) ; une seconde audience, le jour + 21 à 14:00.
-        INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (5200191, 'MAITRE', 'SECOND', 'Liquidateur');
+        INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (5200191, 'MAITRE', 'SECOND', 'Liquidateur');
         INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE, PRCLL_FORFAIT_FACTURE)
         VALUES ({PcSecond}, '{NumPcSecond}', 'SONDE SANS HUISSIER', 0, NULL, 0), ({PcCaptureSecond}, '{NumPcCaptureSecond}', 'CAPTURE SANS HUISSIER', 0, NULL, 0);
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE,
             EVNPR_DATE_MAXI, EVNPR_TYPE_EVE_PRO, EVNPR_NUM_ORDRE)
         VALUES (5200111, {PcSecond}, '4CLO', NULL, 0, 0, DATEADD(DAY, 10, @aujourdhui), '4', 1),
                (5200112, {PcCaptureSecond}, '4CLO', NULL, 0, 0, DATEADD(DAY, 12, @aujourdhui), '4', 1);
-        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
+        INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (5200195, 5200191, {PcSecond}, 1, 'LIQ', 0), (5200196, 5200191, {PcCaptureSecond}, 1, 'LIQ', 0);
-        INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION)
-        VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI');
+        INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_ABREGE)
+        VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI', 'HUIC'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI', 'HUIA');
         SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (5200131, DATEADD(DAY, 21, @aujourdhui), '14:00', 1, 'AUD'); SET IDENTITY_INSERT pcol.Audience OFF;
 
         -- P4100103 : la même, laissée à l'écran pour la preuve en image (PauseCaptureAsync) ; la sonde n'y touche pas.
@@ -268,9 +244,9 @@ public sealed class SondeCloture : ISondeEcran
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE,
             EVNPR_DATE_MAXI, EVNPR_TYPE_EVE_PRO, EVNPR_NUM_ORDRE)
         VALUES (4100113, {PcCapture}, '4CLO', NULL, 0, 0, DATEADD(DAY, 12, @aujourdhui), '4', 1);
-        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
+        INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION)
         VALUES (4100197, 4100191, {PcCapture}, 1, 'LIQ', 0);
-        INSERT INTO v2.INTERVENANT_PC (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
+        INSERT INTO jeu.IntervenantProcedureV2 (INTRP_ID_INTRP, INTRP_ID_PRCLL, INTRP_NUM_ORDRE, INTRP_CIVILITE, INTRP_NOM, INTRP_FONCTION_PC, INTRP_NUMERO_SOURCE)
         VALUES (4100182, {PcCapture}, 1, 'PM', 'SONDE HUISSIER', 'HUI', 'SONDE-HUISSIER-4100182');
 
         -- L'audience de clôture du jour + 14 à 09:30, seule ce jour-là.
@@ -325,16 +301,15 @@ public sealed class SondeCloture : ISondeEcran
 
         // fix-ok: cause mesurée (lot 25, 04/12/2026) : la jumelle attendait le refus « a d'autres débiteurs », posé à tort par EcritureCloture.EnrolerAsync ;
         // RIG v2 n'en pose aucun (une partie défenderesse par débiteur, Instance.cs:1465-1489). Le contrôle passe aux parties (étape 5).
-        // 2 bis. Le second défendeur (lot 25 du plan-0b5d53ce, 04/12/2026) : la seconde PC reçoit un autre débiteur dans v2.DEBITEUR_AUTRE
+        // 2 bis. Le second défendeur (lot 25 du plan-0b5d53ce, 04/12/2026) : la seconde PC reçoit un autre débiteur dans jeu.DebiteurEtenduV2
         //    (la table de RIG_DEV). RIG v2 l'enrôle SANS refus, avec une partie défenderesse par débiteur (Instance.cs:1465-1489) : le refus
         //    « a d'autres débiteurs » que la V3 posait est retiré. Le débiteur est posé pour l'enrôlement (étape 3), retiré aussitôt après, et
         //    contrôlé en 5 (v2.PARTIE : le défendeur PC puis l'autre débiteur).
         await c.Sql($"""
-            IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
-                CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NOT NULL, DBTAT_ID_NINSC int NULL,
-                    DBTAT_ID_DSRCS int NULL, DBTAT_ID_RPRTR int NOT NULL, DBTAT_NUM_ORDRE int NOT NULL, DBTAT_NOM_DEBITEUR varchar(250) NOT NULL,
-                    DBTAT_ID_ADRBS int NOT NULL, DBTAT_DATE_EXTENSION datetime NOT NULL, DBTAT_INSCRIT_REGISTRE_METIER bit NOT NULL);
-            INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+            SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) VALUES (5200171, N'Morale', 0); SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, Denomination) VALUES (5200171, 5200171, 1, N'SONDE AUTRE DEBITEUR'); SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, Localite) VALUES (5200171, N'GRENOBLE'); SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
                 DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (5200171, {PcSecond}, 5200171, 1, 'SONDE AUTRE DEBITEUR', 5200171, GETDATE(), 0);
             """);
         // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
@@ -346,7 +321,7 @@ public sealed class SondeCloture : ISondeEcran
             """;
         var recapAvant = await c.Valeur(Recapitulatifs());
         var r = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id, idSecond], [ligne1, ligne2], facturer: false);
-        await c.Sql("DELETE FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_DBTAT = 5200171");
+        await c.Sql("DELETE FROM jeu.DebiteurEtenduV2 WHERE DBTAT_ID_DBTAT = 5200171");
         if (!r.Fait) return new(false, false, $"Enrôlement sur saisine d'office : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »");
         if (await c.Journal() == journal) return new(true, false, "Enrôlement rendu fait sans trace au journal des gestes");
 

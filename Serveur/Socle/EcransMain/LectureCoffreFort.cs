@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Coffre-fort » (PROC_COFFRE_FORT, web/src/ecrans/EcranCoffreFort.tsx) : l'HISTORIQUE des dépôts au coffre-fort électronique,
-/// lu dans la base V3 du greffe (v2.DEMAT_CFEC, v2.DEMAT_ETAT, v2.MANDATAIRE_PC recopiées). LECTURE SEULE (LectureV2). Plan
+/// lu dans la base V3 du greffe (v2.DEMAT_CFEC, v2.DEMAT_ETAT recopiées, pcol.MandataireNomme). LECTURE SEULE (LectureV2). Plan
 /// « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_COFFRE_FORT\Historique\Recherche.
@@ -37,12 +37,12 @@ public static class LectureCoffreFort
 
     private const string Requete = """
         SELECT TOP (@plafond) c.CFEC_ID_CFEC, c.CFEC_NUM_ENTITE, c.CFEC_TYPE_ENTITE, c.CFEC_NATURE_DOC, c.CFEC_TYPE_DE_DESTINATAIRE,
-               m.MNDPC_ABREGE, m.MNDPC_NOM, c.CFEC_ETAT, et.R_DEMATETAT_LIBELLE_ECRAN, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
+               m.Abrege AS MNDPC_ABREGE, m.Denomination AS MNDPC_NOM, c.CFEC_ETAT, et.R_DEMATETAT_LIBELLE_ECRAN, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
                c.CFEC_IDENTIFIANT_DEPOT, c.CFEC_DATE_TRAITEMENT_RIG, c.CFEC_DATE_RECEPTION_AR, c.CFEC_DATE_DEPOT,
                c.CFEC_DATE_ACCUSE_RECEPTION, c.CFEC_DATE_LECTURE, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_CFEC AS c
         INNER JOIN v2.DEMAT_ETAT AS et ON c.CFEC_ETAT = et.R_DEMATETAT_VALEUR
-        LEFT JOIN v2.MANDATAIRE_PC AS m ON c.CFEC_ID_DESTINATAIRE = m.MNDPC_ID_MNDPC
+        LEFT JOIN pcol.MandataireNomme AS m ON c.CFEC_ID_DESTINATAIRE = m.Id
         ORDER BY c.CFEC_DATE_TRAITEMENT_RIG, c.CFEC_DATE_ACCUSE_RECEPTION, c.CFEC_DATE_DEPOT, c.CFEC_DATE_RECEPTION_AR, c.CFEC_DATE_LECTURE,
                  c.CFEC_ID_CFEC
         """;

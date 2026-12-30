@@ -64,16 +64,16 @@ internal static class OrganesEtapePcV2
         var porteur = p.Pc ? "PRCLL" : "PREVE";
         var organes = new List<Organe>();
         var juges = $"""
-            SELECT ej.ETJCM_ID_ETJCM AS Id, ej.ETJCM_FONCTION_PC AS Fonction, j.JUG_ABREGE AS Abrege, ej.ETJCM_FIN_MISSION AS FinMission, ej.ETJCM_DATE_DEBUT AS DateDebut,
-                   ej.ETJCM_DATE_FIN AS DateFin, ej.ETJCM_NUM_ORDRE AS Ordre
-            FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-            WHERE ej.ETJCM_ID_{porteur} = @id ORDER BY ej.ETJCM_FONCTION_PC, ej.ETJCM_NUM_ORDRE, ej.ETJCM_ID_ETJCM
+            SELECT ej.Id AS Id, ej.FonctionOrgane AS Fonction, j.Abrege AS Abrege, ej.EstMissionTerminee AS FinMission, ej.DateDebut AS DateDebut,
+                   ej.DateFin AS DateFin, ej.Ordre AS Ordre
+            FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+            WHERE ej.{OrganesPc.Porteur(porteur)} = @id ORDER BY ej.FonctionOrgane, ej.Ordre, ej.Id
             """;
         var mandataires = $"""
-            SELECT g.GRRPC_ID_GRRPC AS Id, g.GRRPC_FONCTION_PC AS Fonction, m.MNDPC_ABREGE AS Abrege, g.GRRPC_CODE_MISSION AS Mission,
-                   g.GRRPC_FIN_MISSION AS FinMission, g.GRRPC_DATE_DEBUT AS DateDebut, g.GRRPC_DATE_FIN AS DateFin, g.GRRPC_NUM_ORDRE AS Ordre
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE g.GRRPC_ID_{porteur} = @id ORDER BY g.GRRPC_FONCTION_PC, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
+            SELECT g.Id AS Id, g.FonctionOrgane AS Fonction, m.Abrege AS Abrege, g.TypeMission AS Mission,
+                   g.EstMissionTerminee AS FinMission, g.DateDebut AS DateDebut, g.DateFin AS DateFin, g.Ordre AS Ordre
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
+            WHERE g.{OrganesPc.Porteur(porteur)} = @id ORDER BY g.FonctionOrgane, g.Ordre, g.Id
             """;
         foreach (var (sql, juge) in new[] { (juges, true), (mandataires, false) })
         {
@@ -193,7 +193,7 @@ internal static class OrganesEtapePcV2
 
     /// <summary>
     /// Écrit la modification ou la suppression prévue (dans la transaction du geste) et rend ses traces et son message. La personne et la mission
-    /// s'écrivent comme la grille de RIG v2 (GERER_PC.GRRPC_ID_MNDPC et GRRPC_CODE_MISSION ; ETRE_JUGE_COMM.ETJCM_ID_JUG). Une suppression efface la
+    /// s'écrivent comme la grille de RIG v2 (pcol.OrganeProcedure). Une suppression efface la
     /// ligne ; les mandataires de sa fonction reprennent 1..n (RIG v2, OPE_MANDATAIRE_PC.cs:370-381, une classe par fonction), les juges non
     /// (OPE_JUGE.cs:596-606 est commenté : leur rang laisse un trou).
     /// </summary>
@@ -202,18 +202,17 @@ internal static class OrganesEtapePcV2
     {
         var traces = new List<TraceGeste>();
         var cible = prevu.Cible;
-        var (table, cle) = cible.Juge ? ("v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM") : ("v2.GERER_PC", "GRRPC_ID_GRRPC");
         var objet = $"l'organe n° {prevu.Rang} de {p.EnMots}";
         var ligne = cible.Id.ToString(CultureInfo.InvariantCulture);
         if (prevu.Supprimer)
         {
-            await geste.EcrireAsync($"DELETE FROM {table} WHERE {cle} = @id", ct, new SqlParameter("@id", cible.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.OrganeProcedure WHERE Id = @id", ct, new SqlParameter("@id", cible.Id));
             if (!cible.Juge)
             {
                 var restants = organes.Where(o => !o.Juge && o.Fonction == cible.Fonction && o.Id != cible.Id).ToList();
                 for (var i = 0; i < restants.Count; i++)
-                    await geste.EcrireAsync("UPDATE v2.GERER_PC SET GRRPC_NUM_ORDRE = @o WHERE GRRPC_ID_GRRPC = @id AND ISNULL(GRRPC_NUM_ORDRE, 0) <> @o", ct,
-                        new SqlParameter("@o", (short)(i + 1)), new SqlParameter("@id", restants[i].Id));
+                    await geste.EcrireAsync("UPDATE pcol.OrganeProcedure SET Ordre = @o WHERE Id = @id AND ISNULL(Ordre, 0) <> @o", ct,
+                        new SqlParameter("@o", i + 1), new SqlParameter("@id", restants[i].Id));
             }
             traces.Add(new TraceGeste("affaire", objet, ligne, "a supprime", new Dictionary<string, string>(StringComparer.Ordinal)
                 { ["Fonction"] = cible.Fonction, ["Abrégé"] = cible.Abrege }, null));
@@ -226,45 +225,45 @@ internal static class OrganesEtapePcV2
         var apres = new Dictionary<string, string>(StringComparer.Ordinal);
         if (prevu.NouvelId is { } personne && prevu.NouvelAbrege is { } abrege)
         {
-            sets.Add(cible.Juge ? "ETJCM_ID_JUG = @personne" : "GRRPC_ID_MNDPC = @personne");
+            sets.Add(cible.Juge ? "IdMagistrat = @personne" : "IdMandataireJudiciaire = @personne");
             parametres.Add(new SqlParameter("@personne", personne));
             avant["Abrégé"] = cible.Abrege;
             apres["Abrégé"] = abrege;
         }
         if (prevu.NouvelleMission is { } mission)
         {
-            sets.Add("GRRPC_CODE_MISSION = @mission");
+            sets.Add("TypeMission = @mission");
             parametres.Add(new SqlParameter("@mission", mission));
             avant["Mission"] = cible.Mission ?? "";
             apres["Mission"] = mission;
         }
         if (prevu.NouvelleDateDebut is { } debutPrevue)
         {
-            sets.Add(cible.Juge ? "ETJCM_DATE_DEBUT = @debut" : "GRRPC_DATE_DEBUT = @debut");
+            sets.Add("DateDebut = @debut");
             parametres.Add(new SqlParameter("@debut", debutPrevue));
             avant["Début"] = FormeLigne.Date(cible.DateDebut);
             apres["Début"] = FormeLigne.Date(debutPrevue);
         }
         if (prevu.EffacerDebut)
         {
-            sets.Add(cible.Juge ? "ETJCM_DATE_DEBUT = NULL" : "GRRPC_DATE_DEBUT = NULL");
+            sets.Add("DateDebut = NULL");
             avant["Début"] = FormeLigne.Date(cible.DateDebut);
             apres["Début"] = "";
         }
         if (prevu.NouvelleDateFin is { } finPrevue)
         {
-            sets.Add(cible.Juge ? "ETJCM_DATE_FIN = @fin" : "GRRPC_DATE_FIN = @fin");
+            sets.Add("DateFin = @fin");
             parametres.Add(new SqlParameter("@fin", finPrevue));
             avant["Date de fin"] = FormeLigne.Date(cible.DateFin);
             apres["Date de fin"] = FormeLigne.Date(finPrevue);
         }
         if (prevu.Reouvrir)
         {
-            sets.Add(cible.Juge ? "ETJCM_FIN_MISSION = 0" : "GRRPC_FIN_MISSION = 0");
+            sets.Add("EstMissionTerminee = 0");
             avant["Mission terminée"] = "oui";
             apres["Mission terminée"] = "non";
         }
-        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", sets)} WHERE {cle} = @id", ct, [.. parametres]);
+        await geste.EcrireAsync($"UPDATE pcol.OrganeProcedure SET {string.Join(", ", sets)} WHERE Id = @id", ct, [.. parametres]);
         traces.Add(new TraceGeste("affaire", objet, ligne, "a modifie", avant, apres));
         return (traces, $"organe n° {prevu.Rang} modifié");
     }

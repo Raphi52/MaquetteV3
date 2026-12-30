@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 public static partial class InterJuridictions
 {
-    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements, celui de ses enfants encore dans v2 (« ETJCM_ID_PRCLL »), et les
+    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements et de ses organes, celui de ses enfants encore dans v2 (« INSTN_ID_PRCLL »), et les
     /// organes qu'elle transmet, dans l'ordre.</summary>
     private sealed record Famille(string Table, string Prefixe, string Evenement, SourceDeFamille Source, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
 
@@ -45,18 +45,18 @@ public static partial class InterJuridictions
     internal const string PreventionsAEnvoyer = "SELECT PREVE_ID_PREVE AS Id FROM v2.PREVENTION WHERE COALESCE(PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION) <= @jour AND PREVE_TOP_EXPERIAN = 0 ORDER BY PREVE_ID_PREVE";
 
     private const string DepotAEnvoyer = """
-        SELECT o.DPTPC_ID_DPTPC AS Id FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR
-        WHERE o.DPTPC_CATEGORIE_DEPOT IS NOT NULL AND o.DPTPC_NUM_DEPOT IS NOT NULL AND o.DPTPC_DATE <= @jour AND o.DPTPC_TOP_EXPERIAN = 0
+        SELECT o.Id FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
+        WHERE o.CategorieDepot IS NOT NULL AND o.NumeroDepot IS NOT NULL AND o.DateDepot <= @jour AND o.EstEnvoyeExperian = 0
         """;
 
     /// <summary>EdiINTERJCTDepotPCEdiSortant._DepotPcAExtraire : un dépôt attend que sa procédure soit partie une fois.</summary>
     internal const string DepotsAEnvoyer = DepotAEnvoyer + """
-         AND EXISTS (SELECT * FROM pcol.ProcedureCollective AS p WHERE p.Id = e.IdProcedure AND p.NumeroProcedure IS NOT NULL AND p.EnvoyeeExperianLe IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
+         AND EXISTS (SELECT * FROM pcol.ProcedureCollective AS p WHERE p.Id = e.IdProcedure AND p.NumeroProcedure IS NOT NULL AND p.EnvoyeeExperianLe IS NOT NULL) ORDER BY o.Id
         """;
 
     /// <summary>EdiINTERJCTDepotPRVEdiSortant._DepotPrvAExtraire.</summary>
     internal const string DepotsDePreventionAEnvoyer = DepotAEnvoyer + """
-         AND EXISTS (SELECT * FROM v2.PREVENTION WHERE PREVE_ID_PREVE = e.IdPrevention AND PREVE_NUM_PRV IS NOT NULL AND PREVE_DATE_EXPERIAN IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
+         AND EXISTS (SELECT * FROM v2.PREVENTION WHERE PREVE_ID_PREVE = e.IdPrevention AND PREVE_NUM_PRV IS NOT NULL AND PREVE_DATE_EXPERIAN IS NOT NULL) ORDER BY o.Id
         """;
 
     /// <summary>Le débiteur : son affaire, son dossier, son non-inscrit ou son entreprise déclarée, et l'adresse de la procédure.</summary>
@@ -73,26 +73,26 @@ public static partial class InterJuridictions
     private static string LireAffaireSuivie(Famille f) => $"""
         {LireDebiteur(f, "@id")}
 
-        SELECT x.ETJCM_FONCTION_PC AS Fonction, x.ETJCM_ID_JUG AS IdJuge, u.JUG_CIVILITE AS Civilite, u.JUG_NOM AS Nom, u.JUG_PRENOM AS Prenom, u.JUG_TELEPHONE AS Telephone, u.JUG_ADRESSE_MAIL AS Courriel, {ColonnesAdresse}
-        FROM v2.ETRE_JUGE_COMM AS x JOIN v2.JUGE AS u ON u.JUG_ID_JUG = x.ETJCM_ID_JUG LEFT JOIN rcs.Adresse AS a ON a.Id = u.JUG_ID_ADRBS {JointuresAdresse}
-        WHERE x.ETJCM_ID_{f.Prefixe} = @id AND ISNULL(x.ETJCM_FIN_MISSION, 0) = 0 ORDER BY x.ETJCM_NUM_ORDRE, x.ETJCM_ID_ETJCM;
+        SELECT x.FonctionOrgane AS Fonction, x.IdMagistrat AS IdJuge, u.Civilite, u.Patronyme AS Nom, u.Prenom, u.Telephone, u.Courriel, {ColonnesAdresse}
+        FROM pcol.JugeDesigne AS x JOIN pcol.Juge AS u ON u.Id = x.IdMagistrat LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE x.{f.Evenement} = @id AND ISNULL(x.EstMissionTerminee, 0) = 0 ORDER BY x.Ordre, x.Id;
 
-        SELECT x.GRRPC_FONCTION_PC AS Fonction, u.MNDPC_CIVILITE AS Civilite, u.MNDPC_NOM AS Nom, u.MNDPC_COMPLEMENT_NOM AS Prenom, u.MNDPC_TELEPHONE AS Telephone, u.MNDPC_ADRESSE_MAIL AS Courriel,
+        SELECT x.FonctionOrgane AS Fonction, u.Civilite, u.Denomination AS Nom, u.ComplementDenomination AS Prenom, u.Telephone, u.Courriel,
                c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
-        FROM v2.GERER_PC AS x JOIN v2.MANDATAIRE_PC AS u ON u.MNDPC_ID_MNDPC = x.GRRPC_ID_MNDPC LEFT JOIN ref.Civilite AS c ON c.Code = u.MNDPC_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = u.MNDPC_ID_ADRBS {JointuresAdresse}
-        WHERE x.GRRPC_ID_{f.Prefixe} = @id AND ISNULL(x.GRRPC_FIN_MISSION, 0) = 0 ORDER BY x.GRRPC_FONCTION_PC DESC, x.GRRPC_NUM_ORDRE, x.GRRPC_ID_GRRPC;
+        FROM pcol.MandataireDesigne AS x JOIN pcol.MandataireNomme AS u ON u.Id = x.IdMandataireJudiciaire LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE x.{f.Evenement} = @id AND ISNULL(x.EstMissionTerminee, 0) = 0 ORDER BY x.FonctionOrgane DESC, x.Ordre, x.Id;
 
-        SELECT u.INTRP_FONCTION_PC AS Fonction, u.INTRP_CIVILITE AS Civilite, u.INTRP_NOM AS Nom, u.INTRP_COMPLEMENT_NOM AS Prenom, u.INTRP_TELEPHONE AS Telephone, u.INTRP_ADRESSE_MAIL AS Courriel,
+        SELECT u.FonctionOrgane AS Fonction, u.Civilite, u.Denomination AS Nom, u.ComplementDenomination AS Prenom, u.Telephone, u.Courriel,
                c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
-        FROM v2.INTERVENANT_PC AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.INTRP_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = u.INTRP_ID_ADRBS {JointuresAdresse}
-        WHERE u.INTRP_ID_PRCLL = {(f.Intervenants.Length > 0 ? "@id" : "NULL")} ORDER BY u.INTRP_NUM_ORDRE, u.INTRP_ID_INTRP;
+        FROM pcol.IntervenantProcedure AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE u.IdProcedure = {(f.Intervenants.Length > 0 ? "@id" : "NULL")} ORDER BY u.Ordre, u.Id;
 
-        SELECT u.ERGPC_ROLE_ENTOURAGE AS Fonction, u.ERGPC_CIVILITE AS Civilite, CASE WHEN c.EstToujoursPersonnePhysique = 1 THEN ISNULL(NULLIF(u.ERGPC_NOM_USAGE, ''), u.ERGPC_PATRONYME) ELSE u.ERGPC_DENOMINATION END AS Nom,
-               u.ERGPC_PRENOMS AS Prenom, u.ERGPC_TELEPHONE AS Telephone, u.ERGPC_ADRESSE_MAIL AS Courriel, c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
-        FROM v2.ENTOURAGE_PC AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.ERGPC_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = u.ERGPC_ID_ADRBS {JointuresAdresse}
-        WHERE u.ERGPC_ID_{f.Prefixe} = @id ORDER BY u.ERGPC_NUM_ORDRE, u.ERGPC_ID_ERGPC;
+        SELECT u.RoleEntourage AS Fonction, u.Civilite, CASE WHEN c.EstToujoursPersonnePhysique = 1 THEN ISNULL(NULLIF(u.NomUsage, ''), u.Patronyme) ELSE u.Denomination END AS Nom,
+               u.Prenoms AS Prenom, u.Telephone, u.Courriel, c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
+        FROM pcol.EntourageProcedure AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE u.{f.Evenement} = @id ORDER BY u.Ordre, u.Id;
 
-        SELECT TOP (1) ETBPC_CODE_NAF AS Naf, ETBPC_ACTIVITE AS Activite FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_{f.Prefixe} = @id AND ETBPC_TYPE_ADRESSE <> '' ORDER BY ETBPC_NUM_ORDRE, ETBPC_ID_ETBPC;
+        SELECT TOP (1) CodeNaf AS Naf, Activite FROM pcol.EtablissementProcedure WHERE {f.Evenement} = @id AND TypeAdresse <> '' ORDER BY Ordre, Id;
 
         SELECT TOP (1) CHFPC_CHIFFRE_AFFAIRE AS ChiffreAffaires, CHFPC_SALARIES_OUVERTURE AS Salaries FROM v2.CHIFFRES_PC WHERE CHFPC_ID_{f.Prefixe} = @id ORDER BY CHFPC_ID_CHFFP DESC;
 
@@ -383,16 +383,16 @@ public static partial class InterJuridictions
     // ------------------------------------------------------------ les dépôts
 
     private static string LireDepot(Famille f) => $"""
-        SELECT o.DPTPC_NUM_DEPOT AS Numero, o.DPTPC_DATE AS Date, o.DPTPC_CATEGORIE_DEPOT AS Categorie, e.Auteur, e.APieceNumerisee AS EstNumerise, e.TypeDeposant,
-               e.NomDeposant AS NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
-        FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR
-             OUTER APPLY (SELECT JUG_CIVILITE AS Civilite, JUG_NOM AS Nom, JUG_PRENOM AS Prenom FROM v2.JUGE WHERE e.TypeDeposant = 'JUGE' AND JUG_ID_JUG = e.IdDeposant
+        SELECT o.NumeroDepot AS Numero, o.DateDepot AS Date, o.CategorieDepot AS Categorie, e.Auteur, e.APieceNumerisee AS EstNumerise, e.TypeDeposant,
+               e.NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
+        FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
+             OUTER APPLY (SELECT Civilite, Patronyme AS Nom, Prenom FROM pcol.Juge WHERE e.TypeDeposant = 'JUGE' AND Id = e.IdDeposant
                           UNION ALL SELECT MNDTR_CIVILITE, MNDTR_NOM, NULL FROM v2.MANDATAIRE WHERE e.TypeDeposant = 'MANDATAIRE' AND MNDTR_ID_MNDTR = e.IdDeposant
-                          UNION ALL SELECT MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE e.TypeDeposant IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND MNDPC_ID_MNDPC = e.IdDeposant) AS q
+                          UNION ALL SELECT Civilite, Denomination, ComplementDenomination FROM pcol.MandataireNomme WHERE e.TypeDeposant IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND Id = e.IdDeposant) AS q
              LEFT JOIN ref.Civilite AS c ON c.Code = q.Civilite
-        WHERE o.DPTPC_ID_DPTPC = @id;
+        WHERE o.Id = @id;
 
-        {LireDebiteur(f, $"(SELECT e.{f.Evenement} FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR WHERE o.DPTPC_ID_DPTPC = @id)")}
+        {LireDebiteur(f, $"(SELECT e.{f.Evenement} FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement WHERE o.Id = @id)")}
         """;
 
     private static readonly string LireDepotDeProcedure = LireDepot(Procedures), LireDepotDePrevention = LireDepot(Preventions);
@@ -427,7 +427,7 @@ public static partial class InterJuridictions
         (jhi["JHI_D"], jhi["JHI_TOP_NUMERISE"]) = (jour, "0");
         foreach (var (champ, valeur) in new[] { ("JHI_NO", 1), ("JHI_AU_NUM_C", -1), ("JHI_AU_NUM_C_ENROL", -1) }) jhi.Numero(champ, valeur);
 
-        t.Marques.Add(new("UPDATE v2.DEPOT_PC SET DPTPC_TOP_EXPERIAN = @top, DPTPC_DATE_EXPERIAN = @le WHERE DPTPC_ID_DPTPC = @id", ("@top", t.Envoyee), ("@le", maintenant), ("@id", id)));
+        t.Marques.Add(new("UPDATE pcol.DepotProcedure SET EstEnvoyeExperian = @top, EnvoyeExperianLe = @le WHERE Id = @id", ("@top", t.Envoyee), ("@le", maintenant), ("@id", id)));
         return new Extrait(id, t.Document(), $"{numero} ({p.T("Numero")})", t.Marques, t.Signalements);
     }
 

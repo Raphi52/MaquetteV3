@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     attribut par propriété publique non nulle, la valeur HTML-encodée (ObjectToXml, :102-128) ; les lignes vont sous
 ///     &lt;items name="sMemoryTraitementsMASSEClotPC"&gt;.
 ///   - les formules : DirigeantPC.NomDestinataire (JUDICIAIRE\DirigeantPC.cs:29-44), ProcedureCollective.ListeDirigeantsPC (:1024-1040 :
-///     sans suppression, civilité non nulle, par DRGPC_NUM_ORDRE), AdresseBase.AdresseComplete (ADRESSE\AdresseBase.cs:918-925 et :935-990 :
+///     sans suppression, civilité non nulle, par Ordre), AdresseBase.AdresseComplete (ADRESSE\AdresseBase.cs:918-925 et :935-990 :
 ///     une ligne, séparateur espace), MandatairePC.NomComplet (JUDICIAIRE\MandatairePC.cs:28-31), Juge.NomComplet (JUDICIAIRE\Juge.cs:30),
 ///     Outils.FormerNomComplet (Outils.cs:663-669), les liquidateurs (ProcedureCollective.cs:2528-2531, sans filtre de mission, comme RIG v2),
 ///     les juges JC puis JCT en mission (ProcedureCollective.cs:2227-2238), les PC jointes (:1803-1860 : PRCLL_ID_PRCLL_PC_JOINTE),
@@ -95,18 +95,18 @@ internal static class ListePreparatoireXmlV2
                 principale = Lire(r, "NumPrincipale")?.Trim();
             }
 
-        // Les dirigeants en ordre de DRGPC_NUM_ORDRE (ListeDirigeantsPC) : leur nom et l'identifiant de leur adresse, lus d'abord.
+        // Les dirigeants dans leur ordre (ListeDirigeantsPC) : leur nom et l'identifiant de leur adresse, lus d'abord.
         var dirigeants = new List<(string Nom, int? IdAdresse)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DRGPC_CIVILITE, d.DRGPC_NOM_USAGE, d.DRGPC_PRENOMS, d.DRGPC_DENOMINATION, d.DRGPC_ID_ADRBS, {AbregeCivilite("d.DRGPC_CIVILITE")} AS Abrege
-            FROM v2.DIRIGEANT_PC AS d
-            WHERE d.DRGPC_ID_PRCLL = @id AND d.DRGPC_CIVILITE IS NOT NULL
-            ORDER BY d.DRGPC_NUM_ORDRE
+            SELECT d.Civilite, d.NomUsage, d.Prenoms, d.Denomination, d.IdAdresse, {AbregeCivilite("d.Civilite")} AS Abrege
+            FROM pcol.DirigeantProcedure AS d
+            WHERE d.IdProcedure = @id
+            ORDER BY d.Ordre
             """, ct, new SqlParameter("@id", idPc)))
             while (await r.ReadAsync(ct))
-                dirigeants.Add((NomDestinataireDirigeant(Lire(r, "DRGPC_CIVILITE"), Lire(r, "Abrege"), Lire(r, "DRGPC_DENOMINATION"),
-                                                         Lire(r, "DRGPC_NOM_USAGE"), Lire(r, "DRGPC_PRENOMS")),
-                                r["DRGPC_ID_ADRBS"] is DBNull ? (int?)null : Convert.ToInt32(r["DRGPC_ID_ADRBS"], CultureInfo.InvariantCulture)));
+                dirigeants.Add((NomDestinataireDirigeant(Lire(r, "Civilite"), Lire(r, "Abrege"), Lire(r, "Denomination"),
+                                                         Lire(r, "NomUsage"), Lire(r, "Prenoms")),
+                                r["IdAdresse"] is DBNull ? (int?)null : Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture)));
 
         // Leur adresse sur une ligne (DirigeantPC.Adresse absente : « <ADRESSE NON CONNUE> », comme RIG v2).
         var adressesDir = new List<string>();
@@ -119,10 +119,10 @@ internal static class ListePreparatoireXmlV2
         // Les liquidateurs et les autres mandataires de la PC (ListeMandatairesPC_PC_LiquidateursOuMandataires : toutes les missions).
         var liquidateurs = new List<string>();
         await using (var r = await geste.LireAsync($"""
-            SELECT mp.MNDPC_CIVILITE, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM, {AbregeCivilite("mp.MNDPC_CIVILITE")} AS Abrege
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE g.GRRPC_ID_PRCLL = @id AND g.GRRPC_FONCTION_PC IN ({FonctionsLiquidateurs})
-            ORDER BY g.GRRPC_FONCTION_PC DESC, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
+            SELECT mp.Civilite AS MNDPC_CIVILITE, mp.Denomination AS MNDPC_NOM, mp.ComplementDenomination AS MNDPC_COMPLEMENT_NOM, {AbregeCivilite("mp.Civilite")} AS Abrege
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+            WHERE g.IdProcedure = @id AND g.FonctionOrgane IN ({FonctionsLiquidateurs})
+            ORDER BY g.FonctionOrgane DESC, g.Ordre, g.Id
             """, ct, new SqlParameter("@id", idPc)))
             while (await r.ReadAsync(ct))
                 liquidateurs.Add("- " + NomComplet(Lire(r, "MNDPC_CIVILITE"), Lire(r, "Abrege"), Lire(r, "MNDPC_NOM"), Lire(r, "MNDPC_COMPLEMENT_NOM")));
@@ -130,10 +130,10 @@ internal static class ListePreparatoireXmlV2
         // Les juges en mission : les JC, puis les JCT, chacun dans son ordre NUM_ORDRE (ListeJuges_PCFiltre("JC", false), puis "JCT").
         var juges = new List<(string Fonction, string Nom)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT ej.ETJCM_FONCTION_PC, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, {AbregeCivilite("j.JUG_CIVILITE")} AS Abrege
-            FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-            WHERE ej.ETJCM_ID_PRCLL = @id AND ej.ETJCM_FONCTION_PC IN ('JC', 'JCT') AND ISNULL(ej.ETJCM_FIN_MISSION, 0) = 0
-            ORDER BY ej.ETJCM_NUM_ORDRE, ej.ETJCM_ID_ETJCM
+            SELECT ej.FonctionOrgane AS ETJCM_FONCTION_PC, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, {AbregeCivilite("j.Civilite")} AS Abrege
+            FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+            WHERE ej.IdProcedure = @id AND ej.FonctionOrgane IN ('JC', 'JCT') AND ISNULL(ej.EstMissionTerminee, 0) = 0
+            ORDER BY ej.Ordre, ej.Id
             """, ct, new SqlParameter("@id", idPc)))
             while (await r.ReadAsync(ct))
                 juges.Add((Lire(r, "ETJCM_FONCTION_PC") ?? "", NomComplet(Lire(r, "JUG_CIVILITE"), Lire(r, "Abrege"), Lire(r, "JUG_NOM"), Lire(r, "JUG_PRENOM"))));

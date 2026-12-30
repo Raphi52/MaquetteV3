@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// RECHERCHE (IRechercheEcran) : les criteres « Numéro de rôle » et « Nom courant » du descripteur sont les deux premiers de
 /// la recherche V2 (FormRechercheInstance.cs:425-426, txtNumRole et txtNomCourant). La V2 les cherche dans l'index des mots
-/// directeurs (RIG_MOTS_DIRECTEUR_PCINST.MDPCI_MOTS, codes NR et NI : Mots.cs:602-613, RechercheInstance.cs:236), tire de ces
+/// directeurs (codes NR et NI : Mots.cs:602-613, RechercheInstance.cs:236), tire de ces
 /// colonnes ; la V3 cherche dans les colonnes elles-memes, INSTN_NUM_ROLE et INSTN_NOM_COURANT (LIKE, sans casse, blancs du
 /// numero retires comme FormateNumRole, FormRechercheInstance.cs:996). Le champ de recherche cherche l'un OU l'autre.
 ///

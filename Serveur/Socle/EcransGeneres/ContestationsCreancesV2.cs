@@ -11,8 +11,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// des Creances Transitoires\IntegrationCreances.cs) : l'affaire « Intégration auto de créances » suffixee « (contestation) » ou « (défaut de
 /// réponse) » (:95-104), la demande INTCREA nommee « Contestation créance » / « Défaut de réponse » (:121-139), l'instance numerotee (:191-236 :
 /// code affaire du reglage, numero de role et de repertoire JGAFF, INSTN_ID_CRTRA, PRCLL), ses dates et son code d'acte (:237-264), ses parties
-/// (:268-310), l'appel au cabinet, heure = CRTRA_HEURE_CONVOC (:313-323), la decision du defaut (:326-413), les evenements (:416-455), puis les
-/// mots directeurs (OPE_CREANCES_CONTESTATION.cs:604-610). Les controles d'avant validation : OPE_CREANCES_CONTESTATION.cs:366-476 et :479-504.
+/// (:268-310), l'appel au cabinet, heure = CRTRA_HEURE_CONVOC (:313-323), la decision du defaut (:326-413), les evenements
+/// (:416-455). Les controles d'avant validation : OPE_CREANCES_CONTESTATION.cs:366-476 et :479-504.
 /// LES ARTICLES DE LA FACTURE (contestation seulement) : OPE_CREANCES_CONTESTATION.cs:550-585 (ceux de l'evenement du debiteur, puis ceux de
 /// chaque evenement des creanciers).
 /// CE QUI S'ECRIT (les memes tables v2.*, dans la transaction du geste) : une demande INTCREA validee par l'integration, son affaire, l'instance
@@ -21,7 +21,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// creation, AppelAffaire.cs:684), les evenements (2CONCECDEB du debiteur puis 2CONCEC des creanciers ; defaut : ceux du code affaire) avec leur
 /// texte (TexteSurvenu, comme DepotsPcV2), leurs editions (socle du lot 20, EditionsEvenement.CreerAsync), la facture des articles (contestation),
 /// la decision du defaut (ordonnance du juge-commissaire de non-reponse : rejet total ou partiel selon les montants, juge, greffier, date prevue),
-/// les mots directeurs, et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
+/// et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
 /// CRTRA_LIEU_CONTEST_CREANCE ; CRTRA_ETAT_CREANCE pour le defaut).
 /// LA CONVOCATION (EVNPR_TEXTE_CONVOC) est posee par le socle (EvenementsProcedureV2.SurvenuAsync) : le modele du code, recopie tel quel
 /// (EvenementProcedure.Sauve, :2227-2234). Sa salle est dans ce modele, pas celle du lieu de la creance (RIG_DEV : evenement 1716403 « salle
@@ -273,10 +273,10 @@ internal static class ContestationsCreancesV2
         else
         {
             // Le juge du defaut est obligatoire (OPE_CREANCES_DEFAUT_REPONSE.cs:434-441 : « Un juge est obligatoire »). Il se choisit parmi les
-            // juges EN MISSION de la PC (UltDGV_DefautReponse.cs:163-174 : ETJCM_FIN_MISSION = 0, les seuls proposes par le combo).
+            // juges EN MISSION de la PC (UltDGV_DefautReponse.cs:163-174 : EstMissionTerminee = 0, les seuls proposes par le combo).
             if (a.Juge.Length == 0)
                 erreurs.Add(new ChampEnErreur(ChampJuge, "Un juge est obligatoire pour chaque défaut de réponse."));
-            else if ((idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", a.Juge, ct)) is null)
+            else if ((idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", a.Juge, ct)) is null)
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » est introuvable (son abrégé, actif)."));
             else if (!await JugeEnMissionAsync(geste, pc.Id, idJuge.Value, ct))
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » n'est pas en mission sur la PC {pc.Numero} : seuls les juges en mission se choisissent."));
@@ -358,7 +358,7 @@ internal static class ContestationsCreancesV2
 
     /// <summary>
     /// ECRIT la creance : la demande, l'instance et ses parties, l'appel, les evenements (texte et editions), la facture (contestation), la
-    /// decision (defaut), les mots directeurs, la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
+    /// decision (defaut), la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
     /// </summary>
     /// <remarks><paramref name="articlesDuLot"/> : les articles de la contestation y vont, et la facture est celle du lot (<see cref="FacturerLotAsync"/>) ; null : la creance a sa facture (Expresso).</remarks>
     internal static async Task<(Integree? Integree, IssueGeste? Refus)> EcrireAsync(GesteEnCours geste, Prevu p, bool editionDuDebiteur,
@@ -519,9 +519,6 @@ internal static class ContestationsCreancesV2
                 "a cree", null, new { Type = typeDecision, p.DatePrevue, Juge = p.IdJuge, Greffier = p.IdGreffier }));
         }
 
-        // Les mots directeurs de l'instance (OPE_CREANCES_CONTESTATION.cs:604-610, :607).
-        await MotsDirecteursV2.GenererAsync(geste, idInstance, ct);
-
         // La transitoire integree : sa date d'insertion, son erreur effacee, ses fiches, et l'audience saisie (contestation) ou son etat (defaut).
         await CreancesPcV2.SauverProcedureAsync(geste, p.Pc.Id, t.NomDebiteur, ct);
         await geste.EcrireAsync("""
@@ -615,12 +612,12 @@ internal static class ContestationsCreancesV2
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }
 
-    /// <summary>Vrai si le juge est en mission sur la PC (v2.ETRE_JUGE_COMM, ETJCM_FIN_MISSION = 0) : le juge d'un defaut se choisit parmi eux
+    /// <summary>Vrai si le juge est en mission sur la PC (pcol.JugeDesigne) : le juge d'un defaut se choisit parmi eux
     /// (UltDGV_DefautReponse.cs:163-174, le combo « Juge » ne propose que ceux-la).</summary>
     private static async Task<bool> JugeEnMissionAsync(GesteEnCours geste, int idPc, int idJuge, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ETJCM_ID_ETJCM FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @pc AND ETJCM_ID_JUG = @juge AND ISNULL(ETJCM_FIN_MISSION, 0) = 0
+            SELECT TOP (1) Id FROM pcol.JugeDesigne WHERE IdProcedure = @pc AND IdMagistrat = @juge AND ISNULL(EstMissionTerminee, 0) = 0
             """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@juge", idJuge));
         return await r.ReadAsync(ct);
     }

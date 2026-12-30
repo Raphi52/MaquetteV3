@@ -2654,7 +2654,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             SELECT 1 FROM rcs.Mention AS mo
             JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
             WHERE mo.IdDossier = @d AND cm.Nature = 'P' AND mo.EstDiffusable = 1
-              AND NOT EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_DSRCS = @d)
+              AND NOT EXISTS (SELECT 1 FROM pcol.DebiteurEtendu AS a WHERE a.IdDossier = @d)
               AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.IdDossier = @d)
             """, ct, new SqlParameter("@d", deb.IdDossier)))
         {

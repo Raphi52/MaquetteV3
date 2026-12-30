@@ -108,8 +108,8 @@ internal static class FluxActesJudiciaires
         await x.AppelAffaireFuturAsync(instance);
         await x.ChefsDeDemandeAsync(instance);
         await x.PreventionAsync(prevention);
-        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", prevention);
-        await x.EtablissementsAsync(prevention, "ETBPC_ID_PREVE");
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "IdPrevention", prevention);
+        await x.EtablissementsAsync(prevention, "IdPrevention");
         await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -130,14 +130,14 @@ internal static class FluxActesJudiciaires
     {
         if (e.Maquette.Equals("3801_DEPOT_PC", StringComparison.OrdinalIgnoreCase)) return await FluxDepotPc.FluxAsync(cn, e, ct);
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DEPOT", maintenant, ct);
-        var depot = await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DPTPC_ID_DPTPC) = @s", DemandesRcs.DepotProcedure, "DEPOT_PC");
+        var depot = await x.SourceAsync("SELECT TOP (1) Id FROM pcol.DepotProcedure WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s", DemandesRcs.DepotProcedure, "DEPOT_PC");
         if (depot is null) return null;
         var instance = x.Tete(DemandesRcs.Instance) ?? await x.EntierAsync("""
-            SELECT e.IdInstance AS EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
+            SELECT e.IdInstance AS EVNPR_ID_INSTN FROM pcol.DepotProcedure AS d JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @id
             """, depot);
         await x.DepotAsync(depot);
         // Le rapport d'un expert (3801_DEPOT_MESURE) : l'expertise de son evenement, sinon la tete 2F.
-        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.IdMesure AS EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
+        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.IdMesure AS EVNPR_ID_MSINS FROM pcol.DepotProcedure AS d JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
         await x.AffichagePcAsync(x.Tete(DemandesRcs.Procedure) ?? await x.EntierAsync(PcDeLInstance, instance));
@@ -158,6 +158,6 @@ internal static class FluxActesJudiciaires
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
         await x.EvenementsPcAsync(pc, tousLesEvenements);
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
     }
 }

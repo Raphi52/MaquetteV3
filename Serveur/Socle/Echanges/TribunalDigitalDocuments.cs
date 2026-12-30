@@ -238,7 +238,7 @@ public static class DocumentsTribunalDigital
             FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = TRY_CONVERT(int, @v)
             """, false),
         "EVT_PROC" => ("SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE NumeroSource = @v", true),
-        "DEPOT_PC" => ("SELECT TOP (1) DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @v", true),
+        "DEPOT_PC" => ("SELECT TOP (1) IdEvenement FROM pcol.DepotProcedure WHERE NumeroSource = @v", true),
         "BODACC" => ("SELECT TOP (1) BDCCR_ID_EVNPR FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @v", true),
         "PUBLICITE" => ("SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v", true),
         "CJ" => ("SELECT TOP (1) IdEvenement FROM rcs.DemandeCasier WHERE NumeroSource = @v", true),

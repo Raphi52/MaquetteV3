@@ -352,17 +352,13 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // changement en attente (_DoSauver, :3338-3345).
             if (changements.TryGetValue(o.Id, out var chg))
             {
-                await geste.EcrireAsync("UPDATE v2.ETRE_JUGE_COMM SET ETJCM_FIN_MISSION = 1, ETJCM_DATE_FIN = @d WHERE ETJCM_ID_ETJCM = @e", ct,
+                await geste.EcrireAsync("UPDATE pcol.JugeDesigne SET EstMissionTerminee = 1, DateFin = @d WHERE Id = @e", ct,
                     new SqlParameter("@d", date), new SqlParameter("@e", chg.IdAncien));
                 var rang = await CompteAsync(geste, $"""
-                    SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM AS e JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
-                    WHERE e.ETJCM_ID_PRCLL = {chg.IdPc} AND e.ETJCM_FONCTION_PC = @a
+                    SELECT COUNT(*) FROM pcol.JugeDesigne AS e JOIN pcol.Juge AS j ON j.Id = e.IdMagistrat
+                    WHERE e.IdProcedure = {chg.IdPc} AND e.FonctionOrgane = @a
                     """, chg.Fonction, ct) + 1;
-                var idNouveau = await geste.InsererAsync("v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", new Dictionary<string, object?>
-                {
-                    ["ETJCM_ID_JUG"] = chg.IdJugeNouveau, ["ETJCM_ID_PRCLL"] = chg.IdPc, ["ETJCM_FONCTION_PC"] = chg.Fonction, ["ETJCM_NUM_ORDRE"] = (short)rang,
-                    ["ETJCM_DATE_DEBUT"] = date, ["ETJCM_FIN_MISSION"] = false,
-                }, ct);
+                var idNouveau = await OrganesPc.NommerAsync(geste, juge: true, chg.IdJugeNouveau, "PRCLL", chg.IdPc, chg.Fonction, rang, null, date, ct);
                 // La sauvegarde de la PC relit ListeJuges_PC, qui RENUMEROTE ses juges (ProcedureCollective.cs:2170-2203) : ceux d'une fonction
                 // contenue dans « JCT/JC », en mission d'abord puis en fin de mission, 1, 2, 3... ; de meme ceux d'une fonction contenue dans
                 // « JCS » (un JC, contenu dans les deux, garde le second rang), dans l'ordre de la liste chargee (jointure JUGE, fonction
@@ -370,17 +366,17 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 // signes le 04/06/2025) : le nouveau juge au rang 1, l'ancien, en fin de mission, au rang 2.
                 await geste.EcrireAsync("""
                     WITH r AS (
-                        SELECT e.ETJCM_ID_ETJCM, e.ETJCM_FONCTION_PC AS f,
-                               ROW_NUMBER() OVER (PARTITION BY CASE WHEN CHARINDEX(e.ETJCM_FONCTION_PC, 'JCT/JC') > 0 THEN 1 ELSE 0 END
-                                                  ORDER BY e.ETJCM_FIN_MISSION, CASE WHEN e.ETJCM_ID_ETJCM = @n THEN 1 ELSE 0 END, e.ETJCM_FONCTION_PC DESC, e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM) AS RangA,
-                               ROW_NUMBER() OVER (PARTITION BY CASE WHEN CHARINDEX(e.ETJCM_FONCTION_PC, 'JCS') > 0 THEN 1 ELSE 0 END
-                                                  ORDER BY e.ETJCM_FIN_MISSION, CASE WHEN e.ETJCM_ID_ETJCM = @n THEN 1 ELSE 0 END, e.ETJCM_FONCTION_PC DESC, e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM) AS RangS
-                        FROM v2.ETRE_JUGE_COMM AS e JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG
-                        WHERE e.ETJCM_ID_PRCLL = @pc AND (CHARINDEX(e.ETJCM_FONCTION_PC, 'JCT/JC') > 0 OR CHARINDEX(e.ETJCM_FONCTION_PC, 'JCS') > 0)),
-                    l AS (SELECT ETJCM_ID_ETJCM, CASE WHEN CHARINDEX(f, 'JCS') > 0 THEN RangS ELSE RangA END AS Rang FROM r)
-                    UPDATE v2.ETRE_JUGE_COMM SET ETJCM_NUM_ORDRE = l.Rang FROM l WHERE l.ETJCM_ID_ETJCM = v2.ETRE_JUGE_COMM.ETJCM_ID_ETJCM
+                        SELECT e.Id, e.FonctionOrgane AS f,
+                               ROW_NUMBER() OVER (PARTITION BY CASE WHEN CHARINDEX(e.FonctionOrgane, 'JCT/JC') > 0 THEN 1 ELSE 0 END
+                                                  ORDER BY e.EstMissionTerminee, CASE WHEN e.Id = @n THEN 1 ELSE 0 END, e.FonctionOrgane DESC, e.Ordre, e.Id) AS RangA,
+                               ROW_NUMBER() OVER (PARTITION BY CASE WHEN CHARINDEX(e.FonctionOrgane, 'JCS') > 0 THEN 1 ELSE 0 END
+                                                  ORDER BY e.EstMissionTerminee, CASE WHEN e.Id = @n THEN 1 ELSE 0 END, e.FonctionOrgane DESC, e.Ordre, e.Id) AS RangS
+                        FROM pcol.JugeDesigne AS e JOIN pcol.Juge AS j ON j.Id = e.IdMagistrat
+                        WHERE e.IdProcedure = @pc AND (CHARINDEX(e.FonctionOrgane, 'JCT/JC') > 0 OR CHARINDEX(e.FonctionOrgane, 'JCS') > 0)),
+                    l AS (SELECT Id, CASE WHEN CHARINDEX(f, 'JCS') > 0 THEN RangS ELSE RangA END AS Rang FROM r)
+                    UPDATE pcol.JugeDesigne SET Ordre = l.Rang FROM l WHERE l.Id = pcol.JugeDesigne.Id
                     """, ct, new SqlParameter("@n", idNouveau), new SqlParameter("@pc", chg.IdPc));
-                await geste.EcrireAsync("UPDATE v2.ETRE_JUGE_COMM_EN_ATTENTE SET ETJCMA_DATE_ORDOSIGN = @m, ETJCMA_AUTEUR_ORDOSIGN = @a WHERE ETJCMA_ID_ETJCMA = @x", ct,
+                await geste.EcrireAsync("UPDATE pcol.ChangementJuge SET SigneLe = @m, SignePar = @a WHERE Id = @x", ct,
                     new SqlParameter("@m", geste.Maintenant), new SqlParameter("@a", await AuteurSignatureAsync(geste, ct)),
                     new SqlParameter("@x", chg.IdAttente));
                 traces.Add(new TraceGeste("affaire", $"le juge-commissaire de la procédure collective du rôle {o.Role}", chg.IdPc.ToString(CultureInfo.InvariantCulture),
@@ -926,8 +922,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         : code is "MAH" or "CON" or "MDJ" or "MJ" or "RDC" or "LIQ" or "LQJ" or "CEP" or "COP" or "ADJ" ? "MANDATAIRE" : code;
 
     /// <summary>La date de demarrage de chaque coffre-fort qui peut recevoir la decision, par genre (<see cref="GenreCoffre"/>) et identifiant de
-    /// destinataire (:1886-1906) : les destinataires institutionnels (DTINS_CODE), les mandataires de la PC ou de la prevention (MNDPC_ID_MNDPC), les
-    /// intervenants repertories de la PC dont la fonction a un coffre (FONCTION_PC.GetCodesFonctionPcIntervenantCoffre : type « 0 », INTRP_NUMERO_SOURCE).</summary>
+    /// destinataire (:1886-1906) : les destinataires institutionnels (DTINS_CODE), les mandataires de la PC ou de la prevention (leur identifiant), les
+    /// intervenants repertories de la PC dont la fonction a un coffre (FONCTION_PC.GetCodesFonctionPcIntervenantCoffre : type « 0 », NumeroSource).</summary>
     private static async Task<Dictionary<(string Genre, string Valeur), DateTime>> CoffresOuvertsAsync(GesteEnCours geste, Contexte c, CancellationToken ct)
     {
         var ouverts = new Dictionary<(string, string), DateTime>();
@@ -945,18 +941,17 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             await Lire("SELECT 'INST' AS Genre, DTINS_CODE AS Valeur, DTINS_DATE_DEMARRAGE_COFFRE AS Debut FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_DATE_DEMARRAGE_COFFRE IS NOT NULL");
         if ((c.IdPc ?? c.IdPrevention) is not { } porteur) return ouverts;
         var lien = c.IdPc is null ? "PREVE" : "PRCLL";
-        if (await Porte("v2.MANDATAIRE_PC", "MNDPC_DATE_DEMARRAGE_COFFRE") && await Porte("v2.GERER_PC", "GRRPC_ID_MNDPC", "GRRPC_ID_" + lien))
-            await Lire($"""
-                SELECT 'MANDATAIRE' AS Genre, CONVERT(varchar(20), m.MNDPC_ID_MNDPC) AS Valeur, m.MNDPC_DATE_DEMARRAGE_COFFRE AS Debut FROM v2.MANDATAIRE_PC AS m
-                WHERE m.MNDPC_DATE_DEMARRAGE_COFFRE IS NOT NULL AND m.MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM v2.GERER_PC AS g WHERE g.GRRPC_ID_{lien} = @p)
+        await Lire($"""
+                SELECT 'MANDATAIRE' AS Genre, CONVERT(varchar(20), m.Id) AS Valeur, m.DateDebutCoffre AS Debut FROM pcol.MandataireNomme AS m
+                WHERE m.DateDebutCoffre IS NOT NULL AND m.Id IN (SELECT g.IdMandataireJudiciaire FROM pcol.MandataireDesigne AS g WHERE g.{OrganesPc.Porteur(lien)} = @p)
                 """, new SqlParameter("@p", porteur));
-        if (c.IdPc is not null && await Porte("v2.INTERVENANT_PC", "INTRP_ID_INTRPR", "INTRP_ID_PRCLL", "INTRP_NUMERO_SOURCE", "INTRP_FONCTION_PC")
-            && await Porte("v2.INTERVENANT_PC_REPER", "INTRPR_DATE_DEMARRAGE_COFFRE") && await Porte("v2.FONCTION_PC", "R_FONCTIONPC_TYPE_FONCTION", "R_FONCTIONPC_TYPE_COFFRE_EXPERIAN"))
+        if (c.IdPc is not null && await Porte("pcol.IntervenantProcedure", "IdRepertoire", "IdProcedure", "NumeroSource", "FonctionOrgane")
+            && await Porte("rcs.IntervenantHabituel", "DateDebutCoffre"))
             await Lire("""
-                SELECT i.INTRP_FONCTION_PC AS Genre, i.INTRP_NUMERO_SOURCE AS Valeur, r.INTRPR_DATE_DEMARRAGE_COFFRE AS Debut
-                FROM v2.INTERVENANT_PC AS i JOIN v2.INTERVENANT_PC_REPER AS r ON r.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR
-                JOIN v2.FONCTION_PC AS f ON f.R_FONCTIONPC_VALEUR = i.INTRP_FONCTION_PC AND f.R_FONCTIONPC_TYPE_FONCTION = '0' AND f.R_FONCTIONPC_TYPE_COFFRE_EXPERIAN <> ''
-                WHERE i.INTRP_ID_PRCLL = @p AND r.INTRPR_DATE_DEMARRAGE_COFFRE IS NOT NULL AND i.INTRP_NUMERO_SOURCE IS NOT NULL
+                SELECT i.FonctionOrgane AS Genre, i.NumeroSource AS Valeur, r.DateDebutCoffre AS Debut
+                FROM pcol.IntervenantProcedure AS i JOIN rcs.IntervenantHabituel AS r ON r.Id = i.IdRepertoire
+                JOIN pcol.FonctionOrgane AS f ON f.Code = i.FonctionOrgane AND f.TypeFonction = '0' AND f.TypeCoffre <> ''
+                WHERE i.IdProcedure = @p AND r.DateDebutCoffre IS NOT NULL AND i.NumeroSource IS NOT NULL
                 """, new SqlParameter("@p", porteur));
         return ouverts;
     }
@@ -1222,7 +1217,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         }
     }
 
-    /// <summary>L'auteur de la signature d'un changement de juge (ETJCMA_AUTEUR_ORDOSIGN, OPE_LISTE_ORDONNANCES.cs:3342 : « <nom> <prenom> »
+    /// <summary>L'auteur de la signature d'un changement de juge (SignePar, OPE_LISTE_ORDONNANCES.cs:3342 : « <nom> <prenom> »
     /// de l'utilisateur, « (inconnu) » sans lui) : le nom et le prenom du compte de l'agent (soc.Compte), 128 caracteres au plus.</summary>
     private static async Task<string> AuteurSignatureAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -1248,8 +1243,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var role = o.Role;
         var attentes = new List<(int Id, int? Pc, int? Ancien, int? Nouveau, string Type, DateTime? Signe)>();
         await using (var r = await geste.LireAsync("""
-            SELECT ETJCMA_ID_ETJCMA, ETJCMA_ID_PRCLL, ETJCMA_ID_JUG_A_REMPLACER, ETJCMA_ID_JUG_NOUVEAU, ETJCMA_TYPE_CHANGEMENT_JUGE, ETJCMA_DATE_ORDOSIGN
-            FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_DCJDC = @d ORDER BY ETJCMA_ID_ETJCMA
+            SELECT Id AS ETJCMA_ID_ETJCMA, IdProcedure AS ETJCMA_ID_PRCLL, IdMagistratAncien AS ETJCMA_ID_JUG_A_REMPLACER, IdMagistratNouveau AS ETJCMA_ID_JUG_NOUVEAU, Nature AS ETJCMA_TYPE_CHANGEMENT_JUGE, SigneLe AS ETJCMA_DATE_ORDOSIGN
+            FROM pcol.ChangementJuge WHERE IdDecision = @d ORDER BY Id
             """, ct, new SqlParameter("@d", o.Id)))
             while (await r.ReadAsync(ct))
                 attentes.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3),
@@ -1270,8 +1265,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         {
             if (idJuge is null) return "";
             await using var r = await geste.LireAsync($"""
-                SELECT j.JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = j.JUG_CIVILITE)" : "CAST(NULL AS varchar(40))")} AS Abrege,
-                       j.JUG_NOM, j.JUG_PRENOM FROM v2.JUGE AS j WHERE j.JUG_ID_JUG = @j
+                SELECT j.Civilite AS JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = j.Civilite)" : "CAST(NULL AS varchar(40))")} AS Abrege,
+                       j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM FROM pcol.Juge AS j WHERE j.Id = @j
                 """, ct, new SqlParameter("@j", idJuge.Value));
             if (!await r.ReadAsync(ct)) return "";
             var civ = FormeLigne.Texte(r, "JUG_CIVILITE");
@@ -1280,10 +1275,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         }
         var enMission = new List<(int Id, int Juge, string Fonction)>();
         await using (var r = await geste.LireAsync("""
-            SELECT e.ETJCM_ID_ETJCM, e.ETJCM_ID_JUG, e.ETJCM_FONCTION_PC FROM v2.ETRE_JUGE_COMM AS e JOIN v2.JUGE AS g ON g.JUG_ID_JUG = e.ETJCM_ID_JUG
-            WHERE e.ETJCM_ID_PRCLL = @pc AND e.ETJCM_FIN_MISSION = 0 ORDER BY e.ETJCM_FONCTION_PC DESC, e.ETJCM_NUM_ORDRE, e.ETJCM_ID_ETJCM
+            SELECT e.Id, e.IdMagistrat, e.FonctionOrgane FROM pcol.JugeDesigne AS e JOIN pcol.Juge AS g ON g.Id = e.IdMagistrat
+            WHERE e.IdProcedure = @pc AND e.EstMissionTerminee = 0 ORDER BY e.FonctionOrgane DESC, e.Ordre, e.Id
             """, ct, new SqlParameter("@pc", a.Pc!.Value)))
-            while (await r.ReadAsync(ct)) enMission.Add((r.GetInt32(0), r.GetInt32(1), FormeLigne.Texte(r, "ETJCM_FONCTION_PC")));
+            while (await r.ReadAsync(ct)) enMission.Add((r.GetInt32(0), r.GetInt32(1), FormeLigne.Texte(r, "FonctionOrgane")));
         var erreurs = new List<string>();
         var aRemplacer = enMission.Where(e => e.Juge == a.Ancien).ToList();
         if (aRemplacer.Count == 0)

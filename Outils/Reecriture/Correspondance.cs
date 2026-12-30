@@ -49,7 +49,11 @@ public sealed record TableVisee(string V2, string Schema, string V3, string CleV
 }
 
 /// <summary>Une vue des migrations : la table de ses lignes (la première de son FROM), et ses colonnes ; <see cref="DeLaBase"/> : celles que cette table porte sous le même nom.</summary>
-public sealed record VueNeuve(string Base, IReadOnlyDictionary<string, ColonneNeuve> Colonnes, IReadOnlySet<string> DeLaBase);
+public sealed record VueNeuve(string Base, IReadOnlyDictionary<string, ColonneNeuve> Colonnes, IReadOnlySet<string> DeLaBase)
+{
+    /// <summary>La vue ne rend qu'une part des lignes de sa table (son WHERE : pcol.Juge, les magistrats qui ne sont pas du parquet) : la requete garde la vue, sa table en rendrait d'autres.</summary>
+    public bool EstFiltree { get; init; }
+}
 
 /// <summary>Ce que le modèle cible (docs/reconstruction/modele-v3/modele-cible.tsv) dit d'une table V2 : son sort (reprise, codes, découpage, fusion,
 /// archive) et ses tables V3.</summary>
@@ -152,7 +156,7 @@ public sealed class Correspondance
                 tables[carte.V2] = new TableVisee(carte.V2, carte.Schema, carte.V3, carte.CleV2, Noms(vue.Colonnes.ContainsKey), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
                                                   vue.Colonnes.ToDictionary(c => c.Key, c => c.Value with { Obligatoire = false }, StringComparer.OrdinalIgnoreCase), rendues)
                 {
-                    Base = new TableVisee(carte.V2, schema, table, carte.CleV2, Noms(vue.DeLaBase.Contains), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), neuves[vue.Base], rendues),
+                    Base = vue.EstFiltree ? null : new TableVisee(carte.V2, schema, table, carte.CleV2, Noms(vue.DeLaBase.Contains), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), neuves[vue.Base], rendues),
                 };
                 continue;
             }
@@ -273,7 +277,7 @@ public sealed class Correspondance
                 colonnes[nom] = (de ?? new ColonneNeuve(nom, "", false, false)) with { Nom = nom };
                 if (ids is [var b, var d] && string.Equals(b.Value, premiere, StringComparison.OrdinalIgnoreCase) && string.Equals(d.Value, nom, StringComparison.OrdinalIgnoreCase)) deLaBase.Add(nom);
             }
-            Vues[$"{s.SchemaObjectName.SchemaIdentifier?.Value}.{s.SchemaObjectName.BaseIdentifier.Value}"] = new VueNeuve(alias[premiere], colonnes, deLaBase);
+            Vues[$"{s.SchemaObjectName.SchemaIdentifier?.Value}.{s.SchemaObjectName.BaseIdentifier.Value}"] = new VueNeuve(alias[premiere], colonnes, deLaBase) { EstFiltree = q.WhereClause is not null };
         }
     }
 

@@ -164,18 +164,18 @@ internal static partial class RejouerFormalite
         if (pc is null) return;
         foreach (var m in await LireAsync(v2, "SELECT DISTINCT TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_DESTINATAIRE = 'MDJ' AND TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) IS NOT NULL", ("@d", d["DMND_ID_DMND"])))
             if ((await LireAsync(v3, """
-                    SELECT 1 AS n FROM v2.GERER_PC AS g WHERE g.GRRPC_ID_PRCLL = @p AND g.GRRPC_ID_MNDPC = @m AND g.GRRPC_FONCTION_PC = 'LIQ'
-                      AND NOT EXISTS (SELECT 1 FROM v2.GERER_PC AS x WHERE x.GRRPC_ID_PRCLL = @p AND x.GRRPC_ID_MNDPC = @m AND x.GRRPC_FONCTION_PC = 'MDJ')
+                    SELECT 1 AS n FROM pcol.MandataireDesigne AS g WHERE g.IdProcedure = @p AND g.IdMandataireJudiciaire = @m AND g.FonctionOrgane = 'LIQ'
+                      AND NOT EXISTS (SELECT 1 FROM pcol.MandataireDesigne AS x WHERE x.IdProcedure = @p AND x.IdMandataireJudiciaire = @m AND x.FonctionOrgane = 'MDJ')
                     """, ("@p", pc), ("@m", m["m"]))).Count > 0)
             {
-                await ExecuterSqlAsync(v3, "UPDATE v2.GERER_PC SET GRRPC_FONCTION_PC = 'MDJ' WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m AND GRRPC_FONCTION_PC = 'LIQ'", ("@p", pc), ("@m", m["m"]));
+                await ExecuterSqlAsync(v3, "UPDATE pcol.OrganeProcedure SET FonctionOrgane = 'MDJ' WHERE IdProcedure = @p AND IdMandataireJudiciaire = @m AND FonctionOrgane = 'LIQ'", ("@p", pc), ("@m", m["m"]));
                 sortie.WriteLine($"  avant : le mandataire {m["m"]} redevient MDJ, la procedure a ete convertie depuis");
             }
         foreach (var m in await LireAsync(v2, "SELECT DISTINCT DMNED_CODE_ENTITE_DESTINATAIRE AS c, TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) IS NOT NULL AND DMNED_CODE_ENTITE_DESTINATAIRE IS NOT NULL", ("@d", d["DMND_ID_DMND"])))
-            if ((await LireAsync(v3, "SELECT 1 AS n FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m AND GRRPC_FONCTION_PC = @c AND GRRPC_FIN_MISSION = 1 AND (GRRPC_DATE_FIN IS NULL OR GRRPC_DATE_FIN > @j)",
+            if ((await LireAsync(v3, "SELECT 1 AS n FROM pcol.MandataireDesigne WHERE IdProcedure = @p AND IdMandataireJudiciaire = @m AND FonctionOrgane = @c AND EstMissionTerminee = 1 AND (DateFin IS NULL OR DateFin > @j)",
                     ("@p", pc), ("@m", m["m"]), ("@c", m["c"]), ("@j", Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date))).Count > 0)
             {
-                await ExecuterSqlAsync(v3, "UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0, GRRPC_DATE_FIN = NULL WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m AND GRRPC_FONCTION_PC = @c", ("@p", pc), ("@m", m["m"]), ("@c", m["c"]));
+                await ExecuterSqlAsync(v3, "UPDATE pcol.OrganeProcedure SET EstMissionTerminee = 0, DateFin = NULL WHERE IdProcedure = @p AND IdMandataireJudiciaire = @m AND FonctionOrgane = @c", ("@p", pc), ("@m", m["m"]), ("@c", m["c"]));
                 sortie.WriteLine($"  avant : le mandataire {m["m"]} est encore {T(m, "c")}, sa mission a pris fin depuis");
             }
     }

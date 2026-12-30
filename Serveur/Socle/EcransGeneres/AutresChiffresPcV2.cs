@@ -239,13 +239,13 @@ internal static class AutresChiffresPcV2
             if (montant is null) return (null, Rouge(ChampMontant, $"« {ChampMontant} » est obligatoire pour un code de taxe ou d'acompte ({codeFinal})."));
             if (fonction.Length > 0)
             {
-                if (fonction.Length > 5 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @v", fonction, ct))
+                if (fonction.Length > 5 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.FonctionOrgane WHERE Code = @v", fonction, ct))
                     return (null, Rouge(ChampFonction, $"« {fonction} » n'est pas une fonction de la base du greffe (FONCTION_PC)."));
                 Poser("ACHFF_FONCTION_PC", ChampFonction, fonction, cible?.Fonction ?? "", fonction);
             }
             if (organe.Length > 0)
             {
-                if (organe.Length > 16 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM v2.MANDATAIRE_PC WHERE MNDPC_ABREGE = @v AND MNDPC_ACTIF = 1", organe, ct))
+                if (organe.Length > 16 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.MandataireJudiciaire WHERE Abrege = @v AND EstActif = 1", organe, ct))
                     return (null, Rouge(ChampOrgane, $"« {organe} » n'est pas l'abrégé d'un mandataire actif de la base du greffe (MANDATAIRE_PC)."));
                 Poser("ACHFF_ABREGE_ORGANE", ChampOrgane, organe, cible?.Organe ?? "", organe);
             }

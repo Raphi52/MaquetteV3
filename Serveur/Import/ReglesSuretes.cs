@@ -67,7 +67,7 @@ public sealed class ReglesSuretes : IReglesImport
 
     /// <summary>La personne d'une societe nommee par son SIREN et son nom : l'entreprise du greffe, sinon la societe dirigeante, qui portent les deux (<see cref="ReglesDirigeants"/>).</summary>
     /// <param name="societes">SELECT (Id, Siren, Nom), un par ligne V2 a rapprocher.</param>
-    private static Reunion[] MemeSociete(string societes) =>
+    internal static Reunion[] MemeSociete(string societes) =>
     [
         new($"SELECT c.Id AS IdReunie, elx.Id AS IdGardee FROM ({societes}) AS c JOIN ({ReglesPersonnes.Elues}) AS elx ON elx.Siren = c.Siren JOIN dbo.ENTREPRISE AS enx ON enx.ENTRP_ID_RPRTR = elx.Id " +
             $"WHERE enx.ENTRP_CIVILITE = 'PM' AND {ReglesDirigeants.MemeNom("enx.ENTRP_DESIGNATION", "c.Nom")}", "le SIREN valide et le nom d'une entreprise du greffe") { TableV2Gardee = "ENTREPRISE" },
@@ -75,15 +75,15 @@ public sealed class ReglesSuretes : IReglesImport
             $"WHERE {ReglesDirigeants.MemeNom("pmg.DRGPM_DENOMINATION_USAGE", "c.Nom")}", "le SIREN valide et le nom d'une societe dirigeante") { TableV2Gardee = "DIRIGEANT" },
     ];
 
-    private static string SelonCivilite(string colonne) => $"CASE WHEN {colonne} IN ('MR', 'MME', 'MLLE', 'ME') THEN N'Physique' ELSE N'Morale' END";
+    internal static string SelonCivilite(string colonne) => $"CASE WHEN {colonne} IN ('MR', 'MME', 'MLLE', 'ME') THEN N'Physique' ELSE N'Morale' END";
 
     /// <summary>La personne que nomme une ligne V2 : reunie a une autre (<paramref name="connues"/>), sinon la sienne.</summary>
-    private static TableImport Personne(string source, string cle, string nature, Reunion[] connues, LignesEcartees[]? ecartees = null, string? jointure = null)
+    internal static TableImport Personne(string source, string cle, string nature, Reunion[] connues, LignesEcartees[]? ecartees = null, string? jointure = null)
         => ReglesPersonnes.Regle("rcs.Personne", source, new OrigineV2(source, cle, [De("Nature", "une personne physique, d'apres sa civilite ; sinon une societe", nature), new("", "EstEntreprise", SansFiche)])
             { EstComplement = true, Reunions = connues, Ecartees = ecartees ?? [], Jointure = jointure });
 
     /// <summary>Son nom, a la date de la ligne. Le nom courant de sa personne, si elle n'en a pas d'autre.</summary>
-    private static TableImport Identite(string source, string cle, ColonneReprise[] nom, Reunion[] connues, LignesEcartees[]? ecartees = null, string? jointure = null, bool complement = true)
+    internal static TableImport Identite(string source, string cle, ColonneReprise[] nom, Reunion[] connues, LignesEcartees[]? ecartees = null, string? jointure = null, bool complement = true)
     {
         var jointures = string.Join(" ", new[] { jointure, connues.Length == 0 ? null : $"LEFT JOIN ({string.Join(" UNION ALL ", connues.Select(r => r.SourceV2))}) AS reu ON reu.IdReunie = {cle}" }.Where(j => j is not null));
         string[] codes = ["Civilite", "FormeJuridique", "PaysNaissance", "Nationalite"];

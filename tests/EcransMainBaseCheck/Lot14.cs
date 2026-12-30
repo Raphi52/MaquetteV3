@@ -44,28 +44,13 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
     }
 
     // ============================================================ A. ACTEURS (LectureActeurs.cs)
-    // 2400501 juge (adresse rcs.Adresse, chambre, dates), 2400502 mandataire PC inactif (coffre, SIREN), 2400503 parquetier, 2400504 greffier
+    // 2400501 juge (adresse rcs.Adresse, chambre, dates), 2400502 mandataire PC inactif (coffre, SIREN), 2400503 parquetier (Id V3 decale, LiensDuJeu.Organes.cs), 2400504 greffier
     // (compte V2 77), 2400505 intervenant PC (sans colonne « actif » : toujours actif), 2400506 expert.
     private async Task ActeursAsync()
     {
-        await Sql(Table("JUGE", "JUG_ID_JUG", ("JUG_ABREGE", "varchar(16)"), ("JUG_CIVILITE", "varchar(7)"), ("JUG_NOM", "varchar(35)"),
-                      ("JUG_PRENOM", "varchar(20)"), ("JUG_STATUT", "varchar(5)"), ("JUG_CHAMBRE", "varchar(5)"), ("JUG_SECTION", "varchar(5)"),
-                      ("JUG_ADRESSE_MAIL", "varchar(70)"), ("JUG_ACTIF", "bit"), ("JUG_ID_ADRBS", "int"), ("JUG_TELEPHONE", "varchar(15)"),
-                      ("JUG_FAX", "varchar(15)"), ("JUG_DATE_DEBUT", "datetime"), ("JUG_DATE_FIN", "datetime"), ("JUG_BUREAU", "varchar(20)"))
-                + Table("MANDATAIRE_PC", "MNDPC_ID_MNDPC", ("MNDPC_ID_ADRBS", "int"), ("MNDPC_CIVILITE", "varchar(7)"), ("MNDPC_NOM", "varchar(100)"),
-                      ("MNDPC_COMPLEMENT_NOM", "varchar(100)"), ("MNDPC_ABREGE", "varchar(10)"), ("MNDPC_QUALIF_PROFESSION", "varchar(5)"),
-                      ("MNDPC_ACTIF", "bit"), ("MNDPC_ADRESSE_MAIL", "varchar(70)"), ("MNDPC_TELEPHONE", "varchar(15)"), ("MNDPC_FAX", "varchar(15)"),
-                      ("MNDPC_NOM_COFFRE", "varchar(50)"), ("MNDPC_SIREN", "varchar(9)"))
-                + Table("PARQUETIER", "PRQTR_ID_PRQTR", ("PRQTR_ABREGE", "varchar(16)"), ("PRQTR_CIVILITE", "varchar(7)"), ("PRQTR_NOM", "varchar(35)"),
-                      ("PRQTR_PRENOM", "varchar(20)"), ("PRQTR_STATUT", "varchar(5)"), ("PRQTR_ADRESSE_MAIL", "varchar(70)"), ("PRQTR_ACTIF", "bit"),
-                      ("PRQTR_ID_ADRBS", "int"), ("PRQTR_TELEPHONE", "varchar(15)"), ("PRQTR_FAX", "varchar(15)"))
-                + Table("GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", ("GRASS_ABREGE", "varchar(16)"), ("GRASS_CIVILITE", "varchar(7)"),
+        await Sql(Table("GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", ("GRASS_ABREGE", "varchar(16)"), ("GRASS_CIVILITE", "varchar(7)"),
                       ("GRASS_NOM", "varchar(35)"), ("GRASS_PRENOM", "varchar(20)"), ("GRASS_STATUT", "varchar(5)"), ("GRASS_ADRESSE_MAIL", "varchar(70)"),
                       ("GRASS_TELEPHONE", "varchar(15)"), ("GRASS_FAX", "varchar(15)"), ("GRASS_ACTIF", "bit"), ("GRASS_ID_UTLST", "int"))
-                + Table("INTERVENANT_PC_REPER", "INTRPR_ID_INTRPR", ("INTRPR_ABREGE", "varchar(16)"), ("INTRPR_CIVILITE", "varchar(7)"),
-                      ("INTRPR_NOM", "varchar(70)"), ("INTRPR_COMPLEMENT_NOM", "varchar(70)"), ("INTRPR_QUALIF_PROFESSION", "varchar(5)"),
-                      ("INTRPR_ID_ADRBS", "int"), ("INTRPR_ADRESSE_MAIL", "varchar(70)"), ("INTRPR_TELEPHONE", "varchar(15)"), ("INTRPR_FAX", "varchar(15)"),
-                      ("INTRPR_NOM_COFFRE", "varchar(50)"), ("INTRPR_DATE_DEMARRAGE_COFFRE", "datetime"))
                 + Table("EXPERT", "EXPRT_ID_EXPRT", ("EXPRT_ID_ADRBS", "int"), ("EXPRT_ABREGE", "varchar(16)"), ("EXPRT_CIVILITE", "varchar(7)"),
                       ("EXPRT_NOM", "varchar(70)"), ("EXPRT_COMPLEMENT_NOM", "varchar(70)"), ("EXPRT_QUALIF_PROFESSION", "varchar(5)"),
                       ("EXPRT_DATE_NAISSANCE", "datetime"), ("EXPRT_ADRESSE_MAIL", "varchar(70)"), ("EXPRT_TELEPHONE", "varchar(15)"),
@@ -75,19 +60,19 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
             INSERT INTO rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES ('3', 'RUE', 'DU BANC ACTEUR', '38000', 'GRENOBLE');
             SET @adresse = SCOPE_IDENTITY();
-            INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_STATUT, JUG_CHAMBRE, JUG_SECTION, JUG_ACTIF, JUG_ID_ADRBS,
+            INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_STATUT, JUG_CHAMBRE, JUG_SECTION, JUG_ACTIF, JUG_ID_ADRBS,
                                  JUG_TELEPHONE, JUG_DATE_DEBUT, JUG_DATE_FIN, JUG_BUREAU)
             VALUES (2400501, 'L14JUG', 'MME', 'ACTEURJUGE', 'Rose', 'T', '2', 'B', 1, @adresse, '0476000001', '20200105', NULL, 'B-14');
-            INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_ABREGE, MNDPC_ACTIF, MNDPC_NOM_COFFRE, MNDPC_SIREN)
+            INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_ABREGE, MNDPC_ACTIF, MNDPC_NOM_COFFRE, MNDPC_SIREN)
             VALUES (2400502, 'ME', 'ACTEURMANDA', 'Selarl', 'L14MPC', 0, 'COFFRE_L14', '240050200');
-            INSERT INTO v2.PARQUETIER (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_PRENOM, PRQTR_STATUT, PRQTR_ACTIF)
+            INSERT INTO jeu.ParquetierV2 (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_PRENOM, PRQTR_STATUT, PRQTR_ACTIF)
             VALUES (2400503, 'L14PRQ', 'MR', 'ACTEURPARQUET', 'Paul', 'S', 1);
             INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
             INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, IdV2)
             SELECT TOP (1) 'banc.l14.greffier', 'ACTEURGREFFE', 'Ines', 'L14GRF', 'MME', CodeGreffe, IdService, 0, 77 FROM soc.Compte ORDER BY Id;
             SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom, EstActif, IdCompte)
             SELECT 2400504, 'L14GRF', 'MME', 'ACTEURGREFFE', 'Ines', 1, Id FROM soc.Compte WHERE IdV2 = 77; SET IDENTITY_INSERT ref.GreffierAssermente OFF;
-            INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
+            INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
             VALUES (2400505, 'L14INT', 'ME', 'ACTEURINTERV', 'HUI', 'COFFRE_INT');
             INSERT INTO v2.EXPERT (EXPRT_ID_EXPRT, EXPRT_ABREGE, EXPRT_CIVILITE, EXPRT_NOM, EXPRT_QUALIF_PROFESSION, EXPRT_DATE_NAISSANCE, EXPRT_EST_ACTIF)
             VALUES (2400506, 'L14EXP', 'MR', 'ACTEUREXPERT', 'EC', '19700514', 1), (2400507, 'L14EXO', 'MR', 'ACTEURRETIRE', 'EC', NULL, 0);
@@ -100,7 +85,7 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             $"Acteurs : le juge et ses champs de JUGE, son adresse rcs.Adresse ({Un("Juge", 2400501)})");
         Exiger(Un("Mandataire", 2400502) is { Nom: "ACTEURMANDA", ComplementNom: "Selarl", Actif: false, NomCoffre: "COFFRE_L14", Siren: "240050200" },
             "Acteurs : le mandataire PC inactif, son coffre et son SIREN (MANDATAIRE_PC)");
-        Exiger(Un("Parquetier", 2400503) is { Statut: "S", Actif: true } && Un("Greffier", 2400504) is { Utilisateur: "77", Prenom: "Ines" },
+        Exiger(Un("Parquetier", 3400503) is { Statut: "S", Actif: true } && Un("Greffier", 2400504) is { Utilisateur: "77", Prenom: "Ines" },
             "Acteurs : le parquetier et son statut ; le greffier et son compte V2 (GRASS_ID_UTLST)");
         Exiger(Un("Intervenant", 2400505) is { Actif: true, Qualification: "HUI", NomCoffre: "COFFRE_INT" } && Un("Expert", 2400507) is { Actif: false },
             "Acteurs : l'intervenant PC toujours actif (aucune colonne « actif » en V2) ; l'expert inactif reste lu (l'ecran filtre)");

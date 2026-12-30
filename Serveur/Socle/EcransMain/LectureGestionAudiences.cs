@@ -45,8 +45,8 @@ public static class LectureGestionAudiences
         SELECT TOP (@plafond) CONVERT(bit, CASE WHEN s.EstAudience = 0 THEN 1 ELSE 0 END) AS Cabinet, s.DateAudience, s.Heure,
                s.TypeAudience,
                CASE WHEN ISNULL(s.Cabinet, '') = '' THEN '' ELSE s.Cabinet + ' - ' + ISNULL(cc.Libelle, '') END AS CodeCabinet,
-               CASE WHEN ISNULL(j.JUG_NOM, '') = '' THEN ''
-                    ELSE ISNULL(j.JUG_ABREGE, '') + ' - ' + ISNULL(j.JUG_CIVILITE, '') + ' ' + j.JUG_NOM + ' ' + ISNULL(j.JUG_PRENOM, '') END AS Juge,
+               CASE WHEN ISNULL(j.Patronyme, '') = '' THEN ''
+                    ELSE ISNULL(j.Abrege, '') + ' - ' + ISNULL(j.Civilite, '') + ' ' + j.Patronyme + ' ' + ISNULL(j.Prenom, '') END AS Juge,
                CASE WHEN ISNULL(g.Nom, '') = '' THEN ''
                     ELSE ISNULL(g.Abrege, '') + ' - ' + ISNULL(g.Civilite, '') + ' ' + g.Nom + ' ' + ISNULL(g.Prenom, '') END AS Greffier,
                CASE WHEN ISNULL(s.Chambre, '') = '' THEN '' ELSE s.Chambre + ' - ' + ISNULL(ch.Libelle, '') END AS Chambre,
@@ -60,7 +60,7 @@ public static class LectureGestionAudiences
                     DiffuseeLe datetime2(3)) AS c
               WHERE l.TableV3 = N'pcol.Audience') AS s
         LEFT JOIN pcol.Cabinet AS cc ON cc.Code = s.Cabinet
-        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.IdJuge
+        LEFT JOIN pcol.Juge AS j ON j.Id = s.IdJuge
         LEFT JOIN ref.GreffierAssermente AS g ON g.Id = s.IdGreffierAssermente
         LEFT JOIN pcol.Chambre AS ch ON ch.Code = s.Chambre
         WHERE 1 = 1{where}

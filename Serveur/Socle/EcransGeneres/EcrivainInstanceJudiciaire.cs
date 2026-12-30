@@ -370,7 +370,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                 : await SauvegardeInstanceV2.DemandeInstanceAsync(geste, codeProcessus, n, numerosAvecProcedure: procedure is not null,
                     SauvegardeInstanceV2.NomDemande.Parties, ct); // MJUD : le nom des parties (ETP_INFO_DEMANDE.cs:42, :61), pas le nom courant
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
-        // RIG v2 enregistre aussi la procedure (MPC charge ses etapes et la sauve) : son etat, son type et ses mots directeurs sont recalcules.
+        // RIG v2 enregistre aussi la procedure (MPC charge ses etapes et la sauve) : son etat et son type sont recalcules.
         if (procedure is { } sauvee && reprise is null && tribunal is null)
         {
             if (sauvee.Pc)
@@ -379,9 +379,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
                 await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(Numeros + ' ' + @n, 128) WHERE Id = @d", ct,
                     new SqlParameter("@n", sauvee.Numero), new SqlParameter("@d", demande.Id));
                 await EcrivainProceduresCollectives.RecalculerAsync(geste, sauvee, ct);
-                await MotsDirecteursV2.GenererPcAsync(geste, sauvee.Id, ct);
             }
-            else await MotsDirecteursV2.GenererPreventionAsync(geste, sauvee.Id, ct);
         }
 
         var traces = new List<TraceGeste>();

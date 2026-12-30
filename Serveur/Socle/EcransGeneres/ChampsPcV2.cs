@@ -278,7 +278,7 @@ internal static class ChampsPcV2
                 if (jur.Length == 0) return (null, Rouge(ChampJuridictionExterieure, $"« {ChampJuridictionExterieure} » est obligatoire pour une PC extérieure."));
                 if (jur != l.JuridictionExterieure)
                 {
-                    if (await RefusListeAsync(geste, ListeDeCodes.V2("v2.JURIDICTION_EXTERIEURE", "R_JURIDICTIO"), jur, ChampJuridictionExterieure, "une juridiction extérieure", ct) is { } refus) return (null, refus);
+                    if (await RefusListeAsync(geste, ListeDeCodes.Referentiel("JURIDICTION_EXTERIEURE"), jur, ChampJuridictionExterieure, "une juridiction extérieure", ct) is { } refus) return (null, refus);
                     Changer(ChampJuridictionExterieure, "JuridictionExterieure", jur, l.JuridictionExterieure ?? "", jur);
                 }
             }
@@ -404,8 +404,7 @@ internal static class ChampsPcV2
         return await r.ReadAsync(ct);
     }
 
-    /// <summary>Écrit les seules colonnes qui changent (dans la transaction du geste), AVANT la régénération des mots directeurs, qui lisent le nom
-    /// de l'affaire.</summary>
+    /// <summary>Écrit les seules colonnes qui changent (dans la transaction du geste).</summary>
     internal static async Task EcrireAsync(GesteEnCours geste, ProcedureLue p, Prevue prevue, CancellationToken ct)
     {
         var paires = prevue.Colonnes.ToList();

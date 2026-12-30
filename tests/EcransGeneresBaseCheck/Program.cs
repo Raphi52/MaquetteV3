@@ -1339,74 +1339,6 @@ Exiger(wordParPont is { Mode: "word", Document: null } && wordParPont.Message!.C
     $"({docEcrit?.Length} octets écrits) ; la facture « {pdfParPontEdition.Mode} » ({pdfParPontEdition.Document?.Type})");
 foreach (var fichierOuvert in ouvertsParWindows) File.Delete(fichierOuvert);
 
-// LES MOTS DIRECTEURS D'UNE INSTANCE (MotsDirecteursV2.Calculer, lot 5 du plan-0b5d53ce : Instance.GenererMotDirecteur de RIG v2) compares
-// MOT POUR MOT a la chaine que RIG v2 a enregistree dans RIG_DEV pour l'injonction 2026OP00174 (RIG_MOTS_DIRECTEUR_PCINST de l'instance
-// 494519, 4 219 caracteres, lue le 03/12/2026 : MotsDirecteurs-2026OP00174.rigdev.txt), sur les memes donnees : le role, le nom courant,
-// les trois parties (le president demandeur sans adresse ; « la SAS GROUPE H.T.C.B. » au 740 RTE de Saint Etienne 38590 LA FORTERESSE,
-// SIREN 812610822 ; l'intervenant TEMPLETON Stéphan), sans juge d'instance, la derniere audience du 12/03/2026 (gardee a part), la
-// decision du 26/01/2026 du juge NARDI. La fonction est interne au serveur : appelee par reflexion.
-{
-    var serveurAsm = typeof(RigV3.Serveur.Socle.EcransMain.EcritureFactures).Assembly;
-    var mdType = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.MotsDirecteursV2", throwOnError: true)!;
-    var partieType = mdType.GetNestedType("Partie", System.Reflection.BindingFlags.NonPublic)!;
-    var entreeType = mdType.GetNestedType("Entree", System.Reflection.BindingFlags.NonPublic)!;
-    var parties = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(partieType))!;
-    parties.Add(Activator.CreateInstance(partieType, "D", 1047241, "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE", null, null, null));
-    parties.Add(Activator.CreateInstance(partieType, "F", 1047242, "la SAS GROUPE H.T.C.B.", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, "812610822"));
-    parties.Add(Activator.CreateInstance(partieType, "I", 1047243, "TEMPLETON Stéphan", "740 RTE de Saint Etienne 38590 LA FORTERESSE ", null, null));
-    var entree = Activator.CreateInstance(entreeType, "2026OP00174", "Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE # la SAS GROUPE H.T.C.B.", parties, null,
-                                          (DateTime?)new DateTime(2026, 3, 12), (DateTime?)new DateTime(2026, 1, 26), "NARDI");
-    var calcule = mdType.GetMethod("Calculer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [entree])!;
-    var (motsCalcules, dateAudience) = ((string, DateTime?))calcule;
-    var motsRigDev = (await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "MotsDirecteurs-2026OP00174.rigdev.txt"))).Trim();
-    var ecart = motsCalcules.Zip(motsRigDev).Select((p, i) => (p, i)).FirstOrDefault(x => x.p.First != x.p.Second);
-    Exiger(motsCalcules == motsRigDev && dateAudience == new DateTime(2026, 3, 12),
-        $"mots directeurs de 2026OP00174 : {motsCalcules.Length} caractères calculés, {motsRigDev.Length} dans RIG_DEV" +
-        (motsCalcules == motsRigDev ? ", identiques" : $", premier écart au caractère {ecart.i} : « {motsCalcules[Math.Max(0, ecart.i - 30)..Math.Min(motsCalcules.Length, ecart.i + 30)]} »") +
-        $" ; date d'audience {dateAudience:dd/MM/yyyy}");
-}
-
-// LES MOTS DIRECTEURS D'UNE PC ET D'UNE PREVENTION (MotsDirecteursPcV2.cs, lot 8 du plan-0b5d53ce : ProcedureCollective.GenererMotDirecteur
-// :5626-5690, Prevention.GenererMotDirecteur :2536-2597) compares MOT POUR MOT aux chaines que RIG v2 a enregistrees dans RIG_DEV
-// (RIG_MOTS_DIRECTEUR_PCINST, copiees telles quelles le 04/12/2026 dans MotsDirecteurs-PC-PRV.rigdev.txt), sur les donnees de RIG_DEV : la PC
-// 2026EX0008 (id 28499 : dossier RCS, etablissements HRM sans enseigne et EC « BASILIC & CO » enseigne et nom commercial, ni dirigeant ni
-// juge), la PC 2025RJ0700 (id 28173 : nom commercial « GevAuto », dirigeant ANDOYAN Gevorg, juges JCT « M. JEANNEL Philippe » et JCS
-// « Mme DEGASPERI Raphaëlle »), la prevention 2026PR0056 (id 2385 : dossier sans sigle, dirigeant BRUGNOLO Sébastien).
-{
-    var serveurAsm = typeof(RigV3.Serveur.Socle.EcransMain.EcritureFactures).Assembly;
-    var mdType = serveurAsm.GetType("RigV3.Serveur.Socle.EcransGeneres.MotsDirecteursV2", throwOnError: true)!;
-    const System.Reflection.BindingFlags Interne = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
-    var dirType = mdType.GetNestedType("DirigeantMd", System.Reflection.BindingFlags.NonPublic)!;
-    System.Collections.IList Dirigeants(params (string Nom, string Prenoms, string Patronyme)[] d)
-    {
-        var liste = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(dirType))!;
-        foreach (var x in d) liste.Add(Activator.CreateInstance(dirType, x.Nom, x.Prenoms, x.Patronyme));
-        return liste;
-    }
-    var pcType = mdType.GetNestedType("EntreePc", System.Reflection.BindingFlags.NonPublic)!;
-    var prvType = mdType.GetNestedType("EntreePrevention", System.Reflection.BindingFlags.NonPublic)!;
-    var calculees = new Dictionary<string, string>
-    {
-        ["2026EX0008"] = (string)mdType.GetMethod("CalculerPc", Interne)!.Invoke(null, [Activator.CreateInstance(pcType, "2026EX0008", "909679110",
-            "B & C Rhône-Alpes", new List<string>(), true, "La SAS B & C Rhône-Alpes", new List<string> { "BASILIC & CO", "BASILIC & CO" }, Dirigeants(),
-            new List<string>())])!,
-        ["2025RJ0700"] = (string)mdType.GetMethod("CalculerPc", Interne)!.Invoke(null, [Activator.CreateInstance(pcType, "2025RJ0700", "829313576",
-            "GEV AUTO", new List<string>(), true, "La SAS GEV AUTO", new List<string> { "GevAuto" }, Dirigeants(("ANDOYAN", "Gevorg", "ANDOYAN")),
-            new List<string> { "M. JEANNEL Philippe", "Mme DEGASPERI Raphaëlle" })])!,
-        ["2026PR0056"] = (string)mdType.GetMethod("CalculerPrevention", Interne)!.Invoke(null, [Activator.CreateInstance(prvType, "2026PR0056",
-            "La SAS SEB AUTO", "828474411", "SEB AUTO", true, null, new List<string>(), Dirigeants(("BRUGNOLO", "Sébastien", "BRUGNOLO")))])!,
-    };
-    foreach (var ligne in (await File.ReadAllLinesAsync(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "MotsDirecteurs-PC-PRV.rigdev.txt")))
-                 .Where(l => l.Length > 0))
-    {
-        var (numero, rigDev) = (ligne[..ligne.IndexOf('|')], ligne[(ligne.IndexOf('|') + 1)..].Trim());
-        var calcule = calculees[numero];
-        var ecart = calcule.Zip(rigDev).Select((p, i) => (p, i)).FirstOrDefault(x => x.p.First != x.p.Second);
-        Exiger(calcule == rigDev,
-            $"mots directeurs de {numero} : {calcule.Length} caractères calculés, {rigDev.Length} dans RIG_DEV" +
-            (calcule == rigDev ? ", identiques" : $", premier écart au caractère {ecart.i} : « {calcule[Math.Max(0, ecart.i - 30)..Math.Min(calcule.Length, ecart.i + 30)]} »"));
-    }
-}
 await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
 await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
 
@@ -1713,7 +1645,7 @@ File.Delete(supportVidiged);
     const string ParametresLot = """
         SELECT CONCAT(CASE WHEN g.p LIKE '<PARAMETRES GreffeNom="Greffe du Tribunal de Commerce du Banc" HAS_OBSERVATION="0" NUM_DEMANDE="'
                                          + RTRIM(m.NumeroDemande) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
-                      (SELECT COUNT(*) FROM v2.DEPOT_PC AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
+                      (SELECT COUNT(*) FROM jeu.DepotProcedureV2 AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
                       CASE WHEN g.p LIKE '%where %DPTPC_NUMERO_SOURCE% in (''%'', ''%'', ''%'')" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
         FROM rcs.DemandeLiee AS m
         CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM v2.DEMANDE_EDITION AS e
@@ -1881,7 +1813,7 @@ File.Delete(supportVidiged);
             PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_DATE_OUVERTURE, PRCLL_DATE_CESS_PAIEMENT) VALUES
             (1519961, '1990P15196', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, '20261101', '20261015'),
             (1519962, '1990P15195', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, NULL, NULL);
-        INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
+        INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
             (1519981, 1516371, 1519961, 1, 'LIQ', 0);
         """);
     async Task<ResultatGeste?> Deposer(string pc, string code, string date, string? texte = null)
@@ -1974,20 +1906,12 @@ File.Delete(supportVidiged);
     static string LuPrv(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
         + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
     const string EvenementsPrv = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PREVE = 1519971";
-    // Les mots directeurs de la prevention, refaits par l'etape ETP_PREVENTION du depot (PROC_DEPPRV.Designer.cs:28, OPE_PREVENTION.cs:523-529) :
-    // aucun apres les refus, un enregistrement apres le depot (lot 8, msg-bd8ea140 du chef).
-    // fix-ok: ajout d'un controle, pas un correctif -- la chaine attendue est celle de Prevention.GenererMotDirecteur (Prevention.cs:2540-2597) sur
-    // 1990V15197 « PRV DEPOT BANC » sans dossier (NV, NA, PA et sa chaine unique), lue au banc le 04/12/2026 apres l'ajout au depot.
-    const string MotsPrv = "SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PREVE = 1519971";
     var avant = await Valeur(EvenementsPrv);
-    var motsAvant = await Valeur(MotsPrv);
     var bodacc = await DeposerPrv("D15PRVB", "2026-11-12");
     var conditionPm = await DeposerPrv("D15PRVX", "2026-11-12");
     var texteMention = await DeposerPrv("D15PRV", "2026-11-12", "Un texte de mention");
     var apresRefus = await Valeur(EvenementsPrv);
-    var motsApresRefus = await Valeur(MotsPrv);
     var depot = await DeposerPrv("D15PRV", "2026-11-12");
-    var motsPrv = await Valeur(MotsPrv);
     var demandePrv = await Valeur("""
         SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', dd.Nature, '|', CONVERT(int, d.EstFacturee))
         FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id
@@ -1996,7 +1920,7 @@ File.Delete(supportVidiged);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
                       p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_TEXTE)
-        FROM v2.DEPOT_PC AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
+        FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
         """);
     var facturePrv = await Valeur("""
         SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
@@ -2008,7 +1932,7 @@ File.Delete(supportVidiged);
                       -- Le destinataire tel que RIG v2 l'enregistre (aucun certificat PC de RIG_DEV ne garde LISTE_ENTITE_DESTINATION) : le document interne.
                       CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="%" />' AND e.DMNED_TYPE_DESTINATAIRE = 'ENTITE'
                                 AND e.DMNED_DESIGNATION_DESTINATAIRE = 'Document interne' AND e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'interne' ELSE '?' END)
-        FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
+        FROM jeu.DepotProcedureV2 AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
         """);
     const string ChampCode = "Événement survenu › Code de l'événement", ChampArticles = "Facturation › Articles",
                  ChampTexteMof = "Événement survenu › Texte de la mention d'office";
@@ -2020,11 +1944,9 @@ File.Delete(supportVidiged);
            && demandePrv == "V|1990V15197|Prevention|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
-           && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne"
-           && motsAvant == "0|" && motsApresRefus == motsAvant && motsPrv == "1|NV1990v15197 NAprv NAdepot NAbanc PAprv PAdepot PAbanc PAprvdepot PAprvdepotbanc PAdepotbanc",
+           && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne",
         $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
-        $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}, " +
-        $"mots directeurs {motsAvant} -> {motsApresRefus} -> {motsPrv}");
+        $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}");
 
     // (h) Une AUDIENCE par lot (lot 16 du plan-0b5d53ce, web/src/ecrans/formes/FormeAudience.tsx) : les audiences cochees de la preparation
     // d'audience partent une par ligne par le pont, chacune dans sa transaction, « Recalculer » en valeur commune -- l'audience absente
@@ -2509,17 +2431,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(100) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(10) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
-        IF OBJECT_ID(N'v2.MANDATAIRE_PC') IS NULL CREATE TABLE v2.MANDATAIRE_PC (MNDPC_ID_MNDPC int NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_CIVILITE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_CIVILITE varchar(7) NULL;
-        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_NOM') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_NOM varchar(100) NULL;
-        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_COMPLEMENT_NOM varchar(100) NULL;
-        IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_NOM_COFFRE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_NOM_COFFRE varchar(100) NULL;
         """);
     await Sql("""
         INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_NOM_COFFRE, DTINS_ACTIF) VALUES
             ('EACOF1', 'DDFIP BANC EA', 'A', 'COFFRE-EA-DDFIP', 1), ('EACOF2', 'TRESOR BANC EA', 'A', 'coffre-ea-ddfip', 1),
             ('EACOF3', 'SANS COFFRE EA', 'A', '  ', 1);
-        INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_NOM_COFFRE) VALUES
+        INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_NOM_COFFRE) VALUES
             (4100991, 'ME', 'MANDATAIRE  EA', NULL, 'COFFRE-EA-DDFIP'), (4100992, 'ME', 'ETUDE EA', 'ET ASSOCIES', 'COFFRE-EA-ETUDE');
         """);
 
@@ -3432,12 +3349,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
          LigneDepot("L3", "2026-11-30", "GER18 ; ZZ ; NOIR ; Max")]);
     const string EvenementsL3 = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261130'";
     var evenementL3Avant = await Valeur(EvenementsL3);
-    var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104");
+    var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104");
     var reponseDep = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotDep, json);
     var lignesDep = reponseDep.IsSuccessStatusCode ? (await reponseDep.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
     var dirigeantsApres = await Valeur("""
         SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_DEPARTEMENT_NAISS), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE)
-        FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104
+        FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104
         """);
     var evenementL2 = await Valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
     var evenementL3 = await Valeur(EvenementsL3);
@@ -3474,11 +3391,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),
             PRCLL_TYPE_PATRIMOINE_EI = 'P15', PRCLL_ID_NINSC = 1515370
         WHERE PRCLL_ID_PRCLL = 1400104;
-        INSERT INTO v2.ETABLISSEMENT_PC (ETBPC_ID_ETBPC, ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ACTIVITE) VALUES
+        INSERT INTO jeu.EtablissementProcedureV2 (ETBPC_ID_ETBPC, ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ACTIVITE) VALUES
             (1515371, 1400104, 1, 'SIE', 'Vente de matériel du banc');
-        INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+        INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
             DBTAT_DATE_EXTENSION, DBTAT_LIEN_PRINCIPALE, DBTAT_INSCRIT_REGISTRE_METIER) VALUES
-            (1515372, 1400104, 0, 1, 'DEBITEUR UN', 0, '20261101', 'L15', 0), (1515373, 1400104, 0, 2, 'DEBITEUR DEUX', 0, '20261101', 'L15', 0);
+            (1515372, 1400104, 1, 1, 'DEBITEUR UN', 1, '20261101', 'L15', 0), (1515373, 1400104, 1, 2, 'DEBITEUR DEUX', 1, '20261101', 'L15', 0);
         INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
             R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
             R_CODEEVEPRO_MASQUE_NARRATIF) VALUES

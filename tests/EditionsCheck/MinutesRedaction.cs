@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -30,7 +31,7 @@ internal static partial class Programme
         ("INSTANCE", "INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_TYPE_INSTANCE", "INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
         ("TYPE_DECISION", "R_TYPEDECISI_VALEUR, R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC, R_TYPEDECISI_TYPE_DECISION_COFFRE", "1 = 1"),
         ("DOCUMENT_DOSSIER", "DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_ID_JUG", "DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0})"),
-        ("JUGE", "JUG_ID_JUG, JUG_SIGNATURE_DEMAT_TYPE_INSTANCES", "1 = 1"),
+        ("JUGE", "*", "1 = 1"),
     ];
 
     /// <summary>Ce que MinutesAudience.PreparerAsync lit de plus, au modele de la V3.</summary>
@@ -45,7 +46,7 @@ internal static partial class Programme
         ("v2.SECTION_MAQUETTE", "SELECT * FROM dbo.SECTION_MAQUETTE"), ("v2.PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS"),
         ("v2.PARAMETRE_EDITION", "SELECT PRMED_CODE, PRMED_CODE_MAQUETTE FROM dbo.PARAMETRE_EDITION"), ("v2.MAQUETTE", "SELECT MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE"),
         ("v2.ANNOTATION", "SELECT * FROM dbo.ANNOTATION WHERE ANNOT_ID_DCJDC IN ({0})"),
-        ("v2.JUGE", "SELECT JUG_ID_JUG, JUG_PRENOM, JUG_NOM, JUG_CIVILITE FROM dbo.JUGE"), ("v2.SIEGER", "SELECT * FROM dbo.SIEGER"), ("v2.COMPOSITION", "SELECT * FROM dbo.COMPOSITION"),
+        ("pcol.Juge", "SELECT * FROM dbo.JUGE"), ("v2.SIEGER", "SELECT * FROM dbo.SIEGER"), ("v2.COMPOSITION", "SELECT * FROM dbo.COMPOSITION"),
         ("v2.VIDIGED_DJ", "SELECT * FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0})"),
         ("v2.VIDIGED_INDEX", "SELECT VGIDX_GUID_DOCUMENT, VGIDX_NB_PAGES FROM dbo.VIDIGED_INDEX WHERE VGIDX_GUID_DOCUMENT IN (SELECT VGDDJ_GUID_DOCUMENT FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0}))"),
         ("pcol.AppelAffaire", "SELECT APPAF_ID_APPAF AS Id, APPAF_ID_ADNC AS IdAudience, APPAF_ID_CMAUD AS IdComposition FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
@@ -127,7 +128,7 @@ internal static partial class Programme
         await new SqlCommand("CREATE SCHEMA soc", cn).ExecuteNonQueryAsync();
         var decisions = string.Join(", ", v2Lignes.Select(l => l.Decision).Distinct());
         foreach (var (table, colonnes, filtre) in SourcesMinute)
-            await RecopierAsync(v2, $"SELECT {colonnes} FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, decisions)}", cn, $"v2.{table}");
+            await RecopierAsync(v2, $"SELECT {colonnes} FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, decisions)}", cn, Organes.Roles.FirstOrDefault(r => r.V2 == table)?.Cible ?? $"v2.{table}");
         await RecopierAsync(v2, "SELECT RTRIM(PARAM_CODE) AS Code, RTRIM(PARAM_VALEUR) AS Valeur FROM dbo.PARAMETRAGE WHERE PARAM_CODE LIKE 'REDA[_]%'", cn, "soc.Reglage");
 
         var identiques = 0;

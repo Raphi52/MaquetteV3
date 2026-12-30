@@ -72,9 +72,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// evenements de creation de l'OP, sur sa demande OPE (Instance.cs:3471-3476) : EditionsEvenement.cs (maquettes CEP_EDITION du
 /// code, une ligne v2.DEMANDE_EDITION par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
 ///
-/// LES MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-556) : calcules et enregistres a sa creation, MotsDirecteursV2.cs (socle du lot 5 du
-/// plan-0b5d53ce, 03/12/2026).
-///
 /// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
 /// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
 ///
@@ -129,7 +126,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
         // 1. L'etape de recherche : le juge (obligatoire), le greffier et la date prevue (facultatifs).
         if (S(ParametreJuge).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(ParametreJuge));
-        var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", S(ParametreJuge), ct);
+        var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", S(ParametreJuge), ct);
         if (idJuge is null)
             return IssueGeste.Refuser($"Le juge « {S(ParametreJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
         int? idGreffier = null;
@@ -219,7 +216,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
 
             // L'OP.
-            (int Id, string Role, string? Ordonnance, string? Mots)? op = null;
+            (int Id, string Role, string? Ordonnance)? op = null;
             if (codeOp is not null)
             {
                 var (creee, refusOp) = await CreerOpAsync(geste, e, codeOp, juge!, idGreffier, datePrevue, bilans, ct);
@@ -276,7 +273,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             }
 
             var quoi = FormeLigne.Joindre($"IP {e.Role} {Libelle(type)}", survenu is null ? null : $"événement {survenu}",
-                                          op is { } o2 ? $"opposition {o2.Role} enrôlée{(o2.Mots is null ? "" : ", ses mots directeurs enregistrés")}" : null);
+                                          op is { } o2 ? $"opposition {o2.Role} enrôlée" : null);
             faits.Add(quoi);
             objets.Add(e.IdEvenement.ToString(CultureInfo.InvariantCulture));
             traces.Add(new TraceGeste("affaire", $"l'injonction de payer {e.Role}", idInstance, "a modifie",
@@ -284,7 +281,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 new Dictionary<string, string?>
                 {
                     ["Traitement"] = type, ["Evenement"] = type == CertifNonOpposition ? $"{e.Code} survenu" : $"{e.Code} expiré",
-                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role, ["MotsDirecteurs"] = op?.Mots,
+                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role,
                     ["Envoi"] = codeOp is null && type != CertifNonOpposition ? lrar ? "LRAR" : lr ? "LR" : null : null,
                     ["TitreExecutoire"] = titre is null ? null : $"VidiGED {titre.Piece.Guid}",
                 }));
@@ -416,7 +413,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
     /// pas de statut (RIG v2 ne peut alors pas creer le demandeur de l'OP, Instance.cs:3446-3450).</summary>
     internal static async Task<Juge?> JugeAsync(GesteEnCours geste, int id, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-               SELECT s.Libelle FROM v2.JUGE AS j JOIN ref.Statut AS s ON s.Code = j.JUG_STATUT WHERE j.JUG_ID_JUG = @id
+               SELECT s.Libelle FROM pcol.Juge AS j JOIN ref.Statut AS s ON s.Code = j.Statut WHERE j.Id = @id
                """, ct, new SqlParameter("@id", id)) is string { Length: > 0 } statut ? new Juge(id, statut.Trim()) : null;
 
     /// <summary>Le code affaire de l'OP et ce que CreateInstanceOPSurIP exige (Instance.cs:3403-3420) ; null s'il manque ou est mal
@@ -456,7 +453,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
     /// <summary>CreateInstanceOPSurIP puis ValiderInstancesDemandes (en tete du fichier) : l'OP, ses parties, son dossier judiciaire,
     /// ses evenements, sa decision et son ordonnance, et sa demande OPE validee.</summary>
-    internal static async Task<((int Id, string Role, string? Ordonnance, string? Mots)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
+    internal static async Task<((int Id, string Role, string? Ordonnance)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
         Juge juge, int? idGreffier, DateTime? datePrevue, List<EditionsEvenement.Bilan> bilans, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
@@ -561,9 +558,9 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, " " + ip.Role, "DECI_JUDICIAIRE", source, null, null, ct);
             // Un juge qui signe en demat les instances de ce type : l'ordonnance n'est pas imprimee (Instance.cs:3517-3519,
             // JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains(INSTN_TYPE_INSTANCE) : une sous-chaine, comme en C#).
-            if (ordonnance is not null && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES"))
+            if (ordonnance is not null)
             {
-                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                                                           new SqlParameter("@j", juge.Id)) as string ?? "").Trim();
                 var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
                                                            new SqlParameter("@i", idOp)) as string ?? "").Trim();
@@ -584,9 +581,6 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
-        // Ses mots directeurs (objInsDde.instanceOP.GenererMotDirecteur, OPE_TRAITEMENTS.cs:556 ; insOp.GenererMotDirecteur,
-        // OPE_IPSUIVI.cs:1583) : l'OP complete (parties, decision et son juge), dans la transaction du geste (MotsDirecteursV2.cs).
-        var mots = await MotsDirecteursV2.GenererAsync(geste, idOp, ct);
-        return ((idOp, role, ordonnance, mots), null);
+        return ((idOp, role, ordonnance), null);
     }
 }

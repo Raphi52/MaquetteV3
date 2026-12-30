@@ -38,7 +38,7 @@ internal sealed partial class DossierKbis
                        AND (e.TypeEvenement LIKE '%1LJIS%' OR e.TypeEvenement LIKE '%1LJS%' OR e.TypeEvenement LIKE '%1LIJIRS%' OR e.TypeEvenement LIKE '%1LJIRS%'
                             OR e.TypeEvenement LIKE '%1LJLS%' OR e.TypeEvenement LIKE '%4RLJ%') ORDER BY e.NumeroOrdre, e.Id) AS DateSimplifiee
             FROM pcol.ProcedureCollective AS p LEFT JOIN pcol.MotifCloture AS c ON c.Code = p.MotifCloture
-            WHERE p.IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR p.Id IN (SELECT a.DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_NINSC = @id) ORDER BY p.NumeroProcedure, p.Id
+            WHERE p.IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR p.Id IN (SELECT a.IdProcedure FROM pcol.DebiteurEtendu AS a WHERE a.IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id)) ORDER BY p.NumeroProcedure, p.Id
             """);
         return new DossierKbis
         {

@@ -107,8 +107,8 @@ public static partial class RegistreDesPc
     private static (string Sql, SqlParameter[] Parametres) Filtre(Choix c)
     {
         var organe = c.Fonction.Length == 0 ? ""
-            : Juge(c.Fonction) ? " AND EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS o JOIN v2.JUGE AS j ON j.JUG_ID_JUG = o.ETJCM_ID_JUG WHERE o.ETJCM_ID_PRCLL = p.Id AND o.ETJCM_FIN_MISSION = 0 AND o.ETJCM_FONCTION_PC = @fonction AND j.JUG_ABREGE = @abrege)"
-            : $" AND EXISTS (SELECT 1 FROM v2.GERER_PC AS o JOIN v2.MANDATAIRE_PC AS j ON j.MNDPC_ID_MNDPC = o.GRRPC_ID_MNDPC WHERE o.GRRPC_ID_PRCLL = p.Id AND o.GRRPC_FIN_MISSION = 0 AND o.GRRPC_FONCTION_PC {(c.Fonction == FonctionMandataires ? "IN ('RDC', 'MDJ', 'LQJ', 'LIQ')" : "= @fonction")} AND j.MNDPC_ABREGE = @abrege)";
+            : Juge(c.Fonction) ? " AND EXISTS (SELECT 1 FROM pcol.JugeDesigne AS o JOIN pcol.Juge AS j ON j.Id = o.IdMagistrat WHERE o.IdProcedure = p.Id AND o.EstMissionTerminee = 0 AND o.FonctionOrgane = @fonction AND j.Abrege = @abrege)"
+            : $" AND EXISTS (SELECT 1 FROM pcol.MandataireDesigne AS o JOIN pcol.MandataireNomme AS j ON j.Id = o.IdMandataireJudiciaire WHERE o.IdProcedure = p.Id AND o.EstMissionTerminee = 0 AND o.FonctionOrgane {(c.Fonction == FonctionMandataires ? "IN ('RDC', 'MDJ', 'LQJ', 'LIQ')" : "= @fonction")} AND j.Abrege = @abrege)";
         return ($"p.EstExterieure = 0 AND ({ConditionV3(c.Type)}){organe}",
                 [new("@du", SqlDbType.DateTime) { Value = c.Du }, new("@au", SqlDbType.DateTime) { Value = c.Au }, new("@fonction", c.Fonction), new("@abrege", c.Abrege)]);
     }
@@ -129,11 +129,11 @@ public static partial class RegistreDesPc
         var organes = new Dictionary<int, List<Membre>>();
         await using (var cmd = new SqlCommand($"""
             SELECT x.P, x.Fonction, x.Civilite, x.Nom FROM (
-                SELECT e.ETJCM_ID_PRCLL AS P, e.ETJCM_FONCTION_PC AS Fonction, j.JUG_CIVILITE AS Civilite, j.JUG_NOM AS Nom, 0 AS T, e.ETJCM_NUM_ORDRE AS Ordre, e.ETJCM_ID_ETJCM AS Id
-                FROM v2.ETRE_JUGE_COMM AS e JOIN v2.JUGE AS j ON j.JUG_ID_JUG = e.ETJCM_ID_JUG WHERE e.ETJCM_FIN_MISSION = 0 AND e.ETJCM_FONCTION_PC IN ('JC', 'JCT')
+                SELECT e.IdProcedure AS P, e.FonctionOrgane AS Fonction, j.Civilite AS Civilite, j.Patronyme AS Nom, 0 AS T, e.Ordre AS Ordre, e.Id AS Id
+                FROM pcol.JugeDesigne AS e JOIN pcol.Juge AS j ON j.Id = e.IdMagistrat WHERE e.EstMissionTerminee = 0 AND e.FonctionOrgane IN ('JC', 'JCT')
                 UNION ALL
-                SELECT g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC, m.MNDPC_CIVILITE, m.MNDPC_NOM, 1, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
-                FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE g.GRRPC_FIN_MISSION = 0 AND g.GRRPC_FONCTION_PC IN ('COP', 'CEP', 'RDC', 'MDJ', 'LQJ', 'LIQ', 'ADJ')) AS x
+                SELECT g.IdProcedure, g.FonctionOrgane, m.Civilite, m.Denomination, 1, g.Ordre, g.Id
+                FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire WHERE g.EstMissionTerminee = 0 AND g.FonctionOrgane IN ('COP', 'CEP', 'RDC', 'MDJ', 'LQJ', 'LIQ', 'ADJ')) AS x
             WHERE x.P IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE {filtre}) ORDER BY x.P, x.T, x.Fonction DESC, x.Ordre, x.Id
             """, cn))
         {

@@ -389,8 +389,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         var numerique = int.TryParse(saisi, NumberStyles.None, CultureInfo.InvariantCulture, out var id);
         await using var r = numerique
             ? await geste.LireAsync("""
-                SELECT INTRPR_NOM AS Nom, '' AS Adresse, INTRPR_ADRESSE_MAIL AS Email, INTRPR_NOM_COFFRE AS Coffre
-                FROM v2.INTERVENANT_PC_REPER WHERE INTRPR_ID_INTRPR = @id
+                SELECT Denomination AS Nom, '' AS Adresse, Courriel AS Email, NomCoffre AS Coffre
+                FROM rcs.IntervenantHabituel WHERE Id = @id
                 """, ct, new SqlParameter("@id", id))
             : await geste.LireAsync("""
                 SELECT DTINS_CODE AS Nom, DTINS_BLOC_ADRESSE AS Adresse, DTINS_ADRESSE_MAIL AS Email, DTINS_NOM_COFFRE AS Coffre

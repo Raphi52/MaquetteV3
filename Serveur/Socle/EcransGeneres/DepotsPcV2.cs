@@ -250,10 +250,10 @@ internal static partial class DepotsPcV2
         DateTime dateDepot, CancellationToken ct)
     {
         var sourceDepot = Guid.NewGuid().ToString().ToUpperInvariant();
-        var depot = await InsererAsync(geste, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", new Dictionary<string, object?>
+        var depot = await InsererAsync(geste, "pcol.DepotProcedure", "Id", new Dictionary<string, object?>
         {
-            ["DPTPC_ID_EVNPR"] = idEvenement, ["DPTPC_NUM_DEPOT"] = numero, ["DPTPC_DATE"] = dateDepot, ["DPTPC_CATEGORIE_DEPOT"] = categorie,
-            ["DPTPC_ETAT_INFO"] = "1", ["DPTPC_NUMERO_SOURCE"] = sourceDepot, ["DPTPC_TOP_EXPERIAN"] = false,
+            ["IdEvenement"] = idEvenement, ["NumeroDepot"] = numero, ["DateDepot"] = dateDepot, ["CategorieDepot"] = categorie.Length == 0 ? null : categorie,
+            ["NumeroSource"] = sourceDepot, ["EstEnvoyeExperian"] = false,
         }, ct);
         return (depot, sourceDepot);
     }
@@ -857,22 +857,20 @@ internal static partial class DepotsPcV2
         {
             var presentes = await EditionsV2.ColonnesAsync(geste, table, ct);
             if (presentes.Count == 0) return;
-            // Les colonnes de CETTE table que la requete lit (toutes les colonnes d'une table v2 ont le meme prefixe : GRRPC_, ERGPC_...).
-            var prefixe = presentes.First()[..6];
-            if (System.Text.RegularExpressions.Regex.Matches(sql, @"\b[A-Z]{5}_[A-Z0-9_]+\b").Select(m => m.Value)
+            // Les colonnes de CETTE table que la requete lit (celles d'une table de RIG v2 ont toutes le meme prefixe : CRNPC_...).
+            var prefixe = presentes.First() is { Length: > 6 } c1 && c1[5] == '_' ? c1[..6] : "";
+            if (prefixe.Length > 0 && System.Text.RegularExpressions.Regex.Matches(sql, @"\b[A-Z]{5}_[A-Z0-9_]+\b").Select(m => m.Value)
                     .Any(c => c.StartsWith(prefixe, StringComparison.Ordinal) && !presentes.Contains(c))) return;
             await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@pc", pc.Id), new SqlParameter("@greffe", (object?)greffe ?? ""));
             while (await r.ReadAsync(ct)) entites.AddRange(lire(r));
         }
         // Les juges de la PC hors fin de mission (:1608-1626), leur fonction.
-        await AjouterAsync("v2.ETRE_JUGE_COMM", """
-            SELECT ETJCM_ID_ETJCM, RTRIM(ETJCM_FONCTION_PC) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @pc AND ISNULL(ETJCM_FIN_MISSION, 0) = 0
+        await AjouterAsync("pcol.JugeDesigne", """
+            SELECT Id, RTRIM(FonctionOrgane) FROM pcol.JugeDesigne WHERE IdProcedure = @pc AND ISNULL(EstMissionTerminee, 0) = 0
             """, r => [(r.IsDBNull(1) ? "" : r.GetString(1), "JUG" + r.GetInt32(0))]);
         // Les mandataires hors fin de mission (:1630-1680), leur fonction ; sans coffre-fort, aussi la fonction + « SC ».
-        var coffre = (await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct)).Contains("MNDPC_NOM_COFFRE")
-            ? "(SELECT ISNULL(RTRIM(m.MNDPC_NOM_COFFRE), '') FROM v2.MANDATAIRE_PC AS m WHERE m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC)" : "''";
-        await AjouterAsync("v2.GERER_PC", $"""
-            SELECT ISNULL(g.GRRPC_ID_MNDPC, -g.GRRPC_ID_GRRPC), RTRIM(g.GRRPC_FONCTION_PC), {coffre} FROM v2.GERER_PC AS g WHERE g.GRRPC_ID_PRCLL = @pc AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
+        await AjouterAsync("pcol.MandataireDesigne", """
+            SELECT g.IdMandataireJudiciaire, RTRIM(g.FonctionOrgane), (SELECT ISNULL(RTRIM(m.NomCoffre), '') FROM pcol.MandataireJudiciaire AS m WHERE m.Id = g.IdMandataireJudiciaire) FROM pcol.MandataireDesigne AS g WHERE g.IdProcedure = @pc AND ISNULL(g.EstMissionTerminee, 0) = 0
             """, r =>
             {
                 var fonction = r.IsDBNull(1) ? "" : r.GetString(1);
@@ -880,22 +878,22 @@ internal static partial class DepotsPcV2
                 return r.IsDBNull(2) || r.GetString(2).Length == 0 ? [(fonction, cle), (fonction + "SC", cle)] : [(fonction, cle)];
             });
         // L'entourage (:1683-1708) : RSAL, CAC, DELP, CSE sous leur role, les autres « E ».
-        await AjouterAsync("v2.ENTOURAGE_PC", """
-            SELECT ERGPC_ID_ERGPC, ISNULL(RTRIM(ERGPC_ROLE_ENTOURAGE), '') FROM v2.ENTOURAGE_PC WHERE ERGPC_ID_PRCLL = @pc ORDER BY ERGPC_ROLE_ENTOURAGE
+        await AjouterAsync("pcol.EntourageProcedure", """
+            SELECT Id, ISNULL(RTRIM(RoleEntourage), '') FROM pcol.EntourageProcedure WHERE IdProcedure = @pc ORDER BY RoleEntourage
             """, r => [(r.GetString(1) is "RSAL" or "CAC" or "DELP" or "CSE" ? r.GetString(1) : "E", "ERG" + r.GetInt32(0))]);
         // Les dirigeants (:1712-1760) : le premier « PDIR », chacun « DIR ».
-        await AjouterAsync("v2.DIRIGEANT_PC", """
-            SELECT DRGPC_ID_DRGPC, ISNULL(DRGPC_NUM_ORDRE, 0) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = @pc
+        await AjouterAsync("pcol.DirigeantProcedure", """
+            SELECT Id, ISNULL(Ordre, 0) FROM pcol.DirigeantProcedure WHERE IdProcedure = @pc
             """, r => Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture) == 1
                     ? [("PDIR", "DRG" + r.GetInt32(0)), ("DIR", "DRG" + r.GetInt32(0))] : [("DIR", "DRG" + r.GetInt32(0))]);
         // Les intervenants (:1768-1815) : HUI, COMP, CTRL, CI sous leur fonction, EXP en « EXPPC », les autres « IPC ».
-        await AjouterAsync("v2.INTERVENANT_PC", """
-            SELECT INTRP_ID_INTRP, ISNULL(RTRIM(INTRP_FONCTION_PC), '') FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = @pc
+        await AjouterAsync("pcol.IntervenantProcedure", """
+            SELECT Id, ISNULL(RTRIM(FonctionOrgane), '') FROM pcol.IntervenantProcedure WHERE IdProcedure = @pc
             """, r => [(r.GetString(1) switch { "HUI" or "COMP" or "CTRL" or "CI" => r.GetString(1), "EXP" => "EXPPC", _ => "IPC" }, "INT" + r.GetInt32(0))]);
         // Les etablissements exterieurs (ListeEtablissementsPCExterieurs, ProcedureCollective.cs:956-960 ; :1817-1834).
-        await AjouterAsync("v2.ETABLISSEMENT_PC", """
-            SELECT ETBPC_ID_ETBPC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL = @pc AND ETBPC_TYPE_ADRESSE IS NOT NULL
-              AND ISNULL(ETBPC_CODE_GREFFE, '') NOT IN ('', @greffe)
+        await AjouterAsync("pcol.EtablissementProcedure", """
+            SELECT Id FROM pcol.EtablissementProcedure WHERE IdProcedure = @pc AND TypeAdresse IS NOT NULL
+              AND ISNULL(CodeGreffe, '') NOT IN ('', @greffe)
             """, r => [("ETSEXT", "ETB" + r.GetInt32(0))]);
         // Les creanciers, un par creancier (:1836-1860).
         await AjouterAsync("v2.CREANCE_PC", """
@@ -1303,14 +1301,12 @@ internal static partial class DepotsPcV2
         if (refusFonction is not null) return (null, refusFonction);
         if (juge) return (null, $"« {fonction} » est une fonction de juge : le déposant d'une pièce numérisée est un mandataire de la procédure (MANDATAIRE_PC).");
 
-        var gerer = await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct);
-        var reference = gerer.Contains("GRRPC_NUMERO_INTERNE") ? "g.GRRPC_NUMERO_INTERNE" : "CAST(NULL AS varchar(40))";
         var candidats = new List<(int Id, string Abrege, string? Reference)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {reference} AS Reference
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE g.GRRPC_ID_{porteur} = @p AND g.GRRPC_FONCTION_PC = @f AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-            ORDER BY g.GRRPC_NUM_ORDRE
+            SELECT g.IdMandataireJudiciaire, ISNULL(RTRIM(m.Abrege), '') AS Abrege, g.NumeroInterne AS Reference
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
+            WHERE g.{OrganesPc.Porteur(porteur)} = @p AND g.FonctionOrgane = @f AND ISNULL(g.EstMissionTerminee, 0) = 0
+            ORDER BY g.Ordre
             """, ct, new SqlParameter("@p", idPorteur), new SqlParameter("@f", fonction)))
             while (await r.ReadAsync(ct))
                 candidats.Add((r.GetInt32(0), FormeLigne.Texte(r, "Abrege"), r["Reference"] is string s && s.Trim().Length > 0 ? s.Trim() : null));
@@ -1369,28 +1365,22 @@ internal static partial class DepotsPcV2
         CancellationToken ct)
     {
         // MandatairePC : NomComplet (Outils.FormerNomComplet, Outils.cs:663-669 : l'abrege d'edition de la civilite sauf PM et ND), Adresse,
-        // MNDPC_ADRESSE_MAIL, NomCoffre (vide avant MNDPC_DATE_DEMARRAGE_COFFRE, MandatairePC.cs:86-93).
-        var mnd = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
-        string M(string c) => mnd.Contains(c) ? $"m.{c}" : $"CAST(NULL AS nvarchar(255)) AS {c}";
-        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege") && mnd.Contains("MNDPC_CIVILITE")
-            ? "(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = m.MNDPC_CIVILITE)" : "CAST(NULL AS varchar(10))";
-        var coffre = mnd.Contains("MNDPC_NOM_COFFRE")
-            ? (mnd.Contains("MNDPC_DATE_DEMARRAGE_COFFRE")
-                ? "CASE WHEN m.MNDPC_DATE_DEMARRAGE_COFFRE > CAST(@aujourdhui AS date) THEN '' ELSE m.MNDPC_NOM_COFFRE END" : "m.MNDPC_NOM_COFFRE")
-            : "CAST(NULL AS varchar(100))";
+        // son courriel, NomCoffre (vide avant sa date de debut, MandatairePC.cs:86-93).
+        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
+            ? "(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = m.Civilite)" : "CAST(NULL AS varchar(10))";
         string civ = "", abregeCiv = "", nom = "", complement = "";
         string? mail = null, nomCoffre = null;
         int? idAdresse = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT {M("MNDPC_CIVILITE")}, {civilites} AS AbregeCiv, {M("MNDPC_NOM")}, {M("MNDPC_COMPLEMENT_NOM")}, {M("MNDPC_ADRESSE_MAIL")},
-                   {coffre} AS Coffre, {(mnd.Contains("MNDPC_ID_ADRBS") ? "m.MNDPC_ID_ADRBS" : "CAST(NULL AS int)")} AS Adresse
-            FROM v2.MANDATAIRE_PC AS m WHERE m.MNDPC_ID_MNDPC = @id
+            SELECT m.Civilite, {civilites} AS AbregeCiv, m.Denomination, m.ComplementDenomination, m.Courriel,
+                   CASE WHEN m.DateDebutCoffre > CAST(@aujourdhui AS date) THEN '' ELSE m.NomCoffre END AS Coffre, m.IdAdresse AS Adresse
+            FROM pcol.MandataireNomme AS m WHERE m.Id = @id
             """, ct, new SqlParameter("@id", id), new SqlParameter("@aujourdhui", geste.Maintenant.Date)))
             if (await r.ReadAsync(ct))
             {
-                (civ, abregeCiv, nom, complement) = (FormeLigne.Texte(r, "MNDPC_CIVILITE").Trim(), FormeLigne.Texte(r, "AbregeCiv").Trim(),
-                    FormeLigne.Texte(r, "MNDPC_NOM").Trim(), FormeLigne.Texte(r, "MNDPC_COMPLEMENT_NOM").Trim());
-                mail = r["MNDPC_ADRESSE_MAIL"] is string m && m.Trim().Length > 0 ? m.Trim() : null;
+                (civ, abregeCiv, nom, complement) = (FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "AbregeCiv").Trim(),
+                    FormeLigne.Texte(r, "Denomination").Trim(), FormeLigne.Texte(r, "ComplementDenomination").Trim());
+                mail = r["Courriel"] is string m && m.Trim().Length > 0 ? m.Trim() : null;
                 nomCoffre = r["Coffre"] is string c && c.Trim().Length > 0 ? c.Trim() : null;
                 idAdresse = r["Adresse"] is int a ? a : null;
             }
@@ -1426,18 +1416,15 @@ internal static partial class DepotsPcV2
         public bool Vide => Ajouts.Count == 0 && Fins.Count == 0;
     }
 
-    /// <summary>Les fonctions de juge quand la base n'a pas FONCTION_PC (un banc) : celles que la V3 ecrit dans ETRE_JUGE_COMM.</summary>
-    private static readonly string[] FonctionsJuge = ["JCT", "JCS", "JCP", "JC"];
-
     /// <summary>
     /// LA GRILLE DES ORGANES DE L'ETAPE « Organes » (EtapeOrganesPc / EtapeOrganesPrv : PROC_DEPPC.cs:75-76, PROC_DEPPRV.cs:74-75), ses controles
     /// AVANT toute ecriture. Une ligne par organe, « FONCTION ABREGE » (« ADJ ABREGE MISSION » pour un administrateur) :
-    ///   - la fonction est une fonction d'organe de FONCTION_PC (R_FONCTIONPC_EST_ORGANE_PC) ; ses types 1 et 3 (juge commissaire, juge de la
-    ///     prevention : R_FONCTIONPC_TYPE_FONCTION, lus sur RIG_DEV le 03/12/2026) sont des JUGES (ETRE_JUGE_COMM), les autres des MANDATAIRES
+    ///   - la fonction est une fonction d'organe de pcol.FonctionOrgane (EstOrgane) ; ses types 1 et 3 (juge commissaire, juge de la
+    ///     prevention : TypeFonction, lus sur RIG_DEV le 03/12/2026) sont des JUGES (ETRE_JUGE_COMM), les autres des MANDATAIRES
     ///     (GERER_PC) ;
-    ///   - le juge est actif et a la qualite de sa fonction (JCT : JUG_JUGE_COMMISSAIRE, JCS : JUG_JUGE_COMMISS_SUPPLEANT, JCP :
-    ///     JUG_JUGE_PREVENTION) ; le mandataire est actif au repertoire (MANDATAIRE_PC) ;
-    ///   - la mission (GRRPC_CODE_MISSION) ne se saisit que pour un administrateur, parmi celles de RIG_DEV ;
+    ///   - le juge est actif et a la qualite de sa fonction (JCT : JugeCommissaire, JCS : JugeCommissaireSuppleant, JCP :
+    ///     JugePrevention) ; le mandataire est actif au repertoire (MANDATAIRE_PC) ;
+    ///   - la mission (pcol.TypeMission) ne se saisit que pour un administrateur, parmi celles de RIG_DEV ;
     ///   - une FIN DE MISSION vise un organe EN mission sur la procedure (la case « fin de mission » de la grille).
     /// Rend les changements, ou le refus de la ligne et le champ a mettre en rouge.
     /// </summary>
@@ -1468,8 +1455,8 @@ internal static partial class DepotsPcV2
                 var organe = new OrganeSaisi(fonction, juge, id.Value, abrege, mission);
                 if (!fin) { o.Ajouts.Add(organe); continue; }
                 var sql = juge
-                    ? $"SELECT TOP (1) ETJCM_ID_ETJCM FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_{porteur} = @p AND ETJCM_FONCTION_PC = @f AND ETJCM_ID_JUG = @i AND ISNULL(ETJCM_FIN_MISSION, 0) = 0 ORDER BY ETJCM_NUM_ORDRE"
-                    : $"SELECT TOP (1) GRRPC_ID_GRRPC FROM v2.GERER_PC WHERE GRRPC_ID_{porteur} = @p AND GRRPC_FONCTION_PC = @f AND GRRPC_ID_MNDPC = @i AND ISNULL(GRRPC_FIN_MISSION, 0) = 0 ORDER BY GRRPC_NUM_ORDRE";
+                    ? $"SELECT TOP (1) Id FROM pcol.JugeDesigne WHERE {OrganesPc.Porteur(porteur)} = @p AND FonctionOrgane = @f AND IdMagistrat = @i AND EstMissionTerminee = 0 ORDER BY Ordre"
+                    : $"SELECT TOP (1) Id FROM pcol.MandataireDesigne WHERE {OrganesPc.Porteur(porteur)} = @p AND FonctionOrgane = @f AND IdMandataireJudiciaire = @i AND EstMissionTerminee = 0 ORDER BY Ordre";
                 await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@p", idPorteur), new SqlParameter("@f", fonction), new SqlParameter("@i", id.Value));
                 if (!await r.ReadAsync(ct))
                     return (null, $"« {fonction} {abrege} » n'est pas en mission sur cette procédure : sa mission ne peut pas prendre fin.", champ);
@@ -1478,24 +1465,20 @@ internal static partial class DepotsPcV2
         return (o, null, null);
     }
 
-    /// <summary>La fonction <paramref name="fonction"/> est-elle une fonction de juge (types 1 et 3 de FONCTION_PC) ? Le refus si elle n'est pas
-    /// une fonction d'organe. Sans FONCTION_PC (un banc) : les fonctions de juge de la V3, toute autre est un mandataire.</summary>
+    /// <summary>La fonction <paramref name="fonction"/> est-elle une fonction de juge (types 1 et 3 de pcol.FonctionOrgane) ? Le refus si elle n'est pas
+    /// une fonction d'organe.</summary>
     private static async Task<(bool Juge, string? Refus)> FonctionOrganeAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FONCTION_PC", ct);
-        if (!colonnes.Contains("R_FONCTIONPC_TYPE_FONCTION")) return (FonctionsJuge.Contains(fonction), null);
-        var organe = colonnes.Contains("R_FONCTIONPC_EST_ORGANE_PC") ? "CONVERT(int, ISNULL(R_FONCTIONPC_EST_ORGANE_PC, 0))" : "1";
-        await using var r = await geste.LireAsync($"SELECT {organe}, ISNULL(R_FONCTIONPC_TYPE_FONCTION, 0) FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @f", ct,
-            new SqlParameter("@f", fonction));
-        if (!await r.ReadAsync(ct) || r.GetInt32(0) != 1) return (false, $"« {fonction} » n'est pas une fonction d'organe de procédure collective (FONCTION_PC).");
-        return (Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture) is 1 or 3, null);
+        await using var r = await geste.LireAsync("SELECT EstOrgane, TypeFonction FROM pcol.FonctionOrgane WHERE Code = @f", ct, new SqlParameter("@f", fonction));
+        if (!await r.ReadAsync(ct) || !r.GetBoolean(0)) return (false, $"« {fonction} » n'est pas une fonction d'organe de procédure collective (FONCTION_PC).");
+        return (!r.IsDBNull(1) && r.GetString(1) is "1" or "3", null);
     }
 
     /// <summary>Le mandataire actif d'abrege <paramref name="abrege"/> du repertoire (MANDATAIRE_PC) ; null sinon.</summary>
     internal static async Task<int?> MandataireActifAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) MNDPC_ID_MNDPC FROM v2.MANDATAIRE_PC WHERE MNDPC_ABREGE = @a AND ISNULL(MNDPC_ACTIF, 0) = 1 ORDER BY MNDPC_ID_MNDPC
+            SELECT TOP (1) Id FROM pcol.MandataireJudiciaire WHERE Abrege = @a AND ISNULL(EstActif, 0) = 1 ORDER BY Id
             """, ct, new SqlParameter("@a", abrege));
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
@@ -1503,17 +1486,16 @@ internal static partial class DepotsPcV2
     /// <summary>Le juge actif d'abrege <paramref name="abrege"/> qui a la qualite de <paramref name="fonction"/> (JUGE) ; null sinon.</summary>
     internal static async Task<int?> JugeActifAsync(GesteEnCours geste, string abrege, string fonction, CancellationToken ct)
     {
-        var qualite = fonction switch { "JCT" => "JUG_JUGE_COMMISSAIRE", "JCS" => "JUG_JUGE_COMMISS_SUPPLEANT", "JCP" => "JUG_JUGE_PREVENTION", _ => null };
-        if (qualite is not null && !(await EditionsV2.ColonnesAsync(geste, "v2.JUGE", ct)).Contains(qualite)) qualite = null;
+        var qualite = fonction switch { "JCT" => "JugeCommissaire", "JCS" => "JugeCommissaireSuppleant", "JCP" => "JugePrevention", _ => null };
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) JUG_ID_JUG FROM v2.JUGE WHERE JUG_ABREGE = @a AND ISNULL(JUG_ACTIF, 0) = 1{(qualite is null ? "" : $" AND ISNULL({qualite}, 0) = 1")}
-            ORDER BY JUG_ID_JUG
+            SELECT TOP (1) Id FROM pcol.Juge WHERE Abrege = @a AND EstActif = 1{(qualite is null ? "" : $" AND {qualite} = N'1'")}
+            ORDER BY Id
             """, ct, new SqlParameter("@a", abrege));
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
 
     /// <summary>
-    /// ECRIT les changements d'organes de la grille : la fin de mission (GRRPC_FIN_MISSION / ETJCM_FIN_MISSION, et la date de fin), puis chaque
+    /// ECRIT les changements d'organes de la grille : la fin de mission (EstMissionTerminee, et la date de fin), puis chaque
     /// organe ajoute, numerote apres ceux de sa fonction sur la procedure, en mission, sa mission d'administrateur. La date de debut ou de fin est
     /// celle de l'evenement depose : RIG v2 la fait saisir dans la grille, et la PC 27768 de RIG_DEV (conversion au 01/08/2025) porte la fin du MDJ
     /// et le debut du LIQ a la date du jugement. Rend les traces.
@@ -1522,36 +1504,24 @@ internal static partial class DepotsPcV2
         DateTime date, CancellationToken ct)
     {
         var traces = new List<TraceGeste>();
-        var gerer = await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct);
-        var etre = await EditionsV2.ColonnesAsync(geste, "v2.ETRE_JUGE_COMM", ct);
         foreach (var (organe, ligne) in o.Fins)
         {
-            var (table, cle, prefixe, colonnes) = organe.Juge ? ("v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", "ETJCM", etre) : ("v2.GERER_PC", "GRRPC_ID_GRRPC", "GRRPC", gerer);
-            var dateFin = colonnes.Contains(prefixe + "_DATE_FIN") ? $", {prefixe}_DATE_FIN = @d" : "";
-            await geste.EcrireAsync($"UPDATE {table} SET {prefixe}_FIN_MISSION = 1{dateFin} WHERE {cle} = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.OrganeProcedure SET EstMissionTerminee = 1, DateFin = @d WHERE Id = @id", ct,
                 new SqlParameter("@d", date.Date), new SqlParameter("@id", ligne));
             traces.Add(new TraceGeste("affaire", $"la mission de {organe.Fonction} {organe.Abrege} sur {numero}", ligne.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { FinMission = false }, new { FinMission = true, DateFin = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
         }
         foreach (var organe in o.Ajouts)
         {
-            var (table, cle, prefixe, colonnes) = organe.Juge ? ("v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", "ETJCM", etre) : ("v2.GERER_PC", "GRRPC_ID_GRRPC", "GRRPC", gerer);
-            short ordre;
+            int ordre;
             await using (var r = await geste.LireAsync($"""
-                SELECT ISNULL(MAX({prefixe}_NUM_ORDRE), 0) + 1 FROM {table} WITH (UPDLOCK, HOLDLOCK) WHERE {prefixe}_ID_{porteur} = @p AND {prefixe}_FONCTION_PC = @f
+                SELECT ISNULL(MAX(Ordre), 0) + 1 FROM pcol.OrganeProcedure WITH (UPDLOCK, HOLDLOCK) WHERE {OrganesPc.Porteur(porteur)} = @p AND FonctionOrgane = @f
                 """, ct, new SqlParameter("@p", idPorteur), new SqlParameter("@f", organe.Fonction)))
             {
                 await r.ReadAsync(ct);
-                ordre = Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture);
+                ordre = r.GetInt32(0);
             }
-            var valeurs = new Dictionary<string, object?>
-            {
-                [$"{prefixe}_ID_{porteur}"] = idPorteur, [$"{prefixe}_NUM_ORDRE"] = ordre, [$"{prefixe}_FONCTION_PC"] = organe.Fonction,
-                [$"{prefixe}_FIN_MISSION"] = false, [organe.Juge ? "ETJCM_ID_JUG" : "GRRPC_ID_MNDPC"] = organe.Id,
-            };
-            if (!organe.Juge) valeurs["GRRPC_CODE_MISSION"] = organe.Mission;
-            if (colonnes.Contains(prefixe + "_DATE_DEBUT")) valeurs[prefixe + "_DATE_DEBUT"] = date.Date;
-            var id = await InsererAsync(geste, table, cle, valeurs, ct);
+            var id = await OrganesPc.NommerAsync(geste, organe.Juge, organe.Id, porteur, idPorteur, organe.Fonction, ordre, organe.Mission, date.Date, ct);
             traces.Add(new TraceGeste("affaire", $"{organe.Fonction} {organe.Abrege} sur {numero}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Fonction = organe.Fonction, Abrege = organe.Abrege, Ordre = ordre, organe.Mission, DateDebut = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
         }
@@ -1602,7 +1572,7 @@ internal static partial class DepotsPcV2
     /// « Dirigeants » : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : « FONCTION ; PM ; DÉNOMINATION ;
     /// SIGLE »), puis ses autres renseignements en « clé=valeur » : naissance=jj/mm/aaaa, lieu=, département=, arrondissement=, pays=,
     /// nationalité=, usage= (nom d'usage), adresse=« voie, code postal commune », téléphone=, courriel=, précision= (la fonction en clair,
-    /// DRGPC_FONCTION_CLAIR, MultiLineDescrFonction :121), représentant= (le texte du représentant d'une personne morale, DRGPC_TEXTE_REPPM,
+    /// FonctionEnClair, MultiLineDescrFonction :121), représentant= (le texte du représentant d'une personne morale, TexteRepresentation,
     /// ultTBTextePM :128, cache pour une personne physique :185-189).
     /// « Dirigeants retirés » : un par ligne, son code de la liste de la procedure (PDIR le premier, DIR2, DIR3… : DirigeantPC.CboSynonyme, :397).
     /// Les controles de RIG v2, au mot pres quand il en a un :
@@ -1654,18 +1624,18 @@ internal static partial class DepotsPcV2
     internal static async Task<List<DirigeantRetire>> DirigeantsDeLaProcedureAsync(GesteEnCours geste, string porteur, int idPorteur, CancellationToken ct)
     {
         var liste = new List<DirigeantRetire>();
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_" + porteur)) return liste;
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct)).Contains(OrganesPc.Porteur(porteur))) return liste;
         await using var r = await geste.LireAsync($"""
-            SELECT DRGPC_ID_DRGPC, ISNULL(DRGPC_NUM_ORDRE, 0) AS Ordre, ISNULL(DRGPC_CIVILITE, '') AS Civilite, ISNULL(DRGPC_PATRONYME, '') AS Patronyme,
-                   ISNULL(DRGPC_PRENOMS, '') AS Prenoms, ISNULL(DRGPC_DENOMINATION, '') AS Denomination
-            FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_{porteur} = @p AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+            SELECT Id, ISNULL(Ordre, 0) AS Ordre, ISNULL(Civilite, '') AS Civilite, ISNULL(Patronyme, '') AS Patronyme,
+                   ISNULL(Prenoms, '') AS Prenoms, ISNULL(Denomination, '') AS Denomination
+            FROM pcol.DirigeantProcedure WHERE {OrganesPc.Porteur(porteur)} = @p AND ISNULL(Civilite, '') <> '' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@p", idPorteur));
         while (await r.ReadAsync(ct))
         {
             var ordre = Convert.ToInt32(r["Ordre"], CultureInfo.InvariantCulture);
             var pm = FormeLigne.Texte(r, "Civilite").Trim() is "PM" or "ND";
             var nom = pm ? FormeLigne.Texte(r, "Denomination").Trim() : $"{FormeLigne.Texte(r, "Patronyme").Trim()} {FormeLigne.Texte(r, "Prenoms").Trim()}".Trim();
-            liste.Add(new DirigeantRetire(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture), ordre == 1 ? "PDIR" : "DIR" + ordre, nom));
+            liste.Add(new DirigeantRetire(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), ordre == 1 ? "PDIR" : "DIR" + ordre, nom));
         }
         return liste;
     }
@@ -1706,7 +1676,7 @@ internal static partial class DepotsPcV2
             return (null, $"Un dirigeant personne morale n'a pas de « {cachee} » (RIG v2 ne le saisit que pour une personne physique) : « {ligne} ».");
         if (!pm && Cle("representant") is not null)
             return (null, $"Un dirigeant personne physique n'a pas de « représentant » (RIG v2 ne le saisit que pour une personne morale) : « {ligne} ».");
-        // La fonction en clair : DRGPC_FONCTION_CLAIR est un varchar(128) (RIG v2 tronque, TronquageAuto) ; la V3 le dit au lieu de couper.
+        // La fonction en clair : FonctionEnClair est un varchar(128) (RIG v2 tronque, TronquageAuto) ; la V3 le dit au lieu de couper.
         if (Cle("precision") is { Length: > 128 } precisionLongue)
             return (null, $"La précision de la fonction a {precisionLongue.Length} caractères, 128 au plus : « {ligne} ».");
 
@@ -1815,30 +1785,29 @@ internal static partial class DepotsPcV2
         CancellationToken ct)
     {
         var traces = new List<TraceGeste>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
         foreach (var r in d.Retraits)
         {
-            await geste.EcrireAsync("DELETE FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_DRGPC = @id", ct, new SqlParameter("@id", r.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.ActeurProcedure WHERE Id = @id", ct, new SqlParameter("@id", r.Id));
             traces.Add(new TraceGeste("affaire", $"le dirigeant {r.Code} {r.Nom} de {numero}", r.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                 new { r.Code, r.Nom }, null));
         }
         var ordre = 0;
         foreach (var e in await DirigeantsDeLaProcedureAsync(geste, porteur, idPorteur, ct))
-            await geste.EcrireAsync("UPDATE v2.DIRIGEANT_PC SET DRGPC_NUM_ORDRE = @o WHERE DRGPC_ID_DRGPC = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.ActeurProcedure SET Ordre = @o WHERE Id = @id", ct,
                 new SqlParameter("@o", (short)++ordre), new SqlParameter("@id", e.Id));
         foreach (var a in d.Ajouts)
         {
             int? idAdresse = a.Adresse is { } adr ? await ImportFichierCreances.AdresseAsync(geste, adr.Voie, adr.CodePostal, adr.Localite, "FRA", "", ct) : null;
             var ligne = new Dictionary<string, object?>
             {
-                ["DRGPC_ID_" + porteur] = idPorteur, ["DRGPC_NUM_ORDRE"] = (short)++ordre, ["DRGPC_FONCTION_DIRIGEANT"] = a.Fonction, ["DRGPC_CIVILITE"] = a.Civilite,
-                ["DRGPC_PATRONYME"] = a.Patronyme, ["DRGPC_PRENOMS"] = a.Prenoms, ["DRGPC_NOM_USAGE"] = a.NomUsage, ["DRGPC_DENOMINATION"] = a.Denomination,
-                ["DRGPC_SIGLE"] = a.Sigle, ["DRGPC_DATE_NAISSANCE"] = a.Naissance, ["DRGPC_LIEU_NAISSANCE"] = a.Lieu, ["DRGPC_DEPARTEMENT_NAISS"] = a.Departement,
-                ["DRGPC_ARROND_NAISSANCE"] = a.Arrondissement, ["DRGPC_PAYS"] = a.Pays, ["DRGPC_NATIONALITE"] = a.Nationalite, ["DRGPC_ID_ADRBS"] = idAdresse,
-                ["DRGPC_TELEPHONE"] = a.Telephone, ["DRGPC_ADRESSE_MAIL"] = a.Mail, ["DRGPC_FONCTION_CLAIR"] = a.Precision, ["DRGPC_TEXTE_REPPM"] = a.Representant, ["DRGPC_CONSENT_TRANSMISS_ELECT"] = false, ["DRGPC_ETAT_INFO"] = "1",
-                ["DRGPC_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["Qualite"] = "Dirigeant", [OrganesPc.Porteur(porteur)] = idPorteur, ["Ordre"] = (short)++ordre, ["FonctionDirigeant"] = a.Fonction, ["Civilite"] = a.Civilite,
+                ["Patronyme"] = a.Patronyme, ["Prenoms"] = a.Prenoms, ["NomUsage"] = a.NomUsage, ["Denomination"] = a.Denomination,
+                ["Sigle"] = a.Sigle, ["DateNaissance"] = a.Naissance, ["LieuNaissance"] = a.Lieu, ["DepartementNaissance"] = a.Departement,
+                ["ArrondissementNaissance"] = a.Arrondissement, ["PaysNaissance"] = a.Pays, ["Nationalite"] = a.Nationalite, ["IdAdresse"] = idAdresse,
+                ["Telephone"] = a.Telephone, ["Courriel"] = a.Mail, ["FonctionEnClair"] = a.Precision, ["TexteRepresentation"] = a.Representant,
+                ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             };
-            var id = await CreationPcV2.InsererPresentesAsync(geste, "v2.DIRIGEANT_PC", "DRGPC_ID_DRGPC", colonnes, ligne, ct);
+            var id = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.DirigeantProcedure", ligne, ct);
             traces.Add(new TraceGeste("affaire", $"le dirigeant {a.Fonction} {a.Nom} de {numero}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { a.Fonction, a.Civilite, Nom = a.Nom, Ordre = ordre, Naissance = a.Naissance?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), a.Lieu,
                       a.Departement, a.Pays, a.Nationalite, Adresse = idAdresse }));

@@ -2,20 +2,13 @@
 -- Identifiants 1 702 xxx. Les tables des audiences ont les MEMES definitions que dans PROC_RETAUD.sql (le premier jeu joue les
 -- cree, les suivants y ajoutent leurs colonnes), aux types de RIG_DEV (RigDatabase\dbo\Tables\*.sql) ; SIEGER (les juges d'une
 -- composition) en plus. Ce qui est retenu ou ecarte, et pourquoi : PROC_COMPO.attendu ; recherches : PROC_COMPO.recherches.
-IF OBJECT_ID(N'v2.JUGE') IS NULL
-    CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL, JUG_PRENOM varchar(20) NULL);
-IF COL_LENGTH('v2.JUGE', 'JUG_ACTIF') IS NULL ALTER TABLE v2.JUGE ADD JUG_ACTIF bit NOT NULL DEFAULT (1);
 IF OBJECT_ID(N'v2.COMPOSITION') IS NULL
     CREATE TABLE v2.COMPOSITION (CMPST_ID_CMAUD int NOT NULL PRIMARY KEY, CMPST_ID_ADNC int NOT NULL, CMPST_NUM_ORDRE smallint NOT NULL,
         CMPST_ID_PRTRP int NULL, CMPST_ID_GRASS int NOT NULL, CMPST_ID_PRQTR int NULL, CMPST_PAR_DEFAUT bit NOT NULL);
-IF COL_LENGTH('v2.JUGE', 'JUG_ABREGE') IS NULL ALTER TABLE v2.JUGE ADD JUG_ABREGE varchar(16) NULL;
 -- SIEGER a sa cle SGR_ID_SGR, comme RIG_DEV (SIEGER.sql) : l'ecrivain garde la ligne d'un siegeant et n'en change que le juge.
 IF OBJECT_ID(N'v2.SIEGER') IS NULL
     CREATE TABLE v2.SIEGER (SGR_ID_SGR int NOT NULL PRIMARY KEY, SGR_ID_CMAUD int NOT NULL, SGR_ID_JUG int NOT NULL, SGR_NUM_ORDRE smallint NOT NULL,
         SGR_TITRE_SIEGEANT varchar(3) NOT NULL);
-IF OBJECT_ID(N'v2.PARQUETIER') IS NULL
-    CREATE TABLE v2.PARQUETIER (PRQTR_ID_PRQTR int NOT NULL PRIMARY KEY, PRQTR_ABREGE varchar(16) NOT NULL, PRQTR_CIVILITE varchar(7) NOT NULL,
-        PRQTR_NOM varchar(35) NOT NULL, PRQTR_PRENOM varchar(20) NULL, PRQTR_ACTIF bit NOT NULL DEFAULT (1));
 
 -- La fenetre de RIG v2, [J+1 ; J+15] (PROC_COMPO.cs:139-140) : 1702101 a J+1 et 1702102 a J+15 (bornes retenues ; jumeaux ecartes :
 -- 1702105 aujourd'hui, 1702106 a J+16) ; 1702103 a J+5 ; 1702104 un CABINET a J+5 (ecarte : type audience, PROC_COMPO.cs:134).
@@ -28,8 +21,8 @@ IF OBJECT_ID(N'v2.PARQUETIER') IS NULL
 EXEC sp_executesql N'
 INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES
     (''C17C'', ''Composition du banc'', 1), (''C17D'', ''Autre du banc'', 1);
-INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (1702301, ''MR'', ''JUGECOMPO'', ''Luc'', 1);
-INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES
+INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (1702301, ''MR'', ''JUGECOMPO'', ''Luc'', 1);
+INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES
     (1702311, ''J17A'', ''MR'', ''JUGEA'', ''Paul'', 1), (1702312, ''J17B'', ''MME'', ''JUGEB'', ''Anne'', 1), (1702313, ''J17C'', ''MR'', ''JUGEC'', NULL, 1),
     (1702314, ''J17X'', ''MR'', ''JUGEX'', NULL, 0), (1702315, ''J17D'', ''MR'', ''JUGED'', NULL, 1), (1702316, ''J17D'', ''MME'', ''JUGEDBIS'', NULL, 1);
 SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, EstActif) VALUES
@@ -37,7 +30,7 @@ SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAsserment
     (1702513, ''G17X'', ''MR'', ''GREFFIERX'', 0); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
 -- Le cabinet 2400401 de Retires/PROC_CABINET.sql (joue avant) a pour greffier G17A, cree ici : pose ici (cle etrangere, PCOL-001).
 UPDATE pcol.Audience SET IdGreffierAssermente = 1702511 WHERE Id = 2400401;
-INSERT INTO v2.PARQUETIER (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_ACTIF) VALUES
+INSERT INTO jeu.ParquetierV2 (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_ACTIF) VALUES
     (1702701, ''P17A'', ''MME'', ''PARQUETA'', 1), (1702702, ''P17X'', ''MR'', ''PARQUETX'', 0);
 SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
     (1702101, 1, DATEADD(day, 1, @aujourdhui), ''09:00'', ''C17C'', ''AUD''), (1702102, 1, DATEADD(day, 15, @aujourdhui), ''14:00'', ''C17C'', ''AUD''),
