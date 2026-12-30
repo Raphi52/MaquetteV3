@@ -309,14 +309,9 @@ public static class MenuAccueil
             [
                 new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS"),
                 new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
-                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP")
-            ])
-        ]),
-        // ETAT_ENDETTEMENT, RRME et STATNANTI, lot 8 du plan-502d009e (Pont/EcransGeneres/EtatsEndettement.cs).
-        new("Endettement, états et registre", "jud", "T",
-        [
-            new("",
-            [
+                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP"),
+                // ETAT_ENDETTEMENT, RRME et STATNANTI, lot 8 du plan-502d009e (Pont/EcransGeneres/EtatsEndettement.cs) : ici et pas dans une operation a eux,
+                // la huitieme du tribunal replierait toute sa barre du bas en un seul bouton (operations.ts, OPERATIONS_AU_PLUS).
                 new("État d'endettement",     "l'état d'un débiteur, néant compris", "PROC_ETATEND"),
                 new("Registre des réquisitions", "les états délivrés sur une période", "PROC_RRME"),
                 new("Statistiques des nantissements", "inscriptions, radiations, états, par type", "PROC_STATNANTI")
