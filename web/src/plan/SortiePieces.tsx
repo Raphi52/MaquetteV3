@@ -6,13 +6,14 @@ import { Liste } from '../accueil/Liste'
 import { Saisie } from '../session'
 import { Reprise } from './Reprise'
 import type { GestePlan, SortiePiecesVue } from './types'
+import { Bloc } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 const pieces = (n: number) => `${n} pièce${n > 1 ? 's' : ''}`
 
 function Imprimer({ vue: v, plan }: { vue: SortiePiecesVue, plan: GestePlan }) {
   if (v.imprimantes.length === 0) return <div className="rig-apercu__message">Le greffe n’a déclaré aucune imprimante : elles se déclarent dans « Impressions ».</div>
-  return <>
+  return <Bloc titre="Où imprimer" teinte="cyan" sujet="Imprimer">
     <label className="rig-saisie-champ">
       <span className="rig-saisie-champ__libelle">Imprimante</span>{' '}
       <Liste className="rig-saisie-champ__saisie" valeur={v.imprimante} changer={(i) => plan('sortieImprimante', i)}>
@@ -25,34 +26,38 @@ function Imprimer({ vue: v, plan }: { vue: SortiePiecesVue, plan: GestePlan }) {
       <Saisie className="rig-saisie-champ__saisie" type="number" min="1" max="99" quand="change" valeur={String(v.exemplaires)} changer={(n) => plan('sortieExemplaires', n)} />
     </label>
     {v.simulee && <div className="rig-apercu__message" role="note">Impression simulée : aucune feuille ne sort, le document est écrit dans un fichier PDF.</div>}
-  </>
+  </Bloc>
 }
 
 function Envoyer({ vue: v, plan }: { vue: SortiePiecesVue, plan: GestePlan }) {
   return <>
     <Reprise texte={v.reprise} repartir={() => plan('sortieRepartir')} className="rig-reprise--dans" />
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">Destinataires</span>{' '}
-      <Saisie className="rig-saisie-champ__saisie" placeholder="nom@exemple.fr ; autre@exemple.fr" valeur={v.destinataires} changer={(t) => plan('sortieDestinataires', t)} />
-    </label>{' '}
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">Modèle</span>{' '}
-      <Liste className="rig-saisie-champ__saisie" valeur={v.modele} changer={(m) => plan('sortieModele', m)}>
-        {v.modele === '' && <option value="">Choisir un modèle…</option>}
-        {v.modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle ? `${m.type} — ${m.libelle}` : m.type}</option>)}
-      </Liste>
-    </label>{' '}
-    {v.modele !== '' && <>
+    <Bloc titre="À qui" teinte="violet" sujet="Destinataire">
       <label className="rig-saisie-champ">
-        <span className="rig-saisie-champ__libelle">Objet</span>{' '}
-        <Saisie className="rig-saisie-champ__saisie" valeur={v.sujet} changer={(t) => plan('sortieSujet', t)} />
-      </label>{' '}
-      <label className="rig-saisie-champ">
-        <span className="rig-saisie-champ__libelle">{v.texteFige ? 'Texte (mis en forme par le modèle : il part tel quel)' : 'Texte'}</span>{' '}
-        {/* Pas reecrit pendant la frappe : il repart de la session a chaque ouverture et a chaque modele (numero). */}
-        <textarea key={'t' + v.numero} className="rig-saisie-champ__saisie" rows={6} defaultValue={v.corps} readOnly={v.texteFige} onChange={(e) => plan('sortieCorps', e.target.value)} />
+        <span className="rig-saisie-champ__libelle">Destinataires</span>{' '}
+        <Saisie className="rig-saisie-champ__saisie" placeholder="nom@exemple.fr ; autre@exemple.fr" valeur={v.destinataires} changer={(t) => plan('sortieDestinataires', t)} />
       </label>
-    </>}
+    </Bloc>{' '}
+    <Bloc titre="Le message" teinte="cyan" sujet="Courriel">
+      <label className="rig-saisie-champ">
+        <span className="rig-saisie-champ__libelle">Modèle</span>{' '}
+        <Liste className="rig-saisie-champ__saisie" valeur={v.modele} changer={(m) => plan('sortieModele', m)}>
+          {v.modele === '' && <option value="">Choisir un modèle…</option>}
+          {v.modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle ? `${m.type} — ${m.libelle}` : m.type}</option>)}
+        </Liste>
+      </label>{' '}
+      {v.modele !== '' && <>
+        <label className="rig-saisie-champ">
+          <span className="rig-saisie-champ__libelle">Objet</span>{' '}
+          <Saisie className="rig-saisie-champ__saisie" valeur={v.sujet} changer={(t) => plan('sortieSujet', t)} />
+        </label>{' '}
+        <label className="rig-saisie-champ">
+          <span className="rig-saisie-champ__libelle">{v.texteFige ? 'Texte (mis en forme par le modèle : il part tel quel)' : 'Texte'}</span>{' '}
+          {/* Pas reecrit pendant la frappe : il repart de la session a chaque ouverture et a chaque modele (numero). */}
+          <textarea key={'t' + v.numero} className="rig-saisie-champ__saisie" rows={6} defaultValue={v.corps} readOnly={v.texteFige} onChange={(e) => plan('sortieCorps', e.target.value)} />
+        </label>
+      </>}
+    </Bloc>
     {v.confidentiel && (
       <label className="rig-sortie__confidentiel">
         <input type="checkbox" checked={v.accepte} onChange={() => plan('sortieConfidentiel')} />
