@@ -412,6 +412,9 @@ posé en **second passage** : sa colonne doit accepter `NULL`. Une boucle de lie
 nommées. Des domaines en boucle s'importent dans une même transaction. `--refaire` traite ensemble les domaines liés, et refuse
 d'en refaire un seul quand un autre, déjà importé, le vise.
 
+Un domaine déjà importé auquel il manque une **table nouvelle** que ce passage vise (`rcs.ReclamationMotif` -> `ref.Motif`) :
+refus avant toute écriture, le domaine nommé ; l'importer d'abord **sans** `--refaire` (`demandes-a-soi` le fait seul). Banc : ImportCheck, U.
+
 `--refaire` **garde ce qu'une ligne créée en V3 vise encore** : l'adresse d'un compte créé en dev tient son pays, le nom d'un agent
 tient sa personne. La ligne importée reste avec son identifiant et reprend les valeurs de la V2, au lieu d'arrêter tout sur la clé étrangère
 (code 4, 22/12/2026). Il écrase en revanche les corrections faites en V3 aux lignes importées : c'est une demande explicite.

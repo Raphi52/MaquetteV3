@@ -34,7 +34,7 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
-//   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--affaires : et leur affaire entiere] [--source <chaine V2> --accord <BASE>]
+//   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--affaires : et leur affaire entiere] [--source <chaine V2> --accord <BASE>] [--depuis <donnees-dev.json> : le jeu duplique, seulement lu, au lieu du jeu partage]
 //       --judiciaires : des demandes d'une affaire ou d'une audience (2J, 2P...), leurs editions, l'instance entiere, ses decisions et leurs documents (DonneesDevAffaires.cs).
 //   RigV3.Repetition demandes-a-soi --editions <id>[,<id>...] --fichier <donnees-dev.json a soi>   (des editions judiciaires et leur affaire : « EditionsCheck --tirage --liste » les donne)
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
@@ -225,9 +225,9 @@ switch (args.FirstOrDefault())
     {
         // Un jeu de dev a soi avec ces demandes entieres (JeuDeDemandes.cs, lot 1 du plan-30d57fd7), pour rejouer-formalite. Le jeu partage n'est que lu.
         if (Path.GetFullPath(fichierASoi).Equals(Path.GetFullPath(PreparationDonneesDev.FichierParDefaut), StringComparison.OrdinalIgnoreCase)
-            || PreparationDonneesDev.Lire(PreparationDonneesDev.FichierParDefaut) is not { } partage)
+            || PreparationDonneesDev.Lire(Opt("depuis") ?? PreparationDonneesDev.FichierParDefaut) is not { } partage)
         {
-            Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, et le jeu partage ({PreparationDonneesDev.FichierParDefaut}) doit exister (donnees-dev.ps1).");
+            Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, et le jeu de depart ({Opt("depuis") ?? PreparationDonneesDev.FichierParDefaut}) doit exister (donnees-dev.ps1).");
             return 2;
         }
         var aSoi = await JeuDeCopie.DemandesAsync(partage, Entiers("demandes"),

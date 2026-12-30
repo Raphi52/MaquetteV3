@@ -51,9 +51,17 @@ public static partial class JeuDeCopie
         if (aReprendre) Noter("l'import du registre avait ete coupe : il est repris");
         // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
         // Les pieces (doc) avec lui : doc.Piece vise rcs.Divergence, et --refaire rcs seul est refuse (mesure le 24/12/2026, lot 33 du plan-9ec7f16d).
-        var import = await MoteurImport.ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"], Suivre = m => Noter("  import : " + m) }, ct);
-        foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
-        if (import.Etat != "Fini") throw new InvalidOperationException($"registre non reimporte ({import.Etat}) : {import.Motif}");
+        string[] refaits = audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"];
+        async Task ImporterAsync(OptionsImport options, string quoi)
+        {
+            var import = await MoteurImport.ImporterAsync(options with { Suivre = m => Noter("  import : " + m) }, ct);
+            foreach (var e in import.Ecarts.Take(20)) Noter("  ecart : " + e.Texte);
+            if (import.Etat != "Fini") throw new InvalidOperationException($"{quoi} ({import.Etat}) : {import.Motif}");
+        }
+        // Les migrations jouees plus haut apportent des listes que le registre vise (ref.Motif, lot 29) et que le jeu partage n'avait pas encore importees.
+        if (await MoteurImport.DomainesACompleterAsync(Chaine(jeu.BaseV3), refaits, ct: ct) is { Count: > 0 } vises)
+            await ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { SeulementNouveaux = true, Domaines = vises }, $"tables nouvelles de {string.Join(", ", vises)} non importees");
+        await ImporterAsync(new OptionsImport(Chaine(jeu.Copie), Chaine(jeu.BaseV3)) { Refaire = true, Domaines = refaits }, "registre non reimporte");
         File.Delete(marque);
         return jeu;
     }

@@ -57,6 +57,8 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      personne, une colonne laissee de cote. Une ligne fondue arrivee apres la sienne la complete (lot 28). Un lien pose apres coup : une table importee hier vise une table qui arrive aujourd'hui ; ce qu'un agent a pose reste.
 //   T. Une societe deja connue comme dirigeante, dont la fiche arrive ensuite (rcs.Personne, lot 28) : sa personne devient celle de la fiche ; sous un autre nom, elle rend le SIREN.
 //      Une carte deja la, dont l'enveloppe qui la porte arrive ensuite (la mention et sa formalite) : une seule ligne, ce que l'agent y a ecrit reste, ce qui etait vide se remplit.
+//   U. Un import refuse apres des centaines de milliers de lignes : l'annulation depasse le delai de connexion, le rapport dit quand meme ses ecarts (lot 32). Un domaine
+//      qui vise une table nouvelle d'un domaine deja importe : refuse en nommant ce domaine, au lieu de rejeter chaque ligne ; ce domaine complete, tout entre.
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -1077,6 +1079,96 @@ var enveloppee = await Nouveaux(new Domaine("adp", enveloppes, cartes));
 var plisApres = await Texte(v3.Connexion, Plis);
 Exiger(code == 0 && plisAvant == "1 CARTE2:Merci:, 3 ENVELOPPE10:Bonjour:rouge" && enveloppee.Etat == "Fini" && plisApres == "1 ENVELOPPE20:Merci bien:vert, 3 ENVELOPPE10:Bonjour:rouge",
        $"T. la carte deja la devient celle de son enveloppe, son texte corrige reste ({code}, {enveloppee.Etat}, {enveloppee.Motif}) : {plisAvant} / {plisApres}");
+
+// --- U. Un import refuse apres avoir beaucoup ecrit, et une table nouvelle d'un autre domaine (lot 32, 29/12/2026) -------------------------------------
+// Annuler une grosse transaction est long par nature : ici personne d'autre n'y touche. Le volume grandit jusqu'a 3 s d'annulation, sous un delai de connexion de 2 s.
+await Executer(v2.Connexion, "CREATE TABLE dbo.MASSE (MAS_ID int NOT NULL PRIMARY KEY, MAS_TEXTE varchar(64) NOT NULL);");
+await Executer(v3.Connexion, "CREATE SCHEMA mas;");
+await Executer(v3.Connexion, """
+    CREATE TABLE mas.Ligne (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_MasLigne PRIMARY KEY, IdV2 int NULL, Texte nvarchar(64) NOT NULL);
+    CREATE UNIQUE INDEX UX_Ligne_IdV2 ON mas.Ligne (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE INDEX IX_Ligne_1 ON mas.Ligne (Texte); CREATE INDEX IX_Ligne_2 ON mas.Ligne (Texte DESC); CREATE INDEX IX_Ligne_3 ON mas.Ligne (Texte, IdV2); CREATE INDEX IX_Ligne_4 ON mas.Ligne (Texte DESC, IdV2);
+    """);
+var presse = new SqlConnectionStringBuilder(v3.Connexion) { ConnectTimeout = 2 }.ConnectionString;
+async Task<SqlTransaction> Masse(SqlConnection cn)
+{
+    await cn.OpenAsync();
+    var tx = (SqlTransaction)await cn.BeginTransactionAsync();
+    await using var cmd = new SqlCommand($"INSERT INTO mas.Ligne (IdV2, Texte) SELECT MAS_ID, MAS_TEXTE FROM [{v2.Nom}].dbo.MASSE;", cn, tx) { CommandTimeout = 0 };
+    await cmd.ExecuteNonQueryAsync();
+    return tx;
+}
+var (volume, annulation) = (0, TimeSpan.Zero);
+while (annulation.TotalSeconds < 3 && volume < 1_600_000)
+{
+    var plus = Math.Max(volume, 200_000);
+    await using (var cnV2 = new SqlConnection(v2.Connexion))
+    {
+        await cnV2.OpenAsync();
+        await using var remplir = new SqlCommand($"""
+            INSERT INTO dbo.MASSE SELECT TOP ({plus}) {volume} + n, CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST({volume} + n AS varchar(12))), 2)
+            FROM (SELECT ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS n FROM sys.all_columns a CROSS JOIN sys.all_columns b) x;
+            """, cnV2) { CommandTimeout = 0 };
+        await remplir.ExecuteNonQueryAsync();
+    }
+    volume += plus;
+    await using var cn = new SqlConnection(v3.Connexion);
+    await using var tx = await Masse(cn);
+    var chrono = System.Diagnostics.Stopwatch.StartNew();
+    await using var annuler = new SqlCommand("ROLLBACK TRANSACTION;", cn, tx) { CommandTimeout = 0 };
+    await annuler.ExecuteNonQueryAsync();
+    annulation = chrono.Elapsed;
+}
+var delai = "aucun";
+await using (var cn = new SqlConnection(presse))
+    try { await (await Masse(cn)).RollbackAsync(); }
+    catch (SqlException e) { delai = $"SqlException {e.Number}"; }
+Exiger(annulation.TotalSeconds >= 3 && delai == "SqlException -2", $"U. temoin : {volume} lignes s'annulent en {annulation.TotalSeconds:0.0} s, seules sur leur table ; par SqlTransaction.Rollback, delai de connexion de 2 s depasse ({delai})");
+var masseRefusee = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, presse) { Regles = [new Domaine("mas", new TableImport("mas.Ligne", "SELECT MAS_ID AS IdV2, MAS_TEXTE AS Texte FROM dbo.MASSE WHERE MAS_ID <> 7", "SELECT COUNT(*) FROM dbo.MASSE")
+    { Origine = new OrigineV2("MASSE", "MAS_ID", [new("MAS_TEXTE", "Texte")]) })] });
+Exiger(masseRefusee.Etat == "Ecart" && masseRefusee.Ecarts.Any(e => e.Controle == "lignes") && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM mas.Ligne;") is 0,
+       $"U. un import refuse apres {volume} lignes ecrites est annule jusqu'au bout et dit ses ecarts, pas un delai expire ({masseRefusee.Etat}, {masseRefusee.Ecarts.Count} ecart(s), {masseRefusee.Motif})");
+await Executer(v3.Connexion, "DROP TABLE mas.Ligne;");
+await Executer(v2.Connexion, "DROP TABLE dbo.MASSE;");
+
+// Le domaine « mot » est importe, puis declare une liste de plus (MotifU) ; « gui », deja importe, se met a la viser. Refaire « gui » seul rejetait chaque ligne.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.SORTEU (SOR_CODE varchar(10) NOT NULL PRIMARY KEY, SOR_LIB varchar(40) NOT NULL);
+    CREATE TABLE dbo.MOTIFU (MOT_CODE varchar(10) NOT NULL PRIMARY KEY, MOT_LIB varchar(40) NOT NULL);
+    CREATE TABLE dbo.GUICHETU (GUI_ID int NOT NULL PRIMARY KEY, GUI_MOTIF varchar(10) NULL);
+    INSERT INTO dbo.SORTEU VALUES ('A', 'Une sorte');
+    INSERT INTO dbo.MOTIFU VALUES ('RSMAUTRE', 'Autre'), ('ENJF', 'Enjoint');
+    INSERT INTO dbo.GUICHETU VALUES (1, 'RSMAUTRE'), (2, 'ENJF'), (3, NULL);
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA mot;");
+await Executer(v3.Connexion, "CREATE SCHEMA gui;");
+await Executer(v3.Connexion, """
+    CREATE TABLE mot.SorteU (Code nvarchar(10) NOT NULL CONSTRAINT PK_SorteU PRIMARY KEY, Libelle nvarchar(40) NOT NULL);
+    CREATE TABLE mot.MotifU (Code nvarchar(10) NOT NULL CONSTRAINT PK_MotifU PRIMARY KEY, Libelle nvarchar(40) NOT NULL);
+    CREATE TABLE gui.LigneU (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_LigneU PRIMARY KEY, IdV2 int NULL, Motif nvarchar(10) NULL CONSTRAINT FK_LigneU_MotifU REFERENCES mot.MotifU (Code));
+    CREATE UNIQUE INDEX UX_LigneU_IdV2 ON gui.LigneU (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+TableImport ListeU(string cible, string table, string p) => new(cible, $"SELECT {p}_CODE AS Code, {p}_LIB AS Libelle FROM dbo.{table}", $"SELECT COUNT(*) FROM dbo.{table}")
+    { Origine = new OrigineV2(table, $"{p}_CODE", [new($"{p}_CODE", "Code"), new($"{p}_LIB", "Libelle")]) };
+var guichetHier = new TableImport("gui.LigneU", "SELECT GUI_ID AS IdV2 FROM dbo.GUICHETU", "SELECT COUNT(*) FROM dbo.GUICHETU")
+    { Origine = new OrigineV2("GUICHETU", "GUI_ID", []) { ColonnesEcartees = [new("GUI_MOTIF", "les motifs arrivent plus tard", ColonneEcartee.Toutes)] } };
+var guichet = new TableImport("gui.LigneU", "SELECT GUI_ID AS IdV2, GUI_MOTIF AS Motif FROM dbo.GUICHETU", "SELECT COUNT(*) FROM dbo.GUICHETU")
+    { Origine = new OrigineV2("GUICHETU", "GUI_ID", [new("GUI_MOTIF", "Motif")]), Liens = [new LienImport("Motif", "SELECT GUI_ID, GUI_MOTIF FROM dbo.GUICHETU")] };
+(code, sortie) = await Essai([new Domaine("mot", ListeU("mot.SorteU", "SORTEU", "SOR")), new Domaine("gui", guichetHier)]);
+if (code != 0) Console.WriteLine(sortie);
+IReglesImport[] grandis = [new Domaine("mot", ListeU("mot.SorteU", "SORTEU", "SOR"), ListeU("mot.MotifU", "MOTIFU", "MOT")), new Domaine("gui", guichet)];
+var (codeSansListe, sortieSansListe) = await Essai(grandis, "--refaire", "--domaines", "gui");
+Exiger(code == 0 && codeSansListe == 2 && sortieSansListe.Contains("gui.LigneU.Motif -> mot.MotifU") && sortieSansListe.Contains("--domaines mot, sans --refaire") && !sortieSansListe.Contains("aucune ligne de mot.MotifU"),
+       $"U. refaire « gui » quand « mot » n'a pas importe sa liste nouvelle : refuse avant d'ecrire, le domaine et la table manquants nommes, aucune ligne rejetee (code {codeSansListe}, attendu 2)");
+Montrer(sortieSansListe, "gui.LigneU");
+var aCompleter = await MoteurImport.DomainesACompleterAsync(v3.Connexion, ["gui"], grandis);
+var listeArrivee = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Domaines = aCompleter, Regles = grandis });
+(code, sortie) = await Essai(grandis, "--refaire", "--domaines", "gui");
+if (code != 0) Console.WriteLine(sortie);
+Exiger(aCompleter.SequenceEqual(["mot"]) && listeArrivee.Etat == "Fini" && listeArrivee.Tables.Select(t => t.TableV3).SequenceEqual(["mot.MotifU"]) && code == 0
+       && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(IdV2, ':', Motif), ',') WITHIN GROUP (ORDER BY IdV2) FROM gui.LigneU;") == "1:RSMAUTRE,2:ENJF,3:"
+       && (await MoteurImport.DomainesACompleterAsync(v3.Connexion, ["gui"], grandis)).Count == 0,
+       $"U. le domaine a completer est trouve ({string.Join(", ", aCompleter)}), sa liste nouvelle seule importee, puis « gui » refait avec ses motifs (code {code})");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

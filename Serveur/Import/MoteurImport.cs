@@ -169,6 +169,11 @@ public static class MoteurImport
             var plan = refus.Count == 0 ? Ordonner(selection, regles, catalogue, sources, o.Refaire, refus) : [];
             if (!o.ControleSeul && refus.Count == 0)
             {
+                // fix-ok: cause mesuree le 29/12/2026 (lot 32) : seul le DOMAINE vise etait verifie. « ref » importe avant que ref.Motif y arrive (lot 29), « --refaire rcs »
+                // passait ce controle et rejetait les 406 motifs de reclamation un par un.
+                foreach (var g in ViseesManquantes(selection, regles, catalogue, tablesImportees).Where(m => importes.Any(i => i.Domaine == m.Visee.Domaine)).GroupBy(m => m.Visee.Domaine))
+                    refus.Add($"le domaine {g.Key} est importe, mais pas ses tables nouvelles que vise ce passage ({string.Join(", ", g.Select(m => $"{m.De} -> {m.Visee.Table.Nom}").Distinct())}) : " +
+                              $"les importer d'abord (--domaines {g.Key}, sans --refaire)");
                 var domaineDe = DomaineDesCibles(regles);
                 foreach (var r in plan.SelectMany(g => g.Ordre))
                     foreach (var k in catalogue[r.Table.Cible].Cles)
@@ -239,6 +244,8 @@ public static class MoteurImport
         {
             // Un INCIDENT (base injoignable, erreur SQL...) : la transaction du domaine en cours est annulee, les domaines deja valides restent.
             var motif = $"interrompu sur un incident : {e.GetType().Name} : {e.Message}";
+            // La commande fautive : un message de SQL Server (« delai expire ») ne la nomme pas.
+            journal.Dire("pile", $"{e.StackTrace}");
             await journal.TerminerAsync("Interrompu", motif, Totaux(), ecarts.Count, chrono.ElapsedMilliseconds);
             return Rapport("Interrompu", motif);
         }
@@ -258,6 +265,38 @@ public static class MoteurImport
     {
         var importees = await JournalImport.PresentAsync(connexionV3, ct) ? await JournalImport.TablesImporteesAsync(connexionV3, ct) : [];
         return [.. DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.Select(r => r.Table.Nom).Where(n => !importees.ContainsKey(n))];
+    }
+
+    /// <summary>
+    /// Les domaines deja importes auxquels il manque une table que <paramref name="domaines"/> visent : un domaine migre par sous-domaines a pu declarer depuis une
+    /// liste nouvelle. Les importer (<see cref="OptionsImport.SeulementNouveaux"/>) avant de refaire ceux-ci, sinon le moteur refuse.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> DomainesACompleterAsync(string connexionV3, IReadOnlyCollection<string> domaines, IReadOnlyList<IReglesImport>? regles = null, CancellationToken ct = default)
+    {
+        var toutes = DomainesImport.Lire(regles ?? DomainesImport.Decouvrir()).Regles;
+        var importees = await JournalImport.TablesImporteesAsync(connexionV3, ct);
+        var importes = (await JournalImport.ImportesAsync(connexionV3, ct)).Select(i => i.Domaine).ToHashSet(StringComparer.Ordinal);
+        var catalogue = await CatalogueImport.LireAsync(connexionV3, toutes.Select(r => r.Table.Cible), ct);
+        // Une table nouvelle peut en viser une autre, d'un troisieme domaine.
+        var vus = domaines.ToHashSet(StringComparer.Ordinal);
+        while (ViseesManquantes([.. toutes.Where(r => vus.Contains(r.Domaine))], toutes, catalogue, importees).Select(m => m.Visee.Domaine).Where(importes.Contains).Distinct().ToList() is { Count: > 0 } arrivent)
+            vus.UnionWith(arrivent);
+        return [.. vus.Except(domaines).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Chaque lien de <paramref name="selection"/> vers une table qu'une regle remplit, que ce passage n'ecrit pas et qu'aucun import fini n'a remplie : ses lignes seraient toutes rejetees.</summary>
+    private static IEnumerable<(string De, RegleImport Visee)> ViseesManquantes(IReadOnlyCollection<RegleImport> selection, IReadOnlyList<RegleImport> regles,
+                                                                               IReadOnlyDictionary<string, TableV3> catalogue, IReadOnlyDictionary<string, long> importees)
+    {
+        static bool Egal(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        return from r in selection
+               where catalogue.ContainsKey(r.Table.Cible)
+               from l in r.Table.Liens
+               from k in catalogue[r.Table.Cible].Cles.Where(k => Egal(k.Colonne, l.Colonne)).Take(1)
+               from v in regles
+               where Egal(v.Table.Cible, k.Visee) && (l.TableV2Visee is null || l.EstSelonLaLigne || Egal(l.TableV2Visee, v.Table.TableV2))
+                     && !selection.Contains(v) && !importees.ContainsKey(v.Table.Nom)
+               select ($"{r.Table.Cible}.{l.Colonne}", v);
     }
 
     /// <summary>L'instantane d'un import coupe (Ctrl+C, poste eteint) reste sur le serveur de la V2, qui y recopie chaque page que la V2 modifie : le journal
@@ -576,9 +615,10 @@ public static class MoteurImport
             var (ecarts, controles) = await ControleEcarts.ControlerAsync(c.Lecture, cn, tx, g.Ordre, c.Toutes, c.Catalogue, c.CatalogueV2, c.HorsControle, ct);
             if (ecarts.Count > 0)
             {
-                await tx.RollbackAsync(ct);
+                // Dits avant l'annulation : si elle echoue, le journal porte quand meme la raison du refus.
                 c.Ecarts.AddRange(ecarts);
                 await c.Journal.EcartsAsync(ecarts, ct);
+                await AnnulerAsync(cn, tx);
                 return await suivi.FinirAsync("Ecart", $"{ecarts.Count} ecart(s) sur {controles.Values.Sum()} controle(s) : import du domaine REFUSE, ses lignes annulees", controles, ct);
             }
             foreach (var r in g.Ordre) await Correspondances.InscrireAsync(c.Lecture, cn, tx, r, c.Catalogue[r.Table.Cible], c.ACompleter.Contains(r), ct);
@@ -588,15 +628,28 @@ public static class MoteurImport
         }
         catch (RefusImport e)
         {
-            if (tx.Connection is not null) await tx.RollbackAsync(CancellationToken.None);
+            await AnnulerAsync(cn, tx);
             return await suivi.FinirAsync("Refuse", "refuse, rien n'est garde du domaine : " + string.Join(" ; ", e.Motifs), null, CancellationToken.None);
         }
         catch (Exception e)
         {
-            if (tx.Connection is not null) await tx.RollbackAsync(CancellationToken.None);
+            await AnnulerAsync(cn, tx);
             await suivi.FinirAsync("Interrompu", $"rien n'est garde du domaine : {e.Message}", null, CancellationToken.None);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Annule la transaction du groupe, sans limite de duree : SQL Server defait ligne a ligne ce que l'import a ecrit et retire, c'est long par nature.
+    /// fix-ok: cause mesuree le 29/12/2026 (lot 32) : SqlTransaction.Rollback n'a que le delai de CONNEXION (15 s ; Microsoft.Data.SqlClient, SqlConnectionInternal.cs,
+    /// TdsExecuteTransactionManagerRequest). Un registre de 418 000 lignes refuse pour ses ecarts finissait « Interrompu : delai expire », ses ecarts perdus.
+    /// </summary>
+    private static async Task AnnulerAsync(SqlConnection cn, SqlTransaction tx)
+    {
+        // Deja finie, ou connexion perdue : SQL Server l'annule avec la session.
+        if (tx.Connection is null || cn.State != ConnectionState.Open) return;
+        await using var cmd = new SqlCommand("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", cn, tx) { CommandTimeout = 0 };
+        await cmd.ExecuteNonQueryAsync(CancellationToken.None);
     }
 
     /// <summary>--refaire : les lignes importees du groupe retirees, les tables qui visent d'abord ; les liens du second passage sont vides avant
