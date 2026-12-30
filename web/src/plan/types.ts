@@ -354,6 +354,8 @@ export interface DescripteurEcranVue {
   /** Par lot : le champ par ligne qui designe un objet dont l'ecrivain reprend la saisie (la demande recue de l'INPI) : une ligne qui le
    *  porte part sans les champs obligatoires, l'ecrivain met en rouge ce que l'objet ne porte pas (DescripteurEcran.RepriseParLigne). */
   repriseParLigne?: string | null
+  /** Le champ dont la valeur montre, masque ou exige des etapes et des champs (DescripteurEcran.RegleSelon, etapesSelon.ts) ; absent : rien ne change. */
+  regleSelon?: string | null
   /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce) ;
    *  un Etat dont l'ecrivain relit toutes les lignes de ses parametres : une liste coupee s'imprime entiere (journaux Expresso, lot 22). */
   parametresCherchent?: boolean
@@ -391,7 +393,11 @@ export interface GesteInscritVue { source: string; libelle: string; remplit: Rec
 /** Ce qui est inscrit au dossier d'une saisie, et ses listes de codes (Contrats/EcransGeneres/ChoixEcran.cs). */
 export interface InscritVue { qualite: string; nom: string; detail: string; donnees: Record<string, string> }
 export interface CodeVue { code: string; libelle: string }
-export interface ChoixEcranVue { dossier: string | null; motif?: string | null; inscrits: Record<string, InscritVue[]>; listes: Record<string, CodeVue[]> }
+export interface ChoixEcranVue { dossier: string | null; motif?: string | null; inscrits: Record<string, InscritVue[]>; listes: Record<string, CodeVue[]>; regles?: Record<string, RegleDeSaisieVue> }
+/** Ce qu'une valeur choisie impose a la saisie (RegleDeSaisie) ; champs : par etape ou par cle « Étape › Champ ». */
+export interface RegleDeSaisieVue { libelle: string; validite?: string | null; multiples: string[]; champs: Record<string, RegleDeChampVue> }
+export interface ConditionDeSaisieVue { champ: string; valeurs: string[] }
+export interface RegleDeChampVue { etat: 'Masque' | 'Facultatif' | 'Obligatoire'; montreSi?: ConditionDeSaisieVue | null; exigeSi?: ConditionDeSaisieVue | null; saufSi: string[]; liste?: string | null }
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }
 /** Une etape (Saisie) ou une section (les autres formes). */

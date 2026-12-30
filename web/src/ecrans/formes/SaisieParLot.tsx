@@ -27,6 +27,8 @@ import {
   estSiren, manquantes, objetDeCle, obligatoire, partiesDe, refus, resultatInconnu, saisissable, sansFichiers, useAnnonce, useCocheesVisibles, useEnvois, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
 } from './commun'
+import { ChoixDuDossier } from './choixDuDossier'
+import { etapesSelon, regleChoisie, saisiesMontrees } from './etapesSelon'
 import { useRechercheEtFacettes } from './facettes'
 import { SANS_CRITERE } from './FicheParLot'
 import { Intitule } from '../../composants/Vignette'
@@ -141,11 +143,15 @@ export function ModeParLot({ ouvert, children }: { ouvert: boolean; children: Re
 
 export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
   const { vue, lignes, relire } = lues
-  const etapes = partiesDe(d)
-  const parLigne = useMemo(() => champsParLigne(d), [d])
-  const communesEtapes = useMemo(() => etapesCommunes(d, parLigne), [d, parLigne])
+  const toutes = partiesDe(d)
   const groupe = d.groupes[0] ?? d.titre
-  const [communes, poserCommunes] = useBrouillon<Saisies>('lot : champs communs', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiers(etapes) })
+  const [communes, poserCommunes] = useBrouillon<Saisies>('lot : champs communs', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiers(toutes) })
+  // Ce que montre et exige la valeur commune choisie (d.regleSelon, etapesSelon.ts) ; sans regle, l'ecran du descripteur.
+  const regle = regleChoisie(d, useContext(ChoixDuDossier), (k) => communes[k])
+  const montre = useMemo(() => (regle ? { ...d, marches: etapesSelon(partiesDe(d), regle, (k) => communes[k]) } : d), [d, regle, communes])
+  const etapes = partiesDe(montre)
+  const parLigne = useMemo(() => champsParLigne(montre), [montre])
+  const communesEtapes = useMemo(() => etapesCommunes(montre, parLigne), [montre, parLigne])
   const [aEcrire, poserAEcrire] = useBrouillon<LigneDuLot[]>('lot : lignes', [])
   // Les lignes ecrites restent sous les yeux de l'agent, verrouillees ; elles ne reviennent pas.
   const [ecritesIci, poserEcrites] = useState<LigneDuLot[]>([])
@@ -344,8 +350,8 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     if (!verifier) { poserIdentifiantLot(identifiant); envois.partir(parties.map((r) => r.cle)) }
     let lot: ResultatLotVue | null
     try {
-      lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(communes),
-        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier, identifiant, fin)
+      lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(saisiesMontrees(toutes, etapes, communes)),
+        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(saisiesMontrees(toutes, etapes, r.valeurs)) })), verifier, identifiant, fin)
     } catch {
       lot = null
     } finally {

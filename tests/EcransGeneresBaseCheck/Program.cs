@@ -591,6 +591,9 @@ async Task<int> NombreAlerte223()
     return await LectureAlertes.CompterAsync(cn, LectureAlertes.Requetes.Single(r => r.Code == 223).Depuis, CancellationToken.None);
 }
 
+// Les listes et les regles de l'endettement selon le type (ChoixEndettement.cs, lot 1 du plan-502d009e), sur les jeux poses.
+await ChoixEndettement.Controler(http, Greffe, json, Exiger);
+
 // Les RECHERCHES (<PROCEDURE>.recherches), avant les gestes.
 foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(StringComparer.Ordinal))
 {

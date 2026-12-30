@@ -20,6 +20,7 @@
     <Compile Include="../Communs/LiensDuJeu*.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Blocs.cs" />
+    <Compile Include="ChoixEndettement.cs" />
     <Compile Include="ClasseurLu.cs" />
     <Compile Include="DocumentWordLu.cs" />
     <!-- Les outils de Jarvitel des ecrans generes (Pont/OutilsJarvitelEcrans.cs), par la vraie porte : lot 5 du plan-a1f4ec4b. -->
