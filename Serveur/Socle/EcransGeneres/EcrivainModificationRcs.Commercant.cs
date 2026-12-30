@@ -67,7 +67,7 @@ internal sealed partial class EcrivainModificationRcs
         }
         async Task AjouterAsync(string code, string champ, int? rang = null)
         {
-            if (await CompatibleAsync(geste, code, dossier.TypeRcs, ct) is { } refus) Rouge(champ, char.ToUpperInvariant(refus[0]) + refus[1..]);
+            if (await CompatibleAsync(geste, code, dossier.Types, ct) is { } refus) Rouge(champ, char.ToUpperInvariant(refus[0]) + refus[1..]);
             if (rang is { } r) societe.Evenements.Insert(r, (code, EtapeCommercant, champ)); else societe.Evenements.Add((code, EtapeCommercant, champ));
         }
         c.ParDecision = Coche(S(ChampParDecision));
@@ -213,6 +213,10 @@ internal sealed partial class EcrivainModificationRcs
             else if (!codes.All(c => c is "RUE" or "RUEDI" or "RUEPP")) articles.AddRange([new("21-62", 1), new("21-63", 4), new("802", 1)]);
             return articles;
         }
+        // Un entrepreneur individuel à responsabilité limitée (MI1, 3 demandes depuis 2025) : son titre et 79, ce qu'il dépose compris.
+        if (demande == LecteurModificationCommercant.CodeEirl) return [new("21-MI1", 1, nomme), new("21-79", 1)];
+        // Un commerçant secondaire ne paie pas, qu'il le modifie ou le devienne (5 sur 5 depuis 2025).
+        if (demande is LecteurModificationCommercant.CodeSecondaire or "MA1A2") return articles;
         var ouvre = codes.Contains("OETSC");
         // La declaration d'affectation modifiee : son article 65, meme pour un micro-entrepreneur (ULT_ART_EIRL_M.cs : l'article 231 d'alors) ; seule, ni 43 ni annonce (2 MDAP sur 2, et 8 avec d'autres evenements).
         var patrimoine = codes.Contains("MDAP");

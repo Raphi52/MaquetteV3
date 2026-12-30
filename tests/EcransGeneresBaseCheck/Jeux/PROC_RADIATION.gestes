@@ -3,7 +3,7 @@
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Demande reçue › N° de la demande = La demande D2632001001 est une formalité « MB1 », pas une radiation sur demande (RA1, RB1, RD1, RB2, RADAC).
+erreur: Demande reçue › N° de la demande = La demande D2632001001 est une formalité « MB1 », pas une radiation sur demande (RA1, RB1, RD1, RB2, RADAC, RC1, RC2, RD2, RA2, RI1).
 ---
 # Un dossier déjà radié ; un motif qui n'est pas celui d'une société ; la date d'effet et le client manquent.
 geste: Creer

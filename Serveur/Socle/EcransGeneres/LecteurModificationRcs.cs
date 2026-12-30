@@ -39,8 +39,12 @@ internal sealed class LecteurModificationRcs : IChoixEcran
     /// <summary>La modification d'un etablissement secondaire (826 demandes validees depuis 2025), et celle qu'un autre greffe notifie a un dossier principal (369). Lot 4 du plan-30d57fd7, 26/12/2026.</summary>
     internal const string CodeSecondaire = "MB2", CodeNotification = "MY";
 
+    /// <summary>Les formes rares (lot 11 du plan-30d57fd7, 30/12/2026) : un groupement (26 MC1 depuis 2025), le meme a titre secondaire (1 MC2), une societe civile secondaire (15 MD2).</summary>
+    internal const string CodeGroupement = "MC1", CodeGroupementSecondaire = "MC2", CodeCivileSecondaire = "MD2";
+
     /// <summary>Les processus que montre et valide cet ecran.</summary>
-    internal static readonly string[] Codes = [CodeProcessus, CodeCivile, CodeSecondaire, CodeNotification];
+    internal static readonly string[] Codes = [CodeProcessus, CodeCivile, CodeSecondaire, CodeNotification, CodeGroupement, CodeGroupementSecondaire, CodeCivileSecondaire,
+        .. EcrivainModificationRcs.Transformations.Keys.Where(c => c != "MA1A2")];
 
     private const string Requete = """
         SELECT TOP (@plafond)
@@ -78,7 +82,7 @@ internal sealed class LecteurModificationRcs : IChoixEcran
         listes["detentions"] = [new("pleine propriété", "Pleine propriété"), new("nue-propriété", "Nue-propriété"), new("usufruit", "Usufruit")];
         if (demande.Length + dossier.Length == 0 || await InscritsDuDossier.DossierAsync(baseGreffe, demande, dossier, ct) is not { } trouve)
             return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
-        string caseDe(string fonction) => EcrivainModificationRcs.CasePour(fonction, trouve.Type.StartsWith('D'));
+        string caseDe(string fonction) => EcrivainModificationRcs.CasePour(fonction, trouve.Type);
         listes["cases"] = [.. listes["fonctions"].Select(f => new CodeAChoisir(f.Code, caseDe(f.Code)))];
         return new ChoixEcran(trouve.Nom, new Dictionary<string, InscritAuDossier[]>
         {

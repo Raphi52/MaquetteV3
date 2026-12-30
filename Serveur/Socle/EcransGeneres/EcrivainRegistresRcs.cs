@@ -13,6 +13,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (RCS\Exe\Signature, Oodrive) reste un geste a part, comme dans RIG v2 : CertifieLe vide.
 /// Le registre des corrections internes compare deux Kbis successifs (Editions\FluxCorrectionsInternes.cs).
 /// Le registre des depots de comptes (PDCA_1) et celui des arrivees des formalites (LRDADF_1, Editions\FluxArriveesFormalites.cs) : 6 demandes depuis 2025.
+/// LE REGISTRE GENERAL DE L'ENDETTEMENT (demande REGE, LENTREE_2) prend toutes les formalites des suretes de la periode ; les 15 editions depuis 2025 n'ont pris que ce registre-la, les autres choix du processus VB6 ne servent
+/// pas. LES CASIERS PAR ETAT (demande VCJNETAT, ACJNETAT_1) : ceux envoyes dans la periode et qui ont l'etat choisi ; les 59 editions depuis 2025 portent toutes sur les rejets a corriger, l'etat propose d'office.
+/// Lot 11 du plan-30d57fd7, 30/12/2026.
 /// NON REPRIS, sans usage : LARRIRC_2, LCHRORC_4 et LDASHF_1, 5 demandes depuis 2025, toutes des essais du menu (docs/reconstruction/couverture-v2/ecrans.md, ligne REGR).
 /// </summary>
 internal sealed class EcrivainRegistresRcs : IEcrivainEcran
@@ -22,13 +25,14 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
     internal const string Registre = "Registre", Etendue = "Étendue";
-    internal const string ChampRegistre = "Registre à éditer", ChampDu = "Date de début", ChampAu = "Date de fin", ChampDuNumero = "Du n°", ChampAuNumero = "Au n°";
+    internal const string ChampRegistre = "Registre à éditer", ChampDu = "Date de début", ChampAu = "Date de fin", ChampDuNumero = "Du n°", ChampAuNumero = "Au n°", ChampEtat = "État des casiers";
 
     /// <summary>Les registres non certifies : leur modele, son rang dans les editions de REGR (EDITION, NUM_ORDRE) et le nom de leur demande.</summary>
     private static readonly Dictionary<string, (string Modele, short Ordre, string Nom)> Editions = new()
     {
         [LecteurRegistresRcs.Chronologique] = ("LCHRORC_1_IMP", 2, "registre chrono"), [LecteurRegistresRcs.Depots] = ("PDAS_1_IMP", 3, "registre des dépôts d'actes"),
         [LecteurRegistresRcs.Comptes] = ("PDCA_1_IMP", 4, "registre des dépôts de comptes"), [LecteurRegistresRcs.Arrivees] = ("LRDADF_1_IMP", 14, LecteurRegistresRcs.Arrivees),
+        [LecteurRegistresRcs.Endettement] = ("LENTREE_2_IMP", 5, "registre général"), [LecteurRegistresRcs.Casiers] = ("ACJNETAT_1_IMP", 1, ""),
     };
 
     private static readonly Dictionary<string, object?> ALAgent = new() { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true };
@@ -52,6 +56,7 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
             return erreurs.Count > 0 ? IssueGeste.Refuser([.. erreurs]) : await CertifieAsync(geste, au!.Value, ct);
         }
         if (registre == LecteurRegistresRcs.Arrivees && n1.Length + n2.Length > 0) return IssueGeste.Refuser(IssueGeste.Champ(Etendue, ChampDuNumero, "Le registre des arrivées des formalités s'édite par dates d'arrivée."));
+        if (registre is LecteurRegistresRcs.Endettement or LecteurRegistresRcs.Casiers && n1.Length + n2.Length > 0) return IssueGeste.Refuser(IssueGeste.Champ(Etendue, ChampDuNumero, $"« {registre} » s'édite par dates."));
         var parDates = duTexte.Length + auTexte.Length > 0;
         if (parDates && n1.Length + n2.Length > 0) erreurs.Add(IssueGeste.Champ(Etendue, ChampDuNumero, "Choisissez des dates ou des numéros, pas les deux."));
         else if (!parDates && n1.Length + n2.Length == 0) erreurs.Add(IssueGeste.Champ(Etendue, ChampDu, "Choisissez des dates, ou des numéros."));
@@ -74,12 +79,42 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
         // Les arrivees des formalites (etape 1RRDADF) : la demande dit ses dates, et le document va a l'agent, sans l'adresse du greffe.
         var arrivees = registre == LecteurRegistresRcs.Arrivees;
         var (modele, ordre, nom) = Editions[registre];
-        var destinataire = arrivees ? await EditionsALaDemande.DestinataireAsync(geste, ALAgent, ct) : await EditionsALaDemande.AuGreffeAsync(geste, ct);
-        var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande("REGR", arrivees ? $"{nom} : du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : nom, Affaire: true, ModeArrivee: "PTT"),
-            destinataire, [new(modele, ordre, "sceau-et-signature", etendue) { Regle = arrivees ? null : "RREGR_1" }], ct);
+        var processus = registre switch { LecteurRegistresRcs.Endettement => "REGE", LecteurRegistresRcs.Casiers => "VCJNETAT", _ => "REGR" };
+        // Un registre est une fonction de RIG v2 : l'ecran s'ouvre avec l'une des trois, chaque demande exige la sienne.
+        if (!await EditionsEtatsV2.ProcessusAutoriseAsync(geste, processus, ct)) return IssueGeste.Refuser(IssueGeste.Champ(Registre, ChampRegistre, EditionsEtatsV2.NonAutorise(processus)));
+        var combien = "";
+        if (registre == LecteurRegistresRcs.Casiers)
+        {
+            var choisi = V(Etendue, ChampEtat);
+            var etat = choisi.Length == 0 ? FluxEditionsRcs.CasierRejete : await CodeEtatAsync(geste, choisi, ct);
+            if (etat is null) return IssueGeste.Refuser(IssueGeste.Champ(Etendue, ChampEtat, "Choisissez l'état des casiers."));
+            var casiers = await CasiersAsync(geste, etat, du!.Value, au!.Value, ct);
+            if (casiers.Count == 0) return IssueGeste.Refuser(IssueGeste.Champ(Etendue, ChampEtat, $"Aucun casier à cet état envoyé du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}."));
+            combien = $", {casiers.Count} casier(s)";
+            etendue = [(FluxEditionsRcs.ParamCasiers, string.Join(",", casiers)), (FluxEditionsRcs.ParamEtat, etat), .. etendue];
+        }
+        var destinataire = arrivees || registre == LecteurRegistresRcs.Casiers ? await EditionsALaDemande.DestinataireAsync(geste, ALAgent, ct) : await EditionsALaDemande.AuGreffeAsync(geste, ct);
+        var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande(processus, arrivees ? $"{nom} : du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : nom, Affaire: true, ModeArrivee: "PTT"),
+            destinataire, [new(modele, ordre, "sceau-et-signature", etendue) { Regle = arrivees || registre == LecteurRegistresRcs.Casiers ? null : "RREGR_1" }], ct);
         if (posee is null) return IssueGeste.Refuser(refus!);
         var quoi = parDates ? du == au ? $"du {FormeLigne.Date(du)}" : $"du {FormeLigne.Date(du)} au {FormeLigne.Date(au)}" : $"du n° {n1} au n° {n2}";
-        return await EditionsALaDemande.EcritAsync(geste, $"{registre} {quoi} édité, demande {posee.Numero} validée.", [posee], [EditionsALaDemande.Trace($"{registre} {quoi}", posee, new { Registre = registre, Etendue = quoi })], ct);
+        return await EditionsALaDemande.EcritAsync(geste, $"{registre} {quoi}{combien} édité, demande {posee.Numero} validée.", [posee], [EditionsALaDemande.Trace($"{registre} {quoi}", posee, new { Registre = registre, Etendue = quoi })], ct);
+    }
+
+    private static async Task<string?> CodeEtatAsync(GesteEnCours geste, string libelle, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT e.Code FROM {ListeDeCodes.Fermees["ETAT_CJN"]} AS e WHERE e.Libelle = @l", ct, new Microsoft.Data.SqlClient.SqlParameter("@l", libelle));
+        return await r.ReadAsync(ct) ? r.GetString(0) : null;
+    }
+
+    /// <summary>Les casiers envoyes dans la periode qui ont cet etat, au plus ancien d'abord : le document les garde, meme corriges depuis.</summary>
+    private static async Task<List<int>> CasiersAsync(GesteEnCours geste, string etat, DateTime du, DateTime au, CancellationToken ct)
+    {
+        var ids = new List<int>();
+        await using var r = await geste.LireAsync("SELECT Id FROM rcs.DemandeCasier WHERE Etat = @e AND EnvoyeeLe >= @du AND EnvoyeeLe < DATEADD(day, 1, @au) ORDER BY Id", ct,
+            new Microsoft.Data.SqlClient.SqlParameter("@e", etat), new Microsoft.Data.SqlClient.SqlParameter("@du", du), new Microsoft.Data.SqlClient.SqlParameter("@au", au));
+        while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+        return ids;
     }
 
     private static async Task<IssueGeste> CertifieAsync(GesteEnCours geste, DateTime jour, CancellationToken ct)

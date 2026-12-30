@@ -44,7 +44,16 @@ internal sealed partial class EcrivainModificationRcs
             {
                 ["RA1"] = ("A1", "un commerçant", ["RADI"], "1"), ["RB1"] = ("B1", "une société commerciale", ["RAPM", "RTUPA", "RAFU"], "1"), ["RD1"] = ("D1", "une société civile", ["RAPM", "RTUPA", "RAFU"], "1"),
                 ["RB2"] = ("B2", "l'immatriculation secondaire d'une société", ["RAPM2"], "2"), ["RADAC"] = ("AC", "un agent commercial", ["RAC"], "2"),
+                // Lot 11 du plan-30d57fd7, 30/12/2026 (RIG_DEV, 34 validées depuis 2022) : un groupement suit une société, une secondaire suit RB2 ; un commerçant secondaire (RADI2) se facture et se
+                // notifie comme elle, sans annonce ; un EIRL est gratuit et ne paraît pas au BODACC.
+                ["RC1"] = ("C1", "un groupement", ["RAPM", "RTUPA", "RAFU"], "1"), ["RC2"] = ("C2", "l'immatriculation secondaire d'un groupement", ["RAPM2"], "2"), ["RD2"] = ("D2", "l'immatriculation secondaire d'une société civile", ["RAPM2"], "2"),
+                ["RA2"] = ("A2", "l'immatriculation secondaire d'un commerçant", ["RADI2"], "2"), ["RI1"] = ("I1", "un entrepreneur individuel à responsabilité limitée", ["RADI"], "1"),
             };
+
+        /// <summary>Le dossier principal d'une société ou d'un groupement ; l'immatriculation secondaire, de qui que ce soit ; une personne.</summary>
+        internal static bool EstPrincipale(string code) => code is "RB1" or "RD1" or "RC1";
+        internal static bool EstSecondaire(string code) => code is "RB2" or "RD2" or "RC2" or "RA2";
+        internal static bool EstPersonne(string code) => code is "RA1" or "RI1" or "RA2" or "RADAC";
 
         // Les étapes et champs du descripteur (Pont/EcransGeneres/Radiations.cs), au mot près.
         internal const string EtapeRadiation = "Radiation", ChampMotif = "Motif", ChampCessation = "Date de cessation d'activité", ChampAssemblee = "Date de l'assemblée",
@@ -126,15 +135,15 @@ internal sealed partial class EcrivainModificationRcs
             var etatAction = demande.Code == "RADAC" && reclamee ? "1" : regle.EtatAction;
             // La notification au greffe où la société garde un établissement (ANOTIF_1_IMP, l'article 49) : 4 des 40 RB1 tirées au sort (lot 23) ; elle fait facturer une transmission universelle (6785001).
             var notifie = Coche(S(EditionsRcsV2.Etape, ChampNotifie));
-            if (notifie && demande.Code is not ("RB1" or "RD1")) Rouge(EditionsRcsV2.Etape, ChampNotifie, "Seule la radiation d'une société se notifie à un autre greffe par cette case ; celle d'un établissement secondaire l'est d'office.");
-            var facturee = !(demande.Code == "RA1" || code == "RTUPA") || notifie || reclamee || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
+            if (notifie && !EstPrincipale(demande.Code)) Rouge(EditionsRcsV2.Etape, ChampNotifie, "Seule la radiation d'une société se notifie à un autre greffe par cette case ; celle d'un établissement secondaire l'est d'office.");
+            var facturee = !(demande.Code is "RA1" or "RI1" || code == "RTUPA") || notifie || reclamee || S(FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
             if (facturee && S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
                 Rouge(FacturationV2.Etape, FacturationV2.ChampClient, "Le client à facturer est obligatoire (son abrégé, l'étape « Sélection du client » de RIG v2).");
             if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
             var (developpe, objetDepot) = await CodeEvenementAsync(geste, code, ct);
             if (developpe is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeRadiation, ChampMotif, $"L'événement RCS « {code} » n'existe pas dans la base du greffe (CODE_EVENEMENT_RCS) : rien n'est enregistré."));
-            var depotActes = actes.Count > 0 && demande.Code is "RB1" or "RD1";
+            var depotActes = actes.Count > 0 && EstPrincipale(demande.Code);
             if (actes.Count > 0 && !(depotActes && objetDepot))
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeActes, ChampActes, $"Une {demande.Code} de motif {code} n'a pas de dépôt où porter ces actes : videz la liste."));
             depotActes = actes.Count > 0;
@@ -159,10 +168,10 @@ internal sealed partial class EcrivainModificationRcs
             }
 
             // L'annonce BODACC (4RBOD) : celle de l'évènement, d'une personne physique ou morale.
-            var physique = demande.Code == "RA1";
+            var physique = demande.Code is "RA1" or "RI1" or "RA2";
             BodaccV2.Annonce? annonce = null;
             BodaccV2.Commercant? commercant = null;
-            if (demande.Code is "RA1" or "RB1" or "RD1" && !Coche(S(EditionsRcsV2.Etape, SansBodacc)))
+            if ((demande.Code == "RA1" || EstPrincipale(demande.Code)) && !Coche(S(EditionsRcsV2.Etape, SansBodacc)))
             {
                 (annonce, var refusBodacc) = physique ? await BodaccV2.EvenementAsync(geste, code, ct, personnePhysique: true) : await BodaccV2.PreparerAsync(geste, dossier.Entite, code, ct);
                 if (annonce is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
@@ -177,12 +186,13 @@ internal sealed partial class EcrivainModificationRcs
             if (facturee)
             {
                 // Le commentaire du premier article nomme la personne, avec sa civilité (« MR JULLIN Kilian Gaston »), ou la société.
-                var nomme = demande.Code is "RA1" or "RADAC" ? await NommeAsync(geste, dossier.Id, ct) ?? dossier.Denomination : dossier.Denomination;
+                var nomme = EstPersonne(demande.Code) ? await NommeAsync(geste, dossier.Id, ct) ?? dossier.Denomination : dossier.Denomination;
                 List<FacturationV2.ArticleDemande> articles = demande.Code switch
                 {
-                    "RA1" => [new("21-RCRPP", 1, nomme)],
+                    "RA1" or "RI1" => [new("21-RCRPP", 1, nomme)],
+                    "RA2" => [new("21-RCRPP", 1, nomme), new("21-46", 1), new("21-48", 1)],
                     "RADAC" => [new("21-61", 1, nomme), new("21-63", 5), new("803", 1)],
-                    "RB2" => [new("21-RCRPM", 1, nomme), new("21-47", 1), new("21-49", 1)],
+                    "RB2" or "RD2" or "RC2" => [new("21-RCRPM", 1, nomme), new("21-47", 1), new("21-49", 1)],
                     _ => depotActes ? [new("21-RCRPM", 1, nomme), new("21-52", 1)] : [new("21-RCRPM", 1, nomme)],
                 };
                 if (notifie) articles.Add(new("21-49", 1));
@@ -272,7 +282,7 @@ internal sealed partial class EcrivainModificationRcs
                          ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
                          (EcrivainImmatriculation.EditionNotification, notifie ? (short)9 : (short)6, 1, "sceau-et-signature", "NORMAL", null, notifie ? "notification à l'autre greffe" : "notification au greffe du siège"),
                      })
-                if ((sans is null ? demande.Code == "RB2" || notifie : !Coche(S(EditionsRcsV2.Etape, sans))) && (sans != SansCertificat || depotActes) && (sans != SansFacture || facture is not null))
+                if ((sans is null ? EstSecondaire(demande.Code) || notifie : !Coche(S(EditionsRcsV2.Etape, sans))) && (sans != SansCertificat || depotActes) && (sans != SansFacture || facture is not null))
                 {
                     var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, modele, ordre, null, sceau, ct, nombre, bac, rectoVerso: sans is not null, differe: sans is not null);
                     if (sans is null) await EcrivainImmatriculation.NotificationGreffeAsync(geste, idLigne, ct);
@@ -320,7 +330,7 @@ internal sealed partial class EcrivainModificationRcs
         /// <summary>Les établissements encore ouverts que la radiation ferme (en tête, « L'ÉTABLISSEMENT ») ; ils gardent leur type et leur rang.</summary>
         private static async Task<int> FermerAsync(GesteEnCours geste, DossierModifie d, string code, int idAction, string devenir, DateTime? finSalaries, CancellationToken ct)
         {
-            var types = d.TypeRcs switch { "B1" or "D1" => code == "RAFU" ? "'EPM', 'EC', 'SPM'" : "'EPM', 'EC'", "AC" => "'APA'", "B2" => "'ESM', 'EC'", _ => null };
+            var types = d.TypeRcs switch { "B1" or "D1" or "C1" => code == "RAFU" ? "'EPM', 'EC', 'SPM'" : "'EPM', 'EC'", "AC" => "'APA'", "B2" or "D2" or "C2" => "'ESM', 'EC'", "A2" => "'EC'", _ => null };
             if (types is null) return 0;
             var ouverts = new List<(DestinataireDossierV2.Referent Ou, string Type)>();
             await using (var r = await geste.LireAsync($"SELECT Id, IdAdresse, TypeAdresse FROM rcs.Etablissement WHERE IdDossier = @d AND EstSupprime = 0 AND TypeAdresse IN ({types}) ORDER BY Ordre", ct,

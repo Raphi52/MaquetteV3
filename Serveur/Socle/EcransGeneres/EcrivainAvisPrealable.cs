@@ -43,7 +43,7 @@ internal sealed partial class EcrivainModificationRcs
             ["Établissement principal"] = ("PRI", "Etablissement principal", true), ["Établissement complémentaire"] = ("CPL", "Etablissement complémentaire", false),
         };
 
-        private static readonly Dictionary<string, (string Code, string Phrase)> Actes = new() { ["Acte sous seing privé"] = ("SSP", "Acte sous seing privé"), ["Acte authentique"] = ("AUT", "Acte Authentique") };
+        internal static readonly Dictionary<string, (string Code, string Phrase)> Actes = new() { ["Acte sous seing privé"] = ("SSP", "Acte sous seing privé"), ["Acte authentique"] = ("AUT", "Acte Authentique") };
 
         private static readonly Dictionary<string, string> Liens = new() { ["Rectificatif"] = "RE", ["Et aussi"] = "ET" };
 
@@ -283,7 +283,7 @@ internal sealed partial class EcrivainModificationRcs
         private static Task<int> AdresseLigneAsync(GesteEnCours geste, AdresseSaisie a, CancellationToken ct) => AdresseAsync(geste, a.Numero, a.TypeVoie, a.Voie, a.Complement, a.CodePostal, a.Commune, ct);
 
         /// <summary>Le journal d'annonces legales, par son code ou son nom.</summary>
-        private static async Task<(string Code, string Nom)?> JournalLuAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+        internal static async Task<(string Code, string Nom)?> JournalLuAsync(GesteEnCours geste, string saisi, CancellationToken ct)
         {
             if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.JOURNAL_ANNONCES", "R_JOURNALANN_DEVELOPPE_EDIT", ct)) return (saisi, saisi);
             await using var r = await geste.LireAsync("""

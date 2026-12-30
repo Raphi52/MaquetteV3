@@ -21,6 +21,8 @@ REPRISE GAMMA SARL | Dossier 2018 B 70003 · Demande D2600703 · radié le 30/06
 REPRISE ETA SAS | Dossier 2018 B 70007 · Demande D2600707 · à valider depuis le 30/11/2026 | Reprises de personnes morales | AFaire | []
 REPRISE Louise | Dossier 2018 A 90021 · Demande D2690300021 · à valider depuis le 25/11/2026 | Reprises de personnes physiques | AFaire | []
 REPRISE SECONDAIRE SAS | Dossier 2018 B 90022 · Demande D2690300022 · à valider depuis le 24/11/2026 | Reprises de personnes morales | AFaire | []
+REPRISE Annexe | Dossier 2018 A 90023 · Demande D2690300023 · à valider depuis le 23/11/2026 | Reprises de personnes physiques | AFaire | []
+REPRISE Agent | Dossier 2018AC90024 · Demande D2690300024 · à valider depuis le 22/11/2026 | Reprises de personnes physiques | AFaire | []
 REPRISE ALPHA SARL | Dossier 2018 B 70001 · Demande D2600701 · validée le {J+0} | Reprises de personnes morales | Validee | [1]
 REPRISE BETA SAS | Dossier 2018 B 70002 · Demande D2600702 · validée le 20/11/2026 | Reprises de personnes morales | Validee | [1]
 ---
@@ -45,20 +47,20 @@ resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
 erreur: Dossier RCS › Numéro de gestion = Aucun dossier RCS ne porte ce numéro de gestion dans le greffe.
 ---
-# Refus 4 : un dossier de type A2 (etablissement secondaire d'un commercant), qu'aucune reprise de l'ecran ne prend. Jumeaux acceptes : un dossier B1, sans
+# Refus 4 : un dossier HRP (hors registre), qu'aucune reprise de l'ecran ne prend. Jumeaux acceptes : un dossier B1, sans
 # demande (Jeux/Apres), et un dossier A1 (bloc REPRIPP, plus bas).
 geste: Creer
-valeur: Dossier RCS › Numéro de gestion = 2018 A 90023
+valeur: Dossier RCS › Numéro de gestion = 2018 X 90025
 resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
-erreur: Dossier RCS › Numéro de gestion = Un dossier de type A2 ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2) ou physique (A1, I1).
+erreur: Dossier RCS › Numéro de gestion = Un dossier de type HRP ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2), physique (A1, I1, A2, I2) ou un agent commercial (AC).
 ---
 # Refus 5 : la demande saisie n'est pas une reprise de personne morale (une demande de diligences MDIL). Jumeau accepte : bloc 1.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2600704
 resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
-erreur: Demande reçue › N° de la demande = Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2 ou REPRIPP).
+erreur: Demande reçue › N° de la demande = Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2, REPRIPP, REPRIPP2 ou REPRIAC).
 ---
 # Refus 6 : la reprise est deja validee : elle n'est plus a valider. Jumeau accepte : bloc 1.
 geste: Creer
@@ -117,3 +119,18 @@ valeur: Éditions › Sans lettre d'envoi = true
 resultat: fait
 contient: Reprise du dossier 2018B90022 validée : demande D2690300022
 controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = 9030022 => V|REPRIPM2|KBISXML_1_PDF:2
+---
+# REPRIPP2 (lot 11 du plan-30d57fd7) : l'etablissement secondaire d'un commercant (A2), comme la seule validee depuis 2025 (6568467) : la lettre et un extrait au rang 2.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300023
+resultat: fait
+contient: Reprise du dossier 2018A90023 validée : demande D2690300023
+controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = 9030023 => V|REPRIPP2|EFORMA1_1_IMP:1,KBISXML_1_PDF:2
+---
+# REPRIAC (lot 11 du plan-30d57fd7) : un agent commercial (AC), comme 12 des 13 validees depuis 2025 : un extrait au rang 2, sans lettre ni facture.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300024
+valeur: Éditions › Sans lettre d'envoi = true
+resultat: fait
+contient: Reprise du dossier 2018AC90024 validée : demande D2690300024
+controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = 9030024 => V|REPRIAC|KBISXML_1_PDF:2|0

@@ -56,7 +56,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, D1 pour une société civile, B1_T et D1_T pour leur transfert, MB2B1 pour la transformation d'une immatriculation secondaire du greffe) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, B1_A ou B1_L si elle reprend un fonds, C1 pour un groupement, D1 pour une société civile, B1_T, B1_TA, B1_TL et D1_T pour un transfert, MB2B1 pour la transformation d'une immatriculation secondaire du greffe) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
                 Marche("Dossier RCS", "Le dossier naît de la formalité : type B1 pour une société commerciale, D1 pour une société civile (la forme juridique le dit), motif « création », numéro de gestion attribué à la validation dans sa série. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier en cours du même registre est refusé. Vide, la date d'immatriculation est celle du jour.", true,
@@ -175,6 +175,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
                     // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe).
                     Champ.Case("Copie de la lettre au CFE")),
+                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance"),
             ],
             Lignes =
             [
@@ -279,6 +280,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
+                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance", "Donation"),
             ],
             Lignes =
             [
@@ -317,10 +319,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » et 1RBC « configurer une immatriculation de personne morale (B, C) » (l'action RCS, sa date d'arrivée).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation secondaire (B2) qui n'est ni validée, ni refusée, ni supprimée. Sans numéro, c'est une formalité neuve du guichet : sa demande est créée à la validation. La date d'arrivée est obligatoire (vide pour une demande reçue, « Vérifier » propose sa date de création) ; elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation secondaire (B2, C2 pour un groupement, D2 pour une société civile) qui n'est ni validée, ni refusée, ni supprimée. Sans numéro, c'est une formalité neuve du guichet : sa demande est créée à la validation. La date d'arrivée est obligatoire (vide pour une demande reçue, « Vérifier » propose sa date de création) ; elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // Le dossier B2 (motif 5) : SIREN (G1SIR02), date d'immatriculation.
-                Marche("Dossier RCS", "Le dossier secondaire naît de la formalité : type B2, numéro de gestion attribué à la validation. Le SIREN est celui de la société, immatriculée dans un autre greffe ; sa clé est contrôlée. Un SIREN déjà porté par un dossier du greffe est refusé : un établissement de plus d'une société déjà immatriculée ici est une modification. Vide, la date d'immatriculation est celle du jour.", true,
+                Marche("Dossier RCS", "Le dossier secondaire naît de la formalité : type B2, C2 ou D2 selon la forme juridique, numéro de gestion attribué à la validation. Le SIREN est celui de la société, immatriculée dans un autre greffe ; sa clé est contrôlée. Un SIREN déjà porté par un dossier du greffe est refusé : un établissement de plus d'une société déjà immatriculée ici est une modification. Vide, la date d'immatriculation est celle du jour.", true,
                     Champ.Requis("SIREN"), Champ.Date("Date d'immatriculation")),
                 // 2RIPM_1 « saisir identité d'une personne morale » (obligatoire) : INSCRIT_PM, ENTREPRISE.
                 Marche("Entreprise", "La dénomination et la forme juridique (code de RIG v2 : SAS, SARL, SA…) de la société, obligatoires. Une immatriculation secondaire ne porte ni capital, ni durée, ni dirigeant : ils sont au greffe de l'immatriculation principale.", true,
@@ -330,7 +332,8 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Requis("Greffe de l'immatriculation principale"), Champ.Requis("Siège — voie"), Champ.Requis("Siège — code postal"), Champ.Requis("Siège — commune")),
                 // ETB_PCPEC « établissement PRINCIPAL ou COMPLEMENTAIRE » : l'établissement secondaire EC (création, exploitation directe).
                 Marche("Établissement secondaire", "L'établissement ouvert dans le ressort : son adresse (voie, code postal sur cinq chiffres, commune) et sa date de début d'activité, obligatoires ; son enseigne et son nom commercial s'il en a. L'origine du fonds (création si elle est vide) et le rôle de l'établissement fixent les évènements : un fonds pris en location-gérance ou reçu par apport, fusion ou transmission ajoute l'extrait facturé ; un établissement principal dont le siège est ailleurs publie une annonce au BODACC. Un fonds acheté n'est pas repris.", true,
-                    Champ.Liste("Rôle de l'établissement", "Secondaire", "Principal (siège dans un autre ressort)"),
+                    Champ.Liste("Rôle de l'établissement", "Secondaire", "Principal (siège dans un autre ressort)", "Principal, transféré du siège"),
+                    "NIC de l'ancien établissement principal",
                     Champ.Liste("Origine du fonds", "Création", "Location-gérance", "Apport partiel d'actif", "Fusion", "Transmission universelle du patrimoine"), "N° de voie", "Type de voie", Champ.Requis("Voie"), "Complément d'adresse",
                     Champ.Requis("Code postal"), Champ.Requis("Commune"), Champ.Date("Date de début d'activité").Requis(), "Enseigne", "Nom commercial"),
                 // RAEE_1C « activité » de l'établissement.
@@ -400,7 +403,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     // toujours montrées (VisibleSi ne suit qu'une case) : remplies sans aucune des deux, elles refusent.
                     Champ.Case("Modification des associés (ASCI)"),
                     // Les associés d'une société en nom collectif (évènement ASSO, B1 surtout), fonction ASNC.
-                    Champ.Case("Modification des associés en nom (ASSO)"),
+                    Champ.Case("Modification des associés en nom (ASSO)"), Champ.Case("Modification des dirigeants du groupement (DGIE)"), Champ.Case("Modification des membres du groupement (MGIE)"),
                     // Les commissaires aux comptes (évènement CAC) : les mêmes grilles, fonctions CCT et CCS.
                     Champ.Case("Modification des commissaires aux comptes (CAC)"),
                     // MB1 6771682 de RIG_DEV : la dénomination au 17/04/2025, l'administrateur parti le 01/04/2025.
@@ -564,6 +567,20 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 15),
             ],
         },
+    ];
+
+    /// <summary>Le fonds repris d'une immatriculation (B1_A, B1_L, B1_TA, B1_TL, A1_A, A1_L de RIG v2 ; lot 11 du plan-30d57fd7) : Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Fonds.cs. Ces deux étapes sont les
+    /// dernières : les états des listes désignent les autres par leur rang.</summary>
+    private static MarcheEcran[] FondsRepris(params string[] origines) =>
+    [
+        Marche("Fonds repris", "Laissez l'étape vide pour un fonds créé. Pour un fonds acheté ou apporté : l'acte, le prix et le lieu des oppositions (pour un apport, le greffe où déclarer les créances). Pour une location-gérance : ses dates. « Vérifier » compose le texte de l'annonce, que vous pouvez corriger.", false,
+            Champ.Liste("Origine du fonds", ["Création", .. origines]), Champ.Liste("Nature de l'acte", "Acte sous seing privé", "Acte authentique"), Champ.Date("Date de l'acte"), "Précision sur l'acte", Champ.Date("Entrée en jouissance"),
+            Champ.Montant("Prix"), "Enregistré à", Champ.Date("Enregistré le"), "Dossier d'enregistrement", "Référence d'enregistrement", Champ.Zone("Oppositions"), "Journal d'annonces légales", Champ.Date("Date de parution"),
+            Champ.Date("Premier avis publié au BODACC le"), Champ.Date("Début de la location-gérance"), Champ.Date("Fin de la location-gérance"), Champ.Case("Tacite reconduction"), Champ.Zone("Texte de l'annonce")),
+        Marche("Précédent exploitant", "Celui qui vend, apporte, loue ou donne le fonds : une société par sa dénomination, une personne par son nom.", false,
+            Champ.Liste("Civilité", "Société", "Monsieur", "Madame", "Autre"), "Dénomination", "Nom de naissance", "Prénoms", "Nom d'usage", "SIREN", "Code du greffe", "Numéro de gestion", Champ.Case("Non inscrit au registre"),
+            "Forme juridique", Champ.Liste("Situation déclarée", "Nouveau"), Champ.Date("Date de naissance"), "Lieu de naissance", "Département de naissance", "Pays de naissance", "Nationalité",
+            "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune"),
     ];
 
     private static MarcheEcran[] Codes(MarcheEcran[] marches) => [.. marches.Select(Champ.AvecCodes)];

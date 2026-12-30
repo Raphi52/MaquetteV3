@@ -57,7 +57,7 @@ const SUJETS: ReadonlyArray<readonly [RegExp, string]> = [
   [/conjoint|mineur|famil|filiation|naissance|heritier|indivi/, 'famille'],
   [/\bagents\b/, 'equipe'],
   [/commercant|fonds|enseigne|boutique|activite/, 'boutique'],
-  [/personne|dirigeant|representant|debiteur|creancier|identite|identification|etat civil|demandeur|defendeur|intervenant|proprietaire|gerant|requerant|profil/, 'identite'],
+  [/personne|exploitant|dirigeant|representant|debiteur|creancier|identite|identification|etat civil|demandeur|defendeur|intervenant|proprietaire|gerant|requerant|profil/, 'identite'],
   [/client|fournisseur|tiers|parties\b|partie\b|membre|equipe|utilisateur|collegue|administration/, 'equipe'],
 
   // --- Le registre

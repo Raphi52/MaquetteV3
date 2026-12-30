@@ -48,7 +48,8 @@ internal static partial class RejouerFormalite
         var (action, action2) = (T(d, "DMND_ID_ACTRC"), T(d, "DMND_ID_ACTION_2"));
         bool Sienne(Dictionary<string, object?> l, string colonne) => T(l, colonne) is { Length: > 0 } a && (a == action || a == action2);
         if (!lignes.Any(l => Sienne(l, prefixe + "_ID_ACTRC"))) return lignes;
-        var siennes = lignes.Where(l => Sienne(l, prefixe + "_ID_ACTRC") || Sienne(l, prefixe + "_ID_ACTRC_FIN")).ToList();
+        // Le siege tenu par un autre greffe, et l'ancien principal d'un siege parti, n'ont pas d'action (D2, C2 : 20 sur 20).
+        var siennes = lignes.Where(l => Sienne(l, prefixe + "_ID_ACTRC") || Sienne(l, prefixe + "_ID_ACTRC_FIN") || prefixe == "ETBLS" && T(l, "ETBLS_ID_ACTRC").Length == 0 && T(l, "ETBLS_TYPE_ADRESSE") is "HRM" or "HRP" or "AESM").ToList();
         foreach (var l in siennes.Where(l => prefixe == "ETBLS" && T(l, "ETBLS_ID_ACTRC_FIN").Length > 0 && !Sienne(l, "ETBLS_ID_ACTRC_FIN")))
         {
             if (T(l, "ETBLS_TYPE_ADRESSE") is ['A', .. var type] && Convert.ToInt32(l["ETBLS_NUM_ORDRE"], CultureInfo.InvariantCulture) >= 100000)

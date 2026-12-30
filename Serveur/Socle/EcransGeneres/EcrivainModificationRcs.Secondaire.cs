@@ -28,7 +28,8 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>Les evenements qui se saisissent seuls sur leur ligne, et ceux qui ne designent pas d'etablissement inscrit.</summary>
     private static readonly string[] Seuls = [.. Ouvertures, "FETS", "DACR", "TSSM", .. HorsRessort], SansDesignation = [.. Ouvertures, "DACR", "TSSM", "OETSN", "FETSN", "DAN"];
 
-    private static bool Secondaire(string code) => code is LecteurModificationRcs.CodeSecondaire or LecteurModificationRcs.CodeNotification;
+    private static bool Secondaire(string code) => code is LecteurModificationRcs.CodeSecondaire or LecteurModificationRcs.CodeNotification or LecteurModificationRcs.CodeCivileSecondaire or LecteurModificationRcs.CodeGroupementSecondaire
+        or LecteurModificationCommercant.CodeSecondaire || Transformations.TryGetValue(code, out var t) && t.Arrivee[1] == '2';
 
     /// <summary>Le refus d'une ligne hors ressort : hors d'une notification, sans greffe connu, ou d'un greffe ou la societe n'est pas inscrite.</summary>
     private static async Task<string?> RefusHorsRessortAsync(GesteEnCours geste, DossierModifie dossier, string processus, string code, string greffe, IReadOnlyCollection<EtablissementActif> actifs, CancellationToken ct)
@@ -130,7 +131,7 @@ internal sealed partial class EcrivainModificationRcs
         yield return ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture");
         yield return ("KBISXML_1_PDF", 3, (short)(notification ? 4 : 3), "sceau-et-signature", "SB", SansKbis, "extrait Kbis");
         yield return ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes");
-        if (notification) yield return ("AINPI_1_IMP", (short)(processus == LecteurModificationRcs.CodeNotification ? 7 : 6), 1, "sceau-et-signature", "NORMAL", SansLettre, "avis à l'INPI");
+        if (notification) yield return ("AINPI_1_IMP", (short)(processus == LecteurModificationRcs.CodeSecondaire ? 6 : 7), 1, "sceau-et-signature", "NORMAL", SansLettre, "avis à l'INPI");
     }
 
     private const string AvisNotification = "MOFRCSED_1_IMP", AvisSecondaire = "MOFRCSED2_1_IMP";

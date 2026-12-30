@@ -6,12 +6,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// « Modification d'un commerçant » (PROC_MA1, processus MA1 et MAC de RIG v2), lot 4 du plan-30d57fd7, 26/12/2026 : les demandes de modification d'un commercant ou d'un
 /// agent commercial, lues et etablies comme celles d'une societe (LecteurModificationRcs.cs : le filtre, l'ordre, la regle d'etat). Ce que le geste ecrit :
-/// EcrivainModificationRcs.Commercant.cs. RIG_DEV depuis 2025 : 953 MA1 et 82 MAC validees.
+/// EcrivainModificationRcs.Commercant.cs. RIG_DEV depuis 2025 : 953 MA1 et 82 MAC validees, puis 2 MA2, 3 MI1 et 3 MA1A2 (lot 11, 30/12/2026).
 /// </summary>
 internal sealed class LecteurModificationCommercant : IChoixEcran
 {
-    internal const string CodeEcran = "PROC_MA1", CodeCommercant = "MA1", CodeAgent = "MAC";
-    internal static readonly string[] Codes = [CodeCommercant, CodeAgent];
+    internal const string CodeEcran = "PROC_MA1", CodeCommercant = "MA1", CodeAgent = "MAC", CodeSecondaire = "MA2", CodeEirl = "MI1";
+    internal static readonly string[] Codes = [CodeCommercant, CodeAgent, CodeSecondaire, CodeEirl, "MA1A2"];
 
     /// <summary>Les marches faites d'une modification validee (la facturation est facultative : un micro-entrepreneur ne paie pas), et « Réclamation ou refus ».</summary>
     internal static readonly int[] Obligatoires = [0, 1, 2];

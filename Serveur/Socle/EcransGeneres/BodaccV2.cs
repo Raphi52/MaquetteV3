@@ -392,7 +392,7 @@ internal static class BodaccV2
     /// <paramref name="descriptif"/> : le texte publie d'une annonce de transfert (ITRCB, RIG_DEV : BDCRCX_DESCRIPTIF) ; sans lui, aucun.
     /// </summary>
     internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct,
-        string? descriptif = null, Commercant? commercant = null)
+        string? descriptif = null, Commercant? commercant = null, FondsPublie? fonds = null)
     {
         var id = await EnteteAsync(geste, a, false, ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
@@ -415,6 +415,12 @@ internal static class BodaccV2
                 valeurs["BDCRCX_NOM_COMMERCIAL"] = commercant.NomCommercial;
                 valeurs["BDCRCX_ID_ADRBS_EP"] = commercant.AdresseEtablissement;
             }
+            if (fonds is { Vente: true } vente)
+            {
+                (valeurs["BDCRCX_ID_ADRBS_EP"], valeurs["BDCRCX_TYPE_ADRESSE"]) = (vente.AdresseEtablissement, vente.TypeAdresse);
+                (valeurs["BDCRCX_JOURNAL_TITRE"], valeurs["BDCRCX_JOURNAL_DATE"], valeurs["BDCRCX_ORIGINE_FONDS"]) = (vente.Journal, vente.Parution, vente.Origine);
+                (valeurs["BDCRCX_OPPOSITIONS"], valeurs["BDCRCX_DECLARATION_CREANCES"]) = (vente.Oppositions, vente.DeclarationCreances);
+            }
             var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX",
                 valeurs.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
@@ -425,6 +431,7 @@ internal static class BodaccV2
                         ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,
                         ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
                     }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            if (det.Contains("BDCRCXD_ID_BDCRCX") && fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, fonds.Vente ? "PPRO" : "PE", ancien, ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
@@ -549,7 +556,21 @@ internal static class BodaccV2
     }
 
     /// <summary>L'ancien proprietaire d'un fonds vendu (le detail « PPRO »).</summary>
-    internal sealed record PrecedentProprietaire(bool Morale, string? Denomination, string? Patronyme, string? Prenoms, string? Usage, string? Siren, string? Greffe, string? Gestion);
+    internal sealed record PrecedentProprietaire(bool Morale, string? Denomination, string? Patronyme, string? Prenoms, string? Usage, string? Siren, string? Greffe, string? Gestion)
+    {
+        public bool NonInscrit { get; init; }
+    }
+
+    /// <summary>Le fonds repris qu'annonce une immatriculation (B1_A, B1_L, A1_A, A1_L ; lot 11 du plan-30d57fd7) : l'établissement, le journal, l'origine et les oppositions d'une vente ; l'ancien exploitant (« PPRO » d'une vente, « PE » sinon).</summary>
+    internal sealed record FondsPublie(int? AdresseEtablissement, string? TypeAdresse, string? Journal, DateTime? Parution, string? Origine, string? Oppositions, string? DeclarationCreances, bool Vente, PrecedentProprietaire? Ancien);
+
+    private static Task<int> DetailAncienAsync(GesteEnCours geste, HashSet<string> det, int idDetail, string type, PrecedentProprietaire p, CancellationToken ct) =>
+        geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+        {
+            ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = type, ["BDCRCXD_SIREN"] = p.Siren, ["BDCRCXD_CODE_GREFFE"] = p.Greffe, ["BDCRCXD_NON_INSCRIT"] = p.NonInscrit,
+            ["BDCRCXD_DENOMINATION_USAGE"] = p.Denomination, ["BDCRCXD_PATRONYME"] = p.Patronyme, ["BDCRCXD_PRENOMS"] = p.Prenoms, ["BDCRCXD_NOM_USAGE"] = p.Usage, ["BDCRCXD_PM"] = p.Morale,
+            ["BDCRCXD_STATUT_RCS"] = p.Gestion is { Length: > 4 } g && char.IsLetter(g[4]) ? g[4..5] : null, ["BDCRCXD_NUM_GESTION"] = p.Gestion,
+        }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
 
     /// <summary>Le fonds qu'annonce un avis prealable ; <paramref name="Patronyme"/> et la suite : l'acheteur commercant.</summary>
     internal sealed record FondsAchete(string Activite, DateTime? Debut, int IdAdresse, string Qualite, string Journal, DateTime Parution, string Origine, string Oppositions, string Descriptif,
@@ -574,12 +595,7 @@ internal static class BodaccV2
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))
-                await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
-                {
-                    ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "PPRO", ["BDCRCXD_SIREN"] = f.Ancien.Siren, ["BDCRCXD_CODE_GREFFE"] = f.Ancien.Greffe, ["BDCRCXD_NON_INSCRIT"] = false,
-                    ["BDCRCXD_DENOMINATION_USAGE"] = f.Ancien.Denomination, ["BDCRCXD_PATRONYME"] = f.Ancien.Patronyme, ["BDCRCXD_PRENOMS"] = f.Ancien.Prenoms, ["BDCRCXD_NOM_USAGE"] = f.Ancien.Usage, ["BDCRCXD_PM"] = f.Ancien.Morale,
-                    ["BDCRCXD_STATUT_RCS"] = f.Ancien.Gestion is { Length: > 4 } g && char.IsLetter(g[4]) ? g[4..5] : null, ["BDCRCXD_NUM_GESTION"] = f.Ancien.Gestion,
-                }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                await DetailAncienAsync(geste, det, idDetail, "PPRO", f.Ancien, ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;

@@ -1,7 +1,7 @@
 namespace RigV3Desktop.Pont.EcransGeneres;
 
 // Depuis le 22/12/2026 (lot 3 du plan-9ec7f16d), l'écran reprend TOUT ancien dossier : REPRIPM2 (personne morale secondaire : B2, C2, D2) et REPRIPP
-// (personne physique : A1, I1) sont la même validation, que le type du dossier distingue. Son code reste PROC_REPRIPM (menu, droits, alerte 223).
+// (personne physique : A1, I1) sont la même validation, que le type du dossier distingue ; REPRIPP2 (A2, I2) et REPRIAC (agent commercial) aussi, depuis le lot 11 du plan-30d57fd7. Son code reste PROC_REPRIPM (menu, droits, alerte 223).
 //
 // LA REPRISE D'UNE PERSONNE MORALE (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 35, 07/12/2026) :
 // le processus REPRIPM de RIG v2 (MODELE_PROCESSUS 1321, « Reprendre un dossier personne morale 1 », non facturé), lancé depuis une demande
@@ -34,7 +34,7 @@ public sealed class DomaineReprisePm : IDomaineEcrans
                 // Pas « obligatoire » à l'écran : une demande reçue porte son dossier, et l'étape exigée bloquait cette reprise en saisie unitaire
                 // (« « Dossier RCS » est obligatoire », capture du 09/12/2026). L'écrivain exige le dossier sans demande, son champ en rouge.
                 Marche("Dossier RCS", "Le dossier à reprendre, par son numéro de gestion. Son type dit la reprise de RIG v2 : personne morale principale (B1, C1, D1), "
-                    + "personne morale secondaire (B2, C2, D2) ou personne physique (A1, I1). Exigé sans demande "
+                    + "personne morale secondaire (B2, C2, D2), personne physique (A1, I1, A2, I2) ou agent commercial (AC). Exigé sans demande "
                     + "reçue ; une demande reçue porte le sien. Sa radiation est signalée, pas refusée, comme dans l'ancien RIG.", false,
                     "Numéro de gestion"),
                 Marche("Éditions", "L'extrait Kbis part avec la reprise (deux pour une personne morale principale), et la lettre d'envoi aussi, sauf si vous cochez « Sans lettre d'envoi ».",

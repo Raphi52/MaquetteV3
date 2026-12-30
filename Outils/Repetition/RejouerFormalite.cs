@@ -65,7 +65,7 @@ internal static partial class RejouerFormalite
         return new(nom, Tableaux.Replace(requete, m => "dbo." + m.Groups[1].Value), Tableaux.Replace(requete, m => Cote(m.Groups[1].Value)), ordre);
     }
 
-    private static readonly System.Text.RegularExpressions.Regex Tableaux = new(@"\{([A-Z_]+)\}");
+    private static readonly System.Text.RegularExpressions.Regex Tableaux = new(@"\{([A-Z_0-9]+)\}");
     private const string Actions = "(SELECT {0} FROM {{ACTION_RCS}} WHERE ACTRC_ID_ACTRC IN (@a, @b))", UneAction = "(SELECT {0} FROM {{ACTION_RCS}} WHERE ACTRC_ID_ACTRC = @a)";
     private static string De(string modele, string colonne) => string.Format(CultureInfo.InvariantCulture, modele, colonne);
 
@@ -88,6 +88,10 @@ internal static partial class RejouerFormalite
         Meme("ETABLISSEMENT", "ETBLS_ID_DSRCS = @s", "ETBLS_TYPE_ADRESSE"),
         Meme("ACTIVITE", "ACTVT_ID_DSRCS = @s", "ACTVT_ID_ACTVT"),
         Meme("ACTIVITE", "ACTVT_ID_ACTVT IN (SELECT ETBLS_ID_ACTVT FROM {ETABLISSEMENT} WHERE ETBLS_ID_DSRCS = @s)", "ACTVT_ID_ACTVT"),
+        // Le fonds repris (vente ou location-gerance) et l'ancien exploitant.
+        Meme("MUTATION_FONDS", "MTFND_ID_MTFND IN (SELECT ETBLS_ID_MTFND FROM {ETABLISSEMENT} WHERE ETBLS_ID_DSRCS = @s)", "MTFND_ID_MTFND"),
+        Meme("LOI_1956", "LOI56_ID_LOI56 IN (SELECT ETBLS_ID_LOI56 FROM {ETABLISSEMENT} WHERE ETBLS_ID_DSRCS = @s)", "LOI56_ID_LOI56"),
+        Meme("ENTOURAGE", "ENTRG_ID_ETBLS IN (SELECT ETBLS_ID_ETBLS FROM {ETABLISSEMENT} WHERE ETBLS_ID_DSRCS = @s)", "ENTRG_ID_ENTRG"),
         Meme("DIRIGEANT", "DRGNT_ID_DSRCS = @s", "DRGNT_NUM_ORDRE"),
         Meme("DIRIGEANT_PP", "DRGPP_ID_DRGNT IN (SELECT DRGNT_ID_DRGNT FROM {DIRIGEANT} WHERE DRGNT_ID_DSRCS = @s)", "DRGPP_PATRONYME, DRGPP_PRENOMS_ETAT_CIVIL"),
         Meme("BENEFICIAIRE_EFFECTIF", "BENEF_ID_DSRCS = @s", "BENEF_ID_BENEF"),
@@ -104,16 +108,21 @@ internal static partial class RejouerFormalite
     /// <summary>L'ecran V3 qui saisit chaque code processus de RIG v2.</summary>
     private static string? Ecran(string code) => code switch
     {
-        "B1_C" or "B1_T" or "D1" or "D1_T" => "PROC_IMMAT",
-        "A1_C" or "A1_T" or "I1" => "PROC_IMMATPP",
+        _ when EstImmatSociete(code) => "PROC_IMMAT",
+        "A1_C" or "A1_T" or "I1" or "A1_A" or "A1_L" => "PROC_IMMATPP",
         "IAC" => "PROC_IMMATAC",
-        "B2" => "PROC_IMMATSEC",
-        "REPRIPM" or "REPRIPM2" or "REPRIPP" => "PROC_REPRIPM",
-        "MB1" or "MD1" or "MB2" or "MY" => "PROC_MB1",
-        "MA1" or "MAC" => "PROC_MA1",
+        "B2" or "C2" or "D2" => "PROC_IMMATSEC",
+        "REPRIPM" or "REPRIPM2" or "REPRIPP" or "REPRIPP2" or "REPRIAC" => "PROC_REPRIPM",
+        "MB1" or "MD1" or "MB2" or "MY" or "MC1" or "MC2" or "MD2" or "MD1B1" or "MB1D1" or "MB1B2" or "MD1D2" or "MD2B2" => "PROC_MB1",
+        "MA1" or "MAC" or "MA2" or "MI1" or "MA1A2" => "PROC_MA1",
         _ when EstRadiation(code) => "PROC_RADIATION",
         _ => null,
     };
+
+    private static bool EstImmatSecondaire(string code) => code is "B2" or "C2" or "D2";
+
+    /// <summary>Une immatriculation principale de societe, par creation, achat, location-gerance ou transfert ; et ses transferts.</summary>
+    private static bool EstImmatSociete(string code) => code is "B1_C" or "B1_T" or "B1_A" or "B1_L" or "B1_TA" or "B1_TL" or "C1" or "D1" or "D1_T";
 
     /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse la saisie, 2 pour une demande ou un jeu inutilisable.</summary>
     internal static async Task<int> ExecuterAsync(int idDemande, string adresse, string fichier, TextWriter sortie, string? source = null)
@@ -232,7 +241,7 @@ internal static partial class RejouerFormalite
         // Arrivée autant de jours avant la validation que dans RIG v2 : la V3 valide aujourd'hui.
         s["Demande reçue › Date d'arrivée"] = Jour(DateTime.Today - (Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date - ((DateTime)action["ACTRC_DATE_ARRIVEE"]!).Date));
         s["Dossier RCS › SIREN"] = T(rcs, "DSSRC_SIREN");
-        var transfert = code.EndsWith("_T", StringComparison.Ordinal);
+        var transfert = code.Contains("_T", StringComparison.Ordinal);
         if (transfert)
         {
             const string e = "Transfert depuis un autre ressort › ";
@@ -293,31 +302,31 @@ internal static partial class RejouerFormalite
         var activite = principal["ETBLS_ID_ACTVT"] is { } idActivite ? (await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", idActivite))).FirstOrDefault() ?? [] : [];
         var objet = (await Q("SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault() is { } o ? T(o, "ACTVT_ACTIVITE_DECLAREE") : "";
         s["Activité › Activité déclarée"] = objet.Length > 0 ? objet : T(activite, "ACTVT_ACTIVITE_DECLAREE");
-        if (objet.Length > 0 && activite.Count > 0 && !Vrai(principal["ETBLS_ACTIVITE_IDEM"]) && code is "B1_C" or "B1_T" or "D1" or "D1_T" or "IAC")
+        if (objet.Length > 0 && activite.Count > 0 && !Vrai(principal["ETBLS_ACTIVITE_IDEM"]) && (EstImmatSociete(code) || code == "IAC"))
             s["Activité › Activité de l'établissement, si différente"] = T(activite, "ACTVT_ACTIVITE_DECLAREE");
         s["Activité › Code NAF"] = T(activite, "ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf
             : (await Q("SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault() is { } ad ? T(ad, "ACTVT_CODE_NAF") : "";
-        var section = code == "B2" ? "Établissement secondaire" : code is "B1_C" or "B1_T" or "D1" or "D1_T" ? "Siège et établissement" : "Établissement principal";
+        var section = EstImmatSecondaire(code) ? "Établissement secondaire" : EstImmatSociete(code) ? "Siège et établissement" : "Établissement principal";
         var adresse = await AdresseAsync(v2, (Etab("SPM") ?? principal)["ETBLS_ID_ADRBS"]);
         (s[section + " › N° de voie"], s[section + " › Type de voie"], s[section + " › Voie"]) = ($"{T(adresse, "ADRBS_NUM_VOIE")} {T(adresse, "ADRBS_COMPLEMENT_NO")}".Trim(), T(adresse, "ADRBS_TYPE_VOIE"), T(adresse, "ADRBS_NOM_VOIE"));
-        if (code != "B2") s[section + " › Mention avant la voie"] = T(adresse, "ADRBS_PRE_ADRESSE");
+        if (!EstImmatSecondaire(code)) s[section + " › Mention avant la voie"] = T(adresse, "ADRBS_PRE_ADRESSE");
         s[section + " › Complément d'adresse"] = T(adresse, "ADRBS_SUITE_ADRESSE");
         s[section + " › Code postal"] = T(adresse, "ADRBS_CODE_POSTAL");
         s[section + " › Commune"] = T(adresse, "ADRBS_LOCALITE_POSTALE");
         s[section + " › Date de début d'activité"] = Jour(principal["ETBLS_DATE_DEBUT"]
             ?? (await Q("SELECT TOP (1) EVNRC_DATE_EFFET FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a ORDER BY EVNRC_NUM_ORDRE")).FirstOrDefault()?["EVNRC_DATE_EFFET"]);
         var evenement = (await Q("SELECT TOP (1) EVNRC_DATE_EFFET FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a ORDER BY EVNRC_NUM_ORDRE")).FirstOrDefault()?["EVNRC_DATE_EFFET"];
-        if (code is not ("B2" or "I1") && !transfert && Jour(evenement) is { Length: > 0 } effet && effet != s[section + " › Date de début d'activité"]) s[section + " › Date d'effet, si différente du début d'activité"] = effet;
-        if (code != "B2" && Vrai(principal["ETBLS_PRESENCE_SALARIE_OUI"])) s[section + " › Emploie des salariés"] = "true";
+        if (code is not ("B2" or "C2" or "D2" or "I1") && !transfert && Jour(evenement) is { Length: > 0 } effet && effet != s[section + " › Date de début d'activité"]) s[section + " › Date d'effet, si différente du début d'activité"] = effet;
+        if (!EstImmatSecondaire(code) && Vrai(principal["ETBLS_PRESENCE_SALARIE_OUI"])) s[section + " › Emploie des salariés"] = "true";
         if (code == "IAC")
         {
             if (T(principal, "ETBLS_ORIGINE_FONDS") == "C") s[section + " › Fonds créé par l'agent"] = "true";
             s["Activité › Date de début de l'activité déclarée"] = Jour((await Q("SELECT ACTVT_DATE_DEBUT FROM dbo.ACTIVITE WHERE ACTVT_ID_DSRCS = @s")).FirstOrDefault()?["ACTVT_DATE_DEBUT"]);
             (s["Activité › Date de début de cette activité"], s["Dossier RCS › Date d'effet du dossier"]) = (Jour(activite.GetValueOrDefault("ACTVT_DATE_DEBUT")), Jour(rcs["DSSRC_DATE_EFFET"]));
         }
-        if (code == "A1_C" && Vrai(principal["ETBLS_AMBULANT"])) s[section + " › Commerçant ambulant"] = "true";
+        if (code is "A1_C" or "A1_A" or "A1_L" && Vrai(principal["ETBLS_AMBULANT"])) s[section + " › Commerçant ambulant"] = "true";
         s[section + " › Enseigne"] = T(principal, "ETBLS_ENSEIGNE");
-        if (code != "B2")
+        if (!EstImmatSecondaire(code))
         {
             s[section + " › NIC"] = T(principal, "ETBLS_NIC");
             var occupe = Etab("SPM") ?? principal;
@@ -334,7 +343,7 @@ internal static partial class RejouerFormalite
                  s[section + " › Établissement principal — NIC"]) = (Voie(ailleurs), T(ailleurs, "ADRBS_CODE_POSTAL"), T(ailleurs, "ADRBS_LOCALITE_POSTALE"), T(principal, "ETBLS_NIC"));
             }
         }
-        if (code != "B2" && Vrai(activite.GetValueOrDefault("ACTVT_ACTIVITE_AMBULANTE"))) s["Activité › Activité ambulante"] = "true";
+        if (!EstImmatSecondaire(code) && Vrai(activite.GetValueOrDefault("ACTVT_ACTIVITE_AMBULANTE"))) s["Activité › Activité ambulante"] = "true";
         s["Activité › Nature de l'activité"] = T(activite, "ACTVT_NATURE_ACTIVITES");
 
         if (section == "Établissement principal")
@@ -345,7 +354,7 @@ internal static partial class RejouerFormalite
                 s[(code == "IAC" ? "Agent commercial › " : "Commerçant › ") + "Dépôt gratuit à l'INPI"] = "true";
             var pp = (await Q("SELECT * FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS = @s")).Single();
             var etape = code == "IAC" ? "Agent commercial › " : "Commerçant › ";
-            if (code == "A1_C") s["Dossier RCS › Motif"] = T(rcs, "DSSRC_MOTIF_IMMAT") == "2" ? "Reprise après cessation" : "Nouveau commerçant";
+            if (code is "A1_C" or "A1_A" or "A1_L") s["Dossier RCS › Motif"] = T(rcs, "DSSRC_MOTIF_IMMAT") == "2" ? "Reprise après cessation" : "Nouveau commerçant";
             s["Dossier RCS › Micro-entrepreneur"] = T(rcs, "DSSRC_AUTO_ENTREPRENEUR") is "1" or "True" ? "true" : "";
             Identite(s, etape, pp, "INSPP");
             PrenomUsage(s, etape, pp, "INSPP");
@@ -363,7 +372,7 @@ internal static partial class RejouerFormalite
             s["Entreprise › Sigle"] = T(pm, "INSPM_SIGLE");
             s["Entreprise › Forme juridique"] = T(pm, "INSPM_FORME_JURIDIQUE_UTI");
             s["Entreprise › Associé unique"] = Vrai(pm["INSPM_ASSOCIE_UNIQUE"]) ? "true" : "";
-            if (code == "B2")
+            if (EstImmatSecondaire(code))
             {
                 var siege = Etab("HRM")!;
                 var hr = await AdresseAsync(v2, siege["ETBLS_ID_ADRBS"]);
@@ -371,7 +380,9 @@ internal static partial class RejouerFormalite
                 (s[e + "Greffe de l'immatriculation principale"], s[e + "Siège — voie"], s[e + "Siège — code postal"], s[e + "Siège — commune"]) =
                     (T(siege, "ETBLS_CODE_GREFFE"), Voie(hr), T(hr, "ADRBS_CODE_POSTAL"), T(hr, "ADRBS_LOCALITE_POSTALE"));
                 s["Établissement secondaire › Nom commercial"] = T(principal, "ETBLS_NOM_COMMERCIAL");
-                s["Établissement secondaire › Rôle de l'établissement"] = T(principal, "ETBLS_TYPE_ADRESSE") == "ESM" ? "Principal (siège dans un autre ressort)" : "Secondaire";
+                s["Établissement secondaire › Rôle de l'établissement"] = evenements.Contains("TEPPM") ? "Principal, transféré du siège"
+                    : T(principal, "ETBLS_TYPE_ADRESSE") == "ESM" ? "Principal (siège dans un autre ressort)" : "Secondaire";
+                s["Établissement secondaire › NIC de l'ancien établissement principal"] = Etab("AESM") is { } ancien ? T(ancien, "ETBLS_NIC") : "";
                 s["Établissement secondaire › Origine du fonds"] = T(principal, "ETBLS_ORIGINE_FONDS") switch
                 {
                     "A" => "Achat", "LG" => "Location-gérance", "APAF" => "Apport partiel d'actif", "AQF" => "Fusion", "TUP" => "Transmission universelle du patrimoine", _ => "Création",
@@ -379,12 +390,58 @@ internal static partial class RejouerFormalite
             }
             else await SocieteAsync(v2, s, pm, principal, dossier, action, d);
         }
+        if (code is "B1_A" or "B1_L" or "B1_TA" or "B1_TL" or "A1_A" or "A1_L") await FondsAsync(v2, s, principal, action);
         // Un client du jeu, actif, sans compte (une demande de l'INPI ne se facture pas a un client en compte).
         s["Facturation › Client à facturer"] = T((await LireAsync(v3, """
             SELECT TOP (1) c.Abrege FROM rec.Client AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
               AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
             """)).Single(), "Abrege");
         return s;
+    }
+
+    /// <summary>Le fonds repris de l'etablissement principal, sa vente ou sa location-gerance, et l'ancien exploitant.</summary>
+    private static async Task FondsAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> principal, Dictionary<string, object?> action)
+    {
+        async Task<Dictionary<string, object?>> Un(string sql, object? id) => (await LireAsync(v2, sql, ("@i", id ?? DBNull.Value))).FirstOrDefault() ?? [];
+        const string f = "Fonds repris › ", p = "Précédent exploitant › ";
+        string V(Dictionary<string, object?> ligne, string colonne) => ligne.Count == 0 ? "" : T(ligne, colonne);
+        var vente = await Un("SELECT * FROM dbo.MUTATION_FONDS WHERE MTFND_ID_MTFND = @i", principal["ETBLS_ID_MTFND"]);
+        var location = await Un("SELECT * FROM dbo.LOI_1956 WHERE LOI56_ID_LOI56 = @i", principal["ETBLS_ID_LOI56"]);
+        var ancien = await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ETBLS = @i AND ENTRG_ROLE_ENTOURAGE = 'PE' ORDER BY ENTRG_ID_ENTRG", principal["ETBLS_ID_ETBLS"]);
+        if (ancien.Count == 0) ancien = await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ENTRG = @i", vente.Count > 0 ? vente["MTFND_ID_ENTRG"] : location.GetValueOrDefault("LOI56_ID_ENTRG"));
+        var annonce = await Un("SELECT * FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @i", action["ACTRC_ID_BDCRC"]);
+        var origine = T(principal, "ETBLS_ORIGINE_FONDS");
+        s[f + "Origine du fonds"] = origine switch { "ADJ" => "Adjudication", "AFAV" => "Achat d'un fonds artisanal", "AP" => "Apport", "APFAV" => "Apport d'un fonds artisanal", "LG" => "Location-gérance", "D" => "Donation", _ => "Achat" };
+        if (vente.Count > 0)
+        {
+            s[f + "Nature de l'acte"] = T(vente, "MTFND_NATURE_ACTE") switch { "AUT" => "Acte authentique", "SSP" => "Acte sous seing privé", _ => "" };
+            (s[f + "Date de l'acte"], s[f + "Précision sur l'acte"], s[f + "Entrée en jouissance"]) = (Jour(vente["MTFND_DATE_ACTE"]), T(vente, "MTFND_TEXTE_ACTE"), Jour(vente["MTFND_DATE_JOUISSANCE"]));
+            if (vente["MTFND_MONTANT"] is { } montant) s[f + "Prix"] = Convert.ToDecimal(montant, CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture);
+            (s[f + "Enregistré à"], s[f + "Enregistré le"]) = (T(vente, "MTFND_PERCEPTION"), Jour(vente["MTFND_DATE_ENREGISTREMENT_SIE"]));
+            (s[f + "Dossier d'enregistrement"], s[f + "Référence d'enregistrement"]) = (T(vente, "MTFND_VOLUME"), T(vente, "MTFND_REFERENCE"));
+            s[f + "Oppositions"] = origine is "AP" or "APFAV" ? V(annonce, "BDCRCX_DECLARATION_CREANCES") : T(vente, "MTFND_ELECTION_DOMICILE");
+            (s[f + "Journal d'annonces légales"], s[f + "Date de parution"]) = (T(vente, "MTFND_JOURNAL_ANNONCES"), Jour(vente["MTFND_DATE_JAL_1"]));
+        }
+        if (location.Count > 0)
+        {
+            (s[f + "Début de la location-gérance"], s[f + "Fin de la location-gérance"]) = (Jour(location["LOI56_DATE_EFFET"]), Jour(location["LOI56_DATE_EXPIRATION"]));
+            (s[f + "Tacite reconduction"], s[f + "Journal d'annonces légales"]) = (Vrai(location["LOI56_TACITE_RECONDUC"]) ? "true" : "", T(location, "LOI56_JOURNAL_ANNONCES"));
+            s[f + "Date de parution"] = Jour(location["LOI56_DATE_JAL_1"]);
+        }
+        if (System.Text.RegularExpressions.Regex.Match(V(annonce, "BDCRCX_DESCRIPTIF"), @"premier avis publié au Bodacc : (\d\d)/(\d\d)/(\d{4})") is { Success: true } avis)
+            s[f + "Premier avis publié au BODACC le"] = $"{avis.Groups[3]}-{avis.Groups[2]}-{avis.Groups[1]}";
+        if (ancien.Count == 0) return;
+        s[p + "Civilité"] = T(ancien, "ENTRG_CIVILITE") switch { "PM" => "Société", "MR" => "Monsieur", "MME" => "Madame", _ => "Autre" };
+        (s[p + "Dénomination"], s[p + "Nom de naissance"], s[p + "Prénoms"], s[p + "Nom d'usage"]) = (T(ancien, "ENTRG_DENOMINATION"), T(ancien, "ENTRG_PATRONYME"), T(ancien, "ENTRG_PRENOMS"), T(ancien, "ENTRG_NOM_USAGE"));
+        (s[p + "SIREN"], s[p + "Code du greffe"], s[p + "Numéro de gestion"]) = (T(ancien, "ENTRG_NUM_SIREN"), T(ancien, "ENTRG_CODE_GREFFE"), T(ancien, "ENTRG_NUM_GESTION"));
+        s[p + "Non inscrit au registre"] = Vrai(ancien["ENTRG_NON_INSCRIT"]) ? "true" : "";
+        (s[p + "Forme juridique"], s[p + "Situation déclarée"]) = (T(ancien, "ENTRG_FORME_JURIDIQUE_UTI"), T(ancien, "ENTRG_MODIF_DIRIGEANT_CFE") == "N" ? "Nouveau" : "");
+        (s[p + "Date de naissance"], s[p + "Lieu de naissance"], s[p + "Département de naissance"]) = (Jour(ancien["ENTRG_DATE_NAISSANCE"]), T(ancien, "ENTRG_LIEU_NAISSANCE"), T(ancien, "ENTRG_DEPARTEMENT_NAISS"));
+        (s[p + "Pays de naissance"], s[p + "Nationalité"]) = (T(ancien, "ENTRG_PAYS"), T(ancien, "ENTRG_NATIONALITE"));
+        if (ancien["ENTRG_ID_ADRBS"] is null) return;
+        var a = await AdresseAsync(v2, ancien["ENTRG_ID_ADRBS"]);
+        (s[p + "N° de voie"], s[p + "Type de voie"], s[p + "Voie"], s[p + "Complément d'adresse"]) = (NumeroVoie(a), T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_NOM_VOIE"), Complement(a));
+        (s[p + "Code postal"], s[p + "Commune"]) = (T(a, "ADRBS_CODE_POSTAL"), T(a, "ADRBS_LOCALITE_POSTALE"));
     }
 
     private static async Task SocieteAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> pm, Dictionary<string, object?> principal, int dossier,
@@ -522,7 +579,7 @@ internal static partial class RejouerFormalite
         int? cible = null;
         if (reprise)
         {
-            var types = code == "REPRIPP" ? "'A1', 'I1'" : code == "REPRIPM" ? "'B1', 'C1', 'D1'" : "'B2', 'C2', 'D2'";
+            var types = code switch { "REPRIPP" => "'A1', 'I1'", "REPRIPP2" => "'A2', 'I2'", "REPRIAC" => "'AC'", "REPRIPM" => "'B1', 'C1', 'D1'", _ => "'B2', 'C2', 'D2'" };
             cible = Convert.ToInt32((await LireAsync(v3, $"SELECT TOP (1) Id FROM rcs.Dossier WHERE Genre = 'Rcs' AND TypeRcs IN ({types}) AND DateRadiation IS NULL ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END, Id DESC",
                 ("@s", dossier))).Single()["Id"], CultureInfo.InvariantCulture);
         }

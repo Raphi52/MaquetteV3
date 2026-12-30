@@ -76,6 +76,7 @@ internal static partial class RejouerFormalite
     private static Dictionary<string, (string Ecran, string Droit, Table[] Tables)> Editions => new()
     {
         ["REGR"] = ("PROC_REGR", "REGR", TablesRegistre), ["BODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["LBODCP"] = ("PROC_BODCP", "BODCP", TablesEdition), ["TRCJNRET"] = ("PROC_TRCJNRET", "TRCJNRET", TablesEdition),
+        ["REGE"] = ("PROC_REGR", "REGE", TablesEdition), ["VCJNETAT"] = ("PROC_REGR", "VCJNETAT", TablesEdition),
         ["LISTEPC"] = ("PROC_LISTEPC", "LISTEPC", [.. TablesEdition, new("DEMANDE_EDITION", RegistrePc("dbo"), RegistrePc("v2"), "DMNED_CODE_MAQUETTE")]),
         // Le courrier vide passe par la route des courriers d'un dossier, pas par un ecran genere.
         ["COURRIER"] = ("", "COURRIER", TablesEdition),
@@ -135,6 +136,7 @@ internal static partial class RejouerFormalite
             var geste = code switch
             {
                 "REGR" => await GesteRegistreAsync(v2, v3, d, modeles, sortie),
+                "REGE" or "VCJNETAT" => await GesteSelectionAsync(v2, v3, d, code, sortie),
                 "LISTEPC" => await GesteRegistrePcAsync(v2, v3, d, sortie),
                 "TRCJNRET" => await GesteCasierAsync(v2, v3, d, modeles[0], sortie),
                 _ => await GesteParutionAsync(v2, v3, d, code, sortie),
@@ -148,6 +150,13 @@ internal static partial class RejouerFormalite
             if (code == "LISTEPC" && await NombreDePcAsync(v2, id) is var attendu && !r.Message.Contains($" : {attendu} procédure(s)", StringComparison.Ordinal))
             {
                 sortie.WriteLine($"  ECART : la requete de RIG v2 rend aujourd'hui {attendu} procedure(s)");
+                pire = Math.Max(pire, 4);
+                continue;
+            }
+            if (code == "VCJNETAT" && (await LireAsync(v2, "SELECT s.SLCTN_NOMBRE AS n FROM dbo.LIGNE_EDITION AS l JOIN dbo.PRECISER_SELECTION AS x ON x.X_SLCTN_ID_LGEDT = l.LGEDT_ID_LGEDT JOIN dbo.SELECTION AS s ON s.SLCTN_ID_SLCTN = x.X_SLCTN_ID_SLCTN WHERE l.LGEDT_ID_DMND = @d", ("@d", id))).FirstOrDefault() is { } liste
+                && !r.Message.Contains($", {T(liste, "n")} casier(s)", StringComparison.Ordinal))
+            {
+                sortie.WriteLine($"  ECART : la liste de RIG v2 a {T(liste, "n")} casier(s)");
                 pire = Math.Max(pire, 4);
                 continue;
             }
@@ -293,7 +302,16 @@ internal static partial class RejouerFormalite
         if (casiers.Count == 0) { sortie.WriteLine("  aucun casier revenu retrouve"); return null; }
         // Ceux que la copie du jeu n'a pas : la demande et le nom qu'elle a envoye. Son action seulement si la copie l'a.
         foreach (var c in await LireAsync(v2, $"SELECT * FROM dbo.CASIER_JUDICIAIRE WHERE {revenus}", ("@j", d["DMND_DATE_CREATION"])))
-            await ExecuterSqlAsync(v3, """
+            await ApporterCasierAsync(v3, c);
+        var ids = casiers.Select(c => T(c, "i")).ToArray();
+        await ExecuterSqlAsync(v3, $"UPDATE rcs.DemandeCasier SET Etat = @e WHERE Id IN ({string.Join(", ", ids)}) AND (@e = '2' OR Etat NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
+        sortie.WriteLine($"  {ids.Length} casier(s)");
+        return new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Éditer les listes" };
+    }
+
+    /// <summary>Un casier que la copie du jeu n'a pas : la demande et le nom qu'elle a envoye.</summary>
+    private static Task ApporterCasierAsync(SqlConnection v3, Dictionary<string, object?> c) =>
+            ExecuterSqlAsync(v3, """
                 IF NOT EXISTS (SELECT 1 FROM rcs.DemandeCasier WHERE Id = @i)
                 BEGIN
                     INSERT INTO rcs.Personne (Nature, EstEntreprise) VALUES (N'Physique', 0);
@@ -306,9 +324,36 @@ internal static partial class RejouerFormalite
                 END
                 """, ("@i", c["CSRJD_ID_CSRJD"]), ("@a", c["CSRJD_ID_ACTRC"]), ("@nom", c["CSRJD_PATRONYME"]), ("@prenoms", c["CSRJD_PRENOMS_ETAT_CIVIL"]), ("@n", c["CSRJD_NUM_CHRONO"]), ("@m", c["CSRJD_CODE_MOTIF"]),
                 ("@e", c["CSRJD_ETAT_CJN"]), ("@le", c["CSRJD_RETOUR_CJN"]), ("@rejet", c["CSRJD_DATE_RECEP_REJET"]), ("@codes", c["CSRJD_CODE_REJET"]), ("@libelle", c["CSRJD_LIBELLE_REJET"]));
-        var ids = casiers.Select(c => T(c, "i")).ToArray();
-        await ExecuterSqlAsync(v3, $"UPDATE rcs.DemandeCasier SET Etat = @e WHERE Id IN ({string.Join(", ", ids)}) AND (@e = '2' OR Etat NOT IN ('3', '8'))", ("@e", modele == "ACJNREJET_1_IMP" ? "2" : "8"));
-        sortie.WriteLine($"  {ids.Length} casier(s)");
-        return new GesteEcran(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Éditer les listes" };
+
+    /// <summary>Le registre general de l'endettement (REGE) et les casiers par etat (VCJNETAT) : les dates sont dans le libelle de la selection. Les casiers de la liste reprennent l'etat qu'ils avaient (corriges
+    /// depuis) et leur date d'envoi ; les autres casiers rejetes de la periode, ceux que RIG v2 n'avait pas encore recus ce jour-la, sont mis de cote.</summary>
+    private static async Task<GesteEcran?> GesteSelectionAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string code, TextWriter sortie)
+    {
+        var choix = (await LireAsync(v2, """
+            SELECT x.X_SLCTN_LIBELLE_ECRAN AS l, s.SLCTN_LIBELLE AS e, s.SLCTN_ID_SLCTN AS i FROM dbo.LIGNE_EDITION AS n JOIN dbo.PRECISER_SELECTION AS x ON x.X_SLCTN_ID_LGEDT = n.LGEDT_ID_LGEDT JOIN dbo.SELECTION AS s ON s.SLCTN_ID_SLCTN = x.X_SLCTN_ID_SLCTN
+            WHERE n.LGEDT_ID_DMND = @d
+            """, ("@d", d["DMND_ID_DMND"]))).FirstOrDefault();
+        if (choix is null || Regex.Match(T(choix, "l"), @"(\d\d)/(\d\d)/(\d{4}).*?(\d\d)/(\d\d)/(\d{4})", RegexOptions.Singleline) is not { Success: true } m) { sortie.WriteLine("  RIG v2 n'a plus les dates de cette selection"); return null; }
+        var valeurs = new Dictionary<string, string> { ["Étendue › Date de début"] = $"{m.Groups[3]}-{m.Groups[2]}-{m.Groups[1]}", ["Étendue › Date de fin"] = $"{m.Groups[6]}-{m.Groups[5]}-{m.Groups[4]}" };
+        if (code == "REGE") valeurs["Registre › Registre à éditer"] = "Registre général de l'endettement";
+        else
+        {
+            if (T(choix, "e").Trim() != "2") { sortie.WriteLine($"  etat {T(choix, "e")} : cet outil ne rejoue que les rejets"); return null; }
+            var casiers = await LireAsync(v2, "SELECT c.* FROM dbo.ELEMENT_ID AS e JOIN dbo.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_CSRJD = e.ELMID_ID_ELEMENT WHERE e.ELMID_ID_SLCTN = @s", ("@s", choix["i"]));
+            if (casiers.Count == 0) { sortie.WriteLine("  RIG v2 n'a plus les casiers de cette selection"); return null; }
+            await ExecuterSqlAsync(v3, "UPDATE rcs.DemandeCasier SET Etat = '9' WHERE Etat = '2'");
+            // Un rejet corrige repart au casier, et RIG v2 ne garde que ce dernier envoi : posterieur a la liste, il est remis au dernier jour de la periode, ou l'envoi rejete se trouvait forcement.
+            var fin = new DateTime(int.Parse(m.Groups[6].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[5].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture));
+            foreach (var c in casiers)
+            {
+                if (c["CSRJD_ENVOI_CJN"] is not DateTime envoi || envoi.Date > fin) c["CSRJD_ENVOI_CJN"] = fin;
+                await ApporterCasierAsync(v3, c);
+                await ExecuterSqlAsync(v3, "UPDATE rcs.DemandeCasier SET Etat = '2', EnvoyeeLe = @e WHERE Id = @i", ("@i", c["CSRJD_ID_CSRJD"]), ("@e", c["CSRJD_ENVOI_CJN"]));
+            }
+            sortie.WriteLine($"  {casiers.Count} casier(s)");
+            valeurs["Registre › Registre à éditer"] = "Casiers judiciaires par état";
+            valeurs["Étendue › État des casiers"] = "rejet casier (à corriger)";
+        }
+        return new GesteEcran(TypeGeste.Creer, [], valeurs);
     }
 }
