@@ -99,7 +99,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une créance | corriger une déclaration | `PROC_MODCREANCE` | a venir |
 
-## Tous les métiers — 148 entrée(s) communes (courrier, documents, comptabilité, réglages)
+## Tous les métiers — 154 entrée(s) communes (courrier, documents, comptabilité, réglages)
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
@@ -108,16 +108,17 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Formalités | Immatriculation d'une société | une société naît au registre | `PROC_IMMAT` | a venir |
 | Formalités | Immatriculation d'un commerçant | un commerçant naît au registre | `PROC_IMMATPP` | a venir |
 | Dossiers RCS | Modification d'une société | dirigeants, siège, capital | `PROC_MB1` | a venir |
+| Dossiers RCS | Modification d'un commerçant | domicile, activité, établissement | `PROC_MA1` | a venir |
 | Dossiers RCS | Reprise d'un ancien dossier | personne morale ou physique | `PROC_REPRIPM` | a venir |
 | Dossiers RCS | Immatriculation secondaire d'une société | l'établissement d'une société d'un autre greffe | `PROC_IMMATSEC` | a venir |
 | Dossiers RCS | Immatriculation d'un agent commercial | le registre des agents commerciaux | `PROC_IMMATAC` | a venir |
 | Dossiers RCS | Rapprocher des entreprises | doublons à fusionner, dossiers à séparer | `PROC_RCS_RAPP` | a venir |
-| Dossiers RCS | Étiquettes des déclarations | une étiquette par inscription du jour | `PROC_RETIQ1` | dans la V3 |
 | DCA | Relances des surveillances | choisir les dossiers à relancer | `PROC_RSURV` | a venir |
 | DCA | Injonctions des surveillances | choisir les dossiers à enjoindre | `PROC_ISURV` | a venir |
 | DAS | Actes numérisés | ce que le scanner a produit | `PROC_ACTES_NUM` | dans la V3 |
 | DAS | Paraphe des livres | registres cotés et numérotés | `PROC_PARAPH` | a venir |
 | DAS | Dépôts reçus au coffre-fort | documents des mandataires | `PROC_DCOFFRE` | a venir |
+| DAS | Correction d'un dépôt d'actes | actes, évènements, date, INPI | `PROC_XDAS` | a venir |
 | Surveillances | Console des surveillances | relancer et enjoindre par lot | `PROC_SURV` | a venir |
 | Surveillances | Retour de notification démat | LRAR électroniques revenus | `PROC_RNSURVDEMAT` | a venir |
 | Surveillances | Correction du casier judiciaire | rejets du casier national | `PROC_CJRECT` | a venir |
@@ -131,6 +132,8 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Registres et parutions | Parutions au BODACC | certificats de parution des ventes | `PROC_BODCP` | a venir |
 | Registres et parutions | Registre des procédures collectives | ouvertes, jugées ou closes entre deux dates | `PROC_LISTEPC` | a venir |
 | Registres et parutions | Retours du casier judiciaire | les listes des bulletins revenus | `PROC_TRCJNRET` | a venir |
+| Registres et parutions | Correction d'un dépôt de comptes | exercice, chiffres, confidentialité | `PROC_XDCA` | a venir |
+| Registres et parutions | Étiquettes des déclarations | une étiquette par inscription du jour | `PROC_RETIQ1` | dans la V3 |
 | Affaires | Tribunal digital | ce qui vient du portail | `PROC_VTRID` | a venir |
 | Décisions | Publicités en attente | publier ce que le délibéré a rendu | `PROC_EPENATTENTE` | a venir |
 | Décisions | Éditions différées | ce qui partira plus tard | `PROC_EDT_DIFF` | a venir |
@@ -142,6 +145,9 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Endettement | Radier une inscription | radiation totale sur un acte | `PROC_RADINS` | a venir |
 | Endettement | Renouveler une inscription | avant sa péremption | `PROC_REN` | a venir |
 | Endettement | Corriger une inscription | tout son contenu, sa radiation | `PROC_XINS` | a venir |
+| Endettement, cas particuliers | Supprimer une inscription | saisie par erreur | `PROC_XXINS` | a venir |
+| Endettement, cas particuliers | Transférer des inscriptions | d'un débiteur à un autre | `PROC_TRA_INS` | a venir |
+| Endettement, cas particuliers | Renouveler le privilège du Trésor | les inscriptions d'un débiteur | `PROC_RENTP` | a venir |
 | Suivis | Notifications | échanges entre greffes | `PROC_VNOTIF` | a venir |
 | Suivis | Demandes FNIG | alimenter le fichier des interdits | `PROC_FNIG` | a venir |
 | Suivis | Retours LRAR | accusés de réception | `PROC_RETOURLRAR` | a venir |

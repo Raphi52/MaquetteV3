@@ -11,7 +11,7 @@ geste: Confirmer
 ids: I1106003
 valeur: Suppression › Libérer le numéro d'inscription = true
 resultat: refuse
-contient: Le numéro 2026Z000999 n'a pas pu être libéré, l'inscription n'est donc pas supprimée
+contient: Le numéro 2026Z000999 n'a pas pu être libéré, l'inscription n'est donc pas supprimée : la numérotation du greffe ne l'a pas donné. Décochez la case
 controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106003), '|', (SELECT COUNT(*) FROM rcs.PartieSurete WHERE IdSurete = 1106003), '|', (SELECT COUNT(*) FROM rcs.Demande WHERE CodeFonction = 'XXINS')) => 1|1|0
 ---
 # 3. Un bateau : son état au portail des sûretés mobilières n'est pas encore repris.

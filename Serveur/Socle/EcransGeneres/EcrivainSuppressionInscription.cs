@@ -43,7 +43,7 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
         if (liberer && string.IsNullOrWhiteSpace(serie))
             return IssueGeste.Refuser(IssueGeste.Champ(Section, ChampLiberer, "La série de numéros de ce type d'inscription n'est pas réglée pour ce greffe : le numéro ne peut pas être libéré. Décochez la case."));
         var (disparait, _) = await ConsequencesAsync((sql, p) => geste.LireAsync(sql, ct, p), inscription.Id, inscription.Numero, ct);
-        geste.Calculer($"L'inscription {inscription.Numero} sera supprimée, son numéro {(liberer ? "libéré" : "gardé")}.");
+        geste.Calculer($"L'inscription {inscription.Numero} sera supprimée, son numéro {(liberer ? "libéré" : "gardé")}.{(liberer ? " Si ce numéro ne peut pas être libéré, rien ne sera supprimé." : "")}");
 
         var (creee, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, demande, demande.Nom, inscription.Id, inscription.Numero, null, null, ct);
         if (creee is null) return IssueGeste.Refuser(refusDemande!);
@@ -52,7 +52,7 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
         if (liberer)
         {
             var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(serie!, inscription.Numero, MotifLiberation, inscription.Date.Year), ct);
-            if (rendu.Code != 0) return IssueGeste.Refuser(IssueGeste.Champ(Section, ChampLiberer, $"Le numéro {inscription.Numero} n'a pas pu être libéré, l'inscription n'est donc pas supprimée : {rendu.Message}"));
+            if (rendu.Code != 0) return IssueGeste.Refuser(IssueGeste.Champ(Section, ChampLiberer, $"Le numéro {inscription.Numero} n'a pas pu être libéré, l'inscription n'est donc pas supprimée : {(rendu.Issue == IssuesRestitution.JamaisDonne ? "la numérotation du greffe ne l'a pas donné" : "la numérotation du greffe ne le reconnaît pas")}. Décochez la case pour supprimer l'inscription en gardant son numéro."));
             numero = rendu.Issue switch { IssuesRestitution.Rendu => "numéro libéré", IssuesRestitution.DejaRendu => "numéro déjà libéré", _ => "numéro perdu : ce greffe ne redonne pas ceux de cette série" };
         }
         return IssueGeste.Ecrit($"Inscription {inscription.Numero} supprimée, {numero} ; demande {creee.Numero} validée.", [creee.Id.ToString(CultureInfo.InvariantCulture)],

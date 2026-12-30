@@ -33,6 +33,13 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
     internal const string Travail = "ISNULL((SELECT TOP (1) CAST(DateTravail AS date) FROM ref.DateTravail WHERE Code = 'WINS' AND EstActif = 1), CAST(@jour AS date))";
 
     internal const string NomPartie = "COALESCE(NULLIF({0}.Denomination, ''), NULLIF({0}.Designation, ''), LTRIM(RTRIM(CONCAT({0}.Patronyme, ' ', {0}.Prenoms))))";
+    /// <summary>L'entreprise à qui le débiteur {0} est rattaché quand ce n'est plus celle qu'il nomme (« Transférer des inscriptions » ne change pas ce qui est écrit) : son nom et son SIREN courants.</summary>
+    private const string Rattachee = """
+        OUTER APPLY (SELECT TOP (1) ISNULL(NULLIF(x.Denomination, ''), LTRIM(RTRIM(CONCAT(x.Patronyme, ' ', x.Prenom)))) AS Nom, ISNULL(p.Siren, x.SirenDeclare) AS Siren
+                     FROM rcs.Personne AS p JOIN rcs.Identite AS x ON x.IdPersonne = p.Id AND x.EstCourante = 1 WHERE p.Id = {0}.IdPersonne AND ISNULL(p.Siren, x.SirenDeclare) <> {0}.Siren) AS h
+        """;
+    private static string Titulaire(SqlDataReader r) => FormeLigne.Texte(r, "NomTitulaire") is { Length: > 0 } nom ? $"{nom}, SIREN {FormeLigne.Siren(FormeLigne.Texte(r, "SirenTitulaire"))}" : "";
+
     private static string Nom(string alias) => string.Format(CultureInfo.InvariantCulture, NomPartie, alias);
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) 
@@ -51,8 +58,8 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
             parametres.Add(new SqlParameter(nom, FormeLigne.Contient(valeur.Trim())));
         }
         const string numero = "i.NumeroInscription LIKE {0}";
-        var debiteur = DUneParte(SuretesRcs.Debiteur, "(x.Denomination LIKE {0} OR x.Designation LIKE {0} OR x.Patronyme LIKE {0})");
-        var siren = DUneParte(SuretesRcs.Debiteur, "x.Siren LIKE {0}");
+        var debiteur = DUneParte(SuretesRcs.Debiteur, "(x.Denomination LIKE {0} OR x.Designation LIKE {0} OR x.Patronyme LIKE {0} OR x.IdPersonne IN (SELECT n.IdPersonne FROM rcs.Identite AS n WHERE n.EstCourante = 1 AND (n.Denomination LIKE {0} OR n.Patronyme LIKE {0})))");
+        var siren = DUneParte(SuretesRcs.Debiteur, "(x.Siren LIKE {0} OR x.IdPersonne IN (SELECT n.Id FROM rcs.Personne AS n WHERE n.Siren LIKE {0}))");
         var creancier = DUneParte(SuretesRcs.Creancier, "x.Denomination LIKE {0}");
         const string gestion = """
             i.Id IN (SELECT p.IdSurete FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite JOIN rcs.Identite AS n ON n.IdPersonne = e.IdPersonne
@@ -76,9 +83,10 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
     {
         var ou = string.Join(" AND ", new[] { Filtre }.Concat(filtres).Where(f => f.Length > 0));
         return LectureEcran.LireAsync(cn, $"""
-            SELECT TOP (@plafond) {Cle} AS Cle, i.NumeroInscription, t.Libelle AS TypeLibelle, i.DateInscription, i.DatePeremption, {Nom("b")} AS Debiteur, b.Siren, c.Denomination AS Creancier, r.DateEffet AS Radiee,
+            SELECT TOP (@plafond) {Cle} AS Cle, i.NumeroInscription, t.Libelle AS TypeLibelle, i.DateInscription, i.DatePeremption, {Nom("b")} AS Debiteur, b.Siren, h.Nom AS NomTitulaire, h.Siren AS SirenTitulaire, c.Denomination AS Creancier, r.DateEffet AS Radiee,
                    r.Id AS IdRadiation, CASE WHEN i.DatePeremption <= {Travail} THEN 1 ELSE 0 END AS Perimee, CASE WHEN i.DatePeremption <= DATEADD(MONTH, 3, {Travail}) THEN 1 ELSE 0 END AS Bientot, COUNT(*) OVER () AS Total
             FROM {Source}
+            {string.Format(CultureInfo.InvariantCulture, Rattachee, "b")}
             LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete
             OUTER APPLY (SELECT TOP (1) x.Denomination FROM {SuretesRcs.Parties} AS x WHERE x.IdSurete = i.Id AND x.Qualite = N'{SuretesRcs.Creancier}' ORDER BY x.Ordre, x.Id) AS c
             OUTER APPLY (SELECT TOP (1) x.Id, x.DateEffet FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'{SuretesRcs.Radiation}' ORDER BY x.Ordre) AS r
@@ -91,6 +99,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
         FormeLigne.Texte(r, "Debiteur") is { Length: > 0 } nom ? nom : "Sans débiteur",
         FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", AvecType ? FormeLigne.Texte(r, "TypeLibelle") : null, $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}",
             FormeLigne.DateDe(r, "DatePeremption") is { } p ? $"jusqu'au {FormeLigne.Date(p)}" : null, FormeLigne.Texte(r, "Siren") is { Length: > 0 } siren ? $"SIREN {FormeLigne.Siren(siren)}" : null,
+            Titulaire(r) is { Length: > 0 } titulaire ? $"rattachée à {titulaire}" : null,
             FormeLigne.Texte(r, "Creancier"), r["IdRadiation"] is int ? FormeLigne.DateDe(r, "Radiee") is { } x ? $"radiée le {FormeLigne.Date(x)}" : "radiée" : null),
         Groupe, EtatDe(r), []) { Id = FormeLigne.Texte(r, "Cle") };
 
@@ -131,9 +140,11 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
         await using (var r = await LectureV2.LireAsync(cn, $"""
             SELECT i.NumeroInscription, t.Libelle AS TypeLibelle, i.NumeroRegistre, i.DateInscription, i.DateEffet, i.DatePeremption, i.EstRenouvelable, i.EstParTransfert, a.NumeroInscription AS Renouvelle,
                    (SELECT TOP (1) n.NumeroInscription FROM rcs.Surete AS n WHERE n.IdSuretePrecedente = i.Id ORDER BY n.Id DESC) AS RenouveleePar,
-                   r.Id AS IdRadiation, r.DateEffet AS Radiee, r.Texte AS TexteRadiation
+                   r.Id AS IdRadiation, r.DateEffet AS Radiee, r.Texte AS TexteRadiation, h.Nom AS NomTitulaire, h.Siren AS SirenTitulaire
             FROM rcs.Surete AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete LEFT JOIN rcs.Surete AS a ON a.Id = i.IdSuretePrecedente
             OUTER APPLY (SELECT TOP (1) x.Id, x.DateEffet, x.Texte FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'{SuretesRcs.Radiation}' ORDER BY x.Ordre) AS r
+            OUTER APPLY (SELECT TOP (1) x.IdPersonne, x.Siren FROM {SuretesRcs.Parties} AS x WHERE x.IdSurete = i.Id AND x.Qualite = N'{SuretesRcs.Debiteur}' ORDER BY x.Ordre, x.Id) AS b
+            {string.Format(CultureInfo.InvariantCulture, Rattachee, "b")}
             WHERE i.Id = @i
             """, ct, new SqlParameter("@i", id)))
         {
@@ -141,6 +152,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
             numero = FormeLigne.Texte(r, "NumeroInscription");
             Dire("Numéro d'inscription", numero);
             Dire("Type d'inscription", FormeLigne.Texte(r, "TypeLibelle"));
+            Dire("Rattachée à l'entreprise", Titulaire(r));
             Dire("Date d'inscription", FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")));
             Dire("Date d'effet", FormeLigne.Date(FormeLigne.DateDe(r, "DateEffet")));
             Dire("Date de péremption", FormeLigne.Date(FormeLigne.DateDe(r, "DatePeremption")));

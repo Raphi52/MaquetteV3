@@ -85,7 +85,7 @@ internal sealed class EcrivainRenouvellementTresor : IEcrivainEcran
             if (!await r.ReadAsync(ct)) return valeurs;
             Poser(Inscription, ChampType, TypeTresor);
             Poser(Inscription, ChampRenouvelee, FormeLigne.Texte(r, "NumeroInscription"));
-            Poser(Creance, ChampMontant, r["MontantTotal"] is decimal m ? m.ToString("0.00", CultureInfo.InvariantCulture) : "");
+            Poser(Creance, ChampMontant, r["MontantTotal"] is decimal m ? m.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) : "");
             Poser(Creance, ChampMonnaie, FormeLigne.Texte(r, "Monnaie"));
         }
         var autres = new List<Dictionary<string, string>>();

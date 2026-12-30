@@ -5,6 +5,8 @@ ids: P1106206,P1106207,P1106208
 valeur: Transfert › Débiteur d'arrivée = 2020 B 61302
 resultat: fait
 contient: 3 inscriptions transférées de DEPART DU BANC à ARRIVEE DU BANC, n° de gestion 2020 B 61302, SIREN 511 060 302
+fiche: P1106206
+L'inscription › Caractéristiques › 3 = Rattachée à l'entreprise | ARRIVEE DU BANC, SIREN 511 060 302
 controle: SELECT STRING_AGG(CONCAT(p.Id, ':', i.IdPersonne, ':', i.Denomination, ':', i.SirenDeclare, ':', CONVERT(int, i.EstCourante)), ' / ') WITHIN GROUP (ORDER BY p.Id) FROM rcs.PartieSurete AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite WHERE p.Id IN (1106206, 1106207, 1106208) => 1106206:1106302:DEPART DU BANC:511060301:0 / 1106207:1106302:DEPART DU BANC:511060301:0 / 1106208:1106302:DEPART DU BANC:511060301:0
 controle: SELECT CONCAT(COUNT(*), '|', MAX(Denomination)) FROM rcs.Identite WHERE IdPersonne = 1106302 AND EstCourante = 1 => 1|ARRIVEE DU BANC
 controle: SELECT COUNT(*) FROM rcs.Surete WHERE Id IN (1106006, 1106007, 1106008) AND ModifieeLe = CAST(GETDATE() AS date) => 3
