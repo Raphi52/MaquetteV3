@@ -25,17 +25,13 @@ public sealed class SondeAudiences : ISondeEcran
     public string Code => "PROC_AUDIENCE";
 
     public string? Jeu => """
-        IF OBJECT_ID('v2.TYPE_CLASSEMENT') IS NULL
-            CREATE TABLE v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPECLASSE_LIBELLE_ECRAN varchar(35) NOT NULL);
-        IF COL_LENGTH('v2.TYPE_CLASSEMENT', 'R_TYPECLASSE_UTILISABLE_SAISIE') IS NULL
-            ALTER TABLE v2.TYPE_CLASSEMENT ADD R_TYPECLASSE_UTILISABLE_SAISIE bit NOT NULL CONSTRAINT DF_P9_TC_SAISIE DEFAULT (1);
         EXEC sp_executesql N'
         INSERT INTO pcol.TypeAudience (Code, Libelle, AParametrageCabinet, EstActif,
             EstAudience, AParametrageChambre) VALUES (''AU39'', ''Audience de la sonde 39'', 0, 1, 1, 1);
         INSERT INTO pcol.Chambre (Code, Libelle, EstActif, AParametrageSection)
             VALUES (''K39'', ''Chambre de la sonde 39'', 1, 1);
         INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES (''K39.A'', ''Section A de la sonde 39'', 1);
-        INSERT INTO v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_UTILISABLE_SAISIE) VALUES (''R39'', ''Renvoi de la sonde 39'', 1);';
+        INSERT INTO jeu.TypeClassementV2 (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_UTILISABLE_SAISIE) VALUES (''R39'', ''Renvoi de la sonde 39'', 1);';
         """;
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

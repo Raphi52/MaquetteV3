@@ -239,15 +239,15 @@ internal sealed partial class ExtractionJudiciaire
             if (ecriteSansInstance)
                 etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "").Ult("Dev Edition Contradictoire", "").Ult("Developpe Code Acte Proc", "")
                     .Ult("Date Decision", Tete(DemandesRcs.Procedure) is int pc ? FluxModelesHtml.Texte(await Scalaire("""
-                        SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN v2.INSTANCE AS i ON d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN WHERE i.INSTN_ID_PRCLL = @p
+                        SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN pcol.Instance AS i ON d.DCJDC_ID_INSTN = i.Id WHERE i.IdProcedure = @p
                         """, ("@p", pc))) : "").Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
             return;
         }
         var i = await Ligne("""
-            SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_PREMIERE_AUDIENCE,
-                   INSTN_CODE_AFFAIRE, INSTN_TEXTE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ACTE, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_AFFRE,
-                   INSTN_ID_INSTN_INSTANCE_PRINCIPA, INSTN_NOTE_AUDIENCE, INSTN_DATE_DEBUT_CAL
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id
+            SELECT Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, NatureAffaire AS INSTN_NATURE_AFFAIRE, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE, IdProcedure AS INSTN_ID_PRCLL, IdPrevention AS INSTN_ID_PREVE, DatePremiereAudience AS INSTN_PREMIERE_AUDIENCE,
+                   TypeAffaire AS INSTN_CODE_AFFAIRE, TexteActe AS INSTN_TEXTE_ACTE, DateSaisine AS INSTN_DATE_SAISINE_GREFFE, DateActe AS INSTN_DATE_ACTE, DateEnrolement AS INSTN_DATE_ENROLEMENT, NumeroRepertoire AS INSTN_NUM_REP_GENERAL, IdAffaire AS INSTN_ID_AFFRE,
+                   IdInstancePrincipale AS INSTN_ID_INSTN_INSTANCE_PRINCIPA, NoteAudience AS INSTN_NOTE_AUDIENCE, DateDebutCalendrier AS INSTN_DATE_DEBUT_CAL
+            FROM pcol.Instance WHERE Id = @id
             """, ("@id", id));
         if (i is null) return;
         var op = etape.Operation("Instance");
@@ -299,10 +299,10 @@ internal sealed partial class ExtractionJudiciaire
             """, ("@i", id))));
         op.Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
         op.Ult("num PC", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN pcol.ProcedureCollective AS p ON i.INSTN_ID_PRCLL = p.Id WHERE i.INSTN_ID_INSTN = @i
+            SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.Instance AS i INNER JOIN pcol.ProcedureCollective AS p ON i.IdProcedure = p.Id WHERE i.Id = @i
             """, ("@i", id))));
         op.Ult("num PRV", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT p.PREVE_NUM_PRV FROM v2.INSTANCE AS i INNER JOIN v2.PREVENTION AS p ON i.INSTN_ID_PREVE = p.PREVE_ID_PREVE WHERE i.INSTN_ID_INSTN = @i
+            SELECT p.PREVE_NUM_PRV FROM pcol.Instance AS i INNER JOIN v2.PREVENTION AS p ON i.IdPrevention = p.PREVE_ID_PREVE WHERE i.Id = @i
             """, ("@i", id))));
         op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ("@i", id))));
         op.Ult("juge du cabinet futur", FluxModelesHtml.Texte(await Scalaire("""
@@ -320,7 +320,7 @@ internal sealed partial class ExtractionJudiciaire
     /// <summary>« Date Audience » : la derniere audience de l'instance « F » (la procedure elle-meme) la plus recente de la PC (2P) ; vide sans PC.</summary>
     private async Task<string> DateAudienceDeLaPcAsync() => Tete(DemandesRcs.Procedure) is int pc ? FluxModelesHtml.Texte(await Scalaire("""
         SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
-        WHERE p.IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE LIKE '%f%' AND INSTN_ID_PRCLL = @p ORDER BY INSTN_DATE_ENROLEMENT DESC)
+        WHERE p.IdInstance = (SELECT TOP (1) Id FROM pcol.Instance WHERE NumeroRole LIKE '%f%' AND IdProcedure = @p ORDER BY DateEnrolement DESC)
         """, ("@p", pc))) : "";
 
     // ------------------------------------------------------------------------------------------------------------- PARTIES

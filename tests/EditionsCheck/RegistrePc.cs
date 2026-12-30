@@ -50,7 +50,7 @@ internal static partial class Programme
         await RecopierAsync(v2, $"SELECT * FROM dbo.CHIFFRES_PC WHERE CHFPC_ID_PRCLL IN ({pc})", cn, "v2.CHIFFRES_PC");
         await RecopierAsync(v2, "SELECT * FROM dbo.JUGE", cn, "pcol.Juge");
         await RecopierAsync(v2, "SELECT * FROM dbo.MANDATAIRE_PC", cn, "pcol.MandataireNomme");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})", cn, "v2.INSTANCE");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})", cn, "jeu.InstanceV2");
         await RecopierAsync(v2, $"SELECT * FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc}))", cn, "v2.APPEL_AFFAIRE");
         await RecopierAsync(v2, "SELECT * FROM dbo.AUDIENCE_CABINET", cn, "v2.AUDIENCE_CABINET");
         await RecopierAsync(v2, $"SELECT ADRBS_ID_ADRBS AS Id, ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN (SELECT PRCLL_ID_ADRBS FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode})", cn, "rcs.Adresse");

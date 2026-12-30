@@ -154,8 +154,8 @@ public static partial class RegistreDesPc
             SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, a.CodePostal, a.Localite AS LocalitePostale, p.TypeProcedure AS PRCLL_TYPE_PC, p.DateOuverture AS PRCLL_DATE_OUVERTURE, p.DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, p.DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF,
                    p.DateSortieCrise AS PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, p.Solution AS PRCLL_CODE_SOLUTION, p.DateSolution AS PRCLL_DATE_SOLUTION, p.SecondeSolution AS PRCLL_CODE_SOLUTION_2, p.DateSecondeSolution AS PRCLL_DATE_SOLUTION_2, p.MotifCloture AS PRCLL_CODE_CLOTURE, p.DateCloture AS PRCLL_DATE_CLOTURE,
                    h.CHFPC_CHIFFRE_AFFAIRE, h.CHFPC_SALARIES_OUVERTURE,
-                   (SELECT TOP (1) u.AUDNC_DATE FROM v2.INSTANCE AS i JOIN v2.APPEL_AFFAIRE AS f ON f.APPAF_ID_INSTN = i.INSTN_ID_INSTN JOIN v2.AUDIENCE_CABINET AS u ON u.AUDNC_ID_ADNC = f.APPAF_ID_ADNC
-                    WHERE (i.INSTN_NUM_ROLE LIKE '%[0-9]J[0-9]%' OR i.INSTN_NUM_ROLE LIKE '%F%') AND i.INSTN_ID_PRCLL = p.Id AND u.AUDNC_DATE > @maintenant ORDER BY u.AUDNC_DATE DESC) AS Prochaine
+                   (SELECT TOP (1) u.DateAudience FROM pcol.Instance AS i JOIN pcol.AppelAffaire AS f ON f.IdInstance = i.Id JOIN pcol.Audience AS u ON u.Id = f.IdAudience
+                    WHERE (i.NumeroRole LIKE '%[0-9]J[0-9]%' OR i.NumeroRole LIKE '%F%') AND i.IdProcedure = p.Id AND u.DateAudience > @maintenant ORDER BY u.DateAudience DESC) AS Prochaine
             FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse
             OUTER APPLY (SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = p.Id) AS h WHERE {filtre} ORDER BY p.NumeroProcedure, p.Id
             """, cn))

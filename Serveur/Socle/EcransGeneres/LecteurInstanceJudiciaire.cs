@@ -263,37 +263,37 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     private const string TypesMjud = "('JROP', 'JRIP', 'JRCT', 'JRPC', 'JRREF', 'JRJC', 'JRORC', 'JRDD')";
 
     // Le rang du groupe d'une instance dans la requete, par la meme table (GroupeDuType) : la partition du plafond par groupe.
-    private static readonly string RangGroupe = "CASE ca.R_CODEAFFAIR_TYPE_NUM_ROLE "
+    private static readonly string RangGroupe = "CASE ca.SerieRole "
         + string.Concat(GroupeDuType.Select(g => $"WHEN '{g.Key}' THEN {Array.IndexOf(Groupes, g.Value)} "))
         + $"ELSE {Array.IndexOf(Groupes, Contentieux)} END";
 
     // Les instances retenues d'abord (le rang dans leur groupe et le total du groupe), puis, pour elles seules, le verrou
     // (VerrouDemandeV2, Demande.cs:1290-1297) et la modification deja faite, ligne par ligne.
     private static readonly string Requete = $$"""
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               l.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
+        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
+               l.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, na.Libelle AS R_NATUREAFFA_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                                 WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                                 WHERE dd.IdInstance = i.Id
                                    AND d.CodeFonction IN ('MJUD', 'MODIPR', 'MJUD_TRIDIG') AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
-                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.INSTN_ID_INSTN))
+                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.Id))
                     THEN 1 ELSE 0 END AS Modifiee,
                l.TotalGroupe
-        FROM (SELECT i.INSTN_ID_INSTN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE,
-                     ROW_NUMBER() OVER (PARTITION BY {{RangGroupe}} ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC) AS Rang,
+        FROM (SELECT i.Id, ca.SerieRole,
+                     ROW_NUMBER() OVER (PARTITION BY {{RangGroupe}} ORDER BY i.NumeroRole DESC, i.Id DESC) AS Rang,
                      COUNT(*) OVER (PARTITION BY {{RangGroupe}}) AS TotalGroupe
-              FROM v2.INSTANCE AS i
-              JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-              WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesMjud}} /*recherche*/) AS l
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = l.INSTN_ID_INSTN
-        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
+              FROM pcol.Instance AS i
+              JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+              WHERE ca.SerieRole IN {{TypesMjud}} /*recherche*/) AS l
+        JOIN pcol.Instance AS i ON i.Id = l.Id
+        LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                     WHERE dd.IdInstance = i.Id
                        AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
                      ORDER BY d.Id) AS v
         WHERE l.Rang <= @plafond
-        ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
+        ORDER BY i.NumeroRole DESC, i.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -323,18 +323,18 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         string Role(string v) => FormeLigne.Contient(v.Replace(" ", "", StringComparison.Ordinal));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(i.INSTN_NUM_ROLE LIKE @texteRole OR i.INSTN_NOM_COURANT LIKE @texteNom)");
+            filtres.Add("(i.NumeroRole LIKE @texteRole OR i.NomCourant LIKE @texteNom)");
             parametres.Add(new SqlParameter("@texteRole", Role(recherche.Texte)));
             parametres.Add(new SqlParameter("@texteNom", FormeLigne.Contient(recherche.Texte)));
         }
         if (recherche.Critere(CritereRole) is { } role)
         {
-            filtres.Add("i.INSTN_NUM_ROLE LIKE @role");
+            filtres.Add("i.NumeroRole LIKE @role");
             parametres.Add(new SqlParameter("@role", Role(role)));
         }
         if (recherche.Critere(CritereNom) is { } nom)
         {
-            filtres.Add("i.INSTN_NOM_COURANT LIKE @nom");
+            filtres.Add("i.NomCourant LIKE @nom");
             parametres.Add(new SqlParameter("@nom", FormeLigne.Contient(nom)));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));
@@ -407,18 +407,18 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     internal static async Task<InstanceLue?> LireInstanceAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_TYPE_INSTANCE, i.INSTN_CODE_AFFAIRE,
-                   ca.R_CODEAFFAIR_LIBELLE_ECRAN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, ac.CodeActe AS R_CODEACTEPR_ISO,
-                   i.INSTN_DATE_ACTE, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
-                   i.INSTN_IP_EUROPEENNE, i.INSTN_NOTE_AUDIENCE,
-                   (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.INSTN_ID_INSTN) AS NbAppels,
-                   (SELECT MIN(p.PRT_DATE_ACTE) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%') AS ActeDefendeurs
-            FROM v2.INSTANCE AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
-            JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-            LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.INSTN_CODE_ACTE_PROCE
-            LEFT JOIN v2.DELIVRANCE AS dl ON dl.R_DELIVRANCE_VALEUR = i.INSTN_DELIVRANCE
-            WHERE i.INSTN_ID_INSTN = @id AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {TypesMjud}
+            SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.TypeInstance AS INSTN_TYPE_INSTANCE, i.TypeAffaire AS INSTN_CODE_AFFAIRE,
+                   ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN, ca.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, na.Libelle AS R_NATUREAFFA_LIBELLE_ECRAN, ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, ac.CodeActe AS R_CODEACTEPR_ISO,
+                   i.DateActe AS INSTN_DATE_ACTE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
+                   i.EstInjonctionEuropeenne AS INSTN_IP_EUROPEENNE, i.NoteAudience AS INSTN_NOTE_AUDIENCE,
+                   (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.Id) AS NbAppels,
+                   (SELECT MIN(p.PRT_DATE_ACTE) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') AS ActeDefendeurs
+            FROM pcol.Instance AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
+            JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
+            LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.TypeActeProcedure
+            LEFT JOIN v2.DELIVRANCE AS dl ON dl.R_DELIVRANCE_VALEUR = i.ModeDelivrance
+            WHERE i.Id = @id AND ca.SerieRole IN {TypesMjud}
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -446,8 +446,8 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     private static async Task<string> ProcedureDeAsync(SqlConnection cn, int instance, CancellationToken ct)
     {
         const string sql = """
-            SELECT COALESCE(p.NumeroProcedure, r.PREVE_NUM_PRV, '') FROM v2.INSTANCE AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
-            LEFT JOIN v2.PREVENTION AS r ON r.PREVE_ID_PREVE = i.INSTN_ID_PREVE WHERE i.INSTN_ID_INSTN = @i
+            SELECT COALESCE(p.NumeroProcedure, r.PREVE_NUM_PRV, '') FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+            LEFT JOIN v2.PREVENTION AS r ON r.PREVE_ID_PREVE = i.IdPrevention WHERE i.Id = @i
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn);
@@ -578,8 +578,8 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             {
                 Colonnes = ["Date", "Type de décision"],
                 Lignes = await LignesAsync(cn, """
-                    SELECT ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Quand, d.DCJDC_TYPE_DECISION, t.R_TYPEDECISI_LIBELLE_ECRAN
-                    FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+                    SELECT ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Quand, d.DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN
+                    FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
                     WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
                     """, id, r => [FormeLigne.Date(FormeLigne.DateDe(r, "Quand")),
                                    FormeLigne.Joindre(FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN"))], ct),

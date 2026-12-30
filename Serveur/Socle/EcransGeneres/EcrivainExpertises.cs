@@ -169,8 +169,8 @@ internal static class CompteMesure
         await using (var r = await geste.LireAsync("""
             SELECT p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_NOM, NULL AS Role FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @instance
             UNION ALL
-            SELECT p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_NOM, i.INSTN_NUM_ROLE FROM v2.PARTIE AS p INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN
-            WHERE i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = @instance
+            SELECT p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_NOM, i.NumeroRole FROM v2.PARTIE AS p INNER JOIN pcol.Instance AS i ON i.Id = p.PRT_ID_INSTN
+            WHERE i.IdInstancePrincipale = @instance
             """, ct, new SqlParameter("@instance", idInstance)))
             while (await r.ReadAsync(ct))
             {
@@ -383,8 +383,8 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync("""
-                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT
-                FROM v2.MESURE AS m INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id
+                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT
+                FROM v2.MESURE AS m INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id
                 """, ct, new SqlParameter("@id", id));
             if (await r.ReadAsync(ct))
                 mesures.Add(new Mesure(r.GetInt32(0), FormeLigne.Texte(r, "MSINS_NUM_MESURE"), r.GetInt32(2), FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT")));
@@ -832,11 +832,11 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
     private static async Task<Ecriture?> EcritureAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.INSTN_NUM_ROLE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
+            SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
                    CONVERT(decimal(19, 4), ISNULL(c.CPTME_MONTANT_TTC, 0)) AS Montant, CONVERT(decimal(19, 4), c.CPTME_MONTANT_TVA) AS Tva, c.CPTME_ID_PRT, c.CPTME_ID_PRTCP,
                    c.CPTME_ACQUITTE, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_BANQUE_TIREUR, c.CPTME_NUM_TITRE, c.CPTME_ID_BANQU,
                    c.CPTME_MODE_PAIEMENT
-            FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN
+            FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
             WHERE c.CPTME_ID_CPTME = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

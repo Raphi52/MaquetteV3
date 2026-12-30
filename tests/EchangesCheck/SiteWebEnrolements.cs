@@ -148,15 +148,15 @@ internal static partial class BancJudiciaire
         // --- La confirmation : aux mots de RIG v2, a l'avocat, et seulement pour un enrolement accepte du site.
         await Lire(b.Greffe, "UPDATE ref.InformationGreffe SET SiteLocal = 'http://www.greffe-du-banc.fr'; IF OBJECT_ID('v2.PARAM_EDITIONS') IS NOT NULL DROP TABLE v2.PARAM_EDITIONS; SELECT CONVERT(varchar(50), 'de Grenoble') PRMED_DE_NOM_MIN INTO v2.PARAM_EDITIONS;");
         var courriel = await EnrolementsSiteWeb.ConfirmationAsync(b.Greffe, premier, "greffe@exemple.fr", default);
-        var role = V((await Lire(b.Greffe, "SELECT INSTN_NUM_ROLE r FROM v2.INSTANCE JOIN v2.DEMAT_RPJC_ENR ON RPJCE_ID_INSTN = INSTN_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0]["r"]);
+        var role = V((await Lire(b.Greffe, "SELECT INSTN_NUM_ROLE r FROM jeu.InstanceV2 JOIN v2.DEMAT_RPJC_ENR ON RPJCE_ID_INSTN = INSTN_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0]["r"]);
         Exiger(courriel is not null && courriel.Destinataires == V(tires[0]["mail"]) && courriel.Sujet == $"Greffe de Commerce de Grenoble : Confirmation de votre demande d'enrôlement du {(DateTime)tires[0]["le"]!:dd/MM/yyyy}" && courriel.Html.Contains($"Numéro de rôle : {role}<br />", StringComparison.Ordinal),
             "la confirmation porte le sujet de RIG v2, le numéro de rôle, et va à l'adresse de l'avocat");
 
         // --- Refuser ; ce qui manque au greffe.
         await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1' WHERE RPJCE_ID_RPJCE = @i", ("@i", premier));
-        var audienceV2 = await Lire(b.Greffe, "SELECT * INTO #aud FROM pcol.Audience; DELETE FROM pcol.Audience; SELECT COUNT(*) n FROM v2.INSTANCE");
+        var audienceV2 = await Lire(b.Greffe, "SELECT * INTO #aud FROM pcol.Audience; DELETE FROM pcol.Audience; SELECT COUNT(*) n FROM jeu.InstanceV2");
         var sans = await Accepter(premier, (DateTime)tires[0]["le"]!, (TraitementEnrolement.Etat, "A"));
-        Exiger(sans is IssueGeste.Refus { Motif: var motif } && motif.Contains("n'existe pas au greffe", StringComparison.Ordinal) && Equals((await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.INSTANCE"))[0]["n"], audienceV2[0]["n"]), "une audience inconnue : refusé, rien n'est écrit");
+        Exiger(sans is IssueGeste.Refus { Motif: var motif } && motif.Contains("n'existe pas au greffe", StringComparison.Ordinal) && Equals((await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"], audienceV2[0]["n"]), "une audience inconnue : refusé, rien n'est écrit");
         Exiger((await LectureConsultationJud.LireXmlAsync(b.Greffe, premier, default)).Anomalies!.Contains("Audience non trouvée", StringComparison.Ordinal), "et l'agent le lit avant d'accepter");
         var rejet = await Accepter(premier, DateTime.Now, (TraitementEnrolement.Etat, "R"), (TraitementEnrolement.TypeRejet, "MQPIECE"), (TraitementEnrolement.MotifRejet, "Il manque l'assignation"));
         var suivi = (await Lire(b.Greffe, "SELECT WDMND_ETAT e, WDMND_MOTIF_REJET m, RPJCE_ETAT s FROM v2.WEB_DEMANDE JOIN v2.DEMAT_RPJC_ENR ON RPJCE_REFERENCE_DEMANDE = CONVERT(varchar(12), WDMND_ID_WEB) WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0];

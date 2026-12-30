@@ -92,7 +92,7 @@ public sealed class ReglesPassages : IReglesImport
             new("PRJRC_ID_PRJRC", "Id"), new("PRJRC_ID_ACTRC", "IdAction"), new("PRJRC_NUM_ORDRE", "Ordre"), new("PRJRC_ETAT_JUGE_RCS", "Etat"), new("PRJRC_DATE_JUGE", "DateJuge"),
             new("PRJRC_DATE_PARQUET", "DateParquet"), new("PRJRC_DATE", "DateDecision"), new("PRJRC_NUMERO", "NumeroDecision"), new("PRJRC_TYPE_DECISION", "TypeDecision", Conversion.VideEnNull),
             new("PRJRC_SENS_GENERAL", "SensDecision", Conversion.VideEnNull), new("PRJRC_COMPETENCE_CIVILE", "EstCompetenceCivile"),
-        ]), ("IdAction", null));
+        ]), ("IdAction", null), ("TypeDecision", null));
 
     private static TableImport Pieces => ReglesPersonnes.Regle("rcs.PieceParDefaut", null, new OrigineV2("ABREGE_PIECE_DEFAUT", "R_ABREGEPIEC_CLE",
         [

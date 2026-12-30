@@ -185,7 +185,7 @@ namespace RIG.METIER.JUDICIAIRE
                 _ => null
             };
             if (filtre == null) return null;
-            var role = Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE " + filtre).FirstOrDefault();
+            var role = Lire("SELECT INSTN_NUM_ROLE FROM jeu.InstanceV2 WHERE " + filtre).FirstOrDefault();
             return role == null ? null : new() { NumeroRole = role[0].ToString() };
         }
     }

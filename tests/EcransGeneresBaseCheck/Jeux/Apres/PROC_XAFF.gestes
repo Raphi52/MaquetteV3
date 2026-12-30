@@ -12,4 +12,4 @@ valeur: Parties › Représentation = A
 resultat: fait
 contient: Instance 2026I12007 corrigée dans la base du greffe : défendeur n° 1 modifié ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SA » ; demande D{QUANTIEME}
 controle: SELECT CONCAT(PRT_DESIGNATION, '|', PRT_NOM, '|', PRT_MODE_PRESENTATION) FROM v2.PARTIE WHERE PRT_ID_PRT = 1200307 => KAPPA BANC SA|KAPPA BANC SA|A
-controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SA
+controle: SELECT INSTN_NOM_COURANT FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SA

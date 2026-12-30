@@ -91,24 +91,24 @@ internal static class OrdonnancesPresidentV2
     /// les deux ecrans d'injonctions et EcransGeneresBaseCheck s'arretaient sur « Invalid object name 'rcs.ParametreNatureDiligence' ».
     /// </summary>
     internal static string AFacturerSql(string nature, string relance) => $"""
-        SELECT i.INSTN_ID_INSTN AS IdInstance, i.INSTN_NUM_ROLE AS Role, inj.IdDossier, od.DCJDC_TYPE_DECISION AS TypeOrdonnance,
+        SELECT i.Id AS IdInstance, i.NumeroRole AS Role, inj.IdDossier, od.DCJDC_TYPE_DECISION AS TypeOrdonnance,
                od.DCJDC_DATE_PREVUE AS DatePrevue
         FROM (SELECT r.IdInstance, a.IdDossier, ROW_NUMBER() OVER (PARTITION BY r.IdInstance ORDER BY r.Id DESC) AS Rang
               FROM rcs.Relance AS r
               JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = '{nature}'
               JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
               WHERE r.TypeRelance = '{relance}' AND r.IdInstance IS NOT NULL) AS inj
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = inj.IdInstance
+        JOIN pcol.Instance AS i ON i.Id = inj.IdInstance
         CROSS APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE AS d
-                     WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY d.DCJDC_ID_DCJDC DESC) AS od
+                     WHERE d.DCJDC_ID_INSTN = i.Id ORDER BY d.DCJDC_ID_DCJDC DESC) AS od
         WHERE inj.Rang = 1
           AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p
                                          WHERE p.Niveau = 'Nature' AND p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.Ordre IS NULL
                                            AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' ORDER BY p.Id)
           AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS jf JOIN rcs.Demande AS df ON df.Id = jf.IdDemande
-                          WHERE jf.IdInstance = i.INSTN_ID_INSTN
+                          WHERE jf.IdInstance = i.Id
                             AND {Facturee("df")} AND df.CodeFonction <> 'OPE')
-          AND NOT EXISTS (SELECT 1 FROM rcs.Demande AS da WHERE da.IdAffaire = i.INSTN_ID_AFFRE AND {Facturee("da")} AND da.CodeFonction <> 'OPE')
+          AND NOT EXISTS (SELECT 1 FROM rcs.Demande AS da WHERE da.IdAffaire = i.IdAffaire AND {Facturee("da")} AND da.CodeFonction <> 'OPE')
         """;
 
     /// <summary>La demande d'alias <paramref name="d"/> est facturee : son indicateur, ou une facture ecrite pour elle (en-tete, FACTUREE).</summary>
@@ -231,7 +231,7 @@ internal static class OrdonnancesPresidentV2
         DateTime? saisine;
         int? affaire;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE, INSTN_ID_AFFRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateSaisine AS INSTN_DATE_SAISINE_GREFFE, IdAffaire AS INSTN_ID_AFFRE FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", n)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Instance introuvable dans la base du greffe ({id}).");
@@ -264,7 +264,7 @@ internal static class OrdonnancesPresidentV2
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
             WHERE {Facturee("d")} AND d.CodeFonction <> 'OPE'
-              AND (d.IdAffaire = (SELECT i.INSTN_ID_AFFRE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i)
+              AND (d.IdAffaire = (SELECT i.IdAffaire FROM pcol.Instance AS i WHERE i.Id = @i)
                    OR EXISTS (SELECT 1 FROM rcs.DemandeObjet AS j WHERE j.IdDemande = d.Id AND j.IdInstance = @i))
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@i", n)))

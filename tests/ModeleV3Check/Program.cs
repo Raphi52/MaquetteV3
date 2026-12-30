@@ -498,6 +498,7 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 17 du plan-30d57fd7 (RCS-217) : ce que l'observatoire statistique compte.
+        ("pcol.Instance", ParLObservatoire, "EstTimbreAideJuridictionnelle EstExonereeTimbre EstTimbreDematerialise DateSaisieAideJuridictionnelle"), ("pcol.TypeDecision", ParLObservatoire, "RubriqueCng CodeIso"),
         ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("pcol.MotifCloture", ParLObservatoire, "RubriqueCng"), ("pcol.TypeEvenement", ParLObservatoire, "RubriqueCng"),
         // Lot 20 (PCOL-003) : les procédures collectives, leurs évènements et leurs codes.
         ("pcol.EffetEtat", "ce qu'un acte, une décision ou un évènement fait de l'état d'une PC (124 règles dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne l'applique encore",

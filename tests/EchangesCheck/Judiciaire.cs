@@ -173,7 +173,7 @@ internal static partial class BancJudiciaire
             await Copier(b, $"SELECT TOP (0) * FROM dbo.{t}", "v2." + t);
         }
         await Copier(b, "SELECT CLIEN_ID_CLIEN Id, CLIEN_NUMERO_COMPTE NumeroCompte, CLIEN_NOM Nom, CLIEN_TYPE Type, CONVERT(bit, 0) EstComptePc, CONVERT(bit, 0) EstCompteWeb FROM dbo.CLIENT WHERE CLIEN_NUMERO_COMPTE = '99999999'", "rec.Client");
-        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE", "v2.INSTANCE");
+        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE", "jeu.InstanceV2");
     }
 
     private static IConfiguration Configuration(params (string Cle, string? Valeur)[] cles)
@@ -421,7 +421,7 @@ internal static partial class BancJudiciaire
     /// <summary>La note posee par la V3 est dans celle que RIG v2 a laissee sur le meme appel d'affaire.</summary>
     private static async Task<List<string>> EcartsNoteAsync(Banc b, Dictionary<string, object?> v2)
     {
-        var posees = await Lire(b.Greffe, "SELECT Id, NoteAudience FROM pcol.AppelAffaire WHERE NoteAudience IS NOT NULL AND IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @r)", ("@r", v2["RPJCR_NUMERO_AFFAIRE"]));
+        var posees = await Lire(b.Greffe, "SELECT Id, NoteAudience FROM pcol.AppelAffaire WHERE NoteAudience IS NOT NULL AND IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE = @r)", ("@r", v2["RPJCR_NUMERO_AFFAIRE"]));
         var gardees = await Lire(b.Rig, "SELECT APPAF_ID_APPAF i, APPAF_NOTE_AUDIENCE n FROM APPEL_AFFAIRE WHERE APPAF_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM INSTANCE WHERE INSTN_NUM_ROLE = @r) AND APPAF_NOTE_AUDIENCE LIKE '%Demande de renvoi infogreffe%'", ("@r", v2["RPJCR_NUMERO_AFFAIRE"]));
         if (posees.Count == 0) return gardees.Count == 0 ? [] : ["note d'audience absente"];
         return posees.All(p => ((string)p["NoteAudience"]!).Split("\r\nDemande de renvoi").All(n => gardees.Any(x => Equals(x["i"], p["Id"]) && ((string)x["n"]!).Contains(n, StringComparison.Ordinal)))) ? [] : ["note d'audience"];

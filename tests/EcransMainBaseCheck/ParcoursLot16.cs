@@ -40,10 +40,6 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
     public async Task JouerAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PREVE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PREVE int NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PHASE_TRAITEMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PHASE_TRAITEMENT varchar(10) NULL;
@@ -80,13 +76,13 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             EXEC sp_executesql N'
-            INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES (''OP46'', ''JROP'', ''RP'');
+            INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES (''OP46'', ''JROP'', ''RP'');
             INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_UTILISABLE_SAISIE,
                     R_CODEEVEPRO_AVEC_DEPOT, R_CODEEVEPRO_CATEGORIE_DEPOT_INS, R_CODEEVEPRO_COMPATIBLE_OP)
                 VALUES (''DJ46'', ''Dépôt de requête (lot 16)'', ''1'', 1, 1, ''S46'', 1);
             INSERT INTO rcs.CategorieDepot (Code, Libelle, TypeNumeroDepot) VALUES (''S46'', ''Requêtes lot 16'', ''JD46S'');
             INSERT INTO jeu.Affaire (Id, CreeLe) VALUES (4600011, @aujourdhui);
-            INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_AFFRE, INSTN_CODE_AFFAIRE, INSTN_TYPE_INSTANCE, INSTN_DATE_ENROLEMENT)
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_AFFRE, INSTN_CODE_AFFAIRE, INSTN_TYPE_INSTANCE, INSTN_DATE_ENROLEMENT)
                 VALUES (4600001, ''2026R46001'', ''DEPOT CERTIFICAT LOT 16'', 4600011, ''OP46'', ''RP'', @aujourdhui);
             ', N'@aujourdhui datetime', @aujourdhui;
             """);

@@ -92,7 +92,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.DateCloture) AS Cloture FROM rcs.Exercice AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
-        SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.INSTN_NUM_ROLE,
+        SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.NumeroRole,
                NULL, (SELECT MAX(ex.DateCloture) FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id), r.Id,
                NULL, NULL
         FROM rcs.Relance AS r
@@ -100,7 +100,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
         JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
+        LEFT JOIN pcol.Instance AS i ON i.Id = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
         SELECT CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 1
@@ -122,11 +122,11 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X' AND inj.DateInjonction IS NOT NULL
         UNION ALL
         SELECT 2, 'O', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, o.DatePrevue, o.Role, NULL, NULL, o.IdInstance,
-               o.TypeOrdonnance, td.R_TYPEDECISI_LIBELLE_ECRAN
+               o.TypeOrdonnance, td.Libelle
         FROM ({OrdonnancesPresidentV2.AFacturerSql("SDCA", "IDCA")}) AS o
         JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = o.TypeOrdonnance
         ) AS l
         ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.DMND_DATE_CREATION, l.DateInjonction) DESC, l.IdDemande DESC
         """;

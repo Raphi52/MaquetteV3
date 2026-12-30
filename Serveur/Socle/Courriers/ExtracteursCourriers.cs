@@ -24,8 +24,8 @@ internal sealed class ExtracteurInstance : IExtracteurEdition
         if (!int.TryParse(idSource.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return (null, $"L'instance « {idSource} » n'est pas un identifiant de la base (INSTN_ID_INSTN).");
         await using var cmd = new SqlCommand("""
-            SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id
+            SELECT Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateEnrolement AS INSTN_DATE_ENROLEMENT, NumeroRepertoire AS INSTN_NUM_REP_GENERAL
+            FROM pcol.Instance WHERE Id = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);

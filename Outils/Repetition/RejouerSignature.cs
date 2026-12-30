@@ -122,7 +122,7 @@ internal static partial class RejouerFormalite
             // La minute d'une decision suivante de la meme instance (le retrait du role d'une injonction, des mois apres) n'existait pas encore.
             await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NUM_REPERTOIRE = NULL WHERE DCJDC_ID_INSTN = @i AND DCJDC_ID_DCJDC > @j", ("@i", instance), ("@j", decision));
             // Le type de la decision a perdu dans RIG_DEV sa nature de depot au coffre-fort et sa nature du Tribunal digital (NULL le 24/12/2026) : celles que RIG v2 a ecrites sur les courriers de cette signature.
-            await ExecuterSqlAsync(v3, "UPDATE t SET R_TYPEDECISI_TYPE_DECISION_COFFRE = @c, R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC = @t FROM v2.TYPE_DECISION AS t JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_TYPE_DECISION = t.R_TYPEDECISI_VALEUR WHERE j.DCJDC_ID_DCJDC = @j",
+            await ExecuterSqlAsync(v3, "UPDATE t SET NaturePieceCoffre = @c, NaturePieceTribunalDigital = @t FROM pcol.TypeDecision AS t JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_TYPE_DECISION = t.Code WHERE j.DCJDC_ID_DCJDC = @j",
                 ("@j", decision), ("@c", await ReglageDAlorsAsync("DMNED_CODE_CFECP", f)), ("@t", await ReglageDAlorsAsync("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", f)));
             // Un changement de juge : le changement redevient en attente, l'ancien juge en mission, le nouveau pas encore la.
             await ExecuterSqlAsync(v3, """
@@ -142,7 +142,7 @@ internal static partial class RejouerFormalite
         {
             // Les organes de la procedure au jour de la signature : un mandataire nomme depuis n'y est pas encore, celui qui a fini depuis y est toujours.
             await ExecuterSqlAsync(v3, """
-                DECLARE @pc int = (SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i);
+                DECLARE @pc int = (SELECT IdProcedure FROM pcol.Instance WHERE Id = @i);
                 DELETE FROM pcol.OrganeProcedure WHERE IdProcedure = @pc AND IdMandataireJudiciaire IS NOT NULL AND DateDebut > @jour;
                 -- Un evenement deja survenu ce jour (la meme decision rejouee avec sa mere) ne se referait pas (_DoGenererEvenementsProcedure, :2546).
                 UPDATE pcol.Evenement SET DateEvenement = DATEADD(day, -1, DateEvenement) WHERE IdInstance = @i AND EstSurvenu = 1 AND DateEvenement >= CONVERT(date, GETDATE());
@@ -177,8 +177,8 @@ internal static partial class RejouerFormalite
             sortie.WriteLine($"  date saisie par l'agent : {(jour - rendue).Days} jour(s) avant la signature, prevue {(j["DCJDC_DATE_PREVUE"] is DateTime q ? $"{(jour - q.Date).Days}" : "non renseignee")}");
         }
         var retires = await LireAsync(v3, $"""
-            SELECT DISTINCT RTRIM(di.DTINS_CODE) AS c FROM v2.DECISION_JUDICIAIRE AS j JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = j.DCJDC_TYPE_DECISION
-            JOIN v2.CEP_EDITION AS ce ON ce.CEPED_CODE_EVE_PRO = t.R_TYPEDECISI_CODE_EVE_PRO CROSS APPLY STRING_SPLIT(REPLACE(ce.CEPED_DESTI_MODE_ENVOI, ';', ','), ',') AS s
+            SELECT DISTINCT RTRIM(di.DTINS_CODE) AS c FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION
+            JOIN v2.CEP_EDITION AS ce ON ce.CEPED_CODE_EVE_PRO = t.TypeEvenement CROSS APPLY STRING_SPLIT(REPLACE(ce.CEPED_DESTI_MODE_ENVOI, ';', ','), ',') AS s
             JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS di ON di.DTINS_TYPE = LTRIM(RTRIM(s.value)) AND di.DTINS_ACTIF = 1 WHERE j.DCJDC_ID_DCJDC IN ({string.Join(", ", paires.Select(p => p.Decision))})
             """);
         var gardes = (await LireAsync(v2, $"SELECT DISTINCT RTRIM(DMNED_VALEUR_ID_DESTINATAIRE) AS c FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", paires.Select(p => p.Demande["DMND_ID_DMND"]))}) AND DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'INST%'"))

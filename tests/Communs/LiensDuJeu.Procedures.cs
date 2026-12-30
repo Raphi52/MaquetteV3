@@ -50,6 +50,7 @@ internal static partial class LiensDuJeu
     /// <summary>La valeur qu'un jeu dit pour cette colonne, en V3 (<paramref name="i"/> : la ligne posee, sous ses noms V2).</summary>
     private static string Dite(CarteTable t, (string V2, string V3) c, string i) => c.V2 switch
     {
+        "CMPST_ID_PRQTR" => $"(SELECT q.Id FROM pcol.Parquetier AS q WHERE q.Numero = {i}.{c.V2})",
         "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
         _ when c.V3 == "IdCompte" => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
         _ when t is Organes.Role && CodesDunRole.Contains(c.V3) => $"NULLIF({i}.{c.V2}, '')",
@@ -76,6 +77,13 @@ internal static partial class LiensDuJeu
             FROM #lProcedureCollective AS l WHERE l.IdIdentite < -1000000 AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS p WHERE p.Id = l.IdIdentite);
             SET IDENTITY_INSERT rcs.Identite OFF;
         END;
+        """;
+
+    /// <summary>L'affaire qu'une instance nomme sans que le jeu l'ait posee entre vide, comme celle d'une demande (LiensDuJeu.cs).</summary>
+    private const string AffairesNommees = """
+        SET IDENTITY_INSERT rcs.Affaire ON;
+        INSERT INTO rcs.Affaire (Id) SELECT DISTINCT l.IdAffaire FROM #lInstance AS l WHERE l.IdAffaire IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = l.IdAffaire);
+        SET IDENTITY_INSERT rcs.Affaire OFF;
         """;
 
     private static string Pose(CarteTable t)

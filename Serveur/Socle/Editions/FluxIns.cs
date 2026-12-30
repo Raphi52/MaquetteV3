@@ -22,7 +22,7 @@ internal static class FluxIns
     internal static async Task EtapesAsync(ExtractionJudiciaire x)
     {
         // L'instance dont l'edition est la source, puis sa procedure (script « TB_EDITION » d'EDIT0 : 2P = INSTN_ID_PRCLL de 2J).
-        var instance = await x.SourceAsync("SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUMERO_SOURCE = @s", DemandesRcs.Instance, "INSTANCE");
+        var instance = await x.SourceAsync("SELECT TOP (1) Id AS INSTN_ID_INSTN FROM pcol.Instance WHERE NumeroSource = @s", DemandesRcs.Instance, "INSTANCE");
         var pc = await x.EntierAsync(FluxActesJudiciaires.PcDeLInstance, instance) ?? x.Tete(DemandesRcs.Procedure);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();

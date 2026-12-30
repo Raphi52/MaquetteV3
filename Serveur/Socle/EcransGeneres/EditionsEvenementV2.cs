@@ -1021,13 +1021,8 @@ internal static class EditionsEvenementV2
     /// </summary>
     internal static async Task<List<Destinataire>> ActeursInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colInst = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        string I(string c) => colInst.Contains(c) ? $"i.{c}" : "CAST(NULL AS int)";
         int? pc = null, pv = null, principale = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT {I("INSTN_ID_PRCLL")} AS Pc, {I("INSTN_ID_PREVE")} AS Pv, {I("INSTN_ID_INSTN_INSTANCE_PRINCIPA")} AS Principale
-            FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i
-            """, ct, new SqlParameter("@i", idInstance)))
+        await using (var r = await geste.LireAsync("SELECT IdProcedure AS Pc, IdPrevention AS Pv, IdInstancePrincipale AS Principale FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
             {
                 int? N(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
@@ -1040,10 +1035,8 @@ internal static class EditionsEvenementV2
         liste.AddRange(await RecoursAsync(geste, idInstance, ct));
         liste.AddRange(await JugesInstanceAsync(geste, idInstance, ct));
         var jointes = new List<int>();
-        if (colInst.Contains("INSTN_ID_INSTN_INSTANCE_PRINCIPA"))
-            await using (var r = await geste.LireAsync("SELECT INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = @i ORDER BY INSTN_ID_INSTN",
-                             ct, new SqlParameter("@i", idInstance)))
-                while (await r.ReadAsync(ct)) jointes.Add(r.GetInt32(0));
+        await using (var r = await geste.LireAsync("SELECT Id FROM pcol.Instance WHERE IdInstancePrincipale = @i ORDER BY Id", ct, new SqlParameter("@i", idInstance)))
+            while (await r.ReadAsync(ct)) jointes.Add(r.GetInt32(0));
         if (jointes.Count == 0 && principale is { } p) jointes.Add(p);
         foreach (var j in jointes)
             liste.AddRange((await PartiesAsync(geste, j, ct)).Select(e => e.AvecCode(e.Code + "J")));

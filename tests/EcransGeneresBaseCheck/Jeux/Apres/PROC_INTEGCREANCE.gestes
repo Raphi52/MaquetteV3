@@ -30,32 +30,32 @@ ids: 2202104
 resultat: fait
 contient: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE D (contestation) ; 0 créance en erreur.
 contient: Contestation de CREANCIER CONTESTE D : instance
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202104 AND INSTN_CODE_AFFAIRE = 'KCC7' AND INSTN_NATURE_AFFAIRE = 'CEC' AND INSTN_CODE_ACTE_PROCE = 'QRE' AND INSTN_ETAT_VAX = '0202' AND INSTN_QUALIF_JURIDICTION = 'K' AND INSTN_QUALIF_PROCEDURE = '7' AND INSTN_TYPE_INSTANCE = 'JC' AND INSTN_NUM_REP_GENERAL IS NOT NULL => 1
-controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'F' THEN 1 ELSE 0 END)) FROM v2.PARTIE WHERE PRT_ID_INSTN = (SELECT INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202104) => 2|1|1
-controle: SELECT CONCAT(a.IdAudience, '|', a.TypeClassement, '|', a.HeureAppel, '|', a.EtatRetour, '|', a.NumeroOrdre) FROM pcol.AppelAffaire AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.IdInstance WHERE i.INSTN_ID_CRTRA = 2202104 => 990101|CCBER|12:00|A|1
-controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 => 2CONCECDEB,2CONCEC
-controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation du débiteur devant le Juge Commissaire pour contestation de créances') THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104 AND INSTN_CODE_AFFAIRE = 'KCC7' AND INSTN_NATURE_AFFAIRE = 'CEC' AND INSTN_CODE_ACTE_PROCE = 'QRE' AND INSTN_ETAT_VAX = '0202' AND INSTN_QUALIF_JURIDICTION = 'K' AND INSTN_QUALIF_PROCEDURE = '7' AND INSTN_TYPE_INSTANCE = 'JC' AND INSTN_NUM_REP_GENERAL IS NOT NULL => 1
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'F' THEN 1 ELSE 0 END)) FROM v2.PARTIE WHERE PRT_ID_INSTN = (SELECT INSTN_ID_INSTN FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104) => 2|1|1
+controle: SELECT CONCAT(a.IdAudience, '|', a.TypeClassement, '|', a.HeureAppel, '|', a.EtatRetour, '|', a.NumeroOrdre) FROM pcol.AppelAffaire AS a JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = a.IdInstance WHERE i.INSTN_ID_CRTRA = 2202104 => 990101|CCBER|12:00|A|1
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 => 2CONCECDEB,2CONCEC
+controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation du débiteur devant le Juge Commissaire pour contestation de créances') THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
 controle: SELECT CONCAT(CRTRA_ID_CAB, '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_HEURE_CONVOC, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => 990101|CCBER|12:00|oui
 controle: SELECT CONCAT(d.Etat, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'INTCREA' AND d.Nom = 'Contestation créance CREANCIER CONTESTE D' => V|Contestation créance CREANCIER CONTESTE D
-controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation devant le Juge Commissaire pour admission de créances') THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
+controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation devant le Juge Commissaire pour admission de créances') THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'INTCREA' AND d.Nom = 'Contestation créance CREANCIER CONTESTE D' => 0
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'INTCREA' AND d.Nom = 'Contestation créance CREANCIER CONTESTE D' => 2
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' => 0
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Contestation créance CREANCIER CONTESTE D' => Convocation au débiteur (banc) ; Convocation au créancier (banc)
-controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
-controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
+controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
+controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la séance se déroulera dans la salle du banc.' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCEC' => oui
 # Lot 37 (plan-9ec7f16d, 24/12/2026), les defauts C1, C3, C4 et C5 du tirage au sort (tirages-lot33.md) :
 # C5. L'affaire porte le creancier SEUL (INSTN_NOM_COURANT = CRTRA_NOM_CR, IntegrationCreances.cs:232 ; 5 087 instances KCC7 sur 5 205 depuis 2025 dans RIG_DEV, les
 # autres renommees ensuite) ; le debiteur se presente « A » (Partie.cs:408) ; le texte de l'acte (Instance.ConstruireTexteActeSaisine) ; la premiere audience, celle du cabinet.
-controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', REPLACE(INSTN_TEXTE_ACTE, CONVERT(varchar(10), INSTN_DATE_ACTE, 103), 'sa date'), '|', CONVERT(varchar(10), INSTN_PREMIERE_AUDIENCE, 103)) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202104 => CREANCIER CONTESTE D|requête du représentant des créanciers du sa date|15/01/2099
-controle: SELECT p.PRT_MODE_PRESENTATION FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND p.PRT_QUALIF_PARTIE = 'F' => A
+controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', REPLACE(INSTN_TEXTE_ACTE, CONVERT(varchar(10), INSTN_DATE_ACTE, 103), 'sa date'), '|', CONVERT(varchar(10), INSTN_PREMIERE_AUDIENCE, 103)) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104 => CREANCIER CONTESTE D|requête du représentant des créanciers du sa date|15/01/2099
+controle: SELECT p.PRT_MODE_PRESENTATION FROM v2.PARTIE AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND p.PRT_QUALIF_PARTIE = 'F' => A
 # C6. Chaque partie a son numero source, distinct (Partie.cs:410) : sans lui, un creancier sans mandataire n'etait convoque par aucun courrier (« Convoc créancier », PART_D).
-controle: SELECT COUNT(DISTINCT p.PRT_NUMERO_SOURCE) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND LEN(p.PRT_NUMERO_SOURCE) = 36 => 2
+controle: SELECT COUNT(DISTINCT p.PRT_NUMERO_SOURCE) FROM v2.PARTIE AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND LEN(p.PRT_NUMERO_SOURCE) = 36 => 2
 # C1. Validee, donc datee (le declencheur T_DEMANDE_VALIDATION de RIG v2, DEMANDE.sql:189-215).
 # C3. Son numero est le role de l'affaire, ses numeros la procedure puis le role (CreanceTransitoire.SauveImportation, :1074-1079) ; liee a l'affaire (2J), a la procedure (2P) et a
 # l'evenement de sa premiere edition (2V : 2CONCECDEB pour la premiere du lot, 2CONCEC ensuite ; 4 236 sur 4 236 dans RIG_DEV).
-controle: SELECT CONCAT(CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.NumeroIndicatif = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', CASE WHEN d.Numeros = CONCAT('L12PC0001 ', i.INSTN_NUM_ROLE) THEN 'pc et role' ELSE 'autres' END) FROM rcs.DemandeLiee AS d CROSS JOIN v2.INSTANCE AS i WHERE d.Nom = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104 => datee|role|pc et role
-controle: SELECT STRING_AGG(x.lien, ',') WITHIN GROUP (ORDER BY x.lien) FROM (SELECT CONCAT(s.Nature, '=', CASE s.Nature WHEN 'Instance' THEN CASE WHEN s.Valeur = CONVERT(varchar(12), i.INSTN_ID_INSTN) THEN 'oui' ELSE 'non' END WHEN 'Procedure' THEN CASE WHEN s.Valeur = CONVERT(varchar(12), i.INSTN_ID_PRCLL) THEN 'oui' ELSE 'non' END ELSE (SELECT e.EVNPR_CODE_EVE_PRO FROM jeu.EvenementV2 AS e WHERE CONVERT(varchar(12), e.EVNPR_ID_EVNPR) = s.Valeur AND e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN) END) AS lien FROM jeu.DemandeObjet AS s JOIN rcs.DemandeLiee AS d ON d.Id = s.IdDemande CROSS JOIN v2.INSTANCE AS i WHERE d.Nom = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104) AS x => Evenement=2CONCECDEB,Instance=oui,Procedure=oui
+controle: SELECT CONCAT(CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.NumeroIndicatif = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', CASE WHEN d.Numeros = CONCAT('L12PC0001 ', i.INSTN_NUM_ROLE) THEN 'pc et role' ELSE 'autres' END) FROM rcs.DemandeLiee AS d CROSS JOIN jeu.InstanceV2 AS i WHERE d.Nom = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104 => datee|role|pc et role
+controle: SELECT STRING_AGG(x.lien, ',') WITHIN GROUP (ORDER BY x.lien) FROM (SELECT CONCAT(s.Nature, '=', CASE s.Nature WHEN 'Instance' THEN CASE WHEN s.Valeur = CONVERT(varchar(12), i.INSTN_ID_INSTN) THEN 'oui' ELSE 'non' END WHEN 'Procedure' THEN CASE WHEN s.Valeur = CONVERT(varchar(12), i.INSTN_ID_PRCLL) THEN 'oui' ELSE 'non' END ELSE (SELECT e.EVNPR_CODE_EVE_PRO FROM jeu.EvenementV2 AS e WHERE CONVERT(varchar(12), e.EVNPR_ID_EVNPR) = s.Valeur AND e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN) END) AS lien FROM jeu.DemandeObjet AS s JOIN rcs.DemandeLiee AS d ON d.Id = s.IdDemande CROSS JOIN jeu.InstanceV2 AS i WHERE d.Nom = 'Contestation créance CREANCIER CONTESTE D' AND i.INSTN_ID_CRTRA = 2202104) AS x => Evenement=2CONCECDEB,Instance=oui,Procedure=oui
 # C4. La demande du lot (OPE_CREANCES_CONTESTATION.cs:327-337), validee, datee, au numero de la procedure, avec son arrivee et sans dossier.
 controle: SELECT CONCAT(d.Etat, '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT COUNT(*) FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Contestations de 1 créances pour PC CREANCES ALPHA' => V|datee|L12PC0001|L12PC0001|0
 ---
@@ -66,7 +66,7 @@ ids: 2202114
 resultat: refuse
 message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
 erreur: Date de l'acte introductif (pour les contestations) = La date de l'acte introductif est obligatoire : CREANCIER SANS DATE est arrivée sans elle.
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202114 => 0
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202114 => 0
 ---
 # 14e ter. Deux contestations sans date : un seul champ a remplir, donc un seul point en rouge, qui les nomme.
 geste: Agir Intégrer les créances sélectionnées
@@ -83,7 +83,7 @@ valeur: Date de l'acte introductif (pour les contestations) = 2026-11-05
 valeur: Convocation du débiteur = Le dirigeant seul
 resultat: refuse
 erreur: Convocation du débiteur = « Le dirigeant seul » ne convoque personne sur la PC L12PC0001 : choisissez un autre destinataire.
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202114 => 0
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202114 => 0
 ---
 # 14f. Lot 37, C2 et C7 : « Sans aucune édition » (155 lots de RIG_DEV sur 589 depuis 2025) integre sans courrier : la demande n'a que le lien a sa procedure, comme dans RIG v2 (2J et 2V viennent
 # avec la premiere edition). Et la date saisie s'ecrit sur la creance recue (_ReplaceDateActe, OPE_INFOS_PC_CREANCES.cs:163-170) puis date l'affaire et le texte de son acte.
@@ -94,7 +94,7 @@ valeur: Sans aucune édition = oui
 resultat: fait
 contient: Contestation de CREANCIER SANS DATE : instance
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|', (SELECT STRING_AGG(s.Nature, ',') FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Contestation créance CREANCIER SANS DATE' => 0|Procedure
-controle: SELECT CONCAT(CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103), '|', i.INSTN_TEXTE_ACTE, '|', CONVERT(varchar(10), t.CRTRA_DATE_ACTE, 103)) FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_CRTRA = 2202114 => 05/11/2026|requête du représentant des créanciers du 05/11/2026|05/11/2026
+controle: SELECT CONCAT(CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103), '|', i.INSTN_TEXTE_ACTE, '|', CONVERT(varchar(10), t.CRTRA_DATE_ACTE, 103)) FROM jeu.InstanceV2 AS i JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_CRTRA = 2202114 => 05/11/2026|requête du représentant des créanciers du 05/11/2026|05/11/2026
 ---
 # 14b. Lot 27 : le juge du defaut doit etre connu et actif. « INCONNU-DEMO » est refuse en champ rouge (ContestationsCreancesV2.cs, ChampJuge), rien n'est ecrit. Jumeau accepte : bloc 15 (juge JEN27).
 geste: Agir Intégrer les créances sélectionnées
@@ -105,7 +105,7 @@ resultat: refuse
 message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
 erreur: Juge = Le juge « INCONNU-DEMO » est introuvable (son abrégé, actif).
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => non
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 => 0
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202108 => 0
 ---
 # 14c. Lot 27 : le juge du defaut doit etre EN MISSION sur la PC (RIG v2 : UltDGV_DefautReponse.cs:163-174, le combo ne propose que les juges a
 # ETJCM_FIN_MISSION = 0). JMIS27, actif, a sa mission finie sur L12PC0001 : refuse en champ rouge, rien n'est ecrit. Jumeau accepte : bloc 15 (JEN27, en mission).
@@ -117,7 +117,7 @@ resultat: refuse
 message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
 erreur: Juge = Le juge « JMIS27 » n'est pas en mission sur la PC L12PC0001 : seuls les juges en mission se choisissent.
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => non
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 => 0
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202108 => 0
 ---
 # 14d. Lot 27 : le juge du defaut est OBLIGATOIRE (RIG v2 : OPE_CREANCES_DEFAUT_REPONSE.cs:434-441, « Un juge est obligatoire »). Sans juge : refus en
 # champ rouge, rien n'est ecrit. Jumeau accepte : bloc 15 (juge JEN27).
@@ -128,7 +128,7 @@ resultat: refuse
 message: Intégration impossible : 1 point à compléter, en rouge. Rien n'est intégré.
 erreur: Juge = Un juge est obligatoire pour chaque défaut de réponse.
 controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => non
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 => 0
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202108 => 0
 ---
 # 15. Lot 27 : le defaut de reponse (code JCCREANR) : l'instance numerotee SANS appel (pas de cabinet), sa decision « Ordo. JC non réponse rejet
 # total » (JCCRENRRJT : rien d'admis, un rejete de 300 EUR) datee de la date prevue saisie (J+15), ses evenements (2DEFREP) ; l'etat de la creance
@@ -140,16 +140,16 @@ valeur: Juge = JEN27
 valeur: Greffier = G17A
 resultat: fait
 contient: Défaut de réponse de CREANCIER DEFAUT H : instance
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA = 2202108 AND INSTN_CODE_AFFAIRE = 'JCCREANR' => 1
-controle: SELECT CONCAT(d.DCJDC_TYPE_DECISION, '|', CASE WHEN d.DCJDC_DATE_PREVUE = CAST('2099-02-16' AS datetime) THEN 'oui' ELSE 'non' END) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => JCCRENRRJT|oui
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202108 AND INSTN_CODE_AFFAIRE = 'JCCREANR' => 1
+controle: SELECT CONCAT(d.DCJDC_TYPE_DECISION, '|', CASE WHEN d.DCJDC_DATE_PREVUE = CAST('2099-02-16' AS datetime) THEN 'oui' ELSE 'non' END) FROM v2.DECISION_JUDICIAIRE AS d JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => JCCRENRRJT|oui
 # Juge (en mission sur la PC, bloc 14c) et greffier du defaut (ContestationsCreancesV2.cs : DCJDC_ID_JUG, DCJDC_ID_GRASS) : lus par abrege (JUG_ABREGE, GRASS_ABREGE).
-controle: SELECT CONCAT(j.JUG_ABREGE, '|', g.Abrege) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN jeu.JugeV2 AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS WHERE i.INSTN_ID_CRTRA = 2202108 => JEN27|G17A
-controle: SELECT COUNT(*) FROM pcol.AppelAffaire AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = a.IdInstance WHERE i.INSTN_ID_CRTRA = 2202108 => 0
-controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 2DEFREP
+controle: SELECT CONCAT(j.JUG_ABREGE, '|', g.Abrege) FROM v2.DECISION_JUDICIAIRE AS d JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN jeu.JugeV2 AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS WHERE i.INSTN_ID_CRTRA = 2202108 => JEN27|G17A
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire AS a JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = a.IdInstance WHERE i.INSTN_ID_CRTRA = 2202108 => 0
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 => 2DEFREP
 controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non' ELSE 'oui' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202108 => 3|oui
-controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = '' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' => oui
+controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = '' THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202108 AND e.EVNPR_CODE_EVE_PRO = '2DEFREP' => oui
 # Lot 37 : le defaut aussi a son numero, sa date, son lien a la procedure et la demande de son lot (OPE_CREANCES_DEFAUT_REPONSE.cs:321-329).
-controle: SELECT CONCAT(CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.NumeroIndicatif = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', (SELECT COUNT(*) FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id AND s.Nature = 'Procedure'), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee AS l WHERE l.Nom = 'Défauts de réponse de 1 créances pour PC CREANCES ALPHA')) FROM rcs.DemandeLiee AS d CROSS JOIN v2.INSTANCE AS i WHERE d.Nom = 'Défaut de réponse CREANCIER DEFAUT H' AND i.INSTN_ID_CRTRA = 2202108 => datee|role|1|1
+controle: SELECT CONCAT(CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.NumeroIndicatif = i.INSTN_NUM_ROLE THEN 'role' ELSE 'autre' END, '|', (SELECT COUNT(*) FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id AND s.Nature = 'Procedure'), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee AS l WHERE l.Nom = 'Défauts de réponse de 1 créances pour PC CREANCES ALPHA')) FROM rcs.DemandeLiee AS d CROSS JOIN jeu.InstanceV2 AS i WHERE d.Nom = 'Défaut de réponse CREANCIER DEFAUT H' AND i.INSTN_ID_CRTRA = 2202108 => datee|role|1|1
 # L'ordonnance de la decision (EditionCreances.cs:1266 ; la meme edition que les chambres, EditionDecisionAsync) : posee sur la demande du defaut,
 # avec le libelle du reglage du type JCCRENRRJT (ORDJC27 du banc). Le nombre de lignes depend des destinataires de l'instance : on verifie la presence.
 controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Défaut de réponse CREANCIER DEFAUT H' AND e.DMNED_LIBELLE_DOCUMENT = 'Ordonnance JC non-réponse (banc)' => oui
@@ -196,8 +196,8 @@ controle: SELECT CONCAT(COUNT(*), '|', MIN(d.Nom), '|', MIN(e.DMNED_LIBELLE_DOCU
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Contestation créance CREANCIER BATCH H' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom IN ('Contestation créance CREANCIER BATCH G', 'Contestation créance CREANCIER BATCH H') AND e.DMNED_LIBELLE_DOCUMENT = 'Convocation au débiteur (banc)' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom IN ('Contestation créance CREANCIER BATCH G', 'Contestation créance CREANCIER BATCH H') AND e.DMNED_LIBELLE_DOCUMENT = 'Convocation au créancier (banc)' => 2
-controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA IN (2202112, 2202113) AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => 2
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_CRTRA IN (2202112, 2202113) AND INSTN_CODE_AFFAIRE = 'KCC7' => 2
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA IN (2202112, 2202113) AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => 2
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA IN (2202112, 2202113) AND INSTN_CODE_AFFAIRE = 'KCC7' => 2
 controle: SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA IN (2202112, 2202113) AND CRTRA_DATE_INSERTION_RIG IS NOT NULL => 2
 ---
 # 16. Lot 27, LA FACTURE D'UNE CONTESTATION (ContestationsCreancesV2.cs, la facture ; OPE_CREANCES_CONTESTATION.cs:550-585) : le reglage passe au
@@ -222,8 +222,8 @@ resultat: fait
 contient: Contestation de CREANCIER FACTURE F : instance
 # Lot 37 (C4) : la facture est celle du lot (Processus.facture), avec les articles de toutes ses contestations.
 contient: facture écrite (1 article)
-controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'non' ELSE 'oui' END) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = 2202111 => KCC8|0202|oui
-controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202111 => 2CONCECDEB,2CONCEC8
+controle: SELECT CONCAT(i.INSTN_CODE_AFFAIRE, '|', i.INSTN_ETAT_VAX, '|', CASE WHEN i.INSTN_NUM_REP_GENERAL IS NULL THEN 'non' ELSE 'oui' END) FROM jeu.InstanceV2 AS i WHERE i.INSTN_ID_CRTRA = 2202111 => KCC8|0202|oui
+controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202111 => 2CONCECDEB,2CONCEC8
 controle: SELECT CONCAT(COUNT(*), '|', CAST(MIN(f.FACTU_MONTANT_TTC) AS decimal(9,2)), '|', CAST(MIN(f.FACTU_MONTANT_TVA) AS decimal(9,2)), '|', MIN(f.FACTU_ID_CLIEN)) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'INTCREA' AND d.Id = (SELECT MAX(l.Id) FROM rcs.DemandeLiee AS l WHERE l.Nom = 'Contestations de 1 créances pour PC CREANCES ALPHA') => 1|1.24|0.21|990301
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', CAST(a.ARTUT_TAUX_TVA AS int), ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = (SELECT MAX(l.Id) FROM rcs.DemandeLiee AS l WHERE l.Nom = 'Contestations de 1 créances pour PC CREANCES ALPHA') => 26-2:1:1.03:20:1.24
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Contestation créance CREANCIER FACTURE F' => 2

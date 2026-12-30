@@ -203,14 +203,14 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
     {
         var appels = new List<Appel>();
         await using var r = await geste.LireAsync("""
-            SELECT aa.Id, i.INSTN_NUM_ROLE, aa.TypeClassement, aa.NumeroAppel, aa.HeureAppel,
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.TYPE_CLASSEMENT AS tc WHERE tc.R_TYPECLASSE_VALEUR = aa.TypeClassement)
+            SELECT aa.Id, i.NumeroRole AS INSTN_NUM_ROLE, aa.TypeClassement, aa.NumeroAppel, aa.HeureAppel,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM pcol.TypeClassement AS tc WHERE tc.Code = aa.TypeClassement)
                                      THEN 1 ELSE 0 END) AS TypeConnu,
-                   ISNULL(i.INSTN_ID_INSTN_INSTANCE_PRINCIPA, 0) AS IdPrincipale,
-                   (SELECT p.INSTN_NUM_ROLE FROM v2.INSTANCE AS p WHERE p.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
-                      AND EXISTS (SELECT 1 FROM pcol.AppelAffaire AS ap WHERE ap.IdInstance = p.INSTN_ID_INSTN AND ap.IdAudience = aa.IdAudience)) AS RolePrincipale
+                   ISNULL(i.IdInstancePrincipale, 0) AS IdPrincipale,
+                   (SELECT p.NumeroRole FROM pcol.Instance AS p WHERE p.Id = i.IdInstancePrincipale
+                      AND EXISTS (SELECT 1 FROM pcol.AppelAffaire AS ap WHERE ap.IdInstance = p.Id AND ap.IdAudience = aa.IdAudience)) AS RolePrincipale
             FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
             WHERE aa.IdAudience = @id
             ORDER BY aa.Id
             """, ct, new SqlParameter("@id", a.Id));

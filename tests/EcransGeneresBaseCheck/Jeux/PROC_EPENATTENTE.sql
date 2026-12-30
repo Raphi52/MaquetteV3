@@ -7,11 +7,6 @@
 -- sp_executesql (une colonne ajoutee dans ce lot d'instructions n'existe pas encore quand SQL Server le compile). PAS d'IDENTITY.
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_EPENATTENTE.attendu ; le geste : PROC_EPENATTENTE.gestes.
 
-IF OBJECT_ID(N'v2.INSTANCE') IS NULL
-    CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_NOM_COURANT varchar(250) NULL);
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUM_REP_GENERAL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUM_REP_GENERAL varchar(20) NULL;
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
 
 -- Le code de l'evenement des publicites : jugement d'ouverture du banc, sans depot (une publicite n'est pas un depot), annonce BODACC au
 -- type PB015 de PROC_DEP.sql, publicite JAL (type JAL). Pas de masque narratif : le texte de mention de la publicite est pose tel quel.
@@ -27,7 +22,7 @@ SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudienc
     (7202001, DATEADD(day, -400, @aujourdhui), ''09:30'', 1, ''AUD''), (7202002, DATEADD(day, -390, @aujourdhui), ''14:00'', 1, ''AUD''),
     (7202003, DATEADD(day, -300, @aujourdhui), ''09:30'', 1, ''AUD''), (7202004, DATEADD(day, -290, @aujourdhui), ''14:00'', 1, ''AUD''),
     (7202005, DATEADD(day, -350, @aujourdhui), ''10:00'', 1, ''AUD''), (7202006, NULL, NULL, 1, ''AUD''), (7202007, DATEADD(day, -340, @aujourdhui), ''11:00'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_NUMERO_SOURCE) VALUES
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_NUMERO_SOURCE) VALUES
     (7202101, ''2025J72101'', ''EPA ALPHA'', 1400105, ''2025072101'', ''7202101A-0000-0000-0000-000000000000''),
     (7202102, ''2025J72102'', ''EPA BETA'', 1400102, ''2025072102'', ''7202102A-0000-0000-0000-000000000000''),
     (7202103, ''2025J72103'', ''EPA SANS PC'', NULL, ''2025072103'', NULL),

@@ -125,7 +125,7 @@ internal static partial class RejouerFormalite
         sortie.WriteLine("  " + await reponse.Content.ReadAsStringAsync());
         var neuve = (await LireAsync(v3, "SELECT TOP (1) * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'OPE' ORDER BY DMND_ID_DMND", ("@n", borne))).SingleOrDefault();
         if (!reponse.IsSuccessStatusCode || neuve is null) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
-        var instance = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
+        var instance = (await LireAsync(v3, "SELECT * FROM {INSTANCE} WHERE INSTN_ID_AFFRE = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
 
         // Ce que la signature et les demandes suivantes posent sur l'instance et la decision, apres la saisie.
         foreach (var c in new[] { "INSTN_ETAT_INSTANCE", "INSTN_ETAT_INFO", "INSTN_NUM_ROLE", "INSTN_NUM_REP_GENERAL", "INSTN_DATE_EXPERIAN", "INSTN_DATE_MAJ_INFOG", "INSTN_TOP_EXPERIAN", "INSTN_DATE_DERNIERE_MODIF" }) i.Remove(c);
@@ -187,6 +187,6 @@ internal static partial class RejouerFormalite
             evenements = string.Join(';', ecrits.Distinct());
             sortie.WriteLine($"  CODE_AFFAIRE {T(i, "INSTN_CODE_AFFAIRE")} : regle le {le:dd/MM/yyyy}, apres la demande ; evenements d'alors « {evenements} »");
         }
-        await ExecuterSqlAsync(v3, "UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_UTILISABLE_SAISIE = 1, R_CODEAFFAIR_CODE_EVE_PRO_CREA = @e WHERE R_CODEAFFAIR_VALEUR = @c", ("@e", evenements.Length > 0 ? evenements : null), ("@c", i["INSTN_CODE_AFFAIRE"]));
+        await ExecuterSqlAsync(v3, "UPDATE pcol.TypeAffaire SET EstActif = 1, EvenementsCreation = @e WHERE Code = @c", ("@e", evenements.Length > 0 ? evenements : null), ("@c", i["INSTN_CODE_AFFAIRE"]));
     }
 }

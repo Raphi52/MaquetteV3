@@ -96,7 +96,7 @@ public static partial class InterJuridictions
 
         SELECT TOP (1) CHFPC_CHIFFRE_AFFAIRE AS ChiffreAffaires, CHFPC_SALARIES_OUVERTURE AS Salaries FROM v2.CHIFFRES_PC WHERE CHFPC_ID_{f.Prefixe} = @id ORDER BY CHFPC_ID_CHFFP DESC;
 
-        SELECT TOP (1) INSTN_DATE_ENROLEMENT AS Enrolement, INSTN_CODE_ACTE_PROCE AS Acte, INSTN_NUM_ROLE AS Role FROM v2.INSTANCE WHERE INSTN_ID_{f.Prefixe} = @id ORDER BY INSTN_DATE_ENROLEMENT, INSTN_ID_INSTN;
+        SELECT TOP (1) DateEnrolement AS Enrolement, TypeActeProcedure AS Acte, NumeroRole AS Role FROM pcol.Instance WHERE {f.Evenement} = @id ORDER BY DateEnrolement, Id;
         """;
 
     // L'ordre des événements d'un même jour est celui que RIG v2 refait à chaque lecture (ListeEvenementsProcedures) : l'échéance, puis l'ancien numéro. Le plus grand d'abord ; son annonce la plus récente d'abord.

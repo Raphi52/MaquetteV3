@@ -884,7 +884,6 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
         if (retenues.Count == 0) return IssueGeste.Refuser("Aucun encaissement non utilisé n'a pu être retrouvé sur la période choisie.");
 
         // m_RenvoieDemandes et m_RenvoieReference, une fois par affaire.
-        var instance = await DemandeClotureeV2.TableAsync(geste, "v2.INSTANCE", ct);
         var rcs = await DemandeClotureeV2.TableAsync(geste, "rcs.Dossier", ct);
         var parAffaire = new Dictionary<int, (string Demandes, string Codes, string Reference)>();
         foreach (var affaire in retenues.Select(l => l.Affaire).Distinct())
@@ -894,8 +893,7 @@ internal sealed class EcrivainEncaissementsNonUtilises : IEcrivainEcran
                              ct, new SqlParameter("@a", affaire)))
                 while (await r.ReadAsync(ct)) demandes.Add((FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_CODE_PROSS")));
             string? reference = null;
-            if (instance)
-                await using (var r = await geste.LireAsync("SELECT TOP (1) INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = @a", ct, new SqlParameter("@a", affaire)))
+                await using (var r = await geste.LireAsync("SELECT TOP (1) NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE IdAffaire = @a", ct, new SqlParameter("@a", affaire)))
                     if (await r.ReadAsync(ct)) reference = FormeLigne.Texte(r, "INSTN_NUM_ROLE");
             if (reference is null && rcs)
             {

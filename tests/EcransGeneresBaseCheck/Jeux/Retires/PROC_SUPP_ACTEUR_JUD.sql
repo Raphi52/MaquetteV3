@@ -6,7 +6,6 @@
 -- par deux « juges d'instance » (INSTANCE_JUGE, sans lecteur ailleurs) aux affaires de PROC_IMPLEG.sql, son remplacant actif et un juge
 -- inactif ; un intervenant PC lie a la PC 1400101 de PROC_CHM.sql et son remplacant ; un mandataire PC lie par un depot CFEC et son
 -- remplacant ; un remplacement deja fait (ACTEUR_SUPP).
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_JUG') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_JUG int NULL;
 IF COL_LENGTH('v2.MESURE', 'MSINS_ID_JUG') IS NULL ALTER TABLE v2.MESURE ADD MSINS_ID_JUG int NULL;
 IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_JUG') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_JUG int NULL;
 IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_GRASS') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_GRASS int NULL;

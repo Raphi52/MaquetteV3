@@ -377,8 +377,8 @@ public static partial class RetoursLrar
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN pcol.Evenement ON v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE = pcol.Evenement.NumeroSource AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.INSTANCE ON v2.INSTANCE.INSTN_ID_INSTN = pcol.Evenement.IdInstance
-            INNER JOIN rcs.Relance ON rcs.Relance.IdInstance = v2.INSTANCE.INSTN_ID_INSTN
+            INNER JOIN pcol.Instance ON pcol.Instance.Id = pcol.Evenement.IdInstance
+            INNER JOIN rcs.Relance ON rcs.Relance.IdInstance = pcol.Instance.Id
             INNER JOIN rcs.Diligence ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             WHERE LRARI_NUM_LRAR = @n
         UNION

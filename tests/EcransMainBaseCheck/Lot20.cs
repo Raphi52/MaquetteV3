@@ -109,9 +109,6 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
     private async Task ClotureAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
-            """, []);
-        await Sql("""
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_CODE_AFFAIRE', 'Cloture sur requete', 'FCLOT20'),
                 ('CLOT_CODE_AFFAIRE_SO', 'Cloture sur saisine d''office', 'FCLIA20');
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
@@ -129,7 +126,7 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                 (3000151, 3000105, NULL, '4CLOT', @j1, 1, 0, NULL, NULL, @jm5), (3000161, 3000106, NULL, '4CLOT', @j1, 0, 1, NULL, NULL, @jm5),
                 (3000171, 3000107, NULL, '4CLOT', @j1, 0, 0, NULL, NULL, @jm5), (3000181, 3000108, NULL, '4CLOT', @j1, 0, 0, @j20, NULL, NULL),
                 (3000191, 3000109, NULL, '3CLOT', @j1, 0, 0, NULL, NULL, @jm5);
-            INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_CODE_AFFAIRE, INSTN_ID_PRCLL) VALUES
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_CODE_AFFAIRE, INSTN_ID_PRCLL) VALUES
                 (3000172, '2026J30001', 'FCLOT20', 3000107), (3000182, '2026J30002', 'AUTRE20', 3000108);
             INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_ABREGE) VALUES
                 (3000191, 'MAITRE', 'LIQUIDE', 'Jean', 'LIQ20'), (3000192, 'MAITRE', 'PARTI', NULL, 'PAR20'), (3000193, 'MAITRE', 'JUDICIAIRE', NULL, 'MDJ20');

@@ -304,11 +304,11 @@ public static class AnnoncesLegales
     private static async Task<(string Entite, int Id, string Role, string Code)> AffaireAsync(GesteEnCours geste, int publicite, int? evenement, CancellationToken ct)
     {
         const string sql = """
-            SELECT e.IdInstance AS EVNPR_ID_INSTN, e.IdProcedure AS EVNPR_ID_PRCLL, e.IdPrevention AS EVNPR_ID_PREVE, e.IdMesure AS EVNPR_ID_MSINS, i.INSTN_NUM_ROLE, i.INSTN_ID_PREVE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV, m.MSINS_NUM_MESURE, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, s.Code
+            SELECT e.IdInstance AS EVNPR_ID_INSTN, e.IdProcedure AS EVNPR_ID_PRCLL, e.IdPrevention AS EVNPR_ID_PREVE, e.IdMesure AS EVNPR_ID_MSINS, i.NumeroRole AS INSTN_NUM_ROLE, i.IdPrevention AS INSTN_ID_PREVE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV, m.MSINS_NUM_MESURE, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, s.Code
             FROM (SELECT @evenement AS Id, CONVERT(varchar(10), NULL) AS Code WHERE @evenement IS NOT NULL
                   UNION ALL SELECT * FROM (SELECT TOP (1) PBLCT_ID_EVNPR AS Id, ISNULL(PBLCT_CODE_EP_SUPPR, '') AS Code FROM v2.PUBLICITE WHERE @evenement IS NULL AND PBLCT_ID_PREC_JAL = @publicite) AS x) AS s
             JOIN pcol.Evenement AS e ON e.Id = s.Id
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.IdInstance LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = e.IdProcedure
+            LEFT JOIN pcol.Instance AS i ON i.Id = e.IdInstance LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = e.IdProcedure
             LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = e.IdPrevention LEFT JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = e.IdMesure
             """;
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@evenement", SqlDbType.Int) { Value = (object?)evenement ?? DBNull.Value }, new SqlParameter("@publicite", publicite));

@@ -37,17 +37,17 @@ internal sealed class LecteurMiseAuPointChambres : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) aa.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
+        SELECT TOP (@plafond) aa.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomCourant,
                aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, pc.NumeroProcedure AS NumeroPc,
                {{AudiencesV2.Libelle}} AS Audience, {{LecteurRetourAudience.Composition}} AS Compo, COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a
         JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-        JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
-        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+        JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
+        JOIN pcol.TypeClassement AS tc ON tc.Code = aa.TypeClassement
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
         {{AudiencesV2.Jointures}}
-        WHERE i.INSTN_ID_PRCLL IS NOT NULL AND aa.CodePlumitif IS NULL AND /*filtre*/
-        ORDER BY a.DateAudience, a.Heure, a.Id, aa.NumeroAppel, i.INSTN_NUM_ROLE, aa.Id
+        WHERE i.IdProcedure IS NOT NULL AND aa.CodePlumitif IS NULL AND /*filtre*/
+        ORDER BY a.DateAudience, a.Heure, a.Id, aa.NumeroAppel, i.NumeroRole, aa.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -60,7 +60,7 @@ internal sealed class LecteurMiseAuPointChambres : IRechercheEcran, IFicheEcran
         var filtre = AudiencesV2.Filtre(recherche, CritereDate, CritereChambre, null, true, du, au, parametres);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtre += " AND (REPLACE(i.INSTN_NUM_ROLE, ' ', '') LIKE @role OR i.INSTN_NOM_COURANT LIKE @texte)";
+            filtre += " AND (REPLACE(i.NumeroRole, ' ', '') LIKE @role OR i.NomCourant LIKE @texte)";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }

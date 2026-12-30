@@ -109,7 +109,7 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES (''DCAC18'', ''Creation injonction DCA lot 5'');
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI)
     VALUES (1800091, ''DCAC18'', ''I'', ''DCAC18ED'', ''DI'');
-UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_CODE_EVE_PRO_CREA = ''XX18;DCAC18'' WHERE R_CODEAFFAIR_VALEUR = ''POP18'';
+UPDATE jeu.TypeAffaireV2 SET R_CODEAFFAIR_CODE_EVE_PRO_CREA = ''XX18;DCAC18'' WHERE R_CODEAFFAIR_VALEUR = ''POP18'';
 UPDATE rcs.ReglageDiligence SET Valeur = ''1'' WHERE Id = 1800028;';
 -- L'arrivee, la categorie et la ligne du rapport general de chaque demande creee (CreationV2.EnregistrerDemandeAsync, Demande.cs:476-517),
 -- aux types de RIG_DEV (Source\BaseDeDonnees\RigDatabase\dbo\Tables\ARRIVEE.sql, LIGNE_RAPP_GENE.sql). La serie ARRD est celle de la base V3.

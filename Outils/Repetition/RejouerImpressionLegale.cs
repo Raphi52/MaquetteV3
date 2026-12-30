@@ -49,7 +49,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, $"UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3', DCJDC_ETAT_DIFFUSION = '3', DCJDC_ETAT_STABILITE = '1' WHERE DCJDC_ID_DCJDC IN ({liste})");
         // Le numero d'expertise que la demande a attribue (cite a la suite du role de l'instance) se retire : la V3 l'attribue a son tour.
         foreach (var i in instances.Where(i => T(i, "DMND_LES_NUMEROS").Contains(' ')))
-            await ExecuterSqlAsync(v3, $"UPDATE v2.MESURE SET MSINS_NUM_MESURE = NULL WHERE MSINS_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS j JOIN v2.INSTANCE AS n ON n.INSTN_ID_INSTN = j.DCJDC_ID_INSTN WHERE n.INSTN_NUM_ROLE = @r AND j.DCJDC_ID_DCJDC IN ({liste}))",
+            await ExecuterSqlAsync(v3, $"UPDATE v2.MESURE SET MSINS_NUM_MESURE = NULL WHERE MSINS_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.Instance AS n ON n.Id = j.DCJDC_ID_INSTN WHERE n.NumeroRole = @r AND j.DCJDC_ID_DCJDC IN ({liste}))",
                 ("@r", i["DMND_NUM_INDICATIF"]));
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
 

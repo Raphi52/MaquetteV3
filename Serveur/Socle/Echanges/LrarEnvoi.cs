@@ -207,15 +207,15 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- Les initiales de l'agent sont celles de sa fiche (UTLST_INITIALES, « PBO ») ; calculées seulement si la reprise ne les a pas (SOC-124).
         OUTER APPLY (
-            SELECT TOP (1) inst.INSTN_NUM_ROLE FROM v2.INSTANCE inst
+            SELECT TOP (1) inst.NumeroRole FROM pcol.Instance inst
             WHERE (e.DMNED_CODE_ENTITE_SOURCE='INSTANCE' AND
                   CASE WHEN TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE)>0
-                       THEN IIF(inst.INSTN_ID_INSTN=TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE),1,0)
-                       ELSE IIF(inst.INSTN_NUMERO_SOURCE=e.DMNED_VALEUR_ID_SOURCE,1,0) END=1)
+                       THEN IIF(inst.Id=TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE),1,0)
+                       ELSE IIF(inst.NumeroSource=e.DMNED_VALEUR_ID_SOURCE,1,0) END=1)
                OR (e.DMNED_CODE_ENTITE_SOURCE='EVT_PROC' AND EXISTS (
                     SELECT 1 FROM pcol.Evenement ev
-                    WHERE ev.NumeroSource=e.DMNED_VALEUR_ID_SOURCE AND ev.IdInstance=inst.INSTN_ID_INSTN))
-            ORDER BY inst.INSTN_ID_INSTN
+                    WHERE ev.NumeroSource=e.DMNED_VALEUR_ID_SOURCE AND ev.IdInstance=inst.Id))
+            ORDER BY inst.Id
         ) i
         -- La référence imprimée sous l'expéditeur : « référence/initiales », 35 caractères (Importation.cs:107-108,195-231 et
         -- DemandeEdition.GetNumeroReferenceCourrier, DemandeEdition.cs:1124-1158, V2 ddc54e7cd du 04/11/2026). La référence descend du
@@ -224,7 +224,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         -- sans rôle, ni « / » ni référence.
         CROSS APPLY (
             SELECT COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)),'') Initiales,
-                   LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_NUM_ROLE)),''),NULLIF(LTRIM(RTRIM(d.NumeroIndicatif)),''),
+                   LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.NumeroRole)),''),NULLIF(LTRIM(RTRIM(d.NumeroIndicatif)),''),
                                         NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.NumeroDemande,''))) Valeur
         ) ref
         CROSS APPLY (

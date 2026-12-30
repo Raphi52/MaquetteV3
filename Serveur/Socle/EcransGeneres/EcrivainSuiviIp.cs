@@ -140,10 +140,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         // 1. L'IP et le verrou.
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
             return IssueGeste.Refuser($"Injonction de payer introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
-        var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
         var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
         EtatIp? etat = null;
-        await using (var r = await geste.LireAsync(RequeteEtat(colIns, verrouiller: true), ct, new SqlParameter("@id", n)))
+        await using (var r = await geste.LireAsync(RequeteEtat(verrouiller: true), ct, new SqlParameter("@id", n)))
             if (await r.ReadAsync(ct)) etat = EtatDe(r);
         if (etat is null) return IssueGeste.Refuser($"Injonction de payer introuvable dans la base du greffe ({id}).");
         etat = etat with { Exterieure = await EditionsEvenement.OppositionExterieureAsync(geste, n, ct) };
@@ -530,9 +529,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         }
 
         // La note « Information » (ult_Information, enregistree dans INSTN_NOTE_AUDIENCE, :2150).
-        if (colIns.Contains("INSTN_NOTE_AUDIENCE") && note != (etat.Note ?? ""))
+        if (note != (etat.Note ?? ""))
         {
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @note WHERE INSTN_ID_INSTN = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.Instance SET NoteAudience = @note WHERE Id = @id", ct,
                 new SqlParameter("@note", note), new SqlParameter("@id", n));
             apres["Information"] = note;
         }
@@ -591,19 +590,14 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
     private static async Task<CodeTip1?> CodeTip1Async(GesteEnCours geste, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct);
-        if (!col.Contains("R_CODEAFFAIR_TYPE_NUM_ROLE") || !col.Contains("R_CODEAFFAIR_TYPE_INSTANCE")) return null;
-        string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(255)) AS {c}";
-        await using var r = await geste.LireAsync($"""
-            SELECT R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, {C("R_CODEAFFAIR_NUM_REPERTOIRE")}, {C("R_CODEAFFAIR_NAT_AFF_PART")},
-                   {C("R_CODEAFFAIR_CODE_ACTE_PRO")}, {C("R_CODEAFFAIR_CODE_EVE_PRO_CREA")}, {C("R_CODEAFFAIR_TYPE_CLASSEMENT")}
-            FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'TIP1'
+        await using var r = await geste.LireAsync("""
+            SELECT SerieRole, TypeInstance, ANumeroRepertoire, NatureParticuliere, TypeActeProcedure, EvenementsCreation, TypeClassement FROM pcol.TypeAffaire WHERE Code = 'TIP1'
             """, ct);
         if (!await r.ReadAsync(ct)) return null;
         string? O(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } s ? s : null;
-        if (O("R_CODEAFFAIR_TYPE_NUM_ROLE") is not { } num || O("R_CODEAFFAIR_TYPE_INSTANCE") is not { } type) return null;
-        return new CodeTip1(num, type, r["R_CODEAFFAIR_NUM_REPERTOIRE"] is true or 1 or "1", O("R_CODEAFFAIR_NAT_AFF_PART"),
-                            O("R_CODEAFFAIR_CODE_ACTE_PRO"), O("R_CODEAFFAIR_CODE_EVE_PRO_CREA"), O("R_CODEAFFAIR_TYPE_CLASSEMENT"));
+        if (O("SerieRole") is not { } num || O("TypeInstance") is not { } type) return null;
+        return new CodeTip1(num, type, r["ANumeroRepertoire"] is true, O("NatureParticuliere"),
+                            O("TypeActeProcedure"), O("EvenementsCreation"), O("TypeClassement"));
     }
 
     // ------------------------------------------------------------------ L'APPEL A L'AUDIENCE DE L'INSTANCE AU FOND
@@ -654,7 +648,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var typeAudience = saisie(ChampTypeAudience) is { Length: > 0 } ta ? ta : null;
         var classement = saisie(ChampClassement) is { Length: > 0 } tc ? tc : code.TypeClassement ?? "";
         if (classement.Length == 0) return Refus(ChampClassement, CreationV2.Obligatoire(Nom(ChampClassement)));
-        if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
+        if (await RelancesRsurv.Scalaire(geste, "SELECT Code AS R_TYPECLASSE_VALEUR FROM pcol.TypeClassement WHERE Code = @t", ct,
                                          new SqlParameter("@t", classement)) is null or DBNull)
             return Refus(ChampClassement, $"Le type de classement « {classement} » n'est pas dans la base du greffe.");
 
@@ -726,10 +720,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             if (rep is null) return (null, null, refusRep);
             repertoire = rep;
         }
-        var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        var nature = colIns.Contains("INSTN_NATURE_AFFAIRE")
-            ? await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NATURE_AFFAIRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idIp)) as string
-            : null;
+        var nature = await RelancesRsurv.Scalaire(geste, "SELECT NatureAffaire FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idIp)) as string;
 
         // Les parties de l'IP, lues avant d'ecrire : demandeurs (D%) et defendeurs (F%), par ordre (ListePartiesDemandeur / Defendeur).
         var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
@@ -754,15 +745,15 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (demande is null) return (null, null, refusDemande);
         var instance = new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = "TIP1", ["INSTN_NATURE_AFFAIRE"] = nature,
-            ["INSTN_NAT_AFF_PART"] = code.NatAffPart, ["INSTN_CODE_ACTE_PROCE"] = code.Acte, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-            ["INSTN_DATE_SAISINE_GREFFE"] = jour, ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_DATE_ACTE"] = ip.Opposition?.Date ?? jour,
-            ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nomCourant,
-            ["INSTN_ID_INSTN_INSTANCE_PRINCIPA"] = idIp, ["INSTN_DATE_JONCTION"] = jour,
+            ["IdAffaire"] = demande.IdAffaire, ["TypeAffaire"] = "TIP1", ["NatureAffaire"] = nature,
+            ["NatureParticuliere"] = code.NatAffPart, ["TypeActeProcedure"] = code.Acte, ["Etat"] = "0",
+            ["DateSaisine"] = jour, ["DateEnrolement"] = jour, ["DateActe"] = ip.Opposition?.Date ?? jour,
+            ["TypeInstance"] = code.TypeInstance, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nomCourant,
+            ["IdInstancePrincipale"] = idIp, ["DateJonction"] = jour,
         };
-        var idJ = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN",
-            instance.Where(v => colIns.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var idJ = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id",
+            instance, ct);
 
         // Les chefs de demande de l'IP (ChefDemande.DupliquerChefDemande, :3121-3124).
         var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
@@ -914,7 +905,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (lignes.Count == 0) return (liste, null);
         EditionsEvenementV2.Instance? inst = null;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT NumeroRole AS INSTN_NUM_ROLE, NumeroSource AS INSTN_NUMERO_SOURCE, NatureAffaire AS INSTN_NATURE_AFFAIRE, NatureParticuliere AS INSTN_NAT_AFF_PART, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", idIp)))
             if (await r.ReadAsync(ct))
             {
@@ -977,7 +968,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// de l'IP (EcrivainInjonctionsDePayer.ClientProposeAsync) ; et la date de saisine de l'IP.</summary>
     private static async Task<(FacturationV2.ClientChoisi? Client, DateTime? Saisine)> DemandeurAsync(GesteEnCours geste, int idIp, CancellationToken ct)
     {
-        var saisine = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        var saisine = await RelancesRsurv.Scalaire(geste, "SELECT DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WHERE Id = @i", ct,
                                                    new SqlParameter("@i", idIp)) as DateTime?;
         var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         string C(string c) => colPrt.Contains(c) ? c : $"CAST(NULL AS int) AS {c}";

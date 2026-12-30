@@ -69,11 +69,11 @@ internal static class EcritureRedaction
         await using (var r = await geste.LireAsync($"""
             SELECT d.DCJDC_SENS_GENERAL, d.DCJDC_RESSORT, d.DCJDC_AVANT_DIRE_DROIT, d.DCJDC_CONTRADICTOIRE, d.DCJDC_EXECUTION_PROVISOIRE,
                    d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, CONVERT(bit, ISNULL(d.DCJDC_DEBAT_PUBLIC, 0)) AS Debats,
-                   CONVERT(bit, ISNULL(d.DCJDC_DECISION_PUBLIQUE, 0)) AS Publique, i.INSTN_NUM_ROLE
+                   CONVERT(bit, ISNULL(d.DCJDC_DECISION_PUBLIQUE, 0)) AS Publique, i.NumeroRole AS INSTN_NUM_ROLE
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            WHERE d.DCJDC_ID_DCJDC = @id AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {LectureRedaction.Series}
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            WHERE d.DCJDC_ID_DCJDC = @id AND ca.SerieRole IN {LectureRedaction.Series}
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette décision n'est plus dans la base du greffe : relisez la liste.");

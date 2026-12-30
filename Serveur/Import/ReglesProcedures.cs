@@ -158,7 +158,8 @@ public static class Procedures
     ])
     {
         EstListe = true, Liens = ["RoleDemandeur"],
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_ACTE_PROCE", "PRCLL_CODE_ACTE_PROCE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_ACTE_PROCE", "PETDJ_CODE_ACTE_PROCE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_ACTE_PROCE", "PRCLL_CODE_ACTE_PROCE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_ACTE_PROCE", "PETDJ_CODE_ACTE_PROCE <> ''"),
+            new("INSTANCE", "INSTN_CODE_ACTE_PROCE", "INSTN_CODE_ACTE_PROCE <> ''"), new("CODE_AFFAIRE", "R_CODEAFFAIR_CODE_ACTE_PRO", "R_CODEAFFAIR_CODE_ACTE_PRO <> ''")]),
         Conversions = new()
         {
             ["R_CODEACTEPR_ENTITEPC_DEMANDEUR"] = Conversion.VideEnNull
@@ -205,7 +206,8 @@ public static class Procedures
     ])
     {
         EstListe = true, Liens = ["FamilleEvenement", "TypeEvenementProcedure", "TypeEvenementFutur", "TypeEvenementExpire", "TypeEvenementProcedureFutur", "TypeEvenementProcedureExpire"],
-        HorsListe = new([new("EVENEMENT_PROCEDURE", "EVNPR_CODE_EVE_PRO", "EVNPR_CODE_EVE_PRO <> ''"), new("EVENEMENT_PROCEDURE_EN_ATTENTE", "EVNPA_CODE_EVE_PRO", "EVNPA_CODE_EVE_PRO <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC", "R_CODEEVEPRO_CODE_EVE_PRO_PC <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO", "PETDJ_CODE_EVE_PRO <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_NI", "PETDJ_CODE_EVE_PRO_NI <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PM", "PETDJ_CODE_EVE_PRO_PM <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PP", "PETDJ_CODE_EVE_PRO_PP <> ''")]),
+        HorsListe = new([new("TYPE_DECISION", "R_TYPEDECISI_CODE_EVE_PRO", "R_TYPEDECISI_CODE_EVE_PRO <> ''"), new("CODE_PLUMITIF", "R_CODEPLUMIT_CODE_EVE_PRO", "R_CODEPLUMIT_CODE_EVE_PRO <> ''"),
+            new("EVENEMENT_PROCEDURE", "EVNPR_CODE_EVE_PRO", "EVNPR_CODE_EVE_PRO <> ''"), new("EVENEMENT_PROCEDURE_EN_ATTENTE", "EVNPA_CODE_EVE_PRO", "EVNPA_CODE_EVE_PRO <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC", "R_CODEEVEPRO_CODE_EVE_PRO_PC <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO", "PETDJ_CODE_EVE_PRO <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_NI", "PETDJ_CODE_EVE_PRO_NI <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PM", "PETDJ_CODE_EVE_PRO_PM <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PP", "PETDJ_CODE_EVE_PRO_PP <> ''")]),
         Conversions = new()
         {
             ["R_CODEEVEPRO_TYPE_EVE_PRO"] = Conversion.VideEnNull, ["R_CODEEVEPRO_CODE_EVE_PRO_PC"] = Conversion.VideEnNull,
@@ -300,7 +302,7 @@ public static class Procedures
         ("EVNPR_ID_DEPOSANT_GED", "IdDeposant"), ("EVNPR_NOM_DEPOSANT_GED", "NomDeposant"),
     ])
     {
-        Liens = ["IdProcedure", "TypeEvenement", "FamilleEvenement"], Numeros = ["NumeroMention", "NumeroRadiation"],
+        Liens = ["IdProcedure", "IdInstance", "TypeEvenement", "FamilleEvenement"], Numeros = ["NumeroMention", "NumeroRadiation"],
         Conversions = new() { ["EVNPR_TYPE_EVE_PRO"] = Conversion.VideEnNull, ["EVNPR_SURVENU"] = Non, ["EVNPR_DELAI_EXPIRE"] = Non, ["EVNPR_MOF_ENREGISTRE"] = Non },
         Ecartees = EcartsDeListe.Ecarter("EVNPR_", ("seconde operation de la mesure et adresse de l'auteur : " + Vide, "ID_CPTME_2 ID_ADRBS_AUTEUR")),
     };
@@ -330,11 +332,11 @@ public static class Procedures
         ("PETDJ_CODE_EVE_PRO_PP", "TypeEvenementPhysique"),
     ])
     {
-        Liens = ["EtatProcedure", "TypeActeProcedure", "TypeEvenement", "TypeEvenementNonInscrit", "TypeEvenementMorale", "TypeEvenementPhysique"],
+        Liens = ["EtatProcedure", "TypeActeProcedure", "TypeDecision", "TypeEvenement", "TypeEvenementNonInscrit", "TypeEvenementMorale", "TypeEvenementPhysique"],
         Conversions = new()
         {
             ["PETDJ_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["PETDJ_CODE_EVE_PRO"] = Conversion.VideEnNull, ["PETDJ_CODE_EVE_PRO_NI"] = Conversion.VideEnNull, ["PETDJ_CODE_EVE_PRO_PM"] = Conversion.VideEnNull,
-            ["PETDJ_CODE_EVE_PRO_PP"] = Conversion.VideEnNull,
+            ["PETDJ_CODE_EVE_PRO_PP"] = Conversion.VideEnNull, ["PETDJ_TYPE_DECISION"] = Conversion.VideEnNull,
         },
     };
 

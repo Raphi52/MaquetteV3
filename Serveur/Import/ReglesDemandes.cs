@@ -172,7 +172,7 @@ public sealed class ReglesDemandes : IReglesImport
             ],
             ColonnesEcartees = [new(Valeur, "la valeur en texte, devenue la cle de l'objet (la colonne de sa sorte)", ColonneEcartee.Toutes)],
         }, ("IdDemande", null), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdSurete", null), ("IdIdentite", "ENTREPRISE"), ("IdDemandeCasier", null), ("IdDemandeVisee", null),
-        ("IdProcedure", null), ("IdEvenement", null));
+        ("IdProcedure", null), ("IdEvenement", null), ("IdInstance", null));
 
     // ------------------------------------------------------------------------------------------------ Une demande et une autre
 

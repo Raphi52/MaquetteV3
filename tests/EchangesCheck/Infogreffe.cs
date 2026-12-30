@@ -99,7 +99,7 @@ internal static partial class BancInfogreffe
             UPDATE a SET EtatInfogreffe = '1' FROM rcs.ActeDepose AS a WHERE a.EstImageATransferer = 1 AND a.TypeActe IN ('BILA', 'CONFI', 'RESUL')
                 AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS t JOIN dbo.Tires AS i ON i.Id = t.Id WHERE t.IdDepot = a.IdDepot);
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '1';
-            UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 1, INSTN_DATE_EXPERIAN = '20260101';
+            UPDATE jeu.InstanceV2 SET INSTN_TOP_EXPERIAN = 1, INSTN_DATE_EXPERIAN = '20260101';
             UPDATE pcol.ProcedureCollective SET EstEnvoyeeExperian = 1, EnvoyeeExperianLe = '20260101';
             UPDATE pcol.DepotProcedure SET EstEnvoyeExperian = 1, EnvoyeExperianLe = '20260101';
             """);
@@ -206,7 +206,6 @@ internal static partial class BancInfogreffe
         await Sql(bg, """
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_GEIDEDE int, GEIDEDE_ID_ENTITE int, GEIDEDE_ID_DCJDC int, GEIDEDE_NATURE_DOC varchar(15), GEIDEDE_GUID_DOCUMENT uniqueidentifier, GEIDEDE_NB_PAGES int,
                 GEIDEDE_DATE_RECEPTION datetime, GEIDEDE_ETAT_DEMAT_GEID varchar(2));
-            CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int, INSTN_NUM_ROLE varchar(20), INSTN_TOP_EXPERIAN bit, INSTN_DATE_EXPERIAN datetime);
             CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int, DCJDC_TYPE_DECISION varchar(10), DCJDC_DATE datetime, DCJDC_ETAT_REDACTION int);
             CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_VALEUR_ID_METIER int, DCMDS_PIECES_JOINTES bit);
             CREATE TABLE v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_ID_EXPHC int IDENTITY, EXPHC_INSTN_ID_INSTN int, EXPHC_DCJDC_ID_DCJDC int, EXPHC_NUM_HISTO int);
@@ -223,7 +222,7 @@ internal static partial class BancInfogreffe
             var (id, dj) = ((int)r[0]!, int.Parse(m.Groups[3].Value, C));
             await Sql(bg, """
                 INSERT INTO v2.DEMAT_GEIDE_DDE_EDITION VALUES (@id, @id, @dj, @nature, @guid, @pages, @date, NULL);
-                INSERT INTO v2.INSTANCE VALUES (@id, @role, 1, '20260101');
+                INSERT INTO jeu.InstanceV2 VALUES (@id, @role, 1, '20260101');
                 INSERT INTO v2.DECISION_JUDICIAIRE VALUES (@dj, @type, @rendue, 5);
                 INSERT INTO v2.DOCUMENT_DOSSIER VALUES (@dj, 0);
                 IF @histo > 0 INSERT INTO v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_INSTN_ID_INSTN, EXPHC_DCJDC_ID_DCJDC, EXPHC_NUM_HISTO) VALUES (@id, @dj, @histo);
@@ -235,7 +234,7 @@ internal static partial class BancInfogreffe
         // Le jumeau refuse : la meme decision sans historique de centralisation ne part pas, et l'affaire est retiree de l'envoi.
         await Sql(bg, """
             INSERT INTO v2.DEMAT_GEIDE_DDE_EDITION SELECT TOP (1) 999001, 999001, 999002, GEIDEDE_NATURE_DOC, GEIDEDE_GUID_DOCUMENT, GEIDEDE_NB_PAGES, GEIDEDE_DATE_RECEPTION, NULL FROM v2.DEMAT_GEIDE_DDE_EDITION;
-            INSERT INTO v2.INSTANCE VALUES (999001, '2026F99999', 1, '20260101'); INSERT INTO v2.DECISION_JUDICIAIRE VALUES (999002, 'JGT', '20260201', 5); INSERT INTO v2.DOCUMENT_DOSSIER VALUES (999002, 0);
+            INSERT INTO jeu.InstanceV2 VALUES (999001, '2026F99999', 1, '20260101'); INSERT INTO v2.DECISION_JUDICIAIRE VALUES (999002, 'JGT', '20260201', 5); INSERT INTO v2.DOCUMENT_DOSSIER VALUES (999002, 0);
             """);
         foreach (var parGreffe in reels.GroupBy(r => (string)r[3]!))
         {
@@ -251,7 +250,7 @@ internal static partial class BancInfogreffe
             : Difference(Feuilles((byte[])r[2]!), Feuilles((byte[])p[3]!)))).Where(e => e.D is not null).ToList();
         foreach (var e in ecarts.Take(8)) Console.WriteLine($"INFO  : écart JUDDE {e.Id} : {e.D}");
         Exiger(reels.Count > 0 && ecarts.Count == 0 && refus == 0, $"décisions rédigées : {reels.Count - ecarts.Count}/{reels.Count} index refaits à l'identique depuis les lignes qu'ils décrivent ({reels.Select(r => r[3]).Distinct().Count()} greffe(s))");
-        Exiger(!produits.Keys.Any(k => k.Item1 == 999001) && await Scalaire(bg, "SELECT CONVERT(int, INSTN_TOP_EXPERIAN) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 999001") is 0,
+        Exiger(!produits.Keys.Any(k => k.Item1 == 999001) && await Scalaire(bg, "SELECT CONVERT(int, INSTN_TOP_EXPERIAN) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 999001") is 0,
             "décision sans historique de centralisation : aucun index, l'affaire est retirée de l'envoi (jumeau des acceptées)");
     }
 
@@ -542,7 +541,7 @@ internal static partial class BancInfogreffe
             UPDATE rcs.ActeDepose SET EtatInfogreffe = '1' WHERE Id IN (SELECT TOP (40) a.Id FROM rcs.ActeDepose AS a JOIN rcs.Depot AS d ON d.Id = a.IdDepot JOIN rcs.CategorieDepot AS c ON c.Code = d.CategorieDepot
                 WHERE c.EstComptesAnnuels = 0 AND a.EstImageATransferer = 1 ORDER BY a.Id);
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '4';
-            UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '1' WHERE VGIDX_ID_VGIDX IN (SELECT TOP (10) x.VGIDX_ID_VGIDX FROM v2.VIDIGED_INDEX AS x JOIN v2.INSTANCE ON INSTN_ID_INSTN = x.VGIDX_ID_ENTITE
+            UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '1' WHERE VGIDX_ID_VGIDX IN (SELECT TOP (10) x.VGIDX_ID_VGIDX FROM v2.VIDIGED_INDEX AS x JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = x.VGIDX_ID_ENTITE
                 WHERE x.VGIDX_TYPE_ENTITE = 'INSTANCE' AND x.VGIDX_NATURE_DOC IN ('ASS', 'CONCL') ORDER BY 1);
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_GEIDEDE int, GEIDEDE_ID_ENTITE int, GEIDEDE_ID_DCJDC int, GEIDEDE_ETAT_DEMAT_GEID varchar(2));
             CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_VALEUR_ID_METIER int, DCMDS_PIECES_JOINTES bit); CREATE TABLE v2.VIDIGED_DJ (VGDDJ_ID_DCJDC int);

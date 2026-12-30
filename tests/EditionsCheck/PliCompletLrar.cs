@@ -124,7 +124,7 @@ internal static partial class Programme
             FROM rcs.Demande l JOIN rcs.Demande origine ON origine.IdAffaire=l.IdAffaire
             JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
             JOIN pcol.Evenement ev ON ev.NumeroSource=@source
-            JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.IdInstance
+            JOIN jeu.InstanceV2 i ON i.INSTN_ID_INSTN=ev.IdInstance
             JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.INSTN_ID_INSTN
             JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.DCJDC_ID_DCJDC
             LEFT JOIN soc.Compte u ON u.Id=l.IdCompte

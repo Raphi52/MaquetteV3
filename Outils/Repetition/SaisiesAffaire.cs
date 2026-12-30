@@ -134,7 +134,7 @@ internal static partial class RejouerFormalite
     /// <summary>L'evenement de RIG v2 quitte son affaire dans la V3 (rattache a une autre) : la V3 va l'ecrire a son tour.</summary>
     private static Task MettreDeCoteAsync(SqlConnection v3, Dictionary<string, object?> e)
     {
-        var (source, colonne, table, cle) = e["EVNPR_ID_INSTN"] is not null ? ("EVNPR_ID_INSTN", "IdInstance", "v2.INSTANCE", "INSTN_ID_INSTN")
+        var (source, colonne, table, cle) = e["EVNPR_ID_INSTN"] is not null ? ("EVNPR_ID_INSTN", "IdInstance", "pcol.Instance", "Id")
             : e["EVNPR_ID_PRCLL"] is not null ? ("EVNPR_ID_PRCLL", "IdProcedure", "pcol.ProcedureCollective", "Id") : ("EVNPR_ID_PREVE", "IdPrevention", "v2.PREVENTION", "PREVE_ID_PREVE");
         return ExecuterSqlAsync(v3, $"UPDATE pcol.Evenement SET {colonne} = (SELECT TOP (1) {cle} FROM {table} WHERE {cle} <> @i ORDER BY {cle}) WHERE Id = @e", ("@i", e[source]), ("@e", e["EVNPR_ID_EVNPR"]));
     }
@@ -149,7 +149,7 @@ internal static partial class RejouerFormalite
     {
         if (typeDecision is "OPNPAIDCA" or "OPRETDCA")
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_TYPE_DECISION_OUI = R_CODEAFFAIR_TYPE_DECISION_OUI + ';' + @t WHERE R_CODEAFFAIR_VALEUR = 'POP5' AND ';' + R_CODEAFFAIR_TYPE_DECISION_OUI + ';' NOT LIKE '%;' + @t + ';%'", ("@t", typeDecision));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.TypeAffaire SET DecisionsAdmises = DecisionsAdmises + ';' + @t WHERE Code = 'POP5' AND ';' + DecisionsAdmises + ';' NOT LIKE '%;' + @t + ';%'", ("@t", typeDecision));
             sortie.WriteLine($"  avant : {typeDecision} remis parmi les types de decision de POP5");
         }
         // L'avocat d'une partie, change depuis : celui a qui la demande a ecrit.

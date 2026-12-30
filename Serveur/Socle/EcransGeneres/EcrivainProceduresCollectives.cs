@@ -1063,7 +1063,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             if (instanceDeTravail is { } travail)
             {
                 // L'instance de travail : son nom des parties, son role, « role repertoire » et la procedure (deux fois pour une PC, comme EcrivainInstanceJudiciaire), son lien 2J.
-                var repertoire = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", travail.Id)) as string ?? "";
+                var repertoire = await RelancesRsurv.Scalaire(geste, "SELECT NumeroRepertoire AS INSTN_NUM_REP_GENERAL FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", travail.Id)) as string ?? "";
                 await CreationV2.RattacherAsync(geste, cree, await SauvegardeInstanceV2.NomDesPartiesAsync(geste, travail.Id, ct) ?? travail.Nom, travail.Choix,
                     $"{travail.Choix} {repertoire.Trim()} {p.Numero}{(p.Pc ? " " + p.Numero : "")}", DemandesRcs.Instance, travail.Id.ToString(CultureInfo.InvariantCulture), ct);
             }
@@ -1205,12 +1205,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // Prevention.Sauve (Prevention.cs:2394-2397) : la premiere instance de la prevention, par date de saisine.
             await geste.EcrireAsync("""
                 UPDATE v2.PREVENTION SET
-                    PREVE_CODE_ACTE_PROCE = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id
-                                             ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN),
-                    PREVE_DATE_ACTE = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id
-                                       ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN)
+                    PREVE_CODE_ACTE_PROCE = (SELECT TOP (1) i.TypeActeProcedure FROM pcol.Instance AS i WHERE i.IdPrevention = @id
+                                             ORDER BY i.DateSaisine, i.Id),
+                    PREVE_DATE_ACTE = (SELECT TOP (1) i.DateActe FROM pcol.Instance AS i WHERE i.IdPrevention = @id
+                                       ORDER BY i.DateSaisine, i.Id)
                 WHERE PREVE_ID_PREVE = @id AND PREVE_CODE_ACTE_PROCE IS NULL
-                  AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = @id)
+                  AND EXISTS (SELECT 1 FROM pcol.Instance AS i WHERE i.IdPrevention = @id)
                 """, ct, new SqlParameter("@id", p.Id));
             if (suitePrevue is not null) await EcrireSuiteAsync(suitePrevue);
         }
@@ -1801,14 +1801,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     private static async Task ActeSaisineAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await geste.EcrireAsync("""
             UPDATE pcol.ProcedureCollective SET
-                TypeActeProcedure = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i
-                                         WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
-                                         ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN),
-                DateActe = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i
-                                   WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
-                                   ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN)
+                TypeActeProcedure = (SELECT TOP (1) i.TypeActeProcedure FROM pcol.Instance AS i
+                                         WHERE i.IdProcedure = @id AND i.TypeInstance = '08'
+                                         ORDER BY i.DateSaisine, i.Id),
+                DateActe = (SELECT TOP (1) i.DateActe FROM pcol.Instance AS i
+                                   WHERE i.IdProcedure = @id AND i.TypeInstance = '08'
+                                   ORDER BY i.DateSaisine, i.Id)
             WHERE Id = @id AND TypeActeProcedure IS NULL
-              AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08')
+              AND EXISTS (SELECT 1 FROM pcol.Instance AS i WHERE i.IdProcedure = @id AND i.TypeInstance = '08')
             """, ct, new SqlParameter("@id", idPc));
 
     /// <summary>

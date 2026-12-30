@@ -29,13 +29,13 @@ public static class ListeCreancesContestees
         foreach (var id in instances)
         {
             await using var cmd = new SqlCommand("""
-                SELECT i.INSTN_NUM_ROLE, t.CRTRA_TOTAL_DECLARE, t.CRTRA_REJETE, t.CRTRA_OBSERVATIONS, p.PRT_CIVILITE, p.PRT_NOM, c.LibelleAbrege AS Civilite,
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_TOTAL_DECLARE, t.CRTRA_REJETE, t.CRTRA_OBSERVATIONS, p.PRT_CIVILITE, p.PRT_NOM, c.LibelleAbrege AS Civilite,
                        a.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
-                FROM v2.INSTANCE AS i LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
-                OUTER APPLY (SELECT TOP (1) x.PRT_CIVILITE, x.PRT_NOM, x.PRT_ID_ADRBS FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = i.INSTN_ID_INSTN AND x.PRT_QUALIF_PARTIE = 'D' ORDER BY x.PRT_NUM_ORDRE, x.PRT_ID_PRT) AS p
+                FROM pcol.Instance AS i LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+                OUTER APPLY (SELECT TOP (1) x.PRT_CIVILITE, x.PRT_NOM, x.PRT_ID_ADRBS FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = i.Id AND x.PRT_QUALIF_PARTIE = 'D' ORDER BY x.PRT_NUM_ORDRE, x.PRT_ID_PRT) AS p
                 LEFT JOIN ref.Civilite AS c ON c.Code = p.PRT_CIVILITE
                 LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
-                WHERE i.INSTN_ID_INSTN = @i
+                WHERE i.Id = @i
                 """, cn, transaction);
             cmd.Parameters.AddWithValue("@i", id);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -78,7 +78,7 @@ public static class ListeCreancesContestees
                 convocations.Add((r.GetInt32(0), colonnes.Where(c => r[c] is not DBNull).ToDictionary(c => c, c => (object?)r[c])));
         if (convocations.Count == 0) return (0, null);
         var numeroPc = "";
-        await using (var r = await geste.LireAsync("SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.Instance AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure WHERE i.Id = @i", ct,
                          new SqlParameter("@i", instances[0])))
             if (await r.ReadAsync(ct)) numeroPc = FluxModelesHtml.Texte(r[0]);
         var flux = await FluxAsync(geste.Base, geste.Transaction, instances, ct);

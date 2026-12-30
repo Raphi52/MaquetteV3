@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - rcs.Affaire et rcs.Demande : la demande « OPE » de l'instance (InfosInstanceGeneree.cs:34-37 ; CreationV2.CreerDemandeAsync),
 ///     validee, du dossier, fille de la demande du lot, son nom, son indicatif (le role) et ses numeros (role et repertoire), et son
 ///     lien 2J a l'instance (:600-612) ;
-///   - v2.INSTANCE (Instance.CreateInstance(code, nature, « 0 », « 1 »), Instance.cs:3372-3385 ; PrepaInstance, :274-282) : saisine,
+///   - pcol.Instance (Instance.CreateInstance(code, nature, « 0 », « 1 »), Instance.cs:3372-3385 ; PrepaInstance, :274-282) : saisine,
 ///     enrolement et acte du jour, acte de saisine du reglage, type d'instance du code affaire, numero source neuf ; role de la serie
 ///     du code affaire, annee en cours, et repertoire general JGAFF (:493-500) ; nom courant « demandeur # defendeur » ;
 ///   - v2.PARTIE, trois parties (PrepaParties, :289-343) : le DEMANDEUR du reglage (DesignationDemandeur, CiviliteDemandeur,
@@ -125,7 +125,7 @@ internal static class InjonctionsIsurv
         internal string? this[string code] => valeurs.TryGetValue(code, out var v) && v.Trim().Length > 0 ? v.Trim() : null;
     }
 
-    /// <summary>Le type de decision du reglage TypeDecision (v2.TYPE_DECISION).</summary>
+    /// <summary>Le type de decision du reglage TypeDecision (pcol.TypeDecision).</summary>
     internal sealed record TypeDecision(string Valeur, bool? Accepte, string? NatureDoc, string? TypeDeposant, string? NomDeposant, string? CodeEvePro,
                                         string? ParametreEdition);
 
@@ -195,13 +195,13 @@ internal static class InjonctionsIsurv
 
         var code = await CreationV2.CodeAffaireAsync(geste, reglages["CodeAffaire"]!, reglages["ActeSaisine"]!, ct);
         if (code is null) return (null, IssueGeste.Refuser($"Code affaire « {reglages["CodeAffaire"]} » des injonctions {nature} inconnu dans la base du greffe : rien n'est enjoint."));
-        var creation = await RelancesRsurv.Scalaire(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
+        var creation = await RelancesRsurv.Scalaire(geste, "SELECT EvenementsCreation AS R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM pcol.TypeAffaire WHERE Code = @c", ct,
                                                     new SqlParameter("@c", code.Valeur)) as string;
         TypeDecision? type = null;
         await using (var r = await geste.LireAsync("""
-            SELECT R_TYPEDECISI_VALEUR, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_NATURE_DOC_GED, R_TYPEDECISI_TYPE_DEPOSANT_GED, R_TYPEDECISI_NOM_DEPOSANT_GED,
-                   R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_PARAMETRE_EDITION
-            FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t
+            SELECT Code AS R_TYPEDECISI_VALEUR, EstAcceptee AS R_TYPEDECISI_ACCEPTE, NaturePiece AS R_TYPEDECISI_NATURE_DOC_GED, TypeDeposant AS R_TYPEDECISI_TYPE_DEPOSANT_GED, NomDeposant AS R_TYPEDECISI_NOM_DEPOSANT_GED,
+                   TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, ParametreEdition AS R_TYPEDECISI_PARAMETRE_EDITION
+            FROM pcol.TypeDecision WHERE Code = @t
             """, ct, new SqlParameter("@t", reglages["TypeDecision"]!)))
             if (await r.ReadAsync(ct))
             {
@@ -492,13 +492,13 @@ internal static class InjonctionsIsurv
         // L'instance.
         var demandeur = reglages["DesignationDemandeur"]!;
         var nomCourant = CreationV2.NomCourant(demandeur, d.Defendeur);
-        var idInstance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var idInstance = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = c.Code.Valeur, ["INSTN_NATURE_AFFAIRE"] = reglages["NatureAffaire"],
-            ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1", ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            ["INSTN_DATE_SAISINE_GREFFE"] = jour, ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_CODE_ACTE_PROCE"] = reglages["ActeSaisine"],
-            ["INSTN_DATE_ACTE"] = jour, ["INSTN_TYPE_INSTANCE"] = c.Code.TypeInstance, ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire,
-            ["INSTN_NOM_COURANT"] = nomCourant,
+            ["IdAffaire"] = demande.IdAffaire, ["TypeAffaire"] = c.Code.Valeur, ["NatureAffaire"] = reglages["NatureAffaire"],
+            ["Etat"] = "0", ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["DateSaisine"] = jour, ["DateEnrolement"] = jour, ["TypeActeProcedure"] = reglages["ActeSaisine"],
+            ["DateActe"] = jour, ["TypeInstance"] = c.Code.TypeInstance, ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire,
+            ["NomCourant"] = nomCourant,
         }, ct);
 
         // Les trois parties.
@@ -659,7 +659,7 @@ internal static class InjonctionsIsurv
         {
             EditionsEvenementV2.Instance inst;
             await using (var r = await geste.LireAsync("""
-                SELECT INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+                SELECT NumeroSource AS INSTN_NUMERO_SOURCE, NatureAffaire AS INSTN_NATURE_AFFAIRE, NatureParticuliere AS INSTN_NAT_AFF_PART, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE FROM pcol.Instance WHERE Id = @i
                 """, ct, new SqlParameter("@i", idInstance)))
             {
                 await r.ReadAsync(ct);

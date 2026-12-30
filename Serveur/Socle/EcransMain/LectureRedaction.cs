@@ -46,22 +46,22 @@ public static class LectureRedaction
     public const string AppelSansAudience = "<Aucune audience ni cabinet selectionné>";
 
     private const string Requete = $$"""
-        SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT,
-               ISNULL(td.R_TYPEDECISI_LIBELLE_ECRAN, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
+        SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
+               ISNULL(td.Libelle, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
                ISNULL(sg.R_SENSGENERA_LIBELLE_ECRAN, ISNULL(d.DCJDC_SENS_GENERAL, '')) AS SensGeneral,
                ISNULL(rs.R_RESSORT_LIBELLE_ECRAN, ISNULL(d.DCJDC_RESSORT, '')) AS Ressort,
                ISNULL(ad.R_AVANTDIRED_LIBELLE_ECRAN, ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '')) AS AvantDireDroit,
                ISNULL(co.R_CONTRADICT_LIBELLE_ECRAN, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
                ISNULL(ep.R_EXECUTIONP_LIBELLE_ECRAN, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
-               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, d.DCJDC_ETAT_REDACTION, td.R_TYPEDECISI_TYPE_MESURE_LIE,
+               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, d.DCJDC_ETAT_REDACTION, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
                d.DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
                d.DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
                (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS v WHERE v.VGDDJ_ID_DCJDC = d.DCJDC_ID_DCJDC) AS Documents,
                COUNT(*) OVER () AS Total
         FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-        JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+        JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
         LEFT JOIN v2.SENS_GENERAL AS sg ON sg.R_SENSGENERA_VALEUR = d.DCJDC_SENS_GENERAL
         LEFT JOIN v2.RESSORT AS rs ON rs.R_RESSORT_VALEUR = d.DCJDC_RESSORT
         LEFT JOIN v2.AVANT_DIRE_DROIT AS ad ON ad.R_AVANTDIRED_VALEUR = d.DCJDC_AVANT_DIRE_DROIT
@@ -71,7 +71,7 @@ public static class LectureRedaction
         LEFT JOIN pcol.Audience AS aud ON aud.Id = apd.IdAudience
         LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
         LEFT JOIN pcol.Audience AS aup ON aup.Id = app.IdAudience
-        WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{Series}}
+        WHERE ca.SerieRole IN {{Series}}
         ORDER BY CASE WHEN COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) IS NULL THEN 0 ELSE 1 END,
                  COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC DESC
         """;

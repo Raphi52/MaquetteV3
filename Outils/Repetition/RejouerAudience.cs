@@ -97,7 +97,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             UPDATE pcol.AppelAffaire SET CodePlumitif = NULL, EtatRetour = 'A' WHERE Id = @a;
             UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = NULL WHERE DCJDC_ID_APPAF_DELIBERER = @a;
-            UPDATE v2.INSTANCE SET INSTN_CALENDRIER = NULL, INSTN_DATE_DEBUT_CAL = NULL, INSTN_NUM_ETAPE_CAL = NULL WHERE INSTN_ID_INSTN = @i AND @cal <> '';
+            UPDATE pcol.Instance SET Calendrier = NULL, DateDebutCalendrier = NULL, NumeroEtapeCalendrier = NULL WHERE Id = @i AND @cal <> '';
             DELETE FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i AND @cal <> '';
             """, ("@a", appel), ("@i", instance), ("@cal", calendrier));
         var bornes = (await LireAsync(v3, """

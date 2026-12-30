@@ -300,7 +300,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
     private static async Task<InstanceMesure?> InstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT IdAffaire AS INSTN_ID_AFFRE, NumeroRole AS INSTN_NUM_ROLE, NumeroRepertoire AS INSTN_NUM_REP_GENERAL, DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", idInstance));
         if (!await r.ReadAsync(ct)) return null;
         return new InstanceMesure(r["INSTN_ID_AFFRE"] is int a ? a : null, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),

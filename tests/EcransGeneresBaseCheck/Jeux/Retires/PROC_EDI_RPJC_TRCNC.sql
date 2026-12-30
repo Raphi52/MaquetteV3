@@ -3,7 +3,7 @@
 -- CNBF 1300xx et roles 2026F13xxx : rien ne croise les lignes des jeux PROC_EDI_RPJC_REN.sql (CNBF 3000xx, roles
 -- 2026F3000x). Ce qui est retenu ou ecarte, et pourquoi : PROC_EDI_RPJC_TRCNC.attendu.
 -- Les tables V2 que le lecteur lit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
--- seulement les colonnes lues. v2.MANDATAIRE et v2.INSTANCE existent deja dans le banc (PROC_EDI_RPJC_REN.sql, joue
+-- seulement les colonnes lues. v2.MANDATAIRE et jeu.InstanceV2 existent deja dans le banc (PROC_EDI_RPJC_REN.sql, joue
 -- avant) : MANDATAIRE recoit les deux colonnes qui lui manquent (nullables : la table a deja des lignes), et ses lignes
 -- passent par sp_executesql -- une colonne ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server
 -- le compile (meme raison que PROC_TRAITEMENTNPAI.sql).
@@ -16,8 +16,6 @@ IF OBJECT_ID(N'v2.DEMAT_RPJC_TRCNC') IS NULL
 IF OBJECT_ID(N'v2.EXPERIAN_CORRESP_EDI') IS NULL
     CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL,
         EXPCE_LIBELLE varchar(100) NOT NULL, EXPCE_UTILISABLE_SAISIE bit NOT NULL);
-IF OBJECT_ID(N'v2.INSTANCE') IS NULL
-    CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_NOM_COURANT varchar(250) NULL);
 IF OBJECT_ID(N'v2.MANDATAIRE') IS NULL
     CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_NOM varchar(128) NOT NULL, MNDTR_ACTIF bit NOT NULL,
         MNDTR_NUMERO_CNBF varchar(6) NULL);
@@ -36,7 +34,7 @@ INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_N
 
 -- Les affaires : deux instances au role 2026F13001 (une seule ligne, le nom de la premiere) ; le role 2026F13009 n'a pas
 -- d'instance.
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
     (1300301, '2026F13001', 'DELTA SARL c/ EPSILON SAS'),
     (1300302, '2026F13001', 'NOM PLUS RECENT A NE PAS PRENDRE'),
     (1300303, '2026F13003', 'ZETA CONSEIL SAS');

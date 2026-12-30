@@ -197,7 +197,7 @@ internal static class ContestationsCreancesV2
         if (heure.Length == 0 && !cabinetInconnu) erreurs.Add(new ChampEnErreur(ChampHeure, "L'heure d'appel est obligatoire (ou celle du cabinet)."));
         var classement = a.Classement;
         if (classement.Length == 0) erreurs.Add(new ChampEnErreur(ChampClassement, "Le type de classement est obligatoire."));
-        else if (!await ExisteAsync(geste, "v2.TYPE_CLASSEMENT", "R_TYPECLASSE_VALEUR", classement, ct))
+        else if (!await ExisteAsync(geste, "pcol.TypeClassement", "Code", classement, ct))
             erreurs.Add(new ChampEnErreur(ChampClassement, $"« {classement} » n'est pas un type de classement de la base du greffe."));
         var lieu = a.Lieu;
         if (lieu.Length == 0) lieu = await CreationPcV2.ParametreAsync(geste, RegLieu, ct) ?? "";
@@ -344,7 +344,7 @@ internal static class ContestationsCreancesV2
             etat = sansAdmis && t.Admis["REJETE"] is not null ? "3" : "0";
             var regType = etat == "3" ? RegDecisionRejetTotal : RegDecisionRejetPartiel;
             typeDecision = (await CreationPcV2.ParametreAsync(geste, regType, ct))?.Trim();
-            if (string.IsNullOrEmpty(typeDecision) || !await ExisteAsync(geste, "v2.TYPE_DECISION", "R_TYPEDECISI_VALEUR", typeDecision, ct))
+            if (string.IsNullOrEmpty(typeDecision) || !await ExisteAsync(geste, "pcol.TypeDecision", "Code", typeDecision, ct))
             {
                 Ligne($"le type de décision du réglage {regType} n'existe pas dans la base du greffe.");
                 return (null, erreurs);
@@ -398,9 +398,9 @@ internal static class ContestationsCreancesV2
         // Ce que RIG v2 pose en plus de CreationV2.CreerInstanceAsync : la transitoire (INSTN_ID_CRTRA), la PC, l'etat VAX, les qualifications,
         // les references et l'adresse des parties (PRT_*), le representant du debiteur (PRT_ID_RPRTR = PRCLL_ID_RPRTR, mesure sur 497611).
         await geste.EcrireAsync("""
-            UPDATE v2.INSTANCE SET INSTN_ID_CRTRA = @t, INSTN_ID_PRCLL = @pc, INSTN_ETAT_VAX = '0202',
-                   INSTN_QUALIF_JURIDICTION = @qj, INSTN_QUALIF_PROCEDURE = @qp, INSTN_NOM_COURANT = LEFT(@nom, 250)
-            WHERE INSTN_ID_INSTN = @i
+            UPDATE pcol.Instance SET IdCreanceTransitoire = @t, IdProcedure = @pc,
+                   QualiteJuridiction = @qj, QualiteProcedure = @qp, NomCourant = LEFT(@nom, 250)
+            WHERE Id = @i
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
             new SqlParameter("@qp", p.QualifProcedure), new SqlParameter("@i", idInstance));
         await geste.EcrireAsync("""
@@ -434,8 +434,8 @@ internal static class ContestationsCreancesV2
             };
             var idAppel = await geste.InsererAsync("pcol.AppelAffaire", "Id", appel.Where(v => colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             // La premiere audience est celle du premier appel (Instance.Sauve, Instance.cs:3928-3935).
-            if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_PREMIERE_AUDIENCE"))
-                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_PREMIERE_AUDIENCE = (SELECT DateAudience FROM pcol.Audience WHERE Id = @a) WHERE INSTN_ID_INSTN = @i", ct,
+            if ((await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("DatePremiereAudience"))
+                await geste.EcrireAsync("UPDATE pcol.Instance SET DatePremiereAudience = (SELECT DateAudience FROM pcol.Audience WHERE Id = @a) WHERE Id = @i", ct,
                     new SqlParameter("@a", cabinet), new SqlParameter("@i", idInstance));
             traces.Add(new TraceGeste("affaire", $"l'appel du rôle {instance.NumRole} au cabinet {p.Classement} à {p.Heure}", idAppel.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Cabinet = cabinet, p.Classement, p.Heure, p.Lieu }));
@@ -594,10 +594,10 @@ internal static class ContestationsCreancesV2
     /// <summary>Les qualifications de juridiction et de procedure d'un code affaire (R_CODEAFFAIR_QUALIF_*) ; null si la base ne les porte pas.</summary>
     internal static async Task<(string? Jurid, string? Proc)> QualifsAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct);
-        if (!colonnes.Contains("R_CODEAFFAIR_QUALIF_JURIDICTION") || !colonnes.Contains("R_CODEAFFAIR_QUALIF_PROCEDURE")) return (null, null);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeAffaire", ct);
+        if (!colonnes.Contains("QualiteJuridiction") || !colonnes.Contains("QualiteProcedure")) return (null, null);
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) R_CODEAFFAIR_QUALIF_JURIDICTION, R_CODEAFFAIR_QUALIF_PROCEDURE FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+            SELECT TOP (1) QualiteJuridiction AS R_CODEAFFAIR_QUALIF_JURIDICTION, QualiteProcedure AS R_CODEAFFAIR_QUALIF_PROCEDURE FROM pcol.TypeAffaire WHERE Code = @c
             """, ct, new SqlParameter("@c", codeAffaire));
         if (!await r.ReadAsync(ct)) return (null, null);
         var j = FormeLigne.Texte(r, "R_CODEAFFAIR_QUALIF_JURIDICTION").Trim();

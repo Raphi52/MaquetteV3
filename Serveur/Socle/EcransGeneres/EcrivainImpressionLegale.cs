@@ -102,7 +102,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
             {
                 int? idAffaire = null;
                 string nom = "", role = "";
-                await using (var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                await using (var r = await geste.LireAsync("SELECT IdAffaire AS INSTN_ID_AFFRE, NomCourant AS INSTN_NOM_COURANT, NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE Id = @i", ct,
                                  new SqlParameter("@i", idInstance)))
                     if (await r.ReadAsync(ct))
                         (idAffaire, nom, role) = (r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture),
@@ -141,12 +141,12 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.IdAudience, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
-                   td.R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+                   td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
             OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
             WHERE d.DCJDC_ID_DCJDC = @id AND (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4')
             """, ct, new SqlParameter("@id", id));
@@ -183,7 +183,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         {
             await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '4', DCJDC_ETAT_DIFFUSION = '2', DCJDC_ETAT_STABILITE = '2' WHERE DCJDC_ID_DCJDC = @id",
                 ct, new SqlParameter("@id", d.Id));
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
+            await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
         }
         return (numero, expertise, null);

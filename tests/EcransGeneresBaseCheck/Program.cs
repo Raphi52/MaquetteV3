@@ -549,13 +549,13 @@ Exiger(depots.Values.All(d => d.Length == 0),
 // base du greffe (chaque refus a son
 // jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
-Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
+Exiger(Ecrit("UPDATE jeu.InstanceV2 SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
        && Ecrit("INSERT INTO rcs.Dossier (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
        && Ecrit("UPDATE ref.GreffierAssermente SET Fax = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
        && Ecrit("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE Id = @id") && !Ecrit("UPDATE pcolx.AppelAffaire SET HeureAppel = @h WHERE Id = @id")
-       && !Ecrit("DROP TABLE v2.INSTANCE") && !Ecrit("SELECT 1"),
+       && !Ecrit("DROP TABLE pcol.Instance") && !Ecrit("SELECT 1"),
     "socle : un ecrivain n'ecrit que v2.*, rec.*, commun.*, ref.* et pcol.* (UPDATE v2 / rec / ref / pcol et DELETE commun acceptes, soc, imp, pcolx et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
 
 var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ServeurRig).Assembly);
@@ -1255,14 +1255,14 @@ Exiger(utilesAttendues.Keys.ToHashSet().SetEquals(corriger.Groupes) && utilesAtt
 // code affaire JRJC, posee pour ce controle et retiree apres. 1200008 : une demande MJUD reclamee la tient, elle ne se reprend que dans
 // « Réclamation ou refus », qui reste montree (jumeau : 1200001, sans reclamation, la replie).
 await Sql("""
-    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE)
+    INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE)
     VALUES ('JC12', 'Juge-commissaire du banc', 'JRJC', 'JC');
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE,
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE,
         INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, INSTN_NOTE_AUDIENCE,
         INSTN_TYPE_INSTANCE, INSTN_TOP_EXPERIAN, INSTN_DATE_MAJ_INFOG, INSTN_NUMERO_SOURCE)
     SELECT 1200009, '2026JC12009', 'OMEGA BANC (JC)', 'JC12', INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE,
            INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, NULL, 'JC', INSTN_TOP_EXPERIAN, NULL, NULL
-    FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001;
+    FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200001;
     """);
 var fichesDesGroupes = new List<(string Id, string Groupe, FicheEcran? Fiche)>();
 try
@@ -1273,7 +1273,7 @@ try
 }
 finally
 {
-    await Sql("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200009; DELETE FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'JC12';");
+    await Sql("DELETE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200009; DELETE FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_VALEUR = 'JC12';");
 }
 foreach (var (id, groupe, lue) in fichesDesGroupes)
 {

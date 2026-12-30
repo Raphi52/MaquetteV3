@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// </summary>
 internal static class FluxActesJudiciaires
 {
-    internal const string PcDeLInstance = "SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
+    internal const string PcDeLInstance = "SELECT IdProcedure AS INSTN_ID_PRCLL FROM pcol.Instance WHERE Id = @id",
         Decision = "SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s",
         InstanceDeLaDecision = "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id",
         Publicite = "SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s",
@@ -99,7 +99,7 @@ internal static class FluxActesJudiciaires
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJPR", maintenant, ct);
         var decision = await x.SourceAsync(Decision, DemandesRcs.Decision, "DECI_JUDICIAIRE", "DECISION_JUD");
         var instance = await x.EntierAsync(InstanceDeLaDecision, decision) ?? x.Tete(DemandesRcs.Instance);
-        var prevention = await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance) ?? x.Tete(DemandesRcs.Prevention);
+        var prevention = await x.EntierAsync("SELECT IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", instance) ?? x.Tete(DemandesRcs.Prevention);
         await x.DecisionDeLEditionAsync(decision);
         await x.InstanceAsync(instance);
         await x.PremiereDecisionAsync(instance);

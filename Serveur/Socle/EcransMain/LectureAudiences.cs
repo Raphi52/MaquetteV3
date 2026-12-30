@@ -64,8 +64,8 @@ public static class LectureAudiences
         var chambres = await ListeAsync(baseGreffe, OptionAudience.Chambres, ListeDeCodes.ChoixSql("pcol.Chambre"), options, ct);
         var sections = await ListeAsync(baseGreffe, OptionAudience.Sections, ListeDeCodes.ChoixSql("pcol.Section"), options, ct);
         var classements = await ListeAsync(baseGreffe, OptionAudience.Classements, """
-            SELECT R_TYPECLASSE_VALEUR AS C, R_TYPECLASSE_LIBELLE_ECRAN AS L FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_UTILISABLE_SAISIE = 1
-            ORDER BY R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_VALEUR
+            SELECT Code AS C, Libelle AS L FROM pcol.TypeClassement WHERE EstActif = 1
+            ORDER BY Libelle, Code
             """, options, ct);
         return new AudiencesProgrammeesLues([.. lignes], total, types, chambres, sections, classements) { Options = [.. options] };
     }

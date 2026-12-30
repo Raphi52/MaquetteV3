@@ -438,8 +438,7 @@ await Sql(b1.Connexion, """
         '04.00.00.00.00', NULL, '1 place du Palais|69000 Villebanc');
     CREATE TABLE v2.WEB_PARAMETRAGE (WBPRM_CODE varchar(10) NOT NULL, WBPRM_LIBELLE varchar(100) NOT NULL, WBPRM_TYPE varchar(50) NOT NULL);
     INSERT INTO v2.WEB_PARAMETRAGE VALUES ('REQ', N'Requêtes', 'TYPE_WEB'), ('ASS', N'Assignations', 'TYPE_WEB'), ('XX', N'Autre liste', 'AUTRE_TYPE');
-    CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREAFFA_TYPE_WEB varchar(10) NULL);
-    INSERT INTO v2.NATURE_AFFAIRE VALUES ('NA02', 'REQ'), ('NA01', 'REQ'), ('NA03', 'ASS'), ('NA04', NULL);
+    INSERT INTO jeu.NatureAffaireV2 VALUES ('NA02', 'REQ'), ('NA01', 'REQ'), ('NA03', 'ASS'), ('NA04', NULL);
     """);
 // Le tribunal se lit au modele cible REF-002 (lot 34) : ref.InformationGreffe, ref.Greffe et ref.TypeGreffe, que l'import a sens unique remplit
 // depuis la V2 -- les lignes V2 ci-dessus y passent par le vrai moteur et ses regles (tests/Communs/ImportReferentiels.cs, decision du lot 30).

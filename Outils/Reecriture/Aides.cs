@@ -131,6 +131,10 @@ public sealed class Aides(CodeCs code, Correspondance correspondance)
         return e;
     }
 
+    /// <summary>« _colonnes[table] = lues » : un dictionnaire ne vide, rempli sous le nom reçu. Rien n'y attend un nom V2.</summary>
+    private static bool EstMemoire(ISymbol? s) => s is IFieldSymbol { IsStatic: false, DeclaringSyntaxReferences: [var d, ..] } && d.GetSyntax() is VariableDeclaratorSyntax { Initializer: { } i }
+        && !i.DescendantTokens().Any(Assembleur.EstChaine);
+
     private static bool EstDictionnaire(ITypeSymbol? t) => t is { Name: "Dictionary" or "IDictionary" or "IReadOnlyDictionary" };
 
     private static bool EstEnsemble(ITypeSymbol? t) => t is { Name: "HashSet" or "ISet" or "IReadOnlySet" or "IReadOnlyCollection" or "List" };
@@ -307,7 +311,7 @@ public sealed class Aides(CodeCs code, Correspondance correspondance)
             case ArgumentSyntax { Parent: BracketedArgumentListSyntax { Parent: ImplicitElementAccessSyntax } }: return null;
             case BracketedArgumentListSyntax or ArgumentSyntax { Parent: BracketedArgumentListSyntax { Parent: ElementAccessExpressionSyntax } }:
                 return n.Ancestors().OfType<ElementAccessExpressionSyntax>().First() is var acces && EstDictionnaire(code.Type(acces.Expression))
-                       && code.Symbole(acces.Expression) is ILocalSymbol ? null : $"cherche une valeur sous ce nom (« {Assembleur.Court(n.Parent.Parent!)} »)";
+                       && (code.Symbole(acces.Expression) is ILocalSymbol || EstMemoire(code.Symbole(acces.Expression))) ? null : $"cherche une valeur sous ce nom (« {Assembleur.Court(n.Parent.Parent!)} »)";
             case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.EqualsExpression or (int)SyntaxKind.NotEqualsExpression } b when b.Left is LiteralExpressionSyntax || b.Right is LiteralExpressionSyntax:
                 return b.ToString().Contains("null", StringComparison.Ordinal) ? null : $"compare le nom (« {Assembleur.Court(b)} »)";
             case IsPatternExpressionSyntax { Pattern: ConstantPatternSyntax or UnaryPatternSyntax } p when p.Pattern.ToString() is "null" or "not null": return null;

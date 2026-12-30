@@ -39,11 +39,11 @@ internal sealed class LecteurComposition : IRechercheEcran, IFicheEcran
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) a.Id AS Id, {{AudiencesV2.Libelle}} AS Audience,
                (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires,
-               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
-               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id
-                  AND NOT EXISTS (SELECT 1 FROM v2.SIEGER AS s WHERE s.SGR_ID_CMAUD = c.CMPST_ID_CMAUD)) AS SansJuge,
-               (SELECT COUNT(*) FROM v2.COMPOSITION AS c JOIN v2.SIEGER AS s ON s.SGR_ID_CMAUD = c.CMPST_ID_CMAUD
-                WHERE c.CMPST_ID_ADNC = a.Id) AS Juges,
+               (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions,
+               (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id
+                  AND NOT EXISTS (SELECT 1 FROM pcol.Siege AS s WHERE s.IdComposition = c.Id)) AS SansJuge,
+               (SELECT COUNT(*) FROM pcol.Composition AS c JOIN pcol.Siege AS s ON s.IdComposition = c.Id
+                WHERE c.IdAudience = a.Id) AS Juges,
                COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a
         {{AudiencesV2.Jointures}}

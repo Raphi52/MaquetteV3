@@ -54,12 +54,12 @@ internal static class FichesAudienceV2
         int? composition = null;
         string greffier = "", parquetier = "";
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT TOP (1) c.CMPST_ID_CMAUD, g.Abrege, p.Abrege AS PRQTR_ABREGE
-            FROM v2.COMPOSITION AS c
-            LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS
-            LEFT JOIN pcol.Parquetier AS p ON p.Numero = c.CMPST_ID_PRQTR
-            WHERE c.CMPST_ID_ADNC = @id
-            ORDER BY c.CMPST_NUM_ORDRE, c.CMPST_ID_CMAUD
+            SELECT TOP (1) c.Id AS CMPST_ID_CMAUD, g.Abrege, p.Abrege AS PRQTR_ABREGE
+            FROM pcol.Composition AS c
+            LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.IdGreffierAssermente
+            LEFT JOIN pcol.Parquetier AS p ON p.Id = c.IdParquetier
+            WHERE c.IdAudience = @id
+            ORDER BY c.NumeroOrdre, c.Id
             """, ct, new SqlParameter("@id", n)))
             if (await r.ReadAsync(ct))
             {
@@ -70,8 +70,8 @@ internal static class FichesAudienceV2
         var juges = new List<string>();
         if (composition is { } c)
             await using (var r = await LectureV2.LireAsync(cn, """
-                SELECT j.Abrege AS JUG_ABREGE FROM v2.SIEGER AS s JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG
-                WHERE s.SGR_ID_CMAUD = @c ORDER BY s.SGR_NUM_ORDRE, s.SGR_ID_SGR
+                SELECT j.Abrege AS JUG_ABREGE FROM pcol.Siege AS s JOIN pcol.Juge AS j ON j.Id = s.IdJuge
+                WHERE s.IdComposition = @c ORDER BY s.NumeroOrdre, s.Id
                 """, ct, new SqlParameter("@c", c)))
                 while (await r.ReadAsync(ct)) juges.Add(FormeLigne.Texte(r, "JUG_ABREGE"));
         return new FicheEcran(procedure, id, a.Libelle,
@@ -116,22 +116,22 @@ internal static class FichesAudienceV2
         var lignes = new List<string[]>();
         var pcs = new List<int?>();
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, aa.HeureAppel, aa.TypeClassement, aa.NumeroAppel, i.INSTN_ID_PRCLL,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, aa.HeureAppel, aa.TypeClassement, aa.NumeroAppel, i.IdProcedure AS INSTN_ID_PRCLL,
                    CASE WHEN ch.Code IS NOT NULL AND a.Section = 'CPC.S'
                         THEN (SELECT TOP (1) CASE WHEN mp.Civilite IN ('ND', 'PM') THEN mp.Civilite ELSE '' END + ISNULL(mp.Denomination, '')
                               FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
-                              WHERE g.IdProcedure = i.INSTN_ID_PRCLL AND g.FonctionOrgane IN ('LIQ', 'RDC', 'LQJ', 'MDJ', 'MJ')
+                              WHERE g.IdProcedure = i.IdProcedure AND g.FonctionOrgane IN ('LIQ', 'RDC', 'LQJ', 'MDJ', 'MJ')
                                 AND g.EstMissionTerminee = 0
                               ORDER BY g.FonctionOrgane DESC, g.Ordre, g.Id)
                         ELSE (SELECT TOP (1) CASE WHEN j.Civilite IN ('ND', 'PM') THEN '' ELSE ISNULL(j.Civilite, '') + ' ' END
                                              + j.Patronyme + ' ' + ISNULL(j.Prenom, '')
                               FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
-                              WHERE ej.IdProcedure = i.INSTN_ID_PRCLL AND ej.FonctionOrgane IN ('JCT', 'JC') AND ej.EstMissionTerminee = 0
+                              WHERE ej.IdProcedure = i.IdProcedure AND ej.FonctionOrgane IN ('JCT', 'JC') AND ej.EstMissionTerminee = 0
                               ORDER BY CASE ej.FonctionOrgane WHEN 'JCT' THEN 0 ELSE 1 END, ej.Ordre) END AS Juge
             FROM pcol.AppelAffaire AS aa
             JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
             LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            LEFT JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
             WHERE aa.IdAudience = @id
             ORDER BY aa.Id
             """, ct, new SqlParameter("@id", n)))
@@ -169,7 +169,7 @@ internal static class FichesAudienceV2
             SELECT g.IdProcedure AS GRRPC_ID_PRCLL, g.FonctionOrgane AS GRRPC_FONCTION_PC, mp.Denomination AS MNDPC_NOM, mp.ComplementDenomination AS MNDPC_COMPLEMENT_NOM
             FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
             WHERE ISNULL(g.EstMissionTerminee, 0) = 0
-              AND g.IdProcedure IN (SELECT i.INSTN_ID_PRCLL FROM pcol.AppelAffaire AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+              AND g.IdProcedure IN (SELECT i.IdProcedure FROM pcol.AppelAffaire AS aa JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
                                        WHERE aa.IdAudience = @id)
             ORDER BY g.IdProcedure, g.FonctionOrgane DESC, g.Ordre, g.Id
             """, ct, new SqlParameter("@id", idAudience));
@@ -215,15 +215,15 @@ internal static class FichesAudienceV2
         DateTime? dateLrar, citee;
         bool coche;
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
                    cit.DateEvenement AS DateCitation
-            FROM v2.INSTANCE AS i
+            FROM pcol.Instance AS i
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @lrar
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = l.LRARI_TYPE_DATE
-            OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN
+            OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id
                            AND c.TypeEvenement = @citation ORDER BY c.NumeroOrdre, c.Id) AS cit
-            WHERE i.INSTN_ID_INSTN = @instance
+            WHERE i.Id = @instance
             """, ct, new SqlParameter("@lrar", lrar), new SqlParameter("@instance", instance), new SqlParameter("@citation", codeCitation)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -288,35 +288,35 @@ internal static class FichesAudienceV2
                                 string Deliberee, bool Publicite, decimal? Solde);
 
     private static readonly string RequeteAppel = $$"""
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, pc.NumeroProcedure AS PRCLL_NUM_PC, aa.NumeroAppel,
+        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, pc.NumeroProcedure AS PRCLL_NUM_PC, aa.NumeroAppel,
                aa.TypeClassement, aa.CodePlumitif, CONVERT(bit, ISNULL(a.EstAudience, 1)) AS EstAudience,
                {{AudiencesV2.Libelle}} AS Audience,
                (SELECT TOP (1) a2.DateAudience FROM pcol.AppelAffaire AS aa2
                 JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience
-                WHERE aa2.IdInstance = i.INSTN_ID_INSTN ORDER BY a2.DateAudience) AS ProchainAppel,
+                WHERE aa2.IdInstance = i.Id ORDER BY a2.DateAudience) AS ProchainAppel,
                {{LecteurRetourAudience.Composition}} AS Compo,
-               jp.Modele, jp.Minute, dl.DCJDC_TYPE_DECISION AS TypeDeliberee, dl.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
+               jp.Modele, jp.Minute, dl.DCJDC_TYPE_DECISION AS TypeDeliberee, dl.Libelle AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
                CASE WHEN EXISTS (SELECT 1 FROM pcol.EvenementEnAttente AS e
                                  WHERE e.IdAppelDelibere = aa.Id OR e.IdAppelPrononce = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
                CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS cl ON cl.Id = au.ARTUT_ID_CLIEN AND cl.Type = 'C'
-                                 WHERE au.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE)
+                                 WHERE au.ARTUT_ID_AFFRE = i.IdAffaire)
                       OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v JOIN rec.Client AS cl ON cl.Id = v.VENTI_ID_CLIEN AND cl.Type = 'C'
-                                   AND cl.NumeroCompte <> '99999999' WHERE v.VENTI_ID_AFFRE = i.INSTN_ID_AFFRE)
+                                   AND cl.NumeroCompte <> '99999999' WHERE v.VENTI_ID_AFFRE = i.IdAffaire)
                     THEN NULL
-                    ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = i.INSTN_ID_AFFRE), 0)
-                       - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE), 0)
+                    ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = i.IdAffaire), 0)
+                       - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = i.IdAffaire), 0)
                END AS Solde
         FROM pcol.AppelAffaire AS aa
         JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+        JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
         OUTER APPLY (SELECT TOP (1) dc.DCMDS_CODE_MODELE_DOCUMENT AS Modele, dj.DCJDC_NUM_REPERTOIRE AS Minute
                      FROM v2.DECISION_JUDICIAIRE AS dj
                      JOIN v2.DOCUMENT_DOSSIER AS dc ON dc.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC AND dc.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
                      WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE) AS jp
-        OUTER APPLY (SELECT TOP (1) dj.DCJDC_TYPE_DECISION, t.R_TYPEDECISI_LIBELLE_ECRAN, ISNULL(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) AS Quand
-                     FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
+        OUTER APPLY (SELECT TOP (1) dj.DCJDC_TYPE_DECISION, t.Libelle, ISNULL(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) AS Quand
+                     FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN pcol.TypeDecision AS t ON t.Code = dj.DCJDC_TYPE_DECISION
                      WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS dl
         {{AudiencesV2.Jointures}}
         WHERE aa.Id = @id

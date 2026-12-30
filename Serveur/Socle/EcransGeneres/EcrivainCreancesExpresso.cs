@@ -145,7 +145,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             if (classement.Length == 0) Erreur(EtapeAudience, ChampClassement, "Pour une créance contestée, un type de classement doit obligatoirement être choisi.");
             else
             {
-                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @c", ct, new SqlParameter("@c", classement));
+                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.TypeClassement WHERE Code = @c", ct, new SqlParameter("@c", classement));
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) Erreur(EtapeAudience, ChampClassement, $"« {classement} » n'est pas un type de classement de la base du greffe.");
             }
             // L'audience : le cabinet choisi (cmdAudience_Click :779-807, AUDIENCE_CABINET) -- son numéro, ou sa date et son code.
@@ -240,9 +240,8 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             }
         }
         // La date de saisine de l'instance de la créance (:1052).
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.INSTANCE", "INSTN_ID_CRTRA", ct))
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_DATE_SAISINE_GREFFE = @d WHERE INSTN_ID_CRTRA = @id", ct,
-                new SqlParameter("@d", dateSaisine.Date), new SqlParameter("@id", id));
+        await geste.EcrireAsync("UPDATE pcol.Instance SET DateSaisine = @d WHERE IdCreanceTransitoire = @id", ct,
+            new SqlParameter("@d", dateSaisine.Date), new SqlParameter("@id", id));
         return new IssueGeste.Fait(message, [.. traces], [id.ToString(CultureInfo.InvariantCulture)])
         {
             Editions = await EditionsV2.DuGesteAsync(geste, [.. demandes], ct),

@@ -185,14 +185,14 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         var (repertoire, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", jour.Year, ct);
         if (repertoire is null) return (null, null, refusRep ?? "Une erreur est survenue lors de la numérotation de l'OP");
         static object? Dq(string? s) => string.IsNullOrEmpty(s) ? null : s;
-        var instance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var instance = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = affaire, ["INSTN_ID_PRCLL"] = pc.IdPc, ["INSTN_CODE_AFFAIRE"] = Dq(codeAffaire),
-            ["INSTN_NOM_COURANT"] = Dq($"{greffier} # {pc.Designation}"), ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_DATE_SAISINE_GREFFE"] = jour,
-            ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(), ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire,
-            ["INSTN_QUALIF_JURIDICTION"] = Dq(qualifJuridiction), ["INSTN_QUALIF_PROCEDURE"] = Dq(qualifProcedure), ["INSTN_NATURE_AFFAIRE"] = Dq(nature),
-            ["INSTN_CODE_ACTE_PROCE"] = Dq(acte), ["INSTN_DATE_ACTE"] = jour, ["INSTN_ETAT_INSTANCE"] = "Z", ["INSTN_ETAT_INFO"] = "3",
-            ["INSTN_ETAT_VAX"] = "0101", ["INSTN_ETAT_TRANSMISSION"] = "F", ["INSTN_TYPE_INSTANCE"] = "RP",
+            ["IdAffaire"] = affaire, ["IdProcedure"] = pc.IdPc, ["TypeAffaire"] = Dq(codeAffaire),
+            ["NomCourant"] = Dq($"{greffier} # {pc.Designation}"), ["DateEnrolement"] = jour, ["DateSaisine"] = jour,
+            ["NumeroSource"] = Guid.NewGuid().ToString("D").ToUpperInvariant(), ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire,
+            ["QualiteJuridiction"] = Dq(qualifJuridiction), ["QualiteProcedure"] = Dq(qualifProcedure), ["NatureAffaire"] = Dq(nature),
+            ["TypeActeProcedure"] = Dq(acte), ["DateActe"] = jour, ["Etat"] = "Z",
+            ["TypeInstance"] = "RP",
         }, ct);
 
         // La décision (:1985-2015).
@@ -200,7 +200,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         // concaténation VB6 rend « Vrai » ou « Faux », jamais « 0 » -- le sens écrit est donc REJTT, sauf une base où la colonne serait un texte « 0 ».
         string? typeNumDecision = "JGOP";
         var accepte = "";
-        await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_ACCEPTE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        await using (var r = await geste.LireAsync("SELECT SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE, EstAcceptee AS R_TYPEDECISI_ACCEPTE FROM pcol.TypeDecision WHERE Code = @t", ct,
                          new SqlParameter("@t", typeDecision)))
             if (await r.ReadAsync(ct))
             {
@@ -392,11 +392,11 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         var codeOp = await FacturationV2.ReglageAsync(geste, "ORDOTPG_CODE_EVE_PRO", ct) ?? "4NOTOPTPG";
         var codeJc = await FacturationV2.ReglageAsync(geste, "ORDOTPG_CODE_EVE_PRO_JC", ct) ?? "NOTIFAFT";
         int? instance = null;
-        foreach (var condition in new[] { "i.INSTN_DATE_ENROLEMENT = @d", "CONVERT(date, i.INSTN_DATE_ENROLEMENT) = CONVERT(date, @d)" })
+        foreach (var condition in new[] { "i.DateEnrolement = @d", "CONVERT(date, i.DateEnrolement) = CONVERT(date, @d)" })
         {
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i INNER JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN
-                WHERE i.INSTN_ID_PRCLL = @pc AND {condition} AND (i.INSTN_NUM_ROLE LIKE '%OP%' OR i.INSTN_NUM_ROLE LIKE '%JC%')
+                SELECT TOP (1) i.Id FROM pcol.Instance AS i INNER JOIN pcol.Evenement AS e ON e.IdInstance = i.Id
+                WHERE i.IdProcedure = @pc AND {condition} AND (i.NumeroRole LIKE '%OP%' OR i.NumeroRole LIKE '%JC%')
                   AND (e.TypeEvenement = @op OR e.TypeEvenement = @jc)
                 ORDER BY e.DateEvenement DESC
                 """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@d", demande), new SqlParameter("@op", codeOp), new SqlParameter("@jc", codeJc));
@@ -405,8 +405,8 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         if (instance is null) return null;
         string role = "", typeRole = "", repertoire = "";
         await using (var r = await geste.LireAsync("""
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, c.R_CODEAFFAIR_TYPE_NUM_ROLE FROM v2.INSTANCE AS i
-            INNER JOIN v2.CODE_AFFAIRE AS c ON c.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE WHERE i.INSTN_ID_INSTN = @i
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, c.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE FROM pcol.Instance AS i
+            INNER JOIN pcol.TypeAffaire AS c ON c.Code = i.TypeAffaire WHERE i.Id = @i
             """, ct, new SqlParameter("@i", instance.Value)))
             if (await r.ReadAsync(ct))
             {
@@ -418,8 +418,8 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         int? decision = null;
         string numero = "", typeNumero = "";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, t.R_TYPEDECISI_NUM_REPERTOIRE FROM v2.TYPE_DECISION AS t
-            INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_TYPE_DECISION = t.R_TYPEDECISI_VALEUR WHERE d.DCJDC_ID_INSTN = @i
+            SELECT TOP (1) d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, t.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE FROM pcol.TypeDecision AS t
+            INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_TYPE_DECISION = t.Code WHERE d.DCJDC_ID_INSTN = @i
             """, ct, new SqlParameter("@i", instance.Value)))
             if (await r.ReadAsync(ct))
             {
@@ -446,7 +446,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
             await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
-        await geste.EcrireAsync("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        await geste.EcrireAsync("DELETE FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", o.Instance));
 
         // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).
         var annee = int.TryParse(o.Role.AsSpan(0, Math.Min(4, o.Role.Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var a) ? a : geste.Maintenant.Year;

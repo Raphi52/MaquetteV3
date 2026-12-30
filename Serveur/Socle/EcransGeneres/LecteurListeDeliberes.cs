@@ -64,38 +64,38 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
     // La date de delibere d'une instance (getDerniereDateDelib, :139-144), au plus tard a @ref.
     private const string DateDelib = """
         (SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-         JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
-         WHERE aa.IdInstance = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0 AND a.DateAudience <= @ref)
+         JOIN pcol.TypePlumitif AS cp ON cp.Code = aa.CodePlumitif
+         WHERE aa.IdInstance = i.Id AND cp.EstDelibere = 1 AND cp.EstDelibereRepousse = 0 AND a.DateAudience <= @ref)
         """;
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) i.INSTN_ID_INSTN AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomAffaire, d.DateDelib,
+        SELECT TOP (@plafond) i.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomAffaire, d.DateDelib,
                DATEDIFF(day, d.DateDelib, @ref) AS Duree, LTRIM(RTRIM(j.Patronyme + ISNULL(' ' + j.Prenom, ''))) AS Juge,
-               (SELECT TOP (1) cp.R_CODEPLUMIT_VALEUR FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-                JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
-                WHERE aa.IdInstance = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0
+               (SELECT TOP (1) cp.Code FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+                JOIN pcol.TypePlumitif AS cp ON cp.Code = aa.CodePlumitif
+                WHERE aa.IdInstance = i.Id AND cp.EstDelibere = 1 AND cp.EstDelibereRepousse = 0
                   AND a.DateAudience <= @ref ORDER BY a.DateAudience DESC) AS CodePlumitif,
-               STUFF((SELECT ',' + x.INSTN_NUM_ROLE FROM v2.INSTANCE AS x
-                      WHERE x.INSTN_ID_INSTN_INSTANCE_PRINCIPA = i.INSTN_ID_INSTN OR x.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
-                      ORDER BY x.INSTN_ID_INSTN FOR XML PATH('')), 1, 1, '') AS Joints,
+               STUFF((SELECT ',' + x.NumeroRole FROM pcol.Instance AS x
+                      WHERE x.IdInstancePrincipale = i.Id OR x.Id = i.IdInstancePrincipale
+                      ORDER BY x.Id FOR XML PATH('')), 1, 1, '') AS Joints,
                dj.TypeDj, dj.DateDj, dj.Localisation,
                (SELECT TOP (1) a.DateAudience FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-                WHERE aa.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC) AS DerniereAudience,
+                WHERE aa.IdInstance = i.Id ORDER BY a.DateAudience DESC) AS DerniereAudience,
                CASE WHEN dj.IdDj IS NULL THEN 0 ELSE 1 END AS AvecDj,
                COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        LEFT JOIN pcol.Juge AS j ON j.Id = i.INSTN_ID_JUG
+        FROM pcol.Instance AS i
+        LEFT JOIN pcol.Juge AS j ON j.Id = i.IdJuge
         CROSS APPLY (SELECT {{DateDelib}} AS DateDelib) AS d
-        OUTER APPLY (SELECT TOP (1) x.DCJDC_ID_DCJDC AS IdDj, td.R_TYPEDECISI_SYNONYME AS TypeDj, ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) AS DateDj,
+        OUTER APPLY (SELECT TOP (1) x.DCJDC_ID_DCJDC AS IdDj, td.Synonyme AS TypeDj, ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) AS DateDj,
                             x.DCJDC_LOCALISATION AS Localisation
-                     FROM v2.DECISION_JUDICIAIRE AS x JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = x.DCJDC_TYPE_DECISION
-                     WHERE x.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) >= d.DateDelib
+                     FROM v2.DECISION_JUDICIAIRE AS x JOIN pcol.TypeDecision AS td ON td.Code = x.DCJDC_TYPE_DECISION
+                     WHERE x.DCJDC_ID_INSTN = i.Id AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) >= d.DateDelib
                      ORDER BY ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE)) AS dj
-        WHERE i.INSTN_TYPE_INSTANCE IN (/*types*/) AND i.INSTN_DATE_ENROLEMENT <= @ref AND d.DateDelib IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = i.INSTN_ID_INSTN
+        WHERE i.TypeInstance IN (/*types*/) AND i.DateEnrolement <= @ref AND d.DateDelib IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = i.Id
                           AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) >= d.DateDelib AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) < @ref)
           AND DATEDIFF(day, d.DateDelib, @ref) >= @duree /*filtres*/
-        ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
+        ORDER BY i.NumeroRole DESC, i.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -115,16 +115,16 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         var types = Types.Where(t => recherche.Critere(t.Case) == "oui").Select(t => t.Type).DefaultIfEmpty("07").ToList();
         var filtres = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            filtres.Ajouter("i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            filtres.Ajouter("i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Le juge et la date d'enrolement minimale : l'en-tête du document de « Editer le résultat » les écrit (frmListeDelibere.cs:266-296),
         // et chaque ligne les porte dans son identifiant (IdLigne), pour que le geste n'ait que ses lignes.
         var juge = recherche.Critere(CritereJuge);
         if (juge is not null)
-            filtres.Ajouter("i.INSTN_ID_JUG IN (SELECT Id FROM pcol.Juge WHERE EstActif = 1 AND Patronyme + ISNULL(' ' + Prenom, '') = @juge)",
+            filtres.Ajouter("i.IdJuge IN (SELECT Id FROM pcol.Juge WHERE EstActif = 1 AND Patronyme + ISNULL(' ' + Prenom, '') = @juge)",
                             ("@juge", juge));
         var enrolement = CriteresConsultation.Date(recherche.Critere(CritereEnrolement));
         if (enrolement is { } depuis)
-            filtres.Ajouter("i.INSTN_DATE_ENROLEMENT >= @enrolement", ("@enrolement", depuis.Date));
+            filtres.Ajouter("i.DateEnrolement >= @enrolement", ("@enrolement", depuis.Date));
         var sql = Requete.Replace("/*types*/", string.Join(", ", types.Select((_, k) => $"@type{k}")), StringComparison.Ordinal)
                          .Replace("/*filtres*/", filtres.EnSuite, StringComparison.Ordinal);
         return LectureEcran.LireAsync(baseGreffe, sql, r => Ligne(r, reference.Date, duree, types, enrolement?.Date, juge), ct, filtres.Parametres(
@@ -169,7 +169,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
             parametres.Add(new SqlParameter($"@instance{k}", instances[k]));
         }
         var sql = Requete.Replace("/*types*/", string.Join(", ", typesCherches.Select((_, k) => $"@type{k}")), StringComparison.Ordinal)
-                         .Replace("/*filtres*/", $" AND i.INSTN_ID_INSTN IN ({string.Join(", ", noms)})", StringComparison.Ordinal);
+                         .Replace("/*filtres*/", $" AND i.Id IN ({string.Join(", ", noms)})", StringComparison.Ordinal);
         return (sql, parametres.ToArray());
     }
 

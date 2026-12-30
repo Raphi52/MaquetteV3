@@ -81,8 +81,8 @@ internal static class CourriersDuDossier
             return (null, new RefusDossier(HttpStatusCode.BadRequest, $"« {id} » n'est pas un identifiant de dossier de la base du greffe."));
         var sql = code switch
         {
-            RoutesCourriers.EntiteInstance => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
-                                              "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
+            RoutesCourriers.EntiteInstance => "SELECT NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN IdPrevention IS NULL THEN 0 ELSE 1 END) " +
+                                              "FROM pcol.Instance WHERE Id = @id",
             RoutesCourriers.EntiteProcedureCollective => "SELECT NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM pcol.ProcedureCollective WHERE Id = @id",
             _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rcs.Dossier AS d " +
                  "LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @id",
@@ -376,7 +376,7 @@ internal static class CourriersDuDossier
         if (d.Entite == RoutesCourriers.EntiteInstance)
         {
             dossiers.Add((DemandesRcs.Instance, d.Id));
-            await using var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct,
+            await using var r = await geste.LireAsync("SELECT IdAffaire AS INSTN_ID_AFFRE, IdProcedure AS INSTN_ID_PRCLL, IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", ct,
                                                       new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
             if (await r.ReadAsync(ct))
             {

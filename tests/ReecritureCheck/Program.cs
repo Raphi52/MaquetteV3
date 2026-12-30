@@ -30,7 +30,7 @@ var cartes = new CarteTable[]
     [
         ("ALPHA_ID_ALPHA", "Id"), ("ALPHA_CODE", "Code"), ("ALPHA_LIBELLE", "Libelle"), ("ALPHA_DATE", "DateAlpha"), ("ALPHA_ID_BETA", "IdBeta"),
         ("ALPHA_TAUX", "Taux"), ("ALPHA_POURCENT", "Percent"), ("ALPHA_ID_GAMMA", "IdGamma"),
-    ]) { Conversions = new() { ["ALPHA_TAUX"] = Conversion.EnType("decimal(9,4)") } },
+    ]) { Conversions = new() { ["ALPHA_TAUX"] = Conversion.EnType("decimal(9,4)"), ["ALPHA_LIBELLE"] = Conversion.VideEnNull } },
     new CarteEssai("TABLE_B", "Beta", "R_BETA_VALEUR", [("R_BETA_VALEUR", "Code"), ("R_BETA_LIBELLE", "Libelle"), ("R_BETA_ORDRE", "NumeroOrdre")]),
     // Sa clé V2 n'est pas reprise par la carte.
     new CarteEssai("TABLE_C", "Gamma", "GAMMA_ID_GAMMA", [("GAMMA_NOM", "Nom")]),
@@ -83,6 +83,8 @@ const string aides = """
             if (!Ecrite().IsMatch(table)) throw new InvalidOperationException(table);
             return Ecrire($"INSERT INTO {table} ({string.Join(", ", valeurs.Keys)}) OUTPUT inserted.{colonneId} VALUES ({string.Join(", ", valeurs.Keys.Select(c => "@" + c))})");
         }
+        private readonly Dictionary<string, bool> _lues = [];
+        public bool DejaLue(string table) { _lues[table] = true; return _lues[table]; }
         public SqlDataReader Traduire(string sql) => Lire(sql.Replace("v2.", "dbo."));
         [GeneratedRegex(@"^(v2|ess)\.\w+$")] private static partial Regex Ecrite();
     }
@@ -100,6 +102,8 @@ const string pieges = """
     {
         static readonly Dictionary<string, int> Tailles = new() { ["v2.TABLE_B"] = 3 };
         public bool Taille(string table) => Tailles.TryGetValue(table, out _);
+        private readonly Dictionary<string, int> _hauteurs = new() { ["v2.TABLE_B"] = 3 };
+        public int Hauteur(string table) => _hauteurs[table];
         public bool Libelle(string table, string prefixe) => Lire($"SELECT {prefixe}_LIBELLE FROM {table}").Read();
         public bool Suivi(string table) => Lire("SELECT 1 FROM rec.Suivi WHERE TableRig = @t", new SqlParameter("@t", table)).Read();
     }
@@ -108,7 +112,7 @@ const string pieges = """
 Bilan Passer(string code, Correspondance? carte = null)
 {
     var fichiers = new Dictionary<string, string> { ["Serveur/Aides.cs"] = aides, ["Serveur/Essai.cs"] = code };
-    if (new[] { "g.Taille(", "g.Libelle(", "g.Suivi(" }.Any(code.Contains)) fichiers["Serveur/Pieges.cs"] = pieges;
+    if (new[] { "g.Taille(", "g.Hauteur(", "g.Libelle(", "g.Suivi(" }.Any(code.Contains)) fichiers["Serveur/Pieges.cs"] = pieges;
     return Moteur.Executer(CodeCs.De(fichiers), carte ?? Carte());
 }
 
@@ -392,6 +396,11 @@ Refus("égalité entre une datetime2 et une datetime restée en V2", "égalité 
 Refus("nombre à virgule devenu decimal, rendu tel quel", "change de type",
     """return g.Lire("SELECT ALPHA_TAUX FROM v2.TABLE_A").Read();""",
     """return g.Lire("SELECT CONVERT(float, ALPHA_TAUX) AS ALPHA_TAUX FROM v2.TABLE_A WHERE ALPHA_TAUX > 2").Read();""");
+Refus("dictionnaire déjà rempli, qui connaît la table sous son nom V2", "cherche une valeur sous ce nom",
+    """return g.Hauteur("v2.TABLE_B");""", """return g.DejaLue("v2.TABLE_B");""");
+Regle("mémoire vide de l'instance, remplie sous le nom reçu : le nom change sans danger ; un code vide devenu NULL se lit comme avant",
+    """return g.DejaLue("v2.TABLE_A") && g.Lire("SELECT ALPHA_LIBELLE FROM v2.TABLE_A").Read();""",
+    """return g.DejaLue("ess.Alpha") && g.Lire("SELECT Libelle FROM ess.Alpha").Read();""");
 Refus("colonne lue par son rang dans un type que la V3 ne rend plus (compile, lève à l'exécution)", "« r.GetInt16(1) » attend Int16, la colonne V3 ess.Beta.NumeroOrdre (int) rend Int32",
     """
     using var r = g.Lire("SELECT R_BETA_VALEUR, ISNULL(R_BETA_ORDRE, 0) FROM v2.TABLE_B");

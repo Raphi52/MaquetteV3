@@ -102,7 +102,7 @@ internal static class AvocatsAcceptation
         string Saisi(string champ) => (geste.Valeur(TraitementEnrolement.Section, champ) ?? "").Trim();
         var natureGed = await TexteAsync(geste, "SELECT TOP (1) VGPRM_CODE FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_EXPERIAN = @c ORDER BY VGPRM_ID_VGPRM", AssignationInfogreffe, ct)
             ?? throw new Impossible("Aucune nature de document du greffe n'est réglée sur l'assignation d'Infogreffe (AS) : elle ne peut pas être classée au dossier numérique.");
-        var evenements = (await TexteAsync(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", code.Valeur, ct) ?? "")
+        var evenements = (await TexteAsync(geste, "SELECT EvenementsCreation AS R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM pcol.TypeAffaire WHERE Code = @c", code.Valeur, ct) ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         string? porteur = null;
         foreach (var e in evenements)

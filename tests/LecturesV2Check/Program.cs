@@ -273,13 +273,13 @@ partial class Program
     /// Procédures collectives et audiences : 747 avec ces trois tables, 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; 567 avec le lot 20 (PCOL-003), 398
     /// depuis le lot 30 (30/12/2026 : les juges, les mandataires, les dirigeants, l'entourage, les intervenants, les établissements et les dépôts d'une procédure,
-    /// PCOL-004 à PCOL-007, RCS-219) ; il reste les instances et leur suite (docs/reconstruction/modele-v3/audiences.md § 5).
+    /// PCOL-004 à PCOL-007, RCS-219) ; 232 depuis le lot 21 (30/12/2026 : les instances, leurs compositions et leurs codes, PCOL-008, PCOL-009, RCS-019 ; docs/reconstruction/modele-v3/instances.md).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
         ["dossiers RCS"] = 0,
-        ["procédures collectives et audiences"] = 398,
+        ["procédures collectives et audiences"] = 232,
         ["facturation"] = 349,
         ["éditions et échanges"] = 348,
         ["documents"] = 81,
@@ -291,8 +291,8 @@ partial class Program
     const int PlafondHorsInventaire = 1;
 
     /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026 (37) ;
-    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*).</summary>
-    const int PlafondDynamiques = 35;
+    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*) ; 34 après le lot 21.</summary>
+    const int PlafondDynamiques = 34;
 }
 
 /// <summary>Le relevé des lectures du schéma v2 dans le code du dépôt.</summary>

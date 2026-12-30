@@ -80,8 +80,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                 AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
                                 AND (dq.CodeFonction IN ('DAS', 'DASBEN') OR dq.CodeFonction LIKE '%[MR][BCD]1%')
                                 AND dq.Etat IN ('Q', 'W', 'I', 'N'))
-                AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN v2.INSTANCE AS ij ON ij.INSTN_ID_INSTN = pr.PRT_ID_INSTN
-                                WHERE pr.PRT_ID_DSRCS = s.Id AND ij.INSTN_NATURE_AFFAIRE = 'OPINJRBE')
+                AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN pcol.Instance AS ij ON ij.Id = pr.PRT_ID_INSTN
+                                WHERE pr.PRT_ID_DSRCS = s.Id AND ij.NatureAffaire = 'OPINJRBE')
         """;
 
     /// <summary>La relance restee sans effet (en tete du fichier), sur la diligence g et son dossier s, au jour
@@ -138,12 +138,12 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
 
     // Lot 4 du plan-2e5c5f29 : les ordonnances SDBE a facturer (en tete du fichier), la plus recente en tete.
     private static readonly string OrdonnancesAFacturer = $"""
-        SELECT TOP (@plafond) o.IdInstance, o.Role, o.TypeOrdonnance, o.DatePrevue, td.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleOrdonnance,
+        SELECT TOP (@plafond) o.IdInstance, o.Role, o.TypeOrdonnance, o.DatePrevue, td.Libelle AS LibelleOrdonnance,
                s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
         FROM ({OrdonnancesPresidentV2.AFacturerSql("SDBE", "IDBE")}) AS o
         JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = o.TypeOrdonnance
         ORDER BY o.DatePrevue DESC, o.IdInstance DESC
         """;
 

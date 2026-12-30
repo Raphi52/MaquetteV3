@@ -75,13 +75,13 @@ internal static class SauvegardeInstanceV2
     internal static async Task<Sauvegarde> SauverAsync(GesteEnCours geste, int idInstance, IReadOnlyList<string> affectations,
                                                        IReadOnlyList<SqlParameter> parametres, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
         // « if (TOP_EXPERIAN || (DateTime.Now - INSTN_DATE_MAJ_INFOG).Days != 0) » (Instance.cs:3903) : |ecart| d'un jour ou plus.
         bool majInfog;
         await using (var r = await geste.LireAsync("""
-            SELECT CASE WHEN INSTN_TOP_EXPERIAN = 1 OR INSTN_DATE_MAJ_INFOG IS NULL
-                             OR ABS(DATEDIFF_BIG(second, INSTN_DATE_MAJ_INFOG, @maintenant)) >= 86400 THEN 1 ELSE 0 END
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id
+            SELECT CASE WHEN EstEnvoyeeExperian = 1 OR ModifieeLe IS NULL
+                             OR ABS(DATEDIFF_BIG(second, ModifieeLe, @maintenant)) >= 86400 THEN 1 ELSE 0 END
+            FROM pcol.Instance WHERE Id = @id
             """, ct, new SqlParameter("@id", idInstance), new SqlParameter("@maintenant", geste.Maintenant)))
             majInfog = await r.ReadAsync(ct) && r.GetInt32(0) == 1;
 
@@ -93,11 +93,11 @@ internal static class SauvegardeInstanceV2
         };
         if (majInfog)
         {
-            sets.Add("INSTN_DATE_MAJ_INFOG = @sauve_maintenant");
-            sets.Add("INSTN_TOP_EXPERIAN = 0"); // T_INSTANCE_MAJ_TOP_EXPERIAN
+            sets.Add("ModifieeLe = @sauve_maintenant");
+            sets.Add("EstEnvoyeeExperian = 0"); // T_INSTANCE_MAJ_TOP_EXPERIAN
         }
-        sets.Add("INSTN_NUMERO_SOURCE = ISNULL(INSTN_NUMERO_SOURCE, @sauve_guid)");
-        var touchees = await geste.EcrireAsync($"UPDATE v2.INSTANCE SET {string.Join(", ", sets)} WHERE INSTN_ID_INSTN = @sauve_id", ct, [.. ps]);
+        sets.Add("NumeroSource = ISNULL(NumeroSource, @sauve_guid)");
+        var touchees = await geste.EcrireAsync($"UPDATE pcol.Instance SET {string.Join(", ", sets)} WHERE Id = @sauve_id", ct, [.. ps]);
         if (touchees != 1) throw new InvalidOperationException($"Instance {idInstance} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
 
         // Le reste du declencheur : les audiences des appels de l'instance repartent a la diffusion.
@@ -111,17 +111,17 @@ internal static class SauvegardeInstanceV2
 
         // MAJNomInstance : le nom courant vide ou « aucune partie » se refait des parties.
         string? refait = null;
-        if (colonnes.Contains("INSTN_NOM_COURANT"))
+        if (colonnes.Contains("NomCourant"))
         {
             string nom;
-            await using (var r = await geste.LireAsync("SELECT ISNULL(INSTN_NOM_COURANT, '') FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct,
+            await using (var r = await geste.LireAsync("SELECT ISNULL(NomCourant, '') FROM pcol.Instance WHERE Id = @id", ct,
                              new SqlParameter("@id", idInstance)))
                 nom = await r.ReadAsync(ct) ? r.GetString(0) : "";
             if ((nom.Trim().Length == 0 || nom == NomCourantVide) && await NomDesPartiesAsync(geste, idInstance, ct) is { } calcule)
             {
                 if (calcule != nom)
                 {
-                    await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_NOM_COURANT = @n WHERE INSTN_ID_INSTN = @id", ct,
+                    await geste.EcrireAsync("UPDATE pcol.Instance SET NomCourant = @n WHERE Id = @id", ct,
                         new SqlParameter("@n", calcule), new SqlParameter("@id", idInstance));
                     refait = calcule;
                 }
@@ -163,20 +163,15 @@ internal static class SauvegardeInstanceV2
     internal static async Task<(DemandeValidee? Demande, string? Refus)> DemandeInstanceAsync(GesteEnCours geste, string codeProcessus, int idInstance,
         bool numerosAvecProcedure, NomDemande nom, CancellationToken ct, string etat = "V")
     {
-        // Une base de banc partielle n'a pas toutes ces colonnes : une colonne absente se lit vide.
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        string C(string c) => colonnes.Contains(c) ? "i." + c : "NULL";
         string role, rep, nomCourant;
         int? affaire, pc, prevention;
-        await using (var r = await geste.LireAsync($"""
-            SELECT i.INSTN_NUM_ROLE, {C("INSTN_NUM_REP_GENERAL")} AS Rep, {C("INSTN_NOM_COURANT")} AS Nom, {C("INSTN_ID_AFFRE")} AS Affaire,
-                   {C("INSTN_ID_PRCLL")} AS Pc, {C("INSTN_ID_PREVE")} AS Prevention
-            FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i
+        await using (var r = await geste.LireAsync("""
+            SELECT NumeroRole, NumeroRepertoire AS Rep, NomCourant AS Nom, IdAffaire AS Affaire, IdProcedure AS Pc, IdPrevention AS Prevention FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", idInstance)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Instance {idInstance} introuvable pour sa demande {codeProcessus}.");
             int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
-            role = FormeLigne.Texte(r, "INSTN_NUM_ROLE");
+            role = FormeLigne.Texte(r, "NumeroRole");
             rep = r["Rep"] is string s ? s.Trim() : "";
             nomCourant = r["Nom"] is string n ? n : "";
             affaire = Id("Affaire");

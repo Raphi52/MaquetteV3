@@ -68,8 +68,6 @@ internal static class EditionsEvenement
             return new Bilan([], ["les éditions de l'événement (tables CEP_EDITION, PARAMETRE_EDITION ou DEMANDE_EDITION absentes de la base du greffe)"]);
 
         var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
-        var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        string C(HashSet<string> cols, string alias, string col, string type) => cols.Contains(col) ? $"{alias}.{col}" : $"CAST(NULL AS {type})";
 
         // L'evenement et son instance.
         string code, role;
@@ -80,12 +78,9 @@ internal static class EditionsEvenement
         bool avecPcOuPrevention;
         await using (var r = await geste.LireAsync($"""
             SELECT e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS Source, e.NumeroOrdre AS EVNPR_NUM_ORDRE, e.DateEvenement AS EVNPR_DATE, e.IdInstance AS EVNPR_ID_INSTN,
-                   i.INSTN_NUM_ROLE, {C(colIns, "i", "INSTN_NUM_REP_GENERAL", "varchar(20)")} AS Repertoire,
-                   {C(colIns, "i", "INSTN_NUMERO_SOURCE", "varchar(40)")} AS SourceInstance,
-                   {C(colIns, "i", "INSTN_NATURE_AFFAIRE", "varchar(10)")} AS Nature, {C(colIns, "i", "INSTN_NAT_AFF_PART", "varchar(10)")} AS NaturePart,
-                   {C(colIns, "i", "INSTN_CODE_ACTE_PROCE", "varchar(10)")} AS Acte,
-                   CAST(CASE WHEN {C(colIns, "i", "INSTN_ID_PRCLL", "int")} IS NOT NULL OR {C(colIns, "i", "INSTN_ID_PREVE", "int")} IS NOT NULL THEN 1 ELSE 0 END AS bit) AS PcPrev
-            FROM pcol.Evenement AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.IdInstance
+                   i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS Repertoire, i.NumeroSource AS SourceInstance, i.NatureAffaire AS Nature, i.NatureParticuliere AS NaturePart,
+                   i.TypeActeProcedure AS Acte, CAST(CASE WHEN i.IdProcedure IS NOT NULL OR i.IdPrevention IS NOT NULL THEN 1 ELSE 0 END AS bit) AS PcPrev
+            FROM pcol.Evenement AS e JOIN pcol.Instance AS i ON i.Id = e.IdInstance
             WHERE e.Id = @id
             """, ct, new SqlParameter("@id", idEvenement)))
         {
@@ -279,16 +274,15 @@ internal static class EditionsEvenement
 
     /// <summary>« role repertoire » : les numeros d'une edition de l'instance elle-meme (sa facture, une de ses pieces).</summary>
     internal static async Task<string> RoleEtRepertoireAsync(GesteEnCours geste, int idInstance, string role, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
-           && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_REP_GENERAL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string { Length: > 0 } repertoire
+        => await RelancesRsurv.Scalaire(geste, "SELECT NumeroRepertoire AS INSTN_NUM_REP_GENERAL FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idInstance)) is string { Length: > 0 } repertoire
             ? $"{role} {repertoire.Trim()}" : role;
 
     internal static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var numeros = new List<string>();
-        foreach (var (lien, table, cle, numero) in new[] { ("INSTN_ID_PRCLL", "pcol.ProcedureCollective", "Id", "NumeroProcedure"), ("INSTN_ID_PREVE", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV") })
-            if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains(lien) && (await RelancesRsurv.ColonnesAsync(geste, table, ct)).Contains(numero)
-                && await RelancesRsurv.Scalaire(geste, $"SELECT p.{numero} FROM v2.INSTANCE AS i JOIN {table} AS p ON p.{cle} = i.{lien} WHERE i.INSTN_ID_INSTN = @i", ct,
+        foreach (var (lien, table, cle, numero) in new[] { ("IdProcedure", "pcol.ProcedureCollective", "Id", "NumeroProcedure"), ("IdPrevention", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV") })
+            if ((await RelancesRsurv.ColonnesAsync(geste, table, ct)).Contains(numero)
+                && await RelancesRsurv.Scalaire(geste, $"SELECT p.{numero} FROM pcol.Instance AS i JOIN {table} AS p ON p.{cle} = i.{lien} WHERE i.Id = @i", ct,
                     new SqlParameter("@i", idInstance)) is string { Length: > 0 } n) numeros.Add(n.Trim());
         return string.Join(" ", numeros);
     }

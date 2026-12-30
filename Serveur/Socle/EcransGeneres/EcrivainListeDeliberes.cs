@@ -69,7 +69,7 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
         int trouvees;
         // Des entiers relus ci-dessus : la liste IN ne porte aucun texte saisi.
         await using (var r = await geste.LireAsync(
-            $"SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN IN ({string.Join(", ", instances.Select(EditionsV2.Texte))})", ct))
+            $"SELECT COUNT(*) FROM pcol.Instance WHERE Id IN ({string.Join(", ", instances.Select(EditionsV2.Texte))})", ct))
             trouvees = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
         if (trouvees != instances.Length) return IssueGeste.Refuser(LigneDisparue);
 

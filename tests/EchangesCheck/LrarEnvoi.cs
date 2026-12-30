@@ -309,7 +309,7 @@ internal static class BancEnvoiLrar
             foreach (var (champ, table, filtre) in new[]
             {
                 ("baseV3", "v2.DEMANDE_EDITION", reels), ("baseV3", "v2.GED_RIG", "GDRG_NUM_DOCUMENT " + De("DMNED_NUM_DOCUMENT_EDITION")), ("baseV3", "rcs.DemandeLiee", "Id " + De("DMNED_ID_DMND")),
-                ("baseV3", "v2.MAQUETTE", "MQTT_CODE_MAQUETTE " + De("DMNED_CODE_MAQUETTE")), ("baseV3", "v2.INSTANCE", "INSTN_NUMERO_SOURCE " + De("DMNED_VALEUR_ID_SOURCE")),
+                ("baseV3", "v2.MAQUETTE", "MQTT_CODE_MAQUETTE " + De("DMNED_CODE_MAQUETTE")), ("baseV3", "jeu.InstanceV2", "INSTN_NUMERO_SOURCE " + De("DMNED_VALEUR_ID_SOURCE")),
                 ("baseV3", "soc.Compte", "1=1"), ("copie", "dbo.UTILISATEUR", "1=1")
             })
             {
@@ -344,8 +344,8 @@ internal static class BancEnvoiLrar
                 FROM v2.DEMANDE_EDITION JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT v2.MAQUETTE SELECT DISTINCT MQTT_CODE_MAQUETTE,MQTT_ENTETE_FORMAT_PLIEUSE
                 FROM {source}.v2.MAQUETTE JOIN {source}.v2.DEMANDE_EDITION ON DMNED_CODE_MAQUETTE=MQTT_CODE_MAQUETTE JOIN #reference ON id=DMNED_ID_DMNED;
-                INSERT v2.INSTANCE SELECT DISTINCT INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE
-                FROM {source}.v2.INSTANCE JOIN {source}.v2.DEMANDE_EDITION ON INSTN_NUMERO_SOURCE=DMNED_VALEUR_ID_SOURCE
+                INSERT jeu.InstanceV2 SELECT DISTINCT INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE
+                FROM {source}.jeu.InstanceV2 JOIN {source}.v2.DEMANDE_EDITION ON INSTN_NUMERO_SOURCE=DMNED_VALEUR_ID_SOURCE
                 JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT soc.Compte(IdV2,CompteWindows,Nom,Prenom,Abrege,Civilite)
                 SELECT c.IdV2,CONCAT('test-',c.IdV2),c.Nom,c.Prenom,c.Abrege,'' FROM {source}.soc.Compte c
@@ -401,7 +401,6 @@ internal static class BancEnvoiLrar
     // Même base éphémère, deux schémas. La simulation ne fait partie d'aucune migration des greffes.
     private const string Tables = """
         CREATE TABLE v2.UTILISATEUR(UTLST_ID_UTLST int PRIMARY KEY,UTLST_INITIALES varchar(16));
-        CREATE TABLE v2.INSTANCE(INSTN_ID_INSTN int PRIMARY KEY,INSTN_NUM_ROLE varchar(30),INSTN_NUMERO_SOURCE varchar(40));
         CREATE TABLE v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE varchar(40) PRIMARY KEY,GPIMP_NOM_LOT varchar(255),GPIMP_PHASE_TRAITEMENT varchar(10));
         CREATE TABLE v2.DEMANDE_EDITION(DMNED_ID_DMNED int PRIMARY KEY, DMNED_ID_DMND int,DMNED_LOT varchar(255),
             DMNED_NUM_GROUPE varchar(40),DMNED_PHASE_TRAITEMENT varchar(10),DMNED_NUM_ORDRE_GROUPE int,DMNED_MODE_ENVOI int,
@@ -430,7 +429,7 @@ internal static class BancEnvoiLrar
     private const string Jeu = """
         INSERT soc.Compte(IdV2,CompteWindows,Nom,Prenom,Abrege,Civilite) VALUES(1,'test','XTest','XTest','ABREGE','');
         INSERT v2.UTILISATEUR VALUES(1,'XX');
-        INSERT v2.INSTANCE VALUES(8,'REFTEST','INST-8'),(9,'EVTEST','INST-9');
+        INSERT jeu.InstanceV2 VALUES(8,'REFTEST','INST-8'),(9,'EVTEST','INST-9');
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUMERO_SOURCE) VALUES(1,9,'EV-1');
         INSERT v2.MAQUETTE VALUES('LETTRE',0),('ENTETE',1);
         INSERT v2.GROUPE_IMPRESSION VALUES('G','AMIJUD','I'),('Z','AUTRE','P');

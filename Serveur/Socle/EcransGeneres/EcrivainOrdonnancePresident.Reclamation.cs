@@ -71,13 +71,13 @@ internal sealed partial class EcrivainOrdonnancePresident
             demande = creee;
             nom = NomCourant(demandeur.Designation, null);
             var nature = CodeSeul(Saisi(geste, EtapeInstance, ChampNature)) is { Length: > 0 } n ? n : ordonnance.Nature;
-            idInstance = await InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+            idInstance = await InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
             {
-                ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = nature, ["INSTN_NAT_AFF_PART"] = code.NatAffPart is { Length: > 0 } np ? np : "0A",
-                ["INSTN_CODE_ACTE_PROCE"] = acte.Length > 0 ? acte : null, ["INSTN_DATE_ACTE"] = Date(Saisi(geste, EtapeInstance, ChampDateActe)),
-                ["INSTN_DATE_SAISINE_GREFFE"] = Date(Saisi(geste, EtapeInstance, ChampSaisine)), ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0",
-                ["INSTN_ETAT_INFO"] = "1", ["INSTN_NOM_COURANT"] = nom, ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-                ["INSTN_NOTE_AUDIENCE"] = Saisi(geste, EtapeInstance, ChampNote) is { Length: > 0 } note ? note : null,
+                ["IdAffaire"] = demande.IdAffaire, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = nature, ["NatureParticuliere"] = code.NatAffPart is { Length: > 0 } np ? np : "0A",
+                ["TypeActeProcedure"] = acte.Length > 0 ? acte : null, ["DateActe"] = Date(Saisi(geste, EtapeInstance, ChampDateActe)),
+                ["DateSaisine"] = Date(Saisi(geste, EtapeInstance, ChampSaisine)), ["TypeInstance"] = code.TypeInstance, ["Etat"] = "0",
+                ["NomCourant"] = nom, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["NoteAudience"] = Saisi(geste, EtapeInstance, ChampNote) is { Length: > 0 } note ? note : null,
             }, ct);
             cible = cible with { Id = idInstance };
             await Etapes.EcrireAsync(geste, cible, await PreparerPartieAsync(geste, cible, demandeur, erreurs, ct), ct);
@@ -104,18 +104,20 @@ internal sealed partial class EcrivainOrdonnancePresident
         int idInstance;
         var champs = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, i.* FROM rcs.Demande AS d WITH (UPDLOCK) JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = d.IdAffaire
-            WHERE d.NumeroDemande = @n AND d.CodeFonction = @c AND d.Etat = 'N' ORDER BY i.INSTN_ID_INSTN
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, i.Id AS INSTN_ID_INSTN, i.NomCourant, i.TypeAffaire, i.NatureAffaire, i.TypeActeProcedure,
+                   i.NoteAudience, i.DateActe, i.DateSaisine
+            FROM rcs.Demande AS d WITH (UPDLOCK) JOIN pcol.Instance AS i ON i.IdAffaire = d.IdAffaire
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = @c AND d.Etat = 'N' ORDER BY i.Id
             """, ct, new SqlParameter("@n", numero.Trim().ToUpperInvariant()), new SqlParameter("@c", CodeProcessus)))
         {
             if (!await r.ReadAsync(ct)) return null;
             demande = new DemandeCreee(Convert.ToInt32(r["DMND_ID_DMND"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"),
                 Convert.ToInt32(r["DMND_ID_AFFRE"], CultureInfo.InvariantCulture));
             idInstance = Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture);
-            champs[""] = FormeLigne.Texte(r, "INSTN_NOM_COURANT");
-            foreach (var (champ, colonne) in new[] { (ChampCodeAffaire, "INSTN_CODE_AFFAIRE"), (ChampNature, "INSTN_NATURE_AFFAIRE"), (ChampActe, "INSTN_CODE_ACTE_PROCE"), (ChampNote, "INSTN_NOTE_AUDIENCE") })
+            champs[""] = FormeLigne.Texte(r, "NomCourant");
+            foreach (var (champ, colonne) in new[] { (ChampCodeAffaire, "TypeAffaire"), (ChampNature, "NatureAffaire"), (ChampActe, "TypeActeProcedure"), (ChampNote, "NoteAudience") })
                 champs[champ] = FormeLigne.Texte(r, colonne).Trim();
-            foreach (var (champ, colonne) in new[] { (ChampDateActe, "INSTN_DATE_ACTE"), (ChampSaisine, "INSTN_DATE_SAISINE_GREFFE") }) champs[champ] = FormeLigne.DateFiche(FormeLigne.DateDe(r, colonne));
+            foreach (var (champ, colonne) in new[] { (ChampDateActe, "DateActe"), (ChampSaisine, "DateSaisine") }) champs[champ] = FormeLigne.DateFiche(FormeLigne.DateDe(r, colonne));
         }
         var parties = new List<PartiePrevue>();
         await using (var r = await geste.LireAsync("""
@@ -144,7 +146,7 @@ internal sealed partial class EcrivainOrdonnancePresident
         destinataire.ParDefaut = "1";
         var edition = new EditionsEvenementV2.Edition { Parametres = reglage.Parametres, Cible = destinataire, Impression = reglage.Impression, LibelleImpose = "lettre de réclamation" };
         edition.Parametres["CODE_ENTITE_SOURCE"] = "INSTANCE";
-        edition.Parametres["VALEUR_ENTITE_SOURCE"] = Convert.ToString(await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        edition.Parametres["VALEUR_ENTITE_SOURCE"] = Convert.ToString(await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS INSTN_NUMERO_SOURCE FROM pcol.Instance WHERE Id = @i", ct,
             new SqlParameter("@i", idInstance)), CultureInfo.InvariantCulture) ?? "";
         edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
         await EditionsEvenementV2.EcrireParDestinataireAsync(geste, demande.Id, demande.Numero, "", edition, ct);

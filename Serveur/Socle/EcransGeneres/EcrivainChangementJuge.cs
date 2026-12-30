@@ -150,7 +150,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         string? parametreEdition = null, serieMinute = null;
         var typeConnu = false;
         await using (var r = await geste.LireAsync(
-                         "SELECT R_TYPEDECISI_PARAMETRE_EDITION, R_TYPEDECISI_NUM_REPERTOIRE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+                         "SELECT ParametreEdition AS R_TYPEDECISI_PARAMETRE_EDITION, SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE FROM pcol.TypeDecision WHERE Code = @t", ct,
                          new SqlParameter("@t", typeDecision)))
             if (await r.ReadAsync(ct))
             {
@@ -226,7 +226,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             $"{titre} pour le changement du juge-commissaire {fonction} '{ancien.Nom}' par '{nouveau.Nom}'", ct);
         if (refusMere is not null) return IssueGeste.Refuser(refusMere);
         // Le sens general du type accepte ou rejete (DecisionJudiciaire.CreateDecisionJudiciaire ; ACCTT sur les 1 660 ordonnances depuis 2025).
-        var sensGeneral = await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_ACCEPTE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        var sensGeneral = await RelancesRsurv.Scalaire(geste, "SELECT EstAcceptee AS R_TYPEDECISI_ACCEPTE FROM pcol.TypeDecision WHERE Code = @t", ct,
                                                        new SqlParameter("@t", typeDecision)) is bool accepte ? accepte ? "ACCTT" : "REJTT" : null;
         var auteur = await AuteurAsync(geste, ct);
         var rapport = new List<object?[]>();
@@ -244,7 +244,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             var (instance, refusInstance) = await CreationV2.CreerInstanceAsync(geste, codeAffaire, saisie, idAffaire,
                 new CreationV2.PartieSaisie(parametres.Value.Civilite, parametres.Value.Designation, ""), "D", defendeurs[0].Partie, "F", ct);
             if (instance is null) return IssueGeste.Refuser(refusInstance!);
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_PRCLL = @pc WHERE INSTN_ID_INSTN = @i", ct,
+            await geste.EcrireAsync("UPDATE pcol.Instance SET IdProcedure = @pc WHERE Id = @i", ct,
                 new SqlParameter("@pc", pc.Id), new SqlParameter("@i", instance.Id));
             await CompleterDefendeursAsync(geste, instance.Id, defendeurs, ct);
             await CompleterInstanceAsync(geste, instance.Id, parametres.Value.Acte, dateActe, ct);
@@ -378,11 +378,11 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// Les injonctions des surveillances aussi (InjonctionsIsurv).</summary>
     internal static async Task CompleterInstanceAsync(GesteEnCours geste, int idInstance, string acte, DateTime dateActe, CancellationToken ct)
     {
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_TEXTE_ACTE")
+        if ((await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("TexteActe")
             && (await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeActeProcedure", ct)).Contains("LibelleDeveloppe"))
             await geste.EcrireAsync("""
-                UPDATE v2.INSTANCE SET INSTN_TEXTE_ACTE = (SELECT NULLIF(LTRIM(RTRIM(LibelleDeveloppe)), '') + ' du ' + @d FROM pcol.TypeActeProcedure
-                                                           WHERE Code = @a) WHERE INSTN_ID_INSTN = @i
+                UPDATE pcol.Instance SET TexteActe = (SELECT NULLIF(LTRIM(RTRIM(LibelleDeveloppe)), '') + ' du ' + @d FROM pcol.TypeActeProcedure
+                                                           WHERE Code = @a) WHERE Id = @i
                 """, ct, new SqlParameter("@d", FormeLigne.Date(dateActe)), new SqlParameter("@a", acte), new SqlParameter("@i", idInstance));
         if ((await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_MODE_PRESENTATION"))
             await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_MODE_PRESENTATION = 'A' WHERE PRT_ID_INSTN = @i AND PRT_MODE_PRESENTATION IS NULL", ct, new SqlParameter("@i", idInstance));
@@ -423,7 +423,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         if (code.Length == 0) return (null, "Le code affaire n'est pas paramétré dans le processus 'CHJCM'.");
         string nature = "", acte = "", evenements = "";
         await using (var r = await geste.LireAsync("""
-            SELECT R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO, R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+            SELECT NatureAffaire AS R_CODEAFFAIR_NATURE_AFF, TypeActeProcedure AS R_CODEAFFAIR_CODE_ACTE_PRO, EvenementsCreation AS R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM pcol.TypeAffaire WHERE Code = @c
             """, ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct))
             {
@@ -436,7 +436,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         if (codeAffaire.TypeInstance != "RP")
             return (null, $"Le type d'instance '{codeAffaire.TypeInstance}' paramétré dans le code affaire '{code}' n'est pas une ordonnance du président.");
         if (nature.Length == 0) return (null, $"Il n'y a pas de nature d'affaire paramétré pour le code affaire '{code}'.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @n", ct, new SqlParameter("@n", nature)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.NatureAffaire WHERE Code = @n", ct, new SqlParameter("@n", nature)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) return (null, $"La nature d'affaire '{nature}' n'existe pas dans la table de référence 'NATURE_AFFAIRE'.");
         if (acte.Length == 0) return (null, $"Il n'y a pas de code acte de saisine paramétré pour le code affaire '{code}'.");
         // Une saisine d'office : l'ISO de l'acte vaut « 20 » (CODE_ACTE_PROCE.SaisineOffice, TableRef\CODE_ACTE_PROCE.cs:45-49).
@@ -493,14 +493,14 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// lues sans l'ordonnance du geste, pas encore ecrite (une date de colonne que la base du greffe n'a pas est passee).</summary>
     private static async Task<Pc> PcAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var saisine = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_DATE_SAISINE_GREFFE") ? "x.INSTN_DATE_SAISINE_GREFFE" : "CAST(NULL AS datetime)";
+        var saisine = (await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("DateSaisine") ? "x.DateSaisine" : "CAST(NULL AS datetime)";
         await using var r = await geste.LireAsync($"""
             SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, p.IdIdentite AS PRCLL_ID_RPRTR,
                    p.IdAdresse AS PRCLL_ID_ADRBS, {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("p")} AS PRCLL_ID_NINSC, p.IdClient AS PRCLL_ID_CLIEN, p.NumeroSource AS PRCLL_NUMERO_SOURCE,
                    i.Instances, i.Saisine, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateProcedure
             FROM pcol.ProcedureCollective AS p WITH (UPDLOCK)
-            OUTER APPLY (SELECT COUNT(*) AS Instances, MIN({saisine}) AS Saisine FROM v2.INSTANCE AS x
-                         WHERE x.INSTN_ID_PRCLL = p.Id) AS i
+            OUTER APPLY (SELECT COUNT(*) AS Instances, MIN({saisine}) AS Saisine FROM pcol.Instance AS x
+                         WHERE x.IdProcedure = p.Id) AS i
             WHERE p.Id = @id
             """, ct, new SqlParameter("@id", id));
         await r.ReadAsync(ct);
@@ -528,7 +528,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         string numeroDemande, CancellationToken ct)
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFacture, ct) is not { } reglage) return [];
-        var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS INSTN_NUMERO_SOURCE FROM pcol.Instance WHERE Id = @i", ct,
                                                         new SqlParameter("@i", instance.Id)) as string;
         var edition = new EditionsEvenementV2.Edition
         {

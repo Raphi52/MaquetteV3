@@ -103,7 +103,7 @@ internal static class TitreExecutoireV2
     /// </summary>
     internal static async Task<(Titre? Titre, string? Refus)> ApposerAsync(GesteEnCours geste, Lu lu, int idInstance, string texte, CancellationToken ct)
     {
-        var typeInstance = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        var typeInstance = (await RelancesRsurv.Scalaire(geste, "SELECT TypeInstance AS INSTN_TYPE_INSTANCE FROM pcol.Instance WHERE Id = @i", ct,
                                                           new SqlParameter("@i", idInstance)) as string ?? "").Trim();
         // Le reglage de rangement en GED (VidigedIndex.cs:394-404) : 1 ou 2, le PDF tel quel.
         var rangement = await CreationPcV2.ParametreAsync(geste, "ORDOSIGN_EDITION_TITRE_EXECUTOIRE_IP", ct);
@@ -190,9 +190,9 @@ internal static class TitreExecutoireV2
     /// 2025013780 »).</summary>
     internal static async Task<string> LesNumerosAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
         await using var r = await geste.LireAsync(
-            $"SELECT INSTN_NUM_ROLE, {(colonnes.Contains("INSTN_NUM_REP_GENERAL") ? "INSTN_NUM_REP_GENERAL" : "CAST(NULL AS varchar(20))")} AS Rep FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i",
+            $"SELECT NumeroRole AS INSTN_NUM_ROLE, {(colonnes.Contains("NumeroRepertoire") ? "NumeroRepertoire" : "CAST(NULL AS varchar(20))")} AS Rep FROM pcol.Instance WHERE Id = @i",
             ct, new SqlParameter("@i", idInstance));
         if (!await r.ReadAsync(ct)) return "";
         var role = FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim();

@@ -28,7 +28,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   - le greffe de la base (lot 10, verification_greffe) : la requete de LectureExtraitKbis.RequeteGreffe (ref.InformationGreffe, le ressort) ; le
 ///     siege du dossier, l'etablissement SPM ou HRM vivant de TablesExtrait.Siege (DossierRCS.cs:909) ;
 ///   - les relances pour non-depot de chaque exercice (lot 10, verification_frais_dca) : sa diligence (EXRCC_ID_DLGRC, v2.DILIGENCE_RCS) et
-///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, v2.INSTANCE), comme Exercice.DiligenceRcs de RIG v2
+///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, pcol.Instance), comme Exercice.DiligenceRcs de RIG v2
 ///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (v2.ARTICLE_UTILISE, ARTUT_NUM_DEMANDE) ;
 ///     le reglage SDCA_FACTURER_RELANCE du greffe (Exercice.cs:339 ; soc.Reglage en V3, PARAMETRAGE dans RIG v2).
 /// Toutes passent par LectureV2 (ExigerLecture refuse tout ordre qui ecrit) ; <see cref="Requetes"/> les expose au banc, qui le verifie.
@@ -95,11 +95,11 @@ public sealed record DossierDca
     private const string RequeteRelances = """
         SELECT x.Id AS EXRCC_ID_EXRCC, g.Id AS IdDiligence, g.NatureDiligence, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
                r.Id AS IdRelance, r.NumeroOrdre, r.DateRelance, r.TypeRelance, CONVERT(bit, ISNULL(r.EstFacturee, 0)) AS Facturee,
-               r.IdInstance, i.INSTN_NUM_ROLE
+               r.IdInstance, i.NumeroRole AS INSTN_NUM_ROLE
         FROM rcs.Exercice AS x
         JOIN rcs.Diligence AS g ON g.Id = x.IdDiligence
         LEFT JOIN rcs.Relance AS r ON r.IdDiligence = g.Id
-        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
+        LEFT JOIN pcol.Instance AS i ON i.Id = r.IdInstance
         WHERE x.IdDossier = @dossier
         ORDER BY x.Id, r.NumeroOrdre, r.Id
         """;
@@ -190,11 +190,11 @@ public sealed record DossierDca
     {
         if (schema == SchemaDca.V3) return requete;
         var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal));
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs)\.(\w+)",
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs|pcol)\.(\w+)",
             m => ModeleNeuf.Tables.FirstOrDefault(t => t.Schema == m.Groups[1].Value && t.V3 == m.Groups[2].Value) is { } t ? $"({t.SourceV2})" : m.Value)
             .Replace("v2.", "dbo.", StringComparison.Ordinal);
-        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs)\.")
-            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
+        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs|pcol)\.")
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*, pcol.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
             : s;
     }
 

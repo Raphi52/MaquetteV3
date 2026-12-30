@@ -198,9 +198,7 @@ internal static class Banc
                 DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Les affaires judiciaires et leurs decisions (les colonnes que la GED lit).
             CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(11) NULL, PREVE_ID_PREVE_JOINTE int NULL);
-            CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_ID_PRCLL int NULL, INSTN_ID_PREVE int NULL);
             CREATE TABLE v2.MESURE (MSINS_ID_MSINS int NOT NULL PRIMARY KEY, MSINS_NUM_MESURE varchar(11) NULL, MSINS_ID_INSTN int NULL);
-            CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEDECISI_LIBELLE_ECRAN varchar(100) NULL);
             CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY, DCJDC_ID_INSTN int NOT NULL, DCJDC_NUM_ORDRE smallint NOT NULL,
                 DCJDC_DATE_PREVUE datetime NULL, DCJDC_DATE datetime NULL, DCJDC_TYPE_DECISION varchar(10) NULL);
             -- La GED judiciaire de RIG v2 (VIDIGED_*), colonnes et nullites de RIG_DEV.
@@ -236,9 +234,9 @@ internal static class Banc
             -- Une PC et sa PC jointe (chacune son instance et sa decision), une PC d'une autre affaire, une prevention sans prevention jointe.
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_PRCLL_PC_JOINTE) VALUES (3970101, '2026PC0001', NULL), (3970102, '2026PC0002', 3970101), (3970103, '2026PC0003', NULL);
             INSERT INTO v2.PREVENTION VALUES (3970401, '2026PR0001', NULL);
-            INSERT INTO v2.INSTANCE VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
+            INSERT INTO jeu.InstanceV2 VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
                 (3970204, '2026J00004', NULL, 3970401);
-            INSERT INTO v2.TYPE_DECISION VALUES ('JGOUV', 'Jugement d''ouverture'), ('JGCLO', 'Jugement de clôture');
+            INSERT INTO jeu.TypeDecisionV2 VALUES ('JGOUV', 'Jugement d''ouverture'), ('JGCLO', 'Jugement de clôture');
             INSERT INTO v2.DECISION_JUDICIAIRE VALUES (3970301, 3970201, 1, '20260301', '20260302', 'JGOUV'), (3970302, 3970202, 1, NULL, '20260310', 'JGOUV'),
                 (3970303, 3970203, 1, NULL, '20260315', 'JGCLO'), (3970304, 3970204, 1, NULL, '20260320', 'JGOUV');
             -- Le parametrage de la GED judiciaire de RIG_DEV : les etats, deux natures, la nature par defaut (PARAM_DEFAUT / NATURE_DOC = ASS).

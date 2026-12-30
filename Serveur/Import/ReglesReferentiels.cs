@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Import;
 /// dans les listes de greffes. Aucun montant (decimal(19,4)) ni numero legal ici.
 ///
 /// N'ont pas de carte, parce que le modele cible ne les importe pas (§ 6) : ETAT_INFO, INSEE_TRANCHE_EFFECTIF, LOCALISATION, PARAM_REFERENCE, PARTENAIRE,
-/// TYPE_COMPLEMENT_VOIE, TYPE_LIAISON_2EMEADR, TYPE_MOT ; TITRE_SIEGEANT (un CHECK de pcol.Siege, quand elle naitra). PARAMETRE_UTILISATEUR rejoint
+/// TYPE_COMPLEMENT_VOIE, TYPE_LIAISON_2EMEADR, TYPE_MOT ; TITRE_SIEGEANT (un CHECK de pcol.Siege). PARAMETRE_UTILISATEUR rejoint
 /// soc.Preference, que Serveur/Socle/Preferences/ReprisePreferences.cs remplit deja.
 /// </summary>
 public sealed class ReglesReferentiels : IReglesImport
@@ -265,6 +265,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
+            HorsListe = new([new("INSTANCE", "INSTN_CALENDRIER", "INSTN_CALENDRIER <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_CALENDRIER_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Partenaire, "DATE_EXPERIAN TOP_EXPERIAN"),

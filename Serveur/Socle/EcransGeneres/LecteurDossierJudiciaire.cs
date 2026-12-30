@@ -58,9 +58,9 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
     // Bloc : 0 instance, 1 PC, 2 prevention. /*i*/, /*p*/, /*r*/ : les filtres de chaque bloc.
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
-        FROM (SELECT 0 AS Bloc, i.INSTN_ID_INSTN AS Id, i.INSTN_NUM_ROLE AS Numero, i.INSTN_NOM_COURANT AS Nom,
-                     i.INSTN_DATE_ENROLEMENT AS DateCle, i.INSTN_CODE_AFFAIRE AS Code, {Evenements("IdInstance", "i.INSTN_ID_INSTN")}
-              FROM v2.INSTANCE AS i WHERE 1 = 1 /*i*/
+        FROM (SELECT 0 AS Bloc, i.Id AS Id, i.NumeroRole AS Numero, i.NomCourant AS Nom,
+                     i.DateEnrolement AS DateCle, i.TypeAffaire AS Code, {Evenements("IdInstance", "i.Id")}
+              FROM pcol.Instance AS i WHERE 1 = 1 /*i*/
               UNION ALL
               SELECT 1, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE, NULL, {Evenements("IdProcedure", "p.Id")}
               FROM pcol.ProcedureCollective AS p WHERE 1 = 1 /*p*/
@@ -88,15 +88,15 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));
-            Ajouter("(REPLACE(i.INSTN_NUM_ROLE, ' ', '') = @tn OR i.INSTN_NOM_COURANT LIKE @tl)",
+            Ajouter("(REPLACE(i.NumeroRole, ' ', '') = @tn OR i.NomCourant LIKE @tl)",
                     "(REPLACE(p.NumeroProcedure, ' ', '') = @tn OR p.NomAffaire LIKE @tl)",
                     "(REPLACE(r.PREVE_NUM_PRV, ' ', '') = @tn OR r.PREVE_NOM_AFFAIRE LIKE @tl)", "@tn", CriteresConsultation.Numero(recherche.Texte));
         }
         if (recherche.Critere(CritereNumero) is { } numero)
-            Ajouter("REPLACE(i.INSTN_NUM_ROLE, ' ', '') = @numero", "REPLACE(p.NumeroProcedure, ' ', '') = @numero",
+            Ajouter("REPLACE(i.NumeroRole, ' ', '') = @numero", "REPLACE(p.NumeroProcedure, ' ', '') = @numero",
                     "REPLACE(r.PREVE_NUM_PRV, ' ', '') = @numero", "@numero", CriteresConsultation.Numero(numero));
         if (recherche.Critere(CritereNom) is { } nom)
-            Ajouter("i.INSTN_NOM_COURANT LIKE @nom", "p.NomAffaire LIKE @nom", "r.PREVE_NOM_AFFAIRE LIKE @nom", "@nom", FormeLigne.Contient(nom));
+            Ajouter("i.NomCourant LIKE @nom", "p.NomAffaire LIKE @nom", "r.PREVE_NOM_AFFAIRE LIKE @nom", "@nom", FormeLigne.Contient(nom));
         if (recherche.Critere(CritereType) is { } type)
         {
             // Le type d'entite : un groupe de l'ecran (Instance, Procédure collective, Prévention), son debut suffit.
@@ -137,11 +137,11 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
     // ------------------------------------------------------------------ LA FICHE
 
     private const string FicheInstance = """
-        SELECT i.INSTN_NUM_ROLE AS Numero, i.INSTN_NOM_COURANT AS Nom, i.INSTN_CODE_AFFAIRE AS Code, i.INSTN_DATE_ENROLEMENT AS Ouverture,
-               i.INSTN_DATE_ACTE AS Acte, pc.NumeroProcedure AS Pc
-        FROM v2.INSTANCE AS i
-        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
-        WHERE i.INSTN_ID_INSTN = @id
+        SELECT i.NumeroRole AS Numero, i.NomCourant AS Nom, i.TypeAffaire AS Code, i.DateEnrolement AS Ouverture,
+               i.DateActe AS Acte, pc.NumeroProcedure AS Pc
+        FROM pcol.Instance AS i
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
+        WHERE i.Id = @id
         """;
 
     private const string FichePc = """
@@ -162,9 +162,9 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         """;
 
     private const string Decisions = """
-        SELECT d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, COALESCE(t.R_TYPEDECISI_LIBELLE_ECRAN, d.DCJDC_TYPE_DECISION) AS Type, d.DCJDC_NUM_REPERTOIRE
+        SELECT d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, COALESCE(t.Libelle, d.DCJDC_TYPE_DECISION) AS Type, d.DCJDC_NUM_REPERTOIRE
         FROM v2.DECISION_JUDICIAIRE AS d
-        LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
         WHERE d.DCJDC_ID_INSTN = @id
         ORDER BY ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC DESC
         """;

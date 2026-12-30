@@ -69,11 +69,11 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // Les decisions REDA (le filtre se pose a la place de /*filtre*/, dans chacune des quatre branches). Pas de WITH : la porte de lecture
     // V2 n'admet qu'une requete qui commence par SELECT (LectureV2.ExigerLecture).
     internal const string Decisions = """
-        (SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, d.DCJDC_TYPE_DECISION, i.INSTN_NUM_ROLE, ISNULL(td.R_TYPEDECISI_LIBELLE_ECRAN, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
+        (SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, d.DCJDC_TYPE_DECISION, i.NumeroRole AS INSTN_NUM_ROLE, ISNULL(td.Libelle, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
                 doc.DCMDS_ID_DCMDS, doc.DCMDS_DATE_IMPRESSION_MINUTE, doc.DCMDS_SUPPLEMENT_GROSSE, doc.DCMDS_SUPPLEMENT_COPIE, doc.DCMDS_SUPPLEMENT_EXPEDI
          FROM v2.DECISION_JUDICIAIRE AS d
-         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+         JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+         LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
          CROSS APPLY (SELECT TOP (1) x.DCMDS_ID_DCMDS, x.DCMDS_DATE_IMPRESSION_MINUTE, x.DCMDS_SUPPLEMENT_GROSSE, x.DCMDS_SUPPLEMENT_COPIE, x.DCMDS_SUPPLEMENT_EXPEDI
                       FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
                       ORDER BY x.DCMDS_ID_DCMDS DESC) AS doc
@@ -86,11 +86,11 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // L'instance de la decision et ses instances FILLES (ListeInstancesFilles, :741-746 : leurs parties avec la premiere decision de la
     // fille) : le role joint (NULL pour l'instance meme) et le type de cette decision, qui donne les supplements de l'edition par defaut.
     private const string Instances = """
-        CROSS APPLY (SELECT x.INSTN_ID_INSTN AS IdInst, CASE WHEN x.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN THEN NULL ELSE x.INSTN_NUM_ROLE END AS RoleJoint,
-                            CASE WHEN x.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN THEN dj.DCJDC_TYPE_DECISION
-                                 ELSE (SELECT TOP (1) d2.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d2 WHERE d2.DCJDC_ID_INSTN = x.INSTN_ID_INSTN
+        CROSS APPLY (SELECT x.Id AS IdInst, CASE WHEN x.Id = dj.DCJDC_ID_INSTN THEN NULL ELSE x.NumeroRole END AS RoleJoint,
+                            CASE WHEN x.Id = dj.DCJDC_ID_INSTN THEN dj.DCJDC_TYPE_DECISION
+                                 ELSE (SELECT TOP (1) d2.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d2 WHERE d2.DCJDC_ID_INSTN = x.Id
                                        ORDER BY d2.DCJDC_NUM_ORDRE, d2.DCJDC_ID_DCJDC) END AS TypeLie
-                     FROM v2.INSTANCE AS x WHERE x.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN OR x.INSTN_ID_INSTN_INSTANCE_PRINCIPA = dj.DCJDC_ID_INSTN) AS ins
+                     FROM pcol.Instance AS x WHERE x.Id = dj.DCJDC_ID_INSTN OR x.IdInstancePrincipale = dj.DCJDC_ID_INSTN) AS ins
         """;
 
     // L'adresse d'une fiche d'adresse (rcs.Adresse, l'identifiant V2 ADRBS) : la ligne de LecteurDossierRcs.Adresse.
@@ -101,12 +101,12 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     private const string ParDefaut = """
         p.PRT_QUALIF_PARTIE AS Qualif, CONVERT(bit, CASE WHEN p.PRT_ID_MNDTR_POS IS NULL THEN 0 ELSE 1 END) AS Postulant,
         mp.R_MODEPRESEN_DOC_DEMANDEUR AS DocD, mp.R_MODEPRESEN_DOC_MAND_DEMANDEUR AS DocMD, mp.R_MODEPRESEN_DOC_DEFENDEUR AS DocF,
-        mp.R_MODEPRESEN_DOC_MAND_DEFENDEUR AS DocMF, tl.R_TYPEDECISI_SUPPLEMENT_GROSSE AS SuppG, tl.R_TYPEDECISI_SUPPLEMENT_COPIE AS SuppC,
-        tl.R_TYPEDECISI_SUPPLEMENT_EXPEDI AS SuppE, ins.RoleJoint
+        mp.R_MODEPRESEN_DOC_MAND_DEFENDEUR AS DocMF, tl.SupplementGrosse AS SuppG, tl.SupplementCopie AS SuppC,
+        tl.SupplementExpedition AS SuppE, ins.RoleJoint
         """;
     private const string JointuresParDefaut = """
         LEFT JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.PRT_MODE_PRESENTATION
-        LEFT JOIN v2.TYPE_DECISION AS tl ON tl.R_TYPEDECISI_VALEUR = ins.TypeLie
+        LEFT JOIN pcol.TypeDecision AS tl ON tl.Code = ins.TypeLie
         """;
     private const string SansParDefaut = """
         NULL AS Qualif, CONVERT(bit, 0) AS Postulant, NULL AS DocD, NULL AS DocMD, NULL AS DocF, NULL AS DocMF, NULL AS SuppG, NULL AS SuppC,
@@ -145,7 +145,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
 
     /// <summary>Les tables que lit la famille des references (une base de banc n'en porte qu'une partie, une base de greffe toutes).</summary>
     private static readonly string[] TablesReferences =
-        ["v2.INSTANCE", "v2.PREVENTION", "pcol.ProcedureCollective", "pcol.IntervenantProcedure", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
+        ["pcol.Instance", "v2.PREVENTION", "pcol.ProcedureCollective", "pcol.IntervenantProcedure", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
 
     /// <summary>
     /// Les destinataires « references » de l'instance que les supplements du document nomment, comme RIG v2 les ajoute a la grille
@@ -176,15 +176,15 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         // dbo.FirstUpper(LibelleDeveloppe) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
         var civilite = A("ref.Civilite", "LibelleDeveloppe")
             ? "ISNULL(UPPER(LEFT(cv.LibelleDeveloppe, 1)) + LOWER(SUBSTRING(cv.LibelleDeveloppe, 2, 4000)) + ' ', '')" : "''";
-        var prevention = A("v2.INSTANCE", "INSTN_ID_PREVE") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
-        var pc = A("v2.INSTANCE", "INSTN_ID_PRCLL") && A("pcol.ProcedureCollective", "Id");
-        var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.INSTN_ID_PREVE)" : "1 = 0";
-        var aPc = pc ? "EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS c0 WHERE c0.Id = ri.INSTN_ID_PRCLL)" : "1 = 0";
+        var prevention = A("pcol.Instance", "IdPrevention") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
+        var pc = A("pcol.Instance", "IdProcedure") && A("pcol.ProcedureCollective", "Id");
+        var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.IdPrevention)" : "1 = 0";
+        var aPc = pc ? "EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS c0 WHERE c0.Id = ri.IdProcedure)" : "1 = 0";
         var familles = new List<string>();
         if (prevention)
             familles.Add($"""
                 SELECT 'PRV', {Espaces("pv.PREVE_NOM_AFFAIRE")}, {Adresse("v2.PREVENTION", "pv", "PREVE_ID_ADRBS")}
-                FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = ri.INSTN_ID_PREVE
+                FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = ri.IdPrevention
                 """);
         if (pc && A("pcol.IntervenantProcedure", "IdProcedure", "FonctionOrgane", "Civilite", "Denomination") && A("ref.Civilite", "Code"))
             familles.Add($"""
@@ -192,7 +192,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                        {Espaces($"{civilite} + ip.Denomination + ' ' + ISNULL({Ou("pcol.IntervenantProcedure", "ip", "ComplementDenomination")}, '')")},
                        {Adresse("pcol.IntervenantProcedure", "ip", "IdAdresse")}
                 FROM pcol.IntervenantProcedure AS ip JOIN ref.Civilite AS cv ON cv.Code = ip.Civilite
-                WHERE ip.IdProcedure = ri.INSTN_ID_PRCLL AND NOT {aPrevention} AND {aPc}
+                WHERE ip.IdProcedure = ri.IdProcedure AND NOT {aPrevention} AND {aPc}
                 """);
         if (A("v2.PARTICIPANT", "PRTCP_ID_MSINS", "PRTCP_NOM", "PRTCP_COMPLEMENT_NOM", "PRTCP_CIVILITE") && A("v2.MESURE", "MSINS_ID_MSINS", "MSINS_ID_DCJDC", "MSINS_NUM_MESURE")
             && A("ref.Civilite", "Code"))
@@ -201,7 +201,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                 SELECT 'EXP', {Espaces($"{civilite} + pa.PRTCP_NOM + ' ' + pa.PRTCP_COMPLEMENT_NOM")}, {Adresse("v2.PARTICIPANT", "pa", "PRTCP_ID_ADRBS")}
                 FROM v2.PARTICIPANT AS pa JOIN ref.Civilite AS cv ON cv.Code = pa.PRTCP_CIVILITE
                 WHERE pa.PRTCP_ID_MSINS = (SELECT TOP (1) m.MSINS_ID_MSINS FROM v2.MESURE AS m JOIN v2.DECISION_JUDICIAIRE AS d3 ON d3.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC
-                                           WHERE d3.DCJDC_ID_INSTN = ri.INSTN_ID_INSTN ORDER BY m.MSINS_NUM_MESURE DESC)
+                                           WHERE d3.DCJDC_ID_INSTN = ri.Id ORDER BY m.MSINS_NUM_MESURE DESC)
                   AND NOT {aPrevention} AND NOT {aPc}
                 """);
         if (familles.Count == 0) return "";
@@ -214,7 +214,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                    + CASE WHEN {{Nomme("dj.DCMDS_SUPPLEMENT_COPIE", "ref.Code")}} THEN 'C' ELSE '' END
                    + CASE WHEN {{Nomme("dj.DCMDS_SUPPLEMENT_EXPEDI", "ref.Code")}} THEN 'E' ELSE '' END + 'L',
                    ref.Adresse, ref.Code, {{SansParDefaut}}
-            FROM {{Decisions}} AS dj JOIN v2.INSTANCE AS ri ON ri.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN
+            FROM {{Decisions}} AS dj JOIN pcol.Instance AS ri ON ri.Id = dj.DCJDC_ID_INSTN
             CROSS APPLY (SELECT ROW_NUMBER() OVER (ORDER BY u.Code, u.Libelle) AS K, u.Code, u.Libelle, u.Adresse
                          FROM (SELECT x.Code, ISNULL(x.Libelle, '') AS Libelle, CONVERT(varchar(max), x.Adresse) AS Adresse,
                                       ROW_NUMBER() OVER (PARTITION BY ISNULL(x.Libelle, '') ORDER BY x.Code) AS Rg
@@ -299,12 +299,12 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         var parametres = new List<SqlParameter> { new("@plafond", plafond) };
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)");
+            filtres.Add("(i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)");
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         if (recherche.Critere(CritereRole) is { } role)
         {
-            filtres.Add("i.INSTN_NUM_ROLE LIKE @role");
+            filtres.Add("i.NumeroRole LIKE @role");
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(role.Replace(" ", "", StringComparison.Ordinal))));
         }
         Func<string, SqlParameter[], Task<SqlDataReader>> lire = (s, p) => LectureV2.LireAsync(baseGreffe, s, ct, p);
@@ -406,7 +406,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                                                                                        CancellationToken ct)
     {
         var decisions = new List<(int, int)>();
-        await using var r = await lire($"SELECT dj.DCJDC_ID_DCJDC, dj.DCMDS_ID_DCMDS FROM {Decisions.Replace("/*filtre*/", " AND i.INSTN_NUM_ROLE = @role", StringComparison.Ordinal)} AS dj ORDER BY dj.DCJDC_ID_DCJDC DESC",
+        await using var r = await lire($"SELECT dj.DCJDC_ID_DCJDC, dj.DCMDS_ID_DCMDS FROM {Decisions.Replace("/*filtre*/", " AND i.NumeroRole = @role", StringComparison.Ordinal)} AS dj ORDER BY dj.DCJDC_ID_DCJDC DESC",
                                        [new SqlParameter("@role", role)]);
         while (await r.ReadAsync(ct))
             decisions.Add((Convert.ToInt32(r["DCJDC_ID_DCJDC"], CultureInfo.InvariantCulture), Convert.ToInt32(r["DCMDS_ID_DCMDS"], CultureInfo.InvariantCulture)));

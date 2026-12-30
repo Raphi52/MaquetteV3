@@ -104,8 +104,8 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                         JOIN rcs.Depot AS dp ON dp.Id = ab.IdDepot
                         JOIN rcs.ActeDepose AS ac ON ac.IdDepot = dp.Id
                         WHERE ab.IdDossier = s.Id AND (dp.CategorieDepot = 'N' OR ac.TypeActe = 'BEN'))
-        AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN v2.INSTANCE AS ij ON ij.INSTN_ID_INSTN = pr.PRT_ID_INSTN
-                        WHERE pr.PRT_ID_DSRCS = s.Id AND ij.INSTN_NATURE_AFFAIRE = 'OPINJRBE')
+        AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN pcol.Instance AS ij ON ij.Id = pr.PRT_ID_INSTN
+                        WHERE pr.PRT_ID_DSRCS = s.Id AND ij.NatureAffaire = 'OPINJRBE')
         AND NOT EXISTS (SELECT 1 FROM rcs.InscriptionRegistre AS ir
                         JOIN rcs.Action AS ai ON ai.IdInscriptionRegistre = ir.Id
                         JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = ai.Id

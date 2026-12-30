@@ -81,7 +81,7 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     (1400421, 1400411, ''SAGREM'', ''1'', ''2''), (1400422, 1400412, ''SAGREM'', ''1'', ''2''), (1400423, 1400413, ''SAGREM'', ''1'', ''2''),
     (1400424, 1400414, ''SAGREM'', ''1'', ''2''), (1400425, 1400415, ''S123-125'', ''1'', ''2''), (1400426, NULL, ''S123-136'', ''1'', ''2''),
     (1400427, 1400417, ''SAGREM'', ''1'', ''2''), (1400428, 1400418, ''S123-125'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
     (1400441, ''1999SV00441'', ''SURV ALPHA SARL''), (1400442, ''1999SV00442'', ''SURV BETA SAS''), (1400443, ''1999SV00443'', ''SURV GAMMA SARL''),
     (1400444, ''1999SV00444'', ''SURV DELTA SAS''), (1400447, ''1999SV00447'', ''SURV ETA SARL'');
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance)
@@ -153,9 +153,6 @@ ELSE
 -- RetraitRoleMentionNPAI vide comme dans RIG_DEV (resultats.txt Q1 du lot 43).
 -- Tables de la formalite d'office, aux types de RIG_DEV (INFORMATION_SCHEMA de la copie de dev, lue le 11/12/2026) ; les colonnes
 -- ajoutees aux tables deja posees par d'autres jeux le sont nullables.
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_SAISINE_GREFFE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL;
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_NOTE_AUDIENCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NOTE_AUDIENCE varchar(max) NULL;
 -- La mention et l'evenement CES40, et le libelle du greffe signataire (CODE_MENTION et CODE_EVENEMENT_RCS de RIG_DEV, resultats3.txt Q9).
 EXEC (N'IF NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''CES40'')
     INSERT INTO rcs.TypeMention (Code, Nature, TexteParDefaut) VALUES (''CES40'', ''A'', N''Mention d''''office de cessation d''''activité en application de l''''article R 123-125 du code de commerce à compter du [DATE_CESSATION]'');
@@ -211,7 +208,7 @@ SELECT v.*, ''Nature'' FROM (VALUES
     (1434102, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleMentionNPAI'', ''''),
     (1434103, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''FacturerMofNpai'', ''1''),
     (1434104, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''ModeFactu'', ''T'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_PARAMETRE_EDITION)
+INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_PARAMETRE_EDITION)
     VALUES (''RETROLEOP'', ''Ordonnance de retrait du role NPAI'', 0, ''PRETNP43'', ''ROP43'');
 IF NOT EXISTS (SELECT 1 FROM jeu.TypeEvenementV2 WHERE R_CODEEVEPRO_VALEUR = ''PRETNP43'')
     INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES (''PRETNP43'', ''Retrait du role NPAI lot 43'');
@@ -221,7 +218,7 @@ SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligenc
 UPDATE rcs.Diligence SET IdParametreDiligence = 1434082 WHERE Id = 1400423;
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance, IdParametreDiligence) VALUES
     (1434021, 1434011, ''S123-125'', ''1'', ''2'', NULL), (1434022, 1434012, ''SAGREM'', ''1'', ''2'', 1434081), (1434023, 1434013, ''S123-125'', ''1'', ''2'', NULL); SET IDENTITY_INSERT rcs.Diligence OFF;
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NUMERO_SOURCE, INSTN_DATE_SAISINE_GREFFE)
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NUMERO_SOURCE, INSTN_DATE_SAISINE_GREFFE)
     VALUES (1434041, ''1999SV00410'', ''SURV KAPPA SAS'', ''14340410-0000-0000-0000-000000000001'', DATEADD(DAY, -45, @aujourdhui));
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance) VALUES
     (1434031, 1434021, 1, ''S'', NULL, 0, DATEADD(DAY, -45, @aujourdhui)), (1434032, 1434022, 2, ''ISAGREM'', 1434041, 0, DATEADD(DAY, -45, @aujourdhui)),

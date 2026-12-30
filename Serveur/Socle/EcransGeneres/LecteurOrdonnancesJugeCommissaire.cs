@@ -52,28 +52,28 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
     /// geste (EcrivainOrdonnancesJugeCommissaire.HorsDeLaRegleAsync), sur UNE instance.
     /// </summary>
     internal const string Requete = """
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
+        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
                COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
-                        (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%'
+                        (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%'
                          ORDER BY p.PRT_ID_PRT)) AS Debiteur,
                cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.Abrege)), ''), j.Patronyme) AS JugeCabinet,
-               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, rendue.DCJDC_TYPE_DECISION AS TypeRendu
-        FROM v2.INSTANCE AS i
-        JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-        JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
-        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+               na.Libelle AS Nature, rendue.DCJDC_TYPE_DECISION AS TypeRendu
+        FROM pcol.Instance AS i
+        JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+        JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+        LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
-                     WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
+                     WHERE ap.IdInstance = i.Id ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
         LEFT JOIN pcol.Juge AS j ON j.Id = cab.IdJuge
         OUTER APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
                      JOIN rcs.DemandeObjet AS w ON w.IdDecision = d.DCJDC_ID_DCJDC
                      JOIN rcs.Demande AS dm ON dm.Id = w.IdDemande
-                     WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V'
+                     WHERE d.DCJDC_ID_INSTN = i.Id AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V'
                        AND dm.CreeLe >= @aujourdhui) AS rendue
-        WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JRJC'
+        WHERE ca.SerieRole = 'JRJC'
           AND (rendue.DCJDC_TYPE_DECISION IS NOT NULL
-               OR NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN))
+               OR NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.Id))
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

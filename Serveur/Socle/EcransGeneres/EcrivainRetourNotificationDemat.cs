@@ -332,7 +332,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     private static async Task<string?> FactureInstanceAsync(GesteEnCours geste, int idDemande, int idInstance, FormaliteOfficeV2.Dossier d, CancellationToken ct)
     {
         if (await EditionsV2.ParametreAsync(geste, "LOT2_FACTURE", ct) is not { } parametre) return null;
-        var source = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS INSTN_NUMERO_SOURCE FROM pcol.Instance WHERE Id = @i", ct,
             new SqlParameter("@i", idInstance)) as string;
         var destinataire = await DestinataireDossierV2.DestinataireAsync(geste, d.Id, d.AvecCivilite, d.PersonneMorale, ct);
         await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, "Facture", "INSTANCE", source, null, null, ct, new Dictionary<string, object?>

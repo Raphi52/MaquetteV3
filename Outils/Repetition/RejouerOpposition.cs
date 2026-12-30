@@ -51,7 +51,7 @@ internal static partial class RejouerFormalite
             SELECT TOP (1) a.APPAF_ID_ADNC AS n, a.APPAF_TYPE_CLASSEMENT AS t, a.APPAF_HEURE_APPEL AS ha, a.APPAF_NOTE_AUDIENCE AS note, c.AUDNC_HEURE AS h, c.AUDNC_CHAMBRE AS c
             FROM dbo.APPEL_AFFAIRE AS a JOIN dbo.AUDIENCE_CABINET AS c ON c.AUDNC_ID_ADNC = a.APPAF_ID_ADNC WHERE a.APPAF_ID_INSTN = @j AND a.APPAF_NUM_ORDRE = 1
             """, ("@j", j["j"]))).SingleOrDefault();
-        if (d is null || j?["ip"] is not int ip || appel is null || (await LireAsync(v3, "SELECT 1 AS n FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", ip))).Count == 0)
+        if (d is null || j?["ip"] is not int ip || appel is null || (await LireAsync(v3, "SELECT 1 AS n FROM pcol.Instance WHERE Id = @i", ("@i", ip))).Count == 0)
         { sortie.WriteLine($"Refuse : {idDemande} n'est pas une opposition validee dont le jeu contient l'injonction, l'instance au fond et l'audience (demandes-a-soi --judiciaires, avec sa demande IPSUIVI)."); return 2; }
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         var validee = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture);
@@ -69,8 +69,8 @@ internal static partial class RejouerFormalite
 
         // L'AVANT.
         await ExecuterSqlAsync(v3, """
-            DECLARE @ailleurs int = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN NOT IN (@i, @j) ORDER BY INSTN_ID_INSTN);
-            UPDATE v2.INSTANCE SET INSTN_ID_INSTN_INSTANCE_PRINCIPA = NULL WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = @i AND INSTN_CODE_AFFAIRE = 'TIP1';
+            DECLARE @ailleurs int = (SELECT TOP (1) Id FROM pcol.Instance WHERE Id NOT IN (@i, @j) ORDER BY Id);
+            UPDATE pcol.Instance SET IdInstancePrincipale = NULL WHERE IdInstancePrincipale = @i AND TypeAffaire = 'TIP1';
             UPDATE pcol.Evenement SET IdInstance = @ailleurs WHERE IdInstance = @i AND ISNULL(IdV2, 0) <> @p
               AND (DateEvenement > @v OR (EstSurvenu = 0 AND (TypeEvenement IN ('IPCONSOPOS', 'ICONSOIP') OR IdV2 > @p)));
             UPDATE pcol.Evenement SET IdInstance = @i, EstSurvenu = 0, EstDelaiExpire = 0, DateEvenement = NULL, DateMaximale = DATEADD(day, 10, CONVERT(date, GETDATE())) WHERE IdV2 = @p;
@@ -113,7 +113,7 @@ internal static partial class RejouerFormalite
         using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour, Convert.ToInt32(j["j"], CultureInfo.InvariantCulture));
         var ecarts = await ComparerTablesAsync(v2, v3, d, neuve, TablesOpposition, jour, sortie);
         // L'appel vise la meme audience ; l'instance est jointe a la meme injonction ; les evenements de l'enrolement (ceux du jour) ont les memes codes.
-        var nee = (await LireAsync(v3, "SELECT i.INSTN_ID_INSTN AS j, i.INSTN_ID_INSTN_INSTANCE_PRINCIPA AS ip, a.IdAudience AS n FROM v2.INSTANCE AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.INSTN_ID_INSTN AND a.NumeroOrdre = 1 WHERE i.INSTN_ID_AFFRE = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
+        var nee = (await LireAsync(v3, "SELECT i.Id AS j, i.IdInstancePrincipale AS ip, a.IdAudience AS n FROM pcol.Instance AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.Id AND a.NumeroOrdre = 1 WHERE i.IdAffaire = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
         void Meme2(string quoi, object? p, object? q) { if (T(new() { ["x"] = p }, "x") != T(new() { ["x"] = q }, "x")) { ecarts++; sortie.WriteLine($"  ECART {quoi} : V2 « {p} », V3 « {q} »"); } }
         Meme2("APPEL_AFFAIRE.APPAF_ID_ADNC", appel["n"], nee["n"]);
         Meme2("INSTANCE.INSTN_ID_INSTN_INSTANCE_PRINCIPA", ip, nee["ip"]);

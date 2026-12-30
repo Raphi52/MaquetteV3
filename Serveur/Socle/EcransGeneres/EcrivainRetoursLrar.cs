@@ -225,12 +225,12 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         string codeFutur, sourceFutur, source, role;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) f.Id AS EVNPR_ID_EVNPR, f.TypeEvenement AS EVNPR_CODE_EVE_PRO, f.NumeroSource AS EVNPR_NUMERO_SOURCE, f.IdInstance AS EVNPR_ID_INSTN, ev.NumeroSource AS SOURCE_EP,
-                   i.INSTN_NUM_ROLE
+                   i.NumeroRole AS INSTN_NUM_ROLE
             FROM v2.DEMANDE_EDITION AS de
             INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
                                                    AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.IdInstance
+            INNER JOIN pcol.Instance AS i ON i.Id = f.IdInstance
             WHERE de.DMNED_NUM_LRAR = @n
             ORDER BY de.DMNED_ID_DMNED, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
@@ -281,12 +281,12 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         DateTime? prevue, opposition;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) f.TypeEvenement AS EVNPR_CODE_EVE_PRO, COALESCE(f.DateMaximale, f.DateMinimale, f.DateFixe) AS Prevue, ev.DateEvenement AS Opposition,
-                   i.INSTN_NUM_ROLE
+                   i.NumeroRole AS INSTN_NUM_ROLE
             FROM v2.DEMANDE_EDITION AS de
             INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
                                                    AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.IdInstance
+            INNER JOIN pcol.Instance AS i ON i.Id = ev.IdInstance
             WHERE de.DMNED_NUM_LRAR = @n
             ORDER BY de.DMNED_ID_DMND, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
@@ -348,7 +348,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     {
         int? affaire;
         string nom;
-        await using (var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT IdAffaire AS INSTN_ID_AFFRE, NomCourant AS INSTN_NOM_COURANT FROM pcol.Instance WHERE Id = @i", ct,
                                                    new SqlParameter("@i", lie.IdInstance)))
         {
             if (!await r.ReadAsync(ct)) return null;

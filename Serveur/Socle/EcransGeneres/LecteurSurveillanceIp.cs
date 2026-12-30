@@ -51,8 +51,8 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
         (0, TitreExecutoire, "'IOIP','IPOPOS'",
             "'ICAUSEFIN','IDESIN','IPDESIN','IEXECU','IPEXECUT','IPEXECUTLR','IPEXECUTR','IOIP','IPOPOS','IAROIP','IPAROPOS','ICONSOIP','IPCONSOPOS','ICADUORDO','IPCAD','IPCCAD','IPCCADLR','IPCCADR'",
             """
-            AND (NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN)
-                 OR EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN
+            AND (NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id)
+                 OR EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id
                             AND (dj.DCJDC_DATE IS NULL OR dj.DCJDC_DATE < @loi2022)))
             """),
         (1, NonAvenue, "'ISIGNI','IPSIGNIF'",
@@ -67,29 +67,29 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
     ];
 
     private static readonly string Requete = $"""
-        SELECT TOP (@plafond) t.Rang, t.Groupe, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, ev.Id AS EVNPR_ID_EVNPR,
+        SELECT TOP (@plafond) t.Rang, t.Groupe, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, ev.Id AS EVNPR_ID_EVNPR,
                COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) AS Echeance,
                (SELECT TOP (1) COALESCE(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS dj
-                WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateDecision,
+                WHERE dj.DCJDC_ID_INSTN = i.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateDecision,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-                WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
+                WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-                WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
-               (SELECT TOP (1) s.DateEvenement FROM pcol.Evenement AS s WHERE s.IdInstance = i.INSTN_ID_INSTN
+                WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
+               (SELECT TOP (1) s.DateEvenement FROM pcol.Evenement AS s WHERE s.IdInstance = i.Id
                 AND s.EstSurvenu = 1 AND s.TypeEvenement IN ('ISIGNI','IPSIGNIF') ORDER BY s.DateEvenement) AS Signification,
                COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        JOIN pcol.Evenement AS ev ON ev.IdInstance = i.INSTN_ID_INSTN
+        FROM pcol.Instance AS i
+        JOIN pcol.Evenement AS ev ON ev.IdInstance = i.Id
         JOIN (VALUES {string.Join(", ", Types.Select(t => $"({t.Rang}, N'{t.Groupe}')"))}) AS t (Rang, Groupe) ON
              {string.Join("\n             OR ", Types.Select(t => $"""
                  (t.Rang = {t.Rang} AND ev.TypeEvenement IN ({t.Futur})
-                  AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN
+                  AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id
                                   AND c.EstSurvenu = 1 AND c.TypeEvenement IN ({t.Clos})) {t.Plus})
                  """))}
-        WHERE i.INSTN_TYPE_INSTANCE = 'IP' AND i.INSTN_IP_EUROPEENNE = 0
+        WHERE i.TypeInstance = 'IP' AND i.EstInjonctionEuropeenne = 0
           AND ev.EstSurvenu = 0 AND ev.EstDelaiExpire = 0
           AND COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) < @aujourdhui
-        ORDER BY t.Rang, i.INSTN_NUM_ROLE, ev.Id
+        ORDER BY t.Rang, i.NumeroRole, ev.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

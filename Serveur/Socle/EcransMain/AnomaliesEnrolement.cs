@@ -220,9 +220,9 @@ public static class AnomaliesEnrolement
             if (table == ComplementVoie && code is [>= 'A' and <= 'Z' or >= 'a' and <= 'z']) return (code.ToUpperInvariant(), null);
             var colonnes = table.Replace("_", "", StringComparison.Ordinal);
             var prefixe = "R_" + colonnes[..Math.Min(colonnes.Length, 10)] + "_";
-            // Une liste du modele cible (CIVILITE, PAYS, TYPE_VOIE, FORME_JURIDIQUE_UTI) se lit dans sa table neuve ; les autres (CODE_AFFAIRE, DELIVRANCE)
+            // Une liste du modele cible (CIVILITE, PAYS, TYPE_VOIE, FORME_JURIDIQUE_UTI) se lit dans sa table neuve ; les autres (DELIVRANCE)
             // restent dans v2.* jusqu'a leur domaine.
-            var (source, valeurCol, infogreffeCol) = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? (neuve, "Code", "CodeInfogreffe")
+            var (source, valeurCol, infogreffeCol) = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? (neuve, "Code", table == "CODE_AFFAIRE" ? "CodesInfogreffe" : "CodeInfogreffe")
                 : ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE");
             try
             {
@@ -277,9 +277,9 @@ public static class AnomaliesEnrolement
             var natures = new List<Nature>();
             if (iso.Length == 0) return natures;
             await using var r = await LectureV2.LireAsync(cn, """
-                SELECT R_NATUREAFFA_UTILISABLE_SAISIE, R_NATUREAFFA_SYNONYME, R_NATUREAFFA_LIBELLE_ECRAN FROM v2.NATURE_AFFAIRE
-                WHERE CHARINDEX(@pv + @iso + @pv, @pv + ISNULL(R_NATUREAFFA_ISO, '') + @pv) > 0
-                ORDER BY R_NATUREAFFA_UTILISABLE_SAISIE DESC, R_NATUREAFFA_VALEUR
+                SELECT EstActif AS R_NATUREAFFA_UTILISABLE_SAISIE, Synonyme AS R_NATUREAFFA_SYNONYME, Libelle AS R_NATUREAFFA_LIBELLE_ECRAN FROM pcol.NatureAffaire
+                WHERE CHARINDEX(@pv + @iso + @pv, @pv + ISNULL(CodeIso, '') + @pv) > 0
+                ORDER BY EstActif DESC, Code
                 """, ct, new SqlParameter("@iso", iso), new SqlParameter("@pv", ";"));
             while (await r.ReadAsync(ct))
                 natures.Add(new Nature(r["R_NATUREAFFA_UTILISABLE_SAISIE"] is true, r["R_NATUREAFFA_SYNONYME"] as string ?? "", r["R_NATUREAFFA_LIBELLE_ECRAN"] as string ?? ""));

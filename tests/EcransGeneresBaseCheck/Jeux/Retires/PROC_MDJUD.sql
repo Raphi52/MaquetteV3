@@ -6,25 +6,19 @@
 -- d'instructions n'existe pas encore quand SQL Server le compile).
 -- Les instances de ce jeu sont des types JRPR / JRMC (la variante MDJUDPR) : hors de MJUD (PROC_MJUD.attendu inchange). Les
 -- instances et PC des autres jeux (PROC_MJUD, PROC_VNOTIF, Program.cs) n'ont pas de mots directeurs : hors de la liste.
-IF OBJECT_ID(N'v2.INSTANCE') IS NULL
-    CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_NOM_COURANT varchar(250) NULL);
-IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_AFFAIRE varchar(10) NULL;
-IF OBJECT_ID(N'v2.CODE_AFFAIRE') IS NULL
-    CREATE TABLE v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEAFFAIR_LIBELLE_ECRAN varchar(100) NOT NULL,
-        R_CODEAFFAIR_TYPE_NUM_ROLE varchar(5) NULL, R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NOT NULL);
 IF OBJECT_ID(N'v2.PREVENTION') IS NULL
     CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(10) NULL, PREVE_NOM_AFFAIRE varchar(250) NULL);
 
 -- Les references : deux types de la variante MDJUDPR (ETP_RECHERCHE_AFFAIRE.cs:30), et un type hors des deux variantes.
 EXEC sp_executesql N'
-INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
+INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
     (''PR13'', ''Prévention du banc lot 3'', ''JRPR'', ''PR''), (''MC13'', ''Mandat ad hoc du banc lot 3'', ''JRMC'', ''MC''),
     (''XX13'', ''Hors MDJUD du banc lot 3'', ''JRXX'', ''XX'');
 
 -- Les affaires. 1311001 (JRPR) et 1311002 (JRMC, chaine vide : « À compléter ») sont retenues ; 1311003 (JRPR) n''a pas de
 -- mots directeurs : ecartee (la V3 ne cree pas l''enregistrement) -- jumeau retenu : 1311001 ; 1311004 (JRXX) a ses mots mais
 -- un type hors des deux variantes : ecartee -- jumeau retenu : 1311001.
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE) VALUES
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE) VALUES
     (1311001, ''2026P13101'', ''OMEGA MD INSTANCE'', ''PR13''), (1311002, ''2026M13102'', ''SIGMA MD INSTANCE'', ''MC13''),
     (1311003, ''2026P13103'', ''TAU SANS MD'', ''PR13''), (1311004, ''2026X13104'', ''UPSILON HORS MDJUD'', ''XX13'');
 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE) VALUES

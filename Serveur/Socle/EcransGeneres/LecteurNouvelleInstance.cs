@@ -59,24 +59,24 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     internal const string TypesXaff = "('JROP', 'JRIP', 'JRCT', 'JRPC', 'JRREF', 'JRJC', 'JRMDE', 'JRORC')";
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               ca.R_CODEAFFAIR_TYPE_NUM_ROLE, ca.R_CODEAFFAIR_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
+        SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
+               ca.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN, v.NumeroDemande AS Verrou,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                                 WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                                 WHERE dd.IdInstance = i.Id
                                    AND d.CodeFonction IN ('XAFF', 'XAFFPR') AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
-                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.INSTN_ID_INSTN))
+                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.Id))
                     THEN 1 ELSE 0 END AS Corrigee,
                COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
+        FROM pcol.Instance AS i
+        JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                     WHERE dd.IdInstance = i.Id
                        AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
                      ORDER BY d.Id) AS v
-        WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesXaff}} /*recherche*/
-        ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
+        WHERE ca.SerieRole IN {{TypesXaff}} /*recherche*/
+        ORDER BY i.NumeroRole DESC, i.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -90,18 +90,18 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
         string Role(string v) => FormeLigne.Contient(v.Replace(" ", "", StringComparison.Ordinal));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(i.INSTN_NUM_ROLE LIKE @texteRole OR i.INSTN_NOM_COURANT LIKE @texteNom)");
+            filtres.Add("(i.NumeroRole LIKE @texteRole OR i.NomCourant LIKE @texteNom)");
             parametres.Add(new SqlParameter("@texteRole", Role(recherche.Texte)));
             parametres.Add(new SqlParameter("@texteNom", FormeLigne.Contient(recherche.Texte)));
         }
         if (recherche.Critere(CritereRole) is { } role)
         {
-            filtres.Add("i.INSTN_NUM_ROLE LIKE @role");
+            filtres.Add("i.NumeroRole LIKE @role");
             parametres.Add(new SqlParameter("@role", Role(role)));
         }
         if (recherche.Critere(CritereNom) is { } nom)
         {
-            filtres.Add("i.INSTN_NOM_COURANT LIKE @nom");
+            filtres.Add("i.NomCourant LIKE @nom");
             parametres.Add(new SqlParameter("@nom", FormeLigne.Contient(nom)));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));
@@ -129,7 +129,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     // ------------------------------------------------------------------ LA FICHE
 
     /// <summary>L'instance telle que OPE_CORRECT_INSTANCE la relie (OPE_CORRECT_INSTANCE.cs:33-43).</summary>
-    /// <param name="CodeAffaireBrut">Les codes tels que v2.INSTANCE les porte (INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE) :
+    /// <param name="CodeAffaireBrut">Les codes tels que pcol.Instance les porte (TypeAffaire, NatureAffaire, TypeActeProcedure) :
     /// la fiche les montre avec leur libelle, l'ecrivain les compare et les revalide (EcrivainNouvelleInstance, lot 16 du plan-0b5d53ce).</param>
     internal sealed record InstanceXaff(int Id, string Role, string TypeInstance, string CodeAffaire, string Nature, string NatureParticuliere,
                                         string Acte, DateTime? Enrolement, DateTime? Saisine, DateTime? PremiereAudience, string NomCourant,
@@ -163,15 +163,15 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     internal static async Task<InstanceXaff?> LireInstanceAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_TYPE_INSTANCE, i.INSTN_CODE_AFFAIRE, ca.R_CODEAFFAIR_LIBELLE_ECRAN,
-                   i.INSTN_NATURE_AFFAIRE, na.R_NATUREAFFA_LIBELLE_ECRAN, i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE,
-                   ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, i.INSTN_DATE_ENROLEMENT, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_PREMIERE_AUDIENCE,
-                   i.INSTN_NOM_COURANT, i.INSTN_DATE_ACTE, i.INSTN_DELIVRANCE, i.INSTN_TEXTE_ACTE
-            FROM v2.INSTANCE AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
-            JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-            LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.INSTN_CODE_ACTE_PROCE
-            WHERE i.INSTN_ID_INSTN = @id AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {TypesXaff}
+            SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.TypeInstance AS INSTN_TYPE_INSTANCE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN,
+                   i.NatureAffaire AS INSTN_NATURE_AFFAIRE, na.Libelle AS R_NATUREAFFA_LIBELLE_ECRAN, i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE,
+                   ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DatePremiereAudience AS INSTN_PREMIERE_AUDIENCE,
+                   i.NomCourant AS INSTN_NOM_COURANT, i.DateActe AS INSTN_DATE_ACTE, i.ModeDelivrance AS INSTN_DELIVRANCE, i.TexteActe AS INSTN_TEXTE_ACTE
+            FROM pcol.Instance AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
+            JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
+            LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.TypeActeProcedure
+            WHERE i.Id = @id AND ca.SerieRole IN {TypesXaff}
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);

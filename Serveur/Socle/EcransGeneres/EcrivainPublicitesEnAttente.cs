@@ -285,11 +285,11 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT p.Id AS EVNPA_ID_EVNPA, p.TypeEvenement AS EVNPA_CODE_EVE_PRO, p.TexteMention AS EVNPA_TEXTE_MOF, p.TexteBodacc AS EVNPA_TEXTE_BODACC, p.NomJournal AS EVNPA_NOM_JAL, p.TraiteLe AS EVNPA_DATE_TRAITEMENT,
                    p.AEvenementFutur AS EVNPA_EP_FUTUR_PC_A_CREER, p.DatePact AS EVNPA_DATE_PACT, p.IdEvenementInstance AS EVNPA_ID_EVNPR_INST, p.IdEvenementProcedure AS EVNPA_ID_EVNPR_PC,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, pc.Id AS PRCLL_ID_PRCLL, pc.NumeroProcedure AS PRCLL_NUM_PC, ap.DateAudience AS DateEp
+                   i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, pc.Id AS PRCLL_ID_PRCLL, pc.NumeroProcedure AS PRCLL_NUM_PC, ap.DateAudience AS DateEp
             FROM pcol.EvenementEnAttente AS p WITH (UPDLOCK)
             JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
-            LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+            JOIN pcol.Instance AS i ON i.Id = ad.IdInstance
+            LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
             LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.IdAppelPrononce
             LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
             WHERE p.Id = @id

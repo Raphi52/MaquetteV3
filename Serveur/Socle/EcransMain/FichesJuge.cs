@@ -239,8 +239,8 @@ internal static class FichesJuge
     /// <summary>Ce qui tient un juge (Juge.HaveLiaisonEntite :496-511), dans l'ordre de RIG v2 : la table, sa condition, son nom.</summary>
     private static readonly (string Table, string Condition, string Quoi)[] Liens =
     [
-        ("v2.SIEGER", "SGR_ID_JUG = @id", "une composition d'audience"), ("v2.AUDIENCE_CABINET", "AUDNC_ID_JUG = @id", "une audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
-        ("v2.INSTANCE", "INSTN_ID_JUG = @id", "une instance"), ("v2.DECISION_JUDICIAIRE", "DCJDC_ID_JUG = @id OR DCJDC_TYPE_DEPOSANT_GED = 'JUGE' AND DCJDC_ID_DEPOSANT_GED = @id", "une décision"),
+        ("pcol.Siege", "IdJuge = @id", "une composition d'audience"), ("v2.AUDIENCE_CABINET", "AUDNC_ID_JUG = @id", "une audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
+        ("pcol.Instance", "IdJuge = @id", "une instance"), ("v2.DECISION_JUDICIAIRE", "DCJDC_ID_JUG = @id OR DCJDC_TYPE_DEPOSANT_GED = 'JUGE' AND DCJDC_ID_DEPOSANT_GED = @id", "une décision"),
         ("pcol.JugeDesigne", "IdMagistrat = @id", "une procédure collective ou une prévention"), ("v2.MESURE", "MSINS_ID_JUG = @id", "une mesure"), ("v2.INSTANCE_JUGE", "JUGIN_ID_JUG = @id", "une instance"),
         ("pcol.Evenement", "TypeDeposant = 'JUGE' AND IdDeposant = @id", "un événement de procédure"),
         ("v2.VIDIGED_INDEX", "VGIDX_TYPE_DEPOSANT = 'JUGE' AND VGIDX_ID_DEPOSANT = @id", "un document numérisé"), ("v2.DOCUMENT_DOSSIER", "DCMDS_ID_JUG = @id", "un document de dossier"),

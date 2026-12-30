@@ -24,9 +24,6 @@ public static partial class InterJuridictions
     private static string AvecFamille(string liste, string table) => ListeV3(liste, table, "LibelleEdition", "l.LibelleDeveloppe",
         $"(SELECT q.CodePartenaire FROM edi.EquivalenceCode AS q WHERE q.Partenaire = N'{Import.ReglesInterJuridictions.FamillesInstance}' AND q.Liste = N'{table}' AND q.CodeGreffe = l.Code)");
 
-    private static string ListeV2(string table, string prefixe, string libelle = "DEVELOPPE_EDIT", string famille = "NULL")
-        => $"SELECT N'{table[3..]}', {prefixe}_VALEUR, CONVERT(nvarchar(400), {prefixe}_{libelle}), NULL, {famille} FROM {table}";
-
     private static string Personnes(string liste, string table, string id, string nom, string prenom)
         => $"SELECT N'{liste}', CONVERT(nvarchar(20), {id}), LEFT(CONCAT({nom}, '|', {prenom}), 400), CONVERT(nvarchar(400), {nom}), CONVERT(nvarchar(400), {prenom}) FROM {table}";
 
@@ -34,8 +31,8 @@ public static partial class InterJuridictions
     private static readonly string LireListes = $"""
         SELECT x.* FROM (
             {string.Join("\n    UNION ALL ", AvecFamille("CHAMBRE", "pcol.Chambre"), AvecFamille("SECTION", "pcol.Section"), AvecFamille("CODE_CABINET", "pcol.Cabinet"), ListeV3("TYPE_AUD_CAB", "pcol.TypeAudience", "Libelle"),
-                ListeV3("CODE_ACTE_PROCE", "pcol.TypeActeProcedure", "LibelleDeveloppe"), ListeV2("v2.NATURE_AFFAIRE", "R_NATUREAFFA", famille: "R_NATUREAFFA_INFOGREFFE_J29"), ListeV3("CATEGORIE_DEPOT", "rcs.CategorieDepot", "LibelleDeveloppe"),
-                ListeV2("v2.TYPE_DECISION", "R_TYPEDECISI"), ListeV3("FORME_JURIDIQUE_UTI", "ref.FormeJuridique", "LibelleExhaustif"), ListeV2("v2.CODE_PLUMITIF", "R_CODEPLUMIT"), ListeV2("v2.TYPE_CLASSEMENT", "R_TYPECLASSE"),
+                ListeV3("CODE_ACTE_PROCE", "pcol.TypeActeProcedure", "LibelleDeveloppe"), ListeV3("NATURE_AFFAIRE", "pcol.NatureAffaire", "LibelleDeveloppe", famille: "l.CodeInfogreffe"), ListeV3("CATEGORIE_DEPOT", "rcs.CategorieDepot", "LibelleDeveloppe"),
+                ListeV3("TYPE_DECISION", "pcol.TypeDecision", "LibelleDeveloppe"), ListeV3("FORME_JURIDIQUE_UTI", "ref.FormeJuridique", "LibelleExhaustif"), ListeV3("CODE_PLUMITIF", "pcol.TypePlumitif", "LibelleDeveloppe"), ListeV3("TYPE_CLASSEMENT", "pcol.TypeClassement", "LibelleDeveloppe"),
                 ListeV3("CALENDRIER", "ref.Calendrier", "LibelleDeveloppe"), Personnes("GREFFIER_ASSERMENTE", "ref.GreffierAssermente", "Id", "Nom", "Prenom"), Personnes("JUGE", "pcol.Juge", "Id", "Patronyme", "Prenom"),
                 Personnes("PARQUETIER", "pcol.Parquetier", "Numero", "Patronyme", "Prenom"))}
         ) AS x

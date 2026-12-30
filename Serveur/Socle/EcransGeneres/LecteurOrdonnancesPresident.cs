@@ -24,15 +24,15 @@ internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
     internal const string SaisieDirecte = "Saisie directe", TribunalDigital = "Tribunal digital";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE,
-               i.INSTN_NOM_COURANT, i.INSTN_CODE_AFFAIRE, i.INSTN_DATE_SAISINE_GREFFE,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'D%') THEN 1 ELSE 0 END AS Demandeur,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%') THEN 1 ELSE 0 END AS Defendeur,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'I%') THEN 1 ELSE 0 END AS Intervenant,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN) THEN 1 ELSE 0 END AS Decision,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE,
+               i.NomCourant AS INSTN_NOM_COURANT, i.TypeAffaire AS INSTN_CODE_AFFAIRE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%') THEN 1 ELSE 0 END AS Demandeur,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') THEN 1 ELSE 0 END AS Defendeur,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'I%') THEN 1 ELSE 0 END AS Intervenant,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id) THEN 1 ELSE 0 END AS Decision,
                COUNT(*) OVER () AS Total
         FROM rcs.DemandeLiee AS d
-        OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSTANCE AS x WHERE x.INSTN_ID_AFFRE = d.IdAffaire ORDER BY x.INSTN_ID_INSTN) AS i
+        OUTER APPLY (SELECT TOP (1) x.* FROM pcol.Instance AS x WHERE x.IdAffaire = d.IdAffaire ORDER BY x.Id) AS i
         WHERE d.CodeFonction IN ('OPE', 'OPE_TRIDIG') AND d.IdDemandeMere IS NULL
           AND (d.Etat IN ('V', 'O', 'W', 'I', 'N') OR d.EstEnCours = 1)
         ORDER BY d.Id DESC

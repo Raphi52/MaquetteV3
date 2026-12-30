@@ -102,14 +102,14 @@ public static partial class TransmissionsInfogreffe
     private const string PiecesAEnvoyer = """
         SELECT VGIDX_ID_VGIDX FROM v2.VIDIGED_INDEX
         JOIN v2.VIDIGED_PARAMETRAGE ON VGIDX_NATURE_DOC = VGPRM_CODE AND VGPRM_TYPE = 'NATURE_DOC' AND ISNULL(VGPRM_EXPERIAN_GEIDE, '') <> ''
-        LEFT JOIN v2.INSTANCE ON VGIDX_ID_ENTITE = INSTN_ID_INSTN AND VGIDX_TYPE_ENTITE = 'INSTANCE'
+        LEFT JOIN pcol.Instance ON VGIDX_ID_ENTITE = Instance.Id AND VGIDX_TYPE_ENTITE = 'INSTANCE'
         LEFT JOIN pcol.ProcedureCollective ON VGIDX_ID_ENTITE = pcol.ProcedureCollective.Id AND VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE'
         LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE ON GEIDE_VALEUR = VGPRM_EXPERIAN_GEIDE
         LEFT JOIN pcol.Evenement ON pcol.Evenement.Id = VGIDX_ID_EVNPR
         LEFT JOIN pcol.DepotProcedure AS dep ON dep.IdEvenement = pcol.Evenement.Id
         LEFT JOIN v2.DECISION_JUDICIAIRE ON DCJDC_ID_DCJDC = VGIDX_ID_DCJDC
         WHERE VGIDX_ETAT IN ('V', 'VR') AND ISNULL(VGIDX_ETAT_DEMAT_GEID, 1) = 1
-          AND ((INSTN_TOP_EXPERIAN = 1 AND INSTN_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
+          AND ((Instance.EstEnvoyeeExperian = 1 AND Instance.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
                OR (pcol.ProcedureCollective.EstEnvoyeeExperian = 1 AND pcol.ProcedureCollective.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
                OR (dep.EstEnvoyeExperian = 1 AND dep.EnvoyeExperianLe <= DATEADD(hour, -4, @le) AND GEIDE_EST_DEPOT = 1 AND dep.Id IS NOT NULL))
           AND (GEIDE_DONNEES_DECISION = 0 OR (GEIDE_DONNEES_DECISION = 1 AND VGIDX_ID_DCJDC IS NOT NULL
@@ -119,12 +119,12 @@ public static partial class TransmissionsInfogreffe
     /// <summary>GEIDEDeCIxJudDEEdiSortant._DematsGEIDAExtraire : les decisions redigees (etat 5) d'une affaire, sans piece jointe ni document numerise qui les porte deja.</summary>
     private const string DecisionsAEnvoyer = """
         SELECT GEIDEDE_ID_GEIDEDE FROM v2.DEMAT_GEIDE_DDE_EDITION
-        JOIN v2.INSTANCE ON INSTN_ID_INSTN = GEIDEDE_ID_ENTITE
+        JOIN pcol.Instance ON Instance.Id = GEIDEDE_ID_ENTITE
         JOIN v2.DOCUMENT_DOSSIER ON GEIDEDE_ID_DCJDC = DCMDS_VALEUR_ID_METIER
         JOIN v2.DECISION_JUDICIAIRE ON GEIDEDE_ID_DCJDC = DCJDC_ID_DCJDC
         LEFT JOIN v2.VIDIGED_INDEX ON GEIDEDE_ID_DCJDC = VGIDX_ID_DCJDC
         LEFT JOIN v2.VIDIGED_PARAMETRAGE ON VGIDX_NATURE_DOC = VGPRM_CODE AND VGPRM_TYPE = 'NATURE_DOC' AND ISNULL(VGPRM_EXPERIAN_GEIDE, '') <> ''
-        WHERE ISNULL(GEIDEDE_ETAT_DEMAT_GEID, 1) = 1 AND INSTN_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND INSTN_TOP_EXPERIAN = 1 AND DCMDS_PIECES_JOINTES = 0
+        WHERE ISNULL(GEIDEDE_ETAT_DEMAT_GEID, 1) = 1 AND Instance.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND Instance.EstEnvoyeeExperian = 1 AND DCMDS_PIECES_JOINTES = 0
           AND NOT EXISTS (SELECT 1 FROM v2.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC = GEIDEDE_ID_DCJDC) AND DCJDC_ETAT_REDACTION = 5 AND VGPRM_EXPERIAN_GEIDE IS NULL
         """;
 
@@ -190,7 +190,7 @@ public static partial class TransmissionsInfogreffe
         // « Donnee decision » sans historique de centralisation : RIG v2 retire l'affaire de l'envoi et n'ecrit aucun flux (GEIDEDeCIxJudDEEdiSortant.ExtraireRig).
         if (compose.SansFlux)
         {
-            await ExecuterAsync(baseGreffe, null, "UPDATE i SET INSTN_TOP_EXPERIAN = 0 FROM v2.INSTANCE AS i JOIN v2.DEMAT_GEIDE_DDE_EDITION AS d ON d.GEIDEDE_ID_ENTITE = i.INSTN_ID_INSTN WHERE d.GEIDEDE_ID_GEIDEDE = @id;", ct, ("@id", id));
+            await ExecuterAsync(baseGreffe, null, "UPDATE i SET EstEnvoyeeExperian = 0 FROM pcol.Instance AS i JOIN v2.DEMAT_GEIDE_DDE_EDITION AS d ON d.GEIDEDE_ID_ENTITE = i.Id WHERE d.GEIDEDE_ID_GEIDEDE = @id;", ct, ("@id", id));
             return compose.Erreur;
         }
         var erreur = compose.Erreur;
@@ -328,8 +328,8 @@ public static partial class TransmissionsInfogreffe
     private static async Task<IndexCompose> IndexDecisionAsync(SqlConnection cn, string greffe, GreffeInfogreffe codes, int id, DateTime le, CancellationToken ct)
     {
         var l = await LigneAsync(cn, """
-            SELECT d.*, i.INSTN_NUM_ROLE, j.DCJDC_TYPE_DECISION, j.DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.EXPHC_ID_EXPHC FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.GEIDEDE_ID_ENTITE LEFT JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
+            SELECT d.*, i.NumeroRole AS INSTN_NUM_ROLE, j.DCJDC_TYPE_DECISION, j.DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.EXPHC_ID_EXPHC FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
+            LEFT JOIN pcol.Instance AS i ON i.Id = d.GEIDEDE_ID_ENTITE LEFT JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
             LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE AS g ON g.GEIDE_VALEUR = d.GEIDEDE_NATURE_DOC
             LEFT JOIN v2.EXPERIAN_HISTO_CENTRALISATION AS h ON h.EXPHC_INSTN_ID_INSTN = d.GEIDEDE_ID_ENTITE AND h.EXPHC_DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
             WHERE d.GEIDEDE_ID_GEIDEDE = @id
@@ -351,7 +351,7 @@ public static partial class TransmissionsInfogreffe
         var numero = decision && p.IdDecision > 0 ? $"{greffe}DJ{p.IdDecision.ToString(C)}" : p.IdEvenement > 0 ? $"{greffe}EV{p.IdEvenement.ToString(C)}" : $"{greffe}ID{p.Id.ToString(C)}";
         var affaire = p.TypeEntite.ToUpperInvariant() switch
         {
-            "INSTANCE" => await TexteAsync(cn, "SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", p.IdEntite, ct),
+            "INSTANCE" => await TexteAsync(cn, "SELECT NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE Id = @id", p.IdEntite, ct),
             "PROCEDURE_COLLECTIVE" => await TexteAsync(cn, "SELECT NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE Id = @id", p.IdEntite, ct),
             _ => "",
         };
@@ -392,8 +392,8 @@ public static partial class TransmissionsInfogreffe
     {
         var l = await LigneAsync(cn, """
             SELECT TOP (1) ISNULL(m.MNDTR_NUMERO_CNBF, m.MNDTR_NUMERO_CNBF_STRUCTURE) AS Cnbf, t.PRT_QUALIF_PARTIE, t.PRT_SIREN, t.PRT_CIVILITE, t.PRT_DESIGNATION
-            FROM v2.PARTIE AS t JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = t.PRT_ID_INSTN JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = @id AND m.MNDTR_ID_MNDTR IN (t.PRT_ID_MNDTR_POS, t.PRT_ID_MNDTR_PLAI)
-            WHERE i.INSTN_ID_INSTN = @instance ORDER BY t.PRT_QUALIF_PARTIE, t.PRT_ID_PRT
+            FROM v2.PARTIE AS t JOIN pcol.Instance AS i ON i.Id = t.PRT_ID_INSTN JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = @id AND m.MNDTR_ID_MNDTR IN (t.PRT_ID_MNDTR_POS, t.PRT_ID_MNDTR_PLAI)
+            WHERE i.Id = @instance ORDER BY t.PRT_QUALIF_PARTIE, t.PRT_ID_PRT
             """, p.IdDeposant, ct, ("@instance", p.IdEntite));
         if (l is null || l.Texte("Cnbf").Length == 0) return null;
         var (civilite, designation) = (l.Texte("PRT_CIVILITE"), l.Texte("PRT_DESIGNATION"));

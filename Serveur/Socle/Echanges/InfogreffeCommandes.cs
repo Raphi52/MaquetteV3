@@ -598,7 +598,7 @@ public static class CommandesInfogreffe
     /// <summary>NOM_AFFAIRE : le nom courant de l'affaire de ce numero de role ; null (absent) si elle n'est pas au greffe.</summary>
     private static async Task<string?> AffaireAsync(GesteEnCours geste, string? role, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @n ORDER BY INSTN_ID_INSTN", ct, new SqlParameter("@n", role ?? ""));
+        await using var r = await geste.LireAsync("SELECT TOP (1) NomCourant AS INSTN_NOM_COURANT FROM pcol.Instance WHERE NumeroRole = @n ORDER BY Id", ct, new SqlParameter("@n", role ?? ""));
         return await r.ReadAsync(ct) ? (r[0] as string ?? "").Replace("|", " ") : null;
     }
 
