@@ -1,7 +1,7 @@
 // CE QUE DIT L'ECRAN D'UNE INSCRIPTION D'ENDETTEMENT (plan-502d009e, lot 2, 30/12/2026), sans rendu : les noms des types, les cles des champs, les lectures du recapitulatif.
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue, MarcheEcranVue } from '../../plan/types'
-import { cleChamp, controlerSaisies, type FicheVue, type Saisies, type VueFicheEcran, type VueLignesEcran } from '../formes/commun'
+import { cleChamp, controlerSaisies, type EditionGesteVue, type FicheVue, type Saisies, type VueFicheEcran, type VueLignesEcran } from '../formes/commun'
 import type { ChoixEcranVue } from '../../plan/types'
 
 export const DEBITEUR = 'Débiteur', AUTRES_DEBITEURS = 'Autres débiteurs', INSCRIPTION = 'Inscription', CREANCIER = 'Créancier', AUTRES_CREANCIERS = 'Autres créanciers', CREANCE = 'Créance',
@@ -41,6 +41,8 @@ export const sansEspace = (texte: string) => texte.replace(/\s/g, '')
 
 export const lireFiche = async (procedure: string, groupe: string, id: string): Promise<FicheVue | null> =>
   (await appeler<VueFicheEcran>('EcranGenere.Fiche', procedure, groupe, id)).fiche
+/** Les documents deja produits d'une demande. */
+export const lireEditions = async (demande: string): Promise<EditionGesteVue[]> => (await appeler<EditionGesteVue[] | null>('EcranGenere.EditionsDemande', demande)) ?? []
 /** Une recherche ; « crédit » qui ne trouve rien cherche « credit » : la base porte beaucoup de noms sans accent. */
 export async function chercher(procedure: string, texte: string, criteres: Saisies): Promise<VueLignesEcran> {
   const lues = await appeler<VueLignesEcran>('EcranGenere.Chercher', procedure, texte, criteres)

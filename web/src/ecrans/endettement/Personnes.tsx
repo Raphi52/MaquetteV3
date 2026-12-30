@@ -111,8 +111,8 @@ export function ChoixClient({ libelle, abrege, erreur, changer }: { libelle: str
 
 /** Les articles d'une facture, au nom du tarif et a la quantite : le texte garde la forme que lit FacturationV2.ArticlesSaisis (« code x quantité · libellé »), et la composition (« ↳ », « = ») suit son titre. */
 export function ChoixArticles({ texte, erreur, changer }: { texte: string; erreur?: ReactNode; changer: (texte: string) => void }) {
-  const blocs: string[][] = []
-  for (const l of texte.split('\n').filter((x) => x.trim() !== '')) if (/^\s*[↳=]/.test(l) && blocs.length > 0) blocs.at(-1)!.push(l); else blocs.push([l])
+  const blocs = texte.split('\n').filter((x) => x.trim() !== '')
+    .reduce<string[][]>((faits, l) => (/^\s*[↳=]/.test(l) && faits.length > 0 ? [...faits.slice(0, -1), [...faits.at(-1)!, l]] : [...faits, [l]]), [])
   const ecrire = (suite: string[][]) => changer(suite.flat().join('\n'))
   return (
     <div className="rig-insc__articles">
