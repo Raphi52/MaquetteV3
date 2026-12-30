@@ -6,6 +6,7 @@
 import type { ChoixEcranVue, InscritVue, MarcheEcranVue } from '../../plan/types'
 import { lireLignes } from './lignes'
 import { gestesDeSource, offert, porte, poserGeste, retirerGeste, type GestePossible } from './choixDuDossier'
+import { Intitule } from '../../composants/Vignette'
 
 const TITRES: Record<string, string> = {
   dirigeants: 'Dirigeants et associés inscrits', representants: 'Représentants permanents inscrits', etablissements: 'Établissements inscrits', beneficiaires: 'Bénéficiaires effectifs inscrits',
@@ -34,7 +35,7 @@ export function InscritsDuDossier({ etape, etapes, choix, lire, changer, aller }
         if (inscrits.length === 0 && source === 'representants') return null
         return (
           <section key={source} aria-label={TITRES[source] ?? source}>
-            <div className="rig-inscrits__titre">{TITRES[source] ?? source}</div>
+            <Intitule className="rig-inscrits__titre">{TITRES[source] ?? source}</Intitule>
             {inscrits.length === 0 && <p className="rig-inscrits__vide">Aucun au dossier.</p>}
             <ul className="rig-inscrits__liste">
               {inscrits.map((i, n) => <Inscrit key={n} i={i} possibles={possibles.filter((p) => offert(p.geste, i))} etape={etape} choix={choix} lire={lire} changer={changer} aller={aller} />)}

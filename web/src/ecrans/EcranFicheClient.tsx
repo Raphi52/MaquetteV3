@@ -63,6 +63,7 @@ import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { useSaisieDepliee } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 /** Un client de la liste du choix (Pont/EcranClientsBase.cs, ClientRcs). */
 interface ClientRcs {
@@ -299,7 +300,7 @@ function FicheClient() {
       <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
         <aside className="rig-zone rig-panneau rig-zone--defile">
           <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
-          <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
+          <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</Intitule>
           {choix.length > 0 && choisir}
           {(!liste || (enBase && liste.clients.length > 0 && !lue)) && <p className="rig-vide" role="status">Chargement de la fiche client…</p>}
           {enBase && liste.clients.length === 0 && <p className="rig-eg-note" role="note">Aucun client en compte dans la base du greffe.</p>}
@@ -324,13 +325,13 @@ function FicheClient() {
 
       <aside className="rig-criteres rig-panneau">
         <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</Intitule>
 
         {choisir}
         <AvisCroises choix={croises} />
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Entreprise</div>
+          <Intitule className="rig-kicker">Entreprise</Intitule>
           {modifiable && (
             <ZoneSaisir titre="Entreprise" nombre={3}>
               {champ('nom', true)}
@@ -355,7 +356,7 @@ function FicheClient() {
 
         {/* v2 : OPE_ENTREPRISE. */}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Telephones</div>
+          <Intitule className="rig-kicker">Telephones</Intitule>
           {modifiable
             ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('telPrincipal')}{champ('telPortable')}</ZoneSaisir>
             : <ZoneLire titre="Telephones">{champ('telPrincipal')}{champ('telPortable')}</ZoneLire>}
@@ -363,7 +364,7 @@ function FicheClient() {
 
         {/* v2 : OPE_PARAMETRAGE. */}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Parametrage</div>
+          <Intitule className="rig-kicker">Parametrage</Intitule>
           {modifiable && <RienASaisir />}
           <ZoneLire titre="Parametrage">
             <TuileLue libelle="Mode de paiement" valeur={fiche.modePaiement} />
@@ -376,7 +377,7 @@ function FicheClient() {
 
         {/* v2 : OPE_INFORMATIONS. */}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Informations</div>
+          <Intitule className="rig-kicker">Informations</Intitule>
           {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('notes', true)}</ZoneSaisir>}
           <ZoneLire titre="Informations">
             <TuileLue libelle="Premiere facture" valeur={fiche.factuPremiere} />

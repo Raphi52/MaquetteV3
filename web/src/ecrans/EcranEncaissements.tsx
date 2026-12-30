@@ -47,6 +47,7 @@ import type { ContexteDossierVue } from '../plan/types'
 import { EcranVisible } from '../plan/visibilite'
 import { Annonce, ZoneSaisir, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 interface Ventilation {
   identifiant: string
@@ -336,7 +337,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
       <aside className="rig-criteres rig-panneau">
         {dossier && <PourLeDossier dossier={dossier} />}
 
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Saisie d'encaissement</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Saisie d'encaissement</Intitule>
 
         <ZoneSaisir titre="Saisie d'encaissement" nombre={recuDemande ? 9 : 8}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">

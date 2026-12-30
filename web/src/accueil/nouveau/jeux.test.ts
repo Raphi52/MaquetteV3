@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EMPRUNTS, imageDe, jeuDe, JEUX } from './jeux'
+import { imageDe, jeuDe, JEUX } from './jeux'
 
 describe('les jeux d\'icones', () => {
   it('le C# retient exactement ceux que la popup propose', () => {
@@ -20,8 +20,5 @@ describe('les jeux d\'icones', () => {
 
   it('un code inconnu rend les objets d\'or', () => expect(jeuDe('plomb').code).toBe('or'))
 
-  it('un jeu sans ses cinq cartes ajoutables montre son icone la plus proche ; un jeu complet, la sienne', () => {
-    expect(Object.keys(EMPRUNTS).map((nom) => imageDe(nom, jeuDe('bd')))).toEqual(['affaires', 'dca', 'dossiers-rcs', 'dbe', 'feuille'].map((nom) => `objets/bd/${nom}.webp`))
-    expect([imageDe('favoris', jeuDe('encre')), imageDe('audiences', jeuDe('bd'))]).toEqual(['objets/encre/favoris.webp', 'objets/bd/audiences.webp'])
-  })
+  it('un objet a son image dans son jeu', () => expect(imageDe('favoris', jeuDe('bd'))).toBe('objets/bd/favoris.webp'))
 })

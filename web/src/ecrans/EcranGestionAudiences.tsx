@@ -49,6 +49,7 @@ import {
   BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
   PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 interface Audience {
   jour: string
@@ -252,7 +253,7 @@ export function EcranGestionAudiences() {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'une audience</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'une audience</Intitule>
 
         <button className={`rig-bascule${modeCabinet ? ' rig-bascule--actif' : ''}`}
                 onClick={() => { setModeCabinet(!modeCabinet); setResultat(null) }}>

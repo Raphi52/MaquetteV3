@@ -10,6 +10,7 @@ import { ApercuKbis } from '../composants/ApercuKbis'
 import { AvisGreffe } from '../composants/AvisGreffe'
 import { ExtraitNational } from '../composants/ExtraitNational'
 import type { ApercuColonneVue, GestePlan } from './types'
+import { Intitule } from '../composants/Vignette'
 
 export interface PieceApercue {
   commande: number
@@ -77,7 +78,7 @@ export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: Ges
       {colonne.detachees > 0 && (
         <div className="rig-guide__entete rig-vged__detachees">
           <div>
-            <div className="rig-kicker">Documents sortis</div>{' '}
+            <Intitule className="rig-kicker">Documents sortis</Intitule>{' '}
             <div className="rig-guide__source">{colonne.detachees}{' fenêtre(s) ouverte(s) — chacune revient toujours à la même place.'}</div>
           </div>{' '}
           <button className="rig-bouton" onClick={() => plan('rattacher')}>Tout rattacher</button>
@@ -88,7 +89,7 @@ export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: Ges
           <div className="rig-apercu__entete">
             <div>
               {/* Une pièce du greffe dont la base n'a pas compté les pages n'en annonce pas zéro. */}
-              <div className="rig-kicker">{a.extension}{a.pages > 0 && <>{' · '}{a.pages}{' page(s)'}</>}{a.date && <>{' · '}{a.date}</>}</div>{' '}
+              <Intitule sujet="Document" className="rig-kicker">{a.extension}{a.pages > 0 && <>{' · '}{a.pages}{' page(s)'}</>}{a.date && <>{' · '}{a.date}</>}</Intitule>{' '}
               <div className="rig-apercu__titre" title={a.libelle}>{a.libelle}</div>
               {a.origine && <div className="rig-guide__source">{a.origine}</div>}
             </div>{' '}

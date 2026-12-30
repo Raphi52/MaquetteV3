@@ -66,6 +66,7 @@ import { EnteteTriable } from '../composants/EnteteTriable'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { PanneauActivite, PanneauModifier, PanneauRapport, PanneauReprise, type RepriseDemande } from './demandes/TraitementDemande'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneDemande {
   numero: string
@@ -380,7 +381,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Demande</span>
@@ -405,7 +406,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Dates de la demande</div>
+          <Intitule className="rig-kicker">Dates de la demande</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -419,7 +420,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Etats de la demande</div>
+          <Intitule className="rig-kicker">Etats de la demande</Intitule>
           {(vue?.etats ?? []).map((e) => (
             <button key={e} className={`rig-bascule${critEtats.includes(e) ? ' rig-bascule--actif' : ''}`}
                     onClick={() => basculerEtat(e)}>

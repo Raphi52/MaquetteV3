@@ -17,6 +17,7 @@ import { demanderSignalement } from '../composants/SignalementDefaut'
 import { infobulle, jouerAction } from './ActionsDossier'
 import { ecouterEchapDabord } from './clavier'
 import type { GestePlan, ToutesActionsVue, VerbeActionsVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 /** Une ligne : un ecran du greffe, ou une action de la barre du dossier. */
 interface Ligne { cle: string; nom: string; detail: string; touche: string | null; ecran: boolean; refus: string | null; jouer: () => void }
@@ -133,7 +134,7 @@ export function ToutesActions({ vue, verbes, numero, nom, plan, copier }: Propri
       <div className="rig-ta__corps">
         {montrees.map((p) => (
           <section key={p.titre} aria-label={p.titre}>
-            <h2 className="rig-ta__partie">{p.titre}<b>{nombre(p)}</b></h2>
+            <Intitule balise="h2" className="rig-ta__partie">{p.titre}<b>{nombre(p)}</b></Intitule>
             <div className="rig-ta__blocs">
               {p.blocs.map((b) => (
                 <div key={b.nom} className="rig-ta__bloc" role="group" aria-label={b.nom}>

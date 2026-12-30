@@ -9,6 +9,7 @@
 
 import { useState } from 'react'
 import type { GestePlan, HorsGreffeVue } from '../plan/types'
+import { Intitule } from '../composants/Vignette'
 
 export interface ProprietesEcranHorsGreffe {
   vue: HorsGreffeVue | null
@@ -27,7 +28,7 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
   return (
     <div className="rig-proc__corps rig-proc__corps--simple">
       <section className="rig-hg rig-zone rig-zone--defile rig-panneau">
-        <div className="rig-zone__titre">Hors du greffe</div>
+        <Intitule className="rig-zone__titre">Hors du greffe</Intitule>
         {societe
           ? <>
               {/* Sans nom (un SIREN tape seul), le titre dit deja le SIREN : la ligne ne le repete pas. */}

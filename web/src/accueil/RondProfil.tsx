@@ -8,6 +8,7 @@
 // texte (lus dans le code que Razor generait).
 
 import { arreter, type GesteAccueil, type ProfilVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteAccueil }) {
   return (
@@ -23,7 +24,7 @@ export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteA
           <div className="rig-voile-clic" onClick={() => geste('fermerProfil')}></div>
           {' '}
           <div className="rig-tuiles-panneau rig-profil-panneau rig-panneau">
-            <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-2)' }}>Login connecte</div>
+            <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-2)' }}>Login connecte</Intitule>
             {profil.comptes.map((compte) => (
               <button key={compte.login}
                       className={'rig-compte ' + (compte.actif ? 'rig-compte--actif' : '')}

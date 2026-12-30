@@ -41,6 +41,7 @@ import {
   BarreChoixMultiples, BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
   PointEtat, actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 export interface AudienceLigne {
   /** aaaa-mm-jj */
@@ -272,7 +273,7 @@ export function EcranAudiences() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"}</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"}</Intitule>
 
         <ZoneSaisir titre="Creation d'une audience" nombre={7 + Classements.length}>
           <label className="rig-saisie-champ">
@@ -320,7 +321,7 @@ export function EcranAudiences() {
             </button>
           </div>
           <div className="rig-eg-groupe">
-            <div className="rig-kicker">Types de classement admis</div>
+            <Intitule className="rig-kicker">Types de classement admis</Intitule>
             <BarreChoixMultiples etiquette="types de classement admis" total={Classements.length} visibles={classementsMontres.length}
                                  actifs={classementsMontres.filter((c) => admis.has(c.valeur)).length} basculerTout={basculerAdmisMontres}
                                  filtre={filtreClassements} changerFiltre={setFiltreClassements} />

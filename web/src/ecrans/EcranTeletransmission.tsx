@@ -25,6 +25,7 @@ import {
 } from '../composants/ListeModerne'
 import { teinteModeArrivee } from './EcranArrivee'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneFlux {
   numero: string
@@ -116,7 +117,7 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Flux recus</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Flux recus</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Mode</span>
@@ -135,7 +136,7 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         )}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Etat du canal</div>
+          <Intitule className="rig-kicker">Etat du canal</Intitule>
           {vue && (
             <div className="rig-alerte">
               <span className={`rig-filet-v rig-filet-v--${recus.length > 0 ? 'ok' : 'action'}`}></span>

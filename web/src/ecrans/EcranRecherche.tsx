@@ -33,6 +33,7 @@ import {
 import { useAnnoncesCherchees } from './annoncesBodacc'
 import { Exemple } from './formes/commun'
 import type { DepotPaletteVue, GestePlan, PaletteVue, PiecePaletteVue } from '../plan/types'
+import { Intitule } from '../composants/Vignette'
 
 export interface ProprietesEcranRecherche {
   /** Null tant que la vue n'est pas arrivee. */
@@ -156,7 +157,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   const travail = toutLeTravail ? vue.travail : vue.travail.slice(0, 3)
 
   const titre = (t: string, n?: number | string, droite?: ReactNode) => (
-    <div className="rig-palette__titre">{t}{n !== undefined && <b>{n}</b>}{droite}</div>
+    <Intitule className="rig-palette__titre">{t}{n !== undefined && <b>{n}</b>}{droite}</Intitule>
   )
 
   return (

@@ -57,6 +57,7 @@ import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
 import { HorsDossier, PiecesDeLaCommande, type ChoixPieces, type HorsDossierRequi, type PieceCommandeeRequi } from './requisitions/Pieces'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneCommandeWebRequi {
   /** Sa place dans le jeu de l'ecran : elle revient avec le clic. */
@@ -434,7 +435,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
 
 
       <aside className="rig-criteres rig-panneau" onKeyDown={surToucheCritere}>
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Raison sociale</span>
@@ -462,7 +463,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Adresse</div>
+          <Intitule className="rig-kicker">Adresse</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">N° de voie</span>
@@ -517,7 +518,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Commandes particulières</div>
+          <Intitule className="rig-kicker">Commandes particulières</Intitule>
           <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', "L'édition de l'État de synthèse")}>État de synthèse</button>
           <button className="rig-bouton rig-bouton--plat" onClick={() => geste('NonPorte', 'La visualisation du KBIS')}>Voir le KBIS</button>
           <button className="rig-bouton rig-bouton--plat" onClick={() => geste('OuvrirHorsDossier', 'decisions')}>Commander des décisions</button>
@@ -711,9 +712,9 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           </div>
         ) : (
           <div style={{ padding: '0 var(--rig-esp-4) var(--rig-esp-4)', overflowY: 'auto' }}>
-            <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>
+            <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>
               Commande {a.numCommande} - {a.designation}
-            </div>
+            </Intitule>
 
             {genre !== 'dossier' ? (
               <ZoneSaisir titre={`Commande ${a.numCommande}`}>
@@ -829,7 +830,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
               {a.piecesPossibles && <PiecesDeLaCommande pieces={a.pieces ?? []} choix={a.choixPieces ?? null} geste={geste} />}
               <div className="rig-eg-groupe">
-                <div className="rig-kicker">Inscriptions</div>
+                <Intitule className="rig-kicker">Inscriptions</Intitule>
                 {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
                 <div className="rig-choix-multiples">
                   <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label="Filtrer les inscriptions"

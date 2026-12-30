@@ -41,6 +41,7 @@ import {
   MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe,
   type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 export interface OptionActes {
   code: string
@@ -205,7 +206,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">N Dossier / N Depot</span>
@@ -231,7 +232,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date de depot</div>
+          <Intitule className="rig-kicker">Date de depot</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>

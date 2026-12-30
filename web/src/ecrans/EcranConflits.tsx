@@ -27,6 +27,7 @@ import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Intitule } from '../composants/Vignette'
 
 /** Un instant du serveur en « 21/11/2026 14:05 » ; la valeur brute si elle ne se lit pas. */
 function quand(instant: string): string {
@@ -158,7 +159,7 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
     return (
       <div className="rig-proc__corps rig-proc__corps--simple">
         <section className="rig-resultats-proc rig-panneau">
-          <div className="rig-resultats-proc__entete"><div className="rig-kicker">Fiches en conflit</div></div>
+          <div className="rig-resultats-proc__entete"><Intitule className="rig-kicker">Fiches en conflit</Intitule></div>
           <p style={Message} role="alert"><span className="rig-etat rig-etat--alerte">{etat}</span>{' '}{vue.message}</p>
         </section>
       </div>
@@ -206,7 +207,7 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Fiches modifiées des deux côtés</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Fiches modifiées des deux côtés</Intitule>
         {a && (
           <p style={{ ...Message, paddingLeft: 0 }} role="status">
             <span className={`rig-etat rig-etat--${a.enRouge > 0 ? 'alerte' : a.nonTraites > 0 ? 'attente' : 'ok'}`}>
@@ -336,7 +337,7 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
 
         {detail && (
           <div style={Detail} aria-label="Détail de l'écart">
-            <div className="rig-kicker">{detail.fiche}</div>
+            <Intitule className="rig-kicker">{detail.fiche}</Intitule>
             <p style={Aide}>
               Ancien RIG : {quand(detail.dateV2)}{detail.auteurV2 ? ` par ${detail.auteurV2}` : ' (auteur non noté par l\'ancien RIG)'}
               {' · '}V3 : {quand(detail.dateV3)} par {detail.auteurV3}

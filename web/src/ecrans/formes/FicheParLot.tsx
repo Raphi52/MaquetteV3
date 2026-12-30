@@ -25,6 +25,7 @@ import {
   aPuEcrire, actionsCopieLignes, sansFichiers, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
+import { Intitule } from '../../composants/Vignette'
 
 /** Le lot n'a pas de panneau de criteres ; un objet stable : la recherche part a chaque nouvel objet. */
 export const SANS_CRITERE: Saisies = {}
@@ -198,7 +199,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
           <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                        cases={coches} />
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
-            <h3 className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</h3>
+            <Intitule balise="h3" className="rig-eg-parlot__titre">Saisis une fois pour toutes les lignes cochées</Intitule>
             {(choisies.length === 0 || modifiables.enLecture || sections.length === 0) && (
               <p className="rig-eg-note" role="note">
                 {choisies.length === 0 ? 'Cochez des lignes : les champs que leurs fiches laissent modifier s’affichent ici.'

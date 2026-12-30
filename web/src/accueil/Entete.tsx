@@ -18,6 +18,7 @@ import { demanderSignalement } from '../composants/SignalementDefaut'
 import { BasculeAccueil, ChoixPanneaux, ChoixTheme } from './nouveau/Reglages'
 import { RondProfil } from './RondProfil'
 import { arreter, type EnteteVue, type GesteAccueil, type PhraseVue } from './types'
+import { Intitule } from '../composants/Vignette'
 
 function Phrase({ phrase }: { phrase: PhraseVue }) {
   const n = phrase.horsDelai
@@ -91,7 +92,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
               {/* Le nouvel accueil, a un clic : eteindre la bascule (16/12/2026). */}
               <BasculeAccueil ancien geste={geste} />
               <div className="rig-tuiles-panneau__tete">
-                <span className="rig-kicker">Tuiles affichees sur l'accueil</span>
+                <Intitule balise="span" className="rig-kicker">Tuiles affichees sur l'accueil</Intitule>
                 {' '}
                 <button className="rig-tuiles-panneau__reset"
                         title="Reinitialiser la disposition : replace et redimensionne les tuiles selon la disposition d'origine"
@@ -99,7 +100,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
                         onClick={() => geste('reinitialiser')}>{'↻'}</button>
               </div>
               {' '}
-              <span className="rig-kicker">Disposition</span>
+              <Intitule balise="span" className="rig-kicker">Disposition</Intitule>
               {' '}
               <div className="rig-dispositions">
                 {panneau.dispositions.map((d) => (

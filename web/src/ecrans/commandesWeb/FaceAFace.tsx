@@ -12,6 +12,7 @@ import { Fragment, type ReactNode } from 'react'
 import { ChampProbable, type IndiceOption } from '../../composants/ChampProbable'
 import type { Geste } from '../../session'
 import type { EntiteCw, NonOppositionCw, RapprochementCw } from '../EcranCommandesWeb'
+import { Intitule } from '../../composants/Vignette'
 
 /** « pareil », « proche », « different » ou « absent » (Pont/EcranCommandesWebPropositions.cs, Lien). */
 export interface FaceCw {
@@ -125,15 +126,15 @@ export function FaceAFace({ r, geste }: { r: RapprochementCw, geste: Geste }) {
   return (
     <div className={`rig-tcw__face ${e?.retenue ? 'rig-tcw__face--retenue' : ''}`}>
       <div className="rig-tcw__face-tete">
-        <span className="rig-tcw__face-titre">Commande</span>
-        <span className="rig-tcw__face-titre">
+        <Intitule balise="span" className="rig-tcw__face-titre">Commande</Intitule>
+        <Intitule balise="span" className="rig-tcw__face-titre">
           <span className="rig-tcw__pastille rig-tcw__pastille--accent">{e?.nonInscrit ? 'NON-INSCRIT' : 'DOSSIER RCS'}</span>
           {e && <span className={`rig-tcw__comp-code ${distingue('gestion') ? 'rig-tcw__distingue' : ''}`}>{gestion}</span>}
           {e?.radie && <span className="rig-tcw__pastille rig-tcw__pastille--radie">RADIÉ</span>}
           {e?.retenue && <span className="rig-tcw__pastille rig-tcw__pastille--retenue">RETENUE</span>}
           {f && <span className={`rig-tcw__niveau rig-tcw__niveau--${f.ressemblance >= 85 ? 'haut' : f.ressemblance >= 60 ? 'moyen' : 'bas'}`}
                       title="Ce dossier face à la commande : le SIREN d'abord, puis le nom">{f.niveau} · {f.ressemblance} %</span>}
-        </span>
+        </Intitule>
       </div>
 
       <Ligne libelle="N° de gestion" recu={r.commandeGestion} mono lien={f?.lienGestion ?? 'absent'} surligne={distingue('gestion')} champ>

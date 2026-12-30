@@ -23,6 +23,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { appeler } from '../pont'
 import { Reprise } from '../plan/Reprise'
 import { Saisie } from '../session'
+import { Intitule } from './Vignette'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
 
@@ -254,8 +255,8 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
     <>
       <div className="rig-guide__entete">
         <div>
-          <div className="rig-kicker">{vue.domaine} &middot; {vue.champs} champs &middot; {vue.etapes} &eacute;tapes &middot; {vue.blocs} blocs{vue.duGreffe && ` · ${vue.lignes} lignes`}</div>
-          <h3 className="rig-guide__titre">{vue.titre}</h3>
+          <Intitule className="rig-kicker">{vue.domaine} &middot; {vue.champs} champs &middot; {vue.etapes} &eacute;tapes &middot; {vue.blocs} blocs{vue.duGreffe && ` · ${vue.lignes} lignes`}</Intitule>
+          <Intitule balise="h3" className="rig-guide__titre">{vue.titre}</Intitule>
           {/* Une ligne, coupee en « … » dans une colonne etroite : le texte entier en infobulle. */}
           {vue.duGreffe
             ? <div className="rig-guide__source">{vue.numero} &middot; lu dans la base du greffe</div>
@@ -405,11 +406,11 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
           <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} frapper={frapper} />
         ) : (
           <details key={bloc.s} className="rig-infos__section" open>
-            <summary className="rig-infos__titre">
+            <Intitule balise="summary" className="rig-infos__titre">
               {bloc.titre}
               <span className="rig-infos__table">{vue.duGreffe ? (bloc.nbLignes === 0 ? 'aucune ligne dans ce dossier' : '') : bloc.table}</span>
               <span className="rig-infos__compte">{bloc.champs.length}</span>
-            </summary>
+            </Intitule>
             <div className="rig-champs">
               {bloc.champs.map((c) => (
                 <CaseChamp key={vue.duGreffe ? c.cle + String(vue.lectureSeule) : c.c} champ={c} frapper={frapper}>
@@ -465,14 +466,14 @@ function LignesDuBloc({ bloc, toutes, lectureSeule, geste, frapper }: { bloc: Se
   const n = bloc.lignes.length
   return (
     <details className="rig-infos__section" open>
-      <summary className="rig-infos__titre">
+      <Intitule balise="summary" className="rig-infos__titre">
         {bloc.titre}
         <span className="rig-infos__compte">{n < bloc.nbLignes ? `${n} sur ${bloc.nbLignes} lignes` : n === 1 ? '1 ligne' : `${n} lignes`}</span>
         {n > 1 && !toutes && (
           <button type="button" className="rig-infos__deplier"
                   onClick={(e) => { e.preventDefault(); setChoix(!ouvertes) }}>{ouvertes ? 'Tout replier' : 'Tout déplier'}</button>
         )}
-      </summary>
+      </Intitule>
       {bloc.lignes.map((ligne) => (
         // La cle change avec « Tout deplier » et le filtre : chacun repose l'etat de toutes les lignes, un clic garde la sienne.
         <details key={`${ligne.l} ${ouvertes}`} className="rig-infos__ligne" open={ouvertes}>
@@ -594,7 +595,7 @@ function Guidee({ guide, geste, frapper, focusRendu }: ProprietesGuidee) {
         <span className={`rig-guidee__jauge-part ${guide.requis ? 'rig-guidee__jauge-part--requis' : ''}`}
               style={{ width: guide.avance + '%' }}></span>
       </div>
-      <div className="rig-kicker">
+      <Intitule className="rig-kicker">
         {guide.requis && (
           <>
             <span className="rig-guidee__requis">Requis {guide.rang} / {guide.nbRequis}</span>
@@ -602,8 +603,8 @@ function Guidee({ guide, geste, frapper, focusRendu }: ProprietesGuidee) {
           </>
         )}
         {guide.etape}{' · '}{guide.section}{' · champ '}{guide.rang}{' / '}{guide.total}
-      </div>
-      <h2 className="rig-guidee__libelle">{guide.libelle}</h2>
+      </Intitule>
+      <Intitule balise="h2" className="rig-guidee__libelle">{guide.libelle}</Intitule>
       <input key={guide.cle} ref={champ}
              className={`rig-guidee__saisie ${guide.requis ? 'rig-guidee__saisie--requis' : ''}`}
              defaultValue={guide.valeur}

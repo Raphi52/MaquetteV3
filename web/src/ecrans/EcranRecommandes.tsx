@@ -24,6 +24,7 @@ import { aujourdhui } from '../format'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { avecChamp } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 /** Une lettre recommandee du jour (Contrats/Socle/Recommandes.cs, LettreRecommandee). */
 export interface LettreRecommandeeVue {
@@ -255,14 +256,14 @@ export function EcranRecommandes() {
   return (
     <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Lettres recommandées</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Lettres recommandées</Intitule>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Jour</span>
           <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des lettres" value={jour}
                  onChange={(e) => setJourChoisi(e.target.value === aujourdhui() ? null : e.target.value || null)} />
         </label>
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Geste</div>
+          <Intitule className="rig-kicker">Geste</Intitule>
           {GESTES.map((g) => (
             <button key={g.cle} className={`rig-bascule${geste === g.cle ? ' rig-bascule--actif' : ''}`} aria-pressed={geste === g.cle}
                     onClick={() => { setGeste(g.cle); setAnnonce(null); setErreurs({}); setEditions([]) }}>

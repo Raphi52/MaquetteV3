@@ -44,7 +44,7 @@ describe('DocumentDetacheVue', () => {
   it('une piece : entete en morceaux Razor, feuilles, valeurs sur la 1re seulement, folios', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} />)
     expect(morceaux(container.querySelector('.rig-apercu__entete .rig-kicker')))
-      .toEqual(['PDF', ' · ', '2', ' page(s)', ' · ', '19/11/2026'])
+      .toEqual(['<img>', 'PDF', ' · ', '2', ' page(s)', ' · ', '19/11/2026'])
     expect(container.querySelector('.rig-apercu__titre')!.textContent).toBe('Kbis a jour')
     const feuilles = container.querySelectorAll('.rig-apercu__feuille')
     expect(feuilles).toHaveLength(2)

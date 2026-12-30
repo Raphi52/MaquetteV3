@@ -18,6 +18,7 @@ import { HistoriqueDossier, type AvisPiecesVue } from './Historique'
 import type {
   EnCoursDossierVue, GestePlan, LienDefautVue, MessageFilVue, PieceHistoriqueVue, TravailDossierVue,
 } from './types'
+import { Intitule } from '../composants/Vignette'
 
 export interface ProprietesSuivi {
   historique: PieceHistoriqueVue[]
@@ -74,9 +75,9 @@ export function EnCoursDossier({ enCours, plan }: { enCours: EnCoursDossierVue, 
   const { travail, activite } = enCours
   return (
     <section className="rig-encours" aria-label="En cours sur le dossier">
-      <div className="rig-suivi__titre" title={travail.length > 0 ? titreEnCours(enCours) : undefined}>
+      <Intitule className="rig-suivi__titre" title={travail.length > 0 ? titreEnCours(enCours) : undefined}>
         En cours · {travail.length}
-      </div>
+      </Intitule>
       {travail.length === 0
         ? <div className="rig-suivi__vide">Rien en cours sur ce dossier.</div>
         : (
@@ -86,7 +87,7 @@ export function EnCoursDossier({ enCours, plan }: { enCours: EnCoursDossierVue, 
         )}
       {activite.length > 0 && (
         <>
-          <div className="rig-suivi__titre rig-encours__sous-titre">Dernieres actions</div>
+          <Intitule className="rig-suivi__titre rig-encours__sous-titre">Dernieres actions</Intitule>
           <ol className="rig-encours__activite">
             {activite.map((a, i) => (
               <li key={i} className="rig-encours__geste">
@@ -153,7 +154,7 @@ function LigneEnCours({ t, plan }: { t: TravailDossierVue, plan: GestePlan }) {
 export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: GestePlan }) {
   return (
     <section className="rig-reste" aria-label="Reste a faire">
-      <div className="rig-suivi__titre">Reste a faire · {liens.length}</div>
+      <Intitule className="rig-suivi__titre">Reste a faire · {liens.length}</Intitule>
       {liens.length === 0
         ? <div className="rig-suivi__vide">Rien a corriger.</div>
         : (
@@ -207,9 +208,9 @@ export function FilDossier({ messages, exemple = true, plan }:
                 aria-label="Replier le fil et l'historique" onClick={() => plan('suiviReplier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
         </button>
-        <div className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
+        <Intitule className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
           Fil <b>{messages.length}</b>
-        </div>
+        </Intitule>
       </div>
       {messages.length === 0
         ? <div className="rig-suivi__vide rig-fil__vide">{exemple

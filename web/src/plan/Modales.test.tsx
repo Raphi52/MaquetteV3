@@ -20,7 +20,7 @@ describe('Modales du plan de travail', () => {
       imprimante: 'FILE1', file: 'Aucune', papier: 'NORMAL', exemplaires: 1, rectoVerso: false,
     }} />)
     const cadre = container.querySelector('.rig-impression')!
-    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['Imprimer « ', 'Kbis a jour', ' »'])
+    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Imprimer « ', 'Kbis a jour', ' »'])
     expect(morceaux(cadre)).toEqual(['<div>', ' ', '<label>', ' ', '<label>', ' ', '<label>', ' ', '<label>', ' ', '<button>', ' ', '<div>'])
     expect(morceaux(cadre.querySelector('label')!)).toEqual(['<span>', ' ', '<select>'])
     expect(cadre.querySelector('.rig-bascule')!.className).toBe('rig-bascule ')
@@ -42,7 +42,7 @@ describe('Modales du plan de travail', () => {
       message: 0, corps: 'Madame, Monsieur', destinataire: '', peutEnvoyer: false,
     }} />)
     const cadre = container.querySelector('.rig-impression')!
-    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['Envoyer par mail « ', 'Kbis a jour', ' »'])
+    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Envoyer par mail « ', 'Kbis a jour', ' »'])
     const champ = cadre.querySelector('input[type="email"]') as HTMLInputElement
     expect(champ.getAttribute('list')).toBe('rig-mail-destinataires')
     expect(morceaux(champ.parentElement!)).toEqual(['<span>', ' ', '<input>', ' ', '<datalist>'])
@@ -94,7 +94,7 @@ describe('Modales du plan de travail', () => {
     }
     const { container, rerender } = render(<EcritureCourrier plan={plan} vue={vue} />)
     const cadre = container.querySelector('.rig-impression')!
-    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['Écrire « ', 'Courrier Divers RCS', ' »'])
+    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Écrire « ', 'Courrier Divers RCS', ' »'])
     expect((cadre.querySelector('input') as HTMLInputElement).value).toBe('GRILLE CONSEIL')
     expect((cadre.querySelector('textarea') as HTMLTextAreaElement).value).toBe('25 Avenue Félix Viallet\n38000 GRENOBLE')
     expect(cadre.querySelector('input[type="email"]')).toBeNull()
@@ -131,7 +131,7 @@ describe('Modales du plan de travail', () => {
     const { container } = render(<Nouveau plan={plan} vue={{
       cible: 'Dossier RCS', natures: [{ code: 'dossier', titre: 'Nouveau dossier', extension: '' }, { code: 'pdf', titre: 'Document PDF', extension: 'PDF' }],
     }} />)
-    expect(morceaux(container.querySelector('.rig-kicker')!)).toEqual(['Nouvel element dans « ', 'Dossier RCS', ' »'])
+    expect(morceaux(container.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Nouvel element dans « ', 'Dossier RCS', ' »'])
     const [dossierN, pdf] = container.querySelectorAll('.rig-tuile-nature')
     expect(morceaux(dossierN!)).toEqual(['<svg>', ' ', '<span>'])
     expect(morceaux(pdf!)).toEqual(['<svg>', ' ', '<span>', '<span>'])

@@ -1,5 +1,6 @@
 import type { Geste } from '../../session'
 import type { PanneauCw } from '../EcranCommandesWeb'
+import { Intitule } from '../../composants/Vignette'
 
 interface Projet { cle: string; code: string; dateEffet: string | null; numero: string | null; dateFormalite: string | null }
 interface Piece { libelle: string; exemplaires: number; maquette: string; lettre: boolean; avantImpression: boolean }
@@ -48,7 +49,7 @@ export function DecisionCertificat({ p, d, geste }: { p: PanneauCw; d: DecisionC
   const tup = n?.sousTypes.some(s => s.coche && s.valeur === 'TransmissionUniverselle') && !n.certificatDOpposition
   return <section className="rig-tcw__zone" aria-label="Contrôle de délivrance">
     <div className="rig-tcw__zone-tete">
-      <span className="rig-tcw__section">Contrôle de délivrance</span>
+      <Intitule balise="span" className="rig-tcw__section">Contrôle de délivrance</Intitule>
       <button className="rig-tcw__lien" onClick={() => geste('Recontroler')}>Actualiser le contrôle</button>
     </div>
     <div className="rig-tcw__mesures" style={{ flexWrap: 'wrap' }}>
@@ -96,7 +97,7 @@ export function ConfirmationDecision({ p, d, geste }: { p: PanneauCw; d: Decisio
              boutons[document.activeElement === boutons[0] ? 1 : 0]?.focus()
            }
          }}>
-      <div className="rig-tcw__dialogue-titre">Délivrer malgré la réserve ?</div>
+      <Intitule className="rig-tcw__dialogue-titre">Délivrer malgré la réserve ?</Intitule>
       <div>{p.reference} · {p.rapprochement?.retenue?.code} {p.rapprochement?.retenue?.designation ?? p.nom}</div>
       <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{d.reserve}</div>
       <Pieces d={d} />

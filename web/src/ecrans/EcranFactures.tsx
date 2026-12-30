@@ -68,6 +68,7 @@ import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
+import { Intitule } from '../composants/Vignette'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -531,7 +532,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
       <aside className="rig-criteres rig-panneau">
         {dossier && <PourLeDossier dossier={dossier} />}
 
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Informations client</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Informations client</Intitule>
 
         <ZoneSaisir titre="Informations client" nombre={2}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
@@ -569,7 +570,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         {/* v2 : ult_Facturer_Tarifer, un choix exclusif dont la valeur vaut
             « F » (facturer) ou « T » (tarifer). */}
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Mode</div>
+          <Intitule className="rig-kicker">Mode</Intitule>
           {!sansArticle && (
             <div className="rig-onglets">
               <button className={`rig-onglet${tarifer ? '' : ' rig-onglet--actif'}`}
@@ -588,7 +589,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Infos complementaires</div>
+          <Intitule className="rig-kicker">Infos complementaires</Intitule>
           <ZoneSaisir titre="Infos complementaires" nombre={3}>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Tiers payeur</span>
@@ -753,7 +754,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         ]} />
 
         {!sansArticle && <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-          <div className="rig-kicker">Encaissement</div>
+          <Intitule className="rig-kicker">Encaissement</Intitule>
           <ZoneSaisir titre="Encaissement" nombre={6}>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Montant encaisse</span>

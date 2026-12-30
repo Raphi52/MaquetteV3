@@ -56,6 +56,7 @@ import {
   VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type QuestionSelection,
 } from '../composants/ListeModerne'
 import { TuileLue, ZoneLire, ZoneSaisir, useErreurs } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 export interface ModeleMessage {
   type: string
@@ -668,7 +669,7 @@ export function EcranMessagerie() {
     return (
       <div className="rig-proc__corps rig-proc__corps--simple">
         <section className="rig-resultats-proc rig-panneau">
-          <div className="rig-resultats-proc__entete"><div className="rig-kicker">Messagerie</div></div>
+          <div className="rig-resultats-proc__entete"><Intitule className="rig-kicker">Messagerie</Intitule></div>
           <p style={Message} role="alert"><span className="rig-etat rig-etat--alerte">{libelle}</span>{' '}{vue.message}</p>
         </section>
       </div>
@@ -903,10 +904,10 @@ export function EcranMessagerie() {
                     offerts={domaines.filter((d) => !critDomaines.has(d.nom)).map((d) => ({ cle: d.nom, libelle: d.nom, poser: () => basculerDomaine(d.nom) }))} />
       )}
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Modèles de mail</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Modèles de mail</Intitule>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Domaine</div>
+          <Intitule className="rig-kicker">Domaine</Intitule>
           {domaines.map((d) => (
             <button key={d.nom} type="button" className={`rig-bascule${critDomaines.has(d.nom) ? ' rig-bascule--actif' : ''}`}
                     onClick={() => basculerDomaine(d.nom)}>
@@ -928,7 +929,7 @@ export function EcranMessagerie() {
         </div>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Résultats ({trouves.length})</div>
+          <Intitule className="rig-kicker">Résultats ({trouves.length})</Intitule>
           <div role="list" aria-label="Modèles" style={Liste}>
             {trouves.map((m) => (
               <div role="listitem" key={m.type}>
@@ -1037,7 +1038,7 @@ export function EcranMessagerie() {
 
             {ecriture && liste && (
               <div className="rig-criteres__bloc" aria-label="Liste de distribution">
-                <div className="rig-kicker">{liste.id === null ? 'Ajout d\'une liste de distribution' : `Liste ${listeInitiale?.code ?? ''}`}</div>
+                <Intitule className="rig-kicker">{liste.id === null ? 'Ajout d\'une liste de distribution' : `Liste ${listeInitiale?.code ?? ''}`}</Intitule>
                 <div style={Actions}>
                   <button type="button" className="rig-bouton rig-bouton--fort" disabled={occupe || !listeModifiee} onClick={enregistrerListe}>Enregistrer</button>
                   <button type="button" className="rig-bouton" disabled={occupe || (!listeModifiee && liste.id !== null)} onClick={annulerListe}>Annuler</button>
@@ -1075,10 +1076,10 @@ export function EcranMessagerie() {
           </div>
         ) : ecriture && saisie ? (
           <div style={Fiche} aria-label="Modèle de mail">
-            <div className="rig-kicker">
+            <Intitule className="rig-kicker">
               {saisie.origine === null ? 'Ajout d\'un modèle de mail' : `Modèle ${saisie.origine}`}
               {courant && !actif(courant) && <> — <span className="rig-etat rig-etat--attente">Désactivé</span></>}
-            </div>
+            </Intitule>
             {/* Les boutons en tete, comme les barres de la V2 (Valider / Annuler du formulaire, Désactiver / Activer de
                 l'edition) : visibles sans faire defiler la fiche (capture claire du 2026-11-21 : ils etaient sous le pli). */}
             <div style={Actions}>
@@ -1102,7 +1103,7 @@ export function EcranMessagerie() {
                   l'etiquette (« Libellé <[ADRESSE_MAIL_RCS]> »). L'adresse d'une boite se lit, celle de la saisie libre se tape. */}
               {/* La marque « requis » espacee comme dans le libelle d'un champ (.rig-saisie-champ__libelle : flex, gap esp-2) ;
                   collee au titre sur la capture claire du 2026-11-21 (« EXPÉDITEURREQUIS »). */}
-              <div className="rig-kicker" style={{ ...Pleine, ...TitreRequis }}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></div>
+              <Intitule className="rig-kicker" style={{ ...Pleine, ...TitreRequis }}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></Intitule>
               <GroupeCroise choix={choixModele} champ="expediteur" />
               <div style={{ ...Pleine, ...Bascules }} role="radiogroup" aria-label="Expéditeur">
                 <Choix libelle="Saisie libre" vrai={saisie.expediteur.boite === null} choisir={() => changerExpediteur({ boite: null })} />
@@ -1118,7 +1119,7 @@ export function EcranMessagerie() {
                       titre={saisie.expediteur.boite === null ? undefined : `[${saisie.expediteur.boite}]`}
                       changer={(v) => changerExpediteur({ adresse: v })} />
               {/* MANY_CHOICES « RA » : les memes boites, a cocher ; « ne pas répondre » seule ou rien. */}
-              <div className="rig-kicker" style={Pleine}>Répondre à</div>
+              <Intitule className="rig-kicker" style={Pleine}>Répondre à</Intitule>
               <GroupeCroise choix={choixModele} champ="reponse" />
               <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Répondre à">
                 {BoitesExpediteur.map((b) => {
@@ -1135,7 +1136,7 @@ export function EcranMessagerie() {
                       lecture={saisie.reponse.boites.includes(NoReply) && saisie.reponse.boites.length === 1}
                       changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
               {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
-              <div className="rig-kicker" style={Pleine}>Copie cachée</div>
+              <Intitule className="rig-kicker" style={Pleine}>Copie cachée</Intitule>
               <GroupeCroise choix={choixModele} champ="copie" />
               <div style={Pleine}>
                 <BarreChoixMultiples etiquette="Copie cachée" total={BoitesCopie.length} visibles={copieVisibles.length}
@@ -1151,7 +1152,7 @@ export function EcranMessagerie() {
               <Saisie libelle="Copie cachée à (saisie libre)" valeur={saisie.copie.libre} taille={200}
                       changer={(v) => changer('copie', { ...saisie.copie, libre: v })} />
               <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} erreur={rougeModele.destinataireDefaut} />
-              <div className="rig-kicker" style={Pleine}>Listes par défaut</div>
+              <Intitule className="rig-kicker" style={Pleine}>Listes par défaut</Intitule>
               <GroupeCroise choix={choixModele} champ="listes" />
               {listesACocher.length > 0 && (
                 <div style={Pleine}>
@@ -1166,7 +1167,7 @@ export function EcranMessagerie() {
                 ))}
                 {listesACocher.length === 0 && <span style={Note}>Aucune liste de distribution active.</span>}
               </div>
-              <div className="rig-kicker" style={Pleine}>Utilisation</div>
+              <Intitule className="rig-kicker" style={Pleine}>Utilisation</Intitule>
               <div style={Pleine}>
                 <BarreChoixMultiples etiquette="Utilisation" total={CasesUtilisables.length} visibles={utilisationVisibles.length}
                                      actifs={utilisationVisibles.filter((d) => saisie[d.cle]).length} basculerTout={toutUtilisation}
@@ -1231,7 +1232,7 @@ export function EcranMessagerie() {
                     <ul style={{ margin: 'var(--rig-esp-1) 0 0', paddingLeft: '1.2em' }}>{a.valeursManquantes.map((v) => <li key={v}>{v}</li>)}</ul>
                   </div>
                 )}
-                <div className="rig-kicker">Aperçu du courriel enregistré{a.habille ? ' — habillage du greffe' : ''}</div>
+                <Intitule className="rig-kicker">Aperçu du courriel enregistré{a.habille ? ' — habillage du greffe' : ''}</Intitule>
                 <iframe title="Aperçu du courriel" sandbox="" srcDoc={a.rendu} style={Cadre} />
               </>
             )}
@@ -1273,7 +1274,7 @@ export function EcranMessagerie() {
                 <ul style={{ margin: 'var(--rig-esp-1) 0 0', paddingLeft: '1.2em' }}>{a.valeursManquantes.map((v) => <li key={v}>{v}</li>)}</ul>
               </div>
             )}
-            <div className="rig-kicker">Aperçu du courriel{a.habille ? ' — habillage du greffe' : ''}</div>
+            <Intitule className="rig-kicker">Aperçu du courriel{a.habille ? ' — habillage du greffe' : ''}</Intitule>
             <iframe title="Aperçu du courriel" sandbox="" srcDoc={a.rendu} style={Cadre} />
             {a.signatureActive && <p style={Note}>Signature : {a.signature ?? ''}</p>}
             <p style={{ ...Note, ...Coupe }} title={a.modele.type}>Format : {a.modele.corpsHtml ? 'HTML' : 'texte'}</p>

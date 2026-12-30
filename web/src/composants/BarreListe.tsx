@@ -14,6 +14,7 @@
 import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { normaliser } from '../format'
 import { EcranVisible } from '../plan/visibilite'
+import { Vignette } from './Vignette'
 
 export interface FiltreRapide {
   valeur: string
@@ -232,6 +233,8 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   return (
     <div ref={barre} className={`rig-lm-tete${filtre ? '' : ' rig-lm-tete--sans-champ'}${dessous ? ' rig-lm-tete--dessous' : ''}${classe ? ` ${classe}` : ''}`}>
       <span className="rig-lm-tete__tour" aria-hidden="true"><i /></span>
+      {/* Le dessin de la vue, avant tout le reste (Vignette.tsx) : son titre n'est souvent que lu. */}
+      <Vignette de={titre} classe="rig-lm-tete__vignette" />
       {filtre && <svg className="rig-lm-tete__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>}
       {jetons.length > 0 && (
         <span className="rig-lm-jetons" role="group" aria-label="Filtres posés">

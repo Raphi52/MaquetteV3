@@ -16,6 +16,7 @@ import { FormeFile } from './formes/FormeFile'
 import {
   Annonce, ChampSaisie, SAISIES, champLu, cleChamp, enClair, erreursDeChamps, etatDe, teinteEtat, useAnnonce, useErreurs, useFiche, useGeste, useLignes, type FicheVue, type LigneTenue, type Saisies,
 } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 const DEBITEUR = 'Débiteur', DECISION = 'Décision', LOT = 'Lot', RECUE = 'Inscription reçue'
 const ACCEPTEE = 'Acceptée', REJETEE = 'Rejetée'
@@ -80,7 +81,7 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
         <button type="button" className="rig-lm-outil" onClick={() => ouvrir(null)}>← Les lots</button>
         {lot === null ? <p className="rig-eg-note" role="note">{vueFiche?.message ?? 'Lecture du lot…'}</p> : (
           <>
-            <div className="rig-kicker">Lot {valeur('N° lot')}</div>
+            <Intitule className="rig-kicker">Lot {valeur('N° lot')}</Intitule>
             <h2 className="rig-insm__creancier">{valeur('Créancier')}</h2>
             <p className="rig-insm__faits">
               Arrivé le {champLot("Date d'arrivée")}{valeur('Date de travail') && <> · date de travail {champLot('Date de travail')}</>}
@@ -204,7 +205,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
       <div className="rig-insm__defile">
       <header className="rig-insm__entete">
         <div>
-          <div className="rig-kicker">{mot === 'inscription' ? 'Inscription' : 'Surveillance'} n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</div>
+          <Intitule className="rig-kicker">{mot === 'inscription' ? 'Inscription' : 'Surveillance'} n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</Intitule>
           <h2>{fiche.nom.split(' · ').slice(1).join(' · ')}</h2>
         </div>
         {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={imprimer}>Imprimer son bordereau</button>}
@@ -216,7 +217,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
       </dl>
 
       <fieldset className="rig-insm__decision" disabled={fige}>
-        <legend className="rig-kicker">Décision</legend>
+        <Intitule balise="legend" className="rig-kicker">Décision</Intitule>
         <div role="radiogroup" aria-label="Décision" className="rig-insm__choix">
           {[ACCEPTEE, REJETEE].map((x) => (
             <label key={x} className={decision === x ? 'rig-insm__choisi' : undefined}>
@@ -238,7 +239,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
 
       {!rejet && (
         <fieldset disabled={fige}>
-          <legend className="rig-kicker">Le débiteur au greffe</legend>
+          <Intitule balise="legend" className="rig-kicker">Le débiteur au greffe</Intitule>
           {!fige && (
             <form className="rig-insm__recherche" role="search" onSubmit={(e) => { e.preventDefault(); poserMots(tapes.trim()) }}>
               <input className="rig-saisie-champ__saisie" type="search" aria-label="Chercher une entreprise" placeholder="Chercher par nom ou SIREN…" value={tapes} onChange={(e) => poserTapes(e.target.value)} />

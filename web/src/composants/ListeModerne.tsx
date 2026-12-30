@@ -59,6 +59,8 @@ import { createPortal } from 'react-dom'
 import { normaliser } from '../format'
 import { appeler } from '../pont'
 import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type IssueExport, type Jeton, type Offert } from './BarreListe'
+import { objetDe } from './sujets'
+import { Vignette } from './Vignette'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
 import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
 import { repereFixe } from './placeListe'
@@ -496,6 +498,7 @@ export function CartesChiffrees({ cartes }: { cartes: CarteChiffree[] }) {
                    },
                  } : {})}>
               {c.teinte && <i className={`rig-lm-carte__point rig-lm-t-${c.teinte}`} />}
+              {objetDe(c.titre) && <Vignette de={c.titre} />}
               <span className="rig-lm-carte__titre">{c.titre}</span>
               {parts.length > 0 && surTotal ? null
                 : <b className="rig-lm-carte__valeur">{c.valeur}{c.complement !== undefined && !surTotal && <small> {c.complement}</small>}</b>}
@@ -526,7 +529,7 @@ export interface VueListe {
   libelle: string
   /** Combien de lignes la vue montre ; absent tant qu'on ne le sait pas. */
   compte?: number | undefined
-  /** Une icone devant son nom (les familles du bas de Commandes web) ; absente, la puce n'a que son texte. */
+  /** Une icone devant son nom (les familles du bas de Commandes web) ; absente, l'objet que dit son nom (Vignette.tsx). */
   icone?: ReactNode
 }
 
@@ -565,7 +568,7 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
   return (
     <SousLaBarre><div className="rig-lm-barre">
       <div className="rig-lm-vues" role="group" aria-label={etiquette}>
-        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} icone={v.icone} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
+        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} icone={v.icone ?? <Vignette de={v.libelle} />} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
         {enregistrer && !nommer && (
           <button type="button" className="rig-lm-vue rig-lm-vue--plus" onClick={() => setNommer(true)}>+ Nouvelle vue</button>
         )}

@@ -43,6 +43,7 @@ import {
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { ZoneSaisir } from './formes/commun'
+import { Intitule } from '../composants/Vignette'
 
 export interface LigneDossierOuvert {
   numero: string
@@ -208,7 +209,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</Intitule>
 
         <ZoneSaisir titre="Ouverture d'un dossier" nombre={12}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">

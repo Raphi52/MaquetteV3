@@ -25,6 +25,7 @@ import { appeler } from '../pont'
 import { Saisie } from '../session'
 import { allerEtape, suivreEtapeVisible } from './pagination'
 import type { ChampSaisieVue, DefilementVue, EtapesVue, GestePlan, PageEtapeVue, PasEtapeVue, RecapVue } from './types'
+import { Vignette } from '../composants/Vignette'
 
 export interface ProprietesEtapes {
   etapes: EtapesVue
@@ -131,6 +132,7 @@ function Etape({ pas, page, index, choisie, choisir, plan }:
       <button className="rig-accordeon__ligne" title={pas.titre} aria-expanded={page.ouverte}
               onClick={() => plan('basculerEtape', index)}>
         <span className="rig-accordeon__pastille">{pas.pastille}</span>{' '}
+        <Vignette de={pas.titre} />{' '}
         <span className="rig-accordeon__nom">{pas.titre}</span>{' '}
         <span className="rig-accordeon__resume">
           {pas.fiches > 0 && <span className="rig-accordeon__fiches">{pas.fiches}{' '}{pas.unite}{'s'}</span>}

@@ -940,3 +940,32 @@
   color: inherit; opacity: .65; cursor: pointer;
 }
 .rig-lm-selection__vider:hover { opacity: 1; background: color-mix(in srgb, var(--rig-surface) 16%, transparent); }
+
+/* ============================================================
+   LES ICONES DE TOUTES LES VUES (web/src/composants/Vignette.tsx) : l'objet de l'accueil devant un titre, une section, un
+   compteur. Dans la ligne du texte, sans l'agrandir : la hauteur d'un intertitre ne change pas.
+   ============================================================ */
+.rig-vignette {
+  display: inline-block; flex: none; width: 26px; height: 26px; margin-block: -7px;
+  object-fit: contain; vertical-align: middle; pointer-events: none; user-select: none;
+}
+:not(.rig-lm-carte, .rig-lm-vue__icone, .rig-infos__titre, .rig-suivi__titre, .rig-chrono__titre) > .rig-vignette:first-child { margin-right: 4px; }
+/* Au-dessus d'un titre qui a le sien, une petite ligne ne le repete pas. */
+.rig-kicker:has(+ .rig-guide__titre) > .rig-vignette { display: none; }
+.rig-lm-tete > .rig-lm-tete__vignette { width: 42px; height: 42px; margin: -8px -4px -8px -8px; }
+:is(.rig-lm-carte, .rig-lm-vue__icone) > .rig-vignette { width: 24px; height: 24px; }
+.rig-lm-vue__icone:has(> .rig-vignette) { display: inline-flex; align-items: center; }
+.rig-vged__vignette { width: 38px; height: 38px; }
+.rig-eg-bloc > .rig-eg-section__tete > .rig-vignette { width: 32px; height: 32px; }
+.rig-eg-onglet .rig-eg-section__titre > .rig-vignette { width: 36px; height: 36px; }
+:is(.rig-zone__titre, .rig-guide__titre, .rig-titre) > .rig-vignette { width: 32px; height: 32px; }
+
+/* Une liste vide : son dessin au-dessus du texte ; une ligne seule, devant. ThemeRig.tsx pose l'image, aux couleurs du theme. */
+.rig-table__vide, .rig-lm .rig-table.rig-lm-table tbody td.rig-table__vide {
+  padding-top: 66px !important;
+  background: var(--rig-objet-vide) no-repeat center 8px / 58px;
+}
+:is(.rig-vide, .rig-suivi__vide, .rig-classeur__vide, .rig-inscrits__vide, .rig-infos__vide, .rig-guidee__vide, .rig-conversations__vide)::before {
+  content: ''; display: inline-block; width: 28px; height: 28px; margin: -7px 4px -7px 0; vertical-align: middle;
+  background: var(--rig-objet-vide) no-repeat center / contain;
+}

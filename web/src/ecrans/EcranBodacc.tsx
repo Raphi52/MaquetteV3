@@ -51,6 +51,7 @@ import {
   VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Intitule } from '../composants/Vignette'
 
 interface Annonce {
   numAnnonce: string
@@ -174,7 +175,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche BODACC</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche BODACC</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Type d'annonce</span>
@@ -185,7 +186,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
         </label>
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Date prevue d'envoi</div>
+          <Intitule className="rig-kicker">Date prevue d'envoi</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>

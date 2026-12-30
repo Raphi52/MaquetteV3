@@ -33,6 +33,7 @@ import {
   clesDesLignes, sansFichiersParmi, useSaisiesAVue, useAnnonce, useErreurs, useGeste, useLignes, useRecherche, useTexteDeDepart, type EditionGesteVue, type Saisies,
 } from './commun'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
+import { Intitule } from '../../composants/Vignette'
 
 const Tous = '\u0000tous'
 
@@ -145,7 +146,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Etat">
       <aside className="rig-criteres rig-panneau" aria-label={`Paramètres — ${d.titre}`}>
-        <div className="rig-kicker">Paramètres</div>
+        <Intitule className="rig-kicker">Paramètres</Intitule>
         {d.parametres.map((p) => (
           <ChampSaisie key={p.libelle} champ={p} valeur={parametres[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}
                        changer={(v) => { rouges.retirer(p.libelle); poserParametres((avant) => ({ ...avant, [p.libelle]: v })) }} />

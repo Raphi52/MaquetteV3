@@ -12,6 +12,7 @@ import { arreter } from '../accueil/types'
 import { Objet } from '../accueil/nouveau/dessins'
 import { cleOnglet, IconeHaut } from '../accueil/nouveau/illustrationsBarre'
 import { OBJETS_HORS_MENU } from '../accueil/nouveau/illustrationsDock'
+import { objetDe } from '../composants/sujets'
 import { ecouterGlisse, finirSuivi, mesurerOnglets } from './glisse'
 import type { GestePlan, OngletBarreVue } from './types'
 
@@ -21,6 +22,10 @@ export interface ProprietesOnglets {
   finsDeGlisse: number
   plan: GestePlan
 }
+
+/** Hors du menu, l'onglet d'un dossier montre le dossier (son titre est un nom propre) ; celui d'un ecran, le sujet de son titre (conv-3290). */
+const objetHorsMenu = ({ code, libelle }: OngletBarreVue) =>
+  code.startsWith('AFFAIRE:') ? 'dossiers-rcs' : OBJETS_HORS_MENU[code] ?? objetDe(libelle) ?? 'feuille'
 
 export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
   useEffect(() => ecouterGlisse(), [])
@@ -50,9 +55,7 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
               <IconeHaut cle={cleOnglet(onglet.verbe)} />
             </span>
           )}
-          {!onglet.verbe && OBJETS_HORS_MENU[onglet.code] && (
-            <span className="rig-vonglet__verbe"><Objet nom={OBJETS_HORS_MENU[onglet.code]!} classe="rig-dessin-barre" /></span>
-          )}
+          {!onglet.verbe && <span className="rig-vonglet__verbe"><Objet nom={objetHorsMenu(onglet)} classe="rig-dessin-barre" /></span>}
           <span className="rig-vonglet__titre">{onglet.libelle}</span>
           {onglet.detache && <span className="rig-vonglet__sorti" aria-label="sorti dans sa fenetre">{'↗'}</span>}
           {/* La croix est DESSINEE (le caractere « × » d'avant etait trop fin a

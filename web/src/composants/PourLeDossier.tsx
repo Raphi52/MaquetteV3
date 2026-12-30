@@ -13,6 +13,7 @@
 // filet en bas), comme les autres blocs de criteres.
 
 import type { ContexteDossierVue } from '../plan/types'
+import { Intitule } from './Vignette'
 
 export interface ProprietesPourLeDossier {
   dossier: ContexteDossierVue
@@ -21,7 +22,7 @@ export interface ProprietesPourLeDossier {
 export function PourLeDossier({ dossier }: ProprietesPourLeDossier) {
   return (
     <div className="rig-criteres__dossier">
-      <div className="rig-kicker">Pour le dossier</div>
+      <Intitule className="rig-kicker">Pour le dossier</Intitule>
       <div className="rig-criteres__paire">
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">N de dossier</span>

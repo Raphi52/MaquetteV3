@@ -19,6 +19,7 @@ import {
   type AlertesTuileVue, type BasculeVue, type GesteAccueil, type GroupeAlertesVue, type MesureVue, type MetierVue,
   type NouveauteVue, type PanneauDemandesVue, type ReglagesVue,
 } from './types'
+import { Intitule } from '../composants/Vignette'
 
 const MAQUETTE = "Maquette : ce geste n'est pas encore branché"
 
@@ -404,7 +405,7 @@ export function Metier({ id, vue, geste }: { id: string, vue: MetierVue, geste: 
           </div>
         </div>
         {' '}
-        <div className="rig-kicker">Alertes</div>
+        <Intitule className="rig-kicker">Alertes</Intitule>
         {vue.lignes.length === 0 && <div className="rig-vide">Aucune alerte comptée dans cette catégorie.</div>}
         {vue.lignes.map((a) => (
           <button key={a.id} className={'rig-metier__ligne ' + (vue.active === a.id ? 'rig-metier__ligne--active' : '')}
@@ -489,11 +490,11 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
     <div className="rig-reglages">
       {vue.genre === 'alertes' && (
         <>
-          <div className="rig-kicker" style={MARGE_HAUT}>Categories surveillees</div>
+          <Intitule className="rig-kicker" style={MARGE_HAUT}>Categories surveillees</Intitule>
           <Bascules etiquette="catégories surveillées" choix={vue.categories} nom="categorie" geste={geste} />
-          <div className="rig-kicker" style={MARGE_SECTION}>Alertes surveillees</div>
+          <Intitule className="rig-kicker" style={MARGE_SECTION}>Alertes surveillees</Intitule>
           <Bascules etiquette="alertes surveillées" choix={vue.alertes} nom="surveiller" geste={geste} />
-          <div className="rig-kicker" style={MARGE_SECTION}>Ce que la tuile affiche</div>
+          <Intitule className="rig-kicker" style={MARGE_SECTION}>Ce que la tuile affiche</Intitule>
           {' '}
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">A partir de</span>
@@ -533,7 +534,7 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
       )}
       {vue.genre === 'performance' && (
         <>
-          <div className="rig-kicker" style={MARGE_HAUT}>Mesures affichees</div>
+          <Intitule className="rig-kicker" style={MARGE_HAUT}>Mesures affichees</Intitule>
           <Bascules etiquette="mesures affichées" choix={vue.mesures} nom="mesure" geste={geste} />
         </>
       )}

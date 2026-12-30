@@ -42,6 +42,7 @@ import { aChoisir, type ChoixCroises } from './entreTemps'
 import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
 import { ChampCode } from './ChampCode'
 import { ChoixDuDossier, listeSansObjet } from './choixDuDossier'
+import { Intitule, Vignette } from '../../composants/Vignette'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -1375,7 +1376,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     <section key={s.titre} className={classeSection(s)} aria-label={s.titre} hidden={onglets ? onglets.montree !== s.titre : undefined}>
       <header className="rig-eg-section__tete">
         {onglets && <span className="rig-eg-onglet__rang">{i + 1} · {s.titre}</span>}
-        <span className="rig-eg-section__titre">{s.titre}</span>{enPlus}
+        <Intitule balise="span" className="rig-eg-section__titre">{s.titre}</Intitule>{enPlus}
       </header>
       {corps}
     </section>
@@ -1387,6 +1388,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
                className={`${classeSection(s)} rig-eg-bloc rig-lm-t-${m.teintes[i]}${m.larges[i] ? ' rig-eg-bloc--large' : ''}${m.active === i ? ' rig-eg-bloc--actif' : ''}`}>
         <header className="rig-eg-section__tete">
           <span className="rig-eg-bloc__pastille" aria-hidden="true">{faite ? '✓' : i + 1}</span>
+          <Vignette de={s.titre} />
           <span className="rig-eg-section__titre">{s.titre}</span>
           {dit !== '' && <span className="rig-eg-bloc__etat">{dit}</span>}
         </header>
@@ -1516,7 +1518,7 @@ export function PanneauCriteres({ d, criteres, changer, effacer, children }: {
   )
   return (
     <aside className="rig-criteres rig-panneau" aria-label={`Filtres — ${d.titre}`}>
-      <div className="rig-kicker">Filtres</div>
+      <Intitule className="rig-kicker">Filtres</Intitule>
       {enPaires(d.criteres).map(([c, fin]) => (fin === undefined ? champ(c)
         : <div key={c} className="rig-criteres__paire">{champ(c)}{champ(fin, fin.slice(fin.lastIndexOf(' ') + 1))}</div>))}
       {children}

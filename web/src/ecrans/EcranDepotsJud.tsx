@@ -51,6 +51,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Intitule } from '../composants/Vignette'
 
 interface Etape {
   code: string
@@ -197,7 +198,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Etapes du depot</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Etapes du depot</Intitule>
 
         {Etapes.map((etape) => (
           <button key={etape.code} className={`rig-bascule${etapeCourante === etape.code ? ' rig-bascule--actif' : ''}`}
@@ -208,7 +209,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         ))}
 
         <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Instance</div>
+          <Intitule className="rig-kicker">Instance</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Denomination</span>
             <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} />

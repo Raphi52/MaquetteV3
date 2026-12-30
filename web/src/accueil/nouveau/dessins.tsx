@@ -12,7 +12,13 @@ import { objetPeint, peindreObjet } from './teinte'
 /** Un objet du jeu choisi, aux couleurs du thème ; la popup montre ceux des autres jeux (`jeu`). Il est décoratif : le
  *  nom de la carte ou du bouton est écrit à côté. Caché le temps d'être peint : l'or passerait sinon à l'écran. Au changement
  *  de thème ou de jeu, l'ancien reste jusqu'au nouveau. */
-export function Objet({ nom, classe, jeu: impose }: { nom: string, classe: string, jeu?: string }) {
+export function Objet({ nom, classe, jeu }: { nom: string, classe: string, jeu?: string }) {
+  const montre = useImage(nom, jeu), { jeu: affiche } = useApparence()
+  return <img className={classe} src={montre ?? imageDe(nom, jeuDe(jeu ?? affiche))} style={montre ? undefined : { visibility: 'hidden' }} alt="" draggable={false} />
+}
+
+/** L'image peinte d'un objet, prete a montrer ; pas encore peinte, rien. */
+export function useImage(nom: string, impose?: string): string | undefined {
   const { theme, nuit, jeu: affiche } = useApparence(), jeu = impose ?? affiche
   const [montre, montrer] = useState(() => objetPeint(nom, theme, jeu, nuit))
   useEffect(() => {
@@ -20,7 +26,7 @@ export function Objet({ nom, classe, jeu: impose }: { nom: string, classe: strin
     void peindreObjet(nom, theme, jeu, nuit).then((url) => { if (!perime) montrer(url) })
     return () => { perime = true }
   }, [nom, theme, jeu, nuit])
-  return <img className={classe} src={montre ?? imageDe(nom, jeuDe(jeu))} style={montre ? undefined : { visibility: 'hidden' }} alt="" draggable={false} />
+  return montre
 }
 
 /** La plume du stylo qui signe un acte. L'origine est au bout de la pointe. */

@@ -16,6 +16,7 @@
 
 import type { CSSProperties } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
+import { Intitule } from './Vignette'
 
 /** L'identite refusee (Contrats/Socle/IdentiteAgent.cs, en camelCase). */
 export interface IdentiteRefusee {
@@ -95,18 +96,18 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function EcranRefus({ refus, theme, panneaux, fermer, deplacer }: ApparenceRig & {
+export function EcranRefus({ refus, theme, panneaux, icones, fermer, deplacer }: ApparenceRig & {
   refus: IdentiteRefusee
   fermer: () => void
   deplacer: () => void
 }) {
   return (
     <div className="rig-refus rig-fenetre-peinte">
-      <ThemeRig theme={theme} panneaux={panneaux} />
+      <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
       <section className="rig-refus__carte rig-panneau" aria-labelledby="rig-refus-titre">
         <div className="rig-refus__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
-          <span className="rig-kicker">RIG · ouverture de session</span>
-          <span className="rig-kicker">Session Windows</span>
+          <Intitule balise="span" className="rig-kicker">RIG · ouverture de session</Intitule>
+          <Intitule balise="span" className="rig-kicker">Session Windows</Intitule>
         </div>
         <div style={CORPS}>
           <div style={PASTILLE} aria-hidden="true">
@@ -116,14 +117,14 @@ export function EcranRefus({ refus, theme, panneaux, fermer, deplacer }: Apparen
             </svg>
           </div>
           <div>
-            <h1 id="rig-refus-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>
+            <Intitule balise="h1" id="rig-refus-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>
               {titreRefus(refus.statut)}
-            </h1>
+            </Intitule>
             <p className="rig-refus__message" role="alert" style={{ margin: '6px 0 0', lineHeight: 1.45 }}>
               {refus.message}
             </p>
             <div className="rig-refus__compte" style={COMPTE}>
-              <span className="rig-kicker">Compte Windows</span>
+              <Intitule balise="span" className="rig-kicker">Compte Windows</Intitule>
               <b style={{ fontFamily: 'var(--rig-font-mono)' }}>{refus.compte}</b>
             </div>
             {refus.assistance && (

@@ -35,6 +35,7 @@ import { useRechercheEtFacettes } from './facettes'
 import { lisible } from './FormeReferentiel'
 import type { ResultatLotVue } from './SaisieParLot'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
+import { Intitule } from '../../composants/Vignette'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -161,7 +162,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Audience" ref={rouges.racine}>
       <aside className="rig-criteres rig-panneau" aria-label={`Audience — ${d.titre}`}>
-        <div className="rig-kicker">Audience</div>
+        <Intitule className="rig-kicker">Audience</Intitule>
         {d.parametres.map((p) => (
           <ChampSaisie key={p.libelle} champ={p} valeur={audience[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}
                        changer={(v) => { poserAudience((avant) => ({ ...avant, [p.libelle]: v })); rouges.retirer(p.libelle) }} />

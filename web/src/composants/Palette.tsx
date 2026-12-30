@@ -59,6 +59,7 @@ import type {
   ActionPaletteVue, ElementPaletteVue, EcranPaletteVue, FicheNationale, GestePlan, HorsGreffePaletteVue, NationalePaletteVue, PaletteVue,
   PiecePaletteVue, TravailPaletteVue,
 } from '../plan/types'
+import { Intitule } from './Vignette'
 
 // ---------------------------------------------------------------- texte
 
@@ -609,7 +610,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               )}
               {!enGestes && groupes.map((g) => (
                 <div key={g.titre} className="rig-palette__groupe">
-                  <div className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}{g.droite}</div>
+                  <Intitule className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}{g.droite}</Intitule>
                   {g.etat}
                   {g.elements.map((el) => {
                     const i = elements.indexOf(el)
@@ -638,7 +639,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               )}
               {enGestes && gestesFiltres.map((g, i) => (
                 <div key={g.libelle + i}>
-                  {gestesFiltres[i - 1]?.groupe !== g.groupe && <div className="rig-palette__titre">{g.groupe}</div>}
+                  {gestesFiltres[i - 1]?.groupe !== g.groupe && <Intitule className="rig-palette__titre">{g.groupe}</Intitule>}
                   <button type="button" tabIndex={-1} data-choisi={i === indexGeste ? 'oui' : undefined}
                           className={'rig-palette__ligne' + (i === indexGeste ? ' rig-palette__ligne--choisie' : '')}
                           onMouseEnter={() => choisirGeste(i)}
@@ -659,7 +660,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               ? <Apercu element={courant} vue={vue} plan={plan} chercher={chercher} gestes={gestes.filter((g) => g.touche)} />
               : nationale && nationale.etat !== 'pret' && (source === 'tout' || source === 'ho') ? <ApercuNationale nationale={nationale} />
               : texte.length > 0 && source === 'tout' ? <ApercuRien />
-              : <div className="rig-palette__titre">Apercu</div>}
+              : <Intitule className="rig-palette__titre">Apercu</Intitule>}
           </div>
         </div>
 
@@ -838,7 +839,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
  *  plutot que « rien trouve, verifie l orthographe ». */
 function ApercuNationale({ nationale }: { nationale: NationalePaletteVue }) {
   return <>
-    <div className="rig-palette__titre">{nationale.titre}</div>
+    <Intitule className="rig-palette__titre">{nationale.titre}</Intitule>
     {nationale.etat === 'indisponible'
       ? <>
           <p className="rig-palette__para">{nationale.motif}</p>
@@ -851,7 +852,7 @@ function ApercuNationale({ nationale }: { nationale: NationalePaletteVue }) {
 
 function ApercuRien() {
   return <>
-    <div className="rig-palette__titre">Rien trouve</div>
+    <Intitule className="rig-palette__titre">Rien trouve</Intitule>
     <p className="rig-palette__para">Verifie l orthographe, ou tape un numero : SIREN, n° de demande, de depot, d affaire.</p>
     <p className="rig-palette__para">Le texte des pieces se cherche a partir de trois lettres.</p>
   </>
@@ -896,7 +897,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
             : <><span className="rig-palette__avatar rig-palette__avatar--vide"></span>Personne ne s en occupe</>}
         </div>
         {t.activite.length > 0 && <>
-          <div className="rig-palette__titre rig-palette__sep">Activite</div>
+          <Intitule className="rig-palette__titre rig-palette__sep">Activite</Intitule>
           {t.activite.map((a, i) => (
             <div key={i} className="rig-palette__activite">
               <span className="rig-palette__point"></span>
@@ -959,7 +960,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
       corps = <>
         <div className="rig-palette__para">{f.regroupe.length > 0 ? 'Societe' : 'Fiche'} du greffe <b>{f.greffe}</b> · correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
         {f.regroupe.length > 0 && <>
-          <div className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</div>
+          <Intitule className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</Intitule>
           <DetailGroupe fiche={f} saisie="" Surligne={Surligne} plan={plan} chercher={chercher} />
         </>}
         <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
@@ -968,7 +969,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
     }
   }
   return <>
-    <div className="rig-palette__titre">Apercu</div>
+    <Intitule className="rig-palette__titre">Apercu</Intitule>
     <div className="rig-palette__an">{tete.vue ? <IconeMenu ecran={tete.vue} classe="rig-palette__vue" /> : <Picto nom={tete.picto} />}{tete.num && <span className="rig-palette__num">{tete.num}</span>}</div>
     <div className="rig-palette__aq">{tete.quoi}{tete.pour && <b>{tete.pour}</b>}</div>
     {tete.detail && <div className="rig-palette__ad">{tete.detail}</div>}

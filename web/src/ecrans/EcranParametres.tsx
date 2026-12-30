@@ -47,6 +47,7 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { PointEtat } from '../composants/ListeModerne'
 import { dansUneSaisie, toucheDeRecherche } from '../plan/clavier'
+import { Intitule } from '../composants/Vignette'
 
 export type EtatEtape = 'ok' | 'ko' | 'inconnu'
 
@@ -634,7 +635,7 @@ export function EcranParametres() {
         <div className="rig-parametres__haut">
           <div className="rig-parametres__actuel">
             <span className={`rig-parametres__voyant rig-parametres__voyant--${voyant}`} aria-hidden="true" />
-            <span className="rig-kicker">Votre scanner</span>
+            <Intitule balise="span" className="rig-kicker">Votre scanner</Intitule>
             {choisi === ''
               ? <span className="rig-parametres__vide">Aucun scanner choisi</span>
               : (
@@ -717,9 +718,9 @@ export function EcranParametres() {
                       ref={(b) => { if (b) onglets.current.set(o, b); else onglets.current.delete(o) }}>
                 <Anneau lignes={parOnglet[o]} onglet={o} />
                 <span className="rig-parametres__onglet-textes">
-                  <span className="rig-parametres__onglet-titre">
+                  <Intitule balise="span" className="rig-parametres__onglet-titre">
                     {o === 'scanners' ? 'Scanners' : 'Imprimantes'}<kbd className="rig-touche" aria-hidden="true">{o === 'scanners' ? 'S' : 'I'}</kbd>
-                  </span>
+                  </Intitule>
                   <span className="rig-parametres__compteurs">
                     <span><b className="rig-parametres__n--pret">{compte(o, 'pret')}</b>{o === 'scanners' ? ' prêts' : ' prêtes'}</span>
                     <span><b className="rig-parametres__n--regler">{compte(o, 'regler')}</b>{' à régler'}</span>
@@ -759,9 +760,9 @@ export function EcranParametres() {
           return (
             <Fragment key={l.cle}>
               {intertitre && (
-                <p className="rig-kicker rig-parametres__groupe">
+                <Intitule balise="p" className="rig-kicker rig-parametres__groupe">
                   Multifonctions · aussi dans l'onglet {onglet === 'scanners' ? 'Imprimantes' : 'Scanners'}
-                </p>
+                </Intitule>
               )}
               <div className={`rig-parametres__ligne rig-parametres__ligne--${l.etat}`
                                            + (selectionVue === l.cle ? ' rig-parametres__ligne--selection' : '')

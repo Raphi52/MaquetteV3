@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
+import { Intitule } from '../composants/Vignette'
 
 export interface GesteAide {
   titre: string
@@ -54,7 +55,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Bienvenue dans la V3</div>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Bienvenue dans la V3</Intitule>
         {vue.premiereFois && (
           <p style={{ margin: 0 }} role="status">
             <span className="rig-etat rig-etat--action">Première ouverture</span>
@@ -76,7 +77,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
 
       <section className="rig-resultats-proc rig-panneau">
         <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Les gestes principaux</div>
+          <Intitule className="rig-kicker">Les gestes principaux</Intitule>
           <span className="rig-resultats-proc__compte">{vue.gestes.length}{' gestes'}</span>
         </div>
         {vue.premiereFois && (
