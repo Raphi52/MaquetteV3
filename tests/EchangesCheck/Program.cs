@@ -70,6 +70,8 @@ if (args is ["--reponse-surveillances", ..]) { await BancDemat.ReponseSurveillan
 if (args is ["--observatoire" or "--observatoire-temoin"]) { await BancDemat.ObservatoireAsync(racine, sourcesV2, Exiger, args[0] == "--observatoire-temoin"); return Fin(); }
 // « --interjct [extraction] [n] » : l'activité judiciaire envoyée à l'interconnexion des juridictions, n vrais cas de chaque extraction contre RIG v2 (lot 18, InterJuridictions.cs).
 if (args is ["--interjct", ..]) { await BancDemat.InterJuridictionsAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "60")); return Fin(); }
+// « --maritime » : les hypothèques maritimes au portail des sûretés mobilières, contre le code de RIG v2 et une doublure ; les envois gardés avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 19 du plan-30d57fd7, HypothequesMaritimes.cs).
+if (args is ["--maritime"]) { await BancDemat.HypothequesMaritimesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--archivage-depots"]) { await BancDemat.ArchivageDepotsAsync(racine, Exiger); return Fin(); }
 if (args is ["--chiffres-cles"]) { await BancDemat.ChiffresClesAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
@@ -102,6 +104,7 @@ if (!synthetique && args.Length == 0)
     await BancDemat.OfficeAsync(racine, Exiger);
     await BancDemat.PortailAsync(racine, Exiger);
     await BancDemat.RecusFabriquesAsync(racine, Exiger);
+    await BancDemat.HypothequesMaritimesAsync(racine, sourcesV2, Exiger);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
