@@ -371,7 +371,9 @@ try
     {
         Agir("favori", "PROC_COMMANDES_WEB");
         Agir("panneauTuiles");   // la page ne montre le panneau que sur demande (planche-fonds --reglages)
-        Agir("grille", Grille("tribunal"));
+        // La grille de depart du tribunal, les favoris a la place des collegues : elle ne les montre pas, et gestes-vues.json regarde leurs icones.
+        Agir("grille", Grille("tribunal", ("audiences", 0, 0, 4, 4), ("ordonnances", 4, 0, 4, 4), ("delais", 8, 0, 4, 2), ("taches", 8, 2, 4, 2),
+            ("favoris", 0, 4, 4, 2), ("arrivees", 4, 4, 2, 2), ("actualites", 6, 4, 2, 2), ("note", 8, 4, 4, 2)));
         Agir("note", new { texte = "Rappeler Me Lefèvre, dossier SCI DU PARC", rappel = "" });
         var vue = plan.Vue();
         File.WriteAllText(fichier, JsonSerializer.Serialize(vue with { Accueil = Vue() }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));

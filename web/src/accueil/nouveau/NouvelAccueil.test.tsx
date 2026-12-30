@@ -127,7 +127,7 @@ describe('le nouvel accueil', () => {
     expect(dessin()).toBeCloseTo(avant * 1.2)
   })
 
-  it('les jeux d\'icones, six par ligne, se choisissent comme un fond : les survoler ne change rien, un clic garde', async () => {
+  it('les jeux d\'icones, sept par ligne, se choisissent comme un fond : les survoler ne change rien, un clic garde', async () => {
     const vue = vuePlan({ nouveau: nouvelAccueil({ icones: 'vives' }) })
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles()
@@ -137,7 +137,7 @@ describe('le nouvel accueil', () => {
     try {
       const { un, gestes } = rendre('clair', vue)
       const boutons = [...un('.na-icones').querySelectorAll('button')], bouton = (nom: string) => boutons.find((b) => b.textContent === nom)!
-      expect([boutons.length, bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([18, 'true'])
+      expect([boutons.length, bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([28, 'true'])
       fireEvent.pointerMove(bouton('Vitrail'))
       fireEvent.pointerEnter(bouton('Vitrail'))
       await act(async () => { await vi.advanceTimersByTimeAsync(1000) })

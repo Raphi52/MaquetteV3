@@ -89,6 +89,6 @@ export const DESSINS: Readonly<Record<string, ReturnType<typeof objet>>> = {
   performance: objet('performance'),
   favoris: objet('favoris'),
   equipe: objet('equipe'),
-  // La cloche des convocations : les dix-huit jeux l'ont, et aucune autre carte ne la montre.
+  // La cloche des convocations : tous les jeux l'ont, et aucune autre carte ne la montre.
   alertes: objet('convocation'),
 }

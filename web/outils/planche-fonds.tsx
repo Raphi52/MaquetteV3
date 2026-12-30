@@ -9,15 +9,17 @@ import { FondTheme } from '../src/accueil/FondTheme'
 import { FONDS } from '../src/accueil/fond/themes'
 import { StyleDessinsBarre } from '../src/ecrans/commandesWeb/Illustrations'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
-import type { GesteIle, VuePlanAccueil } from '../src/accueil/types'
+import type { GesteIle, MatierePanneaux, VuePlanAccueil } from '../src/accueil/types'
 
 const demande = new URLSearchParams(location.search), theme = demande.get('theme') ?? 'clair', gestes: GesteIle[] = []
 Object.assign(window, { gestes })
 const remonter = (g: GesteIle) => { gestes.push(g) }, adresse = demande.get('vue')
 const reelle = adresse ? (await (await fetch(adresse)).json() as { accueil: VuePlanAccueil }).accueil : null
 document.documentElement.setAttribute('data-rig-theme', theme)
-// Le reste de l'apparence, que ThemeRig pose dans l'application : la vue reelle le porte.
-if (reelle?.nouveau) Object.assign(document.documentElement.dataset, { rigPanneaux: reelle.nouveau.panneaux, rigIcones: reelle.nouveau.icones })
+// Le reste de l'apparence, que ThemeRig pose dans l'application : --panneaux et --icones, sinon la vue reelle, sinon ceux d'un agent neuf.
+// Sans la matiere des panneaux, la popup restait blanche ici et sombre dans l'application (conv-3324).
+const panneaux = (demande.get('panneaux') ?? reelle?.nouveau?.panneaux ?? 'theme') as MatierePanneaux, icones = demande.get('icones') ?? reelle?.nouveau?.icones ?? 'or'
+Object.assign(document.documentElement.dataset, { rigPanneaux: panneaux, rigIcones: icones })
 
 const attente = (nom: string, nombre: number, gravite: number) => ({ id: nom, nom, nombre, gravite })
 const familles = [
@@ -34,6 +36,7 @@ const familles = [
 function Page() {
   if (!demande.has('accueil')) return <div style={{ position: 'fixed', inset: 0, isolation: 'isolate' }}><FondTheme theme={theme} visible /></div>
   const vue = reelle ?? vuePlan({ nouveau: nouvelAccueil({ familles }) })
+  if (vue.nouveau) Object.assign(vue.nouveau, { panneaux, icones })
   if (reelle) reelle.entete.panneauOuvert = demande.has('reglages')
   else if (demande.has('reglages')) {
     vue.entete.panneauOuvert = true
