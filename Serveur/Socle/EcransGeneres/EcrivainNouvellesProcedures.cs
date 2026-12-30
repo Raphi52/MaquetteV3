@@ -105,7 +105,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     private static readonly (string Champ, string Fonction)[] Mandataires =
         [(ChampMandataire, "MDJ"), (ChampAdministrateur, "ADJ"), (ChampLiquidateur, "LIQ")];
 
-    /// <summary>Les missions d'un administrateur (GERER_PC.GRRPC_CODE_MISSION, mesure sur RIG_DEV le 03/12/2026).</summary>
+    /// <summary>Les missions d'un administrateur (pcol.TypeMission, mesure sur RIG_DEV le 03/12/2026).</summary>
     internal static readonly string[] Missions = ["ASS", "SUR", "ADM", "GER", "ASP"];
 
     /// <summary>Les seules saisies que « Enregistrer la procédure » lit ; toute autre saisie remplie refuse le geste (controle 0).</summary>
@@ -427,29 +427,21 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         return (survenus, aVenir, null);
     }
 
-    /// <summary>Les organes (GERER_PC) et les juges (ETRE_JUGE_COMM) de la PC ou de la prevention (<paramref name="porteur"/> : PRCLL ou PREVE),
+    /// <summary>Les mandataires et les juges (pcol.OrganeProcedure) de la PC ou de la prevention (<paramref name="porteur"/> : PRCLL ou PREVE),
     /// numerotes par fonction.</summary>
     private static async Task EcrireOrganesAsync(GesteEnCours geste, string porteur, int id, List<Organe> organes, List<JugePc> juges, CancellationToken ct)
     {
         foreach (var groupe in organes.GroupBy(o => o.Fonction))
         {
-            short ordre = 0;
+            var ordre = 0;
             foreach (var o in groupe)
-                await InsererAsync(geste, "v2.GERER_PC", "GRRPC_ID_GRRPC", new Dictionary<string, object?>
-                {
-                    ["GRRPC_ID_MNDPC"] = o.IdMandataire, ["GRRPC_ID_" + porteur] = id, ["GRRPC_NUM_ORDRE"] = ++ordre, ["GRRPC_FONCTION_PC"] = o.Fonction,
-                    ["GRRPC_CODE_MISSION"] = o.Mission, ["GRRPC_FIN_MISSION"] = false,
-                }, ct);
+                await OrganesPc.NommerAsync(geste, juge: false, o.IdMandataire, porteur, id, o.Fonction, ++ordre, o.Mission, null, ct);
         }
         foreach (var groupe in juges.GroupBy(j => j.Fonction))
         {
-            short ordre = 0;
+            var ordre = 0;
             foreach (var j in groupe)
-                await InsererAsync(geste, "v2.ETRE_JUGE_COMM", "ETJCM_ID_ETJCM", new Dictionary<string, object?>
-                {
-                    ["ETJCM_ID_JUG"] = j.IdJuge, ["ETJCM_ID_" + porteur] = id, ["ETJCM_FONCTION_PC"] = j.Fonction, ["ETJCM_FIN_MISSION"] = false,
-                    ["ETJCM_NUM_ORDRE"] = ++ordre,
-                }, ct);
+                await OrganesPc.NommerAsync(geste, juge: true, j.IdJuge, porteur, id, j.Fonction, ++ordre, null, null, ct);
         }
     }
 
@@ -483,7 +475,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     /// (:98-104, :130) ; la facture n'est pas faite (:133-136, MetierFacture = false). Controles avant toute ecriture : le debiteur et le nom
     /// (Nom de l'affaire obligatoire, OPE_PREVENTION.Designer.cs:149), le type (:240, obligatoire), l'adresse de la prevention (OPE_PREVENTION.cs:
     /// 410-418, au mot pres), les organes (actifs, du repertoire), la categorie juridique (CATEGORIE_JURIDIQUE), les chiffres et les evenements
-    /// (codes connus). Puis CreationPcV2.CreerPreventionAsync, les organes (GERER_PC.GRRPC_ID_PREVE, ETRE_JUGE_COMM.ETJCM_ID_PREVE), les
+    /// (codes connus). Puis CreationPcV2.CreerPreventionAsync, les organes (pcol.OrganeProcedure.IdPrevention), les
     /// chiffres (CHFPC_ID_PREVE), la note (NTPRC_ID_PREVE) et les evenements (EVNPR_ID_PREVE ; Prevention.Sauve, Prevention.cs:2405-2496).
     /// </summary>
     private static async Task<IssueGeste> JouerPreventionAsync(GesteEnCours geste, CancellationToken ct)

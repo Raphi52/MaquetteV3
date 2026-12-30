@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx) : les procédures collectives dont l'examen de clôture approche,
-/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, v2.INSTANCE, v2.GERER_PC recopiées ;
+/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, pcol.MandataireDesigne, v2.INSTANCE recopiée ;
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_CLOT\PROC_CLOT\1-4-5 Selection PC\OPE_SELECT_PC.cs,

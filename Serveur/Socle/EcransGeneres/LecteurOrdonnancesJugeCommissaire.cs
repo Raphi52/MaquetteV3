@@ -56,7 +56,7 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
                COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
                         (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%'
                          ORDER BY p.PRT_ID_PRT)) AS Debiteur,
-               cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.JUG_ABREGE)), ''), j.JUG_NOM) AS JugeCabinet,
+               cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.Abrege)), ''), j.Patronyme) AS JugeCabinet,
                na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, rendue.DCJDC_TYPE_DECISION AS TypeRendu
         FROM v2.INSTANCE AS i
         JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
@@ -65,7 +65,7 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
                      WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
-        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = cab.IdJuge
+        LEFT JOIN pcol.Juge AS j ON j.Id = cab.IdJuge
         OUTER APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
                      JOIN rcs.DemandeObjet AS w ON w.IdDecision = d.DCJDC_ID_DCJDC
                      JOIN rcs.Demande AS dm ON dm.Id = w.IdDemande

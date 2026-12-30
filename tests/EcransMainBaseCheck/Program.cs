@@ -577,8 +577,6 @@ Exiger((await EcranDepotsJud.VueAsync(client, GreffeAbsent)) is { Mode: "erreur"
 await Sql("""
     CREATE TABLE v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPECLASSE_LIBELLE_ECRAN varchar(35) NOT NULL,
         R_TYPECLASSE_UTILISABLE_SAISIE bit NOT NULL);
-    CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_ABREGE varchar(16) NULL, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL,
-        JUG_PRENOM varchar(20) NULL);
     """);
 // Listes : un type de CABINET (R_TYPEAUDCAB_AUDIENCE = 0) et une valeur non utilisable en saisie, ecartes (jumeaux des retenus).
 // Audiences : 1790001 aujourd'hui (borne : retenue, 2 affaires), 1790002 dans 10 jours (non disponible web), 1790003 hier (ecartee),
@@ -591,7 +589,7 @@ await Sql("""
     INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
     INSERT INTO v2.TYPE_CLASSEMENT VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
     INSERT INTO pcol.Cabinet (Code, Libelle) VALUES ('CAB79', 'Cabinet du banc 79');
-    INSERT INTO v2.JUGE VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
+    INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
     -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
     INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
     SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom) VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne'); SET IDENTITY_INSERT ref.GreffierAssermente OFF;

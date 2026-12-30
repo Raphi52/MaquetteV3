@@ -91,22 +91,22 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    COALESCE(d.DCJDC_DATE, apr.DateAudience, d.DCJDC_DATE_PREVUE, ade.DateAudience) AS DATE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE,
                    CONVERT(bit, CASE WHEN dd.DCMDS_VALEUR_ID_METIER IS NULL THEN 0 ELSE 1 END) AS Reda, d.DCJDC_ETAT_REDACTION,
                    o.OODDS_ETAT, oe.OODDS_LIBELLE, o.OODDS_ID_OODDS, CONVERT(varchar(36), o.OODDS_GUID_DOSSIER_OO_JUGE) AS GuidJuge, o.OODDS_MOTIF_REJET,
-                   COALESCE(jr.JUG_ID_JUG, jd.JUG_ID_JUG) AS IdJuge,
-                   LTRIM(RTRIM(COALESCE(jr.JUG_NOM, jd.JUG_NOM, '') + ' ' + COALESCE(jr.JUG_PRENOM, jd.JUG_PRENOM, ''))) AS Juge,
-                   COALESCE(jr.JUG_ABREGE, jd.JUG_ABREGE, '') AS AbregeJuge, COALESCE(jr.JUG_ADRESSE_MAIL, jd.JUG_ADRESSE_MAIL, '') AS MailJuge,
-                   COALESCE(jr.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, jd.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, '') AS TypesDematJuge,
+                   COALESCE(jr.Id, jd.Id) AS IdJuge,
+                   LTRIM(RTRIM(COALESCE(jr.Patronyme, jd.Patronyme, '') + ' ' + COALESCE(jr.Prenom, jd.Prenom, ''))) AS Juge,
+                   COALESCE(jr.Abrege, jd.Abrege, '') AS AbregeJuge, COALESCE(jr.Courriel, jd.Courriel, '') AS MailJuge,
+                   COALESCE(jr.TypesInstanceSignes, jd.TypesInstanceSignes, '') AS TypesDematJuge,
                    COALESCE(gr.Id, gd.Id) AS IdGreffier,
                    LTRIM(RTRIM(COALESCE(gr.Nom, gd.Nom, '') + ' ' + COALESCE(gr.Prenom, gd.Prenom, ''))) AS Greffier,
                    COALESCE(gr.Abrege, gd.Abrege, '') AS AbregeGreffier, (SELECT cu.IdV2 FROM soc.Compte AS cu WHERE cu.Id = COALESCE(gr.IdCompte, gd.IdCompte)) AS UtilisateurGreffier,
                    d.DCJDC_AVEC_PIECE_NUMERISE,
-                   CONVERT(bit, CASE WHEN jr.JUG_ID_JUG IS NOT NULL AND jd.JUG_ID_JUG IS NOT NULL AND jr.JUG_ID_JUG <> jd.JUG_ID_JUG THEN 1 ELSE 0 END) AS DeuxJuges,
+                   CONVERT(bit, CASE WHEN jr.Id IS NOT NULL AND jd.Id IS NOT NULL AND jr.Id <> jd.Id THEN 1 ELSE 0 END) AS DeuxJuges,
                    CONVERT(bit, CASE WHEN gr.Id IS NOT NULL AND gd.Id IS NOT NULL AND gr.Id <> gd.Id THEN 1 ELSE 0 END) AS DeuxGreffiers,
                    ISNULL(ap.CodeActe, '') AS ActeSaisineIso,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gi JOIN v2.VIDIGED_PARAMETRAGE AS gp ON gi.VGIDX_NATURE_DOC = gp.VGPRM_CODE AND gp.VGPRM_TYPE = 'NATURE_DOC'
                     WHERE gi.VGIDX_ID_ENTITE = i.INSTN_ID_INSTN AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
                    ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.DCJDC_NUM_ORDRE, 1) AS NumOrdre,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gd WHERE gd.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) AS DocumentsGed,
-                   COALESCE(jr.JUG_PRENOM, jd.JUG_PRENOM, '') + ' ' + COALESCE(jr.JUG_NOM, jd.JUG_NOM, '') AS PrenomNomJuge,
+                   COALESCE(jr.Prenom, jd.Prenom, '') + ' ' + COALESCE(jr.Patronyme, jd.Patronyme, '') AS PrenomNomJuge,
                    (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = d.DCJDC_NUMERO_SOURCE AND e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'
                       AND e.DMNED_CODE_MAQUETTE NOT LIKE '%[_]CODE[_]BARRE[_]DJ') AS EditionsHorsReda,
                    (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = CAST(d.DCJDC_ID_DCJDC AS varchar(40)) AND e.DMNED_TYPE_DOCUMENT = 'JGTM') AS EditionsReda,
@@ -121,8 +121,8 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
             OUTER APPLY (SELECT TOP (1) dm.DCMDS_VALEUR_ID_METIER, dm.DCMDS_ID_JUG, dm.DCMDS_ID_GRASS, dm.DCMDS_POUR_LE_PRESIDENT FROM v2.DOCUMENT_DOSSIER AS dm
                          WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
-            LEFT JOIN v2.JUGE AS jr ON jr.JUG_ID_JUG = dd.DCMDS_ID_JUG
-            LEFT JOIN v2.JUGE AS jd ON jd.JUG_ID_JUG = d.DCJDC_ID_JUG
+            LEFT JOIN pcol.Juge AS jr ON jr.Id = dd.DCMDS_ID_JUG
+            LEFT JOIN pcol.Juge AS jd ON jd.Id = d.DCJDC_ID_JUG
             LEFT JOIN ref.GreffierAssermente AS gr ON gr.Id = dd.DCMDS_ID_GRASS
             LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE AS o ON o.OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC
@@ -173,7 +173,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
     private static (string Filtre, bool Signees, bool Audience) Filtre(RechercheEcran recherche, List<SqlParameter> parametres)
     {
         var filtres = new List<string>();
-        const string Juge = "COALESCE(jr.JUG_NOM, jd.JUG_NOM, '') + ' ' + COALESCE(jr.JUG_PRENOM, jd.JUG_PRENOM, '') + ' ' + COALESCE(jr.JUG_ABREGE, jd.JUG_ABREGE, '')";
+        const string Juge = "COALESCE(jr.Patronyme, jd.Patronyme, '') + ' ' + COALESCE(jr.Prenom, jd.Prenom, '') + ' ' + COALESCE(jr.Abrege, jd.Abrege, '')";
         const string Greffier = "COALESCE(gr.Nom, gd.Nom, '') + ' ' + COALESCE(gr.Prenom, gd.Prenom, '') + ' ' + COALESCE(gr.Abrege, gd.Abrege, '')";
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
@@ -230,7 +230,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         if (CriteresConsultation.OuiNon(recherche.Critere(CritereCleJuge)) == true)
             filtres.Add("""
                 (o.OODDS_ETAT IN ('SIGNE_JUGE', 'EN_COURS_GREFFIER', 'SIGNE_GREFFIER')
-                 OR jr.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES LIKE '%' + i.INSTN_TYPE_INSTANCE + '%' OR jd.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES LIKE '%' + i.INSTN_TYPE_INSTANCE + '%')
+                 OR jr.TypesInstanceSignes LIKE '%' + i.INSTN_TYPE_INSTANCE + '%' OR jd.TypesInstanceSignes LIKE '%' + i.INSTN_TYPE_INSTANCE + '%')
                 """);
         if (recherche.Critere(CritereJuge) is { } juge)
         {

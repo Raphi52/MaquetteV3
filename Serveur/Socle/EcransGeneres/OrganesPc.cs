@@ -5,7 +5,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « Changer les organes » (LecteurOrganesPc). Plan « RIG v3 100 % fonctionnel », lot 4, 26/11/2026.
 ///
 /// SOURCE : les fonctions SQL de la base V2, absentes de la base V3 (une recopie ne porte que des tables), refaites ici en
-/// sous-requetes sur v2.ETRE_JUGE_COMM, v2.JUGE, v2.GERER_PC et v2.MANDATAIRE_PC (lues dans RIG_DEV le 26/11/2026) :
+/// sous-requetes sur les organes (pcol.JugeDesigne, pcol.Juge, pcol.MandataireDesigne, pcol.MandataireNomme ; lues dans RIG_DEV le 26/11/2026) :
 ///   - dbo.ListeJuge(@ID, @Fonction, @FinMission, @AffJusteNom) : les juges de la PC dans la fonction, en mission, separes par
 ///     « / » ; le nom seul, ou dbo.GetCiviliteNomPrenom(civilite, nom, prenom) ;
 ///   - dbo.ListeMandataireJudiciaire(@ID, @FinMission, @AffJusteNom) : les mandataires MDJ, RDC, LQJ, LIQ de la PC ;
@@ -15,6 +15,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class OrganesPc
 {
+    /// <summary>La colonne d'un organe qui dit ce qui le porte : la procedure (« PRCLL »), ou la prevention (« PREVE »).</summary>
+    internal static string Porteur(string porteur) => porteur == "PREVE" ? "IdPrevention" : "IdProcedure";
+
+    /// <summary>NOMME un juge ou un mandataire dans une procedure ou une prevention (<paramref name="porteur"/>), en mission ; rend sa ligne.</summary>
+    internal static Task<int> NommerAsync(GesteEnCours geste, bool juge, int idPersonne, string porteur, int id, string fonction, int ordre, string? mission, DateTime? debut, CancellationToken ct)
+        => geste.InsererAsync("pcol.OrganeProcedure", "Id", new Dictionary<string, object?>
+        {
+            [Porteur(porteur)] = id, [juge ? "IdMagistrat" : "IdMandataireJudiciaire"] = idPersonne, ["FonctionOrgane"] = fonction, ["Ordre"] = ordre, ["TypeMission"] = mission, ["DateDebut"] = debut,
+        }, ct);
+
     /// <summary>dbo.GetCiviliteNomPrenom sur des colonnes civilite, nom, prenom.</summary>
     internal static string CiviliteNomPrenom(string civilite, string nom, string prenom) => $"""
         LTRIM(RTRIM(CASE WHEN {civilite} IN ('PM', 'ND') THEN ''
@@ -24,10 +34,10 @@ internal static class OrganesPc
 
     /// <summary>dbo.ListeJuge(p.PRCLL_ID_PRCLL, fonction, 0, justeNom) : les juges EN MISSION de la PC d'alias <paramref name="pc"/>.</summary>
     public static string Juges(string pc, string fonction, bool justeNom) => $"""
-        ISNULL(STUFF((SELECT '/' + {(justeNom ? "ISNULL(j.JUG_NOM, '')" : CiviliteNomPrenom("j.JUG_CIVILITE", "j.JUG_NOM", "j.JUG_PRENOM"))}
-                      FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                      WHERE ej.ETJCM_ID_PRCLL = {pc}.Id AND ej.ETJCM_FONCTION_PC = '{fonction}' AND ej.ETJCM_FIN_MISSION = 0
-                      ORDER BY ej.ETJCM_ID_ETJCM FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, ''), '')
+        ISNULL(STUFF((SELECT '/' + {(justeNom ? "ISNULL(j.Patronyme, '')" : CiviliteNomPrenom("j.Civilite", "j.Patronyme", "j.Prenom"))}
+                      FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+                      WHERE ej.IdProcedure = {pc}.Id AND ej.FonctionOrgane = '{fonction}' AND ej.EstMissionTerminee = 0
+                      ORDER BY ej.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, ''), '')
         """;
 
     /// <summary>dbo.ListeMandataireJudiciaire(p.PRCLL_ID_PRCLL, 0, 0) : les mandataires en mission de la PC d'alias <paramref name="pc"/>.</summary>
@@ -39,9 +49,9 @@ internal static class OrganesPc
     /// liquidateurs : ListeMandatairesPC_PCFiltre("LIQ", false) (PROC_CLOT, OPE_SELECT_PC.cs:525-542, :624-626).
     /// </summary>
     public static string MandatairesEnFonction(string pc, string fonctions) => $"""
-        ISNULL(STUFF((SELECT '/' + {CiviliteNomPrenom("mp.MNDPC_CIVILITE", "mp.MNDPC_NOM", "mp.MNDPC_COMPLEMENT_NOM")}
-                      FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                      WHERE g.GRRPC_ID_PRCLL = {pc}.Id AND g.GRRPC_FONCTION_PC IN ({fonctions}) AND g.GRRPC_FIN_MISSION = 0
-                      ORDER BY g.GRRPC_ID_GRRPC FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, ''), '')
+        ISNULL(STUFF((SELECT '/' + {CiviliteNomPrenom("mp.Civilite", "mp.Denomination", "mp.ComplementDenomination")}
+                      FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+                      WHERE g.IdProcedure = {pc}.Id AND g.FonctionOrgane IN ({fonctions}) AND g.EstMissionTerminee = 0
+                      ORDER BY g.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, ''), '')
         """;
 }

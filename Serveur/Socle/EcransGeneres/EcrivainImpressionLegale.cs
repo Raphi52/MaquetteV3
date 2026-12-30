@@ -197,10 +197,10 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     private static async Task<string?> TitreAudienceAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
         var civilite = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
-            ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
+            ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = jc.Civilite)" : "CAST(NULL AS varchar(10))";
         await using var r = await geste.LireAsync($"""
             SELECT a.EstAudience, a.DateAudience, a.Heure, se.Libelle AS Section, ch.Libelle AS Chambre,
-                   jc.JUG_NOM, {civilite} AS Civilite
+                   jc.Patronyme AS JUG_NOM, {civilite} AS Civilite
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
             JOIN pcol.Audience AS a ON a.Id = ap.IdAudience

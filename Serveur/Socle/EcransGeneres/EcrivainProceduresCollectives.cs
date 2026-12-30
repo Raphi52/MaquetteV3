@@ -1135,13 +1135,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // une PC sauvegardée, ouverte, en solution ou en sortie de crise a des juges-commissaires (JC -> JCT) ; sinon, en rétablissement professionnel,
             // un juge commis (JCT -> JC). Lot 30 du 08/12/2026.
             // La date de solution aussi (PRCLL_DATE_SOLUTION_AfterChangementValeur, OPE_PROCEDURE_COLLECTIVE.cs:663-665 ; SuitePcV2).
-            if ((ouvertureChange || autresDatesChangees.Count > 0 || suitePrevue?.RelanceJuges == true)
-                && (await EditionsV2.ColonnesAsync(geste, "v2.ETRE_JUGE_COMM", ct)).Contains("ETJCM_FONCTION_PC"))
+            if ((ouvertureChange || autresDatesChangees.Count > 0 || suitePrevue?.RelanceJuges == true))
             {
                 var (de, vers) = p.Sauvegarde is not null || p.Ouverture is not null || p.Solution is not null || p.SortieDeCrise is not null ? ("JC", "JCT")
                     : p.RetablissementProfessionnel is not null ? ("JCT", "JC") : (null, null);
                 if (de is not null
-                    && await geste.EcrireAsync("UPDATE v2.ETRE_JUGE_COMM SET ETJCM_FONCTION_PC = @vers WHERE ETJCM_ID_PRCLL = @id AND ETJCM_FONCTION_PC = @de", ct,
+                    && await geste.EcrireAsync("UPDATE pcol.JugeDesigne SET FonctionOrgane = @vers WHERE IdProcedure = @id AND FonctionOrgane = @de", ct,
                         new SqlParameter("@vers", vers), new SqlParameter("@id", p.Id), new SqlParameter("@de", de)) is var juges and > 0)
                 {
                     avant["Fonction des juges"] = $"{de} ({juges})";
@@ -1720,19 +1719,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // Le déposant de la pièce numérisée (EVNPR_ID_DEPOSANT_GED, un mandataire en mission sur la procédure), s'il n'est pas « AUTRE » (:268-276).
         DepotsPcV2.Deposant? deposant = null;
         var colEv = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
-        if (colEv.Contains("IdDeposant") && colEv.Contains("TypeDeposant")
-            && (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_FONCTION_PC"))
+        if (colEv.Contains("IdDeposant") && colEv.Contains("TypeDeposant"))
         {
             var porteur = p.Pc ? "PRCLL" : "PREVE";
-            var reference = (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_NUMERO_INTERNE") ? "g.GRRPC_NUMERO_INTERNE" : "CAST(NULL AS varchar(40))";
             (string Fonction, int Id, string Abrege, string? Reference)? organe = null;
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {reference} AS Reference
+                SELECT TOP (1) g.FonctionOrgane AS GRRPC_FONCTION_PC, g.IdMandataireJudiciaire AS GRRPC_ID_MNDPC, ISNULL(RTRIM(m.Abrege), '') AS Abrege, g.NumeroInterne AS Reference
                 FROM pcol.Evenement AS ev
-                JOIN v2.GERER_PC AS g ON g.GRRPC_ID_MNDPC = ev.IdDeposant AND g.GRRPC_ID_{porteur} = @p AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
+                JOIN pcol.MandataireDesigne AS g ON g.IdMandataireJudiciaire = ev.IdDeposant AND g.{OrganesPc.Porteur(porteur)} = @p AND ISNULL(g.EstMissionTerminee, 0) = 0
+                JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
                 WHERE ev.Id = @e AND ev.APieceNumerisee = 1 AND ISNULL(ev.TypeDeposant, '') <> 'AUTRE'
-                ORDER BY g.GRRPC_NUM_ORDRE
+                ORDER BY g.Ordre
                 """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@e", cible.Id)))
                 if (await r.ReadAsync(ct))
                     organe = (FormeLigne.Texte(r, "GRRPC_FONCTION_PC").Trim(), r.GetInt32(1), FormeLigne.Texte(r, "Abrege"),

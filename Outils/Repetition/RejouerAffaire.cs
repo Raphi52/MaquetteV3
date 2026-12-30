@@ -49,7 +49,7 @@ internal static partial class RejouerFormalite
         var decision = await Lie("2W") is { } idDecision ? (await LireAsync(v2, "SELECT x.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS x LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = x.DCJDC_ID_JUG WHERE x.DCJDC_ID_DCJDC = @j", ("@j", idDecision))).SingleOrDefault() : null;
         if (decision is not null)
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE DCJDC_ID_DCJDC = @j; UPDATE v2.JUGE SET JUG_ACTIF = 1 WHERE JUG_ID_JUG = @u",
+            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE DCJDC_ID_DCJDC = @j; UPDATE pcol.Magistrat SET EstActif = 1 WHERE Id = @u",
                 ("@i", instance), ("@j", decision["DCJDC_ID_DCJDC"]), ("@u", decision["DCJDC_ID_JUG"]));
             Saisir("Décision judiciaire", "Type de décision", T(decision, "DCJDC_TYPE_DECISION"));
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));

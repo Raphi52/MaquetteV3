@@ -52,7 +52,7 @@ public static class Referentiels
         {
             EstListe = true,
             HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE"), new("INSCRIT_PP", "INSPP_CIVILITE"), new("NON_INSCRIT", "NINSC_CIVILITE"),
-                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites]),
+                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites, .. Organes.Civilites]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -343,7 +343,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_STATUT")]),
+            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_STATUT"), .. Organes.Statuts]),
             Ecartees = EcartsDeListe.Ecarter("R_STATUT_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -374,7 +374,7 @@ public static class Referentiels
             ("R_QUALIFPROF_UTILISABLE_SAISIE", "EstActif")
         ])
         {
-            EstListe = true,
+            EstListe = true, HorsListe = new([.. Organes.Qualifications]),
             Ecartees = EcartsDeListe.Ecarter("R_QUALIFPROF_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),

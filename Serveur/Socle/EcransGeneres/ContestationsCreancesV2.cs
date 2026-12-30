@@ -273,10 +273,10 @@ internal static class ContestationsCreancesV2
         else
         {
             // Le juge du defaut est obligatoire (OPE_CREANCES_DEFAUT_REPONSE.cs:434-441 : « Un juge est obligatoire »). Il se choisit parmi les
-            // juges EN MISSION de la PC (UltDGV_DefautReponse.cs:163-174 : ETJCM_FIN_MISSION = 0, les seuls proposes par le combo).
+            // juges EN MISSION de la PC (UltDGV_DefautReponse.cs:163-174 : EstMissionTerminee = 0, les seuls proposes par le combo).
             if (a.Juge.Length == 0)
                 erreurs.Add(new ChampEnErreur(ChampJuge, "Un juge est obligatoire pour chaque défaut de réponse."));
-            else if ((idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", a.Juge, ct)) is null)
+            else if ((idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", a.Juge, ct)) is null)
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » est introuvable (son abrégé, actif)."));
             else if (!await JugeEnMissionAsync(geste, pc.Id, idJuge.Value, ct))
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » n'est pas en mission sur la PC {pc.Numero} : seuls les juges en mission se choisissent."));
@@ -612,12 +612,12 @@ internal static class ContestationsCreancesV2
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }
 
-    /// <summary>Vrai si le juge est en mission sur la PC (v2.ETRE_JUGE_COMM, ETJCM_FIN_MISSION = 0) : le juge d'un defaut se choisit parmi eux
+    /// <summary>Vrai si le juge est en mission sur la PC (pcol.JugeDesigne) : le juge d'un defaut se choisit parmi eux
     /// (UltDGV_DefautReponse.cs:163-174, le combo « Juge » ne propose que ceux-la).</summary>
     private static async Task<bool> JugeEnMissionAsync(GesteEnCours geste, int idPc, int idJuge, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ETJCM_ID_ETJCM FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @pc AND ETJCM_ID_JUG = @juge AND ISNULL(ETJCM_FIN_MISSION, 0) = 0
+            SELECT TOP (1) Id FROM pcol.JugeDesigne WHERE IdProcedure = @pc AND IdMagistrat = @juge AND ISNULL(EstMissionTerminee, 0) = 0
             """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@juge", idJuge));
         return await r.ReadAsync(ct);
     }

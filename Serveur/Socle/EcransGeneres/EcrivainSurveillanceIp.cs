@@ -126,7 +126,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
         // 1. L'etape de recherche : le juge (obligatoire), le greffier et la date prevue (facultatifs).
         if (S(ParametreJuge).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(ParametreJuge));
-        var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", S(ParametreJuge), ct);
+        var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", S(ParametreJuge), ct);
         if (idJuge is null)
             return IssueGeste.Refuser($"Le juge « {S(ParametreJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
         int? idGreffier = null;
@@ -413,7 +413,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
     /// pas de statut (RIG v2 ne peut alors pas creer le demandeur de l'OP, Instance.cs:3446-3450).</summary>
     internal static async Task<Juge?> JugeAsync(GesteEnCours geste, int id, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-               SELECT s.Libelle FROM v2.JUGE AS j JOIN ref.Statut AS s ON s.Code = j.JUG_STATUT WHERE j.JUG_ID_JUG = @id
+               SELECT s.Libelle FROM pcol.Juge AS j JOIN ref.Statut AS s ON s.Code = j.Statut WHERE j.Id = @id
                """, ct, new SqlParameter("@id", id)) is string { Length: > 0 } statut ? new Juge(id, statut.Trim()) : null;
 
     /// <summary>Le code affaire de l'OP et ce que CreateInstanceOPSurIP exige (Instance.cs:3403-3420) ; null s'il manque ou est mal
@@ -558,9 +558,9 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, " " + ip.Role, "DECI_JUDICIAIRE", source, null, null, ct);
             // Un juge qui signe en demat les instances de ce type : l'ordonnance n'est pas imprimee (Instance.cs:3517-3519,
             // JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains(INSTN_TYPE_INSTANCE) : une sous-chaine, comme en C#).
-            if (ordonnance is not null && (await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES"))
+            if (ordonnance is not null)
             {
-                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                var demat = (await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                                                           new SqlParameter("@j", juge.Id)) as string ?? "").Trim();
                 var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
                                                            new SqlParameter("@i", idOp)) as string ?? "").Trim();

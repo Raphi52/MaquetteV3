@@ -267,7 +267,7 @@ internal static class InjonctionsIsurv
         var juge = jugeCabinet;
         if (S(ParametreJuge) is { Length: > 0 } abregeJuge)
         {
-            juge = await PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", abregeJuge, ct);
+            juge = await PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", abregeJuge, ct);
             if (juge is null)
                 return Rouge($"Le juge « {abregeJuge} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).", ParametreJuge);
         }

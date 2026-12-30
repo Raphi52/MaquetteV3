@@ -292,11 +292,11 @@ public static class EcritureCloture
         var liste = string.Join(",", traitees.Select(p => p.Id.ToString(CultureInfo.InvariantCulture)));
         var liquidateurs = new Dictionary<int, List<string>>();
         await using (var r = await geste.LireAsync($"""
-            SELECT g.GRRPC_ID_PRCLL AS IdPc, mp.MNDPC_CIVILITE, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM,
-                   {ListePreparatoireXmlV2.AbregeCivilite("mp.MNDPC_CIVILITE")} AS Abrege
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE g.GRRPC_ID_PRCLL IN ({liste}) AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0
-            ORDER BY g.GRRPC_ID_GRRPC
+            SELECT g.IdProcedure AS IdPc, mp.Civilite AS MNDPC_CIVILITE, mp.Denomination AS MNDPC_NOM, mp.ComplementDenomination AS MNDPC_COMPLEMENT_NOM,
+                   {ListePreparatoireXmlV2.AbregeCivilite("mp.Civilite")} AS Abrege
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+            WHERE g.IdProcedure IN ({liste}) AND g.FonctionOrgane = 'LIQ' AND g.EstMissionTerminee = 0
+            ORDER BY g.Id
             """, ct))
             while (await r.ReadAsync(ct))
             {
@@ -516,8 +516,8 @@ public static class EcritureCloture
             await using (var r = await geste.LireAsync($"""
                 SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, p.NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, p.IdAdresse AS PRCLL_ID_ADRBS,
                        {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("p")} AS PRCLL_ID_NINSC, p.IdIdentite AS PRCLL_ID_RPRTR, p.IdClient AS PRCLL_ID_CLIEN,
-                       (SELECT COUNT(*) FROM v2.GERER_PC AS g
-                        WHERE g.GRRPC_ID_PRCLL = p.Id AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0) AS Liquidateurs,
+                       (SELECT COUNT(*) FROM pcol.MandataireDesigne AS g
+                        WHERE g.IdProcedure = p.Id AND g.FonctionOrgane = 'LIQ' AND g.EstMissionTerminee = 0) AS Liquidateurs,
                        {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateur,
                        hui.Nom AS Huissier, hui.Repertorie AS HuissierRepertorie, hui.Source AS SourceHuissier, hui.Adresse AS AdresseHuissier
                 FROM pcol.ProcedureCollective AS p
@@ -1292,11 +1292,10 @@ public static class EcritureCloture
                 }
                 default:
                 {
-                    if (await DemandeClotureeV2.TableAsync(geste, "v2.GERER_PC", ct))
                         await using (var r = await geste.LireAsync("""
-                            SELECT mp.MNDPC_ID_MNDPC, mp.MNDPC_CIVILITE, mp.MNDPC_NOM, mp.MNDPC_ID_ADRBS, mp.MNDPC_SIREN
-                            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                            WHERE g.GRRPC_ID_PRCLL = @pc AND g.GRRPC_FONCTION_PC = @f AND g.GRRPC_FIN_MISSION = 0 ORDER BY g.GRRPC_ID_GRRPC
+                            SELECT mp.Id AS MNDPC_ID_MNDPC, mp.Civilite AS MNDPC_CIVILITE, mp.Denomination AS MNDPC_NOM, mp.IdAdresse AS MNDPC_ID_ADRBS, mp.Siren AS MNDPC_SIREN
+                            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+                            WHERE g.IdProcedure = @pc AND g.FonctionOrgane = @f AND g.EstMissionTerminee = 0 ORDER BY g.Id
                             """, ct, new SqlParameter("@pc", pc.Id), new SqlParameter("@f", entite)))
                             while (await r.ReadAsync(ct))
                                 retour.Add(new PartieRequete(FormeLigne.Texte(r, "MNDPC_CIVILITE").Trim(), FormeLigne.Texte(r, "MNDPC_NOM").Trim(), EntierOuNul(r, "MNDPC_ID_ADRBS"),

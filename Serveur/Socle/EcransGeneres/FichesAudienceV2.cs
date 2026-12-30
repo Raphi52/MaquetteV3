@@ -54,10 +54,10 @@ internal static class FichesAudienceV2
         int? composition = null;
         string greffier = "", parquetier = "";
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT TOP (1) c.CMPST_ID_CMAUD, g.Abrege, p.PRQTR_ABREGE
+            SELECT TOP (1) c.CMPST_ID_CMAUD, g.Abrege, p.Abrege AS PRQTR_ABREGE
             FROM v2.COMPOSITION AS c
             LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS
-            LEFT JOIN v2.PARQUETIER AS p ON p.PRQTR_ID_PRQTR = c.CMPST_ID_PRQTR
+            LEFT JOIN pcol.Parquetier AS p ON p.Numero = c.CMPST_ID_PRQTR
             WHERE c.CMPST_ID_ADNC = @id
             ORDER BY c.CMPST_NUM_ORDRE, c.CMPST_ID_CMAUD
             """, ct, new SqlParameter("@id", n)))
@@ -70,7 +70,7 @@ internal static class FichesAudienceV2
         var juges = new List<string>();
         if (composition is { } c)
             await using (var r = await LectureV2.LireAsync(cn, """
-                SELECT j.JUG_ABREGE FROM v2.SIEGER AS s JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.SGR_ID_JUG
+                SELECT j.Abrege AS JUG_ABREGE FROM v2.SIEGER AS s JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG
                 WHERE s.SGR_ID_CMAUD = @c ORDER BY s.SGR_NUM_ORDRE, s.SGR_ID_SGR
                 """, ct, new SqlParameter("@c", c)))
                 while (await r.ReadAsync(ct)) juges.Add(FormeLigne.Texte(r, "JUG_ABREGE"));
@@ -118,16 +118,16 @@ internal static class FichesAudienceV2
         await using (var r = await LectureV2.LireAsync(cn, """
             SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, aa.HeureAppel, aa.TypeClassement, aa.NumeroAppel, i.INSTN_ID_PRCLL,
                    CASE WHEN ch.Code IS NOT NULL AND a.Section = 'CPC.S'
-                        THEN (SELECT TOP (1) CASE WHEN mp.MNDPC_CIVILITE IN ('ND', 'PM') THEN mp.MNDPC_CIVILITE ELSE '' END + ISNULL(mp.MNDPC_NOM, '')
-                              FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                              WHERE g.GRRPC_ID_PRCLL = i.INSTN_ID_PRCLL AND g.GRRPC_FONCTION_PC IN ('LIQ', 'RDC', 'LQJ', 'MDJ', 'MJ')
-                                AND g.GRRPC_FIN_MISSION = 0
-                              ORDER BY g.GRRPC_FONCTION_PC DESC, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC)
-                        ELSE (SELECT TOP (1) CASE WHEN j.JUG_CIVILITE IN ('ND', 'PM') THEN '' ELSE ISNULL(j.JUG_CIVILITE, '') + ' ' END
-                                             + j.JUG_NOM + ' ' + ISNULL(j.JUG_PRENOM, '')
-                              FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                              WHERE ej.ETJCM_ID_PRCLL = i.INSTN_ID_PRCLL AND ej.ETJCM_FONCTION_PC IN ('JCT', 'JC') AND ej.ETJCM_FIN_MISSION = 0
-                              ORDER BY CASE ej.ETJCM_FONCTION_PC WHEN 'JCT' THEN 0 ELSE 1 END, ej.ETJCM_NUM_ORDRE) END AS Juge
+                        THEN (SELECT TOP (1) CASE WHEN mp.Civilite IN ('ND', 'PM') THEN mp.Civilite ELSE '' END + ISNULL(mp.Denomination, '')
+                              FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+                              WHERE g.IdProcedure = i.INSTN_ID_PRCLL AND g.FonctionOrgane IN ('LIQ', 'RDC', 'LQJ', 'MDJ', 'MJ')
+                                AND g.EstMissionTerminee = 0
+                              ORDER BY g.FonctionOrgane DESC, g.Ordre, g.Id)
+                        ELSE (SELECT TOP (1) CASE WHEN j.Civilite IN ('ND', 'PM') THEN '' ELSE ISNULL(j.Civilite, '') + ' ' END
+                                             + j.Patronyme + ' ' + ISNULL(j.Prenom, '')
+                              FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+                              WHERE ej.IdProcedure = i.INSTN_ID_PRCLL AND ej.FonctionOrgane IN ('JCT', 'JC') AND ej.EstMissionTerminee = 0
+                              ORDER BY CASE ej.FonctionOrgane WHEN 'JCT' THEN 0 ELSE 1 END, ej.Ordre) END AS Juge
             FROM pcol.AppelAffaire AS aa
             JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
             LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
@@ -166,12 +166,12 @@ internal static class FichesAudienceV2
     {
         var parPc = new Dictionary<int, List<(string, string, string)>>();
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-              AND g.GRRPC_ID_PRCLL IN (SELECT i.INSTN_ID_PRCLL FROM pcol.AppelAffaire AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            SELECT g.IdProcedure AS GRRPC_ID_PRCLL, g.FonctionOrgane AS GRRPC_FONCTION_PC, mp.Denomination AS MNDPC_NOM, mp.ComplementDenomination AS MNDPC_COMPLEMENT_NOM
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS mp ON mp.Id = g.IdMandataireJudiciaire
+            WHERE ISNULL(g.EstMissionTerminee, 0) = 0
+              AND g.IdProcedure IN (SELECT i.INSTN_ID_PRCLL FROM pcol.AppelAffaire AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
                                        WHERE aa.IdAudience = @id)
-            ORDER BY g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC DESC, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
+            ORDER BY g.IdProcedure, g.FonctionOrgane DESC, g.Ordre, g.Id
             """, ct, new SqlParameter("@id", idAudience));
         while (await r.ReadAsync(ct))
         {

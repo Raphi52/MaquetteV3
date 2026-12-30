@@ -199,6 +199,9 @@ internal static class PersonnesRcs
         ["rcs.PartsNantiesNommees"] = new("rcs.PartsNanties", "Id", "IdIdentite"),
         ["rcs.ContratAppuiNomme"] = new("rcs.ContratAppui", "Id", "IdIdentiteResponsable"),
         ["rcs.SituationNommee"] = new("rcs.SituationMatrimoniale", "Id", "IdIdentiteConjoint"),
+        ["pcol.Juge"] = new("pcol.Magistrat", "Id", "IdIdentite"),
+        ["pcol.Parquetier"] = new("pcol.Magistrat", "Id", "IdIdentite"),
+        ["pcol.MandataireNomme"] = new("pcol.MandataireJudiciaire", "Id", "IdIdentite"),
     };
 
     /// <summary>

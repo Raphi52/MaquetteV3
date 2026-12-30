@@ -424,7 +424,7 @@ internal static class LecteurEditionsAttente
     /// <summary>
     /// Les coffres-forts que le greffe connait, proposes par le menu « Ajouter un coffre-fort » du panneau (demande du 05/12/2026) : ceux
     /// des destinataires institutionnels (DTINS_NOM_COFFRE, titulaire DTINS_LIBELLE) et des mandataires de procedure collective
-    /// (MNDPC_NOM_COFFRE, titulaire civilite nom complement), la liste que l'outil de controle des coffres de RIG v2 relit
+    /// (son NomCoffre, titulaire civilite nom complement), la liste que l'outil de controle des coffres de RIG v2 relit
     /// (Judiciaire\Outils\VerifCoffreFort\frmVerifCoffre.cs:240-246). Un coffre par nom (la casse ignoree), ses titulaires sans doublon ;
     /// par nom. Une table qui n'a pas ses colonnes n'en donne aucun (ColonnesPresentesAsync).
     /// </summary>
@@ -447,9 +447,9 @@ internal static class LecteurEditionsAttente
             SELECT DTINS_NOM_COFFRE AS Nom, DTINS_LIBELLE AS Titulaire FROM v2.DESTINATAIRE_INSTITUTIONNEL
             WHERE LTRIM(RTRIM(ISNULL(DTINS_NOM_COFFRE, ''))) <> '' ORDER BY DTINS_NOM_COFFRE, DTINS_LIBELLE
             """);
-        await LireAsync("MANDATAIRE_PC", ["MNDPC_NOM_COFFRE", "MNDPC_CIVILITE", "MNDPC_NOM", "MNDPC_COMPLEMENT_NOM"], """
-            SELECT MNDPC_NOM_COFFRE AS Nom, CONCAT(MNDPC_CIVILITE, ' ', MNDPC_NOM, ' ', MNDPC_COMPLEMENT_NOM) AS Titulaire FROM v2.MANDATAIRE_PC
-            WHERE LTRIM(RTRIM(ISNULL(MNDPC_NOM_COFFRE, ''))) <> '' ORDER BY MNDPC_NOM_COFFRE, MNDPC_NOM
+        await LireAsync("pcol.MandataireNomme", ["NomCoffre", "Civilite", "Denomination", "ComplementDenomination"], """
+            SELECT NomCoffre AS Nom, CONCAT(Civilite, ' ', Denomination, ' ', ComplementDenomination) AS Titulaire FROM pcol.MandataireNomme
+            WHERE LTRIM(RTRIM(ISNULL(NomCoffre, ''))) <> '' ORDER BY NomCoffre, Denomination
             """);
         return [.. coffres.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => new CoffreFortGreffe(c.Key, [.. c.Value]))];
     }

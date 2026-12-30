@@ -263,7 +263,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             if (horsDelai && reglages.Caducite is null && (!saisies.ContainsKey(ChampEnrolerOp) || Coche(Saisie(ChampEnrolerOp))))
             {
                 if (Saisie(ChampJuge).Length == 0) return Rouge(SectionOptions, ChampJuge, CreationV2.Obligatoire($"{SectionOptions} › {ChampJuge}"));
-                var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", Saisie(ChampJuge), ct);
+                var idJuge = await InjonctionsIsurv.PersonneAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", Saisie(ChampJuge), ct);
                 if (idJuge is null)
                     return Rouge(SectionOptions, ChampJuge, $"Le juge « {Saisie(ChampJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 if (Saisie(ChampGreffier) is { Length: > 0 } abregeGreffier)

@@ -245,7 +245,7 @@ internal static class AutresChiffresPcV2
             }
             if (organe.Length > 0)
             {
-                if (organe.Length > 16 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM v2.MANDATAIRE_PC WHERE MNDPC_ABREGE = @v AND MNDPC_ACTIF = 1", organe, ct))
+                if (organe.Length > 16 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.MandataireJudiciaire WHERE Abrege = @v AND EstActif = 1", organe, ct))
                     return (null, Rouge(ChampOrgane, $"« {organe} » n'est pas l'abrégé d'un mandataire actif de la base du greffe (MANDATAIRE_PC)."));
                 Poser("ACHFF_ABREGE_ORGANE", ChampOrgane, organe, cible?.Organe ?? "", organe);
             }

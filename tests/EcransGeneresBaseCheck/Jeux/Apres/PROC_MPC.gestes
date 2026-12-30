@@ -1072,7 +1072,7 @@ valeur: Procédure › Date de rétablissement professionnel = 2026-03-03
 resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe : « Date d'ouverture » et « Date de rétablissement professionnel » ; demande D
 controle: SELECT CONCAT(ISNULL(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '-'), '|', CONVERT(varchar(8), PRCLL_DATE_RETABL_PROF, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106 => -|20260303|14|14|1
-controle: SELECT ETJCM_FONCTION_PC FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316961 => JC
+controle: SELECT ETJCM_FONCTION_PC FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316961 => JC
 ---
 # 91. Une date de traitement de sortie de crise : etat et type 15 ; le juge commis JC redevient juge-commissaire JCT (MAJJuges_JCouJCT). La sortie de
 #     crise ne relance pas le forfait (elle n'est pas abonnee a ForRefreshForfait, :150-158) : la PC reste au forfait, sans avertissement.
@@ -1082,7 +1082,7 @@ valeur: Procédure › Date de traitement de sortie de crise = 2026-03-10
 resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe : « Date de traitement de sortie de crise » ; demande D
 controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106 => 20260310|15|15|1
-controle: SELECT ETJCM_FONCTION_PC FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316961 => JCT
+controle: SELECT ETJCM_FONCTION_PC FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316961 => JCT
 ---
 # 92. LA SUITE DE LA PC (lot 30 du 08/12/2026, SuitePcV2.cs ; OPE_HISTO_PC). Refus : un code de solution absent de CODE_SOLUTION, son champ en rouge ; rien n'est ecrit.
 geste: Enregistrer
@@ -1409,7 +1409,7 @@ valeur: Organes › Nouvelle date de début de l'organe = 2026-03-02
 valeur: Organes › Effacer la date de début de l'organe = oui
 resultat: refuse
 erreur: Organes › Effacer la date de début de l'organe = « Effacer la date de début de l'organe » : saisissez une nouvelle date de début, ou effacez-la, pas les deux.
-controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
 ---
 # 129. L'effacement seul : la date de début de N° 1 devient vide (NULL), comme RIG v2 quand l'agent vide le champ.
 geste: Enregistrer
@@ -1418,7 +1418,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 1
 valeur: Organes › Effacer la date de début de l'organe = oui
 resultat: fait
 contient: organe n° 1 modifié
-controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => -
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => -
 ---
 # 130. LES EDITIONS DE L'EVENEMENT SURVENU AJOUTE (lot 30, 09/12/2026 ; OPE_EVENEMENT, DoGenererLesEditions :1729-1731 : un survenu pas encore enregistre ->
 #      Evenement.CreateDemandeEdition, EvenementProcedure.cs:2661-2688). Le code MPCED (jeu PROC_MPC.sql) porte une maquette « P » au document interne : la

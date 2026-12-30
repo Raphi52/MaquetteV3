@@ -332,10 +332,14 @@ internal static partial class BancDemat
         var tables = lues.Concat(ListesSuivies.Select(l => l.Table)).Concat(AutresListes).Distinct().Except(LuesParRigV2Seul).Except(Inscrits).ToList();
         var regles = typeof(ReglesInterJuridictions).Assembly.GetTypes().Where(t => t is { IsAbstract: false, IsClass: true } && t.IsAssignableTo(typeof(IReglesImport)) && t.GetConstructor(Type.EmptyTypes) is not null)
             .SelectMany(t => ((IReglesImport)Activator.CreateInstance(t)!).Tables).Where(t => t.Origine is { } o && tables.Contains(o.Table)).ToList();
+        // Un juge, un parquetier ou un mandataire est un role et une identite : jeu.* pose les deux d'un coup, sous les noms de RIG v2 (Communs/LiensDuJeu.Organes.cs). Reste sa marque d'envoi.
+        var roles = Organes.Roles.Where(r => tables.Contains(r.V2)).ToList();
+        regles.RemoveAll(t => t.Cible != "edi.EnvoiListe" && roles.Any(r => r.V2 == t.Origine!.Table));
         // Une ligne supprimée garde le numéro de RIG v2, que sa règle donne hors de ses colonnes.
         foreach (var r in regles)
             if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source[..r.Source.LastIndexOf(" ORDER BY", StringComparison.Ordinal)]}) AS s");
             else await VerserRegleAsync(cn, r, null, mots);
+        foreach (var r in roles) await CopierLignes(source, cn, "dbo." + r.V2, "1 = 1", $"jeu.{r.V3}V2");
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");
         // VerserRegleAsync vise un non-inscrit par son numéro de RIG v2 décalé ; jeu.NonInscrit lui en a donné un autre.
         await Jouer(cn, "UPDATE p SET IdDossier = d.Id FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
@@ -343,7 +347,7 @@ internal static partial class BancDemat
         foreach (var l in await Lignes(source, "SELECT PARAM_CODE c, MIN(PARAM_VALEUR) v FROM dbo.PARAMETRAGE WHERE PARAM_CODE = 'DJ_OCCULTATION_PAR_DEFAUT' GROUP BY PARAM_CODE"))
             await Jouer(cn, $"DELETE FROM soc.Reglage WHERE Code = N'{l["c"]}'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'{l["c"]}', N'', N'{((string?)l["v"] ?? "").Replace("'", "''", StringComparison.Ordinal)}')");
         // Une table dont la seule reprise est le suivi des envois est encore lue dans v2.
-        foreach (var t in tables.Where(t => t != "PARAMETRAGE" && !regles.Any(r => r.Origine!.Table == t && r.Cible != "edi.EnvoiListe")))
+        foreach (var t in tables.Where(t => t != "PARAMETRAGE" && !roles.Any(r => r.V2 == t) && !regles.Any(r => r.Origine!.Table == t && r.Cible != "edi.EnvoiListe")))
         {
             await StructureV2Async(cn, [t]);
             await CopierLignes(source, cn, "dbo." + t, "1 = 1", "v2." + t);

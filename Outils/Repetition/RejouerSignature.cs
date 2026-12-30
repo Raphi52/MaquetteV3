@@ -127,12 +127,12 @@ internal static partial class RejouerFormalite
             // Un changement de juge : le changement redevient en attente, l'ancien juge en mission, le nouveau pas encore la.
             await ExecuterSqlAsync(v3, """
                 DECLARE @pc int, @ancien int, @neuf int, @fonction varchar(10), @jour date = (SELECT DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j);
-                SELECT @pc = ETJCMA_ID_PRCLL, @ancien = ETJCMA_ID_JUG_A_REMPLACER, @neuf = ETJCMA_ID_JUG_NOUVEAU, @fonction = ETJCMA_TYPE_CHANGEMENT_JUGE FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_DCJDC = @j;
+                SELECT @pc = IdProcedure, @ancien = IdMagistratAncien, @neuf = IdMagistratNouveau, @fonction = Nature FROM pcol.ChangementJuge WHERE IdDecision = @j;
                 IF @pc IS NOT NULL
                 BEGIN
-                    UPDATE v2.ETRE_JUGE_COMM_EN_ATTENTE SET ETJCMA_DATE_ORDOSIGN = NULL, ETJCMA_AUTEUR_ORDOSIGN = NULL WHERE ETJCMA_ID_DCJDC = @j;
-                    DELETE FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @pc AND ETJCM_ID_JUG = @neuf AND ETJCM_FONCTION_PC = @fonction;
-                    UPDATE v2.ETRE_JUGE_COMM SET ETJCM_FIN_MISSION = 0, ETJCM_DATE_FIN = NULL WHERE ETJCM_ID_PRCLL = @pc AND ETJCM_ID_JUG = @ancien AND ETJCM_FONCTION_PC = @fonction;
+                    UPDATE pcol.ChangementJuge SET SigneLe = NULL, SignePar = NULL WHERE IdDecision = @j;
+                    DELETE FROM pcol.OrganeProcedure WHERE IdProcedure = @pc AND IdMagistrat = @neuf AND FonctionOrgane = @fonction;
+                    UPDATE pcol.OrganeProcedure SET EstMissionTerminee = 0, DateFin = NULL WHERE IdProcedure = @pc AND IdMagistrat = @ancien AND FonctionOrgane = @fonction;
                 END
                 """, ("@j", decision));
         }
@@ -143,10 +143,10 @@ internal static partial class RejouerFormalite
             // Les organes de la procedure au jour de la signature : un mandataire nomme depuis n'y est pas encore, celui qui a fini depuis y est toujours.
             await ExecuterSqlAsync(v3, """
                 DECLARE @pc int = (SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i);
-                DELETE FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_DEBUT > @jour;
+                DELETE FROM pcol.OrganeProcedure WHERE IdProcedure = @pc AND IdMandataireJudiciaire IS NOT NULL AND DateDebut > @jour;
                 -- Un evenement deja survenu ce jour (la meme decision rejouee avec sa mere) ne se referait pas (_DoGenererEvenementsProcedure, :2546).
                 UPDATE pcol.Evenement SET DateEvenement = DATEADD(day, -1, DateEvenement) WHERE IdInstance = @i AND EstSurvenu = 1 AND DateEvenement >= CONVERT(date, GETDATE());
-                UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0, GRRPC_DATE_FIN = NULL WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_FIN > @jour;
+                UPDATE pcol.OrganeProcedure SET EstMissionTerminee = 0, DateFin = NULL WHERE IdProcedure = @pc AND IdMandataireJudiciaire IS NOT NULL AND DateFin > @jour;
                 """, ("@i", instance), ("@jour", jour));
             // L'ordonnance numerisee est restee dans VidiGED : une page vide sous son GUID, pour que la copie executoire du premier demandeur se fasse.
             await ExecuterSqlAsync(v3, """

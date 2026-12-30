@@ -36,8 +36,8 @@ public static partial class InterJuridictions
             {string.Join("\n    UNION ALL ", AvecFamille("CHAMBRE", "pcol.Chambre"), AvecFamille("SECTION", "pcol.Section"), AvecFamille("CODE_CABINET", "pcol.Cabinet"), ListeV3("TYPE_AUD_CAB", "pcol.TypeAudience", "Libelle"),
                 ListeV3("CODE_ACTE_PROCE", "pcol.TypeActeProcedure", "LibelleDeveloppe"), ListeV2("v2.NATURE_AFFAIRE", "R_NATUREAFFA", famille: "R_NATUREAFFA_INFOGREFFE_J29"), ListeV3("CATEGORIE_DEPOT", "rcs.CategorieDepot", "LibelleDeveloppe"),
                 ListeV2("v2.TYPE_DECISION", "R_TYPEDECISI"), ListeV3("FORME_JURIDIQUE_UTI", "ref.FormeJuridique", "LibelleExhaustif"), ListeV2("v2.CODE_PLUMITIF", "R_CODEPLUMIT"), ListeV2("v2.TYPE_CLASSEMENT", "R_TYPECLASSE"),
-                ListeV3("CALENDRIER", "ref.Calendrier", "LibelleDeveloppe"), Personnes("GREFFIER_ASSERMENTE", "ref.GreffierAssermente", "Id", "Nom", "Prenom"), Personnes("JUGE", "v2.JUGE", "JUG_ID_JUG", "JUG_NOM", "JUG_PRENOM"),
-                Personnes("PARQUETIER", "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR_NOM", "PRQTR_PRENOM"))}
+                ListeV3("CALENDRIER", "ref.Calendrier", "LibelleDeveloppe"), Personnes("GREFFIER_ASSERMENTE", "ref.GreffierAssermente", "Id", "Nom", "Prenom"), Personnes("JUGE", "pcol.Juge", "Id", "Patronyme", "Prenom"),
+                Personnes("PARQUETIER", "pcol.Parquetier", "Numero", "Patronyme", "Prenom"))}
         ) AS x
         WHERE NOT EXISTS (SELECT 1 FROM edi.EnvoiListe AS e WHERE e.Liste = x.Liste AND e.CodeGreffe = x.Code AND e.EstEnvoye = 1 AND ISNULL(e.Libelle, '') = ISNULL(x.Libelle, ''))
         ORDER BY x.Liste, LEN(x.Code), x.Code

@@ -397,13 +397,11 @@ internal static class CreancesPcV2
         var mandataireAmitel = (await CreationPcV2.ParametreAsync(geste, "ETCREA_EDITION_AVIS_MANDATAIRE_AMITEL", ct))?.Trim() == "1";
 
         // Les organes en mission de la PC (GERER_PC), dans leur ordre.
-        var gerer = await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct);
-        var numeroInterne = gerer.Contains("GRRPC_NUMERO_INTERNE") ? "g.GRRPC_NUMERO_INTERNE" : "CAST(NULL AS varchar(40))";
         var organes = new List<(string Fonction, int Id, string Abrege, string? Reference)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {numeroInterne} AS Reference
-            FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-            WHERE g.GRRPC_ID_PRCLL = @pc AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY g.GRRPC_NUM_ORDRE, g.GRRPC_ID_MNDPC
+            SELECT g.FonctionOrgane AS GRRPC_FONCTION_PC, g.IdMandataireJudiciaire AS GRRPC_ID_MNDPC, ISNULL(RTRIM(m.Abrege), '') AS Abrege, g.NumeroInterne AS Reference
+            FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireJudiciaire AS m ON m.Id = g.IdMandataireJudiciaire
+            WHERE g.IdProcedure = @pc AND ISNULL(g.EstMissionTerminee, 0) = 0 ORDER BY g.Ordre, g.IdMandataireJudiciaire
             """, ct, new SqlParameter("@pc", idPc)))
             while (await r.ReadAsync(ct))
                 organes.Add((FormeLigne.Texte(r, "GRRPC_FONCTION_PC").Trim(), r.GetInt32(1), FormeLigne.Texte(r, "Abrege"),

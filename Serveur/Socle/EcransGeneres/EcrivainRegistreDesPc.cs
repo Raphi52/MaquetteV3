@@ -97,8 +97,8 @@ internal sealed class EcrivainRegistreDesPc : IEcrivainEcran
     {
         var trouves = new List<(string Abrege, string Nom)>();
         await using (var r = await geste.LireAsync(juge
-                ? $"SELECT DISTINCT j.JUG_ABREGE AS Abrege, {OrganesPc.CiviliteNomPrenom("j.JUG_CIVILITE", "j.JUG_NOM", "j.JUG_PRENOM")} AS Nom FROM v2.JUGE AS j WHERE ISNULL(j.JUG_ABREGE, '') <> '' AND (j.JUG_ABREGE = @t OR j.JUG_NOM LIKE @contient) ORDER BY 1"
-                : $"SELECT DISTINCT m.MNDPC_ABREGE AS Abrege, {OrganesPc.CiviliteNomPrenom("m.MNDPC_CIVILITE", "m.MNDPC_NOM", "m.MNDPC_COMPLEMENT_NOM")} AS Nom FROM v2.MANDATAIRE_PC AS m WHERE ISNULL(m.MNDPC_ABREGE, '') <> '' AND (m.MNDPC_ABREGE = @t OR m.MNDPC_NOM LIKE @contient) ORDER BY 1",
+                ? $"SELECT DISTINCT j.Abrege AS Abrege, {OrganesPc.CiviliteNomPrenom("j.Civilite", "j.Patronyme", "j.Prenom")} AS Nom FROM pcol.Juge AS j WHERE ISNULL(j.Abrege, '') <> '' AND (j.Abrege = @t OR j.Patronyme LIKE @contient) ORDER BY 1"
+                : $"SELECT DISTINCT m.Abrege AS Abrege, {OrganesPc.CiviliteNomPrenom("m.Civilite", "m.Denomination", "m.ComplementDenomination")} AS Nom FROM pcol.MandataireNomme AS m WHERE ISNULL(m.Abrege, '') <> '' AND (m.Abrege = @t OR m.Denomination LIKE @contient) ORDER BY 1",
                 ct, new SqlParameter("@t", saisi), new SqlParameter("@contient", FormeLigne.Contient(saisi))))
             while (await r.ReadAsync(ct)) trouves.Add((FormeLigne.Texte(r, "Abrege").Trim(), FormeLigne.Texte(r, "Nom").Trim()));
         var exacts = trouves.Where(t => t.Abrege.Equals(saisi, StringComparison.OrdinalIgnoreCase)).ToList();

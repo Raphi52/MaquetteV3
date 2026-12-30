@@ -64,6 +64,10 @@ autour d'elle (juges, mandataires, dirigeants, intervenants, établissements, d�
 |---|---|
 | `JURIDICTION_EXTERIEURE` | `ref.Juridiction` (`Base/migrations/REF-132_juridictions.sql`) |
 | `FONCTION_PC`, `CODE_MISSION` | `pcol.FonctionOrgane`, `pcol.TypeMission` (`Base/migrations/PCOL-004_listes-organes.sql`) |
+| `JUGE`, `PARQUETIER` | `pcol.Magistrat` (`Base/migrations/PCOL-005_organes.sql`) ; lus par `pcol.Juge` et `pcol.Parquetier` |
+| `MANDATAIRE_PC` | `pcol.MandataireJudiciaire` ; lu par `pcol.MandataireNomme` |
+| `ETRE_JUGE_COMM`, `GERER_PC` | `pcol.OrganeProcedure` ; lus par `pcol.JugeDesigne` et `pcol.MandataireDesigne` |
+| `ETRE_JUGE_COMM_EN_ATTENTE` | `pcol.ChangementJuge` |
 | `RIG_MOTS_DIRECTEUR_*`, `ACTEUR_SUPP` | archive : plus rien ne les écrit |
 
 Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
@@ -74,3 +78,12 @@ Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 3. **`TypeFonction` dit qui peut tenir une fonction** (juge ou mandataire, d'une procédure ou d'une prévention ; 0 : un intervenant) et `EstOrgane` si c'est un organe :
    les listes proposées à l'écran en viennent, aucun code n'est écrit dans le programme.
 4. **Les formules de politesse et le vocatif d'une juridiction** sont vides partout dans RIG_DEV : non repris.
+5. **Un juge, un parquetier et un mandataire ont chacun leur identité** (`rcs.Identite`), écrite par `PersonnesRcs` seul ; les vues rendent le nom à côté du rôle. Rien
+   dans RIG v2 ne dit que deux fiches sont la même personne : aucune n'est réunie sur son nom. Un mandataire rejoint une société connue s'il a le même SIREN valide ET
+   le même nom (28 mandataires sur 852 ont un SIREN).
+6. **Un numéro de RIG v2 ne sert qu'à une table.** Le juge et le juge nommé gardent le leur ; le parquetier et le mandataire nommé, dont les numéros sont aussi ceux de
+   l'autre table (50 571 sur 51 125), en reçoivent un neuf, l'ancien reste dans `IdV2`. `pcol.Parquetier.Numero` rend l'ancien, que `v2.COMPOSITION` vise encore.
+7. **Une procédure ou une prévention, jamais les deux ; un juge ou un mandataire, jamais les deux** : deux contraintes de `pcol.OrganeProcedure`.
+8. **La marque « à diffuser à Experian » de la fiche n'existe plus** : l'envoi aux juridictions compare lui-même chaque fiche à son dernier envoi (`edi.EnvoiListe`).
+9. **Non repris de la fiche du mandataire** : les cases de ce qu'il peut tenir (`MDJ_LIQ`, `COP`, `ADJ`, `CEP`, `MAH_CON`), qu'aucun écran de la V3 ne lit ; sa fonction se
+   lit là où il est nommé.

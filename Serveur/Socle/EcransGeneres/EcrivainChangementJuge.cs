@@ -122,11 +122,11 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         var critereJuge = (geste.Demande.Valeurs.GetValueOrDefault(CritereJuge) ?? "").Trim();
         if (critereJuge.Length == 0) return IssueGeste.Refuser("Vous devez saisir un juge à remplacer pour lancer la recherche");
         var aRemplacer = await JugesAsync(geste, $"""
-            SELECT DISTINCT j.JUG_ID_JUG, j.JUG_NOM, j.JUG_PRENOM FROM v2.JUGE AS j
-            JOIN v2.ETRE_JUGE_COMM AS ej ON ej.ETJCM_ID_JUG = j.JUG_ID_JUG
-            WHERE ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {Fonctions(suppleant)}
-              AND ej.ETJCM_ID_PRCLL IN ({string.Join(", ", ids.Select((_, k) => "@pc" + k))})
-              AND (j.JUG_NOM LIKE @juge OR j.JUG_PRENOM LIKE @juge OR j.JUG_ABREGE LIKE @juge)
+            SELECT DISTINCT j.Id AS JUG_ID_JUG, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM FROM pcol.Juge AS j
+            JOIN pcol.JugeDesigne AS ej ON ej.IdMagistrat = j.Id
+            WHERE ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {Fonctions(suppleant)}
+              AND ej.IdProcedure IN ({string.Join(", ", ids.Select((_, k) => "@pc" + k))})
+              AND (j.Patronyme LIKE @juge OR j.Prenom LIKE @juge OR j.Abrege LIKE @juge)
             """, ct, [new SqlParameter("@juge", FormeLigne.Contient(critereJuge)), .. ids.Select((id, k) => new SqlParameter("@pc" + k, Entier(id) ?? 0))]);
         if (aRemplacer.Count == 0)
             return IssueGeste.Refuser($"Aucune PC cochée n'a « {critereJuge} » pour juge-commissaire {(suppleant ? "suppléant" : "titulaire")} en mission.");
@@ -343,10 +343,10 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             }
 
             // Le changement en attente (PROC_CHJCM.cs:252-261).
-            await geste.InsererAsync("v2.ETRE_JUGE_COMM_EN_ATTENTE", "ETJCMA_ID_ETJCMA", new Dictionary<string, object?>
+            await geste.InsererAsync("pcol.ChangementJuge", "Id", new Dictionary<string, object?>
             {
-                ["ETJCMA_ID_DCJDC"] = idDecision, ["ETJCMA_ID_PRCLL"] = pc.Id, ["ETJCMA_ID_JUG_A_REMPLACER"] = ancien.Id, ["ETJCMA_ID_JUG_NOUVEAU"] = nouveau.Id,
-                ["ETJCMA_TYPE_CHANGEMENT_JUGE"] = suppleant ? "JCS" : "JCT", ["ETJCMA_DATE_CREATION"] = geste.Maintenant, ["ETJCMA_AUTEUR_CREATION"] = auteur,
+                ["IdDecision"] = idDecision, ["IdProcedure"] = pc.Id, ["IdMagistratAncien"] = ancien.Id, ["IdMagistratNouveau"] = nouveau.Id,
+                ["Nature"] = suppleant ? "JCS" : "JCT", ["CreeLe"] = geste.Maintenant, ["CreePar"] = auteur,
             }, ct);
             roles.Add(instance.NumRole);
             rapport.Add([pc.Numero, pc.NomAffaire, typeChangement, instance.NumRole, factureDuRapport, numeroDemande]);
@@ -480,9 +480,9 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// <summary>Un juge saisi : son abrege exact, sinon un seul juge dont le nom ou le prenom le contient ; null sinon.</summary>
     private static async Task<Juge?> JugeSaisiAsync(GesteEnCours geste, string saisi, CancellationToken ct)
     {
-        var parAbrege = await JugesAsync(geste, "SELECT JUG_ID_JUG, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ABREGE = @s", ct, [new SqlParameter("@s", saisi)]);
+        var parAbrege = await JugesAsync(geste, "SELECT Id AS JUG_ID_JUG, Patronyme AS JUG_NOM, Prenom AS JUG_PRENOM FROM pcol.Juge WHERE Abrege = @s", ct, [new SqlParameter("@s", saisi)]);
         if (parAbrege.Count == 1) return parAbrege[0];
-        var parNom = await JugesAsync(geste, "SELECT JUG_ID_JUG, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_NOM LIKE @s OR JUG_PRENOM LIKE @s", ct,
+        var parNom = await JugesAsync(geste, "SELECT Id AS JUG_ID_JUG, Patronyme AS JUG_NOM, Prenom AS JUG_PRENOM FROM pcol.Juge WHERE Patronyme LIKE @s OR Prenom LIKE @s", ct,
             [new SqlParameter("@s", FormeLigne.Contient(saisi))]);
         return parNom.Count == 1 ? parNom[0] : null;
     }

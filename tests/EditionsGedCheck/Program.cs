@@ -263,14 +263,11 @@ internal static class Banc
             CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
                 DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
                 DTINS_NOM_COFFRE varchar(100) NULL, DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
-            CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(5) NULL, JUG_PRENOM varchar(50) NULL, JUG_NOM varchar(50) NULL,
-                JUG_ADRESSE_MAIL varchar(100) NULL, JUG_ACTIF bit NULL);
-            CREATE TABLE v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM int NOT NULL PRIMARY KEY, ETJCM_ID_PRCLL int NULL, ETJCM_ID_JUG int NULL, ETJCM_FONCTION_PC varchar(10) NULL, ETJCM_FIN_MISSION bit NULL);
             """);
         await Executer(greffe.Connexion, """
             UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NOM_AFFAIRE = 'BANC GED' WHERE PRCLL_ID_PRCLL = 3970101;
-            INSERT INTO v2.JUGE VALUES (1, 'M.', 'Jean', 'COMMISSAIRE', 'jean.commissaire@juge.example', 1), (2, 'Mme', 'Anne', 'SANSMAIL', NULL, 1), (3, 'M.', 'Luc', 'PARTI', 'luc.parti@juge.example', 0);
-            INSERT INTO v2.ETRE_JUGE_COMM VALUES (1, 3970101, 1, 'JC', 0), (2, 3970101, 3, 'JC', 1);
+            INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_CIVILITE, JUG_PRENOM, JUG_NOM, JUG_ADRESSE_MAIL, JUG_ACTIF) VALUES (1, 'M.', 'Jean', 'COMMISSAIRE', 'jean.commissaire@juge.example', 1), (2, 'Mme', 'Anne', 'SANSMAIL', NULL, 1), (3, 'M.', 'Luc', 'PARTI', 'luc.parti@juge.example', 0);
+            INSERT INTO jeu.JugeDesigneV2 (ETJCM_ID_ETJCM, ETJCM_ID_PRCLL, ETJCM_ID_JUG, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION) VALUES (1, 3970101, 1, 'JC', 0), (2, 3970101, 3, 'JC', 1);
             INSERT INTO soc.ListeDiffusion (Code, Libelle, Adresses, Rcs, Judiciaire, Prive, Actif) VALUES ('BANC', 'Mandataires du banc', 'a@banc.example;b@banc.example', 0, 1, '*', 1),
                 ('PRIVEE', 'Liste d''un collègue', 'c@banc.example', 0, 1, 'autre.agent', 1), ('VIEILLE', 'Liste inactive', 'd@banc.example', 0, 1, '*', 0);
             """);

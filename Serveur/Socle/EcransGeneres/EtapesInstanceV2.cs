@@ -371,8 +371,8 @@ internal static partial class EtapesInstanceV2
     /// de RIG v2 tel quel, un Contains sur le texte (OPE_PREP_DECISION.cs:484). Faux sans juge, ou sur une base sans la colonne.</summary>
     internal static async Task<bool> SigneEnDematerialiseAsync(GesteEnCours geste, int? juge, string typeInstance, CancellationToken ct)
     {
-        if (juge is not { } j || !(await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")) return false;
-        return await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+        if (juge is not { } j ) return false;
+        return await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                    new SqlParameter("@j", j)) is string types && types.Contains(typeInstance, StringComparison.Ordinal);
     }
 
@@ -1327,7 +1327,7 @@ internal static partial class EtapesInstanceV2
         if (s.TryGetValue(ChampJuge, out var js))
         {
             if (js.Length == 0) juge = null;
-            else if (await IdParAbregeAsync(geste, "v2.JUGE", "JUG_ID_JUG", "JUG_ABREGE", "JUG_ACTIF", Code(js), ct) is { } idJuge) juge = idJuge;
+            else if (await IdParAbregeAsync(geste, "pcol.Juge", "Id", "Abrege", "EstActif", Code(js), ct) is { } idJuge) juge = idJuge;
             else erreurs.Add(Erreur(S, ChampJuge, $"« {ChampJuge} » : « {Code(js)} » n'est pas un juge actif (table JUGE)."));
         }
         if (s.TryGetValue(ChampGreffier, out var gs))
@@ -2417,8 +2417,8 @@ internal static partial class EtapesInstanceV2
             string C(string c) => col.Contains(c) ? "c." + c : "NULL";
             var etat = (await ColonnesAsync(cn, "v2.ETAT_TRAITMENT", ct)).Contains("R_ETATTRAITM_LIBELLE_ECRAN")
                 ? $"(SELECT TOP (1) t.R_ETATTRAITM_LIBELLE_ECRAN FROM v2.ETAT_TRAITMENT AS t WHERE t.R_ETATTRAITM_VALEUR = {C("CFEC_ETAT")})" : C("CFEC_ETAT");
-            var mandataire = (await ColonnesAsync(cn, "v2.MANDATAIRE_PC", ct)).Contains("MNDPC_NOM")
-                ? $"(SELECT TOP (1) RTRIM(m.MNDPC_NOM) FROM v2.MANDATAIRE_PC AS m WHERE m.MNDPC_ID_MNDPC = {C("CFEC_ID_DESTINATAIRE")})" : "NULL";
+            var mandataire = (await ColonnesAsync(cn, "pcol.MandataireNomme", ct)).Contains("Denomination")
+                ? $"(SELECT TOP (1) RTRIM(m.Denomination) FROM pcol.MandataireNomme AS m WHERE m.Id = {C("CFEC_ID_DESTINATAIRE")})" : "NULL";
             var institution = (await ColonnesAsync(cn, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_LIBELLE")
                 ? $"(SELECT TOP (1) d.DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL AS d WHERE d.DTINS_CODE = {C("CFEC_TYPE_DE_DESTINATAIRE")})" : "NULL";
             await using var r = await LectureV2.LireAsync(cn, $"""

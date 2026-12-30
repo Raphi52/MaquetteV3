@@ -222,7 +222,7 @@ valeur: Organes › Ajouter un organe = LQJ MPCLQJ
 valeur: Organes › Date de la mission = 2026-06-01
 resultat: fait
 contient: organes ajoutés : LQJ MPCLQJ
-controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MAX(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23))) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'LQJ' => 1|1|2026-06-01
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MAX(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23))) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_PRCLL = 1316106 AND GRRPC_FONCTION_PC = 'LQJ' => 1|1|2026-06-01
 ---
 # 35. Un mandataire inactif (MPCINACT) n'entre pas au repertoire actif : rouge sur « Ajouter un organe ». Jumeau accepte : bloc 34 (MPCLQJ actif).
 geste: Enregistrer
@@ -249,7 +249,7 @@ valeur: Organes › Ajouter un organe = JCS MPCJCT
 valeur: Organes › Date de la mission = 2026-06-02
 resultat: fait
 contient: organes ajoutés : JCS MPCJCT
-controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1316106 AND ETJCM_FONCTION_PC = 'JCS' => 1|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE)) FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_PRCLL = 1316106 AND ETJCM_FONCTION_PC = 'JCS' => 1|1
 ---
 # 38. Un ajout sans date de mission : rouge sur « Date de la mission ». Jumeau accepte : bloc 34 (avec sa date).
 geste: Enregistrer
@@ -266,7 +266,7 @@ valeur: Organes › Terminer la mission = LIQ MPCLIQ
 valeur: Organes › Date de la mission = 2026-06-15
 resultat: fait
 contient: fins de mission : LIQ MPCLIQ
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316951 => 1|2026-06-15
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316951 => 1|2026-06-15
 ---
 # 40. Le meme liquidateur n'est plus en mission : sa fin de mission est refusee sur « Terminer la mission », rien n'est ecrit. Jumeau accepte : bloc 39.
 geste: Enregistrer
@@ -292,7 +292,7 @@ valeur: Organes › Ajouter un organe = MAH MPCLQJ
 valeur: Organes › Date de la mission = 2026-06-03
 resultat: fait
 contient: organes ajoutés : MAH MPCLQJ
-controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_FONCTION_PC)) FROM v2.GERER_PC WHERE GRRPC_ID_PREVE = 1316201 => 1|MAH
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_FONCTION_PC)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_PREVE = 1316201 => 1|MAH
 ---
 # 43. Un juge (JCS, N° 1 du tableau de la fiche : MPCJCT) remplacé par MPCJCS2, juge suppléant actif : la ligne garde son rang, sa fonction et son id
 #     (OPE_JUGE.cs:314, la personne). Jumeaux refusés : blocs 44 (abrégé qui n'est pas un juge JCS), 45 (N° hors du tableau).
@@ -302,7 +302,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 1
 valeur: Organes › Nouvel abrégé de l'organe = MPCJCS2
 resultat: fait
 contient: organe n° 1 modifié
-controle: SELECT CONCAT(ETJCM_ID_JUG, '|', ETJCM_NUM_ORDRE, '|', ETJCM_FONCTION_PC) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 1316912|1|JCS
+controle: SELECT CONCAT(ETJCM_ID_JUG, '|', ETJCM_NUM_ORDRE, '|', ETJCM_FONCTION_PC) FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => 1316912|1|JCS
 ---
 # 44. Un abrégé qui n'est pas un juge actif avec la qualité JCS (MPCLIQ est un mandataire) : rouge sur « Nouvel abrégé de l'organe ». Jumeau accepté : bloc 43.
 geste: Enregistrer
@@ -327,7 +327,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 4
 valeur: Organes › Nouvelle mission de l'administrateur = SUR
 resultat: fait
 contient: organe n° 4 modifié
-controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_CODE_MISSION, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956 => 1316907|SUR|1|ADJ
+controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_CODE_MISSION, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316956 => 1316907|SUR|1|ADJ
 ---
 # 47. Une mission sur un COP (N° 5), qui n'est pas administrateur : rouge sur la mission. Jumeau accepté : bloc 46 (ADJ).
 geste: Enregistrer
@@ -352,7 +352,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 5
 valeur: Organes › Nouvel abrégé de l'organe = MPCLIQ
 resultat: fait
 contient: organe n° 5 modifié
-controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316953 => 1316901|1|COP
+controle: SELECT CONCAT(GRRPC_ID_MNDPC, '|', GRRPC_NUM_ORDRE, '|', GRRPC_FONCTION_PC) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316953 => 1316901|1|COP
 ---
 # 50. Un mandataire inactif (MPCINACT, MNDPC_ACTIF = 0) n'entre pas au répertoire actif : rouge sur le nouvel abrégé. Jumeau accepté : bloc 49.
 geste: Enregistrer
@@ -378,7 +378,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 5
 valeur: Organes › Supprimer l'organe = oui
 resultat: fait
 contient: organe n° 5 supprimé
-controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MIN(GRRPC_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316953), '|', (SELECT GRRPC_NUM_ORDRE FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956)) FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = 1316107 AND GRRPC_FONCTION_PC = 'COP' => 2|2|1|0|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(GRRPC_NUM_ORDRE), '|', MIN(GRRPC_NUM_ORDRE), '|', (SELECT COUNT(*) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316953), '|', (SELECT GRRPC_NUM_ORDRE FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316956)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_PRCLL = 1316107 AND GRRPC_FONCTION_PC = 'COP' => 2|2|1|0|1
 ---
 # 53. Un juge supprimé (JCS, N° 2 : MPCJCT) : la ligne disparaît, les juges qui suivent gardent leur rang (RIG v2 ne renumérote pas les juges, OPE_JUGE.cs:596-606).
 geste: Enregistrer
@@ -387,7 +387,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 2
 valeur: Organes › Supprimer l'organe = oui
 resultat: fait
 contient: organe n° 2 supprimé
-controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE), '|', (SELECT ETJCM_NUM_ORDRE FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316966)) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = 1316107 => 2|3|3
+controle: SELECT CONCAT(COUNT(*), '|', MAX(ETJCM_NUM_ORDRE), '|', (SELECT ETJCM_NUM_ORDRE FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316966)) FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_PRCLL = 1316107 => 2|3|3
 ---
 # 54. Une modification sans N° : rouge sur le N°. Jumeau accepté : bloc 43.
 geste: Enregistrer
@@ -460,7 +460,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 1
 valeur: Organes › Nouvelle date de début de l'organe = 2026-03-01
 resultat: fait
 contient: organe n° 1 modifié
-controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
 ---
 # 63. Une date de début illisible (2026-13-45) : rouge sur « Nouvelle date de début de l'organe », rien n'est écrit (la date du bloc 62 reste). Jumeau accepté : bloc 62.
 geste: Enregistrer
@@ -469,7 +469,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 1
 valeur: Organes › Nouvelle date de début de l'organe = 2026-13-45
 resultat: refuse
 erreur: Organes › Nouvelle date de début de l'organe = « Nouvelle date de début de l'organe » : date illisible (2026-13-45).
-controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
 ---
 # 64. Une date de fin sur un organe encore en mission (N° 1) : rouge sur « Nouvelle date de fin de l'organe », rien n'est écrit. Jumeau accepté : bloc 67 (mission terminée).
 geste: Enregistrer
@@ -478,7 +478,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 1
 valeur: Organes › Nouvelle date de fin de l'organe = 2026-03-10
 resultat: refuse
 erreur: Organes › Nouvelle date de fin de l'organe = « Nouvelle date de fin de l'organe » : la mission de cet organe n'est pas terminée. Sa date de fin ne se saisit que pour une mission terminée.
-controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_FIN, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => -
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_FIN, 23), '-') FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316964 => -
 ---
 # 65. Réouvrir la mission d'un administrateur encore en mission (N° 3, ADJ MPCADJ) : rouge sur « Réouvrir la mission de l'organe », rien n'est écrit. Jumeau accepté : bloc 69 (mission terminée).
 geste: Enregistrer
@@ -487,7 +487,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 3
 valeur: Organes › Réouvrir la mission de l'organe = oui
 resultat: refuse
 erreur: Organes › Réouvrir la mission de l'organe = « Réouvrir la mission de l'organe » : sa mission n'est pas terminée, il n'y a rien à rouvrir.
-controle: SELECT CONVERT(int, GRRPC_FIN_MISSION) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316956 => 0
+controle: SELECT CONVERT(int, GRRPC_FIN_MISSION) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316956 => 0
 ---
 # 66. Fin de mission de COP MPCCOP2 (N° 4) par la grille (« Terminer la mission », comme les autres fins) : la mission se termine au 15/04/2026.
 geste: Enregistrer
@@ -496,7 +496,7 @@ valeur: Organes › Terminer la mission = COP MPCCOP2
 valeur: Organes › Date de la mission = 2026-04-15
 resultat: fait
 contient: fins de mission : COP MPCCOP2
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-15
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-15
 ---
 # 67. Une date de fin sur la mission terminée de N° 4 : elle se réécrit. Jumeau refusé : bloc 64 (mission en cours).
 geste: Enregistrer
@@ -505,7 +505,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 4
 valeur: Organes › Nouvelle date de fin de l'organe = 2026-04-20
 resultat: fait
 contient: organe n° 4 modifié
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
 ---
 # 68. Une date de fin et la réouverture ensemble sur N° 4 : une mission réouverte n'a pas de date de fin. Rouge sur « Nouvelle date de fin de l'organe », rien n'est écrit (la date du bloc 67 reste). Jumeaux acceptés : blocs 67 (date seule) et 69 (réouverture seule).
 geste: Enregistrer
@@ -515,7 +515,7 @@ valeur: Organes › Nouvelle date de fin de l'organe = 2026-04-22
 valeur: Organes › Réouvrir la mission de l'organe = oui
 resultat: refuse
 erreur: Organes › Nouvelle date de fin de l'organe = « Nouvelle date de fin de l'organe » : une mission réouverte n'a pas de date de fin. Retirez l'une des deux saisies.
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 1|2026-04-20
 ---
 # 69. Réouverture de la mission terminée de N° 4 : la fin de mission est décochée, et la date de fin reste en place (RIG v2 : le champ lié se cache, il ne se vide pas). Jumeau refusé : bloc 65 (mission en cours).
 geste: Enregistrer
@@ -524,7 +524,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 4
 valeur: Organes › Réouvrir la mission de l'organe = oui
 resultat: fait
 contient: organe n° 4 modifié
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
 ---
 # 70. Une mission déjà rouverte (N° 4, de nouveau en mission) : rien à rouvrir, rouge sur « Réouvrir la mission de l'organe ». Jumeau accepté : bloc 69.
 geste: Enregistrer
@@ -533,7 +533,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 4
 valeur: Organes › Réouvrir la mission de l'organe = oui
 resultat: refuse
 erreur: Organes › Réouvrir la mission de l'organe = « Réouvrir la mission de l'organe » : sa mission n'est pas terminée, il n'y a rien à rouvrir.
-controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
+controle: SELECT CONCAT(GRRPC_FIN_MISSION, '|', CONVERT(varchar(10), GRRPC_DATE_FIN, 23)) FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 0|2026-04-20
 ---
 # 71. Une date de début sur un mandataire (N° 4, COP MPCCOP2) : elle s'écrit dans GRRPC_DATE_DEBUT, mission en cours ou non.
 geste: Enregistrer
@@ -542,7 +542,7 @@ valeur: Organes › N° de l'organe à modifier ou supprimer = 4
 valeur: Organes › Nouvelle date de début de l'organe = 2026-03-05
 resultat: fait
 contient: organe n° 4 modifié
-controle: SELECT ISNULL(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23), '-') FROM v2.GERER_PC WHERE GRRPC_ID_GRRPC = 1316954 => 2026-03-05
+controle: SELECT ISNULL(CONVERT(varchar(10), GRRPC_DATE_DEBUT, 23), '-') FROM jeu.MandataireDesigneV2 WHERE GRRPC_ID_GRRPC = 1316954 => 2026-03-05
 ---
 # 72. Une date de début et la suppression du même organe (N° 2) : refusées sur « Supprimer l'organe », rien n'est écrit, ni la suppression ni la date. Jumeau accepté : bloc 62 (la date seule).
 geste: Enregistrer
@@ -552,7 +552,7 @@ valeur: Organes › Nouvelle date de début de l'organe = 2026-03-02
 valeur: Organes › Supprimer l'organe = oui
 resultat: refuse
 erreur: Organes › Supprimer l'organe = « Supprimer l'organe » : supprimez cet organe, ou modifiez-le, pas les deux.
-controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(10), MAX(ETJCM_DATE_DEBUT), 23), '-')) FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316966 => 1|-
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(10), MAX(ETJCM_DATE_DEBUT), 23), '-')) FROM jeu.JugeDesigneV2 WHERE ETJCM_ID_ETJCM = 1316966 => 1|-
 ---
 # 73. Une saisie de date sans n° d'organe : rouge sur « N° de l'organe à modifier ou supprimer », rien n'est écrit. Jumeau accepté : bloc 62 (avec son n°).
 geste: Enregistrer

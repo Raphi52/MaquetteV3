@@ -132,7 +132,7 @@ public static class Audiences
             ("AUDNC_DATE_DIFFUSION", "DiffuseeLe") // l'interconnexion des juridictions (InterJuridictionsExtractions.cs)
         ])
         {
-            Liens = ["TypeAudience", "Chambre", "Section", "Cabinet", "IdGreffierAssermente"],
+            Liens = ["TypeAudience", "Chambre", "Section", "Cabinet", "IdGreffierAssermente", "IdJuge"], Visees = new() { ["IdJuge"] = "JUGE" },
         },
         new("APPEL_AFFAIRE", "AppelAffaire", "APPAF_ID_APPAF",
         [

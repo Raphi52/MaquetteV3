@@ -40,9 +40,9 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) p.PYEUR_ID_PYEUR, p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE,
-               p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, m.MNDPC_ABREGE, COUNT(*) OVER () AS Total
+               p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, m.Abrege AS MNDPC_ABREGE, COUNT(*) OVER () AS Total
         FROM v2.PAYEUR AS p
-        LEFT JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = p.PYEUR_ID_MNDPC
+        LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
         WHERE p.PYEUR_IS_PRINCIPAL = 1 /*filtres*/
         ORDER BY p.PYEUR_ABREGE, p.PYEUR_ID_PYEUR
         """;
@@ -88,10 +88,10 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
         if (CriteresConsultation.Entier(id) is not { } n) return null;
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE, p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE,
-                   p.PYEUR_EMAIL, m.MNDPC_ABREGE AS Mandataire,
+                   p.PYEUR_EMAIL, m.Abrege AS Mandataire,
                    (SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR) AS Ventilations,
                    (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR) AS Factures
-            FROM v2.PAYEUR AS p LEFT JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = p.PYEUR_ID_MNDPC
+            FROM v2.PAYEUR AS p LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
             WHERE p.PYEUR_ID_PYEUR = @id AND p.PYEUR_IS_PRINCIPAL = 1
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;

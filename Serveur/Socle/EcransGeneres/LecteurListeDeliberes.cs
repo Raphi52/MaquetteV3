@@ -70,7 +70,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) i.INSTN_ID_INSTN AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomAffaire, d.DateDelib,
-               DATEDIFF(day, d.DateDelib, @ref) AS Duree, LTRIM(RTRIM(j.JUG_NOM + ISNULL(' ' + j.JUG_PRENOM, ''))) AS Juge,
+               DATEDIFF(day, d.DateDelib, @ref) AS Duree, LTRIM(RTRIM(j.Patronyme + ISNULL(' ' + j.Prenom, ''))) AS Juge,
                (SELECT TOP (1) cp.R_CODEPLUMIT_VALEUR FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
                 JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
                 WHERE aa.IdInstance = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0
@@ -84,7 +84,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
                CASE WHEN dj.IdDj IS NULL THEN 0 ELSE 1 END AS AvecDj,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i
-        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = i.INSTN_ID_JUG
+        LEFT JOIN pcol.Juge AS j ON j.Id = i.INSTN_ID_JUG
         CROSS APPLY (SELECT {{DateDelib}} AS DateDelib) AS d
         OUTER APPLY (SELECT TOP (1) x.DCJDC_ID_DCJDC AS IdDj, td.R_TYPEDECISI_SYNONYME AS TypeDj, ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) AS DateDj,
                             x.DCJDC_LOCALISATION AS Localisation
@@ -120,7 +120,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         // et chaque ligne les porte dans son identifiant (IdLigne), pour que le geste n'ait que ses lignes.
         var juge = recherche.Critere(CritereJuge);
         if (juge is not null)
-            filtres.Ajouter("i.INSTN_ID_JUG IN (SELECT JUG_ID_JUG FROM v2.JUGE WHERE JUG_ACTIF = 1 AND JUG_NOM + ISNULL(' ' + JUG_PRENOM, '') = @juge)",
+            filtres.Ajouter("i.INSTN_ID_JUG IN (SELECT Id FROM pcol.Juge WHERE EstActif = 1 AND Patronyme + ISNULL(' ' + Prenom, '') = @juge)",
                             ("@juge", juge));
         var enrolement = CriteresConsultation.Date(recherche.Critere(CritereEnrolement));
         if (enrolement is { } depuis)

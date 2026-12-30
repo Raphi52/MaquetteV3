@@ -178,7 +178,7 @@ internal static partial class RejouerFormalite
     private static async Task RemettreReglagesAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, Dictionary<string, object?> i, List<Dictionary<string, object?>> decisions, TextWriter sortie)
     {
         foreach (var juge in decisions.Select(x => T(x, "JUG_ABREGE")).Where(x => x.Length > 0).Distinct())
-            await ExecuterSqlAsync(v3, "UPDATE v2.JUGE SET JUG_ACTIF = 1 WHERE JUG_ABREGE = @j", ("@j", juge));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.Magistrat SET EstActif = 1 WHERE EstParquet = 0 AND Abrege = @j", ("@j", juge));
         var code = (await LireAsync(v2, "SELECT R_CODEAFFAIR_DATE_MODIF AS le, R_CODEAFFAIR_CODE_EVE_PRO_CREA AS ev FROM dbo.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ("@c", i["INSTN_CODE_AFFAIRE"]))).Single();
         var evenements = T(code, "ev");
         if (code["le"] is DateTime le && le > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture))

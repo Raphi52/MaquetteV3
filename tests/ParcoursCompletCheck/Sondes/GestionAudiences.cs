@@ -21,13 +21,10 @@ public sealed class SondeGestionAudiences : ISondeEcran
     public string Code => "PROC_GESTAUDS";
 
     public string? Jeu => $"""
-        IF OBJECT_ID('v2.JUGE') IS NULL
-            CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL);
-        {ColonnesLot9.Ajouter("JUGE", ("JUG_ABREGE", "varchar(16) NULL"), ("JUG_PRENOM", "varchar(20) NULL"))}
         EXEC sp_executesql N'
         INSERT INTO pcol.Chambre (Code, Libelle) VALUES (''K39G'', ''Chambre G de la sonde 39''), (''K39H'', ''Chambre H de la sonde 39'');
         INSERT INTO pcol.Cabinet (Code, Libelle) VALUES (''C39G'', ''Cabinet G de la sonde 39'');
-        INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (3900601, ''S39J1'', ''M.'', ''JUGE GESTAUDS'', ''Un''),
+        INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (3900601, ''S39J1'', ''M.'', ''JUGE GESTAUDS'', ''Un''),
             (3900602, ''S39J2'', ''Mme'', ''JUGE AUTRE'', ''Deux'');
         SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom) VALUES (3900611, ''S39G1'', ''Mme'', ''GREFFIER GESTAUDS'', ''Anne''); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
         INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)

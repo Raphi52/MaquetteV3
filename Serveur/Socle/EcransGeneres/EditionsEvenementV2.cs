@@ -75,7 +75,7 @@ internal static class EditionsEvenementV2
         public bool Etranger => Pays is not ("FRA" or "AND" or "MDA" or "");
         /// <summary>LRAR_ETRANGER_AU_GREFFE_DESACTIVE : le greffe laisse a la file Amitel les recommandes vers l'etranger ; faux par defaut (:337-340).</summary>
         public bool EtrangerParAmitel { get; init; }
-        /// <summary>REFERENCE_DESTINATAIRE (un mandataire : GRRPC_NUMERO_INTERNE, :1647, :2009) ; null : absent, comme le serialiseur de
+        /// <summary>REFERENCE_DESTINATAIRE (un mandataire : son numero interne, :1647, :2009) ; null : absent, comme le serialiseur de
         /// RIG v2 omet un attribut nul.</summary>
         public string? Reference { get; init; }
         /// <summary>IS_BOITE_INTERNE_GREFFE : l'adresse a un type special (toque, case, boite du greffe : ADRBS_TYPE_SPECIAL, :1286) ;
@@ -1255,40 +1255,40 @@ internal static class EditionsEvenementV2
     }
 
     /// <summary>Les juges, mandataires, entourage et dirigeants d'une PC (…_ID_PRCLL) ou d'une prevention (…_ID_PREVE) : memes tables
-    /// (:1607-1767 ; :1968-2097). Un juge d'une PC a pour valeur ETJCM_ID_JUG, d'une prevention JUG_ID_JUG : le meme nombre.</summary>
+    /// (:1607-1767 ; :1968-2097). Un juge d'une PC a pour valeur le numero du juge, comme celui d'une prevention.</summary>
     private static async Task OrganesAsync(GesteEnCours geste, List<Destinataire> liste, string lien, int id, bool estPc, CancellationToken ct)
     {
         SqlParameter[] Id() => [new("@id", id), new("@auj", geste.Maintenant.Date)];
         var (colEj, colJug, colGer, colMnd, colEnt, colDir) =
-            (await RelancesRsurv.ColonnesAsync(geste, "v2.ETRE_JUGE_COMM", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct),
-             await RelancesRsurv.ColonnesAsync(geste, "v2.GERER_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct),
+            (await RelancesRsurv.ColonnesAsync(geste, "pcol.JugeDesigne", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.Juge", ct),
+             await RelancesRsurv.ColonnesAsync(geste, "pcol.MandataireDesigne", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.MandataireNomme", ct),
              await RelancesRsurv.ColonnesAsync(geste, "v2.ENTOURAGE_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct));
-        if (Toutes(colEj, "ETJCM_ID_" + lien, "ETJCM_ID_ETJCM", "ETJCM_FONCTION_PC") && Toutes(colJug, "JUG_ID_JUG", "JUG_CIVILITE", "JUG_NOM"))
+        if (Toutes(colEj, OrganesPc.Porteur(lien), "Id", "FonctionOrgane") && Toutes(colJug, "Id", "Civilite", "Patronyme"))
             await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
             {
-                ["Code"] = "ej.ETJCM_FONCTION_PC", ["Valeur"] = "CONVERT(varchar(40), j.JUG_ID_JUG)", ["Civ"] = "j.JUG_CIVILITE", ["Abr"] = await AbregeAsync(geste, "j.JUG_CIVILITE", ct),
-                ["P1"] = "j.JUG_NOM", ["P2"] = Ou(colJug, "JUG_PRENOM", "j"), ["IdAdr"] = Ou(colJug, "JUG_ID_ADRBS", "j", "int"), ["Email"] = Ou(colJug, "JUG_ADRESSE_MAIL", "j"),
-                ["Cle"] = "'ETRE_JUGE_COMM_' + CONVERT(varchar(20), j.JUG_ID_JUG)",
+                ["Code"] = "ej.FonctionOrgane", ["Valeur"] = "CONVERT(varchar(40), j.Id)", ["Civ"] = "j.Civilite", ["Abr"] = await AbregeAsync(geste, "j.Civilite", ct),
+                ["P1"] = "j.Patronyme", ["P2"] = Ou(colJug, "Prenom", "j"), ["IdAdr"] = Ou(colJug, "IdAdresse", "j", "int"), ["Email"] = Ou(colJug, "Courriel", "j"),
+                ["Cle"] = "'ETRE_JUGE_COMM_' + CONVERT(varchar(20), j.Id)",
             }, $"""
-               FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-               WHERE ej.ETJCM_ID_{lien} = @id{(colEj.Contains("ETJCM_FIN_MISSION") ? " AND ISNULL(ej.ETJCM_FIN_MISSION, 0) = 0" : "")} ORDER BY ej.ETJCM_ID_ETJCM
+               FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
+               WHERE ej.{OrganesPc.Porteur(lien)} = @id AND ej.EstMissionTerminee = 0 ORDER BY ej.Id
                """, ct, Id());
-        if (Toutes(colGer, "GRRPC_ID_" + lien, "GRRPC_ID_GRRPC", "GRRPC_FONCTION_PC", "GRRPC_ID_MNDPC") && Toutes(colMnd, "MNDPC_ID_MNDPC", "MNDPC_NOM"))
+        if (Toutes(colGer, OrganesPc.Porteur(lien), "Id", "FonctionOrgane", "IdMandataireJudiciaire") && Toutes(colMnd, "Id", "Denomination"))
         {
             // MandatairePC.NomCoffre (MandatairePC.cs:86-93) : vide avant la date de demarrage du coffre.
-            var coffre = colMnd.Contains("MNDPC_NOM_COFFRE")
-                ? $"CASE WHEN {Ou(colMnd, "MNDPC_DATE_DEMARRAGE_COFFRE", "m", "date")} > @auj THEN '' ELSE ISNULL(m.MNDPC_NOM_COFFRE, '') END" : "''";
+            var coffre = colMnd.Contains("NomCoffre")
+                ? $"CASE WHEN {Ou(colMnd, "DateDebutCoffre", "m", "date")} > @auj THEN '' ELSE ISNULL(m.NomCoffre, '') END" : "''";
             await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
             {
-                ["Code"] = "g.GRRPC_FONCTION_PC", ["Code2"] = estPc ? $"CASE WHEN {coffre} = '' THEN RTRIM(g.GRRPC_FONCTION_PC) + 'SC' ELSE '' END" : "''",
-                ["Valeur"] = "CONVERT(varchar(40), g.GRRPC_ID_MNDPC)", ["Civ"] = Ou(colMnd, "MNDPC_CIVILITE", "m"),
-                ["Abr"] = colMnd.Contains("MNDPC_CIVILITE") ? await AbregeAsync(geste, "m.MNDPC_CIVILITE", ct) : "CAST(NULL AS varchar(40))",
-                ["P1"] = "m.MNDPC_NOM", ["P2"] = Ou(colMnd, "MNDPC_COMPLEMENT_NOM", "m"), ["IdAdr"] = Ou(colMnd, "MNDPC_ID_ADRBS", "m", "int"),
-                ["Email"] = Ou(colMnd, "MNDPC_ADRESSE_MAIL", "m"), ["Coffre"] = coffre, ["Reference"] = Ou(colGer, "GRRPC_NUMERO_INTERNE", "g"),
-                ["Cle"] = "'GERER_PC_' + RTRIM(g.GRRPC_FONCTION_PC) + '_' + CONVERT(varchar(20), g.GRRPC_ID_MNDPC)",
+                ["Code"] = "g.FonctionOrgane", ["Code2"] = estPc ? $"CASE WHEN {coffre} = '' THEN RTRIM(g.FonctionOrgane) + 'SC' ELSE '' END" : "''",
+                ["Valeur"] = "CONVERT(varchar(40), g.IdMandataireJudiciaire)", ["Civ"] = Ou(colMnd, "Civilite", "m"),
+                ["Abr"] = colMnd.Contains("Civilite") ? await AbregeAsync(geste, "m.Civilite", ct) : "CAST(NULL AS varchar(40))",
+                ["P1"] = "m.Denomination", ["P2"] = Ou(colMnd, "ComplementDenomination", "m"), ["IdAdr"] = Ou(colMnd, "IdAdresse", "m", "int"),
+                ["Email"] = Ou(colMnd, "Courriel", "m"), ["Coffre"] = coffre, ["Reference"] = Ou(colGer, "NumeroInterne", "g"),
+                ["Cle"] = "'GERER_PC_' + RTRIM(g.FonctionOrgane) + '_' + CONVERT(varchar(20), g.IdMandataireJudiciaire)",
             }, $"""
-               FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-               WHERE g.GRRPC_ID_{lien} = @id{(colGer.Contains("GRRPC_FIN_MISSION") ? " AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0" : "")} ORDER BY g.GRRPC_ID_GRRPC
+               FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
+               WHERE g.{OrganesPc.Porteur(lien)} = @id AND g.EstMissionTerminee = 0 ORDER BY g.Id
                """, ct, Id());
         }
         if (Toutes(colEnt, "ERGPC_ID_" + lien, "ERGPC_ID_ERGPC", "ERGPC_ROLE_ENTOURAGE", "ERGPC_CIVILITE"))
@@ -1424,15 +1424,15 @@ internal static class EditionsEvenementV2
     private static async Task<List<Destinataire>> JugesInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
-        var (colJi, colJug) = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE_JUGE", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct));
-        if (!Toutes(colJi, "JUGIN_QUALIF_JUGE", "JUGIN_ID_JUG", "JUGIN_ID_INSTN", "JUGIN_ID_JUGIN") || !Toutes(colJug, "JUG_ID_JUG", "JUG_CIVILITE", "JUG_NOM")) return liste;
+        var (colJi, colJug) = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE_JUGE", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.Juge", ct));
+        if (!Toutes(colJi, "JUGIN_QUALIF_JUGE", "JUGIN_ID_JUG", "JUGIN_ID_INSTN", "JUGIN_ID_JUGIN") || !Toutes(colJug, "Id", "Civilite", "Patronyme")) return liste;
         await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
         {
-            ["Code"] = "ji.JUGIN_QUALIF_JUGE", ["Valeur"] = "CONVERT(varchar(40), j.JUG_ID_JUG)", ["Civ"] = "j.JUG_CIVILITE", ["Abr"] = await AbregeAsync(geste, "j.JUG_CIVILITE", ct),
-            ["P1"] = "j.JUG_NOM", ["P2"] = Ou(colJug, "JUG_PRENOM", "j"), ["IdAdr"] = Ou(colJug, "JUG_ID_ADRBS", "j", "int"), ["Email"] = Ou(colJug, "JUG_ADRESSE_MAIL", "j"),
-            ["Cle"] = "'INSTANCE_JUGE_' + CONVERT(varchar(20), j.JUG_ID_JUG) + '_' + ji.JUGIN_QUALIF_JUGE",
+            ["Code"] = "ji.JUGIN_QUALIF_JUGE", ["Valeur"] = "CONVERT(varchar(40), j.Id)", ["Civ"] = "j.Civilite", ["Abr"] = await AbregeAsync(geste, "j.Civilite", ct),
+            ["P1"] = "j.Patronyme", ["P2"] = Ou(colJug, "Prenom", "j"), ["IdAdr"] = Ou(colJug, "IdAdresse", "j", "int"), ["Email"] = Ou(colJug, "Courriel", "j"),
+            ["Cle"] = "'INSTANCE_JUGE_' + CONVERT(varchar(20), j.Id) + '_' + ji.JUGIN_QUALIF_JUGE",
         }, """
-           FROM v2.INSTANCE_JUGE AS ji JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ji.JUGIN_ID_JUG
+           FROM v2.INSTANCE_JUGE AS ji JOIN pcol.Juge AS j ON j.Id = ji.JUGIN_ID_JUG
            WHERE ji.JUGIN_ID_INSTN = @i AND ji.JUGIN_QUALIF_JUGE IN ('PRINC', 'MARD') ORDER BY ji.JUGIN_ID_JUGIN
            """, ct, [new("@i", idInstance)]);
         return liste;
