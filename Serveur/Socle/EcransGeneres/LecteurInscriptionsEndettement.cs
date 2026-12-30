@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « formalité RSM, demande D… » : c'est le numéro que l'agent saisit dans « Inscription › Demande reçue par le flux RSM » pour la valider
 /// (EcrivainInscriptionsEndettement.LireDemandeRsmAsync). Une base sans la table DEMAT_RSM n'a aucune formalité RSM.
 /// </summary>
-internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
+internal sealed class LecteurInscriptionsEndettement : IChoixEcran
 {
     public string Procedure => "PROC_CINS";
 
@@ -45,6 +45,9 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => await LectureEcran.LireAsync(baseGreffe, Requete(await LecteurArticles.TableAsync(baseGreffe, null, "v2.DEMAT_RSM", ct)), Ligne, ct,
                                         new SqlParameter("@plafond", plafond));
+
+    /// <summary>Les listes de choix et la règle de chaque type (ReglesInscription.cs) ; rien n'y dépend d'un dossier.</summary>
+    public Task<ChoixEcran> LireChoixAsync(SqlConnection baseGreffe, string demande, string dossier, CancellationToken ct) => ReglesInscription.ChoixAsync(baseGreffe, ct);
 
     private static LigneLue Ligne(SqlDataReader r)
     {

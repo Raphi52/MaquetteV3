@@ -298,6 +298,14 @@
 .na-themes button:is(:hover, [aria-pressed="true"]) { color: var(--rig-texte); }
 .na-themes button[aria-pressed="true"] { font-weight: 650; }
 .na-themes button[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--rig-fond), 0 0 0 4px var(--na-accent); }
+/* « Fond uni » (conv-3321), une case comme les vignettes : la couleur choisie, un arc-en-ciel avant. La vraie palette est posee dessus sans se voir. */
+.na-uni { min-width: 0; padding: 0 0 4px; color: var(--rig-texte-2); font: 500 11.5px/1.25 "Segoe UI", system-ui, sans-serif; text-align: center; cursor: pointer; }
+.na-themes .na-uni span { display: block; background: linear-gradient(90deg, #e0564f, #eec04a, #69bd72, #4aa9cf, #6d6fd6, #cf62a8); }
+.na-uni input { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.na-uni:is(:hover, .na-uni--choisi) { color: var(--rig-texte); }
+.na-uni--choisi { font-weight: 650; }
+.na-themes .na-uni--choisi span { box-shadow: 0 0 0 2px var(--rig-fond), 0 0 0 4px var(--na-accent); }
+.na-uni:has(input:focus-visible) span { outline: 2px solid var(--rig-focus); outline-offset: 5px; }
 /* Les jeux d'icones (conv-3066), six par ligne. Ils se choisissent comme un fond, d'un clic : le panneau reste entier. */
 .na-icones { margin: 0 0 8px; padding: 0 0 4px; border-radius: 14px; }
 .na-icones > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px 6px; }
@@ -416,6 +424,7 @@
   backdrop-filter: var(--rig-panneau-flou);
   border-radius: 18px;
 }
+.rig-tuiles-panneau__uni { height: 34px; padding: 4px; cursor: pointer; }
 .rig-entete__outils .na-panneaux { flex-direction: column; align-items: flex-start; margin-bottom: var(--rig-esp-3); }
 .rig-entete__outils .na-panneaux > div { flex-wrap: wrap; }
 .rig-entete__outils .na-panneaux button { border: 0; background: none; cursor: pointer; }

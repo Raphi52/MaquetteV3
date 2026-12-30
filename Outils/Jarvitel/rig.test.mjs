@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { CODES, Fin, reglages, variableDeLUtilisateur } from './rig.mjs'
+import { createServer } from 'node:http'
+import { CODES, demander, Fin, reglages as reglagesDeRig, variableDeLUtilisateur } from './rig.mjs'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
 const TOUR = { RIGV3_SERVEUR: 'http://tour.banc:5080', RIGV3_JARVITEL_CLE: 'cle-du-tour-0123456789-abcdefghijklmn' }
@@ -23,6 +24,9 @@ const UTILISATEUR = { RIGV3_SERVEUR: 'http://utilisateur.banc:5080/', RIGV3_JARV
 const CLES = [TOUR.RIGV3_JARVITEL_CLE, UTILISATEUR.RIGV3_JARVITEL_CLE]
 const EXEMPLE = "l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080)."
 const CLE_MANQUE = 'RIGV3_JARVITEL_CLE manque : la clé de relais du serveur RIG (son réglage Jarvitel:CleRelais).'
+
+/** Sans fichier du poste, sauf au cas qui le donne : le banc ne lit jamais celui de cette machine. */
+const reglages = (env, lire, duPoste = () => null) => reglagesDeRig(env, lire, duPoste)
 
 /** Un faux lecteur des variables de l'utilisateur : `valeurs[nom]`, null sans elle ; il note chaque lecture. */
 function lecteur (valeurs) {
@@ -55,6 +59,33 @@ test("sans réglage dans le tour : les deux variables de l'utilisateur Windows",
       `tour ${JSON.stringify(env)} : les réglages de l'utilisateur (adresse sans « / » final)`)
     assert.deepEqual([...lire.lus].sort(), ['RIGV3_JARVITEL_CLE', 'RIGV3_SERVEUR'])
   }
+})
+
+test('sans réglage du tour ni de l\'utilisateur : le fichier du poste, avec les serveurs jumeaux', () => {
+  const poste = { serveur: 'http://poste.banc:5080', jumeaux: ['http://collegues.banc:5081'], cle: 'cle-du-poste-0123456789-abcdefghijkl' }
+  assert.deepEqual(reglages({}, lecteur({}), () => poste), poste)
+  assert.equal(reglages({}, lecteur(UTILISATEUR), () => poste).cle, UTILISATEUR.RIGV3_JARVITEL_CLE, "l'utilisateur passe avant")
+  assert.equal(refus({ RIGV3_SERVEUR: TOUR.RIGV3_SERVEUR }, lecteur({})).code, CODES.cle, 'le fichier ne complète pas le tour')
+})
+
+test('application abonnée à un serveur jumeau : l\'appel y est remis ; fermée partout, le premier refus est rendu', async (t) => {
+  const recus = []
+  const ouvrir = (nom, statut, corps) => new Promise((fait) => {
+    const s = createServer((req, res) => { recus.push(nom); res.writeHead(statut); res.end(JSON.stringify(corps)) })
+    t.after(() => { s.close(); s.closeAllConnections() })
+    s.listen(0, '127.0.0.1', () => fait(`http://127.0.0.1:${s.address().port}`))
+  })
+  const ferme = await ouvrir('ferme', 503, { motif: 'application-fermee', erreur: 'le premier' })
+  const fermeAussi = await ouvrir('ferme aussi', 503, { motif: 'application-fermee', erreur: 'le second' })
+  const abonne = await ouvrir('abonne', 200, { outils: [] })
+  const appel = (serveur, jumeaux) => demander({ serveur, jumeaux, cle: TOUR.RIGV3_JARVITEL_CLE }, 'GET', '/x')
+
+  assert.equal((await appel(ferme, [abonne])).statut, 200)
+  assert.deepEqual(recus.splice(0), ['ferme', 'abonne'])
+  assert.equal((await appel(abonne, [ferme])).statut, 200)
+  assert.deepEqual(recus.splice(0), ['abonne'], 'servi par le premier : le jumeau ne reçoit rien')
+  assert.equal((await appel(ferme, [fermeAussi, 'http://127.0.0.1:9'])).corps.erreur, 'le premier')
+  await assert.rejects(appel('http://127.0.0.1:9', [ferme]), (e) => e instanceof Fin && e.motif === 'serveur')
 })
 
 test("jamais un réglage de chaque : une clé n'ouvre que le serveur qui va avec", () => {

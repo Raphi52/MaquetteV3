@@ -41,6 +41,7 @@ import { useMosaique } from './useMosaique'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
 import { InscritsDuDossier } from './InscritsDuDossier'
+import { etapesSelon, regleChoisie, saisiesMontrees } from './etapesSelon'
 import { ChoixDuDossier, caseDeLigne, casesDeTrop, useChoixDuDossier } from './choixDuDossier'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -57,11 +58,15 @@ import { Intitule, Vignette } from '../../composants/Vignette'
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
-  const etapes = partiesDe(d)
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', useSaisiesDeDepart(), { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
+  // CE QUI EST INSCRIT AU DOSSIER (lot 16 du plan-30d57fd7) : lu des que la demande ou le dossier est connu, montre en tete des etapes qui le modifient.
+  const choix = useChoixDuDossier(d, saisies[cleChamp('Demande reçue', 'N° de la demande')] ?? '', saisies[cleChamp('Dossier RCS', 'Numéro de gestion')] ?? '')
+  // Ce que montre et exige la valeur choisie (d.regleSelon : le type d'une inscription) ; sans regle, toutes les etapes du descripteur.
+  const toutes = partiesDe(d)
+  const etapes = etapesSelon(toutes, regleChoisie(d, choix, (k) => saisies[k]), (k) => saisies[k])
   const [etapeGardee, poserCourante] = useRepere('étape', 0)
   // Une version de l'ecran peut avoir moins d'etapes que celle qui a garde la saisie.
   const courante = Math.min(etapeGardee, Math.max(etapes.length - 1, 0))
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', useSaisiesDeDepart(), { ...SAISIES, jamaisGarde: sansFichiers(d.sections) })
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
@@ -95,7 +100,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   // Les controles avant l'envoi d'un jeu de valeurs : les saisies (« Créer »), ou les saisies plus ce que l'ecrivain propose (« Vérifier »).
   const controlerAvec = (v: Saisies): Erreurs => controlerSaisies(etapes, v, !decisionPrise(v))
   const controler = (): Erreurs => controlerAvec(saisies)
-  const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
+  const remplies = () => Object.fromEntries(Object.entries(saisiesMontrees(toutes, etapes, saisies)).filter(([, v]) => v.trim() !== ''))
   const bloque = (prefixe = ''): boolean => {
     const e = controler()
     montrer(e)
@@ -175,12 +180,10 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         proposer(r)
       })
   }
-  // CE QUI EST INSCRIT AU DOSSIER (lot 16 du plan-30d57fd7) : lu des que la demande ou le dossier est connu, montre en tete des etapes qui le modifient.
-  const choix = useChoixDuDossier(d, saisies[cleChamp('Demande reçue', 'N° de la demande')] ?? '', saisies[cleChamp('Dossier RCS', 'Numéro de gestion')] ?? '')
   // Une personne ajoutee dans une liste coche la case de sa fonction (un gerant : « Modification des dirigeants ») ; la derniere retiree la decoche.
   const changerEtCocher = (cle: string, v: string) => {
     changer(cle, v)
-    const e = etapes[rang(cle)]
+    const e = toutes[rang(cle)]
     const champ = e?.champs.find((c) => cleChamp(e.titre, c.libelle) === cle)
     if (!choix || !e || champ?.type !== 'ListeEditable') return
     const cases = (texte: string) => [...new Set(lireLignes(texte).map((l) => caseDeLigne(champ, l, choix.listes)).filter((c): c is string => !!c))]
@@ -189,7 +192,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     const lire = (k: string) => (k === cle ? v : saisies[k] ?? '')
     for (const [k, x] of Object.entries(casesDeTrop(e, lire, choix, cases(saisies[cle] ?? '')))) changer(k, x)
   }
-  const rang = (cle: string) => etapes.findIndex((e) => e.titre === cle.split(' › ')[0])
+  const rang = (cle: string) => toutes.findIndex((e) => e.titre === cle.split(' › ')[0])
   const changer = (cle: string, v: string) => {
     // Les valeurs proposees des etapes SUIVANTES, que l'agent n'a pas modifiees, sont perimees : elles se retirent.
     const perimees = Object.keys(proposees).filter((c) => rang(c) > rang(cle))

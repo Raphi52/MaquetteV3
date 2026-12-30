@@ -72,6 +72,11 @@
 # script le gardent sur le code du 5080. Apres un redemarrage du poste : relancer -Partager.
 # Cote collegue : \\ged2\rig\Projets IA\RIG\Ouvrir RigV3Desktop avec les donnees.cmd.
 #
+# Jarvitel (2026-12-30, conv-3320) : le dossier principal, sur le port 5080, lance aussi le relais qui porte a l'Autowin de ce poste
+# les messages de la barre, les siens ET ceux des collegues du partage (decision de Raphael Vilain). Sans lui, la barre
+# repondait « Jarvitel n'est pas joignable » pour toujours. La cle est tiree une fois, dans %LOCALAPPDATA%\RigV3\jarvitel-relais\
+# reglages.json, jamais dans le depot. Une machine ou RIGV3_JARVITEL_CLE est posee pour l'utilisateur sert un autre serveur : laissee.
+#
 # Les variables sont posees dans CE processus PowerShell : appele par "&" ou depuis
 # dev.ps1, l'application lancee ensuite les herite. Docs : docs\reconstruction\architecture.md,
 # "Travailler sur les donnees de developpement".
@@ -121,6 +126,21 @@ $motifPartage = "http://(?!127\.)[\d.]+:$portPartage"
 function Stop-Partage {
     $s = Get-ServeurDev $motifPartage
     if ($s) { $s.Kill(); $null = $s.WaitForExit(10000); Ecrire "Partage des donnees arrete (pid $($s.Id))." }
+}
+
+# --- Jarvitel : les reglages du relais { serveur, jumeaux, cle }, lus aussi par Outils\Jarvitel\rig.mjs ---
+$reglagesRelais = Join-Path $reglages 'jarvitel-relais\reglages.json'
+$lanceurRelais = Join-Path $racine 'Outils\Jarvitel\lancer-relais.ps1'
+function Get-ReglagesRelais { if (Test-Path $reglagesRelais) { Get-Content $reglagesRelais -Raw | ConvertFrom-Json } }
+function Set-ReglagesRelais([string]$Cle, [string[]]$Jumeaux) {
+    New-Item -ItemType Directory -Force (Split-Path $reglagesRelais) | Out-Null
+    [IO.File]::WriteAllText($reglagesRelais, (@{ serveur = $adresse; jumeaux = @($Jumeaux | Where-Object { $_ }); cle = $Cle } | ConvertTo-Json))
+}
+
+# Ce serveur admet-il cette cle ? Un fil illisible : 400 une fois la cle admise, 503 sans cle au serveur, 401 pour une autre. Rien n'est fait.
+function Test-CleRelais([string]$Racine, [string]$Cle) {
+    try { $null = Invoke-WebRequest -UseBasicParsing -Uri "$Racine/jarvitel/mains/x/outils" -Headers @{ 'X-RigV3-Jarvitel-Cle' = $Cle } -TimeoutSec 5; return $true }
+    catch { return $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 400 }
 }
 
 function Stop-ServeurDev {
@@ -187,7 +207,7 @@ function Test-CodeServeur([string]$version, [string]$depot) {
     return $r
 }
 
-if ($Arreter) { if ($Port -eq 5080) { Stop-Partage }; Stop-ServeurDev; return }
+if ($Arreter) { if ($Port -eq 5080) { & $lanceurRelais -Arreter; Stop-Partage }; Stop-ServeurDev; return }
 
 # --- 1. Le SQL Server Docker de ce poste ------------------------------------------------
 # Il REPOND : Docker n'est pas interroge (le healthcheck du conteneur fait cette meme connexion, docker-compose.yml).
@@ -272,6 +292,18 @@ if ($fichierCopie -and (Test-Path $fichierCopie)) {
 }
 $d = Get-Content $fichierDonnees -Raw | ConvertFrom-Json
 
+# Un seul relais par Autowin : celui du dossier principal, pour le serveur de l'utilisateur. Une copie de travail n'en lance pas, mais
+# le serveur du 5080 qu'elle relancerait garde la cle.
+$relaisIci = $Port -eq 5080 -and -not $fichierCopie -and -not $env:RIGV3_DONNEES_DEV -and
+    -not [Environment]::GetEnvironmentVariable('RIGV3_JARVITEL_CLE', 'User')
+$cleRelais = if ($Port -eq 5080) { (Get-ReglagesRelais).cle }
+if ($relaisIci -and -not $cleRelais) {
+    $octets = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($octets)
+    $cleRelais = [Convert]::ToBase64String($octets)
+    Set-ReglagesRelais $cleRelais @()
+}
+
 # --- 3. Le serveur V3 sur la base commune ------------------------------------------------
 # Lance $Programme $Arguments dans $Dossier, fenetre cachee, HORS de la session qui appelle ce script, avec
 # l'environnement de CE processus plus $Variables (que CE processus ne garde pas). Rend le pid du processus lance.
@@ -295,13 +327,15 @@ function Start-HorsSession([string]$Programme, [string]$Arguments, [string]$Doss
 }
 
 function Get-EnvServeur([string]$Environnement) {
-    return @{   # pour le serveur seul : l'app n'herite pas de la chaine sa
+    $variables = @{   # pour le serveur seul : l'app n'herite pas de la chaine sa
         'ConnectionStrings__RigV3'  = "Server=$($d.serveur);Database=$($d.commune);User ID=sa;Password=$mdp;TrustServerCertificate=True"
         'Greffes__Authentification' = "User ID=sa;Password=$mdp;TrustServerCertificate=True"   # serveur et base : au catalogue
         'ASPNETCORE_ENVIRONMENT'    = $Environnement
         # Jamais une feuille depuis des donnees de dev, meme si le poste porte ce reglage : ses imprimantes sont celles des bureaux (conv-3132).
         'Impression__Mode'          = 'Simulee'
     }
+    if ($cleRelais) { $variables['Jarvitel__CleRelais'] = $cleRelais }
+    return $variables
 }
 
 # Construit le serveur dans un dossier NEUF (celui du serveur en cours est verrouille par sa dll), PUIS arrete
@@ -354,7 +388,11 @@ $sante = Get-Sante
 if ($sante -and $sante.base -eq $d.commune) {
     $code = Test-CodeServeur $sante.version $racine
     $court = if ($code.commit) { $code.commit.Substring(0, 7) } else { '?' }
-    if ($code.etat -eq 'a-jour') {
+    if ($code.etat -eq 'a-jour' -and $relaisIci -and (Get-ServeurDev) -and -not (Test-CleRelais $adresse $cleRelais)) {
+        $lance = Start-ServeurDev
+        if ($lance) { Ecrire "Serveur relance avec la cle du relais Jarvitel (pid $($lance.pid), coupure $($lance.coupure) s)." Cyan }
+        else { Ecrire 'Attention : Jarvitel reste injoignable, la compilation du serveur a echoue (lignes au-dessus).' Yellow }
+    } elseif ($code.etat -eq 'a-jour') {
         Ecrire "Serveur deja lance sur $adresse (base $($sante.base), code a jour : $court)."
     } elseif ($code.etat -eq 'illisible') {
         Ecrire "Attention : serveur repris tel quel sur $adresse (base $($sante.base)), son code n'est pas verifie : $($code.raison)." Yellow
@@ -378,6 +416,7 @@ if ($sante -and $sante.base -eq $d.commune) {
 function Start-Partage {
     # Une fenetre SQL en cours (fenetre-sql.ps1) eteindrait la base a sa fin : sans son repere, elle la laisse allumee.
     Remove-Item (Join-Path $reglages 'sql-fenetre.txt') -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $reglages 'sql-allumee.txt') -ErrorAction SilentlyContinue   # son nom depuis le 30/12/2026
     $carte = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'DomainAuthenticated' | Select-Object -First 1
     $ip = if ($carte) { (Get-NetIPAddress -InterfaceIndex $carte.InterfaceIndex -AddressFamily IPv4 | Select-Object -First 1).IPAddress }
     if (-not $ip) { throw "Partage impossible : ce poste n'est pas sur le reseau d'Amitel." }
@@ -391,7 +430,8 @@ function Start-Partage {
     }
     $dll = [regex]::Match((Get-CimInstance Win32_Process -Filter "ProcessId=$($source.Id)").CommandLine, '[A-Za-z]:\\[^"]*RigV3\.Serveur\.dll').Value
     $enCours = Get-ServeurDev ([regex]::Escape($partage))
-    if ($enCours -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($enCours.Id)").CommandLine.Contains($dll) -and (Get-Sante $partage).base -eq $d.commune) {
+    if ($enCours -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($enCours.Id)").CommandLine.Contains($dll) -and (Get-Sante $partage).base -eq $d.commune -and
+        (-not $cleRelais -or (Test-CleRelais $partage $cleRelais))) {
         Ecrire "Donnees deja partagees sur $partage."; return
     }
     Stop-Partage
@@ -412,6 +452,29 @@ if ($Partager) {
 } elseif ($Port -eq 5080 -and (Get-ServeurDev $motifPartage)) {
     # Le partage ne retient pas l'application de ce poste : son echec est dit, elle s'ouvre quand meme.
     try { Start-Partage } catch { Ecrire "Attention : les collegues n'ont plus les donnees. $($_.Exception.Message)" Yellow }
+}
+
+# --- 3 ter. Le relais Jarvitel ------------------------------------------------------------
+# Relance si ses serveurs ont change (partage ouvert, ferme, autre adresse) ou si son code est plus recent que lui.
+function Start-RelaisJarvitel {
+    $partage = Get-ServeurDev $motifPartage
+    $jumeaux = @(if ($partage) { [regex]::Match((Get-CimInstance Win32_Process -Filter "ProcessId=$($partage.Id)").CommandLine, $motifPartage).Value })
+    $relais = Join-Path $racine 'Outils\Jarvitel\relais.mjs'
+    $chercher = { Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { "$($_.CommandLine)".IndexOf($relais, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1 }
+    $enCours = & $chercher
+    $connus = Get-ReglagesRelais
+    if ($enCours -and $connus.serveur -eq $adresse -and (@($connus.jumeaux) -join ',') -eq ($jumeaux -join ',') -and
+        $enCours.CreationDate -gt (Get-Item $relais).LastWriteTime) { Ecrire "Relais Jarvitel deja lance (pid $($enCours.ProcessId))."; return }
+    if ($enCours) { & $lanceurRelais -Arreter }
+    Set-ReglagesRelais $cleRelais $jumeaux
+    $null = Start-HorsSession 'powershell.exe' "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$lanceurRelais`" -EnFond" $racine @{
+        RIGV3_SERVEUR = $adresse; RIGV3_SERVEURS_JUMEAUX = $jumeaux -join ','; RIGV3_JARVITEL_CLE = $cleRelais }
+    for ($i = 0; $i -lt 20 -and -not ($enCours = & $chercher); $i++) { Start-Sleep -Milliseconds 500 }
+    if (-not $enCours) { throw "le relais ne demarre pas. Journal : $(Split-Path $reglagesRelais)\relais-*.log" }
+    Ecrire "Relais Jarvitel lance (pid $($enCours.ProcessId)) : $((@($adresse) + $jumeaux) -join ', ')." Cyan
+}
+if ($relaisIci) {
+    try { Start-RelaisJarvitel } catch { Ecrire "Attention : Jarvitel ne repondra pas, $($_.Exception.Message)" Yellow }
 }
 
 # --- 4. L'application : les variables qu'elle lit ----------------------------------------

@@ -262,8 +262,8 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-entete__action')!.className).toBe('rig-entete__action rig-entete__action--ouvert')
     const panneau = container.querySelector('.rig-tuiles-panneau')!
-    // « Ancien accueil » (conv-2630) sous le thème et le choix des panneaux, puis les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
-    expect(morceaux(panneau)).toEqual(['<label>', '<div>', '<button>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
+    // « Ancien accueil » (conv-2630) sous le thème, le fond uni (conv-3321) et le choix des panneaux, puis les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
+    expect(morceaux(panneau)).toEqual(['<label>', '<label>', '<div>', '<button>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
     expect([...panneau.querySelectorAll('.rig-disposition')].map((b) => b.className)).toEqual(['rig-disposition rig-disposition--actif', 'rig-disposition '])
     expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule rig-bascule--actif', 'rig-bascule '])
     fireEvent.click(panneau.querySelector('.rig-tuiles-panneau__reset')!)
@@ -271,6 +271,16 @@ describe('Accueil : l\'entete', () => {
     fireEvent.click(panneau.querySelectorAll('.rig-bascule')[2]!)
     fireEvent.click(container.querySelector('.rig-voile-clic')!)
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
+  })
+
+  it('un fond uni choisi a sa ligne dans la liste des themes ; en reprendre un rend son image', () => {
+    const vue = vuePlan()
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles({ fondUni: '#1d4e89' })
+    const { container, gestes } = rendre(vue), liste = container.querySelector<HTMLSelectElement>('#rig-choix-theme')!
+    expect([liste.selectedOptions[0]!.textContent, container.querySelector<HTMLInputElement>('.rig-tuiles-panneau__uni')!.value]).toEqual(['Fond uni', '#1d4e89'])
+    fireEvent.change(liste, { target: { value: 'clair' } })
+    expect(gestes()).toEqual([['theme', 'clair']])
   })
 
   // L'ecran « Parametres » (scanners) s'ouvre par la boite a outils du nouvel accueil ou la recherche (conv-3082) : l'entete garde le

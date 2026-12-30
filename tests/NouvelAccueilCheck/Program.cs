@@ -330,6 +330,17 @@ try
     Agir("panneaux", "plomb");
     Exiger(AccueilEtat.Charger().Panneaux == "clair", "un code inconnu revient aux panneaux par defaut");
 
+    // --- Le fond uni, a la place de l'image du theme (conv-3321)
+    Exiger(Vue().Nouveau!.FondUni == "", "par defaut, l'accueil a l'image de son theme");
+    Agir("fondUni", "#1D4E89");
+    Exiger(Vue().Nouveau!.FondUni == "#1d4e89" && AccueilEtat.Charger().FondUni == "#1d4e89"
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.FondUni)), "la couleur choisie est montree, retenue, et suit l'agent d'un poste a l'autre");
+    Agir("fondUni", "url(x)");
+    Exiger(AccueilEtat.Charger().FondUni == "", "une couleur illisible rend l'image du theme");
+    Agir("fondUni", "#1d4e89");
+    Agir("theme", AccueilEtat.Charger().Theme);
+    Exiger(AccueilEtat.Charger().FondUni == "", "choisir un theme, le meme compris, rend son image");
+
     // --- Le jeu d'icones, choisi dans la popup des themes (conv-3066)
     Exiger(Vue().Nouveau!.Icones == "or", "par defaut, l'accueil a ses objets d'or");
     Agir("icones", "encre");

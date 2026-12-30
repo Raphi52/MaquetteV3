@@ -39,6 +39,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
             // d'un débiteur hors RCS, rares dans un lot, se saisissent en « Un dossier ».
             ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Débiteur › Débiteur hors RCS", "Débiteur › Dénomination du débiteur",
                               "Créance › Montant total", "Bien concerné › Désignation du bien"],
+            RegleSelon = "Inscription › Type d'inscription",
             Marches =
             [
                 Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié. Un débiteur hors RCS (sans dossier) : cochez « Débiteur hors RCS », sans numéro de gestion ; saisissez sa dénomination (obligatoire), sa forme, son adresse et son SIREN s'il en a un. Un SIREN déjà répertorié hors RCS reprend cette entreprise. Par lot, la grille porte le numéro de gestion, le SIREN, la case hors RCS et la dénomination ; un débiteur hors RCS dont la forme ou l'adresse est connue se saisit en « Un dossier ».", true,
@@ -57,7 +58,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 // La demande posée par le flux RSM d'Infogreffe (DEMAT_RSM) : reprise et validée, ses actes projetés de ses pièces (EcrivainInscriptionsEndettement.
                 // LireDemandeRsmAsync ; PROC_CINS._DeduireActesRsmDesPieces).
                 Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Une formalité reçue d'Infogreffe par le flux RSM se traite en saisissant le numéro de sa demande : la demande est reprise, ses actes viennent de ses pièces, le compte du déclarant est proposé en client, et la décision (validation, réclamation, mise en attente ou refus, avec un motif « RSM… ») est posée pour être envoyée à Infogreffe. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
-                    Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée",
+                    (Champ.Liste("Type d'inscription", TypesInscription) with { ListeDeCodes = "typesInscription" }).Requis(), "Date d'inscription", "N° de l'inscription renouvelée",
                     Champ.Texte("Demande reçue par le flux RSM")),
                 // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription
                 // (RigAutomate\Etape.Moteur.cs:665-671) : le créancier n'est exigé que pour VALIDER, par l'écrivain (en rouge au retour) ; exigé
@@ -91,7 +92,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     "il doit être compatible avec le type (table des actes du greffe). Sa date et son auteur sont exigés selon le code. Un type qui admet " +
                     "plusieurs actes les reçoit dans « Actes suivants », une ligne chacun, contrôlée comme le premier (dates en jj/mm/aaaa). " +
                     "Une réclamation, un refus ou une mise en attente ne prend pas l'acte.", false,
-                    Champ.Texte("Code de l'acte"), Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"),
+                    Champ.Texte("Code de l'acte") with { ListeDeCodes = "actes" }, Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"),
                     Champ.Date("Date d'enregistrement"), Champ.Texte("Lieu d'enregistrement"), Champ.Texte("Réponse à l'impayé"),
                     Champ.Texte("Durée de validité de l'acte"),
                     Champ.ListeEditable("Actes suivants", "Code", "Date", "Auteur", "Localisation", "Date d'enregistrement", "Lieu d'enregistrement",
@@ -123,7 +124,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     "la date de travail des inscriptions. Le commentaire se saisit seul ; « Commentaire publiable » coché, son texte est obligatoire. Nantissement de fonds de commerce (N) : la case « Nantissement " +
                     "judiciaire » pose la mention NJP (son texte par défaut si vous n'en saisissez pas) et la péremption provisoire, comme RIG v2 ; la case et une mention " +
                     "NJP vont ensemble. Un nantissement judiciaire (J) porte la mention NJP d'office.", false,
-                    Champ.Case("Mention / Commentaire"), Champ.Case("Nantissement judiciaire"), "Type de la mention", "Texte de la mention", "Date de la mention",
+                    Champ.Case("Mention / Commentaire"), Champ.Case("Nantissement judiciaire"), Champ.Texte("Type de la mention") with { ListeDeCodes = "typesMention" }, "Texte de la mention", "Date de la mention",
                     Champ.Zone("Texte du commentaire"), Champ.Case("Commentaire publiable")),
                 // L'etape de RIG v2 (etpFacturation, ETP_FACTU_RCS) ecrite par Serveur/Socle/EcransGeneres/FacturationV2.cs (lot 3), au mot pres.
                 // fix-ok: extension (lot 28 du plan-0b5d53ce, 05/12/2026) -- cause mesurée : PROC_CINSM.cs:382-438 écrit UNE facture pour le lot, sur la

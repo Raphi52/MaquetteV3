@@ -117,7 +117,7 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, icones, choisir, fermer, deplacer }: ApparenceRig & {
+export function ChoixGreffe({ compte, greffes, nonProposes, theme, fondUni, panneaux, icones, choisir, fermer, deplacer }: ApparenceRig & {
   compte: string
   greffes: GreffePropose[]
   nonProposes: GreffeNonPropose[]
@@ -158,7 +158,7 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, ico
 
   return (
     <div className="rig-choix-greffe rig-fenetre-peinte">
-      <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
+      <ThemeRig theme={theme} fondUni={fondUni} panneaux={panneaux} icones={icones} />
       <section className="rig-choix-greffe__carte rig-panneau" aria-labelledby="rig-choix-greffe-titre">
         <div className="rig-choix-greffe__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
           <Intitule balise="span" className="rig-kicker">RIG · ouverture de session</Intitule>

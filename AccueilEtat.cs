@@ -263,6 +263,17 @@ public sealed class AccueilEtat
     }
     private string panneaux = PanneauxParDefaut;
 
+    /// <summary>
+    /// Le fond uni choisi dans « Apparence » a la place de l'image du theme (30/12/2026, conv-3321) : « #rrggbb », ou vide pour
+    /// l'image. Le theme garde ses autres couleurs ; choisir un theme rend son image. Une valeur illisible rend l'image aussi.
+    /// </summary>
+    public string FondUni
+    {
+        get => fondUni ?? string.Empty;
+        set => fondUni = value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit) ? value.ToLowerInvariant() : string.Empty;
+    }
+    private string? fondUni;
+
     /// <summary>Les codes de <see cref="Icones"/> : un dossier d'images chacun, wwwroot/objets/&lt;code&gt;/. Leur nom et leurs
     /// couleurs sont dans web/src/accueil/nouveau/jeux.ts, que jeux.test.ts compare a cette liste. Une propriete, comme le
     /// « ?? » plus bas : un champ ajoute pendant un « dotnet watch » (dev.ps1) resterait nul dans l'application ouverte.</summary>
@@ -853,7 +864,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Panneaux), nameof(Icones), nameof(TailleTextes), nameof(TailleIcones), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
+        nameof(Theme), nameof(FondUni), nameof(Panneaux), nameof(Icones), nameof(TailleTextes), nameof(TailleIcones), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),

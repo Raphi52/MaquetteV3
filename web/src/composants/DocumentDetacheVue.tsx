@@ -285,7 +285,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   )
 }
 
-export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir, theme = 'clair', panneaux, icones }: ProprietesDocumentDetacheVue) {
+export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir, theme = 'clair', fondUni, panneaux, icones }: ProprietesDocumentDetacheVue) {
   // La liste laterale se replie pour rendre toute la largeur au document.
   const [listeVisible, setListeVisible] = useState(true)
 
@@ -331,7 +331,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
 
   return (
     <div className="rig-document-detache rig-fenetre-peinte">
-      <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
+      <ThemeRig theme={theme} fondUni={fondUni} panneaux={panneaux} icones={icones} />
       {sommaire.length === 0 || !choisir ? apercu : (
         <div className="rig-detache">
           {listeVisible ? (

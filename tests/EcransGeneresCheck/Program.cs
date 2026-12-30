@@ -529,6 +529,9 @@ foreach (var d in descripteurs)
             foreach (var (regle, cible) in new[] { ("visible si", c.VisibleSi), ("bloque si", c.BloqueSi) })
                 if (cible is not null && (cible == c.Libelle || !s.Champs.Any(x => x.Libelle == cible && x.Type == TypeChamp.Case)))
                     defauts.Add($"champ « {c.Libelle} » ({s.Titre}) {regle} « {cible} » : pas une case de sa section");
+    // Le champ dont la valeur montre ou exige des etapes (RegleSelon) : un champ de l'ecran, sinon aucune regle ne s'appliquerait jamais.
+    if (d.RegleSelon is { } selon && !d.Marches.Any(s => s.Champs.Any(c => $"{s.Titre} › {c.Libelle}" == selon)))
+        defauts.Add($"la regle de saisie depend de « {selon} », pas un champ de l'ecran");
     // L'exclusion (lot 14, 5e reprise) : posee sur une CASE, elle nomme d'autres cases de sa section (sinon rien ne se decoche).
     foreach (var s in d.Marches.Concat(d.Sections))
         foreach (var c in s.Champs.Where(c => c.Exclut is { Length: > 0 }))
@@ -877,6 +880,9 @@ foreach (var operation in MenuAccueil.Moments)
 var bilan = $"{descripteurs.Count} ecrans generiques, {codesMenu.Count(c => casAiguillage.Contains(c))} entrees portees par un ecran, {tolerees} tolerees (exceptions nommees)";
 // Lot 37 du plan-9ec7f16d (24/12/2026) : toute demande validee porte sa date (ValidationDatee.cs).
 ValidationDatee.Verifier(racine, Exiger);
+
+// Lot 1 du plan-502d009e (30/12/2026) : les etapes et champs de l'endettement selon le type d'inscription, compares a RIG v2 (ReglesParType.cs).
+ReglesParType.Controler(racine, CatalogueGenere.Descripteur("PROC_CINS")!, Exiger);
 
 if (echecs.Count == 0)
 {
