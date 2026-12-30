@@ -83,7 +83,7 @@ valeur: Actes › Date d'arrivée = 2026-11-20
 valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Facturation › Client à facturer = DI02603601
 resultat: refuse
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 ---
 # 6. LA RECLAMATION, motif LIB15 (ouvert a la reclamation d'un depot d'actes, EstReclamationActes) : l'action DASBEN sans depot, la demande
 #    reclamee N ; l'evenement attendu RINFO, son detail N et son motif ; la ligne a facturer plus tard (DASBEN, N, LS : AddReclamationRefus,

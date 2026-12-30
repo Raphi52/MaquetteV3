@@ -1602,6 +1602,9 @@ public static partial class PreparationDonneesDev
             new("factures a comptabiliser reliees a leur demande", "FACTURE",
                 "FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE d " +
                 "JOIN dbo.AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE)", 40),
+            // Les actes qu'un type d'inscription admet (PROC_CINS) : 877 lignes dans RIG_DEV, sans colonne R_, donc coupees a 200 -- les types A a F seuls,
+            // et la « Nature de l'acte » d'un nantissement de fonds (N) n'avait aucun choix (plan-502d009e, lot 2, 30/12/2026).
+            new("actes admis par type d'inscription", "COMPATIBILITE_TYPEINS_ACTEEND", "1 = 1", 2000),
             new("procedures collectives a examiner pour la cloture", "PROCEDURE_COLLECTIVE", PcAExaminer, 30),   // 603 dans RIG_DEV
             new("procedures collectives avec juge-commissaire non bloquees", "PROCEDURE_COLLECTIVE", PcJugeNonBloquee, 30),   // 9 830
             // Convocations (PROC_GCONV), lot 16 du plan-0b5d53ce (04/12/2026) : la chaine que l'ecran lit n'etait pas dans la copie du 01/12

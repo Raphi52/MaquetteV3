@@ -126,7 +126,7 @@ valeur: Mention en marge › Mention marginale = Contestation du banc
 valeur: Décision › Décision = Réclamer
 valeur: Décision › Envoi en recommandé = true
 resultat: refuse
-erreur: Décision › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Décision › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 erreur: Décision › Envoi en recommandé = Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « Refuser » ou décochez la case.
 ---
 # 7. Une demande validee : RIG v2 la rouvre en consultation. Jumeau accepte : bloc 2, une demande ouverte.

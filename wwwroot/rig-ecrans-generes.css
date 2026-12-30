@@ -752,6 +752,9 @@ button.rig-insc__titre:hover b { text-decoration: underline; text-underline-offs
 .rig-insc__choisi { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--rig-accent) 8%, transparent); }
 .rig-insc__choisi > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .rig-insc__choisi span:not(.rig-insm__alerte) { color: var(--rig-texte-2); }
+.rig-insc__articles { display: grid; gap: var(--rig-esp-2); }
+.rig-insc__quantite { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--rig-texte-2); }
+.rig-insc__quantite input { width: 72px; }
 .rig-insc__suivants, .rig-insc__personne { display: grid; gap: var(--rig-esp-2); min-width: 0; }
 .rig-insc__personne { padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); }
 .rig-insc__recap dl { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; gap: 9px; margin: 0; }
@@ -766,7 +769,8 @@ button.rig-insc__titre:hover b { text-decoration: underline; text-underline-offs
 .rig-insc__recap footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
 .rig-insc__recap footer button { flex: 1 1 100%; justify-content: center; min-height: 40px; }
 .rig-insc__faite-carte { display: grid; gap: var(--rig-esp-2); }
-.rig-insc__faite-carte p { margin: 0; overflow-wrap: anywhere; }
+.rig-insc__faite-carte td:first-child::first-letter { text-transform: uppercase; }
+.rig-insc__faite-carte ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .rig-eg-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .rig-eg-codes__choisi { padding: 3px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--rig-accent) 14%, transparent); color: var(--rig-texte); font: inherit; font-size: 13px; cursor: pointer; }
 @media (max-width: 900px) { .rig-proc__corps.rig-eg.rig-insc { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .rig-insc__defile { overflow: visible; } }

@@ -61,7 +61,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                     }),
                 // La demande posée par le flux RSM d'Infogreffe (DEMAT_RSM) : reprise et validée, ses actes projetés de ses pièces (EcrivainInscriptionsEndettement.
                 // LireDemandeRsmAsync ; PROC_CINS._DeduireActesRsmDesPieces).
-                Marche("Inscription", "Le type et la date de l'inscription ; vide, la date est celle du jour de travail.", true,
+                Marche("Inscription", "Laissées vides, l'inscription est datée du jour de travail.", true,
                     (Champ.Liste("Type d'inscription", TypesInscription) with { ListeDeCodes = "typesInscription" }).Requis(), "Date d'inscription", "N° de l'inscription renouvelée",
                     Champ.Texte("Demande reçue par le flux RSM"), "Date d'effet"),
                 // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription

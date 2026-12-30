@@ -914,8 +914,10 @@ export function lireFichier(f: File): Promise<string> {
  *  modifiee d'un Referentiel) aussi : le message se lit sous la cellule, pas seulement dans une bulle. */
 // fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- en compact, le message n'etait qu'un title (bulle au survol) : une cellule refusee
 // d'un Referentiel etait rouge sans dire pourquoi, et SaisieParLot recopiait le message a la main sous sa cellule.
-export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, decritPar }: {
+export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, decritPar, invite }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
+  /** Ce que dit une liste de codes encore vide (« Choisir »). */
+  invite?: string
   erreur?: ReactNode
   /** En rouge aussi, mais son message se lit ailleurs, sous cet id : une cellule est trop etroite pour un choix (FormeReferentiel). */
   decritPar?: string | undefined
@@ -997,7 +999,7 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     default:
       // Un champ a code (ChampEcran.ListeDeCodes) : l'agent choisit le libelle, la saisie garde le code.
       controle = codes.length > 0 && champ.plusieurs ? <ChampCodes {...commun} codes={codes} valeur={valeur} changer={changer} />
-        : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={changer} />
+        : codes.length > 0 ? <ChampCode {...commun} {...(invite ? { placeholder: invite } : {})} codes={codes} valeur={valeur} changer={changer} />
         : <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}{message}</>

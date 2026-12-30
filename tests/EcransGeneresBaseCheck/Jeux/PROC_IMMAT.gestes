@@ -725,9 +725,9 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001012
 valeur: Réclamation ou refus › Décision = Classer
 resultat: refuse
-message: « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente » ; Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+message: « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente » ; Le motif est obligatoire pour réclamer ou refuser.
 erreur: Réclamation ou refus › Décision = « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente ».
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 ---
 # 12. Un refus sur un motif que les refus RCS n'admettent pas (L11NOREF : EstRefusRegistre = 0). Jumeau : bloc 20, le motif 9LIB.
 geste: Creer

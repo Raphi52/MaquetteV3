@@ -865,7 +865,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         // calcul) : le message cite les autres articles calculés (éditions, commandes d'état, envoi), à saisir avec lui pour ne pas les perdre.
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
-                "Aucun article n'est réglé pour ce type d'inscription. Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun)" +
+                "Aucun article n'est réglé pour ce type d'inscription : choisissez-le dans « Facturation »" +
                 (articles.Count == 0 ? "." : $", puis ceux déjà calculés : {string.Join(", ", articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"))}.")));
         // Le créancier proposé en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174) : sans « Client à facturer », la facture
         // va à son client divers, de son nom et de son adresse, créé à l'écriture ; sans adresse, « n'a pas d'adresse » comme RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
@@ -2716,8 +2716,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             (pays, codePostal) = (r.GetString(0), r.GetString(1));
         }
         if (pays is not ("" or "FRA") || codePostal.Length == 0) return false;
-        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
-        if (greffe is not { Length: > 0 }) return false;
+        if (await GreffeDuRessortAsync(geste, ct) is not { Length: > 0 } greffe) return false;
         if (await CodeGreffeAsync(geste, id, ct) is { } commune) return commune != greffe;
         if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", "CodePostal", ct)) return false;
         await using var c = await geste.LireAsync("SELECT TOP (1) 1 FROM ref.Commune WHERE CodePostal LIKE @cp + '%' AND CodeGreffe = @g", ct,

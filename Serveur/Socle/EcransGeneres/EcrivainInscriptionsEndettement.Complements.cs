@@ -215,9 +215,18 @@ internal sealed partial class EcrivainInscriptionsEndettement
     private static async Task<bool> HorsDuRessortExigeAsync(GesteEnCours geste, DossierDebiteur d, CancellationToken ct)
         => d.Adresse is { } saisie ? await CommuneHorsRessortAsync(geste, saisie, ct) : d.IdAdresse is not null && await HorsRessortAsync(geste, d.IdAdresse, ct);
 
+    /// <summary>Le greffe dont les communes font le ressort : INFO_GREFFE.CODE_GREFFE_POURADRESSE (RIG v2 : DataEntreprise.cs:880), et pas CODE_GREFFE : une base de recette porte 9995 et ses
+    /// communes 3801, et tout débiteur y passait pour hors ressort (mesuré à l'écran le 30/12/2026).</summary>
+    private static async Task<string?> GreffeDuRessortAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CodeGreffePourAdresse), '') FROM ref.InformationGreffe", ct))
+            if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
+        return await BodaccV2.CodeGreffeAsync(geste, ct);
+    }
+
     private static async Task<bool> CommuneHorsRessortAsync(GesteEnCours geste, FacturationV2.AdresseSaisie a, CancellationToken ct)
     {
-        if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { Length: > 0 } greffe) return false;
+        if (await GreffeDuRessortAsync(geste, ct) is not { Length: > 0 } greffe) return false;
         if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", "CodePostal", ct)) return false;
         await using var r = await geste.LireAsync("SELECT COUNT(*), ISNULL(SUM(CASE WHEN CodeGreffe = @g THEN 1 ELSE 0 END), 0) FROM ref.Commune WHERE CodePostal = @cp", ct,
             new SqlParameter("@cp", a.CodePostal), new SqlParameter("@g", greffe));

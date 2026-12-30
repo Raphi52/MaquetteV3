@@ -10,11 +10,11 @@ import { Intitule } from '../composants/Vignette'
 import { appeler } from '../pont'
 import type { ChampEcranVue, DescripteurEcranVue, MarcheEcranVue } from '../plan/types'
 import {
-  AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, FACTURATION, GESTION,
+  AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CLIENT_EXPEDITION, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, FACTURATION, GESTION,
   HORS_RCS, INSCRIPTION, LA_DECISION, MENTION, MENTION_VISIBLE, MONNAIE, MONTANT, NOM_CREANCIER, NOM_DEBITEUR, RECAPITULATIF, REPERTOIRE, SIREN_DEBITEUR, TYPE, TYPES_COURANTS, court, chercher, lireArticles,
-  lireFiche, manques, montantLisible, sansEspace, totalFacture, typesDe, type Identite, type TypeInscription,
+  lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
 } from './endettement/inscription'
-import { ChoixPersonne, REGISTRE, REPERTOIRE_CREANCIERS, Recherche, Suivants, creancierDe, estDebiteur, estPhysique, horsRcsDe, identiteDe } from './endettement/Personnes'
+import { ChoixArticles, ChoixClient, ChoixPersonne, REGISTRE, REPERTOIRE_CREANCIERS, Recherche, Suivants, creancierDe, estDebiteur, estPhysique, horsRcsDe, identiteDe } from './endettement/Personnes'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
 import { etapesSelon, regleChoisie, saisiesMontrees } from './formes/etapesSelon'
 import { ecrireLignes, lireLignes, type LigneEditable } from './formes/ListeEditable'
@@ -55,7 +55,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   const [ouvertes, poserOuvertes] = useRepere<readonly string[]>('étapes ouvertes', [])
   const [choisitType, poserChoisitType] = useState(false)
   const [demandes, montrerDemandes] = useState(false)
-  const [fini, poserFini] = useState<{ message: string; editions: EditionGesteVue[] } | null>(null)
+  const [fini, poserFini] = useState<Fini | null>(null)
   const [occupe, poserOccupe] = useState(false)
 
   const decision = lire(LA_DECISION).trim()
@@ -104,6 +104,26 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   }
   const vider = () => { poserSaisies({}); poserReprise({}); poserCalcul(null); poserOuvertes([]); rouges.poser({}); poserChoisitType(false) }
 
+  const etapeDe = (titre: string) => etapes.find((e) => e.titre === titre)
+  // Garde tel quel apres l'enregistrement : l'agent relit ce qu'il vient d'inscrire.
+  const recap = (
+    <dl className={envoi !== null && !aJour && enBase ? 'rig-insc__perime' : undefined}>
+      <Ligne nom="Type">{type?.nom}</Ligne>
+      <Ligne nom="Débiteur">{lire(HORS_RCS) === 'oui' ? [lire(cleChamp(DEBITEUR, 'Prénoms du débiteur')), lire(NOM_DEBITEUR)].join(' ').trim() : identites[lire(GESTION) || lire(SIREN_DEBITEUR)]?.nom || propose(cleChamp(RECAPITULATIF, 'Débiteur')) || lire(GESTION)}
+        {plus(lireLignes(lire(cleChamp(AUTRES_DEBITEURS, "Débiteurs d'ordre 2 et suivants"))).length)}</Ligne>
+      {(!type || etapeDe(CREANCIER)) && <Ligne nom="Créancier">{[lire(cleChamp(CREANCIER, 'Prénoms du créancier')), lire(NOM_CREANCIER)].join(' ').trim()}{plus(lireLignes(lire(cleChamp(AUTRES_CREANCIERS, "Créanciers d'ordre 2 et suivants"))).length)}</Ligne>}
+      {(!type || etapeDe(CREANCE)) && <Ligne nom="Montant">{lire(MONTANT) && montantLisible(lire(MONTANT), lire(MONNAIE))}</Ligne>}
+      {decision === '' ? <>
+        <Ligne nom="Inscrite le">{propose(cleChamp(RECAPITULATIF, "Date d'inscription")) || dateLisible(lire(DATE_INSCRIPTION))}</Ligne>
+        <Ligne nom="Péremption">{propose(cleChamp(RECAPITULATIF, 'Péremption')) || (type && regle ? (regle.validite ? `${regle.validite} après l’inscription` : 'Sans date de péremption') : '')}</Ligne>
+      </> : <Ligne nom="Suite">{decision === 'Réclamer' ? 'Réclamation' : decision === 'Refuser' ? 'Refus' : 'Mise en attente'}</Ligne>}
+      {(decision === '' || propose(ARTICLES)) && <Ligne nom="Facturé">
+        {(propose(ARTICLES) || lire(ARTICLES)) && <><ul>{lireArticles(lire(ARTICLES) || propose(ARTICLES)).map((a, i) => <li key={i} title={`Article ${a.code}`}>{a.libelle}{a.ht && <span>{a.ht}</span>}</li>)}</ul>
+          {totalFacture(calcule?.message) && <b>Total : {totalFacture(calcule?.message)}</b>}</>}
+      </Ligne>}
+      {(decision === '' || propose(cleChamp(RECAPITULATIF, 'Éditions'))) && <Ligne nom="Documents">{propose(cleChamp(RECAPITULATIF, 'Éditions')) && <ul>{propose(cleChamp(RECAPITULATIF, 'Éditions')).split('\n').map((x) => <li key={x}>{x[0]!.toUpperCase() + x.slice(1)}</li>)}</ul>}</Ligne>}
+    </dl>
+  )
   const valider = async () => {
     if (occupe || !type) return
     const fautes: Record<string, string> = { ...controlerSaisies(etapes, saisies, decision === '') }
@@ -115,7 +135,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
     poserOccupe(true)
     try {
       const r = await jouer({ type: 'Creer', groupe, ids: [], valeurs: remplies() }, refus('Valider', ': rien n’est inscrit, la saisie reste à l’écran'), () => { vider(); relire() })
-      if (r?.fait) { poserFini({ message: r.message, editions: r.editions ?? [] }); return }
+      if (r?.fait) { poserFini({ message: r.message, editions: r.editions ?? [], recap }); annoncer(null); return }
       montrer(erreursDeChamps(r))
     } finally { poserOccupe(false) }
   }
@@ -137,7 +157,6 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   const lot = <ModeParLot ouvert={parLot}><SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
   if (parLot) return <ChoixDuDossier.Provider value={choix}>{null}{lot}</ChoixDuDossier.Provider>
 
-  const etapeDe = (titre: string) => etapes.find((e) => e.titre === titre)
   /** Un champ de l'etape, a son titre court ; une ville suit son code postal. */
   const champ = (e: MarcheEcranVue, c: ChampEcranVue, plus: { libelle?: string; changer?: (v: string) => void } = {}) => {
     const cle = cleChamp(e.titre, c.libelle), changer = plus.changer ?? ((v: string) => poser(e.titre === MENTION && v.trim() !== '' ? { [cle]: v, [MENTION_VISIBLE]: 'oui' } : { [cle]: v }))
@@ -147,7 +166,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       <div key={cle} data-cle={cle} className={c.type === 'Zone' || c.type === 'ListeEditable' ? 'rig-insc__large' : undefined}>
         {codePostal && e.champs.some((x) => cleChamp(e.titre, x.libelle) === codePostal)
           ? <ChampCommune libelle={libelle} codePostal={lire(codePostal)} valeur={lire(cle)} changer={changer} choisir={(ville, cp) => poser({ [cle]: ville, [codePostal]: cp })} erreur={rouges.erreurs[cle]} requis={!!c.obligatoire} />
-          : <ChampSaisie champ={{ ...c, libelle }} valeur={lire(cle)} erreur={rouges.erreurs[cle]} changer={changer} />}
+          : <ChampSaisie champ={{ ...c, libelle }} valeur={lire(cle)} erreur={rouges.erreurs[cle]} changer={changer} invite={cle === MONNAIE ? 'Euro' : 'Choisir'} />}
       </div>
     )
   }
@@ -262,10 +281,15 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   const facturation = (e: MarcheEcranVue) => {
     const articles = lire(ARTICLES) !== ''
     return <>
-      {parmi(e, ['Client à facturer', "Client d'expédition"])}
+      <div className="rig-insm__champs">
+        {[CLIENT, CLIENT_EXPEDITION].map((cle) => <div key={cle} data-cle={cle}><ChoixClient libelle={cle.split(' › ')[1]!} abrege={lire(cle).trim()} erreur={rouges.erreurs[cle]} changer={(v) => poser({ [cle]: v })} /></div>)}
+      </div>
       <p className="rig-insc__note">Sans client, la facture va au créancier{propose(CLIENT) ? ` (compte ${propose(CLIENT)})` : ''}.</p>
-      {articles ? <>{parmi(e, ['Articles'])}<div><button type="button" className="rig-insc__lien" onClick={() => poser({ [ARTICLES]: '' })}>Revenir aux articles calculés</button></div></>
-        : <div><button type="button" className="rig-lm-outil" disabled={!propose(ARTICLES)} onClick={() => poser({ [ARTICLES]: propose(ARTICLES) })}>Modifier les articles calculés</button></div>}
+      <div data-cle={ARTICLES}>
+        {articles || !propose(ARTICLES) ? <ChoixArticles texte={lire(ARTICLES)} erreur={rouges.erreurs[ARTICLES]} changer={(v) => poser({ [ARTICLES]: v })} />
+          : <button type="button" className="rig-lm-outil" onClick={() => poser({ [ARTICLES]: propose(ARTICLES) })}>Modifier les articles calculés</button>}
+        {articles && <button type="button" className="rig-insc__lien" onClick={() => poser({ [ARTICLES]: '' })}>Revenir aux articles calculés</button>}
+      </div>
       {parmi(e, ['Mode de paiement', 'Montant encaissé', 'N° de titre', 'Banque', 'Payeur'])}
       <div className="rig-insc__cases">{e.champs.filter((c) => c.type === 'Case').map((c) => champ(e, c))}</div>
     </>
@@ -301,7 +325,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
           <Annonce texte={annonce} />
           {demandes ? <>
             {vue && <Provenance vue={vue} />}
-            <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length} ouvrir={(l) => {
+            <TableLignes d={d} vue={vue} lignes={lignes.map((l) => ({ ...l, nom: nomDeDemande(l.nom, types) }))} total={lignes.length} ouvrir={(l) => {
               if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
               if (!figee(l.etat) && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
               void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id).then((lus) => { montrerDemandes(false); poserFini({ message: `${l.nom} — ${l.precisions}`, editions: lus ?? [] }) })
@@ -333,22 +357,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
 
       <aside className="rig-zone rig-panneau rig-insc__recap" aria-label="Récapitulatif">
         <Intitule className="rig-kicker">Récapitulatif de l’inscription</Intitule>
-        <dl className={envoi !== null && !aJour && enBase ? 'rig-insc__perime' : undefined}>
-          <Ligne nom="Type">{type?.nom}</Ligne>
-          <Ligne nom="Débiteur">{lire(HORS_RCS) === 'oui' ? [lire(cleChamp(DEBITEUR, 'Prénoms du débiteur')), lire(NOM_DEBITEUR)].join(' ').trim() : identites[lire(GESTION) || lire(SIREN_DEBITEUR)]?.nom || propose(cleChamp(RECAPITULATIF, 'Débiteur')) || lire(GESTION)}
-            {plus(lireLignes(lire(cleChamp(AUTRES_DEBITEURS, "Débiteurs d'ordre 2 et suivants"))).length)}</Ligne>
-          {(!type || etapeDe(CREANCIER)) && <Ligne nom="Créancier">{[lire(cleChamp(CREANCIER, 'Prénoms du créancier')), lire(NOM_CREANCIER)].join(' ').trim()}{plus(lireLignes(lire(cleChamp(AUTRES_CREANCIERS, "Créanciers d'ordre 2 et suivants"))).length)}</Ligne>}
-          {(!type || etapeDe(CREANCE)) && <Ligne nom="Montant">{lire(MONTANT) && montantLisible(lire(MONTANT), lire(MONNAIE))}</Ligne>}
-          {decision === '' ? <>
-            <Ligne nom="Inscrite le">{propose(cleChamp(RECAPITULATIF, "Date d'inscription")) || dateLisible(lire(DATE_INSCRIPTION))}</Ligne>
-            <Ligne nom="Péremption">{propose(cleChamp(RECAPITULATIF, 'Péremption')) || (type && regle ? (regle.validite ? `${regle.validite} après l’inscription` : 'Sans date de péremption') : '')}</Ligne>
-          </> : <Ligne nom="Suite">{decision === 'Réclamer' ? 'Réclamation' : decision === 'Refuser' ? 'Refus' : 'Mise en attente'}</Ligne>}
-          <Ligne nom="Facturé">
-            {(propose(ARTICLES) || lire(ARTICLES)) && <><ul>{lireArticles(lire(ARTICLES) || propose(ARTICLES)).map((a, i) => <li key={i} title={`Article ${a.code}`}>{a.libelle}{a.ttc && <span>{a.ttc}</span>}</li>)}</ul>
-              {totalFacture(calcule?.message) && <b>Total : {totalFacture(calcule?.message)}</b>}</>}
-          </Ligne>
-          <Ligne nom="Documents">{propose(cleChamp(RECAPITULATIF, 'Éditions')) && <ul>{propose(cleChamp(RECAPITULATIF, 'Éditions')).split('\n').map((x) => <li key={x}>{x[0]!.toUpperCase() + x.slice(1)}</li>)}</ul>}</Ligne>
-        </dl>
+        {fini?.recap ?? recap}
         {fini === null && type && <div className="rig-insc__etat" role="status">
           {manque.length > 0 ? <><b>Il manque</b><ul>{manque.map((x) => <li key={x.cle}><button type="button" className="rig-insc__lien" onClick={() => aller(x.cle)}>{x.dit}</button></li>)}</ul></>
             : refusees.length > 0 ? <><b className="rig-insm__alerte">À corriger</b><ul>{refusees.map(([cle, message]) => <li key={cle}><button type="button" className="rig-insc__lien" onClick={() => aller(cle)}>{message}</button></li>)}</ul></>
@@ -429,13 +438,15 @@ function ChoixType({ types, actuel, choisir }: { types: readonly TypeInscription
   )
 }
 
+type Fini = { message: string; editions: EditionGesteVue[]; recap?: ReactNode }
+
 /** L'inscription ecrite : son numero, ce que l'ecrivain a fait et les documents a ouvrir. */
-function Faite({ fini, nouvelle }: { fini: { message: string; editions: EditionGesteVue[] }; nouvelle: () => void }) {
-  const numero = /^Inscription (\S+)/.exec(fini.message)?.[1]
+function Faite({ fini, nouvelle }: { fini: Fini; nouvelle: () => void }) {
+  const numero = /^Inscription (\S+)/.exec(fini.message)?.[1], suite = /^(Réclamation|Refus|Mise en attente)\b/.exec(fini.message)?.[1]
   return (
     <section className="rig-insc__faite-carte" aria-label="Demande enregistrée">
-      <h2>{numero ? `Inscription ${numero} enregistrée` : 'Demande enregistrée'}</h2>
-      {fini.message.split(/(?<=\.) (?=[A-ZÀ-Ý])/).map((phrase, i) => <p key={i}>{phrase}</p>)}
+      <div role="status"><h2>{numero ? `Inscription ${numero} enregistrée` : suite ? `${suite} enregistré${suite === 'Refus' ? '' : 'e'}` : 'Demande enregistrée'}</h2></div>
+      <ul>{suiteEcrite(fini.message).map((x) => <li key={x}>{x}</li>)}</ul>
       <TableauEditionsGeste editions={fini.editions} />
       <div><button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={nouvelle}>Nouvelle inscription</button></div>
     </section>

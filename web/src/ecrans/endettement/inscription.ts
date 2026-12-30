@@ -9,7 +9,7 @@ export const DEBITEUR = 'Débiteur', AUTRES_DEBITEURS = 'Autres débiteurs', INS
 export const TYPE = cleChamp(INSCRIPTION, "Type d'inscription"), GESTION = cleChamp(DEBITEUR, 'Numéro de gestion'), SIREN_DEBITEUR = cleChamp(DEBITEUR, 'SIREN'), HORS_RCS = cleChamp(DEBITEUR, 'Débiteur hors RCS'),
   NOM_DEBITEUR = cleChamp(DEBITEUR, 'Dénomination du débiteur'), CIVILITE_DEBITEUR = cleChamp(DEBITEUR, 'Civilité du débiteur'), NOM_CREANCIER = cleChamp(CREANCIER, 'Nom du créancier'),
   CIVILITE_CREANCIER = cleChamp(CREANCIER, 'Civilité du créancier'), REPERTOIRE = cleChamp(CREANCIER, 'Créancier répertorié'), MONTANT = cleChamp(CREANCE, 'Montant total'), MONNAIE = cleChamp(CREANCE, 'Monnaie'),
-  ARTICLES = cleChamp(FACTURATION, 'Articles'), CLIENT = cleChamp(FACTURATION, 'Client à facturer'), MENTION_VISIBLE = cleChamp(MENTION, 'Mention / Commentaire'), LA_DECISION = cleChamp(DECISION, 'Décision'),
+  ARTICLES = cleChamp(FACTURATION, 'Articles'), CLIENT = cleChamp(FACTURATION, 'Client à facturer'), CLIENT_EXPEDITION = cleChamp(FACTURATION, "Client d'expédition"), MENTION_VISIBLE = cleChamp(MENTION, 'Mention / Commentaire'), LA_DECISION = cleChamp(DECISION, 'Décision'),
   DATE_INSCRIPTION = cleChamp(INSCRIPTION, "Date d'inscription"), DEMANDE_RSM = cleChamp(INSCRIPTION, 'Demande reçue par le flux RSM')
 
 /** Les types les plus saisis (INSCRIPTION de RIG_DEV depuis 2025 : C 5063, N 1140, L 721, G 194, R 133, NP 122, S 104), avec leur nom complet et ce qu'ils publient. */
@@ -19,7 +19,7 @@ export const TYPES_COURANTS: Readonly<Record<string, string>> = {
 }
 const NOMS: Readonly<Record<string, string>> = {
   C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
-  B: 'Nantissement de fonds agricole', O: 'Nantissement d’outillage', Y: 'Nantissement de parts de SCI', Z: 'Nantissement judiciaire de parts de SCI', V: 'Privilège du vendeur', WA: 'Warrant agricole',
+  B: 'Nantissement de fonds agricole', O: 'Nantissement d’outillage', Y: 'Nantissement de parts de SCI', Z: 'Nantissement judiciaire de parts de SCI', V: 'Privilège du vendeur', WA: 'Warrant agricole', K: 'Gage de stocks', SP: 'Saisie pénale de fonds de commerce', E: 'Certificat de non-paiement',
 }
 export interface TypeInscription { code: string; valeur: string; nom: string }
 export function typesDe(d: DescripteurEcranVue, choix: ChoixEcranVue | null): TypeInscription[] {
@@ -41,7 +41,12 @@ export const sansEspace = (texte: string) => texte.replace(/\s/g, '')
 
 export const lireFiche = async (procedure: string, groupe: string, id: string): Promise<FicheVue | null> =>
   (await appeler<VueFicheEcran>('EcranGenere.Fiche', procedure, groupe, id)).fiche
-export const chercher = (procedure: string, texte: string, criteres: Saisies): Promise<VueLignesEcran> => appeler<VueLignesEcran>('EcranGenere.Chercher', procedure, texte, criteres)
+/** Une recherche ; « crédit » qui ne trouve rien cherche « credit » : la base porte beaucoup de noms sans accent. */
+export async function chercher(procedure: string, texte: string, criteres: Saisies): Promise<VueLignesEcran> {
+  const lues = await appeler<VueLignesEcran>('EcranGenere.Chercher', procedure, texte, criteres)
+  const plat = texte.normalize('NFD').replace(/\p{M}/gu, '')
+  return lues.lignes.length > 0 || plat === texte ? lues : appeler<VueLignesEcran>('EcranGenere.Chercher', procedure, plat, criteres)
+}
 
 /** « 29 RUE DU LOUVRE 75002 PARIS » -> la voie, le code postal et la ville ; sans code postal, tout est la voie. */
 export function decouperAdresse(texte: string): { voie: string; codePostal: string; ville: string } {
@@ -62,14 +67,34 @@ export function manques(etapes: MarcheEcranVue[], saisies: Saisies, decision: bo
   return [...(designe ? [] : [{ cle: GESTION, dit: (saisies[HORS_RCS] ?? '') === 'oui' ? 'Débiteur : son nom' : 'Débiteur : à choisir' }]), ...liste.filter((x) => x.cle !== DEBITEUR)]
 }
 
-/** Les articles calcules (FacturationV2.Proposee : « 12 x 2 · libelle · HT · TVA · TTC ») : ce que l'agent lit, sans les lignes qui composent un article. */
-export function lireArticles(texte: string): { code: string; libelle: string; ttc: string }[] {
-  return texte.split('\n').filter((l) => l.trim() !== '' && !l.trimStart().startsWith('↳')).map((l) => {
-    const [code = '', libelle = '', ...reste] = l.split(' · ')
-    return { code, libelle: libelle || code, ttc: reste.find((x) => x.includes('TTC')) ?? '' }
-  })
+/** Les articles calcules (FacturationV2.Proposee : « 12 x 2 · libelle · prix unitaire HT · TVA · TTC ») : ce que l'agent lit. Les lignes qui composent un article (↳) ne se montrent pas,
+    leur montant s'ajoute au sien. Hors taxes : la TVA s'arrondit sur toute la facture, les TTC des lignes ne font pas toujours son total. */
+export function lireArticles(texte: string): { code: string; libelle: string; ht: string }[] {
+  const articles: { code: string; libelle: string; montant: number | null }[] = []
+  for (const ligne of texte.split('\n').filter((l) => l.trim() !== '')) {
+    const [code = '', libelle = '', ...reste] = ligne.split(' · ')
+    const prix = reste.find((x) => / HT$/.test(x))
+    const montant = prix === undefined ? null : Number(prix.replace(/[^\d,-]/g, '').replace(',', '.')) * Number(/ x (\d+)$/.exec(code)?.[1] ?? 1)
+    const dernier = articles.at(-1)
+    if (!ligne.trimStart().startsWith('↳')) articles.push({ code, libelle: libelle || code, montant })
+    else if (dernier && montant !== null) dernier.montant = (dernier.montant ?? 0) + montant
+  }
+  return articles.map(({ montant, ...a }) => ({ ...a, ht: montant === null ? '' : `${montantLisible(montant.toFixed(2), 'EUR')} HT` }))
 }
 export const totalFacture = (message: string | undefined) => /Facture prévue : \d+ articles?, (.+? TTC)/.exec(message ?? '')?.[1] ?? ''
+
+/** Ce que l'ecrivain a fait et que ni le recapitulatif ni les documents ne disent deja : le registre, la demande, la facture (sans les codes d'article). */
+export function suiteEcrite(message: string): string[] {
+  const [tete = '', ...suite] = message.split(' ; ').flatMap((x, i) => (i === 0 ? [x] : x.split(/(?<=[a-zà-ÿ\d)])\. (?=[A-ZÀ-Ý])/))).map((x) => x.replace(/\.$/, ''))
+  const registre = /\(registre ([^,)]+)/.exec(tete)?.[1]
+  return [...(registre ? [`Registre ${registre}`] : [tete]), ...suite.filter((x) => !/^éditions? mise/i.test(x))]
+    .map((x) => x.replace(/, articles? [^;.]*$/, '').replace(/inscription de type \w+ \([^)]*\)/, 'inscription').replace(/motif \w+ : /, 'motif : ').replace('nouveau client divers PM ', 'nouveau client ').replace('nouveau client divers PP ', 'nouveau client ').replace('n°', 'n° '))
+    .map((x) => x[0]!.toUpperCase() + x.slice(1))
+}
+
+/** Le nom qu'une demande porte en base : « Inscription de type N (INS_FC) en date du… » se lit « Nantissement de fonds de commerce en date du… ». */
+export const nomDeDemande = (nom: string, types: readonly TypeInscription[]) =>
+  nom.replace(/\s*\((?:INS_\w*)?\)/g, '').replace(/Inscription de type (\w+)/g, (tout, code: string) => types.find((t) => t.code === code)?.nom ?? tout)
 
 export const montantLisible = (texte: string, monnaie: string) => {
   const n = Number(texte.replace(/\s/g, '').replace(',', '.'))

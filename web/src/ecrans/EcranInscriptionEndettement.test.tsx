@@ -6,7 +6,7 @@ import { EcranGenere } from './EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
-import { decouperAdresse, lireArticles, totalFacture } from './endettement/inscription'
+import { decouperAdresse, lireArticles, nomDeDemande, suiteEcrite, totalFacture } from './endettement/inscription'
 
 afterEach(() => { cleanup(); retirerFauxPont(); localStorage.clear() })
 
@@ -51,8 +51,11 @@ async function ouvrir() {
   }
   installerFauxPont({
     'EcranGenere.Lignes': () => trouvees([]), 'EcranGenere.Choix': () => choix, 'Communes.Chercher': () => ({ communes: [], message: null }),
-    'EcranGenere.Chercher': (code: unknown) => (code === 'PROC_VDOSSIER'
+    // Le repertoire est sans accent, comme la base du greffe.
+    'EcranGenere.Chercher': (code: unknown, texte: unknown) => (/é/.test(String(texte)) ? trouvees([]) : code === 'PROC_VDOSSIER'
       ? trouvees([{ id: 'D-1', nom: 'GARAGE MARTIN', precisions: 'Dossier RCS 2013 B 13301 · SIREN 751 000 001', groupe: 'Dossier RCS', etat: 'AFaire', faites: [] }, { id: 'X', nom: 'Demande', precisions: '', groupe: 'Demande', etat: 'AFaire', faites: [] }])
+      : code === 'PROC_ARTICLE' ? trouvees([{ id: '9', nom: 'Envoi postal', precisions: 'Article 801', groupe: 'Articles principaux', etat: 'Validee', faites: [], valeurs: ['Envoi postal', '801'] }])
+      : code === 'PROC_GCLIENT' ? trouvees([{ id: '3', nom: 'BLOQUE SA', precisions: '', groupe: 'Standard', etat: 'EnCours', faites: [], valeurs: ['BLOQ'] }, { id: '4', nom: 'CABINET DURAND', precisions: 'abrégé DUR', groupe: 'Standard', etat: 'Validee', faites: [], valeurs: ['DUR'] }])
       : trouvees([{ id: '7', nom: 'PEAC', precisions: 'PEAC', groupe: 'Personnes morales', etat: 'AFaire', faites: [] }])),
     'EcranGenere.Fiche': (code: unknown) => (code === 'PROC_VDOSSIER'
       ? fiche({ Identité: { Dénomination: 'GARAGE MARTIN', 'Numéro de gestion': '2013 B 13301', SIREN: '751 000 001', Adresse: '2 RUE HAUTE 92000 NANTERRE' } })
@@ -91,13 +94,14 @@ describe('Inscription d’endettement', () => {
     expect(v.envoyees).toEqual([])
     await v.prendre('Chercher le débiteur', 'garage', /GARAGE MARTIN/)
     await v.findByText('2 RUE HAUTE 92000 NANTERRE')
-    await v.prendre('Chercher un créancier répertorié', 'peac', /PEAC/)
+    await v.prendre('Chercher un créancier répertorié', 'péac', /PEAC/)
     await waitFor(() => expect((v.getByRole('textbox', { name: 'Dénomination' }) as HTMLInputElement).value).toBe('PEAC FINANCE'))
     fireEvent.change(v.getByRole('textbox', { name: 'Désignation' }), { target: { value: 'Pelleteuse' } })
     await v.recap().findByText('Tout est prêt.', undefined, { timeout: 4000 })
     for (const lu of ['GARAGE MARTIN', 'PEAC FINANCE', '30/12/2031', 'Récépissé d\'inscription', 'Total : 45,20 € TTC']) expect(v.recap().getByText(lu)).toBeTruthy()
     fireEvent.click(v.getByRole('button', { name: 'Valider l’inscription' }))
     await v.findByRole('heading', { name: 'Inscription 2026C000012 enregistrée' })
+    for (const lu of ['GARAGE MARTIN', 'PEAC FINANCE', '30/12/2031']) expect(v.recap().getByText(lu)).toBeTruthy()
     const envoi = v.envoyees.at(-1)!
     expect(envoi.verifier).toBe(false)
     expect(envoi.valeurs).toMatchObject({ 'Débiteur › Numéro de gestion': '2013B13301', 'Créancier › Créancier répertorié': 'PEAC', 'Créancier › Adresse du créancier': '29 rue du Louvre', 'Créancier › Code postal': '75002',
@@ -128,6 +132,37 @@ describe('Inscription d’endettement', () => {
     expect(v.recap().queryByRole('button', { name: /Bien concerné/ })).toBeNull()
   })
 
+  it('le client à facturer se cherche par son nom, sans abrégé à taper ; un compte bloqué ne se propose pas', async () => {
+    const v = await ouvrir()
+    fireEvent.click(v.getByRole('button', { name: /^Crédit-bail/ }))
+    fireEvent.click(v.getByRole('button', { name: /^Facturation/ }))
+    fireEvent.change(v.getByRole('searchbox', { name: 'Chercher : Client à facturer' }), { target: { value: 'durand' } })
+    fireEvent.click(await v.findByRole('button', { name: /^CABINET DURAND/ }))
+    expect(v.queryByText('BLOQUE SA')).toBeNull()
+    const retirer = await v.findByRole('button', { name: 'Retirer : Client à facturer' })
+    expect(retirer.previousElementSibling!.textContent).toBe('CABINET DURAND')
+    await v.prendre('Chercher le débiteur', 'martin', /^GARAGE MARTIN/)
+    await v.prendre('Chercher un créancier répertorié', 'peac', /^PEAC/)
+    fireEvent.change(v.getByRole('textbox', { name: 'Désignation' }), { target: { value: 'Un four' } })
+    await waitFor(() => expect(v.envoyees.at(-1)?.valeurs['Facturation › Client à facturer']).toBe('DUR'))
+  })
+
+  it('un article s’ajoute par son nom et change de quantité ; la saisie garde la forme du serveur', async () => {
+    const v = await ouvrir()
+    fireEvent.click(v.getByRole('button', { name: /^Crédit-bail/ }))
+    await v.prendre('Chercher le débiteur', 'martin', /^GARAGE MARTIN/)
+    await v.prendre('Chercher un créancier répertorié', 'peac', /^PEAC/)
+    fireEvent.change(v.getByRole('textbox', { name: 'Désignation' }), { target: { value: 'Un four' } })
+    fireEvent.click(v.getByRole('button', { name: /^Facturation/ }))
+    fireEvent.click(await v.findByRole('button', { name: 'Modifier les articles calculés' }))
+    await v.prendre('Chercher un article du tarif', 'envoi', /^Envoi postal/)
+    fireEvent.change(await v.findByRole('spinbutton', { name: 'Quantité : Envoi postal' }), { target: { value: '2' } })
+    await waitFor(() => expect(v.envoyees.at(-1)?.valeurs['Facturation › Articles']?.split('\n').at(-1)).toBe('801 x 2 · Envoi postal'))
+    expect(v.envoyees.at(-1)?.valeurs['Facturation › Articles']).toMatch(/^3-1 · /)
+    fireEvent.click(v.getByRole('button', { name: 'Retirer : Envoi postal' }))
+    await waitFor(() => expect(v.envoyees.at(-1)?.valeurs['Facturation › Articles']).not.toContain('801'))
+  })
+
   it('ajoute un débiteur suivant par la même recherche', async () => {
     const v = await ouvrir()
     fireEvent.click(v.getByRole('button', { name: /^Crédit-bail/ }))
@@ -141,7 +176,16 @@ describe('lectures du récapitulatif', () => {
   it('découpe une adresse, les articles et le total', () => {
     expect(decouperAdresse('2 RUE HAUTE 92000 NANTERRE')).toEqual({ voie: '2 RUE HAUTE', codePostal: '92000', ville: 'NANTERRE' })
     expect(decouperAdresse('LIEU DIT')).toEqual({ voie: 'LIEU DIT', codePostal: '', ville: '' })
-    expect(lireArticles('3-1 x 2 · Inscription · 1,00 € HT · TVA 20 % · 1,20 € TTC\n↳ 801 · Port · 1 € HT')).toEqual([{ code: '3-1 x 2', libelle: 'Inscription', ttc: '1,20 € TTC' }])
+    expect(lireArticles('3-1 x 2 · Inscription · 1,00 € HT · TVA 20 % · 1,20 € TTC\n↳ 801 · Port · 1 € HT').map((a) => [a.code, a.libelle, a.ht.replace(/\s/g, ' ')])).toEqual([['3-1 x 2', 'Inscription', '3,00 € HT']])
+    expect(lireArticles('801')).toEqual([{ code: '801', libelle: '801', ht: '' }])
+    // Un article compose : le montant de ses lignes, qui ne se montrent pas, est le sien.
+    expect(lireArticles("26-PNCB · Crédit bail · 0,00 € HT · TVA 20 % · 0,00 € TTC\n↳ 26-116 · Frais · 14,09 € HT · TVA 20 % · 16,91 € TTC").map((a) => a.ht.replace(/\s/g, ' '))).toEqual(['14,09 € HT'])
     expect(totalFacture('Rien.')).toBe('')
+    expect(nomDeDemande("Inscription de type N (INS_FC) en date du 04/03/2026 à l'encontre de X", [{ code: 'N', nom: 'Nantissement', valeur: 'N' }])).toBe("Nantissement en date du 04/03/2026 à l'encontre de X")
+    expect(suiteEcrite("Réclamation de l'inscription de type S (Sécurité sociale) sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif EDAT : Mention de la date de l'acte ; non facturée ; éditions mises dans la file : Lettre."))
+      .toEqual(["Réclamation de l'inscription sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif : Mention de la date de l'acte", 'Non facturée'])
+    expect(nomDeDemande('CATANE COIFFURE (INS_GD)', [])).toBe('CATANE COIFFURE')
+    expect(suiteEcrite("Inscription 2026C000816 (Crédit bail) du 20/10/2026 enregistrée sur S.A.S.P. GRENOBLE FOOT 38 (804054021) au profit de BNP LEASE (registre 26e0002012, péremption le 20/10/2031) ; demande D2636400006 validée ; facture n°V3-26-000085 de 16,91 € TTC (dont TVA 2,82 €) pour le nouveau client divers PM BNP LEASE, articles 26-PNCB, 26-116 ; éditions mises dans la file : Facture. Le certificat reste à commander."))
+      .toEqual(['Registre 26e0002012', 'Demande D2636400006 validée', 'Facture n° V3-26-000085 de 16,91 € TTC (dont TVA 2,82 €) pour le nouveau client BNP LEASE', 'Le certificat reste à commander'])
   })
 })

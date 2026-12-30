@@ -78,7 +78,7 @@ internal static class ReclamationRefusV2
                 : $"« {decision} » n'est pas une décision : « {Reclamer} » ou « {Refuser} »."));
         var code = Saisi(geste, ChampCodeMotif, etape).ToUpperInvariant();
         if (code.Length == 0)
-            erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, "Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif."));
+            erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, "Le motif est obligatoire pour réclamer ou refuser."));
         if (erreurs.Count > 0) return (null, erreurs);
 
         var colonne = decision == Refuser ? colonneRefus : colonneReclamation;

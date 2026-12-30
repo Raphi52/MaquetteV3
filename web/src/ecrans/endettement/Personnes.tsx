@@ -88,6 +88,57 @@ export function creancierDe(fiche: FicheVue | null, l: LigneTrouvee, choix: Choi
   }
 }
 
+/** Un client en compte du greffe, cherche par son nom, dont la saisie garde l'abrege : personne ne le tape. */
+export function ChoixClient({ libelle, abrege, erreur, changer }: { libelle: string; abrege: string; erreur?: ReactNode; changer: (abrege: string) => void }) {
+  const [lu, poserLu] = useState({ abrege: '', nom: '' })
+  useEffect(() => {
+    if (abrege === '' || lu.abrege === abrege) return
+    let vivant = true
+    chercher(CLIENTS, '', { Abrégé: abrege }).then((v) => { const l = v.lignes.find((x) => x.valeurs?.[0] === abrege); if (vivant) poserLu({ abrege, nom: l?.nom ?? '' }) }, () => {})
+    return () => { vivant = false }
+  }, [abrege, lu.abrege])
+  return (
+    <div className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      {abrege !== ''
+        ? <div className="rig-insc__choisi rig-insc__tete"><b>{(lu.abrege === abrege && lu.nom) || abrege}</b><button type="button" className="rig-lm-outil" aria-label={`Retirer : ${libelle}`} onClick={() => changer('')}>Retirer</button></div>
+        : <Recherche libelle={`Chercher : ${libelle}`} invite="Nom ou abrégé d’un client en compte" procedure={CLIENTS} criteres={SANS_CRITERE} retenir={estActif} rien="Aucun client en compte ne répond."
+                     choisir={(l) => { const code = l.valeurs?.[0] ?? ''; poserLu({ abrege: code, nom: l.nom }); changer(code) }} />}
+      {erreur && <span className="rig-saisie-champ__erreur">{erreur}</span>}
+    </div>
+  )
+}
+
+/** Les articles d'une facture, au nom du tarif et a la quantite : le texte garde la forme que lit FacturationV2.ArticlesSaisis (« code x quantité · libellé »), et la composition (« ↳ », « = ») suit son titre. */
+export function ChoixArticles({ texte, erreur, changer }: { texte: string; erreur?: ReactNode; changer: (texte: string) => void }) {
+  const blocs: string[][] = []
+  for (const l of texte.split('\n').filter((x) => x.trim() !== '')) if (/^\s*[↳=]/.test(l) && blocs.length > 0) blocs.at(-1)!.push(l); else blocs.push([l])
+  const ecrire = (suite: string[][]) => changer(suite.flat().join('\n'))
+  return (
+    <div className="rig-insc__articles">
+      {blocs.map((bloc, i) => {
+        const [tete = '', ...reste] = bloc[0]!.split(' · ')
+        const [, code = tete, quantite = '1'] = /^(\S+)(?:\s+[xX]\s+(\d+))?/.exec(tete.trim()) ?? []
+        const nom = reste[0] ?? code
+        return (
+          <div key={`${code}-${i}`} className="rig-insc__choisi rig-insc__tete">
+            <div><b>{nom}</b></div>
+            <label className="rig-insc__quantite">Quantité <input type="number" min={1} className="rig-saisie-champ__saisie" aria-label={`Quantité : ${nom}`} value={quantite}
+                   onChange={(e) => { const q = Math.max(1, Math.trunc(Number(e.target.value)) || 1); ecrire(blocs.map((b, j) => (j === i ? [[q === 1 ? code : `${code} x ${q}`, ...reste].join(' · '), ...b.slice(1)] : b))) }} /></label>
+            <button type="button" className="rig-lm-outil" aria-label={`Retirer : ${nom}`} onClick={() => ecrire(blocs.filter((_, j) => j !== i))}>Retirer</button>
+          </div>
+        )
+      })}
+      <Recherche libelle="Chercher un article du tarif" invite="Ajouter un article : son nom au tarif" procedure="PROC_ARTICLE" criteres={SANS_CRITERE} retenir={enVigueur} rien="Aucun article du tarif ne répond."
+                 choisir={(l) => ecrire([...blocs, [`${l.valeurs![1]!} · ${l.nom.replace(/ · /g, ' ')}`]])} />
+      {erreur && <span className="rig-saisie-champ__erreur">{erreur}</span>}
+    </div>
+  )
+}
+const enVigueur = (l: LigneTrouvee) => l.etat === 'Validee' && !!l.valeurs?.[1]
+const CLIENTS = 'PROC_GCLIENT', SANS_CRITERE = {}
+const estActif = (l: LigneTrouvee) => l.etat === 'Validee' && !!l.valeurs?.[0]
+
 const PHYSIQUES = new Set(['MR', 'MME', 'MLLE', 'ME'])
 export const estPhysique = (civilite: string | undefined) => PHYSIQUES.has((civilite ?? '').split(' · ')[0]!.trim().toUpperCase())
 

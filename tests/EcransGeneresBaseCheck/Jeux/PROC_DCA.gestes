@@ -659,8 +659,8 @@ valeur: Exercices › Date de clôture = 2025-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-06
 valeur: Réclamation ou refus › Décision = Réclamer
 resultat: refuse
-message: Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+message: Le motif est obligatoire pour réclamer ou refuser.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 ---
 # 38. Un motif non utilisable en saisie (RQUESTION, EstActif 0 dans RIG_DEV). Jumeau : bloc 40, INPMANQ.
 geste: Creer
@@ -899,8 +899,8 @@ valeur: Exercices › Date de clôture = 2023-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-06
 valeur: Réclamation ou refus › Décision = Refuser
 resultat: refuse
-message: Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+message: Le motif est obligatoire pour réclamer ou refuser.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 ---
 # ============================================================ LOT 5, 4e passage (03/12/2026) : LE DEPOT D'UN EXERCICE SOUS INJONCTION
 # (RegularisationInjonctionV2.cs ; ETP_EXERCICES.cs:132-137, 295-362, 548-600). Les dossiers 2601014 a 2601016 de PROC_DCA.sql. Jumeau
@@ -960,8 +960,8 @@ valeur: Exercices › Date de clôture = 2023-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-06
 valeur: Réclamation ou refus › Décision = Refuser
 resultat: refuse
-message: Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+message: Le motif est obligatoire pour réclamer ou refuser.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
 ---
 # 58. « Éditer un reçu » sans encaissement (lot 19 du plan-0b5d53ce) : RIG v2 n'édite le reçu que d'un encaissement saisi (OPE_FACTU_ENCAISS :
 #     chkRecu ; PROC_FACTURE.cs:303-321 ne pose « recu_prov » que pour un encaissement) ; la case passe en rouge, rien n'est écrit. Jumeau : bloc 59.
