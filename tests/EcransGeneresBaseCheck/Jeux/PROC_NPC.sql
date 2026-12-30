@@ -120,7 +120,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (1516301, 1516301, 'B1', '1990B16301', '516301000', '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
-INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES (''SPM''), (''EPM''), (''SEC''), (''ANC''), (''XPP'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
+INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES (''SPM''), (''EPM''), (''SEC''), (''ANC''), (''XPP''), (''HPC'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
 UPDATE ref.TypeAdresse SET EstAncienEtablissement = CASE WHEN Code = ''ANC'' THEN 1 ELSE 0 END WHERE Code IN (''SPM'', ''EPM'', ''SEC'', ''ANC'', ''XPP'');
 INSERT INTO jeu.Activite (Id, IdDossier, IdEtablissement, ActiviteDeclaree, CodeNaf) VALUES
     (1516321, 1516301, NULL, ''Activité du dossier'', ''4711A''), (1516322, 1516301, 1516333, ''Activité du secondaire'', ''5610A'');
