@@ -2,13 +2,13 @@
 // jeux (jeux.ts). Les grands objets sont des images ; les icones des vues (accueil/vues.ts), la maison et Jarvitel
 // (illustrationsBarre.tsx) sont des traces, qui prennent ici les couleurs relevees dans les images de leur jeu.
 //
-// Une matiere passe par le MEME calcul que les images (teinte.ts) : un jeu qui suit le theme y change donc de couleur
+// Une matiere passe par le MEME calcul que les images (teinte.ts) : un jeu y change donc de couleur
 // exactement comme ses objets. Les objets d'or gardent leurs tons a clarte fixe, tires du theme (conv-3057).
 // StyleDessinsBarre (commandesWeb/Illustrations.tsx) pose le tout sur la page, une seule fois.
 
 import { meler, PALETTES, rvb } from './habits'
 import type { Jeu } from './jeux'
-import { accorder, LISERE_NUIT, teinter } from './teinte'
+import { LISERE_NUIT, peindrePixels } from './teinte'
 
 /** Un degrade du coin haut gauche vers (x, y), ou des hachures d'encre sur une couleur. */
 export type Fond = { arrets: [number, string][], x: number, y: number } | { hachures: string, encre: string }
@@ -173,12 +173,10 @@ export function matieresDe(jeu: Jeu, theme: string, nuit: boolean): { tons: Reco
   const portee = `.rig-vue,svg.rig-dessin-haut{filter:${[...lueur, 'drop-shadow(0 .6px .7px rgba(0,0,0,.3))'].join(' ')}}`
   if (!m) return { tons: tonsOr(nuit), fonds: FONDS_OR, feuille: portee }
 
-  const { teinte } = jeu, palette = PALETTES[theme] ?? PALETTES.clair!
+  const palette = PALETTES[theme] ?? PALETTES.clair!
   const peinte = (couleur: string) => {
-    if (!teinte) return couleur
     const pixel = new Uint8ClampedArray([...rvb(couleur), 255])
-    if (teinte === 'or') teinter(pixel, palette.metal[0], palette.relancer)
-    else accorder(pixel, teinte, teinte.vers(palette), (nuit ? teinte.nuit : teinte.jour) ?? 0)
+    peindrePixels(pixel, jeu, palette, nuit)
     return `rgb(${pixel[0]} ${pixel[1]} ${pixel[2]})`
   }
   const peint = (f: Fond): Fond => 'hachures' in f ? { hachures: peinte(f.hachures), encre: peinte(f.encre) } : { ...f, arrets: f.arrets.map(([place, c]) => [place, peinte(c)]) }

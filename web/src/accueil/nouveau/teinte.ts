@@ -2,12 +2,12 @@
 // posees telles quelles, elles juraient des que le theme n'etait pas dore (Nympheas, Glacier...). Ici chaque objet garde sa
 // lumiere, donc son relief et ses reflets, et change de matiere : son or prend le metal du theme (celui des liseres), son
 // corail le rouge du theme (`relancer`). Le theme Bouquet, dont le metal est l'or des images, les rend comme elles sont.
-// Depuis conv-3066 (jeux.ts), un autre jeu d'icones suit le theme par sa propre matiere, ou garde ses couleurs.
+// Chaque jeu d'icones (jeux.ts) suit le theme de meme : par sa matiere (conv-3066), ou encre par encre (conv-3290).
 //
 // Une fois par image et par theme, dans un canevas : un filtre CSS se recalculerait a chaque pas d'une carte deplacee.
 
-import { PALETTES, rvb } from './habits'
-import { imageDe, jeuDe, type Jeu, type Matiere } from './jeux'
+import { PALETTES, rvb, type Palette } from './habits'
+import { imageDe, jeuDe, type Encre, type Jeu, type Matiere } from './jeux'
 
 type Trois = [number, number, number]
 
@@ -55,7 +55,7 @@ function poser(pixels: Uint8ClampedArray, i: number, clair: number, a: number, b
 }
 
 /** Repeint sur place des pixels RVBA : l'or et l'ivoire vers `metal`, le corail vers `rouge`. */
-export function teinter(pixels: Uint8ClampedArray, metal: string, rouge: string): void {
+function teinter(pixels: Uint8ClampedArray, metal: string, rouge: string): void {
   const [mc, ms] = versCouleur(OR, metal), [rc, rs] = versCouleur(CORAIL, rouge)
   for (let i = 0; i < pixels.length; i += 4) {
     if (!pixels[i + 3]) continue
@@ -73,7 +73,7 @@ const ACCORD_MAX = 1.35
 
 /** Repeint sur place un jeu d'une seule matiere (porcelaine, papier, trait) : elle tourne vers la couleur du theme, le blanc
  *  reste blanc. `clarte` eclaircit la partie coloree seule. */
-export function accorder(pixels: Uint8ClampedArray, matiere: Teinte, couleur: string, clarte = 0): void {
+function accorder(pixels: Uint8ClampedArray, matiere: Teinte, couleur: string, clarte = 0): void {
   const [c, s] = versCouleur(matiere, couleur, ACCORD_MAX)
   for (let i = 0; i < pixels.length; i += 4) {
     if (!pixels[i + 3]) continue
@@ -82,14 +82,47 @@ export function accorder(pixels: Uint8ClampedArray, matiere: Teinte, couleur: st
   }
 }
 
-/** Ce que ce jeu ne montre pas tel quel : sa couleur suit le theme, ou son encre se perdrait sur un panneau sombre. */
-const aPeindre = (jeu: Jeu, nuit: boolean) => Boolean(jeu.teinte) || (nuit && Boolean(jeu.sombre))
+/** Au-dela, le rouge vif d'un theme sature et l'objet perd son relief. */
+const ENCRE_MAX = 1.05
+/** L'ecart d'angle, en degres, ou deux encres voisines se fondent l'une dans l'autre. */
+const FONDU = 12
+/** Un corps noir devient une laque de couleur : la clarte et la vivacite qu'il y gagne. */
+const NOIR = { sousClarte: .5, clarte: .09, vif: .1 }
+
+/** Repeint sur place un jeu de plusieurs encres : chaque pixel suit l'encre dont il est le plus proche, vers la couleur que le
+ *  theme lui donne. Les gris et les blancs restent ; le noir prend `noir`, s'il est donne. */
+function encrer(pixels: Uint8ClampedArray, encres: readonly Encre[], palette: Palette, nuit: boolean, noir?: string): void {
+  const tours = encres.map((e) => [...versCouleur(e, e.vers(palette), ENCRE_MAX), ((nuit && e.nuit) || 0) / e.vif])
+  const [, na, nb] = noir ? oklab(...rvb(noir)) : [0, 0, 0], force = Math.min(1, NOIR.vif / (Math.hypot(na, nb) || 1))
+  // Un angle au degre pres suffit : le melange des encres se calcule une fois pour chacun.
+  const melanges = Array.from({ length: 360 }, (_, angle) => {
+    const ecarts = encres.map((e) => Math.abs(((angle - e.angle + 540) % 360) - 180)), pres = Math.min(...ecarts)
+    const parts = ecarts.map((d) => Math.exp((pres - d) / FONDU * 2)), somme = parts.reduce((x, y) => x + y, 0)
+    return [0, 1, 2].map((axe) => tours.reduce((total, tour, n) => total + tour[axe]! * parts[n]! / somme, 0)) as Trois
+  })
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue
+    const [clair, a, b] = oklab(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!)
+    const [c, s, jour] = melanges[(Math.round(Math.atan2(b, a) * 180 / Math.PI) + 360) % 360]!
+    const vif = Math.hypot(a, b), part = noir ? Math.max(0, 1 - clair / NOIR.sousClarte) * Math.max(0, 1 - vif / .05) : 0
+    // Seul le fonce s'eclaircit : une encre claire se lit deja.
+    poser(pixels, i, clair + part * NOIR.clarte + jour * vif * Math.max(0, Math.min(1, (.75 - clair) / .25)), a * c - b * s + part * force * na, a * s + b * c + part * force * nb)
+  }
+}
+
+/** Repeint sur place des pixels RVBA d'un jeu aux couleurs du theme : ses images, et ses petits dessins en traits (matieres.ts). */
+export function peindrePixels(pixels: Uint8ClampedArray, { teinte, noir }: Jeu, palette: Palette, nuit: boolean): void {
+  if (teinte === 'or') teinter(pixels, palette.metal[0], palette.relancer)
+  else if ('vers' in teinte) accorder(pixels, teinte, teinte.vers(palette), (nuit ? teinte.nuit : teinte.jour) ?? 0)
+  else encrer(pixels, teinte, palette, nuit, noir?.(palette))
+}
+
 /** Les panneaux sombres ne changent l'image que d'un jeu qui y reagit : les autres la partagent. */
 const cleDe = (nom: string, theme: string, jeu: Jeu, nuit: boolean) =>
-  `${jeu.teinte ? theme : ''}|${nuit && (jeu.sombre || (typeof jeu.teinte === 'object' && jeu.teinte.nuit)) ? 'nuit' : 'jour'}|${imageDe(nom, jeu)}`
+  `${theme}|${nuit && (jeu.sombre || [jeu.teinte].flat().some((t) => typeof t === 'object' && t.nuit)) ? 'nuit' : 'jour'}|${imageDe(nom, jeu)}`
 
 async function peindre(nom: string, theme: string, jeu: Jeu, nuit: boolean): Promise<string> {
-  const palette = PALETTES[theme] ?? PALETTES.clair!, { teinte } = jeu
+  const palette = PALETTES[theme] ?? PALETTES.clair!
   const image = new Image()
   image.src = imageDe(nom, jeu)
   await image.decode()
@@ -99,12 +132,9 @@ async function peindre(nom: string, theme: string, jeu: Jeu, nuit: boolean): Pro
   const pinceau = toile.getContext('2d', { willReadFrequently: true })
   if (!pinceau) return imageDe(nom, jeu)
   pinceau.drawImage(image, 0, 0)
-  if (teinte) {
-    const pixels = pinceau.getImageData(0, 0, toile.width, toile.height)
-    if (teinte === 'or') teinter(pixels.data, palette.metal[0], palette.relancer)
-    else accorder(pixels.data, teinte, teinte.vers(palette), (nuit ? teinte.nuit : teinte.jour) ?? 0)
-    pinceau.putImageData(pixels, 0, 0)
-  }
+  const pixels = pinceau.getImageData(0, 0, toile.width, toile.height)
+  peindrePixels(pixels.data, jeu, palette, nuit)
+  pinceau.putImageData(pixels, 0, 0)
   if (nuit && jeu.sombre) {
     // Le lisere, dessous : l'image redessinee dans sa propre lueur. Dans l'image, il ne coute rien a une carte deplacee.
     const objet = await createImageBitmap(toile)
@@ -120,16 +150,12 @@ async function peindre(nom: string, theme: string, jeu: Jeu, nuit: boolean): Pro
 
 const peintes = new Map<string, string>(), enCours = new Map<string, Promise<string>>()
 
-/** L'image prete a montrer : celle du jeu quand il garde ses couleurs, sinon la peinte, s'il y en a deja une. */
-export function objetPeint(nom: string, theme: string, code: string, nuit: boolean) {
-  const jeu = jeuDe(code)
-  return aPeindre(jeu, nuit) ? peintes.get(cleDe(nom, theme, jeu, nuit)) : imageDe(nom, jeu)
-}
+/** L'image peinte, prete a montrer, s'il y en a deja une. */
+export const objetPeint = (nom: string, theme: string, code: string, nuit: boolean) => peintes.get(cleDe(nom, theme, jeuDe(code), nuit))
 
 /** L'image de l'objet aux couleurs du theme. Impossible a peindre, il garde les siennes : mieux qu'un rond vide. */
 export function peindreObjet(nom: string, theme: string, code: string, nuit: boolean): Promise<string> {
   const jeu = jeuDe(code), cle = cleDe(nom, theme, jeu, nuit)
-  if (!aPeindre(jeu, nuit)) return Promise.resolve(imageDe(nom, jeu))
   let travail = enCours.get(cle)
   if (!travail) {
     travail = peindre(nom, theme, jeu, nuit).catch(() => imageDe(nom, jeu)).then((url) => { peintes.set(cle, url); return url })

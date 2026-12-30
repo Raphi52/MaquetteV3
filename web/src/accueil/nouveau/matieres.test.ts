@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { PALETTES, rvb } from './habits'
 import { JEUX, jeuDe } from './jeux'
 import { COULEURS, MATIERES, matieresDe } from './matieres'
-import { accorder, oklab, teinter } from './teinte'
+import { oklab, peindrePixels } from './teinte'
 import { FEUILLE_VUES } from '../vues'
 
 const TONS = ['bord', 'lien', 'clair', 'blanc', 'rouge', 'sur', 'tube'], FONDS = ['metal', 'fonce', 'ivoire', 'email']
@@ -31,16 +31,14 @@ describe('les matieres des jeux d\'icones', () => {
     expect(matieresDe(jeuDe('encre'), 'dunes', false).feuille).not.toContain('.rig-vue--')
   })
 
-  it('un jeu qui suit le theme change de couleur comme ses images ; un autre garde les siennes', () => {
+  it('les dessins en traits d\'un jeu changent de couleur comme ses images', () => {
     const attendu = (code: string, couleur: string, theme: string) => {
-      const pixel = new Uint8ClampedArray([...rvb(couleur), 255]), { teinte } = jeuDe(code), p = PALETTES[theme]!
-      if (teinte === 'or') teinter(pixel, p.metal[0], p.relancer)
-      else if (teinte) accorder(pixel, teinte, teinte.vers(p), teinte.jour ?? 0)
+      const pixel = new Uint8ClampedArray([...rvb(couleur), 255])
+      peindrePixels(pixel, jeuDe(code), PALETTES[theme]!, false)
       return `rgb(${pixel[0]} ${pixel[1]} ${pixel[2]})`
     }
-    for (const theme of ['dunes', 'nympheas', 'glacier']) for (const code of ['encre', 'porcelaine', 'trait', 'origami'])
+    for (const theme of ['dunes', 'nympheas', 'glacier']) for (const code of Object.keys(MATIERES))
       expect(matieresDe(jeuDe(code), theme, false).tons.bord, `${code} en ${theme}`).toBe(attendu(code, MATIERES[code]!.bord, theme))
-    expect(matieresDe(jeuDe('bd'), 'nympheas', false)).toEqual(matieresDe(jeuDe('bd'), 'dunes', false))
   })
 
   it('sur un panneau sombre, un trait hors de tout corps s\'eclaircit, et un jeu d\'encre prend un lisere', () => {
