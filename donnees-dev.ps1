@@ -416,6 +416,7 @@ if ($sante -and $sante.base -eq $d.commune) {
 function Start-Partage {
     # Une fenetre SQL en cours (fenetre-sql.ps1) eteindrait la base a sa fin : sans son repere, elle la laisse allumee.
     Remove-Item (Join-Path $reglages 'sql-fenetre.txt') -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $reglages 'sql-allumee.txt') -ErrorAction SilentlyContinue   # son nom depuis le 30/12/2026
     $carte = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'DomainAuthenticated' | Select-Object -First 1
     $ip = if ($carte) { (Get-NetIPAddress -InterfaceIndex $carte.InterfaceIndex -AddressFamily IPv4 | Select-Object -First 1).IPAddress }
     if (-not $ip) { throw "Partage impossible : ce poste n'est pas sur le reseau d'Amitel." }
