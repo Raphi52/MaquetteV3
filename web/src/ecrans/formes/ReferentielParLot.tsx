@@ -18,7 +18,7 @@ import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../comp
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES_QUI_RESTENT,
-  Annonce, ChampSaisie, NoteRecherche, Provenance, Sections, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
+  Annonce, BlocDeChamps, ChampSaisie, NoteRecherche, Provenance, SectionsEnBlocs, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
   figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LignesTenues,
   type Saisies, type TypeGesteVue,
   EnvoiInterrompu, aPuEcrire, actionsCopieLignes, resultatInconnu, sansFichiers, useCocheesVisibles, useEnvois,
@@ -202,45 +202,55 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
                 {choisies.length === 0 ? 'Cochez des lignes : les champs que leurs fiches laissent modifier s’affichent ici.' : 'Lecture des fiches cochées…'}
               </p>
             )}
-            {colonnesCommunes.map((c) => (
-              <ChampSaisie key={c.libelle} champ={c} valeur={communs[c.libelle] ?? ''} changer={(v) => changerCommun(c.libelle, v)}
-                           erreur={rouges.erreurs[c.libelle]} compact />
-            ))}
-            <Sections sections={sectionsCommunes} saisies={communs} erreurs={rouges.erreurs} changer={changerCommun} />
+            {colonnesCommunes.length > 0 && (
+              <BlocDeChamps titre="Colonnes des lignes cochées">
+                <div className="rig-bloc__champs">
+                  {colonnesCommunes.map((c) => (
+                    <ChampSaisie key={c.libelle} champ={c} valeur={communs[c.libelle] ?? ''} changer={(v) => changerCommun(c.libelle, v)}
+                                 erreur={rouges.erreurs[c.libelle]} />
+                  ))}
+                </div>
+              </BlocDeChamps>
+            )}
+            <SectionsEnBlocs sections={sectionsCommunes} saisies={communs} erreurs={rouges.erreurs} changer={changerCommun} />
           </section>
           {d.ajout !== false && (
             <section className="rig-eg-parlot__neuves" aria-label="Lignes neuves du lot">
-              <Intitule balise="h3" className="rig-eg-parlot__titre">Lignes neuves</Intitule>
-              {d.groupes.length > 1 && (
-                <label>Groupe des lignes neuves
-                  <select value={groupeNeuves} onChange={(e) => poserGroupeNeuves(e.target.value)}>
-                    {d.groupes.map((g) => <option key={g} value={g}>{g}</option>)}
-                  </select>
-                </label>
-              )}
-              <table className="rig-table rig-lm-table rig-eg-table rig-eg-grille">
-                <thead>
-                  <tr>{d.colonnes.map((c) => <th key={c.libelle} title={c.libelle}>{c.libelle}</th>)}<th aria-label="Actions" /></tr>
-                </thead>
-                <tbody>
-                  {neuves.map((n) => (
-                    <tr key={n.cle} className={refusNeuves[n.cle] ? 'rig-eg-ligne--erreur' : undefined}>
-                      {d.colonnes.map((c) => (
-                        <td key={c.libelle}>
-                          <ChampSaisie champ={c} valeur={n.valeurs[c.libelle] ?? ''} changer={(v) => changerNeuve(n.cle, c.libelle, v)}
-                                       erreur={refusNeuves[n.cle]?.champs[c.libelle]} compact />
-                        </td>
+              <BlocDeChamps titre="Lignes neuves">
+                {d.groupes.length > 1 && (
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Groupe des lignes neuves</span>
+                    <select className="rig-saisie-champ__saisie" value={groupeNeuves} onChange={(e) => poserGroupeNeuves(e.target.value)}>
+                      {d.groupes.map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  </label>
+                )}
+                <div className="rig-table-cadre">
+                  <table className="rig-table rig-lm-table rig-eg-table rig-eg-grille">
+                    <thead>
+                      <tr>{d.colonnes.map((c) => <th key={c.libelle} title={c.libelle}>{c.libelle}</th>)}<th aria-label="Actions" /></tr>
+                    </thead>
+                    <tbody>
+                      {neuves.map((n) => (
+                        <tr key={n.cle} className={refusNeuves[n.cle] ? 'rig-eg-ligne--erreur' : undefined}>
+                          {d.colonnes.map((c) => (
+                            <td key={c.libelle}>
+                              <ChampSaisie champ={c} valeur={n.valeurs[c.libelle] ?? ''} changer={(v) => changerNeuve(n.cle, c.libelle, v)}
+                                           erreur={refusNeuves[n.cle]?.champs[c.libelle]} compact />
+                            </td>
+                          ))}
+                          <td>
+                            {refusNeuves[n.cle] && <span className="rig-eg-note" role="note">{refusNeuves[n.cle]?.message}</span>}
+                            <button type="button" className="rig-lm-outil" onClick={() => retirerNeuve(n.cle)}>Retirer</button>
+                          </td>
+                        </tr>
                       ))}
-                      <td>
-                        {refusNeuves[n.cle] && <span className="rig-eg-note" role="note">{refusNeuves[n.cle]?.message}</span>}
-                        <button type="button" className="rig-lm-outil" onClick={() => retirerNeuve(n.cle)}>Retirer</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <button type="button" className="rig-lm-outil" onClick={ajouterNeuve}>Ajouter une ligne neuve</button>
-              <Sections sections={sectionsNeuves} saisies={communsNeuves} erreurs={rougesCommunsNeuves}
+                    </tbody>
+                  </table>
+                </div>
+                <button type="button" className="rig-lm-outil" onClick={ajouterNeuve}>Ajouter une ligne neuve</button>
+              </BlocDeChamps>
+              <SectionsEnBlocs sections={sectionsNeuves} saisies={communsNeuves} erreurs={rougesCommunsNeuves}
                         changer={(k, v) => {
                           poserCommunsNeuves((avant) => ({ ...avant, [k]: v }))
                           poserRougesCommunsNeuves((avant) => sans(avant, k))

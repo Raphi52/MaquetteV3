@@ -94,6 +94,8 @@ const larges = blocsLarges([{ champs: 3 }, { champs: 2, liste: true }]) // plein
   `entrer` (sur chaque `Bloc`, avec son `rang`), `zone` et `vise` (donner le tout à `CadreDefilant`). `Parcours` remplit un parent en
   colonne flexible **qui a une hauteur** ; sans elle, rien ne défile et le titre du bloc choisi ne se colle pas. Section d'écran généré :
   `tailleDeSection(s)`.
+- **Écran fait main sans liste de sections** : `<MosaiqueDe groupes={[{ titre, champs, contenu }]} />` (`src/ecrans/guichet/MosaiqueDe.tsx`) pose
+  la teinte et la largeur de chaque groupe ; un groupe `false` ne se montre pas.
 - **Classes** (`wwwroot/rig-blocs.css`) : `.rig-mosaique` ; `.rig-bloc`, `--large`, `--actif`, `--erreur`, `__tete`, `__titre`,
   `__pastille`, `__compte`, `__corps`, `__aide`, `__consigne`, `__suite` ; `.rig-bloc__champs` sur la grille de champs d'un écran fait main ;
   `.rig-parcours`, `__gauche`, `__droite`, `__defile`, `__avancement`, `__famille`, `__dit` ; `.rig-gestes-hauts` sur une rangée de

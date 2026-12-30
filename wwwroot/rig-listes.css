@@ -82,7 +82,7 @@
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
   overflow: auto;
-  font-size: 12.5px;
+  font-size: var(--rig-lettre-petite);
   color: var(--rig-texte);
 }
 .rig-lm .rig-table thead th { background: var(--rig-lm-fond); }
@@ -126,7 +126,7 @@
     grid-column: 1 / -1; margin: var(--rig-esp-3); padding: 10px 16px;
   }
   & :is(.rig-message, .rig-vide, .rig-eg-note).rig-panneau {
-    font: 12.5px/1.45 var(--rig-font); color: var(--rig-texte-2); overflow-wrap: anywhere;
+    font: var(--rig-lettre-petite)/1.45 var(--rig-font); color: var(--rig-texte-2); overflow-wrap: anywhere;
   }
   & .rig-panneau:is(.rig-message, .rig-eg-note)[role="alert"],
   & .rig-panneau :is(.rig-message, .rig-eg-note)[role="alert"] { color: var(--rig-erreur); }
@@ -137,11 +137,11 @@
   }
   & .rig-panneau :is(.rig-resultats-proc__entete > .rig-kicker, .rig-zone__titre, .rig-lm-titre),
   & .rig-lm-tete.rig-panneau .rig-lm-titre {
-    margin: 0; font: 600 14px/1.35 var(--rig-font); text-transform: none; letter-spacing: normal; color: var(--rig-accent);
+    margin: 0; font: 600 var(--rig-lettre)/1.35 var(--rig-font); text-transform: none; letter-spacing: normal; color: var(--rig-accent);
   }
   & .rig-panneau .rig-resultats-proc__compte {
     padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--rig-texte) 8%, transparent);
-    color: var(--rig-texte); font: 600 12px var(--rig-font); font-variant-numeric: tabular-nums; letter-spacing: normal;
+    color: var(--rig-texte); font: 600 var(--rig-lettre-petite) var(--rig-font); font-variant-numeric: tabular-nums; letter-spacing: normal;
   }
   & .rig-lm-tete.rig-panneau { z-index: 2; }
   @media (min-width: 1101px) {
@@ -196,8 +196,8 @@
 .rig-lm-tete {
   position: relative; isolation: isolate; flex: none;
   display: flex; align-items: center; gap: 10px;
-  min-height: 48px; box-sizing: border-box;
-  margin: 12px 14px 0; padding: 4px 12px 4px 18px;
+  min-height: 56px; box-sizing: border-box;
+  margin: 12px 14px 0; padding: 5px 12px 5px 18px;
   border-radius: 16px;
   background: var(--rig-surface);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--rig-texte) 8%, transparent), 0 14px 32px -16px color-mix(in srgb, var(--rig-accent) 60%, transparent);
@@ -232,17 +232,17 @@
 .rig-lm-jetons { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .rig-lm-jeton {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; max-width: 260px; padding: 0 8px 0 11px; border: 0; border-radius: 9px;
+  height: 34px; max-width: 300px; padding: 0 10px 0 13px; border: 0; border-radius: 9px;
   background: linear-gradient(120deg, var(--rig-accent), color-mix(in srgb, var(--rig-accent) 62%, var(--rig-liste-violet)));
-  color: var(--rig-surface); font: 600 13.5px var(--rig-font); white-space: nowrap; cursor: pointer;
+  color: var(--rig-surface); font: 600 var(--rig-lettre) var(--rig-font); white-space: nowrap; cursor: pointer;
   animation: rig-lm-jeton .28s cubic-bezier(.2, 1.5, .4, 1);
 }
 .rig-lm-jetons > * { flex: none; }
 .rig-lm-jetons > [hidden] { display: none; }
 /* Trop de jetons pour la barre : les plus anciens se rangent dans « +2 », aucun n'est coupe. */
 .rig-lm-jetons__plus {
-  height: 28px; padding: 0 11px; border: 0; border-radius: 9px; cursor: pointer;
-  background: color-mix(in srgb, var(--rig-accent) 16%, var(--rig-surface)); color: var(--rig-accent); font: 600 13.5px var(--rig-font);
+  height: 34px; padding: 0 12px; border: 0; border-radius: 9px; cursor: pointer;
+  background: color-mix(in srgb, var(--rig-accent) 16%, var(--rig-surface)); color: var(--rig-accent); font: 600 var(--rig-lettre) var(--rig-font);
 }
 .rig-lm-jeton > span { overflow: hidden; text-overflow: ellipsis; }
 .rig-lm-jeton svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .75; }
@@ -251,8 +251,8 @@
 @keyframes rig-lm-jeton { from { transform: scale(.6); opacity: 0; } }
 
 /* Le champ, et derriere lui la suite du critere qu'on ecrit. */
-.rig-lm-cherche { position: relative; display: flex; align-items: center; flex: 1 1 160px; min-width: 120px; height: 38px; cursor: text; }
-.rig-lm-cherche__saisie, .rig-lm-cherche__suite { font: 500 17px var(--rig-font); }
+.rig-lm-cherche { position: relative; display: flex; align-items: center; flex: 1 1 160px; min-width: 120px; height: 44px; cursor: text; }
+.rig-lm-cherche__saisie, .rig-lm-cherche__suite { font: 500 calc(var(--rig-lettre) * 1.2) var(--rig-font); }
 .rig-lm-cherche__saisie {
   position: relative; width: 100%; min-width: 0; height: 100%; padding: 0;
   border: 0; outline: 0; background: transparent; color: var(--rig-texte); text-overflow: ellipsis;
@@ -265,7 +265,7 @@
 .rig-lm-cherche__suite i { font-style: normal; visibility: hidden; }
 .rig-lm-touche {
   margin-left: 8px; padding: 2px 6px; border-radius: 5px;
-  font: 600 10.5px var(--rig-font-mono); color: var(--rig-texte-2);
+  font: 600 var(--rig-lettre-petite) var(--rig-font-mono); color: var(--rig-texte-2);
   background: color-mix(in srgb, var(--rig-texte) 7%, transparent);
 }
 .rig-lm-tete__vider {
@@ -280,11 +280,11 @@
   display: flex; align-items: baseline; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 55%;
   white-space: nowrap; overflow: hidden;
 }
-.rig-lm-titre { flex: none; font-size: 13px; font-weight: 700; color: var(--rig-texte); }
-.rig-lm-synthese { min-width: 0; font-size: 12.5px; color: var(--rig-texte-3); overflow: hidden; text-overflow: ellipsis; }
-.rig-lm-synthese b { color: var(--rig-texte); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rig-lm-titre { flex: none; font-size: calc(var(--rig-lettre) * 1.12); font-weight: 700; color: var(--rig-texte); }
+.rig-lm-synthese { min-width: 0; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); overflow: hidden; text-overflow: ellipsis; }
+.rig-lm-synthese b { color: var(--rig-texte); font-weight: 700; font-size: var(--rig-lettre); font-variant-numeric: tabular-nums; }
 .rig-lm-tete--sans-champ .rig-lm-tete__textes { flex: 1 1 auto; max-width: none; gap: 14px; }
-.rig-lm-tete--sans-champ .rig-lm-titre { font-size: 17px; font-weight: 600; }
+.rig-lm-tete--sans-champ .rig-lm-titre { font-size: calc(var(--rig-lettre) * 1.2); font-weight: 600; }
 /* Lu par un lecteur d'ecran, pas montre. */
 .rig-lm-lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -297,14 +297,14 @@
 .rig-lm-tete__dessous .rig-saisie-champ:focus-within { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
 .rig-lm-tete__dessous .rig-saisie-champ--erreur { flex-wrap: wrap; row-gap: 0; }
 .rig-lm-tete__dessous .rig-saisie-champ__erreur { flex: 1 0 100%; margin: 0; padding-bottom: 2px; }
-.rig-lm-tete__dessous .rig-saisie-champ__libelle { font-size: 12px; color: var(--rig-texte-3); }
-.rig-lm-tete__dessous .rig-saisie-champ__saisie { height: 25px; min-width: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none; font: 600 13px var(--rig-font); }
-.rig-lm-tete__dessous .rig-tcw__periode .rig-saisie-champ__saisie { width: 112px; }
+.rig-lm-tete__dessous .rig-saisie-champ__libelle { font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); }
+.rig-lm-tete__dessous .rig-saisie-champ__saisie { height: 32px; min-width: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none; font: 600 var(--rig-lettre) var(--rig-font); }
+.rig-lm-tete__dessous .rig-tcw__periode .rig-saisie-champ__saisie { width: 9.2em; }
 .rig-lm-tete__dessous .rig-tcw__champ { min-width: 0; }
 .rig-lm-tete__dessous .rig-tcw__champ > select { width: 130px; }
 .rig-lm-tete__dessous .rig-tcw__champ--court > .rig-saisie-champ__saisie { width: 92px; }
-.rig-lm-tete__dessous .rig-bouton { height: 26px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; line-height: 1; }
-.rig-lm-tete__dessous .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 13px var(--rig-font); }
+.rig-lm-tete__dessous .rig-bouton { height: 34px; padding: 0 12px; border-radius: 7px; font-size: var(--rig-lettre-petite); line-height: 1; }
+.rig-lm-tete__dessous .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 var(--rig-lettre) var(--rig-font); }
 .rig-lm-tete__dessous .rig-bascule__temoin { --piste-l: 26px; --piste-h: 15px; --palet: 10px; }
 .rig-lm-tete__dessous .rig-tcw__date { flex-direction: row; align-items: baseline; gap: 8px; }
 .rig-lm-criteres { flex: none; }
@@ -315,10 +315,10 @@
 }
 .rig-lm-criteres__compte {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
-  border-radius: 8px;
+  min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 10px;
   background: var(--rig-texte); color: var(--rig-surface);
-  font-size: 10.5px; font-weight: 700;
+  font-size: var(--rig-lettre-petite); font-weight: 700;
 }
 
 /* ============================================================
@@ -329,15 +329,15 @@
 .rig-proc__corps:has(> .rig-lm--filtres) { position: relative; anchor-scope: --rig-barre; grid-template-columns: minmax(0, 1fr); }
 .rig-lm--filtres > .rig-lm-tete { anchor-name: --rig-barre; padding-bottom: calc(4px + var(--rig-filtres-h, 0px)); transition: padding-bottom .2s cubic-bezier(.2, .9, .25, 1); }
 .rig-proc__corps:has(> .rig-lm--filtres) > .rig-criteres {
-  --rig-rangee: 27px;
+  --rig-rangee: 34px;
   position: absolute; z-index: 1; box-sizing: border-box;
   position-anchor: --rig-barre; left: anchor(left); right: anchor(right); top: auto; bottom: anchor(bottom);
-  max-height: max(170px, 100% - 380px); margin: 0; padding: 8px calc(24px + var(--rig-filtres-gestes, 60px)) 12px 18px; border-radius: 0 0 16px 16px;
+  max-height: max(210px, 100% - 380px); margin: 0; padding: 14px calc(24px + var(--rig-filtres-gestes, 60px)) 14px 14px; border-radius: 0 0 16px 16px;
   background: linear-gradient(90deg, var(--rig-bord), color-mix(in srgb, var(--rig-accent) 45%, transparent), var(--rig-bord)) 18px 0 / calc(100% - 36px) 1px no-repeat;
   /* Range dans la barre, il n'est plus une zone : ni fond, ni ombre, ni le flou d'un panneau (.rig-panneau des ecrans generes). */
   box-shadow: none; backdrop-filter: none; overflow: hidden auto;
   display: grid; grid-auto-flow: column dense; justify-content: start; align-content: start;
-  grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 22px;
+  grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 14px;
   animation: rig-filtres-arrive .24s .04s backwards;
 }
 @keyframes rig-filtres-arrive { from { opacity: 0; transform: translateY(-6px); } }
@@ -351,13 +351,23 @@
     order: 1; grid-row: 1 / span var(--rig-filtres-rangees, 5); min-width: max-content;
     display: grid; grid-auto-flow: column; justify-content: start; align-items: center; width: auto;
     grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 20px;
-    margin: 0; padding: 0 0 0 20px; border: 0; box-shadow: inset 1px 0 0 var(--rig-bord-faible);
+    margin: 0; padding: 0 16px; border: 0; border-radius: 12px;
+    /* Un bloc teinté, comme ceux des formulaires (rig-blocs.css) : la rangee du titre est son bandeau. */
+    background: linear-gradient(color-mix(in srgb, var(--rig-lm-teinte) 26%, transparent) 0 0) top / 100% var(--rig-rangee) no-repeat, color-mix(in srgb, var(--rig-lm-teinte) 6%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-lm-teinte) 45%, transparent);
   }
-  & [data-premiere] { padding-left: 0; box-shadow: none; }
+  & [data-colonne][data-sans-titre] { background: color-mix(in srgb, var(--rig-lm-teinte) 6%, transparent); }
+  /* Les champs qui s'ecrivent, sans titre a eux, tiennent dans un bloc derriere eux (ColonnesFiltres.tsx, poserFondLibre). */
+  &[data-libres]:not([data-flux])::before {
+    content: ""; position: absolute; z-index: -1; pointer-events: none; left: 14px; top: 10px; width: var(--rig-filtres-libres); height: calc(var(--rig-rangee) * var(--rig-filtres-rangees, 5) + 8px);
+    border-radius: 12px; background: color-mix(in srgb, var(--rig-liste-bleu) 9%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-liste-bleu) 40%, transparent);
+  }
+  &[data-libres]:not([data-flux]) > :is(.rig-saisie-champ:not([data-colonne]), .rig-bascule, .rig-eg-case, .rig-criteres__paire:not([data-eclatee])),
+  &[data-libres]:not([data-flux]) > :is([data-eclatee], .rig-criteres__bloc:not([data-colonne])) > :is(.rig-saisie-champ:not([data-colonne]), .rig-bascule, .rig-eg-case) { margin-left: 14px; margin-right: 6px; }
   & [data-saisies-action] { order: 2; }
   & [data-colonne] > :is(.rig-kicker, .rig-saisie-champ__libelle) {
     grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); margin: 0;
-    font: 12px var(--rig-font); letter-spacing: normal; text-transform: none; color: var(--rig-texte-3); white-space: nowrap;
+    font: 650 var(--rig-lettre) var(--rig-font); letter-spacing: normal; text-transform: none; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 60%, var(--rig-texte)); white-space: nowrap;
   }
   & [data-valeurs] > .rig-kicker { justify-self: start; padding-right: 48px; }
   & [data-valeurs] > .rig-filtre-tout { grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); justify-self: end; }
@@ -366,9 +376,9 @@
   /* Un champ sous lequel se rangent les valeurs que donnent les lignes (ColonnesFiltres.tsx, champDuTitre ; plan-2e5c5f29, lot 5) : son titre,
      le champ qui cherche au-dela des lignes montrees, puis ses valeurs. */
   & label[data-colonne] > input.rig-saisie-champ__saisie {
-    grid-column: 1 / span var(--rig-filtres-cote, 1); width: 100%; min-width: 120px; height: 22px; box-sizing: border-box;
+    grid-column: 1 / span var(--rig-filtres-cote, 1); width: 100%; min-width: 120px; height: 28px; box-sizing: border-box;
     padding: 0 6px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
-    background: transparent; color: var(--rig-texte); font: 12px var(--rig-font); outline: 0;
+    background: transparent; color: var(--rig-texte); font: var(--rig-lettre-petite) var(--rig-font); outline: 0;
   }
   & label[data-colonne] > input.rig-saisie-champ__saisie:focus { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
   /* Une colonne que « Filtrer… » resserre garde la largeur mesuree avec tous ses choix (ColonnesFiltres.tsx, figerEcartes) : ceux qui
@@ -385,25 +395,25 @@
 
   /* Une valeur : un mot, son point de couleur, son compte a droite. Posee, elle est pleine, comme son jeton. */
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) {
-    display: flex; align-items: center; gap: 7px; width: calc(100% + 16px); max-width: 260px; height: 24px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 7px; width: calc(100% + 16px); max-width: 290px; height: 30px; box-sizing: border-box;
     margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
-    font: 500 13px var(--rig-font); color: var(--rig-texte); text-align: left; white-space: nowrap; cursor: pointer; user-select: none;
+    font: 500 var(--rig-lettre) var(--rig-font); color: var(--rig-texte); text-align: left; white-space: nowrap; cursor: pointer; user-select: none;
     transition: background-color .12s;
   }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) > span:not(.rig-bascule__temoin) { overflow: hidden; text-overflow: ellipsis; }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):not([aria-pressed="true"], .rig-bascule--actif):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
   & .rig-filtre-valeur[data-teinte]::before, & [data-valeurs] > .rig-bascule[data-teinte]::before {
-    content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte);
+    content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--rig-lm-teinte);
   }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule)[data-compte]::after {
-    content: attr(data-compte); margin-left: auto; padding-left: 4px; font-size: 11.5px; font-weight: 400; color: var(--rig-texte-3); font-variant-numeric: tabular-nums;
+    content: attr(data-compte); margin-left: auto; padding-left: 4px; font-size: var(--rig-lettre-petite); font-weight: 400; color: var(--rig-texte-2); font-variant-numeric: tabular-nums;
   }
   & [data-valeurs] > .rig-bascule > .rig-bascule__temoin { display: none; }
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif) {
     background: linear-gradient(120deg, var(--rig-accent), color-mix(in srgb, var(--rig-accent) 62%, var(--rig-liste-violet))); color: var(--rig-surface);
   }
-  /* [data-compte] comme la regle du compte au-dessus, sinon elle l'emporte (plus precise) et le compte reste en --rig-texte-3 sur l'accent,
+  /* [data-compte] comme la regle du compte au-dessus, sinon elle l'emporte (plus precise) et le compte reste en --rig-texte-2 sur l'accent,
      illisible. fix-ok: mesure sur le bureau cache (lot 7 du plan-d19f5870, 18/12/2026) -- « Refus 38 » coche dans les Etats de Demandes. */
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)[data-compte]::after { color: inherit; opacity: .8; }
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::before { box-shadow: 0 0 0 2px var(--rig-surface); }
@@ -412,24 +422,26 @@
      suffisent pas. fix-ok: « Date de l'acte introductif (pour les contestations) », le libelle de RIG v2, fait 258 px : sa date debordait sur la colonne
      voisine et, en erreur, passait a la ligne, le message rouge ecrit sur le champ du dessous (reception du lot 37 du plan-9ec7f16d, 24/12/2026). */
   & .rig-saisie-champ:not([data-colonne]) {
-    display: flex; flex-direction: row; align-items: center; gap: 9px; width: max-content; min-width: 270px; max-width: 420px; height: 25px; box-sizing: border-box;
+    display: flex; flex-direction: row; align-items: center; gap: 9px; width: max-content; min-width: 290px; max-width: 480px; height: 32px; box-sizing: border-box;
     margin: 0; border-bottom: 1px solid var(--rig-bord); white-space: nowrap;
   }
   & .rig-saisie-champ:not([data-colonne]):hover { border-color: var(--rig-texte-3); }
   & .rig-saisie-champ:not([data-colonne]):is(:focus-within, :has(> input:not([data-vide], [type="number"]))) { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
-  & .rig-saisie-champ:not([data-colonne]) > .rig-saisie-champ__libelle { flex: none; margin: 0; font-size: 12px; color: var(--rig-texte-3); }
+  & .rig-saisie-champ:not([data-colonne]) > .rig-saisie-champ__libelle { flex: none; margin: 0; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
   & .rig-saisie-champ:not([data-colonne]) .rig-saisie-champ__saisie {
-    flex: 1 1 60px; width: 0; min-width: 60px; height: 24px; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none;
-    font: 600 13px var(--rig-font); color: var(--rig-texte);
+    flex: 1 1 60px; width: 0; min-width: 60px; height: 31px; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none;
+    font: 600 var(--rig-lettre) var(--rig-font); color: var(--rig-texte);
   }
-  & .rig-saisie-champ:not([data-colonne]) .rig-saisie-champ__saisie[data-vide] { font-weight: 400; color: var(--rig-texte-3); }
-  & .rig-criteres__paire:not([data-eclatee]) { display: flex; gap: 12px; width: max-content; min-width: 270px; }
+  /* fix-ok: --rig-texte-3 sur un bloc teinte ne donnait que 4,41:1 en Sombre (PanneauxVues, 31/12/2026) ; les comptes et « Tout » aussi : --rig-texte-2. */
+  & .rig-saisie-champ:not([data-colonne]) .rig-saisie-champ__saisie[data-vide] { font-weight: 400; color: var(--rig-texte-2); }
+  & .rig-criteres__paire:not([data-eclatee]) { display: flex; gap: 12px; width: max-content; min-width: 290px; }
   & [data-colonne] > .rig-criteres__paire:not([data-eclatee]) { display: contents; }
-  & .rig-criteres__paire:not([data-eclatee]) > .rig-saisie-champ:not([data-colonne]) { flex: 1 1 auto; width: auto; min-width: 129px; }
-  & .rig-saisie-champ:not([data-colonne]) > input[type="date"] { min-width: 108px; }
-  & [data-colonne] > .rig-criteres__paire > .rig-saisie-champ:not([data-colonne]) { width: 150px; }
-  & .rig-saisie-champ:has(> .rig-eg-periode) { width: 330px; }
-  & .rig-eg-periode { flex: 1; display: flex; align-items: center; gap: 8px; }
+  & .rig-criteres__paire:not([data-eclatee]) > .rig-saisie-champ:not([data-colonne]) { flex: 1 1 auto; width: auto; min-width: 139px; }
+  & .rig-saisie-champ:not([data-colonne]) > input[type="date"] { min-width: 8.6em; }
+  & [data-colonne] > .rig-criteres__paire > .rig-saisie-champ:not([data-colonne]) { width: 170px; }
+  & .rig-saisie-champ:has(> .rig-eg-periode) { width: max-content; min-width: 380px; max-width: none; }
+  & .rig-eg-periode { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; }
+  & .rig-saisie-champ:not([data-colonne]) > .rig-eg-periode > input[type="date"] { flex: 1 0 8.6em; width: 8.6em; min-width: 8.6em; }
   /* Une saisie en erreur prend une rangee de plus : son nom et son champ restent sur la premiere, le trait passe au rouge, et le message se lit dessous
      sur toute la largeur. fix-ok: le message etait un troisieme element de la ligne (flex, sans retour), reduit a 60 px : quatre lignes sur le champ du
      dessous (« Date du cabinet » d'Injonctions, lot 10 du plan-9ec7f16d). */
@@ -438,7 +450,7 @@
     &, &:hover, &:is(:focus-within, :has(> input:not([data-vide], [type="number"]))) { border-color: transparent; box-shadow: none; }
     & > .rig-saisie-champ__erreur {
       flex: 0 0 auto; width: 0; min-width: 100%; /* toute la ligne, sans elargir le champ a la longueur du message */
-      box-sizing: border-box; margin: 0; padding: 1px 0 0; border-top: 1px solid var(--rig-erreur); font-size: 11.5px; line-height: 12.5px;
+      box-sizing: border-box; margin: 0; padding: 1px 0 0; border-top: 1px solid var(--rig-erreur); font-size: var(--rig-lettre-petite); line-height: 1.15;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
     }
   }
@@ -447,20 +459,21 @@
   & .rig-saisie-champ[data-haut]:not([data-colonne]) { grid-row: span var(--rig-haut); height: calc(var(--rig-rangee) * var(--rig-haut) - 2px); align-items: flex-start; }
   & [data-haut="2"] { --rig-haut: 2; }
   & .rig-saisie-champ[data-haut="4"]:not([data-colonne]) { --rig-haut: 4; width: 470px; max-width: none; overflow: auto; }
-  & [data-haut] > .rig-saisie-champ__libelle { line-height: 24px; }
-  & .rig-saisie-champ[data-haut]:not([data-colonne]) textarea.rig-saisie-champ__saisie { height: 100%; resize: none; line-height: 23px; }
-  & .rig-bouton { height: 24px; padding: 0 10px; font-size: 12px; line-height: 1; }
+  & [data-haut] > .rig-saisie-champ__libelle { line-height: 31px; }
+  & .rig-saisie-champ[data-haut]:not([data-colonne]) textarea.rig-saisie-champ__saisie { height: 100%; resize: none; line-height: 1.5; }
+  & .rig-bouton { height: 34px; padding: 0 14px; font-size: var(--rig-lettre-petite); line-height: 1; }
   /* D'ou vient la valeur dans la base : une note de formulaire, pas de filtre. */
   & .rig-saisie-champ__colonne { display: none; }
   & .rig-saisie-champ--erreur { border-color: var(--rig-erreur); }
 
   /* Une bascule seule garde son interrupteur, en petit. */
-  & .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 13px var(--rig-font); color: var(--rig-texte); white-space: nowrap; background: none; }
+  & .rig-eg-case { font-size: var(--rig-lettre); color: var(--rig-texte); }
+  & .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 var(--rig-lettre) var(--rig-font); color: var(--rig-texte); white-space: nowrap; background: none; }
   & .rig-bascule__temoin { --piste-l: 26px; --piste-h: 15px; --palet: 10px; }
 
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule)[data-compte="0"]:not([aria-pressed="true"], .rig-bascule--actif) { opacity: .45; }
   /* « Effacer » : un mot souligne, la seulement quand un filtre est pose. */
-  & button[data-effacer] { padding: 3px 2px; border: 0; background: none; font: 12.5px var(--rig-font); color: var(--rig-texte-2); text-decoration: underline; text-underline-offset: 3px; text-align: right; }
+  & button[data-effacer] { padding: 3px 2px; border: 0; background: none; font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-2); text-decoration: underline; text-underline-offset: 3px; text-align: right; }
   & button[data-effacer]:hover { color: var(--rig-accent); background: none; }
   &:not([data-poses]) button[data-effacer] { visibility: hidden; }
   & [data-colonne] > .rig-criteres__actions { margin: 0; padding: 0; border: 0; display: flex; gap: 6px; }
@@ -474,11 +487,19 @@
 .rig-criteres [data-teinte="rouge"] { --rig-lm-teinte: var(--rig-liste-rouge); }
 .rig-criteres [data-teinte="violet"] { --rig-lm-teinte: var(--rig-liste-violet); }
 .rig-criteres [data-teinte="gris"] { --rig-lm-teinte: var(--rig-liste-gris); }
+/* La teinte d'un bloc de filtres : sa place dans la barre, un voisin n'a jamais la meme. Les saisies d'une action ont la leur. */
+.rig-criteres > [data-colonne], .rig-criteres [data-eclatee] > [data-colonne] { --rig-lm-teinte: var(--rig-liste-violet); --rig-lm-teinte-texte: var(--rig-liste-violet-texte); }
+.rig-criteres > [data-colonne]:nth-child(4n + 1) { --rig-lm-teinte: var(--rig-liste-vert); --rig-lm-teinte-texte: var(--rig-liste-vert-texte); }
+.rig-criteres > [data-colonne]:nth-child(4n + 2) { --rig-lm-teinte: var(--rig-liste-cyan); --rig-lm-teinte-texte: var(--rig-liste-cyan-texte); }
+.rig-criteres > [data-colonne]:nth-child(4n + 3) { --rig-lm-teinte: var(--rig-liste-bleu); --rig-lm-teinte-texte: var(--rig-liste-bleu-texte); }
+.rig-criteres > [data-colonne][data-saisies-action] { --rig-lm-teinte: var(--rig-liste-orange); --rig-lm-teinte-texte: var(--rig-liste-orange-texte); }
 
+/* L'etiquette « exemple » d'une forme generee : lisible comme le reste de son pied. */
+.rig-eg .rig-tcw__exemple { font-size: 13px; }
 /* Bouton discret « Tout / Aucun » et filtre texte d'une colonne multi-choix (ColonnesFiltres.tsx). */
 .rig-filtre-tout {
-  height: 20px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent;
-  font: 500 11px var(--rig-font); color: var(--rig-texte-3); white-space: nowrap; cursor: pointer;
+  height: 24px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent;
+  font: 500 var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-2); white-space: nowrap; cursor: pointer;
   transition: background-color .12s, color .12s;
 }
 .rig-filtre-tout:hover:not(:disabled) {
@@ -489,10 +510,10 @@
 .rig-filtre-tout:disabled { opacity: .45; cursor: default; }
 
 .rig-filtre-colonne-cherche {
-  width: 100%; min-width: 120px; height: 22px; box-sizing: border-box;
+  width: 100%; min-width: 120px; height: 28px; box-sizing: border-box;
   padding: 0 6px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
   background: transparent; color: var(--rig-texte);
-  font: 12px var(--rig-font); outline: 0;
+  font: var(--rig-lettre-petite) var(--rig-font); outline: 0;
 }
 .rig-filtre-colonne-cherche::placeholder { color: var(--rig-texte-3); opacity: 1; }
 .rig-filtre-colonne-cherche:hover { border-color: var(--rig-texte-3); }
@@ -504,17 +525,17 @@
   margin-bottom: 6px;
 }
 .rig-choix-multiples__filtre {
-  flex: 1 1 80px; min-width: 0; height: 24px; box-sizing: border-box;
+  flex: 1 1 80px; min-width: 0; height: 30px; box-sizing: border-box;
   padding: 0 7px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
   background: transparent; color: var(--rig-texte);
-  font: 12px var(--rig-font); outline: 0;
+  font: var(--rig-lettre-petite) var(--rig-font); outline: 0;
 }
 .rig-choix-multiples__filtre::placeholder { color: var(--rig-texte-3); opacity: 1; }
 .rig-choix-multiples__filtre:hover { border-color: var(--rig-texte-3); }
 .rig-choix-multiples__filtre:focus { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
 .rig-choix-multiples__tout {
-  flex: none; height: 22px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent;
-  font: 500 11.5px var(--rig-font); color: var(--rig-texte-3); white-space: nowrap; cursor: pointer;
+  flex: none; height: 28px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent;
+  font: 500 var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-3); white-space: nowrap; cursor: pointer;
   transition: background-color .12s, color .12s;
 }
 .rig-choix-multiples__tout:hover:not(:disabled) {
@@ -534,42 +555,42 @@
 .rig-lm-suggestions .rig-lm-outils { order: 1; margin-left: auto; padding: 0; }
 .rig-lm-vue, .rig-lm-part, .rig-lm-carte {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 24px; padding: 0 10px; box-sizing: border-box;
-  border: 0; border-radius: 12px; background: transparent;
-  font: 12px var(--rig-font); color: var(--rig-texte-2); white-space: nowrap;
+  height: 31px; padding: 0 12px; box-sizing: border-box;
+  border: 0; border-radius: 16px; background: transparent;
+  font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-2); white-space: nowrap;
 }
 .rig-lm-vue, .rig-lm-part, .rig-lm-carte--cliquable { cursor: pointer; transition: background-color .15s, color .15s; }
 :is(.rig-lm-vue, .rig-lm-part):not(:disabled):hover, .rig-lm-carte--cliquable:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); color: var(--rig-texte); }
 :is(.rig-lm-vue, .rig-lm-part, .rig-lm-carte):focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
 :is(.rig-lm-vue, .rig-lm-part):disabled { cursor: default; }
-.rig-lm-vue i, .rig-lm-part i, .rig-lm-carte__point { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte); }
+.rig-lm-vue i, .rig-lm-part i, .rig-lm-carte__point { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--rig-lm-teinte); }
 .rig-lm-vue__nom { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
-.rig-lm-vue__compte { color: var(--rig-texte-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.rig-lm-vue__compte { color: var(--rig-texte-3); font-size: var(--rig-lettre-petite); font-variant-numeric: tabular-nums; }
 .rig-lm-carte__valeur { font-weight: 700; color: var(--rig-texte); font-variant-numeric: tabular-nums; }
-.rig-lm-carte__valeur small { font-size: 11.5px; font-weight: 400; color: var(--rig-texte-3); }
+.rig-lm-carte__valeur small { font-size: var(--rig-lettre-petite); font-weight: 400; color: var(--rig-texte-3); }
 /* Le critere que le champ est en train d'ecrire. */
 .rig-lm-vue--ecrite { box-shadow: inset 0 0 0 1.5px var(--rig-accent); color: var(--rig-texte); }
 :is(.rig-lm-vue--active, .rig-lm-part--active), :is(.rig-lm-vue--active, .rig-lm-part--active):not(:disabled):hover,
-.rig-lm-carte--active, .rig-lm-carte--active:hover { background: var(--rig-texte); color: var(--rig-surface); }
+.rig-lm-carte--active, .rig-lm-carte--active:hover { background: var(--rig-texte); font-weight: 600; color: var(--rig-surface); }
 :is(.rig-lm-vue--active, .rig-lm-part--active) .rig-lm-vue__compte,
 .rig-lm-carte--active .rig-lm-carte__valeur { color: var(--rig-surface); }
 /* Les parts d'une carte : ses puces, a la suite de son titre. */
-.rig-lm-carte:has(> .rig-lm-parts) { height: auto; min-height: 24px; padding-right: 0; flex-wrap: wrap; white-space: normal; }
+.rig-lm-carte:has(> .rig-lm-parts) { height: auto; min-height: 31px; padding-right: 0; flex-wrap: wrap; white-space: normal; }
 .rig-lm-parts { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 /* Sous la barre, elles suivent les autres puces au lieu de prendre une ligne a elles (cliquable, la carte garde sa boite : elle se focalise). */
 .rig-lm-suggestions .rig-lm-carte:not(.rig-lm-carte--cliquable):has(> .rig-lm-parts),
 .rig-lm-suggestions .rig-lm-carte:not(.rig-lm-carte--cliquable) > .rig-lm-parts { display: contents; }
-.rig-lm-suggestions .rig-lm-carte:not(.rig-lm-carte--cliquable):has(> .rig-lm-parts) > .rig-lm-carte__titre { padding-left: 10px; font: 12px var(--rig-font); color: var(--rig-texte-3); }
+.rig-lm-suggestions .rig-lm-carte:not(.rig-lm-carte--cliquable):has(> .rig-lm-parts) > .rig-lm-carte__titre { padding-left: 10px; font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-3); }
 .rig-lm-vue--plus { color: var(--rig-texte-3); }
 .rig-lm-vue--nom { width: 180px; cursor: text; outline: 0; box-shadow: inset 0 0 0 1px var(--rig-focus); color: var(--rig-texte); }
 .rig-lm-outils { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
 .rig-lm-outil {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 26px; padding: 0 9px;
-  border: 0; border-radius: 7px;
+  height: 34px; padding: 0 13px;
+  border: 0; border-radius: 9px;
   box-shadow: inset 0 0 0 1px var(--rig-bord);
   background: var(--rig-surface);
-  font: 12px var(--rig-font); color: var(--rig-texte);
+  font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte);
   white-space: nowrap; cursor: pointer;
 }
 .rig-lm-outil:hover { background: color-mix(in srgb, var(--rig-texte) 5%, var(--rig-surface)); }
@@ -581,12 +602,12 @@
 .rig-lm-outil__tri em { font-style: normal; color: var(--rig-texte-3); }
 .rig-lm-outil__tri select {
   border: 0; outline: 0; background: transparent;
-  font: 12px var(--rig-font); color: var(--rig-texte); cursor: pointer;
-  max-width: 130px;
+  font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte); cursor: pointer;
+  max-width: 11em;
 }
 .rig-lm-outil__sens {
-  border: 0; background: transparent; padding: 0 5px; height: 22px; border-radius: 5px;
-  font-size: 9px; color: var(--rig-texte-3); cursor: pointer;
+  border: 0; background: transparent; padding: 0 5px; height: 26px; border-radius: 5px;
+  font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); cursor: pointer;
 }
 .rig-lm-outil__sens:not(:disabled):hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 6%, transparent); }
 .rig-lm-outil__sens:disabled { opacity: .4; cursor: default; }
@@ -611,20 +632,20 @@
 .rig-lm-identite { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
 .rig-lm-identite__nom {
   flex: 0 1 auto; min-width: 0;
-  font-size: 13px; font-weight: 600; color: var(--rig-texte);
+  font-size: calc(var(--rig-lettre-table, var(--rig-lettre-petite)) * 1.07); font-weight: 600; color: var(--rig-texte);
   overflow: hidden; text-overflow: ellipsis;
 }
 .rig-lm-identite__objet {
   flex: 1 1 0; min-width: min(70px, 30%); max-width: max-content;
-  font-size: 12px; color: var(--rig-texte-3);
+  font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); color: var(--rig-texte-3);
   overflow: hidden; text-overflow: ellipsis;
 }
 /* L'avatar, en tete de la fiche a droite. */
 .rig-lm-avatar {
   display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%;
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%;
   color: var(--rig-liste-avatar-texte);
-  font-size: 10px; font-weight: 700; letter-spacing: .02em;
+  font-size: var(--rig-lettre-petite); font-weight: 700; letter-spacing: .02em;
 }
 .rig-lm-avatar--1 { background: var(--rig-liste-avatar-1); }
 .rig-lm-avatar--2 { background: var(--rig-liste-avatar-2); }
@@ -637,7 +658,7 @@
 /* Un badge dans la cellule (« traitee dans la V2 ») : compact, dans la police du texte, jamais coupe. */
 .rig-lm-identite .rig-badge {
   flex: none;
-  font: 10.5px var(--rig-font); letter-spacing: normal;
+  font: var(--rig-lettre-petite) var(--rig-font); letter-spacing: normal;
   padding: 1px 7px; border-radius: 10px;
 }
 
@@ -645,11 +666,11 @@
    coupait net (« Recommanc », « Actes nume », captures orange du lot 3). Le point se centre par vertical-align. */
 .rig-lm-pastille {
   display: inline-block;
-  height: 20px; line-height: 20px; padding: 0 8px; border-radius: 6px;
+  height: 25px; line-height: 25px; padding: 0 9px; border-radius: 7px;
   max-width: 100%; box-sizing: border-box;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 11.5px; font-weight: 500; vertical-align: middle;
-  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte);
+  font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); font-weight: 600; vertical-align: middle;
+  background: color-mix(in srgb, var(--rig-lm-teinte) 8%, var(--rig-lm-teinte-fond)); color: var(--rig-lm-teinte-texte);
 }
 .rig-lm-pastille i {
   display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%;
@@ -659,16 +680,16 @@
    correspondances) le centrait entre les deux (capture orange du lot 5). Sur une ligne, il reste au milieu. */
 .rig-lm-etat {
   display: inline-flex; align-items: flex-start; gap: 6px;
-  font-size: 12.5px; color: var(--rig-texte-2); vertical-align: middle;
+  font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); font-weight: 600; color: color-mix(in srgb, var(--rig-lm-teinte-texte, var(--rig-texte)) 55%, var(--rig-texte)); vertical-align: middle;
 }
 .rig-lm-etat i {
-  flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte);
-  margin-top: calc((1lh - 7px) / 2);
+  flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--rig-lm-teinte);
+  margin-top: calc((1lh - 9px) / 2);
 }
 
 .rig-lm-montant { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .rig-lm-montant__barre {
-  display: flex; flex: 0 1 54px; height: 5px; border-radius: 3px; overflow: hidden;
+  display: flex; flex: 0 1 54px; height: 7px; border-radius: 3px; overflow: hidden;
   background: var(--rig-bord-faible);
 }
 .rig-lm-montant__barre b { background: var(--rig-or); border-radius: 3px; }
@@ -690,8 +711,8 @@
   box-shadow: inset 0 0 0 1px var(--rig-bord), var(--rig-ombre);
 }
 .rig-lm-menu__action {
-  text-align: left; padding: 6px 10px; border: 0; border-radius: 5px; background: transparent;
-  font: 12.5px var(--rig-font); color: var(--rig-texte); cursor: pointer; white-space: nowrap;
+  text-align: left; padding: 9px 13px; border: 0; border-radius: 5px; background: transparent;
+  font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte); cursor: pointer; white-space: nowrap;
 }
 .rig-lm-menu__action:hover, .rig-lm-menu__action:focus-visible { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); outline: 0; }
 .rig-lm-menu__action:disabled { color: var(--rig-texte-3); cursor: default; background: transparent; }
@@ -699,38 +720,45 @@
 /* ---------- Pied de totaux ---------- */
 .rig-lm-pied {
   display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
-  padding: 9px 16px;
-  font-size: 12px; color: var(--rig-texte-3);
+  padding: 10px 16px;
+  font-size: var(--rig-lettre-petite); color: var(--rig-texte-2);
   border-top: 1px solid var(--rig-bord-faible);
   flex: none;
 }
 .rig-lm-pied b { color: var(--rig-texte); font-weight: 600; }
-.rig-lm-pied__aide { font-size: 11.5px; }
+.rig-lm-pied__aide { font-size: var(--rig-lettre-petite); }
 /* D'ou viennent les lignes, a droite (Provenance, NoteRecherche : AuPied). */
 .rig-lm-pied__source { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; margin-left: auto; }
 .rig-lm-pied__source:empty { display: none; }
-.rig-lm-pied__source .rig-eg-note { margin: 0; font-size: 11.5px; }
+.rig-lm-pied__source .rig-eg-note { margin: 0; font-size: var(--rig-lettre-petite); }
 
 /* ============================================================
-   LES LIGNES (« La barre », 17/12/2026, conv-2696) : UN seul etage de 34 px, un filet fin, et a gauche un TRAIT de la couleur de l'etat
+   LES LIGNES (« La barre », 17/12/2026, conv-2696) : UN seul etage de 40 px, un filet fin, et a gauche un TRAIT de la couleur de l'etat
    de la ligne, qui grandit au survol. Plus de carte par ligne ni d'en-tete noir (09/12/2026, conv-2427). Le trait lit l'etat dans la
    ligne meme (le PointEtat qu'elle porte) : rien a declarer dans l'ecran ; une ligne sans etat a un trait neutre.
    Specificite : .rig-lm .rig-table.rig-lm-table passe devant les regles communes de rig-accueil.css (survol, ligne choisie). Les
    cellules sont transparentes : le fond d'une ligne (survol, choisie, cochee, en erreur) se pose sur la RANGEE. Couleurs par jetons.
    ============================================================ */
 .rig-lm .rig-table-cadre:has(> .rig-lm-table) { flex: 1 1 auto; margin: 4px 14px 0; outline: 0; }
-.rig-lm .rig-table.rig-lm-table { border-collapse: separate; border-spacing: 0; }
+.rig-lm .rig-table.rig-lm-table { --rig-lettre-table: var(--rig-lettre-petite); --rig-lm-marge-cellule: 10px; border-collapse: separate; border-spacing: 0; }
+/* Beaucoup de colonnes : la lettre garde ses 13 px et grandit peu, et la marge des cellules rend la place que la lettre a prise.
+   fix-ok: marge de 10 px gardee sous une lettre passee de 12 a 13 px : PROC_STATNANTI (15 colonnes) debordait de 59 px et PROC_DEST_REDA
+   coupait 134 textes au lieu de 64, fenetre de 1500 (mesure du 30/12/2026, plan-3f307c79, lot 3). */
+.rig-lm .rig-table.rig-lm-table:has(thead th:nth-child(8)) { --rig-lettre-table: clamp(13px, 10.5px + .15cqi, 15px); --rig-lm-marge-cellule: 6px; }
+.rig-lm .rig-table.rig-lm-table:has(thead th:nth-child(13)) { --rig-lettre-table: 13px; --rig-lm-marge-cellule: 4px; }
 
-/* Les titres de colonne, discrets ; celui de la colonne triee (EnteteTriable, aria-sort) est en accent. */
+/* Les titres de colonne ; celui de la colonne triee (EnteteTriable, aria-sort) est en accent. */
 .rig-lm .rig-table.rig-lm-table thead th {
-  height: 28px; padding: 0 10px;
-  background: var(--rig-lm-fond); color: var(--rig-texte-3);
-  border-bottom: 1px solid var(--rig-bord);
+  height: 36px; padding: 0 var(--rig-lm-marge-cellule);
+  /* Un bandeau a l'accent : la liste reste une liste, sa tete se voit. */
+  background: color-mix(in srgb, var(--rig-accent) 13%, var(--rig-lm-fond)); color: var(--rig-texte);
+  font-size: var(--rig-lettre-table); font-weight: 650;
+  border-bottom: 2px solid color-mix(in srgb, var(--rig-accent) 45%, var(--rig-bord));
 }
 .rig-lm .rig-table.rig-lm-table thead th.rig-th--triable:hover { color: var(--rig-texte); }
 .rig-lm .rig-table.rig-lm-table thead th[aria-sort="ascending"],
 .rig-lm .rig-table.rig-lm-table thead th[aria-sort="descending"] { color: var(--rig-accent); font-weight: 700; }
-.rig-lm .rig-table.rig-lm-table thead .rig-th__fleche { margin-left: 4px; font-size: 9px; }
+.rig-lm .rig-table.rig-lm-table thead .rig-th__fleche { margin-left: 4px; font-size: var(--rig-lettre-petite); }
 /* Deux colonnes, un nom et un etat : les titres restent pour un lecteur d'ecran. */
 .rig-lm-table--sans-titres > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -749,26 +777,26 @@
 .rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne-erreur                { --rig-lm-trait: var(--rig-erreur); }
 
 .rig-lm .rig-table.rig-lm-table tbody td {
-  box-sizing: border-box; height: 34px; padding: 0 10px;
+  box-sizing: border-box; height: 40px; padding: 0 var(--rig-lm-marge-cellule); font-size: var(--rig-lettre-table);
   background: transparent; border-bottom: 1px solid var(--rig-bord-faible); box-shadow: none;
-  color: var(--rig-texte-2);
+  color: color-mix(in srgb, var(--rig-texte) 45%, var(--rig-texte-2));
 }
 .rig-lm .rig-table.rig-lm-table tbody td:first-child { position: relative; padding-left: 16px; }
 .rig-lm .rig-table.rig-lm-table tbody td:first-child::before {
-  content: ""; position: absolute; left: 2px; top: 50%; width: 4px; height: 18px; margin-top: -9px;
+  content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 24px; margin-top: -12px;
   border-radius: 3px; background: var(--rig-lm-trait); box-shadow: 0 0 9px color-mix(in srgb, var(--rig-lm-trait) 60%, transparent);
   transition: transform .18s cubic-bezier(.2, .9, .3, 1);
 }
 .rig-lm .rig-table.rig-lm-table tbody tr:is(:hover, [aria-current="true"], .rig-lm-ouverte) td:first-child::before { transform: scaleY(1.5); }
 .rig-lm .rig-table.rig-lm-table tbody tr:hover td { color: var(--rig-texte); }
-.rig-lm .rig-table.rig-lm-table tbody tr:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--rig-accent) 9%, transparent), transparent 70%); }
+.rig-lm .rig-table.rig-lm-table tbody tr:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--rig-accent) 15%, transparent), transparent 80%); }
 .rig-lm .rig-table.rig-lm-table tbody tr:is([aria-current="true"], .rig-lm-ouverte, .rig-ligne--valide, .rig-eg-ligne--ouverte) {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--rig-accent) 16%, transparent), color-mix(in srgb, var(--rig-accent) 4%, transparent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rig-accent) 24%, transparent), color-mix(in srgb, var(--rig-accent) 8%, transparent));
 }
 .rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-ouverte .rig-lm-chevron svg { stroke: var(--rig-accent); }
 .rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--edition { background: color-mix(in srgb, var(--rig-or) 8%, transparent); }
 /* Une ligne cochee (les ecrans generes cochent par une case native, lue sur la case). */
-.rig-lm .rig-table.rig-lm-table tbody tr:is(.rig-lm-cochee, :has(> .rig-eg-case-cellule input:checked)) { background: color-mix(in srgb, var(--rig-or) 11%, transparent); }
+.rig-lm .rig-table.rig-lm-table tbody tr:is(.rig-lm-cochee, :has(> .rig-eg-case-cellule input:checked)) { background: color-mix(in srgb, var(--rig-or) 17%, transparent); }
 /* Le message « aucune ligne » : texte centre, sans trait ni filet. */
 .rig-lm .rig-table.rig-lm-table tbody td.rig-table__vide { height: 96px; border-bottom: 0; color: var(--rig-texte-3); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(> .rig-table__vide) { background: none; }
@@ -787,8 +815,8 @@
 /* Une cellule double : le haut en gras, le bas en gris a la suite, qui cede le premier quand la colonne est etroite. */
 .rig-lm-double { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .rig-lm-double__haut { flex: 0 1 auto; min-width: 0; font-weight: 600; color: var(--rig-texte); overflow: hidden; text-overflow: ellipsis; }
-.rig-lm-double__bas { flex: 0 20 auto; min-width: 0; font-size: 11.5px; color: var(--rig-texte-3); overflow: hidden; text-overflow: ellipsis; }
-.rig-lm-double--mono .rig-lm-double__haut { font-family: var(--rig-font-mono); font-size: 11.5px; font-weight: 500; }
+.rig-lm-double__bas { flex: 0 20 auto; min-width: 0; font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); color: var(--rig-texte-3); overflow: hidden; text-overflow: ellipsis; }
+.rig-lm-double--mono .rig-lm-double__haut { font-family: var(--rig-font-mono); font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); font-weight: 500; }
 
 /* ---------- La fiche a droite ----------
    Elle se pose sur la place que le tableau lui laisse. Une ligne depliee (LigneDetail) l'ecrit DANS le tableau, sous sa rangee ; un ecran
@@ -810,10 +838,10 @@
 }
 @keyframes rig-lm-fiche { from { transform: translateX(40px); opacity: 0; } }
 .rig-lm-fiche__tete { display: flex; align-items: center; gap: 11px; flex: none; }
-.rig-lm-fiche__tete .rig-lm-avatar { flex-basis: 34px; width: 34px; height: 34px; font-size: 12.5px; }
+.rig-lm-fiche__tete .rig-lm-avatar { flex-basis: 40px; width: 40px; height: 40px; font-size: var(--rig-lettre-petite); }
 .rig-lm-fiche__qui { flex: 1 1 auto; min-width: 0; }
-.rig-lm-fiche__nom { display: block; font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.rig-lm-fiche__precisions { display: block; margin-top: 2px; font-size: 11.5px; color: var(--rig-texte-3); overflow-wrap: anywhere; }
+.rig-lm-fiche__nom { display: block; font-size: calc(var(--rig-lettre) * 1.08); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.rig-lm-fiche__precisions { display: block; margin-top: 2px; font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); overflow-wrap: anywhere; }
 .rig-lm-fiche__fermer {
   align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--rig-texte-2); cursor: pointer;
@@ -823,11 +851,11 @@
 .rig-lm-fiche__etat { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
 .rig-lm-fiche__corps { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overflow: auto; }
 .rig-lm-fiche__corps .rig-eg-note { margin: 0; }
-.rig-lm-fiche__section { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--rig-accent); }
+.rig-lm-fiche__section { margin: 0 0 6px; font-size: calc(var(--rig-lettre) * 1.08); font-weight: 650; color: var(--rig-accent); }
 .rig-lm-fiche__champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 11px 16px; }
 .rig-lm-fiche__actions { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
-.rig-lm-champ__libelle { display: block; font-size: 11px; color: var(--rig-texte-3); }
-.rig-lm-champ__valeur { font-size: 13px; font-weight: 600; color: var(--rig-texte); overflow-wrap: anywhere; }
+.rig-lm-champ__libelle { display: block; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
+.rig-lm-champ__valeur { font-size: var(--rig-lettre); font-weight: 600; color: var(--rig-texte); overflow-wrap: anywhere; }
 /* Fenetre etroite : la fiche passe PAR-DESSUS le tableau, qui garde toute sa largeur. La liste y a la hauteur de toutes ses lignes et
    c'est l'ecran qui defile : la fiche se cale donc sur la fenetre, sous la barre (ancree au tableau, elle faisait 6 800 px). */
 @media (max-width: 1100px) {
@@ -841,7 +869,7 @@
 .rig-lm-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .rig-lm-ouvrir {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
   background: var(--rig-texte); color: var(--rig-surface); cursor: pointer;
 }
 .rig-lm-ouvrir svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -901,18 +929,18 @@
   border-radius: 999px;
   background: var(--rig-texte); color: var(--rig-surface);
   box-shadow: var(--rig-ombre);
-  font-size: 12px;
+  font-size: var(--rig-lettre-petite);
 }
 .rig-lm-selection__nombre {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+  min-width: 32px; height: 32px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
   background: var(--rig-or); color: var(--rig-or-texte); font-weight: 700;
 }
 .rig-lm-selection__filet { width: 1px; height: 16px; background: currentColor; opacity: .25; }
 .rig-lm-selection__action {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 26px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
-  font: 600 12px var(--rig-font); color: inherit; cursor: pointer; white-space: nowrap;
+  height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: transparent;
+  font: 600 var(--rig-lettre-petite) var(--rig-font); color: inherit; cursor: pointer; white-space: nowrap;
 }
 .rig-lm-selection__action:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-surface) 16%, transparent); }
 /* Le geste principal (le premier d'une vue generee, « Oui » d'une question) : plein, a l'accent. */
@@ -960,7 +988,6 @@
 :is(.rig-lm-carte, .rig-lm-vue__icone) > .rig-vignette { width: 24px; height: 24px; }
 .rig-lm-vue__icone:has(> .rig-vignette) { display: inline-flex; align-items: center; }
 .rig-vged__vignette { width: 38px; height: 38px; }
-.rig-eg-onglet .rig-eg-section__titre > .rig-vignette { width: 36px; height: 36px; }
 :is(.rig-zone__titre, .rig-guide__titre, .rig-titre) > .rig-vignette { width: 32px; height: 32px; }
 
 /* Une liste vide : son dessin au-dessus du texte ; une ligne seule, devant. ThemeRig.tsx pose l'image, aux couleurs du theme. */

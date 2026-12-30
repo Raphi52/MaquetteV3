@@ -47,7 +47,7 @@ import type { ContexteDossierVue } from '../plan/types'
 import { EcranVisible } from '../plan/visibilite'
 import { Annonce, ZoneSaisir, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 interface Ventilation {
   identifiant: string
@@ -335,61 +335,63 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        {dossier && <PourLeDossier dossier={dossier} />}
+        <Mosaique>
+          {dossier && <PourLeDossier dossier={dossier} />}
 
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Saisie d'encaissement</Intitule>
+          <Bloc titre="Saisie d'encaissement" teinte="cyan" large>
+            <ZoneSaisir titre="Saisie d'encaissement" nombre={recuDemande ? 9 : 8}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Payeur</span>
+                <input className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, depart.payeur)} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Mode</span>
+                <select className="rig-saisie-champ__saisie" value={modePaiement} onChange={(e) => saisir('mode', e.target.value, depart.mode)}>
+                  {modes.map(m => <option key={m.code} value={m.code}>{m.libelle}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date de virement</span>
+                <input className="rig-saisie-champ__saisie" type="date"
+                       value={dateVirement} onChange={(e) => saisir('date', e.target.value, dateDuJour)} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Banque</span>
+                <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, depart.banque)} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">N de titre</span>
+                <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, depart.numTitre)} />
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+                <input className="rig-saisie-champ__saisie" inputMode="decimal" aria-invalid={montant === null} disabled={envoi}
+                       value={montantTexte} onChange={(e) => saisir('montant', e.target.value, depart.montant)} />
+              </label>
+              <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
+                      aria-pressed={recuDemande} disabled={envoi} onClick={() => saisir('recu', !recuDemande, true)}>
+                <span className="rig-bascule__temoin"></span>
+                <span>Emettre un recu</span>
+              </button>
+              {recuDemande && (
+                <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                  <span className="rig-saisie-champ__libelle">Adresse du recu</span>
+                  <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={255} disabled={envoi}
+                            value={adresseRecu} onChange={(e) => saisir('adresseRecu', e.target.value, depart.adresseRecu)}></textarea>
+                </label>
+              )}
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Commentaire</span>
+                <textarea className="rig-saisie-champ__saisie" rows={2}
+                          value={commentaire} onChange={(e) => saisir('commentaire', e.target.value, '')}></textarea>
+              </label>
+            </ZoneSaisir>
 
-        <ZoneSaisir titre="Saisie d'encaissement" nombre={recuDemande ? 9 : 8}>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Payeur</span>
-            <input className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, depart.payeur)} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Mode</span>
-            <select className="rig-saisie-champ__saisie" value={modePaiement} onChange={(e) => saisir('mode', e.target.value, depart.mode)}>
-              {modes.map(m => <option key={m.code} value={m.code}>{m.libelle}</option>)}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Date de virement</span>
-            <input className="rig-saisie-champ__saisie" type="date"
-                   value={dateVirement} onChange={(e) => saisir('date', e.target.value, dateDuJour)} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Banque</span>
-            <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, depart.banque)} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">N de titre</span>
-            <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, depart.numTitre)} />
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Montant encaisse</span>
-            <input className="rig-saisie-champ__saisie" inputMode="decimal" aria-invalid={montant === null} disabled={envoi}
-                   value={montantTexte} onChange={(e) => saisir('montant', e.target.value, depart.montant)} />
-          </label>
-          <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
-                  aria-pressed={recuDemande} disabled={envoi} onClick={() => saisir('recu', !recuDemande, true)}>
-            <span className="rig-bascule__temoin"></span>
-            <span>Emettre un recu</span>
-          </button>
-          {recuDemande && (
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Adresse du recu</span>
-              <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={255} disabled={envoi}
-                        value={adresseRecu} onChange={(e) => saisir('adresseRecu', e.target.value, depart.adresseRecu)}></textarea>
-            </label>
-          )}
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Commentaire</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2}
-                      value={commentaire} onChange={(e) => saisir('commentaire', e.target.value, '')}></textarea>
-          </label>
-        </ZoneSaisir>
-
-        {repris !== null && (
-          <span className="rig-etat rig-etat--attente">Encaissement repris : {repris}</span>
-        )}
+            {repris !== null && (
+              <span className="rig-etat rig-etat--attente">Encaissement repris : {repris}</span>
+            )}
+          </Bloc>
+        </Mosaique>
 
         {/* fix-ok: ajout du geste, pas un correctif -- mesure le 28/11/2026 au banc du parcours : PROC_ENCAISS « geste non prouve » ;
             l'ecran n'avait aucun bouton pour valider un encaissement (lot 12). */}

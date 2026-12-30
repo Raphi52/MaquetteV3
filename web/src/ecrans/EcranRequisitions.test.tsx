@@ -325,7 +325,7 @@ describe('EcranRequisitions', () => {
     // « À saisir / À lire » (conv-2576) : le total des inscriptions est la somme du C#, il se lit.
     expect(libellesZone('Commande 1', 'à lire')).toEqual(['Qté inscriptions (total)', 'Âge du travail'])
     expect([valeurAffichee('Qté inscriptions (total)'), valeurAffichee('Âge du travail')]).toEqual(['2', '78 jour(s), limite 30 jours'])
-    expect(libellesZone('Commande 1', 'à saisir')).toContain('Qté Privilege')
+    expect(libellesZone('Inscriptions', 'à saisir')).toContain('Qté Privilege')
 
     const qte = screen.getByText('Qté Privilege').parentElement!.querySelector('input')!
     expect(qte.value).toBe('2')

@@ -2,6 +2,8 @@
 // porter sur un etat d'endettement, au-dessus de « Éditer l'état ». fix-ok: cause lue -- les parametres d'une File vivent dans le panneau
 // « Filtres », replie : l'agent cliquait l'action sans les avoir vus, et elle etait refusee.
 
+import { famillesDe } from '../../composants/blocs'
+import { Bloc } from '../../composants/Mosaique'
 import type { ChampEcranVue, ChoixDeLActionVue } from '../../plan/types'
 import { ChampSaisie, type Saisies } from './commun'
 
@@ -39,12 +41,9 @@ export function ChoixDeLAction({ choix, champs, saisies, erreurs, changer }: {
     <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={erreurs[c.libelle]} changer={(v) => changer(c.libelle, v)} />
   return (
     <div className="rig-eg-choix" role="group" aria-label={choix.titre}>
-      <div className="rig-eg-choix__tete">
-        <span className="rig-eg-choix__titre">{choix.titre}</span>
-        {enTete.map(champ)}
-        {choix.avis && <span className="rig-eg-choix__avis">{choix.avis}</span>}
-      </div>
-      <div className="rig-eg-choix__cases">{autres.map(champ)}</div>
+      <Bloc titre={choix.titre} teinte={famillesDe([choix.titre])[0]!.teinte} compte={choix.avis} large>
+        <div className="rig-eg-choix__cases">{[...enTete, ...autres].map(champ)}</div>
+      </Bloc>
     </div>
   )
 }

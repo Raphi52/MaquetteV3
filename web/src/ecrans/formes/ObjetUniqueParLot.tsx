@@ -15,7 +15,7 @@ import { useBrouillon, useFinDeSaisie } from '../../brouillons'
 import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
-import { Annonce, ChampSaisie, EnvoiInterrompu, Provenance, deLaBase, envoyerGeste, resultatInconnu, useAnnonce, useEnvois, type LignesTenues, type VueLignesEcran } from './commun'
+import { Annonce, BlocDeChamps, ChampSaisie, EnvoiInterrompu, Provenance, deLaBase, envoyerGeste, resultatInconnu, useAnnonce, useEnvois, type LignesTenues, type VueLignesEcran } from './commun'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -93,12 +93,12 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
           transaction, comme à l’unité : un numéro refusé passe en rouge avec son message et n’arrête pas les autres.
         </p>
         {vue && <Provenance vue={vue} />}
-        <div className="rig-eg-recap">
-          <div className="rig-champs rig-eg-champs">
+        <BlocDeChamps titre="Dossiers du lot">
+          <div className="rig-bloc__champs">
             <ChampSaisie champ={{ libelle: `${critere} (un par ligne)`, type: 'Zone', options: [] }} valeur={numeros}
                          changer={(v) => { poserNumeros(v); poserAConfirmer(false) }} />
           </div>
-        </div>
+        </BlocDeChamps>
         {aConfirmer && (
           <div className="rig-eg-recap" role="alertdialog" aria-label="Confirmation">
             <p>{d.valider} sur {pluriel(liste.length, 'numéro', 'numéros')} ?</p>

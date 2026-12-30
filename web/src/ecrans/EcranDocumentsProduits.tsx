@@ -30,6 +30,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 import { Annonce, type CompteRendu, type DocumentFicheVue, type ResultatGesteVue } from './formes/commun'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 /** Un document produit (Contrats/Socle/EditionsSuivi.cs, DocumentProduit). */
 export interface DocumentProduitVue {
@@ -283,70 +284,73 @@ export function EcranDocumentsProduits() {
                      filtre={{ valeur: rapide, changer: setRapide, indication: 'Chercher un document, un destinataire…', valider: () => {} }} />
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Documents produits" />}
 
-        <section className="rig-panneau" aria-label="Document choisi" style={{ padding: 'var(--rig-esp-3)', display: 'grid', gap: 'var(--rig-esp-2)' }}>
-          {ligne ? (
-            <>
-              <div><b>{ligne.libelle}</b>{' — '}{ligne.destinataire || 'document interne'}{' · n° '}{ligne.idEdition}</div>
-              <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap' }}>
-                {!ligne.supprimee && (
-                  <>
-                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => voir(ligne)}>Voir le document</button>
-                    <button type="button" className="rig-bouton" disabled={envoi} aria-expanded={volet}
-                            onClick={() => setVolet(!volet)}>Rééditer…</button>
-                    <button type="button" className="rig-bouton" disabled={envoi || ligne.motifNonSupprimable !== null}
-                            title={ligne.motifNonSupprimable ?? 'Supprimer une édition'} onClick={() => setConfirmer(true)}>Supprimer</button>
-                  </>
-                )}
-                {ligne.supprimee && (
-                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void restaurer()}>Restaurer</button>
-                )}
-              </div>
-              {!ligne.supprimee && ligne.motifNonSupprimable && <p className="rig-eg-note" role="note">{ligne.motifNonSupprimable}</p>}
-              {confirmer && (
-                <div role="alertdialog" aria-label="Confirmer la suppression" style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span>{`Etes-vous sûr de vouloir supprimer l'édition ${ligne.libelle} ?`}</span>
-                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void supprimer()}>Oui, supprimer</button>
-                  <button type="button" className="rig-bouton" onClick={() => setConfirmer(false)}>Non</button>
+        {!ligne && (
+          <p className="rig-eg-note" role={vue && commence ? 'status' : undefined}>
+            {vue && commence ? `Le document n° ${choisi} n’est pas dans cette liste, votre saisie l’attend. Changez les critères, ou choisissez-en un autre.`
+              : 'Choisissez un document dans la liste.'}
+          </p>
+        )}
+        {(ligne || cochees.length > 0) && (
+          <div className="rig-registre-fiche">
+            <MosaiqueDe groupes={[
+              ligne && { titre: 'Document choisi', champs: 3, teinte: 'bleu', contenu: <>
+                <p className="rig-registre-dit"><b>{ligne.libelle}</b>{' — '}{ligne.destinataire || 'document interne'}{' · n° '}{ligne.idEdition}</p>
+                <div className="rig-registre-gestes rig-gestes-hauts">
+                  {!ligne.supprimee && (
+                    <>
+                      <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => voir(ligne)}>Voir le document</button>
+                      <button type="button" className="rig-lm-outil" disabled={envoi} aria-expanded={volet}
+                              onClick={() => setVolet(!volet)}>Rééditer…</button>
+                      <button type="button" className="rig-lm-outil" disabled={envoi || ligne.motifNonSupprimable !== null}
+                              title={ligne.motifNonSupprimable ?? 'Supprimer une édition'} onClick={() => setConfirmer(true)}>Supprimer</button>
+                    </>
+                  )}
+                  {ligne.supprimee && (
+                    <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void restaurer()}>Restaurer</button>
+                  )}
                 </div>
-              )}
-              {volet && !ligne.supprimee && (
-                <div role="group" aria-label="Rééditer" style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div role="radiogroup" aria-label="Reprise" style={{ display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap' }}>
-                    {REPRISES.map((r) => (
-                      <button key={r.mode} type="button" role="radio" aria-checked={reprise.mode === r.mode}
-                              className={`rig-bascule${reprise.mode === r.mode ? ' rig-bascule--actif' : ''}`} onClick={() => setReedition((s) => avecChamp(s, 'mode', r.mode, 'simple'))}>
-                        <span className="rig-bascule__temoin"></span><span>{r.libelle}</span>
-                      </button>
-                    ))}
+                {!ligne.supprimee && ligne.motifNonSupprimable && <p className="rig-eg-note" role="note">{ligne.motifNonSupprimable}</p>}
+                {confirmer && (
+                  <div role="alertdialog" aria-label="Confirmer la suppression" className="rig-registre-gestes rig-registre-gestes--question rig-gestes-hauts">
+                    <span>{`Etes-vous sûr de vouloir supprimer l'édition ${ligne.libelle} ?`}</span>
+                    <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void supprimer()}>Oui, supprimer</button>
+                    <button type="button" className="rig-lm-outil" onClick={() => setConfirmer(false)}>Non</button>
                   </div>
-                  <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input type="checkbox" checked={reprise.remplacer} onChange={(e) => { const oui = e.target.checked; setReedition((s) => avecChamp(s, 'remplacer', oui, false)) }} />
-                    Supprimer l'ancienne édition
-                  </label>
-                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void reediter()}>Rééditer</button>
-                </div>
-              )}
-              {!ligne.supprimee && ligne.courriel && (
-                <div role="group" aria-label="Courriel du document" style={{ display: 'grid', gap: 'var(--rig-esp-2)' }}>
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Intitule balise="span" className="rig-kicker">Courriel</Intitule>
-                    {ligne.courriel.libelle
-                      ? <PointEtat teinte={teinteCourriel(ligne.courriel)}>{ligne.courriel.libelle}</PointEtat>
-                      : <span className="rig-eg-note">Aucun courriel envoyé pour ce document.</span>}
+                )}
+                {volet && !ligne.supprimee && (
+                  <div role="group" aria-label="Rééditer" className="rig-registre-gestes rig-gestes-hauts">
+                    <div role="radiogroup" aria-label="Reprise" className="rig-registre-gestes rig-gestes-hauts">
+                      {REPRISES.map((r) => (
+                        <button key={r.mode} type="button" role="radio" aria-checked={reprise.mode === r.mode}
+                                className={`rig-bascule${reprise.mode === r.mode ? ' rig-bascule--actif' : ''}`} onClick={() => setReedition((s) => avecChamp(s, 'mode', r.mode, 'simple'))}>
+                          <span className="rig-bascule__temoin"></span><span>{r.libelle}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="rig-eg-case">
+                      <input type="checkbox" checked={reprise.remplacer} onChange={(e) => { const oui = e.target.checked; setReedition((s) => avecChamp(s, 'remplacer', oui, false)) }} />
+                      Supprimer l'ancienne édition
+                    </label>
+                    <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void reediter()}>Rééditer</button>
                   </div>
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                    <label className="rig-saisie-champ" style={{ minWidth: 260, flex: '1 1 260px' }}>
+                )}
+              </> },
+              ligne && !ligne.supprimee && ligne.courriel && { titre: 'Courriel', champs: 2, teinte: 'cyan', compte: ligne.courriel.libelle || undefined, contenu: (
+                <div role="group" aria-label="Courriel du document" className="rig-registre-pile">
+                  {!ligne.courriel.libelle && <p className="rig-eg-note">Aucun courriel envoyé pour ce document.</p>}
+                  <div className="rig-registre-gestes rig-gestes-hauts">
+                    <label className="rig-saisie-champ">
                       <span className="rig-saisie-champ__libelle">Adresse du destinataire</span>
                       <input className="rig-saisie-champ__saisie" aria-label="Adresse du destinataire" value={adresse} placeholder="nom@domaine.fr ; ou une liste de diffusion"
                              onChange={(e) => { const v = e.target.value; setEnvoiSaisi((s) => avecChamp(s, 'adresse', v, destinataires)) }} />
                     </label>
-                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || ligne.courriel.motifNonEnvoyable !== null}
+                    <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi || ligne.courriel.motifNonEnvoyable !== null}
                             title={ligne.courriel.motifNonEnvoyable ?? 'Envoyer le document produit par courriel, maintenant'}
                             onClick={() => void courriel('courriel-envoyer')}>Envoyer par courriel</button>
-                    <button type="button" className="rig-bouton" disabled={envoi || ligne.courriel.motifNonRelancable !== null}
+                    <button type="button" className="rig-lm-outil" disabled={envoi || ligne.courriel.motifNonRelancable !== null}
                             title={ligne.courriel.motifNonRelancable ?? 'Renvoyer le courriel en erreur, à l\'adresse saisie'}
                             onClick={() => void courriel('courriel-relancer')}>Relancer l'envoi</button>
-                    <button type="button" className="rig-bouton" disabled={envoi || ligne.courriel.motifNonAnnulable !== null}
+                    <button type="button" className="rig-lm-outil" disabled={envoi || ligne.courriel.motifNonAnnulable !== null}
                             title={ligne.courriel.motifNonAnnulable ?? 'Retirer le courriel de la file d\'expédition'}
                             onClick={() => setConfirmerAnnulation(true)}>Annuler l'envoi</button>
                   </div>
@@ -354,40 +358,34 @@ export function EcranDocumentsProduits() {
                     <p className="rig-eg-note" role="note">Corrigez l'adresse si besoin, puis « Relancer l'envoi » : le courriel repart aussitôt.</p>
                   )}
                   {confirmerAnnulation && (
-                    <div role="alertdialog" aria-label="Confirmer l'annulation de l'envoi" style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div role="alertdialog" aria-label="Confirmer l'annulation de l'envoi" className="rig-registre-gestes rig-registre-gestes--question rig-gestes-hauts">
                       <span>{QUESTION_ANNULER}</span>
-                      <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void courriel('courriel-annuler')}>Oui, annuler l'envoi</button>
-                      <button type="button" className="rig-bouton" onClick={() => setConfirmerAnnulation(false)}>Non</button>
+                      <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void courriel('courriel-annuler')}>Oui, annuler l'envoi</button>
+                      <button type="button" className="rig-lm-outil" onClick={() => setConfirmerAnnulation(false)}>Non</button>
                     </div>
                   )}
                 </div>
-              )}
-            </>
-          ) : (
-            <span className="rig-eg-note" role={vue && commence ? 'status' : undefined}>
-              {vue && commence ? `Le document n° ${choisi} n’est pas dans cette liste, votre saisie l’attend. Changez les critères, ou choisissez-en un autre.`
-                : 'Choisissez un document dans la liste.'}
-            </span>
-          )}
-        </section>
-
-        {cochees.length > 0 && (
-          <section className="rig-panneau" aria-label="Lignes cochées" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
-            <b>{cochees.length}{' ligne(s) cochée(s)'}</b>
-            {cocheesActives.length > 0 && (
-              <button type="button" className="rig-bouton" disabled={envoi} onClick={() => setConfirmerLot(true)}>{`Supprimer les ${cocheesActives.length} éditions`}</button>
-            )}
-            {cocheesSupprimees.length > 0 && (
-              <button type="button" className="rig-bouton" disabled={envoi} onClick={() => void enLot('restaurer', cocheesSupprimees)}>{`Restaurer les ${cocheesSupprimees.length} éditions`}</button>
-            )}
-            {confirmerLot && (
-              <span role="alertdialog" aria-label="Confirmer la suppression des lignes cochées" style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center' }}>
-                <span>{`Etes-vous sûr de vouloir supprimer ces ${cocheesActives.length} éditions ?`}</span>
-                <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enLot('supprimer', cocheesActives)}>Oui, supprimer</button>
-                <button type="button" className="rig-bouton" onClick={() => setConfirmerLot(false)}>Non</button>
-              </span>
-            )}
-          </section>
+              ) },
+              cochees.length > 0 && { titre: 'Lignes cochées', champs: 2, teinte: 'ardoise', sujet: 'Document', compte: cochees.length, contenu: (
+                <div className="rig-registre-gestes rig-gestes-hauts">
+                  <b>{cochees.length}{' ligne(s) cochée(s)'}</b>
+                  {cocheesActives.length > 0 && (
+                    <button type="button" className="rig-lm-outil" disabled={envoi} onClick={() => setConfirmerLot(true)}>{`Supprimer les ${cocheesActives.length} éditions`}</button>
+                  )}
+                  {cocheesSupprimees.length > 0 && (
+                    <button type="button" className="rig-lm-outil" disabled={envoi} onClick={() => void enLot('restaurer', cocheesSupprimees)}>{`Restaurer les ${cocheesSupprimees.length} éditions`}</button>
+                  )}
+                  {confirmerLot && (
+                    <span role="alertdialog" aria-label="Confirmer la suppression des lignes cochées" className="rig-registre-gestes rig-registre-gestes--question rig-gestes-hauts">
+                      <span>{`Etes-vous sûr de vouloir supprimer ces ${cocheesActives.length} éditions ?`}</span>
+                      <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void enLot('supprimer', cocheesActives)}>Oui, supprimer</button>
+                      <button type="button" className="rig-lm-outil" onClick={() => setConfirmerLot(false)}>Non</button>
+                    </span>
+                  )}
+                </div>
+              ) },
+            ]} />
+          </div>
         )}
 
         <Annonce texte={annonce} />
@@ -428,7 +426,7 @@ export function EcranDocumentsProduits() {
         </div>
 
         {ouvert && (
-          <section aria-label="Visionneuse" style={{ height: 'min(70vh, 640px)', minHeight: 320, marginTop: 'var(--rig-esp-3)' }}>
+          <section aria-label="Visionneuse" className="rig-registre-visionneuse">
             <VisionneuseDocument document={ouvert.document} enCours={envoi} pivoter={(page, angle) => void pivoter(page, angle)} fermer={() => setOuvert(null)} />
           </section>
         )}

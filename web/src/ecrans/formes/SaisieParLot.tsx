@@ -23,7 +23,7 @@ import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue 
 import { EcranVisible } from '../../plan/visibilite'
 import {
   SAISIES_QUI_RESTENT,
-  Annonce, ChampSaisie, Provenance, Sections, TableLignes, actionsCopieLignes, cleChamp, clesDesLignes, controleChamp, controlerSections, estNumeroGestion,
+  Annonce, ChampSaisie, BlocDeChamps, Provenance, SectionsEnBlocs, TableLignes, actionsCopieLignes, cleChamp, clesDesLignes, controleChamp, controlerSections, estNumeroGestion,
   estSiren, manquantes, objetDeCle, obligatoire, partiesDe, refus, resultatInconnu, saisissable, sansFichiers, useAnnonce, useCocheesVisibles, useEnvois, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
 } from './commun'
@@ -458,16 +458,16 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
         <div className="rig-eg-parlot">
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
             <Intitule balise="h3" className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</Intitule>
-            <Sections sections={requises} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+            <SectionsEnBlocs sections={requises} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
             {facultatives.length > 0 && (
               <details className="rig-eg-parlot__facultatives" open={facultativesOuvertes || facultativeAMontrer}
                        onToggle={(e) => poserFacultativesOuvertes(e.currentTarget.open)}>
                 <summary>Champs communs facultatifs : {facultatives.map((e) => e.titre).join(', ')}</summary>
-                <Sections sections={facultatives} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
+                <SectionsEnBlocs sections={facultatives} saisies={communes} erreurs={rouges.erreurs} changer={changerCommun} />
               </details>
             )}
           </section>
-          <section className="rig-eg-parlot__coller" aria-label="Ajouter des lignes au lot">
+          <BlocDeChamps titre="Ajouter des lignes au lot"><div className="rig-eg-parlot__coller">
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Coller {parLigne.length === 1 ? `des « ${libelles[0]} »` : 'des lignes'}</span>
               <textarea className="rig-saisie-champ__saisie" aria-label="Liste à coller" rows={3} value={collage}
@@ -475,7 +475,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                         onChange={(e) => poserCollage(e.target.value)} />
             </label>
             <button type="button" className="rig-lm-outil" disabled={collage.trim() === ''} onClick={ajouterCollage}>Ajouter au lot</button>
-          </section>
+          </div></BlocDeChamps>
           <div className="rig-table-cadre">
             <table className="rig-table rig-lm-table rig-eg-table rig-eg-parlot__grille" aria-label="Lignes du lot">
               <thead>

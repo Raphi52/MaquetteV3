@@ -8,7 +8,8 @@ import { appeler } from '../pont'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { Annonce, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
+import { blocsLarges, famillesDe } from '../composants/blocs'
 
 interface ChampJuge {
   titre: string; section: string; nature: 'texte' | 'date' | 'case' | 'choix'; taille: number | null; obligatoire: boolean; valeur: string
@@ -78,7 +79,7 @@ export function FicheJuge({ id, nom, precisions, fermer, ecrit }: {
         </button>
       )
     return (
-      <ChampTenu key={c.titre} libelle={c.titre} requis={c.obligatoire} erreur={rouges.erreurs[c.titre] ?? enRouge[c.titre]}>{(controle) =>
+      <ChampTenu key={c.titre} libelle={c.titre} pleine={/mail/i.test(c.titre)} requis={c.obligatoire} erreur={rouges.erreurs[c.titre] ?? enRouge[c.titre]}>{(controle) =>
         c.nature === 'choix' ? (
           <select {...controle} value={valeur} onChange={(e) => poser(c.titre, e.target.value)}>
             {!c.choix.some((x) => x.code === valeur) && <option value={valeur}>{valeur}</option>}
@@ -90,6 +91,10 @@ export function FicheJuge({ id, nom, precisions, fermer, ecrit }: {
         )}</ChampTenu>
     )
   }
+
+  const sections = [...new Set(champs.map((c) => c.section))]
+  const familles = famillesDe(sections)
+  const larges = blocsLarges(sections.map((section) => ({ champs: champs.filter((c) => c.section === section).length })))
 
   const actions = aConfirmer
     ? [{ libelle: 'Oui, supprimer ce juge', fort: true, desactive: envoi, agir: () => void envoyer(() => appeler<ResultatGesteVue>('FicheJuge.Supprimer', id), true) },
@@ -103,12 +108,16 @@ export function FicheJuge({ id, nom, precisions, fermer, ecrit }: {
       <div ref={rouges.racine} data-saisie-tenue="">
         <AvisCroises choix={choix} />
         <Annonce texte={annonce ?? (vue && !vue.fiche && vue.message ? { refus: vue.message } : null)} />
-        {[...new Set(champs.map((c) => c.section))].map((section) => (
-          <section key={section}>
-            <Intitule balise="h3" className="rig-lm-fiche__section">{section}</Intitule>
-            <ZoneSaisir titre={section} nombre={champs.filter((c) => c.section === section).length}>{champs.filter((c) => c.section === section).map(champ)}</ZoneSaisir>
-          </section>
-        ))}
+        <Mosaique>
+          {sections.map((section, i) => {
+            const siens = champs.filter((c) => c.section === section)
+            return (
+              <Bloc key={section} titre={section} teinte={familles[i]!.teinte} large={larges[i]}>
+                <ZoneSaisir titre={section} nombre={siens.length}>{siens.map(champ)}</ZoneSaisir>
+              </Bloc>
+            )
+          })}
+        </Mosaique>
       </div>
     </FicheLaterale>
   )

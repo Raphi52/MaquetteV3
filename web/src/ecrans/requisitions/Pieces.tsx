@@ -3,7 +3,7 @@
 // refus viennent du pont (Pont/EcranRequisitionsPieces.cs) ; ici, l'affichage et les gestes.
 
 import { Saisie, type Geste } from '../../session'
-import { Intitule } from '../../composants/Vignette'
+import { Bloc } from '../../composants/Mosaique'
 
 export interface PieceCommandeeRequi { rang: number; libelle: string; quantite: number; format: string | null }
 export interface PieceProposee { rang: number; depot: string; libelle: string; refus: string | null }
@@ -21,7 +21,6 @@ const formats = [['BC', 'Complet'], ['BM', 'Moyen'], ['BS', 'Simplifié']] as co
 export function PiecesDeLaCommande({ pieces, choix, geste }: { pieces: PieceCommandeeRequi[]; choix: ChoixPieces | null; geste: Geste }) {
   return (
     <div className="rig-eg-groupe" role="group" aria-label="Actes et bilans déposés">
-      <Intitule className="rig-kicker">Actes et bilans déposés</Intitule>
       {pieces.length > 0 && (
         <table className="rig-table">
           <tbody>
@@ -74,17 +73,19 @@ export function PiecesDeLaCommande({ pieces, choix, geste }: { pieces: PieceComm
               </table>
             </div>
           )}
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Comptes non déposés à la clôture du</span>
-              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.cloture} changer={(valeur) => geste('DateNonDepot', { champ: 'Cloture', valeur })} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Date du courrier</span>
-              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.courrier} changer={(valeur) => geste('DateNonDepot', { champ: 'Courrier', valeur })} />
-            </label>
-            <button type="button" className="rig-bouton" style={{ alignSelf: 'end' }} onClick={() => geste('AjouterNonDepot')}>Ajouter le certificat de non-dépôt</button>
-          </div>
+          <Bloc titre="Certificat de non-dépôt" teinte="orange">
+            <div className="rig-criteres__paire">
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Comptes non déposés à la clôture du</span>
+                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.cloture} changer={(valeur) => geste('DateNonDepot', { champ: 'Cloture', valeur })} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date du courrier</span>
+                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.courrier} changer={(valeur) => geste('DateNonDepot', { champ: 'Courrier', valeur })} />
+              </label>
+              <button type="button" className="rig-bouton" style={{ alignSelf: 'end' }} onClick={() => geste('AjouterNonDepot')}>Ajouter le certificat de non-dépôt</button>
+            </div>
+          </Bloc>
         </>
       )}
     </div>
@@ -97,14 +98,16 @@ export function HorsDossier({ h, geste }: { h: HorsDossierRequi; geste: Geste })
   const chercher = () => geste('ChercherHorsDossier')
   return (
     <div style={{ padding: '0 var(--rig-esp-4) var(--rig-esp-4)', overflowY: 'auto' }}>
-      <div className="rig-criteres__paire">
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">{decisions ? 'N° de rôle de l\'affaire' : 'Nom ou n° d\'enregistrement du navire'}</span>
-          <Saisie className="rig-saisie-champ__saisie" placeholder={decisions ? '2026F00114' : ''} valeur={h.texte} changer={(valeur) => geste('TexteHorsDossier', valeur)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); chercher() } }} />
-        </label>
-        <button type="button" className="rig-bouton rig-bouton--fort" style={{ alignSelf: 'end' }} onClick={chercher}>Chercher</button>
-      </div>
+      <Bloc titre={decisions ? 'Chercher une affaire' : 'Chercher un navire'} teinte="bleu">
+        <div className="rig-criteres__paire">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">{decisions ? 'N° de rôle de l\'affaire' : 'Nom ou n° d\'enregistrement du navire'}</span>
+            <Saisie className="rig-saisie-champ__saisie" placeholder={decisions ? '2026F00114' : ''} valeur={h.texte} changer={(valeur) => geste('TexteHorsDossier', valeur)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); chercher() } }} />
+          </label>
+          <button type="button" className="rig-bouton rig-bouton--fort" style={{ alignSelf: 'end' }} onClick={chercher}>Chercher</button>
+        </div>
+      </Bloc>
       {h.message !== null && <p className="rig-eg-note" role="status">{h.message}</p>}
       {h.lignes.length > 0 && (
         <table className="rig-table">

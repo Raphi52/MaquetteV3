@@ -31,7 +31,7 @@ import { BarreSelection, EnteteListe, ListeModerne, normaliser, PiedListe } from
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES,
-  Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
+  Annonce, BlocDeChamps, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, SectionsEnBlocs, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   champLu, sectionsDeLaFiche, useRecherche, useRienPourLeDossier, useTexteDeDepart, versLaBase, type DemandeGeste, type Saisies,
   actionsCopieLignes, sansFichiers, useCocheesVisibles,
@@ -170,11 +170,11 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
         )}
         {temps === 1 && seul && fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
         {temps === 1 && (
-          <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} fiche={lue}
+          <SectionsEnBlocs sections={sections} saisies={saisies} erreurs={rouges.erreurs} fiche={lue}
                     changer={(cle, v) => { poserSaisies((avant) => ({ ...avant, [cle]: v })); rouges.retirer(cle) }} />
         )}
         {temps === 2 && (
-          <div className="rig-eg-recap">
+          <BlocDeChamps titre="Récapitulatif"><div className="rig-eg-recap">
             <p><b>{gestes.join(' ou ')}</b> sur :</p>
             <ul>{choisies.map((l) => <li key={l.i}><b>{l.nom}</b> — {l.precisions}</li>)}</ul>
             {remplis.length > 0 && (
@@ -182,7 +182,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                 {remplis.map(({ c, v }) => <div key={c.libelle} className="rig-eg-lecture__champ"><dt>{c.libelle}</dt><dd>{v === 'oui' ? 'Oui' : v}</dd></div>)}
               </dl>
             )}
-          </div>
+          </div></BlocDeChamps>
         )}
         <Annonce texte={annonce} />
         {coches.reprise}
@@ -285,11 +285,11 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
         </ol>
         {temps === 0 && (
           <>
-            <div className="rig-eg-recap">
-              <div className="rig-champs rig-eg-champs">
+            <BlocDeChamps titre="Objet à retrouver">
+              <div className="rig-bloc__champs">
                 <ChampSaisie champ={{ libelle: critere, type: 'Texte', options: [] }} valeur={numero} changer={saisir} />
               </div>
-            </div>
+            </BlocDeChamps>
             {vue && (
               <>
                 <p className="rig-eg-note" role="note">
@@ -310,7 +310,7 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
                 </div>
                 {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
                 {/* La section que le descripteur nomme apercuKbis (PROC_XEX) se dessine en extrait Kbis, pas en champs (lot 13). */}
-                <Sections sections={d.sections.filter((s) => s.titre !== d.apercuKbis)} saisies={{}} changer={() => undefined} lecture
+                <SectionsEnBlocs sections={d.sections.filter((s) => s.titre !== d.apercuKbis)} saisies={{}} changer={() => undefined} lecture
                           fiche={fiche?.fiche ?? null} />
                 {d.apercuKbis && <ApercuKbisLu d={d} objet={objet} />}
                 {traite ? (
@@ -340,7 +340,7 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
             <div className="rig-eg-recap" aria-label="Objet de l’opération">
               <p><b>{objet.nom}</b> — {objet.precisions}</p>
             </div>
-            <Sections sections={resultat} saisies={{}} changer={() => undefined} lecture fiche={fiche?.fiche ?? null} />
+            <SectionsEnBlocs sections={resultat} saisies={{}} changer={() => undefined} lecture fiche={fiche?.fiche ?? null} />
           </>
         )}
         <Annonce texte={annonce} />

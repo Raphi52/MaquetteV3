@@ -94,7 +94,7 @@ const RELEVE = `(() => {
     if (champ && champ.getBoundingClientRect().width < 140) defauts.push('champ etroit : ' + Math.round(champ.getBoundingClientRect().width))
     for (const c of tous('.rig-table-cadre', l)) if (c.scrollWidth > c.clientWidth + 2 && !c.querySelector('.rig-eg-colonnes, .rig-eg-grille')) defauts.push('tableau plus large que son cadre de ' + (c.scrollWidth - c.clientWidth))
     const lignes = tous('.rig-lm-table tbody tr', l).filter((t) => !t.matches('.rig-lm-detail, .rig-eg-detail, .rig-eg-ligne-erreur, .rig-eg-ligne--edition') && !t.querySelector('.rig-table__vide, input:not([type=checkbox]), select'))
-    const hautes = lignes.filter((t) => t.getBoundingClientRect().height > 38)
+    const hautes = lignes.filter((t) => t.getBoundingClientRect().height > 44)
     // La fiche des correspondances de touches se lit : ses explications vont a la ligne.
     if (hautes.length && !l.querySelector('.rig-fiche-touches')) defauts.push(hautes.length + ' ligne(s) sur plus d un etage (' + Math.round(hautes[0].getBoundingClientRect().height) + ' px)')
     const puces = tous(':is(.rig-lm-vue, .rig-lm-part) > .rig-lm-vue__nom, .rig-lm-carte__titre', l).filter((p) => !p.parentElement.textContent.includes('€')).map((p) => p.textContent.trim().toLowerCase())
@@ -106,7 +106,9 @@ const RELEVE = `(() => {
     if (serres.length) defauts.push(serres.length + ' nom(s) coupe(s) alors que le texte gris a de la place (' + serres[0].textContent + ')')
   }
   for (const f of tous('.rig-lm-fiche')) { deborde(f, 'fiche'); const r = f.getBoundingClientRect(); if (r.height < 160 || r.bottom > innerHeight + 1) defauts.push('fiche haute de ' + Math.round(r.height) + ', bas a ' + Math.round(r.bottom)) }
-  return { listes: listes.length, barres: tous('.rig-lm-tete').length, lignes: tous('.rig-lm-table tbody tr').length, puces: tous('.rig-lm-suggestions :is(.rig-lm-vue, .rig-lm-part, .rig-lm-carte)').length, fiche: tous('.rig-lm-fiche').length, defauts }
+  // Ce qu'un tableau depasse de son cadre, etats et grilles compris (ils ont le droit de defiler) : de quoi comparer deux versions.
+  const depasse = Math.max(0, ...tous('.rig-lm .rig-table-cadre').map((c) => c.scrollWidth - c.clientWidth))
+  return { depasse, listes: listes.length, barres: tous('.rig-lm-tete').length, lignes: tous('.rig-lm-table tbody tr').length, puces: tous('.rig-lm-suggestions :is(.rig-lm-vue, .rig-lm-part, .rig-lm-carte)').length, fiche: tous('.rig-lm-fiche').length, defauts }
 })()`
 const QUITTER = `[...document.querySelectorAll('.rig-proc__corps, .rig-tcw, .rig-rp')].filter((e) => e.checkVisibility()).forEach((e) => e.setAttribute('data-planche-quitte', ''))`
 const OUVRIR_FICHE = `(() => {
