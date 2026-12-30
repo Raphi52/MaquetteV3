@@ -53,3 +53,16 @@ O = obligatoire, F = facultatif, — = absent pour ce type, dans RIG v2 **et** d
 - **Faculté de déplacer les choses fongibles** : le réglage existe dans RIG v2 sans champ derrière ; la V3 l'offre aux types qui l'activent (gage).
 - **Choses fongibles, parts sociales, action résolutoire, pacte commissoire, échéance, convention de l'article 244, prix, matériel déplacé, facture annexée** : absents de C, N et S dans RIG v2 comme ici ; la V3 les montre aux types que RIG v2 désigne.
 - **Bateaux et navires** : autre lot du même plan.
+- **Article facturé** : la V3 le lit dans `RIG_PARAMETRE` comme RIG v2. Quand la base commune n'est pas reprise (base de développement), une inscription ou un renouvellement prend l'article que `TYPE_INSCRIPTION` et `TYPE_CATEGORIE_BIEN` portent, aux bornes d'origine 7 800, 20 800 et 41 600 € (`Inscription.cs:2187-2191`). Les mentions en marge n'ont pas ce repli.
+- **Hors du ressort** : jugé sur `CodeGreffePourAdresse` (`DataEntreprise.cs:880`), pas sur le code du greffe : 3801 pour la base de développement 9995.
+- **Récapitulatif** : une ligne d'article montre son montant hors taxes, composants compris. La TVA s'arrondit sur toute la facture, des lignes TTC n'en feraient pas toujours le total.
+
+## Parcours joués à l'écran (30/12/2026, copie de RIG_DEV)
+
+| Type | Inscription | Registre | Péremption | Facture | Documents |
+|---|---|---|---|---|---|
+| Crédit-bail, 48 500,75 € à 4,25 % | 2026C000816 | 26e0002012 | 20/10/2031 (5 ans) | 16,91 € TTC | lettre d'envoi, récépissé, facture, bordereau |
+| Nantissement de fonds, 120 000 € à 3,85 %, acte notarié | 2026N000223 | 26e0002014 | 20/10/2036 (10 ans) | 114,88 € TTC | les mêmes |
+| Sécurité sociale, 15 230,40 € | 2026S000017 | 26e0002013 | 20/04/2029 (2 ans et 6 mois) | 8,46 € TTC | les mêmes |
+
+La nature de l'acte d'un nantissement n'avait aucun choix sur la copie de développement : sa table de correspondance (`COMPATIBILITE_TYPEINS_ACTEEND`, 877 lignes) y était coupée à 200. Elle y est maintenant entière (`Outils/Repetition/DonneesDev.cs`).
