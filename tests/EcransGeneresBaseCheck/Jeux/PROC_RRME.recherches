@@ -1,0 +1,12 @@
+critere: Période (ce mois par défaut) = 1989-01-01|1989-01-31
+lignes:
+ENDETTEMENT ALPHA | demande D9902810003 | États d'endettement | AFaire | [] | valeurs: 1989-01-01 ; D9902810003 ;  ;  ; ENDETTEMENT ALPHA ; Crédit-bail
+---
+# Un mot de la ligne, dans la période.
+texte: beta
+critere: Période (ce mois par défaut) = 1988-12-01|1988-12-31
+lignes:
+BETA, SON NOM D'ALORS | demande D9902810002 · Client du banc | États d'endettement | AFaire | []
+---
+critere: Période (ce mois par défaut) = 1988-11-01|1988-11-30
+lignes:

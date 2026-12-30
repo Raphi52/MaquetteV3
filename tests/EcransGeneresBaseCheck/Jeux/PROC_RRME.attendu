@@ -1,0 +1,4 @@
+# jour: 1988-12-31
+# Décembre 1988 : l'état du 5 et celui du 31 à 18 h (RIG v2, qui s'arrête à minuit, le perd) ; sa réédition de janvier ne le recompte pas. L'état du 01/01/1989 est hors du mois (jumeau : PROC_RRME.recherches).
+ENDETTEMENT ALPHA | demande D9902810001 | États d'endettement | AFaire | [] | valeurs: 1988-12-05 ; D9902810001 ;  ;  ; ENDETTEMENT ALPHA ; Trésor public, Crédit-bail
+BETA, SON NOM D'ALORS | demande D9902810002 · Client du banc | États d'endettement | AFaire | [] | valeurs: 1988-12-31 ; D9902810002 ;  ; Client du banc ; BETA, SON NOM D'ALORS ; Crédit-bail
