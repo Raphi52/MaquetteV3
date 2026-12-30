@@ -7,9 +7,11 @@
 # moins longtemps possible. On ecrit et on compile base eteinte, puis tous les tests passent dans UNE fenetre.
 #
 #   - Toutes les commandes sont jouees, meme apres un rouge : la liste entiere des echecs en une seule fenetre. Code 1 si l'une echoue.
-#   - QUATRE fenetres a la fois sur le poste (RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Chaque
+#   - Autant de fenetres a la fois que Docker a de coeurs (.wslconfig ; RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Chaque
 #     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
 #     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
+#   - Chaque commande laisse sa duree dans sql-durees.jsonl, avec les places et le nombre de fenetres ouvertes a son depart et a sa
+#     fin (la plus grande) : de quoi comparer deux reglages.
 #   - Une fenetre qui attend tient un ticket dans sql-attente\ : Windows l'efface avec elle, un ticket que personne ne tient est
 #     celui d'un poste arrete d'un coup. Sans cet ordre, le 29/12/2026, une fenetre a attendu 1 h 17 et une autre, arrivee 50 min
 #     apres, est passee.
@@ -33,11 +35,15 @@ function Ouvrir([string]$chemin) { try { [IO.File]::Open($chemin, 'OpenOrCreate'
 # Allumer et eteindre se decident une fenetre apres l'autre : jamais une fenetre qui arrive pendant que la derniere eteint.
 function Tenir-Bascule { while (-not ($b = Ouvrir (Join-Path $dossier 'sql-bascule.verrou'))) { Start-Sleep -Milliseconds 300 }; $b }
 
+# Docker qui ne repond pas : 4, et l'allumage dira l'echec.
 $nombre = 4
 if ($env:RIGV3_SQL_PLACES) { $nombre = [math]::Max(1, [int]$env:RIGV3_SQL_PLACES) }
+elseif ((& docker info --format '{{.NCPU}}' 2>$null | Out-String) -match '^\s*([1-9]\d*)\s*$') { $nombre = [int]$Matches[1] }
 $places = Join-Path $dossier 'sql-places'
 $file = Join-Path $dossier 'sql-attente'
 New-Item -ItemType Directory -Force $file, $places | Out-Null
+# Les places tenues : chacune est une fenetre qui joue, ou qui va jouer.
+function Compter-Places { @(Get-ChildItem $places -File | Where-Object { $f = Ouvrir $_.FullName; if ($f) { $f.Dispose() }; -not $f }).Count }
 $rang = '{0:d19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID
 $ticket = New-Object IO.FileStream((Join-Path $file $rang), 'CreateNew', 'ReadWrite', 'None', 4096, 'DeleteOnClose')
 $place = $null
@@ -84,18 +90,24 @@ try {
     }
     foreach ($commande in $Commandes) {
         Write-Host "=== $commande"
+        $depart = Get-Date
+        $ensemble = Compter-Places
         & powershell -NoProfile -ExecutionPolicy Bypass -Command "$commande; exit `$LASTEXITCODE"
         $code = $LASTEXITCODE
         Write-Host "=== code $code : $commande"
         if ($code -ne 0) { $rouges++ }
+        $ligne = [ordered]@{ debut = $depart.ToString('s'); secondes = [math]::Round(((Get-Date) - $depart).TotalSeconds); code = $code; places = $nombre
+            ensemble = [math]::Max($ensemble, (Compter-Places)); dossier = (Get-Location).Path; commande = $commande } | ConvertTo-Json -Compress
+        # Deux fenetres qui ecrivent au meme instant : la seconde reessaie. Un releve manque ne rougit pas un essai.
+        foreach ($essai in 1..20) { try { [IO.File]::AppendAllText((Join-Path $dossier 'sql-durees.jsonl'), "$ligne`n"); break } catch [IO.IOException] { Start-Sleep -Milliseconds 100 } }
     }
 }
 catch { Write-Host "ECHEC : $_" -ForegroundColor Red; $rouges++ }
 finally {
     $bascule = Tenir-Bascule
     $place.Dispose()
-    # Une fenetre prend sa place AVANT la bascule : une place tenue ici est une fenetre qui joue, ou qui va jouer.
-    $autres = @(Get-ChildItem $places -File | Where-Object { $f = Ouvrir $_.FullName; if ($f) { $f.Dispose() }; -not $f }).Count
+    # Une fenetre prend sa place AVANT la bascule : aucune ne peut arriver sans etre comptee ici.
+    $autres = Compter-Places
     if ($autres) { Write-Host "$nom reste allume : $autres autre(s) fenetre(s) s'en servent." }
     elseif ((Test-Path $repere) -and (Get-Content $repere -Raw).Trim() -eq (Lire '{{.State.StartedAt}}')) {
         & docker stop $nom | Out-Null

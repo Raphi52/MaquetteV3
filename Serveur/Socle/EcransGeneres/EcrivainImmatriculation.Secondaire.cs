@@ -392,8 +392,8 @@ internal sealed partial class EcrivainImmatriculation
                 await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = idDossier, ["IdAdresse"] = siege, ["IdActionFermeture"] = idAction, ["Ordre"] = 100001, ["TypeAdresse"] = "AESM",
-                    ["Categorie"] = "EP", ["CodeGreffe"] = greffePrincipal, ["Etat"] = "T", ["Devenir"] = "SI", ["Nic"] = NulSiVide(S(EtapeEtablissement, ChampAncienNic)),
-                    ["EstSupprime"] = true, ["SupprimeLe"] = geste.Maintenant, ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
+                    ["Categorie"] = "EP", ["CodeGreffe"] = greffePrincipal, ["Etat"] = "T", ["Destination"] = "SI", ["Nic"] = NulSiVide(S(EtapeEtablissement, ChampAncienNic)),
+                    ["EstSupprime"] = true, ["DateFin"] = geste.Maintenant, ["EstAdresseIdentique"] = false, ["EstCommercial"] = true,
                 }, ct);
             var idEtablissement = await geste.InsererAsync("rcs.Etablissement", "Id", new Dictionary<string, object?>
             {

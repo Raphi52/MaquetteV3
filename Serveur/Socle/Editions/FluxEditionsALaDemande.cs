@@ -39,12 +39,13 @@ internal static partial class FluxEditionsRcs
             "ACJNREPONS_1_IMP" or "ACJNREJET_1_IMP" or "ACSCJN_1_IMP" => await RetourCasierAsync(flux, cn, e.Maquette, p, ct),
             "LENTREE_2_IMP" => await RegistreEndettementAsync(flux, cn, p, ct),
             "ACJNETAT_1_IMP" => await CasiersParEtatAsync(flux, cn, p, ct),
+            "ARRME_1_IMP" => await RegistreRequisitionsAsync(flux, cn, p, ct),
             _ => false,
         };
         return fait ? flux.Document : null;
     }
 
-    private static async Task<List<Dictionary<string, object?>>> LignesAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object? Valeur)[] parametres)
+    internal static async Task<List<Dictionary<string, object?>>> LignesAsync(SqlConnection cn, string sql, CancellationToken ct, params (string Nom, object? Valeur)[] parametres)
     {
         await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 120 };
         foreach (var (nom, valeur) in parametres) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);

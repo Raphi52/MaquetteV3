@@ -647,3 +647,4 @@ Serveur/Socle/Echanges/ObservatoireActivite.cs	CNG_REQUETES	1	plan-30d57fd7 lot 
 Serveur/Socle/Echanges/ReponseSurveillances.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot 17	réponse aux organismes de surveillance
 Serveur/Socle/Echanges/ReponseSurveillances.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 17	réponse aux organismes de surveillance
 Serveur/Socle/EcransGeneres/EcrivainSuppressionInscription.cs	EDI_IM_INSCRIPTION	1	plan-502d009e lot 5	suppression d'une inscription reçue en masse
+Serveur/Socle/EcransGeneres/EcrivainSuppressionInscription.cs	EDI_IM_INSCRIPTION	1	5125d6f5	plan-502d009e lot 5 : suppression d'une inscription reçue par fichier

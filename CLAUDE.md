@@ -174,7 +174,8 @@ l'accueil) tenait le processus graphique de la page à 42 % d'un cœur, fenêtre
 
 **SQL Server du poste éteint par défaut** (demande de l'utilisateur, 29/12/2026) : écrire et compiler base éteinte, puis jouer tous
 les tests dans une fenêtre : `.\fenetre-sql.ps1 '.\tests.ps1 A,B' '…'` allume `rigv3-sql`, joue tout, l'éteint. Pas de `docker start` à la main.
-Quatre fenêtres jouent ensemble sur le poste (30/12/2026, conv-3309), la dernière éteint : rends ta place dès ta dernière capture.
+Autant de fenêtres jouent ensemble que Docker a de cœurs (30/12/2026, conv-3309), la dernière éteint : rends ta place dès ta dernière
+capture. Les durées sont dans `%LOCALAPPDATA%\RigV3\sql-durees.jsonl`.
 Pour mettre au point, `RIGV3_BANC_SEUL=PROC_X` ne joue que tes écrans dans EcransGeneresBaseCheck (4 min au lieu de 17 ; code 3 = normal, pas un vert).
 
 `.\tests.ps1`

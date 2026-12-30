@@ -38,6 +38,8 @@ public static class FluxModelesHtml
             "3801_DEPOT_INS", "3801_DEPOT_MESURE", "3801_DEPOT_PC",
         ]),
         ["EDIT_LRAR"] = (FluxLrar.FluxAsync, ["3801_JLRAR"]),
+        // Les statistiques des nantissements (FluxEtatEndettement.cs, lot 8 du plan-502d009e).
+        [EtatsEndettement.ProcessusStatistiques] = ((cn, e, _, ct) => EtatsEndettement.DocumentStatistiquesAsync(cn, e, ct), [EtatsEndettement.ModeleStatistiques]),
         // Lot 10 : les processus judiciaires (FluxEtapesJudiciaires.cs) ; un modele n'y entre que si le banc tests/EditionsCheck
         // (ModelesHtmlProcessus.cs) a trouve, sur sa demande d'edition de reference, le XML de la V3 egal a celui de RIG v2 et le document mot a mot.
         ["EDIT_EPI"] = (FluxEpi.FluxAsync,

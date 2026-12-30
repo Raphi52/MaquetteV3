@@ -572,7 +572,7 @@ foreach (var (nom, texte) in feuilles)
                 if (!simple.Success && !melangeTexte.Success) continue;
                 foreach (var code in themes.Keys)
                 foreach (var matiere in new[] { "theme", "clair", "sombre", "verre" })
-                foreach (var famille in selecteur.Contains("rig-eg-bloc") || selecteur.Contains("rig-eg-saisie") ? new[] { "bleu", "vert", "violet", "orange", "ardoise" } : new[] { "" })
+                foreach (var famille in selecteur.Contains("rig-eg-bloc") || selecteur.Contains("rig-eg-saisie") ? new[] { "bleu", "vert", "violet", "orange", "cyan" } : new[] { "" })
                 {
                     if (selecteur.StartsWith(":where([data-rig-panneaux=", StringComparison.Ordinal)
                         && !selecteur.Contains($"[data-rig-panneaux=\"{matiere}\"]")) continue;
@@ -597,10 +597,10 @@ foreach (var (nom, texte) in feuilles)
                     }
                     else if (selecteur.Contains("rig-eg-saisir")) fond = Meler(Lire("accent"), fond, .06);
                     if (selecteur.Contains("rig-eg-tuile")) fond = Lire("fond-2", fond);
-                    // Le fond que pose une AUTRE regle : l'entree active et l'en-tete du bloc actif en teinte pleine, l'en-tete des autres en teinte
-                    // claire, le corps du bloc actif voile de 9 %.
+                    // Le fond que pose une AUTRE regle : l'entree active et l'en-tete du bloc actif en teinte pleine, l'en-tete des autres teinte
+                    // a 24 %, le corps du bloc actif voile de 9 %.
                     if (selecteur.Contains("frise__pas--courant") || (selecteur.Contains("bloc--actif") && selecteur.Contains("section__tete"))) fond = Lire("lm-teinte-texte");
-                    else if (selecteur.Contains("section__tete") || selecteur == ".rig-eg-bloc__etat") fond = Lire("lm-teinte-fond", fond);
+                    else if (selecteur.Contains("section__tete") || selecteur == ".rig-eg-bloc__etat") fond = Meler(Lire("lm-teinte"), fond, .24);
                     else if (selecteur.Contains("rig-eg-bloc__aide") || selecteur.Contains("rig-eg-bloc__suite")) fond = Meler(Lire("lm-teinte"), fond, .09);
                     var arriere = Regex.Match(regle.Groups[2].Value, @"background:\s*var\(--rig-([a-z0-9-]+)\)");
                     if (arriere.Success) fond = Lire(arriere.Groups[1].Value, fond);

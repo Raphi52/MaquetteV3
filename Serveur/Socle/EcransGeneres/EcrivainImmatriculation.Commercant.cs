@@ -712,6 +712,7 @@ internal sealed partial class EcrivainImmatriculation
                     await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordre, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
                     editions.Add(libelle);
                 }
+            if (!Coche(Saisi(geste, EditionsRcsV2.Etape, SansKbis)) && await KbisAncienExploitantAsync(geste, fonds, demande.Id, greffe, ct) is { } kbisAncien) editions.Add(kbisAncien);
             // La notification au greffe d'origine d'un transfert : tout de suite, sur une face (règle NOTIF_IG, 60 A1_T).
             // Aucune pour un ancien dossier de ce même greffe (3801, 8 A1_T sur 8).
             if (transfert && greffeOrigine != greffe)

@@ -710,3 +710,49 @@ contient: aucune annonce BODACC (associé unique dirigeant, société dispensée
 controle: SELECT CONCAT(p.PublicationBodacc, '|', p.ChoixStatuts, '|', ISNULL(p.NomCommercial, '-'), '|', (SELECT COUNT(*) FROM rcs.Action WHERE IdDossier = d.Id AND IdAnnonceBodacc IS NOT NULL)) FROM rcs.InscritMoral AS p JOIN rcs.Dossier AS d ON d.Id = p.IdDossier WHERE d.Siren = '903000081' => 6|T|-|0
 controle: SELECT STRING_AGG(CONCAT(e.TypeAdresse, ':', e.Categorie, ':', RTRIM(a.CodePostal), ':', e.Nic, ':', ISNULL(e.NomCommercial, '-')), '|') WITHIN GROUP (ORDER BY e.TypeAdresse) FROM rcs.Etablissement AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse JOIN rcs.Dossier AS d ON d.Id = e.IdDossier WHERE d.Siren = '903000081' => EPM:EP:38100:00029:Le Seul|SPM:S:38000:00013:-
 controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(r.Ordre, ':', r.Fonction, ':', CONVERT(int, r.EstPhysique)), ',') WITHIN GROUP (ORDER BY r.Ordre) FROM rcs.DirigeantNomme AS r WHERE r.IdDossier = d.Id), '|', (SELECT CONVERT(int, c.EstAmbulante) FROM rcs.Activite AS c JOIN rcs.Etablissement AS e ON e.Id = c.IdEtablissement WHERE e.IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Siren = '903000081' => 1:DG:0,2:PRPM:1|1
+---
+# UNE VOIE DE PLUS DE 70 CARACTERES (C1 6867867 de RIG_DEV, lot 11 du plan-30d57fd7, 30/12/2026) : la V3 répondait « erreur 500 ». Refus en clair sur la grille, avec la limite de
+#    RIG v2 (ADRBS_NOM_VOIE varchar(70)) ; rien n'est coupé ni écrit. Jumeau : le bloc de SEUL DU BANC, la même saisie avec une voie courte.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000099
+valeur: Entreprise › Dénomination = LONG DU BANC
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil.
+valeur: Activité › Code NAF = 7010Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Repos
+valeur: Dirigeants › Prénoms = Jean
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 7 rue des Alpes
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Entreprise › Associé unique = true
+valeur: Entreprise › Annonce BODACC = Dispensée — associé unique dirigeant
+valeur: Entreprise › Nom commercial = Le Seul
+valeur: Entreprise › Économie sociale et solidaire = true
+valeur: Activité › Activité ambulante = true
+valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "DG", "Dénomination": "VOIE DU BANC", "Forme juridique": "AS", "Siège — voie": "Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A", "Siège — code postal": "38000", "Siège — commune": "Grenoble", "Rang": "1"}]
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Type de statuts = T — statuts types
+valeur: Siège et établissement › Établissement principal à une autre adresse = true
+valeur: Siège et établissement › Établissement principal — voie = 1 place du Marché
+valeur: Siège et établissement › Établissement principal — code postal = 38100
+valeur: Siège et établissement › Établissement principal — commune = Grenoble
+valeur: Siège et établissement › Établissement principal — NIC = 00029
+resultat: refuse
+message: « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A » est trop long : 72 caractères, 70 au plus.
+erreur: Dirigeants › Dirigeants personnes morales = « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A » est trop long : 72 caractères, 70 au plus.

@@ -746,8 +746,8 @@ describe('lignes a un etage', () => {
     expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ height: '0', padding: '0', border: '0' })
   })
 
-  it('le trait de gauche prend la couleur de l\'etat que la ligne porte, dans les sept teintes ; une alerte et une erreur passent devant', () => {
-    for (const t of ['bleu', 'orange', 'ardoise', 'vert', 'rouge', 'violet', 'gris'])
+  it('le trait de gauche prend la couleur de l\'etat que la ligne porte, dans les huit teintes ; une alerte et une erreur passent devant', () => {
+    for (const t of ['bleu', 'orange', 'ardoise', 'vert', 'rouge', 'violet', 'cyan', 'gris'])
       expect(declarations(`${P} tbody tr:has(.rig-lm-etat.rig-lm-t-${t})`)['--rig-lm-trait']).toBe(`var(--rig-liste-${t})`)
     expect(declarations(`${P} tbody tr.rig-table__ligne--alerte`)['--rig-lm-trait']).toBe('var(--rig-alerte)')
     expect(declarations(`${P} tbody tr.rig-eg-ligne--erreur`)['--rig-lm-trait']).toBe('var(--rig-erreur)')
