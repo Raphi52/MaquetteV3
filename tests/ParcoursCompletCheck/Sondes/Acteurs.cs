@@ -21,11 +21,6 @@ public sealed class SondeActeurs : ISondeEcran
     public string Code => "PROC_ACTEUR_JUD";
 
     public string? Jeu => $"""
-        {ColonnesLot9.Ajouter("INTERVENANT_PC_REPER", ("INTRPR_ABREGE", "varchar(16) NULL"),
-            ("INTRPR_CIVILITE", "varchar(7) NOT NULL CONSTRAINT DF_P9_INT_CIV DEFAULT ('')"), ("INTRPR_NOM", "varchar(35) NOT NULL CONSTRAINT DF_P9_INT_NOM DEFAULT ('')"),
-            ("INTRPR_COMPLEMENT_NOM", "varchar(35) NULL"), ("INTRPR_QUALIF_PROFESSION", "varchar(5) NOT NULL CONSTRAINT DF_P9_INT_QUAL DEFAULT ('')"),
-            ("INTRPR_ID_ADRBS", "int NULL"), ("INTRPR_ADRESSE_MAIL", "varchar(70) NULL"), ("INTRPR_TELEPHONE", "varchar(15) NULL"), ("INTRPR_FAX", "varchar(15) NULL"),
-            ("INTRPR_NOM_COFFRE", "varchar(100) NULL"), ("INTRPR_DATE_DEMARRAGE_COFFRE", "datetime NULL"))}
         {ColonnesLot9.Ajouter("EXPERT", ("EXPRT_ID_ADRBS", "int NULL"), ("EXPRT_CIVILITE", "varchar(7) NULL"), ("EXPRT_NOM", "varchar(70) NULL"),
             ("EXPRT_COMPLEMENT_NOM", "varchar(70) NULL"), ("EXPRT_QUALIF_PROFESSION", "varchar(5) NULL"), ("EXPRT_ADRESSE_MAIL", "varchar(70) NULL"),
             ("EXPRT_TELEPHONE", "varchar(15) NULL"), ("EXPRT_FAX", "varchar(15) NULL"), ("EXPRT_EST_ACTIF", "bit NOT NULL CONSTRAINT DF_P9_EXA_ACTIF DEFAULT (1)"))}

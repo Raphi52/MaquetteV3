@@ -451,9 +451,9 @@ internal sealed partial class ExtractionJudiciaire
         if (Est(";ADJ;CEP;CON;COP;LIQ;LQJ;MAH;MDJ;RDC;")) return ("", "Maître", "");
         // Un courrier cree dans l'application : son destinataire est saisi librement, sans fiche dont lire la civilite.
         if (Est($";{CourriersNeufs.DestinataireLibre};")) return ("", "Madame, Monsieur", "Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.");
-        if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT ERGPC_CIVILITE FROM v2.ENTOURAGE_PC WHERE ERGPC_NUMERO_SOURCE = @v"), "", "");
-        if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT INTRP_CIVILITE FROM v2.INTERVENANT_PC WHERE INTRP_NUMERO_SOURCE = @v"), "", "");
-        if (Est(";DIR;PDIR;")) return (await Lire("SELECT DRGPC_CIVILITE FROM v2.DIRIGEANT_PC WHERE DRGPC_NUMERO_SOURCE = @v"), "", "");
+        if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT Civilite FROM pcol.EntourageProcedure WHERE NumeroSource = @v"), "", "");
+        if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT Civilite FROM pcol.IntervenantProcedure WHERE NumeroSource = @v"), "", "");
+        if (Est(";DIR;PDIR;")) return (await Lire("SELECT Civilite FROM pcol.DirigeantProcedure WHERE NumeroSource = @v"), "", "");
         if (Est(";CREAN;")) return (await Lire("SELECT CREPC_CIVILITE FROM v2.CREANCIER_PC WHERE CONVERT(varchar(20), CREPC_ID_CREPC) = @v"), "", "");
         if (Est(";PC;"))
             return (await Lire("SELECT e.Civilite FROM pcol.ProcedureCollective AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
@@ -825,14 +825,14 @@ internal sealed partial class ExtractionJudiciaire
         await MandatairesPcAsync(etape, "representant des creanciers", id, "'RDC', 'LQJ', 'MDJ', 'LIQ', 'MJ'");
         await MandatairesPcAsync(etape, "liquidateur judiciaire", id, "'LQJ', 'LIQ'");
         foreach (var e in await Lignes("""
-                SELECT ERGPC_ID_ERGPC, ERGPC_CIVILITE, ERGPC_PATRONYME, ERGPC_PRENOMS, ERGPC_NOM_USAGE, ERGPC_ID_ADRBS
-                FROM v2.ENTOURAGE_PC WHERE ERGPC_ID_PRCLL = @p AND ERGPC_ROLE_ENTOURAGE = 'RSAL' ORDER BY ERGPC_NUM_ORDRE, ERGPC_ID_ERGPC
+                SELECT Id, Civilite, Patronyme, Prenoms, NomUsage, IdAdresse
+                FROM pcol.EntourageProcedure WHERE IdProcedure = @p AND RoleEntourage = 'RSAL' ORDER BY Ordre, Id
                 """, ("@p", id)))
-            etape.Operation("representant des salaries").Ult("Id entourage", T(e, "ERGPC_ID_ERGPC"))
-                .Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(e, "ERGPC_CIVILITE")))
-                .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "ERGPC_CIVILITE"), "ABREGE_EDIT"))
-                .Ult("Patronyme", T(e, "ERGPC_PATRONYME")).Ult("Prenoms", T(e, "ERGPC_PRENOMS")).Ult("Nom usage", T(e, "ERGPC_NOM_USAGE"))
-                .Ult("Adresse", await AdresseLigne(e["ERGPC_ID_ADRBS"]));
+            etape.Operation("representant des salaries").Ult("Id entourage", T(e, "Id"))
+                .Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite")))
+                .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite"), "ABREGE_EDIT"))
+                .Ult("Patronyme", T(e, "Patronyme")).Ult("Prenoms", T(e, "Prenoms")).Ult("Nom usage", T(e, "NomUsage"))
+                .Ult("Adresse", await AdresseLigne(e["IdAdresse"]));
         await JugesAsync(fin, "Dernier juge titulaire remplace", id, "'JCT', 'JC'", true, true);
         await JugesAsync(fin, "Dernier juge suppleant remplace", id, "'JCS'", true, true);
     }
@@ -878,24 +878,24 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape(libelle);
         if (idEntite is not int id) return;
         foreach (var d in await Lignes($"""
-                SELECT DRGPC_ID_DRGPC, DRGPC_NUM_ORDRE, DRGPC_CIVILITE, DRGPC_NOM_USAGE, DRGPC_PATRONYME, DRGPC_PRENOMS, DRGPC_DENOMINATION, DRGPC_FONCTION_DIRIGEANT,
-                       DRGPC_ID_ADRBS
-                FROM v2.DIRIGEANT_PC WHERE {colonne} = @e ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                SELECT Id, Ordre, Civilite, NomUsage, Patronyme, Prenoms, Denomination, FonctionDirigeant,
+                       IdAdresse
+                FROM pcol.DirigeantProcedure WHERE {colonne} = @e ORDER BY Ordre, Id
                 """, ("@e", id)))
         {
-            var op = etape.Operation(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Premier Dirigeant" : "Dirigeant Suivant")
-                .Ult("ID_DRGPC : ID Dirigeant", T(d, "DRGPC_ID_DRGPC"));
-            var civilite = T(d, "DRGPC_CIVILITE");
+            var op = etape.Operation(T(d, "Ordre") == "1" ? "Premier Dirigeant" : "Dirigeant Suivant")
+                .Ult("ID_DRGPC : ID Dirigeant", T(d, "Id"));
+            var civilite = T(d, "Civilite");
             var pm = civilite == "PM";
             // Un dirigeant personne morale : sa civilite, ses noms et ses prenoms sont ecrits vides, sa denomination seule est remplie (PC 30675 de RIG_DEV).
-            op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "DRGPC_NOM_USAGE"))
-              .Ult("Patronyme", pm ? "" : T(d, "DRGPC_PATRONYME")).Ult("Prenoms", pm ? "" : T(d, "DRGPC_PRENOMS"));
-            if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "DRGPC_DENOMINATION"));
+            op.Ult("Civilite", pm ? "" : await Reference("CIVILITE", "CIVILITE", civilite)).Ult("Nom Usage", pm ? "" : T(d, "NomUsage"))
+              .Ult("Patronyme", pm ? "" : T(d, "Patronyme")).Ult("Prenoms", pm ? "" : T(d, "Prenoms"));
+            if (pm || civilite.Length == 0) op.Ult("Denomination", T(d, "Denomination"));
             // Le premier dirigeant ecrit « Adresse cartouche », les suivants « Adresse Cartouche ».
-            op.Ult(T(d, "DRGPC_NUM_ORDRE") == "1" ? "Adresse cartouche" : "Adresse Cartouche", await AdresseLignes(d["DRGPC_ID_ADRBS"], espaceApresVoie: true));
+            op.Ult(T(d, "Ordre") == "1" ? "Adresse cartouche" : "Adresse Cartouche", await AdresseLignes(d["IdAdresse"], espaceApresVoie: true));
             op.Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", civilite, "ABREGE_EDIT"))
-              .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "DRGPC_FONCTION_DIRIGEANT")))
-              .Ult("Adresse", await AdresseLigne(d["DRGPC_ID_ADRBS"]));
+              .Ult("Fonction Dirigeant", await Reference("FONCTION_DIRIGEANT", "FONCTIONDI", T(d, "FonctionDirigeant")))
+              .Ult("Adresse", await AdresseLigne(d["IdAdresse"]));
         }
     }
 

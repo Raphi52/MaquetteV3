@@ -23,7 +23,7 @@ internal static class FluxEp
         await x.EtablissementsAsync(pc);
         await x.EvenementsPcAsync(pc);
         await x.ChiffresPcAsync(pc);
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
         await x.ElementsActifAsync(pc);
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.DestinataireAsync();

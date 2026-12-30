@@ -202,6 +202,10 @@ internal static class PersonnesRcs
         ["pcol.Juge"] = new("pcol.Magistrat", "Id", "IdIdentite"),
         ["pcol.Parquetier"] = new("pcol.Magistrat", "Id", "IdIdentite"),
         ["pcol.MandataireNomme"] = new("pcol.MandataireJudiciaire", "Id", "IdIdentite"),
+        ["pcol.DirigeantProcedure"] = new("pcol.ActeurProcedure", "Id", "IdIdentite"),
+        ["pcol.EntourageProcedure"] = new("pcol.ActeurProcedure", "Id", "IdIdentite"),
+        ["pcol.IntervenantProcedure"] = new("pcol.ActeurProcedure", "Id", "IdIdentite"),
+        ["rcs.IntervenantHabituel"] = new("rcs.Repertoire", "Id", "IdIdentite"),
     };
 
     /// <summary>

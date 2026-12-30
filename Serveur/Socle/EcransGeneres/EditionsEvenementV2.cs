@@ -81,7 +81,7 @@ internal static class EditionsEvenementV2
         /// <summary>IS_BOITE_INTERNE_GREFFE : l'adresse a un type special (toque, case, boite du greffe : ADRBS_TYPE_SPECIAL, :1286) ;
         /// le decoupage des lots Amitel le lit (GenereDemandeEdition, :3480). Hors de la liste XML.</summary>
         public bool BoiteInterne { get; init; }
-        /// <summary>LIBENTITE : la fonction d'un dirigeant (DRGPC_FONCTION_DIRIGEANT, :1720, :1749), vide sinon.</summary>
+        /// <summary>LIBENTITE : la fonction d'un dirigeant (FonctionDirigeant, :1720, :1749), vide sinon.</summary>
         public string Libentite { get; init; } = "";
         /// <summary>MODELE_MAIL : le modele de courriel d'un envoi « MAIL(modele) » qui existe (EMAIL_MODEL, :3352-3363) ; il donne
         /// DMNED_EMAIL_TYPE a l'edition par courriel (:3454-3456). Null : absent de la liste.</summary>
@@ -1161,26 +1161,26 @@ internal static class EditionsEvenementV2
         await OrganesAsync(geste, liste, "PRCLL", idPc, estPc: true, ct);
 
         // Les intervenants (:1769-1812) : HUI, COMP, EXP (« EXPPC »), CTRL, CI d'abord, puis les autres « IPC », chacun trie par fonction.
-        var colInt = await RelancesRsurv.ColonnesAsync(geste, "v2.INTERVENANT_PC", ct);
-        if (Toutes(colInt, "INTRP_ID_PRCLL", "INTRP_ID_INTRP", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM"))
+        var colInt = await RelancesRsurv.ColonnesAsync(geste, "pcol.IntervenantProcedure", ct);
+        if (Toutes(colInt, "IdProcedure", "Id", "FonctionOrgane", "Civilite", "Denomination"))
         {
-            var colRep = await RelancesRsurv.ColonnesAsync(geste, "v2.INTERVENANT_PC_REPER", ct);
-            var coffre = colInt.Contains("INTRP_ID_INTRPR") && Toutes(colRep, "INTRPR_ID_INTRPR", "INTRPR_NOM_COFFRE")
+            var colRep = await RelancesRsurv.ColonnesAsync(geste, "rcs.IntervenantHabituel", ct);
+            var coffre = colInt.Contains("IdRepertoire") && Toutes(colRep, "Id", "NomCoffre")
                 ? $"""
-                  (SELECT TOP (1) CASE WHEN {Ou(colRep, "INTRPR_DATE_DEMARRAGE_COFFRE", "rp", "date")} > @auj THEN NULL ELSE rp.INTRPR_NOM_COFFRE END
-                   FROM v2.INTERVENANT_PC_REPER AS rp JOIN pcol.FonctionOrgane AS f ON f.Code = i.INTRP_FONCTION_PC
-                   WHERE rp.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR AND f.TypeCoffre IS NOT NULL)
+                  (SELECT TOP (1) CASE WHEN {Ou(colRep, "DateDebutCoffre", "rp", "date")} > @auj THEN NULL ELSE rp.NomCoffre END
+                   FROM rcs.IntervenantHabituel AS rp JOIN pcol.FonctionOrgane AS f ON f.Code = i.FonctionOrgane
+                   WHERE rp.Id = i.IdRepertoire AND f.TypeCoffre IS NOT NULL)
                   """
                 : "CAST(NULL AS nvarchar(100))";
             await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
             {
-                ["Code"] = "CASE i.INTRP_FONCTION_PC WHEN 'EXP' THEN 'EXPPC' WHEN 'HUI' THEN 'HUI' WHEN 'COMP' THEN 'COMP' WHEN 'CTRL' THEN 'CTRL' WHEN 'CI' THEN 'CI' ELSE 'IPC' END",
-                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colInt, "INTRP_NUMERO_SOURCE", "i")})", ["Civ"] = "i.INTRP_CIVILITE", ["Abr"] = await AbregeAsync(geste, "i.INTRP_CIVILITE", ct),
-                ["P1"] = "i.INTRP_NOM", ["P2"] = Ou(colInt, "INTRP_COMPLEMENT_NOM", "i"), ["IdAdr"] = Ou(colInt, "INTRP_ID_ADRBS", "i", "int"),
-                ["Email"] = Ou(colInt, "INTRP_ADRESSE_MAIL", "i"), ["Coffre"] = coffre, ["Cle"] = $"CONVERT(varchar(40), {Ou(colInt, "INTRP_NUMERO_SOURCE", "i")})",
+                ["Code"] = "CASE i.FonctionOrgane WHEN 'EXP' THEN 'EXPPC' WHEN 'HUI' THEN 'HUI' WHEN 'COMP' THEN 'COMP' WHEN 'CTRL' THEN 'CTRL' WHEN 'CI' THEN 'CI' ELSE 'IPC' END",
+                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colInt, "NumeroSource", "i")})", ["Civ"] = "i.Civilite", ["Abr"] = await AbregeAsync(geste, "i.Civilite", ct),
+                ["P1"] = "i.Denomination", ["P2"] = Ou(colInt, "ComplementDenomination", "i"), ["IdAdr"] = Ou(colInt, "IdAdresse", "i", "int"),
+                ["Email"] = Ou(colInt, "Courriel", "i"), ["Coffre"] = coffre, ["Cle"] = $"CONVERT(varchar(40), {Ou(colInt, "NumeroSource", "i")})",
             }, """
-               FROM v2.INTERVENANT_PC AS i WHERE i.INTRP_ID_PRCLL = @id
-               ORDER BY CASE WHEN i.INTRP_FONCTION_PC IN ('HUI', 'COMP', 'EXP', 'CTRL', 'CI') THEN 0 ELSE 1 END, i.INTRP_FONCTION_PC, i.INTRP_ID_INTRP
+               FROM pcol.IntervenantProcedure AS i WHERE i.IdProcedure = @id
+               ORDER BY CASE WHEN i.FonctionOrgane IN ('HUI', 'COMP', 'EXP', 'CTRL', 'CI') THEN 0 ELSE 1 END, i.FonctionOrgane, i.Id
                """, ct, [new("@id", idPc), new("@auj", geste.Maintenant.Date)]);
         }
         await EtablissementsExterieursAsync(geste, liste, "PRCLL", idPc, ct);
@@ -1259,7 +1259,7 @@ internal static class EditionsEvenementV2
         var (colEj, colJug, colGer, colMnd, colEnt, colDir) =
             (await RelancesRsurv.ColonnesAsync(geste, "pcol.JugeDesigne", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.Juge", ct),
              await RelancesRsurv.ColonnesAsync(geste, "pcol.MandataireDesigne", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.MandataireNomme", ct),
-             await RelancesRsurv.ColonnesAsync(geste, "v2.ENTOURAGE_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct));
+             await RelancesRsurv.ColonnesAsync(geste, "pcol.EntourageProcedure", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct));
         if (Toutes(colEj, OrganesPc.Porteur(lien), "Id", "FonctionOrgane") && Toutes(colJug, "Id", "Civilite", "Patronyme"))
             await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
             {
@@ -1288,24 +1288,24 @@ internal static class EditionsEvenementV2
                WHERE g.{OrganesPc.Porteur(lien)} = @id AND g.EstMissionTerminee = 0 ORDER BY g.Id
                """, ct, Id());
         }
-        if (Toutes(colEnt, "ERGPC_ID_" + lien, "ERGPC_ID_ERGPC", "ERGPC_ROLE_ENTOURAGE", "ERGPC_CIVILITE"))
+        if (Toutes(colEnt, OrganesPc.Porteur(lien), "Id", "RoleEntourage", "Civilite"))
             await SourceAsync(geste, liste, Nom.Entourage, new Dictionary<string, string>
             {
-                ["Code"] = $"CASE WHEN e.ERGPC_ROLE_ENTOURAGE IN ('RSAL', 'CAC', 'DELP', 'CSE') THEN e.ERGPC_ROLE_ENTOURAGE ELSE '{(estPc ? "E" : "EPRV")}' END",
-                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colEnt, "ERGPC_NUMERO_SOURCE", "e")})", ["Civ"] = "e.ERGPC_CIVILITE", ["Abr"] = await AbregeAsync(geste, "e.ERGPC_CIVILITE", ct),
-                ["P1"] = Ou(colEnt, "ERGPC_NOM_USAGE", "e"), ["P2"] = Ou(colEnt, "ERGPC_PRENOMS", "e"), ["P3"] = Ou(colEnt, "ERGPC_DENOMINATION", "e"),
-                ["IdAdr"] = Ou(colEnt, "ERGPC_ID_ADRBS", "e", "int"), ["Email"] = Ou(colEnt, "ERGPC_ADRESSE_MAIL", "e"),
-                ["Cle"] = $"CONVERT(varchar(40), {Ou(colEnt, "ERGPC_NUMERO_SOURCE", "e")})",
-            }, $"FROM v2.ENTOURAGE_PC AS e WHERE e.ERGPC_ID_{lien} = @id ORDER BY {(estPc ? "e.ERGPC_ROLE_ENTOURAGE, " : "")}e.ERGPC_ID_ERGPC", ct, Id());
-        if (Toutes(colDir, "DRGPC_ID_" + lien, "DRGPC_ID_DRGPC", "DRGPC_CIVILITE"))
+                ["Code"] = $"CASE WHEN e.RoleEntourage IN ('RSAL', 'CAC', 'DELP', 'CSE') THEN e.RoleEntourage ELSE '{(estPc ? "E" : "EPRV")}' END",
+                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colEnt, "NumeroSource", "e")})", ["Civ"] = "e.Civilite", ["Abr"] = await AbregeAsync(geste, "e.Civilite", ct),
+                ["P1"] = Ou(colEnt, "NomUsage", "e"), ["P2"] = Ou(colEnt, "Prenoms", "e"), ["P3"] = Ou(colEnt, "Denomination", "e"),
+                ["IdAdr"] = Ou(colEnt, "IdAdresse", "e", "int"), ["Email"] = Ou(colEnt, "Courriel", "e"),
+                ["Cle"] = $"CONVERT(varchar(40), {Ou(colEnt, "NumeroSource", "e")})",
+            }, $"FROM pcol.EntourageProcedure AS e WHERE e.{OrganesPc.Porteur(lien)} = @id ORDER BY {(estPc ? "e.RoleEntourage, " : "")}e.Id", ct, Id());
+        if (Toutes(colDir, OrganesPc.Porteur(lien), "Id", "Civilite"))
             await SourceAsync(geste, liste, Nom.Dirigeant, new Dictionary<string, string>
             {
-                ["Code"] = "'DIR'", ["Code2"] = colDir.Contains("DRGPC_NUM_ORDRE") ? "CASE WHEN d.DRGPC_NUM_ORDRE = 1 THEN 'PDIR' ELSE '' END" : "''",
-                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colDir, "DRGPC_NUMERO_SOURCE", "d")})", ["Civ"] = "d.DRGPC_CIVILITE", ["Abr"] = await AbregeAsync(geste, "d.DRGPC_CIVILITE", ct),
-                ["P1"] = Ou(colDir, "DRGPC_NOM_USAGE", "d"), ["P2"] = Ou(colDir, "DRGPC_PRENOMS", "d"), ["P3"] = Ou(colDir, "DRGPC_DENOMINATION", "d"),
-                ["IdAdr"] = Ou(colDir, "DRGPC_ID_ADRBS", "d", "int"), ["Email"] = Ou(colDir, "DRGPC_ADRESSE_MAIL", "d"), ["Libentite"] = Ou(colDir, "DRGPC_FONCTION_DIRIGEANT", "d"),
-                ["Cle"] = $"CONVERT(varchar(40), {Ou(colDir, "DRGPC_NUMERO_SOURCE", "d")})",
-            }, $"FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_{lien} = @id ORDER BY {(colDir.Contains("DRGPC_NUM_ORDRE") ? "d.DRGPC_NUM_ORDRE, " : "")}d.DRGPC_ID_DRGPC", ct, Id());
+                ["Code"] = "'DIR'", ["Code2"] = colDir.Contains("Ordre") ? "CASE WHEN d.Ordre = 1 THEN 'PDIR' ELSE '' END" : "''",
+                ["Valeur"] = $"CONVERT(varchar(40), {Ou(colDir, "NumeroSource", "d")})", ["Civ"] = "d.Civilite", ["Abr"] = await AbregeAsync(geste, "d.Civilite", ct),
+                ["P1"] = Ou(colDir, "NomUsage", "d"), ["P2"] = Ou(colDir, "Prenoms", "d"), ["P3"] = Ou(colDir, "Denomination", "d"),
+                ["IdAdr"] = Ou(colDir, "IdAdresse", "d", "int"), ["Email"] = Ou(colDir, "Courriel", "d"), ["Libentite"] = Ou(colDir, "FonctionDirigeant", "d"),
+                ["Cle"] = $"CONVERT(varchar(40), {Ou(colDir, "NumeroSource", "d")})",
+            }, $"FROM pcol.DirigeantProcedure AS d WHERE d.{OrganesPc.Porteur(lien)} = @id ORDER BY {(colDir.Contains("Ordre") ? "d.Ordre, " : "")}d.Id", ct, Id());
     }
 
     /// <summary>Les etablissements dans un autre greffe « ETSEXT » (ListeEtablissementsPCExterieurs, ProcedureCollective.cs:945-959 : type

@@ -376,7 +376,7 @@ public static class EcritureCloture
 
     /// <summary>Une PC cochée : <paramref name="Liquidateur"/>, son liquidateur tel que la grille le nomme (la clé de sa ligne d'enrôlement) ;
     /// son premier huissier (<paramref name="Huissier"/>, son nom de destinataire, null sans huissier), l'huissier du répertoire auquel il
-    /// renvoie (INTRP_ID_INTRPR), son numéro source et son adresse ; <paramref name="Client"/>, son compte PC (PRCLL_ID_CLIEN, le client de sa facture).</summary>
+    /// renvoie (IdRepertoire), son numéro source et son adresse ; <paramref name="Client"/>, son compte PC (PRCLL_ID_CLIEN, le client de sa facture).</summary>
     private sealed record PcAEnroler(int Id, string Numero, string Nom, bool AuForfait, string? DebiteurPrincipal, int? Adresse, int? Dossier,
                                      int? NonInscrit, int? Repertoire, string Liquidateur, int Liquidateurs, string? Huissier,
                                      int? HuissierRepertorie, string? SourceHuissier, int? AdresseHuissier, int? Client);
@@ -505,9 +505,9 @@ public static class EcritureCloture
         // (sonde Cloture, jumelle 2 bis : enrolement fait malgre l'autre debiteur, rouge ; vert avec ce nom).
         var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.DebiteurEtendu')", ct) is int;
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "ref.Civilite" })
+        foreach (var table in new[] { "pcol.IntervenantProcedure", "rcs.IntervenantHabituel", "ref.Civilite" })
             foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
-        string ColHui(string colonne) => LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC", "h", colonne);
+        string ColHui(string colonne) => LectureCloture.Colonne(colonnes, "pcol.IntervenantProcedure", "h", colonne);
         var aEnroler = new List<PcAEnroler>();
         var decochees = new List<string>();
         foreach (var id in ids)
@@ -522,9 +522,9 @@ public static class EcritureCloture
                        hui.Nom AS Huissier, hui.Repertorie AS HuissierRepertorie, hui.Source AS SourceHuissier, hui.Adresse AS AdresseHuissier
                 FROM pcol.ProcedureCollective AS p
                 OUTER APPLY (SELECT TOP (1)
-                                    {LectureCloture.NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", ColHui("INTRP_COMPLEMENT_NOM"))} AS Nom,
-                                    {ColHui("INTRP_ID_INTRPR")} AS Repertorie, {ColHui("INTRP_NUMERO_SOURCE")} AS Source, {ColHui("INTRP_ID_ADRBS")} AS Adresse
-                             FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = p.Id AND h.INTRP_FONCTION_PC = 'HUI'
+                                    {LectureCloture.NomDestinataire(colonnes, "h.Civilite", "h.Denomination", ColHui("ComplementDenomination"))} AS Nom,
+                                    {ColHui("IdRepertoire")} AS Repertorie, {ColHui("NumeroSource")} AS Source, {ColHui("IdAdresse")} AS Adresse
+                             FROM pcol.IntervenantProcedure AS h WHERE h.IdProcedure = p.Id AND h.FonctionOrgane = 'HUI'
                              ORDER BY {LectureCloture.OrdreHuissiers(colonnes)}) AS hui
                 WHERE p.Id = @id AND {LectureCloture.AExaminer}
                 """, ct, [new SqlParameter("@id", id), .. codes.Select(c => new SqlParameter(c.Nom, System.Data.SqlDbType.VarChar, 40) { Value = c.Valeur })]))
@@ -574,13 +574,13 @@ public static class EcritureCloture
         var repertoireHuissiers = new Dictionary<int, (string Nom, int? Adresse)>();
         if (parHuissier && LectureCloture.RepertoireLisible(colonnes))
             await using (var r = await geste.LireAsync($"""
-                SELECT h.INTRPR_ID_INTRPR,
-                       {LectureCloture.NomDestinataire(colonnes, "h.INTRPR_CIVILITE", "h.INTRPR_NOM", LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_COMPLEMENT_NOM"))} AS Nom,
-                       {LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC_REPER", "h", "INTRPR_ID_ADRBS")} AS Adresse
-                FROM v2.INTERVENANT_PC_REPER AS h WHERE h.INTRPR_QUALIF_PROFESSION = 'HUI'
+                SELECT h.Id,
+                       {LectureCloture.NomDestinataire(colonnes, "h.Civilite", "h.Denomination", LectureCloture.Colonne(colonnes, "rcs.IntervenantHabituel", "h", "ComplementDenomination"))} AS Nom,
+                       {LectureCloture.Colonne(colonnes, "rcs.IntervenantHabituel", "h", "IdAdresse")} AS Adresse
+                FROM rcs.IntervenantHabituel AS h WHERE h.QualificationProfession = 'HUI'
                 """, ct))
                 while (await r.ReadAsync(ct))
-                    repertoireHuissiers[Convert.ToInt32(r["INTRPR_ID_INTRPR"], CultureInfo.InvariantCulture)] =
+                    repertoireHuissiers[Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture)] =
                         (FormeLigne.Texte(r, "Nom"), r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture));
 
         // LA GRILLE D'ENRÔLEMENT (ultDGVEnrolement, :311-409 ; LoadDGVEnrolement, :760-858) : une ligne par liquidateur des PC cochées, par
@@ -1272,19 +1272,19 @@ public static class EcritureCloture
                 }
                 case "DIR":
                 {
-                    if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT_PC", ct)) break;
+                    if (!await DemandeClotureeV2.TableAsync(geste, "pcol.DirigeantProcedure", ct)) break;
                     await using var r = await geste.LireAsync("""
-                        SELECT DRGPC_CIVILITE, DRGPC_DENOMINATION, DRGPC_NOM_USAGE, DRGPC_PRENOMS, DRGPC_ID_ADRBS, DRGPC_NUM_SIREN FROM v2.DIRIGEANT_PC
-                        WHERE DRGPC_ID_PRCLL = @pc AND DRGPC_CIVILITE IS NOT NULL ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                        SELECT Civilite, Denomination, NomUsage, Prenoms, IdAdresse, Siren FROM pcol.DirigeantProcedure
+                        WHERE IdProcedure = @pc ORDER BY Ordre, Id
                         """, ct, new SqlParameter("@pc", pc.Id));
                     while (await r.ReadAsync(ct))
                     {
-                        var civ = FormeLigne.Texte(r, "DRGPC_CIVILITE").Trim();
-                        var personne = $"{FormeLigne.Texte(r, "DRGPC_NOM_USAGE").Trim()} {FormeLigne.Texte(r, "DRGPC_PRENOMS").Trim()}".Trim();
-                        var denomination = FormeLigne.Texte(r, "DRGPC_DENOMINATION").Trim();
+                        var civ = FormeLigne.Texte(r, "Civilite").Trim();
+                        var personne = $"{FormeLigne.Texte(r, "NomUsage").Trim()} {FormeLigne.Texte(r, "Prenoms").Trim()}".Trim();
+                        var denomination = FormeLigne.Texte(r, "Denomination").Trim();
                         var designation = civ is "PM" or "ND" ? (personne.Length > 0 && personne != denomination ? $"{denomination} {personne}" : denomination) : personne;
-                        retour.Add(new PartieRequete(civ, designation, EntierOuNul(r, "DRGPC_ID_ADRBS"), null, null, null,
-                                                     FormeLigne.Texte(r, "DRGPC_NUM_SIREN").Trim() is { Length: > 0 } s ? s : null, null, "dirigeant"));
+                        retour.Add(new PartieRequete(civ, designation, EntierOuNul(r, "IdAdresse"), null, null, null,
+                                                     FormeLigne.Texte(r, "Siren").Trim() is { Length: > 0 } s ? s : null, null, "dirigeant"));
                     }
                     break;
                 }
@@ -1298,27 +1298,27 @@ public static class EcritureCloture
                             while (await r.ReadAsync(ct))
                                 retour.Add(new PartieRequete(FormeLigne.Texte(r, "MNDPC_CIVILITE").Trim(), FormeLigne.Texte(r, "MNDPC_NOM").Trim(), EntierOuNul(r, "MNDPC_ID_ADRBS"),
                                     null, null, null, FormeLigne.Texte(r, "MNDPC_SIREN").Trim() is { Length: > 0 } s ? s : null, EntierOuNul(r, "MNDPC_ID_MNDPC"), entite));
-                    if (await DemandeClotureeV2.TableAsync(geste, "v2.ENTOURAGE_PC", ct))
+                    if (await DemandeClotureeV2.TableAsync(geste, "pcol.EntourageProcedure", ct))
                         await using (var r = await geste.LireAsync("""
-                            SELECT ERGPC_ID_ERGPC, ERGPC_CIVILITE, ERGPC_DENOMINATION, ERGPC_NOM_USAGE, ERGPC_PRENOMS, ERGPC_ID_ADRBS, ERGPC_NUM_SIREN FROM v2.ENTOURAGE_PC
-                            WHERE ERGPC_ID_PRCLL = @pc AND ERGPC_ROLE_ENTOURAGE = @f ORDER BY ERGPC_NUM_ORDRE, ERGPC_ID_ERGPC
+                            SELECT Id, Civilite, Denomination, NomUsage, Prenoms, IdAdresse, Siren FROM pcol.EntourageProcedure
+                            WHERE IdProcedure = @pc AND RoleEntourage = @f ORDER BY Ordre, Id
                             """, ct, new SqlParameter("@pc", pc.Id), new SqlParameter("@f", entite)))
                             while (await r.ReadAsync(ct))
                             {
-                                var civ = FormeLigne.Texte(r, "ERGPC_CIVILITE").Trim();
-                                var personne = $"{FormeLigne.Texte(r, "ERGPC_NOM_USAGE").Trim()} {FormeLigne.Texte(r, "ERGPC_PRENOMS").Trim()}".Trim();
-                                retour.Add(new PartieRequete(civ, civ is "PM" or "ND" ? FormeLigne.Texte(r, "ERGPC_DENOMINATION").Trim() : personne, EntierOuNul(r, "ERGPC_ID_ADRBS"),
-                                    null, null, null, FormeLigne.Texte(r, "ERGPC_NUM_SIREN").Trim() is { Length: > 0 } s ? s : null, EntierOuNul(r, "ERGPC_ID_ERGPC"), entite));
+                                var civ = FormeLigne.Texte(r, "Civilite").Trim();
+                                var personne = $"{FormeLigne.Texte(r, "NomUsage").Trim()} {FormeLigne.Texte(r, "Prenoms").Trim()}".Trim();
+                                retour.Add(new PartieRequete(civ, civ is "PM" or "ND" ? FormeLigne.Texte(r, "Denomination").Trim() : personne, EntierOuNul(r, "IdAdresse"),
+                                    null, null, null, FormeLigne.Texte(r, "Siren").Trim() is { Length: > 0 } s ? s : null, EntierOuNul(r, "Id"), entite));
                             }
-                    if (await DemandeClotureeV2.TableAsync(geste, "v2.INTERVENANT_PC", ct))
+                    if (await DemandeClotureeV2.TableAsync(geste, "pcol.IntervenantProcedure", ct))
                         await using (var r = await geste.LireAsync("""
-                            SELECT INTRP_ID_INTRP, INTRP_CIVILITE, INTRP_NOM, INTRP_COMPLEMENT_NOM, INTRP_ID_ADRBS FROM v2.INTERVENANT_PC
-                            WHERE INTRP_ID_PRCLL = @pc AND INTRP_FONCTION_PC = @f AND INTRP_DATE_FIN IS NULL ORDER BY INTRP_ID_INTRP
+                            SELECT Id, Civilite, Denomination, ComplementDenomination, IdAdresse FROM pcol.IntervenantProcedure
+                            WHERE IdProcedure = @pc AND FonctionOrgane = @f AND DateFin IS NULL ORDER BY Id
                             """, ct, new SqlParameter("@pc", pc.Id), new SqlParameter("@f", entite)))
                             while (await r.ReadAsync(ct))
-                                retour.Add(new PartieRequete(FormeLigne.Texte(r, "INTRP_CIVILITE").Trim(),
-                                    $"{FormeLigne.Texte(r, "INTRP_NOM").Trim()} {FormeLigne.Texte(r, "INTRP_COMPLEMENT_NOM").Trim()}".Trim(), EntierOuNul(r, "INTRP_ID_ADRBS"),
-                                    null, null, null, null, EntierOuNul(r, "INTRP_ID_INTRP"), entite));
+                                retour.Add(new PartieRequete(FormeLigne.Texte(r, "Civilite").Trim(),
+                                    $"{FormeLigne.Texte(r, "Denomination").Trim()} {FormeLigne.Texte(r, "ComplementDenomination").Trim()}".Trim(), EntierOuNul(r, "IdAdresse"),
+                                    null, null, null, null, EntierOuNul(r, "Id"), entite));
                     break;
                 }
             }

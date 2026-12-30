@@ -146,7 +146,7 @@ valeur: Organes et dirigeants › Dirigeants = GER18 ; MME ; DURAND ; Marie ; li
 resultat: refuse
 message: Lieu de naissance et département incompatibles.
 erreur: Organes et dirigeants › Dirigeants = Lieu de naissance et département incompatibles.
-controle: SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 0
+controle: SELECT COUNT(*) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104 => 0
 ---
 # 37. Lot 37 : DEUX dirigeants ajoutés à CHM DELTA, comme ProcedureCollective.Sauve et DirigeantPC.Sauve : une personne physique (fonction, civilité,
 #     patronyme, prénoms, naissance, lieu GRENOBLE dont le département 38 et le pays FRA sont pris d'office -- TextLieuNaissance_ChangementValeur --,
@@ -163,9 +163,9 @@ valeur: Organes et dirigeants › Dirigeants = GER18 ; MME ; DURAND ; Marie ; na
 valeur: Organes et dirigeants › Dirigeants = GER18 ; PM ; HOLDING DURAND ; HD ; représentant=représentée par Paul DURAND
 resultat: fait
 contient: dirigeants ajoutés : GER18 DURAND Marie, GER18 HOLDING DURAND
-controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', DRGPC_FONCTION_DIRIGEANT, ':', DRGPC_CIVILITE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_PRENOMS, ':', DRGPC_SIGLE, ':', CONVERT(varchar(8), DRGPC_DATE_NAISSANCE, 112), ':', DRGPC_LIEU_NAISSANCE, ':', DRGPC_DEPARTEMENT_NAISS, ':', DRGPC_PAYS, ':', DRGPC_NATIONALITE, ':', CASE WHEN LEN(DRGPC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:GER18:MME:DURAND:Marie::19700312:GRENOBLE:38:FRA:FRA:guid,2:GER18:PM:HOLDING DURAND::HD::::::guid
-controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_FONCTION_CLAIR, '-'), ':', ISNULL(DRGPC_TEXTE_REPPM, '-')), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:Gérante associée unique:-,2:-:représentée par Paul DURAND
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays) FROM v2.DIRIGEANT_PC AS d JOIN rcs.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS WHERE d.DRGPC_ID_PRCLL = 1400104 AND d.DRGPC_NUM_ORDRE = 1 => 12 rue de la Paix|38000|GRENOBLE|FRA
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', DRGPC_FONCTION_DIRIGEANT, ':', DRGPC_CIVILITE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_PRENOMS, ':', DRGPC_SIGLE, ':', CONVERT(varchar(8), DRGPC_DATE_NAISSANCE, 112), ':', DRGPC_LIEU_NAISSANCE, ':', DRGPC_DEPARTEMENT_NAISS, ':', DRGPC_PAYS, ':', DRGPC_NATIONALITE, ':', CASE WHEN LEN(DRGPC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104 => 1:GER18:MME:DURAND:Marie::19700312:GRENOBLE:38:FRA:FRA:guid,2:GER18:PM:HOLDING DURAND::HD::::::guid
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_FONCTION_CLAIR, '-'), ':', ISNULL(DRGPC_TEXTE_REPPM, '-')), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104 => 1:Gérante associée unique:-,2:-:représentée par Paul DURAND
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays) FROM jeu.DirigeantProcedureV2 AS d JOIN rcs.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS WHERE d.DRGPC_ID_PRCLL = 1400104 AND d.DRGPC_NUM_ORDRE = 1 => 12 rue de la Paix|38000|GRENOBLE|FRA
 controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM jeu.EvenementV2 AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BAL' => Madame DURAND Marie, dirigeant de CHM DELTA, non inscrit au RCS BANC ; Greffe du Tribunal de Commerce du Banc.
 ---
 # 38. Lot 37 : un dirigeant retiré que la procédure n'a pas (DIR9 ; ses dirigeants PDIR et DIR2 : DirigeantPC.CboSynonyme) : le champ « Dirigeants
@@ -188,7 +188,7 @@ valeur: Événement survenu › Date = 2026-11-21
 valeur: Organes et dirigeants › Dirigeants retirés = PDIR
 resultat: fait
 contient: dirigeant retiré : PDIR DURAND Marie
-controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION)), ',') FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:HOLDING DURAND
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION)), ',') FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104 => 1:HOLDING DURAND
 controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM jeu.EvenementV2 AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BAL' AND CONVERT(date, e.EVNPR_DATE) = '20261121' => HOLDING DURAND, dirigeant de CHM DELTA, non inscrit au RCS BANC ; Greffe du Tribunal de Commerce du Banc.
 ---
 # 40. Lot 37 : <NOMDEBETENDUAVECTYPEJONC> (EvenementProcedure.cs:4797-4822) ne lit que les débiteurs que l'événement AJOUTE : un dépôt n'en ajoute pas,

@@ -326,9 +326,8 @@ internal static class CreationPcV2
             if (await g.ReadAsync(ct) && !g.IsDBNull(0)) codeGreffe = g.GetString(0).Trim();
         var dirigeants = 0;
 
-        // LES DIRIGEANTS.
-        var colDir = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
-        if (colDir.Count > 0)
+        // LES DIRIGEANTS : chacun est la personne que le registre connait deja. La ligne vise son identite d'aujourd'hui, qui ne change jamais : la procedure garde son nom de ce jour.
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct)).Count > 0)
         {
             var lignes = new List<Dictionary<string, object?>>();
             var creerPP = false;
@@ -341,20 +340,8 @@ internal static class CreationPcV2
             }
             if (creerPP && (await EditionsV2.ColonnesAsync(geste, "rcs.InscritPhysique", ct)).Count > 0)
             {
-                await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) Civilite AS INSPP_CIVILITE, IdAdresseDomicile AS INSPP_ID_ADRBS, Patronyme AS INSPP_PATRONYME, Prenoms AS INSPP_PRENOMS_ETAT_CIVIL, NomUsage AS INSPP_NOM_USAGE, Nationalite AS INSPP_NATIONALITE,
-                           DateNaissance AS INSPP_DATE_NAISSANCE, LieuNaissance AS INSPP_LIEU_NAISSANCE, DepartementNaissance AS INSPP_DEPARTEMENT_NAISS, PaysNaissance AS INSPP_PAYS
-                    FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit
-                    """, ct, new SqlParameter("@d", d.Id));
-                if (await r.ReadAsync(ct))
-                    lignes.Add(new Dictionary<string, object?>
-                    {
-                        ["DRGPC_CIVILITE"] = Val(r, "INSPP_CIVILITE") ?? "", ["DRGPC_ID_ADRBS"] = Val(r, "INSPP_ID_ADRBS"),
-                        ["DRGPC_PATRONYME"] = Val(r, "INSPP_PATRONYME"), ["DRGPC_PRENOMS"] = Val(r, "INSPP_PRENOMS_ETAT_CIVIL"),
-                        ["DRGPC_NOM_USAGE"] = Val(r, "INSPP_NOM_USAGE"), ["DRGPC_NATIONALITE"] = Val(r, "INSPP_NATIONALITE"),
-                        ["DRGPC_DATE_NAISSANCE"] = Val(r, "INSPP_DATE_NAISSANCE"), ["DRGPC_LIEU_NAISSANCE"] = Val(r, "INSPP_LIEU_NAISSANCE"),
-                        ["DRGPC_DEPARTEMENT_NAISS"] = Val(r, "INSPP_DEPARTEMENT_NAISS"), ["DRGPC_PAYS"] = Val(r, "INSPP_PAYS"),
-                    });
+                await using var r = await geste.LireAsync("SELECT TOP (1) IdIdentite, IdAdresseDomicile FROM rcs.InscritPhysique WHERE IdDossier = @d ORDER BY IdInscrit", ct, new SqlParameter("@d", d.Id));
+                if (await r.ReadAsync(ct)) lignes.Add(new() { ["IdIdentite"] = Val(r, "IdIdentite"), ["IdAdresse"] = Val(r, "IdAdresseDomicile") });
             }
             else if (!creerPP)
             {
@@ -363,43 +350,23 @@ internal static class CreationPcV2
                     ? "JOIN rcs.FonctionDirigeant AS f ON f.Code = g.Fonction AND f.EstRecopieAuJudiciaire = 1 WHERE g.IdDossier = @d AND g.EstSupprime = 0 ORDER BY g.Ordre, g.Id"
                     : "WHERE g.IdDossier = (SELECT n.IdDossier FROM rcs.NonInscrit AS n WHERE n.Id = @d) ORDER BY g.DateEntree DESC, g.Id";
                 await using var r = await geste.LireAsync($"""
-                    SELECT g.Fonction, g.Siren, g.NumeroGestion, g.DateEntree, g.DateFin, g.IdAdresse, g.Denomination, g.Sigle, g.TexteRepresentation, g.Nationalite, g.Civilite, g.Patronyme,
-                           g.Prenoms, g.NomUsage, g.DateNaissance, g.LieuNaissance, g.DepartementNaissance, g.PaysNaissance
+                    SELECT g.IdIdentite, g.Fonction, g.NumeroGestion, g.DateEntree, g.DateFin, g.IdAdresse, CASE WHEN g.Denomination IS NOT NULL THEN g.TexteRepresentation END AS TexteRepresentation
                     FROM rcs.DirigeantNomme AS g {choisis}
                     """, ct, new SqlParameter("@d", d.Id));
                 while (await r.ReadAsync(ct))
-                {
-                    var personneMorale = d.EstDossier && Val(r, "Denomination") is not null;
-                    var ligne = new Dictionary<string, object?>
+                    lignes.Add(new()
                     {
-                        ["DRGPC_CIVILITE"] = personneMorale ? "PM" : Val(r, "Civilite") ?? "",
-                        ["DRGPC_FONCTION_DIRIGEANT"] = Val(r, "Fonction"), ["DRGPC_NUM_SIREN"] = Val(r, "Siren"),
-                        ["DRGPC_NUM_GESTION"] = Val(r, "NumeroGestion"), ["DRGPC_DATE_ENTREE"] = Val(r, "DateEntree"),
-                        ["DRGPC_DATE_FIN"] = Val(r, "DateFin"), ["DRGPC_ID_ADRBS"] = Val(r, "IdAdresse"),
-                        ["DRGPC_ID_ADRESSE_BASE"] = Val(r, "IdAdresse"),
-                    };
-                    if (personneMorale)
-                    {
-                        ligne["DRGPC_DENOMINATION"] = Val(r, "Denomination"); ligne["DRGPC_SIGLE"] = Val(r, "Sigle");
-                        ligne["DRGPC_TEXTE_REPPM"] = Val(r, "TexteRepresentation"); ligne["DRGPC_NATIONALITE"] = Val(r, "Nationalite");
-                    }
-                    else
-                    {
-                        ligne["DRGPC_PATRONYME"] = Val(r, "Patronyme"); ligne["DRGPC_PRENOMS"] = Val(r, "Prenoms");
-                        ligne["DRGPC_NOM_USAGE"] = Val(r, "NomUsage"); ligne["DRGPC_NATIONALITE"] = Val(r, "Nationalite");
-                        ligne["DRGPC_DATE_NAISSANCE"] = Val(r, "DateNaissance"); ligne["DRGPC_LIEU_NAISSANCE"] = Val(r, "LieuNaissance");
-                        ligne["DRGPC_DEPARTEMENT_NAISS"] = Val(r, "DepartementNaissance"); ligne["DRGPC_PAYS"] = Val(r, "PaysNaissance");
-                    }
-                    lignes.Add(ligne);
-                }
+                        ["IdIdentite"] = Val(r, "IdIdentite"), ["FonctionDirigeant"] = Val(r, "Fonction"), ["NumeroGestion"] = Val(r, "NumeroGestion"), ["DateDebut"] = Val(r, "DateEntree"),
+                        ["DateFin"] = Val(r, "DateFin"), ["IdAdresse"] = Val(r, "IdAdresse"), ["TexteRepresentation"] = d.EstDossier ? Val(r, "TexteRepresentation") : null,
+                    });
             }
             foreach (var ligne in lignes)
             {
-                ligne["DRGPC_ID_" + porteur] = idPc;
-                ligne["DRGPC_NUM_ORDRE"] = (short)(++dirigeants);
-                ligne["DRGPC_CONSENT_TRANSMISS_ELECT"] = false;
-                ligne["DRGPC_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
-                await InsererPresentesAsync(geste, "v2.DIRIGEANT_PC", "DRGPC_ID_DRGPC", colDir, ligne, ct);
+                ligne["Qualite"] = "Dirigeant";
+                ligne[OrganesPc.Porteur(porteur)] = idPc;
+                ligne["Ordre"] = (short)(++dirigeants);
+                ligne["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant();
+                await geste.InsererAsync("pcol.ActeurProcedure", "Id", ligne, ct);
             }
         }
 

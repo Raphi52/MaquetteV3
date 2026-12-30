@@ -413,7 +413,7 @@ public static class Etablissements
         new("ROLE_ENTOURAGE", "RoleEntourage", "R_ROLEENTOUR_VALEUR",
             [("R_ROLEENTOUR_VALEUR", "Code"), ("R_ROLEENTOUR_LIBELLE_ECRAN", "Libelle"), ("R_ROLEENTOUR_ABREGE_EDIT", "LibelleAbrege"), ("R_ROLEENTOUR_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_ROLEENTOUR_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_ROLEENTOUR_UTILISABLE_SAISIE", "EstActif"), ("R_ROLEENTOUR_INFOGREFFE", "CodeInfogreffe")])
         {
-            EstListe = true, HorsListe = new([Porte("ENTOURAGE", "ENTRG_ROLE_ENTOURAGE")]),
+            EstListe = true, HorsListe = new([Porte("ENTOURAGE", "ENTRG_ROLE_ENTOURAGE"), .. Organes.RolesEntourage]),
             Ecartees = EcartsDeListe.Ecarter("R_ROLEENTOUR_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),

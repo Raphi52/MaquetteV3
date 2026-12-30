@@ -51,10 +51,6 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
         await Sql(Table("GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", ("GRASS_ABREGE", "varchar(16)"), ("GRASS_CIVILITE", "varchar(7)"),
                       ("GRASS_NOM", "varchar(35)"), ("GRASS_PRENOM", "varchar(20)"), ("GRASS_STATUT", "varchar(5)"), ("GRASS_ADRESSE_MAIL", "varchar(70)"),
                       ("GRASS_TELEPHONE", "varchar(15)"), ("GRASS_FAX", "varchar(15)"), ("GRASS_ACTIF", "bit"), ("GRASS_ID_UTLST", "int"))
-                + Table("INTERVENANT_PC_REPER", "INTRPR_ID_INTRPR", ("INTRPR_ABREGE", "varchar(16)"), ("INTRPR_CIVILITE", "varchar(7)"),
-                      ("INTRPR_NOM", "varchar(70)"), ("INTRPR_COMPLEMENT_NOM", "varchar(70)"), ("INTRPR_QUALIF_PROFESSION", "varchar(5)"),
-                      ("INTRPR_ID_ADRBS", "int"), ("INTRPR_ADRESSE_MAIL", "varchar(70)"), ("INTRPR_TELEPHONE", "varchar(15)"), ("INTRPR_FAX", "varchar(15)"),
-                      ("INTRPR_NOM_COFFRE", "varchar(50)"), ("INTRPR_DATE_DEMARRAGE_COFFRE", "datetime"))
                 + Table("EXPERT", "EXPRT_ID_EXPRT", ("EXPRT_ID_ADRBS", "int"), ("EXPRT_ABREGE", "varchar(16)"), ("EXPRT_CIVILITE", "varchar(7)"),
                       ("EXPRT_NOM", "varchar(70)"), ("EXPRT_COMPLEMENT_NOM", "varchar(70)"), ("EXPRT_QUALIF_PROFESSION", "varchar(5)"),
                       ("EXPRT_DATE_NAISSANCE", "datetime"), ("EXPRT_ADRESSE_MAIL", "varchar(70)"), ("EXPRT_TELEPHONE", "varchar(15)"),
@@ -76,7 +72,7 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             SELECT TOP (1) 'banc.l14.greffier', 'ACTEURGREFFE', 'Ines', 'L14GRF', 'MME', CodeGreffe, IdService, 0, 77 FROM soc.Compte ORDER BY Id;
             SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom, EstActif, IdCompte)
             SELECT 2400504, 'L14GRF', 'MME', 'ACTEURGREFFE', 'Ines', 1, Id FROM soc.Compte WHERE IdV2 = 77; SET IDENTITY_INSERT ref.GreffierAssermente OFF;
-            INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
+            INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
             VALUES (2400505, 'L14INT', 'ME', 'ACTEURINTERV', 'HUI', 'COFFRE_INT');
             INSERT INTO v2.EXPERT (EXPRT_ID_EXPRT, EXPRT_ABREGE, EXPRT_CIVILITE, EXPRT_NOM, EXPRT_QUALIF_PROFESSION, EXPRT_DATE_NAISSANCE, EXPRT_EST_ACTIF)
             VALUES (2400506, 'L14EXP', 'MR', 'ACTEUREXPERT', 'EC', '19700514', 1), (2400507, 'L14EXO', 'MR', 'ACTEURRETIRE', 'EC', NULL, 0);

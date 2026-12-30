@@ -36,45 +36,45 @@ public static class LectureActeurs
     private static readonly (string Type, string Table, string Sql)[] Types =
     [
         ("Juge", "pcol.Juge", $"""
-            SELECT TOP (@plafond) a.Id AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Patronyme AS Nom, a.Prenom AS Prenom,
-                   '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone AS Telephone, a.Fax AS Fax,
-                   a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, a.Chambre AS Chambre, a.Section AS Section,
-                   a.DateDebut AS Debut, a.DateFin AS Fin, a.Bureau AS Bureau, '' AS NomCoffre, CAST(a.EstActif AS bit) AS Actif,
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Patronyme AS Nom, a.Prenom,
+                   '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone, a.Fax,
+                   a.Courriel AS Mail, '' AS Qualification, a.Statut, a.Chambre, a.Section,
+                   a.DateDebut AS Debut, a.DateFin AS Fin, a.Bureau, '' AS NomCoffre, CAST(a.EstActif AS bit) AS Actif,
                    '' AS Siren, '' AS Utilisateur
             FROM pcol.Juge AS a ORDER BY a.Abrege, a.Id
             """),
         ("Mandataire", "pcol.MandataireNomme", $"""
-            SELECT TOP (@plafond) a.Id AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Denomination AS Nom, '' AS Prenom,
-                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone AS Telephone,
-                   a.Fax AS Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
-                   '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, a.NomCoffre AS NomCoffre,
-                   CAST(a.EstActif AS bit) AS Actif, a.Siren AS Siren, '' AS Utilisateur
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
+                   '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, a.NomCoffre,
+                   CAST(a.EstActif AS bit) AS Actif, a.Siren, '' AS Utilisateur
             FROM pcol.MandataireNomme AS a ORDER BY a.Abrege, a.Id
             """),
         ("Parquetier", "pcol.Parquetier", $"""
-            SELECT TOP (@plafond) a.Id AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Patronyme AS Nom,
-                   a.Prenom AS Prenom, '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone AS Telephone,
-                   a.Fax AS Fax, a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, '' AS Chambre, '' AS Section,
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Patronyme AS Nom,
+                   a.Prenom, '' AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, '' AS Qualification, a.Statut, '' AS Chambre, '' AS Section,
                    CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, CAST(a.EstActif AS bit) AS Actif,
                    '' AS Siren, '' AS Utilisateur
             FROM pcol.Parquetier AS a ORDER BY a.Abrege, a.Id
             """),
         ("Greffier", "ref.GreffierAssermente", """
-            SELECT TOP (@plafond) a.Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Nom AS Nom,
-                   a.Prenom AS Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone AS Telephone, a.Fax AS Fax,
-                   a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, '' AS Chambre, '' AS Section,
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Nom,
+                   a.Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone, a.Fax,
+                   a.Courriel AS Mail, '' AS Qualification, a.Statut, '' AS Chambre, '' AS Section,
                    CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, a.EstActif AS Actif,
                    '' AS Siren, CAST(c.IdV2 AS varchar(12)) AS Utilisateur
             FROM ref.GreffierAssermente AS a LEFT JOIN soc.Compte AS c ON c.Id = a.IdCompte ORDER BY a.Abrege, a.Id
             """),
         // L'intervenant PC n'a pas de colonne « actif » (INTERVENANT_PC_REPER.cs) : il est toujours propose, comme dans RIG v2.
-        ("Intervenant", "v2.INTERVENANT_PC_REPER", $"""
-            SELECT TOP (@plafond) a.INTRPR_ID_INTRPR AS Id, a.INTRPR_ABREGE AS Abrege, a.INTRPR_CIVILITE AS Civilite, a.INTRPR_NOM AS Nom, '' AS Prenom,
-                   a.INTRPR_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.INTRPR_ID_ADRBS")} AS Adresse, a.INTRPR_TELEPHONE AS Telephone,
-                   a.INTRPR_FAX AS Fax, a.INTRPR_ADRESSE_MAIL AS Mail, a.INTRPR_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
-                   '' AS Section, a.INTRPR_DATE_DEMARRAGE_COFFRE AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau,
-                   a.INTRPR_NOM_COFFRE AS NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
-            FROM v2.INTERVENANT_PC_REPER AS a ORDER BY a.INTRPR_ABREGE, a.INTRPR_ID_INTRPR
+        ("Intervenant", "rcs.IntervenantHabituel", $"""
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
+                   '' AS Section, a.DateDebutCoffre AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau,
+                   a.NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
+            FROM rcs.IntervenantHabituel AS a ORDER BY a.Abrege, a.Id
             """),
         ("Expert", "v2.EXPERT", $"""
             SELECT TOP (@plafond) a.EXPRT_ID_EXPRT AS Id, a.EXPRT_ABREGE AS Abrege, a.EXPRT_CIVILITE AS Civilite, a.EXPRT_NOM AS Nom, '' AS Prenom,

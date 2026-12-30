@@ -878,17 +878,17 @@ internal static partial class DepotsPcV2
                 return r.IsDBNull(2) || r.GetString(2).Length == 0 ? [(fonction, cle), (fonction + "SC", cle)] : [(fonction, cle)];
             });
         // L'entourage (:1683-1708) : RSAL, CAC, DELP, CSE sous leur role, les autres « E ».
-        await AjouterAsync("v2.ENTOURAGE_PC", """
-            SELECT ERGPC_ID_ERGPC, ISNULL(RTRIM(ERGPC_ROLE_ENTOURAGE), '') FROM v2.ENTOURAGE_PC WHERE ERGPC_ID_PRCLL = @pc ORDER BY ERGPC_ROLE_ENTOURAGE
+        await AjouterAsync("pcol.EntourageProcedure", """
+            SELECT Id, ISNULL(RTRIM(RoleEntourage), '') FROM pcol.EntourageProcedure WHERE IdProcedure = @pc ORDER BY RoleEntourage
             """, r => [(r.GetString(1) is "RSAL" or "CAC" or "DELP" or "CSE" ? r.GetString(1) : "E", "ERG" + r.GetInt32(0))]);
         // Les dirigeants (:1712-1760) : le premier « PDIR », chacun « DIR ».
-        await AjouterAsync("v2.DIRIGEANT_PC", """
-            SELECT DRGPC_ID_DRGPC, ISNULL(DRGPC_NUM_ORDRE, 0) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = @pc
+        await AjouterAsync("pcol.DirigeantProcedure", """
+            SELECT Id, ISNULL(Ordre, 0) FROM pcol.DirigeantProcedure WHERE IdProcedure = @pc
             """, r => Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture) == 1
                     ? [("PDIR", "DRG" + r.GetInt32(0)), ("DIR", "DRG" + r.GetInt32(0))] : [("DIR", "DRG" + r.GetInt32(0))]);
         // Les intervenants (:1768-1815) : HUI, COMP, CTRL, CI sous leur fonction, EXP en « EXPPC », les autres « IPC ».
-        await AjouterAsync("v2.INTERVENANT_PC", """
-            SELECT INTRP_ID_INTRP, ISNULL(RTRIM(INTRP_FONCTION_PC), '') FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = @pc
+        await AjouterAsync("pcol.IntervenantProcedure", """
+            SELECT Id, ISNULL(RTRIM(FonctionOrgane), '') FROM pcol.IntervenantProcedure WHERE IdProcedure = @pc
             """, r => [(r.GetString(1) switch { "HUI" or "COMP" or "CTRL" or "CI" => r.GetString(1), "EXP" => "EXPPC", _ => "IPC" }, "INT" + r.GetInt32(0))]);
         // Les etablissements exterieurs (ListeEtablissementsPCExterieurs, ProcedureCollective.cs:956-960 ; :1817-1834).
         await AjouterAsync("pcol.EtablissementProcedure", """
@@ -1572,7 +1572,7 @@ internal static partial class DepotsPcV2
     /// « Dirigeants » : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : « FONCTION ; PM ; DÉNOMINATION ;
     /// SIGLE »), puis ses autres renseignements en « clé=valeur » : naissance=jj/mm/aaaa, lieu=, département=, arrondissement=, pays=,
     /// nationalité=, usage= (nom d'usage), adresse=« voie, code postal commune », téléphone=, courriel=, précision= (la fonction en clair,
-    /// DRGPC_FONCTION_CLAIR, MultiLineDescrFonction :121), représentant= (le texte du représentant d'une personne morale, DRGPC_TEXTE_REPPM,
+    /// FonctionEnClair, MultiLineDescrFonction :121), représentant= (le texte du représentant d'une personne morale, TexteRepresentation,
     /// ultTBTextePM :128, cache pour une personne physique :185-189).
     /// « Dirigeants retirés » : un par ligne, son code de la liste de la procedure (PDIR le premier, DIR2, DIR3… : DirigeantPC.CboSynonyme, :397).
     /// Les controles de RIG v2, au mot pres quand il en a un :
@@ -1624,18 +1624,18 @@ internal static partial class DepotsPcV2
     internal static async Task<List<DirigeantRetire>> DirigeantsDeLaProcedureAsync(GesteEnCours geste, string porteur, int idPorteur, CancellationToken ct)
     {
         var liste = new List<DirigeantRetire>();
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_" + porteur)) return liste;
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct)).Contains(OrganesPc.Porteur(porteur))) return liste;
         await using var r = await geste.LireAsync($"""
-            SELECT DRGPC_ID_DRGPC, ISNULL(DRGPC_NUM_ORDRE, 0) AS Ordre, ISNULL(DRGPC_CIVILITE, '') AS Civilite, ISNULL(DRGPC_PATRONYME, '') AS Patronyme,
-                   ISNULL(DRGPC_PRENOMS, '') AS Prenoms, ISNULL(DRGPC_DENOMINATION, '') AS Denomination
-            FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_{porteur} = @p AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+            SELECT Id, ISNULL(Ordre, 0) AS Ordre, ISNULL(Civilite, '') AS Civilite, ISNULL(Patronyme, '') AS Patronyme,
+                   ISNULL(Prenoms, '') AS Prenoms, ISNULL(Denomination, '') AS Denomination
+            FROM pcol.DirigeantProcedure WHERE {OrganesPc.Porteur(porteur)} = @p AND ISNULL(Civilite, '') <> '' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@p", idPorteur));
         while (await r.ReadAsync(ct))
         {
             var ordre = Convert.ToInt32(r["Ordre"], CultureInfo.InvariantCulture);
             var pm = FormeLigne.Texte(r, "Civilite").Trim() is "PM" or "ND";
             var nom = pm ? FormeLigne.Texte(r, "Denomination").Trim() : $"{FormeLigne.Texte(r, "Patronyme").Trim()} {FormeLigne.Texte(r, "Prenoms").Trim()}".Trim();
-            liste.Add(new DirigeantRetire(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture), ordre == 1 ? "PDIR" : "DIR" + ordre, nom));
+            liste.Add(new DirigeantRetire(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), ordre == 1 ? "PDIR" : "DIR" + ordre, nom));
         }
         return liste;
     }
@@ -1676,7 +1676,7 @@ internal static partial class DepotsPcV2
             return (null, $"Un dirigeant personne morale n'a pas de « {cachee} » (RIG v2 ne le saisit que pour une personne physique) : « {ligne} ».");
         if (!pm && Cle("representant") is not null)
             return (null, $"Un dirigeant personne physique n'a pas de « représentant » (RIG v2 ne le saisit que pour une personne morale) : « {ligne} ».");
-        // La fonction en clair : DRGPC_FONCTION_CLAIR est un varchar(128) (RIG v2 tronque, TronquageAuto) ; la V3 le dit au lieu de couper.
+        // La fonction en clair : FonctionEnClair est un varchar(128) (RIG v2 tronque, TronquageAuto) ; la V3 le dit au lieu de couper.
         if (Cle("precision") is { Length: > 128 } precisionLongue)
             return (null, $"La précision de la fonction a {precisionLongue.Length} caractères, 128 au plus : « {ligne} ».");
 
@@ -1785,30 +1785,29 @@ internal static partial class DepotsPcV2
         CancellationToken ct)
     {
         var traces = new List<TraceGeste>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
         foreach (var r in d.Retraits)
         {
-            await geste.EcrireAsync("DELETE FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_DRGPC = @id", ct, new SqlParameter("@id", r.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.ActeurProcedure WHERE Id = @id", ct, new SqlParameter("@id", r.Id));
             traces.Add(new TraceGeste("affaire", $"le dirigeant {r.Code} {r.Nom} de {numero}", r.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                 new { r.Code, r.Nom }, null));
         }
         var ordre = 0;
         foreach (var e in await DirigeantsDeLaProcedureAsync(geste, porteur, idPorteur, ct))
-            await geste.EcrireAsync("UPDATE v2.DIRIGEANT_PC SET DRGPC_NUM_ORDRE = @o WHERE DRGPC_ID_DRGPC = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.ActeurProcedure SET Ordre = @o WHERE Id = @id", ct,
                 new SqlParameter("@o", (short)++ordre), new SqlParameter("@id", e.Id));
         foreach (var a in d.Ajouts)
         {
             int? idAdresse = a.Adresse is { } adr ? await ImportFichierCreances.AdresseAsync(geste, adr.Voie, adr.CodePostal, adr.Localite, "FRA", "", ct) : null;
             var ligne = new Dictionary<string, object?>
             {
-                ["DRGPC_ID_" + porteur] = idPorteur, ["DRGPC_NUM_ORDRE"] = (short)++ordre, ["DRGPC_FONCTION_DIRIGEANT"] = a.Fonction, ["DRGPC_CIVILITE"] = a.Civilite,
-                ["DRGPC_PATRONYME"] = a.Patronyme, ["DRGPC_PRENOMS"] = a.Prenoms, ["DRGPC_NOM_USAGE"] = a.NomUsage, ["DRGPC_DENOMINATION"] = a.Denomination,
-                ["DRGPC_SIGLE"] = a.Sigle, ["DRGPC_DATE_NAISSANCE"] = a.Naissance, ["DRGPC_LIEU_NAISSANCE"] = a.Lieu, ["DRGPC_DEPARTEMENT_NAISS"] = a.Departement,
-                ["DRGPC_ARROND_NAISSANCE"] = a.Arrondissement, ["DRGPC_PAYS"] = a.Pays, ["DRGPC_NATIONALITE"] = a.Nationalite, ["DRGPC_ID_ADRBS"] = idAdresse,
-                ["DRGPC_TELEPHONE"] = a.Telephone, ["DRGPC_ADRESSE_MAIL"] = a.Mail, ["DRGPC_FONCTION_CLAIR"] = a.Precision, ["DRGPC_TEXTE_REPPM"] = a.Representant, ["DRGPC_CONSENT_TRANSMISS_ELECT"] = false, ["DRGPC_ETAT_INFO"] = "1",
-                ["DRGPC_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["Qualite"] = "Dirigeant", [OrganesPc.Porteur(porteur)] = idPorteur, ["Ordre"] = (short)++ordre, ["FonctionDirigeant"] = a.Fonction, ["Civilite"] = a.Civilite,
+                ["Patronyme"] = a.Patronyme, ["Prenoms"] = a.Prenoms, ["NomUsage"] = a.NomUsage, ["Denomination"] = a.Denomination,
+                ["Sigle"] = a.Sigle, ["DateNaissance"] = a.Naissance, ["LieuNaissance"] = a.Lieu, ["DepartementNaissance"] = a.Departement,
+                ["ArrondissementNaissance"] = a.Arrondissement, ["PaysNaissance"] = a.Pays, ["Nationalite"] = a.Nationalite, ["IdAdresse"] = idAdresse,
+                ["Telephone"] = a.Telephone, ["Courriel"] = a.Mail, ["FonctionEnClair"] = a.Precision, ["TexteRepresentation"] = a.Representant,
+                ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             };
-            var id = await CreationPcV2.InsererPresentesAsync(geste, "v2.DIRIGEANT_PC", "DRGPC_ID_DRGPC", colonnes, ligne, ct);
+            var id = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.DirigeantProcedure", ligne, ct);
             traces.Add(new TraceGeste("affaire", $"le dirigeant {a.Fonction} {a.Nom} de {numero}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { a.Fonction, a.Civilite, Nom = a.Nom, Ordre = ordre, Naissance = a.Naissance?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), a.Lieu,
                       a.Departement, a.Pays, a.Nationalite, Adresse = idAdresse }));

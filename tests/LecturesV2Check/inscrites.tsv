@@ -50,9 +50,7 @@ Serveur/Socle/Echanges/InterJuridictionsExtractions.cs	TYPE_DECISION	1	lot 18	pl
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	BODACC	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	CHIFFRES_PC	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	ELEMENT_ACTIF	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
-Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	ENTOURAGE_PC	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	INSTANCE	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
-Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	INTERVENANT_PC	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	MANDATAIRE	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsProcedures.cs	PREVENTION	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsListes.cs	CODE_PLUMITIF	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
@@ -60,8 +58,6 @@ Serveur/Socle/Echanges/InterJuridictionsListes.cs	NATURE_AFFAIRE	1	lot 18	plan-3
 Serveur/Socle/Echanges/InterJuridictionsListes.cs	TYPE_CLASSEMENT	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsListes.cs	TYPE_DECISION	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC	1	a16e5739	plan-9ec7f16d lot 36
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC_REPER	1	a16e5739	plan-9ec7f16d lot 36
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
 Serveur/Socle/EcransGeneres/LecteurInjonctionsBeneficiaires.cs	TYPE_DECISION	1	95359899	

@@ -108,7 +108,7 @@ internal static class FluxActesJudiciaires
         await x.AppelAffaireFuturAsync(instance);
         await x.ChefsDeDemandeAsync(instance);
         await x.PreventionAsync(prevention);
-        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", prevention);
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "IdPrevention", prevention);
         await x.EtablissementsAsync(prevention, "IdPrevention");
         await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
         await x.InfoGeneraleAsync();
@@ -158,6 +158,6 @@ internal static class FluxActesJudiciaires
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
         await x.EvenementsPcAsync(pc, tousLesEvenements);
-        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
     }
 }

@@ -1,7 +1,7 @@
 # Les procédures collectives et leurs événements
 
 Lot 20 du plan-ed72ac5b (29/12/2026). Une procédure, ce qui lui arrive, ses états et leurs codes sont dans le schéma `pcol`. Les personnes
-autour d'elle (juges, mandataires, dirigeants, intervenants, établissements, dépôts) sont au lot 30 et restent dans `v2.*` jusque-là.
+autour d'elle (juges, mandataires, dirigeants, intervenants), ses établissements et ses dépôts y sont depuis le lot 30 (§ 5).
 
 ## 1. Ce qui est en place
 
@@ -68,12 +68,15 @@ autour d'elle (juges, mandataires, dirigeants, intervenants, établissements, d�
 | `MANDATAIRE_PC` | `pcol.MandataireJudiciaire` ; lu par `pcol.MandataireNomme` |
 | `ETRE_JUGE_COMM`, `GERER_PC` | `pcol.OrganeProcedure` ; lus par `pcol.JugeDesigne` et `pcol.MandataireDesigne` |
 | `ETRE_JUGE_COMM_EN_ATTENTE` | `pcol.ChangementJuge` |
+| `DEBITEUR_AUTRE`, `ETABLISSEMENT_PC`, `DEPOT_PC` | `pcol.DebiteurEtendu`, `pcol.EtablissementProcedure`, `pcol.DepotProcedure` (`Base/migrations/PCOL-006_debiteurs-etablissements-depots.sql`) |
+| `DIRIGEANT_PC`, `ENTOURAGE_PC`, `INTERVENANT_PC` | `pcol.ActeurProcedure` (`Base/migrations/PCOL-007_acteurs.sql`), sa colonne `Qualite` dit laquelle ; lus par `pcol.DirigeantProcedure`, `pcol.EntourageProcedure`, `pcol.IntervenantProcedure` |
+| `INTERVENANT_PC_REPER` | `rcs.Repertoire`, usage « Intervenant » (`Base/migrations/RCS-019_repertoire.sql`) ; lu par `rcs.IntervenantHabituel`. Les parties et les créanciers habituels y auront leur usage |
 | `RIG_MOTS_DIRECTEUR_*`, `ACTEUR_SUPP` | archive : plus rien ne les écrit |
 
 Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 
-1. **Les mots directeurs ne sont pas repris.** RIG v2 y préparait, à chaque geste, les mots d'un courrier que Word fusionnait ensuite. La V3 compose ses courriers
-   depuis les données : elle écrivait encore ces tables et personne ne les relisait. Les écritures sont retirées.
+1. **Les mots directeurs ne sont pas repris.** C'est l'index de recherche de RIG v2 (les mots des noms et des numéros, refaits à chaque geste). La V3 cherche dans les
+   données elles-mêmes : elle écrivait encore ces tables et personne ne les relisait. Les écritures sont retirées.
 2. **`ACTEUR_SUPP` n'est pas repris.** RIG v2 y notait le nom d'un juge ou d'un mandataire supprimé. Le journal de la V3 garde la fiche entière.
 3. **`TypeFonction` dit qui peut tenir une fonction** (juge ou mandataire, d'une procédure ou d'une prévention ; 0 : un intervenant) et `EstOrgane` si c'est un organe :
    les listes proposées à l'écran en viennent, aucun code n'est écrit dans le programme.
@@ -87,3 +90,9 @@ Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 8. **La marque « à diffuser à Experian » de la fiche n'existe plus** : l'envoi aux juridictions compare lui-même chaque fiche à son dernier envoi (`edi.EnvoiListe`).
 9. **Non repris de la fiche du mandataire** : les cases de ce qu'il peut tenir (`MDJ_LIQ`, `COP`, `ADJ`, `CEP`, `MAH_CON`), qu'aucun écran de la V3 ne lit ; sa fonction se
    lit là où il est nommé.
+10. **Un acte garde le nom et l'adresse de sa date.** Chaque dirigeant, proche, intervenant ou débiteur étendu a sa propre identité (`rcs.Identite`) et son adresse, telles
+    que saisies à l'ouverture. Il ne rejoint une personne connue que sur un SIREN valide et le même nom. Une procédure créée dans la V3 vise, elle, l'identité du
+    dirigeant du registre : c'est la même personne, prise au même instant.
+11. **`DRGPC_ID_ADRESSE_BASE` n'est pas repris** : l'adresse d'origine du dirigeant, jamais lue ; 1 080 des 7 145 remplies diffèrent de l'adresse de l'acte, la seule affichée.
+12. **Le dirigeant garde son numéro de RIG v2** ; l'entourage et l'intervenant, dont les numéros recouvrent les siens, en reçoivent un neuf (`TableV2`, `IdV2` gardent l'ancien).
+13. **Un établissement de procédure est figé** : tel que déclaré à l'ouverture, jamais réuni avec `rcs.Etablissement`.

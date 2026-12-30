@@ -923,7 +923,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
     /// <summary>La date de demarrage de chaque coffre-fort qui peut recevoir la decision, par genre (<see cref="GenreCoffre"/>) et identifiant de
     /// destinataire (:1886-1906) : les destinataires institutionnels (DTINS_CODE), les mandataires de la PC ou de la prevention (leur identifiant), les
-    /// intervenants repertories de la PC dont la fonction a un coffre (FONCTION_PC.GetCodesFonctionPcIntervenantCoffre : type « 0 », INTRP_NUMERO_SOURCE).</summary>
+    /// intervenants repertories de la PC dont la fonction a un coffre (FONCTION_PC.GetCodesFonctionPcIntervenantCoffre : type « 0 », NumeroSource).</summary>
     private static async Task<Dictionary<(string Genre, string Valeur), DateTime>> CoffresOuvertsAsync(GesteEnCours geste, Contexte c, CancellationToken ct)
     {
         var ouverts = new Dictionary<(string, string), DateTime>();
@@ -945,13 +945,13 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 SELECT 'MANDATAIRE' AS Genre, CONVERT(varchar(20), m.Id) AS Valeur, m.DateDebutCoffre AS Debut FROM pcol.MandataireNomme AS m
                 WHERE m.DateDebutCoffre IS NOT NULL AND m.Id IN (SELECT g.IdMandataireJudiciaire FROM pcol.MandataireDesigne AS g WHERE g.{OrganesPc.Porteur(lien)} = @p)
                 """, new SqlParameter("@p", porteur));
-        if (c.IdPc is not null && await Porte("v2.INTERVENANT_PC", "INTRP_ID_INTRPR", "INTRP_ID_PRCLL", "INTRP_NUMERO_SOURCE", "INTRP_FONCTION_PC")
-            && await Porte("v2.INTERVENANT_PC_REPER", "INTRPR_DATE_DEMARRAGE_COFFRE"))
+        if (c.IdPc is not null && await Porte("pcol.IntervenantProcedure", "IdRepertoire", "IdProcedure", "NumeroSource", "FonctionOrgane")
+            && await Porte("rcs.IntervenantHabituel", "DateDebutCoffre"))
             await Lire("""
-                SELECT i.INTRP_FONCTION_PC AS Genre, i.INTRP_NUMERO_SOURCE AS Valeur, r.INTRPR_DATE_DEMARRAGE_COFFRE AS Debut
-                FROM v2.INTERVENANT_PC AS i JOIN v2.INTERVENANT_PC_REPER AS r ON r.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR
-                JOIN pcol.FonctionOrgane AS f ON f.Code = i.INTRP_FONCTION_PC AND f.TypeFonction = '0' AND f.TypeCoffre <> ''
-                WHERE i.INTRP_ID_PRCLL = @p AND r.INTRPR_DATE_DEMARRAGE_COFFRE IS NOT NULL AND i.INTRP_NUMERO_SOURCE IS NOT NULL
+                SELECT i.FonctionOrgane AS Genre, i.NumeroSource AS Valeur, r.DateDebutCoffre AS Debut
+                FROM pcol.IntervenantProcedure AS i JOIN rcs.IntervenantHabituel AS r ON r.Id = i.IdRepertoire
+                JOIN pcol.FonctionOrgane AS f ON f.Code = i.FonctionOrgane AND f.TypeFonction = '0' AND f.TypeCoffre <> ''
+                WHERE i.IdProcedure = @p AND r.DateDebutCoffre IS NOT NULL AND i.NumeroSource IS NOT NULL
                 """, new SqlParameter("@p", porteur));
         return ouverts;
     }

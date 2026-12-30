@@ -271,14 +271,15 @@ partial class Program
     /// (modele-cible.tsv) : DEBITEUR_AUTRE, AUTRE_CHIFFRE et CODE_CHIFFRE aux procédures collectives (10 lectures : 737 -> 747), BRIS_NOTIF, DEBITEUR_TRANSCOD_NUMDEB, CODE_MOTIF_INPI et
     /// DIVERGENCE_DEMAT aux échanges (1 lecture : 347 -> 348) : les mêmes lectures, comptées ailleurs.
     /// Procédures collectives et audiences : 747 avec ces trois tables, 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
-    /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; le reste du domaine est à
-    /// migrer (docs/reconstruction/modele-v3/audiences.md § 5).
+    /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; 567 avec le lot 20 (PCOL-003), 398
+    /// depuis le lot 30 (30/12/2026 : les juges, les mandataires, les dirigeants, l'entourage, les intervenants, les établissements et les dépôts d'une procédure,
+    /// PCOL-004 à PCOL-007, RCS-019) ; il reste les instances et leur suite (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
         ["dossiers RCS"] = 0,
-        ["procédures collectives et audiences"] = 424,
+        ["procédures collectives et audiences"] = 398,
         ["facturation"] = 349,
         ["éditions et échanges"] = 348,
         ["documents"] = 81,

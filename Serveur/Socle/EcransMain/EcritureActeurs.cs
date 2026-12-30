@@ -48,7 +48,7 @@ public static class EcritureActeurs
     private sealed record TypeActeur(string Type, string Libelle, string Table, string Cle, string Prefixe, int TailleMail,
                                      (string Colonne, string Titre)[] Obligatoires)
     {
-        /// <summary>Les colonnes d'un type passe au modele neuf (le juge, le mandataire, le parquetier, le greffier), par champ de la fiche ; null : v2.*.</summary>
+        /// <summary>Les colonnes d'un type passe au modele neuf (tous sauf l'expert), par champ de la fiche ; null : v2.*.</summary>
         public IReadOnlyDictionary<string, string>? Neuve { get; init; }
 
         /// <summary>La colonne d'un champ de la fiche : « JUG_NOM » dans une table v2.* ; son nom V3 dans une table neuve (« Nom »).</summary>
@@ -70,7 +70,8 @@ public static class EcritureActeurs
         new("Mandataire", "le mandataire PC", "pcol.MandataireNomme", "Id", "MNDPC", 1000, [Civ, Abr, Nom]) { Neuve = Colonnes("Denomination") },
         new("Parquetier", "le parquetier", "pcol.Parquetier", "Id", "PRQTR", 70, [Civ, Abr, Nom]) { Neuve = Colonnes("Patronyme") },
         new("Greffier", "le greffier assermenté", "ref.GreffierAssermente", "Id", "GRASS", 70, [Civ, Abr, Nom]) { Neuve = Colonnes("Nom") },
-        new("Intervenant", "l'intervenant", "v2.INTERVENANT_PC_REPER", "INTRPR_ID_INTRPR", "INTRPR", 70, [Civ, Qualif, Abr, Nom]),
+        new("Intervenant", "l'intervenant", "rcs.IntervenantHabituel", "Id", "INTRPR", 70, [Civ, Qualif, Abr, Nom])
+            { Neuve = new Dictionary<string, string>(Colonnes("Denomination")) { ["QUALIF_PROFESSION"] = "QualificationProfession" } },
         new("Expert", "l'expert", "v2.EXPERT", "EXPRT_ID_EXPRT", "EXPRT", 70, [Civ, Abr, Nom]),
     ];
 
@@ -87,7 +88,7 @@ public static class EcritureActeurs
         // La fiche de la base, verrouillée pour le geste.
         var colonnes = t.Obligatoires.Select(o => t.Col(o.Colonne)).ToList();
         if (t.Type == "Juge") colonnes.AddRange(["Abrege", "Prenom", "DateDebut", "DateFin"]);
-        if (t.Type == "Intervenant") colonnes.AddRange(["INTRPR_NOM_COFFRE", "INTRPR_DATE_DEMARRAGE_COFFRE"]);
+        if (t.Type == "Intervenant") colonnes.AddRange(["NomCoffre", "DateDebutCoffre"]);
         var mail = t.Col("ADRESSE_MAIL");
         colonnes.AddRange([t.Col("TELEPHONE"), t.Col("FAX"), mail]);
         var fiche = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -120,8 +121,8 @@ public static class EcritureActeurs
         }
         if (t.Type == "Intervenant")
         {
-            var nomCoffre = Texte("INTRPR_NOM_COFFRE");
-            var dateCoffre = fiche.GetValueOrDefault("INTRPR_DATE_DEMARRAGE_COFFRE") is DateTime;
+            var nomCoffre = Texte("NomCoffre");
+            var dateCoffre = fiche.GetValueOrDefault("DateDebutCoffre") is DateTime;
             if (nomCoffre.Length == 0 && dateCoffre) return IssueGeste.Refuser("Saisir un nom de coffre : Vous devez saisir un nom de coffre.");
             if (nomCoffre.Length > 0 && !dateCoffre)
                 return IssueGeste.Refuser("Saisir une date de démarrage du coffre : Vous devez saisir une date de démarrage du coffre.");

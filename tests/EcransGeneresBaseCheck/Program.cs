@@ -3342,12 +3342,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
          LigneDepot("L3", "2026-11-30", "GER18 ; ZZ ; NOIR ; Max")]);
     const string EvenementsL3 = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261130'";
     var evenementL3Avant = await Valeur(EvenementsL3);
-    var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104");
+    var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104");
     var reponseDep = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotDep, json);
     var lignesDep = reponseDep.IsSuccessStatusCode ? (await reponseDep.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
     var dirigeantsApres = await Valeur("""
         SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_DEPARTEMENT_NAISS), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE)
-        FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104
+        FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1400104
         """);
     var evenementL2 = await Valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
     var evenementL3 = await Valeur(EvenementsL3);

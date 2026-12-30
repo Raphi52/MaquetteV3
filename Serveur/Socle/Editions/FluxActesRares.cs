@@ -166,6 +166,6 @@ internal static class FluxActesRares
     {
         await x.PreventionAsync(prevention);
         await x.EtablissementsAsync(prevention, "IdPrevention");
-        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", prevention);
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "IdPrevention", prevention);
     }
 }

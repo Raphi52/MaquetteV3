@@ -262,17 +262,17 @@ internal static partial class MentionsOfficeV2
     {
         string? civilite = null, denomination = null, patronyme = null, prenoms = null;
         var retires = changements?.Retraits.Select(r => r.Id).ToHashSet() ?? [];
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_PRCLL"))
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DirigeantProcedure", ct)).Contains("IdProcedure"))
         {
             await using var r = await geste.LireAsync("""
-                SELECT DRGPC_ID_DRGPC, RTRIM(DRGPC_CIVILITE) AS Civilite, DRGPC_DENOMINATION, DRGPC_PATRONYME, DRGPC_PRENOMS FROM v2.DIRIGEANT_PC
-                WHERE DRGPC_ID_PRCLL = @pc AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                SELECT Id, RTRIM(Civilite) AS Civilite, Denomination, Patronyme, Prenoms FROM pcol.DirigeantProcedure
+                WHERE IdProcedure = @pc AND ISNULL(Civilite, '') <> '' ORDER BY Ordre, Id
                 """, ct, new SqlParameter("@pc", idPc));
             while (await r.ReadAsync(ct))
             {
-                if (retires.Contains(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture))) continue;
-                (civilite, denomination, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "DRGPC_DENOMINATION"),
-                    FormeLigne.Texte(r, "DRGPC_PATRONYME"), FormeLigne.Texte(r, "DRGPC_PRENOMS"));
+                if (retires.Contains(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture))) continue;
+                (civilite, denomination, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"),
+                    FormeLigne.Texte(r, "Patronyme"), FormeLigne.Texte(r, "Prenoms"));
                 break;
             }
         }

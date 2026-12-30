@@ -1823,7 +1823,7 @@ geste: Enregistrer
 ids: P-1316108
 valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; téléphone=04760000001234567
 resultat: refuse
-erreur: Dirigeants › Dirigeants à ajouter = Le téléphone du dirigeant « MARTIN Luc » a 17 caractères, 15 au plus (v2.DIRIGEANT_PC).
+erreur: Dirigeants › Dirigeants à ajouter = Le téléphone du dirigeant « MARTIN Luc » a 17 caractères, 15 au plus (jeu.DirigeantProcedureV2).
 ---
 # 168. Jumeau accepte des blocs 164, 166 et 167 : PDIR reecrit EN PLACE (DirigeantPC.Sauve) : ses prenoms et son telephone changent, son id, son ordre et son
 #      numero source restent ; un MR sans nom d'usage prend son patronyme (GestionNom).
@@ -1833,7 +1833,7 @@ valeur: Dirigeants › Code du dirigeant à modifier = PDIR
 valeur: Dirigeants › Nouvelle saisie du dirigeant = GER18 ; MR ; DUPONT ; Jean-Paul ; téléphone=0476000000
 resultat: fait
 contient: dirigeant PDIR modifié (GER18 DUPONT Jean-Paul)
-controle: SELECT CONCAT(DRGPC_NUM_ORDRE, '|', DRGPC_PRENOMS, '|', DRGPC_TELEPHONE, '|', DRGPC_NOM_USAGE, '|', DRGPC_NUMERO_SOURCE, '|', DRGPC_ETAT_INFO) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_DRGPC = 1316981 => 1|Jean-Paul|0476000000|DUPONT|A1316981-0000-0000-0000-000000000000|1
+controle: SELECT CONCAT(DRGPC_NUM_ORDRE, '|', DRGPC_PRENOMS, '|', DRGPC_TELEPHONE, '|', DRGPC_NOM_USAGE, '|', DRGPC_NUMERO_SOURCE, '|', DRGPC_ETAT_INFO) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_DRGPC = 1316981 => 1|Jean-Paul|0476000000|DUPONT|A1316981-0000-0000-0000-000000000000|1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = '1316981' AND Verbe = 'a modifie' => 1
 ---
 # 169. Jumeau accepte du bloc 165 : un dirigeant ajoute au rang 3, etat info « 1 » (OPE_DIRIGEANTS_PC.cs:239), numero source neuf.
@@ -1842,8 +1842,8 @@ ids: P-1316108
 valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; naissance=01/02/1970
 resultat: fait
 contient: dirigeant ajouté : GER17 MARTIN Luc
-controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ':', d.DRGPC_ETAT_INFO, ':', LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT:1:36,2:AUDIT LOT48:1:36,3:MARTIN:1:36
-controle: SELECT CONVERT(varchar(10), DRGPC_DATE_NAISSANCE, 23) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1316108 AND DRGPC_PATRONYME = 'MARTIN' => 1970-02-01
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ':', d.DRGPC_ETAT_INFO, ':', LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT:1:36,2:AUDIT LOT48:1:36,3:MARTIN:1:36
+controle: SELECT CONVERT(varchar(10), DRGPC_DATE_NAISSANCE, 23) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1316108 AND DRGPC_PATRONYME = 'MARTIN' => 1970-02-01
 ---
 # 170. Jumeau accepte du bloc 166 : DIR2 (AUDIT LOT48) supprime ; MARTIN passe au rang 2 (ProcedureCollective.Sauve renumerote 1..n, :3078-3084).
 geste: Enregistrer
@@ -1852,7 +1852,7 @@ valeur: Dirigeants › Code du dirigeant à modifier = DIR2
 valeur: Dirigeants › Supprimer le dirigeant = oui
 resultat: fait
 contient: dirigeant retiré : DIR2 AUDIT LOT48
-controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT,2:MARTIN
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT,2:MARTIN
 ---
 # 171. Refus : le dirigeant coche n'existe plus (DIR3 : la PC n'en a que deux).
 geste: Enregistrer
@@ -1868,7 +1868,7 @@ ids: R-1316201
 valeur: Dirigeants › Dirigeants à ajouter = CAC18 ; PM ; CABINET PRV48 ; CP48
 resultat: fait
 contient: dirigeant ajouté : CAC18 CABINET PRV48
-controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', d.DRGPC_CIVILITE, ':', d.DRGPC_DENOMINATION, ':', d.DRGPC_SIGLE, ':', ISNULL(CONVERT(varchar(10), d.DRGPC_ID_PRCLL), '-')), ',') FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PREVE = 1316201 => 1:PM:CABINET PRV48:CP48:-
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', d.DRGPC_CIVILITE, ':', d.DRGPC_DENOMINATION, ':', d.DRGPC_SIGLE, ':', ISNULL(CONVERT(varchar(10), d.DRGPC_ID_PRCLL), '-')), ',') FROM jeu.DirigeantProcedureV2 AS d WHERE d.DRGPC_ID_PREVE = 1316201 => 1:PM:CABINET PRV48:CP48:-
 ---
 # 173. LA NOTIFICATION RECUE d'un autre greffe (lot 48 ; ETP_NOTIF_JUD_INFO ; PROC_MPC.sql, partie 5). Refus : aucune notification n° 1316999 n'attend le greffe.
 geste: Enregistrer

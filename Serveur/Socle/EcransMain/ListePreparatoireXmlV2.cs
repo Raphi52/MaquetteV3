@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     attribut par propriété publique non nulle, la valeur HTML-encodée (ObjectToXml, :102-128) ; les lignes vont sous
 ///     &lt;items name="sMemoryTraitementsMASSEClotPC"&gt;.
 ///   - les formules : DirigeantPC.NomDestinataire (JUDICIAIRE\DirigeantPC.cs:29-44), ProcedureCollective.ListeDirigeantsPC (:1024-1040 :
-///     sans suppression, civilité non nulle, par DRGPC_NUM_ORDRE), AdresseBase.AdresseComplete (ADRESSE\AdresseBase.cs:918-925 et :935-990 :
+///     sans suppression, civilité non nulle, par Ordre), AdresseBase.AdresseComplete (ADRESSE\AdresseBase.cs:918-925 et :935-990 :
 ///     une ligne, séparateur espace), MandatairePC.NomComplet (JUDICIAIRE\MandatairePC.cs:28-31), Juge.NomComplet (JUDICIAIRE\Juge.cs:30),
 ///     Outils.FormerNomComplet (Outils.cs:663-669), les liquidateurs (ProcedureCollective.cs:2528-2531, sans filtre de mission, comme RIG v2),
 ///     les juges JC puis JCT en mission (ProcedureCollective.cs:2227-2238), les PC jointes (:1803-1860 : PRCLL_ID_PRCLL_PC_JOINTE),
@@ -95,18 +95,18 @@ internal static class ListePreparatoireXmlV2
                 principale = Lire(r, "NumPrincipale")?.Trim();
             }
 
-        // Les dirigeants en ordre de DRGPC_NUM_ORDRE (ListeDirigeantsPC) : leur nom et l'identifiant de leur adresse, lus d'abord.
+        // Les dirigeants dans leur ordre (ListeDirigeantsPC) : leur nom et l'identifiant de leur adresse, lus d'abord.
         var dirigeants = new List<(string Nom, int? IdAdresse)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DRGPC_CIVILITE, d.DRGPC_NOM_USAGE, d.DRGPC_PRENOMS, d.DRGPC_DENOMINATION, d.DRGPC_ID_ADRBS, {AbregeCivilite("d.DRGPC_CIVILITE")} AS Abrege
-            FROM v2.DIRIGEANT_PC AS d
-            WHERE d.DRGPC_ID_PRCLL = @id AND d.DRGPC_CIVILITE IS NOT NULL
-            ORDER BY d.DRGPC_NUM_ORDRE
+            SELECT d.Civilite, d.NomUsage, d.Prenoms, d.Denomination, d.IdAdresse, {AbregeCivilite("d.Civilite")} AS Abrege
+            FROM pcol.DirigeantProcedure AS d
+            WHERE d.IdProcedure = @id
+            ORDER BY d.Ordre
             """, ct, new SqlParameter("@id", idPc)))
             while (await r.ReadAsync(ct))
-                dirigeants.Add((NomDestinataireDirigeant(Lire(r, "DRGPC_CIVILITE"), Lire(r, "Abrege"), Lire(r, "DRGPC_DENOMINATION"),
-                                                         Lire(r, "DRGPC_NOM_USAGE"), Lire(r, "DRGPC_PRENOMS")),
-                                r["DRGPC_ID_ADRBS"] is DBNull ? (int?)null : Convert.ToInt32(r["DRGPC_ID_ADRBS"], CultureInfo.InvariantCulture)));
+                dirigeants.Add((NomDestinataireDirigeant(Lire(r, "Civilite"), Lire(r, "Abrege"), Lire(r, "Denomination"),
+                                                         Lire(r, "NomUsage"), Lire(r, "Prenoms")),
+                                r["IdAdresse"] is DBNull ? (int?)null : Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture)));
 
         // Leur adresse sur une ligne (DirigeantPC.Adresse absente : « <ADRESSE NON CONNUE> », comme RIG v2).
         var adressesDir = new List<string>();

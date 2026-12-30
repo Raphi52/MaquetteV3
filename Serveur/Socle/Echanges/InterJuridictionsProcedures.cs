@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 public static partial class InterJuridictions
 {
-    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements et de ses organes, celui de ses enfants encore dans v2 (« INTRP_ID_PRCLL »), et les
+    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements et de ses organes, celui de ses enfants encore dans v2 (« INSTN_ID_PRCLL »), et les
     /// organes qu'elle transmet, dans l'ordre.</summary>
     private sealed record Famille(string Table, string Prefixe, string Evenement, SourceDeFamille Source, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
 
@@ -45,7 +45,7 @@ public static partial class InterJuridictions
     internal const string PreventionsAEnvoyer = "SELECT PREVE_ID_PREVE AS Id FROM v2.PREVENTION WHERE COALESCE(PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION) <= @jour AND PREVE_TOP_EXPERIAN = 0 ORDER BY PREVE_ID_PREVE";
 
     private const string DepotAEnvoyer = """
-        SELECT o.Id AS Id FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
+        SELECT o.Id FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
         WHERE o.CategorieDepot IS NOT NULL AND o.NumeroDepot IS NOT NULL AND o.DateDepot <= @jour AND o.EstEnvoyeExperian = 0
         """;
 
@@ -73,24 +73,24 @@ public static partial class InterJuridictions
     private static string LireAffaireSuivie(Famille f) => $"""
         {LireDebiteur(f, "@id")}
 
-        SELECT x.FonctionOrgane AS Fonction, x.IdMagistrat AS IdJuge, u.Civilite AS Civilite, u.Patronyme AS Nom, u.Prenom AS Prenom, u.Telephone AS Telephone, u.Courriel AS Courriel, {ColonnesAdresse}
+        SELECT x.FonctionOrgane AS Fonction, x.IdMagistrat AS IdJuge, u.Civilite, u.Patronyme AS Nom, u.Prenom, u.Telephone, u.Courriel, {ColonnesAdresse}
         FROM pcol.JugeDesigne AS x JOIN pcol.Juge AS u ON u.Id = x.IdMagistrat LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
         WHERE x.{f.Evenement} = @id AND ISNULL(x.EstMissionTerminee, 0) = 0 ORDER BY x.Ordre, x.Id;
 
-        SELECT x.FonctionOrgane AS Fonction, u.Civilite AS Civilite, u.Denomination AS Nom, u.ComplementDenomination AS Prenom, u.Telephone AS Telephone, u.Courriel AS Courriel,
+        SELECT x.FonctionOrgane AS Fonction, u.Civilite, u.Denomination AS Nom, u.ComplementDenomination AS Prenom, u.Telephone, u.Courriel,
                c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
         FROM pcol.MandataireDesigne AS x JOIN pcol.MandataireNomme AS u ON u.Id = x.IdMandataireJudiciaire LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
         WHERE x.{f.Evenement} = @id AND ISNULL(x.EstMissionTerminee, 0) = 0 ORDER BY x.FonctionOrgane DESC, x.Ordre, x.Id;
 
-        SELECT u.INTRP_FONCTION_PC AS Fonction, u.INTRP_CIVILITE AS Civilite, u.INTRP_NOM AS Nom, u.INTRP_COMPLEMENT_NOM AS Prenom, u.INTRP_TELEPHONE AS Telephone, u.INTRP_ADRESSE_MAIL AS Courriel,
+        SELECT u.FonctionOrgane AS Fonction, u.Civilite, u.Denomination AS Nom, u.ComplementDenomination AS Prenom, u.Telephone, u.Courriel,
                c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
-        FROM v2.INTERVENANT_PC AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.INTRP_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = u.INTRP_ID_ADRBS {JointuresAdresse}
-        WHERE u.INTRP_ID_PRCLL = {(f.Intervenants.Length > 0 ? "@id" : "NULL")} ORDER BY u.INTRP_NUM_ORDRE, u.INTRP_ID_INTRP;
+        FROM pcol.IntervenantProcedure AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE u.IdProcedure = {(f.Intervenants.Length > 0 ? "@id" : "NULL")} ORDER BY u.Ordre, u.Id;
 
-        SELECT u.ERGPC_ROLE_ENTOURAGE AS Fonction, u.ERGPC_CIVILITE AS Civilite, CASE WHEN c.EstToujoursPersonnePhysique = 1 THEN ISNULL(NULLIF(u.ERGPC_NOM_USAGE, ''), u.ERGPC_PATRONYME) ELSE u.ERGPC_DENOMINATION END AS Nom,
-               u.ERGPC_PRENOMS AS Prenom, u.ERGPC_TELEPHONE AS Telephone, u.ERGPC_ADRESSE_MAIL AS Courriel, c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
-        FROM v2.ENTOURAGE_PC AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.ERGPC_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = u.ERGPC_ID_ADRBS {JointuresAdresse}
-        WHERE u.ERGPC_ID_{f.Prefixe} = @id ORDER BY u.ERGPC_NUM_ORDRE, u.ERGPC_ID_ERGPC;
+        SELECT u.RoleEntourage AS Fonction, u.Civilite, CASE WHEN c.EstToujoursPersonnePhysique = 1 THEN ISNULL(NULLIF(u.NomUsage, ''), u.Patronyme) ELSE u.Denomination END AS Nom,
+               u.Prenoms AS Prenom, u.Telephone, u.Courriel, c.EstToujoursPersonnePhysique AS EstPP, {ColonnesAdresse}
+        FROM pcol.EntourageProcedure AS u LEFT JOIN ref.Civilite AS c ON c.Code = u.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = u.IdAdresse {JointuresAdresse}
+        WHERE u.{f.Evenement} = @id ORDER BY u.Ordre, u.Id;
 
         SELECT TOP (1) CodeNaf AS Naf, Activite FROM pcol.EtablissementProcedure WHERE {f.Evenement} = @id AND TypeAdresse <> '' ORDER BY Ordre, Id;
 
@@ -384,9 +384,9 @@ public static partial class InterJuridictions
 
     private static string LireDepot(Famille f) => $"""
         SELECT o.NumeroDepot AS Numero, o.DateDepot AS Date, o.CategorieDepot AS Categorie, e.Auteur, e.APieceNumerisee AS EstNumerise, e.TypeDeposant,
-               e.NomDeposant AS NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
+               e.NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
         FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
-             OUTER APPLY (SELECT Civilite AS Civilite, Patronyme AS Nom, Prenom AS Prenom FROM pcol.Juge WHERE e.TypeDeposant = 'JUGE' AND Id = e.IdDeposant
+             OUTER APPLY (SELECT Civilite, Patronyme AS Nom, Prenom FROM pcol.Juge WHERE e.TypeDeposant = 'JUGE' AND Id = e.IdDeposant
                           UNION ALL SELECT MNDTR_CIVILITE, MNDTR_NOM, NULL FROM v2.MANDATAIRE WHERE e.TypeDeposant = 'MANDATAIRE' AND MNDTR_ID_MNDTR = e.IdDeposant
                           UNION ALL SELECT Civilite, Denomination, ComplementDenomination FROM pcol.MandataireNomme WHERE e.TypeDeposant IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND Id = e.IdDeposant) AS q
              LEFT JOIN ref.Civilite AS c ON c.Code = q.Civilite
