@@ -281,3 +281,71 @@ controle: SELECT STRING_AGG(CONCAT(m.Ordre, ':', m.TypeMention, ':', REPLACE(REP
 controle: SELECT CONCAT(e.Domiciliataire, '|', e.SirenDomiciliataire, '|', c.PrenomsPere, '|', c.NomMere, '|', c.PrenomsMere) FROM rcs.Etablissement AS e JOIN rcs.DemandeCasierNommee AS c ON c.IdAction = e.IdActionOuverture JOIN rcs.Dossier AS d ON d.Id = e.IdDossier WHERE d.Siren = '903000065' => DOMI DU BANC|111001004|Karim|Saada|Nour
 # Sans code NAF, le dossier n'a pas d'activité à lui ; celle de l'établissement reste (7014118 et 6847146 de RIG_DEV, lot 34). Jumeau : 290100031, avec son NAF.
 controle: SELECT CONCAT(SUM(IIF(a.Niveau = 'Inscrit', 1, 0)), '|', SUM(IIF(a.IdEtablissement IS NOT NULL, 1, 0)), '|', MAX(a.ActiviteDeclaree)) FROM rcs.Activite AS a JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE d.Siren = '903000065' => 0|1|Couture.
+---
+# LE KBIS DU VENDEUR (ULT_TTKBPPRO.cs, lot 11 du plan-30d57fd7, 30/12/2026) : le vendeur est inscrit à ce greffe (TRANSPORTS ALPINS, 2026 B 03400) ; un exemplaire de son Kbis part au
+#    greffe, comme pour les 7 A1_A de RIG_DEV qui en portent un (6529609). Jumeau : le bloc suivant, un numéro de gestion sans dossier.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000099
+valeur: Commerçant › Civilité = MR
+valeur: Commerçant › Nom = Acheteur
+valeur: Commerçant › Prénoms = Hugo Louis
+valeur: Commerçant › Date de naissance = 1990-04-02
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Département de naissance = 38
+valeur: Commerçant › Domicile — voie = 8 rue Neuve
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-25
+valeur: Établissement principal › Date d'effet, si différente du début d'activité = 2026-11-27
+valeur: Établissement principal › Emploie des salariés = true
+valeur: Établissement principal › Commerçant ambulant = true
+valeur: Commerçant › Nom du père, s'il diffère = inconnu
+valeur: Activité › Activité déclarée = Création et entretien de jardins.
+valeur: Activité › Code NAF = 8130Z
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Fonds repris › Origine du fonds = Achat
+valeur: Fonds repris › Nature de l'acte = Acte sous seing privé
+valeur: Fonds repris › Date de l'acte = 2026-11-20
+valeur: Fonds repris › Prix = 25000
+valeur: Fonds repris › Oppositions = 8 rue Neuve 38000 Grenoble
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = TRANSPORTS ALPINS
+valeur: Précédent exploitant › Code du greffe = 9201
+valeur: Précédent exploitant › Numéro de gestion = 2026B03400
+resultat: fait
+contient: extrait Kbis de l'ancien exploitant (2026 B 03400)
+controle: SELECT ISNULL((SELECT STRING_AGG(CONCAT(l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', l.LGEDT_IMP_BAC, ':', l.LGEDT_REGLE_DESTINATAIRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', l.LGEDT_TRANSMISSION, ':', l.LGEDT_TEXTE_PARAMETRE), ',') FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS m ON m.Id = l.LGEDT_ID_DMND JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE d.Siren = '903000099' AND l.LGEDT_CODE_MODELE_DOC = 'KBISEDIT_1_PDF'), 'aucun') => 99:1:SECURISE:INTERN1:1:PDF:numGestion=2026B03400
+---
+# Le même achat, à un vendeur dont le numéro de gestion n'a pas de dossier au greffe : aucun Kbis de lui.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 903000107
+valeur: Commerçant › Civilité = MR
+valeur: Commerçant › Nom = Repreneur
+valeur: Commerçant › Prénoms = Hugo Louis
+valeur: Commerçant › Date de naissance = 1990-04-02
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Département de naissance = 38
+valeur: Commerçant › Domicile — voie = 8 rue Neuve
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-25
+valeur: Établissement principal › Date d'effet, si différente du début d'activité = 2026-11-27
+valeur: Établissement principal › Emploie des salariés = true
+valeur: Établissement principal › Commerçant ambulant = true
+valeur: Commerçant › Nom du père, s'il diffère = inconnu
+valeur: Activité › Activité déclarée = Création et entretien de jardins.
+valeur: Activité › Code NAF = 8130Z
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Fonds repris › Origine du fonds = Achat
+valeur: Fonds repris › Nature de l'acte = Acte sous seing privé
+valeur: Fonds repris › Date de l'acte = 2026-11-20
+valeur: Fonds repris › Prix = 25000
+valeur: Fonds repris › Oppositions = 8 rue Neuve 38000 Grenoble
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = TRANSPORTS ALPINS
+valeur: Précédent exploitant › Code du greffe = 9201
+valeur: Précédent exploitant › Numéro de gestion = 2026B99999
+resultat: fait
+controle: SELECT ISNULL((SELECT STRING_AGG(CONCAT(l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', l.LGEDT_IMP_BAC, ':', l.LGEDT_REGLE_DESTINATAIRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', l.LGEDT_TRANSMISSION, ':', l.LGEDT_TEXTE_PARAMETRE), ',') FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS m ON m.Id = l.LGEDT_ID_DMND JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE d.Siren = '903000107' AND l.LGEDT_CODE_MODELE_DOC = 'KBISEDIT_1_PDF'), 'aucun') => aucun

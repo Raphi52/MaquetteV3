@@ -691,8 +691,12 @@ internal static partial class RejouerFormalite
         (await LireAsync(v2, "SELECT * FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS = @i", ("@i", id))).Single();
 
     private static readonly Dictionary<string, string> TypesVoie = [];
-    private static string Voie(Dictionary<string, object?> a) =>
-        string.Join(" ", new[] { T(a, "ADRBS_NUM_VOIE"), T(a, "ADRBS_COMPLEMENT_NO"), TypesVoie.GetValueOrDefault(T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_TYPE_VOIE")), T(a, "ADRBS_NOM_VOIE") }.Where(p => p.Length > 0));
+    // Au-dela des 70 caracteres d'une voie, le type s'abrege, comme le ferait l'agent a qui la V3 refuse la saisie (« ZA » pour « Zone d'Activité économique », 6867867).
+    private static string Voie(Dictionary<string, object?> a)
+    {
+        string Ecrite(string type) => string.Join(" ", new[] { T(a, "ADRBS_NUM_VOIE"), T(a, "ADRBS_COMPLEMENT_NO"), type, T(a, "ADRBS_NOM_VOIE") }.Where(p => p.Length > 0));
+        return Ecrite(TypesVoie.GetValueOrDefault(T(a, "ADRBS_TYPE_VOIE"), T(a, "ADRBS_TYPE_VOIE"))) is { Length: <= 70 } entiere ? entiere : Ecrite(T(a, "ADRBS_TYPE_VOIE"));
+    }
 
     private static string T(Dictionary<string, object?> r, string colonne) => r.GetValueOrDefault(colonne) is { } v ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
     private static bool Vrai(object? v) => v is true || (v is not (null or bool) && Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() == "1");

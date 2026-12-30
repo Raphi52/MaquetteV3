@@ -284,6 +284,22 @@ public static class MoteurImport
         return [.. vus.Except(domaines).Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>
+    /// <paramref name="domaines"/> et les domaines deja importes dont une table les vise, de proche en proche : ceux qu'un « --refaire » doit refaire avec eux, sinon le moteur refuse.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> DomainesARefaireAsync(string connexionV3, IReadOnlyCollection<string> domaines, IReadOnlyList<IReglesImport>? regles = null, CancellationToken ct = default)
+    {
+        var toutes = DomainesImport.Lire(regles ?? DomainesImport.Decouvrir()).Regles;
+        var importes = (await JournalImport.ImportesAsync(connexionV3, ct)).Select(i => i.Domaine).ToHashSet(StringComparer.Ordinal);
+        var catalogue = await CatalogueImport.LireAsync(connexionV3, toutes.Select(r => r.Table.Cible), ct);
+        var domaineDe = DomaineDesCibles(toutes);
+        var vus = domaines.ToHashSet(StringComparer.Ordinal);
+        while (toutes.Where(r => importes.Contains(r.Domaine) && !vus.Contains(r.Domaine) && catalogue.TryGetValue(r.Table.Cible, out var t) && t.Cles.Any(k => domaineDe.TryGetValue(k.Visee, out var e) && vus.Contains(e)))
+                     .Select(r => r.Domaine).Distinct().ToList() is { Count: > 0 } arrivent)
+            vus.UnionWith(arrivent);
+        return [.. domaines, .. vus.Except(domaines).Order(StringComparer.Ordinal)];
+    }
+
     /// <summary>Chaque lien de <paramref name="selection"/> vers une table qu'une regle remplit, que ce passage n'ecrit pas et qu'aucun import fini n'a remplie : ses lignes seraient toutes rejetees.</summary>
     private static IEnumerable<(string De, RegleImport Visee)> ViseesManquantes(IReadOnlyCollection<RegleImport> selection, IReadOnlyList<RegleImport> regles,
                                                                                IReadOnlyDictionary<string, TableV3> catalogue, IReadOnlyDictionary<string, long> importees)

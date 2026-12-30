@@ -1,5 +1,6 @@
 -- Les articles de « PROC_IMMATPP » (prix de RIG_DEV au 22/12/2026) : le 201 (39), la notification (46, 48), la taxe 832, l'EIRL (I1, 78). Posés juste avant ses gestes Apres : dans Jeux/, ils entreraient dans
 -- les lignes de PROC_ARTICLE et de PROC_ARTGROUPE.
+IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;
 EXEC sp_executesql N'
 INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
 SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', v.c, 2300191 FROM (VALUES (9033101, ''26-39'', ''Immatriculation principale d''''une personne physique'', 36.23, ''PR''),
@@ -10,4 +11,20 @@ WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS x WHERE x.ARTCL_CODE_ARTICLE_RIG =
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
 SELECT 9033400 + ROW_NUMBER() OVER (ORDER BY v.c, p.a), CONCAT(p.a, ''-'', v.c), CONCAT(p.b, ''-'', v.c), p.d, CONCAT(''R-LOT3-'', v.c), p.p
 FROM (VALUES (''39''), (''46''), (''48''), (''I1''), (''78'')) AS v (c) CROSS JOIN (VALUES (''21'', ''24'', ''20240501'', 5), (''24'', ''26'', ''20260302'', 6)) AS p (a, b, d, p)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = CONCAT(p.a, ''-'', v.c));';
+WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = CONCAT(p.a, ''-'', v.c));
+INSERT INTO rcs.TypeOrigineFonds (Code) SELECT ''A'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');
+INSERT INTO rcs.ModeExploitation (Code) SELECT ''D'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');
+INSERT INTO rcs.NatureActe (Code) SELECT ''SSP'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureActe WHERE Code = ''SSP'');
+INSERT INTO rcs.RoleEntourage (Code) SELECT ''PE'' WHERE NOT EXISTS (SELECT 1 FROM rcs.RoleEntourage WHERE Code = ''PE'');
+INSERT INTO ref.Civilite (Code) SELECT ''PM'' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'');
+INSERT INTO ref.Monnaie (Code, Libelle) SELECT ''EUR'', ''Euro'' WHERE NOT EXISTS (SELECT 1 FROM ref.Monnaie WHERE Code = ''EUR'');
+INSERT INTO rcs.TypeMention (Code, Nature) SELECT ''IACH'', ''O'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''IACH'');
+-- Le fonds repris (lot 11 du plan-30d57fd7) : l''évènement d''un achat et son annonce A0003 (RIG_DEV), l''extrait 26-55 (2,03 HT, lignée R-213).
+INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi) SELECT ''IACH'', NULL, ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''IACH'');
+UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0003'', CategorieBodaccPhysique = ''CPP'' WHERE Code = ''IACH'';
+INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0003'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0003'');
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (3403102, ''26-55'', ''Extrait du registre du commerce et des sociétés.'', 2.03, ''PR'', ''20260302'', ''A'', ''26-55'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (3403403, ''21-55'', ''24-55'', ''20240501'', ''R-213'', 5), (3403404, ''24-55'', ''26-55'', ''20260302'', ''R-213'', 6);';

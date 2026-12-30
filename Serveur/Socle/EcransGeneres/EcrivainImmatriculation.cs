@@ -1773,6 +1773,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
                 if (!editions.Contains(libelle)) editions.Add(libelle);
             }
+        if (!Coche(Saisi(geste, EditionsRcsV2.Etape, SansKbis)) && await KbisAncienExploitantAsync(geste, repris, demande.Id, greffe, ct) is { } kbisAncien) editions.Add(kbisAncien);
         // Le Kbis XML regenere sans Kbis edite, si la saisie du moteur porte l'ULT 3MAJKBIS (MessagesBatchV2.KbisApresValidationAsync, lot 51).
         var (kbis, refusKbis) = await MessagesBatchV2.KbisApresValidationAsync(geste, demande.Id, demande.Numero, idDossier, ct);
         if (refusKbis is not null) return IssueGeste.Refuser(refusKbis);

@@ -687,6 +687,12 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
             var (propositions, calculs) = enCours.Calcule;
             return new ResultatGeste(false, string.Join(" ", [passes.Message, .. calculs])) { ControlesPasses = true, Propositions = propositions };
         }
+        catch (SqlException e) when (e.Number == TexteTropLong.Erreur)
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            if (await TexteTropLong.ChampAsync(baseGreffe, demande, e, ct) is not { } tropLong) throw;
+            return new ResultatGeste(false, tropLong.Message) { Erreurs = [tropLong] };
+        }
         catch
         {
             await tx.RollbackAsync(CancellationToken.None);

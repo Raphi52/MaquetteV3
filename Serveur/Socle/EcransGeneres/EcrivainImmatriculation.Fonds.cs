@@ -1,5 +1,6 @@
 using System.Globalization;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
 using static RigV3.Serveur.Socle.EcransGeneres.DirigeantsV2;
 
@@ -195,6 +196,21 @@ internal sealed partial class EcrivainImmatriculation
         foreach (var (colonne, valeur) in propres) valeurs[colonne] = valeur;
         await geste.InsererAsync("rcs.OrigineFonds", "Id", valeurs, ct);
         return adresse;
+    }
+
+    /// <summary>
+    /// LE KBIS DE L'ANCIEN EXPLOITANT (ULT_TTKBPPRO.cs, FDDA 10079) : vendeur ou loueur inscrit à ce greffe sous un numéro de gestion connu, un exemplaire de son Kbis part au greffe (rang 99, règle INTERN1),
+    /// différé comme celui de la demande. Les 16 A1_A, B1_A, B1_L et B1_TA de RIG_DEV qui en portent un depuis 2025 : bac SECURISE, 16 fois sur 16. Rien pour une donation (ni mutation, ni location-gérance).
+    /// Rend son libellé au message ; null s'il n'y en a pas.
+    /// </summary>
+    private static async Task<string?> KbisAncienExploitantAsync(GesteEnCours geste, FondsRepris? f, int idDemande, string? greffe, CancellationToken ct)
+    {
+        if (f is null || !(f.Mutation || f.Location) || f.Ancien.Gestion is not { } gestion || f.Ancien.Greffe is not { } sien || sien != greffe) return null;
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Dossier WHERE NumeroGestion = @g", ct, new Microsoft.Data.SqlClient.SqlParameter("@g", gestion)))
+            if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0) return null;
+        await LignesEditionV2.AjouterAsync(geste, idDemande, "KBISEDIT_1_PDF", 99, null, "sceau-et-signature", ct, bac: "SECURISE", rectoVerso: true, differe: true, regleDestinataire: "INTERN1",
+            parametre: $"numGestion={gestion}");
+        return $"extrait Kbis de l'ancien exploitant ({FormeLigne.NumeroGestion(gestion)})";
     }
 
     /// <summary>Ce que l'annonce publie du fonds, et son texte : la vente et les deux adresses, la phrase d'une location-gérance ou d'une donation, le premier avis d'un transfert.</summary>
