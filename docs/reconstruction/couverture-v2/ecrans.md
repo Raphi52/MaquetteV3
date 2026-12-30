@@ -37,6 +37,7 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 | Processus du catalogue sans code source | 502 | 39 | 60 | 403 | 0 | 7,8 % |
 
 Re-mesuré le 20/12/2026 (lot 9 du plan-5c192605, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : fin de passe 2 = 94 / 103 / 196 / 44 (23,9 %) ; PROC_EPENATTENTE repassée « partiel » au lot 17 (« Visualiser » prouvé seulement par `OuvrirEditionAsync`), priorité 9 (P1) posée au lot 9.
+Re-mesuré le 30/12/2026 (lot 4 du plan-502d009e, `.\tests.ps1 CouvertureV2`) : codes PROC_ = 115 / 89 / 186 / 47 sur 437 (29,5 %) ; processus sans code source = 148 / 51 / 92 / 77 sur 368 ; INS_NJD et INS_NJSCD passés « couvert ».
 
 ## 1. Codes PROC_ des sources V2
 
