@@ -25,7 +25,9 @@ const FIN = '--- fin du message ---'
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function attendre(condition, quoi, delaiMs = 8000) {
+// Un plafond contre l'attente sans fin, pas une mesure : poste charge a 100 %, lancer un client prend plusieurs secondes et
+// 8 s ne suffisaient plus, avec ou sans changement du relais (30/12/2026, conv-3320).
+async function attendre(condition, quoi, delaiMs = 60_000) {
   const fin = Date.now() + delaiMs
   while (!condition()) {
     if (Date.now() > fin) throw new Error(`Pas vu en ${delaiMs} ms : ${quoi}`)
@@ -336,6 +338,31 @@ test('deux échanges en parallèle : un long tour ne retient pas l’autre', asy
   assert.equal(autowin.envois().filter((x) => x.argv.includes('--nouveau')).length, 2, 'un fil par échange')
   assert.deepEqual([serveur.fils.get(1), serveur.fils.get(2)].sort(), ['conv-1', 'conv-2'])
   sansTexteNiCle(r.journal, 'long [', 'court [')
+})
+
+test('serveurs jumeaux : le relais leur donne signe de vie ; un jumeau muet ou qui refuse n\'arrête rien', async (t) => {
+  const { serveur, autowin } = await banc(t)
+  const jumeau = fauxServeur()
+  const refuse = fauxServeur('une-autre-cle-du-serveur-0123456789-abcdef')
+  await jumeau.demarrer()
+  await refuse.demarrer()
+  const racine = mkdtempSync(join(tmpdir(), 'relais-jarvitel-jumeaux-'))
+  const lignes = []
+  const arret = new AbortController()
+  const fin = relayer({ serveur: serveur.adresse(), jumeaux: [jumeau.adresse(), refuse.adresse(), 'http://127.0.0.1:9'], cle: CLE, depot: autowin.depot, client: autowin.client, rig: null },
+    { journal: (l) => lignes.push(l), arret: arret.signal, temps: TEMPS, dossierCarnet: racine })
+  t.after(async () => {
+    arret.abort()
+    await fin
+    await Promise.all([jumeau.arreter(), refuse.arreter()])
+    rmSync(racine, { recursive: true, force: true })
+  })
+  await attendre(() => jumeau.appels.length >= 2, 'deux signes de vie au jumeau')
+  assert.deepEqual([...new Set(jumeau.appels)], ['POST /jarvitel/relais/vie'], 'rien d\'autre ne va au jumeau')
+  const m = serveur.deposer(1, compose('bonjour [id:J]'))
+  await attendre(() => serveur.reponse(m).length === 1, 'la réponse')
+  assert.equal(lignes.filter((l) => l.includes('HTTP 401')).length, 1, 'le refus est dit une fois')
+  assert.ok(!lignes.join().includes(CLE))
 })
 
 test('une clé refusée arrête la boucle (code 4) avec un message clair, sans la clé', async (t) => {

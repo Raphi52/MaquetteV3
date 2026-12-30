@@ -100,6 +100,8 @@ elle seule (section « Les mains passent par le serveur »).
   quand les réglages ont été posés, son tour n'avait ni l'un ni l'autre, et toute tâche s'arrêtait là (code 1,
   « RIGV3_SERVEUR manque »). Après un changement de clé ou d'adresse, relancer le relais ; relancer aussi Autowin s'il
   avait été lancé avec l'ancienne valeur dans son environnement (elle passe avant celle de l'utilisateur).
+  Sans l'un ni l'autre : le fichier que `donnees-dev.ps1` pose sur un poste de développement (section « Sur un poste de
+  développement »).
   Banc : `Outils/Jarvitel/rig.test.mjs` (`.\tests.ps1 Node`) : le tour l'emporte, sinon l'utilisateur, jamais un de
   chaque, codes 1 et 3 ; la lecture par `reg.exe` y est jouée sur une clé de test sous `HKCU\Software`, effacée ensuite,
   jamais sur `HKCU\Environment`.
@@ -722,6 +724,7 @@ faux client d'Autowin) ; il tourne aussi dans `.\tests.ps1`, groupe `NodeOutils`
 |---|---|
 | `RIGV3_SERVEUR` | l'adresse du serveur RIG V3 (`http://…` ou `https://…`) |
 | `RIGV3_JARVITEL_CLE` | la clé de relais, la même que `Jarvitel:CleRelais` du serveur (32 signes au moins) |
+| `RIGV3_SERVEURS_JUMEAUX` | facultatif : d'autres serveurs sur la même base et la même clé, séparés par des virgules |
 | `AUTOWIN_DEPOT` | le dossier d'Autowin, pour `scripts/autowin-client.mjs` (défaut `D:\AutoWinOS`) |
 
 **La boucle** : un signe de vie toutes les 15 s (même pendant un tour), la prise des messages (attente longue de 25 s), et
@@ -805,6 +808,18 @@ l'agent intacte (rouge si le relais envoie le message tel quel). Les tours longs
 
 Une tâche à l'ouverture de session, pas un service : Autowin est une application de bureau, son point d'entrée local est
 dans le dossier de l'utilisateur qui la lance. Un seul relais par Autowin (le script refuse d'en lancer un second).
+
+## Sur un poste de développement
+
+`donnees-dev.ps1` (donc `dev.ps1` et `lancer.ps1`), du dossier principal et sur le port 5080, s'occupe de tout (30/12/2026,
+conv-3320) : il tire la clé une fois, la donne à ses serveurs, écrit `%LOCALAPPDATA%\RigV3\jarvitel-relais\reglages.json`
+(`serveur`, `jumeaux`, `cle`), que `rig.mjs` lit, et lance le relais. `-Arreter` l'arrête. Une machine où
+`RIGV3_JARVITEL_CLE` est posée pour l'utilisateur sert un autre serveur : il n'y touche pas.
+
+**Les collègues** (`-Partager`, port 5081) sont sur un **serveur jumeau** : même base, donc leurs messages arrivent au même
+relais, et l'Autowin de ce poste les traite, sous son compte Windows. Le signe de vie et les abonnements des applications, eux,
+sont dans la mémoire de chaque serveur : le relais signe aussi aux jumeaux, et `rig.mjs` y cherche l'application quand le
+premier serveur la dit fermée.
 
 ## Déplacer Autowin
 

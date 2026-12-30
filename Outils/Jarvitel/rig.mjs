@@ -12,7 +12,7 @@
 //
 // LE CHEMIN : rig.mjs tourne sur la machine d'Autowin ; il n'atteint jamais le poste de l'agent. Il appelle le serveur RIG V3
 // (RIGV3_SERVEUR) avec la cle du relais (RIGV3_JARVITEL_CLE, en-tete X-RigV3-Jarvitel-Cle), lus dans l'environnement, sinon dans
-// les variables de l'utilisateur Windows (voir reglages) ; le serveur remet l'appel a
+// les variables de l'utilisateur Windows, sinon dans le fichier de donnees-dev.ps1 (voir reglages) ; le serveur remet l'appel a
 // l'application qui a ouvert CET echange -- son agent, son greffe, sa session -- et a elle seule
 // (Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs). Chaque geste ecrit au journal de RIG dit alors « par Jarvitel », et chaque
 // ecriture confirmee se relit dans la conversation de l'agent. La cle ne sort jamais d'ici : ni sur stdout, ni sur stderr.
@@ -28,6 +28,7 @@
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const CODES = Object.freeze({ fait: 0, usage: 1, applicationAbsente: 2, cle: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 })
@@ -83,13 +84,28 @@ export function variableDeLUtilisateur (nom, cle = VARIABLES_DE_L_UTILISATEUR) {
 }
 
 /**
+ * Les reglages que donnees-dev.ps1 pose sur un poste de developpement : { serveur, jumeaux, cle }, null sans ce fichier.
+ * Un fichier, pas des variables de l'utilisateur : RIGV3_SERVEUR posee la brancherait aussi toute application lancee en demonstration.
+ */
+export function reglagesDuPoste (env = process.env) {
+  try {
+    return JSON.parse(fs.readFileSync(join(env.LOCALAPPDATA ?? '', 'RigV3', 'jarvitel-relais', 'reglages.json'), 'utf8').replace(/^\uFEFF/, ''))
+  } catch (e) {
+    if (e?.code === 'ENOENT') return null
+    throw new Fin(CODES.usage, 'Réglages du relais illisibles (jarvitel-relais\\reglages.json) : relancer donnees-dev.ps1.', 'usage')
+  }
+}
+
+/**
  * Le serveur et la cle de la machine d'Autowin (les memes que le relais) : ceux de l'environnement du tour s'il en porte un,
- * sinon les deux variables de l'utilisateur Windows. Jamais l'un de chaque : une cle n'ouvre que le serveur qui va avec.
+ * sinon les deux variables de l'utilisateur Windows, sinon le fichier du poste (`duPoste`). Jamais l'un de chaque : une cle n'ouvre que le serveur qui va avec.
  * `deLUtilisateur(nom)` : la lecture d'une variable de l'utilisateur ; le banc y passe la sienne, le client jamais.
  */
-export function reglages (env, deLUtilisateur = variableDeLUtilisateur) {
+export function reglages (env, deLUtilisateur = variableDeLUtilisateur, duPoste = reglagesDuPoste) {
   const duTour = REGLAGES.some((nom) => String(env[nom] ?? '').trim())
-  const source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, deLUtilisateur(nom)]))
+  let source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, deLUtilisateur(nom)]))
+  const poste = REGLAGES.some((nom) => String(source[nom] ?? '').trim()) ? null : duPoste()
+  if (poste) source = { RIGV3_SERVEUR: poste.serveur, RIGV3_JARVITEL_CLE: poste.cle }
   const serveur = String(source.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
   let url
   try { url = new URL(serveur) } catch { url = null }
@@ -98,11 +114,32 @@ export function reglages (env, deLUtilisateur = variableDeLUtilisateur) {
   }
   const cle = String(source.RIGV3_JARVITEL_CLE ?? '').trim()
   if (!cle) throw new Fin(CODES.cle, 'RIGV3_JARVITEL_CLE manque : la clé de relais du serveur RIG (son réglage Jarvitel:CleRelais).', 'cle')
-  return { serveur, cle }
+  return { serveur, cle, ...(poste?.jumeaux?.length ? { jumeaux: poste.jumeaux } : {}) }
 }
 
-/** Une requete au serveur ; rend { statut, corps }. */
-async function demander ({ serveur, cle }, methode, chemin, corps) {
+/**
+ * Une requete, remise au serveur ou l'application de l'echange est abonnee ; rend { statut, corps }. Les abonnements vivent en
+ * memoire de chaque serveur (ModuleMainsJarvitel) : l'application d'un collegue est sur un serveur jumeau (meme base, meme cle).
+ * Un jumeau n'est essaye que si rien n'a ete fait : application fermee pour le premier, ou serveur muet. Aucun ne l'a : le premier
+ * echec est rendu.
+ */
+export async function demander (acces, methode, chemin, corps) {
+  let reponse = null
+  let muet = null
+  try { reponse = await demanderA(acces, methode, chemin, corps) } catch (e) { muet = e }
+  if (muet || reponse.corps?.motif === 'application-fermee') {
+    for (const serveur of acces.jumeaux ?? []) {
+      try {
+        const autre = await demanderA({ serveur, cle: acces.cle }, methode, chemin, corps)
+        if (autre.statut !== 503 && autre.statut !== 401) return autre
+      } catch { /* jumeau muet : le premier echec est rendu */ }
+    }
+  }
+  if (muet) throw muet
+  return reponse
+}
+
+async function demanderA ({ serveur, cle }, methode, chemin, corps) {
   let reponse
   let texte
   try {
