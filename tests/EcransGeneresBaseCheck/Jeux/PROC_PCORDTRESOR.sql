@@ -90,6 +90,9 @@ INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2470401, DATEADD(DAY, -20, @aujourdhui), ''FACTURE du compte client : 26RJ7404 - Saisie en masse''),
     (2470402, DATEADD(DAY, -30, @aujourdhui), ''VENTILATION du mandataire : TPG''),
     (2470403, DATEADD(DAY, -40, @aujourdhui), ''FACTURE du compte client : 26RJ7401 - Saisie en masse'');
+-- La nature de l''ordonnance au Tresor (ORDOTPG_NATURE_AFFAIRE, DIV par defaut) : l''instance creee la vise par une cle etrangere (PCOL-009).
+IF NOT EXISTS (SELECT 1 FROM pcol.NatureAffaire WHERE Code = ''DIV'')
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES (''DIV'', ''Divers'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, Nom, ValideeLe) VALUES
     (2470701, ''24PC0000701'', ''V'', ''FACT'', 2470401, ''FACTURE du Cmpt N° 26RJ7404'', DATEADD(DAY, -20, @aujourdhui)),
     (2470703, ''24PC0000703'', ''V'', ''FACT'', 2470403, ''FACTURE du Cmpt N° 26RJ7401'', DATEADD(DAY, -40, @aujourdhui));

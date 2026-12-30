@@ -901,7 +901,8 @@ valeur: Facturation › Client à facturer = L38DIV
 valeur: Facturation › Articles = 834 · débours : 45,20
 valeur: Facturation › Impression de la facture = Ne pas imprimer
 resultat: fait
-contient: 45,20 € TTC
+# 45,20 et les 7,26 que 38-12 a tarifes : la facture finale de l'affaire les reprend.
+contient: 52,46 € TTC
 controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE, ' ', CASE WHEN ISNULL(ARTUT_NUMERO_FACTURE, '') = '' THEN 'sans facture' ELSE 'facture' END), ', ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee)) => 834 x1 facture
 controle: SELECT CONCAT(DMNED_CODE_MAQUETTE, '|', CAST(DMNED_IMPRESSION AS int), '|', DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => FACT_3_IMP|0|compta@banc.example|-
 ---

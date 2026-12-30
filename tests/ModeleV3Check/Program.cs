@@ -480,7 +480,7 @@ static class Refonte
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
     [
         // Lot 27 (RCS-010) : ce que déclare un établissement, son activité, l'origine de son fonds.
-        ("rcs.Activite", ParLaFiche, "Importance PieceAttendue"),
+        ("rcs.Activite", ParLaFiche, "PieceAttendue"),
         ("rcs.Etablissement", ParLaFiche, "TexteLibre NombreApprentis DateEmbauche PieceAttendue"),
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert NomRegistre LoiEtrangere"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),

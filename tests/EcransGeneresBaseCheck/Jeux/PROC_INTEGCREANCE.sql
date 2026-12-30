@@ -102,6 +102,12 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJE
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ETCREA_TYPE_DECISION_REJET_PARTIEL_DEFAUT_REPONSE', 'Banc EcransGeneresBase lot 27', 'JCCRENRRJP');
 
+-- Leurs deux natures : l'instance creee les vise par une cle etrangere (PCOL-009). Libelles de RIG_DEV (NATURE_AFFAIRE).
+IF NOT EXISTS (SELECT 1 FROM jeu.NatureAffaireV2 WHERE R_NATUREAFFA_VALEUR = 'CEC')
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES ('CEC', N'JC : contestation sur état créances');
+IF NOT EXISTS (SELECT 1 FROM jeu.NatureAffaireV2 WHERE R_NATUREAFFA_VALEUR = 'JCCREANR')
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES ('JCCREANR', N'JC : Non réponse à contestation de créance');
+
 -- Les series de numeros de role (JRJC) et de repertoire (JGAFF), comme celles des autres codes du banc (PROC_DBE_INJ.sql:175-177).
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRJC')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES ('JRJC', YEAR(GETDATE()), 'JC', 4, 5, 1);

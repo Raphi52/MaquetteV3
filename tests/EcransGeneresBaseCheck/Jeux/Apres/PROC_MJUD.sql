@@ -56,7 +56,7 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
 -- L'affaire de l'instance (INSTN_ID_AFFRE, que toute instance de RIG_DEV porte) : la demande traitee s'y rattache (OPE_INSTANCE.cs:254-256).
 EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (1260054, ''20260115'', ''Affaire du banc lot 60'');
-UPDATE jeu.InstanceV2 SET INSTN_ID_AFFRE = 1260054 WHERE INSTN_ID_INSTN = 1200001 AND INSTN_ID_AFFRE IS NULL;';
+UPDATE jeu.InstanceV2 SET INSTN_ID_AFFRE = 1260054 WHERE INSTN_ID_INSTN = 1200001 AND ISNULL(INSTN_ID_AFFRE, 0) = 0;';
 -- 42-16 bis : le greffe de Lyon, et la colonne du greffe de la partie (varchar(4), RIG_DEV).
 IF COL_LENGTH('v2.PARTIE', 'PRT_CODE_GREFFE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_CODE_GREFFE varchar(4) NULL;
 INSERT INTO ref.Greffe (Code) SELECT '6901' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '6901');

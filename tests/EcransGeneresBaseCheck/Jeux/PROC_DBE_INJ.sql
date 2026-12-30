@@ -163,6 +163,8 @@ INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, 
     R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA) VALUES
     (''INJ18'', ''Injonction DBE du banc lot 8'', ''JRO18'', ''RP'', 1, NULL, ''INJQ18''),
     (''POP18'', ''Injonction DCA du banc lot 8'', ''JRO18'', ''RP'', 1, ''0A'', ''XX18'');
+INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES
+    (''INJ18'', ''Injonction DBE du banc lot 8''), (''OPIDC18'', ''Injonction DCA du banc lot 8'');
 INSERT INTO jeu.TypeActeProcedureV2 (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN, R_CODEACTEPR_ISO) VALUES
     (''QP8'', ''Requete du president lot 8'', ''02''), (''SO8'', ''Saisine d office lot 8'', ''20'');
 INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_NATURE_DOC_GED,

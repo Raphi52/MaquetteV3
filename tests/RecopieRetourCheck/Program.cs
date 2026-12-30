@@ -685,21 +685,21 @@ Exiger(prepType.TypesSansEquivalent.Any(t => t.IdTypeV3 == typeV3 && t.Demandes 
     $"REC-007 CA06 (T10) : la demande {demandeTypeV3} d'un type de la V3 seule est listee avant le retour ({string.Join(", ", prepType.TypesSansEquivalent.Select(t => $"{t.Libelle} : {t.Demandes}"))}), " +
     $"qui ne demarre pas (« {sansRegle.Detail?[..Math.Min(160, sansRegle.Detail.Length)]}... ») ; la regle choisie (type {typeV2Choisi} de l'ancien RIG), il n'est plus refuse pour elle");
 
-// T03 : une ligne d'une table du registre (jeu.InstanceV2, recopiee telle quelle) rattachee a une affaire de la V3 n'a pas de regle de retour : refus.
+// T03 : une ligne d'une table du registre (v2.INSTANCE, recopiee telle quelle) rattachee a une affaire de la V3 n'a pas de regle de retour : refus.
 // Posee sous la marque de la remontee pour qu'elle n'aille pas dans la file vers la V2 (elle n'existe que pour la preparation).
-var instanceModele = await Texte(v3.Connexion, "SELECT TOP (1) CONVERT(varchar(20), INSTN_ID_INSTN) FROM jeu.InstanceV2 ORDER BY 1");
+var instanceModele = await Texte(v3.Connexion, "SELECT TOP (1) CONVERT(varchar(20), INSTN_ID_INSTN) FROM v2.INSTANCE ORDER BY 1");
 PreparationRetour prepInstance = prepApres;
 var instanceV3 = 0L;
 if (instanceModele is not null)
 {
-    var colonnesInstance = Colonne0(await Lire(v3.Connexion, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('jeu.InstanceV2') AND is_identity = 0 AND is_computed = 0 ORDER BY column_id"));
-    var identite = await Texte(v3.Connexion, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('jeu.InstanceV2') AND is_identity = 1");
+    var colonnesInstance = Colonne0(await Lire(v3.Connexion, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('v2.INSTANCE') AND is_identity = 0 AND is_computed = 0 ORDER BY column_id"));
+    var identite = await Texte(v3.Connexion, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('v2.INSTANCE') AND is_identity = 1");
     instanceV3 = await Nombre(v3.Connexion, $"EXEC sys.sp_set_session_context N'{PontRecopie.CleRemontee}', 1; DECLARE @i TABLE (Id bigint); " +
-        $"INSERT INTO jeu.InstanceV2 ({string.Join(", ", colonnesInstance.Select(c => $"[{c}]"))}) OUTPUT CONVERT(bigint, inserted.[{identite ?? "INSTN_ID_INSTN"}]) INTO @i " +
+        $"INSERT INTO v2.INSTANCE ({string.Join(", ", colonnesInstance.Select(c => $"[{c}]"))}) OUTPUT CONVERT(bigint, inserted.[{identite ?? "INSTN_ID_INSTN"}]) INTO @i " +
         $"SELECT {string.Join(", ", colonnesInstance.Select(c => c.Equals("INSTN_ID_AFFRE", StringComparison.OrdinalIgnoreCase) ? mois[3].Affaire.ToString(CultureInfo.InvariantCulture) : $"[{c}]"))} " +
-        $"FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = {instanceModele}; SELECT Id FROM @i;");
+        $"FROM v2.INSTANCE WHERE INSTN_ID_INSTN = {instanceModele}; SELECT Id FROM @i;");
     await using (var cn = new SqlConnection(v3.Connexion)) { await cn.OpenAsync(); prepInstance = await RetourBeta.PreparerAsync(cn, v2.Nom, Greffe, default); }
-    await Executer(v3.Connexion, $"EXEC sys.sp_set_session_context N'{PontRecopie.CleRemontee}', 1; DELETE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = {instanceV3};");
+    await Executer(v3.Connexion, $"EXEC sys.sp_set_session_context N'{PontRecopie.CleRemontee}', 1; DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = {instanceV3};");
 }
 Exiger(instanceModele is null || prepInstance.Dependantes.Any(d => d.TableV2 == "INSTANCE" && d.Sort == RetourBeta.SortSansRegle) && prepInstance.Refus.Any(r => r.StartsWith("INSTANCE", StringComparison.Ordinal)),
     $"REC-007 T03 : une instance rattachee a une affaire de la V3 (INSTANCE.INSTN_ID_AFFRE) n'a pas de regle de retour : le retour la liste et refuse " +
