@@ -215,7 +215,7 @@ export function contraste(a: string, b: string): number {
 export function lisible(teinte: string, fond: string, vers: string, seuil = 4.6): string {
   let c = teinte
   for (let part = .06; contraste(c, fond) < seuil && part <= 1; part += .06) c = meler(teinte, vers, part)
-  return c
+  return contraste(c, fond) < seuil ? vers : c
 }
 
 const DOMAINES = ['rcs', 'jud', 'surv', 'compta'] as const
@@ -274,12 +274,19 @@ export function palettePanneaux(p: Palette, panneaux: MatierePanneaux): Palette 
   return p
 }
 
+/** Le fond uni (« #rrggbb ») remplace l'image : ce qui est pose dessus s'ecrit en noir ou en blanc, le plus lisible des deux. */
+export function paletteFondUni(p: Palette, fondUni: string): Palette {
+  if (!fondUni) return p
+  const { fondSombre: _, ...reste } = p, blanc = contraste('#FFFFFF', fondUni) > contraste('#000000', fondUni)
+  return { ...reste, ...(blanc ? { fondSombre: true } : {}), surFond: blanc ? '#FFFFFF' : '#000000', voile: rvb(fondUni) }
+}
+
 /** L'habit d'un theme et de ses panneaux ; un code inconnu prend celui du clair, comme ThemesRig.De. */
-export function habitDe(theme: string, panneaux: MatierePanneaux = 'theme'): Habit {
-  const cle = `${theme}|${panneaux}`
+export function habitDe(theme: string, panneaux: MatierePanneaux = 'theme', fondUni = ''): Habit {
+  const cle = `${theme}|${panneaux}|${fondUni}`
   let habit = habits.get(cle)
   if (!habit) {
-    const palette = palettePanneaux(PALETTES[theme] ?? PALETTES.clair!, panneaux)
+    const palette = paletteFondUni(palettePanneaux(PALETTES[theme] ?? PALETTES.clair!, panneaux), fondUni)
     habit = {
       nuit: Boolean(palette.nuit),
       verre: panneaux === 'verre',

@@ -4,6 +4,8 @@
 
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { jeuDe } from './jeux'
+import { matieresDe } from './matieres'
 import { OBJETS_DOCK } from './illustrationsDock'
 import { StyleDessinsBarre } from '../../ecrans/commandesWeb/Illustrations'
 import { cleOnglet, DESSINS_HAUT, IconeHaut } from './illustrationsBarre'
@@ -69,7 +71,7 @@ describe('IconeHaut : la barre du haut', () => {
         ['objets/vives/dca.webp', 'rig-dessin-barre rig-dessin-haut'], ['objets/vives/feuille.webp', 'rig-dessin-barre rig-dessin-haut'],
       ])
       expect([...container.querySelectorAll<SVGElement>('svg[data-dessin]')].map((s) => s.dataset.dessin)).toEqual(['Accueil', 'Jarvitel'])
-      expect(container.querySelector('style')!.textContent).toContain('--objet-bord:#6B4A2A')
+      expect(container.querySelector('style')!.textContent).toContain(`--objet-bord:${matieresDe(jeuDe('vives'), 'clair', true).tons.bord}`)
       await act(async () => { dataset.rigIcones = 'or' })
       expect(container.querySelectorAll('img')).toHaveLength(0)
       expect([...container.querySelectorAll<SVGElement>('svg[data-dessin]')].map((s) => s.dataset.dessin)).toEqual(['DCA', 'feuille', 'Accueil', 'Jarvitel'])

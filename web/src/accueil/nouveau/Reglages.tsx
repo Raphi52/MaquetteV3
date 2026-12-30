@@ -8,6 +8,7 @@ import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue } from '../types'
 import { Objet } from './dessins'
+import { useFondUni, type FondUni } from './fondUni'
 import { JEUX } from './jeux'
 import { TAILLE, type Taille } from './tailles'
 
@@ -16,28 +17,44 @@ import { TAILLE, type Taille } from './tailles'
 const vignettes = Object.keys(FONDS)
 const estTableau = (code: string) => FONDS[code]?.matiere === 'tableau'
 
-function Apercus({ titre, themes, panneau, geste }: { titre: string, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, geste: GesteAccueil }) {
-  if (!themes.length) return null
+/** La couleur que la palette propose tant qu'aucun fond uni n'est choisi. */
+const PREMIERE = '#e8edf3'
+
+/** La case « Fond uni », au bout des vignettes : elle ouvre la palette de couleurs. Un theme choisi ensuite rend son image. */
+function CaseFondUni({ fond: { couleur, changer } }: { fond: FondUni }) {
+  return (
+    <label className={'na-uni' + (couleur ? ' na-uni--choisi' : '')} title="Une seule couleur à la place de l'image de fond">
+      <span style={couleur ? { background: couleur } : undefined}>
+        <input type="color" aria-label="Couleur du fond uni" value={couleur || PREMIERE} onChange={(e) => changer(e.target.value)} />
+      </span>
+      Fond uni
+    </label>
+  )
+}
+
+function Apercus({ titre, themes, panneau, fond, geste, children }: { titre: string, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, fond: FondUni, geste: GesteAccueil, children?: ReactNode }) {
+  if (!themes.length && !children) return null
   return (
     <>
       <p className="na-themes__titre">{titre}</p>
       <div className="na-themes" role="group" aria-label={titre}>
         {themes.map(({ code, libelle }) => (
-          <button type="button" key={code} aria-pressed={panneau.theme === code} onClick={() => geste('theme', code)}>
+          <button type="button" key={code} aria-pressed={!fond.couleur && panneau.theme === code} onClick={() => geste('theme', code)}>
             <span aria-hidden="true"><i style={{ backgroundPositionY: `${100 * vignettes.indexOf(code) / (vignettes.length - 1)}%` }} /></span>
             {libelle}
           </button>
         ))}
+        {children}
       </div>
     </>
   )
 }
 
-function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
+function ApercusThemes({ panneau, fond, geste }: { panneau: PanneauTuilesVue, fond: FondUni, geste: GesteAccueil }) {
   return (
     <>
-      <Apercus titre="Tableaux vivants" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} geste={geste} />
-      <Apercus titre="Matières" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} geste={geste} />
+      <Apercus titre="Tableaux vivants" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} fond={fond} geste={geste} />
+      <Apercus titre="Matières" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} fond={fond} geste={geste}><CaseFondUni fond={fond} /></Apercus>
     </>
   )
 }
@@ -60,15 +77,23 @@ function ChoixIcones({ icones, geste }: { icones: string, geste: GesteAccueil })
   )
 }
 
-/** La liste des themes, pour l'ancien accueil. */
+/** La liste des themes et le fond uni, pour l'ancien accueil. Un fond uni choisi y a sa ligne : reprendre un theme rend son image. */
 export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
+  const { couleur, changer } = useFondUni(panneau.fondUni, geste)
   return (
+    <>
     <label className="rig-saisie-champ rig-tuiles-panneau__theme">
       <span className="rig-saisie-champ__libelle">Thème</span>
-      <Liste className="rig-saisie-champ__saisie" id="rig-choix-theme" valeur={panneau.theme} changer={(code) => geste('theme', code)}>
+      <Liste className="rig-saisie-champ__saisie" id="rig-choix-theme" valeur={panneau.fondUni ? '' : panneau.theme} changer={(code) => geste('theme', code)}>
+        {panneau.fondUni && <option value="" disabled>Fond uni</option>}
         {panneau.themes.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
       </Liste>
     </label>
+    <label className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">Fond uni</span>
+      <input type="color" className="rig-saisie-champ__saisie rig-tuiles-panneau__uni" value={couleur || PREMIERE} onChange={(e) => changer(e.target.value)} />
+    </label>
+    </>
   )
 }
 
@@ -127,6 +152,7 @@ export function BasculeAccueil({ ancien, geste }: { ancien: boolean, geste: Gest
 
 export interface ProprietesReglages {
   panneau: PanneauTuilesVue
+  fond: FondUni
   textes: Taille
   tailleIcones: Taille
   /** Le jeu d'icones garde. */
@@ -134,7 +160,7 @@ export interface ProprietesReglages {
   geste: GesteAccueil
 }
 
-export function Reglages({ panneau, textes, tailleIcones, icones, geste }: ProprietesReglages) {
+export function Reglages({ panneau, fond, textes, tailleIcones, icones, geste }: ProprietesReglages) {
   return (
     <>
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
@@ -142,7 +168,7 @@ export function Reglages({ panneau, textes, tailleIcones, icones, geste }: Propr
       <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Apparence" onMouseDown={arreter}>
         {/* Seuls les choix defilent quand la fenetre est basse : les jauges restent sous la main. */}
         <div className="na-choix">
-          <ApercusThemes panneau={panneau} geste={geste} />
+          <ApercusThemes panneau={panneau} fond={fond} geste={geste} />
           <ChoixIcones icones={icones} geste={geste} />
         </div>
         <div className="na-options">

@@ -179,6 +179,23 @@ describe('le nouvel accueil', () => {
     expect(gestes()).toEqual(themes.map(code => ['theme', code]))
   })
 
+  it('le fond uni : la page suit la palette, une seule couleur part, et il remplace l\'image du tableau', () => {
+    vi.useFakeTimers()
+    try {
+      const vue = vuePlan({ nouveau: nouvelAccueil() })
+      vue.entete.panneauOuvert = true
+      vue.entete.panneau = panneauTuiles({ theme: 'laque', themes: [{ code: 'laque', libelle: 'Laque et nacre' }] })
+      const { un, gestes } = rendre('laque', vue)
+      expect([!!un('.rig-na--tableau'), !!un('.rig-fond-theme'), !!un('.na-themes [aria-pressed=true]')]).toEqual([true, true, true])
+      for (const value of ['#101010', '#1d4e89']) fireEvent.change(un('.na-uni input'), { target: { value } })
+      expect(un('.rig-na').style.getPropertyValue('--na-voile')).toBe('29,78,137')
+      expect([!!un('.rig-na--tableau'), !!un('.rig-fond-theme'), !!un('.na-themes [aria-pressed=true]'), !!un('.na-uni--choisi')]).toEqual([false, false, false, true])
+      expect(gestes()).toEqual([])
+      vi.advanceTimersByTime(300)
+      expect(gestes()).toEqual([['fondUni', '#1d4e89']])
+    } finally { vi.useRealTimers() }
+  })
+
   it('rien n\'attend : la page le dit, et le total n\'ouvre rien', () => {
     const { un, titre } = rendre('clair', vuePlan({ nouveau: nouvelAccueil({ familles: [] }) }))
     expect([titre(), un('.na-total')]).toEqual(['0 dossier attend', null])

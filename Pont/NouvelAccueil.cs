@@ -55,6 +55,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
     /// <summary>Ce que l'accueil dit de ses comptes : le widget des alertes montre la note tant qu'ils ne sont pas connus.</summary>
     public ComptesVue Comptes { get; init; } = new(true, null, null);
 
+    /// <summary>Le fond uni a la place de l'image du theme (AccueilEtat.FondUni), vide pour l'image.</summary>
+    public string FondUni { get; init; } = string.Empty;
+
     /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
     public string Panneaux { get; init; } = AccueilEtat.PanneauxParDefaut;
 

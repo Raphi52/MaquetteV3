@@ -39,12 +39,13 @@ public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuP
             ["greffes"] = ouverture.AChoisir.Select(g => new GreffePropose(g.Code, g.Nom ?? "")).ToArray(),
             ["nonProposes"] = ouverture.NonProposes.Select(g => new GreffeNonPropose(g.Code, SessionAgent.Raison(g))).ToArray(),
             ["theme"] = Apparence.Theme,
+            ["fondUni"] = Apparence.FondUni,
             ["panneaux"] = Apparence.Panneaux,
             ["icones"] = Apparence.Icones,
         };
 
     // Le repartiteur ouvre la racine une seule fois, au premier chargement de la page : avant tout choix.
-    public override void Ouvrir() => fenetre?.AppliquerFond(Apparence.Theme);
+    public override void Ouvrir() => fenetre?.AppliquerFond(Apparence.Theme, Apparence.FondUni);
 
     public override async Task Rappeler(string nom, JsonElement valeur)
     {

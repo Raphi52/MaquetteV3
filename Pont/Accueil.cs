@@ -126,7 +126,8 @@ public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int? Arrivees
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
 /// <param name="Panneaux">La matiere des panneaux (AccueilEtat.Panneaux), choisie a cote du theme.</param>
-public sealed record PanneauTuilesVue(string Theme, string Panneaux, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
+/// <param name="FondUni">Le fond uni (AccueilEtat.FondUni), vide pour l'image du theme.</param>
+public sealed record PanneauTuilesVue(string Theme, string FondUni, string Panneaux, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
 public sealed record DispositionVue(string Id, string Titre, string Aide, bool Actif);
 
 
@@ -447,6 +448,8 @@ public sealed class SessionAccueil : IAsyncDisposable
         // Le setter de l'etat ramene un code inconnu au clair : on relit SA
         // valeur plutot que de recopier telle quelle celle de la liste.
         Etat.Theme = code ?? ThemesRig.Defaut;
+        // Un theme se choisit pour son image : elle reprend la place du fond uni.
+        Etat.FondUni = string.Empty;
         Etat.Enregistrer();
     }
 
@@ -1300,6 +1303,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "agrandir": return new(DemandeAccueil.Agrandir);
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
+            case "fondUni": Etat.FondUni = Texte(valeur) ?? string.Empty; Etat.Enregistrer(); return new(DemandeAccueil.ThemeChange, Theme);
             case "panneaux": Etat.Panneaux = Texte(valeur) ?? AccueilEtat.PanneauxParDefaut; Etat.Enregistrer(); return null;
             case "icones": Etat.Icones = Texte(valeur) ?? "or"; Etat.Enregistrer(); return null;
             case "tailleTextes": Etat.TailleTextes = Entier(valeur); Etat.Enregistrer(); return null;
@@ -1459,7 +1463,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             PanneauTuilesOuvert,
             PanneauTuilesOuvert
                 ? new PanneauTuilesVue(
-                    Theme, Etat.Panneaux, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
+                    Theme, Etat.FondUni, Etat.Panneaux, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
                     Dispositions.Select(d => new DispositionVue(d.Id, d.Titre, d.Aide, Etat.Disposition == d.Id)).ToArray(),
                     Definitions.Where(TuileAutorisee)
                                .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray())
@@ -1535,7 +1539,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues(), CategorieRepliee) with { Widgets = WidgetsDe(visible), Comptes = Comptes.Vue(), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux, Icones = Etat.Icones, TailleTextes = Etat.TailleTextes, TailleIcones = Etat.TailleIcones };
+            ActualitesTuile().Actifs, MesuresVues(), CategorieRepliee) with { Widgets = WidgetsDe(visible), Comptes = Comptes.Vue(), MesuresExemple = Donnees.Demo, FondUni = Etat.FondUni, Panneaux = Etat.Panneaux, Icones = Etat.Icones, TailleTextes = Etat.TailleTextes, TailleIcones = Etat.TailleIcones };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

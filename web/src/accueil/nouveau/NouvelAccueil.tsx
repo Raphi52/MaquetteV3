@@ -17,6 +17,7 @@ import { RondProfil } from '../RondProfil'
 import { arreter, type GesteAccueil, type NouvelAccueilVue, type VuePlanAccueil } from '../types'
 import { Dock } from './Dock'
 import { EnAttente } from './EnAttente'
+import { useFondUni } from './fondUni'
 import { habitDe } from './habits'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
@@ -37,7 +38,7 @@ export interface ProprietesNouvelAccueil {
 }
 
 export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan, ecranScanners }: ProprietesNouvelAccueil) {
-  const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
+  const fond = useFondUni(nouveau.fondUni, geste), habit = habitDe(theme, nouveau.panneaux, fond.couleur), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
   const textes = useTaille('tailleTextes', nouveau.tailleTextes, geste), lettre = textes.valeur / 100
   const tailleIcones = useTaille('tailleIcones', nouveau.tailleIcones, geste), icone = tailleIcones.valeur / 100
 
@@ -52,9 +53,9 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
-    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre, '--na-icones': icone } as CSSProperties}>
-      {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
-      {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
+    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${!fond.couleur && fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre, '--na-icones': icone } as CSSProperties}>
+      {/* Un fond uni : la couleur du voile, sans toile. Sinon une toile neuve par theme : le dessin precedent part avec la sienne. */}
+      {dejaAffiche && !fond.couleur && <FondTheme key={theme} theme={theme} visible={!couvert} />}
       {dejaAffiche && <div className="na-page">
         <div className="na-tete">
           <Recherche geste={geste} palette={palette} {...(plan ? { plan } : {})} />
@@ -74,9 +75,9 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
                   </Menu>
                 )}
                 {/* « Apparence » en toutes lettres, avec une palette (22/12/2026, conv-3082) : les curseurs seuls ne disaient pas ce qu'ils reglent. */}
-                <button type="button" className={'na-outil na-outil--apparence' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Thème, icônes, panneaux, taille des textes et des icônes, ancien accueil"
+                <button type="button" className={'na-outil na-outil--apparence' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Thème, fond uni, icônes, panneaux, taille des textes et des icônes, ancien accueil"
                         aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="palette" classe="na-icone" />Apparence</button>
-                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} textes={textes} tailleIcones={tailleIcones} icones={nouveau.icones} geste={geste} />}
+                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} fond={fond} textes={textes} tailleIcones={tailleIcones} icones={nouveau.icones} geste={geste} />}
                 <button type="button" className="na-outil" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut" onClick={() => demanderSignalement()} onMouseDown={arreter}><IconeMenu dessin="drapeau" classe="na-icone" /></button>
                 {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}
               </span>

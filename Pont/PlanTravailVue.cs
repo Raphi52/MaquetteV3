@@ -18,6 +18,8 @@ namespace RigV3Desktop.Pont;
 // ============================================================
 
 /// <summary>Toute la page : l'accueil (lot 1) et le plan de travail.</summary>
+/// <param name="FondUni">Le fond uni choisi au meme endroit (AccueilEtat.FondUni), vide pour l'image du theme : ThemeRig le peint
+/// derriere tous les ecrans (30/12/2026, conv-3321).</param>
 /// <param name="Panneaux">La matiere des panneaux (AccueilEtat.Panneaux : « theme », « clair », « sombre », « verre »), choisie
 /// dans les reglages de l'accueil a cote du theme : la page la pose sur &lt;html&gt; (data-rig-panneaux, web/src/composants/ThemeRig.tsx)
 /// et chaque ecran qui pose la portee .rig-panneau (wwwroot/rig-panneaux.css) la suit (19/12/2026, plan-206476cf).</param>
@@ -33,7 +35,7 @@ namespace RigV3Desktop.Pont;
 /// <param name="Defilement">Le dernier defilement de la zone des etapes demande par le C#.</param>
 /// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanners, imprimantes : Pont/EcranParametres.cs) que la boite a
 /// outils de la barre du bas de l'accueil ouvre (demande du 22/12/2026, conv-3082 ; avant, une roue en haut a droite de la fenetre) ; il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
-public sealed record VueApplication(string Theme, string Panneaux, string Icones, int Geste, bool Barre, VuePlanAccueil? Accueil,
+public sealed record VueApplication(string Theme, string FondUni, string Panneaux, string Icones, int Geste, bool Barre, VuePlanAccueil? Accueil,
                                     OngletBarreVue[]? Onglets, int FinsDeGlisse, ProcVue? Proc,
                                     DossierVue? Dossier, ImpressionVue? Impression, EnvoiMailVue? EnvoiMail,
                                     NouveauVue? Nouveau, MenuNoeudVue? MenuNoeud,
@@ -406,6 +408,7 @@ public sealed partial class SessionPlanTravail
 
         return new VueApplication(
             Theme,
+            Etat.FondUni,
             Etat.Panneaux,
             Etat.Icones,
             DernierGeste,
