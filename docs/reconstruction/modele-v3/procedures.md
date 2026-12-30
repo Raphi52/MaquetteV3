@@ -96,3 +96,5 @@ Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 11. **`DRGPC_ID_ADRESSE_BASE` n'est pas repris** : l'adresse d'origine du dirigeant, jamais lue ; 1 080 des 7 145 remplies diffèrent de l'adresse de l'acte, la seule affichée.
 12. **Le dirigeant garde son numéro de RIG v2** ; l'entourage et l'intervenant, dont les numéros recouvrent les siens, en reçoivent un neuf (`TableV2`, `IdV2` gardent l'ancien).
 13. **Un établissement de procédure est figé** : tel que déclaré à l'ouverture, jamais réuni avec `rcs.Etablissement`.
+14. **Un dirigeant personne morale recopié du registre reçoit la civilité « PM »** : le registre ne l'écrit pas, et sans elle les listes et les textes de la procédure
+    l'écartent. C'est une identité de plus de la même société (`PersonnesRcs.AvecCiviliteAsync`), jamais son nom courant.
