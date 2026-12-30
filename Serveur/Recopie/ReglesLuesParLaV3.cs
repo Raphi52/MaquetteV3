@@ -3,7 +3,7 @@ namespace RigV3.Serveur.Recopie;
 /// <summary>
 /// LES TABLES V2 QUE LA V3 LIT, recopiees TELLES QUELLES dans le schema v2 de la base V3 : leur regle DEFINITIVE (lot 5 du
 /// plan-72560f4a, 19/12/2026 ; elles passaient jusque-la par une regle provisoire, que le feu vert refuse). Le code de la V3 lit
-/// ces tables sous leur nom dans le schema v2 (« v2.INSTANCE », « v2.ARTICLE »...) : la copie telle quelle est exactement ce
+/// ces tables sous leur nom dans le schema v2 (« v2.PARTIE », « v2.ARTICLE »...) : la copie telle quelle est exactement ce
 /// qu'il attend -- memes colonnes, types, valeurs, cle primaire. Une story de domaine qui donne a l'une sa table V3 (colonne par
 /// colonne, comme FichesV3.cs) REMPLACE sa ligne ici, elle ne s'y ajoute pas.
 ///

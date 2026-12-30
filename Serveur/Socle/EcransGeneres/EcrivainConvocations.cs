@@ -96,7 +96,7 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
 
     /// <param name="Tarifer">DiligenceRcsParametre.DLGPA_TARIFER de la diligence de la relance (faux sans parametre).</param>
     private sealed record Ligne(int IdInstance, string Role, string? TypeDate, int? IdDossier, EditionsEvenementV2.Instance Instance,
-                                bool Tarifer, int? IdAffaire, DateTime? Saisine, string NomCourant, string RepGeneral, string? NumeroGestion);
+                                bool Tarifer, int IdAffaire, DateTime? Saisine, string NomCourant, string RepGeneral, string? NumeroGestion);
 
     /// <summary>Ce que la facture d'une ligne retient AVANT toute ecriture : ses articles, et le premier dirigeant a qui va son edition
     /// (null : pas d'edition -- diligence tarifee ou aucun article).</summary>
@@ -241,11 +241,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                 facturees.Add($"{l.Role} pas de facture : le client des parties {(client is null ? "n'existe pas (aucune partie avec une adresse)" : "est déjà un client du greffe")}");
                 continue;
             }
-            // Sans affaire, RIG v2 leve dans CreateFactureSimpleFactureOuTarife (affaire.Sauve, Facture.cs) : le meme catch que la facture refusee.
-            var (ecrite, idClientCree, motif) = l.IdAffaire is { } idAffaire
-                ? await FacturationV2.FacturerInstanceAsync(geste, l.Tarifer, idAffaire, new FacturationV2.DemandeAFacturer(idDemande, numero, idAffaire),
-                    facture.Articles, client, l.Saisine ?? geste.Maintenant.Date, l.Role, facture.Commentaire, ct)
-                : (null, null, "l'instance n'a pas d'affaire");
+            var (ecrite, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, l.Tarifer, l.IdAffaire,
+                new FacturationV2.DemandeAFacturer(idDemande, numero, l.IdAffaire), facture.Articles, client, l.Saisine ?? geste.Maintenant.Date, l.Role, facture.Commentaire, ct);
             if (ecrite is null)
             {
                 facturees.Add($"{l.Role} facture non créée : {motif}");
@@ -438,7 +435,7 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         return new Ligne(instance, role, Texte("LRARI_TYPE_DATE"), r["IdDossier"] is DBNull ? null : Convert.ToInt32(r["IdDossier"], CultureInfo.InvariantCulture),
             new EditionsEvenementV2.Instance(instance, role, Texte("INSTN_NUMERO_SOURCE"), Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"),
                                              Texte("INSTN_CODE_ACTE_PROCE")),
-            r["Tarifer"] is true, r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture),
+            r["Tarifer"] is true, (int)r["INSTN_ID_AFFRE"],
             FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
             Texte("NumeroGestion"));
     }

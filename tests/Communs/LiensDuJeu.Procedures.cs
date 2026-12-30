@@ -79,10 +79,10 @@ internal static partial class LiensDuJeu
         END;
         """;
 
-    /// <summary>L'affaire qu'une instance nomme sans que le jeu l'ait posee entre vide, comme celle d'une demande (LiensDuJeu.cs).</summary>
+    /// <summary>L'affaire qu'une instance nomme sans que le jeu l'ait posee entre vide, comme celle d'une demande (LiensDuJeu.cs) ; celle qui n'en nomme pas porte la 0.</summary>
     private const string AffairesNommees = """
         SET IDENTITY_INSERT rcs.Affaire ON;
-        INSERT INTO rcs.Affaire (Id) SELECT DISTINCT l.IdAffaire FROM #lInstance AS l WHERE l.IdAffaire IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = l.IdAffaire);
+        INSERT INTO rcs.Affaire (Id) SELECT DISTINCT ISNULL(l.IdAffaire, 0) FROM #lInstance AS l WHERE NOT EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = ISNULL(l.IdAffaire, 0));
         SET IDENTITY_INSERT rcs.Affaire OFF;
         """;
 
@@ -137,6 +137,6 @@ internal static partial class LiensDuJeu
         var gestes = t.Colonnes.Where(c => c.V3 != cle)
             .Select(c => $"IF UPDATE({c.V2}){(c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
                 + $" FROM {Ecrite(t)} AS d JOIN inserted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)}{(t is Organes.Role && DuNom.Contains(c.V3) ? " JOIN rcs.Identite AS n ON n.Id = d.IdIdentite" : "")};");
-        return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {Echappe(string.Join(" ", gestes))}');";
+        return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {(t.V2 == "INSTANCE" ? "SELECT INSTN_ID_AFFRE AS IdAffaire INTO #lInstance FROM inserted; " + AffairesNommees : "")}{Echappe(string.Join(" ", gestes))}');";
     }
 }

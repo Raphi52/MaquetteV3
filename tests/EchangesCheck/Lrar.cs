@@ -77,7 +77,6 @@ internal static partial class BancLrar
         CREATE TABLE {0}.LIGNE_EDITION (LGEDT_ID_LGEDT int NOT NULL PRIMARY KEY, LGEDT_PLIEUSE_DATE_IMPRESSION datetime NULL,
             LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, LGEDT_PLIEUSE_DATE_REMISE datetime NULL,
             LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT money NULL, LGEDT_PLIEUSE_POIDS int NULL, LGEDT_PLIEUSE_NB_FEUILLE int NULL);
-        CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
         CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
             GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
         """;
@@ -140,7 +139,7 @@ internal static partial class BancLrar
         foreach (var m in mondes)
             foreach (var g in new[] { G1, G2 })
                 await Sql(m.Base(g), string.Format(CultureInfo.InvariantCulture, TablesGreffe, m.Schema) + (m.EstV2
-                    ? DiligencesV2 + "CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
+                    ? DiligencesV2 + "CREATE TABLE dbo.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY); CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
                       + "CREATE TABLE dbo.ACTION_RCS (ACTRC_ID_ACTRC int NOT NULL PRIMARY KEY, ACTRC_ID_DSRCS int NULL); CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int NOT NULL PRIMARY KEY); "
                       + "CREATE TABLE dbo.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);"
                     : ""));
@@ -291,7 +290,7 @@ internal static partial class BancLrar
                 INSERT INTO {s}.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_NUM_LRAR, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_ENTITE_SOURCE, DMNED_ID_DMND) VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
                     (4, '{Num(1001)}', 901, 'EVT_PROC', NULL);
                 INSERT INTO {LiensDuJeu.CibleDe(s + ".EVENEMENT_PROCEDURE")} (EVNPR_ID_EVNPR, EVNPR_NUMERO_SOURCE, EVNPR_ID_INSTN) VALUES (1, 900, 50), (2, 901, 51);
-                INSERT INTO {s}.INSTANCE VALUES (50), (51);
+                INSERT INTO {LiensDuJeu.CibleDe(s + ".INSTANCE")} (INSTN_ID_INSTN) VALUES (50), (51);
                 {diligences}
                 ALTER TABLE {s}.DEMANDE_EDITION ADD DMNED_LOT varchar(50),DMNED_NUM_GROUPE varchar(40),DMNED_MODE_ENVOI int,DMNED_ID_DSRCS int;
                 INSERT INTO {LiensDuJeu.CibleDe(s + ".DEMANDE")} (DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_DSRCS, DMND_TEXTE_PARAMETRE) VALUES (1000, 300, NULL, NULL), (1001, NULL, 400, 'IdDiligenceRcs=72');

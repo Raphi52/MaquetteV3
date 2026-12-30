@@ -343,7 +343,7 @@ internal static class Banc
                 ('SANSDOCX', 'Sans document Word', 'PARAM_SANSDOCX', 1, 1, 'INSTANCE'),
                 ('SANSPARAM', 'Sans paramètre', NULL, 1, 1, 'INSTANCE'),
                 ('ABSENT', 'Paramètre absent', 'PARAM_ABSENT', 1, 1, 'INSTANCE');
-            INSERT INTO jeu.InstanceV2 VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE) VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
                 (3950102, '2025R09002', 'PREVENTION BANC', '20250311', NULL, 77), (3950103, '2025R09003', 'SANS PARTIE', NULL, NULL, NULL);
             INSERT INTO v2.MANDATAIRE VALUES (3950601, 'Maître', 'Paul POSTULANT'), (3950602, 'Maître', 'Alain PLAIDANT');
             INSERT INTO v2.MODE_PRESENTATION VALUES ('R', 'représenté par'), ('P', 'comparant en personne');

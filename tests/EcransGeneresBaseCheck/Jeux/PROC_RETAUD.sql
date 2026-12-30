@@ -87,6 +87,7 @@ SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience
     (1700112, 1, ''20010316'', ''09:00'', ''C17'', NULL, NULL, ''AUD''), (1700113, 1, ''20010316'', ''14:00'', ''C17B'', NULL, NULL, ''AUD''),
     (1700114, 1, ''20010510'', ''09:00'', ''C17'', NULL, NULL, ''AUD''), (1700115, 1, ''20010510'', ''14:00'', ''C17'', NULL, NULL, ''AUD''),
     (1700116, 0, ''20010315'', ''11:00'', NULL, NULL, 1700301, ''CAB''), (1700117, 1, ''20010322'', ''09:00'', ''C17B'', NULL, NULL, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, EstActif) VALUES (1700401, ''G17R'', ''MR'', ''GREFFIERR'', 0); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
 INSERT INTO jeu.CompositionV2 (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1700201, 1700101, 1, 1700401, 1), (1700203, 1700110, 1, 1700401, 1), (1700204, 1700111, 1, 1700401, 1);', N'@aujourdhui datetime', @aujourdhui;
 
@@ -328,10 +329,10 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 
 -- LA FACTURE DU RENVOI (lot 16 du plan-0b5d53ce, 04/12/2026 ; EcrivainRetourAudience.cs, en-tete LA FACTURE) : PROC_MJUDS ne facture que
 -- si l'agent coche « Facturation », pour une affaire seule (PROC_MJUDS.cs:201-202, :239), au client du tableau (saisi, ou tire des
--- parties : Client.CreateClientInstance). Le code R17B (evenement EV17B, article ART17B, 10 euros sans groupe de TVA) sur trois
+-- parties : Client.CreateClientInstance). Le code R17B (evenement EV17B, article ART17B, 10 euros sans groupe de TVA) sur deux
 -- instances neuves de l'audience 1700117 (hors des recherches) : 1700034 (affaire 1700956, saisine 27/02/2026, partie defenderesse a
 -- l'adresse 1700871, sans client : le client divers est cree) et 1700035 (affaire 1700957) pour la facture et la tarification ;
--- 1700036 SANS affaire (refus, jumeau de 1700034). Les clients L3CPT (en compte, avec adresse) et L3SANSADR (sans adresse) : PROC_DCA.sql.
+-- une instance a toujours son affaire (PCOL-009) : le refus d'une instance sans affaire n'existe plus. Les clients L3CPT (en compte, avec adresse) et L3SANSADR (sans adresse) : PROC_DCA.sql.
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
     (1700871, '17', NULL, NULL, 'rue du Renvoi', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
@@ -341,13 +342,11 @@ INSERT INTO jeu.Affaire (Id, CreeLe) VALUES (1700956, ''20260227''), (1700957, '
 INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_AFFRE, INSTN_NUM_REP_GENERAL,
     INSTN_NUMERO_SOURCE, INSTN_DATE_SAISINE_GREFFE) VALUES
     (1700034, ''2026J17034'', ''RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL'', ''07'', 1700956, ''2026170034'', ''I1700034'', ''20260227''),
-    (1700035, ''2026J17035'', ''RENVOI TARIFE AUD'', ''07'', 1700957, ''2026170035'', ''I1700035'', ''20260227''),
-    (1700036, ''2026J17036'', ''RENVOI SANS AFFAIRE AUD'', ''07'', NULL, NULL, ''I1700036'', ''20260227'');
+    (1700035, ''2026J17035'', ''RENVOI TARIFE AUD'', ''07'', 1700957, ''2026170035'', ''I1700035'', ''20260227'');
 SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700534, 1700034, 1, 1700117, NULL, ''TC17'', ''J_15'', ''0'', ''A'', NULL),
-    (1700535, 1700035, 1, 1700117, NULL, ''TC17'', ''J_16'', ''0'', ''A'', NULL),
-    (1700536, 1700036, 1, 1700117, NULL, ''TC17'', ''J_17'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
+    (1700535, 1700035, 1, 1700117, NULL, ''TC17'', ''J_16'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_ADRBS) VALUES
     (1700841, 1700034, 1, ''MR'', N''RENVOI FACTURE DEMANDEUR'', N''RENVOI FACTURE DEMANDEUR'', ''D'', NULL),
     (1700842, 1700034, 2, ''PM'', N''RENVOI FACTURE SARL'', N''RENVOI FACTURE SARL'', ''F'', 1700871);';

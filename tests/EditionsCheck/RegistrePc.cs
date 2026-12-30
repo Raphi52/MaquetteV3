@@ -50,9 +50,9 @@ internal static partial class Programme
         await RecopierAsync(v2, $"SELECT * FROM dbo.CHIFFRES_PC WHERE CHFPC_ID_PRCLL IN ({pc})", cn, "v2.CHIFFRES_PC");
         await RecopierAsync(v2, "SELECT * FROM dbo.JUGE", cn, "pcol.Juge");
         await RecopierAsync(v2, "SELECT * FROM dbo.MANDATAIRE_PC", cn, "pcol.MandataireNomme");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})", cn, "jeu.InstanceV2");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc}))", cn, "v2.APPEL_AFFAIRE");
-        await RecopierAsync(v2, "SELECT * FROM dbo.AUDIENCE_CABINET", cn, "v2.AUDIENCE_CABINET");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})", cn, "pcol.Instance");
+        await RecopierAsync(v2, $"SELECT APPAF_ID_APPAF AS Id, APPAF_ID_INSTN AS IdInstance, APPAF_ID_ADNC AS IdAudience FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc}))", cn, "pcol.AppelAffaire");
+        await RecopierAsync(v2, "SELECT AUDNC_ID_ADNC AS Id, AUDNC_DATE AS DateAudience FROM dbo.AUDIENCE_CABINET", cn, "pcol.Audience");
         await RecopierAsync(v2, $"SELECT ADRBS_ID_ADRBS AS Id, ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN (SELECT PRCLL_ID_ADRBS FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode})", cn, "rcs.Adresse");
         await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", lus.Select(g => g.Edition))})", cn, "v2.DEMANDE_EDITION");
         var identiques = 0;

@@ -45,3 +45,26 @@ Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.Appe
 6. **« Envoyée à l'interconnexion des juridictions »** (`EstEnvoyeeExperian`, `EnvoyeeExperianLe`) reste sur l'instance. Celle des listes de codes est dans `edi.EnvoiListe`.
 7. **Une seule liste d'intervenants de relance**, visée deux fois par la relance : `AUTEUR` répétait trois codes d'`INTERVENANT`.
 8. **Le SQL de RIG v2 rangé en donnée** (procès-verbaux de non-dépôt, recherches de surveillances) garde ses noms V2, servis par `ModeleNeuf`.
+9. **Une ligne posée à la main dans la base de développement n'est pas reprise** (`procedures.md`, décision 16) : 17 instances, numéros 498465 à 498481.
+   Leurs 34 parties et 16 décisions restent en `v2` ; le compteur des instances repart après 498499, donc aucun numéro n'est donné deux fois.
+10. **Une instance a toujours son affaire, son type et sa nature ; un appel a toujours son classement.** C'est vrai de toutes les lignes de RIG_DEV : la base l'exige maintenant.
+    Un « code affaire absent » n'est donc plus un cas à traiter.
+
+## 4. Ce qui le garde
+
+| Contrôle | Ce qu'il prouve |
+|---|---|
+| `ImportCheck` | chaque colonne reprise, comparée valeur par valeur à RIG v2, jours compris |
+| `LecturesV2Check` | plus aucune lecture des tables de V2 remplacées ; plafond des procédures collectives 398 → 232 |
+| `ModeleV3Check` | noms, clés étrangères, colonnes que rien ne lit |
+| `TemoinsCheck` | les réponses du serveur, dont celles de 16 instances, avant et après |
+| `EchangesCheck` (`--judiciaire`, `--interjct`, `--infogreffe`, `--lrar`, `--decisions`), `EditionsCheck` | les flux et les documents comparés à ceux de RIG v2 |
+
+## 5. Ce qui reste en `v2`
+
+| Tables | Lot |
+|---|---|
+| `PARTIE`, `CHEF_DEMANDE`, `DECISION_JUDICIAIRE`, `VOIE_RECOURS`, `NOTE_PROCEDURE`, `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE` ; les listes `NAT_AFF_PART`, `QUALIF_*`, `DELIVRANCE`, `DEMAT_ORIGINE`, `RESSORT`, `CONTRADICTOIRE`, `AVANT_DIRE_DROIT` | 31 |
+| `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22 |
+
+La clé étrangère vers la décision se pose avec elle, au lot 31.

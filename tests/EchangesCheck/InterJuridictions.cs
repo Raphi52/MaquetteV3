@@ -338,7 +338,7 @@ internal static partial class BancDemat
         regles.RemoveAll(t => t.Cible != "edi.EnvoiListe" && roles.Any(r => r.V2 == t.Origine!.Table));
         // Une ligne supprimée garde le numéro de RIG v2, que sa règle donne hors de ses colonnes.
         foreach (var r in regles)
-            if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source[..r.Source.LastIndexOf(" ORDER BY", StringComparison.Ordinal)]}) AS s");
+            if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source}) AS s");
             else await VerserRegleAsync(cn, r, null, mots);
         foreach (var r in roles) await CopierLignes(source, cn, "dbo." + r.V2, "1 = 1", $"jeu.{r.V3}V2");
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");

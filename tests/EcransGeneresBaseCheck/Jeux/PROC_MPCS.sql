@@ -2,8 +2,8 @@
 -- (plan-676a4b19). Identifiants 1 705 xxx, roles 2026P175xx, sans code affaire. Le role est celui du retour d'audience : les
 -- appels du jeu se posent sur l'audience 1700101 de PROC_RETAUD.sql (a J-10, dans sa fenetre), et y apparaissent aussi
 -- (PROC_RETAUD.attendu) : ces deux appels (1705501, 1705502) sont ecrits par PROC_RETAUD.sql, joue apres, une fois son audience posee
--- (un appel vise son audience par une cle etrangere depuis PCOL-001). Les instances portent une procedure collective (INSTN_ID_PRCLL)
--- SANS ligne dans jeu.ProcedureCollectiveV2 (PROC_MPC lit toutes les PC, decision du lot 3), sauf 1705941 et 1705942, que leurs demandes visent (lot 20).
+-- (un appel vise son audience par une cle etrangere depuis PCOL-001). La procedure de chaque instance est posee sans numero (cle etrangere de
+-- pcol.Instance, PCOL-009) ; la liste de PROC_MPC, qui lit toutes les procedures, les montre (PROC_MPC.attendu).
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_MPCS.attendu ; recherches : PROC_MPCS.recherches.
 
 -- 1705001 : PC, non traitee, sur l'audience 1700101 (retenue). 1705002 : PC deja traitee (resultat J ; ecartee, jumeau 1705001).
@@ -99,6 +99,7 @@ SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience
     (1705122, 1, ''20010912'', ''09:00'', ''M17B'', ''AUD''), (1705123, 1, ''20010913'', ''09:00'', ''M17B'', ''AUD''),
     (1705124, 1, ''20011017'', ''09:00'', ''M17B'', ''AUD''), (1705125, 1, ''20011018'', ''09:00'', ''M17B'', ''AUD''),
     (1705126, 1, ''20011018'', ''14:00'', ''M17B'', ''AUD''), (1705127, 1, ''20990215'', ''09:00'', ''M17B'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, EstActif) VALUES (1705141, ''G17M'', ''MR'', ''GREFFIERM'', 0); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
 INSERT INTO jeu.CompositionV2 (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1705131, 1705122, 1, 1705141, 1), (1705132, 1705122, 2, 1705141, 0), (1705133, 1705123, 1, 1705141, 1);
 SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
@@ -147,7 +148,8 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
      2, 0, ''ORDO'', 1, ''FUSION_RIG'', ''CFE17'');
 -- La procedure de 1705041 et de 1705042 : la demande que « Decider » cree la vise (cle etrangere de rcs.DemandeObjet, lot 20). Sans numero, elle ne change
 -- aucun numero de la demande ; la liste de PROC_MPC, qui lit toutes les procedures, la montre (PROC_MPC.attendu).
-INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR) VALUES (1705941, ''PC EDITION UN'', 0, 0), (1705942, ''PC EDITION DEUX'', 0, 0);
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR) VALUES (1705941, ''PC EDITION UN'', 0, 0), (1705942, ''PC EDITION DEUX'', 0, 0),
+    (1705943, ''PC REGLAGE ABSENT'', 0, 0), (1705981, ''PC COMPO UN'', 0, 0), (1705982, ''PC COMPO DEUX'', 0, 0), (1705983, ''PC DEJA APPELEE'', 0, 0), (1705984, ''PC MESURE'', 0, 0), (1705991, ''PC GESTE UN'', 0, 0), (1705992, ''PC GESTE DEUX'', 0, 0), (1705993, ''PC GESTE TENUE'', 0, 0), (1705995, ''PC GESTE TRAITEE'', 0, 0), (1705996, ''PC GESTE DELIBEREE'', 0, 0), (1705997, ''PC GESTE SANS COMPO'', 0, 0), (1705998, ''PC TRAITEE AUD'', 0, 0), (1705999, ''PC MPCS AUD'', 0, 0);
 INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_NUMERO_SOURCE) VALUES
     (1705041, ''2026P17541'', ''PC EDITION UN'', ''08'', 1705941, ''2001000041'', ''I1705041''),
     (1705042, ''2026P17542'', ''PC EDITION DEUX'', ''08'', 1705942, ''2001000042'', ''I1705042''),

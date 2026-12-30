@@ -112,7 +112,7 @@ internal static partial class BancJudiciaire
             var siennes = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var (quoi, v2, v3) in new (string, string, string)[]
             {
-                ("affaire", Affaire("dbo."), Affaire("v2.")), ("partie", PartiesDe("dbo."), PartiesDe("v2.")),
+                ("affaire", Affaire("dbo.INSTANCE"), Affaire("jeu.InstanceV2")), ("partie", PartiesDe("dbo."), PartiesDe("v2.")),
                 ("audience", "SELECT APPAF_ID_ADNC a, APPAF_TYPE_CLASSEMENT c, APPAF_HEURE_APPEL h FROM APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @n AND APPAF_NUM_ORDRE = 1", "SELECT IdAudience a, TypeClassement c, HeureAppel h FROM pcol.AppelAffaire WHERE IdInstance = @n AND NumeroOrdre = 1"),
                 ("chef de demande", Chef("dbo."), Chef("v2.")),
                 ("demande du site", Web("dbo."), Web("v2.")),
@@ -163,7 +163,7 @@ internal static partial class BancJudiciaire
         Exiger(rejet is IssueGeste.Fait && V(suivi["e"]) == "R" && V(suivi["m"]) == "Il manque l'assignation" && V(suivi["s"]) == "10", "un refus : l'avocat lit le motif sur le site, rien ne part à la plateforme des avocats");
         Exiger(await EnrolementsSiteWeb.ConfirmationAsync(b.Greffe, premier, "greffe@exemple.fr", default) is null, "un refus n'a pas de confirmation, comme dans RIG v2");
 
-        static string Affaire(string s) => $"SELECT INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_TYPE_INSTANCE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_NOM_COURANT, INSTN_DELIVRANCE, INSTN_DEMAT_ORIGINE FROM {s}INSTANCE WHERE INSTN_ID_INSTN = @n";
+        static string Affaire(string s) => $"SELECT INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_TYPE_INSTANCE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_NOM_COURANT, INSTN_DELIVRANCE, INSTN_DEMAT_ORIGINE FROM {s} WHERE INSTN_ID_INSTN = @n";
         // La presentation de la partie change a l'audience (« NC », non comparante) : seule celle du demandeur se compare.
         static string PartiesDe(string s) => $"SELECT PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_SIREN, PRT_FORME_JURIDIQUE_UTI, PRT_ID_RPRTR, PRT_ID_PRTRP, PRT_ABREGE, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_DATE_ACTE, CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN PRT_MODE_PRESENTATION END Presentation FROM {s}PARTIE WHERE PRT_ID_INSTN = @n AND PRT_QUALIF_PARTIE IN ('D', 'F') ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE";
         static string Chef(string s) => $"SELECT CHFDM_CODE_CHEF, CHFDM_MONNAIE, CHFDM_SOMME FROM {s}CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @n AND CHFDM_NUM_ORDRE = 1";

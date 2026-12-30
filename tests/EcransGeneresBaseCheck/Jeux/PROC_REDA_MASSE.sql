@@ -47,7 +47,7 @@ SELECT n, ''REDA_DECI_JUD'', n, ''MODRM20'' FROM (VALUES (2000801), (2000803), (
 
 -- La liste sans recherche (la fenetre du retour d'audience, J-10 a J : INTERV_AUD_DATE_MIN_RETAUD = 10, PROC_RETAUD.sql) : l'audience
 -- 2000802, neuf jours avant le jour du banc, et sa decision 2000810 (brouillon, avec son document REDA : hors de « Signature
--- électronique »). L'appel n'a pas de type de classement : le retour d'audience ne le lit pas.
+-- électronique »). Le retour d'audience le montre aussi (PROC_RETAUD.attendu).
 EXEC sp_executesql N'
 SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000802, DATEADD(day, -9, @aujourdhui), ''09:30'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES (2000810, ''2026RM20810'', ''REDA J'', ''CX'');

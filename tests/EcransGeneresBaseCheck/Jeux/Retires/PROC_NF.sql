@@ -72,13 +72,14 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
     (1520021, 1520002, 1, ''M.'', NULL, ''D'', NULL, 1520102);';
 
 -- Les saisies NF : une ouverte (V, sur l'instance 1400307 en 2J -- rattachee a la PC 1400101 par PROC_JOIN.sql ; une demande
--- validee ne verrouille pas), une interrompue (I, liee en 2J a l'identifiant 1520009 qu'aucune instance ne porte : elle ne
--- verrouille donc aucune instance d'un autre jeu), une a ouvrir (W, sans instance) ; ecartee : supprimee (X).
+-- validee ne verrouille pas), une interrompue (I, liee en 2J a l'instance 1520009, posee ici pour elle seule : elle ne
+-- verrouille aucune instance d'un autre jeu), une a ouvrir (W, sans instance) ; ecartee : supprimee (X).
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom, NumeroIndicatif) VALUES
     (1520201, ''D1520200201'', ''V'', ''NF'', 0, ''NF OUVERTE'', ''1990J14306''),
     (1520202, ''D1520200202'', ''I'', ''NF'', 0, ''NF INTERROMPUE'', ''1990J20009''),
     (1520203, ''D1520200203'', ''W'', ''NF'', 0, NULL, NULL),
     (1520204, ''D1520200204'', ''X'', ''NF'', 0, ''NF SUPPRIMEE'', NULL);
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1520009, ''1990J20009'', ''NF INTERROMPUE'');
 INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES
     (1520251, 1520201, ''Instance'', ''1400307''), (1520252, 1520202, ''Instance'', ''1520009'');';

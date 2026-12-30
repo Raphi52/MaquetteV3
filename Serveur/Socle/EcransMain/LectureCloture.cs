@@ -236,7 +236,7 @@ public static class LectureCloture
     /// saisine d'office. <paramref name="huissier"/> : l'huissier de la convocation (<see cref="HuissierConvocation"/>).
     /// </summary>
     private static string RequeteEnrolements(string huissier, string filtre) => $"""
-        SELECT TOP (@plafond) i.Id, i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
+        SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
                ISNULL(ap.Libelle, ISNULL(i.TypeActeProcedure, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
                app.DateAudience, app.Heure, app.Chambre, app.TypeClassement, app.HeureAppel,

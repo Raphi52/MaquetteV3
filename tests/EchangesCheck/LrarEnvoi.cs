@@ -344,7 +344,7 @@ internal static class BancEnvoiLrar
                 FROM v2.DEMANDE_EDITION JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT v2.MAQUETTE SELECT DISTINCT MQTT_CODE_MAQUETTE,MQTT_ENTETE_FORMAT_PLIEUSE
                 FROM {source}.v2.MAQUETTE JOIN {source}.v2.DEMANDE_EDITION ON DMNED_CODE_MAQUETTE=MQTT_CODE_MAQUETTE JOIN #reference ON id=DMNED_ID_DMNED;
-                INSERT jeu.InstanceV2 SELECT DISTINCT INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE
+                INSERT jeu.InstanceV2 (INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE) SELECT DISTINCT INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE
                 FROM {source}.jeu.InstanceV2 JOIN {source}.v2.DEMANDE_EDITION ON INSTN_NUMERO_SOURCE=DMNED_VALEUR_ID_SOURCE
                 JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT soc.Compte(IdV2,CompteWindows,Nom,Prenom,Abrege,Civilite)
@@ -429,7 +429,7 @@ internal static class BancEnvoiLrar
     private const string Jeu = """
         INSERT soc.Compte(IdV2,CompteWindows,Nom,Prenom,Abrege,Civilite) VALUES(1,'test','XTest','XTest','ABREGE','');
         INSERT v2.UTILISATEUR VALUES(1,'XX');
-        INSERT jeu.InstanceV2 VALUES(8,'REFTEST','INST-8'),(9,'EVTEST','INST-9');
+        INSERT jeu.InstanceV2 (INSTN_ID_INSTN,INSTN_NUM_ROLE,INSTN_NUMERO_SOURCE) VALUES(8,'REFTEST','INST-8'),(9,'EVTEST','INST-9');
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUMERO_SOURCE) VALUES(1,9,'EV-1');
         INSERT v2.MAQUETTE VALUES('LETTRE',0),('ENTETE',1);
         INSERT v2.GROUPE_IMPRESSION VALUES('G','AMIJUD','I'),('Z','AUTRE','P');

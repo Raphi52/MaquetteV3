@@ -435,8 +435,6 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         {
             var seule = appels[0];
             var instanceFacture = instances[seule.IdInstance];
-            if (instanceFacture.IdAffaire is null)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, $"L'instance du rôle {seule.Role} n'a pas d'affaire : sa facture n'a pas où s'écrire."));
             if (saisiClient.Length > 0)
             {
                 var (lu, refus) = await FacturationV2.ClientSaisiAsync(geste, ParametreClient, saisiClient, ct);
@@ -582,7 +580,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         {
             var seule = appels[0];
             var demande = demandes[seule.IdInstance];
-            var idAffaire = demande.Instance.IdAffaire!.Value;
+            var idAffaire = demande.Instance.IdAffaire;
             if (articlesFacture.Count == 0) compteRenduFacture = "aucun article à facturer pour l'événement du code";
             else
             {
@@ -617,7 +615,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             {
                 var demande = demandes[m.Appel.IdInstance];
                 if (m.Motif is not null) { parties.Add($"{m.Appel.Role} sans facture : {m.Motif}"); continue; }
-                var idAffaire = demande.Instance.IdAffaire!.Value;
+                var idAffaire = demande.Instance.IdAffaire;
                 var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, saisiFacturation == Tarifer, idAffaire,
                     new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), m.Articles, m.Client!.Choisi, m.DateReference,
                     m.Appel.Role, "", ct);
@@ -777,7 +775,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
                 if (lus is null) return (null, IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), refusArticles!)));
                 articles.AddRange(lus);
             }
-            var clientAffaire = instance.IdAffaire is { } affaire ? await ClientAffaireAsync(geste, affaire, ct) : null;
+            var clientAffaire = await ClientAffaireAsync(geste, instance.IdAffaire, ct);
             var motif = clientAffaire is null ? "aucun client sur l'affaire"
                 : !clientAffaire.Actif ? $"le client {clientAffaire.Designation} de l'affaire n'est pas actif"
                 : articles.Count == 0 ? "aucun article à facturer pour l'événement du code"
@@ -873,7 +871,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
 
     /// <summary>L'instance telle que la demande et les editions du renvoi la lisent (et celles de la mise au point des chambres,
     /// EcrivainMiseAuPointChambres.cs).</summary>
-    internal sealed record InstanceRenvoi(int? IdAffaire, string NomCourant, string RepGeneral, int? IdPc, int? IdPrevention,
+    internal sealed record InstanceRenvoi(int IdAffaire, string NomCourant, string RepGeneral, int? IdPc, int? IdPrevention,
                                          EditionsEvenementV2.Instance Editions);
 
     internal static async Task<InstanceRenvoi> LireInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
@@ -887,7 +885,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         await r.ReadAsync(ct);
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
         int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
-        return new InstanceRenvoi(Id("INSTN_ID_AFFRE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
+        return new InstanceRenvoi((int)r["INSTN_ID_AFFRE"], FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
             Id("INSTN_ID_PRCLL"), Id("INSTN_ID_PREVE"),
             new EditionsEvenementV2.Instance(idInstance, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), Texte("INSTN_NUMERO_SOURCE"),
                                              Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"))

@@ -229,7 +229,7 @@ internal static class OrdonnancesPresidentV2
     {
         string role, nomCourant;
         DateTime? saisine;
-        int? affaire;
+        int affaire;
         await using (var r = await geste.LireAsync("""
             SELECT NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateSaisine AS INSTN_DATE_SAISINE_GREFFE, IdAffaire AS INSTN_ID_AFFRE FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", n)))
@@ -238,18 +238,16 @@ internal static class OrdonnancesPresidentV2
             role = FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim();
             nomCourant = FormeLigne.Texte(r, "INSTN_NOM_COURANT");
             saisine = FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE");
-            affaire = r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture);
+            affaire = (int)r["INSTN_ID_AFFRE"];
         }
         string? ordonnance = null;
         await using (var r = await geste.LireAsync($"SELECT TypeOrdonnance FROM ({AFacturerSql(nature, relance)}) AS o WHERE o.IdInstance = @i", ct,
                          new SqlParameter("@i", n)))
             if (await r.ReadAsync(ct)) ordonnance = FormeLigne.Texte(r, "TypeOrdonnance").Trim();
         if (ordonnance is null) return (null, $"Instance {role} : {await HorsDeLaRegleAsync(geste, n, nature, relance, ct)}");
-        if (affaire is not { } idAffaire)
-            return (null, $"Instance {role} : elle n'a pas d'affaire, la facture n'a nulle part où s'inscrire ; elle se facture dans « Modifier une instance ».");
         if (saisine is not { } dateSaisine)
             return (null, $"Instance {role} : sans date de saisine, ses articles ne se tarifent pas (Instance.DateReferenceFacturation).");
-        return (new Retenue(id, n, role, nomCourant, dateSaisine, idAffaire, ordonnance), null);
+        return (new Retenue(id, n, role, nomCourant, dateSaisine, affaire, ordonnance), null);
     }
 
     /// <summary>Pourquoi une instance n'est pas une ordonnance a facturer (la regle, en-tete) : pas une injonction de la nature, encore a

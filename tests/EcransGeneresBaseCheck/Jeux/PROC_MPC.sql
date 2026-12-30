@@ -84,7 +84,9 @@ INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, I
     INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE) VALUES
     (1316301, ''2027J16301'', ''MPC ALPHA'', 1316101, NULL, NULL, NULL, NULL, NULL),
     (1316302, ''2027J16302'', ''MPC PRV GAMMA'', NULL, 1316201, ''PR'', ''REQ'', ''20260112'', ''20260113''),
-    (1316303, ''2027J16303'', ''MPC GAMMA'', 1316103, NULL, ''08'', ''ASS'', ''20260205'', ''20260206'');
+    (1316303, ''2027J16303'', ''MPC GAMMA'', 1316103, NULL, ''08'', ''ASS'', ''20260205'', ''20260206''),
+    -- Le numero de la prevention 1316201, porte par une instance : la demande 1316404 vise celle-ci (2J) et ne verrouille pas la prevention (2R).
+    (1316201, ''2027J16201'', ''MPC NUMERO DE PRV'', NULL, NULL, NULL, NULL, NULL, NULL);
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, NomAgent) VALUES
     (1316401, ''27016000001'', ''Q'', ''MPC'', 1, ''M. AUTRE BANC''),
     (1316402, ''27016000002'', ''V'', ''MPC'', 0, ''M. AUTRE BANC''),

@@ -37,7 +37,7 @@ INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_OR
 INSERT INTO v2.MESURE (MSINS_ID_MSINS, MSINS_ID_INSTN, MSINS_ID_DCJDC, MSINS_NUM_MESURE) VALUES (2000701, 2000701, 2000701, NULL);';
 
 -- La liste sans recherche (la fenetre de RIG v2, J-3 a J+3) : l'audience 2000703, la veille du jour du banc (hors de la fenetre [J+1 ; J+15] de « Composition », PROC_COMPO), et sa decision 2000706
--- (minute editee). L'appel n'a pas de type de classement : le retour d'audience ne le lit pas.
+-- (minute editee). Le retour d'audience le montre aussi (PROC_RETAUD.attendu).
 EXEC sp_executesql N'
 SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000703, DATEADD(day, -1, @aujourdhui), ''11:00'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES (2000706, ''2026IL20706'', ''IMPLEG F'', ''CX'');

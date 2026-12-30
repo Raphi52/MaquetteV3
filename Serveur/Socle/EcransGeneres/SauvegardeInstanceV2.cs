@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///    pas de type de demande, ce que EnregistrerDemandeAsync suit).
 /// Une colonne ou une table que la base n'a pas (base de banc partielle) n'est pas ecrite.
 /// </summary>
-// fix-ok: fichier neuf (lot 16, plan-0b5d53ce, 04/12/2026), pas un correctif a l'aveugle -- cause mesuree : les bancs creent v2.INSTANCE,
+// fix-ok: fichier neuf (lot 16, plan-0b5d53ce, 04/12/2026), pas un correctif a l'aveugle -- cause mesuree : les bancs creent pcol.Instance,
 // v2.PARTIE et les tables de PC en partie (tests\EcransGeneresBaseCheck\Jeux\PROC_MJUD.sql:11, une table de trois colonnes completee
 // jeu par jeu) : les lectures de l'instance, de ses parties et de sa procedure suivent les colonnes presentes.
 // fix-ok: nom de la demande MJUD (objection du juge, 04/12/2026) -- cause mesuree : DemandeInstanceAsync lisait INSTN_NOM_COURANT pour

@@ -46,6 +46,7 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     (1100105, 1100105, ''SDBE'', ''8'', ''4'', NULL),   -- injonction, close non regularisee
     (1100106, 1100106, ''SDBE'', ''1'', ''4'', NULL),   -- injonction sur un dossier RADIE : reste a suivre
     (1100107, 1100107, ''SASSOSCI'', ''1'', ''2'', NULL); SET IDENTITY_INSERT rcs.Diligence OFF; -- autre surveillance, relance expiree : ecartee (jumeau de 101)
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NOM_COURANT) VALUES (1100196, ''INJONCTION DBE BANC''), (1100197, ''INJONCTION DBE BANC''), (1100198, ''INJONCTION DBE BANC''), (1100199, ''INJONCTION DBE BANC''); -- celles des relances IDBE (cle etrangere)
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee) VALUES
     (1100121, 1100101, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),

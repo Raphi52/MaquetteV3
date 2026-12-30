@@ -45,6 +45,7 @@ SELECT v.Id, v.Id, v.Nature, CASE WHEN v.Id = 1100304 THEN ''9'' ELSE ''1'' END,
        CASE WHEN v.Id = 1100304 THEN DATEADD(DAY, -8, @aujourdhui) END
 FROM (VALUES (1100301, ''SDCA''), (1100302, ''SDCA''), (1100303, ''SDCA''), (1100304, ''SDCA''), (1100305, ''SDCA''),
              (1100306, ''SDCA''), (1100307, ''SDCA''), (1100310, ''SASSOSCI'')) AS v (Id, Nature); SET IDENTITY_INSERT rcs.Diligence OFF;
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NOM_COURANT) VALUES (1100399, ''INJONCTION DCA BANC''); -- celle des relances IDCA (cle etrangere)
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee)
 SELECT v.Id + 20, v.Id, 1, DATEADD(DAY, -90, @aujourdhui), DATEADD(DAY, -60, @aujourdhui), ''S'', NULL, 0

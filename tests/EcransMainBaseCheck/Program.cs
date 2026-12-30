@@ -517,13 +517,13 @@ Exiger(ouvPanne is { Bloquant: true, Ouverts.Length: 0 } && ouvPanne.Message != 
 // la demande qui tient l'instance (2J, en cours ou W/I/N). Joue en dernier : ses demandes n'entrent dans aucun controle
 // precedent. Identifiants 1 530 0xx (lot 5 : 1 500 000 a 1 599 999).
 // 1530001 (JROP) : une facture a un client sur une demande de son affaire, deux evenements survenus et un a venir plus recent ;
-// 1530002 (JROP) : une facture SANS client (jumeau : a facturer), tenue par une demande en cours, sans nature ni evenement ;
+// 1530002 (JROP) : une facture SANS client (jumeau : a facturer), tenue par une demande en cours, de nature « 0 » (sans nature, une instance de RIG v2 porte ce code) et sans evenement ;
 // 1530003 (JRCT) : hors de la serie de la recherche (jumeau de 1530001, meme affaire).
 await Sql("""
-    INSERT INTO jeu.TypeAffaireV2 VALUES ('OP53', 'JROP'), ('CT53', 'JRCT');
-    INSERT INTO jeu.NatureAffaireV2 VALUES ('N53', 'Opposition du banc');
+    INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE) VALUES ('OP53', 'JROP'), ('CT53', 'JRCT');
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES ('N53', 'Opposition du banc');
     INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('JUG53', 'Jugement du banc'), ('ASS53', 'Assignation du banc');
-    INSERT INTO jeu.InstanceV2 VALUES
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_DATE_ENROLEMENT, INSTN_ID_AFFRE) VALUES
         (1530001, '2026J53001', 'DEPOT ALPHA # DEPOT BETA', 'OP53', 'N53', '20260203', 1530101),
         (1530002, '2026J53002', 'DEPOT GAMMA', 'OP53', NULL, '20260204', 1530102),
         (1530003, '2026J53003', 'DEPOT HORS SERIE', 'CT53', 'N53', '20260205', 1530101);
@@ -544,7 +544,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(depots.Lignes[1] is { Denomination: "DEPOT ALPHA # DEPOT BETA", Nature: "Opposition du banc", DernierEvenement: "Jugement du banc", DemandeEnCours: "", AFacturer: false }
            && depots.Lignes[1].DateEvenement == new DateTime(2026, 2, 5) && depots.Lignes[1].Enrolement == new DateTime(2026, 2, 3),
         "depots judiciaires : le dernier evenement SURVENU (pas celui a venir), la nature par son libelle ; une facture a un client : rien a facturer");
-    Exiger(depots.Lignes[0] is { Nature: "", DernierEvenement: "", DemandeEnCours: "D1530203", AFacturer: true } && depots.Lignes[0].DateEvenement is null,
+    Exiger(depots.Lignes[0] is { Nature: "0", DernierEvenement: "", DemandeEnCours: "D1530203", AFacturer: true } && depots.Lignes[0].DateEvenement is null,
         "depots judiciaires : facture sans client -> a facturer (PROC_DEPOTJUD.cs:58-64) ; la demande en cours qui la tient (2J)");
     var un = await LectureDepotsJud.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == 2, $"depots judiciaires : plafond 1 -> une ligne, total 2 ({un.Total})");
@@ -576,7 +576,7 @@ await Sql("""
         ('AUD', 'Audience des lots 14 et 19', 0, 1), ('B9', 'Audience du lot 19', 0, 1);   -- hors saisie : les listes de saisie ne les montrent pas
     INSERT INTO pcol.Chambre (Code, Libelle, EstActif) VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0), ('2', 'Chambre 2', 0);
     INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
-    INSERT INTO jeu.TypeClassementV2 VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
+    INSERT INTO jeu.TypeClassementV2 (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_UTILISABLE_SAISIE) VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
     INSERT INTO pcol.Cabinet (Code, Libelle) VALUES ('CAB79', 'Cabinet du banc 79');
     INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
     -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
@@ -926,7 +926,6 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
 // ============================================================ 8. DONNEES DE L'ANCIENNE SECTION « RECHERCHE D'AFFAIRES »
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
 // a sa place : les tables AFFAIRE, VENTILATION et ARTICLE_UTILISE et leurs lignes, que les sections 13 a 22 lisent.
-await Sql("");
 await Sql("""
     CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_AFFRE int NULL, VENTI_MONTANT money NULL);
     CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NULL);
@@ -1306,7 +1305,7 @@ await Sql("""
         (2000101, '2026J10101', 'REDA ALPHA - ouverture', 'CT10'), (2000102, '2025R10102', 'REDA BETA - refere', 'RF10'),
         (2000103, '2024J10103', 'REDA GAMMA - PC', 'PC10'), (2000104, '2026J10104', 'REDA OPPOSITION', 'OP10'),
         (2000105, '2026P10105', 'REDA PREVENTION', 'PR10');
-    INSERT INTO jeu.TypeDecisionV2 VALUES ('TD10E', 'Jugement avec expertise', 'EXP'), ('TD10S', 'Jugement simple', NULL);
+    INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_TYPE_MESURE_LIE) VALUES ('TD10E', 'Jugement avec expertise', 'EXP'), ('TD10S', 'Jugement simple', NULL);
     INSERT INTO v2.SENS_GENERAL VALUES ('F10', 'Favorable du banc');
     INSERT INTO v2.RESSORT VALUES ('1', 'Premier ressort du banc');
     INSERT INTO v2.AVANT_DIRE_DROIT VALUES ('0', 'Non (banc)');

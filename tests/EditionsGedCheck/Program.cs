@@ -234,9 +234,9 @@ internal static class Banc
             -- Une PC et sa PC jointe (chacune son instance et sa decision), une PC d'une autre affaire, une prevention sans prevention jointe.
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_PRCLL_PC_JOINTE) VALUES (3970101, '2026PC0001', NULL), (3970102, '2026PC0002', 3970101), (3970103, '2026PC0003', NULL);
             INSERT INTO v2.PREVENTION VALUES (3970401, '2026PR0001', NULL);
-            INSERT INTO jeu.InstanceV2 VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
                 (3970204, '2026J00004', NULL, 3970401);
-            INSERT INTO jeu.TypeDecisionV2 VALUES ('JGOUV', 'Jugement d''ouverture'), ('JGCLO', 'Jugement de clôture');
+            INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN) VALUES ('JGOUV', 'Jugement d''ouverture'), ('JGCLO', 'Jugement de clôture');
             INSERT INTO v2.DECISION_JUDICIAIRE VALUES (3970301, 3970201, 1, '20260301', '20260302', 'JGOUV'), (3970302, 3970202, 1, NULL, '20260310', 'JGOUV'),
                 (3970303, 3970203, 1, NULL, '20260315', 'JGCLO'), (3970304, 3970204, 1, NULL, '20260320', 'JGOUV');
             -- Le parametrage de la GED judiciaire de RIG_DEV : les etats, deux natures, la nature par defaut (PARAM_DEFAUT / NATURE_DOC = ASS).

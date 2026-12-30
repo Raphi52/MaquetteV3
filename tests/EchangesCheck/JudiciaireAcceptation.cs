@@ -102,8 +102,9 @@ internal static partial class BancJudiciaire
             foreach (var l in await Lire(b.Rig, $"SELECT {prefixe}_VALEUR v, {prefixe}_INFOGREFFE i FROM {table} WHERE {prefixe}_VALEUR <> ''"))
                 await Lire(b.Greffe, $"IF EXISTS (SELECT 1 FROM {cible} WHERE Code = @v) UPDATE {cible} SET CodeInfogreffe = @i WHERE Code = @v ELSE BEGIN TRY INSERT INTO {cible} (Code, CodeInfogreffe) VALUES (@v, @i) END TRY BEGIN CATCH END CATCH", ("@v", l["v"]), ("@i", l["i"]));
         }
+        // Un numéro de répertoire (JGAFF) tient en 10 caractères, un numéro de rôle en 11.
         foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
-            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), 5, 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
+            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), IIF(@t = 'JGAFF', 4, 5), 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
         await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
     }
 

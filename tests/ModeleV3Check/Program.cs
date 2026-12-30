@@ -508,7 +508,7 @@ static class Refonte
             "MoisDateFixeProcedure SemainesDateFixeProcedure JoursDateFixeProcedure MoisDateMaximaleProcedure SemainesDateMaximaleProcedure JoursDateMaximaleProcedure " +
             "MoisDateMinimaleProcedure SemainesDateMinimaleProcedure JoursDateMinimaleProcedure"),
         ("pcol.TypeEvenement", "lue par le dépôt judiciaire selon le type d'affaire (EcritureDepotsJud), qui compose le nom de la colonne (Procedures.ColonneV3)",
-            "EstCompatibleOrdonnance EstCompatibleInjonctionPayer EstCompatibleJugeCommissaire EstCompatibleContentieux EstCompatibleRefere EstCompatibleProcedure EstCompatiblePrevention EstCompatibleExpertise"),
+            "EstCompatibleInjonctionPayer EstCompatibleExpertise"),
         ("pcol.MotifCloture", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleDissolution"),
         ("pcol.Solution", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleeDissolution"),
         ("pcol.Evenement", "la voie de recours que l'évènement suit (1 601 dans RIG_DEV) : le lien sert à la reprise des voies de recours (lot 31)", "NumeroSourceRecours"),
