@@ -28,6 +28,7 @@ import {
   actionsExportCopie, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 /** Un instant du serveur en « 21/11/2026 14:05 » ; la valeur brute si elle ne se lit pas. */
 function quand(instant: string): string {
@@ -99,8 +100,6 @@ export interface ProprietesEcranConflits {
 
 const Message = { margin: 0, padding: 'var(--rig-esp-2) var(--rig-esp-3)' } as const
 const Coupe = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-const Aide = { margin: 0, fontSize: 'var(--rig-fs-dense)', color: 'var(--rig-texte-2)' } as const
-const Detail = { padding: 'var(--rig-esp-2) var(--rig-esp-3)', borderTop: '1px solid var(--rig-bord)' } as const
 
 /** Une valeur pour l'agent : vide se lit « (vide) », une date ISO jj/mm/aaaa, une case a cocher « Oui » ou « Non ». */
 export function lisible(valeur: string | null): string {
@@ -232,7 +231,7 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
             {vue.tables.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
           </select>
         </label>
-        <p style={Aide}>
+        <p className="rig-registre-dit">
           La V3 a gardé sa version dans les deux bases. Ressaisissez dans la V3 ce que l'ancien RIG avait écrit, s'il le faut,
           puis marquez l'écart traité.
         </p>
@@ -336,34 +335,37 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
         </PiedListe>
 
         {detail && (
-          <div style={Detail} aria-label="Détail de l'écart">
-            <Intitule className="rig-kicker">{detail.fiche}</Intitule>
-            <p style={Aide}>
-              Ancien RIG : {quand(detail.dateV2)}{detail.auteurV2 ? ` par ${detail.auteurV2}` : ' (auteur non noté par l\'ancien RIG)'}
-              {' · '}V3 : {quand(detail.dateV3)} par {detail.auteurV3}
-              {detail.traiteLe && <>{' · '}traité par {detail.traitePar} le {quand(detail.traiteLe)}</>}
-            </p>
-            <table className="rig-table" style={{ tableLayout: 'fixed', marginTop: 'var(--rig-esp-2)' }}>
-              <colgroup><col style={{ width: '34%' }} /><col style={{ width: '33%' }} /><col style={{ width: '33%' }} /></colgroup>
-              <thead><tr><th>Champ</th><th>Écrit par l'ancien RIG (perdu)</th><th>Gardé par la V3</th></tr></thead>
-              <tbody>
-                {detail.champs.map((c) => (
-                  <tr key={c.champ}>
-                    <td style={Coupe} title={`${c.libelle} (${c.champ} dans l'ancien RIG)`}>{c.libelle}</td>
-                    <td style={Coupe} title={lisible(c.valeurV2)}>{lisible(c.valeurV2)}</td>
-                    <td style={Coupe} title={lisible(c.valeurV3)}>{lisible(c.valeurV3)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="rig-criteres__actions" style={{ marginTop: 'var(--rig-esp-2)' }}>
-              {destination(detail.cible) && (
-                <button className="rig-bouton" onClick={() => ouvrirFiche(detail)}>Ouvrir la fiche</button>
-              )}
-              {!detail.traiteLe && vue.peutTraiter && (
-                <button className="rig-bouton rig-bouton--fort" disabled={occupe} onClick={() => void traiter(detail.id)}>Traité</button>
-              )}
-            </div>
+          <div className="rig-registre-fiche" role="group" aria-label="Détail de l'écart">
+            <MosaiqueDe groupes={[
+              { titre: detail.fiche, sujet: 'Conflit', champs: detail.champs.length, liste: true, teinte: detail.traiteLe ? 'vert' : detail.enRouge ? 'rouge' : 'orange', contenu: <>
+                <p className="rig-registre-dit">
+                  Ancien RIG : {quand(detail.dateV2)}{detail.auteurV2 ? ` par ${detail.auteurV2}` : ' (auteur non noté par l\'ancien RIG)'}
+                  {' · '}V3 : {quand(detail.dateV3)} par {detail.auteurV3}
+                  {detail.traiteLe && <>{' · '}traité par {detail.traitePar} le {quand(detail.traiteLe)}</>}
+                </p>
+                <table className="rig-table" style={{ tableLayout: 'fixed' }}>
+                  <colgroup><col style={{ width: '34%' }} /><col style={{ width: '33%' }} /><col style={{ width: '33%' }} /></colgroup>
+                  <thead><tr><th>Champ</th><th>Écrit par l'ancien RIG (perdu)</th><th>Gardé par la V3</th></tr></thead>
+                  <tbody>
+                    {detail.champs.map((c) => (
+                      <tr key={c.champ}>
+                        <td style={Coupe} title={`${c.libelle} (${c.champ} dans l'ancien RIG)`}>{c.libelle}</td>
+                        <td style={Coupe} title={lisible(c.valeurV2)}>{lisible(c.valeurV2)}</td>
+                        <td style={Coupe} title={lisible(c.valeurV3)}>{lisible(c.valeurV3)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="rig-registre-gestes rig-gestes-hauts">
+                  {destination(detail.cible) && (
+                    <button className="rig-lm-outil" onClick={() => ouvrirFiche(detail)}>Ouvrir la fiche</button>
+                  )}
+                  {!detail.traiteLe && vue.peutTraiter && (
+                    <button className="rig-lm-outil rig-lm-outil--fort" disabled={occupe} onClick={() => void traiter(detail.id)}>Traité</button>
+                  )}
+                </div>
+              </> },
+            ]} />
           </div>
         )}
       </ListeModerne>

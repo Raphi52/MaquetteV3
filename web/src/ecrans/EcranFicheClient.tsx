@@ -61,8 +61,8 @@ import {
 } from '../composants/ListeModerne'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
-import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
-import { useSaisieDepliee } from './guichet/saisie'
+import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 import { Intitule } from '../composants/Vignette'
 
 /** Un client de la liste du choix (Pont/EcranClientsBase.cs, ClientRcs). */
@@ -194,7 +194,6 @@ function FicheClient() {
   // garde les siens quand l'agent passe à un autre.
   const tenue = useFicheModifiee(`client ${abrege}`, useMemo(() => (enBase && lue?.fiche ? enBaseDe(lue.fiche) : null), [enBase, lue]))
   const { fiche: saisie, modifiee, changer, oublier } = tenue
-  useSaisieDepliee(tenue.commencee)
   const rouges = useErreurs()
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -300,7 +299,7 @@ function FicheClient() {
       <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
         <aside className="rig-zone rig-panneau rig-zone--defile">
           <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
-          <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</Intitule>
+          <Intitule className="rig-kicker">Client</Intitule>
           {choix.length > 0 && choisir}
           {(!liste || (enBase && liste.clients.length > 0 && !lue)) && <p className="rig-vide" role="status">Chargement de la fiche client…</p>}
           {enBase && liste.clients.length === 0 && <p className="rig-eg-note" role="note">Aucun client en compte dans la base du greffe.</p>}
@@ -321,86 +320,80 @@ function FicheClient() {
   }
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
+    <div className="rig-proc__corps rig-fiche-et-liste" data-saisie-tenue="" ref={rouges.racine}>
 
-      <aside className="rig-criteres rig-panneau">
+      <section className="rig-panneau rig-fiche-et-liste__fiche" aria-label="Fiche client">
         <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</Intitule>
+        <Intitule className="rig-kicker">Client</Intitule>
 
         {choisir}
         <AvisCroises choix={croises} />
 
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Entreprise</Intitule>
-          {modifiable && (
-            <ZoneSaisir titre="Entreprise" nombre={3}>
-              {champ('nom', true)}
-              {champ('prenom', true)}
-              {champ('mail', true)}
-            </ZoneSaisir>
-          )}
-          <ZoneLire titre="Entreprise">
-            {!modifiable && champ('nom', true)}
-            <TuileLue libelle="N de compte" valeur={fiche.compte} />
-            <TuileLue libelle="Siren" valeur={fiche.siren} />
-            <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
-            <TuileLue libelle="Abrege" valeur={fiche.abrege} />
-            <TuileLue libelle="Type de compte" valeur={fiche.type} />
-            <TuileLue libelle="Etat du compte" valeur={fiche.etatCompte} />
-            <TuileLue libelle="Groupe client" valeur={fiche.groupe} />
-            <TuileLue libelle="Date de naissance" valeur={fiche.naissance} />
-            <TuileLue libelle="N PC ou prevention" valeur={fiche.numPc} />
-            {!modifiable && champ('mail', true)}
-          </ZoneLire>
-        </div>
-
-        {/* v2 : OPE_ENTREPRISE. */}
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Telephones</Intitule>
-          {modifiable
-            ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('telPrincipal')}{champ('telPortable')}</ZoneSaisir>
-            : <ZoneLire titre="Telephones">{champ('telPrincipal')}{champ('telPortable')}</ZoneLire>}
-        </div>
-
-        {/* v2 : OPE_PARAMETRAGE. */}
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Parametrage</Intitule>
-          {modifiable && <RienASaisir />}
-          <ZoneLire titre="Parametrage">
-            <TuileLue libelle="Mode de paiement" valeur={fiche.modePaiement} />
-            <TuileLue libelle="Montant de provision" valeur={euros(fiche.provision)} />
-          </ZoneLire>
-          <span className={`rig-etat rig-etat--${fiche.releveFacture ? 'ok' : 'attente'}`} style={{ marginTop: 'var(--rig-esp-2)' }}>
-            {fiche.releveFacture ? 'Releve de facture actif' : 'Pas de releve de facture'}
-          </span>
-        </div>
-
-        {/* v2 : OPE_INFORMATIONS. */}
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Informations</Intitule>
-          {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('notes', true)}</ZoneSaisir>}
-          <ZoneLire titre="Informations">
-            <TuileLue libelle="Premiere facture" valeur={fiche.factuPremiere} />
-            <TuileLue libelle="Derniere facture" valeur={fiche.factuDerniere} />
-            <TuileLue libelle="Premier encaissement" valeur={fiche.encaissPremier} />
-            <TuileLue libelle="Dernier encaissement" valeur={fiche.encaissDernier} />
-            <TuileLue libelle="Nb factures" valeur={fiche.nbFactures} />
-            <TuileLue libelle="Nb encaissements" valeur={fiche.nbEncaissements} />
-            <TuileLue libelle="Derniere modification" valeur={fiche.derniereModif} />
-            <TuileLue libelle="Synchro Infogreffe" valeur={fiche.synchroInfogreffe} />
-            {!modifiable && champ('notes', true)}
-          </ZoneLire>
-        </div>
+        <MosaiqueDe groupes={[
+          { titre: 'Entreprise', champs: 12, contenu: <>
+            {modifiable && (
+              <ZoneSaisir titre="Entreprise" nombre={3}>
+                {champ('nom', true)}
+                {champ('prenom', true)}
+                {champ('mail', true)}
+              </ZoneSaisir>
+            )}
+            <ZoneLire titre="Entreprise">
+              {!modifiable && champ('nom', true)}
+              <TuileLue libelle="N de compte" valeur={fiche.compte} />
+              <TuileLue libelle="Siren" valeur={fiche.siren} />
+              <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
+              <TuileLue libelle="Abrege" valeur={fiche.abrege} />
+              <TuileLue libelle="Type de compte" valeur={fiche.type} />
+              <TuileLue libelle="Etat du compte" valeur={fiche.etatCompte} />
+              <TuileLue libelle="Groupe client" valeur={fiche.groupe} />
+              <TuileLue libelle="Date de naissance" valeur={fiche.naissance} />
+              <TuileLue libelle="N PC ou prevention" valeur={fiche.numPc} />
+              {!modifiable && champ('mail', true)}
+            </ZoneLire>
+          </> },
+          // v2 : OPE_ENTREPRISE.
+          { titre: 'Telephones', champs: 2, teinte: 'violet', contenu: <>
+            {modifiable
+              ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('telPrincipal')}{champ('telPortable')}</ZoneSaisir>
+              : <ZoneLire titre="Telephones">{champ('telPrincipal')}{champ('telPortable')}</ZoneLire>}
+          </> },
+          // v2 : OPE_PARAMETRAGE.
+          { titre: 'Parametrage', champs: 3, teinte: 'cyan', contenu: <>
+            <ZoneLire titre="Parametrage">
+              <TuileLue libelle="Mode de paiement" valeur={fiche.modePaiement} />
+              <TuileLue libelle="Montant de provision" valeur={euros(fiche.provision)} />
+            </ZoneLire>
+            <span className={`rig-etat rig-etat--${fiche.releveFacture ? 'ok' : 'attente'}`}>
+              {fiche.releveFacture ? 'Releve de facture actif' : 'Pas de releve de facture'}
+            </span>
+          </> },
+          // v2 : OPE_INFORMATIONS.
+          { titre: 'Informations', champs: 9, teinte: 'orange', contenu: <>
+            {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('notes', true)}</ZoneSaisir>}
+            <ZoneLire titre="Informations">
+              <TuileLue libelle="Premiere facture" valeur={fiche.factuPremiere} />
+              <TuileLue libelle="Derniere facture" valeur={fiche.factuDerniere} />
+              <TuileLue libelle="Premier encaissement" valeur={fiche.encaissPremier} />
+              <TuileLue libelle="Dernier encaissement" valeur={fiche.encaissDernier} />
+              <TuileLue libelle="Nb factures" valeur={fiche.nbFactures} />
+              <TuileLue libelle="Nb encaissements" valeur={fiche.nbEncaissements} />
+              <TuileLue libelle="Derniere modification" valeur={fiche.derniereModif} />
+              <TuileLue libelle="Synchro Infogreffe" valeur={fiche.synchroInfogreffe} />
+              {!modifiable && champ('notes', true)}
+            </ZoneLire>
+          </> },
+        ]} />
 
         {modifiable && (
-          <div className="rig-criteres__actions">
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || !modifiee}
+          <div className="rig-fiche-et-liste__gestes rig-gestes-hauts">
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi || !modifiee}
                     title={!modifiee ? 'Rien n\'est modifié : RIG v2 ne sauve rien.' : undefined}
                     onClick={() => { void validerFiche() }}>
               Valider la fiche
             </button>
             {modifiee && (
-              <button type="button" className="rig-bouton rig-bouton--plat" disabled={envoi} title="Remet les valeurs de la base ; rien n'est enregistré"
+              <button type="button" className="rig-lm-outil" disabled={envoi} title="Remet les valeurs de la base ; rien n'est enregistré"
                       onClick={() => { oublier(); setAnnonce(null) }}>
                 Abandonner la saisie
               </button>
@@ -408,7 +401,7 @@ function FicheClient() {
           </div>
         )}
         <Annonce texte={annonce} />
-      </aside>
+      </section>
 
       <ListeModerne etiquette={ongletCompte ? 'Compte' : 'Contacts'}>
         {ongletCompte ? (

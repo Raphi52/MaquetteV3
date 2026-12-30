@@ -29,7 +29,8 @@ it.each([
   const { container } = render(<Procedure proc={proc} plan={vi.fn()} />)
   const alerte = await screen.findByText(/Lecture indisponible/)
   const corps = container.querySelector('.rig-proc > .rig-proc__corps')!
-  const criteres = corps.querySelector(':scope > .rig-criteres.rig-panneau')
+  // L'ouverture de dossier n'a pas de criteres : sa fiche, toujours visible, est a cote de la liste.
+  const criteres = corps.querySelector(':scope > :is(.rig-criteres, .rig-fiche-et-liste__fiche).rig-panneau')
   const liste = corps.querySelector(':scope > .rig-lm.rig-panneau--groupe')
   expect(criteres).toBeTruthy()
   expect(liste).toBeTruthy()

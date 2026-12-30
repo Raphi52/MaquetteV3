@@ -91,9 +91,9 @@ describe('le panneau sur une analyse finie', () => {
     expect(container.textContent).toContain('analysé le 18/12/2026 à 01:27 par la version dca-1.0.0')
     expect(container.textContent).toContain('6 contrôles : 1 non conforme(s) · 2 je ne sais pas · 2 conforme(s) · 1 sans objet')
 
-    const themes = [...container.querySelectorAll('.rig-adca__titre-theme')].map((h) => h.textContent)
+    const themes = [...container.querySelectorAll('.rig-bloc__titre')].map((h) => h.textContent)
     expect(themes).toEqual(['Cohérence des pièces', 'Signature', 'Confidentialité', 'Contrôle dossier'])
-    const pieces = container.querySelector<HTMLElement>('[aria-label="Contrôles : Cohérence des pièces"]')!
+    const pieces = container.querySelector<HTMLElement>('[aria-label="Cohérence des pièces"]')!
     const verdicts = [...pieces.querySelectorAll('.rig-adca__controle')].map((li) => li.querySelector('.rig-lm-etat')!.textContent)
     expect(verdicts).toEqual(['Non conforme', 'Je ne sais pas', 'Conforme'])
 

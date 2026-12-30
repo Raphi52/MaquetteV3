@@ -178,7 +178,7 @@ export function Suivants({ champ, choix, valeur, changer, titre, colonnes, repli
           <div key={l.id ?? `suivant-${i}`} className="rig-insc__personne" role="group" aria-label={`${champ.libelle} : ligne ${i + 1}`}>
             <div className="rig-insc__tete"><b>{titre(l, rang)}</b><button type="button" className="rig-lm-outil" onClick={() => { poserOuvertes(new Set()); ecrire(lignes.filter((_, j) => j !== i)) }}>Retirer</button></div>
             {avant?.(l, poser, rang)}
-            <div className="rig-insm__champs">
+            <div className="rig-insm__champs rig-bloc__champs">
               {colonnes(l).filter((c) => !enPlus.includes(c)).map((c) => <Cellule key={c} champ={champ} choix={choix} colonne={c} ligne={l} rang={rang} lecture={false} changer={poser} />)}
             </div>
             {enPlus.length > 0 && <button type="button" className="rig-insc__lien" onClick={() => poserOuvertes(new Set([...ouvertes, i]))}>Compléter : {enPlus.map((c) => c.toLowerCase()).join(', ')}</button>}
