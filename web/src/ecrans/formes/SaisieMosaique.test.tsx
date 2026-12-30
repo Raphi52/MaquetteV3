@@ -1,6 +1,8 @@
 // LA MOSAÏQUE D'UNE SAISIE (/draft du 29/12/2026, conv-3290, proposition 4) : tout le formulaire a l'ecran, la liste de gauche mene au bloc
 // et le surligne, « Prochain champ » et Entree font avancer l'agent. jsdom ne mesure rien : les places des blocs sont posees a la main.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EcranGenere } from '../EcranGenere'
 import { blocsLarges, famillesDe } from './famillesSaisie'
@@ -48,7 +50,7 @@ describe('La mosaïque : tout le formulaire se voit', () => {
     expect([...container.querySelectorAll('.rig-eg-bloc')].map((b) => b.getAttribute('aria-label'))).toEqual(marches.map((m) => m.titre))
     for (const l of ['Nature', 'Numéro de gestion', 'Fonction', 'Client']) expect(container.querySelector(`[aria-label="${l}"]`)).not.toBeNull()
     expect(container.querySelector('.rig-eg-bloc[hidden]')).toBeNull()
-    for (const [titre, teinte] of [['Demande reçue', 'bleu'], ['Dirigeants', 'violet'], ['Facturation', 'ardoise']]) {
+    for (const [titre, teinte] of [['Demande reçue', 'bleu'], ['Dirigeants', 'violet'], ['Facturation', 'cyan']]) {
       expect(bloc(titre!).classList).toContain(`rig-lm-t-${teinte}`)
       expect(pas(titre!).classList).toContain(`rig-lm-t-${teinte}`)
     }
@@ -67,6 +69,27 @@ describe('La mosaïque : tout le formulaire se voit', () => {
       fireEvent.scroll(zone)
       expect(actif()).toEqual([titre])
     }
+  })
+
+  it('un clic a gauche palit les autres blocs un instant ; le curseur, jamais', async () => {
+    const { lien, zone, saisie } = await monter()
+    fireEvent.focus(saisie('Client'))
+    expect(zone.classList).not.toContain('rig-eg-defile--vise')
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(lien('Dirigeants'))
+      expect(zone.classList).toContain('rig-eg-defile--vise')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(zone.classList).not.toContain('rig-eg-defile--vise')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('l’avancement a un trait par section, plein quand elle est faite', async () => {
+    const { container, saisie } = await monter()
+    const traits = () => [...container.querySelectorAll<HTMLElement>('.rig-eg-avancement > i')].map((t) => `${t.dataset.fait ?? ''}|${t.dataset.ici ?? ''}`)
+    expect(traits()).toEqual(['|true', '|', '|', '|'])
+    fireEvent.change(saisie('Nature'), { target: { value: 'M0' } })
+    expect(traits()[0]).toBe('true|true')
   })
 
   it('la molette et le curseur emmenent la liste de gauche', async () => {
@@ -146,15 +169,31 @@ describe('La mosaïque : tout le formulaire se voit', () => {
   })
 })
 
+// conv-3290, 30/12/2026 : « les textes sont plus petits et moins lisibles » que dans la maquette. Ils etaient a 10, 11 et 12 px.
+describe('Les textes de la saisie se lisent', () => {
+  it('aucun sous 13 px, meme dans la plus petite fenetre', () => {
+    const css = readFileSync(join(import.meta.dirname, '../../../../wwwroot/rig-ecrans-generes.css'), 'utf8')
+    const bloc = css.slice(css.indexOf('LA MOSAÏQUE D\'UNE SAISIE'))
+    const base = Number(/--rig-eg-lettre: clamp\((\d+)px/.exec(bloc)![1])
+    expect(base).toBeGreaterThanOrEqual(14)
+    const tailles = [...bloc.matchAll(/font(?:-size)?:([^;]+);/g)].map((m) => m[1]!)
+      .flatMap((v) => { const f = /var\(--rig-eg-lettre\)(?: \* ([\d.]+))?/.exec(v), px = /(\d+(?:\.\d+)?)px/.exec(v); return f ? [base * Number(f[1] ?? 1)] : px ? [Number(px[1])] : [] })
+    expect(tailles.length).toBeGreaterThan(8)
+    expect(Math.min(...tailles)).toBeGreaterThanOrEqual(13)
+  })
+})
+
 describe('Les blocs et leurs familles', () => {
   it('les petites sections vont deux par deux ; une grande, ou une petite sans voisine, prend la ligne', () => {
     const petite = (t: string) => section(t, [champ('x')])
-    const grande = section('Grande', Array.from({ length: 6 }, (_, i) => champ(`c${i}`)))
+    const moyenne = section('Moyenne', Array.from({ length: 8 }, (_, i) => champ(`m${i}`)))
+    const grande = section('Grande', Array.from({ length: 9 }, (_, i) => champ(`c${i}`)))
     expect(blocsLarges([petite('a'), petite('b'), petite('c'), grande, petite('d'), petite('e')])).toEqual([false, false, true, true, false, false])
+    expect(blocsLarges([grande, petite('exercice'), moyenne, petite('editions'), moyenne])).toEqual([true, false, false, false, false])
     expect(blocsLarges([section('l', [champ('x', { type: 'ListeEditable' })])])).toEqual([true])
   })
   it('un titre inconnu suit la famille d’avant', () => {
     expect(famillesDe(['Dossier RCS', 'Siège et établissement', 'Bénéficiaires effectifs', 'Actes déposés', 'Zzz', 'Commande d’état', 'Transfert depuis un autre ressort'].map((t) => section(t, []))).map((f) => f.teinte))
-      .toEqual(['bleu', 'vert', 'violet', 'orange', 'orange', 'ardoise', 'vert'])
+      .toEqual(['bleu', 'vert', 'violet', 'orange', 'orange', 'cyan', 'vert'])
   })
 })

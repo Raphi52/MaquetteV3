@@ -249,6 +249,11 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         <EnteteListe titre={d.titre} synthese={restent > 0 ? <><b>{restent}</b> {restent > 1 ? 'champs requis restent' : 'champ requis reste'}</> : 'Rien de requis ne manque'}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
         <div className="rig-saisie rig-eg-saisie">
+          <div className="rig-eg-saisie__gauche">
+          {/* L'avancement d'un coup d'œil : un trait par section, plein quand elle est faite. La liste dessous dit la meme chose en mots. */}
+          <div className="rig-eg-avancement" aria-hidden="true">
+            {etapes.map((e, k) => <i key={e.titre} className={`rig-lm-t-${familles[k]!.teinte}`} data-fait={etats[k]!.faite || undefined} data-ici={k === courante || undefined} />)}
+          </div>
           <ol className="rig-frise" aria-label="Étapes de la saisie">
             {etapes.map((e, k) => {
               const { faite, dit } = etats[k]!
@@ -269,10 +274,11 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
               )
             })}
           </ol>
+          </div>
           <div className="rig-eg-etape">
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
             {recap === null && (
-              <div className="rig-eg-defile" {...mosaique.zone}>
+              <div className={`rig-eg-defile${mosaique.vise ? ' rig-eg-defile--vise' : ''}`} {...mosaique.zone}>
               <Sections sections={etapes} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
                         mosaique={{ active: courante, teintes: familles.map((f) => f.teinte), larges: blocsLarges(etapes), entrer: mosaique.entrer,
                                     apres: (s) => analyseDca && s.titre === Dca.etapePieces

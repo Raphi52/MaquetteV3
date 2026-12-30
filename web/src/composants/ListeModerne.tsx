@@ -68,7 +68,7 @@ import { repereFixe } from './placeListe'
 export { normaliser }
 
 /** Les teintes de la palette des listes, declarees par theme dans rig-listes.css (--rig-liste-<teinte>). */
-export type Teinte = 'bleu' | 'orange' | 'ardoise' | 'vert' | 'rouge' | 'violet' | 'gris'
+export type Teinte = 'bleu' | 'orange' | 'ardoise' | 'vert' | 'rouge' | 'violet' | 'cyan' | 'gris'
 
 /** Une action de ligne : bouton de la ligne depliee ou entree du menu « … ». */
 export interface ActionLigne {
