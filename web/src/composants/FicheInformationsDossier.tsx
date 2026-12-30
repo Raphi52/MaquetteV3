@@ -23,6 +23,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { appeler } from '../pont'
 import { Reprise } from '../plan/Reprise'
 import { Saisie } from '../session'
+import { blocsLarges, famillesDe } from './blocs'
+import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
@@ -250,6 +252,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
   if (vue === null) return null
   const frapper: Frappe | undefined = vue.verrou?.enEdition && !envoi
     ? (cle, valeur) => { appeler<void>('FicheInformationsDossier.Frapper', session, cle, valeur).catch(signaler) } : undefined
+  const classes = classesDesSections(vue.sections)
 
   return (
     <>
@@ -296,7 +299,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         <Reprise texte={vue.verrou?.reprise} repartir={() => geste('repartirAVide')} className="rig-reprise--dans" />
         {vue.verrou?.message && <div role="status">{vue.verrou.message}</div>}
         {vue.verrou?.demande && (
-          <section aria-label="Demande de modification" style={{ overflowWrap: 'anywhere' }}>
+          <Bloc titre="Demande de modification" teinte="orange" sujet="Demande" classe="rig-infos__demande">
             <b>Demande n° {vue.verrou.demande.id}</b> · {vue.verrou.demande.auteur} → {vue.verrou.demande.destinataire}
             <ul>{vue.verrou.demande.corrections.map(({ cle, avant, apres }) =>
               <li key={cle} style={{ whiteSpace: 'pre-wrap' }}>
@@ -306,7 +309,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
               <button className="rig-bouton rig-bouton--plat" disabled={envoi} onClick={() => geste('refuserDemande')}>Refuser</button>
               <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => geste('validerDemande')}>Valider la demande</button>
             </div>}
-          </section>
+          </Bloc>
         )}
         {vue.verrou !== null && (
           <div className={`rig-verrou ${vue.verrou.enAttente ? 'rig-verrou--attente' : vue.verrou.enEdition ? 'rig-verrou--edition' : ''}`}>
@@ -402,16 +405,16 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
           vue.guide.vide
             ? <div className="rig-guidee__vide">Cette étape n'a aucun champ à saisir.</div>
             : <Guidee guide={vue.guide} geste={geste} frapper={frapper} focusRendu={focusRendu} />
-        ) : vue.sections.map((bloc) => bloc.lignes.length > 0 ? (
-          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} frapper={frapper} />
+        ) : <Mosaique>{vue.sections.map((bloc, i) => bloc.lignes.length > 0 ? (
+          <LignesDuBloc key={bloc.s} classe={classes[i]!} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} frapper={frapper} />
         ) : (
-          <details key={bloc.s} className="rig-infos__section" open>
-            <Intitule balise="summary" className="rig-infos__titre">
+          <details key={bloc.s} className={classes[i]} open>
+            <Intitule balise="summary" className="rig-bloc__tete rig-infos__titre">
               {bloc.titre}
               <span className="rig-infos__table">{vue.duGreffe ? (bloc.nbLignes === 0 ? 'aucune ligne dans ce dossier' : '') : bloc.table}</span>
               <span className="rig-infos__compte">{bloc.champs.length}</span>
             </Intitule>
-            <div className="rig-champs">
+            <div className="rig-champs rig-bloc__champs">
               {bloc.champs.map((c) => (
                 <CaseChamp key={vue.duGreffe ? c.cle + String(vue.lectureSeule) : c.c} champ={c} frapper={frapper}>
                   {vue.duGreffe && estLongue(c.valeur) ? (
@@ -424,10 +427,18 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
               ))}
             </div>
           </details>
-        ))}
+        ))}</Mosaique>}
       </div>
     </>
   )
+}
+
+/** Les classes de chaque section : un bloc a la teinte de sa famille, en pleine ligne quand il est grand ou qu'il porte une liste. Il se
+ *  replie (<details>), ce que <Bloc/> ne fait pas : il en prend les classes. */
+function classesDesSections(sections: readonly SectionFicheVue[]): string[] {
+  const familles = famillesDe(sections.map((s) => s.titre))
+  const larges = blocsLarges(sections.map((s) => ({ champs: s.champs.length, liste: s.lignes.length > 0 })))
+  return sections.map((_, i) => `rig-infos__section rig-bloc rig-lm-t-${familles[i]!.teinte}${larges[i] ? ' rig-bloc--large' : ''}`)
 }
 
 /** Un champ : son libelle, sa case, et sa cle au survol. */
@@ -460,13 +471,13 @@ function SaisieLongue({ valeur, readOnly, changer }: { valeur: string, readOnly:
  * des deux, le bloc s'ouvre sur la liste de leurs NOMS, a deplier (33 dirigeants deplies ne se
  * parcourent pas). Un filtre les ouvre (toutes) : ce qu'il a trouve est dedans.
  */
-function LignesDuBloc({ bloc, toutes, lectureSeule, geste, frapper }: { bloc: SectionFicheVue, toutes: boolean, lectureSeule: boolean, geste: Geste, frapper: Frappe | undefined }) {
+function LignesDuBloc({ bloc, classe, toutes, lectureSeule, geste, frapper }: { bloc: SectionFicheVue, classe: string, toutes: boolean, lectureSeule: boolean, geste: Geste, frapper: Frappe | undefined }) {
   const [choix, setChoix] = useState<boolean | null>(null)
   const ouvertes = toutes || (choix ?? bloc.nbLignes === 1)
   const n = bloc.lignes.length
   return (
-    <details className="rig-infos__section" open>
-      <Intitule balise="summary" className="rig-infos__titre">
+    <details className={classe} open>
+      <Intitule balise="summary" className="rig-bloc__tete rig-infos__titre">
         {bloc.titre}
         <span className="rig-infos__compte">{n < bloc.nbLignes ? `${n} sur ${bloc.nbLignes} lignes` : n === 1 ? '1 ligne' : `${n} lignes`}</span>
         {n > 1 && !toutes && (
@@ -482,7 +493,7 @@ function LignesDuBloc({ bloc, toutes, lectureSeule, geste, frapper }: { bloc: Se
             <span>{ligne.nom}</span>
             <span className="rig-infos__compte">{ligne.champs.length}</span>
           </summary>
-          <div className="rig-champs">
+          <div className="rig-champs rig-bloc__champs">
             {ligne.champs.map((c) => {
               const changer = (texte: string) => geste('saisir', { s: bloc.s, l: ligne.l, c: c.c, valeur: texte })
               return (

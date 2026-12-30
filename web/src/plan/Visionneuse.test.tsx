@@ -403,10 +403,10 @@ describe('Visionneuse : la saisie guidee en accordeon, numeros en colonne, contr
     const { container, gestes } = rendre()
     const sections = container.querySelectorAll('.rig-accordeon__etape')
     expect(sections).toHaveLength(4)
-    expect(sections[1]!.className).toBe('rig-accordeon__etape rig-accordeon__etape--refuse rig-accordeon__etape--ouverte rig-accordeon__etape--courante')
+    expect(sections[1]!.className).toBe('rig-bloc rig-lm-t-violet rig-accordeon__etape rig-accordeon__etape--refuse rig-accordeon__etape--ouverte rig-accordeon__etape--courante')
     expect(sections[1]!.id).toBe('rig-etape-1')
     expect(sections[1]!.getAttribute('data-etape')).toBe('1')
-    expect(sections[3]!.className).toBe('rig-accordeon__etape rig-accordeon__etape--partiel')
+    expect(sections[3]!.className).toBe('rig-bloc rig-lm-t-vert rig-accordeon__etape rig-accordeon__etape--partiel')
     const identite = sections[1]!.querySelector('.rig-accordeon__ligne')!
     expect(morceaux(identite)).toEqual(['<span>', ' ', '<img>', ' ', '<span>', ' ', '<span>', ' ', '<span>', '<svg>'])
     expect(identite.getAttribute('aria-expanded')).toBe('true')
@@ -818,14 +818,14 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
 describe('Visionneuse : a cote de Commandes web, passe d\'ensemble', () => {
   const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
 
-  it('l\'arbre, le fil et l\'historique portent le titre de la liste de Commandes web : l\'accent en 14 px, le nombre dans une pilule', () => {
+  it('l\'arbre, le fil et l\'historique portent le titre de la liste de Commandes web : l\'accent a la taille commune, le nombre dans une pilule', () => {
     const { container } = rendre()
     const liste = regles.find((r) => r.selecteur === '.rig-tcw__liste-titre')!.declarations
     expect(liste).toMatch(/color: var\(--rig-accent\).*font-weight: 600; font-size: 14px/)
     const titres = ['.rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle', '.rig-fil__entete > .rig-suivi__titre', '.rig-chrono__titre']
     for (const s of titres) {
       const titre = container.querySelector(s)!
-      const siennes = auRepos(titre, regles).filter((r) => r.declarations.includes('font: 600 14px/1.3 var(--rig-font)'))
+      const siennes = auRepos(titre, regles).filter((r) => r.declarations.includes('font: 600 var(--rig-lettre)/1.3 var(--rig-font)'))
       expect(siennes.map((r) => r.selecteur), s).toEqual([s])
       expect(siennes[0]!.declarations).toContain('color: var(--rig-accent)')
       // Plus precise que le surtitre mono d'une classe seule (.rig-suivi__titre) : elle passe devant lui.
@@ -838,7 +838,7 @@ describe('Visionneuse : a cote de Commandes web, passe d\'ensemble', () => {
     cleanup()
     const deroulee = rendre(dossier({ tache: tache() })).container.querySelector('.rig-vged__defauts-liste .rig-suivi__titre')!
     expect(auRepos(deroulee, regles).some((r) => r.declarations.includes('var(--rig-font-mono)'))).toBe(true)
-    expect(auRepos(deroulee, regles).some((r) => r.declarations.includes('font: 600 14px/1.3 var(--rig-font)'))).toBe(false)
+    expect(auRepos(deroulee, regles).some((r) => r.declarations.includes('font: 600 var(--rig-lettre)/1.3 var(--rig-font)'))).toBe(false)
   })
 
   it('deroulee, la liste de la pastille s\'arrete a 12 px du bas de la fenetre, mesuree a l\'ouverture et quand la fenetre change ; fermee, rien ne bouge', () => {
