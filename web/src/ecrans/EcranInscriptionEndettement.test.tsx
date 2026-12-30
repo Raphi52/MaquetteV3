@@ -184,6 +184,7 @@ describe('lectures du récapitulatif', () => {
     expect(nomDeDemande("Inscription de type N (INS_FC) en date du 04/03/2026 à l'encontre de X", [{ code: 'N', nom: 'Nantissement', valeur: 'N' }])).toBe("Nantissement en date du 04/03/2026 à l'encontre de X")
     expect(suiteEcrite("Réclamation de l'inscription de type S (Sécurité sociale) sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif EDAT : Mention de la date de l'acte ; non facturée ; éditions mises dans la file : Lettre."))
       .toEqual(["Réclamation de l'inscription sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif : Mention de la date de l'acte", 'Non facturée'])
+    expect(suiteEcrite('Inscription 1 (registre R1) ; facture n°2 de 8,46 € TTC pour le client DI00578756, articles 26-116.')).toEqual(['Registre R1', 'Facture n° 2 de 8,46 € TTC'])
     expect(nomDeDemande('CATANE COIFFURE (INS_GD)', [])).toBe('CATANE COIFFURE')
     expect(suiteEcrite("Inscription 2026C000816 (Crédit bail) du 20/10/2026 enregistrée sur S.A.S.P. GRENOBLE FOOT 38 (804054021) au profit de BNP LEASE (registre 26e0002012, péremption le 20/10/2031) ; demande D2636400006 validée ; facture n°V3-26-000085 de 16,91 € TTC (dont TVA 2,82 €) pour le nouveau client divers PM BNP LEASE, articles 26-PNCB, 26-116 ; éditions mises dans la file : Facture. Le certificat reste à commander."))
       .toEqual(['Registre 26e0002012', 'Demande D2636400006 validée', 'Facture n° V3-26-000085 de 16,91 € TTC (dont TVA 2,82 €) pour le nouveau client BNP LEASE', 'Le certificat reste à commander'])

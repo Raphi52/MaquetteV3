@@ -88,7 +88,7 @@ export function suiteEcrite(message: string): string[] {
   const [tete = '', ...suite] = message.split(' ; ').flatMap((x, i) => (i === 0 ? [x] : x.split(/(?<=[a-zà-ÿ\d)])\. (?=[A-ZÀ-Ý])/))).map((x) => x.replace(/\.$/, ''))
   const registre = /\(registre ([^,)]+)/.exec(tete)?.[1]
   return [...(registre ? [`Registre ${registre}`] : [tete]), ...suite.filter((x) => !/^éditions? mise/i.test(x))]
-    .map((x) => x.replace(/, articles? [^;.]*$/, '').replace(/inscription de type \w+ \([^)]*\)/, 'inscription').replace(/motif \w+ : /, 'motif : ').replace('nouveau client divers PM ', 'nouveau client ').replace('nouveau client divers PP ', 'nouveau client ').replace('n°', 'n° '))
+    .map((x) => x.replace(/, articles? [^;.]*$/, '').replace(/ pour le client \w+$/, '').replace(/inscription de type \w+ \([^)]*\)/, 'inscription').replace(/motif \w+ : /, 'motif : ').replace('nouveau client divers PM ', 'nouveau client ').replace('nouveau client divers PP ', 'nouveau client ').replace('n°', 'n° '))
     .map((x) => x[0]!.toUpperCase() + x.slice(1))
 }
 
