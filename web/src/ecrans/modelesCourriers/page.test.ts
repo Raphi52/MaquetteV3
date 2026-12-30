@@ -1,7 +1,7 @@
 // CE QUE LA FEUILLE LIT DES STYLES DE WORD (page.ts). La mise en page elle-meme demande un vrai navigateur : elle a ete comparee a 145 vraies lettres de RIG
 // v2 (conv-3072, 22/12/2026 : meme nombre de pages pour 143, 99 % des mots a moins de 2 mm de leur place dans la lettre mediane).
 import { describe, expect, it } from 'vitest'
-import { creerFeuille, lireColonnes, lireGeometrie, lireTaquets, lireZones, mettreEnPage, reglesDuModele } from './page'
+import { creerFeuille, lireColonnes, lireGeometrie, lireTaquets, lireZones, mettreEnPage, poserEntete, reglesDuModele } from './page'
 
 const Styles = `/* Style Definitions */ p.MsoNormal {margin:0cm; tab-stops:right 16.0cm;}
 @page WordSection1 {size:595.3pt 841.9pt; margin:42.55pt 70.85pt 1.0cm 70.85pt; mso-header-margin:35.4pt; mso-footer-margin:17.85pt; mso-title-page:yes;
@@ -61,5 +61,51 @@ describe('les styles de Word que la feuille refait', () => {
     expect(f.regles.sheet?.cssRules.length).toBe(regles)
     expect(f.corps.innerHTML.replace(/ data-rv-[\w-]+="[^"]*"/g, '')).toBe(corps)
     hote.remove()
+  })
+
+  // Les ecarts trouves le 30/12/2026 (conv-3317) contre 76 lettres imprimees par RIG v2.
+  const monter = (corps: string, entete: string | null = null) => {
+    const hote = document.createElement('div')
+    document.body.append(hote)
+    const f = creerFeuille(hote, Styles)
+    f.corps.innerHTML = corps
+    poserEntete(f, entete)
+    mettreEnPage(f)
+    return f
+  }
+
+  it('une cellule a la largeur que Word lui donne, marges interieures comprises : sinon le cadre des references passe sur l’adresse', () => {
+    const f = monter('<table><tr><td style="width:241pt;padding:0cm 5.4pt 0cm 5.4pt">Références</td></tr></table>')
+    expect(getComputedStyle(f.corps.querySelector('td')!).boxSizing).toBe('border-box')
+  })
+
+  it('l’espace « automatique » vaut 14 pt, sauf en tete du texte, et disparait entre paragraphes serres du meme style', () => {
+    const auto = 'mso-margin-top-alt:auto;mso-margin-bottom-alt:auto'
+    const f = monter(`<p class="MsoNormalCxSpMiddle" style="${auto};mso-add-space:auto">Titre</p><p class="MsoNormalCxSpMiddle" style="${auto};mso-add-space:auto">Suite</p>`
+      + `<p class="MsoNormal">Madame</p><p class="MsoNormal" style="${auto}">Texte</p>`)
+    const lus = Array.from(f.corps.querySelectorAll('p')).map((p) => [p.getAttribute('data-rv-haut'), p.getAttribute('data-rv-bas')])
+    expect(lus).toEqual([['0', '0'], ['0', '0'], ['0', null], ['14', '14']])
+  })
+
+  it('un morceau « text-decoration:none » dans un <u> n’est pas souligne : pas de tiret sur les lignes vides', () => {
+    const f = monter('<p><u><span><span style="text-decoration:none">&nbsp;</span></span></u></p><p><u><span>Article</span></u></p>')
+    expect(Array.from(f.corps.querySelectorAll('u')).map((u) => u.getAttribute('data-rv-trait'))).toEqual(['sans', null])
+  })
+
+  it('numerote les pages de l’en-tete au lieu de garder le compte que Word y a laisse', () => {
+    const page = "<!--[if supportFields]><span><span style='mso-element:field-begin'></span>PAGE<span> </span>\\* Arabic<span style='mso-element:field-separator'></span></span><![endif]-->"
+      + "<span>9</span><!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->"
+    const f = monter('<p>Texte</p>', `<div id="fh1"><p>${page}/<span style='mso-field-code:"NUMPAGES \\* Arabic"'><span>9</span></span> suite 9</p></div>`)
+    expect(f.lettre.querySelector('.rv-marge')!.textContent).toBe('1/1 suite 9')
+  })
+
+  it('le cadre d’un paragraphe se trace dans les marges : son texte garde sa largeur', () => {
+    const f = monter('<div style="mso-element:para-border-div;border:1pt solid black;padding:1pt 4pt 1pt 4pt"><p>Important</p></div>')
+    expect(f.corps.querySelector('div')!.hasAttribute('data-rv-encadre')).toBe(true)
+  })
+
+  it('une zone de texte dont le dessin ne dit rien a son texte juste apres', () => {
+    const [z] = lireZones("[if gte vml 1]><v:shape type=\"#_x0000_t202\" style='position:absolute;margin-left:-2.45pt;width:530.55pt;height:45.65pt' filled=\"f\"><v:path arrowok=\"t\"/></v:shape><![endif]")
+    expect(z).toMatchObject({ texteApres: true, largeur: 530.55, trait: true })
   })
 })

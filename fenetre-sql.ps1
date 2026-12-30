@@ -7,11 +7,14 @@
 # moins longtemps possible. On ecrit et on compile base eteinte, puis tous les tests passent dans UNE fenetre.
 #
 #   - Toutes les commandes sont jouees, meme apres un rouge : la liste entiere des echecs en une seule fenetre. Code 1 si l'une echoue.
-#   - Une seule fenetre a la fois sur le poste ; les suivantes passent dans l'ORDRE D'ARRIVEE. Chacune tient un ticket dans
-#     sql-file\ tant qu'elle attend : Windows l'efface avec elle, un ticket que personne ne tient est celui d'un poste arrete
-#     d'un coup. Sans cet ordre, le 29/12/2026, une fenetre a attendu 1 h 17 et une autre, arrivee 50 min apres, est passee.
+#   - QUATRE fenetres a la fois sur le poste (RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Chaque
+#     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
+#     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
+#   - Une fenetre qui attend tient un ticket dans sql-attente\ : Windows l'efface avec elle, un ticket que personne ne tient est
+#     celui d'un poste arrete d'un coup. Sans cet ordre, le 29/12/2026, une fenetre a attendu 1 h 17 et une autre, arrivee 50 min
+#     apres, est passee.
 #   - Base deja allumee par quelqu'un d'autre : elle est laissee allumee a la fin. Allumee par une fenetre tuee avant la fin
-#     (repere sql-fenetre.txt = la date de demarrage du conteneur) : elle est reprise, et eteinte.
+#     (repere sql-allumee.txt = la date de demarrage du conteneur) : elle est reprise, et eteinte.
 #   - Donnees partagees aux collegues pendant la fenetre (donnees-dev.ps1 -Partager retire le repere) : elle reste allumee.
 #   - Docker ne la rallume plus tout seul au redemarrage du poste (docker update --restart no). S'il vient de le faire apres une
 #     fenetre coupee (repere present, conteneur encore en rallumage automatique), elle est reprise de meme, et eteinte.
@@ -22,46 +25,58 @@ $ErrorActionPreference = 'Continue'
 $nom = 'rigv3-sql'
 $dossier = Join-Path $env:LOCALAPPDATA 'RigV3'
 New-Item -ItemType Directory -Force $dossier | Out-Null
-$repere = Join-Path $dossier 'sql-fenetre.txt'
+$repere = Join-Path $dossier 'sql-allumee.txt'
+# Le repere des versions d'avant le 30/12/2026, encore dans des copies de travail : elles eteignent la base s'il est la a leur fin.
+$ancienRepere = Join-Path $dossier 'sql-fenetre.txt'
 function Lire([string]$champ) { (& docker inspect $nom --format $champ 2>$null | Out-String).Trim() }
+function Ouvrir([string]$chemin) { try { [IO.File]::Open($chemin, 'OpenOrCreate', 'ReadWrite', 'None') } catch [IO.IOException] { } }
+# Allumer et eteindre se decident une fenetre apres l'autre : jamais une fenetre qui arrive pendant que la derniere eteint.
+function Tenir-Bascule { while (-not ($b = Ouvrir (Join-Path $dossier 'sql-bascule.verrou'))) { Start-Sleep -Milliseconds 300 }; $b }
 
-$file = Join-Path $dossier 'sql-file'
-New-Item -ItemType Directory -Force $file | Out-Null
-$place = '{0:d19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID
-$ticket = New-Object IO.FileStream((Join-Path $file $place), 'CreateNew', 'ReadWrite', 'None', 4096, 'DeleteOnClose')
-$verrou = $null
+$nombre = 4
+if ($env:RIGV3_SQL_PLACES) { $nombre = [math]::Max(1, [int]$env:RIGV3_SQL_PLACES) }
+$places = Join-Path $dossier 'sql-places'
+$file = Join-Path $dossier 'sql-attente'
+New-Item -ItemType Directory -Force $file, $places | Out-Null
+$rang = '{0:d19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID
+$ticket = New-Object IO.FileStream((Join-Path $file $rang), 'CreateNew', 'ReadWrite', 'None', 4096, 'DeleteOnClose')
+$place = $null
 $annonce = -1
-while (-not $verrou) {
+while (-not $place) {
     $devant = 0
-    foreach ($autre in Get-ChildItem $file -File | Where-Object Name -lt $place) {
+    foreach ($autre in Get-ChildItem $file -File | Where-Object Name -lt $rang) {
         try { [IO.File]::Delete($autre.FullName) } catch { $devant++ }
     }
     if ($devant -eq 0) {
-        try { $verrou = [IO.File]::Open((Join-Path $dossier 'sql-fenetre.verrou'), 'OpenOrCreate', 'ReadWrite', 'None') } catch [IO.IOException] { }
+        foreach ($n in 1..$nombre) { if ($place = Ouvrir (Join-Path $places "$n")) { break } }
     }
-    if (-not $verrou) {
-        if ($devant -ne $annonce) { Write-Host "Une autre fenetre SQL est ouverte : attente, $devant avant celle-ci dans la file."; $annonce = $devant }
+    if (-not $place) {
+        if ($devant -ne $annonce) { Write-Host "Les $nombre places SQL sont prises : attente, $devant avant celle-ci dans la file."; $annonce = $devant }
         Start-Sleep -Seconds 2
     }
 }
 $ticket.Dispose()
 
 $rouges = 0
-$aEteindre = $false
 $debut = Get-Date
 try {
-    $seRallume = (Lire '{{.HostConfig.RestartPolicy.Name}}') -ne 'no'
-    & docker update --restart no $nom | Out-Null
-    if ((Lire '{{.State.Running}}') -eq 'true') {
-        $aEteindre = (Test-Path $repere) -and ($seRallume -or (Get-Content $repere -Raw).Trim() -eq (Lire '{{.State.StartedAt}}'))
-        if (-not $aEteindre) { Write-Host "$nom etait deja allume : il le restera." }
+    $bascule = Tenir-Bascule
+    try {
+        $seRallume = (Lire '{{.HostConfig.RestartPolicy.Name}}') -ne 'no'
+        & docker update --restart no $nom | Out-Null
+        if ((Lire '{{.State.Running}}') -eq 'true') {
+            $depart = Lire '{{.State.StartedAt}}'
+            $aNous = @($repere, $ancienRepere | Where-Object { (Test-Path $_) -and ($seRallume -or (Get-Content $_ -Raw).Trim() -eq $depart) }).Count
+            if ($aNous) { Set-Content $repere $depart } else { Write-Host "$nom etait deja allume : il le restera." }
+        }
+        else {
+            & docker start $nom | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "docker start $nom a echoue (code $LASTEXITCODE)." }
+            Set-Content $repere (Lire '{{.State.StartedAt}}')
+        }
+        Remove-Item $ancienRepere -ErrorAction SilentlyContinue
     }
-    else {
-        & docker start $nom | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "docker start $nom a echoue (code $LASTEXITCODE)." }
-        Set-Content $repere (Lire '{{.State.StartedAt}}')
-        $aEteindre = $true
-    }
+    finally { $bascule.Dispose() }
     $limite = (Get-Date).AddMinutes(5)
     while ((Lire '{{.State.Health.Status}}') -ne 'healthy') {
         if ((Get-Date) -gt $limite) { throw "$nom ne repond pas au bout de 5 minutes." }
@@ -77,13 +92,18 @@ try {
 }
 catch { Write-Host "ECHEC : $_" -ForegroundColor Red; $rouges++ }
 finally {
-    if ($aEteindre -and -not (Test-Path $repere)) { Write-Host "$nom reste allume : ses donnees ont ete partagees entre-temps." }
-    elseif ($aEteindre) {
+    $bascule = Tenir-Bascule
+    $place.Dispose()
+    # Une fenetre prend sa place AVANT la bascule : une place tenue ici est une fenetre qui joue, ou qui va jouer.
+    $autres = @(Get-ChildItem $places -File | Where-Object { $f = Ouvrir $_.FullName; if ($f) { $f.Dispose() }; -not $f }).Count
+    if ($autres) { Write-Host "$nom reste allume : $autres autre(s) fenetre(s) s'en servent." }
+    elseif ((Test-Path $repere) -and (Get-Content $repere -Raw).Trim() -eq (Lire '{{.State.StartedAt}}')) {
         & docker stop $nom | Out-Null
         if ($LASTEXITCODE -eq 0) { Remove-Item $repere -ErrorAction SilentlyContinue; Write-Host "$nom eteint, apres $([math]::Round(((Get-Date) - $debut).TotalMinutes, 1)) min." }
         else { Write-Host "ECHEC : $nom est reste allume (docker stop, code $LASTEXITCODE)." -ForegroundColor Red; $rouges++ }
     }
-    $verrou.Dispose()
+    else { Write-Host "$nom reste allume : une autre personne s'en sert." }
+    $bascule.Dispose()
 }
 if ($rouges -gt 0) { exit 1 }
 exit 0

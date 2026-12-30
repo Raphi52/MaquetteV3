@@ -37,6 +37,9 @@
  * Configuration (variables d'environnement) :
  *   RIGV3_SERVEUR        l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080) ;
  *   RIGV3_JARVITEL_CLE   la clé de relais du serveur (Jarvitel:CleRelais, 32 signes au moins) ;
+ *   RIGV3_SERVEURS_JUMEAUX  facultatif : d'autres serveurs sur la MÊME base et la même clé, séparés par des virgules
+ *                        (donnees-dev.ps1 : celui des collègues). Leurs messages arrivent par la base ; le relais leur
+ *                        donne seulement signe de vie, sinon leurs applications diraient Jarvitel injoignable ;
  *   AUTOWIN_DEPOT        le dossier d'Autowin (défaut D:\AutoWinOS), pour scripts/autowin-client.mjs.
  *
  * Journal : une ligne courte par événement sur la sortie standard. Jamais la clé, jamais le texte d'un message ni
@@ -121,19 +124,25 @@ class Coupure extends Error {}
 /** Le relais s'arrête (Ctrl+C, clé refusée) : tout appel en cours s'abandonne. */
 class Arrete extends Error {}
 
-/** Lit la configuration. Refuse tôt, avant tout appel, avec ce qu'il faut corriger (jamais la clé). */
-export function lireConfig(env = process.env) {
-  const serveur = (env.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
-  if (!serveur)
-    throw new ErreurConfig("RIGV3_SERVEUR manque : l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080).")
+function lireAdresse(nom, brute) {
+  const adresse = brute.trim().replace(/\/+$/, '')
   let url
   try {
-    url = new URL(serveur)
+    url = new URL(adresse)
   } catch {
-    throw new ErreurConfig(`RIGV3_SERVEUR n'est pas une adresse : « ${serveur} ».`)
+    throw new ErreurConfig(`${nom} n'est pas une adresse : « ${adresse} ».`)
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:')
-    throw new ErreurConfig(`RIGV3_SERVEUR doit commencer par http:// ou https:// (« ${serveur} »).`)
+    throw new ErreurConfig(`${nom} doit commencer par http:// ou https:// (« ${adresse} »).`)
+  return adresse
+}
+
+/** Lit la configuration. Refuse tôt, avant tout appel, avec ce qu'il faut corriger (jamais la clé). */
+export function lireConfig(env = process.env) {
+  if (!(env.RIGV3_SERVEUR ?? '').trim())
+    throw new ErreurConfig("RIGV3_SERVEUR manque : l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080).")
+  const serveur = lireAdresse('RIGV3_SERVEUR', env.RIGV3_SERVEUR)
+  const jumeaux = (env.RIGV3_SERVEURS_JUMEAUX ?? '').split(',').filter((a) => a.trim()).map((a) => lireAdresse('RIGV3_SERVEURS_JUMEAUX', a))
   const cle = (env.RIGV3_JARVITEL_CLE ?? '').trim()
   if (!cle)
     throw new ErreurConfig('RIGV3_JARVITEL_CLE manque : la clé de relais du serveur (son réglage Jarvitel:CleRelais).')
@@ -148,7 +157,7 @@ export function lireConfig(env = process.env) {
       `Client d'Autowin introuvable : ${client}. AUTOWIN_DEPOT nomme le dossier d'Autowin (défaut D:\\AutoWinOS).`
     )
   const rig = join(dirname(fileURLToPath(import.meta.url)), 'rig.mjs')
-  return { serveur, cle, depot, client, rig: existsSync(rig) ? rig : null }
+  return { serveur, jumeaux, cle, depot, client, rig: existsSync(rig) ? rig : null }
 }
 
 /**
@@ -297,6 +306,7 @@ class Relais {
     this.enfants = new Set()
     this.autowinAbsent = false
     this.serveurCoupe = false
+    this.jumeauxMuets = new Set()
   }
 
   async tourner() {
@@ -411,10 +421,36 @@ class Relais {
     }
   }
 
+  /** Signe de vie aux serveurs jumeaux. Un jumeau muet ou qui refuse n'arrête rien : dit une fois, réessayé au tour suivant. */
+  async signerAuxJumeaux() {
+    await Promise.all((this.config.jumeaux ?? []).map(async (adresse) => {
+      let raison = null
+      try {
+        const r = await fetch(adresse + ROUTES.vie, {
+          method: 'POST',
+          headers: { [EN_TETE_CLE]: this.config.cle },
+          signal: AbortSignal.any([this.arret.signal, AbortSignal.timeout(this.t.requeteMs)])
+        })
+        await r.arrayBuffer()
+        if (!r.ok) raison = `HTTP ${r.status}`
+      } catch (e) {
+        if (this.arret.signal.aborted) return
+        raison = e?.cause?.code ?? e?.name ?? 'réseau'
+      }
+      if (raison && !this.jumeauxMuets.has(adresse)) this.journal(`Serveur jumeau ${adresse} : signe de vie refusé (${raison}).`)
+      if (!raison && this.jumeauxMuets.has(adresse)) this.journal(`Serveur jumeau ${adresse} : joignable de nouveau.`)
+      if (raison) this.jumeauxMuets.add(adresse)
+      else this.jumeauxMuets.delete(adresse)
+    }))
+  }
+
   async boucleVie() {
+    await this.signerAuxJumeaux()
     while (await this.dormir(this.t.vieMs)) {
       // Autowin absent : le relais ne se dit plus joignable, la barre le dira et le message attendra.
       if (this.autowinAbsent) continue
+      // Serveur principal coupé : plus aucune prise, les jumeaux ne doivent pas annoncer Jarvitel.
+      if (!this.serveurCoupe) await this.signerAuxJumeaux()
       try {
         await this.serveur('POST', ROUTES.vie)
       } catch (e) {

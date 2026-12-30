@@ -376,9 +376,10 @@ internal static partial class Programme
         await principale.Rappeler("geste", Valeur(new { nom = "icones", valeur = "encre" }));
         await principale.Rappeler("geste", Valeur(new { nom = "tailleTextes", valeur = 80 }));
         await principale.Rappeler("geste", Valeur(new { nom = "tailleIcones", valeur = 115 }));
+        await principale.Rappeler("geste", Valeur(new { nom = "fondUni", valeur = "#1d4e89" }));
         await sorti.Rappeler("geste", Valeur(new { nom = "favori", valeur = "PROC_DCA" }));
-        Exiger(principale.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().Icones == "encre"
-               && AccueilEtat.Charger() is { Icones: "encre", TailleTextes: 80, TailleIcones: 115 },
+        Exiger(principale.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().FondUni == "#1d4e89"
+               && AccueilEtat.Charger() is { FondUni: "#1d4e89", Icones: "encre", TailleTextes: 80, TailleIcones: 115 },
             "fenetres : le jeu d'icones habille toute l'application, et l'onglet sorti ne remet pas l'ancien");
         var refus = new IdentiteAgent("inconnu", "test", null, "Refus simule", null);
         await using var choix = new RacineChoixGreffe(new(null, "test", [], []), _ => Task.FromResult(refus), principale, null);

@@ -13,16 +13,17 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
     public override string Composant => nameof(EcranJarvitel);
     public override string[] Rappels => ["fenetre"];
     public override bool Bords => fenetre.Redimensionnable;
-    public override void Ouvrir() => fenetre.AppliquerFond(Apparence.Theme);
+    public override void Ouvrir() => fenetre.AppliquerFond(Apparence.Theme, Apparence.FondUni);
     protected override void ActualiserApparence()
     {
-        fenetre.AppliquerFond(Apparence.Theme);
+        fenetre.AppliquerFond(Apparence.Theme, Apparence.FondUni);
         Changer();
     }
     public override IReadOnlyDictionary<string, object?> Proprietes() =>
         new Dictionary<string, object?>
         {
             ["theme"] = Apparence.Theme,
+            ["fondUni"] = Apparence.FondUni,
             ["panneaux"] = Apparence.Panneaux,
             ["icones"] = Apparence.Icones,
             ["limite"] = RoutesSupervision.PhraseAuPlus,

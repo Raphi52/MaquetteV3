@@ -322,7 +322,7 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     const plan = vi.fn<(nom: string, valeur?: unknown) => void>()
     const dehors = document.createElement('div')
     document.body.appendChild(dehors)
-    const { container } = render(<Palette vue={vue({ ancree: true })} plan={plan} ancree />)
+    const { container } = render(<Palette vue={vue({ ancree: true, texte: 'transnord' })} plan={plan} ancree />)
     const barre = container.firstElementChild!
     expect(barre.className).toBe('rig-recherche rig-recherche--fixe rig-recherche--palette')
     const champ = barre.querySelector<HTMLInputElement>('input.rig-recherche__saisie')!

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { jetons } from './charte'
-import { contraste, couleurs, habitDe, lisible, meler, palettePanneaux, PALETTES, rvb } from './habits'
+import { contraste, couleurs, habitDe, lisible, meler, paletteFondUni, palettePanneaux, PALETTES, rvb } from './habits'
 
 const codes = Array.from(readFileSync(join(import.meta.dirname, '../../../../AccueilEtat.cs'), 'utf8')
   .matchAll(/new\("([a-z]+)",\s*"[^"]+",\s*"#[0-9A-Fa-f]{6}"\)/g), (m) => m[1]!)
@@ -27,6 +27,16 @@ describe('les habits du nouvel accueil', () => {
     const barre = ['rcs', 'jud', 'surv', 'compta'].map((d) => c[`domaine-${d}-texte`])
     expect(new Set(barre).size).toBe(4)
     for (const teinte of barre) expect([c['metal-3'], c.relancer, c.reprendre, c.traiter]).not.toContain(teinte)
+  })
+
+  it.each(Object.keys(PALETTES))('%s : le titre et le nombre se lisent sur n’importe quel fond uni', (theme) => {
+    const crans = [0, 51, 102, 119, 153, 204, 255], illisibles: string[] = []
+    for (const r of crans) for (const v of crans) for (const b of crans) for (const panneaux of ['theme', 'clair'] as const) {
+      const uni = '#' + [r, v, b].map((x) => x.toString(16).padStart(2, '0')).join('')
+      const c = couleurs(paletteFondUni(palettePanneaux(PALETTES[theme]!, panneaux), uni))
+      if (contraste(c['sur-fond']!, uni) < 4.5 || contraste(c['accent-fond']!, uni) < 4.5) illisibles.push(uni)
+    }
+    expect(illisibles).toEqual([])
   })
 
   it.each(Object.keys(PALETTES))('%s : chaque texte se lit sur ce qui le porte', (theme) => {

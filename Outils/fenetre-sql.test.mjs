@@ -28,17 +28,17 @@ exit 0`)
   return d
 }
 const arguments_ = commandes => ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...commandes]
-const options = d => ({ encoding: 'utf8', env: { ...process.env, LOCALAPPDATA: d, PATH: d + ';' + process.env.PATH, Path: d + ';' + process.env.PATH } })
+const options = (d, places = '1') => ({ encoding: 'utf8', env: { ...process.env, RIGV3_SQL_PLACES: places, LOCALAPPDATA: d, PATH: d + ';' + process.env.PATH, Path: d + ';' + process.env.PATH } })
 
-function jouer(commandes, { allume = false, repere = null, ticketPerdu = false, politique = 'unless-stopped' } = {}) {
+function jouer(commandes, { allume = false, repere = null, ticketPerdu = false, politique = 'unless-stopped', nomRepere = 'sql-allumee.txt' } = {}) {
   const d = poste()
   try {
     writeFileSync(join(d, 'politique'), politique)
     if (allume) writeFileSync(join(d, 'on'), '')
-    if (repere) writeFileSync(join(d, 'RigV3', 'sql-fenetre.txt'), repere)
+    if (repere) writeFileSync(join(d, 'RigV3', nomRepere), repere)
     if (ticketPerdu) {
-      mkdirSync(join(d, 'RigV3', 'sql-file'))
-      writeFileSync(join(d, 'RigV3', 'sql-file', '0000000000000000001-1'), '')
+      mkdirSync(join(d, 'RigV3', 'sql-attente'))
+      writeFileSync(join(d, 'RigV3', 'sql-attente', '0000000000000000001-1'), '')
     }
     const r = spawnSync('powershell', arguments_(commandes), { ...options(d), timeout: 60000 })
     return { code: r.status, sortie: r.stdout + r.stderr, allume: existsSync(join(d, 'on')), politique: readFileSync(join(d, 'politique'), 'utf8').trim(), journal: readFileSync(join(d, 'journal'), 'utf8') }
@@ -65,6 +65,9 @@ test('la base allumee par un autre reste allumee', () => {
 test('la base laissee par une fenetre tuee est eteinte', () => {
   assert.equal(jouer(['cmd /c exit 0'], { allume: true, repere: 'date-1' }).allume, false)
 })
+test("la base laissee par une fenetre d'avant le 30/12/2026 est reprise et eteinte", () => {
+  assert.equal(jouer(['cmd /c exit 0'], { allume: true, repere: 'date-1', nomRepere: 'sql-fenetre.txt' }).allume, false)
+})
 test('apres un arret brutal du poste, Docker ne rallume pas la base tout seul', () => {
   assert.equal(jouer(['cmd /c exit 0']).politique, 'no')
 })
@@ -75,7 +78,7 @@ test('la base que Docker a rallumee tout seul apres une fenetre coupee est etein
 })
 test('la base allumee par la fenetre, puis partagee aux collegues pendant qu elle joue, reste allumee', () => {
   // Start-Partage (donnees-dev.ps1) retire le repere : la base n'est plus a la fenetre.
-  const r = jouer(["Remove-Item (Join-Path $env:LOCALAPPDATA 'RigV3\\sql-fenetre.txt'); cmd /c exit 0"])
+  const r = jouer(["Remove-Item (Join-Path $env:LOCALAPPDATA 'RigV3\\sql-allumee.txt'); cmd /c exit 0"])
   assert.equal(r.code, 0, r.sortie)
   assert.equal(r.allume, true, r.sortie)
 })
@@ -112,6 +115,41 @@ test("les fenetres passent dans l'ordre d'arrivee, une fenetre tuee perd sa plac
     writeFileSync(join(d, 'libre'), '')
     assert.deepEqual(await Promise.all([a.fin, b.fin, c.fin]), [0, 0, 0])
     assert.deepEqual(readFileSync(join(d, 'ordre'), 'utf8').trim().split(/\r?\n/), ['A', 'B', 'C'])
+  } finally {
+    for (const f of enCours) { f.p.kill(); await f.fin }
+    rmSync(d, { recursive: true, force: true })
+  }
+})
+test('sans reglage, quatre fenetres jouent ensemble, une cinquieme attend, et la derniere fermee eteint la base', async () => {
+  const d = poste()
+  const enCours = []
+  try {
+    writeFileSync(join(d, 'politique'), 'no')
+    // Chaque fenetre dit qu'elle joue, puis garde sa place jusqu'a son fichier 'libre-<nom>'.
+    const ouvrir = nom => {
+      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while (-not (Test-Path '${join(d, 'libre-')}${nom}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 0`]), options(d, ''))
+      const f = { p, sortie: '', fin: new Promise(ok => p.on('exit', ok)) }
+      p.stdout.on('data', x => { f.sortie += x })
+      enCours.push(f)
+      return f
+    }
+    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, quoi); await attendre(100) } }
+    const joue = nom => existsSync(join(d, `joue-${nom}`))
+    const quatre = ['A', 'B', 'C', 'D'].map(ouvrir)
+    await jusqua(() => ['A', 'B', 'C', 'D'].every(joue), 'quatre fenetres ensemble')
+    const e = ouvrir('E')
+    await jusqua(() => e.sortie.includes('attente'), 'la cinquieme attend')
+    assert.equal(joue('E'), false)
+    writeFileSync(join(d, 'libre-A'), '')
+    assert.equal(await quatre[0].fin, 0, quatre[0].sortie)
+    await jusqua(() => joue('E'), 'la cinquieme prend la place rendue')
+    for (const n of ['B', 'C', 'D']) writeFileSync(join(d, `libre-${n}`), '')
+    await Promise.all(quatre.map(f => f.fin))
+    assert.equal(existsSync(join(d, 'on')), true, "la base s'est eteinte sous une fenetre qui joue")
+    writeFileSync(join(d, 'libre-E'), '')
+    assert.equal(await e.fin, 0, e.sortie)
+    assert.equal(existsSync(join(d, 'on')), false, e.sortie)
+    assert.equal(readFileSync(join(d, 'journal'), 'utf8').match(/^start /gm).length, 1)
   } finally {
     for (const f of enCours) { f.p.kill(); await f.fin }
     rmSync(d, { recursive: true, force: true })

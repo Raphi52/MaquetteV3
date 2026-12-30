@@ -4,8 +4,8 @@
 // Depuis le 19/11/2026 (conv-2018, /draft « Page Recherche »), elle est la PORTE
 // de la palette Ctrl K (composants/Palette.tsx), qui cherche partout : le
 // travail le plus urgent, les ecrans du menu, les elements de l'arbre, le texte
-// des pieces, les annonces. Un clic ouvre la palette ; une frappe l'ouvre avec
-// la lettre tapee, et la palette continue la saisie. La barre n'a plus de liste
+// des pieces, les annonces. Un clic y pose le curseur sans rien derouler ; la
+// liste vient avec la premiere lettre tapee, et la palette continue la saisie. La barre n'a plus de liste
 // a elle (traitements, affaires, elements) : la palette l'a remplacee, avec les
 // memes resultats et davantage -- deux recherches qui ne trouvent pas la meme
 // chose, c'est une de trop.

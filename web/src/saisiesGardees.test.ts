@@ -93,6 +93,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   // ---- Accueil : rien a finir, chaque reglage est ecrit au geste
   'Menu.cherche': 'recherche d’un écran', 'Recherche.Rechercher partout': 'recherche : la première lettre ouvre Ctrl K',
   'Tuiles.vue.filtre': 'filtre de l’activité', ...chacun('Tuiles', 'vue.niveauMini vue.tri vue.limite', 'réglage d’une tuile, écrit au geste (Pont/Accueil.cs)'),
+  'Reglages.couleur': 'le fond uni : écrit dans les préférences de l’agent un quart de seconde après le dernier mouvement (useFondUni, AccueilEtat.FondUni)',
   'Reglages.panneau.theme': 'réglage, écrit au geste', 'Reglages.valeur': 'les jauges des tailles, textes et icônes : écrites au geste (AccueilEtat.TailleTextes et TailleIcones)',
   ...chacun('Widgets', 'note.note.texte note.rappel', 'le pense-bête : écrit dans les préférences de l’agent moins d’une seconde après la frappe (useNote)'),
 }

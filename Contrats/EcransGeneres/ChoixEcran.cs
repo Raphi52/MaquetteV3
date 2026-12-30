@@ -12,7 +12,44 @@ public sealed record ChoixEcran(string? Dossier, IReadOnlyDictionary<string, Ins
 {
     /// <summary>Pourquoi rien n'est a choisir (pas de serveur, demande introuvable) ; null sinon.</summary>
     public string? Motif { get; init; }
+
+    /// <summary>Ce que l'ecran montre et exige selon la valeur du champ DescripteurEcran.RegleSelon : par code (« C »), sa regle. Vide : le descripteur seul.</summary>
+    public IReadOnlyDictionary<string, RegleDeSaisie> Regles { get; init; } = new Dictionary<string, RegleDeSaisie>();
 }
+
+/// <summary>Ce qu'une valeur choisie (un type d'inscription) impose a la saisie.</summary>
+/// <param name="Libelle">Le nom clair de la valeur (« Crédit bail »).</param>
+/// <param name="Champs">Par etape (« Créancier ») ou champ (« Créance › Montant total ») ; une cle absente garde ce que dit le descripteur.</param>
+public sealed record RegleDeSaisie(string Libelle, IReadOnlyDictionary<string, RegleDeChamp> Champs)
+{
+    /// <summary>La duree de validite, en clair (« 2 ans et 6 mois ») ; null : aucune duree fixee.</summary>
+    public string? Validite { get; init; }
+
+    /// <summary>Les etapes qui admettent plusieurs lignes (plusieurs créanciers, plusieurs actes).</summary>
+    public string[] Multiples { get; init; } = [];
+}
+
+/// <summary>Une etape ou un champ : <see cref="Masque"/>, <see cref="Facultatif"/> ou <see cref="Obligatoire"/>, et ce qui en change. Un champ obligatoire d'une etape facultative n'est
+/// exige qu'une fois l'etape commencee.</summary>
+public sealed record RegleDeChamp(string Etat)
+{
+    public const string Masque = "Masque", Facultatif = "Facultatif", Obligatoire = "Obligatoire";
+
+    /// <summary>Montre seulement si cette condition est tenue ; null : toujours.</summary>
+    public ConditionDeSaisie? MontreSi { get; init; }
+
+    /// <summary>Exige des que cette condition est tenue (la date d'un acte, selon son code) ; null : aucune.</summary>
+    public ConditionDeSaisie? ExigeSi { get; init; }
+
+    /// <summary>N'est plus exige quand l'un de ces champs est rempli.</summary>
+    public string[] SaufSi { get; init; } = [];
+
+    /// <summary>La liste de codes du champ pour cette valeur (ChoixEcran.Listes) ; null : celle du descripteur.</summary>
+    public string? Liste { get; init; }
+}
+
+/// <summary>Un champ (cle « Étape › Champ ») porte l'une de ces valeurs (le code seul, « » : vide) ; sans valeur : il est rempli.</summary>
+public sealed record ConditionDeSaisie(string Champ, params string[] Valeurs);
 
 /// <summary>Une ligne inscrite : ce qu'elle est (« Gerant »), son nom, ce qui la distingue, et ses donnees par cle (celles que GesteInscrit.Remplit nomme).</summary>
 public sealed record InscritAuDossier(string Qualite, string Nom, string Detail, IReadOnlyDictionary<string, string> Donnees);

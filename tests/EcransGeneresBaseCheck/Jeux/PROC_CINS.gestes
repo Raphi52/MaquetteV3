@@ -26,7 +26,7 @@ resultat: refuse
 erreur: Inscription › Type d'inscription = Une inscription sur bateau (H) n'est pas reprise par la V3 : le bateau, sa copropriété et la transmission des hypothèques maritimes restent dans RIG v2.
 ---
 # 3. Un dossier inconnu, un nantissement (N) sans montant (montant exige : colonne d'origine R_TYPEINSCRI_MONTANT_OBLIGATOIRE) et un creancier
-#    sans adresse (IsObliCreancierAdresse du defaut) : trois champs en rouge a la fois. Jumeau accepte : bloc 4 (dossier connu, location sans
+#    sans adresse (IsObliCreancierAdresse du defaut) : trois champs en rouge a la fois, puis le bien que le type exige (EtatBienCon du defaut ; ReglesInscription, plan-502d009e ; jumeau accepte : Apres « Lot 39 (N1) », le bien saisi). Jumeau accepte : bloc 4 (dossier connu, location sans
 #    montant exige, adresse saisie).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B99999
@@ -36,8 +36,9 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Débiteur › Numéro de gestion = Aucun dossier RCS ne porte le numéro de gestion 2013B99999.
-erreur: Créancier › Adresse du créancier = « Adresse du créancier » est obligatoire pour le type N (paramètre du greffe IsObliCreancierAdresse).
-erreur: Créance › Montant total = « Montant total » est obligatoire pour le type N (Nantissement fonds de commerce).
+erreur: Créancier › Adresse du créancier = « Adresse du créancier » est obligatoire pour « Nantissement fonds de commerce ».
+erreur: Créance › Montant total = « Montant total » est obligatoire pour « Nantissement fonds de commerce ».
+erreur: Bien concerné › Désignation du bien = L'étape « Bien concerné » est obligatoire pour « Nantissement fonds de commerce » : remplissez au moins un de ses champs.
 ---
 # 4. Une location de LOCATAIRE DU BANC au profit de PEAC (FRANCE) : la creance, l'inscription (ELM 2025, registre EAR 2025, peremption a 5 ans,
 #    renouvelable), le creancier et son domicile elu, le bien, le debiteur repris du dossier, la formalite, la demande CINS validee nommee
@@ -403,7 +404,7 @@ valeur: Créancier › Ville = Paris
 valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Warrant › Qualité du débiteur = « Qualité du débiteur » ne se saisit que pour un type d'inscription à warrant (paramètre du greffe EtatWarrant, OPEG_INSCRIPTION.cs:396) : videz cette section.
+erreur: Warrant › Qualité du débiteur = « Qualité du débiteur » ne se saisit que pour un type d'inscription à warrant : videz cette section.
 ---
 # 25. L'inscription INITIALE d'un warrant ne se saisit qu'avec « Par transfert » (OPE_WARRANT.cs:101-105) : refusée en rouge sur son numéro. Aucune
 #     écriture. Jumeau accepté : Apres bloc 6 (transfert coché).
@@ -415,7 +416,7 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
-valeur: Warrant › Qualité du débiteur = Locataire avec avis au propriétaire
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
 valeur: Warrant › N° de l'inscription initiale = 2024W000123
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
@@ -466,6 +467,7 @@ valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 valeur: Créance › Montant total = 15000
+valeur: Bien concerné › Désignation du bien = Fonds de commerce, 6 avenue du Banc
 valeur: Mention et commentaire › Mention / Commentaire = true
 valeur: Mention et commentaire › Type de la mention = NJP
 valeur: Mention et commentaire › Texte de la mention = Inscription de nantissement judiciaire provisoire
@@ -484,6 +486,7 @@ valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 valeur: Créance › Montant total = 15000
+valeur: Bien concerné › Désignation du bien = Fonds de commerce, 6 avenue du Banc
 valeur: Mention et commentaire › Nantissement judiciaire = true
 valeur: Mention et commentaire › Type de la mention = ADR
 valeur: Mention et commentaire › Texte de la mention = Transfert du siège
@@ -632,7 +635,7 @@ valeur: Acte d'endettement › Code de l'acte = NOT
 valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: refuse
-erreur: Acte d'endettement › Code de l'acte = Le type T n'a pas d'acte d'endettement (paramètre EtatActeEnd du greffe) : retirez l'acte.
+erreur: Acte d'endettement › Code de l'acte = « Privilège du trésor » n'a pas d'acte d'endettement : retirez l'acte.
 ---
 # Lot 28 (D1). Une date d'inscription ILLISIBLE : EN ROUGE sur la date, rien d'ecrit, et PAS une erreur technique (500) : les parametres du type (EtatActeEnd,
 #   EtatWarrant...) se lisent a une date que la saisie n'a pas donnee. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (A2) (la meme saisie, date lisible).
@@ -733,7 +736,7 @@ valeur: Acte d'endettement › Code de l'acte = SSP
 valeur: Acte d'endettement › Actes suivants = [{"Code":"SSP","Date":"02/07/2025"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Acte d'endettement › Actes suivants = Le type L n'admet qu'un acte d'endettement (paramètre EtatActeEnd du greffe à 2 ; 3 ou 4 pour plusieurs actes, Inscription.parametre.cs:525-535) : retirez les actes suivants.
+erreur: Acte d'endettement › Actes suivants = « Location » n'admet qu'un acte d'endettement : retirez les actes suivants.
 ---
 # Lot 38 (R2). Des PARTS NANTIES sur une location : seuls un gage (G) et un nantissement de parts (NP) en portent (OPEG_BIEN_CONCERNE.cs:95). EN ROUGE sur la liste.
 #   Jumeau : (A), les parts d'un gage.
@@ -781,7 +784,7 @@ valeur: Bien concerné › Désignation du bien = Des parts saisies en texte lib
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Bien concerné › Désignation du bien = Un nantissement de parts (NP) ne porte que des parts sociales (catégorie 12 imposée, OPEG_BIEN_CONCERNE.cs:166-170) : videz « Désignation du bien » et saisissez les sociétés dans « Parts nanties ».
-erreur: Parts nanties › Sociétés dont les parts sont nanties = « Sociétés dont les parts sont nanties » est obligatoire pour un nantissement de parts (NP) : le bien concerné est exigé (paramètre EtatBienCon du greffe) et n'est fait que de parts sociales.
+erreur: Parts nanties › Sociétés dont les parts sont nanties = « Sociétés dont les parts sont nanties » est obligatoire pour un nantissement de parts (NP) : son bien n'est fait que de parts sociales.
 ---
 # Lot 38 (R5). Un créancier d'ordre 2 dont l'adresse n'a ni code postal ni ville (la règle « adresse, code postal et ville » de RIG v2, sur la ligne). Jumeau : (A),
 #   des créanciers suivants à l'adresse complète.
@@ -904,7 +907,7 @@ valeur: Créancier › Ville = Paris
 valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT52","Adresse":"2 rue du Banc","Code postal":"38000","Ville":"Grenoble"},{"Nom":"BANQUE TROISIEME LOT52"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 2 : « Adresse » est obligatoire pour le type L (paramètre du greffe IsObliCreancierAdresse), comme pour le premier créancier.
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 2 : « Adresse » est obligatoire pour « Location », comme pour le premier créancier.
 ---
 # Lot 52 (R2). La VILLE DU RCS hors de la liste des greffes (ULT_COMBO_CODE_GREFFE, MetierValeurInexistanteErreur : OPE_CREANCIER.Designer.cs:182) : 9999 n'est
 #   pas un greffe utilisable en saisie -- EN ROUGE, sur le premier créancier et sur la ligne d'un autre. Jumeaux acceptés : bloc 4 (7501), Apres « Lot 38 (A) » (3801).
@@ -936,7 +939,7 @@ valeur: Créancier › Ville = Paris
 valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : le type L n'a pas d'acteur avisé (paramètre EtatActIns du greffe) : videz cette section.
+erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : ce type d'inscription n'a pas d'acteur avisé : videz cette section.
 ---
 # Lot 52 (R4). L'ACTEUR AVISÉ d'un warrant dont le débiteur est PROPRIÉTAIRE : l'acteur d'un warrant n'est visible que pour un locataire avec avis au propriétaire
 #   (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) -- EN ROUGE. Jumeau accepté : Apres bloc 6 (locataire avec avis).

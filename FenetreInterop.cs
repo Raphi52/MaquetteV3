@@ -57,10 +57,10 @@ public sealed class FenetreInterop(Func<Window?>? fenetre = null)
     /// suit --rig-fond de rig-charte.css (les anciennes constantes avaient
     /// derive et peignaient un cadre gris autour de la page ivoire).
     /// </summary>
-    public void AppliquerFond(string theme)
+    public void AppliquerFond(string theme, string fondUni)
     {
         if (Fenetre is not { } f) return;
-        var teinte = (Color)ColorConverter.ConvertFromString(ThemesRig.De(theme).Fond);
+        var teinte = (Color)ColorConverter.ConvertFromString(fondUni.Length > 0 ? fondUni : ThemesRig.De(theme).Fond);
         f.Background = new SolidColorBrush(teinte);
     }
 

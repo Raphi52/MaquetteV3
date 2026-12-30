@@ -214,23 +214,27 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   const placePastille = useRef<Place | null>(null)
 
   useEffect(() => { champ.current?.focus() }, [enGestes])
+  // Accrochee a la barre de l'accueil, la liste n'existe qu'une fois un texte tape (30/12/2026, conv-3304) : ouverte des le
+  // clic, elle cachait l'accueil avant la moindre frappe. La vue du C#, en retard d'une touche, compte aussi : sinon
+  // « A traiter maintenant » passait un instant a la premiere lettre.
+  const deroulee = !ancree || (saisie.trim().length > 0 && vue.texte.trim().length > 0)
   // Ctrl K peut derouler la palette sous une barre que la page a fait defiler
   // hors de vue, ou tout en bas : on ramene la barre en haut pour que sa liste
   // se voie.
-  // Accrochee, la palette descend jusqu'au bas de la fenetre, comme la maquette Verre liquide : sa hauteur est la place
-  // sous la barre (marge comprise), refaite quand la fenetre change de taille ou que la barre remonte.
+  // Accrochee, sa hauteur est la place sous la barre (marge comprise), sans depasser 55 % de la fenetre : l'accueil reste
+  // visible dessous. Refaite quand la fenetre change de taille ou que la barre remonte.
   useLayoutEffect(() => {
-    if (!ancree) return
+    if (!ancree || !deroulee) return
     const ajuster = () => {
       const b = barre.current, p = boite.current
-      if (b && p) p.style.height = Math.max(320, Math.round(window.innerHeight - b.getBoundingClientRect().bottom - 22)) + 'px'
+      if (b && p) p.style.height = Math.max(320, Math.round(Math.min(window.innerHeight * 0.55, window.innerHeight - b.getBoundingClientRect().bottom - 22))) + 'px'
     }
     const r = barre.current?.getBoundingClientRect()
     if (r && (r.top < 0 || r.top > window.innerHeight * 0.4)) barre.current?.scrollIntoView?.({ block: 'start' })
     ajuster()
     window.addEventListener('resize', ajuster)
     return () => window.removeEventListener('resize', ajuster)
-  }, [ancree])
+  }, [ancree, deroulee])
   // Accrochee a la barre, elle n'a pas de voile : un clic hors de la barre et
   // de sa liste la ferme, comme une liste deroulante.
   useEffect(() => {
@@ -473,6 +477,9 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       // touche s'arrete ici : le plan de travail fermerait l'ecran dessous.
       e.preventDefault(); e.stopPropagation()
       if (enGestes) revenir(); else if (saisie.length > 0) changerSaisie(''); else plan('paletteFermer')
+    } else if (!deroulee) {
+      // Rien n'est montre : aucune touche ne joue une ligne que l'agent ne voit pas.
+      return
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const pas = e.key === 'ArrowDown' ? 1 : -1
@@ -529,11 +536,13 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         {saisieChamp}
         {avisCopie}
         {' '}
-        {enPage}
-        <Touche>Echap</Touche>
-        <div ref={boite} className="rig-palette rig-palette--ancree rig-panneau" role="dialog" aria-label="Rechercher partout">
-          {panneau()}
-        </div>
+        {deroulee && <>
+          {enPage}
+          <Touche>Echap</Touche>
+          <div ref={boite} className="rig-palette rig-palette--ancree rig-panneau" role="dialog" aria-label="Rechercher partout">
+            {panneau()}
+          </div>
+        </>}
       </div>
     )
   }

@@ -215,7 +215,7 @@ export function EcranJarvitel(props: Props) {
   return <SaisieCourante.Provider value={useSaisieAPart(depot, 'CARNET_JARVITEL')}><Carnet {...props} /></SaisieCourante.Provider>
 }
 
-function Carnet({ theme, panneaux, icones, limite, distant = false, fenetre }: Props) {
+function Carnet({ theme, fondUni, panneaux, icones, limite, distant = false, fenetre }: Props) {
   const [liste, afficher] = useState<Intervention[]>([])
   const [vueChoisie, ouvrirOnglet] = useRepere<Onglet>('vue', 'interventions')
   const [pilote, avecPilote] = useState(true)
@@ -366,7 +366,7 @@ function Carnet({ theme, panneaux, icones, limite, distant = false, fenetre }: P
 
   return <main data-saisie-tenue="" className={duChat ? 'jv jv-carnet' : 'jv rig-fenetre-peinte'} data-rig-theme={theme}>
     <style>{styles}</style>
-    <ThemeRig theme={theme} panneaux={panneaux} icones={icones} />
+    <ThemeRig theme={theme} fondUni={fondUni} panneaux={panneaux} icones={icones} />
     <div className="rig-filet-marque" />
     <header className="rig-barre rig-panneau">
       <div className="jv-titre" onMouseDown={e => { if (e.button === 0) fenetre('deplacer') }}>

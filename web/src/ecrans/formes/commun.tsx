@@ -955,14 +955,20 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
           {message}
         </label>
       )
-    case 'Liste':
+    case 'Liste': {
+      // Une liste lue dans la base du greffe (ChampEcran.ListeDeCodes) remplace celle du descripteur : l'agent lit le libelle, la saisie garde « code · libellé » ; le code seul designe le choix.
+      const code = (v: string) => v.split(' · ')[0]!.trim()
+      const options = codes.length > 0 ? codes.map((c) => ({ valeur: `${c.code} · ${c.libelle}`, libelle: c.libelle })) : champ.options.map((o) => ({ valeur: o, libelle: o }))
+      const choisie = codes.length > 0 && valeur !== '' ? options.find((o) => code(o.valeur) === code(valeur))?.valeur ?? valeur : valeur
+      if (codes.length > 0 && choisie !== '' && !options.some((o) => o.valeur === choisie)) options.push({ valeur: choisie, libelle: choisie })
       controle = (
-        <select {...commun} value={valeur} onChange={(e) => changer(e.target.value)}>
+        <select {...commun} value={choisie} onChange={(e) => changer(e.target.value)}>
           <option value="">—</option>
-          {champ.options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {options.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}
         </select>
       )
       break
+    }
     case 'Tableau':
       controle = <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
       break
