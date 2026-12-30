@@ -107,9 +107,9 @@ public static class EcritureCoffreFort
             {
                 document = await GuidAsync(geste, """
                     SELECT TOP (1) x.VGIDX_GUID_DOCUMENT
-                    FROM v2.EVENEMENT_PROCEDURE AS ep LEFT JOIN v2.VIDIGED_INDEX AS x
-                      ON x.VGIDX_ID_EVNPR = ep.EVNPR_ID_EVNPR AND x.VGIDX_TYPE_ENTITE <> 'AUDIENCE' AND x.VGIDX_TYPE_ENTITE <> 'CABINET'
-                    WHERE ep.EVNPR_ID_EVNPR = @entite
+                    FROM pcol.Evenement AS ep LEFT JOIN v2.VIDIGED_INDEX AS x
+                      ON x.VGIDX_ID_EVNPR = ep.Id AND x.VGIDX_TYPE_ENTITE <> 'AUDIENCE' AND x.VGIDX_TYPE_ENTITE <> 'CABINET'
+                    WHERE ep.Id = @entite
                     ORDER BY x.VGIDX_ID_VGIDX DESC
                     """, entite, ct);
                 if (document is null) return IssueGeste.Refuser($"{Majuscule(quoi)} : Document non numérisé. Rien n'est re-transmis.");

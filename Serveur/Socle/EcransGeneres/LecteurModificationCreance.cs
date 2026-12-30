@@ -37,18 +37,18 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
     // Le verrou de RIG v2 (VerrouDemandeV2.cs, Demande.GetOldLock : DOSSIER_DEMANDE au sequenceur de la PC, demande en cours ou en
     // attente, interrompue, en reclamation) -- ici pour l'etat de la ligne ; la fiche relit le motif par VerrouDemandeV2.MotifAsync.
     private const string Requete = """
-        SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE,
+        SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE,
                cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU, c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU,
                c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.DemandeObjet AS dd INNER JOIN rcs.Demande AS d ON d.Id = dd.IdDemande
-                                 WHERE dd.IdProcedure = p.PRCLL_ID_PRCLL
+                                 WHERE dd.IdProcedure = p.Id
                                    AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))) THEN 1 ELSE 0 END AS Verrouillee,
                COUNT(*) OVER () AS Total
         FROM v2.CREANCE_PC AS c
-        INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
+        INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
         LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
         WHERE 1 = 1 /*filtres*/
-        ORDER BY p.PRCLL_DATE_OUVERTURE DESC, p.PRCLL_NUM_PC, c.CRNPC_NUM_ORDRE, c.CRNPC_ID_CRNPC
+        ORDER BY p.DateOuverture DESC, p.NumeroProcedure, c.CRNPC_NUM_ORDRE, c.CRNPC_ID_CRNPC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -57,10 +57,10 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        if (recherche.Critere(CritereNumero) is { } numero) f.Ajouter("p.PRCLL_NUM_PC LIKE @numero", ("@numero", FormeLigne.Contient(numero)));
-        if (recherche.Critere(CritereNom) is { } nom) f.Ajouter("p.PRCLL_NOM_AFFAIRE LIKE @nom", ("@nom", FormeLigne.Contient(nom)));
+        if (recherche.Critere(CritereNumero) is { } numero) f.Ajouter("p.NumeroProcedure LIKE @numero", ("@numero", FormeLigne.Contient(numero)));
+        if (recherche.Critere(CritereNom) is { } nom) f.Ajouter("p.NomAffaire LIKE @nom", ("@nom", FormeLigne.Contient(nom)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("p.PRCLL_NUM_PC LIKE @texte OR p.PRCLL_NOM_AFFAIRE LIKE @texte OR cr.CREPC_NOM LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("p.NumeroProcedure LIKE @texte OR p.NomAffaire LIKE @texte OR cr.CREPC_NOM LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
     }
@@ -88,12 +88,12 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
         string nom, idPc;
         SectionFiche[] sections;
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT c.CRNPC_NUM_ORDRE, c.CRNPC_ETAT_CREANCE, c.CRNPC_NATURE_CREANCE_ADM, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE,
-                   p.PRCLL_DATE_OUVERTURE, cr.CREPC_NOM, cr.CREPC_SIREN, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
+            SELECT c.CRNPC_NUM_ORDRE, c.CRNPC_ETAT_CREANCE, c.CRNPC_NATURE_CREANCE_ADM, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE,
+                   p.DateOuverture AS PRCLL_DATE_OUVERTURE, cr.CREPC_NOM, cr.CREPC_SIREN, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
                    c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL,
                    c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE
             FROM v2.CREANCE_PC AS c
-            INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
             LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
             WHERE c.CRNPC_ID_CRNPC = @id
             """, ct, new SqlParameter("@id", n)))

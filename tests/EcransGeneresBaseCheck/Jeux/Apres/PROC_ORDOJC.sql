@@ -97,9 +97,7 @@ IF NOT EXISTS (SELECT 1 FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = ''DAC'')
 --    instance KCC7 par creance transitoire, sa PC, son affaire, le creancier en demandeur (D) et le debiteur en defendeur (F), un appel au cabinet
 --    (type CJ, code CJDIV, juge JCB3). Le cabinet 1295030 est passe (il y a 7 jours) : « À rendre » ; 1295031 est a venir : « Cabinet à venir ».
 EXEC sp_executesql N'
-SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
-INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE) VALUES (1295010, ''L3PC0010'', ''DEBITEUR LOT B3''), (1295011, ''L3PC0011'', ''AUTRE DEBITEUR B3'');
-SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE) VALUES (1295010, ''L3PC0010'', ''DEBITEUR LOT B3''), (1295011, ''L3PC0011'', ''AUTRE DEBITEUR B3'');
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (1295051, @aujourdhui, ''Contestation B3 41''), (1295052, @aujourdhui, ''Contestation B3 42''), (1295053, @aujourdhui, ''Contestation B3 43''),
     (1295054, @aujourdhui, ''Contestation B3 44''), (1295055, @aujourdhui, ''Contestation B3 45''), (1295056, @aujourdhui, ''Requete B3 46''),

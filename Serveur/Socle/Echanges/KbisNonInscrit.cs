@@ -30,15 +30,15 @@ internal sealed partial class DossierKbis
             FROM rcs.NonInscrit WHERE Id = @id
             """)).FirstOrDefault() is not { } personne) return null;
         var procedures = await Lire("""
-            SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_CODE_SOLUTION AS Solution, p.PRCLL_DATE_SOLUTION AS DateSolution, p.PRCLL_CODE_SOLUTION_2 AS SecondeSolution, p.PRCLL_DATE_SOLUTION_2 AS DateSecondeSolution,
-                   p.PRCLL_CODE_CLOTURE AS Cloture, p.PRCLL_DATE_CLOTURE AS DateCloture, p.PRCLL_DATE_OUVERTURE AS DateOuverture, p.PRCLL_DATE_SAUVEGARDE AS DateSauvegarde,
-                   p.PRCLL_DATE_RETABL_PROF AS DateRetablissement, p.PRCLL_NON_DIFFUSABLE AS EstNonDiffusable, p.PRCLL_EXTERIEUR AS EstExterieure, p.PRCLL_NE_PAS_TRANSFERER AS EstRetenue,
-                   p.PRCLL_ID_ADRBS AS IdAdresse, c.R_CODECLOTUR_ARRET_DIFF_INFO AS ArreteLaDiffusion,
-                   (SELECT TOP (1) e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND e.EVNPR_SURVENU = 1
-                       AND (e.EVNPR_CODE_EVE_PRO LIKE '%1LJIS%' OR e.EVNPR_CODE_EVE_PRO LIKE '%1LJS%' OR e.EVNPR_CODE_EVE_PRO LIKE '%1LIJIRS%' OR e.EVNPR_CODE_EVE_PRO LIKE '%1LJIRS%'
-                            OR e.EVNPR_CODE_EVE_PRO LIKE '%1LJLS%' OR e.EVNPR_CODE_EVE_PRO LIKE '%4RLJ%') ORDER BY e.EVNPR_NUM_ORDRE, e.EVNPR_ID_EVNPR) AS DateSimplifiee
-            FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN v2.CODE_CLOTURE AS c ON c.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-            WHERE p.PRCLL_ID_NINSC = @id OR p.PRCLL_ID_PRCLL IN (SELECT a.DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_NINSC = @id) ORDER BY p.PRCLL_NUM_PC, p.PRCLL_ID_PRCLL
+            SELECT p.NumeroProcedure AS Numero, p.Solution AS Solution, p.DateSolution AS DateSolution, p.SecondeSolution AS SecondeSolution, p.DateSecondeSolution AS DateSecondeSolution,
+                   p.MotifCloture AS Cloture, p.DateCloture AS DateCloture, p.DateOuverture AS DateOuverture, p.DateSauvegarde AS DateSauvegarde,
+                   p.DateRetablissementProfessionnel AS DateRetablissement, p.EstNonDiffusable AS EstNonDiffusable, p.EstExterieure AS EstExterieure, p.EstRetenue AS EstRetenue,
+                   p.IdAdresse AS IdAdresse, c.EstArretDiffusion AS ArreteLaDiffusion,
+                   (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdProcedure = p.Id AND e.EstSurvenu = 1
+                       AND (e.TypeEvenement LIKE '%1LJIS%' OR e.TypeEvenement LIKE '%1LJS%' OR e.TypeEvenement LIKE '%1LIJIRS%' OR e.TypeEvenement LIKE '%1LJIRS%'
+                            OR e.TypeEvenement LIKE '%1LJLS%' OR e.TypeEvenement LIKE '%4RLJ%') ORDER BY e.NumeroOrdre, e.Id) AS DateSimplifiee
+            FROM pcol.ProcedureCollective AS p LEFT JOIN pcol.MotifCloture AS c ON c.Code = p.MotifCloture
+            WHERE p.IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR p.Id IN (SELECT a.DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_NINSC = @id) ORDER BY p.NumeroProcedure, p.Id
             """);
         return new DossierKbis
         {

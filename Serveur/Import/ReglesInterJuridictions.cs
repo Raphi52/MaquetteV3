@@ -6,6 +6,9 @@ namespace RigV3.Serveur.Import;
 /// </summary>
 public sealed class ReglesInterJuridictions : IReglesImport
 {
+    /// <summary>La famille d'instance (J22) d'une chambre, d'une section ou d'un cabinet chez le partenaire : son nom dans edi.EquivalenceCode.</summary>
+    internal const string FamillesInstance = "InterconnexionJ22";
+
     /// <summary>La liste de RIG v2, le préfixe de ses colonnes, son code et le libellé qu'elle envoie.</summary>
     private static readonly (string Table, string Prefixe, string Code, string Libelle)[] Listes =
     [
@@ -19,6 +22,9 @@ public sealed class ReglesInterJuridictions : IReglesImport
     private static (string, string, string, string) De(string table, string prefixe, string libelle) => (table, prefixe, $"{prefixe}_VALEUR", $"{prefixe}_{libelle}");
 
     private static (string, string, string, string) Personne(string table, string prefixe) => (table, prefixe, $"{prefixe}_ID_{prefixe}", "");
+
+    /// <summary>Celles que la V3 lit encore dans v2 : seul le suivi de leurs envois en est repris. La regle qui les reprendra les retire d'ici.</summary>
+    private static readonly string[] EncoreEnV2 = ["NATURE_AFFAIRE", "TYPE_DECISION", "CODE_PLUMITIF", "TYPE_CLASSEMENT", "JUGE", "PARQUETIER"];
 
     /// <summary>Le code est un texte ; celui d'une personne ou d'une audience est son numéro.</summary>
     private static readonly Conversion EnTexte = Conversion.EnType("nvarchar(20)");
@@ -36,9 +42,9 @@ public sealed class ReglesInterJuridictions : IReglesImport
     ];
 
     /// <summary>La famille d'instance (J22) que le partenaire donne à une chambre, une section ou un cabinet.</summary>
-    private static TableImport Famille(string table, string prefixe, string liste) => ReglesPersonnes.Regle("edi.EquivalenceCode", $"{table} ({Socle.Echanges.InterJuridictions.FamillesInstance})", new OrigineV2(table, $"{prefixe}_VALEUR",
+    private static TableImport Famille(string table, string prefixe, string liste) => ReglesPersonnes.Regle("edi.EquivalenceCode", $"{table} ({FamillesInstance})", new OrigineV2(table, $"{prefixe}_VALEUR",
         [
-            new("", "Partenaire", Conversion.Constante(Socle.Echanges.InterJuridictions.FamillesInstance)), new("", "Liste", Conversion.Constante(liste)), new($"{prefixe}_VALEUR", "CodeGreffe"),
+            new("", "Partenaire", Conversion.Constante(FamillesInstance)), new("", "Liste", Conversion.Constante(liste)), new($"{prefixe}_VALEUR", "CodeGreffe"),
             new($"{prefixe}_INFOGREFFE_J22", "CodePartenaire"),
         ]) { EstComplement = true, Filtre = $"{prefixe}_INFOGREFFE_J22 <> ''" });
 
@@ -47,5 +53,5 @@ public sealed class ReglesInterJuridictions : IReglesImport
             new("", "Liste", Conversion.Constante(l.Table)), new(l.Code, "CodeGreffe", EnTexte),
             l.Libelle.Length > 0 ? new(l.Libelle, "Libelle") : new($"{l.Prefixe}_NOM", "Libelle", new Conversion("nom et prenom", $"LEFT(CONCAT({{0}}, '|', {l.Prefixe}_PRENOM), 400)")),
             new($"{l.Prefixe}_TOP_EXPERIAN", "EstEnvoye"), new($"{l.Prefixe}_DATE_EXPERIAN", "EnvoyeLe"),
-        ]) { EstComplement = true, Filtre = $"{l.Prefixe}_TOP_EXPERIAN = 1 OR {l.Prefixe}_DATE_EXPERIAN IS NOT NULL" }));
+        ]) { EstComplement = true, EstEncoreEnV2 = EncoreEnV2.Contains(l.Table), Filtre = $"{l.Prefixe}_TOP_EXPERIAN = 1 OR {l.Prefixe}_DATE_EXPERIAN IS NOT NULL" }));
 }

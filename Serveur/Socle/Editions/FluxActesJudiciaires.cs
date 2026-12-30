@@ -17,7 +17,7 @@ internal static class FluxActesJudiciaires
         Decision = "SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s",
         InstanceDeLaDecision = "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id",
         Publicite = "SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s",
-        PcDeLaPublicite = "SELECT e.EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id";
+        PcDeLaPublicite = "SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id";
 
     /// <summary>EDIT_DJ (MDPRC_ID 1778, sequenceur « R;T;2P;2J;2W; ») : la decision, son instance, ses parties et ses chefs, la PC.</summary>
     public static async Task<XmlDocument?> DecisionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
@@ -45,7 +45,7 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> ProcedureCollectiveAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PC", maintenant, ct);
-        var pc = await x.SourceAsync("SELECT TOP (1) PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PRCLL_ID_PRCLL) = @s", DemandesRcs.Procedure, "PROC_COLL");
+        var pc = await x.SourceAsync("SELECT TOP (1) Id AS PRCLL_ID_PRCLL FROM pcol.ProcedureCollective WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s", DemandesRcs.Procedure, "PROC_COLL");
         await ProcedureAsync(x, pc, tousLesEvenements: true);
         await x.ChiffresPcAsync(pc);
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
@@ -73,7 +73,7 @@ internal static class FluxActesJudiciaires
         var bodacc = await x.SourceAsync("SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s OR CONVERT(varchar(20), BDCCR_ID_BDCRC) = @s", DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         await ProcedureAsync(x, await x.EntierAsync("""
-            SELECT e.EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
+            SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
             """, bodacc) ?? x.Tete(DemandesRcs.Procedure));
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();
@@ -133,11 +133,11 @@ internal static class FluxActesJudiciaires
         var depot = await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DPTPC_ID_DPTPC) = @s", DemandesRcs.DepotProcedure, "DEPOT_PC");
         if (depot is null) return null;
         var instance = x.Tete(DemandesRcs.Instance) ?? await x.EntierAsync("""
-            SELECT e.EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
+            SELECT e.IdInstance AS EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
             """, depot);
         await x.DepotAsync(depot);
         // Le rapport d'un expert (3801_DEPOT_MESURE) : l'expertise de son evenement, sinon la tete 2F.
-        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
+        await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.IdMesure AS EVNPR_ID_MSINS FROM v2.DEPOT_PC AS d JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
         await x.AffichagePcAsync(x.Tete(DemandesRcs.Procedure) ?? await x.EntierAsync(PcDeLInstance, instance));

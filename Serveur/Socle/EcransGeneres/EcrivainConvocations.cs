@@ -404,7 +404,7 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
     /// <summary>La piece numerisee de l'evenement ecrit (EVNPR_AVEC_PIECE_NUMERISE, posee d'apres son code).</summary>
     private static async Task<bool> AvecPieceAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT EVNPR_AVEC_PIECE_NUMERISE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", ct,
+        await using var r = await geste.LireAsync("SELECT APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE FROM pcol.Evenement WHERE Id = @id", ct,
                                                   new SqlParameter("@id", idEvenement));
         return await r.ReadAsync(ct) && r[0] is true;
     }

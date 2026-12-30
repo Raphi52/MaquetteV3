@@ -197,9 +197,10 @@ internal static class BancDeNuit
         await using var m = await Monde.CreerAsync(rig, migrations, "Pv");
         foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "PARAMETRE_EDITION", "LOT", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
+        await m.Copier("jeu.TypeEvenementV2", "SELECT * FROM dbo.CODE_EVE_PRO");
         foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("v2.INSTANCE", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
-        await m.Copier("v2.EVENEMENT_PROCEDURE", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
+        await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
         const string Toutes = "RLCRC_ID_INSTN IN (" + Voisines + ")";
         await m.CopierNeuf("RELANCE_RCS", Toutes);
@@ -230,7 +231,7 @@ internal static class BancDeNuit
         exiger((await m.Passer(traitement, socle, jour.AddMinutes(420))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
         await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.DEMANDE_EDITION AFTER INSERT AS IF (SELECT COUNT(*) FROM v2.DEMANDE_EDITION) > 20 THROW 51000, 'coupure du banc', 1;");
         await m.Passer(traitement, socle, jour.AddMinutes(435));
-        var coupes = await m.Compte("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'");
+        var coupes = await m.Compte("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'");
         exiger(!(await m.Passage(traitement.Nom)).Fini && coupes == 20 && await m.Compte("SELECT COUNT(*) FROM rcs.Demande") == enCours + 20, $"coupé à la 21e édition : le passage reste à finir, {coupes} procès-verbaux entiers restent, le 21e n'a rien laissé");
         await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
         await m.Passer(traitement, socle, jour.AddMinutes(465));
@@ -238,10 +239,10 @@ internal static class BancDeNuit
         exiger(fini is { Fini: true, Erreurs: 0 }, $"repris une demi-heure après : fini, sans erreur{(fini.Erreurs == 0 ? "" : " (" + await m.Journal() + ")")}");
 
         // --- La recherche : ceux de RIG v2, plus ce que sa propre requete sort encore aujourd'hui a cette heure ; rien d'autre.
-        var dresses = (await m.Lire(m.Base, "SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'")).Select(l => (int)l[0]!).ToHashSet();
-        var injonctions = await m.Compte("SELECT COUNT(DISTINCT EVNPR_ID_INSTN) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'INJLIMITE'");
+        var dresses = (await m.Lire(m.Base, "SELECT EVNPR_ID_INSTN FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'")).Select(l => (int)l[0]!).ToHashSet();
+        var injonctions = await m.Compte("SELECT COUNT(DISTINCT EVNPR_ID_INSTN) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'INJLIMITE'");
         exiger(dresses.SetEquals(ids.Concat(aussi)), $"parmi {injonctions} injonctions, {dresses.Count} procès-verbaux : les {ids.Count} de RIG v2 ce matin-là, et {aussi.Count} que sa requête rejouée sort aussi");
-        await m.Sql(m.Base, $"DELETE FROM v2.EVENEMENT_PROCEDURE WHERE NOT EVNPR_ID_INSTN {filtre}; DELETE FROM v2.INSTANCE WHERE NOT INSTN_ID_INSTN {filtre}");
+        await m.Sql(m.Base, $"DELETE FROM jeu.EvenementV2 WHERE NOT EVNPR_ID_INSTN {filtre}; DELETE FROM v2.INSTANCE WHERE NOT INSTN_ID_INSTN {filtre}");
         // --- Comparaison, instance par instance.
         var Evenements = "SELECT i.INSTN_NUM_ROLE, e.EVNPR_NUM_ORDRE, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_MAXI, e.EVNPR_TEXTE, e.EVNPR_TYPE_EVE_PRO, e.EVNPR_SURVENU, e.EVNPR_AVEC_PIECE_NUMERISE, e.EVNPR_TEXTE_CONVOC FROM {0}EVENEMENT_PROCEDURE e JOIN {0}INSTANCE i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE {1} e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '" + d8 + "'";
         async Task Comparer(string quoi, string requete, int mini)
@@ -620,9 +621,9 @@ internal static class BancDeNuit
         await m.Sql(m.Base, "DELETE FROM ref.FormeJuridique; DELETE FROM rcs.TypeMention;");
         await m.Copier("ref.FormeJuridique", "SELECT RTRIM(R_FORMEJURID_VALEUR) Code, ISNULL(NULLIF(R_FORMEJURID_LIBELLE_ECRAN, ''), R_FORMEJURID_VALEUR) Libelle, NULLIF(R_FORMEJURID_DCA_OBLIGATOIRE, '') DcaObligatoire, R_FORMEJURID_DELAI_TENUE_AGO_VARIABLE ADelaiTenueAgoVariable FROM dbo.FORME_JURIDIQUE_UTI");
         await m.Copier("rcs.TypeMention", "SELECT RTRIM(R_CODEMENTIO_VALEUR) Code, ISNULL(NULLIF(R_CODEMENTIO_LIBELLE_ECRAN, ''), R_CODEMENTIO_VALEUR) Libelle, R_CODEMENTIO_TYPE_MENTION Nature FROM dbo.CODE_MENTION");
-        await m.Copier("v2.CODE_SOLUTION", "SELECT * FROM dbo.CODE_SOLUTION");
-        await m.Copier("v2.CODE_CLOTURE", "SELECT * FROM dbo.CODE_CLOTURE");
-        await m.Copier("v2.PROCEDURE_COLLECTIVE", $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS {filtre}");
+        await m.Copier("jeu.SolutionV2", "SELECT * FROM dbo.CODE_SOLUTION");
+        await m.Copier("jeu.MotifClotureV2", "SELECT * FROM dbo.CODE_CLOTURE");
+        await m.Copier("jeu.ProcedureCollectiveV2", $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS {filtre}");
         await m.Copier("rcs.Personne", $"SELECT DSSRC_ID_DSRCS Id, 'Morale' Nature FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS {filtre}");
         await m.Copier("rcs.Identite", $"SELECT DSSRC_ID_DSRCS Id, DSSRC_ID_DSRCS IdPersonne, CONVERT(bit, 1) EstCourante FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS {filtre}");
         await m.Copier("rcs.Dossier", $"SELECT DSSRC_ID_DSRCS Id, DSSRC_ID_DSRCS IdIdentite, 'Rcs' Genre, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, CONVERT(date, DSSRC_DATE_IMMAT) DateImmatriculation, CONVERT(date, DSSRC_DATE_RADIATION) DateRadiation, DSSRC_ETAT_DOSSIER EtatDossier, DSSRC_PROCEDURE_PC ProcedureCollective FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS {filtre}");

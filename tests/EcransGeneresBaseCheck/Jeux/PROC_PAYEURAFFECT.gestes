@@ -32,4 +32,4 @@ valeur: Compte PC et payeur › Compte = 26RJ7407
 valeur: Compte PC et payeur › Payeur = L14A
 resultat: fait
 message: PC 2026RJ7407 : payeur par défaut L14A (écritures futures), compte 26RJ7407.
-controle: SELECT CONCAT(PRCLL_ID_PYEUR, '|', PRCLL_ID_CLIEN) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470107 => 2400201|2470007
+controle: SELECT CONCAT(PRCLL_ID_PYEUR, '|', PRCLL_ID_CLIEN) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470107 => 2400201|2470007

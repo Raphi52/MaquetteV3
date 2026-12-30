@@ -21,6 +21,10 @@ public sealed record OrigineV2(string Table, string Cle, IReadOnlyList<ColonneRe
     /// compte pas dans la repartition des lignes.</summary>
     public bool EstComplement { get; init; }
 
+    /// <summary>La V3 lit encore cette table dans v2 : un complement (<see cref="EstComplement"/>) en prend deja quelques colonnes (le suivi des envois d'une liste), ses lignes et ses autres colonnes y
+    /// restent. Le controle des lignes et des colonnes attend la regle qui la reprendra ; ce jour-la, <see cref="ControleOrigines"/> refuse la mention restee.</summary>
+    public bool EstEncoreEnV2 { get; init; }
+
     /// <summary>Les lignes V2 qui ne sont pas reprises, chacune avec sa raison. Elles sont inscrites a imp.Correspondance (sort « Ecartee »).</summary>
     public IReadOnlyList<LignesEcartees> Ecartees { get; init; } = [];
 

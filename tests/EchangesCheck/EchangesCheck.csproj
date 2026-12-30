@@ -14,7 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../Communs/LiensDuJeu.cs" />
+    <Compile Include="../Communs/LiensDuJeu*.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="Insee.cs" />
     <Compile Include="SiteWebEnrolements.cs" />

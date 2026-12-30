@@ -58,8 +58,8 @@ resultat: fait
 message: 2 décisions marquées comme rendues.
 controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700511 => J/P
 controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700512 => O/P
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700011 AND EVNPR_CODE_EVE_PRO = 'EV17J' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_DATE = '20010315' AND EVNPR_TYPE_EVE_PRO = 'S' AND EVNPR_NUM_ORDRE = 1 AND LEN(EVNPR_NUMERO_SOURCE) = 36 => 1
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700012 => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700011 AND EVNPR_CODE_EVE_PRO = 'EV17J' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_DATE = '20010315' AND EVNPR_TYPE_EVE_PRO = 'S' AND EVNPR_NUM_ORDRE = 1 AND LEN(EVNPR_NUMERO_SOURCE) = 36 => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700012 => 0
 ---
 # 6. « Renvoyer » une affaire déjà traitée : PROC_MJUDS ne s'ouvre que sur des affaires non traitées (OPE_LIST_APPEL_AFFAIRE.cs:1915,
 #    :1919). Jumeau : bloc 13.
@@ -260,8 +260,8 @@ ids: 1700526
 valeur: Résultat = R17E
 resultat: fait
 message: 1 affaire renvoyée (R17E).
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', CAST(EVNPR_DELAI_EXPIRE AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_FIXE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MINI, 23), '-'), ':', EVNPR_TYPE_EVE_PRO), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700025 => 1:EV17J:1:0:2001-01-15:-:-:-:,2:EV17R:1:0:2001-03-22:-:-:-:1,3:EV17F:0:0:-:-:2001-04-06:-:4
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS f JOIN v2.EVENEMENT_PROCEDURE AS s ON s.EVNPR_NUMERO_SOURCE = f.EVNPR_NUMERO_SOURCE_EP_LIE WHERE f.EVNPR_ID_INSTN = 1700025 AND f.EVNPR_CODE_EVE_PRO = 'EV17F' AND s.EVNPR_ID_INSTN = 1700025 AND s.EVNPR_CODE_EVE_PRO = 'EV17R' AND LEN(f.EVNPR_NUMERO_SOURCE) = 36 AND f.EVNPR_NUMERO_SOURCE <> s.EVNPR_NUMERO_SOURCE AND s.EVNPR_NUMERO_SOURCE_EP_LIE IS NULL => 1
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', CAST(EVNPR_DELAI_EXPIRE AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_FIXE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MINI, 23), '-'), ':', EVNPR_TYPE_EVE_PRO), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700025 => 1:EV17J:1:0:2001-01-15:-:-:-:,2:EV17R:1:0:2001-03-22:-:-:-:1,3:EV17F:0:0:-:-:2001-04-06:-:4
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS f JOIN jeu.EvenementV2 AS s ON s.EVNPR_NUMERO_SOURCE = f.EVNPR_NUMERO_SOURCE_EP_LIE WHERE f.EVNPR_ID_INSTN = 1700025 AND f.EVNPR_CODE_EVE_PRO = 'EV17F' AND s.EVNPR_ID_INSTN = 1700025 AND s.EVNPR_CODE_EVE_PRO = 'EV17R' AND LEN(f.EVNPR_NUMERO_SOURCE) = 36 AND f.EVNPR_NUMERO_SOURCE <> s.EVNPR_NUMERO_SOURCE AND s.EVNPR_NUMERO_SOURCE_EP_LIE IS NULL => 1
 ---
 # 25. R17D (événement EV17D : 1 mois fixe ET 10 jours maxi) : plusieurs délais, la date fixe l'emporte et seule elle est écrite
 #     (IEntiteJudiciaire.cs:185-190) -- 22/03/2001 + 1 mois. Jumeau : bloc 24 (un seul délai, maxi).
@@ -270,7 +270,7 @@ ids: 1700527
 valeur: Résultat = R17D
 resultat: fait
 message: 1 affaire renvoyée (R17D).
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_FIXE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MINI, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700026 => 1:EV17D:1:2001-03-22:-:-:-,2:EV17F:0:-:2001-04-22:-:-
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_FIXE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MINI, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700026 => 1:EV17D:1:2001-03-22:-:-:-,2:EV17F:0:-:2001-04-22:-:-
 ---
 # 26. R17N (événement EV17N : un code futur, aucun délai) : RIG v2 ne crée pas un futur sans date (IEntiteJudiciaire.cs:182-184),
 #     seul le survenu s'écrit. Jumeau : bloc 24 (avec délai).
@@ -279,7 +279,7 @@ ids: 1700528
 valeur: Résultat = R17N
 resultat: fait
 message: 1 affaire renvoyée (R17N).
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700027 => 1:EV17N:1:2001-03-22
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700027 => 1:EV17N:1:2001-03-22
 ---
 # LA DEMANDE, LA FACTURE ET LES ÉDITIONS DU RENVOI (troisième contrôle du lot 7) : PROC_MJUDS crée une demande MJUDS par instance
 # (LockInstances, PROC_MJUDS.cs:986-1004), facture les articles de l'événement (:744-747) et met dans la file les éditions du survenu
@@ -293,7 +293,7 @@ valeur: Résultat = R17A
 resultat: fait
 message: 1 affaire renvoyée (R17A).
 controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => R17A/M
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700029 => 1
 controle: SELECT COUNT(*) FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700029' => 1
 ---
 # 27b. L'affaire du bloc 27, déjà renvoyée : refusée en rouge, rien n'est écrit une seconde fois.
@@ -302,7 +302,7 @@ ids: 1700530
 valeur: Résultat = R17A
 resultat: refuse
 contient: a déjà le résultat R17A
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700029 => 1
 ---
 # 28. R17B : l'événement EV17B porte l'article actif ART17B ; sans « Facturation », PROC_MJUDS ne génère ni articles ni facture
 #     (MetierFacture = faux, PROC_MJUDS.cs:201 ; le tableau de facturation ne s'ouvre que bouton coché, Processus.moteur.cs:1311-1320) :
@@ -313,7 +313,7 @@ ids: 1700531
 valeur: Résultat = R17B
 resultat: fait
 message: 1 affaire renvoyée (R17B).
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700030 => 1:EV17B
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700030 => 1:EV17B
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700030' => 0
 ---
 # 29. R17V sur 2026J17028 : la demande MJUDS validée (état V, pas en cours) au nom courant de l'instance, rôle en numéro indicatif,
@@ -329,8 +329,8 @@ resultat: fait
 message: 1 affaire renvoyée (R17V) ; 2 éditions placées dans la file des éditions.
 controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', CAST(d.EstEnCours AS int), ':', d.Nom, ':', d.NumeroIndicatif, ':', d.Numeros, ':', d.IdAffaire) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700028') => MJUDS:V:0:RENVOI EDITIONS AUD:2026J17028:2026J17028 2001000028:1700953
 controle: SELECT STRING_AGG(CONCAT(Nature, ':', IIF(Nature = 'Evenement', 'evenement', Valeur)), ',') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700028') => Evenement:evenement,Instance:1700028,Procedure:1700041
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700028 => 1:EV17V:1:2001-03-22:-,2:EV17W:0:-:2001-04-01
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', ev.EVNPR_CODE_EVE_PRO, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT, '|', e.DMNED_TYPE_DOCUMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700028 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700028') => EV17V - 22/03/2001 (EP n° 1)|AVIS DE RENVOI 17V|EVT_PROC|EV17V|1|C|AVIS,EV17W (EP n° 2)|RAPPEL AVIS 17W|EVT_PROC|EV17W|1|C|AVIS
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE, 23), '-'), ':', ISNULL(CONVERT(varchar(10), EVNPR_DATE_MAXI, 23), '-')), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700028 => 1:EV17V:1:2001-03-22:-,2:EV17W:0:-:2001-04-01
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', ev.EVNPR_CODE_EVE_PRO, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT, '|', e.DMNED_TYPE_DOCUMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_ID_INSTN = 1700028 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700028') => EV17V - 22/03/2001 (EP n° 1)|AVIS DE RENVOI 17V|EVT_PROC|EV17V|1|C|AVIS,EV17W (EP n° 2)|RAPPEL AVIS 17W|EVT_PROC|EV17W|1|C|AVIS
 ---
 # 30. R17C sur 2026J17031 : son article ART17C est en sommeil (Article.GetArticle ne lit que les actifs) et ART17B n'y est qu'un
 #     article de MESURE (type « M », listTypeEP d'une instance : « I ») -- rien à facturer, le renvoi s'écrit (jumeau accepté du
@@ -342,7 +342,7 @@ ids: 1700532
 valeur: Résultat = R17C
 resultat: fait
 message: 1 affaire renvoyée (R17C).
-controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700031 => 1:EV17C
+controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700031 => 1:EV17C
 controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', LEN(CONCAT(d.Numeros, '.')) - 1, ':', ISNULL(CAST(d.IdAffaire AS varchar(10)), '-'), ':', (SELECT COUNT(*) FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id), ':', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700031') => MJUDS:V:10:-:1:0
 ---
 # 31. Le renvoi prononcé R17Q avec un type de décision qui a son réglage d'édition (JGT17E -> ED17DJR) : GenererLesDemandesEdition
@@ -363,7 +363,7 @@ message: 1 affaire renvoyée (R17Q) ; 1 décision JGT17E créée ; 3 éditions p
 controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700533 => R17Q/P
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1700033 AND DCJDC_TYPE_DECISION = 'JGT17E' AND LEN(DCJDC_NUMERO_SOURCE) = 36 => 1
 controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', d.NumeroIndicatif) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700033') => MJUDS:V:2026J17033
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|1|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|1|C
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|1|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|1|C
 controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', ISNULL(e.DMNED_CODE_CFECP, '-'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700033') => JGT17DJ|1|1|FUSION_RIG|CFE17R|-
 controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_LES_NUMEROS) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700033') => Document interne|ENTITE|2026J17033
 ---
@@ -381,7 +381,7 @@ valeur: Facturation = Facturer
 resultat: refuse
 message: La facturation en masse n'est pas activée pour le greffe (réglage MJUDS_FACTURATION_MASSE) : RIG v2 renvoie ces affaires ensemble sans facture. Renvoyez l'affaire seule pour la facturer, ou videz « Facturation » et « Client à facturer ».
 erreur: Facturation = La facturation en masse n'est pas activée pour le greffe (réglage MJUDS_FACTURATION_MASSE) : RIG v2 renvoie ces affaires ensemble sans facture. Renvoyez l'affaire seule pour la facturer, ou videz « Facturation » et « Client à facturer ».
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (1700034, 1700035) => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN IN (1700034, 1700035) => 0
 ---
 # 33. Un client sans « Facturation » : il se rapporte à la facture. Jumeau : bloc 36 (le même client, Tarifer).
 geste: Decider Renvoyer
@@ -428,7 +428,7 @@ verifier: oui
 resultat: refuse
 message: La facture ne peut pas être créée : Tentative d'ajout d'un article non PR ou TI : ART17H.
 erreur: Facturation = La facture ne peut pas être créée : Tentative d'ajout d'un article non PR ou TI : ART17H.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700037 => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700037 => 0
 ---
 # 34d. « Vérifier » d'un renvoi facturé dont l'article est porté par l'événement FUTUR lié (EV17I, sans article, crée EV17K à 10 jours,
 #      qui porte ART17B) : l'événement futur que le renvoi écrira se prévoit avant d'écrire (même règle de délais que sa création), son
@@ -441,7 +441,7 @@ valeur: Client à facturer = L3CPT
 verifier: oui
 resultat: verifie
 message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue pour le client L3CPT, articles ART17B.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700038 => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700038 => 0
 ---
 # 35. (Lot 55 : avec l'édition « Facture » du tableau de facturation, OPE_FACTU_GESTCOM.cs:1438-1548, imprimée, le client coché.)
 #     Facturer, sans client saisi : le client tiré des parties (la défenderesse RENVOI FACTURE SARL, à l'adresse 1700871, sans client :

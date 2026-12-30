@@ -129,14 +129,13 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
     SET IDENTITY_INSERT rcs.Surete OFF;
 
     -- Ce qui cite les entreprises, reste dans sa copie telle quelle (v2.*), aux types de RIG_DEV.
-    CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_ID_RPRTR int NOT NULL);
     CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_ID_DSRCS int NULL, PREVE_ID_RPRTR int NULL);
     CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_RPRTR int NULL, PRT_ID_DSRCS int NULL);
     CREATE TABLE v2.EDI_IS_DEBITEUR (ISDEB_ID_ISDEB int NOT NULL PRIMARY KEY, ISDEB_ID_RPRTR int NULL);
     CREATE TABLE v2.EDI_IM_DEBITEUR (IMDEB_ID_IMDEB int NOT NULL PRIMARY KEY, IMDEB_ID_RPRTR int NULL);
     -- ALPHA BANC (2) : rapprochee de ALPHA BANC SAS (1). La PC 22 et la prevention 32 la citent sans citer de dossier ; la PC 26 cite
     -- un de ses dossiers mais une autre entreprise. ZETA (7) : dissociee de son dossier 8. THETA (9) : corrigee.
-    INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (21, 2, 2), (22, NULL, 2), (23, 8, 7), (24, 7, 7), (25, 8, 1), (26, 12, 3);
+    INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_ID_RPRTR) VALUES (21, 2, 2), (22, NULL, 2), (23, 8, 7), (24, 7, 7), (25, 8, 1), (26, 12, 3);
     INSERT INTO v2.PREVENTION VALUES (31, 2, 2), (32, NULL, 2), (33, 1, 1);
     INSERT INTO v2.PARTIE VALUES (41, 2, NULL), (42, 1, NULL), (43, 7, NULL);
     INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (51, 2, 61, 'Debiteur', 1), (52, 7, 62, 'Debiteur', 1), (53, 9, 63, 'Debiteur', 1), (54, 9, 64, 'Debiteur', 1);
@@ -275,7 +274,7 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
            && await V3("SELECT COUNT(*) FROM rcs.Personne WHERE Id = 2") == "0" && await Nom(2) == "1|ALPHA BANC|0"
            && cAncienne == HttpStatusCode.OK && parAncien?.Id == 1,
            $"TRA-015 CA03 : relue, ALPHA BANC SAS a les TROIS dossiers ; ALPHA BANC n'existe plus, son nom est un ancien nom de la gardee et son numero y mene ({string.Join(",", relue?.Dossiers.Select(d => d.NumeroGestion) ?? [])})");
-    Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM v2.PROCEDURE_COLLECTIVE") == "21:1,22:1,23:7,24:7,25:1,26:1"
+    Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM jeu.ProcedureCollectiveV2") == "21:1,22:1,23:7,24:7,25:1,26:1"
            && await V3("SELECT STRING_AGG(CONCAT(PREVE_ID_PREVE, ':', PREVE_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PREVE_ID_PREVE) FROM v2.PREVENTION") == "31:1,32:1,33:1",
            "TRA-015 CA03 : ses procedures collectives et preventions (par son dossier ou par elle) passent sur ALPHA BANC SAS ; les autres ne bougent pas");
     Exiger(await V3("SELECT CONCAT((SELECT PRT_ID_RPRTR FROM v2.PARTIE WHERE PRT_ID_PRT = 41), '/', (SELECT PRT_ID_RPRTR FROM v2.PARTIE WHERE PRT_ID_PRT = 43), '/', " +
@@ -308,7 +307,7 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
            && zeta is { Dissociable: false } && zeta.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2006B00007"])
            && await V3($"SELECT CONCAT(i.IdAdresse, '|', p.Nature, '|', p.Siren) FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE i.Id = {nouvelle}") == "701|Morale|",
            "TRA-015 CA04 : relues, la nouvelle entreprise reprend l'identite et l'adresse de l'ancienne avec son seul dossier ; ZETA garde l'autre, et le SIREN de la personne");
-    Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN (23, 24, 25)")
+    Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL IN (23, 24, 25)")
            == $"23:{nouvelle},24:7,25:1",
            "TRA-015 CA04 : la PC du dossier qui citait ZETA suit le dossier ; celle de l'autre dossier, et celle qui cite une autre entreprise, restent (ULT_9DISS.cls)");
     Exiger(r!.Avertissements.SequenceEqual(["Attention : les inscriptions de privilèges ne seront pas reportées sur la nouvelle entreprise.",
@@ -325,7 +324,7 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
     var (_, holding, _) = await Fiche(rd?.Entreprise?.Id ?? -1);
     Exiger(cd == HttpStatusCode.OK && holding is { Denomination: "ALPHA BANC HOLDING", Sigle: "ABH", Siren: "380129866", FormeJuridique: "SA", CodeNaf: null }
            && holding.Dossiers.Select(d => d.NumeroGestion).SequenceEqual(["2001B00012"])
-           && await V3("SELECT PRCLL_ID_RPRTR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 26") == holding.Id.ToString(CultureInfo.InvariantCulture),
+           && await V3("SELECT PRCLL_ID_RPRTR FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 26") == holding.Id.ToString(CultureInfo.InvariantCulture),
            $"TRA-015 CA04 : apres le rapprochement, un des dossiers repart (dissocie) sous l'identite saisie, avec sa PC ({holding?.Denomination})");
     var (cMauvaise, rMauvaise, _) = await Poster<ResultatEntreprise>(E(RoutesEntreprises.Dissocier),
         new DemandeDissociation(1, identite with { Siren = "123456789" }, "Banc"));

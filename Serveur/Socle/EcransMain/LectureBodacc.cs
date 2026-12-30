@@ -45,25 +45,25 @@ public static class LectureBodacc
     /// </summary>
     private const string Annonces = """
         SELECT TOP (@plafond)
-               b.BDCCR_NUMERO_ANNONCE, COALESCE(pc.PRCLL_NUM_PC, pv.PREVE_NUM_PRV) AS NumPc, b.BDCCR_TYPE_ANNONCE,
-               ev.EVNPR_CODE_EVE_PRO, ev.EVNPR_DATE, b.BDCCR_DATE_ENVOI, b.BDCCR_NUM_BORDEREAU, b.BDCCR_NUM_PARUTION,
+               b.BDCCR_NUMERO_ANNONCE, COALESCE(pc.NumeroProcedure, pv.PREVE_NUM_PRV) AS NumPc, b.BDCCR_TYPE_ANNONCE,
+               ev.TypeEvenement AS EVNPR_CODE_EVE_PRO, ev.DateEvenement AS EVNPR_DATE, b.BDCCR_DATE_ENVOI, b.BDCCR_NUM_BORDEREAU, b.BDCCR_NUM_PARUTION,
                b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_FACTURE, b.BDCCR_TEXTE_BODACC, ds.NumeroGestion,
                b.BDCCR_ETAT_XML, bo.BRDRC_TYPE_BODACC, bo.BRDRC_ETAT_XML, en.ConfirmeLe,
                TRY_CONVERT(datetime, NULLIF(LEFT(bo.BRDRC_DATE_TRANSMISSION, 10), ''), 103) AS Transmission,
                COUNT(*) OVER () AS Total
-        FROM v2.EVENEMENT_PROCEDURE AS ev
-        INNER JOIN v2.BODACC AS b ON ev.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = ev.EVNPR_ID_PRCLL
-        LEFT JOIN v2.ETABLISSEMENT_PC AS epc ON pc.PRCLL_ID_PRCLL = epc.ETBPC_ID_PRCLL
-        LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = ev.EVNPR_ID_PREVE
+        FROM pcol.Evenement AS ev
+        INNER JOIN v2.BODACC AS b ON ev.Id = b.BDCCR_ID_EVNPR
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = ev.IdProcedure
+        LEFT JOIN v2.ETABLISSEMENT_PC AS epc ON pc.Id = epc.ETBPC_ID_PRCLL
+        LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = ev.IdPrevention
         LEFT JOIN v2.ETABLISSEMENT_PC AS eprv ON pv.PREVE_ID_PREVE = eprv.ETBPC_ID_PREVE
         LEFT JOIN v2.BORDEREAU AS bo ON bo.BRDRC_ID_BRDRC = b.BDCCR_ID_BRDRC
         LEFT JOIN edi.BodaccEnvoi AS en ON en.IdBordereau = bo.BRDRC_ID_BRDRC
           AND ((bo.BRDRC_TYPE_BODACC = 'A_PCL' AND en.IdAnnonce IS NULL)
             OR (bo.BRDRC_TYPE_BODACC <> 'A_PCL' AND en.IdAnnonce = b.BDCCR_ID_BDCRC))
-        LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.PRCLL_ID_DSRCS, pv.PREVE_ID_DSRCS)
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.IdDossier, pv.PREVE_ID_DSRCS) AND ds.Genre = N'Rcs'
         WHERE b.BDCCR_ETAT_BODACC <> '9'
-          AND ((ISNULL(epc.ETBPC_NUM_ORDRE, 1) = 1 AND pc.PRCLL_NUM_PC IS NOT NULL)
+          AND ((ISNULL(epc.ETBPC_NUM_ORDRE, 1) = 1 AND pc.NumeroProcedure IS NOT NULL)
                OR (ISNULL(eprv.ETBPC_NUM_ORDRE, 1) = 1 AND pv.PREVE_NUM_PRV IS NOT NULL))
 
         """;
@@ -77,7 +77,7 @@ public static class LectureBodacc
         """;
 
     /// <summary>L'ordre de RIG v2 : date d'envoi, code de l'evenement, date de l'evenement (LigneBodaccJud.cs:323-327).</summary>
-    private const string Ordre = "ORDER BY b.BDCCR_DATE_ENVOI, ev.EVNPR_CODE_EVE_PRO, ev.EVNPR_DATE";
+    private const string Ordre = "ORDER BY b.BDCCR_DATE_ENVOI, ev.TypeEvenement, ev.DateEvenement";
 
     private const string Requete = Annonces + Periode + Ordre;
 
@@ -89,7 +89,7 @@ public static class LectureBodacc
     private const string ChampsCherches = """
         CONCAT(b.BDCCR_NUMERO_ANNONCE, ' ',
                CASE b.BDCCR_TYPE_ANNONCE WHEN 'C' THEN 'Création' WHEN 'M' THEN 'Rectification' ELSE 'Annulation' END, ' ',
-               b.BDCCR_TEXTE_BODACC, ' ', ds.NumeroGestion, ' ', COALESCE(pc.PRCLL_NUM_PC, pv.PREVE_NUM_PRV)) COLLATE Latin1_General_CI_AI
+               b.BDCCR_TEXTE_BODACC, ' ', ds.NumeroGestion, ' ', COALESCE(pc.NumeroProcedure, pv.PREVE_NUM_PRV)) COLLATE Latin1_General_CI_AI
         """;
 
     /// <summary>Au plus autant de mots cherches ; les suivants n'affinent plus.</summary>

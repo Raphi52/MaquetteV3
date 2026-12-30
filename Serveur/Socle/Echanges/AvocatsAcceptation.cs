@@ -106,7 +106,7 @@ internal static class AvocatsAcceptation
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         string? porteur = null;
         foreach (var e in evenements)
-            if (await TexteAsync(geste, "SELECT R_CODEEVEPRO_NATURE_DOC_GED FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", e, ct) == natureGed) { porteur = e; break; }
+            if (await TexteAsync(geste, "SELECT NaturePiece AS R_CODEEVEPRO_NATURE_DOC_GED FROM pcol.TypeEvenement WHERE Code = @c", e, ct) == natureGed) { porteur = e; break; }
         if (porteur is null)
             throw new Impossible($"Pour classer l'assignation au dossier numérique, le code affaire {code.Valeur} doit créer un événement dont la pièce est une assignation (nature {natureGed}).");
         var avocat = Saisi(TraitementEnrolement.Deposant) is { Length: > 0 } deposant
@@ -217,8 +217,8 @@ internal static class AvocatsAcceptation
             {
                 idPorteur = ecrit.IdSurvenu;
                 await geste.EcrireAsync("""
-                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 1, EVNPR_NATURE_DOC_GED = @n, EVNPR_TYPE_DEPOSANT_GED = 'MANDATAIRE', EVNPR_ID_DEPOSANT_GED = @a, EVNPR_NOM_DEPOSANT_GED = NULL
-                    WHERE EVNPR_ID_EVNPR = @e
+                    UPDATE pcol.Evenement SET APieceNumerisee = 1, NaturePiece = @n, TypeDeposant = 'MANDATAIRE', IdDeposant = @a, NomDeposant = NULL
+                    WHERE Id = @e
                     """, ct, new SqlParameter("@n", p.Nature), new SqlParameter("@a", p.Avocat.Id), new SqlParameter("@e", ecrit.IdSurvenu));
             }
             bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct));

@@ -236,8 +236,6 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, 
 -- lu le 26/11/2026), seulement celles que la requete lit ; NULL quand la table a deja des lignes d'autres jeux. EXRCC_ID_DSRCS :
 -- a l'identique de PROC_MDIL.sql (qui passe apres ce jeu). Les tables INSCRIT_PM, FORME_JURIDIQUE_UTI, CODE_MENTION et
 -- DILIGENCE_RCS_EXCLUE sont deja creees par PROC_BE.sql et PROC_DBE_RELANCE.sql (avant ce jeu, ordre des noms).
-IF COL_LENGTH('v2.CODE_SOLUTION', 'R_CODESOLUTI_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_SOLUTION ADD R_CODESOLUTI_SURVEILLANCE_DCA bit NULL;
-IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_SURVEILLANCE_DCA bit NULL;
 
 -- Les dossiers. Retenus : 501 (B1, forme juridique a depot obligatoire « 1 »), 502 (D1, forme « 3 » dont le seul associe
 -- ASNC est une personne morale de forme « 1 » ; deux exercices, celui de 2023 deja lie a une diligence close : RIG v2

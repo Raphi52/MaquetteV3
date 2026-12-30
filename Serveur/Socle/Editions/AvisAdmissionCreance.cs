@@ -48,13 +48,13 @@ public static class AvisAdmissionCreance
         int idPc;
         Donnees d;
         await using (var cmd = new SqlCommand("""
-            SELECT p.PRCLL_ID_PRCLL, ISNULL(p.PRCLL_NUM_PC, ''), ISNULL(p.PRCLL_NOM_AFFAIRE, ''), ISNULL(cr.CREPC_NOM, ''), ISNULL(cr.CREPC_REFERENCES, ''),
+            SELECT p.Id AS PRCLL_ID_PRCLL, ISNULL(p.NumeroProcedure, ''), ISNULL(p.NomAffaire, ''), ISNULL(cr.CREPC_NOM, ''), ISNULL(cr.CREPC_REFERENCES, ''),
                    c.CRNPC_DATE_ENVOI, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.CRNPC_ADMIS_PRIVI_ECHU,
                    c.CRNPC_ADMIS_PRIVI_NONECHU, c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE,
                    ISNULL(c.CRNPC_NATURE_CREANCE_ADM, '')
             FROM v2.CREANCE_PC AS c
             JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-            JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
+            JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
             WHERE c.CRNPC_ID_CRNPC = @id
             """, cn))
         {

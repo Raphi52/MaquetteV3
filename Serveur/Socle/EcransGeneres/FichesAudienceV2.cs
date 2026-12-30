@@ -216,13 +216,13 @@ internal static class FichesAudienceV2
         bool coche;
         await using (var r = await LectureV2.LireAsync(cn, """
             SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
-                   cit.EVNPR_DATE AS DateCitation
+                   cit.DateEvenement AS DateCitation
             FROM v2.INSTANCE AS i
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @lrar
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = l.LRARI_TYPE_DATE
-            OUTER APPLY (SELECT TOP (1) c.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
-                           AND c.EVNPR_CODE_EVE_PRO = @citation ORDER BY c.EVNPR_NUM_ORDRE, c.EVNPR_ID_EVNPR) AS cit
+            OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN
+                           AND c.TypeEvenement = @citation ORDER BY c.NumeroOrdre, c.Id) AS cit
             WHERE i.INSTN_ID_INSTN = @instance
             """, ct, new SqlParameter("@lrar", lrar), new SqlParameter("@instance", instance), new SqlParameter("@citation", codeCitation)))
         {
@@ -288,7 +288,7 @@ internal static class FichesAudienceV2
                                 string Deliberee, bool Publicite, decimal? Solde);
 
     private static readonly string RequeteAppel = $$"""
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, pc.PRCLL_NUM_PC, aa.NumeroAppel,
+        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, pc.NumeroProcedure AS PRCLL_NUM_PC, aa.NumeroAppel,
                aa.TypeClassement, aa.CodePlumitif, CONVERT(bit, ISNULL(a.EstAudience, 1)) AS EstAudience,
                {{AudiencesV2.Libelle}} AS Audience,
                (SELECT TOP (1) a2.DateAudience FROM pcol.AppelAffaire AS aa2
@@ -296,8 +296,8 @@ internal static class FichesAudienceV2
                 WHERE aa2.IdInstance = i.INSTN_ID_INSTN ORDER BY a2.DateAudience) AS ProchainAppel,
                {{LecteurRetourAudience.Composition}} AS Compo,
                jp.Modele, jp.Minute, dl.DCJDC_TYPE_DECISION AS TypeDeliberee, dl.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS e
-                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.Id OR e.EVNPA_ID_APPAF_PRONONCER = aa.Id)
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.EvenementEnAttente AS e
+                                 WHERE e.IdAppelDelibere = aa.Id OR e.IdAppelPrononce = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
                CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS cl ON cl.Id = au.ARTUT_ID_CLIEN AND cl.Type = 'C'
                                  WHERE au.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE)
@@ -310,7 +310,7 @@ internal static class FichesAudienceV2
         FROM pcol.AppelAffaire AS aa
         JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         OUTER APPLY (SELECT TOP (1) dc.DCMDS_CODE_MODELE_DOCUMENT AS Modele, dj.DCJDC_NUM_REPERTOIRE AS Minute
                      FROM v2.DECISION_JUDICIAIRE AS dj
                      JOIN v2.DOCUMENT_DOSSIER AS dc ON dc.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC AND dc.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'

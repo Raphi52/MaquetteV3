@@ -75,7 +75,7 @@ internal static partial class RejouerFormalite
         else if (pieces.Length > 0) quoi = "";
         else
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_DATE_CESS_PAIEMENT = ISNULL(DATEADD(day, 1, PRCLL_DATE_CESS_PAIEMENT), PRCLL_DATE_OUVERTURE) WHERE PRCLL_ID_PRCLL = @p", ("@p", pc));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.ProcedureCollective SET DateCessationPaiements = ISNULL(DATEADD(day, 1, DateCessationPaiements), DateOuverture) WHERE Id = @p", ("@p", pc));
             valeurs[GesteEcran.Cle("Procédure", "Date de cessation des paiements")] = p["PRCLL_DATE_CESS_PAIEMENT"] is DateTime c ? c.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
             quoi = "rien de nomme par la demande : la date de cessation des paiements est ressaisie";
         }
@@ -91,14 +91,14 @@ internal static partial class RejouerFormalite
             valeurs[GesteEcran.Cle("Facturation", "Client à facturer")] = await ClientDuJeuAsync(v3, facture?["FACTU_ID_CLIEN"], sortie);
             valeurs[GesteEcran.Cle("Facturation", "Impression de la facture")] = await ImpressionAsync(v2, d);
             // Une procedure rouverte ou sortie du forfait depuis : le forfait de ce jour-la, que la demande facturee prouve.
-            await ExecuterSqlAsync(v3, "UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_FORFAIT_FACTURE = 0 WHERE PRCLL_ID_PRCLL = @p", ("@p", pc));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.ProcedureCollective SET EstAuForfait = 0 WHERE Id = @p", ("@p", pc));
             quoi += $" + facture de {articles.Count} article(s)";
         }
         foreach (var vide in valeurs.Where(x => x.Value.Length == 0 && x.Key != GesteEcran.Cle("Procédure", "Date de cessation des paiements")).Select(x => x.Key).ToList()) valeurs.Remove(vide);
         await ExecuterSqlAsync(v3, """
             UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdProcedure = @p)
             """, ("@p", pc));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);

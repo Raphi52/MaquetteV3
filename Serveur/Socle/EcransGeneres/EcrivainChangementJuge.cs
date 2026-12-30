@@ -381,10 +381,10 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     internal static async Task CompleterInstanceAsync(GesteEnCours geste, int idInstance, string acte, DateTime dateActe, CancellationToken ct)
     {
         if ((await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_TEXTE_ACTE")
-            && (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_DEVELOPPE_EDIT"))
+            && (await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeActeProcedure", ct)).Contains("LibelleDeveloppe"))
             await geste.EcrireAsync("""
-                UPDATE v2.INSTANCE SET INSTN_TEXTE_ACTE = (SELECT NULLIF(LTRIM(RTRIM(R_CODEACTEPR_DEVELOPPE_EDIT)), '') + ' du ' + @d FROM v2.CODE_ACTE_PROCE
-                                                           WHERE R_CODEACTEPR_VALEUR = @a) WHERE INSTN_ID_INSTN = @i
+                UPDATE v2.INSTANCE SET INSTN_TEXTE_ACTE = (SELECT NULLIF(LTRIM(RTRIM(LibelleDeveloppe)), '') + ' du ' + @d FROM pcol.TypeActeProcedure
+                                                           WHERE Code = @a) WHERE INSTN_ID_INSTN = @i
                 """, ct, new SqlParameter("@d", FormeLigne.Date(dateActe)), new SqlParameter("@a", acte), new SqlParameter("@i", idInstance));
         if ((await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_MODE_PRESENTATION"))
             await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_MODE_PRESENTATION = 'A' WHERE PRT_ID_INSTN = @i AND PRT_MODE_PRESENTATION IS NULL", ct, new SqlParameter("@i", idInstance));
@@ -443,7 +443,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         if (acte.Length == 0) return (null, $"Il n'y a pas de code acte de saisine paramétré pour le code affaire '{code}'.");
         // Une saisine d'office : l'ISO de l'acte vaut « 20 » (CODE_ACTE_PROCE.SaisineOffice, TableRef\CODE_ACTE_PROCE.cs:45-49).
         bool? office = null;
-        await using (var r = await geste.LireAsync("SELECT R_CODEACTEPR_ISO FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @a", ct,
+        await using (var r = await geste.LireAsync("SELECT CodeActe AS R_CODEACTEPR_ISO FROM pcol.TypeActeProcedure WHERE Code = @a", ct,
                          new SqlParameter("@a", acte)))
             if (await r.ReadAsync(ct)) office = FormeLigne.Texte(r, "R_CODEACTEPR_ISO") == "20";
         if (office is null) return (null, $"Le code acte de saisine '{acte}' n'existe pas dans la table de référence 'CODE_ACTE_PROCE'.");
@@ -454,8 +454,8 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         foreach (var eve in evenements.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             await using var r = await geste.LireAsync("""
-                SELECT R_CODEEVEPRO_AVEC_DEPOT, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES, R_CODEEVEPRO_CODE_EVE_PRO_PC FROM v2.CODE_EVE_PRO
-                WHERE R_CODEEVEPRO_VALEUR = @e
+                SELECT ADepot AS R_CODEEVEPRO_AVEC_DEPOT, APieceNumeriseeInstance AS R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES, TypeEvenementProcedure AS R_CODEEVEPRO_CODE_EVE_PRO_PC FROM pcol.TypeEvenement
+                WHERE Code = @e
                 """, ct, new SqlParameter("@e", eve));
             if (!await r.ReadAsync(ct)) continue;
             if (r["R_CODEEVEPRO_AVEC_DEPOT"] is true)
@@ -495,19 +495,15 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// lues sans l'ordonnance du geste, pas encore ecrite (une date de colonne que la base du greffe n'a pas est passee).</summary>
     private static async Task<Pc> PcAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        var dates = string.Join(", ", new[] { "PRCLL_DATE_RETABL_PROF", "PRCLL_DATE_SAUVEGARDE", "PRCLL_DATE_TRAITEMENT_SORTIE_CRISE", "PRCLL_DATE_OUVERTURE" }
-            .Where(col.Contains).Select(c => "p." + c).Append("CAST(NULL AS datetime)"));
-        var source = col.Contains("PRCLL_NUMERO_SOURCE") ? "p.PRCLL_NUMERO_SOURCE" : "CAST(NULL AS varchar(40))";
         var saisine = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_DATE_SAISINE_GREFFE") ? "x.INSTN_DATE_SAISINE_GREFFE" : "CAST(NULL AS datetime)";
         await using var r = await geste.LireAsync($"""
-            SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_NOM_DEBITEUR_PRINCIPAL, p.PRCLL_FORFAIT_FACTURE, p.PRCLL_ID_RPRTR,
-                   p.PRCLL_ID_ADRBS, p.PRCLL_ID_DSRCS, p.PRCLL_ID_NINSC, p.PRCLL_ID_CLIEN, {source} AS PRCLL_NUMERO_SOURCE,
-                   i.Instances, i.Saisine, COALESCE({dates}) AS DateProcedure
-            FROM v2.PROCEDURE_COLLECTIVE AS p WITH (UPDLOCK)
+            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, p.IdIdentite AS PRCLL_ID_RPRTR,
+                   p.IdAdresse AS PRCLL_ID_ADRBS, {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("p")} AS PRCLL_ID_NINSC, p.IdClient AS PRCLL_ID_CLIEN, p.NumeroSource AS PRCLL_NUMERO_SOURCE,
+                   i.Instances, i.Saisine, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateProcedure
+            FROM pcol.ProcedureCollective AS p WITH (UPDLOCK)
             OUTER APPLY (SELECT COUNT(*) AS Instances, MIN({saisine}) AS Saisine FROM v2.INSTANCE AS x
-                         WHERE x.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL) AS i
-            WHERE p.PRCLL_ID_PRCLL = @id
+                         WHERE x.INSTN_ID_PRCLL = p.Id) AS i
+            WHERE p.Id = @id
             """, ct, new SqlParameter("@id", id));
         await r.ReadAsync(ct);
         int? E(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
@@ -568,9 +564,9 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// plus le code) ; null si le lien ne prend que la PC (ou si la base n'a pas la table : la liste par defaut, le code seul).</summary>
     private static async Task<string?> EntitesLienPcAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'v2.LIEN_CODEACTEPROCE_ENTITEPC')", ct))
+        await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'pcol.RoleProcedure')", ct))
             if (!await t.ReadAsync(ct) || t.IsDBNull(0)) return null;
-        await using var r = await geste.LireAsync("SELECT LCAPE_LST_ENTITE_PC FROM v2.LIEN_CODEACTEPROCE_ENTITEPC WHERE LCAPE_CODE = 'PC'", ct);
+        await using var r = await geste.LireAsync("SELECT Entites AS LCAPE_LST_ENTITE_PC FROM pcol.RoleProcedure WHERE Code = 'PC'", ct);
         if (!await r.ReadAsync(ct)) return null;
         var autres = FormeLigne.Texte(r, "LCAPE_LST_ENTITE_PC").Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(e => e != "PC").ToArray();

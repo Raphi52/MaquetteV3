@@ -69,10 +69,10 @@ internal static partial class RejouerFormalite
                        EDIMOF_DATE_EFFET = CASE WHEN CONVERT(date, EDIMOF_DATE_EFFET) = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE EDIMOF_DATE_EFFET END,
                        EDIMOF_DATE_JUGEMENT = CASE WHEN CONVERT(date, EDIMOF_DATE_JUGEMENT) = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE EDIMOF_DATE_JUGEMENT END,
                        EDIMOF_TEXTE_MOF = REPLACE(EDIMOF_TEXTE_MOF, CONVERT(char(10), @v, 103), CONVERT(char(10), GETDATE(), 103)) WHERE EDIMOF_ID_EDIMOF = @m;
-                UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_CHRONO_MOF = NULL, EVNPR_NUM_CHRONO_ROF = NULL WHERE EVNPR_ID_EVNPR = @e;
+                UPDATE pcol.Evenement SET NumeroMention = NULL, NumeroRadiation = NULL WHERE Id = @e;
                 DELETE FROM soc.Reglage WHERE Code LIKE 'EDIMOFROF[_]%' AND DateCreation > @v;
                 -- La mention du code 4CMANDMOP etait JCHL du 15/07 au 04/08/2025 (438 formalites sur 438, RIG_DEV) ; elle est vide aujourd'hui, soit OBSPC.
-                UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_CODE_MENTION = CASE WHEN @v >= '20250715' AND @v < '20250805' THEN 'JCHL' END WHERE R_CODEEVEPRO_VALEUR = '4CMANDMOP';
+                UPDATE pcol.TypeEvenement SET CodeMention = CASE WHEN @v >= '20250715' AND @v < '20250805' THEN 'JCHL' END WHERE Code = '4CMANDMOP';
                 """, ("@m", ligne["EDIMOF_ID_EDIMOF"]), ("@e", ligne["EDIMOF_ID_EVEPRO"]), ("@v", d["DMND_DATE_VALIDATION"]));
             geste = geste with { Ids = [T(ligne, "EDIMOF_ID_EDIMOF")], Nom = "Inscrire au registre" };
         }

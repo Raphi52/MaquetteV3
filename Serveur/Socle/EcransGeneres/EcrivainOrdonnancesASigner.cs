@@ -293,7 +293,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                     var refusLrar = $"La colonne LRAR ne se coche que pour une OP des affaires IPCADSO, IPCAD ou IPNAVSO : l'ordonnance du rôle {o.Role} ({(c.CodeAffaire.Length == 0 ? "sans code affaire" : c.CodeAffaire)}) ne l'admet pas.";
                     return IssueGeste.Refuser(refusLrar, [IssueGeste.Ligne(id, refusLrar)]);
                 }
-                if (c.CodeEve.Length > 0 && await CompteAsync(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @a", c.CodeEve + "LR", ct) > 0)
+                if (c.CodeEve.Length > 0 && await CompteAsync(geste, "SELECT COUNT(*) FROM pcol.TypeEvenement WHERE Code = @a", c.CodeEve + "LR", ct) > 0)
                     c = c with { CodeEve = c.CodeEve + "LR" };
             }
             // Les controles de la case « Décision rendue » (_CocherDecision, :1590-1665), sur la ligne de l'ordonnance.
@@ -588,19 +588,19 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var exterieure = await EditionsEvenement.OppositionExterieureAsync(geste, o.IdInstance, ct);
         var repertoire = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL")
             ? "i.INSTN_NUM_REP_GENERAL" : "CAST(NULL AS varchar(20))";
-        var numeroPc = (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_NUM_PC")
-            ? "(SELECT pc.PRCLL_NUM_PC FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL)" : "CAST(NULL AS varchar(20))";
+        var numeroPc = (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NumeroProcedure")
+            ? "(SELECT pc.NumeroProcedure FROM pcol.ProcedureCollective AS pc WHERE pc.Id = i.INSTN_ID_PRCLL)" : "CAST(NULL AS varchar(20))";
         var numeroPrevention = (await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct)).Contains("PREVE_NUM_PRV")
             ? "(SELECT pv.PREVE_NUM_PRV FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = i.INSTN_ID_PREVE)" : "CAST(NULL AS varchar(20))";
         await using var r = await geste.LireAsync($"""
             SELECT i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, i.INSTN_ID_PRCLL, i.INSTN_ID_PREVE, i.INSTN_NUMERO_SOURCE, i.INSTN_NATURE_AFFAIRE,
-                   i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE, td.R_TYPEDECISI_CODE_EVE_PRO, ce.R_CODEEVEPRO_CODE_EVE_PRO_PC,
+                   i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE, td.R_TYPEDECISI_CODE_EVE_PRO, ce.TypeEvenementProcedure AS R_CODEEVEPRO_CODE_EVE_PRO_PC,
                    CONVERT(bit, CASE WHEN td.R_TYPEDECISI_VALEUR IS NULL THEN 1 ELSE 0 END) AS SansType, i.INSTN_CODE_AFFAIRE,
                    {repertoire} AS Repertoire, ISNULL({numeroPc}, {numeroPrevention}) AS NumeroPorteur
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-            LEFT JOIN v2.CODE_EVE_PRO AS ce ON ce.R_CODEEVEPRO_VALEUR = td.R_TYPEDECISI_CODE_EVE_PRO
+            LEFT JOIN pcol.TypeEvenement AS ce ON ce.Code = td.R_TYPEDECISI_CODE_EVE_PRO
             WHERE d.DCJDC_ID_DCJDC = @id
             """, ct, new SqlParameter("@id", o.Id));
         await r.ReadAsync(ct);
@@ -650,10 +650,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     private static async Task<string?> CocherAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
         if (o.Groupe is Op or OpPc && await ProagAsync(geste, o, c, ct) is { } proag) return proag;
-        if (c.CodeEve.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_AVEC_DEPOT"))
+        if (c.CodeEve.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("ADepot"))
         {
             await using var r = await geste.LireAsync(
-                "SELECT R_CODEEVEPRO_LIBELLE_ECRAN FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @a AND R_CODEEVEPRO_AVEC_DEPOT = 1", ct,
+                "SELECT Libelle AS R_CODEEVEPRO_LIBELLE_ECRAN FROM pcol.TypeEvenement WHERE Code = @a AND ADepot = 1", ct,
                 new SqlParameter("@a", c.CodeEve));
             if (await r.ReadAsync(ct))
                 return $"Impossible de valider l'ordonnances {o.Role} car certains paramètres d'événement de procédure se sont pas géré par ORDOSIGN : "
@@ -717,24 +717,25 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             || await DepotsPcV2.CodeAsync(geste, c.CodePc, ct, avecDepot: false) is not { } codePc)
             return ([], null);
         var prevention = c.IdPc is null;
-        var (table, prefixe, numero) = prevention ? ("v2.PREVENTION", "PREVE", "PREVE_NUM_PRV") : ("v2.PROCEDURE_COLLECTIVE", "PRCLL", "PRCLL_NUM_PC");
-        var numeroPorteur = await RelancesRsurv.Scalaire(geste, $"SELECT {numero} FROM {table} WHERE {prefixe}_ID_{prefixe} = @p", ct,
+        var (table, cle, numero, sourceDe) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE")
+            : ("pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
+        var numeroPorteur = await RelancesRsurv.Scalaire(geste, $"SELECT {numero} FROM {table} WHERE {cle} = @p", ct,
                                                          new SqlParameter("@p", idPorteur)) as string ?? "";
         var pc = prevention ? await DepotsPcV2.TrouverPreventionAsync(geste, numeroPorteur, ct) : await DepotsPcV2.TrouverAsync(geste, numeroPorteur, ct);
         if (pc is null) return ([], null);
         var porteur = prevention ? DepotsPcV2.PorteurPrevention : DepotsPcV2.PorteurPc;
-        var colEve = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        var lie = colEve.Contains("EVNPR_NUMERO_SOURCE_EP_LIE");
+        var colEve = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
+        var lie = colEve.Contains("NumeroSourceLie");
         string? ecrit = null;
         var idEve = lie && eveInstance.NumeroSource.Length > 0
-            ? await RelancesRsurv.Scalaire(geste, $"SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE {porteur} = @p AND EVNPR_SURVENU = 1 AND EVNPR_NUMERO_SOURCE_EP_LIE = @s ORDER BY EVNPR_ID_EVNPR DESC",
+            ? await RelancesRsurv.Scalaire(geste, $"SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE {porteur} = @p AND EstSurvenu = 1 AND NumeroSourceLie = @s ORDER BY Id DESC",
                                            ct, new SqlParameter("@p", idPorteur), new SqlParameter("@s", eveInstance.NumeroSource)) as int?
             : null;
         if (idEve is null)
         {
             var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, idPorteur, codePc, date, ct, porteur);
             if (lie)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUMERO_SOURCE_EP_LIE = @s WHERE EVNPR_ID_EVNPR = @e", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET NumeroSourceLie = @s WHERE Id = @e", ct,
                     new SqlParameter("@s", eveInstance.NumeroSource), new SqlParameter("@e", survenu.Id));
             idEve = survenu.Id;
             ecrit = $"{codePc.Code} sur la {(prevention ? "prévention" : "procédure collective")} {pc.Numero}" + (survenu.CodeFutur is { } f ? $" (futur {f})" : "");
@@ -744,9 +745,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         EditionsEvenementV2.Evenement? evePc = null;
         string source = "";
         await using (var r = await geste.LireAsync($"""
-            SELECT e.EVNPR_CODE_EVE_PRO, e.EVNPR_NUMERO_SOURCE, e.EVNPR_NUM_ORDRE, e.EVNPR_DATE, CONVERT(bit, ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)) AS Piece,
-                   p.{prefixe}_NUMERO_SOURCE AS Porteur
-            FROM v2.EVENEMENT_PROCEDURE AS e CROSS JOIN {table} AS p WHERE e.EVNPR_ID_EVNPR = @e AND p.{prefixe}_ID_{prefixe} = @p
+            SELECT e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS EVNPR_NUMERO_SOURCE, e.NumeroOrdre AS EVNPR_NUM_ORDRE, e.DateEvenement AS EVNPR_DATE, CONVERT(bit, ISNULL(e.APieceNumerisee, 0)) AS Piece,
+                   p.{sourceDe} AS Porteur
+            FROM pcol.Evenement AS e CROSS JOIN {table} AS p WHERE e.Id = @e AND p.{cle} = @p
             """, ct, new SqlParameter("@e", idEve.Value), new SqlParameter("@p", idPorteur)))
             if (await r.ReadAsync(ct))
             {
@@ -907,7 +908,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         // Le changement de juge (:3079-3093) : la facture est adressee a la PC (son entite « PC » de la liste, PRCLL_NUMERO_SOURCE).
         if (facture is not null && o.Groupe == OpChangementJuge && c.IdPc is { } idPcFacture)
         {
-            var sourcePc = await RelancesRsurv.Scalaire(geste, "SELECT PRCLL_NUMERO_SOURCE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct,
+            var sourcePc = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS PRCLL_NUMERO_SOURCE FROM pcol.ProcedureCollective WHERE Id = @p", ct,
                                                         new SqlParameter("@p", idPcFacture)) as string;
             if ((await EditionsEvenementV2.ListePcAsync(geste, idPcFacture, ct)).FirstOrDefault(e => e.Code == "PC" && e.Valeur == sourcePc) is { } entitePc)
                 facture = facture with { DestinatairePc = entitePc };
@@ -1260,7 +1261,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             return (null, $"Le changement de juge commissaire en attente pour la décision judiciaire {role} à déjà été traité le {signe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}");
         string? rolePc = null;
         if (a.Pc is { } idPc)
-            await using (var r = await geste.LireAsync("SELECT PRCLL_NUM_PC FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct, new SqlParameter("@p", idPc)))
+            await using (var r = await geste.LireAsync("SELECT NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE Id = @p", ct, new SqlParameter("@p", idPc)))
                 if (await r.ReadAsync(ct)) rolePc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
         if (rolePc is null) return (null, $"Impossible de trouver la procédure collective pour le changements de juges commissaires en attente {role}");
 
@@ -1307,9 +1308,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     private static async Task<EditionsEvenementV2.Evenement?> EvenementDuJourAsync(GesteEnCours geste, int idInstance, string code, DateTime jour, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) EVNPR_ID_EVNPR, EVNPR_NUMERO_SOURCE, EVNPR_DATE, EVNPR_NUM_ORDRE, CONVERT(bit, ISNULL(EVNPR_AVEC_PIECE_NUMERISE, 0)) AS Piece
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @jour
-            ORDER BY EVNPR_ID_EVNPR
+            SELECT TOP (1) Id AS EVNPR_ID_EVNPR, NumeroSource AS EVNPR_NUMERO_SOURCE, DateEvenement AS EVNPR_DATE, NumeroOrdre AS EVNPR_NUM_ORDRE, CONVERT(bit, ISNULL(APieceNumerisee, 0)) AS Piece
+            FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c AND EstSurvenu = 1 AND CONVERT(date, DateEvenement) = @jour
+            ORDER BY Id
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@c", code), new SqlParameter("@jour", jour));
         if (!await r.ReadAsync(ct)) return null;
         return new EditionsEvenementV2.Evenement(code, FormeLigne.Texte(r, "EVNPR_NUMERO_SOURCE"), FormeLigne.DateDe(r, "EVNPR_DATE"),

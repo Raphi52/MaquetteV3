@@ -181,7 +181,7 @@ namespace RIG.METIER.JUDICIAIRE
             {
                 "INSTANCE" when int.TryParse(d.Source, out int id) && id > 0 => "INSTN_ID_INSTN=" + id,
                 "INSTANCE" => "INSTN_NUMERO_SOURCE=" + source,
-                "EVT_PROC" => "INSTN_ID_INSTN IN (SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE=" + source + ")",
+                "EVT_PROC" => "INSTN_ID_INSTN IN (SELECT EVNPR_ID_INSTN FROM jeu.EvenementV2 WHERE EVNPR_NUMERO_SOURCE=" + source + ")",
                 _ => null
             };
             if (filtre == null) return null;

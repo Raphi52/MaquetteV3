@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - TRANSFÉRER (PROC_EXPERTTRANSFERT) : frmExpertTransfert.frm cmdValider_Click (:17-63) et Form_Activate (:66-150).
 /// CONTRÔLES, avant toute écriture, aux messages de RIG v2 et EN ROUGE sur le champ ou la ligne ; un geste sur plusieurs lignes en écrit
 ///   chacune, une ligne refusée est rendue en rouge sans arrêter les autres.
-/// ÉCRITURE : les tables de RIG v2 (v2.COMPTE_MESURE, v2.EVENEMENT_PROCEDURE, v2.BANQUE_EXPERTISE) ; CPTME_ACQUITTE et
+/// ÉCRITURE : les tables de RIG v2 (v2.COMPTE_MESURE, pcol.Evenement, v2.BANQUE_EXPERTISE) ; CPTME_ACQUITTE et
 ///   EVNPR_AVEC_PIECE_NUMERISE, obligatoires et que RIG v2 laisse à leur défaut, à 0. Les éditions Crystal sont posées dans la file des
 ///   éditions (EditionsEtatsV2.PoserAsync : FUSION_CRYSTAL, le processus = la clé du menu Expresso, titre, état, requête), comme les journaux du lot 22.
 /// NON REPRIS (nommés) : les paramètres ListeExperts et ListeExpertsSuite de MesureEtatCompte.rpt (la file des éditions ne porte que titre,
@@ -219,15 +219,15 @@ internal static class CompteMesure
     {
         string? code = null, texte = null;
         await using (var r = await geste.LireAsync("""
-            SELECT t.R_TYPEOPERAT_CODE_EVE_PRO, e.R_CODEEVEPRO_SIMPLIFIE_EDIT FROM v2.TYPE_OPERATION AS t
-            INNER JOIN v2.CODE_EVE_PRO AS e ON e.R_CODEEVEPRO_VALEUR = t.R_TYPEOPERAT_CODE_EVE_PRO WHERE t.R_TYPEOPERAT_VALEUR = @t
+            SELECT t.R_TYPEOPERAT_CODE_EVE_PRO, e.LibelleEdition AS R_CODEEVEPRO_SIMPLIFIE_EDIT FROM v2.TYPE_OPERATION AS t
+            INNER JOIN pcol.TypeEvenement AS e ON e.Code = t.R_TYPEOPERAT_CODE_EVE_PRO WHERE t.R_TYPEOPERAT_VALEUR = @t
             """, ct, new SqlParameter("@t", type)))
             if (await r.ReadAsync(ct)) (code, texte) = (FormeLigne.Texte(r, "R_TYPEOPERAT_CODE_EVE_PRO").Trim(), FormeLigne.Texte(r, "R_CODEEVEPRO_SIMPLIFIE_EDIT"));
         if (code is not { Length: > 0 }) return (null, null);
-        var id = await geste.InsererAsync("v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("pcol.Evenement", "Id", new Dictionary<string, object?>
         {
-            ["EVNPR_ID_MSINS"] = idMesure, ["EVNPR_ID_CPTME"] = idCompte, ["EVNPR_CODE_EVE_PRO"] = code, ["EVNPR_DATE"] = date.Date,
-            ["EVNPR_TEXTE"] = $"Le {GestesExpertises.Jour(date)}, {texte}", ["EVNPR_TYPE_EVE_PRO"] = "E", ["EVNPR_SURVENU"] = true, ["EVNPR_AVEC_PIECE_NUMERISE"] = false,
+            ["IdMesure"] = idMesure, ["IdOperationMesure"] = idCompte, ["TypeEvenement"] = code, ["DateEvenement"] = date.Date,
+            ["Texte"] = $"Le {GestesExpertises.Jour(date)}, {texte}", ["FamilleEvenement"] = "E", ["EstSurvenu"] = true, ["APieceNumerisee"] = false,
         }, ct);
         return (code, id);
     }
@@ -1185,7 +1185,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
     // EVNPR_ID_CPTME, que RIG v2 vient de vider.
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, List<Ecriture> ecritures, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
-        var evenementLie = (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_ID_CPTME_LIE");
+        var evenementLie = (await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct)).Contains("IdOperationMesureLiee");
         var faits = new List<string>();
         var traces = new List<TraceGeste>();
         var ecrits = new List<string>();
@@ -1197,9 +1197,9 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
                 await r.ReadAsync(ct);
                 if (r.GetInt32(0) > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), "Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.")); continue; }
             }
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_CPTME = NULL WHERE EVNPR_ID_CPTME = @id", ct, new SqlParameter("@id", e.Id));
+            await geste.EcrireAsync("UPDATE pcol.Evenement SET IdOperationMesure = NULL WHERE IdOperationMesure = @id", ct, new SqlParameter("@id", e.Id));
             if (evenementLie)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_CPTME_LIE = NULL WHERE EVNPR_ID_CPTME_LIE = @id", ct, new SqlParameter("@id", e.Id));
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET IdOperationMesureLiee = NULL WHERE IdOperationMesureLiee = @id", ct, new SqlParameter("@id", e.Id));
             await geste.EcrireAsync("DELETE FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = @id", ct, new SqlParameter("@id", e.Id));
             traces.Add(new TraceGeste("affaire", $"le compte de la mesure {e.Mesure}", Id(e.Id), "a supprime",
                 new { Operation = e.Type, e.Montant, e.Date, e.Partie, e.Expert }, null));

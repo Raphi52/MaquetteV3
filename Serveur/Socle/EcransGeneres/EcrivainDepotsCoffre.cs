@@ -66,8 +66,8 @@ internal sealed class EcrivainDepotsCoffre : IEcrivainEcran
             Proposer(EcrivainDepotsEvenementPc.EtapeEvenement, EcrivainDepotsEvenementPc.ChampDate, jour);
             // Le déposant : l'organe en mission sur la procédure dont le coffre est celui du dépôt.
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) CONCAT(RTRIM(g.GRRPC_FONCTION_PC), ' ', RTRIM(m.MNDPC_ABREGE)) AS Organe FROM v2.PROCEDURE_COLLECTIVE AS p JOIN v2.GERER_PC AS g ON g.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL
-                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE p.PRCLL_NUM_PC = @n AND m.MNDPC_NOM_COFFRE = @c AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY g.GRRPC_NUM_ORDRE
+                SELECT TOP (1) CONCAT(RTRIM(g.GRRPC_FONCTION_PC), ' ', RTRIM(m.MNDPC_ABREGE)) AS Organe FROM pcol.ProcedureCollective AS p JOIN v2.GERER_PC AS g ON g.GRRPC_ID_PRCLL = p.Id
+                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE p.NumeroProcedure = @n AND m.MNDPC_NOM_COFFRE = @c AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0 ORDER BY g.GRRPC_NUM_ORDRE
                 """, ct, new SqlParameter("@n", Saisi(geste, EcrivainDepotsEvenementPc.EtapeProcedure, EcrivainDepotsEvenementPc.ChampNumero) is { Length: > 0 } pc ? pc : affaire), new SqlParameter("@c", coffre));
             if (coffre.Length > 0 && await r.ReadAsync(ct)) Proposer(EcrivainDepotsEvenementPc.EtapeEvenement, DepotsPcV2.ChampDeposant, r.GetString(0).Trim());
         }
@@ -160,7 +160,7 @@ internal static partial class DepotsPcV2
         string nom;
         await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", client)))
             nom = await r.ReadAsync(ct) ? $"{(FormeLigne.Texte(r, "Civilite").Trim() is var c && c is "PM" or "ND" ? "" : c)} {FormeLigne.Texte(r, "Nom").Trim()} {FormeLigne.Texte(r, "Prenom").Trim()}".Trim() : "";
-        var (table, cle, source) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE") : ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUMERO_SOURCE");
+        var (table, cle, source) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE") : ("pcol.ProcedureCollective", "Id", "NumeroSource");
         var numeroSource = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(source)
             ? await RelancesRsurv.Scalaire(geste, $"SELECT {source} FROM {table} WHERE {cle} = @i", ct, new SqlParameter("@i", pc.Id)) as string : null;
         var e = new EditionsEvenementV2.Edition

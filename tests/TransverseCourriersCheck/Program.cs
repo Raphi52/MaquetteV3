@@ -99,6 +99,8 @@ internal static class Banc
     {
         public async ValueTask DisposeAsync()
         {
+            // Un 500 ne dit que son identifiant de suivi : sa cause est au journal des erreurs, qui part avec la base.
+            Console.WriteLine("INFO  : erreurs techniques du serveur : " + await Valeur(Commune.Connexion, "SELECT ISNULL(STRING_AGG(CAST(m.Message AS nvarchar(max)), CHAR(10)), N'aucune') FROM (SELECT DISTINCT LEFT(Message, 400) AS Message FROM soc.ErreurTechnique) AS m"));
             await Greffe.DisposeAsync();
             await Commune.DisposeAsync();
         }
@@ -230,7 +232,6 @@ internal static class Banc
             CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE int NULL, PRT_CIVILITE varchar(100) NULL,
                 PRT_DESIGNATION varchar(512) NULL, PRT_QUALIF_PARTIE varchar(10) NULL, PRT_ID_MNDTR_POS int NULL, PRT_ID_MNDTR_PLAI int NULL,
                 PRT_MODE_PRESENTATION varchar(10) NULL);
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_NUM_PC varchar(10) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
@@ -390,10 +391,10 @@ internal static class Banc
         // L'affaire de l'instance (lot 24) : la demande COURRIER d'un courrier de l'instance y est rattachee, comme ses demandes judiciaires.
         await Executer(b.Greffe.Connexion, """
             ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL, INSTN_ID_PRCLL int NULL;
-            ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_AFFRE int NULL;
             ALTER TABLE v2.GED_RIG ADD GDRG_GUID_VIDIGED uniqueidentifier NULL;
             """);
         await Executer(b.Greffe.Connexion, "SET IDENTITY_INSERT rcs.Affaire ON; INSERT INTO rcs.Affaire (Id, IdV2) VALUES (@a, @a); SET IDENTITY_INSERT rcs.Affaire OFF;", ("@a", AffaireInstance));
+        await Executer(b.Greffe.Connexion, "IF NOT EXISTS (SELECT 1 FROM pcol.TypeProcedure WHERE Code = '14') INSERT INTO pcol.TypeProcedure (Code) VALUES ('14'); SET IDENTITY_INSERT pcol.ProcedureCollective ON; INSERT INTO pcol.ProcedureCollective (Id, IdIdentite, NumeroProcedure, Etat, TypeProcedure, NomAffaire) SELECT @p, MIN(Id), '2020RJ9001', '1', '14', 'AFFAIRE DU BANC' FROM rcs.Identite; SET IDENTITY_INSERT pcol.ProcedureCollective OFF;", ("@p", ProcedureDeLInstance));
         await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a, INSTN_ID_PRCLL = @p WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@p", ProcedureDeLInstance),
             ("@i", Instance));
     }
@@ -1099,7 +1100,7 @@ internal static class Banc
                 await Executer(b.Greffe.Connexion, "INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC_COURRIERS', 'JREG');");
             }
 
-            // CA07 : l'écran « Étiquettes des déclarations » (PROC_RETIQ1, menu « Dossiers RCS », comme RETIQ1 au menu RCS de RIG v2) -- le jour, puis la
+            // CA07 : l'écran « Étiquettes des déclarations » (PROC_RETIQ1, menu « Registres et parutions », comme RETIQ1 au menu RCS de RIG v2) -- le jour, puis la
             // planche du serveur ; un jour sans inscription : « Aucun élément trouvé » ; sans RETIQ1, le bouton grisé avec le motif du serveur.
             Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
             var pontAgent = new ClientServeur(new Uri("http://banc-courriers/"), transport);
@@ -1114,7 +1115,7 @@ internal static class Banc
             exiger(ecran is { Mode: EcranEtiquettes.Serveur, Refus: null } && ecran.Jour == DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                    && declarations is { Mode: EcranEtiquettes.Serveur, Planche: { Etiquettes: 2, Pages: 1 } }
                    && texteDeclarations.Contains(Serre("Inscription n° F26/000001 du 14/12/2026")) && texteDeclarations.Contains(Serre("Gestion 2020B09002 — RCS 418 900 002"))
-                   && MenuAccueil.EntreeDe("Dossiers RCS", EcranEtiquettes.Code) is { Libelle: "Étiquettes des déclarations" }
+                   && MenuAccueil.EntreeDe("Registres et parutions", EcranEtiquettes.Code) is { Libelle: "Étiquettes des déclarations" }
                    && CatalogueEcrans.Nom(EcranEtiquettes.Code) == EcranEtiquettes.NomEcran,
                    $"TRA-014 CA07 : l'écran « Étiquettes des déclarations » du menu propose le jour même et édite par le pont la planche du jour choisi : 2 étiquettes, "
                    + $"chrono, date, gestion, SIREN ({declarations.Mode} « {declarations.Message} »)");

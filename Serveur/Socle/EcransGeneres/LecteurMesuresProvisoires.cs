@@ -241,7 +241,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
     // deviennent modifiables et la section Facturation saisissable parce que l'ecrivain les ecrit desormais.
     private static Task<string[][]> EvenementsAsync(SqlConnection cn, int id, CancellationToken ct)
         => LignesAsync(cn, """
-            SELECT e.EVNPR_SURVENU, COALESCE(e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_MAXI, e.EVNPR_DATE_MINI) AS EVNPR_DATE, e.EVNPR_CODE_EVE_PRO
-            FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_MSINS = @id ORDER BY e.EVNPR_NUM_ORDRE, e.EVNPR_ID_EVNPR
+            SELECT e.EstSurvenu AS EVNPR_SURVENU, COALESCE(e.DateEvenement, e.DateFixe, e.DateMaximale, e.DateMinimale) AS EVNPR_DATE, e.TypeEvenement AS EVNPR_CODE_EVE_PRO
+            FROM pcol.Evenement AS e WHERE e.IdMesure = @id ORDER BY e.NumeroOrdre, e.Id
             """, id, r => [r["EVNPR_SURVENU"] is true ? "1" : "0", FormeLigne.Date(FormeLigne.DateDe(r, "EVNPR_DATE")), FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO")], ct);
 }

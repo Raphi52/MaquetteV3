@@ -181,9 +181,6 @@ internal static partial class BancAutomate
             INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1);
             CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
                 PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
-                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
-            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
@@ -220,7 +217,7 @@ internal static partial class BancAutomate
             INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES (3190901, '2020N19001', 'N', 0, '20200101', NULL, 0, '20200101');
             SET IDENTITY_INSERT rcs.Surete OFF;
             INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Denomination, Qualite, Ordre) VALUES (3191001, 3190001, 3190901, 3190801, 'ALPHA DESIGNATION', '419000001', 'ALPHA DEBITEUR', 'Debiteur', 1);
-            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_RPRTR, PRCLL_NON_DIFFUSABLE, PRCLL_ID_NINSC, PRCLL_ETAT_PC, PRCLL_CODE_CLOTURE) VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_RPRTR, PRCLL_NON_DIFFUSABLE, PRCLL_ID_NINSC, PRCLL_ETAT_PC, PRCLL_CODE_CLOTURE) VALUES (3191201, 3190005, 0, NULL, '1', NULL);
             """);
         await Sql(SchemaCertificats);
         await Sql("""

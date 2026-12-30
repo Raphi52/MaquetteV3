@@ -118,10 +118,10 @@ internal static partial class RechercheSurveillancesV2
                     FROM rcs.Dossier WHERE Siren IN ({string.Join(", ", lot.Select(Texte))})) AS s
                 LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = s.Id
                 WHERE s.Rang = 1 AND s.DateRadiation IS NULL AND s.TypeRcs IN ({string.Join(", ", c.TypesDossier.Select(Texte))}) {associe}
-                  AND NOT (s.ProcedureCollective IS NOT NULL AND EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id)
+                  AND NOT (s.ProcedureCollective IS NOT NULL AND EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.IdDossier = s.Id)
                            AND EXISTS (SELECT 1 FROM rcs.Mention AS m JOIN rcs.TypeMention AS t ON t.Code = m.TypeMention WHERE m.IdDossier = s.Id AND t.Nature = 'P' AND m.EstDiffusable = 1))
-                  AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p JOIN v2.CODE_SOLUTION AS x ON x.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION WHERE p.PRCLL_ID_DSRCS = s.Id AND x.R_CODESOLUTI_SURVEILLANCE_DCA = 0)
-                  AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p JOIN v2.CODE_CLOTURE AS x ON x.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE WHERE p.PRCLL_ID_DSRCS = s.Id AND x.R_CODECLOTUR_SURVEILLANCE_DCA = 0)
+                  AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p JOIN pcol.Solution AS x ON x.Code = p.Solution WHERE p.IdDossier = s.Id AND x.EstSurveilleeComptes = 0)
+                  AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p JOIN pcol.MotifCloture AS x ON x.Code = p.MotifCloture WHERE p.IdDossier = s.Id AND x.EstSurveilleComptes = 0)
                   AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs WHERE a.IdDossier = s.Id AND g.NatureDiligence = @n AND g.EtatDiligence = '1')
                   AND NOT EXISTS (SELECT 1 FROM rcs.DiligenceExclue AS x WHERE x.IdDossier = s.Id AND x.NatureDiligence = @n)
                 """, ct, new SqlParameter("@n", n.Code));

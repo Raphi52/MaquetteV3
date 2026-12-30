@@ -132,20 +132,20 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                                                  AND (dg.EstPhysique = 1 OR (dg.FormeJuridique IS NOT NULL AND fd.DcaObligatoire <> '1'))))))
         AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
                         AND dq.CodeFonction IN ('DCA', 'DCADEMAT') AND dq.Etat IN ('Q', 'W', 'I', 'N'))
-        AND ((NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
+        AND ((NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS pc WHERE pc.IdDossier = s.Id)
               AND ISNULL(LTRIM(RTRIM(s.ProcedureCollective)), '') = ''
               AND NOT EXISTS (SELECT 1 FROM rcs.Mention AS mo
                               JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
                               WHERE mo.IdDossier = s.Id AND cm.Nature = 'P'))
-             OR (EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
-                 AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc
-                                 JOIN v2.CODE_SOLUTION AS cs ON cs.R_CODESOLUTI_VALEUR = pc.PRCLL_CODE_SOLUTION
-                                      AND cs.R_CODESOLUTI_SURVEILLANCE_DCA = 0
-                                 WHERE pc.PRCLL_ID_DSRCS = s.Id)
-                 AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc
-                                 JOIN v2.CODE_CLOTURE AS cc ON cc.R_CODECLOTUR_VALEUR = pc.PRCLL_CODE_CLOTURE
-                                      AND cc.R_CODECLOTUR_SURVEILLANCE_DCA = 0
-                                 WHERE pc.PRCLL_ID_DSRCS = s.Id)))
+             OR (EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS pc WHERE pc.IdDossier = s.Id)
+                 AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS pc
+                                 JOIN pcol.Solution AS cs ON cs.Code = pc.Solution
+                                      AND cs.EstSurveilleeComptes = 0
+                                 WHERE pc.IdDossier = s.Id)
+                 AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS pc
+                                 JOIN pcol.MotifCloture AS cc ON cc.Code = pc.MotifCloture
+                                      AND cc.EstSurveilleComptes = 0
+                                 WHERE pc.IdDossier = s.Id)))
         AND NOT EXISTS (SELECT 1 FROM rcs.DiligenceExclue AS dx WHERE dx.IdDossier = s.Id AND dx.NatureDiligence = 'SDCA'
                         AND (dx.IdExercice IS NULL OR dx.IdExercice = xd.Id))
         """;

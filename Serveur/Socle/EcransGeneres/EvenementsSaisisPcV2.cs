@@ -99,7 +99,7 @@ internal static class EvenementsSaisisPcV2
     ];
 
     /// <summary>L'ordre du tableau « Événements de la procédure » (les survenus d'abord, puis par date) : le n° d'un évènement est son rang ici.</summary>
-    internal const string Ordre = "ISNULL(ev.EVNPR_SURVENU, 0) DESC, COALESCE(ev.EVNPR_DATE, ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI), ev.EVNPR_ID_EVNPR";
+    internal const string Ordre = "ISNULL(ev.EstSurvenu, 0) DESC, COALESCE(ev.DateEvenement, ev.DateMaximale, ev.DateFixe, ev.DateMinimale), ev.Id";
 
     /// <summary>Un évènement de la PC ou de la prévention, tel que la modification le lit.</summary>
     internal sealed record Evenement(int Id, int Rang, string Code, bool Survenu, DateTime? Date, DateTime? Fixe, DateTime? Maxi, DateTime? Mini,
@@ -146,9 +146,9 @@ internal static class EvenementsSaisisPcV2
     internal static async Task<string[][]> LignesAsync(SqlConnection cn, ProcedureLue p, CancellationToken ct)
     {
         var sql = $"""
-            SELECT ev.EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EVNPR_SURVENU, 0) AS bit), COALESCE(ev.EVNPR_DATE, ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI)
-            FROM v2.EVENEMENT_PROCEDURE AS ev
-            WHERE ev.{(p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention)} = @id AND ev.EVNPR_CODE_EVE_PRO IS NOT NULL
+            SELECT ev.TypeEvenement AS EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EstSurvenu, 0) AS bit), COALESCE(ev.DateEvenement, ev.DateMaximale, ev.DateFixe, ev.DateMinimale)
+            FROM pcol.Evenement AS ev
+            WHERE ev.{(p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention)} = @id AND ev.TypeEvenement IS NOT NULL
             ORDER BY {Ordre}
             """;
         LectureV2.ExigerLecture(sql);
@@ -165,16 +165,14 @@ internal static class EvenementsSaisisPcV2
     /// <summary>Les évènements de la PC ou de la prévention, dans l'ordre du tableau (le rang = le n°), dans la transaction du geste.</summary>
     internal static async Task<IReadOnlyList<Evenement>> LireAsync(GesteEnCours geste, ProcedureLue p, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        string Col(string nom, string type) => colonnes.Contains(nom) ? $"ev.{nom}" : $"CAST(NULL AS {type}) AS {nom}";
         var liste = new List<Evenement>();
         await using var r = await geste.LireAsync($"""
-            SELECT ev.EVNPR_ID_EVNPR, ev.EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EVNPR_SURVENU, 0) AS bit) AS Survenu, ev.EVNPR_DATE, ev.EVNPR_DATE_FIXE,
-                   ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_MINI, {Col("EVNPR_TEXTE", "varchar(max)")}, {Col("EVNPR_NUMERO_SOURCE", "varchar(50)")},
-                   {Col("EVNPR_NUMERO_SOURCE_EP_LIE", "varchar(50)")}, {Col("EVNPR_ID_CPTME", "int")},
-                   {(colonnes.Contains("EVNPR_DELAI_EXPIRE") ? "CAST(ISNULL(ev.EVNPR_DELAI_EXPIRE, 0) AS bit)" : "CAST(0 AS bit)")} AS Expire
-            FROM v2.EVENEMENT_PROCEDURE AS ev
-            WHERE ev.{(p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention)} = @id AND ev.EVNPR_CODE_EVE_PRO IS NOT NULL
+            SELECT ev.Id AS EVNPR_ID_EVNPR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EstSurvenu, 0) AS bit) AS Survenu, ev.DateEvenement AS EVNPR_DATE, ev.DateFixe AS EVNPR_DATE_FIXE,
+                   ev.DateMaximale AS EVNPR_DATE_MAXI, ev.DateMinimale AS EVNPR_DATE_MINI, ev.Texte AS EVNPR_TEXTE, ev.NumeroSource AS EVNPR_NUMERO_SOURCE,
+                   ev.NumeroSourceLie AS EVNPR_NUMERO_SOURCE_EP_LIE, ev.IdOperationMesure AS EVNPR_ID_CPTME,
+                   ev.EstDelaiExpire AS Expire
+            FROM pcol.Evenement AS ev
+            WHERE ev.{(p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention)} = @id AND ev.TypeEvenement IS NOT NULL
             ORDER BY {Ordre}
             """, ct, new SqlParameter("@id", p.Id));
         while (await r.ReadAsync(ct))
@@ -344,15 +342,13 @@ internal static class EvenementsSaisisPcV2
         return Fin(new(cible, date, texte, recalcules, gardes, [], depot));
     }
 
-    /// <summary>Les délais PC du code (R_CODEEVEPRO_{MOIS|JOURS|SEMAINES}_DATE_{FIXE|MAXI|MINI}_PC) ; null si le code n'en a pas (une base de banc).</summary>
+    /// <summary>Les délais PC du code (R_CODEEVEPRO_{MOIS|JOURS|SEMAINES}_DATE_{FIXE|MAXI|MINI}_PC) ; null si le code n'est pas dans la liste.</summary>
     private static async Task<Dictionary<string, int?>?> DelaisAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
         string[] noms = [.. new[] { "FIXE", "MAXI", "MINI" }.SelectMany(t => new[] { $"MOIS_DATE_{t}_PC", $"JOURS_DATE_{t}_PC", $"SEMAINES_DATE_{t}_PC" })];
-        if (!noms.Any(n => colonnes.Contains("R_CODEEVEPRO_" + n))) return null;
         await using var r = await geste.LireAsync($"""
-            SELECT {string.Join(", ", noms.Select(n => colonnes.Contains("R_CODEEVEPRO_" + n) ? "R_CODEEVEPRO_" + n : $"CAST(NULL AS int) AS R_CODEEVEPRO_{n}"))}
-            FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+            SELECT {string.Join(", ", noms.Select(n => $"{Import.Procedures.ColonneV3("R_CODEEVEPRO_" + n)} AS R_CODEEVEPRO_{n}"))}
+            FROM pcol.TypeEvenement WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         return noms.ToDictionary(n => n, n => r["R_CODEEVEPRO_" + n] is DBNull ? (int?)null : Convert.ToInt32(r["R_CODEEVEPRO_" + n], CultureInfo.InvariantCulture));
@@ -361,8 +357,8 @@ internal static class EvenementsSaisisPcV2
     /// <summary>Le développé pour édition du code (R_CODEEVEPRO_DEVELOPPE_EDIT), que ConstructionTexte met après la date.</summary>
     private static async Task<string> DeveloppeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_DEVELOPPE_EDIT")) return "";
-        await using var r = await geste.LireAsync("SELECT R_CODEEVEPRO_DEVELOPPE_EDIT FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", code));
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("LibelleDeveloppe")) return "";
+        await using var r = await geste.LireAsync("SELECT LibelleDeveloppe AS R_CODEEVEPRO_DEVELOPPE_EDIT FROM pcol.TypeEvenement WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) && r[0] is string d ? d : "";
     }
 
@@ -556,12 +552,10 @@ internal static class EvenementsSaisisPcV2
         CancellationToken ct)
     {
         if (saisie.Length == 0 || string.Equals(saisie, categorieAvant, StringComparison.OrdinalIgnoreCase)) return (null, null);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        string C(string nom, string vide) => colonnes.Contains(nom) ? $"c.{nom}" : $"{vide} AS {nom}";
         await using (var r = await geste.LireAsync($"""
-            SELECT CONVERT(bit, ISNULL({C("R_CODEEVEPRO_AVEC_DEPOT", "CAST(0 AS bit)")}, 0)) AS AvecDepot, {C("R_CODEEVEPRO_CATEGORIE_DEPOT_INS", "CAST(NULL AS varchar(10))")},
-                   CONVERT(bit, ISNULL({C("R_CODEEVEPRO_AVEC_DEPOT_PC", "CAST(0 AS bit)")}, 0)) AS AvecDepotPc, {C("R_CODEEVEPRO_CATEGORIE_DEPOT", "CAST(NULL AS varchar(10))")}
-            FROM v2.CODE_EVE_PRO AS c WHERE c.R_CODEEVEPRO_VALEUR = @c
+            SELECT CONVERT(bit, ISNULL(ADepot, 0)) AS AvecDepot, CategorieDepot AS R_CODEEVEPRO_CATEGORIE_DEPOT_INS,
+                   CONVERT(bit, ISNULL(ADepotProcedure, 0)) AS AvecDepotPc, CategorieDepotProcedure AS R_CODEEVEPRO_CATEGORIE_DEPOT
+            FROM pcol.TypeEvenement AS c WHERE c.Code = @c
             """, ct, new SqlParameter("@c", cible.Code)))
         {
             if (await r.ReadAsync(ct))
@@ -622,10 +616,10 @@ internal static class EvenementsSaisisPcV2
         string message = "";
         if (prevu.Supprimes.Count == 0 && prevu.NouvelleDate is { } date)
         {
-            var colonneDate = cible.Survenu ? "EVNPR_DATE" : cible.Maxi is not null ? "EVNPR_DATE_MAXI" : cible.Fixe is not null ? "EVNPR_DATE_FIXE"
-                            : cible.Mini is not null ? "EVNPR_DATE_MINI" : "EVNPR_DATE_MAXI";
+            var colonneDate = cible.Survenu ? "DateEvenement" : cible.Maxi is not null ? "DateMaximale" : cible.Fixe is not null ? "DateFixe"
+                            : cible.Mini is not null ? "DateMinimale" : "DateMaximale";
             var avecTexte = prevu.NouveauTexte is not null && prevu.NouveauTexte != cible.Texte;
-            await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {colonneDate} = @d{(avecTexte ? ", EVNPR_TEXTE = @t" : "")} WHERE EVNPR_ID_EVNPR = @id", ct,
+            await geste.EcrireAsync($"UPDATE pcol.Evenement SET {colonneDate} = @d{(avecTexte ? ", Texte = @t" : "")} WHERE Id = @id", ct,
                 [new SqlParameter("@d", date.Date), new SqlParameter("@id", cible.Id), .. avecTexte ? [new SqlParameter("@t", prevu.NouveauTexte)] : Array.Empty<SqlParameter>()]);
             traces.Add(new TraceGeste("affaire", objet, cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["Date"] = FormeLigne.Date(cible.DateMontree) },
@@ -634,8 +628,8 @@ internal static class EvenementsSaisisPcV2
             foreach (var l in prevu.Recalcules)
             {
                 var avecTexteLie = l.Texte is not null && l.Texte != l.Lie.Texte;
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE_FIXE = @f, EVNPR_DATE_MAXI = @mx, EVNPR_DATE_MINI = @mn" +
-                    $"{(avecTexteLie ? ", EVNPR_TEXTE = @t" : "")} WHERE EVNPR_ID_EVNPR = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET DateFixe = @f, DateMaximale = @mx, DateMinimale = @mn" +
+                    $"{(avecTexteLie ? ", Texte = @t" : "")} WHERE Id = @id", ct,
                     [new SqlParameter("@f", (object?)l.Fixe ?? DBNull.Value), new SqlParameter("@mx", (object?)l.Maxi ?? DBNull.Value),
                      new SqlParameter("@mn", (object?)l.Mini ?? DBNull.Value), new SqlParameter("@id", l.Lie.Id),
                      .. avecTexteLie ? [new SqlParameter("@t", l.Texte)] : Array.Empty<SqlParameter>()]);
@@ -777,7 +771,7 @@ internal static class EvenementsSaisisPcV2
         DepotsPcV2.CodeAvecDepot code, DateTime date, CancellationToken ct)
     {
         var porteur = p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         var texte = cible.Texte;
         if (!string.IsNullOrEmpty(texte))
         {
@@ -788,19 +782,19 @@ internal static class EvenementsSaisisPcV2
         }
         else texte = DepotsPcV2.TexteSurvenu(date, code.Developpe);
         var source = cible.NumeroSource ?? Guid.NewGuid().ToString().ToUpperInvariant();
-        var sets = new List<string> { "EVNPR_SURVENU = 1", "EVNPR_DATE = @d", "EVNPR_DATE_FIXE = NULL", "EVNPR_DATE_MINI = NULL", "EVNPR_DATE_MAXI = NULL" };
+        var sets = new List<string> { "EstSurvenu = 1", "DateEvenement = @d", "DateFixe = NULL", "DateMinimale = NULL", "DateMaximale = NULL" };
         var parametres = new List<SqlParameter> { new("@d", date.Date), new("@id", cible.Id) };
-        if (colonnes.Contains("EVNPR_TEXTE")) { sets.Add("EVNPR_TEXTE = @t"); parametres.Add(new SqlParameter("@t", texte)); }
-        if (colonnes.Contains("EVNPR_NUMERO_SOURCE")) { sets.Add("EVNPR_NUMERO_SOURCE = @s"); parametres.Add(new SqlParameter("@s", source)); }
+        if (colonnes.Contains("Texte")) { sets.Add("Texte = @t"); parametres.Add(new SqlParameter("@t", texte)); }
+        if (colonnes.Contains("NumeroSource")) { sets.Add("NumeroSource = @s"); parametres.Add(new SqlParameter("@s", source)); }
         // PrevaliderEvenement (:1680-1700) : un code à pièce numérisée PC la pose sur le survenu, avec sa nature et son type de déposant.
-        if (code.PieceNumerisee && colonnes.Contains("EVNPR_AVEC_PIECE_NUMERISE"))
+        if (code.PieceNumerisee && colonnes.Contains("APieceNumerisee"))
         {
-            sets.Add("EVNPR_AVEC_PIECE_NUMERISE = 1");
-            if (colonnes.Contains("EVNPR_NATURE_DOC_GED")) { sets.Add("EVNPR_NATURE_DOC_GED = @n"); parametres.Add(new SqlParameter("@n", (object?)code.NatureDocGed ?? DBNull.Value)); }
-            if (colonnes.Contains("EVNPR_TYPE_DEPOSANT_GED")) { sets.Add("EVNPR_TYPE_DEPOSANT_GED = @tg"); parametres.Add(new SqlParameter("@tg", (object?)code.TypeDeposantGed ?? DBNull.Value)); }
+            sets.Add("APieceNumerisee = 1");
+            if (colonnes.Contains("NaturePiece")) { sets.Add("NaturePiece = @n"); parametres.Add(new SqlParameter("@n", (object?)code.NatureDocGed ?? DBNull.Value)); }
+            if (colonnes.Contains("TypeDeposant")) { sets.Add("TypeDeposant = @tg"); parametres.Add(new SqlParameter("@tg", (object?)code.TypeDeposantGed ?? DBNull.Value)); }
         }
-        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @id", ct, [.. parametres]);
-        var futur = await DepotsPcV2.FuturLieAsync(geste, p.Id, code.Code, date.Date, source, colonnes.Contains("EVNPR_TEXTE"), ct, porteur);
+        await geste.EcrireAsync($"UPDATE pcol.Evenement SET {string.Join(", ", sets)} WHERE Id = @id", ct, [.. parametres]);
+        var futur = await DepotsPcV2.FuturLieAsync(geste, p.Id, code.Code, date.Date, source, colonnes.Contains("Texte"), ct, porteur);
         await DepotsPcV2.RenumeroterAsync(geste, p.Id, ct, porteur);
         return (new DepotsPcV2.SurvenuEcrit(cible.Id, source, futur?.Id, futur?.Code),
             new TraceGeste("affaire", $"l'évènement {cible.Code} de {p.EnMots}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -815,14 +809,14 @@ internal static class EvenementsSaisisPcV2
     /// </summary>
     internal static async Task<(TraceGeste Trace, string Source)> MarquerExpireAsync(GesteEnCours geste, ProcedureLue p, Evenement cible, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         var texte = cible.Texte is { } t && !t.Contains("expiré", StringComparison.Ordinal) ? t + ", expiré" : cible.Texte;
-        var avecTexte = colonnes.Contains("EVNPR_TEXTE") && texte != cible.Texte;
+        var avecTexte = colonnes.Contains("Texte") && texte != cible.Texte;
         // Le numéro source que le survenu d'expiration porte en lien (creationEvenementSurvenuDepuisExpire, :1818-1820 : créé s'il manque).
         var source = cible.NumeroSource ?? Guid.NewGuid().ToString().ToUpperInvariant();
-        var avecSource = cible.NumeroSource is null && colonnes.Contains("EVNPR_NUMERO_SOURCE");
-        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DELAI_EXPIRE = 1{(avecTexte ? ", EVNPR_TEXTE = @t" : "")}" +
-                                $"{(avecSource ? ", EVNPR_NUMERO_SOURCE = @s" : "")} WHERE EVNPR_ID_EVNPR = @id", ct,
+        var avecSource = cible.NumeroSource is null && colonnes.Contains("NumeroSource");
+        await geste.EcrireAsync($"UPDATE pcol.Evenement SET EstDelaiExpire = 1{(avecTexte ? ", Texte = @t" : "")}" +
+                                $"{(avecSource ? ", NumeroSource = @s" : "")} WHERE Id = @id", ct,
             [new SqlParameter("@id", cible.Id), .. avecTexte ? [new SqlParameter("@t", texte)] : Array.Empty<SqlParameter>(),
              .. avecSource ? [new SqlParameter("@s", source)] : Array.Empty<SqlParameter>()]);
         return (new TraceGeste("affaire", $"l'évènement {cible.Code} de {p.EnMots}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -832,8 +826,8 @@ internal static class EvenementsSaisisPcV2
     /// <summary>Le code de l'évènement survenu que l'expiration du code <paramref name="code"/> crée (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE) ; null sans lui.</summary>
     internal static async Task<string?> CodeExpirationAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE")) return null;
-        return await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("TypeEvenementProcedureExpire")) return null;
+        return await RelancesRsurv.Scalaire(geste, "SELECT TypeEvenementProcedureExpire AS R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE FROM pcol.TypeEvenement WHERE Code = @c", ct,
             new SqlParameter("@c", code)) is string s && s.Trim().Length > 0 ? s.Trim() : null;
     }
 
@@ -841,8 +835,8 @@ internal static class EvenementsSaisisPcV2
     /// une prévention, GetListTypeEPByTypeEntiteJudiciaire :2394-2418). Une base sans CEP_EDITION : non.</summary>
     private static async Task<bool> AvecEditionsAsync(GesteEnCours geste, Evenement e, CancellationToken ct)
     {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_AVEC_PIECE_NUMERISE")
-            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id AND EVNPR_AVEC_PIECE_NUMERISE = 1", ct,
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct)).Contains("APieceNumerisee")
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.Evenement WHERE Id = @id AND APieceNumerisee = 1", ct,
                 new SqlParameter("@id", e.Id)) is int n && n > 0)
             return true;
         if (!(await EditionsV2.ColonnesAsync(geste, "v2.CEP_EDITION", ct)).Contains("CEPED_TYPE_EP")) return false;
@@ -900,11 +894,11 @@ internal static class EvenementsSaisisPcV2
             }
             else await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", e.Id));
         }
-        var colonnesAttente = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE_EN_ATTENTE", ct);
-        if (colonnesAttente.Contains("EVNPA_ID_EVNPR_INST") && colonnesAttente.Contains("EVNPA_ID_EVNPR_PC"))
-            await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPR_INST = @id OR EVNPA_ID_EVNPR_PC = @id", ct,
+        var colonnesAttente = await EditionsV2.ColonnesAsync(geste, "pcol.EvenementEnAttente", ct);
+        if (colonnesAttente.Contains("IdEvenementInstance") && colonnesAttente.Contains("IdEvenementProcedure"))
+            await geste.EcrireAsync("DELETE FROM pcol.EvenementEnAttente WHERE IdEvenementInstance = @id OR IdEvenementProcedure = @id", ct,
                 new SqlParameter("@id", e.Id));
-        await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", ct, new SqlParameter("@id", e.Id));
+        await DemandesRcs.SupprimerEvenementsAsync(geste, "Id = @id", e.Id, ct);
         traces.Add(new TraceGeste("affaire", $"l'évènement {e.Code} de {p.EnMots}", id, "a supprime",
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Code"] = e.Code, ["Date"] = FormeLigne.Date(e.DateMontree), ["Dépôts"] = depots.Count.ToString(CultureInfo.InvariantCulture),
                                                                        ["Numéros de dépôt rendus"] = string.Join(", ", rendus) },

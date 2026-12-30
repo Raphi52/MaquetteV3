@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// Les AUTRES CHAMPS DE L'ÉTAPE « Procédure collective » de PROC_MPC (lot 30 du plan-0b5d53ce, 08/12/2026) : ceux que la fiche ne modifiait pas
-/// encore, dans v2.PROCEDURE_COLLECTIVE. Les dates de sauvegarde, de rétablissement professionnel et de traitement de sortie de crise sont lues ici
+/// encore, dans pcol.ProcedureCollective. Les dates de sauvegarde, de rétablissement professionnel et de traitement de sortie de crise sont lues ici
 /// et écrites par EcrivainProceduresCollectives (elles recalculent le forfait, l'état et le type de la PC, comme la date d'ouverture).
 ///
 /// SOURCE (ancien RIG) : ETP_PROCEDURE_COLLECTIVE, OPE_PROCEDURE_COLLECTIVE.cs (liens des champs :175-217 ; titres : OPE_PROCEDURE_COLLECTIVE.Designer.cs),
@@ -64,7 +64,7 @@ internal static class ChampsPcV2
     /// <summary>Les greffes où RIG v2 montre la case « TCS » (OPE_PROCEDURE_COLLECTIVE.cs:539).</summary>
     private static readonly string[] GreffesTcs = ["9999", "9995", "6901", "3801", "3102"];
 
-    /// <summary>Les longueurs des colonnes de RIG_DEV (v2.PROCEDURE_COLLECTIVE, lues le 08/12/2026 sur la copie de dev) ; le département et le n° RM
+    /// <summary>Les longueurs des colonnes de RIG_DEV (pcol.ProcedureCollective, lues le 08/12/2026 sur la copie de dev) ; le département et le n° RM
     /// sont aussi bornés par l'écran (MetierMaxLength 3 et 10, Designer:312, :324).</summary>
     private const int LongueurDepartementRm = 3, LongueurNumRm = 10, LongueurObservationTae = 500;
 
@@ -86,11 +86,11 @@ internal static class ChampsPcV2
 
     /// <summary>Les colonnes de la PC lues ici (RIG_DEV : toutes présentes).</summary>
     private const string Select = """
-        SELECT p.PRCLL_NOM_AFFAIRE, p.PRCLL_REGIME_PC_OUV, p.PRCLL_REGIME_PC, p.PRCLL_CATEGORIE_JURIDIQUE, p.PRCLL_INSCRIT_REGISTRE_METIER,
-               p.PRCLL_DEPARTEMENT_RM, p.PRCLL_NUM_RM, p.PRCLL_RM_DEPENDANT, p.PRCLL_EXTERIEUR, p.PRCLL_JURIDICTION_EXTERIEURE, p.PRCLL_TC_SPECIALISE,
-               p.PRCLL_PROCEDURE_INSOLVABILITE, p.PRCLL_MODALITE_INSOLVABILITE, p.PRCLL_TYPE_PATRIMOINE_EI, p.PRCLL_TAE, p.PRCLL_CATEGORIE_TAE,
-               p.PRCLL_OBSERVATION_TAE, /*ei*/ AS EstEi, /*greffe*/ AS CodeGreffe, /*type*/ AS TypeGreffe
-        FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
+        SELECT p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.RegimeOuverture AS PRCLL_REGIME_PC_OUV, p.RegimeProcedure AS PRCLL_REGIME_PC, p.CategorieJuridique AS PRCLL_CATEGORIE_JURIDIQUE, p.EstInscriteMetiers AS PRCLL_INSCRIT_REGISTRE_METIER,
+               p.DepartementMetiers AS PRCLL_DEPARTEMENT_RM, p.NumeroMetiers AS PRCLL_NUM_RM, p.DependanceMetiers AS PRCLL_RM_DEPENDANT, p.EstExterieure AS PRCLL_EXTERIEUR, p.JuridictionExterieure AS PRCLL_JURIDICTION_EXTERIEURE, p.EstTribunalSpecialise AS PRCLL_TC_SPECIALISE,
+               p.EstInsolvabiliteEuropeenne AS PRCLL_PROCEDURE_INSOLVABILITE, p.ModaliteInsolvabilite AS PRCLL_MODALITE_INSOLVABILITE, p.TypePatrimoine AS PRCLL_TYPE_PATRIMOINE_EI, p.EstTae AS PRCLL_TAE, p.CategorieTae AS PRCLL_CATEGORIE_TAE,
+               p.ObservationTae AS PRCLL_OBSERVATION_TAE, /*ei*/ AS EstEi, /*greffe*/ AS CodeGreffe, /*type*/ AS TypeGreffe
+        FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
         """;
 
     /// <summary>Les champs de la PC <paramref name="p"/> (null pour une prévention), lus dans la transaction du geste si <paramref name="tx"/> est donné.
@@ -99,20 +99,18 @@ internal static class ChampsPcV2
     {
         if (!p.Pc) return null;
         // Les tables facultatives (absentes d'une base de banc) : OBJECT_ID et COL_LENGTH, lus d'abord.
-        bool inscritPp = false, nonInscrit = false, dossier = false, nonInscritPc = false;
+        bool inscritPp = false, nonInscrit = false;
         const string Presence = """
-            SELECT CASE WHEN OBJECT_ID(N'rcs.InscritPhysique') IS NULL THEN 0 ELSE 1 END, CASE WHEN COL_LENGTH('rcs.NonInscrit', 'EstMorale') IS NULL THEN 0 ELSE 1 END,
-                   CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_DSRCS') IS NULL THEN 0 ELSE 1 END,
-                   CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL THEN 0 ELSE 1 END
+            SELECT CASE WHEN OBJECT_ID(N'rcs.InscritPhysique') IS NULL THEN 0 ELSE 1 END, CASE WHEN COL_LENGTH('rcs.NonInscrit', 'EstMorale') IS NULL THEN 0 ELSE 1 END
             """;
         LectureV2.ExigerLecture(Presence);
         await using (var t = new SqlCommand(Presence, cn, tx))
         await using (var r = await t.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
-                (inscritPp, nonInscrit, dossier, nonInscritPc) = (r.GetInt32(0) == 1, r.GetInt32(1) == 1, r.GetInt32(2) == 1, r.GetInt32(3) == 1);
+                (inscritPp, nonInscrit) = (r.GetInt32(0) == 1, r.GetInt32(1) == 1);
         var ei = new List<string>();
-        if (inscritPp && dossier) ei.Add("EXISTS (SELECT 1 FROM rcs.InscritPhysique AS pp WHERE pp.IdDossier = p.PRCLL_ID_DSRCS)");
-        if (nonInscrit && nonInscritPc) ei.Add("EXISTS (SELECT 1 FROM rcs.NonInscrit AS ni WHERE ni.Id = p.PRCLL_ID_NINSC AND ISNULL(ni.EstMorale, 0) = 0)");
+        if (inscritPp) ei.Add("EXISTS (SELECT 1 FROM rcs.InscritPhysique AS pp WHERE pp.IdDossier = p.IdDossier)");
+        if (nonInscrit) ei.Add("EXISTS (SELECT 1 FROM rcs.NonInscrit AS ni WHERE ni.IdDossier = p.IdDossier AND ISNULL(ni.EstMorale, 0) = 0)");
         var sql = Select
             .Replace("/*ei*/", ei.Count == 0 ? "0" : $"CASE WHEN {string.Join(" OR ", ei)} THEN 1 ELSE 0 END")
             .Replace("/*greffe*/", "(SELECT TOP (1) ig.CodeGreffe FROM ref.InformationGreffe AS ig)")
@@ -205,7 +203,7 @@ internal static class ChampsPcV2
         if (Saisi(ChampNomAffaire) is { } nom)
         {
             if (nom.Length == 0) return (null, Rouge(ChampNomAffaire, $"« {ChampNomAffaire} » est obligatoire : saisissez le nom de l'affaire."));
-            if (nom != l.NomAffaire) Changer(ChampNomAffaire, "PRCLL_NOM_AFFAIRE", nom, l.NomAffaire, nom);
+            if (nom != l.NomAffaire) Changer(ChampNomAffaire, "NomAffaire", nom, l.NomAffaire, nom);
         }
 
         // Les régimes (REGIME_PC), sur une PC ouverte seulement ; le régime d'ouverture d'une PC sans régime devient aussi le régime courant laissé vide.
@@ -217,11 +215,11 @@ internal static class ChampsPcV2
         var nouvOuv = regimeOuv is null ? l.RegimeOuverture : regimeOuv.Length == 0 ? null : regimeOuv;
         var nouvCour = regimeCour is null ? l.RegimeCourant : regimeCour.Length == 0 ? null : regimeCour;
         if (l.RegimeOuverture is null && l.RegimeCourant is null && nouvOuv is not null && nouvCour is null) nouvCour = nouvOuv;
-        foreach (var (libelle, colonne, nouvelle, ancienne) in new[] { (ChampRegimeOuverture, "PRCLL_REGIME_PC_OUV", nouvOuv, l.RegimeOuverture),
-                                                                        (ChampRegimeCourant, "PRCLL_REGIME_PC", nouvCour, l.RegimeCourant) })
+        foreach (var (libelle, colonne, nouvelle, ancienne) in new[] { (ChampRegimeOuverture, "RegimeOuverture", nouvOuv, l.RegimeOuverture),
+                                                                        (ChampRegimeCourant, "RegimeProcedure", nouvCour, l.RegimeCourant) })
         {
             if (nouvelle == ancienne) continue;
-            if (nouvelle is not null && await RefusListeAsync(geste, ListeDeCodes.V2("v2.REGIME_PC", "R_REGIMEPC"), nouvelle, libelle, "un régime de PC", ct) is { } refus) return (null, refus);
+            if (nouvelle is not null && await RefusListeAsync(geste, ListeDeCodes.Referentiel("REGIME_PC"), nouvelle, libelle, "un régime de PC", ct) is { } refus) return (null, refus);
             Changer(libelle, colonne, nouvelle, ancienne ?? "", nouvelle ?? "");
         }
 
@@ -233,7 +231,7 @@ internal static class ChampsPcV2
             {
                 if (nouvelle is not null && await RefusListeAsync(geste, ListeDeCodes.Referentiel("CATEGORIE_JURIDIQUE"), nouvelle, ChampCategorieJuridique, "une catégorie juridique", ct) is { } refus)
                     return (null, refus);
-                Changer(ChampCategorieJuridique, "PRCLL_CATEGORIE_JURIDIQUE", nouvelle, l.CategorieJuridique ?? "", nouvelle ?? "");
+                Changer(ChampCategorieJuridique, "CategorieJuridique", nouvelle, l.CategorieJuridique ?? "", nouvelle ?? "");
             }
         }
 
@@ -265,10 +263,10 @@ internal static class ChampsPcV2
                     return (null, Rouge(ChampRmDependant, $"« {dependant} » n'est pas un registre des métiers de la base du greffe (DESTINATAIRE_INSTITUTIONNEL de type RM)."));
             }
         }
-        if (inscrit != l.InscritRm) Changer(ChampInscritRm, "PRCLL_INSCRIT_REGISTRE_METIER", inscrit, FormeLigne.Case(l.InscritRm), FormeLigne.Case(inscrit));
-        if (dep != l.DepartementRm) Changer(ChampDepartementRm, "PRCLL_DEPARTEMENT_RM", dep, l.DepartementRm ?? "", dep ?? "");
-        if (num != l.NumRm) Changer(ChampNumRm, "PRCLL_NUM_RM", num, l.NumRm ?? "", num ?? "");
-        if (dependant != l.RmDependant) Changer(ChampRmDependant, "PRCLL_RM_DEPENDANT", dependant, l.RmDependant ?? "", dependant ?? "");
+        if (inscrit != l.InscritRm) Changer(ChampInscritRm, "EstInscriteMetiers", inscrit, FormeLigne.Case(l.InscritRm), FormeLigne.Case(inscrit));
+        if (dep != l.DepartementRm) Changer(ChampDepartementRm, "DepartementMetiers", dep, l.DepartementRm ?? "", dep ?? "");
+        if (num != l.NumRm) Changer(ChampNumRm, "NumeroMetiers", num, l.NumRm ?? "", num ?? "");
+        if (dependant != l.RmDependant) Changer(ChampRmDependant, "DependanceMetiers", dependant, l.RmDependant ?? "", dependant ?? "");
 
         // La juridiction extérieure : sur une PC extérieure seulement, obligatoire (JURIDICTION_EXTERIEURE).
         if (Saisi(ChampJuridictionExterieure) is { } jur)
@@ -281,7 +279,7 @@ internal static class ChampsPcV2
                 if (jur != l.JuridictionExterieure)
                 {
                     if (await RefusListeAsync(geste, ListeDeCodes.V2("v2.JURIDICTION_EXTERIEURE", "R_JURIDICTIO"), jur, ChampJuridictionExterieure, "une juridiction extérieure", ct) is { } refus) return (null, refus);
-                    Changer(ChampJuridictionExterieure, "PRCLL_JURIDICTION_EXTERIEURE", jur, l.JuridictionExterieure ?? "", jur);
+                    Changer(ChampJuridictionExterieure, "JuridictionExterieure", jur, l.JuridictionExterieure ?? "", jur);
                 }
             }
         }
@@ -293,7 +291,7 @@ internal static class ChampsPcV2
         {
             if (!l.TcsVisible)
                 return (null, Rouge(ChampTcs, $"« {ChampTcs} » ne se saisit pas dans ce greffe : RIG v2 ne le montre qu'aux greffes {string.Join(", ", GreffesTcs)}."));
-            Changer(ChampTcs, "PRCLL_TC_SPECIALISE", tcsNouveau, FormeLigne.Case(l.Tcs), FormeLigne.Case(tcsNouveau));
+            Changer(ChampTcs, "EstTribunalSpecialise", tcsNouveau, FormeLigne.Case(l.Tcs), FormeLigne.Case(tcsNouveau));
         }
 
         // La procédure d'insolvabilité et sa modalité (MODALITE_INSOLVABILITE), obligatoire si la case est cochée ; décochée, une modalité absente de
@@ -306,11 +304,7 @@ internal static class ChampsPcV2
         else if (insolvable)
         {
             if (modalite is null) return (null, Rouge(ChampModalite, $"« {ChampModalite} » est obligatoire pour une procédure d'insolvabilité."));
-            // La valeur de MODALITE_INSOLVABILITE est un tinyint (RIG_DEV, lu le 08/12/2026), PRCLL_MODALITE_INSOLVABILITE un texte : un code qui n'est pas
-            // un petit entier n'est pas dans la liste.
-            if (modalite != l.Modalite && !byte.TryParse(modalite, NumberStyles.None, CultureInfo.InvariantCulture, out _))
-                return (null, Rouge(ChampModalite, $"« {modalite} » n'est pas une modalité d'insolvabilité de la base du greffe (MODALITE_INSOLVABILITE)."));
-            if (modalite != l.Modalite && await RefusListeAsync(geste, ListeDeCodes.V2("v2.MODALITE_INSOLVABILITE", "R_MODALITE"), byte.Parse(modalite, CultureInfo.InvariantCulture),
+            if (modalite != l.Modalite && await RefusListeAsync(geste, ListeDeCodes.DeFermee("MODALITE_INSOLVABILITE"), modalite,
                     ChampModalite, "une modalité d'insolvabilité", ct) is { } refus)
                 return (null, refus);
         }
@@ -319,13 +313,12 @@ internal static class ChampsPcV2
             if (Saisi(ChampModalite) is { Length: > 0 })
                 return (null, Rouge(ChampModalite, $"« {ChampModalite} » ne se saisit que pour une procédure d'insolvabilité : cochez « {ChampInsolvabilite} »."));
             if (insolvable != l.Insolvabilite
-                && !(byte.TryParse(modalite, NumberStyles.None, CultureInfo.InvariantCulture, out var valeurModalite)
-                     && await DansListeAsync(geste, ListeDeCodes.V2("v2.MODALITE_INSOLVABILITE", "R_MODALITE"), valeurModalite, ct)))
+                && !(modalite is not null && await DansListeAsync(geste, ListeDeCodes.DeFermee("MODALITE_INSOLVABILITE"), modalite, ct)))
                 modalite = "1";
         }
         if (insolvable != l.Insolvabilite)
-            Changer(ChampInsolvabilite, "PRCLL_PROCEDURE_INSOLVABILITE", insolvable, FormeLigne.Case(l.Insolvabilite), FormeLigne.Case(insolvable));
-        if (modalite != l.Modalite) Changer(ChampModalite, "PRCLL_MODALITE_INSOLVABILITE", modalite, l.Modalite ?? "", modalite ?? "");
+            Changer(ChampInsolvabilite, "EstInsolvabiliteEuropeenne", insolvable, FormeLigne.Case(l.Insolvabilite), FormeLigne.Case(insolvable));
+        if (modalite != l.Modalite) Changer(ChampModalite, "ModaliteInsolvabilite", modalite, l.Modalite ?? "", modalite ?? "");
 
         // Le type de patrimoine EI (TYPE_PATRIMOINE_EI) : sur une entreprise individuelle ; obligatoire s'il était déjà renseigné.
         if (Saisi(ChampPatrimoineEi) is { } pat)
@@ -338,7 +331,7 @@ internal static class ChampsPcV2
                 if (nouvelle is null)
                     return (null, Rouge(ChampPatrimoineEi, $"« {ChampPatrimoineEi} » est obligatoire : il était renseigné ({l.PatrimoineEi})."));
                 if (await RefusListeAsync(geste, ListeDeCodes.Referentiel("TYPE_PATRIMOINE_EI"), nouvelle, ChampPatrimoineEi, "un type de patrimoine EI", ct) is { } refus) return (null, refus);
-                Changer(ChampPatrimoineEi, "PRCLL_TYPE_PATRIMOINE_EI", nouvelle, l.PatrimoineEi ?? "", nouvelle);
+                Changer(ChampPatrimoineEi, "TypePatrimoine", nouvelle, l.PatrimoineEi ?? "", nouvelle);
             }
         }
 
@@ -365,7 +358,7 @@ internal static class ChampsPcV2
         {
             if (categorieTae is null) return (null, Rouge(ChampCategorieTae, $"« {ChampCategorieTae} » est obligatoire pour une PC TAE."));
             bool? avecObservation = null;
-            await using (var r = await geste.LireAsync("SELECT TOP (1) CAST(ISNULL(R_CATTAE_AVEC_OBSERVATION, 0) AS bit), CAST(ISNULL(R_CATTAE_UTILISABLE_SAISIE, 0) AS bit) FROM v2.CATEGORIE_TAE WHERE R_CATTAE_VALEUR = @c",
+            await using (var r = await geste.LireAsync("SELECT TOP (1) CAST(ISNULL(AObservation, 0) AS bit), CAST(ISNULL(EstActif, 0) AS bit) FROM pcol.CategorieTae WHERE Code = @c",
                              ct, new SqlParameter("@c", categorieTae)))
                 if (await r.ReadAsync(ct))
                 {
@@ -387,9 +380,9 @@ internal static class ChampsPcV2
                 observation = null;
             }
         }
-        if (tae != l.Tae) Changer(ChampTae, "PRCLL_TAE", tae, FormeLigne.Case(l.Tae), FormeLigne.Case(tae));
-        if (categorieTae != l.CategorieTae) Changer(ChampCategorieTae, "PRCLL_CATEGORIE_TAE", categorieTae, l.CategorieTae ?? "", categorieTae ?? "");
-        if (observation != l.ObservationTae) Changer(ChampObservationTae, "PRCLL_OBSERVATION_TAE", observation, l.ObservationTae ?? "", observation ?? "");
+        if (tae != l.Tae) Changer(ChampTae, "EstTae", tae, FormeLigne.Case(l.Tae), FormeLigne.Case(tae));
+        if (categorieTae != l.CategorieTae) Changer(ChampCategorieTae, "CategorieTae", categorieTae, l.CategorieTae ?? "", categorieTae ?? "");
+        if (observation != l.ObservationTae) Changer(ChampObservationTae, "ObservationTae", observation, l.ObservationTae ?? "", observation ?? "");
 
         return colonnes.Count == 0 ? (null, null) : (new Prevue(colonnes, avant, apres), null);
     }
@@ -416,7 +409,7 @@ internal static class ChampsPcV2
     internal static async Task EcrireAsync(GesteEnCours geste, ProcedureLue p, Prevue prevue, CancellationToken ct)
     {
         var paires = prevue.Colonnes.ToList();
-        await geste.EcrireAsync($"UPDATE v2.PROCEDURE_COLLECTIVE SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE PRCLL_ID_PRCLL = @id", ct,
+        await geste.EcrireAsync($"UPDATE pcol.ProcedureCollective SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE Id = @id", ct,
             [.. paires.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", p.Id)]);
     }
 }

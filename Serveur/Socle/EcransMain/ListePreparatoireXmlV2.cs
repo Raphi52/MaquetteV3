@@ -84,9 +84,9 @@ internal static class ListePreparatoireXmlV2
         string numero = "", nomAffaire = "";
         string? principale = null;
         await using (var r = await geste.LireAsync("""
-            SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, pp.PRCLL_NUM_PC AS NumPrincipale
-            FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pp ON pp.PRCLL_ID_PRCLL = p.PRCLL_ID_PRCLL_PC_JOINTE
-            WHERE p.PRCLL_ID_PRCLL = @id
+            SELECT p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, pp.NumeroProcedure AS NumPrincipale
+            FROM pcol.ProcedureCollective AS p LEFT JOIN pcol.ProcedureCollective AS pp ON pp.Id = p.IdProcedureJointe
+            WHERE p.Id = @id
             """, ct, new SqlParameter("@id", idPc)))
             if (await r.ReadAsync(ct))
             {
@@ -143,8 +143,8 @@ internal static class ListePreparatoireXmlV2
         var jointes = new List<string>();
         if (principale is not null) jointes.Add("* " + principale);
         await using (var r = await geste.LireAsync("""
-            SELECT j.PRCLL_NUM_PC FROM v2.PROCEDURE_COLLECTIVE AS j
-            WHERE j.PRCLL_ID_PRCLL_PC_JOINTE = @id ORDER BY j.PRCLL_ID_PRCLL
+            SELECT j.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective AS j
+            WHERE j.IdProcedureJointe = @id ORDER BY j.Id
             """, ct, new SqlParameter("@id", idPc)))
             while (await r.ReadAsync(ct))
                 jointes.Add("* " + (Lire(r, "PRCLL_NUM_PC")?.Trim() ?? ""));
@@ -152,9 +152,9 @@ internal static class ListePreparatoireXmlV2
         // La limite : le dernier 4CLO de la PC, sa date maxi, mini ou fixe (LimiteCloture, PROC_CLOT.cs:646-664 ; « dd/MM/yyyy »).
         var limite = "";
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) {LectureCloture.Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
-            WHERE e.EVNPR_ID_PRCLL = @id AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%'
-            ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC
+            SELECT TOP (1) {LectureCloture.Limite} AS Limite FROM pcol.Evenement AS e
+            WHERE e.IdProcedure = @id AND e.TypeEvenement LIKE '4CLO%'
+            ORDER BY e.DateEvenement DESC, e.Id DESC
             """, ct, new SqlParameter("@id", idPc)))
             if (await r.ReadAsync(ct) && FormeLigne.DateDe(r, "Limite") is { } date)
                 limite = date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);

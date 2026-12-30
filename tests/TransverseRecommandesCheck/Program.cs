@@ -136,6 +136,7 @@ await Sql("""
         DMNED_RECTO_VERSO bit NULL, DMNED_NUM_LRAR varchar(50) NULL, DMNED_MODE_ENVOI int NULL, DMNED_DATE_PRE_EMISSION datetime NULL,
         DMNED_NUM_GROUPE varchar(50) NULL, DMNED_RESUME bit NULL, DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0), DMNED_MEDIA varchar(10) NULL,
         DMNED_ETAT_EMISSION varchar(1) NULL, DMNED_GROUPAGE_AUTOMATIQUE bit NULL);
+    CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(30) NULL, INSTN_ID_AFFRE int NULL, INSTN_NOM_COURANT varchar(512) NULL);
     CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL, PRMED_LIBELLE_DOCUMENT varchar(100) NULL,
         PRMED_TYPE_GENERATION varchar(32) NULL, PRMED_LISTE varchar(max) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_CODE_ENTITE_SOURCE varchar(16) NULL,
         PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_IMPRESSION bit NULL, PRMED_AFFICHER_AVANT_IMPRESSION bit NULL, PRMED_LOT varchar(255) NULL,
@@ -762,6 +763,8 @@ Exiger(cPl == HttpStatusCode.OK && await Val("""
 Exiger(await Val(lignesLrar, ("@n", numeroPl)) == "ILRAR_1_IMP 1 SB3   / ECOURRIER_3_IMP 4 NORMAL PROXIMITE Document interne", "LRAR : lettre simple ILRAR_1, courrier NPAI des impôts");
 
 await app.StopAsync();
+// Un 500 ne dit que son identifiant de suivi : sa cause est au journal des erreurs, qui part avec la base.
+if (echecs.Count > 0) Console.WriteLine("INFO  : erreurs techniques du serveur : " + await Val("SELECT ISNULL(STRING_AGG(CAST(m.Message AS nvarchar(max)), CHAR(10)), N'aucune') FROM (SELECT DISTINCT LEFT(Message, 400) AS Message FROM soc.ErreurTechnique) AS m"));
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "TransverseRecommandesCheck : tout passe." : $"TransverseRecommandesCheck : {echecs.Count} échec(s).");
 return echecs.Count == 0 ? 0 : 1;

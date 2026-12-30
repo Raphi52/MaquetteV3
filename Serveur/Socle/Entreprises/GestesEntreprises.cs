@@ -90,8 +90,8 @@ internal static class GestesEntreprises
         }
 
         var dossiers = await ReporterAsync(cn, tx, "rcs.Dossier", "Id", "IdIdentite", Citee("IdIdentite"), idAncienne, idGardee, ct);
-        var procedures = await ReporterV2Async(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
-            $"{Citee("PRCLL_ID_RPRTR")} OR PRCLL_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
+        var procedures = await ReporterAsync(cn, tx, "pcol.ProcedureCollective", "Id", "IdIdentite",
+            $"{Citee("IdIdentite")} OR IdDossier IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
         var preventions = await ReporterV2Async(cn, tx, "PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
             $"{Citee("PREVE_ID_RPRTR")} OR PREVE_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
         var parties = await ReporterV2Async(cn, tx, "PARTIE", "PRT_ID_PRT", "PRT_ID_RPRTR", Citee("PRT_ID_RPRTR"), idAncienne, idGardee, ct);
@@ -123,8 +123,8 @@ internal static class GestesEntreprises
         // La nouvelle entreprise : la fiche de l'ancienne (adresse, données de naissance...), sous l'identité retenue.
         var idNouvelle = await PersonnesRcs.DetacherAsync(cn, tx, idAncienne, d.Identite is null ? null : NatureDe(identite), d.Identite is null ? [] : Colonnes(identite), jour, ct);
         await Executer(cn, tx, "UPDATE rcs.Dossier SET IdIdentite = @gardee WHERE Id = @dossier;", idAncienne, idNouvelle, ct, ("@dossier", d.IdDossier));
-        var procedures = await ReporterV2Async(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_ID_RPRTR",
-            $"PRCLL_ID_DSRCS = @dossier AND {Citee("PRCLL_ID_RPRTR")}", idAncienne, idNouvelle, ct, ("@dossier", d.IdDossier));
+        var procedures = await ReporterAsync(cn, tx, "pcol.ProcedureCollective", "Id", "IdIdentite",
+            $"IdDossier = @dossier AND {Citee("IdIdentite")}", idAncienne, idNouvelle, ct, ("@dossier", d.IdDossier));
 
         // ULT_DISS_VERIF.cls : ce qui reste sur l'ancienne entreprise, signalé sans refuser.
         var avertissements = new List<string>();

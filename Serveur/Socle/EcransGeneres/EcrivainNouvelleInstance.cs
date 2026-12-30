@@ -232,7 +232,7 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
             => PermisAsync(geste, "SELECT COUNT(*) FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @v", nature, NaturePlus, NatureOui, NatureNon, NatureDefaut, ct);
 
         public Task<bool> ActePermisAsync(GesteEnCours geste, string acte, CancellationToken ct)
-            => PermisAsync(geste, "SELECT COUNT(*) FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @v", acte, ActePlus, ActeOui, ActeNon, ActeDefaut, ct);
+            => PermisAsync(geste, "SELECT COUNT(*) FROM pcol.TypeActeProcedure WHERE Code = @v", acte, ActePlus, ActeOui, ActeNon, ActeDefaut, ct);
 
         // Avec « plus » : toute la table, sous OUI et hors de NON ; sans : la seule valeur par defaut, qui doit exister dans la table.
         private async Task<bool> PermisAsync(GesteEnCours geste, string table, string valeur, bool plus, string oui, string non, string defaut,

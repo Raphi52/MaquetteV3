@@ -4,4 +4,4 @@ geste: Agir Créer le compte client
 ids: 1893001
 resultat: fait
 message: TRAITEMENT TERMINE AVEC SUCCES : 1 compte client créé pour les PC sans client.
-controle: SELECT CONCAT(RTRIM(c.Abrege), '|', c.NumeroCompte, '|', c.Nom, '|', c.Groupe, '|', c.EstComptePc, '|', a.LigneAdresse, '|', a.CodePostal, '|', a.Localite) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE p.PRCLL_ID_PRCLL = 1893001 => 90P18931|41100199|MOULINETTE DU BANC|PC|1|8 quai du Banc|38000|GRENOBLE
+controle: SELECT CONCAT(RTRIM(c.Abrege), '|', c.NumeroCompte, '|', c.Nom, '|', c.Groupe, '|', c.EstComptePc, '|', a.LigneAdresse, '|', a.CodePostal, '|', a.Localite) FROM jeu.ProcedureCollectiveV2 AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE p.PRCLL_ID_PRCLL = 1893001 => 90P18931|41100199|MOULINETTE DU BANC|PC|1|8 quai du Banc|38000|GRENOBLE

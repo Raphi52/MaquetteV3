@@ -2,9 +2,11 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -115,7 +117,7 @@ internal static partial class BancJudiciaire
                 ("chef de demande", Chef("dbo."), Chef("v2.")),
                 ("demande du site", Web("dbo."), Web("v2.")),
                 ("événement", "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1",
-                    "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1"),
+                    "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1"),
                 ("article", "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN FROM ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @d ORDER BY ARTUT_CODE_ARTICLE, ARTUT_ID_ARTUT",
                     "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @d ORDER BY ARTUT_CODE_ARTICLE, ARTUT_ID_ARTUT"),
             })
@@ -140,7 +142,7 @@ internal static partial class BancJudiciaire
         foreach (var d in details.Take(Math.Max(60, nombre))) Console.WriteLine("       " + d);
         Exiger(acceptes == attendu, $"{acceptes}/{tires.Count} acceptés{(refus.Count == 0 ? "" : " ; " + refus[0])}");
         Exiger(champs > 0 && exacts + excusees >= acceptes * 0.9, $"{exacts}/{acceptes} affaires comme RIG v2, {identiques}/{champs} champs{(raisons.Count == 0 ? "" : $" ; {excusees} de plus, excusées : " + string.Join(", ", raisons.Select(e => $"{e.Key} ×{e.Value}")))}{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(", ", ecarts.Select(e => $"{e.Key} ×{e.Value}")))}");
-        var pieces = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.VIDIGED_INDEX JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = VGIDX_ID_EVNPR WHERE VGIDX_NB_PAGES = 1"))[0]["n"]!;
+        var pieces = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.VIDIGED_INDEX JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = VGIDX_ID_EVNPR WHERE VGIDX_NB_PAGES = 1"))[0]["n"]!;
         Exiger(pieces == acceptes, $"{pieces}/{acceptes} assignations classées au dossier numérique (RIG v2 les laissait dans le dossier du site)");
 
         // --- La confirmation : aux mots de RIG v2, a l'avocat, et seulement pour un enrolement accepte du site.
@@ -219,7 +221,11 @@ internal static partial class BancJudiciaire
             ($"SELECT ACTVT_ID_DSRCS IdDossier, 'Inscrit' Niveau, ACTVT_CODE_NAF CodeNaf FROM ACTIVITE JOIN DOSSIER_RCS ON DSSRC_ID_DSRCS = ACTVT_ID_DSRCS WHERE {nes}", "rcs.Activite"),
             ("SELECT PARAM_CODE Code, PARAM_VALEUR Valeur FROM PARAMETRAGE WHERE PARAM_CODE = 'WEB_LISTES_DELAIS'", "soc.Reglage"),
         }) await Copier(b, sql, table);
-        foreach (var t in new[] { "PROCEDURE_COLLECTIVE", "GERER_PC", "MANDATAIRE_PC", "ETRE_JUGE_COMM", "JUGE", "TYPE_PC", "CODE_SOLUTION", "CODE_CLOTURE" }) await Copier(b, "SELECT * FROM dbo." + t, "v2." + t);
+        foreach (var t in new[] { "PROCEDURE_COLLECTIVE", "GERER_PC", "MANDATAIRE_PC", "ETRE_JUGE_COMM", "JUGE", "TYPE_PC", "CODE_SOLUTION", "CODE_CLOTURE" })
+        {
+            var (sql, table) = await LiensDuJeu.EnTableNeuveAsync("SELECT * FROM dbo." + t, g, Procedures.Tables.FirstOrDefault(p => p.V2 == t)?.Cible ?? "v2." + t);
+            await Copier(b, sql, table);
+        }
 
         // Les tables ci-dessus sont fabriquees : les deux requetes du registre se lisent aussi sur les vraies tables et vues de la V3 (toutes les migrations).
         foreach (var sql in new[] { ListesSiteWeb.Societes, ListesSiteWeb.Commercants })

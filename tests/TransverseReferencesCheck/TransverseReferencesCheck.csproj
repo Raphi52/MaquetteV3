@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../Communs/ImportReferentiels.cs" />
+    <Compile Include="../Communs/LiensDuJeu*.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

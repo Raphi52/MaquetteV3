@@ -129,7 +129,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         int? procedure;
         (string, string) chronos;
         await using (var r = await geste.LireAsync("""
-            SELECT EVNPR_ID_PRCLL, EVNPR_NUM_CHRONO_MOF, EVNPR_NUM_CHRONO_ROF FROM v2.EVENEMENT_PROCEDURE WITH (UPDLOCK) WHERE EVNPR_ID_EVNPR = @e
+            SELECT IdProcedure AS EVNPR_ID_PRCLL, NumeroMention AS EVNPR_NUM_CHRONO_MOF, NumeroRadiation AS EVNPR_NUM_CHRONO_ROF FROM pcol.Evenement WITH (UPDLOCK) WHERE Id = @e
             """, ct, new SqlParameter("@e", l.IdEvenement)))
         {
             if (!await r.ReadAsync(ct)) return (null, null, $"L'évènement de procédure {l.IdEvenement} de la mention est introuvable.");
@@ -138,7 +138,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         }
         if (procedure is { } pc)
             await using (var r = await geste.LireAsync("""
-                SELECT 1 FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p AND PRCLL_ID_DSRCS = @d
+                SELECT 1 FROM pcol.ProcedureCollective WHERE Id = @p AND IdDossier = @d
                 UNION ALL SELECT 1 FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @p AND DBTAT_ID_DSRCS = @d
                 """, ct, new SqlParameter("@p", pc), new SqlParameter("@d", dossier.Id)))
                 if (!await r.ReadAsync(ct))
@@ -157,7 +157,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     {
         var (evenement, mention) = ("MOPC", "OBSPC");
         await using (var r = await geste.LireAsync("""
-            SELECT R_CODEEVEPRO_CODE_EVENEMENT_RCS, R_CODEEVEPRO_CODE_MENTION FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+            SELECT TypeEvenementRegistre AS R_CODEEVEPRO_CODE_EVENEMENT_RCS, CodeMention AS R_CODEEVEPRO_CODE_MENTION FROM pcol.TypeEvenement WHERE Code = @c
             """, ct, new SqlParameter("@c", l.Code)))
             if (await r.ReadAsync(ct))
             {
@@ -211,13 +211,13 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
                 new SqlParameter("@a", f.IdAction), new SqlParameter("@e", referent.IdEtablissement));
 
         var editions = await EditionsAsync(geste, idDemande.Value, radiation, ct);
-        var colonne = radiation ? "EVNPR_NUM_CHRONO_ROF" : "EVNPR_NUM_CHRONO_MOF";
+        var colonne = radiation ? "NumeroRadiation" : "NumeroMention";
         // ULT_9GEVPROC : le chrono s'ajoute à ceux des autres débiteurs, dans la limite de la colonne.
         await geste.EcrireAsync($"""
-            UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_MOF_ENREGISTRE = 1,
+            UPDATE pcol.Evenement SET EstMentionOffice = 1,
                    {colonne} = CASE WHEN ISNULL({colonne}, '') = '' THEN @c
-                                    WHEN LEN({colonne}) + LEN(@c) + 1 <= COL_LENGTH('v2.EVENEMENT_PROCEDURE', '{colonne}') THEN {colonne} + ';' + @c ELSE {colonne} END
-            WHERE EVNPR_ID_EVNPR = @e
+                                    WHEN LEN({colonne}) + LEN(@c) + 1 <= COL_LENGTH('pcol.Evenement', '{colonne}') THEN {colonne} + ';' + @c ELSE {colonne} END
+            WHERE Id = @e
             """, ct, new SqlParameter("@c", f.Chrono), new SqlParameter("@e", l.IdEvenement));
 
         var gestion = FormeLigne.NumeroGestion(d.Numero);

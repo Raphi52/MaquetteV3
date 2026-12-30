@@ -34,8 +34,8 @@ public static class ListeDepotsPc
         {
             var marques = lot.Select((_, i) => $"@s{i}").ToArray();
             await using var cmd = new SqlCommand($"""
-                SELECT d.DPTPC_ID_DPTPC, d.DPTPC_DATE, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, d.DPTPC_NUM_DEPOT FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
-                JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE d.DPTPC_NUMERO_SOURCE IN ({string.Join(", ", marques)})
+                SELECT d.DPTPC_ID_DPTPC, d.DPTPC_DATE, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, d.DPTPC_NUM_DEPOT FROM v2.DEPOT_PC AS d JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR
+                JOIN pcol.ProcedureCollective AS p ON p.Id = e.IdProcedure WHERE d.DPTPC_NUMERO_SOURCE IN ({string.Join(", ", marques)})
                 """, cn);
             foreach (var (s, i) in lot.Select((s, i) => (s, i))) cmd.Parameters.AddWithValue(marques[i], s);
             await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// </summary>
 internal static class FluxActesRares
 {
-    private const string EvenementDeLaPrevention = "SELECT EVNPR_ID_PREVE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id",
+    private const string EvenementDeLaPrevention = "SELECT IdPrevention AS EVNPR_ID_PREVE FROM pcol.Evenement WHERE Id = @id",
         PreventionDeLInstance = "SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", Bodacc = "SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s";
 
     /// <summary>EDIT_MESUR (MDPRC_ID 1602, « T;2V;2F;2J; ») : l'expertise, son evenement et ses comptes, l'instance et ses parties.</summary>
@@ -39,7 +39,7 @@ internal static class FluxActesRares
         if (await x.SourceAsync("SELECT TOP (1) DPTPC_ID_DPTPC FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @s", DemandesRcs.DepotProcedure, "DEPOT_PC") is not { } depot) return null;
         // Le script « TB_EDITION » d'EDIT0 : la prevention de l'evenement du depot, sinon celle de l'instance de cet evenement.
         var evenement = await x.EntierAsync("SELECT DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @id", depot);
-        var instance = await x.EntierAsync("SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", evenement) ?? x.Tete(DemandesRcs.Instance);
+        var instance = await x.EntierAsync("SELECT IdInstance AS EVNPR_ID_INSTN FROM pcol.Evenement WHERE Id = @id", evenement) ?? x.Tete(DemandesRcs.Instance);
         var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? await x.EntierAsync(PreventionDeLInstance, instance) ?? x.Tete(DemandesRcs.Prevention);
         await x.DepotAsync(depot);
         await PreventionAsync(x, prevention);
@@ -142,11 +142,11 @@ internal static class FluxActesRares
         var bodacc = await x.SourceAsync(Bodacc, DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         async Task<int?> DeLAnnonce(string colonne) => await x.EntierAsync($"""
-            SELECT TOP (1) e.{colonne} FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE @id IN (b.BDCCR_ID_BDCRC, b.BDCCR_ID_PREC_BOD)
+            SELECT TOP (1) e.{colonne} FROM v2.BODACC AS b JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE @id IN (b.BDCCR_ID_BDCRC, b.BDCCR_ID_PREC_BOD)
             ORDER BY CASE WHEN b.BDCCR_ID_BDCRC = @id THEN 0 ELSE 1 END
             """, bodacc);
-        if (e.Processus.Trim().Equals("EDT_CRTBPR", StringComparison.OrdinalIgnoreCase)) await PreventionAsync(x, await DeLAnnonce("EVNPR_ID_PREVE") ?? x.Tete(DemandesRcs.Prevention));
-        else await FluxActesJudiciaires.ProcedureAsync(x, await DeLAnnonce("EVNPR_ID_PRCLL") ?? x.Tete(DemandesRcs.Procedure));
+        if (e.Processus.Trim().Equals("EDT_CRTBPR", StringComparison.OrdinalIgnoreCase)) await PreventionAsync(x, await DeLAnnonce("IdPrevention") ?? x.Tete(DemandesRcs.Prevention));
+        else await FluxActesJudiciaires.ProcedureAsync(x, await DeLAnnonce("IdProcedure") ?? x.Tete(DemandesRcs.Procedure));
         await x.InfoGeneraleAsync();
         return x.Document;
     }

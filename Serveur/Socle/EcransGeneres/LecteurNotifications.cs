@@ -71,7 +71,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               WHERE /*etat-rcs*/
                 AND n.NTFXML_DATE_GENERATION >= @debut AND n.NTFXML_DATE_GENERATION < @finExclue /*rcs*/
               UNION ALL
-              SELECT 1, j.NTFJUDXML_ID_NTFJUDXML, j.NTFJUDXML_TYPE_NOTIFICATION, pc.PRCLL_NUM_PC,
+              SELECT 1, j.NTFJUDXML_ID_NTFJUDXML, j.NTFJUDXML_TYPE_NOTIFICATION, pc.NumeroProcedure AS PRCLL_NUM_PC,
                      COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), ''),
                               LTRIM(RTRIM(ISNULL(ni.NomUsage, '') + ' ' + ISNULL(ni.Prenoms, '')))),
                      COALESCE(s.NumeroGestion, ni.Numero), j.NTFJUDXML_CODE_GREFFE, j.NTFJUDXML_DATE_GENERATION,
@@ -81,7 +81,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
-              LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = j.NTFJUDXML_ID_PRCLL
+              LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = j.NTFJUDXML_ID_PRCLL
               LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
               WHERE /*etat-jud*/
                 AND j.NTFJUDXML_DATE_GENERATION >= @debut AND j.NTFJUDXML_DATE_GENERATION < @finExclue /*jud*/
@@ -155,7 +155,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         {
             rcs += " AND (CONVERT(varchar(20), n.NTFXML_ID_NTFXML) = @tn OR e.Denomination LIKE @tl OR s.NumeroGestion = @tn)";
             jud += " AND (CONVERT(varchar(20), j.NTFJUDXML_ID_NTFJUDXML) = @tn OR e.Denomination LIKE @tl OR ni.Denomination LIKE @tl " +
-                   "OR s.NumeroGestion = @tn OR ni.Numero = @tn OR pc.PRCLL_NUM_PC = @tn)";
+                   "OR s.NumeroGestion = @tn OR ni.Numero = @tn OR pc.NumeroProcedure = @tn)";
             recue += " AND (CONVERT(varchar(20), r.DMTNTF_ID_DMTNTF) = @tn OR e.Denomination LIKE @tl OR ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) = @tn)";
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(recherche.Texte)));
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));

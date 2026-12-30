@@ -101,7 +101,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    d.DCJDC_AVEC_PIECE_NUMERISE,
                    CONVERT(bit, CASE WHEN jr.JUG_ID_JUG IS NOT NULL AND jd.JUG_ID_JUG IS NOT NULL AND jr.JUG_ID_JUG <> jd.JUG_ID_JUG THEN 1 ELSE 0 END) AS DeuxJuges,
                    CONVERT(bit, CASE WHEN gr.Id IS NOT NULL AND gd.Id IS NOT NULL AND gr.Id <> gd.Id THEN 1 ELSE 0 END) AS DeuxGreffiers,
-                   ISNULL(ap.R_CODEACTEPR_ISO, '') AS ActeSaisineIso,
+                   ISNULL(ap.CodeActe, '') AS ActeSaisineIso,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gi JOIN v2.VIDIGED_PARAMETRAGE AS gp ON gi.VGIDX_NATURE_DOC = gp.VGPRM_CODE AND gp.VGPRM_TYPE = 'NATURE_DOC'
                     WHERE gi.VGIDX_ID_ENTITE = i.INSTN_ID_INSTN AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
                    ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.DCJDC_NUM_ORDRE, 1) AS NumOrdre,
@@ -118,7 +118,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             LEFT JOIN pcol.Audience AS ade ON ade.Id = ape.IdAudience
             LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
             LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
-            LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
+            LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
             OUTER APPLY (SELECT TOP (1) dm.DCMDS_VALEUR_ID_METIER, dm.DCMDS_ID_JUG, dm.DCMDS_ID_GRASS, dm.DCMDS_POUR_LE_PRESIDENT FROM v2.DOCUMENT_DOSSIER AS dm
                          WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN v2.JUGE AS jr ON jr.JUG_ID_JUG = dd.DCMDS_ID_JUG

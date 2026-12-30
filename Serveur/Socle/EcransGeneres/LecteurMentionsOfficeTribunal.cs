@@ -20,10 +20,10 @@ internal sealed class LecteurMentionsOfficeTribunal : ILecteurEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) m.EDIMOF_ID_EDIMOF, m.EDIMOF_NUM_GESTION, m.EDIMOF_NUM_PC, m.EDIMOF_DATE_EFFET, m.EDIMOF_TYPE_MOF, m.EDIMOF_XML_GENERE, m.EDIMOF_DATE_EXTRACTION,
-               c.R_CODEEVEPRO_LIBELLE_ECRAN AS Evenement, e.Denomination, e.Patronyme, e.Prenom, COUNT(*) OVER () AS Total,
+               c.Libelle AS Evenement, e.Denomination, e.Patronyme, e.Prenom, COUNT(*) OVER () AS Total,
                CASE WHEN m.EDIMOF_DATE_EFFET > @aujourdhui THEN 1 ELSE 0 END AS AVenir
         FROM v2.EDI_MOF AS m
-        LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = m.EDIMOF_CODE_EVE_PRO
+        LEFT JOIN pcol.TypeEvenement AS c ON c.Code = m.EDIMOF_CODE_EVE_PRO
         OUTER APPLY (SELECT TOP (1) i.Denomination, i.Patronyme, i.Prenom FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite
                      WHERE d.Genre = 'Rcs' AND d.NumeroGestion = m.EDIMOF_NUM_GESTION ORDER BY d.Id) AS e
         WHERE (ISNULL(m.EDIMOF_XML_GENERE, 0) = 0 AND ISNULL(m.EDIMOF_EP_SUPPRIME, 0) = 0)

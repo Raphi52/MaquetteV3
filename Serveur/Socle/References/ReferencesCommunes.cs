@@ -70,7 +70,7 @@ public static class ReferencesCommunes
         var colonnes = l.EstRef ? null : await ColonnesAsync(cn, tx, l.Source, ct);
         if (colonnes is { Count: 0 }) return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
         string Ou(string? c) => c is not null && (colonnes is null || colonnes.Contains(c)) ? c : "NULL";
-        var statistiques = l.Nom == ListesReference.EtatsPc ? Ou("R_PCETAT_REGIME_PC_STATS") : "NULL";
+        var statistiques = l.Nom == ListesReference.EtatsPc ? Ou("RegimeStatistique") : "NULL";
         var filtre = new List<string>();
         if (!avecNonSaisissables) filtre.Add($"{l.Saisie} = 1");
         if (code is not null) filtre.Add($"{l.Valeur} = @code");

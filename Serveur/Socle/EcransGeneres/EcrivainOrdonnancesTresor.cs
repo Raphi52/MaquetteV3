@@ -110,8 +110,8 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             if (creerOrdonnance)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) a.ARTUT_ID_AFFRE FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON a.ARTUT_ID_CLIEN = p.PRCLL_ID_CLIEN
-                    WHERE p.PRCLL_ID_PRCLL = @pc AND a.ARTUT_ID_AFFRE IS NOT NULL ORDER BY a.ARTUT_ID_ARTUT DESC
+                    SELECT TOP (1) a.ARTUT_ID_AFFRE FROM v2.ARTICLE_UTILISE AS a INNER JOIN pcol.ProcedureCollective AS p ON a.ARTUT_ID_CLIEN = p.IdClient
+                    WHERE p.Id = @pc AND a.ARTUT_ID_AFFRE IS NOT NULL ORDER BY a.ARTUT_ID_ARTUT DESC
                     """, ct, new SqlParameter("@pc", pc.IdPc));
                 if (await r.ReadAsync(ct)) affaire = r.GetInt32(0);
                 else { erreurs.Add(IssueGeste.Ligne(cle, $"Il est impossible de trouver un id affaire pour la PC avec l'id {pc.IdPc}")); continue; }
@@ -237,12 +237,12 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
 
         // L'évènement (:2050-2068) : le texte du code 4NOTOPTPG, le code du réglage.
         string texte = $"Le {ComptesPcExpresso.Jour(jour)}, ", typeEve = "";
-        await using (var r = await geste.LireAsync("SELECT R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_DEVELOPPE_EDIT FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '4NOTOPTPG'", ct))
+        await using (var r = await geste.LireAsync("SELECT FamilleEvenement AS R_CODEEVEPRO_TYPE_EVE_PRO, LibelleDeveloppe AS R_CODEEVEPRO_DEVELOPPE_EDIT FROM pcol.TypeEvenement WHERE Code = '4NOTOPTPG'", ct))
             if (await r.ReadAsync(ct)) { typeEve = FormeLigne.Texte(r, "R_CODEEVEPRO_TYPE_EVE_PRO"); texte += FormeLigne.Texte(r, "R_CODEEVEPRO_DEVELOPPE_EDIT"); }
-        await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+        await CreationV2.InsererAsync(geste, "pcol.Evenement", "Id", new Dictionary<string, object?>
         {
-            ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(), ["EVNPR_ID_INSTN"] = instance, ["EVNPR_CODE_EVE_PRO"] = Dq(codeEve),
-            ["EVNPR_DATE"] = jour, ["EVNPR_TYPE_EVE_PRO"] = Dq(typeEve), ["EVNPR_SURVENU"] = "1", ["EVNPR_TEXTE"] = texte, ["EVNPR_NUM_ORDRE"] = (short)1,
+            ["NumeroSource"] = Guid.NewGuid().ToString("D").ToUpperInvariant(), ["IdInstance"] = instance, ["TypeEvenement"] = Dq(codeEve),
+            ["DateEvenement"] = jour, ["FamilleEvenement"] = Dq(typeEve), ["EstSurvenu"] = "1", ["Texte"] = texte, ["NumeroOrdre"] = (short)1,
         }, ct);
         return (instance, role, null);
     }
@@ -339,10 +339,10 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
             string numPc = "";
             int ecritures = 0;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC,
+                SELECT TOP (1) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC,
                        (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG = @d)
                        + (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG = @d)
-                FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = @c ORDER BY p.PRCLL_ID_PRCLL
+                FROM pcol.ProcedureCollective AS p WHERE p.IdClient = @c ORDER BY p.Id
                 """, ct, new SqlParameter("@c", id.Client), new SqlParameter("@d", id.Demande)))
                 if (await r.ReadAsync(ct)) { idPc = r.GetInt32(0); numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC"); ecritures = r.GetInt32(2); }
             if (idPc is null || ecritures == 0)
@@ -398,10 +398,10 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         foreach (var condition in new[] { "i.INSTN_DATE_ENROLEMENT = @d", "CONVERT(date, i.INSTN_DATE_ENROLEMENT) = CONVERT(date, @d)" })
         {
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i INNER JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
+                SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i INNER JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN
                 WHERE i.INSTN_ID_PRCLL = @pc AND {condition} AND (i.INSTN_NUM_ROLE LIKE '%OP%' OR i.INSTN_NUM_ROLE LIKE '%JC%')
-                  AND (e.EVNPR_CODE_EVE_PRO = @op OR e.EVNPR_CODE_EVE_PRO = @jc)
-                ORDER BY e.EVNPR_DATE DESC
+                  AND (e.TypeEvenement = @op OR e.TypeEvenement = @jc)
+                ORDER BY e.DateEvenement DESC
                 """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@d", demande), new SqlParameter("@op", codeOp), new SqlParameter("@jc", codeJc));
             if (await r.ReadAsync(ct)) { instance = r.GetInt32(0); break; }
         }
@@ -444,8 +444,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
     /// restitution (tout le geste est annulé), sinon null.</summary>
     private static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct)
     {
-        var i = new SqlParameter("@i", o.Instance);
-        await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i", ct, i);
+        await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
         await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         if (await DemandeClotureeV2.TableAsync(geste, "v2.RIG_MOTS_DIRECTEUR_PCINST", ct))
@@ -468,7 +467,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
             return $"Une erreur est survenue lors de la libération du n° de décision judiciaire liée à l'instance {o.Role} ({r2}) : rien n'est modifié.";
         if (o.TypeRole is { } typeRole && await RendreAsync(geste, typeRole, o.Role, annee, ct) is { } r3)
             return $"Une erreur est survenue lors de la libération du n° de JC {o.Role} ({r3}) : rien n'est modifié.";
-        await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_DATE_MAJ = @jour WHERE PRCLL_NUM_PC = @num", ct,
+        await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET ModifieeLe = @jour WHERE NumeroProcedure = @num", ct,
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@num", numPc));
         return null;
     }

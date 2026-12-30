@@ -310,7 +310,7 @@ internal static class ContestationsCreancesV2
         if (!defaut)
         {
             codeDebiteur = await CreationPcV2.ParametreAsync(geste, RegEveDebiteur, ct);
-            if (string.IsNullOrWhiteSpace(codeDebiteur) || !await ExisteAsync(geste, "v2.CODE_EVE_PRO", "R_CODEEVEPRO_VALEUR", codeDebiteur.Trim(), ct))
+            if (string.IsNullOrWhiteSpace(codeDebiteur) || !await ExisteAsync(geste, "pcol.TypeEvenement", "Code", codeDebiteur.Trim(), ct))
             {
                 Ligne($"l'évènement du débiteur du réglage {RegEveDebiteur} n'existe pas dans la base du greffe.");
                 return (null, erreurs);
@@ -324,7 +324,7 @@ internal static class ContestationsCreancesV2
             return (null, erreurs);
         }
         foreach (var c in creation)
-            if (!await ExisteAsync(geste, "v2.CODE_EVE_PRO", "R_CODEEVEPRO_VALEUR", c, ct))
+            if (!await ExisteAsync(geste, "pcol.TypeEvenement", "Code", c, ct))
                 Ligne($"l'évènement {c} du code affaire {code.Valeur} n'existe pas dans la base du greffe.");
         var codes = new List<string>();
         if (codeDebiteur is not null) codes.Add(codeDebiteur);
@@ -442,8 +442,8 @@ internal static class ContestationsCreancesV2
         }
 
         // Les evenements (EvenementsProcedureV2.SurvenuAsync), leur texte (TexteSurvenu, comme DepotsPcV2 :358) et leurs editions (lot 20).
-        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        var colCode = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+        var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
+        var colCode = await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeEvenement", ct);
         var evenements = new List<string>();
         var editions = 0;
         var nonRepris = new List<string>();
@@ -451,12 +451,12 @@ internal static class ContestationsCreancesV2
         foreach (var codeEve in p.CodesEvenements)
         {
             var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, codeEve, jour, avecFutur: false, ct);
-            var developpe = colCode.Contains("R_CODEEVEPRO_DEVELOPPE_EDIT")
-                ? await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_DEVELOPPE_EDIT FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+            var developpe = colCode.Contains("LibelleDeveloppe")
+                ? await RelancesRsurv.Scalaire(geste, "SELECT LibelleDeveloppe AS R_CODEEVEPRO_DEVELOPPE_EDIT FROM pcol.TypeEvenement WHERE Code = @c", ct,
                     new SqlParameter("@c", codeEve)) as string ?? ""
                 : "";
-            if (colEve.Contains("EVNPR_TEXTE"))
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @id", ct,
+            if (colEve.Contains("Texte"))
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET Texte = @t WHERE Id = @id", ct,
                     new SqlParameter("@t", DepotsPcV2.TexteSurvenu(jour, developpe)), new SqlParameter("@id", ecrit.IdSurvenu));
             // L'edition du debiteur (son evenement 2CONCECDEB) : sautee pour une contestation suivante du lot (voir debiteurSansEdition).
             var duDebiteur = codeEve == p.CodeEveDebiteur;

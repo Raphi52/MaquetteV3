@@ -104,9 +104,9 @@ internal static class EcritureDepotsJud
     /// <summary>La requete des codes proposes pour le type traduit <paramref name="type"/> ; null s'il n'a pas de colonne COMPATIBLE.</summary>
     private static string? RequeteCodes(string type) => Compatibles.Contains(type)
         ? $"""
-          SELECT R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN FROM v2.CODE_EVE_PRO
-          WHERE R_CODEEVEPRO_AVEC_DEPOT = 1 AND R_CODEEVEPRO_COMPATIBLE_{type} = 1 AND ISNULL(R_CODEEVEPRO_UTILISABLE_SAISIE, 1) = 1
-          ORDER BY R_CODEEVEPRO_VALEUR
+          SELECT Code AS R_CODEEVEPRO_VALEUR, Libelle AS R_CODEEVEPRO_LIBELLE_ECRAN FROM pcol.TypeEvenement
+          WHERE ADepot = 1 AND {Import.Procedures.ColonneV3("R_CODEEVEPRO_COMPATIBLE_" + type)} = 1 AND ISNULL(EstActif, 1) = 1
+          ORDER BY Code
           """
         : null;
 
@@ -152,9 +152,9 @@ internal static class EcritureDepotsJud
         string categorie;
         string? serie;
         await using (var r = await Lire("""
-            SELECT c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS, cd.TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT
-            FROM v2.CODE_EVE_PRO AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS
-            WHERE c.R_CODEEVEPRO_VALEUR = @c
+            SELECT c.CategorieDepot AS R_CODEEVEPRO_CATEGORIE_DEPOT_INS, cd.TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT
+            FROM pcol.TypeEvenement AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.CategorieDepot
+            WHERE c.Code = @c
             """, [new SqlParameter("@c", code)]))
         {
             await r.ReadAsync(ct);

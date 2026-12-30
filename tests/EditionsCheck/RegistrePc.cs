@@ -44,7 +44,7 @@ internal static partial class Programme
         string[] dates = ["OUVERTURE", "SOLUTION", "SAUVEGARDE", "CLOTURE", "RETABL_PROF", "TRAITEMENT_SORTIE_CRISE"];
         var periode = string.Join(" OR ", lus.Select(g => choix[g.Edition]!).SelectMany(c => dates.Select(d => $"PRCLL_DATE_{d} BETWEEN '{c.Du:yyyyMMdd}' AND '{c.Au:yyyyMMdd}'")));
         var pc = $"SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}";
-        await RecopierAsync(v2, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}", cn, "v2.PROCEDURE_COLLECTIVE");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode}", cn, "pcol.ProcedureCollective");
         await RecopierAsync(v2, $"SELECT * FROM dbo.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL IN ({pc})", cn, "v2.ETRE_JUGE_COMM");
         await RecopierAsync(v2, $"SELECT * FROM dbo.GERER_PC WHERE GRRPC_ID_PRCLL IN ({pc})", cn, "v2.GERER_PC");
         await RecopierAsync(v2, $"SELECT * FROM dbo.CHIFFRES_PC WHERE CHFPC_ID_PRCLL IN ({pc})", cn, "v2.CHIFFRES_PC");

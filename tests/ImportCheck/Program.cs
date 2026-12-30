@@ -616,6 +616,26 @@ if (code != 2) Console.WriteLine(sortie);
     Origine = contacts with { Colonnes = [new("CTC_ID", "Id"), .. contacts.Colonnes] } }))], "--refaire");
 Exiger(code == 2 && sortie.Contains("fus.Personne : PERSONNE et CONTACT y reprennent toutes deux leur identifiant V2"), $"J. deux sources qui gardent leur identifiant V2 dans la meme table : refusees (code {code})");
 
+// Une table encore lue dans v2, dont une regle ne prend que le suivi : la regle le dit (EstEncoreEnV2). Sans la mention, ou une fois la table reprise, elle est refusee.
+await Executer(v2.Connexion, "CREATE TABLE dbo.TOURNEE (TRN_ID int NOT NULL PRIMARY KEY, TRN_RUE varchar(60) NULL, TRN_NOM varchar(20) NULL); INSERT INTO dbo.TOURNEE VALUES (1, 'Rue du suivi', 'Nord'), (2, NULL, 'Sud');");
+TableImport Tournee(bool encore) => Tiree("fus.Adresse", new OrigineV2("TOURNEE", "TRN_ID", [new("TRN_RUE", "Rue")]) { EstComplement = true, EstEncoreEnV2 = encore, Filtre = "TRN_RUE IS NOT NULL" }, "TRN_RUE IS NOT NULL", "TOURNEE");
+var tourneeReprise = Tiree("fus.Societe", new OrigineV2("TOURNEE", "TRN_ID", [new("TRN_NOM", "Denomination")]), "1 = 1");
+foreach (var (tables, attendu) in new (TableImport[], string)[]
+{
+    ([.. TouteFusion(), Tournee(false)], "2 ligne(s) de TOURNEE PERDUE(S), qu'aucune regle ne prend ni n'ecarte (aucune regle)"),
+    ([.. TouteFusion().Where(t => t.Cible != "fus.Societe"), Tournee(true), tourneeReprise], "TOURNEE est dite encore lue dans v2, mais fus.Societe la reprend : retirer EstEncoreEnV2"),
+})
+{
+    (code, sortie) = await Essai([new Domaine("fus", tables)], "--refaire");
+    Exiger(code == 1 && sortie.Contains(attendu) && await Fusion() == fusion, $"J. une table encore lue dans v2 : ROUGE (code {code}, attendu 1), « {attendu} », rien n'est garde");
+    if (!sortie.Contains(attendu)) Console.WriteLine(sortie);
+}
+var tournee = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fus", [.. TouteFusion(), Tournee(true)])] });
+(code, sortie) = await Essai([new Domaine("fus", [.. TouteFusion(), Tournee(true)])], "--controle-seul");
+Exiger(tournee.Etat == "Fini" && code == 0 && await Texte(v3.Connexion, "SELECT CONCAT(IdV2, ':', Rue) FROM fus.Adresse WHERE TableV2 = N'TOURNEE'") == "1:Rue du suivi", $"J. la meme, dite encore lue dans v2 : le suivi seul est repris ({tournee.Etat}, {tournee.Motif} ; controle : code {code})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "DELETE FROM fus.Adresse WHERE TableV2 = N'TOURNEE';");
+
 // Un lien qui vise la personne OU le contact selon la ligne (LienImport.SelonLaLigne, Conversion.LUnOuLAutre) : deux tables V2, une seule table neuve. L'envoi 3 vise le
 // contact reuni a la personne 1. Contre-epreuve : une ligne visee qui n'existe pas est nommee avec sa table.
 await Executer(v2.Connexion, "CREATE TABLE dbo.ENVOI (ENV_ID int NOT NULL PRIMARY KEY, ENV_PERSONNE int NULL, ENV_CONTACT int NULL); INSERT INTO dbo.ENVOI VALUES (1, 3, NULL), (2, NULL, 2), (3, NULL, 1);");

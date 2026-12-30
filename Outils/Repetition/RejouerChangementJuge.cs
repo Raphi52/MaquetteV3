@@ -53,7 +53,7 @@ internal static partial class RejouerFormalite
         var sienne = (await LireAsync(v3, "SELECT TOP (1) ETJCM_ID_ETJCM AS Id, ETJCM_ID_JUG AS Juge FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_PRCLL = @p AND ETJCM_FONCTION_PC = @f AND ISNULL(ETJCM_FIN_MISSION, 0) = 0 ORDER BY ETJCM_ID_ETJCM DESC",
             ("@p", pc), ("@f", fonction))).Single();
         // Le client de la PC, mis en sommeil depuis, est actif comme au jour du geste.
-        await ExecuterSqlAsync(v3, "UPDATE c SET Statut = 'A' FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN WHERE p.PRCLL_ID_PRCLL = @p", ("@p", pc));
+        await ExecuterSqlAsync(v3, "UPDATE c SET Statut = 'A' FROM pcol.ProcedureCollective AS p JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.Id = @p", ("@p", pc));
         await ExecuterSqlAsync(v3, "UPDATE v2.ETRE_JUGE_COMM SET ETJCM_ID_JUG = @j WHERE ETJCM_ID_ETJCM = @e; DELETE FROM v2.ETRE_JUGE_COMM_EN_ATTENTE WHERE ETJCMA_ID_PRCLL = @p;", ("@j", ancien["JUG_ID_JUG"]), ("@e", sienne["Id"]), ("@p", pc));
         try
         {

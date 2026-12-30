@@ -1753,8 +1753,8 @@ internal static class FacturationV2
     {
         var col = await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct);
         var horsForfait = col.Contains("INSTN_ID_PRCLL") && await RelancesRsurv.Scalaire(geste, """
-            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-            WHERE i.INSTN_ID_INSTN = @i AND ISNULL(p.PRCLL_FORFAIT_FACTURE, 0) = 0
+            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
+            WHERE i.INSTN_ID_INSTN = @i AND ISNULL(p.EstAuForfait, 0) = 0
             """, ct, new SqlParameter("@i", idInstance)) is int h && h > 0;
         var calendrier = col.Contains("INSTN_CALENDRIER") && await DemandeClotureeV2.TableAsync(geste, "ref.Calendrier", ct)
             && await RelancesRsurv.Scalaire(geste, """

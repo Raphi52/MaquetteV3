@@ -167,11 +167,11 @@ public static partial class InterJuridictions
     private const string LireAffaire = $"""
         SELECT i.INSTN_NUM_ROLE AS Role, i.INSTN_TYPE_INSTANCE AS Type, i.INSTN_DATE_ENROLEMENT AS Enrolement, i.INSTN_CODE_ACTE_PROCE AS Acte, i.INSTN_NATURE_AFFAIRE AS Nature, i.INSTN_CODE_AFFAIRE AS CodeAffaire,
                i.INSTN_CALENDRIER AS Calendrier, i.INSTN_DATE_DEBUT_CAL AS DebutCalendrier, i.INSTN_DATE_MAJ_INFOG AS MajLe, n.R_NATUREAFFA_ORIGINE_ISO AS Origine, pp.INSTN_ID_INSTN AS IdPrincipale,
-               pp.INSTN_NUM_ROLE AS RolePrincipale, pc.PRCLL_ID_PRCLL AS IdProcedure, pc.PRCLL_NUM_PC AS NumeroProcedure,
+               pp.INSTN_NUM_ROLE AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure AS NumeroProcedure,
                CASE WHEN EXISTS (SELECT * FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.INSTN_ID_INSTN) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
                (SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'DJ_OCCULTATION_PAR_DEFAUT') AS OccultationParDefaut
         FROM v2.INSTANCE AS i LEFT JOIN v2.NATURE_AFFAIRE AS n ON n.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE LEFT JOIN v2.INSTANCE AS pp ON pp.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
-             LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+             LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         WHERE i.INSTN_ID_INSTN = @id;
 
         SELECT p.Id, p.IdAudience, p.NumeroOrdre, p.HeureAppel, p.CodePlumitif, a.DateAudience, a.Heure, a.EstAudience, a.IdJuge, a.EstDiffusee, a.DiffuseeLe, c.CMPST_ID_CMAUD AS IdComposition,

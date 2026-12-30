@@ -129,8 +129,8 @@ public static class RechercheEntreprisesRequi
                    AND {Porte(r, "g.Patronyme", "g.Prenoms", "g.NomUsage", "g.Prenom", "g.Pseudonyme", "g.Surnom")}
             UNION ALL SELECT {f.Numero}, m.Rang FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier AND o.Genre = '{f.Genre}' JOIN mots AS m ON g.EstPhysique = 0
                    AND {Porte(r, "g.Denomination", "g.Sigle")}
-            UNION ALL SELECT s.Id, m.Rang FROM v2.PROCEDURE_COLLECTIVE AS p JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "p.PRCLL_NOM_AFFAIRE")}
-                   JOIN rcs.Identite AS mp ON mp.Id = p.PRCLL_ID_RPRTR JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN {f.Source} AS s ON s.IdIdentite = mc.Id
+            UNION ALL SELECT s.Id, m.Rang FROM pcol.ProcedureCollective AS p JOIN mots AS m ON m.Famille = 'N' AND {Porte(r, "p.NomAffaire")}
+                   JOIN rcs.Identite AS mp ON mp.Id = p.IdIdentite JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN {f.Source} AS s ON s.IdIdentite = mc.Id
         ) AS x WHERE x.Id IS NOT NULL GROUP BY x.Id
         """;
 

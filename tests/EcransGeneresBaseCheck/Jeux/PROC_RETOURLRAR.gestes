@@ -112,7 +112,7 @@ valeur: Retour › Modalité de retour = Réception
 valeur: Retour › Date de réception = 2001-03-23
 resultat: fait
 message: Pli 1A2110122 : date réception mise à jour (Reçu le 23/03/2001).
-controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 0
+controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM jeu.EvenementV2 WHERE EVNPR_ID_EVNPR = 2110712 => 0
 ---
 # 1A2110121 revenu NPAI : seule une RECEPTION touche le futur lie (CreerNoeudEP, :171). Jumeau : bloc 13, Reception.
 geste: Confirmer Enregistrer le retour
@@ -121,7 +121,7 @@ valeur: Retour › Modalité de retour = NPAI
 valeur: Retour › Date de réception = 2001-03-24
 resultat: fait
 message: Pli 1A2110121 : NPAI reçu le 24/03/2001.
-controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 0
+controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM jeu.EvenementV2 WHERE EVNPR_ID_EVNPR = 2110712 => 0
 ---
 # 1A2110122 recu de nouveau quand 1A2110121 est revenu NPAI : le retour s'ecrit, le futur reste, et la V2 le dit (:189). Jumeau :
 # bloc 13, 1A2110121 recu.
@@ -131,7 +131,7 @@ valeur: Retour › Modalité de retour = Réception
 valeur: Retour › Date de réception = 2001-03-23
 resultat: fait
 message: Pli 1A2110122 : date réception mise à jour (Reçu le 23/03/2001). Impossible de mettre à jour l'évènement procédure futur lié IAROIP de l'instance 1967RA00701. Les recommandés liés à cette instance n'ont pas tous été réceptionnés.
-controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 0
+controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM jeu.EvenementV2 WHERE EVNPR_ID_EVNPR = 2110712 => 0
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'RETOURLRAR' => 0
 # La suite (le futur lie qui passe en survenu, les dates d'un AR d'opposition) : Jeux/Apres/PROC_RETOURLRAR.gestes -- le passage du
 # futur valide la demande RETOURLRAR de l'instance (lot 55 du plan-0b5d53ce), une demande de plus qui decalerait les numeros de PROC_XAFF.

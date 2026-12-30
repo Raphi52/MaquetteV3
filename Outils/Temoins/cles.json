@@ -79,7 +79,8 @@
       { "valeur": "2016RJ0275", "pourquoi": "type 3, la plus fournie en événements" },
       { "valeur": "2026RJ0202", "pourquoi": "type 5, la plus récente" },
       { "valeur": "2007RJ0119", "pourquoi": "type 5, la plus fournie en événements" },
-      { "valeur": "1985RJ0250", "pourquoi": "type 7, la plus fournie en événements" }
+      { "valeur": "1985RJ0250", "pourquoi": "type 7, la plus fournie en événements" },
+      { "valeur": "2023RJ0021", "pourquoi": "la procédure de référence du plan (procedures.md)" }
     ],
     "instance": [
       { "valeur": "2026JC01237", "pourquoi": "affaire KCC7" },

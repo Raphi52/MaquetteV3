@@ -28,8 +28,8 @@ using RigV3.Serveur.Socle.References;
 // avec les seules colonnes que la V3 lit et les NOT NULL de RIG v2 qu'elle ecrit.
 // LES REFERENTIELS AU MODELE CIBLE (lot 40, 22/12/2026) : civilites, pays, nationalites, types de voie, departements et communes sont lus dans
 // ref.* (REF-002). Leurs lignes V2 passent par le vrai moteur d'import (tests/Communs/ImportReferentiels.cs, decision du lot 30), puis leurs
-// copies v2.* sont retirees : une lecture restee sur le schema v2 ne trouverait plus rien. Les etats de PC et les types de depot AJMJ, sans
-// table neuve, restent dans v2.
+// copies v2.* sont retirees : une lecture restee sur le schema v2 ne trouverait plus rien. Les etats de PC (pcol.EtatProcedure) se posent
+// par jeu.EtatProcedureV2 (LiensDuJeu.Procedures.cs) ; les types de depot AJMJ, sans table neuve, restent dans v2.
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -67,6 +67,7 @@ async Task<string> Val(string sql, params (string Nom, object? Valeur)[] p)
 
 // ============================================================ 0. LA BASE : comptes, fonction GTABREF, tables de reference de RIG v2
 
+await LiensDuJeu.DemandesAsync(b.Connexion);
 await Sql("""
     INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('T001', 'EXPL', N'Exploitation');
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc TransverseReferences'), ('LIMITE', 'Banc : admis sans fonction');
@@ -104,36 +105,24 @@ await Sql("""
                               R_TYPEVOIE_UTILISABLE_SAISIE) VALUES
         ('RUE', N'Rue', 'R', N'rue', N'rue', 1), ('AV', N'Avenue', 'AV', N'avenue', N'avenue', 1), ('BD', N'Boulevard', 'BD', N'boulevard', N'boulevard', 1),
         ('IMP', N'Impasse', 'IMP', N'impasse', NULL, 0);
-    CREATE TABLE v2.PC_ETAT (R_PCETAT_VALEUR varchar(20) NOT NULL PRIMARY KEY, R_PCETAT_LIBELLE_ECRAN varchar(200) NOT NULL,
-        R_PCETAT_OUVERTURE bit NOT NULL DEFAULT 0, R_PCETAT_CLOTURE bit NOT NULL, R_PCETAT_MODALITE_REGIME varchar(1) NULL,
-        R_PCETAT_MODALITE_PA varchar(1) NULL, R_PCETAT_MODALITE_AJ varchar(1) NULL, R_PCETAT_REGIME_PC_STATS varchar(10) NULL,
-        R_PCETAT_CODE_PROC varchar(40) NULL, R_PCETAT_RESOLUTION_PLAN bit NOT NULL DEFAULT 0, R_PCETAT_MAJ_PC bit NOT NULL DEFAULT 1,
-        R_PCETAT_AUD_FUTURE bit NOT NULL DEFAULT 0, R_PCETAT_CODE_CLOTURE varchar(5) NULL, R_PCETAT_CONVERSION_LJ bit NOT NULL DEFAULT 0,
-        R_PCETAT_EXTENSION bit NOT NULL DEFAULT 0, R_PCETAT_ASAUVER bit NOT NULL DEFAULT 1, R_PCETAT_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
-    INSERT INTO v2.PC_ETAT (R_PCETAT_VALEUR, R_PCETAT_LIBELLE_ECRAN, R_PCETAT_OUVERTURE, R_PCETAT_CLOTURE, R_PCETAT_MODALITE_REGIME, R_PCETAT_MODALITE_PA,
+    INSERT INTO jeu.EtatProcedureV2 (R_PCETAT_VALEUR, R_PCETAT_LIBELLE_ECRAN, R_PCETAT_OUVERTURE, R_PCETAT_CLOTURE, R_PCETAT_MODALITE_REGIME, R_PCETAT_MODALITE_PA,
                             R_PCETAT_MODALITE_AJ, R_PCETAT_REGIME_PC_STATS, R_PCETAT_CODE_PROC, R_PCETAT_RESOLUTION_PLAN, R_PCETAT_MAJ_PC,
                             R_PCETAT_AUD_FUTURE, R_PCETAT_CODE_CLOTURE, R_PCETAT_ASAUVER, R_PCETAT_UTILISABLE_SAISIE) VALUES
-        ('ORJ', N'Ouverture redressement judiciaire', 1, 0, 'G', 'S', 'A', 'RJ', 'PROC_RJ', 1, 1, 1, NULL, 0, 1),
+        ('ORJ', N'Ouverture redressement judiciaire', 1, 0, 'G', '1', '2', 'RJ', 'PROC_RJ', 1, 1, 1, NULL, 0, 1),
         ('LJ', N'Liquidation judiciaire', 0, 0, 'G', NULL, NULL, 'LJ', 'PROC_LJ', 0, 1, 0, NULL, 1, 1),
         ('CLO', N'Clôture pour extinction du passif', 0, 1, NULL, NULL, NULL, 'CLOT', NULL, 0, 1, 0, NULL, 1, 1),
         ('ANC', N'Ancien état', 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 1, 0, NULL, 1, 0);
-    CREATE TABLE v2.PC_ETAT_HISTO (PETHT_ID_PETHT int IDENTITY NOT NULL PRIMARY KEY, PETHT_ID_PRCLL int NOT NULL, PETHT_DATE_CREATION datetime NOT NULL,
-        PETHT_PCETAT varchar(20) NOT NULL, PETHT_DATE datetime NULL);
-    INSERT INTO v2.PC_ETAT_HISTO (PETHT_ID_PRCLL, PETHT_DATE_CREATION, PETHT_PCETAT) VALUES (1, '20260301', 'LJ');
-    CREATE TABLE v2.PC_ETAT_SUIVANT (PETSV_ID_PETSV int NOT NULL PRIMARY KEY, PETSV_AVANT varchar(20) NOT NULL, PETSV_APRES varchar(20) NOT NULL,
-        PETSV_PAR_DEFAUT bit NOT NULL DEFAULT 0);
-    INSERT INTO v2.PC_ETAT_SUIVANT (PETSV_ID_PETSV, PETSV_AVANT, PETSV_APRES) VALUES (1, 'ORJ', 'LJ'), (2, 'ORJ', 'CLO'), (3, 'ANC', 'LJ');
-    CREATE TABLE v2.PC_ETAT_DJ_EP (PETDJ_ID_PETDJ int NOT NULL PRIMARY KEY, PETDJ_ETAT varchar(20) NOT NULL);
-    INSERT INTO v2.PC_ETAT_DJ_EP VALUES (1, 'ANC'), (2, 'ORJ');
-    CREATE TABLE v2.PC_ETAT_SAISIE (PETSA_ID_PETSA int NOT NULL PRIMARY KEY, PETSA_ETAT varchar(20) NOT NULL, PETSA_NUM_ORDRE smallint NOT NULL,
-        PETSA_TYPE_SAISIE varchar(10) NOT NULL);
-    INSERT INTO v2.PC_ETAT_SAISIE VALUES (1, 'ORJ', 1, 'ZONE');
+    INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC) VALUES (1, '2026RJ0001');
+    INSERT INTO jeu.HistoriqueEtatV2 (PETHT_ID_PRCLL, PETHT_DATE_CREATION, PETHT_PCETAT) VALUES (1, '20260301', 'LJ');
+    INSERT INTO jeu.SuiteEtatV2 (PETSV_ID_PETSV, PETSV_AVANT, PETSV_APRES) VALUES (1, 'ORJ', 'LJ'), (2, 'ORJ', 'CLO'), (3, 'ANC', 'LJ');
+    INSERT INTO jeu.EffetEtatV2 (PETDJ_ID_PETDJ, PETDJ_ETAT) VALUES (1, 'ANC'), (2, 'ORJ');
     CREATE TABLE v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT (CFECAJTD_VALEUR varchar(10) NOT NULL PRIMARY KEY, CFECAJTD_LIBELLE_ECRAN varchar(500) NOT NULL,
         CFECAJTD_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1, CFECAJTD_CODE_EVE_PRO varchar(10) NULL, CFECAJTD_DATE_CREATION datetime NOT NULL,
         CFECAJTD_AUTEUR_CREATION varchar(255) NOT NULL);
     INSERT INTO v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT VALUES ('RAP', N'Rapport du mandataire', 1, NULL, '20250101', 'AMITEL');
     """);
 // Les listes communes au modele cible : le vrai import les verse dans ref.*, puis les copies v2.* sont retirees.
+await LiensDuJeu.RetablirAsync(b.Connexion);
 await ImportReferentiels.ImporterAsync(b.Connexion, "CIVILITE", "PAYS", "NATIONALITE", "TYPE_VOIE");
 await Sql("DROP TABLE v2.CIVILITE, v2.PAYS, v2.NATIONALITE, v2.TYPE_VOIE;");
 
@@ -200,7 +189,7 @@ async Task<int> Journal(string idObjet, string verbe)
     => int.Parse(await Val("SELECT COUNT(*) FROM soc.Journal WHERE IdObjet = @i AND Verbe = @v AND Famille = 'reglage'", ("@i", idObjet), ("@v", verbe)),
                  CultureInfo.InvariantCulture);
 async Task<string> Ligne(string table, string colonnes, string cle, string valeur)
-    => await Val($"SELECT CONCAT_WS('|', {colonnes}, NULL) FROM v2.{table} WHERE {cle} = @v", ("@v", valeur));
+    => await Val($"SELECT CONCAT_WS('|', {colonnes}, NULL) FROM {(table == "PC_ETAT" ? "jeu.EtatProcedureV2" : "v2." + table)} WHERE {cle} = @v", ("@v", valeur));
 
 // ============================================================ SED-019 (reprise) : joue d'abord, avant que DEPARTEMENT ne soit importe
 
@@ -319,7 +308,7 @@ var supprPays = await Tenir(new ValeurATenir(ListesReference.Pays, "DDR", Suppri
 Exiger(supprLj.R?.Message == "La suppression de l'enregistrement courant a échoué. Le code LJ est utilisé dans l'historique des états de procédures collectives (1 ligne(s) PC_ETAT_HISTO)."
        && supprClo.R?.Message?.Contains("comme état suivant d'un autre état", StringComparison.Ordinal) == true
        && supprAnc.R is { Fait: true, Message: "États de la procédure collective ANC supprimé, avec 1 × PC_ETAT_SUIVANT, 1 × PC_ETAT_DJ_EP." }
-       && await Val("SELECT COUNT(*) FROM v2.PC_ETAT WHERE R_PCETAT_VALEUR IN ('ANC', 'LJ', 'CLO')") == "2"
+       && await Val("SELECT COUNT(*) FROM jeu.EtatProcedureV2 WHERE R_PCETAT_VALEUR IN ('ANC', 'LJ', 'CLO')") == "2"
        && await Journal("PC_ETAT|ANC", "a supprime") == 1
        && supprPays.R?.Message == "RIG v2 ne supprime pas de valeur de « Pays » : la table s'ouvre sans « Supprimer ».",
     $"TRA-022 CA06 : un code judiciaire cite ailleurs ne se supprime pas (message de RIG v2 et la citation : {supprLj.R?.Message}) ; un code libre se supprime avec ses collections liees ({supprAnc.R?.Message})");
@@ -405,16 +394,15 @@ var champsCopies = "R_PCETAT_OUVERTURE, R_PCETAT_CLOTURE, R_PCETAT_MODALITE_REGI
 var copie = await Dupliquer(new CodeADupliquer(ListesReference.EtatsPc, "ORJ", "ORJS", "Ouverture redressement judiciaire simplifié"));
 var source = await Ligne("PC_ETAT", champsCopies, "R_PCETAT_VALEUR", "ORJ");
 Exiger(copie.Code == HttpStatusCode.OK && copie.R is { Fait: true, Valeur: { Code: "ORJS", Libelle: "Ouverture redressement judiciaire simplifié", RegimeStatistiques: "RJ" } }
-       && await Ligne("PC_ETAT", champsCopies, "R_PCETAT_VALEUR", "ORJS") == source && source == "1|0|G|S|A|RJ|PROC_RJ|1|1|1|0|1"
-       && await Val("SELECT COUNT(*) FROM v2.PC_ETAT_SUIVANT WHERE PETSV_AVANT = 'ORJS'") == "0"
-       && await Val("SELECT COUNT(*) FROM v2.PC_ETAT_SAISIE WHERE PETSA_ETAT = 'ORJS'") == "0"
+       && await Ligne("PC_ETAT", champsCopies, "R_PCETAT_VALEUR", "ORJS") == source && source == "1|0|G|1|2|RJ|PROC_RJ|1|1|1|0|1"
+       && await Val("SELECT COUNT(*) FROM jeu.SuiteEtatV2 WHERE PETSV_AVANT = 'ORJS'") == "0"
        && await Journal("PC_ETAT|ORJS", "a cree") == 1
        && (await Val("SELECT Apres FROM soc.Journal WHERE IdObjet = 'PC_ETAT|ORJS'")).Contains("\"copie\":\"ORJ\"", StringComparison.Ordinal),
     $"TRA-024 CA01 : un etat de procedure collective neuf reprend tous les champs de l'etat copie sauf sa cle ({source}), sans ses collections (etats suivants, saisie), au journal avec le code copie ({copie.R?.Message})");
 var copieSansLibelle = await Dupliquer(new CodeADupliquer(ListesReference.EtatsPc, "CLO", "CLO2"));
 Exiger(copieSansLibelle.R is { Fait: true, Valeur: { Libelle: "Clôture pour extinction du passif", RegimeStatistiques: "CLOT" } },
     $"TRA-024 CA01 : sans libelle saisi, la copie prend celui du code copie ({copieSansLibelle.R?.Message})");
-var avantRefus = await Val("SELECT COUNT(*) FROM v2.PC_ETAT");
+var avantRefus = await Val("SELECT COUNT(*) FROM jeu.EtatProcedureV2");
 var copieAbsente = await Dupliquer(new CodeADupliquer(ListesReference.EtatsPc, "ZZZ", "ZZZ2"));
 var copieDeja = await Dupliquer(new CodeADupliquer(ListesReference.EtatsPc, "ORJ", "LJ"));
 var copieVide = await Dupliquer(new CodeADupliquer(ListesReference.EtatsPc, "ORJ", ""));
@@ -425,7 +413,7 @@ Exiger(copieAbsente.R?.Message == "Code introuvable dans la liste « États de l
        && copieDeja.R?.Message == "Un enregistrement nommé LJ existe déjà. Il n'est pas possible de créer un nouvel enregistrement avec ce nom."
        && copieVide.R?.Message == "« Code » est obligatoire." && copieLongue.R?.Message == "Longueur champ \"Valeur\" trop grande (20 max)."
        && copieCivilite.R?.Message == "RIG v2 ne duplique pas une valeur de « Civilités » : seul un code judiciaire (état de la procédure collective) se copie."
-       && copieLimite.Code == HttpStatusCode.Forbidden && await Val("SELECT COUNT(*) FROM v2.PC_ETAT") == avantRefus,
+       && copieLimite.Code == HttpStatusCode.Forbidden && await Val("SELECT COUNT(*) FROM jeu.EtatProcedureV2") == avantRefus,
     $"TRA-024 CA02 : code copie introuvable, code neuf deja porte, vide ou trop long, liste qui ne se copie pas, agent sans GTABREF : refuses, rien d'ecrit ({avantRefus} etats)");
 
 // ============================================================ SED-019 : ce que lisent les editions et les statistiques

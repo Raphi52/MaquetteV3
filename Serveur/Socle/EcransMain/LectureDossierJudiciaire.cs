@@ -43,9 +43,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     celui de l'entreprise débitrice (Inscription.DossiersRCS, :1172-1186). ÉCART NOMMÉ : plusieurs dossiers -> RIG v2 en fait choisir un
 ///     (PROC_VGED.cs:220-223) ; ici, le plus récent non radié, sinon le plus récent.
 ///
-/// INDEX : les clés primaires exceptées, sont cherchées ou jointes v2.PROCEDURE_COLLECTIVE.PRCLL_NUM_PC, v2.INSTANCE.INSTN_NUM_ROLE et .INSTN_ID_PRCLL,
+/// INDEX : les clés primaires exceptées, sont cherchées ou jointes pcol.ProcedureCollective.PRCLL_NUM_PC, v2.INSTANCE.INSTN_NUM_ROLE et .INSTN_ID_PRCLL,
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
-/// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, v2.EVENEMENT_PROCEDURE.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
+/// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
 /// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
@@ -54,7 +54,7 @@ public static class LectureDossierJudiciaire
     // Le type du numéro, lu en base : la table qui le porte.
     private const string RequeteNature = """
         SELECT TOP (1) n.Nature, n.Id FROM (
-            SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.PRCLL_ID_PRCLL AS Id FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = @numero
+            SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.Id AS Id FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = @numero
             UNION ALL SELECT 2, 'instance', i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_NUM_ROLE = @numero
             UNION ALL SELECT 3, 'inscription', s.Id FROM rcs.Surete AS s WHERE s.NumeroInscription = @numero) AS n
         ORDER BY n.Rang, n.Id DESC
@@ -63,22 +63,22 @@ public static class LectureDossierJudiciaire
     private const string Designation = LecteurKbisInterne.Designation;
 
     private const string RequetePc = $"""
-        SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_CESS_PAIEMENT, p.PRCLL_DATE_SAUVEGARDE,
-               p.PRCLL_DATE_ACTE, p.PRCLL_DATE_SOLUTION, p.PRCLL_DATE_CLOTURE, p.PRCLL_CODE_CLOTURE, p.PRCLL_ID_ADRBS,
-               tp.R_TYPEPC_LIBELLE_ECRAN AS TypePc, so.R_CODESOLUTI_LIBELLE_ECRAN AS Solution, cl.R_CODECLOTUR_LIBELLE_ECRAN AS Cloture,
-               ro.R_REGIMEPC_LIBELLE_ECRAN AS RegimeOuverture, rg.R_REGIMEPC_LIBELLE_ECRAN AS Regime, cj.Libelle AS Categorie,
-               ap.R_CODEACTEPR_LIBELLE_ECRAN AS ActeSaisine, s.NumeroGestion, COALESCE(s.Siren, e.SirenDeclare) AS Siren, {Designation} AS Designation
-        FROM v2.PROCEDURE_COLLECTIVE AS p
-        LEFT JOIN v2.TYPE_PC AS tp ON tp.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
-        LEFT JOIN v2.CODE_SOLUTION AS so ON so.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION
-        LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-        LEFT JOIN v2.REGIME_PC AS ro ON ro.R_REGIMEPC_VALEUR = p.PRCLL_REGIME_PC_OUV
-        LEFT JOIN v2.REGIME_PC AS rg ON rg.R_REGIMEPC_VALEUR = p.PRCLL_REGIME_PC
-        LEFT JOIN ref.CategorieJuridique AS cj ON cj.Code = p.PRCLL_CATEGORIE_JURIDIQUE
-        LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = p.PRCLL_CODE_ACTE_PROCE
-        LEFT JOIN rcs.Dossier AS s ON s.Id = p.PRCLL_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = COALESCE(s.IdIdentite, p.PRCLL_ID_RPRTR)
-        WHERE p.PRCLL_ID_PRCLL = @id
+        SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE, p.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, p.DateSauvegarde AS PRCLL_DATE_SAUVEGARDE,
+               p.DateActe AS PRCLL_DATE_ACTE, p.DateSolution AS PRCLL_DATE_SOLUTION, p.DateCloture AS PRCLL_DATE_CLOTURE, p.MotifCloture AS PRCLL_CODE_CLOTURE, p.IdAdresse AS PRCLL_ID_ADRBS,
+               tp.Libelle AS TypePc, so.Libelle AS Solution, cl.Libelle AS Cloture,
+               ro.Libelle AS RegimeOuverture, rg.Libelle AS Regime, cj.Libelle AS Categorie,
+               ap.Libelle AS ActeSaisine, s.NumeroGestion, COALESCE(s.Siren, e.SirenDeclare) AS Siren, {Designation} AS Designation
+        FROM pcol.ProcedureCollective AS p
+        LEFT JOIN pcol.TypeProcedure AS tp ON tp.Code = p.TypeProcedure
+        LEFT JOIN pcol.Solution AS so ON so.Code = p.Solution
+        LEFT JOIN pcol.MotifCloture AS cl ON cl.Code = p.MotifCloture
+        LEFT JOIN pcol.RegimeProcedure AS ro ON ro.Code = p.RegimeOuverture
+        LEFT JOIN pcol.RegimeProcedure AS rg ON rg.Code = p.RegimeProcedure
+        LEFT JOIN ref.CategorieJuridique AS cj ON cj.Code = p.CategorieJuridique
+        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = p.TypeActeProcedure
+        LEFT JOIN rcs.Dossier AS s ON s.Id = p.IdDossier AND s.Genre = N'Rcs'
+        LEFT JOIN rcs.Identite AS e ON e.Id = COALESCE(s.IdIdentite, p.IdIdentite)
+        WHERE p.Id = @id
         """;
 
     // Les organes de la PC, mission en cours : les juges-commissaires puis les mandataires, dans l'ordre de OPE_PROCCOLL_READONLY.cs:233-277.
@@ -102,14 +102,14 @@ public static class LectureDossierJudiciaire
 
     private const string RequeteInstance = """
         SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_DATE_ACTE, i.INSTN_ID_PRCLL,
-               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, ap.R_CODEACTEPR_LIBELLE_ECRAN AS Acte, g.JUG_CIVILITE, cv.LibelleAbrege AS Abrege,
-               g.JUG_NOM, g.JUG_PRENOM, p.PRCLL_NUM_PC
+               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, ap.Libelle AS Acte, g.JUG_CIVILITE, cv.LibelleAbrege AS Abrege,
+               g.JUG_NOM, g.JUG_PRENOM, p.NumeroProcedure AS PRCLL_NUM_PC
         FROM v2.INSTANCE AS i
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
+        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
         LEFT JOIN v2.JUGE AS g ON g.JUG_ID_JUG = i.INSTN_ID_JUG
         LEFT JOIN ref.Civilite AS cv ON cv.Code = g.JUG_CIVILITE
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
         WHERE i.INSTN_ID_INSTN = @id
         """;
 
@@ -140,13 +140,13 @@ public static class LectureDossierJudiciaire
 
     // Les événements de l'entité (/*entite*/), survenus puis à venir ; ni sans code, ni à délai expiré.
     private const string RequeteEvenements = """
-        SELECT v.EVNPR_ID_EVNPR, v.EVNPR_CODE_EVE_PRO, c.R_CODEEVEPRO_LIBELLE_ECRAN AS Libelle, CAST(ISNULL(v.EVNPR_SURVENU, 0) AS bit) AS Survenu,
-               v.EVNPR_DATE, v.EVNPR_DATE_FIXE, v.EVNPR_DATE_MINI, v.EVNPR_DATE_MAXI, v.EVNPR_TEXTE
-        FROM v2.EVENEMENT_PROCEDURE AS v
-        LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = v.EVNPR_CODE_EVE_PRO
-        WHERE /*entite*/ AND v.EVNPR_CODE_EVE_PRO IS NOT NULL AND (ISNULL(v.EVNPR_SURVENU, 0) = 1 OR ISNULL(v.EVNPR_DELAI_EXPIRE, 0) = 0)
-        ORDER BY CASE WHEN ISNULL(v.EVNPR_SURVENU, 0) = 1 THEN 0 ELSE 1 END,
-                 CASE WHEN ISNULL(v.EVNPR_SURVENU, 0) = 1 THEN v.EVNPR_DATE ELSE v.EVNPR_DATE_FIXE END DESC, v.EVNPR_ID_EVNPR DESC
+        SELECT v.Id AS EVNPR_ID_EVNPR, v.TypeEvenement AS EVNPR_CODE_EVE_PRO, c.Libelle AS Libelle, CAST(ISNULL(v.EstSurvenu, 0) AS bit) AS Survenu,
+               v.DateEvenement AS EVNPR_DATE, v.DateFixe AS EVNPR_DATE_FIXE, v.DateMinimale AS EVNPR_DATE_MINI, v.DateMaximale AS EVNPR_DATE_MAXI, v.Texte AS EVNPR_TEXTE
+        FROM pcol.Evenement AS v
+        LEFT JOIN pcol.TypeEvenement AS c ON c.Code = v.TypeEvenement
+        WHERE /*entite*/ AND v.TypeEvenement IS NOT NULL AND (ISNULL(v.EstSurvenu, 0) = 1 OR ISNULL(v.EstDelaiExpire, 0) = 0)
+        ORDER BY CASE WHEN ISNULL(v.EstSurvenu, 0) = 1 THEN 0 ELSE 1 END,
+                 CASE WHEN ISNULL(v.EstSurvenu, 0) = 1 THEN v.DateEvenement ELSE v.DateFixe END DESC, v.Id DESC
         """;
 
     // Le document d'une édition de l'affaire n'y est pas deux fois : la V3 classe aussi ce qu'elle produit dans la GED judiciaire (GedGreffe.RangerProduitAsync), sous le même
@@ -275,7 +275,7 @@ public static class LectureDossierJudiciaire
         return new AffaireJudiciaireLue(NaturesAffaire.ProcedureCollective, id, p.T("PRCLL_NUM_PC"), Majuscule(p.T("TypePc")), p.T("PRCLL_NOM_AFFAIRE"), p.T("Siren"),
             p.T("NumeroGestion") is { Length: > 0 } g ? new DossierLie(g, p.T("Designation")) : null,
             cloture is not null || p.T("PRCLL_CODE_CLOTURE").Length > 0 ? Joindre("clôturée", Du(cloture, "le")) : "",
-            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_PRCLL = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_PRCLL = @id", id, ct),
+            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_PRCLL = @id", id, ct), await EvenementsAsync(cn, "v.IdProcedure = @id", id, ct),
             await GedAsync(cn, "PROCEDURE_COLLECTIVE", DemandesRcs.Procedure, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Procedure, id, ct) };
     }
 
@@ -299,7 +299,7 @@ public static class LectureDossierJudiciaire
         return new AffaireJudiciaireLue(NaturesAffaire.Instance, id, i.T("INSTN_NUM_ROLE"), Majuscule(i.T("Nature")), i.T("INSTN_NOM_COURANT"),
             avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : parties.Select(x => x.T("PRT_SIREN")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")), "",
-            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_INSTN = @id", id, ct), await EvenementsAsync(cn, "v.EVNPR_ID_INSTN = @id", id, ct),
+            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_INSTN = @id", id, ct), await EvenementsAsync(cn, "v.IdInstance = @id", id, ct),
             await GedAsync(cn, "INSTANCE", DemandesRcs.Instance, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Instance, id, ct) };
     }
 

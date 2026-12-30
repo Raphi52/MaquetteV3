@@ -206,7 +206,7 @@ internal static partial class Programme
             await using (var cmd = new SqlCommand("""
                 SELECT c.CRNPC_ID_CRNPC FROM v2.CREANCE_PC AS c
                 JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL AND p.PRCLL_NUM_PC = @pc
+                JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL AND p.NumeroProcedure = @pc
                 WHERE UPPER(cr.CREPC_NOM) = UPPER(@nom) AND c.CRNPC_DATE_ENVOI BETWEEN DATEADD(MINUTE, -5, @le) AND @le
                 ORDER BY c.CRNPC_NUM_ORDRE
                 """, v3))

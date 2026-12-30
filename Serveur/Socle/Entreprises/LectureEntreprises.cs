@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
 /// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (v2.PROCEDURE_COLLECTIVE, v2.PREVENTION, v2.PARTIE) ou vise l'une de ses identités (rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
+/// (pcol.ProcedureCollective, v2.PREVENTION, v2.PARTIE) ou vise l'une de ses identités (rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
 /// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
 /// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
 ///
@@ -87,7 +87,7 @@ public static class LectureEntreprises
         }
         var dossiers = (await DossiersAsync(cn, tx, [id], ct)).TryGetValue(id, out var d) ? d.ToArray() : [];
         var citations = new CitationsEntreprise(
-            await CompterAsync(cn, tx, "PROCEDURE_COLLECTIVE", "PRCLL_ID_RPRTR", id, ct),
+            await CompterIdentitesAsync(cn, tx, "pcol.ProcedureCollective WHERE 1 = 1", id, ct),
             await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", id, ct),
             await CompterAsync(cn, tx, "PARTIE", "PRT_ID_RPRTR", id, ct),
             await CompterIdentitesAsync(cn, tx, "rcs.PartieSurete WHERE Qualite = N'Debiteur'", id, ct),

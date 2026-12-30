@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// CREER UNE PROCEDURE COLLECTIVE COMME RIG v2 (plan « RIG v3 100 % fonctionnel », lot 5, 26/11/2026) : le debiteur, le numero
-/// de PC, le client « compte PC » et la ligne v2.PROCEDURE_COLLECTIVE. Ecrivains : EcrivainNouvellesProcedures.cs (PROC_NPC, PC
+/// de PC, le client « compte PC » et la ligne pcol.ProcedureCollective. Ecrivains : EcrivainNouvellesProcedures.cs (PROC_NPC, PC
 /// exterieure) et EcrivainNouvellesFormalites.cs (PROC_NF, PC ouverte sur une instance : InstancePortee).
 ///
 /// SOURCE (ancien RIG) :
@@ -52,18 +52,18 @@ internal static class CreationPcV2
     /// RangAnnee : l'ordre dans lequel la numerotation lit les dates (OPE_PROCEDURE_COLLECTIVE.cs:1084-1092).</summary>
     internal static readonly Nature[] Natures =
     [
-        new("Ouverture (redressement ou liquidation)", "PRCLL_DATE_OUVERTURE", "1", 4),
-        new("Sauvegarde", "PRCLL_DATE_SAUVEGARDE", "10", 2),
-        new("Rétablissement professionnel", "PRCLL_DATE_RETABL_PROF", "14", 1),
-        new("Traitement de sortie de crise", "PRCLL_DATE_TRAITEMENT_SORTIE_CRISE", "15", 3),
+        new("Ouverture (redressement ou liquidation)", "DateOuverture", "1", 4),
+        new("Sauvegarde", "DateSauvegarde", "10", 2),
+        new("Rétablissement professionnel", "DateRetablissementProfessionnel", "14", 1),
+        new("Traitement de sortie de crise", "DateSortieCrise", "15", 3),
     ];
 
     /// <summary>Le type de PC que recupTypePC donne pour la seule date <paramref name="n"/> (ProcedureCollective.cs:3237-3252).</summary>
     internal static string TypePc(Nature n, DateTime date) => n.Colonne switch
     {
-        "PRCLL_DATE_OUVERTURE" when date < new DateTime(1967, 7, 14) => "9",
-        "PRCLL_DATE_OUVERTURE" when date < new DateTime(1986, 1, 1) => "6",
-        "PRCLL_DATE_OUVERTURE" => "1",
+        "DateOuverture" when date < new DateTime(1967, 7, 14) => "9",
+        "DateOuverture" when date < new DateTime(1986, 1, 1) => "6",
+        "DateOuverture" => "1",
         _ => n.Etat,
     };
 
@@ -178,19 +178,22 @@ internal static class CreationPcV2
                 if (await r.ReadAsync(ct)) existant = r.GetInt32(0);
         var idClient = existant ?? await CreerClientAsync(geste, s.Debiteur, abrege, demande.Numero, idAdresse, ct);
 
+        // Un non-inscrit est un dossier (rcs.Dossier, Genre 'NonInscrit') : la PC vise le dossier dans les deux cas.
+        var idDossier = s.Debiteur.EstDossier ? s.Debiteur.Id
+            : await RelancesRsurv.Scalaire(geste, "SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @n", ct, new SqlParameter("@n", s.Debiteur.Id));
         var valeurs = new Dictionary<string, object?>
         {
-            ["PRCLL_NUM_PC"] = numero, ["PRCLL_ID_RPRTR"] = s.Debiteur.IdEntreprise, ["PRCLL_ID_CLIEN"] = idClient,
-            [s.Debiteur.EstDossier ? "PRCLL_ID_DSRCS" : "PRCLL_ID_NINSC"] = s.Debiteur.Id,
-            ["PRCLL_NOM_AFFAIRE"] = s.NomAffaire, ["PRCLL_EXTERIEUR"] = s.Exterieure,
-            ["PRCLL_JURIDICTION_EXTERIEURE"] = s.Exterieure ? s.JuridictionExterieure : null,
-            ["PRCLL_ETAT_PC"] = s.Nature is { } n2 && s.Date is not null ? n2.Etat : "N",
-            ["PRCLL_TYPE_PC"] = s.Nature is { } n3 && s.Date is { } d3 ? TypePc(n3, d3) : "0",
-            ["PRCLL_ETAT_INFO"] = "1", ["PRCLL_DATE_MAJ"] = geste.Maintenant, ["PRCLL_COMPTEUR_MAJ"] = (short)1,
-            ["PRCLL_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["NumeroProcedure"] = numero, ["IdIdentite"] = s.Debiteur.IdEntreprise, ["IdClient"] = idClient,
+            ["IdDossier"] = idDossier,
+            ["NomAffaire"] = s.NomAffaire, ["EstExterieure"] = s.Exterieure,
+            ["JuridictionExterieure"] = s.Exterieure ? s.JuridictionExterieure : null,
+            ["Etat"] = s.Nature is { } n2 && s.Date is not null ? n2.Etat : "N",
+            ["TypeProcedure"] = s.Nature is { } n3 && s.Date is { } d3 ? TypePc(n3, d3) : "0",
+            ["ModifieeLe"] = geste.Maintenant,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
         };
         if (s.Nature is { } n4 && s.Date is { } d4) valeurs[n4.Colonne] = d4.Date;
-        var id = await InsererAsync(geste, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", valeurs, ct);
+        var id = await InsererAsync(geste, "pcol.ProcedureCollective", "Id", valeurs, ct);
         // Le debiteur choisi : ses etablissements et dirigeants recopies sur la PC, et leur nombre (OPE_ENTREPRISE.cs:334-361).
         var copie = await CopierDebiteurAsync(geste, id, s.Debiteur, ct);
 
@@ -488,8 +491,8 @@ internal static class CreationPcV2
             }
             // Une prevention ne garde pas ce nombre : Prevention.Sauve le pose APRES avoir sauve la prevention (:2399-2430) -- mesure sur RIG_DEV
             // le 03/12/2026, PREVE_NOMBRE_ETABLISSEMENT nul sur les 8 dernieres preventions.
-            if (!prevention && (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_NOMBRE_ETABLISSEMENT"))
-                await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NOMBRE_ETABLISSEMENT = @n WHERE PRCLL_ID_PRCLL = @pc", ct,
+            if (!prevention && (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NombreEtablissements"))
+                await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET NombreEtablissements = @n WHERE Id = @pc", ct,
                     new SqlParameter("@n", etablissements), new SqlParameter("@pc", idPc));
         }
         return (etablissements, dirigeants);

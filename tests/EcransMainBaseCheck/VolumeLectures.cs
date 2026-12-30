@@ -58,6 +58,8 @@ internal static class BancVolume
         ["ENTREPRISE"] = ("rcs.Identite", "RPRTR", new() { ["IdAdresse"] = "ADRBS" }),
         ["INSCRIPTION"] = ("rcs.Surete", "INSCR", new() { ["IdSuretePrecedente"] = "INSCR" }),
         ["ADRESSE_BASE"] = ("rcs.Adresse", "ADRBS", new()),
+        ["PROCEDURE_COLLECTIVE"] = ("pcol.ProcedureCollective", "PRCLL", new() { ["IdDossier"] = "DSRCS", ["IdIdentite"] = "RPRTR", ["IdAdresse"] = "ADRBS", ["IdProcedureJointe"] = "PRCLL" }),
+        ["EVENEMENT_PROCEDURE"] = ("pcol.Evenement", "EVNPR", new() { ["IdProcedure"] = "PRCLL", ["IdPrevention"] = "PREVE", ["IdInstance"] = "INSTN", ["IdMesure"] = "MSINS" }),
     };
 
     /// <summary>Les SIREN joints par valeur : la table, la colonne, et le code de la table dont la copie decide (null : la sienne).</summary>
@@ -68,7 +70,7 @@ internal static class BancVolume
     /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213
     /// (objection du juge du plan-000b8029). Dans la copie k, ses quatre premiers caractères deviennent « Z » et k sur trois chiffres.</summary>
     private static readonly (string Table, string Colonne)[] Numeros =
-        [("rcs.Dossier", "NumeroGestion"), ("rcs.Surete", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
+        [("rcs.Dossier", "NumeroGestion"), ("rcs.Surete", "NumeroInscription"), ("pcol.ProcedureCollective", "NumeroProcedure"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
 
     private static readonly string[] Dossiers = ["2022B00004", "2022B00003", "2014B01417", "2026A00932", "1990B00687", "2021B01590"];
     private static readonly string[] Judiciaires = ["2023RJ0021", "2024G000001"];
@@ -484,8 +486,8 @@ internal static class BancVolume
             await Chrono("dossier", $"{numero} : pièces", async ct => (await LecturePiecesDossier.LireAsync(cn, numero, ct)) is { } p ? $"{p.Length} éléments" : "absent", SeuilPage);
         }
         var instance = Convert.ToString(await new SqlCommand("""
-            SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-            WHERE p.PRCLL_NUM_PC = '2023RJ0021' AND i.INSTN_NUM_ROLE IS NOT NULL ORDER BY i.INSTN_ID_INSTN;
+            SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
+            WHERE p.NumeroProcedure = '2023RJ0021' AND i.INSTN_NUM_ROLE IS NOT NULL ORDER BY i.INSTN_ID_INSTN;
             """, cn) { CommandTimeout = 0 }.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
         foreach (var numero in Judiciaires.Append(instance).OfType<string>().Where(n => n.Length > 0))
             await Chrono("judiciaire", numero, async ct => (await LectureDossierJudiciaire.LireAsync(cn, numero, ct)) is { } a ? $"{a.Nom}, lu" : "absent", SeuilPage);

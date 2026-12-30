@@ -39,9 +39,9 @@ internal sealed class EcrivainModificationCreance : IEcrivainEcran
         var avant = new Dictionary<string, decimal?>();
         string numPc, idPc, ordre;
         await using (var r = await geste.LireAsync($"""
-            SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, c.CRNPC_NUM_ORDRE, {string.Join(", ", CreancesPcV2.Montants.Select(m => "c.CRNPC_" + m.Suffixe))}
+            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, c.CRNPC_NUM_ORDRE, {string.Join(", ", CreancesPcV2.Montants.Select(m => "c.CRNPC_" + m.Suffixe))}
             FROM v2.CREANCE_PC AS c WITH (UPDLOCK, HOLDLOCK)
-            INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
             WHERE c.CRNPC_ID_CRNPC = @id
             """, ct, new SqlParameter("@id", id)))
         {

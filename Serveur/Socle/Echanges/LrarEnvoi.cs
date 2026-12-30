@@ -213,8 +213,8 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
                        THEN IIF(inst.INSTN_ID_INSTN=TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE),1,0)
                        ELSE IIF(inst.INSTN_NUMERO_SOURCE=e.DMNED_VALEUR_ID_SOURCE,1,0) END=1)
                OR (e.DMNED_CODE_ENTITE_SOURCE='EVT_PROC' AND EXISTS (
-                    SELECT 1 FROM v2.EVENEMENT_PROCEDURE ev
-                    WHERE ev.EVNPR_NUMERO_SOURCE=e.DMNED_VALEUR_ID_SOURCE AND ev.EVNPR_ID_INSTN=inst.INSTN_ID_INSTN))
+                    SELECT 1 FROM pcol.Evenement ev
+                    WHERE ev.NumeroSource=e.DMNED_VALEUR_ID_SOURCE AND ev.IdInstance=inst.INSTN_ID_INSTN))
             ORDER BY inst.INSTN_ID_INSTN
         ) i
         -- La référence imprimée sous l'expéditeur : « référence/initiales », 35 caractères (Importation.cs:107-108,195-231 et

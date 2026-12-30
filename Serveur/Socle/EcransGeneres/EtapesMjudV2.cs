@@ -233,7 +233,7 @@ internal static class EtapesMjudV2
         return typeModele switch
         {
             "INSTANCE" => ("INSTANCE", i.NumeroSource),
-            "PROCEDURE_COLLECTIVE" when i.IdPc is { } pc => ("PROC_COLL", await NumeroSourceAsync("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUMERO_SOURCE", pc)),
+            "PROCEDURE_COLLECTIVE" when i.IdPc is { } pc => ("PROC_COLL", await NumeroSourceAsync("pcol.ProcedureCollective", "Id", "NumeroSource", pc)),
             "PREVENTION" when i.IdPrevention is { } pv => ("PREVENTION", await NumeroSourceAsync("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE", pv)),
             _ => ("", null),
         };
@@ -649,13 +649,11 @@ internal static class EtapesMjudV2
         var oppositions = new List<(int Id, string Code, string Source, bool Expire)>();
         if (!refus)
         {
-            var col = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
             await using var r = await geste.LireAsync($"""
-                SELECT EVNPR_ID_EVNPR, RTRIM(EVNPR_CODE_EVE_PRO), {(col.Contains("EVNPR_NUMERO_SOURCE") ? "ISNULL(EVNPR_NUMERO_SOURCE, '')" : "''")},
-                       {(col.Contains("EVNPR_DELAI_EXPIRE") ? "CONVERT(bit, ISNULL(EVNPR_DELAI_EXPIRE, 0))" : "CONVERT(bit, 0)")}
-                FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_INSTN = @i AND ISNULL(EVNPR_SURVENU, 0) = 0 AND RTRIM(EVNPR_CODE_EVE_PRO) IN ('{string.Join("', '", CodesOpposition)}')
-                ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+                SELECT Id AS EVNPR_ID_EVNPR, RTRIM(TypeEvenement), ISNULL(NumeroSource, ''), EstDelaiExpire
+                FROM pcol.Evenement
+                WHERE IdInstance = @i AND ISNULL(EstSurvenu, 0) = 0 AND RTRIM(TypeEvenement) IN ('{string.Join("', '", CodesOpposition)}')
+                ORDER BY NumeroOrdre, Id
                 """, ct, new SqlParameter("@i", i.Id));
             while (await r.ReadAsync(ct)) oppositions.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
         }
@@ -674,7 +672,7 @@ internal static class EtapesMjudV2
         plan.SurvenusFactures.Add(o.Code);
         plan.Actions.Add(async (g, ecrits, c) =>
         {
-            if (o.Expire) await g.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DELAI_EXPIRE = 0 WHERE EVNPR_ID_EVNPR = @id", c, new SqlParameter("@id", o.Id));
+            if (o.Expire) await g.EcrireAsync("UPDATE pcol.Evenement SET EstDelaiExpire = 0 WHERE Id = @id", c, new SqlParameter("@id", o.Id));
             var source = o.Source.Length > 0 ? o.Source : Guid.NewGuid().ToString().ToUpperInvariant();
             var futur = await EvenementsProcedureV2.PasserEnSurvenuAsync(g, o.Id, i.Id, o.Code, source, t.Arrivee, creerFutur: true, c);
             ecrits.EvenementsSurvenus.Add(o.Id);

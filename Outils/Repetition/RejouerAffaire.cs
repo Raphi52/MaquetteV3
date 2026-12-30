@@ -126,7 +126,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i)
             """, ("@i", instance));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(EVNPR_ID_EVNPR) FROM v2.EVENEMENT_PROCEDURE) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -164,7 +164,7 @@ internal static partial class RejouerFormalite
     /// <summary>L'evenement ajoute et son depot : la ligne du meme code nee du rejeu.</summary>
     private static async Task<int> ComparerEvenementAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> evenement, Dictionary<string, object?>? depot, Dictionary<string, object?> borne, DateTime jour, TextWriter sortie, bool autres = false)
     {
-        var neufs = await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR > @e AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO = @c", ("@e", borne["e"]), ("@c", evenement["EVNPR_CODE_EVE_PRO"]));
+        var neufs = await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_EVNPR > @e AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO = @c", ("@e", borne["e"]), ("@c", evenement["EVNPR_CODE_EVE_PRO"]));
         // Les autres evenements de la meme demande : leurs editions et leurs depots se comparent, leur ligne non (le premier est celui que la demande nomme).
         if (autres && neufs.Count > 1) neufs = [.. neufs.OrderBy(x => Convert.ToInt32(x["EVNPR_ID_EVNPR"], CultureInfo.InvariantCulture)).Take(1)];
         foreach (var c in ApresIntegration) evenement.Remove(c);

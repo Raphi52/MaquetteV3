@@ -303,13 +303,13 @@ internal static class BodaccRedaction
     // ILigneGenXML_IPubliciteJudiciaire.ListePersonnes : la procédure (ou la prévention) de l'évènement, son débiteur, sa juridiction quand elle est extérieure.
     private const string Judiciaire = Commun + """
 
-            b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, ev.EVNPR_ID_PRCLL AS Procedure_, ev.EVNPR_ID_PREVE AS Prevention, ev.EVNPR_DATE AS DateEvenement,
-            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.R_JURIDICTIO_VILLE AS VilleExterieure, j.R_JURIDICTIO_NOM_TRIBUNAL AS TribunalExterieur, pc.PRCLL_JURIDICTION_EXTERIEURE AS Exterieure
+            b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
+            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.R_JURIDICTIO_VILLE AS VilleExterieure, j.R_JURIDICTIO_NOM_TRIBUNAL AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
         FROM v2.BODACC b
-        JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
+        JOIN pcol.Evenement ev ON ev.Id=b.BDCCR_ID_EVNPR
         LEFT JOIN v2.TYPE_BODACC ty ON ty.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=ev.EVNPR_ID_PRCLL
-        LEFT JOIN v2.JURIDICTION_EXTERIEURE j ON j.R_JURIDICTIO_VALEUR=pc.PRCLL_JURIDICTION_EXTERIEURE
+        LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=ev.IdProcedure
+        LEFT JOIN v2.JURIDICTION_EXTERIEURE j ON j.R_JURIDICTIO_VALEUR=pc.JuridictionExterieure
         """ + DuGreffe;
 
     /// <summary>Le débiteur de la procédure d'abord, puis chaque débiteur à qui elle est étendue (d'un jugement d'extension : ceux de ce jour-là). Un non-inscrit l'emporte sur un dossier (LignePersonne).</summary>
@@ -319,8 +319,8 @@ internal static class BodaccRedaction
             CONVERT(bit, CASE WHEN m.IdDossier IS NULL THEN 0 ELSE 1 END) AS EstMorale, i.Denomination, i.Sigle, i.Patronyme, i.Prenoms, i.NomUsage,
             fj.LibelleExhaustif AS Forme, fj.FileNumeroGestion AS File_
         FROM (
-            SELECT 0 AS Ordre, CONVERT(int,NULL) AS IdDebiteur, PRCLL_ID_DSRCS AS IdRcs, PRCLL_ID_NINSC AS IdNonInscrit, PRCLL_INSCRIT_REGISTRE_METIER AS InscritRm, PRCLL_DEPARTEMENT_RM AS DepartementRm, CONVERT(int,NULL) AS IdAdresse
-            FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL=@pc
+            SELECT 0 AS Ordre, CONVERT(int,NULL) AS IdDebiteur, (SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = pcol.ProcedureCollective.IdDossier AND dos.Genre = N'Rcs') AS IdRcs, (SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = pcol.ProcedureCollective.IdDossier) AS IdNonInscrit, pcol.ProcedureCollective.EstInscriteMetiers AS InscritRm, pcol.ProcedureCollective.DepartementMetiers AS DepartementRm, CONVERT(int,NULL) AS IdAdresse
+            FROM pcol.ProcedureCollective WHERE pcol.ProcedureCollective.Id=@pc
             UNION ALL SELECT ISNULL(DBTAT_NUM_ORDRE,0)+1, DBTAT_ID_DBTAT, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_DEPARTEMENT_RM, NULL
             FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL=@pc AND DBTAT_ID_RPRTR IS NOT NULL AND (DBTAT_ID_DSRCS IS NOT NULL OR DBTAT_ID_NINSC IS NOT NULL) AND (@extension IS NULL OR DBTAT_DATE_EXTENSION=@extension)
             UNION ALL SELECT 0, NULL, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_INSCRIT_REGISTRE_METIER, PREVE_DEPARTEMENT_RM, PREVE_ID_ADRBS

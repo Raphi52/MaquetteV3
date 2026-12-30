@@ -979,12 +979,12 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             new SqlParameter("@code", code.Code), new SqlParameter("@etat", etat), new SqlParameter("@id", a.Id));
         EvenementsProcedureV2.Ecrits? evenement = null;
         if (code.CodeEvePro is { } eve) evenement = await EvenementsProcedureV2.SurvenuAsync(geste, a.IdInstance, eve, a.DateAudience?.Date, avecFutur, ct);
-        var avecNom = !avecPiece && (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_NOM_DEPOSANT_GED");
+        var avecNom = !avecPiece && (await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct)).Contains("NomDeposant");
         if (evenement is not null && !avecPiece)
             foreach (var numeroSource in evenement.Evenements.Where(e => e.AvecPieceNumerisee).Select(e => e.NumeroSource))
                 await geste.EcrireAsync($"""
-                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0, EVNPR_NATURE_DOC_GED = NULL, EVNPR_TYPE_DEPOSANT_GED = NULL{(avecNom ? ", EVNPR_NOM_DEPOSANT_GED = NULL" : "")}
-                    WHERE EVNPR_ID_INSTN = @i AND EVNPR_NUMERO_SOURCE = @s
+                    UPDATE pcol.Evenement SET APieceNumerisee = 0, NaturePiece = NULL, TypeDeposant = NULL{(avecNom ? ", NomDeposant = NULL" : "")}
+                    WHERE IdInstance = @i AND NumeroSource = @s
                     """, ct, new SqlParameter("@i", a.IdInstance), new SqlParameter("@s", numeroSource));
         return (new TraceGeste("affaire", $"l'appel du rôle {a.Role}", a.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
             new { Resultat = a.CodePlumitif, EtatRetour = a.EtatRetour },

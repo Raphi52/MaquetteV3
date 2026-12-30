@@ -143,7 +143,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
             return IssueGeste.Refuser($"Injonction de payer introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
         var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
         EtatIp? etat = null;
         await using (var r = await geste.LireAsync(RequeteEtat(colIns, verrouiller: true), ct, new SqlParameter("@id", n)))
             if (await r.ReadAsync(ct)) etat = EtatDe(r);
@@ -289,7 +289,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         if (appelJ is null && saisies.Keys.FirstOrDefault(c => sections[c] == SectionAudience) is { } horsEnrolement)
             return Rouge(SectionAudience, horsEnrolement, $"« {SectionAudience} › {horsEnrolement} » se saisit avec l'enrôlement au fond d'une provision reçue dans les délais : RIG v2 ne montre l'audience qu'avec « {ChampEnrolement} » cochée (OPE_IPSUIVI.cs:3211-3228).");
         var codeExecutoire2 = lrar ? "IPEXECU2LR" : "IPEXECU2";
-        if (executoire2 && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+        if (executoire2 && await RelancesRsurv.Scalaire(geste, "SELECT Code AS R_CODEEVEPRO_VALEUR FROM pcol.TypeEvenement WHERE Code = @c", ct,
                                                          new SqlParameter("@c", codeExecutoire2)) is null or DBNull)
             return IssueGeste.Refuser($"L'événement « {codeExecutoire2} » est absent des codes d'événement de la base du greffe : RIG v2 le crée pour le 2e exécutoire (OPE_IPSUIVI.cs:2101-2108). Rien n'est enregistré.");
         // Le titre executoire du 2e executoire (TrtTitreExecu, :2139-2141, :2192-2218) : une ordonnance NUMERISEE est relue dans VidiGED et
@@ -384,8 +384,8 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         async Task EditionsActe(int idEve, string codeEve, DateTime dateEve)
         {
             var avec = pieceActe is { Avec: true } && avecPiece;
-            if (colEve.Contains("EVNPR_AVEC_PIECE_NUMERISE"))
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = @p WHERE EVNPR_ID_EVNPR = @e", ct,
+            if (colEve.Contains("APieceNumerisee"))
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET APieceNumerisee = @p WHERE Id = @e", ct,
                     new SqlParameter("@p", avec), new SqlParameter("@e", idEve));
             if (avec && document is not null)
                 piecesPosees.Add(await PoserPieceScanneeAsync(geste, idDemande.Value, idEve, etat.Role, codeEve, dateEve, pieceActe!, document, colEve, ct));
@@ -1013,10 +1013,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                          string? role, string note, CancellationToken ct)
     {
         // « À personne » : la case de la fiche (ult_A_Personne), liee a la signification survenue (la saisie de ce geste comprise).
-        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        var aPersonne = colEve.Contains("EVNPR_SIGNIF_A_PERSONNE") && await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) EVNPR_SIGNIF_A_PERSONNE FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO IN ('ISIGNI', 'IPSIGNIF') AND EVNPR_SURVENU = 1 ORDER BY EVNPR_ID_EVNPR DESC
+        var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
+        var aPersonne = colEve.Contains("EstSignifieAPersonne") && await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) EstSignifieAPersonne AS EVNPR_SIGNIF_A_PERSONNE FROM pcol.Evenement
+            WHERE IdInstance = @i AND TypeEvenement IN ('ISIGNI', 'IPSIGNIF') AND EstSurvenu = 1 ORDER BY Id DESC
             """, ct, new SqlParameter("@i", idIp)) is true;
         var noms = new Dictionary<char, string>();
         var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
@@ -1053,13 +1053,11 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
     private static async Task<Futur?> FuturAsync(GesteEnCours geste, int idInstance, string codes, CancellationToken ct)
     {
-        var colEve = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO,
-                   {(colEve.Contains("EVNPR_NUMERO_SOURCE") ? "EVNPR_NUMERO_SOURCE" : "CAST(NULL AS varchar(40))")} AS Source
-            FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO IN ({codes}) AND ISNULL(EVNPR_SURVENU, 0) = 0 AND ISNULL(EVNPR_DELAI_EXPIRE, 0) = 0
-            ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+            SELECT TOP (1) Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, NumeroSource AS Source
+            FROM pcol.Evenement
+            WHERE IdInstance = @i AND TypeEvenement IN ({codes}) AND ISNULL(EstSurvenu, 0) = 0 AND ISNULL(EstDelaiExpire, 0) = 0
+            ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", idInstance));
         if (!await r.ReadAsync(ct)) return null;
         return new Futur(Convert.ToInt32(r["EVNPR_ID_EVNPR"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO").Trim(),
@@ -1073,7 +1071,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// <summary>Le code « expire » d'un code d'evenement (R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE : ISIGNI -> IPNAV, IPCONSOPOS -> IPCAD dans
     /// RIG_DEV) ; null sans code.</summary>
     private static async Task<string?> CodeExpireAsync(GesteEnCours geste, string code, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+        => await RelancesRsurv.Scalaire(geste, "SELECT TypeEvenementExpire AS R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE FROM pcol.TypeEvenement WHERE Code = @c", ct,
                                         new SqlParameter("@c", code)) is string { Length: > 0 } x && x.Trim().Length > 0 ? x.Trim() : null;
 
     /// <summary>Ce que le code d'un evenement dit de sa piece (CODE_EVE_PRO) : avec piece (R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES), nature,
@@ -1082,11 +1080,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
     private static async Task<PieceCode?> PieceCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        string C(string c) => col.Contains(c) ? c : $"CAST(NULL AS varchar(100)) AS {c}";
         await using var r = await geste.LireAsync(
-            $"SELECT {C("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES")}, {C("R_CODEEVEPRO_NATURE_DOC_GED")}, {C("R_CODEEVEPRO_TYPE_DEPOSANT_GED")}, "
-            + $"{C("R_CODEEVEPRO_NOM_DEPOSANT_GED")}, {C("R_CODEEVEPRO_LIBELLE_ECRAN")} FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+            $"SELECT APieceNumeriseeInstance AS R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES, NaturePiece AS R_CODEEVEPRO_NATURE_DOC_GED, TypeDeposant AS R_CODEEVEPRO_TYPE_DEPOSANT_GED, "
+            + "NomDeposant AS R_CODEEVEPRO_NOM_DEPOSANT_GED, Libelle AS R_CODEEVEPRO_LIBELLE_ECRAN FROM pcol.TypeEvenement WHERE Code = @c", ct,
             new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } v ? v : null;
@@ -1168,17 +1164,17 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     private static async Task<string> PoserPieceScanneeAsync(GesteEnCours geste, int idDemande, int idEve, string role, string codeEve, DateTime date,
         PieceCode piece, DocumentScanne doc, HashSet<string> colEve, CancellationToken ct)
     {
-        var sets = new List<string> { "EVNPR_AVEC_PIECE_NUMERISE = 1" };
-        if (colEve.Contains("EVNPR_NATURE_DOC_GED")) sets.Add("EVNPR_NATURE_DOC_GED = @nature");
-        if (colEve.Contains("EVNPR_TYPE_DEPOSANT_GED")) sets.Add("EVNPR_TYPE_DEPOSANT_GED = @type");
-        if (colEve.Contains("EVNPR_NOM_DEPOSANT_GED")) sets.Add("EVNPR_NOM_DEPOSANT_GED = @nom");
-        if (colEve.Contains("EVNPR_ID_DEPOSANT_GED")) sets.Add("EVNPR_ID_DEPOSANT_GED = NULL");
-        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @e", ct,
+        var sets = new List<string> { "APieceNumerisee = 1" };
+        if (colEve.Contains("NaturePiece")) sets.Add("NaturePiece = @nature");
+        if (colEve.Contains("TypeDeposant")) sets.Add("TypeDeposant = @type");
+        if (colEve.Contains("NomDeposant")) sets.Add("NomDeposant = @nom");
+        if (colEve.Contains("IdDeposant")) sets.Add("IdDeposant = NULL");
+        await geste.EcrireAsync($"UPDATE pcol.Evenement SET {string.Join(", ", sets)} WHERE Id = @e", ct,
             new SqlParameter("@nature", piece.Nature ?? "ISCAN"), new SqlParameter("@type", (object?)piece.TypeDeposant ?? DBNull.Value),
             new SqlParameter("@nom", piece.TypeDeposant == "AUTRE" && piece.NomDeposant is { } nd ? nd : DBNull.Value), new SqlParameter("@e", idEve));
 
         // Le PDF en GED et la ligne d'attente du batch.
-        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS EVNPR_NUMERO_SOURCE FROM pcol.Evenement WHERE Id = @e", ct,
                                                   new SqlParameter("@e", idEve)) as string ?? "";
         var commentaire = $"Ientite : {role} - Evt : {source} - Libelle : {role} - Evènement sur l'instance : {codeEve} - "
                         + $"{date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}{(piece.Libelle is { } l ? $" - {l}" : "")}";
@@ -1255,30 +1251,28 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         bool lie, HashSet<string> colEve, CancellationToken ct)
     {
         var idFutur = await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND ISNULL(EVNPR_SURVENU, 0) = 0 AND ISNULL(EVNPR_DELAI_EXPIRE, 0) = 0
-            ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+            SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement
+            WHERE IdInstance = @i AND TypeEvenement = @c AND ISNULL(EstSurvenu, 0) = 0 AND ISNULL(EstDelaiExpire, 0) = 0
+            ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@c", code)) is int f ? f : (int?)null;
         var id = idFutur ?? await EvenementAttenduAsync(geste, idInstance, code, date, null, null, null, colEve, ct);
-        var sets = new List<string> { "EVNPR_SURVENU = 1", "EVNPR_DATE = @d", "EVNPR_DATE_MAXI = NULL", "EVNPR_DATE_MINI = NULL", "EVNPR_DATE_FIXE = NULL" };
-        if (colEve.Contains("EVNPR_TEXTE")) sets.Add("EVNPR_TEXTE = NULL");
-        if (aPersonne is { } p && colEve.Contains("EVNPR_SIGNIF_A_PERSONNE")) sets.Add($"EVNPR_SIGNIF_A_PERSONNE = {(p ? 1 : 0)}");
-        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @id", ct,
+        var sets = new List<string> { "EstSurvenu = 1", "DateEvenement = @d", "DateMaximale = NULL", "DateMinimale = NULL", "DateFixe = NULL" };
+        if (colEve.Contains("Texte")) sets.Add("Texte = NULL");
+        if (aPersonne is { } p && colEve.Contains("EstSignifieAPersonne")) sets.Add($"EstSignifieAPersonne = {(p ? 1 : 0)}");
+        await geste.EcrireAsync($"UPDATE pcol.Evenement SET {string.Join(", ", sets)} WHERE Id = @id", ct,
             new SqlParameter("@d", date), new SqlParameter("@id", id));
         if (!lie) return (id, null);
 
         // Le suivant et ses dates (Outils.CalculDate{Maxi,Mini,Fixe}EveProSurvenuInstanceMesure : mois, sinon jours, sinon semaines).
-        var colCode = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        if (!colCode.Contains("R_CODEEVEPRO_CODE_EVE_PRO_FUTUR")) return (id, null);
-        string Col(string c) => colCode.Contains(c) ? c : $"CAST(NULL AS int) AS {c}";
+        static string Col(string c) => $"{Import.Procedures.ColonneV3(c)} AS {c}";
         string? suivant = null;
         DateTime? maxi = null, mini = null, fixe = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT R_CODEEVEPRO_CODE_EVE_PRO_FUTUR,
+            SELECT TypeEvenementFutur AS R_CODEEVEPRO_CODE_EVE_PRO_FUTUR,
                    {Col("R_CODEEVEPRO_MOIS_DATE_MAXI")}, {Col("R_CODEEVEPRO_JOURS_DATE_MAXI")}, {Col("R_CODEEVEPRO_SEMAINES_DATE_MAXI")},
                    {Col("R_CODEEVEPRO_MOIS_DATE_MINI")}, {Col("R_CODEEVEPRO_JOURS_DATE_MINI")}, {Col("R_CODEEVEPRO_SEMAINES_DATE_MINI")},
                    {Col("R_CODEEVEPRO_MOIS_DATE_FIXE")}, {Col("R_CODEEVEPRO_JOURS_DATE_FIXE")}, {Col("R_CODEEVEPRO_SEMAINES_DATE_FIXE")}
-            FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+            FROM pcol.TypeEvenement WHERE Code = @c
             """, ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct))
             {
@@ -1294,7 +1288,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                 (maxi, mini, fixe) = (Delai("MAXI"), Delai("MINI"), Delai("FIXE"));
             }
         if (suivant is null) return (id, null);
-        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", ct,
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS EVNPR_NUMERO_SOURCE FROM pcol.Evenement WHERE Id = @id", ct,
                                                   new SqlParameter("@id", id)) as string;
         await EvenementAttenduAsync(geste, idInstance, suivant, maxi, mini, fixe, source, colEve, ct);
         return (id, suivant);
@@ -1305,18 +1299,18 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     private static async Task<int> EvenementAttenduAsync(GesteEnCours geste, int idInstance, string code, DateTime? maxi, DateTime? mini, DateTime? fixe,
         string? lie, HashSet<string> colEve, CancellationToken ct)
     {
-        var type = await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_TYPE_EVE_PRO FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+        var type = await RelancesRsurv.Scalaire(geste, "SELECT FamilleEvenement AS R_CODEEVEPRO_TYPE_EVE_PRO FROM pcol.TypeEvenement WHERE Code = @c", ct,
                                                 new SqlParameter("@c", code)) as string;
-        var rang = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i", ct,
+        var rang = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.Evenement WHERE IdInstance = @i", ct,
                                                                 new SqlParameter("@i", idInstance)), CultureInfo.InvariantCulture) + 1;
         var valeurs = new Dictionary<string, object?>
         {
-            ["EVNPR_ID_INSTN"] = idInstance, ["EVNPR_CODE_EVE_PRO"] = code, ["EVNPR_SURVENU"] = false, ["EVNPR_DELAI_EXPIRE"] = false,
-            ["EVNPR_DATE_MAXI"] = maxi, ["EVNPR_DATE_MINI"] = mini, ["EVNPR_DATE_FIXE"] = fixe, ["EVNPR_NUM_ORDRE"] = (short)rang,
-            ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["EVNPR_NUMERO_SOURCE_EP_LIE"] = lie,
-            ["EVNPR_TYPE_EVE_PRO"] = type is { Length: > 0 } t ? t[..1] : null,
+            ["IdInstance"] = idInstance, ["TypeEvenement"] = code, ["EstSurvenu"] = false, ["EstDelaiExpire"] = false,
+            ["DateMaximale"] = maxi, ["DateMinimale"] = mini, ["DateFixe"] = fixe, ["NumeroOrdre"] = (short)rang,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["NumeroSourceLie"] = lie,
+            ["FamilleEvenement"] = type is { Length: > 0 } t ? t[..1] : null,
         };
-        return await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR",
+        return await CreationV2.InsererAsync(geste, "pcol.Evenement", "Id",
             valeurs.Where(v => colEve.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
@@ -1324,7 +1318,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// :1964-1969).</summary>
     private static Task ExpirerFutursAsync(GesteEnCours geste, int idInstance, string code, HashSet<string> colEve, CancellationToken ct)
         => geste.EcrireAsync($"""
-               UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DELAI_EXPIRE = 1{(colEve.Contains("EVNPR_TEXTE") ? ", EVNPR_TEXTE = NULL" : "")}
-               WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND ISNULL(EVNPR_SURVENU, 0) = 0 AND ISNULL(EVNPR_DELAI_EXPIRE, 0) = 0
+               UPDATE pcol.Evenement SET EstDelaiExpire = 1{(colEve.Contains("Texte") ? ", Texte = NULL" : "")}
+               WHERE IdInstance = @i AND TypeEvenement = @c AND ISNULL(EstSurvenu, 0) = 0 AND ISNULL(EstDelaiExpire, 0) = 0
                """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@c", code));
 }

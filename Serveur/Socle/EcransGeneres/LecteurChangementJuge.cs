@@ -73,25 +73,25 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
     // Une ligne par PC. Le juge a remplacer present plusieurs fois (:195) : un juge de la fonction recherchee, cherche, qui a
     // plusieurs lignes en mission dans la PC (toutes fonctions, la liste JugesCommissaire de :303-317).
     private static string Requete(string fonctions, string juge, string filtres) => $"""
-        SELECT TOP (@plafond) p.PRCLL_ID_PRCLL AS Id, p.PRCLL_NUM_PC AS NumPc, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_EXTERIEUR AS Exterieur,
-               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, c.Statut AS StatutClient, c.EstComptePc,
+        SELECT TOP (@plafond) p.Id AS Id, p.NumeroProcedure AS NumPc, p.NomAffaire AS Nom, p.EstExterieure AS Exterieur,
+               p.EstAuForfait AS Forfait, c.Type AS TypeClient, c.Statut AS StatutClient, c.EstComptePc,
                (SELECT COUNT(*) FROM rec.ClientAdresse AS ca WHERE ca.IdClient = c.Id) AS AdressesClient,
                {OrganesPc.Juges("p", "JCT", justeNom: false)} AS Jct, {OrganesPc.Juges("p", "JCS", justeNom: false)} AS Jcs,
                CASE WHEN EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                                 WHERE ej.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge}
-                                   AND (SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM AS e2 WHERE e2.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL
+                                 WHERE ej.ETJCM_ID_PRCLL = p.Id AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge}
+                                   AND (SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM AS e2 WHERE e2.ETJCM_ID_PRCLL = p.Id
                                         AND e2.ETJCM_FIN_MISSION = 0 AND e2.ETJCM_ID_JUG = ej.ETJCM_ID_JUG) > 1) THEN 1 ELSE 0 END AS JugeEnDouble,
                CASE WHEN EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a JOIN v2.ETRE_JUGE_COMM AS ej ON ej.ETJCM_ID_JUG = a.ETJCMA_ID_JUG_A_REMPLACER
                                  JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                                 WHERE a.ETJCMA_ID_PRCLL = p.PRCLL_ID_PRCLL AND a.ETJCMA_DATE_ORDOSIGN IS NULL AND ej.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL
+                                 WHERE a.ETJCMA_ID_PRCLL = p.Id AND a.ETJCMA_DATE_ORDOSIGN IS NULL AND ej.ETJCM_ID_PRCLL = p.Id
                                    AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge}) THEN 1 ELSE 0 END AS EnAttente,
                COUNT(*) OVER () AS Total
-        FROM v2.PROCEDURE_COLLECTIVE AS p
-        JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN
+        FROM pcol.ProcedureCollective AS p
+        JOIN rec.Client AS c ON c.Id = p.IdClient
         WHERE EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
-                      WHERE ej.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge})
+                      WHERE ej.ETJCM_ID_PRCLL = p.Id AND ej.ETJCM_FIN_MISSION = 0 AND ej.ETJCM_FONCTION_PC IN {fonctions} {juge})
           {filtres}
-        ORDER BY p.PRCLL_NUM_PC, p.PRCLL_ID_PRCLL
+        ORDER BY p.NumeroProcedure, p.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -100,7 +100,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
     /// <summary>Pour l'ecrivain (EcrivainChangementJuge.cs) : la ligne de la PC @id dans la recherche du juge @juge (son id) dans la
     /// fonction titulaire ou suppleante, aux colonnes de la liste (ErreursBloquantes, EnAttente).</summary>
     internal static string RequetePc(bool suppleant)
-        => Requete(suppleant ? FonctionsSuppleant : FonctionsTitulaire, "AND j.JUG_ID_JUG = @juge", "AND p.PRCLL_ID_PRCLL = @id")
+        => Requete(suppleant ? FonctionsSuppleant : FonctionsTitulaire, "AND j.JUG_ID_JUG = @juge", "AND p.Id = @id")
             .Replace("TOP (@plafond)", "TOP (1)", StringComparison.Ordinal);
 
     /// <summary>Les fonctions du juge a remplacer (:190-200) : titulaire 'JCT', 'JC' ; suppleant 'JCS'.</summary>
@@ -122,7 +122,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
             // « andAutreJuge » (:203-205), comparaison « égal » : l'autre juge tient l'AUTRE fonction dans la PC.
             filtres.Add($"""
                 EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS ea JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ea.ETJCM_ID_JUG
-                        WHERE ea.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL AND ea.ETJCM_FIN_MISSION = 0
+                        WHERE ea.ETJCM_ID_PRCLL = p.Id AND ea.ETJCM_FIN_MISSION = 0
                           AND ea.ETJCM_FONCTION_PC IN {(suppleant ? FonctionsTitulaire : FonctionsSuppleant)}
                           AND {string.Format(CultureInfo.InvariantCulture, JugeCherche, "@autre")})
                 """);
@@ -130,7 +130,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(p.PRCLL_NUM_PC LIKE @texteNumero OR p.PRCLL_NOM_AFFAIRE LIKE @texteNom)");
+            filtres.Add("(p.NumeroProcedure LIKE @texteNumero OR p.NomAffaire LIKE @texteNom)");
             parametres.Add(new SqlParameter("@texteNumero", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
             parametres.Add(new SqlParameter("@texteNom", FormeLigne.Contient(recherche.Texte)));
         }
@@ -197,7 +197,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
         var erreurs = new List<string>();
         // La ligne de la PC, lue par la requete de la liste restreinte a elle, pour tout juge-commissaire (titulaire ou suppleant :
         // la ligne ouverte peut venir d'une recherche de suppleant).
-        var sql = Requete("('JCT', 'JC', 'JCS')", "", "AND p.PRCLL_ID_PRCLL = @id").Replace("TOP (@plafond)", "TOP (1)");
+        var sql = Requete("('JCT', 'JC', 'JCS')", "", "AND p.Id = @id").Replace("TOP (@plafond)", "TOP (1)");
         await using (var r = await LectureV2.LireAsync(baseGreffe, sql, ct, new SqlParameter("@id", n)))
         {
             if (!await r.ReadAsync(ct)) return null;

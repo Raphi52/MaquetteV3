@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// « Publicités en attente » (PROC_EPENATTENTE) : les evenements de procedure qu'un delibere a mis EN ATTENTE de publicite
-/// (v2.EVENEMENT_PROCEDURE_EN_ATTENTE), a traiter. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainPublicitesEnAttente.cs. Lot 2 du
+/// (pcol.EvenementEnAttente), a traiter. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainPublicitesEnAttente.cs. Lot 2 du
 /// plan-72560f4a (« Finir la V3 pour couper la base V2 »), 19/12/2026.
 ///
 /// SOURCE (ancien RIG, D:\RigApplication\Source) : RIG\DLL\Processus\PROC_RETAUD\Operation\OPE_LIST_EVE_PRO_EN_ATTENTE.cs, LoadDonneesRequete
@@ -42,24 +42,24 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
     internal const string SansPrononce = "L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.";
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) p.EVNPA_ID_EVNPA AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant, pc.PRCLL_NUM_PC AS NumPc,
-               p.EVNPA_CODE_EVE_PRO AS Code, ap.DateAudience AS DateEp, p.EVNPA_DATE_PACT AS DatePact,
-               CONVERT(bit, CASE WHEN p.EVNPA_TEXTE_MOF IS NULL THEN 0 ELSE 1 END) AS Mof,
-               CONVERT(bit, CASE WHEN p.EVNPA_TEXTE_BODACC IS NULL THEN 0 ELSE 1 END) AS Bodacc, p.EVNPA_NOM_JAL AS Jal,
-               CONVERT(bit, CASE WHEN p.EVNPA_ID_EVNPR_INST IS NULL AND p.EVNPA_ID_EVNPR_PC IS NULL THEN 0 ELSE 1 END) AS Cree,
+        SELECT TOP (@plafond) p.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant, pc.NumeroProcedure AS NumPc,
+               p.TypeEvenement AS Code, ap.DateAudience AS DateEp, p.DatePact AS DatePact,
+               CONVERT(bit, CASE WHEN p.TexteMention IS NULL THEN 0 ELSE 1 END) AS Mof,
+               CONVERT(bit, CASE WHEN p.TexteBodacc IS NULL THEN 0 ELSE 1 END) AS Bodacc, p.NomJournal AS Jal,
+               CONVERT(bit, CASE WHEN p.IdEvenementInstance IS NULL AND p.IdEvenementProcedure IS NULL THEN 0 ELSE 1 END) AS Cree,
                ad.CodePlumitif AS Resultat, {{AudiencesV2.Libelle}} AS Audience,
                COUNT(*) OVER () AS Total
-        FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p
-        JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+        FROM pcol.EvenementEnAttente AS p
+        JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
-        JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         JOIN pcol.Audience AS a ON a.Id = ad.IdAudience
         LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ad.TypeClassement
-        LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.EVNPA_ID_APPAF_PRONONCER
+        LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.IdAppelPrononce
         LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
         {{AudiencesV2.Jointures}}
-        WHERE p.EVNPA_DATE_TRAITEMENT IS NULL /*filtre*/
-        ORDER BY a.DateAudience DESC, a.Id, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0), ad.NumeroAppel, i.INSTN_NUM_ROLE, p.EVNPA_ID_EVNPA
+        WHERE p.TraiteLe IS NULL /*filtre*/
+        ORDER BY a.DateAudience DESC, a.Id, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0), ad.NumeroAppel, i.INSTN_NUM_ROLE, p.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -84,7 +84,7 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtre += " AND (REPLACE(i.INSTN_NUM_ROLE, ' ', '') LIKE @role OR pc.PRCLL_NUM_PC LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)";
+            filtre += " AND (REPLACE(i.INSTN_NUM_ROLE, ' ', '') LIKE @role OR pc.NumeroProcedure LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }

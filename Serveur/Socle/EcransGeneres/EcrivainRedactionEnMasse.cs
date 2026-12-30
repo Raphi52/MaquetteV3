@@ -332,7 +332,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                     if (ancien.AvecDepot)
                         avertissements.Add($"Attention, l’événement de procédure \"{ancien.Libelle}\" ne sera pas supprimé car il a un dépôt lié.");
                     else
-                        await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", ancien.Id));
+                        await DemandesRcs.SupprimerEvenementsAsync(geste, "Id = @id", ancien.Id, ct);
                 }
                 var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(d.Serie, d.Minute, "Annulation REDA", d.Date!.Value.Year), ct);
                 if (rendu.Code < 0)
@@ -366,7 +366,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                 else
                 {
                     var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, d.IdInstance, d.CodeEve, date, avecFutur: false, ct);
-                    await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @e", ct,
+                    await geste.EcrireAsync("UPDATE pcol.Evenement SET Texte = @t WHERE Id = @e", ct,
                         new SqlParameter("@t", $"Le {FormeLigne.Date(date)}, {code.Type}"), new SqlParameter("@e", ecrit.IdSurvenu));
                     evenement = d.CodeEve;
                     evenements++;
@@ -573,21 +573,17 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         };
     }
 
-    /// <summary>Un code d'evenement de procedure : son libelle (« synonyme : libellé »), son type d'evenement, et s'il est « avec dépôt ».</summary>
+    /// <summary>Un code d'evenement de procedure : son libelle (« code : libellé » ; RIG v2 ecrivait le synonyme, le code meme pour 618 codes sur 649), son type d'evenement, et s'il est « avec dépôt ».</summary>
     private sealed record CodeEve(string Libelle, string Type, bool AvecDepot);
 
     private static async Task<CodeEve?> CodeEveAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        // Une base sans ces colonnes (un banc) les lit vides.
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        string Colonne(string c) => colonnes.Contains(c) ? c : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT {Colonne("R_CODEEVEPRO_SYNONYME")} AS Synonyme, {Colonne("R_CODEEVEPRO_LIBELLE_ECRAN")} AS Libelle,
-                   {Colonne("R_CODEEVEPRO_TYPE_EVE_PRO")} AS TypeEve, CONVERT(bit, ISNULL({Colonne("R_CODEEVEPRO_AVEC_DEPOT")}, 0)) AS AvecDepot
-            FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+            SELECT Code, Libelle, FamilleEvenement AS TypeEve, ADepot AS AvecDepot
+            FROM pcol.TypeEvenement WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
-        return new CodeEve($"{FormeLigne.Texte(r, "Synonyme")} : {FormeLigne.Texte(r, "Libelle")}", FormeLigne.Texte(r, "TypeEve"), r["AvecDepot"] is true);
+        return new CodeEve($"{FormeLigne.Texte(r, "Code")} : {FormeLigne.Texte(r, "Libelle")}", FormeLigne.Texte(r, "TypeEve"), r["AvecDepot"] is true);
     }
 
     /// <summary>L'evenement de procedure du code de la decision a sa date (_RestituerMinutes, :1628-1635 : « top 1 », sans ordre) ;
@@ -597,8 +593,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     {
         int? id = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND EVNPR_DATE = @d
-            ORDER BY EVNPR_ID_EVNPR
+            SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c AND DateEvenement = @d
+            ORDER BY Id
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@c", code), new SqlParameter("@d", date)))
             if (await r.ReadAsync(ct)) id = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
         if (id is null) return null;

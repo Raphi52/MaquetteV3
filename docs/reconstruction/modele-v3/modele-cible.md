@@ -1198,7 +1198,7 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `pcol.ProcedureCollective` | une procédure ouverte contre un débiteur | `NumeroProcedure` | IdPersonne → `rcs.Personne`, IdDossier → `rcs.Dossier`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`?, IdPayeur → `fac.Payeur`?, IdProcedureJointe → `pcol.ProcedureCollective`? | Etat ; TypeProcedure, RegimeProcedure, Solution, MotifCloture, TypeActeProcedure ; EstDiffusable | DateOuverture, DateCessationPaiements, DateSolution, DateCloture |
+| `pcol.ProcedureCollective` | une procédure ouverte contre un débiteur (`procedures.md`) | `NumeroProcedure` (un numéro de RIG_DEV sert deux fois : pas unique) | IdDossier → `rcs.Dossier`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`?, IdPayeur → `fac.Payeur`?, IdProcedureJointe → `pcol.ProcedureCollective`? | Etat ; TypeProcedure, RegimeOuverture, RegimeProcedure, Solution (deux), MotifCloture (deux), TypeActeProcedure, LienProcedure, CategorieTae ; EstNonDiffusable | DateOuverture, DateCessationPaiements, DateSolution, DateCloture |
 | `pcol.Prevention` | une prévention des difficultés, confidentielle | `NumeroPrevention` | IdPersonne → `rcs.Personne`, IdDossier → `rcs.Dossier`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`?, IdPayeur → `fac.Payeur`? | TypePrevention, Solution, MotifCloture | DateOuverture, DateSolution, DateCloture |
 | `pcol.DebiteurEtendu` | une personne à qui la procédure est étendue | `IdProcedure`, `Ordre` | IdProcedure → `pcol.ProcedureCollective`, IdPersonne → `rcs.Personne`, IdDossier → `rcs.Dossier`?, IdAdresse → `rcs.Adresse`? | LienProcedure | DateExtension |
 | `pcol.ActeurProcedure` | une personne autour d'une procédure ou d'une prévention : dirigeant, entourage, intervenant | `IdProcedure`, `Qualite`, `Ordre` | IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`? | Qualite bornée ; FonctionDirigeant, RoleEntourage, FonctionOrgane selon la qualité ; CHECK : procédure ou prévention | DateDebut, DateFin |
@@ -1209,15 +1209,16 @@ erDiagram
 | `pcol.EtablissementProcedure` | un établissement du débiteur tel que déclaré à l'ouverture | `IdProcedure`, `Ordre` | IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdDebiteurEtendu → `pcol.DebiteurEtendu`?, IdAdresse → `rcs.Adresse`? | TypeAdresse, ModeExploitation, TypeOrigineFonds, CodeNaf | DateDebut, DateFin |
 | `pcol.ChiffresProcedure` | les chiffres d'une procédure ou d'une prévention (salariés, actif, passif) | `IdProcedure` | IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`? | TypeChiffre pour les chiffres libres ; CHECK : procédure ou prévention | montants decimal(19,4) |
 | `pcol.Evenement` | un événement d'une procédure, d'une prévention, d'une instance ou d'une mesure | `NumeroSource` | IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdInstance → `pcol.Instance`?, IdMesure → `pcol.Mesure`?, IdOperationMesure → `pcol.OperationMesure`? | TypeEvenement, FamilleEvenement ; EstSurvenu, EstDelaiExpire | DateEvenement, DateMinimale, DateMaximale, DateFixe |
-| `pcol.EvenementEnAttente` | un événement préparé à l'audience, à créer une fois la décision prise | `IdAppelAffaire`, `TypeEvenement` | IdAppelDelibere → `pcol.AppelAffaire`?, IdAppelPrononce → `pcol.AppelAffaire`?, IdEvenementCree → `pcol.Evenement`?, IdCompte → `soc.Compte`? | TypeEvenement | TraiteLe |
+| `pcol.EvenementEnAttente` | un événement préparé à l'audience, à créer une fois la décision prise | `IdAppelAffaire`, `TypeEvenement` | IdAppelDelibere → `pcol.AppelAffaire`?, IdAppelPrononce → `pcol.AppelAffaire`?, IdEvenementInstance → `pcol.Evenement`?, IdEvenementProcedure → `pcol.Evenement`?, IdCompte → `soc.Compte`? | TypeEvenement | TraiteLe |
 | `pcol.DepotProcedure` | un dépôt numéroté au greffe pour une procédure | `NumeroDepot`, `DateDepot` | IdEvenement → `pcol.Evenement` | CategorieDepot | DateDepot |
 | `pcol.HistoriqueEtat` | un état pris par une procédure à une date | `IdProcedure`, `DateEtat` | IdProcedure → `pcol.ProcedureCollective` | EtatProcedure | DateEtat, CreeLe |
 | `pcol.SuiteEtat` | un passage permis d'un état à un autre | `EtatAvant`, `EtatApres` | — | EtatProcedure (deux fois) ; EstParDefaut | — |
-| `pcol.EffetEtat` | ce qu'un état entraîne : type de décision, événement, acte | `EtatProcedure`, `Rang` | — | EtatProcedure, TypeDecision, TypeEvenement, TypeActeProcedure ; modalité bornée | — |
+| `pcol.EffetEtat` | ce qu'un état entraîne : type de décision, événement, acte | `EtatProcedure` | — | EtatProcedure, TypeDecision, TypeEvenement (selon le débiteur : inscrit, non inscrit, morale, physique), TypeActeProcedure ; modalités bornées | — |
 | `pcol.Creance` | une créance déclarée et son créancier | `IdProcedure`, `Ordre` | IdProcedure → `pcol.ProcedureCollective`, IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdMandataire → `pcol.Mandataire`? | EtatCreance, ModePresentation ; EstRejetee | EnvoyeeLe ; montants admis decimal(19,4) |
 | `pcol.CreanceRecue` | une créance reçue d'un mandataire, telle que reçue, avant contrôle | `NomFichier`, `Ordre` | IdMandataireJudiciaire → `pcol.MandataireJudiciaire`?, IdProcedure → `pcol.ProcedureCollective`?, IdAudience → `pcol.Audience`? | EtatCreance, TypeClassement ; EstContestee | RecueLe, DateActe |
 | `pcol.ElementActif` | un bien à céder dans une procédure | `IdProcedure`, `Ordre` | IdProcedure → `pcol.ProcedureCollective` | EstCede | DateLimite, DateDecision ; montants decimal(19,4) |
-| `pcol.TypeActeProcedure` | un type d'acte qui saisit le tribunal, avec le groupe où il s'affiche | `Code` | — | liste de codes, plus Groupe et RangGroupe | — |
+| `pcol.TypeActeProcedure` | un type d'acte qui saisit le tribunal | `Code` | — | liste de codes, plus RoleDemandeur | — |
+| `pcol.RoleProcedure` | la qualité de qui demande un acte (débiteur, créancier, mandataire), sous laquelle l'écran le range | `Code` | — | liste de codes, plus Ordre et Entites | — |
 
 **Réunions et découpages** (fichiers : annexe B)
 
@@ -1230,7 +1231,7 @@ erDiagram
 | `pcol.ChiffresProcedure` | `CHIFFRES_PC`, `AUTRE_CHIFFRE` | Chiffre complémentaire d'une procédure, vide dans RIG_DEV ; rejoint les chiffres de la procédure (un lecteur). | 5 |
 | `pcol.Evenement` | `EVENEMENT_PROCEDURE` | Table saine : une ligne = un événement d'une procédure, d'une instance, d'une prévention ou d'une mesure, 52 lecteurs. Les colonnes de la GED vont dans doc. | 52 |
 | `pcol.Creance` | `CREANCE_PC`, `CREANCIER_PC` | La créance et son créancier, une ligne pour une (155 107 pour 155 107) dans deux tables : une seule. | 8 |
-| `pcol.TypeActeProcedure` | `LIEN_CODEACTEPROCE_ENTITEPC` | Les 16 groupes sous lesquels l'écran range les 65 types d'acte : le groupe et son rang deviennent des colonnes du type d'acte. | 2 |
+| `pcol.RoleProcedure` | `LIEN_CODEACTEPROCE_ENTITEPC` | Les 16 groupes sous lesquels l'écran range les 65 types d'acte : une liste à elle, que le type d'acte nomme (RoleDemandeur). | 2 |
 
 ### 4.8 Instances, parties et décisions
 

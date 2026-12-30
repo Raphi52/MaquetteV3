@@ -58,7 +58,7 @@ public static class ReleveComptePc
         var groupePc = groupe == "PC";
         string numPc;
         await using (var cmd = new SqlCommand(groupePc
-            ? "SELECT TOP 1 PRCLL_NUM_PC FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @c"
+            ? "SELECT TOP 1 NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE IdClient = @c"
             : "SELECT TOP 1 PREVE_NUM_PRV FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c", cn))
         {
             cmd.Parameters.AddWithValue("@c", d.Client);
@@ -68,7 +68,7 @@ public static class ReleveComptePc
         Bloc? payeur = null;
         int? idPayeur = d.Payeur;
         if (idPayeur is null)
-            await using (var cmd = new SqlCommand("SELECT TOP 1 PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @c ORDER BY PRCLL_ID_PRCLL", cn))
+            await using (var cmd = new SqlCommand("SELECT TOP 1 IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id", cn))
             {
                 cmd.Parameters.AddWithValue("@c", d.Client);
                 idPayeur = await cmd.ExecuteScalarAsync(ct) is int p ? p : null;

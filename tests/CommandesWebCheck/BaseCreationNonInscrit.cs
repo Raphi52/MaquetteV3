@@ -291,9 +291,6 @@ internal static class BancCreationNonInscrit
         // Et le type d'inscription du flux (typePrivilege 01) : sans lui, Valider resterait ferme sur « Aucun type d'inscription » (7d).
         await sql("""
             INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES ('N', 'Nantissement fonds de commerce', '01');
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
-                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
-            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             """);
         await commande(3188611, "527700009", "ZEPHYR ATELIER", ("8 RUE DE L'ATELIER", "38000", "GRENOBLE"));
         await commande(3188612, "63310000X", "QUARTZ MOTIF", ("9 RUE DU QUARTZ", "38000", "GRENOBLE"));

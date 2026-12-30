@@ -176,9 +176,6 @@ internal static class BancDocuments
             INSERT INTO v2.PARAMETRE_LIGNE_EDITION VALUES (1, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS'), (2, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS_LETTRE'),
                 (3, 'AUTRE', 'EFORMA1_3_IMP', 'RCS'), (4, 'REQUI', 'ACNF_1_IMP', NULL);
             -- La recherche du debiteur par l'ecran (celle de « Réquisitions », LectureEntreprisesRequi.cs) : procedures collectives, date de travail.
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
-                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
-            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),

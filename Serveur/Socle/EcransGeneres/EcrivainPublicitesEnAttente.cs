@@ -172,7 +172,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         }
 
         // 5. Chaque publicite : ses evenements (s'ils sont a creer), son traitement, ses editions.
-        var idAgent = await IdV2Async(geste, ct);
+        var idAgent = await DemandesRcs.CompteAsync(geste, ct);
         var editions = 0;
         var nonRepris = new List<string>();
         var comptes = new List<string>();
@@ -184,9 +184,9 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             var (idInst, idPc, ecrit) = p.Creee ? (p.IdEveInstance, p.IdEvePc, "événements déjà créés")
                                                : await CreerEvenementsAsync(geste, p, preparees[p.Id], demande.Id, ct);
             await geste.EcrireAsync("""
-                UPDATE v2.EVENEMENT_PROCEDURE_EN_ATTENTE SET EVNPA_ID_EVNPR_INST = @inst, EVNPA_ID_EVNPR_PC = @pc, EVNPA_DATE_TRAITEMENT = @le,
-                       EVNPA_ID_UTLST_TRAITEMENT = @agent
-                WHERE EVNPA_ID_EVNPA = @id
+                UPDATE pcol.EvenementEnAttente SET IdEvenementInstance = @inst, IdEvenementProcedure = @pc, TraiteLe = @le,
+                       IdCompte = @agent
+                WHERE Id = @id
                 """, ct, new SqlParameter("@inst", (object?)idInst ?? DBNull.Value), new SqlParameter("@pc", (object?)idPc ?? DBNull.Value),
                 new SqlParameter("@le", geste.Maintenant), new SqlParameter("@agent", (object?)idAgent ?? DBNull.Value), new SqlParameter("@id", p.Id));
 
@@ -198,7 +198,7 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
             if (idInst is { } ei)
             {
                 // Avec le code-barre de sa piece numerisee (RIG_DEV, 4431441 « Code barre : 4PPO du 24/03/2026 », premiere edition de 7029612).
-                var piece = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_AVEC_PIECE_NUMERISE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+                var piece = await RelancesRsurv.Scalaire(geste, "SELECT APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE FROM pcol.Evenement WHERE Id = @e", ct,
                                                          new SqlParameter("@e", ei)) is true;
                 var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ei, ct, codeBarre: piece);
                 posees.AddRange(bilan.Editions);
@@ -267,12 +267,12 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) dj.DCJDC_ID_DCJDC, dj.DCJDC_ETAT_REDACTION
-            FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p
-            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+            FROM pcol.EvenementEnAttente AS p
+            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
             JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = ad.IdInstance
-                 AND (dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER OR dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER)
-            WHERE p.EVNPA_ID_EVNPA = @id AND p.EVNPA_ID_APPAF_PRONONCER IS NOT NULL
-            ORDER BY CASE WHEN dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER AND dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER THEN 0 ELSE 1 END,
+                 AND (dj.DCJDC_ID_APPAF_DELIBERER = p.IdAppelDelibere OR dj.DCJDC_ID_APPAF_PRONONCER = p.IdAppelPrononce)
+            WHERE p.Id = @id AND p.IdAppelPrononce IS NOT NULL
+            ORDER BY CASE WHEN dj.DCJDC_ID_APPAF_DELIBERER = p.IdAppelDelibere AND dj.DCJDC_ID_APPAF_PRONONCER = p.IdAppelPrononce THEN 0 ELSE 1 END,
                      dj.DCJDC_ID_DCJDC
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? (Convert.ToInt32(r["DCJDC_ID_DCJDC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim()) : (null, "");
@@ -283,16 +283,16 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
     private static async Task<(Publicite? Publicite, DateTime? Traitee)?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT p.EVNPA_ID_EVNPA, p.EVNPA_CODE_EVE_PRO, p.EVNPA_TEXTE_MOF, p.EVNPA_TEXTE_BODACC, p.EVNPA_NOM_JAL, p.EVNPA_DATE_TRAITEMENT,
-                   p.EVNPA_EP_FUTUR_PC_A_CREER, p.EVNPA_DATE_PACT, p.EVNPA_ID_EVNPR_INST, p.EVNPA_ID_EVNPR_PC,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, pc.PRCLL_ID_PRCLL, pc.PRCLL_NUM_PC, ap.DateAudience AS DateEp
-            FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p WITH (UPDLOCK)
-            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+            SELECT p.Id AS EVNPA_ID_EVNPA, p.TypeEvenement AS EVNPA_CODE_EVE_PRO, p.TexteMention AS EVNPA_TEXTE_MOF, p.TexteBodacc AS EVNPA_TEXTE_BODACC, p.NomJournal AS EVNPA_NOM_JAL, p.TraiteLe AS EVNPA_DATE_TRAITEMENT,
+                   p.AEvenementFutur AS EVNPA_EP_FUTUR_PC_A_CREER, p.DatePact AS EVNPA_DATE_PACT, p.IdEvenementInstance AS EVNPA_ID_EVNPR_INST, p.IdEvenementProcedure AS EVNPA_ID_EVNPR_PC,
+                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, pc.Id AS PRCLL_ID_PRCLL, pc.NumeroProcedure AS PRCLL_NUM_PC, ap.DateAudience AS DateEp
+            FROM pcol.EvenementEnAttente AS p WITH (UPDLOCK)
+            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
-            LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-            LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.EVNPA_ID_APPAF_PRONONCER
+            LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+            LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.IdAppelPrononce
             LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
-            WHERE p.EVNPA_ID_EVNPA = @id
+            WHERE p.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         string? Texte(string c) => r[c] is string s && s.Trim().Length > 0 ? s : null;
@@ -360,27 +360,27 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         var date = p.DateEp!.Value;
         var surInstance = await EvenementsProcedureV2.SurvenuAsync(geste, p.IdInstance, p.Code, date, avecFutur: true, ct);
         var surPc = await DepotsPcV2.EcrireSurvenuAsync(geste, p.IdPc, prep.CodePc, date, ct, DepotsPcV2.PorteurPc, avecFutur: p.FuturPc);
-        var colEve = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colEve = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         var champs = new List<string>();
         var parametres = new List<SqlParameter> { new("@e", surPc.Id) };
-        if (colEve.Contains("EVNPR_DATE_PACT"))
+        if (colEve.Contains("DatePact"))
         {
-            champs.Add("EVNPR_DATE_PACT = @pact");
+            champs.Add("DatePact = @pact");
             parametres.Add(new SqlParameter("@pact", (object?)p.DatePact ?? DBNull.Value));
         }
-        if (colEve.Contains("EVNPR_NUMERO_SOURCE_EP_LIE"))
+        if (colEve.Contains("NumeroSourceLie"))
         {
-            champs.Add("EVNPR_NUMERO_SOURCE_EP_LIE = @lie");
+            champs.Add("NumeroSourceLie = @lie");
             parametres.Add(new SqlParameter("@lie", surInstance.NumeroSource));
         }
         // Le texte narratif sans masque au code (MentionsOfficeV2 ne le pose que pour un code qui en a un) : celui de la publicite (:553-555).
-        if (prep.Mof is null && p.TexteMof is { } texteMof && colEve.Contains("EVNPR_TEXTE_NARRATIF"))
+        if (prep.Mof is null && p.TexteMof is { } texteMof && colEve.Contains("TexteNarratif"))
         {
-            champs.Add("EVNPR_TEXTE_NARRATIF = @mof");
+            champs.Add("TexteNarratif = @mof");
             parametres.Add(new SqlParameter("@mof", texteMof));
         }
         if (champs.Count > 0)
-            await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", champs)} WHERE EVNPR_ID_EVNPR = @e", ct, [.. parametres]);
+            await geste.EcrireAsync($"UPDATE pcol.Evenement SET {string.Join(", ", champs)} WHERE Id = @e", ct, [.. parametres]);
 
         var morceaux = new List<string> { $"{p.Code} créé sur l'instance et sur la PC {p.NumPc}" };
         if (prep.Mof is { } mof && prep.PcMof is { } pcMof)
@@ -417,12 +417,4 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
     /// <summary>Un objet de la demande : l'evenement, l'annonce BODACC, la publicite JAL qu'elle a crees (RIG_DEV, 7029549 et 7029530).</summary>
     private static Task DossierAsync(GesteEnCours geste, int idDemande, string nature, int id, CancellationToken ct)
         => DemandesRcs.AjouterObjetAsync(geste, idDemande, nature, id, ct);
-
-    /// <summary>L'identifiant V2 de l'agent (soc.Compte.IdV2), celui que RIG v2 pose (Utilisateur.GetUtilisateurCourant, :579) ; null sans lui.</summary>
-    private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-            new SqlParameter("@c", geste.Agent.CompteWindows));
-        return await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
-    }
 }

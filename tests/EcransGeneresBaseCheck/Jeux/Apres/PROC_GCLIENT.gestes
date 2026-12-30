@@ -92,7 +92,7 @@ resultat: fait
 contient: Client 90P19501 créé
 controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Abrege = '90P19501' => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 0
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19501' AND PRCLL_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = '1990P19501' AND PRCLL_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = '90P19501') => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Création de client 90P19501' => 1
 ---
 # La procedure 1990P19501 est reliee au compte 90P19501 : un autre client ne la prend pas (frmClient.frm:2996-2998). Son abrege est deja porte.
@@ -118,7 +118,7 @@ valeur: Procédure › N° de PC = 1990P19502
 resultat: fait
 contient: Client 90P19502 modifié
 controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Id = 2208104 => 1
-controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19502' AND PRCLL_ID_CLIEN = 2208104 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = '1990P19502' AND PRCLL_ID_CLIEN = 2208104 => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rcs.DemandeLiee WHERE CodeFonction = 'GCLIENT' AND Nom = 'Modification du client 90P19502' => 1
 ---
 # Un compte PC relie a sa procedure ne repasse pas en compte standard (frmClient.frm:1620-1626 : « Vous ne pouvez changer un compte PC vers un

@@ -123,8 +123,8 @@ internal static partial class Programme
                    (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE a WHERE a.ARTUT_NUMERO_FACTURE=f.FACTU_NUMERO_FACTURE)
             FROM rcs.Demande l JOIN rcs.Demande origine ON origine.IdAffaire=l.IdAffaire
             JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
-            JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_NUMERO_SOURCE=@source
-            JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.EVNPR_ID_INSTN
+            JOIN pcol.Evenement ev ON ev.NumeroSource=@source
+            JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.IdInstance
             JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.INSTN_ID_INSTN
             JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.DCJDC_ID_DCJDC
             LEFT JOIN soc.Compte u ON u.Id=l.IdCompte

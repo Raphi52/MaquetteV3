@@ -2586,12 +2586,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         if (deb.NumeroGestion.Length == 0) return MotifCnfHorsRcs;
         await using (var r = await geste.LireAsync($"""
-            SELECT (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")}) AS Nombre,
-                   CASE WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
-                                     LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-                                     WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")}
-                                       AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
-                                       AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N')
+            SELECT (SELECT COUNT(*) FROM pcol.ProcedureCollective AS p WHERE {PersonnesRcs.MemePersonne("p.IdIdentite", "@e")}) AS Nombre,
+                   CASE WHEN EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p
+                                     LEFT JOIN pcol.MotifCloture AS cl ON cl.Code = p.MotifCloture
+                                     WHERE {PersonnesRcs.MemePersonne("p.IdIdentite", "@e")}
+                                       AND NOT (ISNULL(p.EstNonDiffusable, 0) = 1 AND {DebiteurPc.NonInscrit("p")} IS NULL)
+                                       AND ISNULL(cl.EstArretDiffusion, 0) = 0 AND ISNULL(p.Etat, '') <> 'N')
                         THEN 1 ELSE 0 END AS Diffusable
             """, ct, new SqlParameter("@e", deb.IdEntreprise)))
         {
@@ -2621,7 +2621,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
             WHERE mo.IdDossier = @d AND cm.Nature = 'P' AND mo.EstDiffusable = 1
               AND NOT EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_DSRCS = @d)
-              AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = @d)
+              AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.IdDossier = @d)
             """, ct, new SqlParameter("@d", deb.IdDossier)))
         {
             if (await r.ReadAsync(ct)) return MotifCnfMention;

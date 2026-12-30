@@ -173,8 +173,8 @@ public static class NotificationsReponses
         var traiteLe = Generee(flux);
         string greffe, type, evenement, role; int procedure;
         await using (var r = await g.LireAsync("""
-            SELECT RTRIM(n.NTFJUDXML_CODE_GREFFE), RTRIM(n.NTFJUDXML_TYPE_NOTIFICATION), RTRIM(ISNULL(n.NTFJUDXML_CODE_EVE_PRO, '')), RTRIM(p.PRCLL_NUM_PC), p.PRCLL_ID_PRCLL
-            FROM v2.NOTIFICATION_JUD_XML n JOIN v2.PROCEDURE_COLLECTIVE p ON p.PRCLL_ID_PRCLL = n.NTFJUDXML_ID_PRCLL WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
+            SELECT RTRIM(n.NTFJUDXML_CODE_GREFFE), RTRIM(n.NTFJUDXML_TYPE_NOTIFICATION), RTRIM(ISNULL(n.NTFJUDXML_CODE_EVE_PRO, '')), RTRIM(p.NumeroProcedure), p.Id AS PRCLL_ID_PRCLL
+            FROM v2.NOTIFICATION_JUD_XML n JOIN pcol.ProcedureCollective p ON p.Id = n.NTFJUDXML_ID_PRCLL WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
             """, ct, new SqlParameter("@id", emise)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidDataException($"Impossible de trouver la ProcedureCollective de la notification d'id : {emise}");

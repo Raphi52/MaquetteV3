@@ -9,50 +9,64 @@ namespace RigV3.Serveur.Socle.Echanges;
 // EdiINTERJCTDepotPCEdiSortant et EdiINTERJCTDepotPRVEdiSortant. Une procédure et une prévention se disent pareil, à leurs organes et à leurs dates près : une seule écriture, deux familles.
 //
 // CE QUI REMPLACE LE DÉCLENCHEUR : dans RIG v2, T_PROCEDURE_COLLECTIVE_TOP_EXPERIAN remet la procédure à envoyer à chaque modification. La base V3 n'a pas de déclencheur : une procédure modifiée après son
-// dernier envoi (PRCLL_DATE_MAJ, que chaque écran de procédure pose) est à renvoyer, comme le fait déjà InfogreffeKbis.cs.
+// dernier envoi (ModifieeLe, que chaque écran de procédure pose) est à renvoyer, comme le fait déjà InfogreffeKbis.cs.
 // ============================================================
 public static partial class InterJuridictions
 {
-    /// <summary>Où une famille se lit : sa table, le préfixe de ses colonnes (et la fin du lien de ses enfants), son numéro, et les organes qu'elle transmet, dans l'ordre.</summary>
-    private sealed record Famille(string Table, string Prefixe, string Numero, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
+    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements, celui de ses enfants encore dans v2 (« ETJCM_ID_PRCLL »), et les
+    /// organes qu'elle transmet, dans l'ordre.</summary>
+    private sealed record Famille(string Table, string Prefixe, string Evenement, SourceDeFamille Source, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
 
-    private static readonly Famille Procedures = new("v2.PROCEDURE_COLLECTIVE", "PRCLL", "PRCLL_NUM_PC", "J", ["JCT", "JCS", "JC"], ["LQJ LIQ", "MDJ", "RDC", "CEP", "ADJ", "COP", "MJ"],
+    /// <summary>Les noms SQL d'une famille, « p » étant sa table.</summary>
+    private sealed record SourceDeFamille(string Id, string Colonnes, string Dossier, string NonInscrit, string Identite, string Adresse, string Envoyee, string EnvoyeeLe);
+
+    private static readonly Famille Procedures = new("pcol.ProcedureCollective", "PRCLL", "IdProcedure", new("Id",
+        """
+        p.NumeroProcedure AS Numero, p.NomAffaire, p.Solution, p.DateSolution, p.SecondeSolution, p.DateSecondeSolution, p.MotifCloture, p.DateCloture, p.DateCessationPaiements, p.DateOuverture, p.DateSauvegarde,
+               p.DateSortieCrise, p.DateRetablissementProfessionnel, p.RegimeProcedure, p.EstNonDiffusable, CASE WHEN p.IdDossier IS NULL THEN 1 ELSE 0 END AS EstSansDebiteur
+        """,
+        EcransGeneres.DebiteurPc.Dossier("p"), EcransGeneres.DebiteurPc.NonInscrit("p"), "p.IdIdentite", "p.IdAdresse", "EstEnvoyeeExperian", "EnvoyeeExperianLe"), "J", ["JCT", "JCS", "JC"], ["LQJ LIQ", "MDJ", "RDC", "CEP", "ADJ", "COP", "MJ"],
         ["CTRL", "EXP", "HUI", "SYN", "JENQ", "SENQ", "EXPD", "CI"]);
 
-    private static readonly Famille Preventions = new("v2.PREVENTION", "PREVE", "PREVE_NUM_PRV", "W", ["JCP"], ["CON", "MAH"], []);
+    private static readonly Famille Preventions = new("v2.PREVENTION", "PREVE", "IdPrevention", new("PREVE_ID_PREVE",
+        """
+        p.PREVE_NUM_PRV AS Numero, p.PREVE_NOM_AFFAIRE AS NomAffaire, p.PREVE_CODE_SOLUTION AS Solution, p.PREVE_DATE_SOLUTION AS DateSolution, p.PREVE_CODE_CLOTURE AS MotifCloture,
+               p.PREVE_DATE_CLOTURE AS DateCloture, p.PREVE_DATE_CESS_PAIEMENT AS DateCessationPaiements, CASE WHEN p.PREVE_ID_DSRCS IS NULL AND p.PREVE_ID_NINSC IS NULL THEN 1 ELSE 0 END AS EstSansDebiteur
+        """,
+        "p.PREVE_ID_DSRCS", "p.PREVE_ID_NINSC", "p.PREVE_ID_RPRTR", "p.PREVE_ID_ADRBS", "PREVE_TOP_EXPERIAN", "PREVE_DATE_EXPERIAN"), "W", ["JCP"], ["CON", "MAH"], []);
 
     /// <summary>EdiINTERJCTProcedureEdiSortant._ProcedureAExtraire, et celles modifiées depuis leur envoi.</summary>
     internal const string ProceduresAEnvoyer = """
-        SELECT PRCLL_ID_PRCLL AS Id FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_EXTERIEUR = 0 AND (PRCLL_TOP_EXPERIAN = 0 OR PRCLL_DATE_MAJ > PRCLL_DATE_EXPERIAN)
-          AND COALESCE(PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, PRCLL_DATE_RETABL_PROF, PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_OUVERTURE) <= @jour ORDER BY PRCLL_ID_PRCLL
+        SELECT Id FROM pcol.ProcedureCollective WHERE EstExterieure = 0 AND (EstEnvoyeeExperian = 0 OR ModifieeLe > EnvoyeeExperianLe)
+          AND COALESCE(DateSortieCrise, DateRetablissementProfessionnel, DateSauvegarde, DateOuverture) <= @jour ORDER BY Id
         """;
 
     /// <summary>EdiINTERJCTPreventionEdiSortant._PreventionAExtraire.</summary>
     internal const string PreventionsAEnvoyer = "SELECT PREVE_ID_PREVE AS Id FROM v2.PREVENTION WHERE COALESCE(PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION) <= @jour AND PREVE_TOP_EXPERIAN = 0 ORDER BY PREVE_ID_PREVE";
 
     private const string DepotAEnvoyer = """
-        SELECT o.DPTPC_ID_DPTPC AS Id FROM v2.DEPOT_PC AS o JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = o.DPTPC_ID_EVNPR
+        SELECT o.DPTPC_ID_DPTPC AS Id FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR
         WHERE o.DPTPC_CATEGORIE_DEPOT IS NOT NULL AND o.DPTPC_NUM_DEPOT IS NOT NULL AND o.DPTPC_DATE <= @jour AND o.DPTPC_TOP_EXPERIAN = 0
         """;
 
     /// <summary>EdiINTERJCTDepotPCEdiSortant._DepotPcAExtraire : un dépôt attend que sa procédure soit partie une fois.</summary>
     internal const string DepotsAEnvoyer = DepotAEnvoyer + """
-         AND EXISTS (SELECT * FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL AND PRCLL_NUM_PC IS NOT NULL AND PRCLL_DATE_EXPERIAN IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
+         AND EXISTS (SELECT * FROM pcol.ProcedureCollective AS p WHERE p.Id = e.IdProcedure AND p.NumeroProcedure IS NOT NULL AND p.EnvoyeeExperianLe IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
         """;
 
     /// <summary>EdiINTERJCTDepotPRVEdiSortant._DepotPrvAExtraire.</summary>
     internal const string DepotsDePreventionAEnvoyer = DepotAEnvoyer + """
-         AND EXISTS (SELECT * FROM v2.PREVENTION WHERE PREVE_ID_PREVE = e.EVNPR_ID_PREVE AND PREVE_NUM_PRV IS NOT NULL AND PREVE_DATE_EXPERIAN IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
+         AND EXISTS (SELECT * FROM v2.PREVENTION WHERE PREVE_ID_PREVE = e.IdPrevention AND PREVE_NUM_PRV IS NOT NULL AND PREVE_DATE_EXPERIAN IS NOT NULL) ORDER BY o.DPTPC_ID_DPTPC
         """;
 
-    /// <summary>Le débiteur : son affaire (« p.* »), son dossier, son non-inscrit ou son entreprise déclarée, et l'adresse de la procédure.</summary>
+    /// <summary>Le débiteur : son affaire, son dossier, son non-inscrit ou son entreprise déclarée, et l'adresse de la procédure.</summary>
     private static string LireDebiteur(Famille f, string id) => $"""
-        SELECT p.*, d.Id AS IdDossier, d.Siren AS SirenDossier, d.NumeroGestion, n.Numero AS NumeroNonInscrit, n.Siren AS SirenNonInscrit, r.SirenDeclare, j.Code AS Forme, h.CodeInfogreffe AS FormePartenaire,
+        SELECT {f.Source.Colonnes}, d.Id AS IdDossier, d.Siren AS SirenDossier, d.NumeroGestion, n.Numero AS NumeroNonInscrit, n.Siren AS SirenNonInscrit, r.SirenDeclare, j.Code AS Forme, h.CodeInfogreffe AS FormePartenaire,
                {ColonnesAdresse}
-        FROM {f.Table} AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.{f.Prefixe}_ID_DSRCS LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.{f.Prefixe}_ID_NINSC
-             LEFT JOIN rcs.Identite AS r ON r.Id = p.{f.Prefixe}_ID_RPRTR CROSS APPLY (SELECT CASE WHEN d.Id IS NULL THEN n.FormeJuridique ELSE m.FormeJuridique END AS Code) AS j
-             LEFT JOIN ref.FormeJuridique AS h ON h.Code = j.Code LEFT JOIN rcs.Adresse AS a ON a.Id = p.{f.Prefixe}_ID_ADRBS {JointuresAdresse}
-        WHERE p.{f.Prefixe}_ID_{f.Prefixe} = {id};
+        FROM {f.Table} AS p LEFT JOIN rcs.Dossier AS d ON d.Id = {f.Source.Dossier} LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id LEFT JOIN rcs.NonInscrit AS n ON n.Id = {f.Source.NonInscrit}
+             LEFT JOIN rcs.Identite AS r ON r.Id = {f.Source.Identite} CROSS APPLY (SELECT CASE WHEN d.Id IS NULL THEN n.FormeJuridique ELSE m.FormeJuridique END AS Code) AS j
+             LEFT JOIN ref.FormeJuridique AS h ON h.Code = j.Code LEFT JOIN rcs.Adresse AS a ON a.Id = {f.Source.Adresse} {JointuresAdresse}
+        WHERE p.{f.Source.Id} = {id};
         """;
 
     /// <summary>Les organes rendent tous les mêmes colonnes : leur fonction, qui ils sont, où les joindre. Un juge porte son numéro ; un mandataire ou un intervenant met son prénom dans le complément du nom.</summary>
@@ -89,13 +103,13 @@ public static partial class InterJuridictions
     private static readonly string LireProcedure = LireAffaireSuivie(Procedures) + """
 
 
-        SELECT e.EVNPR_DATE AS Date, e.EVNPR_DATE_PACT AS PoursuiteJusquAu, b.BDCCR_TYPE_BODACC AS Type, b.BDCCR_DATE_PUBLICITE AS Parution, b.BDCCR_NUMERO_ANNONCE AS Annonce
-        FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.EVNPR_ID_EVNPR
-        WHERE e.EVNPR_ID_PRCLL = @id AND e.EVNPR_SURVENU = 1 AND e.EVNPR_CODE_EVE_PRO <> ''
-        ORDER BY COALESCE(e.EVNPR_DATE_MAXI, e.EVNPR_DATE_MINI, e.EVNPR_DATE_FIXE) DESC, e.EVNPR_NUM_ORDRE DESC, e.EVNPR_ID_EVNPR DESC, b.BDCCR_DATE_PUBLICITE DESC, b.BDCCR_ID_BDCRC;
+        SELECT e.DateEvenement AS Date, e.DatePact AS PoursuiteJusquAu, b.BDCCR_TYPE_BODACC AS Type, b.BDCCR_DATE_PUBLICITE AS Parution, b.BDCCR_NUMERO_ANNONCE AS Annonce
+        FROM pcol.Evenement AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.Id
+        WHERE e.IdProcedure = @id AND e.EstSurvenu = 1
+        ORDER BY COALESCE(e.DateMaximale, e.DateMinimale, e.DateFixe) DESC, e.NumeroOrdre DESC, e.Id DESC, b.BDCCR_DATE_PUBLICITE DESC, b.BDCCR_ID_BDCRC;
 
-        SELECT EVNPR_CODE_EVE_PRO AS Code, MAX(COALESCE(EVNPR_DATE_MAXI, EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) AS Echeance FROM v2.EVENEMENT_PROCEDURE
-        WHERE EVNPR_ID_PRCLL = @id AND ISNULL(EVNPR_SURVENU, 0) = 0 AND ISNULL(EVNPR_DELAI_EXPIRE, 0) = 0 AND EVNPR_CODE_EVE_PRO IN ('1RJFINPO', '4CLO') GROUP BY EVNPR_CODE_EVE_PRO;
+        SELECT TypeEvenement AS Code, MAX(COALESCE(DateMaximale, DateMinimale, DateFixe)) AS Echeance FROM pcol.Evenement
+        WHERE IdProcedure = @id AND EstSurvenu = 0 AND EstDelaiExpire = 0 AND TypeEvenement IN ('1RJFINPO', '4CLO') GROUP BY TypeEvenement;
 
         SELECT ELMAC_DATE_LIMITE AS Limite FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = @id AND ELMAC_DATE_LIMITE IS NOT NULL ORDER BY ELMAC_DATE_LIMITE;
         """;
@@ -107,14 +121,14 @@ public static partial class InterJuridictions
     {
         var lu = await LireAsync(cn, LireProcedure, ct, ("@id", id));
         var (p, t) = (lu[0].Single(), new Travail(greffe, maintenant));
-        return Suivie(t, Procedures, id, lu, jaf => jaf["JAF_NON_REVELABLE_ON"] = Oui(p.B("PRCLL_NON_DIFFUSABLE")), jdb =>
+        return Suivie(t, Procedures, id, lu, jaf => jaf["JAF_NON_REVELABLE_ON"] = Oui(p.B("EstNonDiffusable")), jdb =>
         {
             DatesDeProcedure(t, p, jdb, lu[8]);
             foreach (var (code, champ) in new[] { ("1RJFINPO", "JDB_FIN_PERIODE_OBS_D"), ("4CLO", "JDB_LJ_CLO_D") }) jdb[champ] = Jour(lu[9].FirstOrDefault(e => e.T("Code") == code)?.D("Echeance"));
             if (lu[7].FirstOrDefault() is { } premiere) jdb["JDB_ORG_JAF_NO"] = premiere.T("Role");
             if (lu[10].Count > 0) jdb["JDB_DEPOT_OFFRES_LIMITE_D"] = Jour(lu[10][0].D("Limite"));
             if (lu[10].Count > 1) jdb["JDB_DEPOT_OFFRES_NOUV_LIMITE_D"] = Jour(lu[10][^1].D("Limite"));
-            jdb["JDB_AJ_LIQUID_ON"] = Oui(p.T("PRCLL_CODE_SOLUTION").StartsWith("LIJI", StringComparison.OrdinalIgnoreCase) && lu[2].Any(m => m.T("Fonction") == "ADJ"));
+            jdb["JDB_AJ_LIQUID_ON"] = Oui(p.T("Solution").StartsWith("LIJI", StringComparison.OrdinalIgnoreCase) && lu[2].Any(m => m.T("Fonction") == "ADJ"));
             (jdb["JDB_CH_CONS_PCL_NO"], jdb["JDB_PLAN_DUREE_TXT"]) = ("", "");
         });
     }
@@ -126,14 +140,14 @@ public static partial class InterJuridictions
         var (p, t) = (lu[0].Single(), new Travail(greffe, maintenant));
         return Suivie(t, Preventions, id, lu, jaf => jaf["JAF_NON_REVELABLE_ON"] = "1", jdb =>
         {
-            var (solution, le) = (p.T("PREVE_CODE_SOLUTION"), p.D("PREVE_DATE_SOLUTION"));
+            var (solution, le) = (p.T("Solution"), p.D("DateSolution"));
             if (le is not null && solution.Length > 0 && !t.AVenir(le))
             {
                 if (solution == "MA") (jdb["JDB_FP_C"], jdb["JDB_MADHOC_D"]) = ("MAH", Jour(le));
                 else if (solution is "CON" or "MACO") (jdb["JDB_FP_C"], jdb["JDB_CONCILIATION_D"]) = ("CONC", Jour(le));
                 jdb["JDB_FDE_C"] = "P2";
             }
-            if (p.T("PREVE_CODE_CLOTURE").Length > 0 && p.D("PREVE_DATE_CLOTURE") is { } fin && !t.AVenir(fin)) (jdb["JDB_PREV_CLO_D"], jdb["JDB_FDE_C"]) = (Jour(fin), "P1");
+            if (p.T("MotifCloture").Length > 0 && p.D("DateCloture") is { } fin && !t.AVenir(fin)) (jdb["JDB_PREV_CLO_D"], jdb["JDB_FDE_C"]) = (Jour(fin), "P1");
             if (lu[7].FirstOrDefault() is { } premiere) jdb["JDB_ORG_JAF_PREV_NO"] = premiere.T("Role");
         });
     }
@@ -141,9 +155,9 @@ public static partial class InterJuridictions
     private static Extrait Suivie(Travail t, Famille f, int id, List<List<Rangee>> lu, Action<Fiche> completerAffaire, Action<Fiche> completerDebiteur)
     {
         var p = lu[0].Single();
-        var numero = p.T(f.Numero);
-        Ordre Marquer(bool envoyee, DateTime? le) => new($"UPDATE {f.Table} SET {f.Prefixe}_TOP_EXPERIAN = @top, {f.Prefixe}_DATE_EXPERIAN = @le WHERE {f.Prefixe}_ID_{f.Prefixe} = @id", ("@top", envoyee), ("@le", le), ("@id", id));
-        if (p.Vide(f.Prefixe + "_ID_DSRCS") && p.Vide(f.Prefixe + "_ID_NINSC"))
+        var numero = p.T("Numero");
+        Ordre Marquer(bool envoyee, DateTime? le) => new($"UPDATE {f.Table} SET {f.Source.Envoyee} = @top, {f.Source.EnvoyeeLe} = @le WHERE {f.Source.Id} = @id", ("@top", envoyee), ("@le", le), ("@id", id));
+        if (p.N("EstSansDebiteur") == 1)
             return new Extrait(id, null, "", [Marquer(true, null)], [$"{numero} n'est liée ni à un dossier RCS ni à un non-inscrit : elle ne part pas, à corriger au greffe."]);
 
         var jaf = t.Ajouter("jaf", "JAF", numero);
@@ -153,7 +167,7 @@ public static partial class InterJuridictions
             t.Employer("CODE_ACTE_PROCE", premiere.T("Acte"));
         }
         jaf["JAF_TA_C"] = f.Type;
-        jaf["JAF_PO_C"] = p.T(f.Prefixe + "_CODE_CLOTURE").Length == 0 || t.AVenir(p.D(f.Prefixe + "_DATE_CLOTURE")) ? "ENCOURS" : "TERMJUG";
+        jaf["JAF_PO_C"] = p.T("MotifCloture").Length == 0 || t.AVenir(p.D("DateCloture")) ? "ENCOURS" : "TERMJUG";
         jaf.Numero("JAF_AU_NUM_C_ENROL", 0);
         jaf["JAF_GREFFE_D"] = Jour(t.Maintenant);
         completerAffaire(jaf);
@@ -176,7 +190,7 @@ public static partial class InterJuridictions
             if (chiffres.M("ChiffreAffaires") is { } ca) jdb["JDB_CA"] = (decimal.FromOACurrency(decimal.ToOACurrency(ca)) * 1000).ToString(CultureInfo.GetCultureInfo("fr-FR"));
             if (chiffres.N("Salaries") is { } salaries) jdb.Numero("JDB_NB_SALARIES", salaries);
         }
-        jdb["JDB_CESSATION_D"] = Jour(p.D(f.Prefixe + "_DATE_CESS_PAIEMENT"));
+        jdb["JDB_CESSATION_D"] = Jour(p.D("DateCessationPaiements"));
         completerDebiteur(jdb);
 
         t.Marques.Add(Marquer(t.Envoyee, t.Maintenant));
@@ -239,7 +253,7 @@ public static partial class InterJuridictions
     private static Fiche Debiteur(Travail t, string numero, Famille f, Rangee p)
     {
         var jpa = t.Ajouter("jpa", "JPA", numero);
-        (jpa["JPA_QP_C"], jpa["JPA_NO"], jpa["JPA_NOM_RS"], jpa["JPA_RCS_GR_NUME"]) = ("DF", "1", p.T(f.Prefixe + "_NOM_AFFAIRE"), t.Greffe);
+        (jpa["JPA_QP_C"], jpa["JPA_NO"], jpa["JPA_NOM_RS"], jpa["JPA_RCS_GR_NUME"]) = ("DF", "1", p.T("NomAffaire"), t.Greffe);
         var siren = new[] { p.T("SirenDossier"), p.T("SirenNonInscrit"), p.T("SirenDeclare") }.FirstOrDefault(s => s.Length > 0) ?? "";
         jpa["JPA_RCS_SIREN"] = siren.All(char.IsDigit) ? siren : "";
         var inscrit = !p.Vide("IdDossier");
@@ -261,7 +275,7 @@ public static partial class InterJuridictions
     private static void DatesDeProcedure(Travail t, Rangee p, Fiche jdb, List<Rangee> annonces)
     {
         var dernier = new DateTime(1900, 1, 1);
-        var simplifiee = p.T("PRCLL_REGIME_PC") is "5" or "7" or "8";
+        var simplifiee = p.T("RegimeProcedure") is "5" or "7" or "8";
 
         Rangee? Annonce(DateTime date, params string[] types) => annonces.FirstOrDefault(a => a.D("Date") == date && types.Contains(a.T("Type")));
         void Parution(Rangee? annonce, string champ)
@@ -284,23 +298,23 @@ public static partial class InterJuridictions
         // La solution qui commence ainsi, première ou seconde : sa date, si elle est rendue. Un code sans date est signalé au greffe, comme le courriel de RIG v2 à la hotline.
         (string Code, DateTime Date, bool Seconde)? Solution(string debut)
         {
-            foreach (var suffixe in new[] { "", "_2" })
+            foreach (var (solution, rendueLe, seconde) in new[] { ("Solution", "DateSolution", false), ("SecondeSolution", "DateSecondeSolution", true) })
             {
-                var code = p.T("PRCLL_CODE_SOLUTION" + suffixe);
+                var code = p.T(solution);
                 if (!code.StartsWith(debut, StringComparison.Ordinal)) continue;
-                if (p.D("PRCLL_DATE_SOLUTION" + suffixe) is { } date) return t.AVenir(date) ? null : (code, date, suffixe.Length > 0);
-                t.Signalements.Add($"la procédure {p.T("PRCLL_NUM_PC")} a une solution {code} sans date.");
+                if (p.D(rendueLe) is { } date) return t.AVenir(date) ? null : (code, date, seconde);
+                t.Signalements.Add($"la procédure {p.T("Numero")} a une solution {code} sans date.");
                 return null;
             }
             return null;
         }
 
-        if (p.D("PRCLL_DATE_SAUVEGARDE") is { } sauvegarde && !t.AVenir(sauvegarde)) Ouverture(sauvegarde, "SAUV", "A7", "P0003", "P0062");
-        if (p.D("PRCLL_DATE_TRAITEMENT_SORTIE_CRISE") is { } sortie && !t.AVenir(sortie)) Ouverture(sortie, "SCRISE", "AH", "P0082");
-        if (p.D("PRCLL_DATE_RETABL_PROF") is { } retablissement && !t.AVenir(retablissement)) Ouverture(retablissement, "RETAB", "AF");
-        if (p.D("PRCLL_DATE_OUVERTURE") is { } ouverture && !t.AVenir(ouverture) && !new[] { "PRCLL_CODE_SOLUTION", "PRCLL_CODE_SOLUTION_2" }.Any(c => p.T(c).StartsWith("LIJI", StringComparison.Ordinal)))
+        if (p.D("DateSauvegarde") is { } sauvegarde && !t.AVenir(sauvegarde)) Ouverture(sauvegarde, "SAUV", "A7", "P0003", "P0062");
+        if (p.D("DateSortieCrise") is { } sortie && !t.AVenir(sortie)) Ouverture(sortie, "SCRISE", "AH", "P0082");
+        if (p.D("DateRetablissementProfessionnel") is { } retablissement && !t.AVenir(retablissement)) Ouverture(retablissement, "RETAB", "AF");
+        if (p.D("DateOuverture") is { } ouverture && !t.AVenir(ouverture) && !new[] { "Solution", "SecondeSolution" }.Any(c => p.T(c).StartsWith("LIJI", StringComparison.Ordinal)))
         {
-            if (p.Vide("PRCLL_DATE_SAUVEGARDE"))
+            if (p.Vide("DateSauvegarde"))
             {
                 if (Ouverture(ouverture, "RJ", "A1", "P0014", "P0060")?.T("Type") == "P0060") jdb["JDB_FSO_TY_JU_C"] = "RP";
             }
@@ -356,9 +370,9 @@ public static partial class InterJuridictions
             EvenementDeSolution(crise.Date, crise.Seconde, "AI");
         }
         Plan("CS", "PCES", "A4", "P0018");
-        Plan("CT", (p.D("PRCLL_DATE_SAUVEGARDE") ?? p.D("PRCLL_DATE_OUVERTURE") ?? DateAbsente) <= new DateTime(2006, 1, 1) ? "PCONT" : "PRED", "A9", "P0020");
+        Plan("CT", (p.D("DateSauvegarde") ?? p.D("DateOuverture") ?? DateAbsente) <= new DateTime(2006, 1, 1) ? "PCONT" : "PRED", "A9", "P0020");
 
-        if (p.T("PRCLL_CODE_CLOTURE") is not { Length: > 0 } cloture || p.D("PRCLL_DATE_CLOTURE") is not { } fin || t.AVenir(fin)) return;
+        if (p.T("MotifCloture") is not { Length: > 0 } cloture || p.D("DateCloture") is not { } fin || t.AVenir(fin)) return;
         jdb["JDB_CLOT_D"] = Jour(fin);
         if (cloture.StartsWith("CIA", StringComparison.Ordinal)) jdb["JDB_CLOT_TYPE"] = "1";
         else if (cloture.StartsWith("CEP", StringComparison.Ordinal)) jdb["JDB_CLOT_TYPE"] = "2";
@@ -369,16 +383,16 @@ public static partial class InterJuridictions
     // ------------------------------------------------------------ les dépôts
 
     private static string LireDepot(Famille f) => $"""
-        SELECT o.DPTPC_NUM_DEPOT AS Numero, o.DPTPC_DATE AS Date, o.DPTPC_CATEGORIE_DEPOT AS Categorie, e.EVNPR_AUTEUR AS Auteur, e.EVNPR_AVEC_PIECE_NUMERISE AS EstNumerise, e.EVNPR_TYPE_DEPOSANT_GED AS TypeDeposant,
-               e.EVNPR_NOM_DEPOSANT_GED AS NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
-        FROM v2.DEPOT_PC AS o JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = o.DPTPC_ID_EVNPR
-             OUTER APPLY (SELECT JUG_CIVILITE AS Civilite, JUG_NOM AS Nom, JUG_PRENOM AS Prenom FROM v2.JUGE WHERE e.EVNPR_TYPE_DEPOSANT_GED = 'JUGE' AND JUG_ID_JUG = e.EVNPR_ID_DEPOSANT_GED
-                          UNION ALL SELECT MNDTR_CIVILITE, MNDTR_NOM, NULL FROM v2.MANDATAIRE WHERE e.EVNPR_TYPE_DEPOSANT_GED = 'MANDATAIRE' AND MNDTR_ID_MNDTR = e.EVNPR_ID_DEPOSANT_GED
-                          UNION ALL SELECT MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE e.EVNPR_TYPE_DEPOSANT_GED IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND MNDPC_ID_MNDPC = e.EVNPR_ID_DEPOSANT_GED) AS q
+        SELECT o.DPTPC_NUM_DEPOT AS Numero, o.DPTPC_DATE AS Date, o.DPTPC_CATEGORIE_DEPOT AS Categorie, e.Auteur, e.APieceNumerisee AS EstNumerise, e.TypeDeposant,
+               e.NomDeposant AS NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
+        FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR
+             OUTER APPLY (SELECT JUG_CIVILITE AS Civilite, JUG_NOM AS Nom, JUG_PRENOM AS Prenom FROM v2.JUGE WHERE e.TypeDeposant = 'JUGE' AND JUG_ID_JUG = e.IdDeposant
+                          UNION ALL SELECT MNDTR_CIVILITE, MNDTR_NOM, NULL FROM v2.MANDATAIRE WHERE e.TypeDeposant = 'MANDATAIRE' AND MNDTR_ID_MNDTR = e.IdDeposant
+                          UNION ALL SELECT MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE e.TypeDeposant IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND MNDPC_ID_MNDPC = e.IdDeposant) AS q
              LEFT JOIN ref.Civilite AS c ON c.Code = q.Civilite
         WHERE o.DPTPC_ID_DPTPC = @id;
 
-        {LireDebiteur(f, $"(SELECT e.EVNPR_ID_{f.Prefixe} FROM v2.DEPOT_PC AS o JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = o.DPTPC_ID_EVNPR WHERE o.DPTPC_ID_DPTPC = @id)")}
+        {LireDebiteur(f, $"(SELECT e.{f.Evenement} FROM v2.DEPOT_PC AS o JOIN pcol.Evenement AS e ON e.Id = o.DPTPC_ID_EVNPR WHERE o.DPTPC_ID_DPTPC = @id)")}
         """;
 
     private static readonly string LireDepotDeProcedure = LireDepot(Procedures), LireDepotDePrevention = LireDepot(Preventions);
@@ -402,7 +416,7 @@ public static partial class InterJuridictions
         t.Employer("CATEGORIE_DEPOT", o.T("Categorie"));
         jaf.Numero("JAF_AU_NUM_C_ENROL", 0);
         (jaf["JAF_TOP_JUGEMENT"], jaf["JAF_JUGEMENT_D"], jaf["JAF_PO_C"], jaf["JAF_GREFFE_D"], jaf["JAF_NON_REVELABLE_ON"]) = ("1", jour, position, Jour(maintenant), "0");
-        jaf["JAF_NO_FF"] = p.T(f.Numero);
+        jaf["JAF_NO_FF"] = p.T("Numero");
 
         var deposant = t.Ajouter("jpa", "JPA", numero);
         (deposant["JPA_QP_C"], deposant["JPA_NO"]) = ("DE", "1");
@@ -414,7 +428,7 @@ public static partial class InterJuridictions
         foreach (var (champ, valeur) in new[] { ("JHI_NO", 1), ("JHI_AU_NUM_C", -1), ("JHI_AU_NUM_C_ENROL", -1) }) jhi.Numero(champ, valeur);
 
         t.Marques.Add(new("UPDATE v2.DEPOT_PC SET DPTPC_TOP_EXPERIAN = @top, DPTPC_DATE_EXPERIAN = @le WHERE DPTPC_ID_DPTPC = @id", ("@top", t.Envoyee), ("@le", maintenant), ("@id", id)));
-        return new Extrait(id, t.Document(), $"{numero} ({p.T(f.Numero)})", t.Marques, t.Signalements);
+        return new Extrait(id, t.Document(), $"{numero} ({p.T("Numero")})", t.Marques, t.Signalements);
     }
 
     /// <summary>EvenementProcedure.NomDeposantGed : celui qui a déposé la pièce numérisée ; un juge est civil par son abrégé, un mandataire par son code.</summary>

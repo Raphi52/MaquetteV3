@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Base;
@@ -99,7 +100,7 @@ internal static partial class BancInfogreffe
                 AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS t JOIN dbo.Tires AS i ON i.Id = t.Id WHERE t.IdDepot = a.IdDepot);
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '1';
             UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 1, INSTN_DATE_EXPERIAN = '20260101';
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_EXPERIAN = 1, PRCLL_DATE_EXPERIAN = '20260101';
+            UPDATE pcol.ProcedureCollective SET EstEnvoyeeExperian = 1, EnvoyeeExperianLe = '20260101';
             UPDATE v2.DEPOT_PC SET DPTPC_TOP_EXPERIAN = 1, DPTPC_DATE_EXPERIAN = '20260101';
             """);
         await ComparerAsync(TransmissionsInfogreffe.CodeRcs, "actes et bilans déposés", actes, 0.9);
@@ -176,7 +177,7 @@ internal static partial class BancInfogreffe
                      ("MANDATAIRE", $"MNDTR_ID_MNDTR IN ({De("DEPOSANT")})"), ("EXPERIAN_HISTO_CENTRALISATION", $"EXPHC_INSTN_ID_INSTN IN ({De("ENTITE")})"),
                      ("OODRIVE_DOCUMENT_SIGNE", $"OODDS_ID_INSTN IN ({De("ENTITE")}) OR OODDS_ID_DCJDC IN ({De("DCJDC")})"),
                  })
-            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, "v2." + table);
+            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
     }
 
     /// <summary>
@@ -670,6 +671,7 @@ internal static partial class BancInfogreffe
     /// <summary>Le resultat de <paramref name="sql"/> dans une table neuve de la base jetable, aux memes types.</summary>
     private static async Task RecopierAsync(SqlConnection source, string sql, SqlConnection cible, string table)
     {
+        (sql, table) = await LiensDuJeu.EnTableNeuveAsync(sql, cible, table);
         var lignes = new DataTable();
         await using (var cmd = new SqlCommand(sql, source) { CommandTimeout = 300 })
         await using (var r = await cmd.ExecuteReaderAsync()) lignes.Load(r);

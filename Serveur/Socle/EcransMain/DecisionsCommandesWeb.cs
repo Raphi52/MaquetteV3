@@ -184,7 +184,7 @@ public static class DecisionsCommandesWeb
             return new(vue, [.. pieces], choix);
         }
 
-        private sealed record Procedure(int Id, int? Dossier, string Source, string Numero, bool? Diffusable,
+        private sealed record Procedure(int Id, int? Dossier, string Source, string Numero, bool Diffusable,
             DateTime? Ouverture, int? Entreprise);
 
         // CertificatsFailliteRepository.cs:189-250, ProcedureDeLaCibleQuery.cs:21-43,
@@ -194,23 +194,22 @@ public static class DecisionsCommandesWeb
             // Le blocage se cherche sur le répertoire, la procédure à éditer sur le dossier.
             // Ne pas éliminer une ligne incohérente avant le tri : elle pourrait masquer la dernière procédure.
             var procedures = await Lire($"""
-                SELECT p.PRCLL_ID_PRCLL,p.PRCLL_ID_DSRCS,p.PRCLL_NUMERO_SOURCE,p.PRCLL_NUM_PC,
-                    CASE WHEN (p.PRCLL_NON_DIFFUSABLE=1 AND p.PRCLL_ID_NINSC IS NULL)
-                           OR cl.R_CODECLOTUR_ARRET_DIFF_INFO=1 OR p.PRCLL_ETAT_PC='N' THEN 0
-                         WHEN p.PRCLL_NON_DIFFUSABLE IS NULL OR NULLIF(TRIM(p.PRCLL_ETAT_PC),'') IS NULL THEN NULL
-                         ELSE 1 END, p.PRCLL_DATE_OUVERTURE,p.PRCLL_ID_RPRTR
-                FROM v2.PROCEDURE_COLLECTIVE AS p WITH (HOLDLOCK)
-                LEFT JOIN v2.CODE_CLOTURE AS cl WITH (HOLDLOCK) ON cl.R_CODECLOTUR_VALEUR=p.PRCLL_CODE_CLOTURE
-                WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")} OR (@ni=0 AND p.PRCLL_ID_DSRCS=@id)
-                ORDER BY p.PRCLL_DATE_OUVERTURE DESC,p.PRCLL_ID_PRCLL DESC
+                SELECT p.Id AS PRCLL_ID_PRCLL,{DebiteurPc.Dossier("p")},p.NumeroSource AS PRCLL_NUMERO_SOURCE,p.NumeroProcedure AS PRCLL_NUM_PC,
+                    CASE WHEN (p.EstNonDiffusable=1 AND {DebiteurPc.NonInscrit("p")} IS NULL)
+                           OR cl.EstArretDiffusion=1 OR p.Etat='N' THEN 0
+                         ELSE 1 END, p.DateOuverture,p.IdIdentite
+                FROM pcol.ProcedureCollective AS p WITH (HOLDLOCK)
+                LEFT JOIN pcol.MotifCloture AS cl WITH (HOLDLOCK) ON cl.Code=p.MotifCloture
+                WHERE {PersonnesRcs.MemePersonne("p.IdIdentite", "@e")} OR (@ni=0 AND p.IdDossier=@id)
+                ORDER BY p.DateOuverture DESC,p.Id DESC
                 """, r => new Procedure(r.GetInt32(0), r[1] as int?, Texte(r,2), Texte(r,3),
-                    r.IsDBNull(4) ? null : r.GetInt32(4)==1, r[5] as DateTime?, r[6] as int?),
+                    r.GetInt32(4)==1, r[5] as DateTime?, r[6] as int?),
                 ("@e", entreprise), ("@ni",ni), ("@id",cible));
-            if (procedures.Any(p => p.Entreprise != entreprise || p.Diffusable is null))
-            { refus = "Rattachement ou diffusion de la procédure collective à vérifier."; return; }
+            if (procedures.Any(p => p.Entreprise != entreprise))
+            { refus = "Rattachement de la procédure collective à vérifier."; return; }
             procedure = procedures.FirstOrDefault(p => ni || p.Dossier == cible);
             if (procedure?.Source.Length == 0) procedure = null;
-            bool bloque = procedures.Count >= 2 || procedures.Any(p => p.Diffusable == true);
+            bool bloque = procedures.Count >= 2 || procedures.Any(p => p.Diffusable);
             bool averee = bloque && MemeSiren && procedure is { Diffusable: true };
             bool manuel = await Parametre("CMDWEB_FAILLITE_CONTROLE_MANUEL") != "0";
             if (bloque && procedure is null) { refus = EscalierCommande.AucunCertificatDelivrable; return; }

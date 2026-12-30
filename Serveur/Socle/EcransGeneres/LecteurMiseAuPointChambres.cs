@@ -38,13 +38,13 @@ internal sealed class LecteurMiseAuPointChambres : IRechercheEcran, IFicheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) aa.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
-               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, pc.PRCLL_NUM_PC AS NumeroPc,
+               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, pc.NumeroProcedure AS NumeroPc,
                {{AudiencesV2.Libelle}} AS Audience, {{LecteurRetourAudience.Composition}} AS Compo, COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a
         JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
         JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         {{AudiencesV2.Jointures}}
         WHERE i.INSTN_ID_PRCLL IS NOT NULL AND aa.CodePlumitif IS NULL AND /*filtre*/
         ORDER BY a.DateAudience, a.Heure, a.Id, aa.NumeroAppel, i.INSTN_NUM_ROLE, aa.Id

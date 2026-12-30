@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx) : les procédures collectives dont l'examen de clôture approche,
-/// lues dans la base V3 du greffe (v2.PROCEDURE_COLLECTIVE, v2.EVENEMENT_PROCEDURE, v2.INSTANCE, v2.GERER_PC recopiées ;
+/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, v2.INSTANCE, v2.GERER_PC recopiées ;
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_CLOT\PROC_CLOT\1-4-5 Selection PC\OPE_SELECT_PC.cs,
@@ -53,40 +53,40 @@ public static class LectureCloture
     internal static readonly LectureReglage CodeAffaireAv2006 = new("CLOT_CODE_AFFAIRE_AV2006", "", "PROC_CLOT.cs:59");
 
     /// <summary>La limite d'un évènement : ISNULL(EVNPR_DATE_MAXI, ISNULL(EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) (:447).</summary>
-    internal const string Limite = "ISNULL(e.EVNPR_DATE_MAXI, ISNULL(e.EVNPR_DATE_MINI, e.EVNPR_DATE_FIXE))";
+    internal const string Limite = "ISNULL(e.DateMaximale, ISNULL(e.DateMinimale, e.DateFixe))";
 
     /// <summary>Un évènement 4CLO futur de la PC p (:446).</summary>
     internal const string Evenement4Clo = """
-        e.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND e.EVNPR_SURVENU = 0 AND e.EVNPR_DELAI_EXPIRE = 0
+        e.IdProcedure = p.Id AND e.TypeEvenement LIKE '4CLO%' AND e.EstSurvenu = 0 AND e.EstDelaiExpire = 0
         """;
 
     /// <summary>Une PC de la grille, sans borne de date (:441-454) : du greffe, non clôturée, un 4CLO futur, aucune instance de clôture
     /// (@code1 à @code3) -- aussi le contrôle du courrier aux débiteurs (EcritureCloture.cs) sur les PC cochées.</summary>
     internal static readonly string AExaminer = $"""
-        p.PRCLL_EXTERIEUR = 0 AND p.PRCLL_CODE_CLOTURE IS NULL
-          AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE {Evenement4Clo})
+        p.EstExterieure = 0 AND p.MotifCloture IS NULL
+          AND EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE {Evenement4Clo})
           AND NOT EXISTS (SELECT 1 FROM v2.INSTANCE AS i
-                          WHERE i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL AND i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3))
+                          WHERE i.INSTN_ID_PRCLL = p.Id AND i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3))
         """;
 
     // « Dernier courrier envoyé » (:678-682) : la plus grande date des évènements de la PC au code du courrier aux débiteurs
     // (@courrier, réglage CLOT_EVE_PRO_INCITR : le seul mode de clôture que l'écran V3 joue, EcritureCloture.cs). « Huissier » :
     // l'expression du premier huissier de la PC (HuissierPc).
     private static string Requete(string huissier) => $"""
-        SELECT TOP (@plafond) p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE, d.NumeroGestion,
+        SELECT TOP (@plafond) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, d.NumeroGestion,
                lim.Limite, {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateurs, COUNT(*) OVER () AS Total,
-               (SELECT MAX(c.EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE AS c
-                WHERE c.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND c.EVNPR_CODE_EVE_PRO = @courrier) AS DernierCourrier,
+               (SELECT MAX(c.DateEvenement) FROM pcol.Evenement AS c
+                WHERE c.IdProcedure = p.Id AND c.TypeEvenement = @courrier) AS DernierCourrier,
                {huissier} AS Huissier
-        FROM v2.PROCEDURE_COLLECTIVE AS p
-        CROSS APPLY (SELECT TOP (1) {Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
-                     WHERE {Evenement4Clo} ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS lim
-        LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
+        FROM pcol.ProcedureCollective AS p
+        CROSS APPLY (SELECT TOP (1) {Limite} AS Limite FROM pcol.Evenement AS e
+                     WHERE {Evenement4Clo} ORDER BY e.DateEvenement DESC, e.Id DESC) AS lim
+        LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs'
         WHERE {AExaminer}
-          AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e
+          AND EXISTS (SELECT 1 FROM pcol.Evenement AS e
                       WHERE {Evenement4Clo}
                         AND (@au IS NULL OR (@du IS NULL AND {Limite} < @au) OR (@du IS NOT NULL AND {Limite} BETWEEN @du AND @au)))
-        ORDER BY p.PRCLL_NUM_PC, p.PRCLL_ID_PRCLL
+        ORDER BY p.NumeroProcedure, p.Id
         """;
 
     /// <summary>Le code de l'évènement du courrier aux débiteurs (ParamCLOT_CodeEvePro, mode 5 : PROC_CLOT.cs:232).</summary>
@@ -175,7 +175,7 @@ public static class LectureCloture
             return "CAST('' AS varchar(1))";
         return $"""
             ISNULL((SELECT TOP (1) {NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", Colonne(colonnes, "v2.INTERVENANT_PC", "h", "INTRP_COMPLEMENT_NOM"))}
-                    FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = {pc}.PRCLL_ID_PRCLL AND h.INTRP_FONCTION_PC = 'HUI'
+                    FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = {pc}.Id AND h.INTRP_FONCTION_PC = 'HUI'
                     ORDER BY {OrdreHuissiers(colonnes)}), '')
             """;
     }
@@ -203,7 +203,7 @@ public static class LectureCloture
     internal const string FiltreConvocations = """
           AND i.INSTN_CODE_AFFAIRE IN (@code2, @code3)
           AND i.INSTN_DATE_ENROLEMENT >= @liv
-          AND NOT EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO IN (@conv1))
+          AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN AND c.TypeEvenement IN (@conv1))
           AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj
                LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
                WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND ISNULL(td.R_TYPEDECISI_ADD_EXPERTISE, 0) = 0
@@ -236,17 +236,17 @@ public static class LectureCloture
     /// saisine d'office. <paramref name="huissier"/> : l'huissier de la convocation (<see cref="HuissierConvocation"/>).
     /// </summary>
     private static string RequeteEnrolements(string huissier, string filtre) => $"""
-        SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
-               ISNULL(ap.R_CODEACTEPR_LIBELLE_ECRAN, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
+        SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
+               ISNULL(ap.Libelle, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
                app.DateAudience, app.Heure, app.Chambre, app.TypeClassement, app.HeureAppel,
-               conv.EVNPR_CODE_EVE_PRO AS Convocation, conv.EVNPR_DATE AS DateConvocation, {huissier} AS HuissierConvocation,
-               (SELECT MAX(e.EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE AS e
-                WHERE e.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND e.EVNPR_SURVENU = 1) AS ExamenSurvenu,
+               conv.TypeEvenement AS Convocation, conv.DateEvenement AS DateConvocation, {huissier} AS HuissierConvocation,
+               (SELECT MAX(e.DateEvenement) FROM pcol.Evenement AS e
+                WHERE e.IdProcedure = p.Id AND e.TypeEvenement LIKE '4CLO%' AND e.EstSurvenu = 1) AS ExamenSurvenu,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i
-        JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-        LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
+        JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
         OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation FROM v2.PARTIE AS pr
                      WHERE pr.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pr.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS dem
         OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation, COUNT(*) OVER () AS Nombre FROM v2.PARTIE AS pr
@@ -254,9 +254,9 @@ public static class LectureCloture
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.Heure, a.Chambre, aa.TypeClassement, aa.HeureAppel
                      FROM pcol.AppelAffaire AS aa LEFT JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
                      WHERE aa.IdInstance = i.INSTN_ID_INSTN ORDER BY aa.NumeroOrdre, aa.Id) AS app
-        OUTER APPLY (SELECT TOP (1) e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e
-                     WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1 AND e.EVNPR_CODE_EVE_PRO IN (@conv1, @conv2, @conv3)
-                     ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS conv
+        OUTER APPLY (SELECT TOP (1) e.Id, e.TypeEvenement, e.DateEvenement FROM pcol.Evenement AS e
+                     WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1 AND e.TypeEvenement IN (@conv1, @conv2, @conv3)
+                     ORDER BY e.DateEvenement DESC, e.Id DESC) AS conv
         WHERE i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3)
           AND (@du IS NULL OR i.INSTN_DATE_ENROLEMENT >= @du) AND (@au IS NULL OR i.INSTN_DATE_ENROLEMENT < DATEADD(day, 1, @au))
           {filtre}
@@ -293,7 +293,7 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<EnrolementClotureLu>();
         var total = 0;
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.EVENEMENT_PROCEDURE", "v2.DEMANDE_EDITION");
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "pcol.Evenement", "v2.DEMANDE_EDITION");
         await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements(HuissierConvocation(colonnes), filtre), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
@@ -318,12 +318,12 @@ public static class LectureCloture
     /// de la PC, ou celui choisi dans la grille d'enrôlement : EcritureCloture.EnrolerAsync, OPE_SELECT_PC.cs:1926-1962) ; vide sinon, ou
     /// si la base ne porte pas ces colonnes.</summary>
     private static string HuissierConvocation(HashSet<string> colonnes)
-        => new[] { "v2.EVENEMENT_PROCEDURE.EVNPR_NUMERO_SOURCE", "v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE",
+        => new[] { "pcol.Evenement.NumeroSource", "v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE",
                    "v2.DEMANDE_EDITION.DMNED_CODE_ENTITE_DESTINATAIRE", "v2.DEMANDE_EDITION.DMNED_DESIGNATION_DESTINATAIRE" }.All(colonnes.Contains)
             ? """
               (SELECT TOP (1) de.DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION AS de
-               JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
-               WHERE ev.EVNPR_ID_EVNPR = conv.EVNPR_ID_EVNPR AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI' ORDER BY de.DMNED_ID_DMNED)
+               JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE
+               WHERE ev.Id = conv.Id AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI' ORDER BY de.DMNED_ID_DMNED)
               """
             : "CAST('' AS varchar(1))";
 }

@@ -83,7 +83,7 @@ internal static class EditionTribunalDigital
         const string Partie = "SELECT 1 AS Rang, PRT_SIREN AS Siren, PRT_DESIGNATION AS Nom, PRT_DATE_NAISSANCE AS Naissance, PRT_TELEPHONE AS Telephone, PRT_ADRESSE_MAIL AS Courriel, '' AS Cnbf FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v AND PRT_QUALIF_PARTIE NOT LIKE 'I%'",
             Procedure = """
                 SELECT 2 AS Rang, ISNULL(d.Siren, n.Siren) AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, '' AS Telephone, '' AS Courriel, '' AS Cnbf
-                FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC WHERE p.PRCLL_NUMERO_SOURCE = @v
+                FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.NumeroSource = @v
                 """;
         string Avocat(string cle) => $"SELECT 3 AS Rang, MNDTR_SIREN AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, MNDTR_TELEPHONE AS Telephone, MNDTR_ADRESSE_MAIL AS Courriel, MNDTR_NUMERO_CNBF AS Cnbf FROM v2.MANDATAIRE WHERE {cle} = @v";
         var deLaPartie = code.StartsWith("PART_", StringComparison.Ordinal);

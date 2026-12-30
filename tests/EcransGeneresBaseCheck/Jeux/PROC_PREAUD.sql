@@ -74,7 +74,7 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 
 -- LA COLONNE « JUGE » DE L'ORDRE DES AFFAIRES (troisieme controle du lot 7, 27/11/2026 ; FichesAudienceV2.PreparationAsync,
 -- OPE_ORDRE_INSTANCE.cs:69-107). Les tables des organes de PC : les definitions de PROC_CHM.sql (joue avant). Aucune ligne dans
--- v2.PROCEDURE_COLLECTIVE (lue sans filtre par PROC_MPC) : les organes visent les PC 1703911-1703913 par leur identifiant.
+-- jeu.ProcedureCollectiveV2 (lue sans filtre par PROC_MPC) : les organes visent les PC 1703911-1703913 par leur identifiant.
 --   - 1703130 (17/12/2001, P17S, sans section) : 2026J17671 (PC 1703911 : un JC en mission au rang 1, un JCT en mission au rang 2,
 --     un JCT en fin de mission au rang 1) -> le JCT en mission, « M. TITULAIRE Luc » ; 2026J17672 (PC 1703912 : un JC seul, civilite
 --     ND, sans prenom) -> « COLLEGE » ; 2026J17673, sans PC -> vide ;
@@ -123,7 +123,7 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 --     (FINI, ecarte ; jumeau : le MDJ), un ADJ en mission (ADMIN SCP). Ordre de la liste de la PC : fonction decroissante (MDJ avant
 --     LIQ), MandatairePC_PC.cs:257 -> « [2] MANDA /LIQUI Paul » (le « / » de chacun apres Trim, le dernier retire) et « ADMIN SCP » ;
 --   - 2026J17677 (PC 1703915) : un ADJ seul en mission (SOLO), un MDJ en fin de mission (ecarte) -> mandataire vide, « SOLO ».
--- Aucun juge-commissaire pour ces PC : la colonne « Juge » reste vide. Aucune ligne dans v2.PROCEDURE_COLLECTIVE (lue sans filtre).
+-- Aucun juge-commissaire pour ces PC : la colonne « Juge » reste vide. Aucune ligne dans jeu.ProcedureCollectiveV2 (lue sans filtre).
 EXEC sp_executesql N'
 INSERT INTO v2.MANDATAIRE_PC (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES
     (1703714, ''ME'', ''MANDA'', NULL), (1703715, ''ME'', ''LIQUI'', ''Paul''), (1703716, ''ME'', ''FINI'', NULL),

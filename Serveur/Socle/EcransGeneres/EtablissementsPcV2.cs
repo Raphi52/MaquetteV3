@@ -501,7 +501,7 @@ internal static class EtablissementsPcV2
         // UpdateAdressePC (OPE_ETABLISSEMENT_PC.cs:105-114) : l'adresse de l'établissement d'ordre 1 copiée à la PC ou à la prévention.
         if (m.CopieAdressePc)
         {
-            var (table, colonne, cle) = p.Pc ? ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_ADRBS", "PRCLL_ID_PRCLL") : ("v2.PREVENTION", "PREVE_ID_ADRBS", "PREVE_ID_PREVE");
+            var (table, colonne, cle) = p.Pc ? ("pcol.ProcedureCollective", "IdAdresse", "Id") : ("v2.PREVENTION", "PREVE_ID_ADRBS", "PREVE_ID_PREVE");
             await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @a WHERE {cle} = @p", ct,
                 new SqlParameter("@a", (object?)idAdresse ?? DBNull.Value), new SqlParameter("@p", p.Id));
             traces.Add(new("affaire", $"l'adresse de {p.EnMots}", p.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,

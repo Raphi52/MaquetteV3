@@ -16,7 +16,7 @@
     <Compile Include="RegistrePc.cs" />
     <Compile Include="CourrierLrar.cs" />
     <Compile Include="Demandes.cs" />
-    <Compile Include="../Communs/LiensDuJeu.cs" />
+    <Compile Include="../Communs/LiensDuJeu*.cs" />
     <Compile Include="ImprimeLrar.cs" />
     <Compile Include="MinutesRedaction.cs" />
     <Compile Include="PliCompletLrar.cs" />

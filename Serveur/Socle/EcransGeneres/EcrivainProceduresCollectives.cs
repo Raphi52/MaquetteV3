@@ -45,8 +45,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      n'est pas obligatoire) ;
 ///   5. DoVerifier de l'operation (erreurs bloquantes ; les avertissements de RIG v2 ne bloquent pas,
 ///      FrmRapportVerification.cs:117) : PC sans adresse -> « L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins
-///      un établissement avec une adresse. », sinon PC sans entreprise reconnue -> « L'entreprise de la PC n'a pas été reconnue. Veuillez
-///      vérifier la saisie de l'entreprise ou veuillez contacter AMITEL. » (OPE_PROCEDURE_COLLECTIVE.cs:867-872) ;
+///      un établissement avec une adresse. » (OPE_PROCEDURE_COLLECTIVE.cs:867-869) ; son refus suivant, « L'entreprise de la PC n'a pas
+///      été reconnue » (:870-872), n'a plus d'objet : une procédure a toujours son débiteur (pcol.ProcedureCollective.IdIdentite) ;
 ///      prevention sans adresse, ou sans dossier RCS ni non-inscrit -> « L'adresse de la prévention n'est pas renseignée. Veuillez
 ///      saisir au moins un établissement avec une adresse. » (OPE_PREVENTION.cs:410-417) ;
 ///   6. une modification facturee ou tarifee sans article : « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110), au champ
@@ -680,8 +680,6 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // 4. DoVerifier de l'operation (erreurs bloquantes), sur l'adresse que la PC aura après le geste.
         if (p.Pc && !avecAdresse)
             return Rouge(ClefEtablissement, "L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
-        if (p.Pc && !p.AvecEntreprise)
-            return Rouge(GesteEcran.Cle(SectionEntite, ChampNumero), "L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.");
         if (!p.Pc && (!avecAdresse || !p.AvecEntreprise))
             return Rouge(ClefEtablissement, "L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
 
@@ -1105,22 +1103,20 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             parametres.Add(new SqlParameter("@crisChange", autresDatesChangees.Contains(ChampsPcV2.ChampSortieCrise) ? 1 : 0));
             parametres.Add(new SqlParameter("@cris", (object?)p.SortieDeCrise ?? DBNull.Value));
             var touchees = await geste.EcrireAsync("""
-                UPDATE v2.PROCEDURE_COLLECTIVE SET
-                    PRCLL_DATE_CESS_PAIEMENT = @date,
-                    PRCLL_DATE_OUVERTURE = CASE WHEN @ouvChange = 1 THEN @ouv ELSE PRCLL_DATE_OUVERTURE END,
-                    PRCLL_DATE_SAUVEGARDE = CASE WHEN @sauvChange = 1 THEN @sauv ELSE PRCLL_DATE_SAUVEGARDE END,
-                    PRCLL_DATE_RETABL_PROF = CASE WHEN @retablChange = 1 THEN @retabl ELSE PRCLL_DATE_RETABL_PROF END,
-                    PRCLL_DATE_TRAITEMENT_SORTIE_CRISE = CASE WHEN @crisChange = 1 THEN @cris ELSE PRCLL_DATE_TRAITEMENT_SORTIE_CRISE END,
-                    PRCLL_FORFAIT_FACTURE = CASE WHEN @forfChange = 1 THEN @forf ELSE PRCLL_FORFAIT_FACTURE END,
-                    PRCLL_DEPARTEMENT_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_DEPARTEMENT_RM END,
-                    PRCLL_NUM_RM = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_NUM_RM END,
-                    PRCLL_RM_DEPENDANT = CASE WHEN PRCLL_INSCRIT_REGISTRE_METIER = 1 THEN PRCLL_RM_DEPENDANT END,
-                    PRCLL_JURIDICTION_EXTERIEURE = CASE WHEN PRCLL_EXTERIEUR = 1 THEN PRCLL_JURIDICTION_EXTERIEURE END,
-                    PRCLL_ETAT_PC = @etat, PRCLL_TYPE_PC = @type,
-                    PRCLL_COMPTEUR_MAJ = ISNULL(PRCLL_COMPTEUR_MAJ, 0) + 1, PRCLL_DATE_MAJ = @maintenant,
-                    PRCLL_ETAT_INFO = CASE WHEN PRCLL_ETAT_INFO IN ('1', '2') THEN PRCLL_ETAT_INFO
-                                           WHEN PRCLL_ETAT_INFO IN ('3', '4', '5', '6') THEN '2' ELSE '1' END
-                WHERE PRCLL_ID_PRCLL = @id
+                UPDATE pcol.ProcedureCollective SET
+                    DateCessationPaiements = @date,
+                    DateOuverture = CASE WHEN @ouvChange = 1 THEN @ouv ELSE DateOuverture END,
+                    DateSauvegarde = CASE WHEN @sauvChange = 1 THEN @sauv ELSE DateSauvegarde END,
+                    DateRetablissementProfessionnel = CASE WHEN @retablChange = 1 THEN @retabl ELSE DateRetablissementProfessionnel END,
+                    DateSortieCrise = CASE WHEN @crisChange = 1 THEN @cris ELSE DateSortieCrise END,
+                    EstAuForfait = CASE WHEN @forfChange = 1 THEN @forf ELSE EstAuForfait END,
+                    DepartementMetiers = CASE WHEN EstInscriteMetiers = 1 THEN DepartementMetiers END,
+                    NumeroMetiers = CASE WHEN EstInscriteMetiers = 1 THEN NumeroMetiers END,
+                    DependanceMetiers = CASE WHEN EstInscriteMetiers = 1 THEN DependanceMetiers END,
+                    JuridictionExterieure = CASE WHEN EstExterieure = 1 THEN JuridictionExterieure END,
+                    Etat = @etat, TypeProcedure = @type,
+                    ModifieeLe = @maintenant
+                WHERE Id = @id
                 """, ct, [.. parametres]);
             if (touchees != 1) throw new InvalidOperationException($"PC {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
             // ProcedureCollective.Sauve (:2971) : l'etape « Etablissements de la procédure » de PROC_MPC (PROC_MPC.cs:326-327) charge leur liste,
@@ -1128,15 +1124,15 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // fix-ok: cause lue le 03/12/2026 -- un type d'adresse '' est « vide » pour la V2 (DBString : chaine vide = isNull, DBObject.cs:158-166) ;
             // le recomptage par IS NOT NULL le comptait. Banc : PROC_MPC.sql pose un etablissement sans type (bloc 10 de PROC_MPC.gestes).
             if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct)).Contains("ETBPC_TYPE_ADRESSE")
-                && (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_NOMBRE_ETABLISSEMENT"))
+                && (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NombreEtablissements"))
             {
                 int? avantNombre = null, nombre = 0;
                 await using (var r = await geste.LireAsync("""
-                    SELECT p.PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND ISNULL(e.ETBPC_TYPE_ADRESSE, '') <> '')
-                    FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
+                    SELECT p.NombreEtablissements AS PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = p.Id AND ISNULL(e.ETBPC_TYPE_ADRESSE, '') <> '')
+                    FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
                     """, ct, new SqlParameter("@id", p.Id)))
                     if (await r.ReadAsync(ct)) { avantNombre = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); nombre = r.GetInt32(1); }
-                await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NOMBRE_ETABLISSEMENT = @n WHERE PRCLL_ID_PRCLL = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET NombreEtablissements = @n WHERE Id = @id", ct,
                     new SqlParameter("@n", (short)nombre!.Value), new SqlParameter("@id", p.Id));
                 if (avantNombre != nombre)
                 {
@@ -1264,8 +1260,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     sourceExpire = source;
                 }
                 survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, codeSurvenu, dateEvenement, ct, porteur);
-                if (sourceExpire is not null && (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_NUMERO_SOURCE_EP_LIE"))
-                    await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUMERO_SOURCE_EP_LIE = @s WHERE EVNPR_ID_EVNPR = @id", ct,
+                if (sourceExpire is not null && (await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct)).Contains("NumeroSourceLie"))
+                    await geste.EcrireAsync("UPDATE pcol.Evenement SET NumeroSourceLie = @s WHERE Id = @id", ct,
                         new SqlParameter("@s", sourceExpire), new SqlParameter("@id", survenu.Id));
                 tracesAjouts.Add(new TraceGeste("affaire", $"l'évènement {codeSurvenu.Code} de {p.EnMots}", survenu.Id.ToString(CultureInfo.InvariantCulture),
                     "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
@@ -1276,10 +1272,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             idSurvenuEcrit = survenu.Id;
             await DepotsPcV2.PoserConvocationAsync(geste, survenu.Id, codeSurvenu.Code, ct);
             // L'auteur et le texte de l'agent remplacent le texte du code (OPE_EVENEMENT.cs:245-250). Lot 38 du plan-9ec7f16d.
-            var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-            foreach (var (colonne, valeur) in new[] { ("EVNPR_AUTEUR", auteurSurvenu), ("EVNPR_TEXTE", texteSurvenu) })
+            var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
+            foreach (var (colonne, valeur) in new[] { ("Auteur", auteurSurvenu), ("Texte", texteSurvenu) })
                 if (valeur.Length > 0 && colonnesEvenement.Contains(colonne))
-                    await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {colonne} = @v WHERE EVNPR_ID_EVNPR = @id", ct, new SqlParameter("@v", valeur), new SqlParameter("@id", survenu.Id));
+                    await geste.EcrireAsync($"UPDATE pcol.Evenement SET {colonne} = @v WHERE Id = @id", ct, new SqlParameter("@v", valeur), new SqlParameter("@id", survenu.Id));
             // Son dépôt (OPE_DEPOT.DoPreparationObjetsBeforeOperation, :213-226 : le numéro de la série de sa catégorie, l'année de sa date), le déposant
             // de sa pièce numérisée (EVNPR_ID_DEPOSANT_GED), puis son certificat sur la demande de la modification (DoGenererLesEditions, :238-276).
             if (depotSurvenu is not null)
@@ -1691,11 +1687,11 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// OPE_EVENEMENT.cs:606-617 : R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, PC non extérieure ou prévention) ? Une colonne absente (un banc) : non.</summary>
     private static async Task<bool> AvecCasierAsync(GesteEnCours geste, ProcedureLue p, string code, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE")) return false;
-        var exterieure = p.Pc && (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_EXTERIEUR")
-            ? "AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc AND ISNULL(p.PRCLL_EXTERIEUR, 0) = 1)" : "";
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("ACasierJudiciaire")) return false;
+        var exterieure = p.Pc && (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("EstExterieure")
+            ? "AND NOT EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.Id = @pc AND ISNULL(p.EstExterieure, 0) = 1)" : "";
         await using var r = await geste.LireAsync($"""
-            SELECT 1 FROM v2.CODE_EVE_PRO AS c WHERE c.R_CODEEVEPRO_VALEUR = @c AND ISNULL(c.R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, 0) = 1 {exterieure}
+            SELECT 1 FROM pcol.TypeEvenement AS c WHERE c.Code = @c AND ISNULL(c.ACasierJudiciaire, 0) = 1 {exterieure}
             """, ct, new SqlParameter("@c", code), new SqlParameter("@pc", p.Id));
         return await r.ReadAsync(ct);
     }
@@ -1737,8 +1733,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             return (null, $"Le paramètre d'édition {codeParametre} (certificat de dépôt) n'existe pas dans la base du greffe : RIG v2 ne peut pas rééditer le certificat.");
         // Le déposant de la pièce numérisée (EVNPR_ID_DEPOSANT_GED, un mandataire en mission sur la procédure), s'il n'est pas « AUTRE » (:268-276).
         DepotsPcV2.Deposant? deposant = null;
-        var colEv = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        if (colEv.Contains("EVNPR_ID_DEPOSANT_GED") && colEv.Contains("EVNPR_TYPE_DEPOSANT_GED")
+        var colEv = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
+        if (colEv.Contains("IdDeposant") && colEv.Contains("TypeDeposant")
             && (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_FONCTION_PC"))
         {
             var porteur = p.Pc ? "PRCLL" : "PREVE";
@@ -1746,10 +1742,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             (string Fonction, int Id, string Abrege, string? Reference)? organe = null;
             await using (var r = await geste.LireAsync($"""
                 SELECT TOP (1) g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {reference} AS Reference
-                FROM v2.EVENEMENT_PROCEDURE AS ev
-                JOIN v2.GERER_PC AS g ON g.GRRPC_ID_MNDPC = ev.EVNPR_ID_DEPOSANT_GED AND g.GRRPC_ID_{porteur} = @p AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
+                FROM pcol.Evenement AS ev
+                JOIN v2.GERER_PC AS g ON g.GRRPC_ID_MNDPC = ev.IdDeposant AND g.GRRPC_ID_{porteur} = @p AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
                 JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
-                WHERE ev.EVNPR_ID_EVNPR = @e AND ev.EVNPR_AVEC_PIECE_NUMERISE = 1 AND ISNULL(ev.EVNPR_TYPE_DEPOSANT_GED, '') <> 'AUTRE'
+                WHERE ev.Id = @e AND ev.APieceNumerisee = 1 AND ISNULL(ev.TypeDeposant, '') <> 'AUTRE'
                 ORDER BY g.GRRPC_NUM_ORDRE
                 """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@e", cible.Id)))
                 if (await r.ReadAsync(ct))
@@ -1821,14 +1817,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// par date de saisine.</summary>
     private static async Task ActeSaisineAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await geste.EcrireAsync("""
-            UPDATE v2.PROCEDURE_COLLECTIVE SET
-                PRCLL_CODE_ACTE_PROCE = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i
+            UPDATE pcol.ProcedureCollective SET
+                TypeActeProcedure = (SELECT TOP (1) i.INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE AS i
                                          WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
                                          ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN),
-                PRCLL_DATE_ACTE = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i
+                DateActe = (SELECT TOP (1) i.INSTN_DATE_ACTE FROM v2.INSTANCE AS i
                                    WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08'
                                    ORDER BY i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_ID_INSTN)
-            WHERE PRCLL_ID_PRCLL = @id AND PRCLL_CODE_ACTE_PROCE IS NULL
+            WHERE Id = @id AND TypeActeProcedure IS NULL
               AND EXISTS (SELECT 1 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = @id AND i.INSTN_TYPE_INSTANCE = '08')
             """, ct, new SqlParameter("@id", idPc));
 
@@ -1840,7 +1836,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     internal static async Task RecalculerAsync(GesteEnCours geste, ProcedureLue p, CancellationToken ct)
     {
         if (!p.Pc) return;
-        await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ETAT_PC = @etat, PRCLL_TYPE_PC = @type WHERE PRCLL_ID_PRCLL = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET Etat = @etat, TypeProcedure = @type WHERE Id = @id", ct,
             new SqlParameter("@etat", EtatPc(p)), new SqlParameter("@type", TypePc(p)), new SqlParameter("@id", p.Id));
         await ActeSaisineAsync(geste, p.Id, ct);
     }

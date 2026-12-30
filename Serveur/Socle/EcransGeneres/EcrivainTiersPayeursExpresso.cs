@@ -144,7 +144,7 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         // frmPayeurListe.frm:218-261 : un payeur lié à une PC, une prévention, une facture ou une ventilation ne se supprime pas.
         await using (var r = await geste.LireAsync("""
                          SELECT
-                           (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PYEUR = @id),
+                           (SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE IdPayeur = @id),
                            (SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PYEUR = @id),
                            (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_PYEUR = @id),
                            (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_PYEUR = @id)

@@ -197,7 +197,6 @@ internal static class Banc
                 DMEER_DATE_ENVOI datetime NULL, DMEER_EMAIL varchar(128) NULL, DMEER_ERREUR varchar(max) NULL, DMEER_DATE_CREATION datetime NULL,
                 DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Les affaires judiciaires et leurs decisions (les colonnes que la GED lit).
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_NUM_PC varchar(11) NULL, PRCLL_ID_PRCLL_PC_JOINTE int NULL);
             CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(11) NULL, PREVE_ID_PREVE_JOINTE int NULL);
             CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_ID_PRCLL int NULL, INSTN_ID_PREVE int NULL);
             CREATE TABLE v2.MESURE (MSINS_ID_MSINS int NOT NULL PRIMARY KEY, MSINS_NUM_MESURE varchar(11) NULL, MSINS_ID_INSTN int NULL);
@@ -235,7 +234,7 @@ internal static class Banc
             INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur, Copie, LibelleEcran)
             VALUES ('GEDJUD', 'Documents du greffe', 'Veuillez trouver les documents du greffe.', 0, 'greffe@banc.example', 'archives@banc.example', 'GED judiciaire');
             -- Une PC et sa PC jointe (chacune son instance et sa decision), une PC d'une autre affaire, une prevention sans prevention jointe.
-            INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (3970101, '2026PC0001', NULL), (3970102, '2026PC0002', 3970101), (3970103, '2026PC0003', NULL);
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_PRCLL_PC_JOINTE) VALUES (3970101, '2026PC0001', NULL), (3970102, '2026PC0002', 3970101), (3970103, '2026PC0003', NULL);
             INSERT INTO v2.PREVENTION VALUES (3970401, '2026PR0001', NULL);
             INSERT INTO v2.INSTANCE VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
                 (3970204, '2026J00004', NULL, 3970401);
@@ -261,7 +260,6 @@ internal static class Banc
         await Executer(greffe.Connexion, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
-            ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_AFFAIRE varchar(255) NULL;
             CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
                 DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
                 DTINS_NOM_COFFRE varchar(100) NULL, DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
@@ -270,7 +268,7 @@ internal static class Banc
             CREATE TABLE v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM int NOT NULL PRIMARY KEY, ETJCM_ID_PRCLL int NULL, ETJCM_ID_JUG int NULL, ETJCM_FONCTION_PC varchar(10) NULL, ETJCM_FIN_MISSION bit NULL);
             """);
         await Executer(greffe.Connexion, """
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NOM_AFFAIRE = 'BANC GED' WHERE PRCLL_ID_PRCLL = 3970101;
+            UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NOM_AFFAIRE = 'BANC GED' WHERE PRCLL_ID_PRCLL = 3970101;
             INSERT INTO v2.JUGE VALUES (1, 'M.', 'Jean', 'COMMISSAIRE', 'jean.commissaire@juge.example', 1), (2, 'Mme', 'Anne', 'SANSMAIL', NULL, 1), (3, 'M.', 'Luc', 'PARTI', 'luc.parti@juge.example', 0);
             INSERT INTO v2.ETRE_JUGE_COMM VALUES (1, 3970101, 1, 'JC', 0), (2, 3970101, 3, 'JC', 1);
             INSERT INTO soc.ListeDiffusion (Code, Libelle, Adresses, Rcs, Judiciaire, Prive, Actif) VALUES ('BANC', 'Mandataires du banc', 'a@banc.example;b@banc.example', 0, 1, '*', 1),

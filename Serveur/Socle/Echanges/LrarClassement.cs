@@ -158,11 +158,11 @@ public static partial class RetoursLrar
         Task<(string, int, string)?> Instance(object v) => Entite(EntitesGed.Instance, "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUM_ROLE", null, v);
         async Task<(string, int, string)?> Evenement(string colonne, object v)
             => await Ligne($"""
-                SELECT TOP (1) EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_ID_MSINS, EVNPR_ID_PREVE FROM v2.EVENEMENT_PROCEDURE WHERE {colonne} = @v ORDER BY EVNPR_ID_EVNPR
+                SELECT TOP (1) IdInstance AS EVNPR_ID_INSTN, IdProcedure AS EVNPR_ID_PRCLL, IdMesure AS EVNPR_ID_MSINS, IdPrevention AS EVNPR_ID_PREVE FROM pcol.Evenement WHERE {colonne} = @v ORDER BY Id
                 """, v) switch
             {
                 [int i, ..] => await Instance(i),
-                [_, int p, ..] => await Entite(EntitesGed.ProcedureCollective, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC", null, p),
+                [_, int p, ..] => await Entite(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure", null, p),
                 [_, _, int m, _] => await Entite(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", null, m),
                 [_, _, _, int p] => await Entite(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", null, p),
                 _ => null,
@@ -171,15 +171,15 @@ public static partial class RetoursLrar
         {
             case "INSTANCE": return await ParSource(EntitesGed.Instance, "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUM_ROLE", "INSTN_NUMERO_SOURCE");
             case "PROC_COLL" or "PROCEDURE_COLLECTIVE":
-                return await ParSource(EntitesGed.ProcedureCollective, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC", "PRCLL_NUMERO_SOURCE");
+                return await ParSource(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
             case "MESURE": return await ParSource(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_NUMERO_SOURCE");
             case "PREVENTION": return await ParSource(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE");
-            case "EVT_PROC": return await Evenement("EVNPR_NUMERO_SOURCE", valeur);
+            case "EVT_PROC": return await Evenement("NumeroSource", valeur);
             case "DECISION_JUD" or "REDA_DECI_JUD" when entier:
                 return await Ligne("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @v", cle) is [int d] ? await Instance(d) : null;
             case "VIDIGED_INDEX" when entier:
                 if (await Ligne("SELECT VGIDX_ID_EVNPR, VGIDX_ID_DCJDC, VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = @v", cle) is not { } piece) return null;
-                if (piece[0] is int evenement && await Evenement("EVNPR_ID_EVNPR", evenement) is { } parEvenement) return parEvenement;
+                if (piece[0] is int evenement && await Evenement("Id", evenement) is { } parEvenement) return parEvenement;
                 if (piece[1] is int decision && await AffaireAsync(bg, tx, "DECISION_JUD", decision.ToString(CultureInfo.InvariantCulture), tour + 1, ct) is { } parDecision) return parDecision;
                 return await AffaireAsync(bg, tx, (piece[2] as string)?.Trim() ?? "", Convert.ToString(piece[3], CultureInfo.InvariantCulture) ?? "", tour + 1, ct);
             default: return null;

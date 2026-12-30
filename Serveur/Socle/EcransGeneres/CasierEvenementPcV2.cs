@@ -162,13 +162,13 @@ internal static class CasierEvenementPcV2
     private static async Task<Dictionary<string, object?>> ProposeAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
         var propose = new Dictionary<string, object?>();
-        var colPc = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        if (!colPc.Contains("PRCLL_ID_RPRTR")) return propose;
+        var colPc = await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct);
+        if (!colPc.Contains("IdIdentite")) return propose;
         int? entreprise = null, dossier = null, nonInscrit = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT p.PRCLL_ID_RPRTR, {(colPc.Contains("PRCLL_ID_DSRCS") ? "p.PRCLL_ID_DSRCS" : "CAST(NULL AS int)")} AS Dossier,
-                   {(colPc.Contains("PRCLL_ID_NINSC") ? "p.PRCLL_ID_NINSC" : "CAST(NULL AS int)")} AS NonInscrit
-            FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
+            SELECT p.IdIdentite AS PRCLL_ID_RPRTR, {DebiteurPc.Dossier("p")} AS Dossier,
+                   {DebiteurPc.NonInscrit("p")} AS NonInscrit
+            FROM pcol.ProcedureCollective AS p WHERE p.Id = @pc
             """, ct, new SqlParameter("@pc", idPc)))
             if (await r.ReadAsync(ct)) (entreprise, dossier, nonInscrit) = (r[0] as int?, r["Dossier"] as int?, r["NonInscrit"] as int?);
         if (entreprise is null) return propose;

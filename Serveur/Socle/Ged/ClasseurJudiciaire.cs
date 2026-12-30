@@ -75,8 +75,8 @@ internal static class ClasseurJudiciaire
         EntitesGed.ProcedureCollective => """
             SELECT i.INSTN_ID_INSTN FROM v2.INSTANCE AS i
             WHERE i.INSTN_ID_PRCLL = @id
-               OR i.INSTN_ID_PRCLL IN (SELECT p.PRCLL_ID_PRCLL_PC_JOINTE FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id)
-               OR i.INSTN_ID_PRCLL IN (SELECT p.PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL_PC_JOINTE = @id)
+               OR i.INSTN_ID_PRCLL IN (SELECT p.IdProcedureJointe FROM pcol.ProcedureCollective AS p WHERE p.Id = @id)
+               OR i.INSTN_ID_PRCLL IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE p.IdProcedureJointe = @id)
             """,
         // prevention.ListePreventionsJointes : les preventions dont PREVE_ID_PREVE_JOINTE est elle (Prevention.cs:1748-1756) -- pas les siennes.
         EntitesGed.Prevention => """
@@ -202,7 +202,7 @@ internal static class ClasseurJudiciaire
         {
             case EntitesGed.ProcedureCollective:
             {
-                var (numero, nom, _, _) = await LireAsync("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC", "PRCLL_NOM_AFFAIRE");
+                var (numero, nom, _, _) = await LireAsync("pcol.ProcedureCollective", "Id", "NumeroProcedure", "NomAffaire");
                 return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [(DemandesRcs.Procedure, id)], ct);
             }
             case EntitesGed.Prevention:
@@ -319,8 +319,8 @@ internal static class ClasseurJudiciaire
         string? role = null, nom = null, pc = null, prevention = null;
         int? affaire = null;
         await using (var r = await geste.LireAsync("""
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, p.PRCLL_NUM_PC, v.PREVE_NUM_PRV
-            FROM v2.INSTANCE AS i LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.INSTN_ID_PREVE
+            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV
+            FROM v2.INSTANCE AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.INSTN_ID_PREVE
             WHERE i.INSTN_ID_INSTN = @i
             """, ct, new SqlParameter("@i", id)))
             if (await r.ReadAsync(ct))

@@ -103,14 +103,14 @@ public static partial class TransmissionsInfogreffe
         SELECT VGIDX_ID_VGIDX FROM v2.VIDIGED_INDEX
         JOIN v2.VIDIGED_PARAMETRAGE ON VGIDX_NATURE_DOC = VGPRM_CODE AND VGPRM_TYPE = 'NATURE_DOC' AND ISNULL(VGPRM_EXPERIAN_GEIDE, '') <> ''
         LEFT JOIN v2.INSTANCE ON VGIDX_ID_ENTITE = INSTN_ID_INSTN AND VGIDX_TYPE_ENTITE = 'INSTANCE'
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE ON VGIDX_ID_ENTITE = PRCLL_ID_PRCLL AND VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE'
+        LEFT JOIN pcol.ProcedureCollective ON VGIDX_ID_ENTITE = pcol.ProcedureCollective.Id AND VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE'
         LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE ON GEIDE_VALEUR = VGPRM_EXPERIAN_GEIDE
-        LEFT JOIN v2.EVENEMENT_PROCEDURE ON EVNPR_ID_EVNPR = VGIDX_ID_EVNPR
-        LEFT JOIN v2.DEPOT_PC ON DPTPC_ID_EVNPR = EVNPR_ID_EVNPR
+        LEFT JOIN pcol.Evenement ON pcol.Evenement.Id = VGIDX_ID_EVNPR
+        LEFT JOIN v2.DEPOT_PC ON DPTPC_ID_EVNPR = pcol.Evenement.Id
         LEFT JOIN v2.DECISION_JUDICIAIRE ON DCJDC_ID_DCJDC = VGIDX_ID_DCJDC
         WHERE VGIDX_ETAT IN ('V', 'VR') AND ISNULL(VGIDX_ETAT_DEMAT_GEID, 1) = 1
           AND ((INSTN_TOP_EXPERIAN = 1 AND INSTN_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NULL) OR GEIDE_EST_DEPOT = 0))
-               OR (PRCLL_TOP_EXPERIAN = 1 AND PRCLL_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NULL) OR GEIDE_EST_DEPOT = 0))
+               OR (pcol.ProcedureCollective.EstEnvoyeeExperian = 1 AND pcol.ProcedureCollective.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NULL) OR GEIDE_EST_DEPOT = 0))
                OR (DPTPC_TOP_EXPERIAN = 1 AND DPTPC_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NOT NULL))
           AND (GEIDE_DONNEES_DECISION = 0 OR (GEIDE_DONNEES_DECISION = 1 AND VGIDX_ID_DCJDC IS NOT NULL
                AND ISNULL(ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE), '20990101') < CAST(@le AS date)))
@@ -352,7 +352,7 @@ public static partial class TransmissionsInfogreffe
         var affaire = p.TypeEntite.ToUpperInvariant() switch
         {
             "INSTANCE" => await TexteAsync(cn, "SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", p.IdEntite, ct),
-            "PROCEDURE_COLLECTIVE" => await TexteAsync(cn, "SELECT PRCLL_NUM_PC FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", p.IdEntite, ct),
+            "PROCEDURE_COLLECTIVE" => await TexteAsync(cn, "SELECT NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE Id = @id", p.IdEntite, ct),
             _ => "",
         };
         var (depot, sansDepot) = (nature.Oui("GEIDE_EST_DEPOT") && p.IdEvenement > 0, false);

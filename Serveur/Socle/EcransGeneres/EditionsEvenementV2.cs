@@ -1141,18 +1141,18 @@ internal static class EditionsEvenementV2
     {
         var liste = new List<Destinataire>();
         SqlParameter[] Id() => [new("@id", idPc)];
-        var colPc = await RelancesRsurv.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        if (!colPc.Contains("PRCLL_ID_PRCLL")) return liste;
+        var colPc = await RelancesRsurv.ColonnesAsync(geste, "pcol.ProcedureCollective", ct);
+        if (!colPc.Contains("Id")) return liste;
         var colExt = await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
         var avecExt = Toutes(colExt, "DBTAT_ID_PRCLL", "DBTAT_ID_DBTAT", "DBTAT_NOM_DEBITEUR");
-        var nomPc = avecExt && colPc.Contains("PRCLL_NOM_DEBITEUR_PRINCIPAL")
-            ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS x WHERE x.DBTAT_ID_PRCLL = p.PRCLL_ID_PRCLL) THEN p.PRCLL_NOM_DEBITEUR_PRINCIPAL ELSE p.PRCLL_NOM_AFFAIRE END"
-            : Ou(colPc, "PRCLL_NOM_AFFAIRE", "p");
+        var nomPc = avecExt && colPc.Contains("NomDebiteurPrincipal")
+            ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS x WHERE x.DBTAT_ID_PRCLL = p.Id) THEN p.NomDebiteurPrincipal ELSE p.NomAffaire END"
+            : "p.NomAffaire";
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
-            ["Code"] = "'PC'", ["Valeur"] = Ou(colPc, "PRCLL_NUMERO_SOURCE", "p"), ["P1"] = nomPc, ["IdAdr"] = Ou(colPc, "PRCLL_ID_ADRBS", "p", "int"),
-            ["Cle"] = Ou(colPc, "PRCLL_NUMERO_SOURCE", "p"),
-        }, "FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id", ct, Id());
+            ["Code"] = "'PC'", ["Valeur"] = "p.NumeroSource", ["P1"] = nomPc, ["IdAdr"] = "p.IdAdresse",
+            ["Cle"] = "p.NumeroSource",
+        }, "FROM pcol.ProcedureCollective AS p WHERE p.Id = @id", ct, Id());
         if (avecExt)
             await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
             {
@@ -1226,7 +1226,7 @@ internal static class EditionsEvenementV2
                     }, "FROM v2.MANDATAIRE AS m WHERE m.MNDTR_ID_MNDTR = @m", ct, [new("@m", idMdt)], dedoublonner: true);
             }
         }
-        await RegistreDependantAsync(geste, liste, "v2.PROCEDURE_COLLECTIVE", "PRCLL", idPc, coffreSiDependant: true, ct);
+        await RegistreDependantAsync(geste, liste, "pcol.ProcedureCollective", "Id", "DependanceMetiers", idPc, coffreSiDependant: true, ct);
         liste.AddRange(await InstitutionnelsPcAsync(geste, ct));
         return liste;
     }
@@ -1249,7 +1249,7 @@ internal static class EditionsEvenementV2
         }, "FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE = @id", ct, [new("@id", idPv)]);
         await OrganesAsync(geste, liste, "PREVE", idPv, estPc: false, ct);
         await EtablissementsExterieursAsync(geste, liste, "PREVE", idPv, ct);
-        await RegistreDependantAsync(geste, liste, "v2.PREVENTION", "PREVE", idPv, coffreSiDependant: false, ct);
+        await RegistreDependantAsync(geste, liste, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_RM_DEPENDANT", idPv, coffreSiDependant: false, ct);
         liste.AddRange(await InstitutionnelsPcAsync(geste, ct));
         return liste;
     }
@@ -1339,13 +1339,13 @@ internal static class EditionsEvenementV2
 
     /// <summary>« RMPC » : le registre dont la PC ou la prevention depend (…_RM_DEPENDANT, GetDestinataireInstitutionnel) s'il est actif, sinon
     /// tous les RM actifs (:1880-1910 ; :2142-2168) ; le coffre du registre dependant seulement pour une PC (:1888), celui de chaque RM sinon.</summary>
-    private static async Task RegistreDependantAsync(GesteEnCours geste, List<Destinataire> liste, string table, string prefixe, int id, bool coffreSiDependant,
+    private static async Task RegistreDependantAsync(GesteEnCours geste, List<Destinataire> liste, string table, string cle, string dependance, int id, bool coffreSiDependant,
                                                      CancellationToken ct)
     {
         var colDi = await RelancesRsurv.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct);
         if (!Toutes(colDi, "DTINS_TYPE", "DTINS_CODE", "DTINS_LIBELLE", "DTINS_ACTIF")) return;
         var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);
-        var rm = colP.Contains(prefixe + "_RM_DEPENDANT") ? $"p.{prefixe}_RM_DEPENDANT" : "CAST(NULL AS varchar(20))";
+        var rm = colP.Contains(dependance) ? $"p.{dependance}" : "CAST(NULL AS varchar(20))";
         var coffre = Coffre(colDi);
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
@@ -1354,7 +1354,7 @@ internal static class EditionsEvenementV2
             ["Coffre"] = coffreSiDependant ? coffre : $"CASE WHEN di.DTINS_CODE = rm.Rm THEN NULL ELSE {coffre} END",
         }, $"""
            FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di
-           CROSS APPLY (SELECT {rm} AS Rm FROM {table} AS p WHERE p.{prefixe}_ID_{prefixe} = @id) AS rm
+           CROSS APPLY (SELECT {rm} AS Rm FROM {table} AS p WHERE p.{cle} = @id) AS rm
            WHERE di.DTINS_ACTIF = 1
              AND (di.DTINS_CODE = rm.Rm OR (di.DTINS_TYPE = 'RM' AND NOT EXISTS (SELECT 1 FROM v2.DESTINATAIRE_INSTITUTIONNEL AS d2 WHERE d2.DTINS_CODE = rm.Rm AND d2.DTINS_ACTIF = 1)))
            ORDER BY di.DTINS_TYPE, di.DTINS_CODE

@@ -145,10 +145,10 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         internal bool NouvelleLoi => Accepte && NouvelleLoiDecision;
     }
 
-    private const string Futur = "ISNULL(e.EVNPR_SURVENU, 0) = 0 AND ISNULL(e.EVNPR_DELAI_EXPIRE, 0) = 0";
+    private const string Futur = "ISNULL(e.EstSurvenu, 0) = 0 AND ISNULL(e.EstDelaiExpire, 0) = 0";
 
     private static string Nb(string etat, string codes) => $"""
-        (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND {etat} AND e.EVNPR_CODE_EVE_PRO IN ({codes}))
+        (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {etat} AND e.TypeEvenement IN ({codes}))
         """;
 
     /// <summary>La requete de l'etat d'UNE IP (@id), selon les colonnes que la base du greffe porte ; <paramref name="verrouiller"/> :
@@ -164,24 +164,24 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                {(colIns.Contains("INSTN_ID_INSTN_INSTANCE_PRINCIPA") && colIns.Contains("INSTN_CODE_AFFAIRE")
                    ? "(SELECT TOP (1) o.INSTN_NUM_ROLE FROM v2.INSTANCE AS o WHERE o.INSTN_ID_INSTN_INSTANCE_PRINCIPA = i.INSTN_ID_INSTN AND o.INSTN_CODE_AFFAIRE = 'TIP1' ORDER BY o.INSTN_ID_INSTN DESC)"
                    : "CAST(NULL AS varchar(11))")} AS Tip1,
-               (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND {Futur}) AS NbFuturs,
-               COALESCE({Dernier(Signif, "e.EVNPR_DATE", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Futur}) AS NbFuturs,
+               COALESCE({Dernier(Signif, "e.DateEvenement", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
                {Dernier(Signif, DateExpiree, Futur)} AS MaxiSignification,
-               COALESCE({Dernier(Oppos, "e.EVNPR_DATE", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
+               COALESCE({Dernier(Oppos, "e.DateEvenement", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
                CAST(CASE WHEN {Nb(Survenu, Oppos)} > 0 THEN 1 ELSE 0 END AS bit) AS OppositionSurvenue,
                {Dernier(Oppos, DateExpiree, Futur)} AS MaxiOpposition,
-               {Dernier(Ar, "e.EVNPR_DATE", Survenu)} AS ReceptionAr,
-               {Dernier(Ar, "e.EVNPR_CODE_EVE_PRO", Futur)} AS CodeFuturAr,
-               COALESCE({Dernier(Conso, "e.EVNPR_DATE", Survenu)}, {Dernier(Conso, DateExpiree, Expire)}) AS Provision,
+               {Dernier(Ar, "e.DateEvenement", Survenu)} AS ReceptionAr,
+               {Dernier(Ar, "e.TypeEvenement", Futur)} AS CodeFuturAr,
+               COALESCE({Dernier(Conso, "e.DateEvenement", Survenu)}, {Dernier(Conso, DateExpiree, Expire)}) AS Provision,
                CAST(CASE WHEN {Nb(Survenu, Conso)} > 0 THEN 1 ELSE 0 END AS bit) AS ProvisionSurvenue,
-               {Dernier(Certif, "e.EVNPR_DATE", Survenu)} AS Certificat,
+               {Dernier(Certif, "e.DateEvenement", Survenu)} AS Certificat,
                {Nb(Futur, "'ISIGNI'")} AS NbIsigni, {Nb(Futur, "'IPSIGNIF'")} AS NbIpsignif, {Nb(Futur, "'IOIP'")} AS NbIoip,
                {Nb(Futur, "'IPOPOS'")} AS NbIpopos, {Nb(Futur, Ar)} AS NbAr, {Nb(Futur, Conso)} AS NbConso, {Nb(Futur, Certif)} AS NbCertif,
-               {Dernier(Conso, "e.EVNPR_CODE_EVE_PRO", Futur)} AS CodeFuturConso, {Dernier(Conso, DateExpiree, Futur)} AS MaxiProvision,
-               (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND {Survenu}
-                AND (e.EVNPR_CODE_EVE_PRO LIKE 'IPEXECUT%' OR e.EVNPR_CODE_EVE_PRO = 'IEXECU')) AS NbExecutoire1,
-               (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND {Survenu}
-                AND e.EVNPR_CODE_EVE_PRO LIKE 'IPEXECU2%') AS NbExecutoire2
+               {Dernier(Conso, "e.TypeEvenement", Futur)} AS CodeFuturConso, {Dernier(Conso, DateExpiree, Futur)} AS MaxiProvision,
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Survenu}
+                AND (e.TypeEvenement LIKE 'IPEXECUT%' OR e.TypeEvenement = 'IEXECU')) AS NbExecutoire1,
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Survenu}
+                AND e.TypeEvenement LIKE 'IPEXECU2%') AS NbExecutoire2
         FROM v2.INSTANCE AS i{(verrouiller ? " WITH (UPDLOCK, HOLDLOCK)" : "")}
         OUTER APPLY (SELECT TOP (1) d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
                      WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
@@ -276,12 +276,12 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
 
     // Le dernier evenement survenu (ou expire) d'une liste de codes, pour l'instance i.
     private static string Dernier(string codes, string colonne, string etat) => $"""
-        (SELECT TOP (1) {colonne} FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
-         AND {etat} AND e.EVNPR_CODE_EVE_PRO IN ({codes}) ORDER BY e.EVNPR_NUM_ORDRE DESC, e.EVNPR_ID_EVNPR DESC)
+        (SELECT TOP (1) {colonne} FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN
+         AND {etat} AND e.TypeEvenement IN ({codes}) ORDER BY e.NumeroOrdre DESC, e.Id DESC)
         """;
 
-    private const string Survenu = "e.EVNPR_SURVENU = 1", Expire = "e.EVNPR_DELAI_EXPIRE = 1";
-    private const string DateExpiree = "COALESCE(e.EVNPR_DATE_MAXI, e.EVNPR_DATE_MINI, e.EVNPR_DATE_FIXE)";
+    private const string Survenu = "e.EstSurvenu = 1", Expire = "e.EstDelaiExpire = 1";
+    private const string DateExpiree = "COALESCE(e.DateMaximale, e.DateMinimale, e.DateFixe)";
     private const string Signif = "'ISIGNI','IPSIGNIF'", Oppos = "'IOIP','IPOPOS'", Ar = "'IAROIP','IPAROPOS'",
                          Conso = "'ICONSOIP','IPCONSOPOS'", Certif = "'IPCERTNOPP'";
 
@@ -293,19 +293,19 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
          WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
         (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
          WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
-        COALESCE({Dernier(Signif, "e.EVNPR_DATE", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
-        COALESCE({Dernier(Signif, "e.EVNPR_SIGNIF_A_PERSONNE", Survenu)}, {Dernier(Signif, "e.EVNPR_SIGNIF_A_PERSONNE", Expire)}) AS APersonne,
-        COALESCE({Dernier(Oppos, "e.EVNPR_DATE", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
-        {Dernier(Ar, "e.EVNPR_DATE", Survenu)} AS ReceptionLrar,
-        COALESCE({Dernier(Conso, "e.EVNPR_DATE", Survenu)}, {Dernier(Conso, DateExpiree, Expire)}) AS Provision,
-        {Dernier(Certif, "e.EVNPR_DATE", Survenu)} AS Certificat,
-        {Dernier("'IPDESIN'", "e.EVNPR_DATE", Survenu)} AS Desistement,
-        CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1
-                          AND (e.EVNPR_CODE_EVE_PRO IN ('ICAUSEFIN','IDESIN','IPDESIN','IEXECU','INAORDO','IPNAV','ICADUORDO','IPCAD')
-                               OR e.EVNPR_CODE_EVE_PRO LIKE 'IPEXECUT%' OR e.EVNPR_CODE_EVE_PRO LIKE 'IPCNAV%'
-                               OR e.EVNPR_CODE_EVE_PRO LIKE 'IPCCAD%')) THEN 'Validee'
-             WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1
-                          AND e.EVNPR_CODE_EVE_PRO IN ({Signif})) THEN 'EnCours'
+        COALESCE({Dernier(Signif, "e.DateEvenement", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
+        COALESCE({Dernier(Signif, "e.EstSignifieAPersonne", Survenu)}, {Dernier(Signif, "e.EstSignifieAPersonne", Expire)}) AS APersonne,
+        COALESCE({Dernier(Oppos, "e.DateEvenement", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
+        {Dernier(Ar, "e.DateEvenement", Survenu)} AS ReceptionLrar,
+        COALESCE({Dernier(Conso, "e.DateEvenement", Survenu)}, {Dernier(Conso, DateExpiree, Expire)}) AS Provision,
+        {Dernier(Certif, "e.DateEvenement", Survenu)} AS Certificat,
+        {Dernier("'IPDESIN'", "e.DateEvenement", Survenu)} AS Desistement,
+        CASE WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+                          AND (e.TypeEvenement IN ('ICAUSEFIN','IDESIN','IPDESIN','IEXECU','INAORDO','IPNAV','ICADUORDO','IPCAD')
+                               OR e.TypeEvenement LIKE 'IPEXECUT%' OR e.TypeEvenement LIKE 'IPCNAV%'
+                               OR e.TypeEvenement LIKE 'IPCCAD%')) THEN 'Validee'
+             WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+                          AND e.TypeEvenement IN ({Signif})) THEN 'EnCours'
              ELSE 'AFaire' END AS Etat
         """;
 

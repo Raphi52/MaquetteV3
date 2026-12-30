@@ -21,7 +21,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // SUPPRIMER (Supprimer, une ligne) : frmListeClients.frm, cmdSupprimer_Click (:566-699), dans son ordre :
 //   - :591 : seul un compte PC se supprime (IS_PC = rec.Client.EstComptePc), un client standard se passe en sommeil ;
 //   - :599 : refus s'il a une facture (v2.FACTURE.FACTU_ID_CLIEN) ; :611 : un encaissement (v2.VENTILATION.VENTI_ID_CLIEN) ;
-//   - :623 : refus s'il est lié à une PC métier (v2.PROCEDURE_COLLECTIVE.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
+//   - :623 : refus s'il est lié à une PC métier (pcol.ProcedureCollective.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
 //     (v2.PREVENTION.PREVE_ID_CLIEN, avec son numéro) ; :648 : répertorié (v2.REPERTORIE.PRTRP_ID_CLIEN) ;
 //   - :669 les adresses (rec.ClientAdresse), :683 les contacts (rec.ClientContact), :694 les soldes (v2.CLIENT_SOLDE), :697 le client.
 //   La confirmation (« Confirmez-vous la suppression ? », :662) est portée par le descripteur (Confirmations).
@@ -166,7 +166,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         if (await NombreAsync(geste, "SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @id", c.Id, ct) > 0)
             return "Ce compte PC ne peut être supprimé car il est associé à un ou plusieurs encaissements.";
         // :623-632 : une PC métier, avec son numéro.
-        if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(PRCLL_NUM_PC, '') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @id", c.Id, ct) is { } pc)
+        if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(NumeroProcedure, '') FROM pcol.ProcedureCollective WHERE IdClient = @id", c.Id, ct) is { } pc)
             return $"Ce compte PC est associé à une PC métier existante : {pc}";
         // :635-645 : une prévention, avec son numéro.
         if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id", c.Id, ct) is { } prevention)
@@ -1032,7 +1032,7 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
         // 4. L'encaissement et sa ventilation (le tiers payeur de la PC d'un compte PC).
         int? payeurPc = null;
         if (client.ComptePc)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @c", ct, new SqlParameter("@c", client.Id)))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c", ct, new SqlParameter("@c", client.Id)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) payeurPc = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
         var encaissement = await GestesGestionCommerciale.InsererEncaissementAsync(geste, montant, date, mode!, V(EtapeEncaissement, ChampTitre),
             V(EtapeEncaissement, ChampBanque), payeur, V(EtapeEncaissement, ChampCommentaire), null, utilisateur, ct);
@@ -1331,18 +1331,18 @@ internal sealed class EcrivainComptesMandataires : IEcrivainEcran
                 if (await r.ReadAsync(ct)) payeur = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5));
             var comptes = new List<(string Abrege, string NumPc, string Nom, decimal Ht, decimal Tva, decimal Debours, decimal Encaisse)>();
             await using (var r = await geste.LireAsync($"""
-                SELECT DISTINCT pc.PRCLL_NUM_PC, c.Id, c.Nom, c.Abrege,
+                SELECT DISTINCT pc.NumeroProcedure AS PRCLL_NUM_PC, c.Id, c.Nom, c.Abrege,
                        (SELECT ISNULL(SUM(au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE), 0) FROM v2.ARTICLE_UTILISE AS au INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
                         WHERE au.ARTUT_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND au.ARTUT_DATE_CREATION < @fin) AS Ht,
                        (SELECT ISNULL(SUM(ISNULL(f.FACTU_MONTANT_TVA, 0)), 0) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION < @fin) AS Tva,
                        (SELECT ISNULL(SUM(au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
                         INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE WHERE au.ARTUT_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND au.ARTUT_DATE_CREATION < @fin) AS Debours,
                        (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin) AS Encaisse
-                FROM v2.PROCEDURE_COLLECTIVE AS pc INNER JOIN rec.Client AS c ON c.Id = pc.PRCLL_ID_CLIEN
+                FROM pcol.ProcedureCollective AS pc INNER JOIN rec.Client AS c ON c.Id = pc.IdClient
                 WHERE c.Statut <> 'S' AND c.EstComptePc = 1{filtre}
                   AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION < @fin)
                        OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin))
-                ORDER BY pc.PRCLL_NUM_PC
+                ORDER BY pc.NumeroProcedure
                 """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@fin", finExclu)))
                 while (await r.ReadAsync(ct))
                     comptes.Add((FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "PRCLL_NUM_PC"), FormeLigne.Texte(r, "Nom"), CriteresConsultation.Decimal(r, "Ht") ?? 0m,

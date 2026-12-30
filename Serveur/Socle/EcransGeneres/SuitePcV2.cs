@@ -65,18 +65,21 @@ internal static class SuitePcV2
     internal sealed record SuitePrevue(Suite Nouvelle, Dictionary<string, object?> Colonnes, Dictionary<string, string> Avant, Dictionary<string, string> Apres)
     {
         /// <summary>ForRefreshForfait (OPE_PROCEDURE_COLLECTIVE.cs:139-157) : codes de solution, code de clôture, dates de solution.</summary>
-        public bool RelanceForfait => Colonnes.Keys.Any(c => c is "PRCLL_CODE_SOLUTION" or "PRCLL_CODE_SOLUTION_2" or "PRCLL_CODE_CLOTURE"
-                                                               or "PRCLL_DATE_SOLUTION" or "PRCLL_DATE_SOLUTION_2");
+        public bool RelanceForfait => Colonnes.Keys.Any(c => c is "Solution" or "SecondeSolution" or "MotifCloture"
+                                                               or "DateSolution" or "DateSecondeSolution");
 
         /// <summary>PRCLL_DATE_SOLUTION_AfterChangementValeur (:663-665) : la fonction des juges.</summary>
-        public bool RelanceJuges => Colonnes.ContainsKey("PRCLL_DATE_SOLUTION");
+        public bool RelanceJuges => Colonnes.ContainsKey("DateSolution");
     }
+
+    /// <summary>La colonne qui porte un champ de la suite : celle de la table neuve pour une PC, celle de RIG v2 pour une prévention.</summary>
+    private static string ColonneDe(ProcedureLue p, string champ) => p.Pc ? Import.Procedures.ColonneV3("PRCLL_" + champ) : "PREVE_" + champ;
 
     /// <summary>La suite de la PC ou de la prévention <paramref name="p"/>, dans la transaction <paramref name="tx"/> si elle est donnée. Les colonnes
     /// absentes (base de banc) se lisent vides.</summary>
     internal static async Task<Suite> LireAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
-        var (table, pre, cle) = p.Pc ? ("v2.PROCEDURE_COLLECTIVE", "PRCLL", "PRCLL_ID_PRCLL") : ("v2.PREVENTION", "PREVE", "PREVE_ID_PREVE");
+        var (table, cle) = p.Pc ? ("pcol.ProcedureCollective", "Id") : ("v2.PREVENTION", "PREVE_ID_PREVE");
         string[] suffixes = ["CODE_SOLUTION", "DATE_SOLUTION", "CODE_CLOTURE", "DATE_CLOTURE", "CODE_SOLUTION_2", "DATE_SOLUTION_2", "CODE_CLOTURE_2", "DATE_CLOTURE_2"];
         var presentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", cn, tx))
@@ -85,7 +88,7 @@ internal static class SuitePcV2
             await using var r = await c.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) presentes.Add(r.GetString(0));
         }
-        var sql = $"SELECT {string.Join(", ", suffixes.Select(s => presentes.Contains($"{pre}_{s}") ? $"{pre}_{s}" : "NULL"))} FROM {table} WHERE {cle} = @id";
+        var sql = $"SELECT {string.Join(", ", suffixes.Select(s => p.Pc || presentes.Contains(ColonneDe(p, s)) ? ColonneDe(p, s) : "NULL"))} FROM {table} WHERE {cle} = @id";
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", p.Id);
@@ -122,7 +125,6 @@ internal static class SuitePcV2
     internal static async Task<(SuitePrevue? Prevue, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, ProcedureLue p, Suite lue, CancellationToken ct)
     {
         string? Saisi(string libelle) => geste.Valeur(Section, libelle)?.Trim();
-        var pre = p.Pc ? "PRCLL" : "PREVE";
         var type = p.Pc ? "PC" : "PR";
         var colonnes = new Dictionary<string, object?>(StringComparer.Ordinal);
         var avant = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -140,19 +142,18 @@ internal static class SuitePcV2
                                                           $"professionnel ou de sortie de crise) : {p.EnMots} n'en a aucune."));
 
         // Un code : de la table de référence du bon type (PC ou PR), utilisable en saisie s'il change.
-        async Task<(string? Valeur, IssueGeste? Refus)> Code(string libelle, string? ancien, string table, string prefixe, string nature)
+        async Task<(string? Valeur, IssueGeste? Refus)> Code(string libelle, string? ancien, string table, string tableV2, string nature)
         {
             if (Saisi(libelle) is not { } s) return (ancien, null);
             var v = s.Length == 0 ? null : s.ToUpperInvariant();
             if (v is null || v == ancien) return (v, null);
-            var colonneType = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains($"{prefixe}_TYPE_PC");
             await using var r = await geste.LireAsync(
-                $"SELECT TOP (1) CAST(ISNULL({prefixe}_UTILISABLE_SAISIE, 0) AS bit) FROM {table} WHERE {prefixe}_VALEUR = @v" + (colonneType ? $" AND {prefixe}_TYPE_PC = @t" : ""),
+                $"SELECT EstActif FROM {table} WHERE Code = @v AND Famille = @t",
                 ct, new SqlParameter("@v", v), new SqlParameter("@t", type));
             if (!await r.ReadAsync(ct))
-                return (null, Rouge(Section, libelle, $"« {v} » n'est pas {nature} {(p.Pc ? "de procédure collective" : "de prévention")} de la base du greffe ({table[3..]})."));
+                return (null, Rouge(Section, libelle, $"« {v} » n'est pas {nature} {(p.Pc ? "de procédure collective" : "de prévention")} de la base du greffe ({tableV2})."));
             if (!r.GetBoolean(0))
-                return (null, Rouge(Section, libelle, $"« {v} » n'est plus utilisable en saisie ({table[3..]}) : choisissez une autre valeur de la liste."));
+                return (null, Rouge(Section, libelle, $"« {v} » n'est plus utilisable en saisie ({tableV2}) : choisissez une autre valeur de la liste."));
             return (v, null);
         }
         (DateTime? Valeur, IssueGeste? Refus) Date(string libelle, DateTime? ancienne)
@@ -163,19 +164,19 @@ internal static class SuitePcV2
                 ? (d, null) : (null, Rouge(Section, libelle, $"« {libelle} » : date illisible ({s})."));
         }
 
-        var (cs, r1) = await Code(ChampCodeSolution, lue.CodeSolution, "v2.CODE_SOLUTION", "R_CODESOLUTI", "un code de solution");
+        var (cs, r1) = await Code(ChampCodeSolution, lue.CodeSolution, "pcol.Solution", "CODE_SOLUTION", "un code de solution");
         if (r1 is not null) return (null, r1);
         var (ds, r2) = Date(ChampDateSolution, lue.Solution);
         if (r2 is not null) return (null, r2);
-        var (cc, r3) = await Code(ChampCodeCloture, lue.CodeCloture, "v2.CODE_CLOTURE", "R_CODECLOTUR", "un code de clôture");
+        var (cc, r3) = await Code(ChampCodeCloture, lue.CodeCloture, "pcol.MotifCloture", "CODE_CLOTURE", "un code de clôture");
         if (r3 is not null) return (null, r3);
         var (dc, r4) = Date(ChampDateCloture, lue.Cloture);
         if (r4 is not null) return (null, r4);
-        var (cs2, r5) = await Code(ChampCodeSolution2, lue.CodeSolution2, "v2.CODE_SOLUTION", "R_CODESOLUTI", "un code de solution");
+        var (cs2, r5) = await Code(ChampCodeSolution2, lue.CodeSolution2, "pcol.Solution", "CODE_SOLUTION", "un code de solution");
         if (r5 is not null) return (null, r5);
         var (ds2, r6) = Date(ChampDateSolution2, lue.Solution2);
         if (r6 is not null) return (null, r6);
-        var (cc2, r7) = p.Pc ? await Code(ChampCodeCloture2, lue.CodeCloture2, "v2.CODE_CLOTURE", "R_CODECLOTUR", "un code de clôture") : (null, null);
+        var (cc2, r7) = p.Pc ? await Code(ChampCodeCloture2, lue.CodeCloture2, "pcol.MotifCloture", "CODE_CLOTURE", "un code de clôture") : (null, null);
         if (r7 is not null) return (null, r7);
         var (dc2, r8) = p.Pc ? Date(ChampDateCloture2, lue.Cloture2) : (null, null);
         if (r8 is not null) return (null, r8);
@@ -184,7 +185,7 @@ internal static class SuitePcV2
         void Comparer(string libelle, string colonne, object? ancien, object? neuf, string avantTexte, string apresTexte)
         {
             if (Equals(ancien, neuf)) return;
-            colonnes[$"{pre}_{colonne}"] = neuf;
+            colonnes[ColonneDe(p, colonne)] = neuf;
             avant[libelle] = avantTexte;
             apres[libelle] = apresTexte;
         }
@@ -205,7 +206,7 @@ internal static class SuitePcV2
     /// <summary>Écrit les seules colonnes de la suite qui changent, dans la transaction du geste.</summary>
     internal static async Task EcrireAsync(GesteEnCours geste, ProcedureLue p, SuitePrevue prevue, CancellationToken ct)
     {
-        var (table, cle) = p.Pc ? ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL") : ("v2.PREVENTION", "PREVE_ID_PREVE");
+        var (table, cle) = p.Pc ? ("pcol.ProcedureCollective", "Id") : ("v2.PREVENTION", "PREVE_ID_PREVE");
         var paires = prevue.Colonnes.ToList();
         await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE {cle} = @id", ct,
             [.. paires.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", p.Id)]);
@@ -225,7 +226,7 @@ internal static class SuitePcV2
     {
         var lus = new List<EtatHisto>();
         if (!p.Pc) return lus;
-        const string Presence = "SELECT CASE WHEN OBJECT_ID(N'v2.PC_ETAT_HISTO') IS NULL THEN 0 ELSE 1 END, CASE WHEN OBJECT_ID(N'v2.PC_ETAT') IS NULL THEN 0 ELSE 1 END";
+        const string Presence = "SELECT CASE WHEN OBJECT_ID(N'pcol.HistoriqueEtat') IS NULL THEN 0 ELSE 1 END, CASE WHEN OBJECT_ID(N'pcol.EtatProcedure') IS NULL THEN 0 ELSE 1 END";
         LectureV2.ExigerLecture(Presence);
         bool histo, etats;
         await using (var t = new SqlCommand(Presence, cn, tx))
@@ -236,10 +237,10 @@ internal static class SuitePcV2
         }
         if (!histo) return lus;
         var sql = $"""
-            SELECT h.PETHT_ID_PETHT, h.PETHT_PCETAT, h.PETHT_DATE, h.PETHT_DATE_CREATION,
-                   {(etats ? "(SELECT TOP (1) e.R_PCETAT_LIBELLE_ECRAN FROM v2.PC_ETAT AS e WHERE e.R_PCETAT_VALEUR = h.PETHT_PCETAT)" : "CAST(NULL AS varchar(200))")}
-            FROM v2.PC_ETAT_HISTO AS h WHERE h.PETHT_ID_PRCLL = @id
-            ORDER BY h.PETHT_DATE DESC, h.PETHT_DATE_CREATION DESC, h.PETHT_ID_PETHT DESC
+            SELECT h.Id, h.EtatProcedure AS PETHT_PCETAT, h.DateEtat, h.CreeLe,
+                   {(etats ? "(SELECT TOP (1) e.Libelle FROM pcol.EtatProcedure AS e WHERE e.Code = h.EtatProcedure)" : "CAST(NULL AS varchar(200))")}
+            FROM pcol.HistoriqueEtat AS h WHERE h.IdProcedure = @id
+            ORDER BY h.DateEtat DESC, h.CreeLe DESC, h.Id DESC
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -282,11 +283,11 @@ internal static class SuitePcV2
         if (!DateTime.TryParseExact(dateTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             return (null, Rouge(SectionHisto, ChampDateEtat, $"« {ChampDateEtat} » : date illisible ({dateTexte})."));
         if (etat.Length == 0) return (null, Rouge(SectionHisto, ChampEtatAjoute, "L'état de la PC est obligatoire"));
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.PC_ETAT_HISTO", ct)).Contains("PETHT_PCETAT"))
+        if (!(await EditionsV2.ColonnesAsync(geste, "pcol.HistoriqueEtat", ct)).Contains("EtatProcedure"))
             return (null, Rouge(SectionHisto, ChampEtatAjoute, "La base du greffe n'a pas de table PC_ETAT_HISTO : l'historique d'état ne peut pas s'y écrire."));
         // La liste des états « à sauver » (EtatsSauvables : R_PCETAT_ASAUVER = 1), utilisables en saisie (Outils.makeSqlStandard).
         await using (var r = await geste.LireAsync(
-            "SELECT TOP (1) CAST(ISNULL(R_PCETAT_ASAUVER, 0) AS bit), CAST(ISNULL(R_PCETAT_UTILISABLE_SAISIE, 0) AS bit) FROM v2.PC_ETAT WHERE R_PCETAT_VALEUR = @v",
+            "SELECT TOP (1) CAST(ISNULL(EstASauver, 0) AS bit), CAST(ISNULL(EstActif, 0) AS bit) FROM pcol.EtatProcedure WHERE Code = @v",
             ct, new SqlParameter("@v", etat)))
         {
             if (!await r.ReadAsync(ct) || !r.GetBoolean(0))
@@ -304,7 +305,7 @@ internal static class SuitePcV2
     /// </summary>
     internal static async Task<(string Avant, string Apres)> EcrireHistoAsync(GesteEnCours geste, ProcedureLue p, HistoPrevu? prevu, CancellationToken ct)
     {
-        if (!p.Pc || !(await EditionsV2.ColonnesAsync(geste, "v2.PC_ETAT_HISTO", ct)).Contains("PETHT_PCETAT")) return ("", "");
+        if (!p.Pc || !(await EditionsV2.ColonnesAsync(geste, "pcol.HistoriqueEtat", ct)).Contains("EtatProcedure")) return ("", "");
         var lus = await LireHistoAsync(geste.Base, geste.Transaction, p, ct);
         string Texte(IEnumerable<(string Code, DateTime? Date)> l) => string.Join(" ; ", l.OrderBy(x => x.Date).ThenBy(x => x.Code, StringComparer.Ordinal)
                                                                                     .Select(x => $"{x.Code} {FormeLigne.Date(x.Date)}".Trim()));
@@ -327,13 +328,13 @@ internal static class SuitePcV2
         foreach (var h in liste)
         {
             if (h.Id is { } id && h.Supprimee)
-                await geste.EcrireAsync("DELETE FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PETHT = @id", ct, new SqlParameter("@id", id));
+                await geste.EcrireAsync("DELETE FROM pcol.HistoriqueEtat WHERE Id = @id", ct, new SqlParameter("@id", id));
             else if (h.Id is { } idModifie && lus.First(x => x.Id == idModifie).Date != h.Date)
-                await geste.EcrireAsync("UPDATE v2.PC_ETAT_HISTO SET PETHT_DATE = @d WHERE PETHT_ID_PETHT = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.HistoriqueEtat SET DateEtat = @d WHERE Id = @id", ct,
                     new SqlParameter("@d", (object?)h.Date ?? DBNull.Value), new SqlParameter("@id", idModifie));
             else if (h.Id is null)
                 // PC_ETAT_HISTO.Sauve (TableRef\PC_ETAT_HISTO.cs:87-90) : la date de création est l'heure de la sauvegarde.
-                await geste.EcrireAsync("INSERT INTO v2.PC_ETAT_HISTO (PETHT_ID_PRCLL, PETHT_DATE_CREATION, PETHT_PCETAT, PETHT_DATE) VALUES (@pc, @maintenant, @e, @d)", ct,
+                await geste.EcrireAsync("INSERT INTO pcol.HistoriqueEtat (IdProcedure, CreeLe, EtatProcedure, DateEtat) VALUES (@pc, @maintenant, @e, @d)", ct,
                     new SqlParameter("@pc", p.Id), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@e", h.Code),
                     new SqlParameter("@d", (object?)h.Date ?? DBNull.Value));
         }
@@ -357,13 +358,13 @@ internal static class SuitePcV2
 
     private static async Task<PcLue?> PcAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct);
         string C(string c) => colonnes.Contains(c) ? c : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT {C("PRCLL_EXTERIEUR")}, {C("PRCLL_CODE_SOLUTION")}, {C("PRCLL_DATE_SOLUTION")}, {C("PRCLL_CODE_SOLUTION_2")}, {C("PRCLL_DATE_SOLUTION_2")},
-                   {C("PRCLL_CODE_CLOTURE")}, {C("PRCLL_DATE_CLOTURE")}, {C("PRCLL_CODE_CLOTURE_2")}, {C("PRCLL_DATE_CLOTURE_2")}, {C("PRCLL_DATE_OUVERTURE")},
-                   {C("PRCLL_DATE_SAUVEGARDE")}, {C("PRCLL_DATE_RETABL_PROF")}, {C("PRCLL_DATE_TRAITEMENT_SORTIE_CRISE")}, {C("PRCLL_REGIME_PC_OUV")}
-            FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
+            SELECT EstExterieure AS PRCLL_EXTERIEUR, Solution AS PRCLL_CODE_SOLUTION, DateSolution AS PRCLL_DATE_SOLUTION, SecondeSolution AS PRCLL_CODE_SOLUTION_2, DateSecondeSolution AS PRCLL_DATE_SOLUTION_2,
+                   MotifCloture AS PRCLL_CODE_CLOTURE, DateCloture AS PRCLL_DATE_CLOTURE, SecondMotifCloture AS PRCLL_CODE_CLOTURE_2, DateSecondeCloture AS PRCLL_DATE_CLOTURE_2, DateOuverture AS PRCLL_DATE_OUVERTURE,
+                   DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF, DateSortieCrise AS PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, RegimeOuverture AS PRCLL_REGIME_PC_OUV
+            FROM pcol.ProcedureCollective WHERE Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         // Le « Valeur » d'une chaîne vide de RIG v2 est "" (DBString) : les StartsWith le lisent ainsi.

@@ -16,7 +16,7 @@ internal static class FluxEp
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_EP", maintenant, ct);
         // L'evenement imprime, puis sa procedure (script « TB_EDITION » d'EDIT0 : 2P = EVNPR_ID_PRCLL de 2V).
         var evenement = await x.EvenementAsync();
-        var pc = await x.EntierAsync("SELECT EVNPR_ID_PRCLL FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", evenement) ?? x.Tete(DemandesRcs.Procedure);
+        var pc = await x.EntierAsync("SELECT IdProcedure AS EVNPR_ID_PRCLL FROM pcol.Evenement WHERE Id = @id", evenement) ?? x.Tete(DemandesRcs.Procedure);
         await x.AffichageEpAsync(evenement);
         await x.AffichagePcAsync(pc);
         await x.OrganesPcAsync(pc);

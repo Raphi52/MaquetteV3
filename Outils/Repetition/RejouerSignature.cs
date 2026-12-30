@@ -145,7 +145,7 @@ internal static partial class RejouerFormalite
                 DECLARE @pc int = (SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i);
                 DELETE FROM v2.GERER_PC WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_DEBUT > @jour;
                 -- Un evenement deja survenu ce jour (la meme decision rejouee avec sa mere) ne se referait pas (_DoGenererEvenementsProcedure, :2546).
-                UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = DATEADD(day, -1, EVNPR_DATE) WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND EVNPR_DATE >= CONVERT(date, GETDATE());
+                UPDATE pcol.Evenement SET DateEvenement = DATEADD(day, -1, DateEvenement) WHERE IdInstance = @i AND EstSurvenu = 1 AND DateEvenement >= CONVERT(date, GETDATE());
                 UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0, GRRPC_DATE_FIN = NULL WHERE GRRPC_ID_PRCLL = @pc AND GRRPC_DATE_FIN > @jour;
                 """, ("@i", instance), ("@jour", jour));
             // L'ordonnance numerisee est restee dans VidiGED : une page vide sous son GUID, pour que la copie executoire du premier demandeur se fasse.
@@ -188,7 +188,7 @@ internal static partial class RejouerFormalite
             saisies["Destinataires retirés"] = string.Join(";", absents);
             sortie.WriteLine($"  destinataires retires par l'agent : {saisies["Destinataires retirés"]}");
         }
-        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e FROM {DEMANDE}")).Single();
+        var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Evenement) AS e FROM {DEMANDE}")).Single();
 
         // LE GESTE.
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
@@ -241,7 +241,7 @@ internal static partial class RejouerFormalite
                 SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_SURVENU = 1 AND EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
                 ORDER BY EVNPR_CODE_EVE_PRO
                 """, ("@d", fille["DMND_ID_DMND"]));
-            var evenementsV3 = await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_SURVENU = 1 AND EVNPR_ID_EVNPR > @e AND (EVNPR_ID_INSTN = @i OR EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')) ORDER BY EVNPR_CODE_EVE_PRO",
+            var evenementsV3 = await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_SURVENU = 1 AND EVNPR_ID_EVNPR > @e AND (EVNPR_ID_INSTN = @i OR EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')) ORDER BY EVNPR_CODE_EVE_PRO",
                 ("@e", borne["e"]), ("@i", instance), ("@d", neuve["DMND_ID_DMND"]));
             if (evenementsV2.Count == 0) { sortie.WriteLine("  EVENEMENT_PROCEDURE : aucun courrier ne cite d'evenement en V2, non compare"); }
             else ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", evenementsV2, evenementsV3, sortie);

@@ -217,11 +217,11 @@ internal static class TitreExecutoireV2
     /// sa date et « à personne » / « non à personne » / rien (EVNPR_SIGNIF_A_PERSONNE) ; null sans elle.</summary>
     private static async Task<(DateTime Date, string APersonne)?> SignificationAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) EVNPR_DATE, {(colonnes.Contains("EVNPR_SIGNIF_A_PERSONNE") ? "EVNPR_SIGNIF_A_PERSONNE" : "CAST(NULL AS bit)")} AS APersonne
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO IN ('ISIGNI', 'IPSIGNIF')
-            ORDER BY EVNPR_ID_EVNPR
+            SELECT TOP (1) DateEvenement AS EVNPR_DATE, {(colonnes.Contains("EstSignifieAPersonne") ? "EstSignifieAPersonne" : "CAST(NULL AS bit)")} AS APersonne
+            FROM pcol.Evenement WHERE IdInstance = @i AND EstSurvenu = 1 AND TypeEvenement IN ('ISIGNI', 'IPSIGNIF')
+            ORDER BY Id
             """, ct, new SqlParameter("@i", idInstance));
         if (!await r.ReadAsync(ct) || FormeLigne.DateDe(r, "EVNPR_DATE") is not { } date) return null;
         return (date, r["APersonne"] is bool b ? b ? "à personne" : "non à personne" : "");
@@ -229,7 +229,7 @@ internal static class TitreExecutoireV2
 
     /// <summary>Un evenement d'opposition de l'IP (IOIP, IPOPOS : TypeEvenement.IPReceptionOpposition), survenu ou non.</summary>
     private static async Task<bool> OppositionAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO IN ('IOIP', 'IPOPOS')",
+        => await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement IN ('IOIP', 'IPOPOS')",
                                         ct, new SqlParameter("@i", idInstance)) is not (null or DBNull);
 
     /// <summary>
@@ -261,8 +261,8 @@ internal static class TitreExecutoireV2
                 SELECT TOP (1) DCJDC_DATE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE, DCJDC_ID_DCJDC
                 """, ct, new SqlParameter("@i", idInstance)) as DateTime?;
             var notification = await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO IN ('IPNOTPAR', 'IPNOTATT') ORDER BY EVNPR_DATE, EVNPR_ID_EVNPR
+                SELECT TOP (1) DateEvenement AS EVNPR_DATE FROM pcol.Evenement
+                WHERE IdInstance = @i AND EstSurvenu = 1 AND TypeEvenement IN ('IPNOTPAR', 'IPNOTATT') ORDER BY DateEvenement, Id
                 """, ct, new SqlParameter("@i", idInstance)) as DateTime?;
             if ((notification ?? dateDecision) is not { } executoire) return (null, null);
             return (Fdl + Formule + Fdl + Fdl +
@@ -274,8 +274,8 @@ internal static class TitreExecutoireV2
         // lui ou avec plusieurs, RIG v2 ecrirait « le 01/01/0001 » (Convert.ToDateTime(null)) : la V3 refuse.
         var executoires = new List<DateTime>();
         await using (var r = await geste.LireAsync("""
-            SELECT EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND EVNPR_CODE_EVE_PRO IN ('IEXECU', 'IPEXECUT', 'IPEXECUTLR') AND EVNPR_DATE IS NOT NULL
+            SELECT DateEvenement AS EVNPR_DATE FROM pcol.Evenement
+            WHERE IdInstance = @i AND EstSurvenu = 1 AND TypeEvenement IN ('IEXECU', 'IPEXECUT', 'IPEXECUTLR') AND DateEvenement IS NOT NULL
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct)) executoires.Add(r.GetDateTime(0));
         if (executoires.Count != 1)

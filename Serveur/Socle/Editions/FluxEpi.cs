@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// </summary>
 internal static class FluxEpi
 {
-    internal const string InstanceDeLEvenement = "SELECT EVNPR_ID_INSTN FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id";
+    internal const string InstanceDeLEvenement = "SELECT IdInstance AS EVNPR_ID_INSTN FROM pcol.Evenement WHERE Id = @id";
 
     public static async Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {

@@ -97,7 +97,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task<int?> EvenementAsync()
     {
         if (Edition.EntiteSource.Equals("EVT_PROC", StringComparison.OrdinalIgnoreCase) && Edition.IdSource.Length > 0
-            && await Scalaire("SELECT EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE = @s", ("@s", Edition.IdSource)) is int id)
+            && await Scalaire("SELECT Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE NumeroSource = @s", ("@s", Edition.IdSource)) is int id)
             return id;
         return Tete(DemandesRcs.Evenement);
     }
@@ -299,7 +299,7 @@ internal sealed partial class ExtractionJudiciaire
             """, ("@i", id))));
         op.Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
         op.Ult("num PC", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT p.PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i
+            SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN pcol.ProcedureCollective AS p ON i.INSTN_ID_PRCLL = p.Id WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", id))));
         op.Ult("num PRV", FluxModelesHtml.Texte(await Scalaire("""
             SELECT p.PREVE_NUM_PRV FROM v2.INSTANCE AS i INNER JOIN v2.PREVENTION AS p ON i.INSTN_ID_PREVE = p.PREVE_ID_PREVE WHERE i.INSTN_ID_INSTN = @i
@@ -456,7 +456,7 @@ internal sealed partial class ExtractionJudiciaire
         if (Est(";DIR;PDIR;")) return (await Lire("SELECT DRGPC_CIVILITE FROM v2.DIRIGEANT_PC WHERE DRGPC_NUMERO_SOURCE = @v"), "", "");
         if (Est(";CREAN;")) return (await Lire("SELECT CREPC_CIVILITE FROM v2.CREANCIER_PC WHERE CONVERT(varchar(20), CREPC_ID_CREPC) = @v"), "", "");
         if (Est(";PC;"))
-            return (await Lire("SELECT e.Civilite FROM v2.PROCEDURE_COLLECTIVE AS p INNER JOIN rcs.Identite AS e ON e.Id = p.PRCLL_ID_RPRTR WHERE p.PRCLL_NUMERO_SOURCE = @v"), "", "");
+            return (await Lire("SELECT e.Civilite FROM pcol.ProcedureCollective AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
         if (Est(";PRV;"))
             return (await Lire("SELECT e.Civilite FROM v2.PREVENTION AS p INNER JOIN rcs.Identite AS e ON e.Id = p.PREVE_ID_RPRTR WHERE p.PREVE_NUMERO_SOURCE = @v"), "", "");
         if (CodeDestination.StartsWith("INST_", StringComparison.Ordinal) || CodeDestination == "RMPC")
@@ -494,9 +494,9 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("EP source instance");
         var e = idEvenement is int id ? await Ligne("""
-            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_TEXTE, EVNPR_TEXTE_CONVOC, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_AUTEUR,
-                   EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED, EVNPR_NOM_DEPOSANT_GED
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id
+            SELECT Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, DateEvenement AS EVNPR_DATE, Texte AS EVNPR_TEXTE, TexteConvocation AS EVNPR_TEXTE_CONVOC, APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE, Auteur AS EVNPR_AUTEUR,
+                   NaturePiece AS EVNPR_NATURE_DOC_GED, TypeDeposant AS EVNPR_TYPE_DEPOSANT_GED, IdDeposant AS EVNPR_ID_DEPOSANT_GED, NomDeposant AS EVNPR_NOM_DEPOSANT_GED
+            FROM pcol.Evenement WHERE Id = @id
             """, ("@id", id)) : null;
         var code = T(e, "EVNPR_CODE_EVE_PRO");
         var typeDeposant = T(e, "EVNPR_TYPE_DEPOSANT_GED");
@@ -520,9 +520,9 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage EP");
         if (idEvenement is not int id) return;
         var e = await Ligne("""
-            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_TEXTE, EVNPR_TEXTE_NARRATIF, EVNPR_DATE_PACT, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED,
-                   EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED, EVNPR_NOM_DEPOSANT_GED
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id
+            SELECT Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, DateEvenement AS EVNPR_DATE, Texte AS EVNPR_TEXTE, TexteNarratif AS EVNPR_TEXTE_NARRATIF, DatePact AS EVNPR_DATE_PACT, APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE, NaturePiece AS EVNPR_NATURE_DOC_GED,
+                   TypeDeposant AS EVNPR_TYPE_DEPOSANT_GED, IdDeposant AS EVNPR_ID_DEPOSANT_GED, NomDeposant AS EVNPR_NOM_DEPOSANT_GED
+            FROM pcol.Evenement WHERE Id = @id
             """, ("@id", id));
         if (e is null) return;
         var dev = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(e, "EVNPR_CODE_EVE_PRO"));
@@ -625,12 +625,13 @@ internal sealed partial class ExtractionJudiciaire
     public async Task AffichagePcAsync(int? idPc)
     {
         var etape = Flux.Etape("Affichage PC");
-        var pc = idPc is int id ? await Ligne("""
-            SELECT PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_ID_ADRBS, PRCLL_DATE_OUVERTURE, PRCLL_DATE_SOLUTION, PRCLL_DATE_SAUVEGARDE,
-                   PRCLL_CATEGORIE_JURIDIQUE, PRCLL_CODE_SOLUTION, PRCLL_DATE_CESS_PAIEMENT, PRCLL_TYPE_PC, PRCLL_CODE_ACTE_PROCE, PRCLL_REGIME_PC, PRCLL_ID_RPRTR,
-                   PRCLL_DATE_CLOTURE, PRCLL_DATE_ACTE, PRCLL_JURIDICTION_EXTERIEURE, PRCLL_ID_PRCLL_PC_JOINTE, PRCLL_NUM_RM, PRCLL_ID_DSRCS, PRCLL_ID_NINSC,
-                   PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_ID_CLIEN, PRCLL_CODE_CLOTURE, PRCLL_CODE_SOLUTION_2, PRCLL_DATE_SOLUTION_2, PRCLL_ETAT_PC, PRCLL_DATE_RETABL_PROF
-            FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
+        var pc = idPc is int id ? await Ligne($"""
+            SELECT Id AS PRCLL_ID_PRCLL, NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, IdAdresse AS PRCLL_ID_ADRBS, DateOuverture AS PRCLL_DATE_OUVERTURE, DateSolution AS PRCLL_DATE_SOLUTION, DateSauvegarde AS PRCLL_DATE_SAUVEGARDE,
+                   CategorieJuridique AS PRCLL_CATEGORIE_JURIDIQUE, Solution AS PRCLL_CODE_SOLUTION, DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, TypeProcedure AS PRCLL_TYPE_PC, TypeActeProcedure AS PRCLL_CODE_ACTE_PROCE, RegimeProcedure AS PRCLL_REGIME_PC, IdIdentite AS PRCLL_ID_RPRTR,
+                   DateCloture AS PRCLL_DATE_CLOTURE, DateActe AS PRCLL_DATE_ACTE, JuridictionExterieure AS PRCLL_JURIDICTION_EXTERIEURE, IdProcedureJointe AS PRCLL_ID_PRCLL_PC_JOINTE, NumeroMetiers AS PRCLL_NUM_RM,
+                   {DebiteurPc.Dossier("pcol.ProcedureCollective")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("pcol.ProcedureCollective")} AS PRCLL_ID_NINSC,
+                   EstInscriteMetiers AS PRCLL_INSCRIT_REGISTRE_METIER, IdClient AS PRCLL_ID_CLIEN, MotifCloture AS PRCLL_CODE_CLOTURE, SecondeSolution AS PRCLL_CODE_SOLUTION_2, DateSecondeSolution AS PRCLL_DATE_SOLUTION_2, Etat AS PRCLL_ETAT_PC, DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF
+            FROM pcol.ProcedureCollective WHERE Id = @id
             """, ("@id", id)) : null;
         if (pc is not null)
         {
@@ -658,7 +659,7 @@ internal sealed partial class ExtractionJudiciaire
                 phrase = "Jugement du " + nomTribunal;
             }
             var nomJointe = pc["PRCLL_ID_PRCLL_PC_JOINTE"] is int jointe
-                ? FluxModelesHtml.Texte(await Scalaire("SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @j", ("@j", jointe))) : "";
+                ? FluxModelesHtml.Texte(await Scalaire("SELECT NomAffaire AS PRCLL_NOM_AFFAIRE FROM pcol.ProcedureCollective WHERE Id = @j", ("@j", jointe))) : "";
             etape.Operation("Infos PC").Ult("ID procedure_collective", T(pc, "PRCLL_ID_PRCLL")).Ult("Num PC", numPc)
                 .Ult("NomGreffeExterieur", nomGreffe).Ult("JugementGreffeExterieur", jugement).Ult("PhraseJgt", phrase)
                 .Ult("NomTribunalGreffeExterieur", nomTribunal).Ult("Nom PC jointe", nomJointe)
@@ -774,22 +775,22 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Evenements de procedure");
         etape.Operation("Fin période observation futur").Ult("Date Eve", idPc is int id ? FluxModelesHtml.Texte(await Scalaire("""
-            SELECT MAX(COALESCE(EVNPR_DATE_MAXI, EVNPR_DATE_MINI, EVNPR_DATE_FIXE)) FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_CODE_EVE_PRO = '1rjfinpo' AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_ID_PRCLL = @p
+            SELECT MAX(COALESCE(DateMaximale, DateMinimale, DateFixe)) FROM pcol.Evenement
+            WHERE TypeEvenement = '1rjfinpo' AND EstSurvenu = 0 AND EstDelaiExpire = 0 AND IdProcedure = @p
             """, ("@p", id))) : "");
         // « Fin PO » : la fin de la periode d'observation, survenue ou non ; rien sans un tel evenement.
         if (idPc is int p && await Ligne("""
-                SELECT TOP (1) EVNPR_ID_EVNPR, EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI,
-                       MAX(COALESCE(EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI)) OVER () AS Fin
-                FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = '1rjfinpo' AND EVNPR_ID_PRCLL = @p ORDER BY EVNPR_ID_EVNPR
+                SELECT TOP (1) Id AS EVNPR_ID_EVNPR, DateEvenement AS EVNPR_DATE, DateFixe AS EVNPR_DATE_FIXE, DateMinimale AS EVNPR_DATE_MINI, DateMaximale AS EVNPR_DATE_MAXI,
+                       MAX(COALESCE(DateEvenement, DateFixe, DateMinimale, DateMaximale)) OVER () AS Fin
+                FROM pcol.Evenement WHERE TypeEvenement = '1rjfinpo' AND IdProcedure = @p ORDER BY Id
                 """, ("@p", p)) is { } fin)
             etape.Operation("Fin PO").Ult("ID_EVNPR : ID évènement procédure", T(fin, "EVNPR_ID_EVNPR")).Ult("Date", T(fin, "EVNPR_DATE")).Ult("Date Fixe", T(fin, "EVNPR_DATE_FIXE"))
                 .Ult("Date Mini", T(fin, "EVNPR_DATE_MINI")).Ult("Date Maxi", T(fin, "EVNPR_DATE_MAXI")).Ult("Date Eve", T(fin, "Fin"));
         // « Bodacc » : la plus ancienne parution de la PC, celle d'un evenement « 4bod » ou celle d'une annonce.
         var parution = idPc is int pc ? FluxModelesHtml.Texte(await Scalaire("""
-            SELECT MIN(x.Le) FROM (SELECT EVNPR_DATE AS Le FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @p AND EVNPR_CODE_EVE_PRO = '4bod'
-                                   UNION ALL SELECT b.BDCCR_DATE_PUBLICITE FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.EVNPR_ID_EVNPR
-                                   WHERE e.EVNPR_ID_PRCLL = @p) AS x
+            SELECT MIN(x.Le) FROM (SELECT DateEvenement AS Le FROM pcol.Evenement WHERE IdProcedure = @p AND TypeEvenement = '4bod'
+                                   UNION ALL SELECT b.BDCCR_DATE_PUBLICITE FROM pcol.Evenement AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.Id
+                                   WHERE e.IdProcedure = @p) AS x
             """, ("@p", pc))) : "";
         etape.Operation("Bodacc").Ult("Date parution bodacc", parution).Ult("Date Eve", parution);
         await EvenementsRaresAsync(etape, idPc, tous);

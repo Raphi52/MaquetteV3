@@ -79,7 +79,7 @@ internal static partial class BancInfogreffe
         await RemplirListesKbisAsync(rig, bg);
         await RemplirNonInscritsAsync(rig, bg, string.Join(',', envoyes.Select(e => (int)e[0]!)));
         var (listes, schema) = (await ListesKbis.LireAsync(bg, default), TransmissionsInfogreffe.SchemaKbis(new ReglagesKbis(), schemas));
-        var modifies = (await Lignes(bg, "SELECT PRCLL_ID_NINSC, MAX(PRCLL_DATE_MAJ) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_NINSC IS NOT NULL GROUP BY PRCLL_ID_NINSC")).ToDictionary(l => (int)l[0]!, l => (DateTime)l[1]!);
+        var modifies = (await Lignes(bg, "SELECT -IdDossier, MAX(ModifieeLe) FROM pcol.ProcedureCollective WHERE IdDossier < 0 GROUP BY IdDossier")).ToDictionary(l => (int)l[0]!, l => (DateTime)l[1]!);
         var (identiques, ecarts, refuses) = (0, new List<string>(), 0);
         foreach (var e in envoyes)
         {
@@ -97,12 +97,13 @@ internal static partial class BancInfogreffe
 
     private static async Task RemplirNonInscritsAsync(SqlConnection rig, SqlConnection bg, string ids)
     {
-        await RecopierAsync(rig, $"{ModeleNeuf.DeV2("NON_INSCRIT")!.SourceV2} WHERE NINSC_ID_NINSC IN ({ids})", bg, "rcs.NonInscrit");
+        // Son dossier : son numero de RIG v2 en negatif, celui que pcol.ProcedureCollective.IdDossier porte ici (LiensDuJeu.EnTableNeuveAsync).
+        await RecopierAsync(rig, $"SELECT n.*, -n.Id AS IdDossier FROM ({ModeleNeuf.DeV2("NON_INSCRIT")!.SourceV2} WHERE NINSC_ID_NINSC IN ({ids})) AS n", bg, "rcs.NonInscrit");
         await RecopierAsync(rig, $"SELECT * FROM dbo.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC IN ({ids})", bg, "v2.DEBITEUR_AUTRE");
-        await RecopierAsync(rig, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_NINSC IN ({ids}) OR PRCLL_ID_PRCLL IN (SELECT DBTAT_ID_PRCLL FROM dbo.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC IN ({ids}))", bg, "v2.PROCEDURE_COLLECTIVE");
-        var procedures = string.Join(',', (await Entiers(bg, "SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE")).Prepend(-1));
-        await RecopierAsync(rig, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN ({procedures})", bg, "v2.EVENEMENT_PROCEDURE");
-        await RecopierAsync(rig, "SELECT * FROM dbo.CODE_CLOTURE", bg, "v2.CODE_CLOTURE");
+        await RecopierAsync(rig, $"SELECT * FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_NINSC IN ({ids}) OR PRCLL_ID_PRCLL IN (SELECT DBTAT_ID_PRCLL FROM dbo.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC IN ({ids}))", bg, "pcol.ProcedureCollective");
+        var procedures = string.Join(',', (await Entiers(bg, "SELECT Id FROM pcol.ProcedureCollective")).Prepend(-1));
+        await RecopierAsync(rig, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN ({procedures})", bg, "pcol.Evenement");
+        await RecopierAsync(rig, "SELECT * FROM dbo.CODE_CLOTURE", bg, "pcol.MotifCloture");
         // L'activite d'un non-inscrit est celle de son dossier (rcs.Dossier.NumeroNonInscrit) : un numero de dossier hors de ceux de RIG v2.
         if (await Scalaire(bg, "SELECT OBJECT_ID('rcs.Dossier')") is null) await Sql(bg, "CREATE TABLE rcs.Dossier (Id int, Genre nvarchar(10)); CREATE TABLE rcs.Activite (IdDossier int, Niveau nvarchar(13), CodeNaf nvarchar(6), CodeApe nvarchar(4));");
         await Sql(bg, "ALTER TABLE rcs.Dossier ADD NumeroNonInscrit int NULL;");
@@ -111,7 +112,7 @@ internal static partial class BancInfogreffe
             INSERT rcs.Dossier (Id, Genre, NumeroNonInscrit) SELECT DISTINCT 900000000 + Numero, N'NonInscrit', Numero FROM dbo.ActivitesDesNonInscrits;
             INSERT rcs.Activite (IdDossier, Niveau, CodeNaf, CodeApe) SELECT 900000000 + Numero, N'Inscrit', Naf, Ape FROM dbo.ActivitesDesNonInscrits WHERE Naf IS NOT NULL OR Ape IS NOT NULL;
             """);
-        var adresses = $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({string.Join(',', (await Entiers(bg, "SELECT PRCLL_ID_ADRBS FROM v2.PROCEDURE_COLLECTIVE")).Prepend(-1))})";
+        var adresses = $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN ({string.Join(',', (await Entiers(bg, "SELECT IdAdresse FROM pcol.ProcedureCollective")).Prepend(-1))})";
         if (await Scalaire(bg, "SELECT OBJECT_ID('rcs.Adresse')") is null) { await RecopierAsync(rig, adresses, bg, "rcs.Adresse"); return; }
         await RecopierAsync(rig, adresses, bg, "dbo.AdressesDesProcedures");
         await Sql(bg, "INSERT INTO rcs.Adresse SELECT * FROM dbo.AdressesDesProcedures AS p WHERE NOT EXISTS (SELECT 1 FROM rcs.Adresse AS a WHERE a.Id = p.Id)");
@@ -156,9 +157,9 @@ internal static partial class BancInfogreffe
             INSERT INTO rcs.DemandeLiee (Id, IdDossier, Etat, ValideeLe, CodeFonction) VALUES (2, {dossiers[11]}, 'V', '20261222 15:00', 'CMD_WEB');
             UPDATE rcs.Dossier SET DateImmatriculation = '20200102' WHERE Id IN ({string.Join(',', changes.Append(dossiers[10]).Append(dossiers[11]))});
             UPDATE rcs.Dossier SET NumeroGestion = '' WHERE Id = {casse};
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 1, PRCLL_DATE_CENTRA_INFOG = '20261221', PRCLL_DATE_MAJ = '20261220';
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 0 WHERE PRCLL_ID_NINSC = {nonInscrits[0]};
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_DATE_MAJ = '20261222', PRCLL_CODE_CLOTURE = 'CIA', PRCLL_DATE_CLOTURE = '20261223' WHERE PRCLL_ID_NINSC = {nonInscrits[1]};
+            UPDATE pcol.ProcedureCollective SET EstEnvoyeeInfogreffe = 1, EnvoyeeInfogreffeLe = '20261221', ModifieeLe = '20261220';
+            UPDATE pcol.ProcedureCollective SET EstEnvoyeeInfogreffe = 0 WHERE IdDossier = -{nonInscrits[0]};
+            UPDATE pcol.ProcedureCollective SET ModifieeLe = '20261222', MotifCloture = 'CIA', DateCloture = '20261223' WHERE IdDossier = -{nonInscrits[1]};
             """);
         var (depose, retours) = (Path.Combine(sortie, "kbis-sortie"), Path.Combine(sortie, "kbis-retours"));
         Directory.CreateDirectory(retours);
@@ -209,7 +210,7 @@ internal static partial class BancInfogreffe
         var numeros = await Entiers(cn, "SELECT Id FROM edi.FluxSortant ORDER BY Id");
         Exiger(numeros.SequenceEqual(Enumerable.Range(dernierFluxV2 + 1, 6)) && await Scalaire(cn, "SELECT MIN(Id) FROM edi.FichierSortant") is int premier && premier == dernierFichierV2 + 1, $"numéros d'envoi et de fichier : ils suivent ceux de RIG v2 ({string.Join(' ', numeros)} après {dernierFluxV2})");
 
-        var marques = string.Join(" ", (await Lignes(bg, "SELECT CONVERT(int, PRCLL_TOP_CENTRA_INFOG), CONVERT(varchar(5), PRCLL_DATE_CENTRA_INFOG, 103) FROM v2.PROCEDURE_COLLECTIVE ORDER BY PRCLL_ID_NINSC DESC")).Select(l => $"{l[0]}:{l[1]}"));
+        var marques = string.Join(" ", (await Lignes(bg, "SELECT CONVERT(int, EstEnvoyeeInfogreffe), CONVERT(varchar(5), EnvoyeeInfogreffeLe, 103) FROM pcol.ProcedureCollective ORDER BY IdDossier")).Select(l => $"{l[0]}:{l[1]}"));
         horloge.Aller(new DateTime(2026, 12, 23, 20, 10, 0));
         var demain = await Dues(service);
         await Soir(service);
@@ -243,7 +244,7 @@ internal static partial class BancInfogreffe
         await bg.OpenAsync();
         var (listes, schema) = (await ListesKbis.LireAsync(bg, default), TransmissionsInfogreffe.SchemaKbis(new ReglagesKbis(), schemas));
         var (dossiers, nonInscrits) = (await Entiers(bg, "SELECT TOP (300) Id FROM rcs.Dossier WHERE Genre = N'Rcs' ORDER BY HASHBYTES('MD5', CONVERT(varchar(20), Id))"),
-            await Entiers(bg, "SELECT DISTINCT TOP (100) n.Id FROM rcs.NonInscrit AS n JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_NINSC = n.Id ORDER BY n.Id DESC"));
+            await Entiers(bg, "SELECT DISTINCT TOP (100) n.Id FROM rcs.NonInscrit AS n JOIN pcol.ProcedureCollective AS p ON p.IdDossier = -n.Id ORDER BY n.Id DESC"));
         var refus = new List<string>();
         foreach (var d in dossiers)
         {

@@ -35,6 +35,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CODE_ACTE_END"] = "rcs.TypeActeSurete", ["TYPE_BIEN"] = "rcs.TypeBien", ["TYPE_CATEGORIE_BIEN"] = "rcs.CategorieBien", ["TYPE_INSCRIPTION"] = "rcs.TypeSurete",
         ["TYPE_MMA"] = "rcs.TypeMentionSurete", ["TYPE_PATRIMOINE_EI"] = "rcs.TypePatrimoine", ["TYPE_REGISTRE"] = "rcs.TypeRegistre",
         ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
+        ["CATEGORIE_TAE"] = "pcol.CategorieTae", ["CODE_ACTE_PROCE"] = "pcol.TypeActeProcedure", ["CODE_CLOTURE"] = "pcol.MotifCloture", ["CODE_EVE_PRO"] = "pcol.TypeEvenement", ["CODE_SOLUTION"] = "pcol.Solution",
+        ["LIEN_CODEACTEPROCE_ENTITEPC"] = "pcol.RoleProcedure", ["LIEN_PRINCIPALE"] = "pcol.LienProcedure", ["PC_ETAT"] = "pcol.EtatProcedure", ["REGIME_PC"] = "pcol.RegimeProcedure",
+        ["TYPE_EVE_PRO"] = "pcol.FamilleEvenement", ["TYPE_PC"] = "pcol.TypeProcedure",
     };
 
     /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>
@@ -60,6 +63,10 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         // Une piece attendue d'une forme juridique au depot des comptes, et le domaine de commerce d'un navire (RCS-013).
         ["COMPATIBLE_DCA"] = Fermee(("0", "Jamais"), ("1", "Possible"), ("2", "Possible si CC"), ("3", "Possible si LIQ"), ("4", "Proposée"), ("5", "Proposée si CC"), ("6", "Obligatoire"), ("7", "Obligatoire (erreur)")),
         ["TYPE_DOMAINE_COMMERCE_NAVIRE"] = Fermee(("AQUACULT", "Aquaculture"), ("COMMERCE", "Commerce"), ("NAVIREETAT", "Navire de l'état"), ("PECHE", "Pêche"), ("PLAISANCE", "Plaisance")),
+        // Une procedure collective (PCOL-003).
+        ["ETAT_PC"] = Fermee(("1", "en période d'observation"), ("2", "en cours hors période d'observation"), ("3", "clotûre avec maintien mentions"), ("4", "en cours d'exécution du plan"), ("5", "clotûre extinction"),
+            ("8", "indeterminé (ouverture certaine)"), ("9", "indeterminé (ouverture inconnue)"), ("N", "non ouverte"), ("10", "sauvegarde"), ("14", "rétablissement professionnel"), ("15", "traitement de sortie de crise")),
+        ["MODALITE_INSOLVABILITE"] = Fermee(("1", "Non concerné"), ("2", "Principale"), ("3", "Secondaire"), ("4", "Territoriale")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
 
@@ -75,6 +82,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         => Neuves.TryGetValue(nomV2, out var table) ? new(table, "Code", "EstActif", nomV2)
          : throw new ArgumentException($"{nomV2} n'est pas une liste de codes du modele cible (ListeDeCodes.Neuves).", nameof(nomV2));
 
+    /// <summary>La liste fermee <paramref name="nomV2"/> (<see cref="Fermees"/>) : tous ses codes se saisissent.</summary>
+    public static ListeDeCodes DeFermee(string nomV2) => new(Fermees[nomV2] + " AS f", "Code", "1", nomV2);
+
     /// <summary>La colonne neuve d'une forme de libelle de RIG v2 (« DEVELOPPE_EDIT » de R_PAYS_DEVELOPPE_EDIT).</summary>
     public static string Forme(string colonneV2) => colonneV2 switch
     {
@@ -82,6 +92,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         "ABREGE_EDIT" => "LibelleAbrege",
         "SIMPLIFIE_EDIT" => "LibelleEdition",
         "DEVELOPPE_EDIT" => "LibelleDeveloppe",
+        "EXHAUSTIF_EDIT" => "LibelleExhaustif",   // ref.FormeJuridique, pcol.TypeEvenement seules
         _ => throw new ArgumentException($"{colonneV2} n'est pas une forme de libelle des listes du modele cible.", nameof(colonneV2)),
     };
 

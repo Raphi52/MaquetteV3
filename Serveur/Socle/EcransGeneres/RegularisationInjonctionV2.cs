@@ -112,7 +112,7 @@ internal static class RegularisationInjonctionV2
         var tarifer = parametres.Tarifer;
 
         var pvNonDepot = await ReglageAsync(geste, "SURV_CEP_PV_NON_DEPOT", "PVNON", ct);
-        var horsDelai = await ExisteAsync(geste, "SELECT 1 FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c", instance, pvNonDepot, ct);
+        var horsDelai = await ExisteAsync(geste, "SELECT 1 FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c", instance, pvNonDepot, ct);
         var modalite = Modalite.Aucune;
         string? code = null, type = null, existant = null;
         int? idEvenement = null, idDecision = null;
@@ -210,7 +210,7 @@ internal static class RegularisationInjonctionV2
         {
             foreach (var c in new[] { d.MentionDepot, d.MentionNpai }.Where(c => c.Length > 0))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c ORDER BY EVNPR_ID_EVNPR
+                    SELECT TOP (1) DateEvenement AS EVNPR_DATE FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c ORDER BY Id
                     """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", c)))
                     if (existant is null && await r.ReadAsync(ct))
                         existant = $"Retrait du rôle par mention en date du {FormeLigne.DateDe(r, "EVNPR_DATE"):dd/MM/yyyy}";
@@ -234,8 +234,8 @@ internal static class RegularisationInjonctionV2
                 return new ModaliteLue(Modalite.Mention, null, null, null, null, null,
                     $"Le réglage {reglage} des injonctions {nature} est absent de la base du greffe : le retrait du rôle par mention ne peut pas être posé, rien n'est enregistré.");
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND EVNPR_SURVENU = 1 AND EVNPR_DATE = @d ORDER BY EVNPR_ID_EVNPR
+                SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement
+                WHERE IdInstance = @i AND TypeEvenement = @c AND EstSurvenu = 1 AND DateEvenement = @d ORDER BY Id
                 """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", code), new SqlParameter("@d", date));
             return new ModaliteLue(Modalite.Mention, code, null, await r.ReadAsync(ct) ? r.GetInt32(0) : null, null, null, null);
         }
@@ -471,8 +471,8 @@ internal static class RegularisationInjonctionV2
     {
         await using var r = await geste.LireAsync("""
             SELECT i.INSTN_NUM_ROLE, i.INSTN_NUMERO_SOURCE, i.INSTN_NATURE_AFFAIRE, i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE,
-                   e.EVNPR_CODE_EVE_PRO, e.EVNPR_NUMERO_SOURCE, e.EVNPR_DATE, e.EVNPR_NUM_ORDRE, CONVERT(bit, ISNULL(e.EVNPR_AVEC_PIECE_NUMERISE, 0)) AS Piece
-            FROM v2.INSTANCE AS i JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN WHERE e.EVNPR_ID_EVNPR = @e
+                   e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS EVNPR_NUMERO_SOURCE, e.DateEvenement AS EVNPR_DATE, e.NumeroOrdre AS EVNPR_NUM_ORDRE, CONVERT(bit, ISNULL(e.APieceNumerisee, 0)) AS Piece
+            FROM v2.INSTANCE AS i JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN WHERE e.Id = @e
             """, ct, new SqlParameter("@e", idEvenement));
         await r.ReadAsync(ct);
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;

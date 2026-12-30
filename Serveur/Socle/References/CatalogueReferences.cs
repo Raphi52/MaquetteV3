@@ -22,9 +22,9 @@ internal enum TenueListe
 /// RigBaseGreffe\GREFFE\&lt;TABLE&gt;.cs), qui la tient, et ses colonnes d'edition (SED-019).
 /// SES COLONNES. Une liste de codes au modele cible (schema ref, REF-002_modele-cible.sql : lot 40 du plan-78e3a1ea, 22/12/2026) a la forme
 /// unique Code, Libelle, EstActif (« utilisable en saisie » de RIG v2, ReglesReferentiels.cs) et ses libelles d'edition. Une table qui n'a pas
-/// encore de table neuve (les etats de PC et les types de depot AJMJ : domaines « procedures collectives » et « editions et echanges »,
+/// encore de table neuve (les types de depot AJMJ : domaine « editions et echanges »,
 /// docs/reconstruction/modele-v3/inventaire.md) reste lue dans le schema v2, ses colonnes nommees par leur prefixe V2 (<see cref="PrefixeV2"/> :
-/// « R_PCETAT » -> R_PCETAT_VALEUR, _LIBELLE_ECRAN, _UTILISABLE_SAISIE).
+/// « CFECAJTD » -> CFECAJTD_VALEUR, _LIBELLE_ECRAN, _UTILISABLE_SAISIE).
 /// </summary>
 internal sealed record ListeRef(string Nom, string Libelle, string Table, string Source, int LongueurCode, int LongueurLibelle, TenueListe Tenue)
 {
@@ -78,7 +78,7 @@ internal static class CatalogueReferences
         DeRef(ListesReference.TypesVoie, "Types de voie", "TYPE_VOIE", "ref.TypeVoie", 4, 35),
         DeRef(ListesReference.Departements, "Départements", "DEPARTEMENT", "ref.Departement", 3, 35, simplifie: "NomMinuscule"),
         // RigBaseGreffe\GREFFE\PC_ETAT.cs : R_PCETAT_VALEUR varchar(20), R_PCETAT_LIBELLE_ECRAN varchar(200).
-        new(ListesReference.EtatsPc, "États de la procédure collective", "PC_ETAT", "v2.PC_ETAT", 20, 200, TenueListe.Greffe) { PrefixeV2 = "R_PCETAT" },
+        new(ListesReference.EtatsPc, "États de la procédure collective", "PC_ETAT", "pcol.EtatProcedure", 20, 200, TenueListe.Greffe),
         // DEMAT_CFEC_AJMJ_TYPE_DEPOT.cs : CFECAJTD_VALEUR varchar(10), CFECAJTD_LIBELLE_ECRAN varchar(500) -- prefixe sans « R_ ».
         new(ListesReference.TypesDepotAjmj, "Types des dépôts envoyés par les AJMJ", "DEMAT_CFEC_AJMJ_TYPE_DEPOT", "v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT", 10, 500,
             TenueListe.ModificationSeule) { PrefixeV2 = "CFECAJTD" },

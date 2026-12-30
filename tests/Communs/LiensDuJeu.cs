@@ -24,13 +24,14 @@ namespace RigV3.Bancs;
 /// bloque dans rcs.LienDemande. IdNonInscrit : le numero V2 du non-inscrit, ou son dossier. jeu.DemandeObjet (IdDemande, Nature, Valeur) : une ligne par objet, a poser ou a relire.
 /// UNE AFFAIRE, UNE ARRIVEE, UN PASSAGE (lot 29, 28/12/2026) : jeu.Affaire, jeu.Arrivee, jeu.DemandePassage (<see cref="Simples"/>), aux colonnes de leur table, au numero du jeu ou au suivant. L'affaire et
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
+/// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
 /// </summary>
-internal static class LiensDuJeu
+internal static partial class LiensDuJeu
 {
     private const string Suspendre = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(object_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables AS t
-        WHERE SCHEMA_NAME(schema_id) = N'rcs' AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
+        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
         EXEC (@s);
         """;
 
@@ -283,7 +284,7 @@ internal static class LiensDuJeu
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
                      OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs' AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
@@ -303,10 +304,10 @@ internal static class LiensDuJeu
     private const string Clefs = """
         SET @s = N'';
         SELECT @s += N'/*essai*/ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH CHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';/*fin*/'
-        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs';
+        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol');
         -- Les regles de valeur (CHECK) aussi : une ligne du jeu peut les ignorer, ce qu'un geste ecrit ensuite, non.
-        SELECT @s += N'ALTER TABLE rcs.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
-        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs';
+        SELECT @s += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
+        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol');
         EXEC (@s);
         """;
 
@@ -341,21 +342,23 @@ internal static class LiensDuJeu
     {
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, Simple.Replace("{0}", table, StringComparison.Ordinal));
         await ExecuterAsync(connexion, Demandes);
-        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(SousNomsV2))) await ExecuterAsync(connexion, ordre);
+        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(SousNomsV2)).Concat(ProceduresSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
     public static async Task DemandesDUnExtraitAsync(string connexion)
     {
         await DemandesAsync(connexion);
-        await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")));
+        await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")
+            .Concat(Procedures.Tables.Select(t => $"IF OBJECT_ID(N'{t.Cible}') IS NOT NULL ALTER TABLE {t.Cible} NOCHECK CONSTRAINT ALL;"))));
     }
 
     /// <summary>Ou un banc pose une table V2 qui n'existe plus : les demandes, leurs objets et les tables <see cref="Simples"/> vont dans leur vue (jeu.DemandeV2, jeu.AffaireV2...) ; toute autre reste elle-meme.</summary>
     public static string CibleDe(string table) => Vues.FirstOrDefault(v => string.Equals(v.V2, table, StringComparison.OrdinalIgnoreCase)).Vue ?? table;
 
     private static readonly (string V2, string Vue)[] Vues =
-        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2"))];
+        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
+            .. Procedures.Tables.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2"))];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));

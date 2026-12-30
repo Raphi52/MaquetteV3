@@ -83,7 +83,7 @@ internal static class CourriersDuDossier
         {
             RoutesCourriers.EntiteInstance => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
                                               "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
-            RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
+            RoutesCourriers.EntiteProcedureCollective => "SELECT NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM pcol.ProcedureCollective WHERE Id = @id",
             _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rcs.Dossier AS d " +
                  "LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @id",
         };
@@ -388,9 +388,6 @@ internal static class CourriersDuDossier
         else if (d.Entite == RoutesCourriers.EntiteProcedureCollective)
         {
             dossiers.Add((DemandesRcs.Procedure, d.Id));
-            await using var r = await geste.LireAsync("SELECT PRCLL_ID_AFFRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct,
-                                                      new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
-            if (await r.ReadAsync(ct)) affaire = Entier(r, 0);
         }
         var nom = d.Nom.Length > 0 ? d.Nom : d.Numero;
         var (ecrite, refus) = await DemandeClotureeV2.EcrireAsync(geste, RoutesCourriers.ProcessusCourrier, nom, affaire, ct);

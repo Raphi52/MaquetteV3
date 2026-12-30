@@ -13,9 +13,6 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 public static partial class InterJuridictions
 {
-    /// <summary>« edi.EquivalenceCode.Partenaire » : la famille d'instance (J22) d'une chambre, d'une section, d'un cabinet.</summary>
-    internal const string FamillesInstance = "InterconnexionJ22";
-
     /// <summary>L'audience supprimée connue du partenaire se note comme un code de liste : son ancien numéro.</summary>
     private const string ListeSupprimees = "AUDIENCE_CABINET_SUPPRIMEE";
 
@@ -25,7 +22,7 @@ public static partial class InterJuridictions
         => $"SELECT N'{liste}' AS Liste, l.Code, CONVERT(nvarchar(400), l.{libelle}) AS Libelle, CONVERT(nvarchar(400), {autre}) AS Autre, {(famille == "NULL" ? "CONVERT(nvarchar(64), NULL)" : famille)} AS Famille FROM {table} AS l";
 
     private static string AvecFamille(string liste, string table) => ListeV3(liste, table, "LibelleEdition", "l.LibelleDeveloppe",
-        $"(SELECT q.CodePartenaire FROM edi.EquivalenceCode AS q WHERE q.Partenaire = N'{FamillesInstance}' AND q.Liste = N'{table}' AND q.CodeGreffe = l.Code)");
+        $"(SELECT q.CodePartenaire FROM edi.EquivalenceCode AS q WHERE q.Partenaire = N'{Import.ReglesInterJuridictions.FamillesInstance}' AND q.Liste = N'{table}' AND q.CodeGreffe = l.Code)");
 
     private static string ListeV2(string table, string prefixe, string libelle = "DEVELOPPE_EDIT", string famille = "NULL")
         => $"SELECT N'{table[3..]}', {prefixe}_VALEUR, CONVERT(nvarchar(400), {prefixe}_{libelle}), NULL, {famille} FROM {table}";
@@ -37,7 +34,7 @@ public static partial class InterJuridictions
     private static readonly string LireListes = $"""
         SELECT x.* FROM (
             {string.Join("\n    UNION ALL ", AvecFamille("CHAMBRE", "pcol.Chambre"), AvecFamille("SECTION", "pcol.Section"), AvecFamille("CODE_CABINET", "pcol.Cabinet"), ListeV3("TYPE_AUD_CAB", "pcol.TypeAudience", "Libelle"),
-                ListeV2("v2.CODE_ACTE_PROCE", "R_CODEACTEPR"), ListeV2("v2.NATURE_AFFAIRE", "R_NATUREAFFA", famille: "R_NATUREAFFA_INFOGREFFE_J29"), ListeV3("CATEGORIE_DEPOT", "rcs.CategorieDepot", "LibelleDeveloppe"),
+                ListeV3("CODE_ACTE_PROCE", "pcol.TypeActeProcedure", "LibelleDeveloppe"), ListeV2("v2.NATURE_AFFAIRE", "R_NATUREAFFA", famille: "R_NATUREAFFA_INFOGREFFE_J29"), ListeV3("CATEGORIE_DEPOT", "rcs.CategorieDepot", "LibelleDeveloppe"),
                 ListeV2("v2.TYPE_DECISION", "R_TYPEDECISI"), ListeV3("FORME_JURIDIQUE_UTI", "ref.FormeJuridique", "LibelleExhaustif"), ListeV2("v2.CODE_PLUMITIF", "R_CODEPLUMIT"), ListeV2("v2.TYPE_CLASSEMENT", "R_TYPECLASSE"),
                 ListeV3("CALENDRIER", "ref.Calendrier", "LibelleDeveloppe"), Personnes("GREFFIER_ASSERMENTE", "ref.GreffierAssermente", "Id", "Nom", "Prenom"), Personnes("JUGE", "v2.JUGE", "JUG_ID_JUG", "JUG_NOM", "JUG_PRENOM"),
                 Personnes("PARQUETIER", "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR_NOM", "PRQTR_PRENOM"))}

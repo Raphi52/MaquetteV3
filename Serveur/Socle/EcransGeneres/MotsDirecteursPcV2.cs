@@ -99,16 +99,14 @@ internal static partial class MotsDirecteursV2
     /// <summary>Calcule et enregistre les mots directeurs de la PC <paramref name="idPc"/> dans la transaction du geste.</summary>
     internal static async Task<MotsEcrits> GenererPcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        string C(string nom) => colonnes.Contains(nom) ? $"p.{nom}" : $"NULL AS {nom}";
         string numero = "", nomAffaire = "";
         int? entreprise = null;
         var avecDossier = false;
         var dates = new Dictionary<string, object?>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync($"""
-            SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, {C("PRCLL_ID_RPRTR")}, {C("PRCLL_ID_DSRCS")}, {C("PRCLL_DATE_OUVERTURE")}, {C("PRCLL_DATE_SOLUTION")},
-                   {C("PRCLL_DATE_SOLUTION_2")}, {C("PRCLL_DATE_CLOTURE")}, {C("PRCLL_DATE_SAUVEGARDE")}, {C("PRCLL_DATE_RETABL_PROF")}
-            FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
+            SELECT p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, IdIdentite AS PRCLL_ID_RPRTR, {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS, DateOuverture AS PRCLL_DATE_OUVERTURE, DateSolution AS PRCLL_DATE_SOLUTION,
+                   DateSecondeSolution AS PRCLL_DATE_SOLUTION_2, DateCloture AS PRCLL_DATE_CLOTURE, DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF
+            FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
             """, ct, new SqlParameter("@id", idPc)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"PC {idPc} introuvable pour ses mots directeurs.");

@@ -29,7 +29,7 @@ controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_I
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN rcs.DemandeLiee AS m ON m.Id = d.IdDemandeMere WHERE d.CodeFonction = 'CHJCM' AND d.Etat = 'V' AND d.NumeroIndicatif = '2022OP00001' AND m.CodeFonction = 'CHJCM' AND m.Etat = 'V' => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.NumeroIndicatif = '2022OP00001' AND e.DMNED_LIBELLE_DOCUMENT = 'Ordonnance de changement de juge-commissaire' AND e.DMNED_PHASE_TRAITEMENT = 'C' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Changer le juge-commissaire' AND Famille = 'affaire' AND Verbe = 'a cree' => 1
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND e.EVNPR_CODE_EVE_PRO = 'NJCHJ8' AND e.EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND e.EVNPR_CODE_EVE_PRO = 'NJCHJ8' AND e.EVNPR_SURVENU = 1 => 1
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.NumeroIndicatif = '2022OP00001' => 0
 # La fiche de la PC 1990P14107 (lot 17), apres le bloc 1 : son changement en attente se lit (ETRE_JUGE_COMM_EN_ATTENTE, la decision
 # et l'instance de l'ordonnance) -- et non les valeurs proposees par le type (ORDO, Greffe du tribunal : la fiche de 1400102, Jeux/PROC_CHM.gestes bloc 5).

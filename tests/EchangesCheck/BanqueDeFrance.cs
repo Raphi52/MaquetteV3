@@ -119,6 +119,13 @@ internal static class BancBanqueDeFrance
             await B.CopierStructure(source, "dbo." + table, v2, "dbo." + table);
             await B.CopierLignes(source, "dbo." + table, v2, "dbo." + table, filtre);
         }
+        if (LiensDuJeu.CibleDe("v2." + table) is var vue && vue != "v2." + table)
+        {
+            // Une procedure collective et ses codes : leur vue sous les noms de RIG v2 pose la ligne et resout ses liens.
+            await LiensDuJeu.SuspendreAsync(v3);
+            await B.CopierLignes(source, "dbo." + table, v3, vue, filtre);
+            return;
+        }
         var neuve = ModeleNeuf.DeV2(table);
         if (neuve is null)
         {
@@ -215,8 +222,8 @@ internal static class BancBanqueDeFrance
             // Les listes d'abord : poser une personne (jeu.InscritPhysique) ajoute a sa liste le code qui y manque, et la recopie de la liste entiere le doublait.
             ("PAYS", "1 = 1"), ("TYPE_VOIE", "1 = 1"), ("COMMUNE", "1 = 1"), ("CIVILITE", "1 = 1"), ("CODE_EVE_PRO", "1 = 1"), ("CODE_EVENEMENT_RCS", "1 = 1"),
             ("EDI_BDF", $"EDIBDF_ID_EDIBDF IN ({bdf})"), ("EDI_MOF", $"EDIMOF_ID_EDIMOF IN ({mof})"), ("EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({aEnvoyer})"),
-            ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", inscrits),
-            ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("ETABLISSEMENT", etablissements),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", inscrits),
+            ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"), ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})"), ("ETABLISSEMENT", etablissements),
             ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})"), ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN ({inscriptions})"),
         })
             await CopierAsync(source, v2, v3, table, filtre);

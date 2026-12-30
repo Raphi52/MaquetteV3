@@ -164,10 +164,6 @@ await Sql("""
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
                                DMTDCA_CONFIDENTIALITE bit NULL, DMTDCA_RESULTAT_CONFI bit NULL, DMTDCA_PRESENTATION_SIMPLIFIEE bit NULL, DMTDCA_XML nvarchar(max) NULL, DMTDCA_XML_PAIEMENT nvarchar(max) NULL,
         DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
-    CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_CODE_SOLUTION varchar(5) NULL,
-        PRCLL_CODE_CLOTURE varchar(5) NULL);
-    CREATE TABLE v2.CODE_SOLUTION (R_CODESOLUTI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODESOLUTI_SURVEILLANCE_RCS bit NOT NULL);
-    CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_SURVEILLANCE_RCS bit NOT NULL);
     """);
 
 // Un dossier du registre et son entreprise (meme identifiant), un numero de gestion « 2001B000nn ».
@@ -317,8 +313,8 @@ await Dossier(16, "BANC ROF 16"); await Pm(16, expiration: jour.AddMonths(-20));
 await Dossier(17, "BANC ROF 17"); await Pm(17, expiration: jour.AddMonths(-20)); await Demande(117, "ROF", "V", 17, jour.AddDays(-2), jour.AddDays(-2));
 await Dossier(18, "BANC ROF 18"); await Pm(18, expiration: jour.AddMonths(-20)); await Demande(118, "ROF", "X", 18, jour.AddDays(-2));
 await Sql("""
-    INSERT INTO v2.CODE_CLOTURE VALUES ('CLNO', 0), ('CLOK', 1);
-    INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_DSRCS, PRCLL_CODE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES (19, NULL, 'CLNO'), (20, NULL, 'CLOK'), (22, NULL, NULL);
+    INSERT INTO jeu.MotifClotureV2 (R_CODECLOTUR_VALEUR, R_CODECLOTUR_SURVEILLANCE_RCS) VALUES ('CLNO', 0), ('CLOK', 1);
+    INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_DSRCS, PRCLL_CODE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES (19, NULL, 'CLNO'), (20, NULL, 'CLOK'), (22, NULL, NULL);
     """);
 await Dossier(19, "BANC ROF 19"); await Pm(19, expiration: jour.AddMonths(-20));                       // cloture qui exclut
 await Dossier(20, "BANC ROF 20"); await Pm(20, expiration: jour.AddMonths(-20));                       // cloture qui laisse surveiller : retenu
@@ -487,7 +483,17 @@ foreach (var jeu in aJouer)
     catch (SqlException e) { Exiger(false, $"jeu {Path.GetFileName(jeu)} : {e.Message}"); }
 }
 try { await LiensDuJeu.RetablirAsync(greffe.Connexion); Exiger(true, "les jeux tiennent les cles etrangeres du registre (schema rcs)"); }
-catch (SqlException e) { Exiger(false, $"une ligne des jeux contredit une cle etrangere du registre : {e.Message}"); }
+catch (SqlException e)
+{
+    Exiger(false, $"une ligne des jeux contredit une cle etrangere du registre : {e.Message}");
+    // SQL Server s'arrete a la premiere cle contredite : toutes sont nommees ici, chacune faisant tomber les jeux joues apres elle.
+    await using var cn = new SqlConnection(greffe.Connexion);
+    await cn.OpenAsync();
+    await using var verifier = new SqlCommand("DBCC CHECKCONSTRAINTS WITH ALL_CONSTRAINTS", cn) { CommandTimeout = 0 };
+    await using var r = await verifier.ExecuteReaderAsync();
+    while (await r.ReadAsync())
+        if (r[0].ToString() is { } t && (t.Contains("[rcs]", StringComparison.Ordinal) || t.Contains("[pcol]", StringComparison.Ordinal))) Console.WriteLine($"    {t} {r[1]} : {r[2]}");
+}
 // Les lignes attendues de chaque jeu (<PROCEDURE>.attendu), lues apres TOUS les jeux : un jeu ne doit pas faire entrer
 // ses lignes dans l'ecran d'un autre. Un jeu sans .attendu, ou un .attendu sans lecteur, est une faute du lot.
 foreach (var jeu in jeux)
@@ -617,6 +623,26 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
     // Les criteres que la base applique, rendus par la route : une file (FormeFile.tsx) ne montre que ceux-la (lot 10 du plan-0b5d53ce).
     Exiger(parRouteSans!.CriteresCherches.SequenceEqual(chercheur.Criteres) && parRouteCherchee!.CriteresCherches.SequenceEqual(chercheur.Criteres),
         $"{code} : la route rend les criteres cherches du lecteur ({string.Join(", ", chercheur.Criteres)}), pas « {string.Join(", ", parRouteSans!.CriteresCherches)} »");
+}
+
+// Chaque texte et chaque critere de chaque lecteur qui cherche, seul, avec un nombre puis une date : un filtre dont la requete ne tient plus (une colonne
+// renommee dans la liste, pas dans le filtre) ne se voyait qu'aux TemoinsCheck (PROC_RELCPTEPC et PROC_RECAPPCPYEUR, 30/12/2026). Un refus du lecteur est permis, pas une erreur SQL.
+{
+    var (essais, fautes) = (0, new List<string>());
+    await using var cn = new SqlConnection(greffe.Connexion);
+    await cn.OpenAsync();
+    foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(l => l.Key, StringComparer.Ordinal))
+        if (lecteur is IRechercheEcran chercheur)
+            foreach (var critere in chercheur.Criteres.Prepend(null))
+                foreach (var valeur in new[] { "1", "15/01/2026" })
+                    try
+                    {
+                        essais++;
+                        await chercheur.ChercherAsync(cn, critere is null ? new RechercheEcran(valeur, new Dictionary<string, string>()) : new RechercheEcran(null, new Dictionary<string, string> { [critere] = valeur }), jour, 200, CancellationToken.None);
+                    }
+                    catch (SqlException e) { fautes.Add($"{code}, {critere ?? "texte"} = {valeur} : {e.Message.Split('\n')[0].Trim()}"); }
+                    catch (Exception e) when (e is not SqlException) { }
+    Exiger(essais > 0 && fautes.Count == 0, $"chaque texte et chaque critere cherche sans erreur SQL ({essais} recherches){string.Concat(fautes.Select(f => "\n        " + f))}");
 }
 
 // Lot 20 du plan-78e3a1ea (20/12/2026) : la route exige en plus la fonction RIG v2 de l'ecran (DroitsDesGestes.cs). Le role BANC la recoit
@@ -1721,7 +1747,6 @@ File.Delete(supportVidiged);
 {
     const string CleDateMpc = "Procédure › Date de cessation des paiements", CleArticlesMpc = "Facturation › Articles";
     const string AdresseMpc = "L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.";
-    const string EntrepriseMpc = "L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.";
     LigneLot LigneMpc(string cle, string id, Dictionary<string, string>? valeurs = null) => new(cle, [id], valeurs ?? new Dictionary<string, string>());
     async Task<(HttpStatusCode Statut, ResultatLot? R)> JouerLotMpc(LotGestes lot)
     {
@@ -1737,34 +1762,31 @@ File.Delete(supportVidiged);
     [
         LigneMpc("A", "P-1316104"),                                                       // au forfait, sans adresse : refuse
         LigneMpc("B", "P-1316106", new Dictionary<string, string> { ["Chiffres économiques › Nombre de créances"] = "5" }), // au forfait, complete : ecrit, avec son chiffre propre (lot 30)
-        LigneMpc("C", "P-1316105"),                                                       // au forfait, sans entreprise : refuse
         LigneMpc("D", "P-1316102", new Dictionary<string, string> { [CleArticlesMpc] = "21-42" }), // hors forfait, facturee : ecrite, sa facture
     ]);
     // Les factures du client 1316601 AVANT le lot : les blocs 50 a 53 de Apres/PROC_MPC.gestes (tiers payeur de la facture) en ajoutent, joues avant
     // cette section. Le lot doit en ecrire UNE de plus : la regle est « avant + 1 », pas un nombre fixe.
     var facturesAvantLot = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
     var (statutMpc, ecritMpc) = await JouerLotMpc(lotMpc);
-    var dateA = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316104");
-    var dateB = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
-    var dateC = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316105");
-    var dateD = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102");
+    var dateA = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316104");
+    var dateB = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106");
+    var dateD = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102");
     var facturesD = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
-    Exiger(statutMpc == HttpStatusCode.OK && ecritMpc?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.Fait: true }, { Cle: "C", Resultat.Fait: false }, { Cle: "D", Resultat.Fait: true }]
+    Exiger(statutMpc == HttpStatusCode.OK && ecritMpc?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.Fait: true }, { Cle: "D", Resultat.Fait: true }]
            && ecritMpc.Lignes[0].Resultat.Message == AdresseMpc
            && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissements de la PC › Nouvelle adresse", Message: AdresseMpc }]
-           && ecritMpc.Lignes[2].Resultat.Erreurs is [{ Champ: "Entité judiciaire › Numéro de PC", Message: EntrepriseMpc }]
-           && ecritMpc.Lignes[3].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
-           && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == (int.Parse(facturesAvantLot) + 1).ToString()
+           && ecritMpc.Lignes[2].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
+           && dateA == "-" && dateB == "20260225" && dateD == "20260225" && facturesD == (int.Parse(facturesAvantLot) + 1).ToString()
            && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106") == "5",
-        $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, C {dateC}, D {dateD} ; " +
+        $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, D {dateD} ; " +
         $"factures au compte MPCDIV : {facturesD} (avant le lot : {facturesAvantLot})");
 
     // (b) « Vérifier » le meme lot, une AUTRE date : ses controles passent ligne par ligne, et rien n'est ecrit (B reste au 25/02).
     var (statutVerif, verif) = await JouerLotMpc(new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string> { [CleDateMpc] = "2026-02-26" },
         lotMpc.Lignes) { Verifier = true });
-    var dateBVerif = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106");
+    var dateBVerif = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106");
     var facturesVerif = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
-    Exiger(statutVerif == HttpStatusCode.OK && verif?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.ControlesPasses: true, Resultat.Fait: false }, { Cle: "C", Resultat.Fait: false }, { Cle: "D", Resultat.ControlesPasses: true, Resultat.Fait: false }]
+    Exiger(statutVerif == HttpStatusCode.OK && verif?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.ControlesPasses: true, Resultat.Fait: false }, { Cle: "D", Resultat.ControlesPasses: true, Resultat.Fait: false }]
            && dateBVerif == "20260225" && facturesVerif == facturesD,
         $"PC par lot, « Vérifier » : {LignesMpc(verif)} ; cessation de B relue {dateBVerif} (rien d'ecrit), factures MPCDIV {facturesVerif} (inchangees : {facturesD})");
 }
@@ -1780,16 +1802,14 @@ File.Delete(supportVidiged);
 {
     await Sql("""
         INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_EVE_PRO_INCITR', 'CLOT : évènement du courrier aux débiteurs', 'D15CLO');
-        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO) VALUES ('D15CLO', 'Courrier aux débiteurs du banc', 'C');
+        INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO) VALUES ('D15CLO', 'Courrier aux débiteurs du banc', 'C');
         INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
             VALUES (1519951, 'D15CLO', 'P', '26-2', '1', '+HF', 1);
-        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
-        INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+        INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
             PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES
             (1519901, '1990P15199', 'CLOT FACTUREE', 0, 0, 1400601, 'S14', '20260115', NULL),
             (1519902, '1990P15198', 'CLOT SANS CLIENT', 0, 0, NULL, 'S14', '20260115', NULL);
-        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
-        INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
+        INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
             VALUES (1519911, 1519901, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE())), (1519912, 1519902, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE()));
         """);
     await using var cn = new SqlConnection(greffe.Connexion);
@@ -1823,7 +1843,7 @@ File.Delete(supportVidiged);
         SELECT CONCAT(COUNT(DISTINCT d.Id), '|', COUNT(v.IdObjet))
         FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS p ON p.IdDemande = d.Id AND p.Nature = 'Procedure'
         LEFT JOIN jeu.DemandeObjet AS v ON v.IdDemande = d.Id AND v.Nature = 'Evenement'
-            AND EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.Valeur
+            AND EXISTS (SELECT 1 FROM jeu.EvenementV2 AS e WHERE CONVERT(varchar(20), e.EVNPR_ID_EVNPR) = v.Valeur
                         AND e.EVNPR_CODE_EVE_PRO = 'D15CLO' AND CONVERT(varchar(20), e.EVNPR_ID_PRCLL) = p.Valeur)
         WHERE d.CodeFonction = 'CLOT' AND p.Valeur IN ('1519901', '1519902')
         """);
@@ -1851,12 +1871,10 @@ File.Delete(supportVidiged);
     await Sql("""
         INSERT INTO jeu.InscritMoral (IdDossier, Denomination) VALUES (1516101, 'NPC ALPHA SAS');
         UPDATE rcs.Identite SET SirenDeclare = '516101000' WHERE Id = 1516101;
-        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
-        INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+        INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
             PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_DATE_OUVERTURE, PRCLL_DATE_CESS_PAIEMENT) VALUES
             (1519961, '1990P15196', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, '20261101', '20261015'),
             (1519962, '1990P15195', 'NPC ALPHA SAS', 0, 0, 1400601, 1516101, 1516101, NULL, NULL);
-        SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
         INSERT INTO v2.GERER_PC (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
             (1519981, 1516371, 1519961, 1, 'LIQ', 0);
         """);
@@ -1872,7 +1890,7 @@ File.Delete(supportVidiged);
     }
     static string Lu(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
         + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
-    const string Evenements = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN (1519961, 1519962)";
+    const string Evenements = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL IN (1519961, 1519962)";
     const string Ouverte = "La procédure collective n'est pas ouverte or l'évènement doit générer une MOF, un envoi BDF ou une notification PC par EDI ce qui " +
                            "nécessite une procédure ouverte. Veuillez saisir une date d'ouverture, de sauvegarde, de rétablissement professionnel ou de " +
                            "traitement de sortie de crise dans la PC ou supprimer l'évènement.";
@@ -1884,11 +1902,11 @@ File.Delete(supportVidiged);
     var mof = await Deposer("1990P15196", "D15MOF", "2026-11-10");
     const string TexteMof = "Jugement du Tribunal de Commerce du Banc en date du 10/11/2026 prononçant la liquidation judiciaire du banc - Liquidateur " +
                             "judiciaire : Maître MANDATAIRE NPC 3 Rue des Mandataires 38000 Grenoble - Date de cessation des paiements : 15/10/2026";
-    var narratif = await Valeur("SELECT MAX(EVNPR_TEXTE_NARRATIF) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1519961 AND EVNPR_CODE_EVE_PRO = 'D15MOF'");
+    var narratif = await Valeur("SELECT MAX(EVNPR_TEXTE_NARRATIF) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1519961 AND EVNPR_CODE_EVE_PRO = 'D15MOF'");
     var ligneMof = await Valeur("""
         SELECT CONCAT(COUNT(*), '|', MAX(m.EDIMOF_NUM_GESTION), '|', MAX(m.EDIMOF_TYPE_MOF), '|', MAX(CONVERT(varchar(8), m.EDIMOF_DATE_EFFET, 112)), '|',
                       MAX(CONVERT(int, m.EDIMOF_XML_GENERE)), '|', MAX(CASE WHEN m.EDIMOF_TEXTE_MOF = e.EVNPR_TEXTE_NARRATIF THEN 'texte' ELSE 'autre' END))
-        FROM v2.EDI_MOF AS m JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '1990P15196' AND m.EDIMOF_CODE_EVE_PRO = 'D15MOF'
+        FROM v2.EDI_MOF AS m JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '1990P15196' AND m.EDIMOF_CODE_EVE_PRO = 'D15MOF'
         """);
     var ligneBdf = await Valeur("""
         SELECT CONCAT(COUNT(*), '|', MAX(EDIBDF_CODE_JGT_BDF), '|', MAX(EDIBDF_CODE_ACTION), '|', MAX(EDIBDF_TYPE_ENTITE), '|', MAX(EDIBDF_NUM_SIREN), '|',
@@ -1924,12 +1942,12 @@ File.Delete(supportVidiged);
     await Sql("""
         INSERT INTO v2.PREVENTION (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
             (1519971, '1990V15197', 'PRV DEPOT BANC', '20261001', 1400601);
-        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
+        INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
             R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT) VALUES
             ('D15PRV', 'Rapport du conciliateur du banc', '1', 'S5P', 1, 0, 'rapport du conciliateur du banc'),
             ('D15PRVX', 'Rapport à condition PM', '1', 'S5P', 1, 0, 'rapport à condition'),
             ('D15PRVB', 'Rapport avec BODACC', '1', 'S5P', 1, 0, 'rapport avec annonce');
-        UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_BODACC = 1 WHERE R_CODEEVEPRO_VALEUR = 'D15PRVB';
+        UPDATE jeu.TypeEvenementV2 SET R_CODEEVEPRO_AVEC_BODACC = 1 WHERE R_CODEEVEPRO_VALEUR = 'D15PRVB';
         INSERT INTO rcs.CategorieDepot (Code, TypeNumeroDepot, AvecCertificatDepot) VALUES ('S5P', 'JD15R', 1);
         INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD15R', 2026, 'LC', 4, 'DR15', 5, 1);
         INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
@@ -1949,7 +1967,7 @@ File.Delete(supportVidiged);
     }
     static string LuPrv(ResultatGeste? r) => r is null ? "illisible" : $"{(r.Fait ? "fait" : "refuse")} « {r.Message} »"
         + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
-    const string EvenementsPrv = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1519971";
+    const string EvenementsPrv = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PREVE = 1519971";
     // Les mots directeurs de la prevention, refaits par l'etape ETP_PREVENTION du depot (PROC_DEPPRV.Designer.cs:28, OPE_PREVENTION.cs:523-529) :
     // aucun apres les refus, un enregistrement apres le depot (lot 8, msg-bd8ea140 du chef).
     // fix-ok: ajout d'un controle, pas un correctif -- la chaine attendue est celle de Prevention.GenererMotDirecteur (Prevention.cs:2540-2597) sur
@@ -1972,7 +1990,7 @@ File.Delete(supportVidiged);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
                       p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_TEXTE)
-        FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
+        FROM v2.DEPOT_PC AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
         """);
     var facturePrv = await Valeur("""
         SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
@@ -3405,7 +3423,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var lotDep = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
         [LigneDepot("L1", "2026-11-28", "GER18 ; MR ; MARTIN ; Paul ; naissance=02/02/1980 ; lieu=GRENOBLE"), LigneDepot("L2", "2026-11-29", "ZZZ ; MR ; BLANC ; Luc"),
          LigneDepot("L3", "2026-11-30", "GER18 ; ZZ ; NOIR ; Max")]);
-    const string EvenementsL3 = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261130'";
+    const string EvenementsL3 = "SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261130'";
     var evenementL3Avant = await Valeur(EvenementsL3);
     var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104");
     var reponseDep = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotDep, json);
@@ -3414,7 +3432,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_DEPARTEMENT_NAISS), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE)
         FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104
         """);
-    var evenementL2 = await Valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
+    var evenementL2 = await Valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
     var evenementL3 = await Valeur(EvenementsL3);
     var detailDep = lignesDep is null ? "illisible"
         : string.Join(" | ", lignesDep.Select(l => $"{l.Cle} {(l.Resultat.Fait ? "fait" : "refusé")} « {l.Resultat.Message} » [{string.Join(" / ", l.Resultat.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]"));
@@ -3439,26 +3457,13 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // <NOMGREFFE> et <ACTIVITEPC> ; les autres n'y passaient que vides.
 {
     await Sql("""
-        IF OBJECT_ID(N'v2.REGIME_PC') IS NULL CREATE TABLE v2.REGIME_PC (R_REGIMEPC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_REGIMEPC_DEVELOPPE_EDIT varchar(200) NULL);
-        IF COL_LENGTH('v2.LIEN_PRINCIPALE', 'R_LIENPRINCI_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.LIEN_PRINCIPALE ADD R_LIENPRINCI_DEVELOPPE_EDIT varchar(200) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_REGIME_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_REGIME_PC varchar(5) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_PRCLL_PC_JOINTE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_PRCLL_PC_JOINTE int NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_LIEN_PRINCIPALE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_LIEN_PRINCIPALE varchar(3) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_INSCRIT_REGISTRE_METIER') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_INSCRIT_REGISTRE_METIER bit NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NUM_RM') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NUM_RM varchar(10) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_CATEGORIE_JURIDIQUE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_CATEGORIE_JURIDIQUE varchar(5) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_ADRBS') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_ADRBS int NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_TYPE_PATRIMOINE_EI') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_TYPE_PATRIMOINE_EI varchar(5) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
-        """);
-    await Sql("""
-        INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('R15', 'régime général du banc');
-        INSERT INTO v2.LIEN_PRINCIPALE (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
+        INSERT INTO jeu.RegimeProcedureV2 (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('Z', 'régime général du banc');
+        INSERT INTO jeu.LienProcedureV2 (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
         INSERT INTO ref.CategorieJuridique (Code, LibelleDeveloppe) VALUES ('C15TT', 'entrepreneur individuel du banc');
         INSERT INTO rcs.TypePatrimoine (Code, TexteDeLoi) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
         INSERT INTO jeu.NonInscrit (Id, EstMorale, Siren) VALUES (1515370, 0, '515370123');
         INSERT INTO rcs.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA');
-        UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_REGIME_PC = 'R15', PRCLL_ID_PRCLL_PC_JOINTE = 1400102, PRCLL_LIEN_PRINCIPALE = 'L15',
+        UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_REGIME_PC = 'Z', PRCLL_ID_PRCLL_PC_JOINTE = 1400102, PRCLL_LIEN_PRINCIPALE = 'L15',
             PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),
             PRCLL_TYPE_PATRIMOINE_EI = 'P15', PRCLL_ID_NINSC = 1515370
         WHERE PRCLL_ID_PRCLL = 1400104;
@@ -3467,7 +3472,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
             DBTAT_DATE_EXTENSION, DBTAT_LIEN_PRINCIPALE, DBTAT_INSCRIT_REGISTRE_METIER) VALUES
             (1515372, 1400104, 0, 1, 'DEBITEUR UN', 0, '20261101', 'L15', 0), (1515373, 1400104, 0, 2, 'DEBITEUR DEUX', 0, '20261101', 'L15', 0);
-        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
+        INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
             R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
             R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
             ('D15TOUT', 'Dépôt du banc, toutes les balises', '1', 'S5N', 1, 0, 'dépôt du banc', NULL, NULL,
@@ -3480,7 +3485,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         })]);
     var reponseTout = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotTout, json);
     var ligneTout = reponseTout.IsSuccessStatusCode ? (await reponseTout.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes.FirstOrDefault() : null;
-    var texteTout = await Valeur("SELECT EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND EVNPR_CODE_EVE_PRO = 'D15TOUT'");
+    var texteTout = await Valeur("SELECT EVNPR_TEXTE_NARRATIF FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1400104 AND EVNPR_CODE_EVE_PRO = 'D15TOUT'");
     const string Attendu = "R=régime général du banc | J=CHM BETA | L=filiale du banc | RM=515 370 123 RM BANC | RCS=non inscrit au RCS BANC | " +
                            "CJ=entrepreneur individuel du banc | D=HOLDING DURAND | ACT=Vente de matériel du banc | G=Greffe du Tribunal de Commerce du Banc | " +
                            "DE=DEBITEUR UN et DEBITEUR DEUX | EI= patrimoine professionnel du banc (article L. 526-22) | " +

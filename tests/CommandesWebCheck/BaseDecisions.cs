@@ -13,8 +13,6 @@ using RigV3.Serveur.Socle.EcransMain;
 internal static partial class BancAutomate
 {
     internal const string SchemaCertificats = """
-        ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_DSRCS int, PRCLL_DATE_OUVERTURE datetime,
-            PRCLL_NUMERO_SOURCE varchar(40), PRCLL_NUM_PC varchar(20);
         INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES ('SPM'),('NQS'),('EPM'),('ASM'),('APE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
         UPDATE ref.TypeAdresse SET EstAncienEtablissement = 1 WHERE Code = 'ASM';
         
@@ -68,10 +66,7 @@ internal static partial class BancAutomate
             ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_AFF_AVANT_IMPRESSION bit;
             """);
         await Sql("""
-            CREATE TABLE v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR varchar(20), R_CODEEVEPRO_TYPE_EVE_PRO varchar(20));
-            CREATE TABLE v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int IDENTITY PRIMARY KEY, EVNPR_NUMERO_SOURCE varchar(40),
-                EVNPR_ID_PRCLL int, EVNPR_NUM_ORDRE smallint, EVNPR_CODE_EVE_PRO varchar(20), EVNPR_TYPE_EVE_PRO varchar(20),
-                EVNPR_DATE datetime, EVNPR_AUTEUR varchar(100), EVNPR_TEXTE varchar(255));
+            INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('CERTFAILL', 'C', 'certificat de faillite');
             INSERT INTO v2.PARAMETRE_EDITION VALUES
                 ('F','Faillite',0,'REQUI','CERT_F','FUSION_RIG','SECURISE','PROC_COLL',NULL),
                 ('LF','Lettre',0,'REQUI','LETTRE_F','FUSION_RIG','NORMAL','DOSSIER_RCS',NULL),
@@ -80,7 +75,7 @@ internal static partial class BancAutomate
                 ('CMDWEB_MAQUETTE_LETTRE_FAILLITE','Lettre','LF'), ('CMDWEB_MAQUETTE_CERTIFICAT_OPPOSITION','Opposition','O');
             """);
         await Sql("""
-            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS=3190005, PRCLL_DATE_OUVERTURE='20260503',
+            UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190005, PRCLL_DATE_OUVERTURE='20260503',
               PRCLL_NUMERO_SOURCE='SOURCE-CIBLE', PRCLL_NUM_PC='PC-5' WHERE PRCLL_ID_PRCLL=3191201;
             """);
         await Ajouter(3190501, "CNF");
@@ -100,7 +95,7 @@ internal static partial class BancAutomate
         exiger(passe.R is { Fait:true } && pieces == "V|LETTRE_F:1,CERT_F:1" && await valeur("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='CERT_F' AND DMNED_CODE_ENTITE_SOURCE='PROC_COLL'
               AND DMNED_VALEUR_ID_SOURCE='SOURCE-CIBLE' AND DMNED_TYPE_GENERATION='FUSION_RIG' AND DMNED_AFF_AVANT_IMPRESSION=1
-            """) == "1" && await valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO='CERTFAILL' AND EVNPR_ID_PRCLL=3191201") == "1",
+            """) == "1" && await valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO='CERTFAILL' AND EVNPR_ID_PRCLL=3191201") == "1",
             $"faillite autorisée, deux passes, une seule édition et un seul événement ({pieces}, {passe.R?.Message})");
 
         // NéoRIG 75b5223b3, CommandesWebViewModel.cs:2099-2161.
@@ -138,7 +133,7 @@ internal static partial class BancAutomate
             => DecisionsCommandesWeb.LireAsync(cn, agent, Greffe, id, choix, DateTime.Now, CancellationToken.None);
         async Task<string> Comptes() => await valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee),'/',(SELECT COUNT(*) FROM v2.DEMANDE_EDITION),'/',
-                (SELECT COUNT(*) FROM v2.LIGNE_EDITION),'/',(SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE),'/',
+                (SELECT COUNT(*) FROM v2.LIGNE_EDITION),'/',(SELECT COUNT(*) FROM jeu.EvenementV2),'/',
                 (SELECT COUNT(*) FROM soc.Journal))
             """);
         await Ajouter(3190502, "CNF");
@@ -179,7 +174,7 @@ internal static partial class BancAutomate
             await Geste("Compteur",new { cible="NonFaillite", sens="plus" });
             await RefuserAncien(accord,"changement de quantité");
             accord = await Demander();
-            await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NUMERO_SOURCE='SOURCE-MODIFIEE' WHERE PRCLL_ID_PRCLL=3191201");
+            await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE='SOURCE-MODIFIEE' WHERE PRCLL_ID_PRCLL=3191201");
             var perime = await Geste("ConfirmerDecision",accord);
             exiger(perime.Message?.Texte.Contains("ont changé")==true && await Pieces(3190532)=="A|:"
                 && perime.Panneau?.Decision is { Confirmation:null, Reserve:not null }, "refus du serveur sur la procédure modifiée, nouvelle confirmation nécessaire");
@@ -203,7 +198,7 @@ internal static partial class BancAutomate
         implicite.Remove("CertificatDeFaillite");
         exiger(!await Valider(3190502, implicite) && await Comptes()==compte && await Pieces(3190502)=="A|:",
             "la confirmation seule ne choisit pas la faillite à la place du greffier");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NUMERO_SOURCE='AUTRE-SOURCE' WHERE PRCLL_ID_PRCLL=3191201");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE='AUTRE-SOURCE' WHERE PRCLL_ID_PRCLL=3191201");
         exiger(!await Valider(3190502, choix) && await Comptes()==compte, "changement de procédure après confirmation refusé sans écriture");
         choix[ChampsDecisionCommandeWeb.Version] = (await Lire(3190502,choix)).Version;
         exiger(await Valider(3190502, choix) && await Pieces(3190502)=="V|LETTRE_F:3,CERT_F:3"
@@ -212,7 +207,7 @@ internal static partial class BancAutomate
         await Regler("CMDWEB_FAILLITE_CONTROLE_MANUEL", "0");
         await Ajouter(3190509, "CNF");
         await Sql("""
-            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL,PRCLL_ID_RPRTR,PRCLL_ID_DSRCS,PRCLL_ETAT_PC,
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL,PRCLL_ID_RPRTR,PRCLL_ID_DSRCS,PRCLL_ETAT_PC,
                 PRCLL_DATE_OUVERTURE,PRCLL_NUMERO_SOURCE,PRCLL_NON_DIFFUSABLE)
             VALUES (3191202,3190005,3190005,'N','20260504','PLUS-RECENTE',0)
             """);
@@ -226,7 +221,7 @@ internal static partial class BancAutomate
         choix[ChampsDecisionCommandeWeb.Confirmation] = "1";
         exiger(!await Valider(3190509, new(choix) { ["CertificatDeFaillite"]="0" }) && await Comptes()==compte
             && await Valider(3190509, choix) && await Pieces(3190509)=="V|LETTRE_F:3,CERT_F:3"
-            && await valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL=3191202")=="1",
+            && await valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL=3191202")=="1",
             "réserve confirmée pour la faillite uniquement, procédure la plus récente");
         await Ajouter(3190536, "CNF");
         ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
@@ -246,7 +241,7 @@ internal static partial class BancAutomate
             exiger(await Pieces(3190536)=="V|LETTRE_F:1,CERT_F:1", "substitution choisie puis confirmée, lettre et certificat uniques");
         }
         finally { EcranCommandesWeb.Fermer(ecran.Session); }
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR=3190004,PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_RPRTR=3190004,PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
 
         Dictionary<string,string> negatif = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=1", ["CertificatDeFaillite"]="0" };
         // Le destinataire et la fiche entreprise restent à PARADOU. Seul l'établissement de la cible change.
@@ -270,7 +265,7 @@ internal static partial class BancAutomate
         // La réserve sur le siège impose l'accord sur le choix précis, même pour la substitution.
         await Ajouter(3190519, "CNF", siren:"419000001");
         await Sql("""
-            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL,PRCLL_ID_RPRTR,PRCLL_ID_DSRCS,PRCLL_ETAT_PC,
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL,PRCLL_ID_RPRTR,PRCLL_ID_DSRCS,PRCLL_ETAT_PC,
                 PRCLL_DATE_OUVERTURE,PRCLL_NUMERO_SOURCE,PRCLL_NON_DIFFUSABLE)
             VALUES (3191203,3190001,3190001,'N','20260505','SOURCE-RESERVE',0);
             """);
@@ -293,7 +288,8 @@ internal static partial class BancAutomate
             && await Valider(3190519,substitution) && await Pieces(3190519)=="V|LETTRE_F:1,CERT_F:1",
             "choix de la faillite hors ressort : confirmation liée à la substitution, une lettre et un certificat");
         await Sql("""
-            DELETE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL=3191203;
+            DELETE FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL=3191203;
+            DELETE FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL=3191203;
             UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id IN (3,12);
             UPDATE rcs.Etablissement SET EstSupprime=0 WHERE Id=10;
             """);
@@ -401,29 +397,25 @@ internal static partial class BancAutomate
         await Ajouter(3190504, "CNF");
         // ProcedureDeLaCibleQuery.cs:24-33 cherche par dossier, même si le lien au répertoire est incohérent.
         // Surtout ne pas rétrograder vers la procédure plus ancienne qui, elle, est diffusable.
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS=3190005 WHERE PRCLL_ID_PRCLL=3191202");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190005 WHERE PRCLL_ID_PRCLL=3191202");
         var incoherent = await Lire(3190504, choix);
         exiger(incoherent is { Refus:not null, FailliteAveree:false } && (await Preparer(3190504)).Valeurs is null
             && await Pieces(3190504)=="A|:", "procédure récente au répertoire incohérent : aucune reprise de la précédente");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NUMERO_SOURCE=NULL WHERE PRCLL_ID_PRCLL=3191201");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE=NULL WHERE PRCLL_ID_PRCLL=3191201");
         var sansSource = await Lire(3190504, choix);
         exiger(sansSource is { Refus:not null, FailliteAveree:false, FaillitePossible:false }
             && !await Valider(3190504, choix) && await Pieces(3190504)=="A|:", "numéro source absent : aucun certificat forcé");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NUMERO_SOURCE='SOURCE-CIBLE' WHERE PRCLL_ID_PRCLL=3191201");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NON_DIFFUSABLE=NULL WHERE PRCLL_ID_PRCLL=3191201");
-        exiger((await Lire(3190504,choix)) is { Refus:not null, FailliteAveree:false }
-            && (await Preparer(3190504)).Valeurs is null, "diffusion inconnue : ni faillite d'office ni négatif");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NON_DIFFUSABLE=0 WHERE PRCLL_ID_PRCLL=3191201");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE='SOURCE-CIBLE' WHERE PRCLL_ID_PRCLL=3191201");
         await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN='419000003' WHERE CMDWB_ID_CMDWB=3190504");
         var ecart = await Lire(3190504, choix);
         exiger(ecart is { FailliteAveree:false, ConfirmationRequise:true, Refus:null } && !await Valider(3190504, choix)
             && await Pieces(3190504)=="A|:", "SIREN divergent : réserve, impossible de réutiliser l'accord précédent");
         await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN='419000005' WHERE CMDWB_ID_CMDWB=3190504");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS=3190003 WHERE PRCLL_ID_PRCLL=3191201");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190003 WHERE PRCLL_ID_PRCLL=3191201");
         var autre = await Lire(3190504, choix);
         exiger(autre is { FailliteAveree:false, FaillitePossible:false, Refus:not null }, "procédure d'un autre dossier : aucune substitution");
-        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS=3190005 WHERE PRCLL_ID_PRCLL=3191201");
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190005 WHERE PRCLL_ID_PRCLL=3191201");
         await Regler("CMDWEB_MAQUETTE_CERTIFICAT_FAILLITE", "INCONNU");
         compte = await Comptes();
         var sansModele = await Lire(3190504, choix);

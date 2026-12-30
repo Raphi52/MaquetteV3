@@ -48,19 +48,19 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC, v.INSTN_NUM_ROLE, v.INSTN_NOM_COURANT,
                v.DSSRC_NUM_GESTION, v.LRARI_NUM_LRAR, v.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
-               cit.EVNPR_DATE AS DateCitation, sig.EVNPR_TEXTE AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
+               cit.DateEvenement AS DateCitation, sig.Texte AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
             SELECT DISTINCT a.Id, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
-                   g.Id AS IdDiligence, r.Id AS IdRelance, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.Id AS EXRCC_ID_EXRCC, ex.DateCloture AS EXRCC_DATE_CLOTURE,
+                   g.Id AS IdDiligence, r.Id AS IdRelance, e.Id AS EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.Id AS EXRCC_ID_EXRCC, ex.DateCloture AS EXRCC_DATE_CLOTURE,
                    g.NatureDiligence, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
                    l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.INSTN_NOM_COURANT
             FROM pcol.Audience AS a
             JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-            JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
+            JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED =
                 (SELECT TOP (1) dd.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS dd JOIN v2.LRAR_INFOS AS ll ON dd.DMNED_NUM_LRAR = ll.LRARI_NUM_LRAR
-                 WHERE dd.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE AND dd.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
+                 WHERE dd.DMNED_VALEUR_ID_SOURCE = e.NumeroSource AND dd.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             JOIN rcs.Relance AS r ON r.IdInstance = i.INSTN_ID_INSTN
             JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
@@ -72,10 +72,10 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         JOIN pcol.Audience AS a ON a.Id = v.Id
         JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = v.LRARI_NUM_LRAR
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = l.LRARI_TYPE_DATE
-        OUTER APPLY (SELECT TOP (1) c.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = v.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = @citation
-                     ORDER BY c.EVNPR_NUM_ORDRE, c.EVNPR_ID_EVNPR) AS cit
-        OUTER APPLY (SELECT TOP (1) c.EVNPR_TEXTE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = v.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = @signification
-                     ORDER BY c.EVNPR_NUM_ORDRE, c.EVNPR_ID_EVNPR) AS sig
+        OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = v.INSTN_ID_INSTN AND c.TypeEvenement = @citation
+                     ORDER BY c.NumeroOrdre, c.Id) AS cit
+        OUTER APPLY (SELECT TOP (1) c.Texte FROM pcol.Evenement AS c WHERE c.IdInstance = v.INSTN_ID_INSTN AND c.TypeEvenement = @signification
+                     ORDER BY c.NumeroOrdre, c.Id) AS sig
         {{AudiencesV2.Jointures}}
         ORDER BY a.DateAudience, a.Heure, a.Id, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
         """;

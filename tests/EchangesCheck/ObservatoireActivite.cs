@@ -195,6 +195,9 @@ internal static partial class BancDemat
         await Regle(new ReglesReferentiels(), "ref.Greffe", "CODE_GREFFE", $"Code = '{greffe}'");
         var audiences = new ReglesAudiences();
         foreach (var (cible, table) in new[] { ("pcol.Chambre", "CHAMBRE"), ("pcol.Section", "SECTION"), ("pcol.Cabinet", "CODE_CABINET"), ("pcol.Audience", "AUDIENCE_CABINET"), ("pcol.AppelAffaire", "APPEL_AFFAIRE") }) await Regle(audiences, cible, table);
+        var procedures = new ReglesProcedures();
+        foreach (var (cible, table) in new[] { ("pcol.MotifCloture", "CODE_CLOTURE"), ("pcol.TypeActeProcedure", "CODE_ACTE_PROCE"), ("pcol.TypeEvenement", "CODE_EVE_PRO"), ("pcol.ProcedureCollective", "PROCEDURE_COLLECTIVE") }) await Regle(procedures, cible, table);
+        await Regle(procedures, "pcol.Evenement", "EVENEMENT_PROCEDURE", Dans("DateEvenement"));
         var registre = new ReglesRegistre();
         await Regle(registre, "rcs.Dossier", "DOSSIER_RCS");
         await Regle(registre, "rcs.InscriptionRegistre", "INSCRIPTION_RCS", $"Id IN ({inscrites} UNION SELECT ACTRC_ID_INSRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions}))");
@@ -229,14 +232,15 @@ internal static partial class BancDemat
         // Les tables encore dans v2 : entières, sauf les plus grosses.
         var filtres = new Dictionary<string, string>
         {
-            ["LIGNE_EDITION"] = Dans("LGEDT_DATE_EDT"), ["EVENEMENT_PROCEDURE"] = Dans("EVNPR_DATE"), ["DEMAT_LIASSE_CFE"] = $"DMTLCF_ID_DMND IN ({demandes}) OR {Dans("DMTLCF_DATE_RECEP_EDI")}",
+            ["LIGNE_EDITION"] = Dans("LGEDT_DATE_EDT"), ["DEMAT_LIASSE_CFE"] = $"DMTLCF_ID_DMND IN ({demandes}) OR {Dans("DMTLCF_DATE_RECEP_EDI")}",
             ["DEMAT_CREFO_PJ"] = $"DMCOPJ_ID_DMTLCF IN ({demat})",
         };
         var tables = (await Lignes(source, "SELECT t.name t, c.name c FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id WHERE t.schema_id = SCHEMA_ID('dbo') ORDER BY t.name, c.column_id"))
             .Where(l => mots.Contains(((string)l["t"]!).ToUpperInvariant()) && mots.Contains(((string)l["c"]!).ToUpperInvariant())).GroupBy(l => (string)l["t"]!).ToList();
         // Chaque greffe a ses propres requêtes : une table reprise qu'elles nomment et que ce banc ne remplit pas doit se voir ici, pas dans un chiffre vide.
         string[] remplies = ["CODE_GREFFE", "CHAMBRE", "SECTION", "CODE_CABINET", "AUDIENCE_CABINET", "APPEL_AFFAIRE", "DOSSIER_RCS", "INSCRIPTION_RCS", "ACTION_RCS", "EVENEMENT_RCS", "DEPOT_RCS", "ACTE_DEPOSE", "PASSAGE_CFE",
-            "ETABLISSEMENT", "INSCRIT_PM", "DEMANDE", "LIGNE_RAPP_GENE", "COMMANDE", "INSCRIPTION", "FORMALITE_ENDETTEMENT", "MENTION_MARGINALE", "RADIATION_TOTALE", "ACTE_ENDETTEMENT"];
+            "ETABLISSEMENT", "INSCRIT_PM", "DEMANDE", "LIGNE_RAPP_GENE", "COMMANDE", "INSCRIPTION", "FORMALITE_ENDETTEMENT", "MENTION_MARGINALE", "RADIATION_TOTALE", "ACTE_ENDETTEMENT",
+            "CODE_CLOTURE", "CODE_ACTE_PROCE", "CODE_EVE_PRO", "PROCEDURE_COLLECTIVE", "EVENEMENT_PROCEDURE"];
         var oubliees = tables.Select(t => t.Key.ToUpperInvariant()).Where(t => ModeleNeuf.DeV2(t) is not null).Except(remplies).ToList();
         if (oubliees.Count > 0) throw new InvalidOperationException($"observatoire {greffe} : tables nommées par les requêtes et non chargées : {string.Join(", ", oubliees)}");
         foreach (var t in tables.Where(t => ModeleNeuf.DeV2(t.Key) is null))

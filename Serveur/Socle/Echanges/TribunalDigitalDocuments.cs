@@ -228,7 +228,7 @@ public static class DocumentsTribunalDigital
     private static (string Sql, bool Evenement)? Source(string code) => code switch
     {
         "INSTANCE" => ("SELECT TOP (1) 'I', INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUMERO_SOURCE = @v", false),
-        "PROC_COLL" => ("SELECT TOP (1) 'C', PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUMERO_SOURCE = @v", false),
+        "PROC_COLL" => ("SELECT TOP (1) 'C', Id AS PRCLL_ID_PRCLL FROM pcol.ProcedureCollective WHERE NumeroSource = @v", false),
         "PREVENTION" => ("SELECT TOP (1) 'P', PREVE_ID_PREVE FROM v2.PREVENTION WHERE PREVE_NUMERO_SOURCE = @v", false),
         "MESURE" => ("SELECT TOP (1) 'M', MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @v", false),
         "DECI_JUDICIAIRE" => ("SELECT TOP (1) 'I', DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @v", false),
@@ -237,7 +237,7 @@ public static class DocumentsTribunalDigital
             SELECT CASE VGIDX_TYPE_ENTITE WHEN 'INSTANCE' THEN 'I' WHEN 'PROCEDURE_COLLECTIVE' THEN 'C' WHEN 'PREVENTION' THEN 'P' WHEN 'MESURE' THEN 'M' END, VGIDX_ID_ENTITE
             FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = TRY_CONVERT(int, @v)
             """, false),
-        "EVT_PROC" => ("SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE = @v", true),
+        "EVT_PROC" => ("SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE NumeroSource = @v", true),
         "DEPOT_PC" => ("SELECT TOP (1) DPTPC_ID_EVNPR FROM v2.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE = @v", true),
         "BODACC" => ("SELECT TOP (1) BDCCR_ID_EVNPR FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @v", true),
         "PUBLICITE" => ("SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v", true),
@@ -250,9 +250,9 @@ public static class DocumentsTribunalDigital
     {
         if (Source(code) is not { } source) throw new InvalidOperationException($"Le CODE_ENTITE_SOURCE '{code}' n'est pas géré");
         var sql = source.Evenement ? $"""
-            SELECT TOP (1) CASE WHEN EVNPR_ID_INSTN IS NOT NULL THEN 'I' WHEN EVNPR_ID_PRCLL IS NOT NULL THEN 'C' WHEN EVNPR_ID_PREVE IS NOT NULL THEN 'P' WHEN EVNPR_ID_MSINS IS NOT NULL THEN 'M' END,
-                   COALESCE(EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_ID_PREVE, EVNPR_ID_MSINS)
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = ({source.Sql})
+            SELECT TOP (1) CASE WHEN IdInstance IS NOT NULL THEN 'I' WHEN IdProcedure IS NOT NULL THEN 'C' WHEN IdPrevention IS NOT NULL THEN 'P' WHEN IdMesure IS NOT NULL THEN 'M' END,
+                   COALESCE(IdInstance, IdProcedure, IdPrevention, IdMesure)
+            FROM pcol.Evenement WHERE Id = ({source.Sql})
             """ : source.Sql;
         (string Type, int Id)? cible = null;
         await using (var r = await geste.LireAsync(sql, ct, new SqlParameter("@v", valeur)))
@@ -266,9 +266,9 @@ public static class DocumentsTribunalDigital
             "I" => "SELECT INSTN_NUM_ROLE, CONVERT(varchar(12), INSTN_ID_INSTN), NULL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
             "M" => "SELECT MSINS_NUM_MESURE, CONVERT(varchar(12), MSINS_ID_INSTN), NULL FROM v2.MESURE WHERE MSINS_ID_MSINS = @id",
             "C" => """
-                SELECT ISNULL(NULLIF(p.PRCLL_NUM_PC, ''), (SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL ORDER BY i.INSTN_DATE_ENROLEMENT, i.INSTN_ID_INSTN)),
-                       p.PRCLL_NOM_AFFAIRE, CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END
-                FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC WHERE p.PRCLL_ID_PRCLL = @id
+                SELECT ISNULL(NULLIF(p.NumeroProcedure, ''), (SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = p.Id ORDER BY i.INSTN_DATE_ENROLEMENT, i.INSTN_ID_INSTN)),
+                       p.NomAffaire AS PRCLL_NOM_AFFAIRE, CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END
+                FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.Id = @id
                 """,
             _ => """
                 SELECT ISNULL(NULLIF(p.PREVE_NUM_PRV, ''), (SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PREVE = p.PREVE_ID_PREVE ORDER BY i.INSTN_DATE_ENROLEMENT, i.INSTN_ID_INSTN)),

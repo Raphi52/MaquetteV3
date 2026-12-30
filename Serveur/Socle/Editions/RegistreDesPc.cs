@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// et la requete des procedures ; son service la joue et la fusionne. La V3 ecrit la meme demande (EcrivainRegistreDesPc) ; elle ne JOUE pas cette requete : elle y reconnait le type et les dates
 /// (<see cref="Lire"/>), et relit elle-meme les procedures. La maquette n'est plus dans les sources : la mise en page est relevee sur quatre registres gardes par RIG v2 (tests/EditionsCheck --registre-pc).
 /// </summary>
-public static class RegistreDesPc
+public static partial class RegistreDesPc
 {
     public const string Maquette = "LOT2_REG_PC";
     private const string TypeGeneration = "FUSION_CRYSTAL";
@@ -97,12 +97,19 @@ public static class RegistreDesPc
     public sealed record Procedure(int Id, string Numero, string Affaire, string CodePostal, string Localite, string Ouverture, DateTime? DateOuverture, string Solution, DateTime? DateSolution,
                                    decimal? ChiffreAffaires, string Salaries, DateTime? ProchaineAudience, IReadOnlyList<Membre> Juges, IReadOnlyList<Membre> Plan, IReadOnlyList<Membre> Mandataires, IReadOnlyList<Membre> Administrateurs);
 
+    // Les conditions sont le texte de RIG v2 : leurs colonnes prennent leur nom V3 par la carte de l'import, ici seulement.
+    private static string ConditionV3(string type) => ColonneV2().Replace(Conditions[type].Replace("{e}", "BETWEEN @du AND @au", StringComparison.Ordinal),
+        m => "p." + Import.Procedures.ColonneV3(m.Value));
+
+    [GeneratedRegex(@"\bPRCLL_[A-Z0-9_]+\b", RegexOptions.CultureInvariant)]
+    private static partial Regex ColonneV2();
+
     private static (string Sql, SqlParameter[] Parametres) Filtre(Choix c)
     {
         var organe = c.Fonction.Length == 0 ? ""
-            : Juge(c.Fonction) ? " AND EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS o JOIN v2.JUGE AS j ON j.JUG_ID_JUG = o.ETJCM_ID_JUG WHERE o.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL AND o.ETJCM_FIN_MISSION = 0 AND o.ETJCM_FONCTION_PC = @fonction AND j.JUG_ABREGE = @abrege)"
-            : $" AND EXISTS (SELECT 1 FROM v2.GERER_PC AS o JOIN v2.MANDATAIRE_PC AS j ON j.MNDPC_ID_MNDPC = o.GRRPC_ID_MNDPC WHERE o.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND o.GRRPC_FIN_MISSION = 0 AND o.GRRPC_FONCTION_PC {(c.Fonction == FonctionMandataires ? "IN ('RDC', 'MDJ', 'LQJ', 'LIQ')" : "= @fonction")} AND j.MNDPC_ABREGE = @abrege)";
-        return ($"p.PRCLL_EXTERIEUR = 0 AND ({Conditions[c.Type].Replace("{e}", "BETWEEN @du AND @au", StringComparison.Ordinal)}){organe}",
+            : Juge(c.Fonction) ? " AND EXISTS (SELECT 1 FROM v2.ETRE_JUGE_COMM AS o JOIN v2.JUGE AS j ON j.JUG_ID_JUG = o.ETJCM_ID_JUG WHERE o.ETJCM_ID_PRCLL = p.Id AND o.ETJCM_FIN_MISSION = 0 AND o.ETJCM_FONCTION_PC = @fonction AND j.JUG_ABREGE = @abrege)"
+            : $" AND EXISTS (SELECT 1 FROM v2.GERER_PC AS o JOIN v2.MANDATAIRE_PC AS j ON j.MNDPC_ID_MNDPC = o.GRRPC_ID_MNDPC WHERE o.GRRPC_ID_PRCLL = p.Id AND o.GRRPC_FIN_MISSION = 0 AND o.GRRPC_FONCTION_PC {(c.Fonction == FonctionMandataires ? "IN ('RDC', 'MDJ', 'LQJ', 'LIQ')" : "= @fonction")} AND j.MNDPC_ABREGE = @abrege)";
+        return ($"p.EstExterieure = 0 AND ({ConditionV3(c.Type)}){organe}",
                 [new("@du", SqlDbType.DateTime) { Value = c.Du }, new("@au", SqlDbType.DateTime) { Value = c.Au }, new("@fonction", c.Fonction), new("@abrege", c.Abrege)]);
     }
 
@@ -110,7 +117,7 @@ public static class RegistreDesPc
     public static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction? tx, Choix c, CancellationToken ct)
     {
         var (sql, parametres) = Filtre(c);
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {sql}", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM pcol.ProcedureCollective AS p WHERE {sql}", cn, tx);
         cmd.Parameters.AddRange(parametres);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
@@ -127,7 +134,7 @@ public static class RegistreDesPc
                 UNION ALL
                 SELECT g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC, m.MNDPC_CIVILITE, m.MNDPC_NOM, 1, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
                 FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE g.GRRPC_FIN_MISSION = 0 AND g.GRRPC_FONCTION_PC IN ('COP', 'CEP', 'RDC', 'MDJ', 'LQJ', 'LIQ', 'ADJ')) AS x
-            WHERE x.P IN (SELECT p.PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {filtre}) ORDER BY x.P, x.T, x.Fonction DESC, x.Ordre, x.Id
+            WHERE x.P IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE {filtre}) ORDER BY x.P, x.T, x.Fonction DESC, x.Ordre, x.Id
             """, cn))
         {
             cmd.Parameters.AddRange(parametres);
@@ -144,13 +151,13 @@ public static class RegistreDesPc
         var procedures = new List<Procedure>();
         var (_, memes) = Filtre(c);
         await using (var cmd = new SqlCommand($"""
-            SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, a.CodePostal, a.Localite AS LocalitePostale, p.PRCLL_TYPE_PC, p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_RETABL_PROF,
-                   p.PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, p.PRCLL_CODE_SOLUTION, p.PRCLL_DATE_SOLUTION, p.PRCLL_CODE_SOLUTION_2, p.PRCLL_DATE_SOLUTION_2, p.PRCLL_CODE_CLOTURE, p.PRCLL_DATE_CLOTURE,
+            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, a.CodePostal, a.Localite AS LocalitePostale, p.TypeProcedure AS PRCLL_TYPE_PC, p.DateOuverture AS PRCLL_DATE_OUVERTURE, p.DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, p.DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF,
+                   p.DateSortieCrise AS PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, p.Solution AS PRCLL_CODE_SOLUTION, p.DateSolution AS PRCLL_DATE_SOLUTION, p.SecondeSolution AS PRCLL_CODE_SOLUTION_2, p.DateSecondeSolution AS PRCLL_DATE_SOLUTION_2, p.MotifCloture AS PRCLL_CODE_CLOTURE, p.DateCloture AS PRCLL_DATE_CLOTURE,
                    h.CHFPC_CHIFFRE_AFFAIRE, h.CHFPC_SALARIES_OUVERTURE,
                    (SELECT TOP (1) u.AUDNC_DATE FROM v2.INSTANCE AS i JOIN v2.APPEL_AFFAIRE AS f ON f.APPAF_ID_INSTN = i.INSTN_ID_INSTN JOIN v2.AUDIENCE_CABINET AS u ON u.AUDNC_ID_ADNC = f.APPAF_ID_ADNC
-                    WHERE (i.INSTN_NUM_ROLE LIKE '%[0-9]J[0-9]%' OR i.INSTN_NUM_ROLE LIKE '%F%') AND i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL AND u.AUDNC_DATE > @maintenant ORDER BY u.AUDNC_DATE DESC) AS Prochaine
-            FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRCLL_ID_ADRBS
-            OUTER APPLY (SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = p.PRCLL_ID_PRCLL) AS h WHERE {filtre} ORDER BY p.PRCLL_NUM_PC, p.PRCLL_ID_PRCLL
+                    WHERE (i.INSTN_NUM_ROLE LIKE '%[0-9]J[0-9]%' OR i.INSTN_NUM_ROLE LIKE '%F%') AND i.INSTN_ID_PRCLL = p.Id AND u.AUDNC_DATE > @maintenant ORDER BY u.AUDNC_DATE DESC) AS Prochaine
+            FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse
+            OUTER APPLY (SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = p.Id) AS h WHERE {filtre} ORDER BY p.NumeroProcedure, p.Id
             """, cn))
         {
             cmd.Parameters.AddRange(memes);

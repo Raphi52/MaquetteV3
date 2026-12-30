@@ -64,12 +64,12 @@ public static class LectureEntreprisesRequi
                 WHERE {PersonnesRcs.MemePersonne("b.IdIdentite", "s.IdIdentite")} AND (a.Id IS NULL OR b.IdAdresse = a.Id)
                   AND (i.DatePeremption >= f.Jour OR i.DatePeremption IS NULL) AND i.DateDiffusion <= f.Jour
                   AND (r.Id IS NULL OR r.DateEffet > f.Jour)) AS NbInscriptions,
-               CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdIdentite")}) >= 2 THEN 1
-                    WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
-                                 LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-                                 WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdIdentite")}
-                                   AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
-                                   AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N') THEN 1
+               CASE WHEN (SELECT COUNT(*) FROM pcol.ProcedureCollective AS p WHERE {PersonnesRcs.MemePersonne("p.IdIdentite", "s.IdIdentite")}) >= 2 THEN 1
+                    WHEN EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p
+                                 LEFT JOIN pcol.MotifCloture AS cl ON cl.Code = p.MotifCloture
+                                 WHERE {PersonnesRcs.MemePersonne("p.IdIdentite", "s.IdIdentite")}
+                                   AND NOT (ISNULL(p.EstNonDiffusable, 0) = 1 AND {DebiteurPc.NonInscrit("p")} IS NULL)
+                                   AND ISNULL(cl.EstArretDiffusion, 0) = 0 AND ISNULL(p.Etat, '') <> 'N') THEN 1
                     ELSE 0 END AS ProcedureCollective
         FROM {fiches} AS s
         JOIN rcs.Identite AS e ON e.Id = s.IdIdentite

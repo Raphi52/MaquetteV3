@@ -37,10 +37,14 @@ internal static partial class RejouerFormalite
 
     // Les tables que le registre neuf n'a pas prises : defaites dans la copie (dbo) et dans la base V3 (v2).
     private const string DefaireDepuis = """
-        UPDATE p SET PRCLL_ID_DSRCS = NULL FROM {S}.PROCEDURE_COLLECTIVE AS p JOIN #d AS d ON d.Dossier = p.PRCLL_ID_DSRCS WHERE COALESCE(p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_SOLUTION, '99991231') >= d.Le;
+        {PROCEDURES}
         UPDATE p SET PREVE_ID_DSRCS = NULL FROM {S}.PREVENTION AS p JOIN #d AS d ON d.Dossier = p.PREVE_ID_DSRCS WHERE p.PREVE_DATE_CLOTURE IS NULL;
         UPDATE q SET DMND_ETAT_DEMANDE = 'S', DMND_EN_COURS = 0 FROM {S}.DEMANDE AS q JOIN #d AS d ON d.Dossier = q.DMND_ID_DSRCS WHERE q.DMND_DATE_CREATION >= d.Le AND q.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N');
         """;
+
+    private static string ProceduresDefaites(string schema) => schema == "dbo"
+        ? "UPDATE p SET PRCLL_ID_DSRCS = NULL FROM dbo.PROCEDURE_COLLECTIVE AS p JOIN #d AS d ON d.Dossier = p.PRCLL_ID_DSRCS WHERE COALESCE(p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_SOLUTION, '99991231') >= d.Le;"
+        : "UPDATE p SET IdDossier = NULL FROM pcol.ProcedureCollective AS p JOIN #d AS d ON d.Dossier = p.IdDossier WHERE COALESCE(p.DateOuverture, p.DateSauvegarde, p.DateSolution, '99991231') >= d.Le;";
 
     private const string Reculer = $$"""
         UPDATE p SET INSPM_DATE_DISSOLUTION = NULL, INSPM_DATE_FORMALITE_DISSOLUTION = NULL FROM dbo.INSCRIT_PM AS p JOIN #d AS d ON d.Dossier = p.INSPM_ID_DSRCS WHERE p.INSPM_DATE_FORMALITE_DISSOLUTION >= d.Le;
@@ -87,7 +91,7 @@ internal static partial class RejouerFormalite
         {
             await using var cn = ouvrir(nom);
             await cn.OpenAsync();
-            foreach (var lot in new[] { DossiersRelances.Replace("{AVANT}", $"[{avant}]", StringComparison.Ordinal), DefaireDepuis.Replace("{S}", schema, StringComparison.Ordinal), sql.Replace("{AVANT}", $"[{avant}]", StringComparison.Ordinal) }.Where(x => x.Length > 0))
+            foreach (var lot in new[] { DossiersRelances.Replace("{AVANT}", $"[{avant}]", StringComparison.Ordinal), DefaireDepuis.Replace("{S}", schema, StringComparison.Ordinal).Replace("{PROCEDURES}", ProceduresDefaites(schema), StringComparison.Ordinal), sql.Replace("{AVANT}", $"[{avant}]", StringComparison.Ordinal) }.Where(x => x.Length > 0))
             {
                 await using var cmd = new SqlCommand(lot, cn) { CommandTimeout = 0 };
                 sortie.WriteLine($"  {nom}, {schema} : {await cmd.ExecuteNonQueryAsync()} ligne(s) reculee(s)");

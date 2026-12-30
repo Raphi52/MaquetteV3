@@ -16,11 +16,7 @@ IF COL_LENGTH('v2.PUBLICITE', 'PBLCT_ID_PREC_JAL') IS NULL ALTER TABLE v2.PUBLIC
 IF OBJECT_ID(N'v2.BORDEREAU_JAL') IS NULL
     CREATE TABLE v2.BORDEREAU_JAL (BRDRJ_ID_BRDRJ int NOT NULL PRIMARY KEY, BRDRJ_NUM_BORDEREAU varchar(10) NULL, BRDRJ_DATE_CREA_XML datetime NULL);
 IF COL_LENGTH('v2.BORDEREAU_JAL', 'BRDRJ_ETAT_XML') IS NULL ALTER TABLE v2.BORDEREAU_JAL ADD BRDRJ_ETAT_XML varchar(2) NULL;
-IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_EXTERIEUR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_EXTERIEUR bit NULL;
 -- Les colonnes d'EVENEMENT_PROCEDURE qui rattachent l'evenement a sa PC ou a sa prevention, comme PROC_GESTBOD.sql (joue apres).
-IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_DATE') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_DATE datetime NULL;
-IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_ID_PRCLL') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_PRCLL int NULL;
-IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_ID_PREVE') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_PREVE int NULL;
 
 -- Les reglages que la V2 lit a l'ouverture (OPE_RECH_ANNONCES.cs:275-293, :512) : le debut de periode pre-rempli, ecrit en texte
 -- jj/mm/aaaa comme dans RIG_DEV (« 18/03/2026 »), ici 10 jours avant le banc ; l'ordre « a envoyer », la valeur de RIG_DEV.
@@ -36,9 +32,10 @@ ELSE
 
 EXEC sp_executesql N'
 -- 2110301 un evenement de la PC 1400103 (exterieure), 2110302 un evenement de la prevention 1400201.
-INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_ID_PRCLL, EVNPR_ID_PREVE) VALUES
-    (2110301, ''BANC11JAL'', DATEADD(DAY, -20, @aujourdhui), 1400103, NULL),
-    (2110302, ''BANC11JAL'', DATEADD(DAY, -15, @aujourdhui), NULL, 1400201);
+-- Plus vieux que le mois glissant de PROC_SDEMATJUD : leur code entre desormais dans la liste (lot 20 du plan-ed72ac5b), il les montrerait.
+INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_ID_PRCLL, EVNPR_ID_PREVE) VALUES
+    (2110301, ''BANC11JAL'', DATEADD(DAY, -50, @aujourdhui), 1400103, NULL),
+    (2110302, ''BANC11JAL'', DATEADD(DAY, -45, @aujourdhui), NULL, 1400201);
 -- Deux bordereaux : B11J01 genere, pas encore transmis (annulable) ; B11J02 transmis par EDI (etat XML 3, plus annulable), a une
 -- date fixe : « Supprimer le bordereau » la cite dans son refus (PROC_ENV_JAL.gestes).
 INSERT INTO v2.BORDEREAU_JAL (BRDRJ_ID_BRDRJ, BRDRJ_NUM_BORDEREAU, BRDRJ_DATE_CREA_XML, BRDRJ_ETAT_XML) VALUES

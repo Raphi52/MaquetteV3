@@ -245,7 +245,7 @@ internal static class FichesJuge
         ("v2.SIEGER", "SGR_ID_JUG = @id", "une composition d'audience"), ("v2.AUDIENCE_CABINET", "AUDNC_ID_JUG = @id", "une audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
         ("v2.INSTANCE", "INSTN_ID_JUG = @id", "une instance"), ("v2.DECISION_JUDICIAIRE", "DCJDC_ID_JUG = @id OR DCJDC_TYPE_DEPOSANT_GED = 'JUGE' AND DCJDC_ID_DEPOSANT_GED = @id", "une décision"),
         ("v2.ETRE_JUGE_COMM", "ETJCM_ID_JUG = @id", "une procédure collective ou une prévention"), ("v2.MESURE", "MSINS_ID_JUG = @id", "une mesure"), ("v2.INSTANCE_JUGE", "JUGIN_ID_JUG = @id", "une instance"),
-        ("v2.EVENEMENT_PROCEDURE", "EVNPR_TYPE_DEPOSANT_GED = 'JUGE' AND EVNPR_ID_DEPOSANT_GED = @id", "un événement de procédure"),
+        ("pcol.Evenement", "TypeDeposant = 'JUGE' AND IdDeposant = @id", "un événement de procédure"),
         ("v2.VIDIGED_INDEX", "VGIDX_TYPE_DEPOSANT = 'JUGE' AND VGIDX_ID_DEPOSANT = @id", "un document numérisé"), ("v2.DOCUMENT_DOSSIER", "DCMDS_ID_JUG = @id", "un document de dossier"),
         ("v2.DEMAT_CFEC_AJMJ_VIDIGED", "CFECAJV_TYPE_DEPOSANT = 'JUGE' AND CFECAJV_ID_DEPOSANT = @id", "un échange dématérialisé"),
     ];

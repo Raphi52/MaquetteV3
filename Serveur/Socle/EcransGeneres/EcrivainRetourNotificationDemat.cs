@@ -207,7 +207,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
                 idRetour = retour.IdSurvenu;
                 var limiteDeja = p.TypeDate != "RECEPTION" || await LimiteAsync(geste, instance, codeLimite, ct);
                 await geste.EcrireAsync($"""
-                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @texte{(limiteDeja ? "" : ", EVNPR_SIGNIF_A_PERSONNE = 1")} WHERE EVNPR_ID_EVNPR = @id
+                    UPDATE pcol.Evenement SET Texte = @texte{(limiteDeja ? "" : ", EstSignifieAPersonne = 1")} WHERE Id = @id
                     """, ct, new SqlParameter("@texte", p.Reception), new SqlParameter("@id", retour.IdSurvenu));
                 dit.Add($"évènement {codeRetour} de l'instance {p.Role}");
                 if (!limiteDeja)
@@ -386,7 +386,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     /// avec la saisie manuelle de cette date », :248-251).</summary>
     private static async Task<bool> LimiteAsync(GesteEnCours geste, int instance, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c", ct,
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c", ct,
             new SqlParameter("@i", instance), new SqlParameter("@c", code));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }

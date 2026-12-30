@@ -51,8 +51,8 @@ internal sealed class LecteurRetourAudience : IRechercheEcran, IFicheEcran
                 JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience
                 WHERE aa2.IdInstance = i.INSTN_ID_INSTN ORDER BY a2.DateAudience) AS ProchainAppel,
                {{Composition}} AS Compo,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS e
-                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.Id OR e.EVNPA_ID_APPAF_PRONONCER = aa.Id)
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.EvenementEnAttente AS e
+                                 WHERE e.IdAppelDelibere = aa.Id OR e.IdAppelPrononce = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
                COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a

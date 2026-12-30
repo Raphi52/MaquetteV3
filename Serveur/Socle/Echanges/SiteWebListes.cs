@@ -29,18 +29,18 @@ public static class ListesSiteWeb
         (SELECT TOP (1) ISNULL(m.MNDPC_CIVILITE, '') + ' ' + ISNULL(m.MNDPC_NOM, '') + ' ' + ISNULL(m.MNDPC_COMPLEMENT_NOM, '') + ' '
                 + LTRIM(ISNULL(x.NumeroVoie, '') + ' ' + ISNULL(x.TypeVoie, '') + ' ' + ISNULL(x.NomVoie, '') + ' ' + ISNULL(x.CodePostal, '') + ' ' + ISNULL(x.Localite, ''))
          FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC LEFT JOIN rcs.Adresse AS x ON x.Id = m.MNDPC_ID_ADRBS
-         WHERE g.GRRPC_FONCTION_PC IN ({0}) AND g.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL ORDER BY g.GRRPC_NUM_ORDRE)
+         WHERE g.GRRPC_FONCTION_PC IN ({0}) AND g.GRRPC_ID_PRCLL = p.Id ORDER BY g.GRRPC_NUM_ORDRE)
         """;
 
     private const string Procedures = """
-        SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, e.SirenDeclare, LTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.TypeVoie, '') + ' ' + ISNULL(a.NomVoie, '')), a.CodePostal, a.Localite, t.R_TYPEPC_LIBELLE_ECRAN,
-            {dates}, s.R_CODESOLUTI_LIBELLE_ECRAN, p.PRCLL_DATE_SOLUTION, c.R_CODECLOTUR_LIBELLE_ECRAN, p.PRCLL_DATE_CLOTURE{organes}
-        FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Identite AS e ON e.Id = p.PRCLL_ID_RPRTR LEFT JOIN v2.TYPE_PC AS t ON t.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
-            LEFT JOIN v2.CODE_SOLUTION AS s ON s.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION LEFT JOIN v2.CODE_CLOTURE AS c ON c.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRCLL_ID_ADRBS
-        WHERE {choix} AND p.PRCLL_EXTERIEUR = 0 AND p.{date} >= @depuis AND p.{date} <= @jusque ORDER BY {ordre}
+        SELECT p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, e.SirenDeclare, LTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.TypeVoie, '') + ' ' + ISNULL(a.NomVoie, '')), a.CodePostal, a.Localite, t.Libelle AS R_TYPEPC_LIBELLE_ECRAN,
+            {dates}, s.Libelle AS R_CODESOLUTI_LIBELLE_ECRAN, p.DateSolution AS PRCLL_DATE_SOLUTION, c.Libelle AS R_CODECLOTUR_LIBELLE_ECRAN, p.DateCloture{organes}
+        FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Identite AS e ON e.Id = p.IdIdentite LEFT JOIN pcol.TypeProcedure AS t ON t.Code = p.TypeProcedure
+            LEFT JOIN pcol.Solution AS s ON s.Code = p.Solution LEFT JOIN pcol.MotifCloture AS c ON c.Code = p.MotifCloture LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse
+        WHERE {choix} AND p.EstExterieure = 0 AND p.{date} >= @depuis AND p.{date} <= @jusque ORDER BY {ordre}
         """;
 
-    private const string ChoixRedressement = "(p.PRCLL_CODE_SOLUTION IS NULL OR p.PRCLL_CODE_SOLUTION NOT LIKE 'LIJI%')";
+    private const string ChoixRedressement = "(p.Solution IS NULL OR p.Solution NOT LIKE 'LIJI%')";
 
     private static readonly string[] Debut = ["Procédure", "Dénomination", "SIREN", "Adresse", "CP", "Ville", "Type de procédure"], Organes = ["Commissaire à l'exécution du plan", "Administrateur", "Mandataire judiciaire", "Juge commissaire"];
     private static readonly int[] LargeursDebut = [12, 30, 10, 20, 8, 20, 15], LargeursOrganes = [25, 20, 20, 20];
@@ -51,15 +51,15 @@ public static class ListesSiteWeb
     private static readonly Procedure[] Toutes =
     [
         new("REDJ", "Redressement-Judiciaire", n => $"{n} redressements judiciaires", ["Date Procédure", "Solution éventuelle", "Date solution", "Clôture éventuelle", "Date clôture"], [11, 20, 11, 20, 11],
-            "p.PRCLL_DATE_OUVERTURE", ChoixRedressement, "PRCLL_DATE_OUVERTURE", "p.PRCLL_DATE_OUVERTURE DESC, p.PRCLL_NUM_PC DESC"),
+            "p.DateOuverture", ChoixRedressement, "DateOuverture", "p.DateOuverture DESC, p.NumeroProcedure DESC"),
         new("SAUV", "Sauvegardes", n => $"{n} sauvegardes", ["Date sauvegarde", "Date redressement", "Solution éventuelle", "Date solution", "Clôture éventuelle", "Date clôture"], [11, 11, 20, 11, 20, 11],
-            "p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_OUVERTURE", ChoixRedressement, "PRCLL_DATE_SAUVEGARDE", "p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_NUM_PC DESC"),
+            "p.DateSauvegarde, p.DateOuverture", ChoixRedressement, "DateSauvegarde", "p.DateSauvegarde, p.NumeroProcedure DESC"),
         new("LIQJ", "Liquidations", n => $"{n} liquidations judiciaires", ["Date d'ouverture", "Type Solution", "Date solution", "Clôture éventuelle", "Date clôture"], [11, 20, 11, 20, 11],
-            "p.PRCLL_DATE_OUVERTURE", "(p.PRCLL_CODE_SOLUTION LIKE 'LIJI%' OR p.PRCLL_CODE_SOLUTION LIKE 'LJ%')", "PRCLL_DATE_SOLUTION", "p.PRCLL_DATE_SOLUTION, p.PRCLL_NUM_PC DESC"),
+            "p.DateOuverture", "(p.Solution LIKE 'LIJI%' OR p.Solution LIKE 'LJ%')", "DateSolution", "p.DateSolution, p.NumeroProcedure DESC"),
         new("PLAN", "Derniers-Plans", n => $"{n} plans", ["Date d'ouverture", "Type Solution", "Date solution", "Clôture éventuelle", "Date clôture"], [11, 20, 11, 20, 11],
-            "p.PRCLL_DATE_OUVERTURE", "(p.PRCLL_CODE_SOLUTION LIKE 'CS%' OR p.PRCLL_CODE_SOLUTION LIKE 'CT%' OR p.PRCLL_CODE_SOLUTION LIKE 'PLSAU%')", "PRCLL_DATE_SOLUTION", "p.PRCLL_DATE_SOLUTION, p.PRCLL_NUM_PC DESC"),
+            "p.DateOuverture", "(p.Solution LIKE 'CS%' OR p.Solution LIKE 'CT%' OR p.Solution LIKE 'PLSAU%')", "DateSolution", "p.DateSolution, p.NumeroProcedure DESC"),
         new("CLOT", "Cloture", n => $"{n} clôtures", ["Date d'ouverture", "Type Solution", "Date solution", "Type Clôture", "Date clôture"], [11, 20, 11, 20, 11],
-            "p.PRCLL_DATE_OUVERTURE", "p.PRCLL_CODE_CLOTURE IS NOT NULL", "PRCLL_DATE_CLOTURE", "p.PRCLL_DATE_CLOTURE, p.PRCLL_NUM_PC DESC", AvecOrganes: false),
+            "p.DateOuverture", "p.MotifCloture IS NOT NULL", "DateCloture", "p.DateCloture, p.NumeroProcedure DESC", AvecOrganes: false),
     ];
 
     internal const string Societes = """
@@ -95,7 +95,7 @@ public static class ListesSiteWeb
             foreach (var p in Toutes)
             {
                 var organes = !p.AvecOrganes ? "" : ", " + string.Join(", ", new[] { "'CEP'", "'ADJ'", "'LIQ', 'LQJ', 'RDC', 'MDJ'" }.Select(f => string.Format(CultureInfo.InvariantCulture, Organe, f)))
-                    + ", (SELECT TOP (1) ISNULL(j.JUG_CIVILITE, '') + ' ' + ISNULL(j.JUG_NOM, '') + ' ' + ISNULL(j.JUG_PRENOM, '') FROM v2.ETRE_JUGE_COMM AS k JOIN v2.JUGE AS j ON j.JUG_ID_JUG = k.ETJCM_ID_JUG WHERE k.ETJCM_FONCTION_PC = 'JCT' AND k.ETJCM_ID_PRCLL = p.PRCLL_ID_PRCLL)";
+                    + ", (SELECT TOP (1) ISNULL(j.JUG_CIVILITE, '') + ' ' + ISNULL(j.JUG_NOM, '') + ' ' + ISNULL(j.JUG_PRENOM, '') FROM v2.ETRE_JUGE_COMM AS k JOIN v2.JUGE AS j ON j.JUG_ID_JUG = k.ETJCM_ID_JUG WHERE k.ETJCM_FONCTION_PC = 'JCT' AND k.ETJCM_ID_PRCLL = p.Id)";
                 var sql = Procedures.Replace("{dates}", p.Dates, StringComparison.Ordinal).Replace("{organes}", organes, StringComparison.Ordinal).Replace("{choix}", p.Choix, StringComparison.Ordinal)
                     .Replace("{date}", p.Date, StringComparison.Ordinal).Replace("{ordre}", p.Ordre, StringComparison.Ordinal);
                 var lignes = await LireAsync(baseGreffe, sql, le.Date.AddDays(-delai), le.Date.AddDays(1).AddSeconds(-1), ct);

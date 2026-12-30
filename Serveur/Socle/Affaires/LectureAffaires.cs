@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Affaires;
 /// <summary>
 /// LES LECTURES DES AFFAIRES (lot 7 du plan « Reconstruction de RIG — phase 3 » ; contrat : Contrats/Socle/Affaires.cs). LECTURE SEULE
 /// (LectureV2) dans la base V3 du greffe : rcs.Affaire, rcs.Demande, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT, v2.ARTICLE_UTILISE,
-/// v2.INSTANCE, v2.PROCEDURE_COLLECTIVE recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
+/// v2.INSTANCE, pcol.ProcedureCollective recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
 /// </summary>
 public static partial class LectureAffaires
 {
@@ -199,9 +199,9 @@ public static partial class LectureAffaires
         var nom = new SqlParameter("@nom", FormeLigne.Contient(t));
 
         await using (var r = await LectureV2.LireAsync(cn, $"""
-            SELECT TOP (@n) p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE FROM v2.PROCEDURE_COLLECTIVE AS p
-            WHERE p.PRCLL_NUM_PC = @numero {(parNom ? "OR p.PRCLL_NOM_AFFAIRE LIKE @nom" : "")}
-            ORDER BY CASE WHEN p.PRCLL_NUM_PC = @numero THEN 0 ELSE 1 END, p.PRCLL_ID_PRCLL DESC
+            SELECT TOP (@n) p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE FROM pcol.ProcedureCollective AS p
+            WHERE p.NumeroProcedure = @numero {(parNom ? "OR p.NomAffaire LIKE @nom" : "")}
+            ORDER BY CASE WHEN p.NumeroProcedure = @numero THEN 0 ELSE 1 END, p.Id DESC
             """, ct, new SqlParameter("@n", ParNature), new SqlParameter("@numero", numero), nom))
             while (await r.ReadAsync(ct))
             {

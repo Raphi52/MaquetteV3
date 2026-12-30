@@ -37,7 +37,7 @@ internal static partial class RejouerFormalite
                DateFormaliteCessation = CASE WHEN DateFormaliteCessation >= @j THEN NULL ELSE DateFormaliteCessation END WHERE Id = @s;
         UPDATE rcs.Dossier SET EtatDossier = '1' WHERE Id = @s AND DateRadiation IS NULL;
         UPDATE rcs.DossierMorale SET DateDissolution = NULL, DateFormaliteDissolution = NULL WHERE IdDossier = @s AND DateFormaliteDissolution >= @j;
-        UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_DSRCS = NULL WHERE PRCLL_ID_DSRCS = @s AND COALESCE(PRCLL_DATE_OUVERTURE, PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_SOLUTION, '99991231') >= @j;
+        UPDATE pcol.ProcedureCollective SET IdDossier = NULL WHERE IdDossier = @s AND COALESCE(DateOuverture, DateSauvegarde, DateSolution, '99991231') >= @j;
         UPDATE rcs.Demande SET Etat = 'X', EstEnCours = 0 WHERE CreeLe >= @j AND Etat IN ('Q', 'W', 'I', 'N') AND Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdDossier = @s AND Role = 'Principal');
         UPDATE rcs.Action SET IdDepot = NULL, IdInscriptionRegistre = NULL WHERE IdDossier = @s AND DateArrivee >= @j;
         UPDATE v2.PARTIE SET PRT_ID_DSRCS = NULL WHERE PRT_ID_INSTN = @i;
@@ -126,11 +126,11 @@ internal static partial class RejouerFormalite
                     }
             }
             // Les evenements DE LA GENERATION, dans les deux sens : la date limite pour deposer, et ceux du jour ; ceux d'apres (signature, notification, citation...) ne se comparent pas.
-            const string evenements = "SELECT CONCAT(EVNPR_CODE_EVE_PRO, ' ', DATEDIFF(DAY, @j, EVNPR_DATE_MAXI)) AS Code FROM {0}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND (EVNPR_SURVENU = 0 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' OR {1})";
+            const string evenements = "SELECT CONCAT(EVNPR_CODE_EVE_PRO, ' ', DATEDIFF(DAY, @j, EVNPR_DATE_MAXI)) AS Code FROM {0} WHERE EVNPR_ID_INSTN = @i AND (EVNPR_SURVENU = 0 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' OR {1})";
             var saisine = reglageChange ? "1 = 0" : "CONVERT(date, EVNPR_DATE) = @j";
-            async Task<string> EvenementsAsync(SqlConnection cn, string schema, object? i, DateTime jour, string lesquels) => string.Join(", ",
-                (await LireAsync(cn, string.Format(CultureInfo.InvariantCulture, evenements, schema, lesquels), ("@i", i), ("@j", jour))).Select(x => T(x, "Code").Trim()).Order(StringComparer.Ordinal));
-            var (evtV2, evtV3) = (await EvenementsAsync(v2, "dbo", d["Instance"], jourV2, saisine), await EvenementsAsync(v3, "v2", ecrite["RLCRC_ID_INSTN"], jourV3, reglageChange ? saisine : "EVNPR_CODE_EVE_PRO <> 'INJLIMITE'"));
+            async Task<string> EvenementsAsync(SqlConnection cn, string table, object? i, DateTime jour, string lesquels) => string.Join(", ",
+                (await LireAsync(cn, string.Format(CultureInfo.InvariantCulture, evenements, table, lesquels), ("@i", i), ("@j", jour))).Select(x => T(x, "Code").Trim()).Order(StringComparer.Ordinal));
+            var (evtV2, evtV3) = (await EvenementsAsync(v2, "dbo.EVENEMENT_PROCEDURE", d["Instance"], jourV2, saisine), await EvenementsAsync(v3, Cote("EVENEMENT_PROCEDURE"), ecrite["RLCRC_ID_INSTN"], jourV3, reglageChange ? saisine : "EVNPR_CODE_EVE_PRO <> 'INJLIMITE'"));
             if (evtV2 != evtV3) { ecarts++; sortie.WriteLine($"  ECART EVENEMENT_PROCEDURE : V2 « {evtV2} », V3 « {evtV3} »"); }
             sortie.WriteLine($"{type} {instance} -> {T(ecrite, "RLCRC_ID_INSTN")} : {ecarts} ecart(s)");
             bilan[type] = ecarts == 0 ? b with { Identiques = b.Identiques + 1 } : b with { Ecarts = b.Ecarts + 1 };

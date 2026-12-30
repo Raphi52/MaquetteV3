@@ -78,7 +78,7 @@ public static class ListeCreancesContestees
                 convocations.Add((r.GetInt32(0), colonnes.Where(c => r[c] is not DBNull).ToDictionary(c => c, c => (object?)r[c])));
         if (convocations.Count == 0) return (0, null);
         var numeroPc = "";
-        await using (var r = await geste.LireAsync("SELECT p.PRCLL_NUM_PC FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i", ct,
                          new SqlParameter("@i", instances[0])))
             if (await r.ReadAsync(ct)) numeroPc = FluxModelesHtml.Texte(r[0]);
         var flux = await FluxAsync(geste.Base, geste.Transaction, instances, ct);

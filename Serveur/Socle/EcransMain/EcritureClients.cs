@@ -462,7 +462,7 @@ public static class EcritureClients
     {
         var sql = groupe == GroupePrevention
             ? "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id"
-            : "SELECT TOP (1) ISNULL(PRCLL_NUM_PC, '') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @id";
+            : "SELECT TOP (1) ISNULL(NumeroProcedure, '') FROM pcol.ProcedureCollective WHERE IdClient = @id";
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", idClient));
         if (!await r.ReadAsync(ct)) return null;
         var numero = r.GetString(0).Trim();
@@ -474,7 +474,7 @@ public static class EcritureClients
     {
         var sql = groupe == GroupePrevention
             ? "SELECT p.PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM v2.PREVENTION AS p LEFT JOIN rec.Client AS c ON c.Id = p.PREVE_ID_CLIEN WHERE p.PREVE_NUM_PRV = @numero"
-            : "SELECT p.PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN WHERE p.PRCLL_NUM_PC = @numero";
+            : "SELECT p.IdClient AS PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.ProcedureCollective AS p LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @numero";
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
         return new ProcedureDuClient(r.IsDBNull(0) ? null : r.GetInt32(0), r.GetString(1), r.GetString(2));
@@ -489,7 +489,7 @@ public static class EcritureClients
             await geste.EcrireAsync("UPDATE v2.PREVENTION SET PREVE_ID_CLIEN = @client WHERE PREVE_NUM_PRV = @numero", ct,
                 new SqlParameter("@client", idClient), new SqlParameter("@numero", numero));
         else
-            await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = @client WHERE PRCLL_NUM_PC = @numero", ct,
+            await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET IdClient = @client WHERE NumeroProcedure = @numero", ct,
                 new SqlParameter("@client", idClient), new SqlParameter("@numero", numero));
 
         var lu = await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_PAYEUR_DEFAUT", ct);

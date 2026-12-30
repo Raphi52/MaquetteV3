@@ -35,7 +35,7 @@ internal static class FluxDepotPc
             depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE DPTPC_ID_DPTPC = @id", ct, ("@id", idDepot));
         if (depot is null || depot["DPTPC_ID_EVNPR"] is not int idEvt) return null;
         var evt = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_AVEC_PIECE_NUMERISE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id
+            SELECT Id AS EVNPR_ID_EVNPR, IdProcedure AS EVNPR_ID_PRCLL, TypeEvenement AS EVNPR_CODE_EVE_PRO, DateEvenement AS EVNPR_DATE, APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE FROM pcol.Evenement WHERE Id = @id
             """, ct, ("@id", idEvt));
         if (evt is null) return null;
 
@@ -52,8 +52,8 @@ internal static class FluxDepotPc
             .Ult("Date", FluxModelesHtml.Texte(evt["EVNPR_DATE"])).Ult("avec pièce numérisée", avecPiece)
             .Ult("code barre", avecPiece == "1" ? "*JUDJ" + idEvt.ToString(FluxModelesHtml.Fr).PadLeft(9, '0') + "*" : "");
 
-        if (evt["EVNPR_ID_PRCLL"] is int idPc && await FluxModelesHtml.LigneAsync(cn, """
-                SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_TYPE_PC, PRCLL_ID_RPRTR, PRCLL_ID_DSRCS, PRCLL_ID_NINSC FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
+        if (evt["EVNPR_ID_PRCLL"] is int idPc && await FluxModelesHtml.LigneAsync(cn, $"""
+                SELECT NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, TypeProcedure AS PRCLL_TYPE_PC, IdIdentite AS PRCLL_ID_RPRTR, {DebiteurPc.Dossier("pcol.ProcedureCollective")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("pcol.ProcedureCollective")} AS PRCLL_ID_NINSC FROM pcol.ProcedureCollective WHERE Id = @id
                 """, ct, ("@id", idPc)) is { } pc)
         {
             var etape = flux.Etape("Affichage PC");

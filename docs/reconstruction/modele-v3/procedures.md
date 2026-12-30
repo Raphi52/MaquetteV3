@@ -1,0 +1,59 @@
+# Les procédures collectives et leurs événements
+
+Lot 20 du plan-ed72ac5b (29/12/2026). Une procédure, ce qui lui arrive, ses états et leurs codes sont dans le schéma `pcol`. Les personnes
+autour d'elle (juges, mandataires, dirigeants, intervenants, établissements, dépôts) sont au lot 30 et restent dans `v2.*` jusque-là.
+
+## 1. Ce qui est en place
+
+| Pièce | Fichier |
+|---|---|
+| Migration : 17 tables | `Base/migrations/PCOL-003_procedures.sql` |
+| Règles d'import et de contrôle | `Serveur/Import/ReglesProcedures.cs` : chaque colonne V2, sa colonne V3, ou la raison de son abandon |
+| Le débiteur d'une procédure | `DebiteurPc` : `Dossier("p")` rend le numéro d'un dossier inscrit, `NonInscrit("p")` celui d'un non-inscrit |
+| Une colonne nommée par morceaux | `Import.Procedures.ColonneV3("PRCLL_" + nom)` : une colonne non reprise lève une erreur, au lieu d'être lue vide |
+| Les jeux d'essai | `tests/Communs/LiensDuJeu.Procedures.cs` : un jeu écrit et relit ces tables sous leurs noms de RIG v2, dans `jeu.<table V3>V2` |
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `PROCEDURE_COLLECTIVE` | `pcol.ProcedureCollective` |
+| `EVENEMENT_PROCEDURE`, `EVENEMENT_PROCEDURE_EN_ATTENTE` | `pcol.Evenement`, `pcol.EvenementEnAttente` |
+| `PC_ETAT_HISTO`, `PC_ETAT_SUIVANT`, `PC_ETAT_DJ_EP` | `pcol.HistoriqueEtat`, `pcol.SuiteEtat`, `pcol.EffetEtat` |
+| `CODE_EVE_PRO`, `TYPE_EVE_PRO`, `PC_ETAT` | `pcol.TypeEvenement`, `pcol.FamilleEvenement`, `pcol.EtatProcedure` |
+| `CODE_SOLUTION`, `CODE_CLOTURE`, `TYPE_PC`, `REGIME_PC` | `pcol.Solution`, `pcol.MotifCloture`, `pcol.TypeProcedure`, `pcol.RegimeProcedure` |
+| `CODE_ACTE_PROCE`, `LIEN_CODEACTEPROCE_ENTITEPC`, `LIEN_PRINCIPALE`, `CATEGORIE_TAE` | `pcol.TypeActeProcedure`, `pcol.RoleProcedure`, `pcol.LienProcedure`, `pcol.CategorieTae` |
+| `ETAT_PC`, `MODALITE_INSOLVABILITE`, `PC_ETAT_MODALITE` | listes fermées : un CHECK, les libellés dans `ListeDeCodes.Fermees` |
+| `PC_ETAT_SAISIE`, `PC_ETAT_ZONE` | archive : un écran de la V3 porte sa saisie dans son code |
+
+## 2. Ce que RIG_DEV contient (lecture seule, 29/12/2026)
+
+- 28 423 procédures : 24 546 d'un inscrit, 3 876 d'un non-inscrit, une sans dossier. Aucune des deux à la fois.
+- 1 678 758 événements, chacun à une procédure, une prévention, une instance ou une mesure, jamais à deux.
+- 9 536 événements en attente, 61 943 états passés, aucun orphelin.
+- Aucun jour de jugement ni d'événement ne porte d'heure : ce sont des dates.
+- `PRCLL_DATE_CREATION` est vide partout : la fiche d'une procédure n'a jamais eu de date de création à montrer.
+
+## 3. Décisions
+
+1. **Le débiteur est son dossier.** `IdDossier` vise `rcs.Dossier`, inscrit ou non : `PRCLL_ID_DSRCS` et `PRCLL_ID_NINSC` n'y sont plus qu'une
+   colonne. `IdIdentite` est son nom au jour de l'ouverture, obligatoire ; sa personne est celle de cette identité, non recopiée.
+2. **Un code qu'aucune liste n'a** entre inactif, son code pour seul nom (`regles.md` § 5). Un code vide est une absence de code.
+3. **`Famille`** (`PC` ou `PR`), sur les solutions et les motifs de clôture : RIG v2 range dans une seule liste les codes d'une procédure et ceux
+   d'une prévention, et les écrans ne montrent que les leurs.
+4. **Le libellé exhaustif d'un type d'événement est gardé** (`LibelleExhaustif`) : 369 des 649 codes en ont un, que les éditions impriment.
+5. **Le synonyme d'un code n'est pas repris.** RIG v2 l'acceptait à la saisie à la place du code ; pour 31 types d'événement il diffère du code.
+   La V3 demande le code.
+6. **Le compteur d'enregistrements et l'état de saisie** (`PRCLL_COMPTEUR_MAJ`, `PRCLL_ETAT_INFO`) ne sont plus tenus : aucun écran ne les lit.
+7. **Un numéro de procédure n'est pas unique** : un numéro de RIG_DEV sert deux fois.
+8. **`IdClient` reste facultatif** : une procédure sans compte ouvert existe, l'écran « Correction d'erreur » en fait la liste.
+9. **La rubrique statistique d'un code** (`RubriqueCng`) est gardée sur les motifs de clôture et les types d'événement : aucun écran ne la lit, mais
+   les requêtes de l'observatoire que le greffe a enregistrées (`CNG_REQUETES`) la nomment. À vérifier avant d'écarter une colonne « jamais lue ».
+10. **Le texte d'un événement d'instance** se compose des dates de l'événement lui-même (`EvenementsProcedureV2.InsererAsync`).
+11. **Un événement qu'une demande nomme** (`rcs.DemandeObjet`) se supprime par `DemandesRcs.SupprimerEvenementsAsync` : le lien d'abord, l'événement ensuite.
+
+## 4. Ce qui le garde
+
+- `EcransGeneresBaseCheck` essaie chaque texte et chaque critère de chaque écran qui cherche : une colonne renommée dans une liste mais pas dans son
+  filtre se voit tout de suite. « Gestion des comptes PC » et « Récapitulatif PC par payeur » en étaient tombés.
+- `TemoinsCheck` compare la procédure 2023RJ0021 (`Outils/Temoins/cles.json`), avant et après, avec quatorze autres.
+- `EchangesCheck --interjct` : les procédures et leurs dépôts envoyés à l'interconnexion des juridictions sortent comme chez RIG v2 (60 cas tirés au sort de chaque
+  extraction). `EstEnvoyeeExperian` et `EstEnvoyeeInfogreffe` reprennent PRCLL_TOP_EXPERIAN et PRCLL_TOP_CENTRA_INFOG : 1 = déjà envoyée.

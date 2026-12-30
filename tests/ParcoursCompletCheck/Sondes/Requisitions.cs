@@ -27,18 +27,6 @@ public sealed class SondeRequisitions : ISondeEcran
     // (RigDatabase\dbo\Tables\PROCEDURE_COLLECTIVE.sql, CODE_CLOTURE.sql, DATE_TRAVAIL.sql) ;
     // une colonne absente d'une table deja creee par un jeu est ajoutee, vide (ses lignes n'en ont pas).
     public string? Jeu => """
-        IF OBJECT_ID('v2.PROCEDURE_COLLECTIVE') IS NULL
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PRCLL_ID_NINSC int NULL,
-                PRCLL_ID_RPRTR int NOT NULL, PRCLL_ETAT_PC varchar(5) NOT NULL, PRCLL_CODE_CLOTURE varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL,
-                PRCLL_NON_DIFFUSABLE bit NOT NULL DEFAULT (0));
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ETAT_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ETAT_PC varchar(5) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_CODE_CLOTURE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_CODE_CLOTURE varchar(5) NULL;
-        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NON_DIFFUSABLE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NON_DIFFUSABLE bit NULL;
-        IF OBJECT_ID('v2.CODE_CLOTURE') IS NULL
-            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NOT NULL DEFAULT (0));
-        IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
         -- Ce que « Terminer » ecrit (Serveur/Socle/EcransMain/EcritureRequisitions.cs), aux types de RIG_DEV (RigDatabase\dbo\Tables\
         -- AFFAIRE.sql, DEMANDE.sql, COMMANDE.sql, PSEUDO_VARIABLE.sql, LIGNE_EDITION.sql).
         DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3700001) WITH NO_INFOMSGS;
@@ -94,8 +82,8 @@ public sealed class SondeRequisitions : ISondeEcran
                           ('rcs.Adresse','Id'),('rcs.Adresse','NumeroVoie'),('rcs.Adresse','TypeVoie'),('rcs.Adresse','NomVoie'),('rcs.Adresse','CodePostal'),('rcs.Adresse','Localite'),
                           ('rcs.TypeDemande','Id'),('rcs.TypeDemande','IdDomaine'),('rcs.TypeDemande','IdActivite'),('rcs.TypeDemande','CodeDateTravail'),('rcs.TypeDemande','Reference'),
                           ('rcs.Dossier','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
-                          ('rcs.PartieSurete','IdSurete'),('rcs.FormaliteSurete','DateEffet'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
-                          ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
+                          ('rcs.PartieSurete','IdSurete'),('rcs.FormaliteSurete','DateEffet'),('jeu.ProcedureCollectiveV2','PRCLL_ID_RPRTR'),
+                          ('jeu.MotifClotureV2','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
                         WHERE COL_LENGTH(x.t, x.c) IS NULL
                         """));
         }

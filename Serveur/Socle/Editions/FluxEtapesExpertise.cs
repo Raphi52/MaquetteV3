@@ -16,7 +16,7 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>L'expertise d'une edition : celle dont elle est la source, sinon celle de son evenement (le script « TB_EDITION » d'EDIT0 : 2F = EVNPR_ID_MSINS de 2V), sinon 2F.</summary>
     public async Task<int?> MesureAsync(int? idEvenement)
-        => await EntierAsync("SELECT EVNPR_ID_MSINS FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id", idEvenement)
+        => await EntierAsync("SELECT IdMesure AS EVNPR_ID_MSINS FROM pcol.Evenement WHERE Id = @id", idEvenement)
            ?? await SourceAsync("SELECT TOP (1) MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @s", DemandesRcs.Mesure, "MESURE");
 
     /// <summary>Etape « Mesure » (MES2) : la mesure (2F), son juge (2F2), son expert actif (2F4), le dernier designe (2F7), l'expert remplace, tous, et la decision qui l'ordonne (2F6).</summary>
@@ -70,7 +70,7 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Date", T(c, "CPTME_DATE")).Ult("Date limite", T(c, "CPTME_DATE_LIMITE")).Ult("Montant TTC", Somme(c, "CPTME_MONTANT_TTC")).Ult("Montant", Somme(c, "CPTME_MONTANT_TTC"))
                 .Ult("Montant TVA", Somme(c, "CPTME_MONTANT_TVA")).Ult("Civilité partie", await Reference("CIVILITE", "CIVILITE", T(c, "PRT_CIVILITE"))).Ult("Désignation partie", T(c, "PRT_DESIGNATION"))
                 .Ult("Civilité expert", await Reference("CIVILITE", "CIVILITE", T(c, "PRTCP_CIVILITE"))).Ult("Nom expert", T(c, "PRTCP_NOM")).Ult("Complément nom expert", T(c, "PRTCP_COMPLEMENT_NOM"));
-        var compte = idEvenement is int evt ? await Ligne(colonnes + " JOIN v2.EVENEMENT_PROCEDURE AS v ON v.EVNPR_ID_CPTME = c.CPTME_ID_CPTME WHERE v.EVNPR_ID_EVNPR = @e", ("@e", evt)) : null;
+        var compte = idEvenement is int evt ? await Ligne(colonnes + " JOIN pcol.Evenement AS v ON v.IdOperationMesure = c.CPTME_ID_CPTME WHERE v.Id = @e", ("@e", evt)) : null;
         if (compte is not null) await Operation("Compte mesure", compte);
 
         // « Nom et adresse destinataire » : le postulant de la partie du compte, sinon la partie elle-meme ; ecrit meme sans compte.
@@ -124,7 +124,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Casier Judiciaire");
         if (idCasier is int id && await Ligne("""
-                SELECT c.*, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM rcs.DemandeCasierNommee AS c LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.IdEvenement WHERE c.Id = @c
+                SELECT c.*, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE FROM rcs.DemandeCasierNommee AS c LEFT JOIN pcol.Evenement AS e ON e.Id = c.IdEvenement WHERE c.Id = @c
                 """, ("@c", id)) is { } c)
         {
             var evenement = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(c, "EVNPR_CODE_EVE_PRO"));
@@ -138,7 +138,7 @@ internal sealed partial class ExtractionJudiciaire
         }
         // La valeur de depart de la zone, « * », reste quand aucune signification n'est lue.
         var signifie = idInstance is int i ? FluxModelesHtml.Texte(await Scalaire("""
-            SELECT MAX(EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO LIKE '4SIGJGT%' AND EVNPR_SURVENU = 1 AND EVNPR_ID_INSTN = @i
+            SELECT MAX(DateEvenement) FROM pcol.Evenement WHERE TypeEvenement LIKE '4SIGJGT%' AND EstSurvenu = 1 AND IdInstance = @i
             """, ("@i", i))) : "*";
         Flux.Etape("Signification LJ").Operation("Signification LJ").Ult("DateSignificationLJ", signifie);
     }
@@ -173,7 +173,7 @@ internal sealed partial class ExtractionJudiciaire
     /// une assignation. Le nom d'une partie porte sa civilite abregee, sauf PM et ND ; son adresse est sur une ligne, sans « | ».</summary>
     private async Task<string> VuActeDeSaisineAsync(int idInstance, string codeActe)
     {
-        if (codeActe.Length == 0 || await Ligne("SELECT R_CODEACTEPR_ISO, R_CODEACTEPR_AUTEUR_SAISINE FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @c", ("@c", codeActe)) is not { } acte || T(acte, "R_CODEACTEPR_ISO") != "02") return "";
+        if (codeActe.Length == 0 || await Ligne("SELECT CodeActe AS R_CODEACTEPR_ISO, AuteurSaisine AS R_CODEACTEPR_AUTEUR_SAISINE FROM pcol.TypeActeProcedure WHERE Code = @c", ("@c", codeActe)) is not { } acte || T(acte, "R_CODEACTEPR_ISO") != "02") return "";
         var procureur = T(acte, "R_CODEACTEPR_AUTEUR_SAISINE") == "3";
         var texte = procureur ? "Vu la requête de Monsieur le Procureur de la République et les motifs y exposés, concernant" : "Vu la requête qui précède et les moyens exposés par :";
         foreach (var p in await Lignes("""
@@ -260,7 +260,7 @@ internal sealed partial class ExtractionJudiciaire
     private async Task EvenementsRaresAsync(FluxXml.Noeud etape, int? idPc, bool tous)
     {
         etape.Operation("Examen futur cloture PC").Ult("Date Eve", idPc is int id ? FluxModelesHtml.Texte(await Scalaire("""
-            SELECT MAX(COALESCE(EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = '4CLO' AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_ID_PRCLL = @p
+            SELECT MAX(COALESCE(DateFixe, DateMinimale, DateMaximale)) FROM pcol.Evenement WHERE TypeEvenement = '4CLO' AND EstSurvenu = 0 AND EstDelaiExpire = 0 AND IdProcedure = @p
             """, ("@p", id))) : "");
         var liste = MoteurModelesHtml.ListeParametres(Edition.Liste);
         string P(string nom) => liste.GetValueOrDefault(nom, "");
@@ -277,8 +277,8 @@ internal sealed partial class ExtractionJudiciaire
             });
         if (!tous || idPc is not int pc) return;
         foreach (var e in await Lignes("""
-                SELECT EVNPR_ID_EVNPR, EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI, EVNPR_TEXTE, EVNPR_CODE_EVE_PRO FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @p
-                ORDER BY COALESCE(EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI), EVNPR_ID_EVNPR
+                SELECT Id AS EVNPR_ID_EVNPR, DateEvenement AS EVNPR_DATE, DateFixe AS EVNPR_DATE_FIXE, DateMinimale AS EVNPR_DATE_MINI, DateMaximale AS EVNPR_DATE_MAXI, Texte AS EVNPR_TEXTE, TypeEvenement AS EVNPR_CODE_EVE_PRO FROM pcol.Evenement WHERE IdProcedure = @p
+                ORDER BY COALESCE(DateEvenement, DateFixe, DateMinimale, DateMaximale), Id
                 """, ("@p", pc)))
             etape.Operation("Infos EP").Ult("ID_EVNPR : ID évènement procédure", T(e, "EVNPR_ID_EVNPR")).Ult("Date", T(e, "EVNPR_DATE")).Ult("Date Fixe", T(e, "EVNPR_DATE_FIXE")).Ult("Texte", T(e, "EVNPR_TEXTE"))
                 .Ult("Date Mini", T(e, "EVNPR_DATE_MINI")).Ult("Date Maxi", T(e, "EVNPR_DATE_MAXI")).Ult("Code Eve", T(e, "EVNPR_CODE_EVE_PRO"));

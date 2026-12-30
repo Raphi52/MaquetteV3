@@ -12,7 +12,7 @@ valeur: Huissier = 1706901
 resultat: refuse
 message: La récupération du 1er dirigeant du dossier 2001B17633 pour l'instance 2026J17622 a échoué.
 erreur: ligne 1706022-1706422-1706622- = La récupération du 1er dirigeant du dossier 2001B17633 pour l'instance 2026J17622 a échoué.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_ID_INSTN = 1706022 => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_ID_INSTN = 1706022 => 0
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom = 'GCONV instance 2026J17622' => 0
 ---
 # 2. Diligence non tarifée, dossier 2001B17632 et son 1er dirigeant représentant légal vivant (M. BOUZRIBA Driss, rang 2 : le rang 0
@@ -63,6 +63,6 @@ resultat: fait
 contient: 1 citation par huissier enregistrée (HUISSIER BANC).
 contient: Facture : 2026J17624 facture non créée : l'instance n'a pas d'affaire.
 contient: Courriel « Erreur création facture GCONV » à JudiciaireHotline@amitel.fr : hors production, déposé dans la boîte de dépôt (
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1706024 AND EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1706024 AND EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_SURVENU = 1 => 1
 controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(CONVERT(varchar(12), d.IdAffaire)), 'sans affaire')) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'GCONV' AND d.NumeroIndicatif = '2026J17624' AND NOT EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) => 1|sans affaire
 controle: SELECT CONCAT(COUNT(DISTINCT Suivi), '|', MAX(Origine), '|', MAX(Destinataires)) FROM soc.TraceEnvoi WHERE TypeModele = 'HOTLINE_FACTURE_GCONV' => 1|Convocations : facture de la citation de l'instance 2026J17624|JudiciaireHotline@amitel.fr

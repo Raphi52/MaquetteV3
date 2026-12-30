@@ -87,12 +87,12 @@ internal static partial class RejouerFormalite
 
         // Les dossiers de la demande ; celui de l'evenement (2V) : une des deux convocations de la contestation. Laquelle ne se compare pas : RIG v2 le pose en fabriquant les courriers, et a editions
         // egales il a retenu l'une (6531368) ou l'autre (6531379) ; sur 433 premieres de lot depuis 2025, 289 fois celle du debiteur, 144 fois celle du creancier.
-        static string Lien(string schema) => $"DSSDM_CODE_SEQUENCEUR, CASE WHEN DSSDM_CODE_SEQUENCEUR = '2V' THEN (SELECT LEFT(EVNPR_CODE_EVE_PRO, 7) FROM {schema}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR)) END AS EVENEMENT_LIE FROM {schema}.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d";
+        static string Lien(string schema, string evenements) => $"DSSDM_CODE_SEQUENCEUR, CASE WHEN DSSDM_CODE_SEQUENCEUR = '2V' THEN (SELECT LEFT(EVNPR_CODE_EVE_PRO, 7) FROM {evenements} WHERE EVNPR_ID_EVNPR = TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR)) END AS EVENEMENT_LIE FROM {schema}.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d";
         string[] rangs = ["CRNPC_NUM_ORDRE"]; // Le rang d'une creance est le nombre de creances de la procedure : celles arrivees depuis comptent.
         ecarts += await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = Lien("dbo"), V3 = Lien("v2") },
+            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = Lien("dbo", "dbo.EVENEMENT_PROCEDURE"), V3 = Lien("v2", Cote("EVENEMENT_PROCEDURE")) },
             Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
         ], jour, sortie);
         if (!contestee && !lot)
@@ -127,7 +127,7 @@ internal static partial class RejouerFormalite
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "PARTIE", await LireAsync(v2, "SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i2["INSTN_ID_INSTN"])),
                     await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i3["INSTN_ID_INSTN"])), sortie);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @j ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i2["INSTN_ID_INSTN"]), ("@j", jour)),
-                    await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i3["INSTN_ID_INSTN"])), sortie);
+                    await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i3["INSTN_ID_INSTN"])), sortie);
             }
         }
         ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);

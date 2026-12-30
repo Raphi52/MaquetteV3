@@ -101,7 +101,7 @@ internal static partial class RejouerFormalite
             DELETE FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i AND @cal <> '';
             """, ("@a", appel), ("@i", instance), ("@cal", calendrier));
         var bornes = (await LireAsync(v3, """
-            SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) FROM v2.EVENEMENT_PROCEDURE) AS e,
+            SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Evenement) AS e,
                    (SELECT ISNULL(MAX(Id), 0) FROM pcol.AppelAffaire) AS a, (SELECT ISNULL(MAX(DCJDC_ID_DCJDC), 0) FROM v2.DECISION_JUDICIAIRE) AS j
             """)).Single();
 
@@ -130,7 +130,7 @@ internal static partial class RejouerFormalite
         var prochains = suivant is null ? [] : await LireAsync(v2, lu, ("@a", suivant["APPAF_ID_APPAF"]));
         foreach (var p in prochains.Where(p => p["Code"] is not null || T(p, "Retour") != "A")) foreach (var c in new[] { "Code", "Retour", "Compo" }) p.Remove(c);
         await ComparerAsync("APPEL_AFFAIRE (prochain)", prochains, await LireAsync(v3, ecrit + "Id > @n AND IdInstance = @i", ("@n", bornes["a"]), ("@i", instance)));
-        await ComparerAsync("EVENEMENT_PROCEDURE", evenements, await LireAsync(v3, "SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR > @n AND EVNPR_ID_INSTN = @i ORDER BY EVNPR_NUM_ORDRE",
+        await ComparerAsync("EVENEMENT_PROCEDURE", evenements, await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_EVNPR > @n AND EVNPR_ID_INSTN = @i ORDER BY EVNPR_NUM_ORDRE",
             ("@n", bornes["e"]), ("@i", instance)));
         await ComparerAsync("ETAPE_CALENDRIER", calendrier.Length == 0 ? [] : await LireAsync(v2, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM dbo.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)),
             calendrier.Length == 0 ? [] : await LireAsync(v3, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)));

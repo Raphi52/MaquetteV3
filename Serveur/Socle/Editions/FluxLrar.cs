@@ -13,22 +13,22 @@ internal static class FluxLrar
         if (await x.EvenementAsync() is not int evenement) return null;
         // NUMLRAR est attribué à la création. Une visualisation ne doit jamais en tirer un second.
         var ligne = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT de.DMNED_NUM_LRAR, ev.EVNPR_CODE_EVE_PRO,
+            SELECT de.DMNED_NUM_LRAR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
                    COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))) AS Initiales,
                    i.INSTN_NUM_ROLE, a.Audience,
-                   CASE WHEN ev.EVNPR_ID_INSTN IS NOT NULL THEN COALESCE(NULLIF(pc.PRCLL_NUM_PC,''),pr.PREVE_NUM_PRV)
-                        WHEN ev.EVNPR_ID_PRCLL IS NOT NULL THEN pc.PRCLL_NUM_PC
-                        WHEN ev.EVNPR_ID_PREVE IS NOT NULL THEN pr.PREVE_NUM_PRV ELSE m.MSINS_NUM_MESURE END AS Numero,
-                   CASE WHEN ev.EVNPR_ID_INSTN IS NOT NULL THEN n.R_NATUREAFFA_SYNONYME
-                        ELSE ev.EVNPR_CODE_EVE_PRO END AS Nature
+                   CASE WHEN ev.IdInstance IS NOT NULL THEN COALESCE(NULLIF(pc.NumeroProcedure,''),pr.PREVE_NUM_PRV)
+                        WHEN ev.IdProcedure IS NOT NULL THEN pc.NumeroProcedure
+                        WHEN ev.IdPrevention IS NOT NULL THEN pr.PREVE_NUM_PRV ELSE m.MSINS_NUM_MESURE END AS Numero,
+                   CASE WHEN ev.IdInstance IS NOT NULL THEN n.R_NATUREAFFA_SYNONYME
+                        ELSE ev.TypeEvenement END AS Nature
             FROM v2.DEMANDE_EDITION de JOIN rcs.Demande d ON d.Id=de.DMNED_ID_DMND
             LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
-            JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=@evenement
-            LEFT JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.EVNPR_ID_INSTN
+            JOIN pcol.Evenement ev ON ev.Id=@evenement
+            LEFT JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.IdInstance
             LEFT JOIN v2.NATURE_AFFAIRE n ON n.R_NATUREAFFA_VALEUR=i.INSTN_NATURE_AFFAIRE
-            LEFT JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=CASE WHEN ev.EVNPR_ID_INSTN IS NULL THEN ev.EVNPR_ID_PRCLL ELSE i.INSTN_ID_PRCLL END
-            LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.EVNPR_ID_INSTN IS NULL THEN ev.EVNPR_ID_PREVE ELSE i.INSTN_ID_PREVE END
-            LEFT JOIN v2.MESURE m ON m.MSINS_ID_MSINS=ev.EVNPR_ID_MSINS
+            LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=CASE WHEN ev.IdInstance IS NULL THEN ev.IdProcedure ELSE i.INSTN_ID_PRCLL END
+            LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.IdInstance IS NULL THEN ev.IdPrevention ELSE i.INSTN_ID_PREVE END
+            LEFT JOIN v2.MESURE m ON m.MSINS_ID_MSINS=ev.IdMesure
             OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.DateAudience,103)+ISNULL(' (ch. '+c.Chambre+')','') Audience
                          FROM pcol.AppelAffaire p JOIN pcol.Audience c ON c.Id=p.IdAudience
                          WHERE p.IdInstance=i.INSTN_ID_INSTN ORDER BY c.DateAudience DESC) a

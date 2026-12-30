@@ -80,18 +80,18 @@ internal sealed class ExtracteurProcedureCollective : IExtracteurEdition
         if (!int.TryParse(idSource.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return (null, $"La procédure collective « {idSource} » n'est pas un identifiant de la base (PRCLL_ID_PRCLL).");
         await using var cmd = new SqlCommand("""
-            SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_SOLUTION,
-                   p.PRCLL_DATE_CLOTURE, p.PRCLL_CODE_SOLUTION, s.R_CODESOLUTI_SIMPLIFIE_EDIT, c.R_CODECLOTUR_SIMPLIFIE_EDIT,
-                   t.R_TYPEPC_SIMPLIFIE_EDIT, p.PRCLL_INSCRIT_REGISTRE_METIER, p.PRCLL_NUM_RM, p.PRCLL_DATE_CESS_PAIEMENT, p.PRCLL_DATE_ACTE,
-                   p.PRCLL_NOM_DEBITEUR_PRINCIPAL, d.Id, d.NumeroGestion, d.DateImmatriculation, d.DateRadiation,
+            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE, p.DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, p.DateSolution AS PRCLL_DATE_SOLUTION,
+                   p.DateCloture AS PRCLL_DATE_CLOTURE, p.Solution AS PRCLL_CODE_SOLUTION, s.LibelleEdition AS R_CODESOLUTI_SIMPLIFIE_EDIT, c.LibelleEdition AS R_CODECLOTUR_SIMPLIFIE_EDIT,
+                   t.LibelleEdition AS R_TYPEPC_SIMPLIFIE_EDIT, p.EstInscriteMetiers AS PRCLL_INSCRIT_REGISTRE_METIER, p.NumeroMetiers AS PRCLL_NUM_RM, p.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, p.DateActe AS PRCLL_DATE_ACTE,
+                   p.NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, d.Id, d.NumeroGestion, d.DateImmatriculation, d.DateRadiation,
                    e.Id, e.SirenDeclare, e.Denomination, e.FormeJuridique, e.Sigle, e.CodeNaf
-            FROM v2.PROCEDURE_COLLECTIVE AS p
-            LEFT JOIN v2.CODE_SOLUTION AS s ON s.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION
-            LEFT JOIN v2.CODE_CLOTURE AS c ON c.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-            LEFT JOIN v2.TYPE_PC AS t ON t.R_TYPEPC_VALEUR = CONVERT(varchar(10), p.PRCLL_TYPE_PC)
-            LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
+            FROM pcol.ProcedureCollective AS p
+            LEFT JOIN pcol.Solution AS s ON s.Code = p.Solution
+            LEFT JOIN pcol.MotifCloture AS c ON c.Code = p.MotifCloture
+            LEFT JOIN pcol.TypeProcedure AS t ON t.Code = CONVERT(varchar(10), p.TypeProcedure)
+            LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs'
             LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
-            WHERE p.PRCLL_ID_PRCLL = @id
+            WHERE p.Id = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);

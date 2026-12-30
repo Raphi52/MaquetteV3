@@ -3,13 +3,12 @@
 -- appels du jeu se posent sur l'audience 1700101 de PROC_RETAUD.sql (a J-10, dans sa fenetre), et y apparaissent aussi
 -- (PROC_RETAUD.attendu) : ces deux appels (1705501, 1705502) sont ecrits par PROC_RETAUD.sql, joue apres, une fois son audience posee
 -- (un appel vise son audience par une cle etrangere depuis PCOL-001). Les instances portent une procedure collective (INSTN_ID_PRCLL)
--- SANS ligne dans v2.PROCEDURE_COLLECTIVE : PROC_MPC lit toutes les PC (decision du lot 3), le jeu n'en ajoute pas.
+-- SANS ligne dans jeu.ProcedureCollectiveV2 (PROC_MPC lit toutes les PC, decision du lot 3), sauf 1705941 et 1705942, que leurs demandes visent (lot 20).
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_MPCS.attendu ; recherches : PROC_MPCS.recherches.
 IF OBJECT_ID(N'v2.INSTANCE') IS NULL
     CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_NOM_COURANT varchar(250) NULL);
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
-IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NUM_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NUM_PC varchar(10) NULL;
 
 -- 1705001 : PC, non traitee, sur l'audience 1700101 (retenue). 1705002 : PC deja traitee (resultat J ; ecartee, jumeau 1705001).
 -- Recherches (date fixe) : 1705110 le 02/07/2001, chambre C17, et sa PC non traitee 1705011.
@@ -165,6 +164,9 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
     PRMED_TYPE_GENERATION, PRMED_CODE_CFECP) VALUES
     (''ED17DJ'', ''ORDONNANCE PC 17'', ''<PARAMETRES CODE_PROCESSUS="EDIT_DJ" CODE_ENTITE_SOURCE="DECI_JUDICIAIRE" CODE_MAQUETTE="ORD17DJ" IMPRESSION="1" NOMBRE_EXEMPLAIRES="2" GROUPAGE_AUTOMATIQUE="0" TYPE_GENERATION="FUSION_RIG" LIBELLE_DOCUMENT="ORDONNANCE PC 17" HAS_OBSERVATION="0" />'',
      2, 0, ''ORDO'', 1, ''FUSION_RIG'', ''CFE17'');
+-- La procedure de 1705041 et de 1705042 : la demande que « Decider » cree la vise (cle etrangere de rcs.DemandeObjet, lot 20). Sans numero, elle ne change
+-- aucun numero de la demande ; la liste de PROC_MPC, qui lit toutes les procedures, la montre (PROC_MPC.attendu).
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR) VALUES (1705941, ''PC EDITION UN'', 0, 0), (1705942, ''PC EDITION DEUX'', 0, 0);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_NUMERO_SOURCE) VALUES
     (1705041, ''2026P17541'', ''PC EDITION UN'', ''08'', 1705941, ''2001000041'', ''I1705041''),
     (1705042, ''2026P17542'', ''PC EDITION DEUX'', ''08'', 1705942, ''2001000042'', ''I1705042''),

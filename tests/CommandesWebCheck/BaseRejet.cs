@@ -305,6 +305,10 @@ internal static class BancRejet
             var rejeteesAvant = vue.Lignes.Count(l => l.SorteRaison == "rejet");
             await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3170411));
             var bande = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "OuvrirBande", V("Rejeter"));
+            Exiger(bande.Panneau?.Pied?.Bande is { Rejet: true, ConfirmerRefuse: false } b && b.MotifSaisi.Contains("SIREN", StringComparison.Ordinal),
+                "pont : sans dossier connu, le motif est propose (SIREN introuvable ou faux) et reste modifiable");
+            // Le greffier l'efface : le rejet sans motif.
+            bande = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Texte", V(new { champ = "MotifSaisi", valeur = "" }));
             Exiger(bande.Panneau?.Pied?.Bande is { Rejet: true, ConfirmerRefuse: false, MotifSaisi: "" },
                 "pont : en base, « Confirmer le rejet » est ouvert sans motif, comme NéoRIG (la confirmation suit « Rejeter… », "
                 + "CommandesWebViewModel.cs:3042) ; la demonstration le garde ferme (section 5)");

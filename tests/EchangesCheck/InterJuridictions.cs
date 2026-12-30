@@ -69,7 +69,7 @@ internal static partial class BancDemat
     private static (string, string, string) MarquesSuivies(string table, string p)
     {
         var sql = $"SELECT {p}_ID_{p} cas, CONCAT({p}_TOP_EXPERIAN, '|', CONVERT(date, {p}_DATE_EXPERIAN)) v FROM ";
-        return ("envoi", sql + "dbo." + table, sql + "v2." + table);
+        return ("envoi", sql + "dbo." + table, table == "PROCEDURE_COLLECTIVE" ? "SELECT Id cas, CONCAT(EstEnvoyeeExperian, '|', CONVERT(date, EnvoyeeExperianLe)) v FROM pcol.ProcedureCollective" : sql + "v2." + table);
     }
 
     /// <summary>Les procédures (ou les préventions) de <paramref name="cas"/>, leurs organes, leur débiteur et leurs adresses.</summary>
@@ -337,6 +337,8 @@ internal static partial class BancDemat
             if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source[..r.Source.LastIndexOf(" ORDER BY", StringComparison.Ordinal)]}) AS s");
             else await VerserRegleAsync(cn, r, null, mots);
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");
+        // VerserRegleAsync vise un non-inscrit par son numéro de RIG v2 décalé ; jeu.NonInscrit lui en a donné un autre.
+        await Jouer(cn, "UPDATE p SET IdDossier = d.Id FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
         // Les réglages du greffe se reprennent hors des règles d'import (Reprise).
         foreach (var l in await Lignes(source, "SELECT PARAM_CODE c, MIN(PARAM_VALEUR) v FROM dbo.PARAMETRAGE WHERE PARAM_CODE = 'DJ_OCCULTATION_PAR_DEFAUT' GROUP BY PARAM_CODE"))
             await Jouer(cn, $"DELETE FROM soc.Reglage WHERE Code = N'{l["c"]}'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'{l["c"]}', N'', N'{((string?)l["v"] ?? "").Replace("'", "''", StringComparison.Ordinal)}')");

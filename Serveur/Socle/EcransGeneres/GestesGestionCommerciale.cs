@@ -857,9 +857,9 @@ internal static class GestesGestionCommerciale
             foreach (var s in ajoutees)
             {
                 int? payeurPc = null;
-                if (s.Client.ComptePc && await DemandeClotureeV2.TableAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct))
+                if (s.Client.ComptePc && await DemandeClotureeV2.TableAsync(geste, "pcol.ProcedureCollective", ct))
                 {
-                    await using var r = await geste.LireAsync("SELECT TOP (1) PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_CLIEN = @c", ct, new SqlParameter("@c", s.Client.Id));
+                    await using var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c", ct, new SqlParameter("@c", s.Client.Id));
                     if (await r.ReadAsync(ct) && !r.IsDBNull(0)) payeurPc = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
                 }
                 var nouvelle = await InsererVentilationAsync(geste, idEncaissement, s.Affaire, s.Client.Id, payeurPc, s.Montant, e.Date, ct);

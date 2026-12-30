@@ -84,8 +84,8 @@ internal static class AutresEvenementsPcV2
     }
 
     private static async Task<bool> AvecCasierAsync(GesteEnCours geste, string code, CancellationToken ct)
-        => (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE")
-           && await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c AND R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE = 1", ct, new SqlParameter("@c", code)) is not (null or DBNull);
+        => (await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("ACasierJudiciaire")
+           && await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM pcol.TypeEvenement WHERE Code = @c AND ACasierJudiciaire = 1", ct, new SqlParameter("@c", code)) is not (null or DBNull);
 
     /// <summary>Ecrit les evenements sur la procedure et leurs editions sur la demande. Rend le message et les traces ; un numero de depot introuvable arrete tout (rien n'est garde).</summary>
     internal static async Task<(List<string> Messages, List<TraceGeste> Traces)> EcrireAsync(GesteEnCours geste, IReadOnlyList<Prevu> prevus, DepotsPcV2.Pc pc, bool prevention, int idDemande, string numeroDemande,

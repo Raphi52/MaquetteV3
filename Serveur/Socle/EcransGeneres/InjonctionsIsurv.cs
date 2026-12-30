@@ -52,7 +52,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - v2.DECISION_JUDICIAIRE (PrepaDecisionjudiciaire, :368-388 ; l'ecriture d'EcrivainMiseAuPointChambres.CreerDecisionAsync,
 ///     puis ce que l'injonction y pose) : type du reglage, sens general ACCTT / REJTT selon R_TYPEDECISI_ACCEPTE, avec piece
 ///     numerisee, GED du type, date prevue, juge, greffier, ressort / contradictoire / avant dire droit « 0 », archivage « 0 » ;
-///   - v2.EVENEMENT_PROCEDURE : ceux de creation du code affaire, survenus du jour (PrepaEveDeProcedureLieAuCodeAffaire, :426-431, _Sauve :591-596), puis la
+///   - pcol.Evenement : ceux de creation du code affaire, survenus du jour (PrepaEveDeProcedureLieAuCodeAffaire, :426-431, _Sauve :591-596), puis la
 ///     date limite pour deposer, un evenement FUTUR a cette date (AddEvenementProcedureFuturOuExpire, :421-424 ; reglage SURV_CEP_DT_LIMITE_DEPOT, INJLIMITE
 ///     sinon). L'evenement du type de decision (DCAINJF) n'est PAS ecrit ici : RIG v2 le fabrique pour ses seuls articles (:419, :539) et ne le sauve pas --
 ///     c'est la signature qui l'ecrit (EcrivainOrdonnancesASigner). Mesure dans RIG_DEV le 23/12/2026 : aucun DCAINJF sur les 284 injonctions de mars
@@ -587,7 +587,7 @@ internal static class InjonctionsIsurv
         var evenements = new List<string>();
         var evenementsCodeAffaire = new List<EditionsEvenementV2.Evenement>();
         foreach (var eve in (c.EvenementsCreation ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", eve)) is int n && n > 0)
+            if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.TypeEvenement WHERE Code = @c", ct, new SqlParameter("@c", eve)) is int n && n > 0)
             {
                 evenementsCodeAffaire.Add((await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, eve, jour, avecFutur: false, ct)).Evenements[0]);
                 evenements.Add(eve);

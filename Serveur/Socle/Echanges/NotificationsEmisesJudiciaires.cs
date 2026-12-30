@@ -25,14 +25,14 @@ public sealed partial class NotificationsEmises
     /// RIG v2 l'aurait marquee envoyee des l'extraction ; ici la suppression part si l'origine a deja son zip, sinon les deux se cloturent sans envoi.
     /// </summary>
     private const string JudiciairesAPreparer = """
-        SELECT @jud, n.NTFJUDXML_ID_NTFJUDXML, CONVERT(int, NULL) FROM v2.NOTIFICATION_JUD_XML n JOIN v2.EVENEMENT_PROCEDURE e ON e.EVNPR_ID_EVNPR = n.NTFJUDXML_ID_EVNPR
-            WHERE n.NTFJUDXML_ETAT_TRAITMENT = @etat AND (e.EVNPR_MOF_ENREGISTRE = 1 OR ((n.NTFJUDXML_TYPE_NOTIFICATION = 'PCS' OR n.NTFJUDXML_ID_NINSC IS NOT NULL)
-                AND n.NTFJUDXML_ID_NTFJUDXML_SUPPR IS NULL AND n.NTFJUDXML_DATE_GENERATION < DATEADD(day, -1, @maintenant) AND e.EVNPR_DATE < CAST(@maintenant AS date)))
+        SELECT @jud, n.NTFJUDXML_ID_NTFJUDXML, CONVERT(int, NULL) FROM v2.NOTIFICATION_JUD_XML n JOIN pcol.Evenement e ON e.Id = n.NTFJUDXML_ID_EVNPR
+            WHERE n.NTFJUDXML_ETAT_TRAITMENT = @etat AND (e.EstMentionOffice = 1 OR ((n.NTFJUDXML_TYPE_NOTIFICATION = 'PCS' OR n.NTFJUDXML_ID_NINSC IS NOT NULL)
+                AND n.NTFJUDXML_ID_NTFJUDXML_SUPPR IS NULL AND n.NTFJUDXML_DATE_GENERATION < DATEADD(day, -1, @maintenant) AND e.DateEvenement < CAST(@maintenant AS date)))
         UNION SELECT @jud, s.NTFJUDXML_ID_NTFJUDXML, CASE WHEN o.NTFJUDXML_ETAT_TRAITMENT = @etat THEN o.NTFJUDXML_ID_NTFJUDXML END
             FROM v2.NOTIFICATION_JUD_XML s JOIN v2.NOTIFICATION_JUD_XML o ON o.NTFJUDXML_ID_NTFJUDXML = s.NTFJUDXML_ID_NTFJUDXML_SUPPR
             WHERE s.NTFJUDXML_ETAT_TRAITMENT = @etat AND ISNULL(s.NTFJUDXML_DATE_SUPRESSION, s.NTFJUDXML_DATE_GENERATION) < DATEADD(day, -1, @maintenant)
         UNION SELECT @repjud, d.DMTNTF_ID_DMTNTF, NULL FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF IN ('PCL', 'PCS')
-            AND (EXISTS (SELECT 1 FROM v2.EDI_MOF m JOIN v2.EVENEMENT_PROCEDURE e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.EVNPR_MOF_ENREGISTRE = 1)
+            AND (EXISTS (SELECT 1 FROM v2.EDI_MOF m JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
               OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM v2.EDI_MOF m WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF))
               OR EXISTS (SELECT 1 FROM rcs.Demande x WHERE x.Id = d.DMTNTF_ID_DMND AND (x.Etat = 'O' OR x.CodeFonction = 'MOF_PC')))
         ORDER BY 1, 2
@@ -63,8 +63,8 @@ public sealed partial class NotificationsEmises
         }
         await using var perdues = new SqlCommand("""
             UPDATE d SET DMTNTF_ETAT_TRAITEMENT = @erreur, DMTNTF_MOTIF_REJET = 'Impossible d''envoyer la réponse de la notification du greffe extérieur car l''évènement de procédure à été supprimé. Veuillez contacter Amitel'
-            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM v2.EDI_MOF m LEFT JOIN v2.EVENEMENT_PROCEDURE e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO
-                WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.EVNPR_ID_EVNPR IS NULL)
+            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM v2.EDI_MOF m LEFT JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO
+                WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
             """, greffe);
         perdues.Parameters.AddWithValue("@erreur", ErreurEnvoi);
         perdues.Parameters.AddWithValue("@etat", AEnvoyer);
@@ -135,16 +135,16 @@ public sealed partial class NotificationsEmises
     internal static async Task<(XElement Xml, string Reference)> NotificationJudiciaireAsync(SqlConnection greffe, string codeGreffe, int id, int flux, IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_FORFAIT_FACTURE, COALESCE(p.PRCLL_DATE_RETABL_PROF, p.PRCLL_DATE_SAUVEGARDE, p.PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, p.PRCLL_DATE_OUVERTURE) AS DateReference,
-                e.EVNPR_ID_EVNPR, e.EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.R_CODEEVEPRO_VALEUR AS Evenement, c.R_CODEEVEPRO_NOTIF_GREFFE_EXTERIEUR AS ANotifier, c.R_CODEEVEPRO_AVEC_BODACC AS AvecBodacc,
-                c.R_CODEEVEPRO_CODE_MENTION AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
-                CASE WHEN EXISTS (SELECT 1 FROM v2.ETABLISSEMENT_PC x WHERE x.ETBPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND x.ETBPC_CODE_GREFFE = n.NTFJUDXML_CODE_GREFFE AND x.ETBPC_CODE_GREFFE <> @greffe AND x.ETBPC_TYPE_ADRESSE IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
-            FROM v2.NOTIFICATION_JUD_XML n LEFT JOIN v2.PROCEDURE_COLLECTIVE p ON p.PRCLL_ID_PRCLL = n.NTFJUDXML_ID_PRCLL LEFT JOIN v2.EVENEMENT_PROCEDURE e ON e.EVNPR_ID_EVNPR = n.NTFJUDXML_ID_EVNPR
+            SELECT n.*, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateReference,
+                e.Id AS EVNPR_ID_EVNPR, e.DateEvenement AS EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.Code AS Evenement, c.ANotificationGreffe AS ANotifier, c.AAnnonceBodacc AS AvecBodacc,
+                c.CodeMention AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
+                CASE WHEN EXISTS (SELECT 1 FROM v2.ETABLISSEMENT_PC x WHERE x.ETBPC_ID_PRCLL = p.Id AND x.ETBPC_CODE_GREFFE = n.NTFJUDXML_CODE_GREFFE AND x.ETBPC_CODE_GREFFE <> @greffe AND x.ETBPC_TYPE_ADRESSE IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
+            FROM v2.NOTIFICATION_JUD_XML n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.NTFJUDXML_ID_PRCLL LEFT JOIN pcol.Evenement e ON e.Id = n.NTFJUDXML_ID_EVNPR
             LEFT JOIN rcs.Demande d ON d.Id = n.NTFJUDXML_ID_DMND
-            OUTER APPLY (SELECT TOP (1) * FROM v2.CODE_EVE_PRO k WHERE k.R_CODEEVEPRO_VALEUR IN (n.NTFJUDXML_CODE_EVE_PRO, CASE WHEN n.NTFJUDXML_CODE_EVE_PRO LIKE '%NI' THEN LEFT(n.NTFJUDXML_CODE_EVE_PRO, LEN(n.NTFJUDXML_CODE_EVE_PRO) - 2) + 'PP' END)
-                ORDER BY CASE WHEN k.R_CODEEVEPRO_VALEUR = n.NTFJUDXML_CODE_EVE_PRO THEN 1 ELSE 0 END) c
-            OUTER APPLY (SELECT TOP (1) k.R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO k WHERE k.R_CODEEVEPRO_VALEUR IN (e.EVNPR_CODE_EVE_PRO, CASE WHEN e.EVNPR_CODE_EVE_PRO LIKE '%NI' THEN LEFT(e.EVNPR_CODE_EVE_PRO, LEN(e.EVNPR_CODE_EVE_PRO) - 2) + 'PP' END)
-                ORDER BY CASE WHEN k.R_CODEEVEPRO_VALEUR = e.EVNPR_CODE_EVE_PRO THEN 1 ELSE 0 END) ce
+            OUTER APPLY (SELECT TOP (1) * FROM pcol.TypeEvenement k WHERE k.Code IN (n.NTFJUDXML_CODE_EVE_PRO, CASE WHEN n.NTFJUDXML_CODE_EVE_PRO LIKE '%NI' THEN LEFT(n.NTFJUDXML_CODE_EVE_PRO, LEN(n.NTFJUDXML_CODE_EVE_PRO) - 2) + 'PP' END)
+                ORDER BY CASE WHEN k.Code = n.NTFJUDXML_CODE_EVE_PRO THEN 1 ELSE 0 END) c
+            OUTER APPLY (SELECT TOP (1) k.Code AS R_CODEEVEPRO_VALEUR FROM pcol.TypeEvenement k WHERE k.Code IN (e.TypeEvenement, CASE WHEN e.TypeEvenement LIKE '%NI' THEN LEFT(e.TypeEvenement, LEN(e.TypeEvenement) - 2) + 'PP' END)
+                ORDER BY CASE WHEN k.Code = e.TypeEvenement THEN 1 ELSE 0 END) ce
             WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
             """.Replace("@greffe", $"'{codeGreffe.Replace("'", "''")}'"), id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la notification est introuvable.");
         bool Oui(string c) => n[c] is true;
@@ -238,10 +238,10 @@ public sealed partial class NotificationsEmises
         if (string.IsNullOrEmpty(gestion))
         {
             var d = (await LireAsync(greffe, """
-                SELECT r.NumeroGestion, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, pr.NumeroGestion AS GestionPc, ni.Id AS NonInscrit, ni.Siren AS SirenNonInscrit, (SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE a WHERE a.DBTAT_ID_PRCLL = p.PRCLL_ID_PRCLL) AS Autres
+                SELECT r.NumeroGestion, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, pr.NumeroGestion AS GestionPc, ni.Id AS NonInscrit, ni.Siren AS SirenNonInscrit, (SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE a WHERE a.DBTAT_ID_PRCLL = p.Id) AS Autres
                 FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND LEFT JOIN rcs.Dossier r ON r.Id = d.IdDossier
                 LEFT JOIN rcs.DemandeObjet s ON s.IdDemande = d.Id AND s.Nature = N'Procedure'
-                LEFT JOIN v2.PROCEDURE_COLLECTIVE p ON p.PRCLL_ID_PRCLL = s.IdProcedure LEFT JOIN rcs.Dossier pr ON pr.Id = p.PRCLL_ID_DSRCS LEFT JOIN rcs.NonInscrit ni ON ni.Id = p.PRCLL_ID_NINSC
+                LEFT JOIN pcol.ProcedureCollective p ON p.Id = s.IdProcedure LEFT JOIN rcs.Dossier pr ON pr.Id = p.IdDossier AND pr.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit ni ON ni.IdDossier = p.IdDossier
                 WHERE n.DMTNTF_ID_DMTNTF = @id
                 """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
             gestion = d["NumeroGestion"] as string;

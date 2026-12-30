@@ -102,7 +102,7 @@ public static class EcritureCloture
             return IssueGeste.Refuser($"Le courrier aux débiteurs n'est pas paramétré (réglage {ReglageEvenement}) : RIG v2 n'écrit alors rien. " +
                                       "Rien n'est enregistré.");
         string typeEvenement;
-        await using (var r = await geste.LireAsync("SELECT R_CODEEVEPRO_TYPE_EVE_PRO FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+        await using (var r = await geste.LireAsync("SELECT FamilleEvenement AS R_CODEEVEPRO_TYPE_EVE_PRO FROM pcol.TypeEvenement WHERE Code = @c", ct,
                          new SqlParameter("@c", code)))
         {
             if (!await r.ReadAsync(ct))
@@ -160,21 +160,21 @@ public static class EcritureCloture
             if (refus is not null) return IssueGeste.Refuser($"{refus} Rien n'est enregistré.");
 
             var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
-            var evenement = await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+            var evenement = await CreationV2.InsererAsync(geste, "pcol.Evenement", "Id", new Dictionary<string, object?>
             {
-                ["EVNPR_ID_PRCLL"] = pc.Id, ["EVNPR_CODE_EVE_PRO"] = code, ["EVNPR_DATE"] = jour, ["EVNPR_SURVENU"] = true,
-                ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_NUMERO_SOURCE"] = numeroSource,
-                ["EVNPR_TYPE_EVE_PRO"] = typeEvenement.Length > 0 ? typeEvenement[..1] : null,
+                ["IdProcedure"] = pc.Id, ["TypeEvenement"] = code, ["DateEvenement"] = jour, ["EstSurvenu"] = true,
+                ["EstDelaiExpire"] = false, ["NumeroSource"] = numeroSource,
+                ["FamilleEvenement"] = typeEvenement.Length > 0 ? typeEvenement[..1] : null,
             }, ct);
             // Le second lien de la demande, a son evenement (DOSSIER_DEMANDE « 2V ») : RIG_DEV le garde a cote du 2P sur chaque courrier
             // (demandes 4201573 et 4201574 : 2V 1206398 et 1206399 = leurs evenements CLOTINCITR, lu le 03/12/2026), comme l'enrolement (:558).
             await DemandesRcs.AjouterObjetAsync(geste, idDemande, DemandesRcs.Evenement, evenement, ct);
             await geste.EcrireAsync("""
-                UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUM_ORDRE = n.Ordre
-                FROM (SELECT EVNPR_ID_EVNPR, CONVERT(smallint, ROW_NUMBER() OVER (ORDER BY ISNULL(EVNPR_SURVENU, 0), EVNPR_DATE,
-                             COALESCE(EVNPR_DATE_MAXI, EVNPR_DATE_MINI, EVNPR_DATE_FIXE), EVNPR_ID_EVNPR)) AS Ordre
-                      FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @pc AND EVNPR_CODE_EVE_PRO IS NOT NULL) AS n
-                WHERE n.EVNPR_ID_EVNPR = v2.EVENEMENT_PROCEDURE.EVNPR_ID_EVNPR
+                UPDATE pcol.Evenement SET NumeroOrdre = n.Ordre
+                FROM (SELECT Id, CONVERT(smallint, ROW_NUMBER() OVER (ORDER BY ISNULL(EstSurvenu, 0), DateEvenement,
+                             COALESCE(DateMaximale, DateMinimale, DateFixe), Id)) AS Ordre
+                      FROM pcol.Evenement WHERE IdProcedure = @pc AND TypeEvenement IS NOT NULL) AS n
+                WHERE n.Id = pcol.Evenement.Id
                 """, ct, new SqlParameter("@pc", pc.Id));
 
             string? facture = null;
@@ -237,8 +237,8 @@ public static class EcritureCloture
         {
             Pc? pc = null;
             await using (var r = await geste.LireAsync($"""
-                SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE FROM v2.PROCEDURE_COLLECTIVE AS p
-                WHERE p.PRCLL_ID_PRCLL = @id AND {LectureCloture.AExaminer}
+                SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE FROM pcol.ProcedureCollective AS p
+                WHERE p.Id = @id AND {LectureCloture.AExaminer}
                 """, ct, [new SqlParameter("@id", id), .. codes.Select(p => new SqlParameter(p.ParameterName, p.SqlDbType, p.Size) { Value = p.Value })]))
                 if (await r.ReadAsync(ct))
                     pc = new Pc(id, FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(), r["PRCLL_FORFAIT_FACTURE"] is true);
@@ -308,10 +308,10 @@ public static class EcritureCloture
             }
         var limites = new Dictionary<int, DateTime?>();
         await using (var r = await geste.LireAsync($"""
-            SELECT p.PRCLL_ID_PRCLL AS IdPc, lim.Limite FROM v2.PROCEDURE_COLLECTIVE AS p
-            CROSS APPLY (SELECT TOP (1) {LectureCloture.Limite} AS Limite FROM v2.EVENEMENT_PROCEDURE AS e
-                         WHERE {LectureCloture.Evenement4Clo} ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS lim
-            WHERE p.PRCLL_ID_PRCLL IN ({liste})
+            SELECT p.Id AS IdPc, lim.Limite FROM pcol.ProcedureCollective AS p
+            CROSS APPLY (SELECT TOP (1) {LectureCloture.Limite} AS Limite FROM pcol.Evenement AS e
+                         WHERE {LectureCloture.Evenement4Clo} ORDER BY e.DateEvenement DESC, e.Id DESC) AS lim
+            WHERE p.Id IN ({liste})
             """, ct))
             while (await r.ReadAsync(ct))
                 limites[Convert.ToInt32(r["IdPc"], CultureInfo.InvariantCulture)] = FormeLigne.DateDe(r, "Limite");
@@ -480,8 +480,8 @@ public static class EcritureCloture
         bool? avecDepot = null;
         if (codeEve.Length > 0)
             await using (var r = await geste.LireAsync("""
-                SELECT CONVERT(bit, CASE WHEN ISNULL(R_CODEEVEPRO_AVEC_DEPOT, 0) = 1 AND R_CODEEVEPRO_CATEGORIE_DEPOT_INS IS NOT NULL THEN 1 ELSE 0 END) AS Depot
-                FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+                SELECT CONVERT(bit, CASE WHEN ISNULL(ADepot, 0) = 1 AND CategorieDepot IS NOT NULL THEN 1 ELSE 0 END) AS Depot
+                FROM pcol.TypeEvenement WHERE Code = @c
                 """, ct, new SqlParameter("@c", codeEve)))
                 if (await r.ReadAsync(ct)) avecDepot = r["Depot"] is true;
         if (avecDepot is null) return IssueGeste.Refuser($"L'évènement de procédure n'a pas été paramétré. {Paramjud}");
@@ -491,7 +491,7 @@ public static class EcritureCloture
         var civiliteDemandeur = await ReglageAsync(geste, "DEMANDEUR_SO_CIVILITE", ct) is { Length: > 0 } cd ? cd : "PM";
         var demandeur = await ReglageAsync(geste, "DEMANDEUR_SO_DESIGNATION", ct) is { Length: > 0 } dd ? dd : "Saisine d'office";
         var acte = code.Acte ?? await RelancesRsurv.Scalaire(geste,
-            "SELECT TOP (1) R_CODEACTEPR_VALEUR FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_ISO = '20' ORDER BY R_CODEACTEPR_VALEUR", ct) as string;
+            "SELECT TOP (1) Code AS R_CODEACTEPR_VALEUR FROM pcol.TypeActeProcedure WHERE CodeActe = '20' ORDER BY Code", ct) as string;
         if (string.IsNullOrWhiteSpace(acte))
             return IssueGeste.Refuser($"Aucun acte de saisine d'office (ISO 20) dans la base du greffe ni sur le code affaire {code.Valeur} : rien n'est enregistré.");
 
@@ -514,19 +514,19 @@ public static class EcritureCloture
         {
             PcAEnroler? pc = null;
             await using (var r = await geste.LireAsync($"""
-                SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_FORFAIT_FACTURE, p.PRCLL_NOM_DEBITEUR_PRINCIPAL, p.PRCLL_ID_ADRBS,
-                       p.PRCLL_ID_DSRCS, p.PRCLL_ID_NINSC, p.PRCLL_ID_RPRTR, p.PRCLL_ID_CLIEN,
+                SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, p.NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, p.IdAdresse AS PRCLL_ID_ADRBS,
+                       {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("p")} AS PRCLL_ID_NINSC, p.IdIdentite AS PRCLL_ID_RPRTR, p.IdClient AS PRCLL_ID_CLIEN,
                        (SELECT COUNT(*) FROM v2.GERER_PC AS g
-                        WHERE g.GRRPC_ID_PRCLL = p.PRCLL_ID_PRCLL AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0) AS Liquidateurs,
+                        WHERE g.GRRPC_ID_PRCLL = p.Id AND g.GRRPC_FONCTION_PC = 'LIQ' AND g.GRRPC_FIN_MISSION = 0) AS Liquidateurs,
                        {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateur,
                        hui.Nom AS Huissier, hui.Repertorie AS HuissierRepertorie, hui.Source AS SourceHuissier, hui.Adresse AS AdresseHuissier
-                FROM v2.PROCEDURE_COLLECTIVE AS p
+                FROM pcol.ProcedureCollective AS p
                 OUTER APPLY (SELECT TOP (1)
                                     {LectureCloture.NomDestinataire(colonnes, "h.INTRP_CIVILITE", "h.INTRP_NOM", ColHui("INTRP_COMPLEMENT_NOM"))} AS Nom,
                                     {ColHui("INTRP_ID_INTRPR")} AS Repertorie, {ColHui("INTRP_NUMERO_SOURCE")} AS Source, {ColHui("INTRP_ID_ADRBS")} AS Adresse
-                             FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = p.PRCLL_ID_PRCLL AND h.INTRP_FONCTION_PC = 'HUI'
+                             FROM v2.INTERVENANT_PC AS h WHERE h.INTRP_ID_PRCLL = p.Id AND h.INTRP_FONCTION_PC = 'HUI'
                              ORDER BY {LectureCloture.OrdreHuissiers(colonnes)}) AS hui
-                WHERE p.PRCLL_ID_PRCLL = @id AND {LectureCloture.AExaminer}
+                WHERE p.Id = @id AND {LectureCloture.AExaminer}
                 """, ct, [new SqlParameter("@id", id), .. codes.Select(c => new SqlParameter(c.Nom, System.Data.SqlDbType.VarChar, 40) { Value = c.Valeur })]))
                 if (await r.ReadAsync(ct))
                 {
@@ -890,10 +890,10 @@ public static class EcritureCloture
 
         // LA PC (la recherche, :129-232) et son verrou (GetLock, :138-145).
         PcRequete? pc = null;
-        await using (var r = await geste.LireAsync("""
-            SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_NOM_DEBITEUR_PRINCIPAL, PRCLL_ID_ADRBS, PRCLL_ID_DSRCS, PRCLL_ID_NINSC, PRCLL_ID_RPRTR,
-                   PRCLL_ID_CLIEN, PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE
-            FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
+        await using (var r = await geste.LireAsync($"""
+            SELECT NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, IdAdresse AS PRCLL_ID_ADRBS, {DebiteurPc.Dossier("pcol.ProcedureCollective")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("pcol.ProcedureCollective")} AS PRCLL_ID_NINSC, IdIdentite AS PRCLL_ID_RPRTR,
+                   IdClient AS PRCLL_ID_CLIEN, EstAuForfait AS PRCLL_FORFAIT_FACTURE, DateOuverture AS PRCLL_DATE_OUVERTURE
+            FROM pcol.ProcedureCollective WHERE Id = @id
             """, ct, new SqlParameter("@id", idPc)))
             if (await r.ReadAsync(ct))
                 pc = new PcRequete(idPc, FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(),
@@ -965,16 +965,15 @@ public static class EcritureCloture
         else
         {
             var (existe, codeLien) = (false, (string?)null);
-            var colonnesActe = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct);
-            await using (var r = await geste.LireAsync($"""
-                SELECT {(colonnesActe.Contains("R_CODEACTEPR_ENTITEPC_DEMANDEUR") ? "R_CODEACTEPR_ENTITEPC_DEMANDEUR" : "CAST(NULL AS varchar(10))")} AS Lien
-                FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @a
+            await using (var r = await geste.LireAsync("""
+                SELECT RoleDemandeur AS Lien
+                FROM pcol.TypeActeProcedure WHERE Code = @a
                 """, ct, new SqlParameter("@a", acte)))
                 if (await r.ReadAsync(ct)) (existe, codeLien) = (true, FormeLigne.Texte(r, "Lien").Trim() is { Length: > 0 } l ? l : null);
             if (!existe) erreurs.Add(Rouge(RoutesCloture.ChampActe, $"L'acte de saisine « {acte} » n'existe pas dans la base du greffe."));
-            else if (codeLien is not null && await DemandeClotureeV2.TableAsync(geste, "v2.LIEN_CODEACTEPROCE_ENTITEPC", ct))
+            else if (codeLien is not null && await DemandeClotureeV2.TableAsync(geste, "pcol.RoleProcedure", ct))
                 await using (var r = await geste.LireAsync("""
-                    SELECT LCAPE_CODE, LCAPE_LST_ENTITE_PC, LCAPE_TYPE_DEPOSANT_GED_CODE FROM v2.LIEN_CODEACTEPROCE_ENTITEPC WHERE LCAPE_CODE = @l
+                    SELECT Code AS LCAPE_CODE, Entites AS LCAPE_LST_ENTITE_PC, TypeDeposant AS LCAPE_TYPE_DEPOSANT_GED_CODE FROM pcol.RoleProcedure WHERE Code = @l
                     """, ct, new SqlParameter("@l", codeLien)))
                     if (await r.ReadAsync(ct))
                     {
@@ -1131,20 +1130,20 @@ public static class EcritureCloture
         // Les évènements de création, survenus à l'enrôlement, leur déposant GED (:588-605) et leurs éditions (:637-639).
         var bilans = new List<EditionsEvenement.Bilan>();
         var evenements = new List<string>();
-        var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colonnesEvenement = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         foreach (var codeEve in creation)
         {
             var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeEve, jour, avecFutur: false, ct);
-            if (lien is not null && colonnesEvenement.Contains("EVNPR_TYPE_DEPOSANT_GED"))
+            if (lien is not null && colonnesEvenement.Contains("TypeDeposant"))
             {
                 // Le premier demandeur sans entité d'origine : « AUTRE » et son nom ; sinon le type de déposant du lien et l'entité (RIG_DEV :
                 // NGFREQ 1718574, AUTRE). Seulement pour un évènement à pièce numérisée (:588).
                 var (type, nomDeposant, idDeposant) = demandeur.Origine is { } origine ? (lien.TypeDeposant, (string?)null, (int?)origine) : ("AUTRE", demandeur.Designation, null);
                 await geste.EcrireAsync($"""
-                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TYPE_DEPOSANT_GED = @t
-                    {(colonnesEvenement.Contains("EVNPR_NOM_DEPOSANT_GED") ? ", EVNPR_NOM_DEPOSANT_GED = @n" : "")}
-                    {(colonnesEvenement.Contains("EVNPR_ID_DEPOSANT_GED") ? ", EVNPR_ID_DEPOSANT_GED = @d" : "")}
-                    WHERE EVNPR_ID_EVNPR = @e AND EVNPR_AVEC_PIECE_NUMERISE = 1
+                    UPDATE pcol.Evenement SET TypeDeposant = @t
+                    {(colonnesEvenement.Contains("NomDeposant") ? ", NomDeposant = @n" : "")}
+                    {(colonnesEvenement.Contains("IdDeposant") ? ", IdDeposant = @d" : "")}
+                    WHERE Id = @e AND APieceNumerisee = 1
                     """, ct, new SqlParameter("@t", (object?)type ?? DBNull.Value), new SqlParameter("@n", (object?)nomDeposant ?? DBNull.Value),
                     new SqlParameter("@d", (object?)idDeposant ?? DBNull.Value), new SqlParameter("@e", ecrit.IdSurvenu));
             }
@@ -1399,7 +1398,7 @@ public static class EcritureCloture
                 FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = @pc
                 UNION ALL
                 SELECT 1, ISNULL(i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ACTE), i.INSTN_DATE_ENROLEMENT, i.INSTN_ID_INSTN
-                FROM v2.PROCEDURE_COLLECTIVE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL_PC_JOINTE WHERE p.PRCLL_ID_PRCLL = @pc
+                FROM pcol.ProcedureCollective AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_PRCLL = p.IdProcedureJointe WHERE p.Id = @pc
             ) AS d WHERE d.Saisine IS NOT NULL ORDER BY d.Rang, d.Enrolement, d.Id
             """, ct, new SqlParameter("@pc", idPc)) is DateTime d ? d.Date : null;
 
@@ -1427,8 +1426,8 @@ public static class EcritureCloture
         {
             string? categorie = null;
             await using (var r = await geste.LireAsync("""
-                SELECT R_CODEEVEPRO_CATEGORIE_DEPOT_INS FROM v2.CODE_EVE_PRO
-                WHERE R_CODEEVEPRO_VALEUR = @c AND ISNULL(R_CODEEVEPRO_AVEC_DEPOT, 0) = 1 AND R_CODEEVEPRO_CATEGORIE_DEPOT_INS IS NOT NULL
+                SELECT CategorieDepot AS R_CODEEVEPRO_CATEGORIE_DEPOT_INS FROM pcol.TypeEvenement
+                WHERE Code = @c AND ISNULL(ADepot, 0) = 1 AND CategorieDepot IS NOT NULL
                 """, ct, new SqlParameter("@c", c)))
                 if (await r.ReadAsync(ct)) categorie = FormeLigne.Texte(r, "R_CODEEVEPRO_CATEGORIE_DEPOT_INS").Trim();
             if (categorie is null) continue;
@@ -1456,12 +1455,12 @@ public static class EcritureCloture
     private static async Task<int?> Passer4CloSurvenuAsync(GesteEnCours geste, int idPc, DateTime jour, CancellationToken ct)
     {
         var examen = await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_PRCLL = @pc AND EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0
-            ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+            SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement
+            WHERE IdProcedure = @pc AND TypeEvenement LIKE '4CLO%' AND EstSurvenu = 0 AND EstDelaiExpire = 0
+            ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@pc", idPc)) as int?;
         if (examen is { } idExamen)
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = @d, EVNPR_SURVENU = 1 WHERE EVNPR_ID_EVNPR = @e", ct,
+            await geste.EcrireAsync("UPDATE pcol.Evenement SET DateEvenement = @d, EstSurvenu = 1 WHERE Id = @e", ct,
                 new SqlParameter("@d", jour), new SqlParameter("@e", idExamen));
         return examen;
     }
@@ -1559,7 +1558,7 @@ public static class EcritureCloture
         if (codeConvocation.Length == 0)
             return IssueGeste.Refuser($"L'évènement de convocation des requêtes n'est pas paramétré (réglage {LectureCloture.ConvocationRequete.Code}) : " +
                                       "RIG v2 n'écrit alors rien. Rien n'est enregistré.");
-        await using (var lu = await geste.LireAsync("SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", codeConvocation)))
+        await using (var lu = await geste.LireAsync("SELECT 1 FROM pcol.TypeEvenement WHERE Code = @c", ct, new SqlParameter("@c", codeConvocation)))
             if (!await lu.ReadAsync(ct))
                 return IssueGeste.Refuser($"Le code d'évènement « {codeConvocation} » du réglage {LectureCloture.ConvocationRequete.Code} n'existe pas " +
                                           "dans la base du greffe : rien n'est enregistré.");
@@ -1574,9 +1573,9 @@ public static class EcritureCloture
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT i.INSTN_ID_INSTN, i.INSTN_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_ID_AFFRE, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL,
+                SELECT i.INSTN_ID_INSTN, i.INSTN_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.INSTN_ID_AFFRE, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL,
                        i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_CODE_AFFAIRE, i.INSTN_CODE_ACTE_PROCE
-                FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+                FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
                 WHERE i.INSTN_ID_INSTN = @id {LectureCloture.FiltreConvocations}
                 """, ct,
                 new SqlParameter("@id", id), new SqlParameter("@code2", System.Data.SqlDbType.VarChar, 40) { Value = Valeur(codeRequete) },
@@ -1656,7 +1655,7 @@ public static class EcritureCloture
         foreach (var code in await EcrivainInjonctionsDePayer.CodesCreationAsync(geste, c.CodeAffaire, ct))
         {
             if (await RelancesRsurv.Scalaire(geste,
-                    "SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c ORDER BY EVNPR_ID_EVNPR",
+                    "SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement = @c ORDER BY Id",
                     ct, new SqlParameter("@i", c.Id), new SqlParameter("@c", code)) is not int evenement) continue;
             if (await PieceNumeriseeAsync(geste, evenement, ct) is not { } piece) continue;
             if (!Guid.TryParse(piece.Guid, out var guid) || guid == Guid.Empty)
@@ -1740,11 +1739,11 @@ public static class EcritureCloture
     private static async Task<bool> RequeteDuDebiteurAsync(GesteEnCours geste, string acte, CancellationToken ct)
     {
         if (acte.Length == 0) return false;
-        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_ENTITEPC_DEMANDEUR")) return false;
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.LIEN_CODEACTEPROCE_ENTITEPC", ct)) return false;
+        if (!(await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeActeProcedure", ct)).Contains("RoleDemandeur")) return false;
+        if (!await DemandeClotureeV2.TableAsync(geste, "pcol.RoleProcedure", ct)) return false;
         var entite = await RelancesRsurv.Scalaire(geste,
-            "SELECT l.LCAPE_CODE FROM v2.CODE_ACTE_PROCE AS ap JOIN v2.LIEN_CODEACTEPROCE_ENTITEPC AS l " +
-            "ON l.LCAPE_CODE = ap.R_CODEACTEPR_ENTITEPC_DEMANDEUR WHERE ap.R_CODEACTEPR_VALEUR = @a", ct, new SqlParameter("@a", acte));
+            "SELECT l.Code AS LCAPE_CODE FROM pcol.TypeActeProcedure AS ap JOIN pcol.RoleProcedure AS l " +
+            "ON l.Code = ap.RoleDemandeur WHERE ap.Code = @a", ct, new SqlParameter("@a", acte));
         return entite is string e && (e.Trim() is "PC" or "DIR");
     }
 

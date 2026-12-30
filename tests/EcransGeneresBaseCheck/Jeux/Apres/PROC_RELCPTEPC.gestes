@@ -47,7 +47,7 @@ ids: 2470006
 valeur: Tiers payeur = L14A
 resultat: fait
 message: Écritures passées au tiers payeur L14A, qui devient le payeur par défaut de la PC : 26RJ7406 (1 facture, 1 encaissement).
-controle: SELECT CONCAT((SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-006'), '|', (SELECT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470601), '|', (SELECT PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470106)) => 2400201|2400201|2400201
+controle: SELECT CONCAT((SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-006'), '|', (SELECT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470601), '|', (SELECT PRCLL_ID_PYEUR FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470106)) => 2400201|2400201|2400201
 ---
 # 6. « Provisionner » 26RJ7403 (AjoutProvision :4222-4380) : l'affaire « VENTILATION du compte client : 26RJ7403 », sa demande, l'encaissement de 30,00
 # en chèque (L15CH) ventilé sur le compte, au payeur de sa PC (TPG).

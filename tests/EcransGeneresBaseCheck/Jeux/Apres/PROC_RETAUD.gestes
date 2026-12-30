@@ -13,7 +13,7 @@ valeur: Résultat = R17B
 resultat: refuse
 message: Mode de facturation non choisi : choisissez « Tarifer » ou « Facturer » avant de valider.
 erreur: Facturation = Mode de facturation non choisi : choisissez « Tarifer » ou « Facturer » avant de valider.
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (1700039, 1700040, 1700041) => 0
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN IN (1700039, 1700040, 1700041) => 0
 ---
 # M1b. En masse, chaque affaire est facturée au client de son affaire (GetClientAffaire, OPE_AFFAIRES_SELECTIONNEES.cs:139-144) : un
 #      « Client à facturer » saisi est refusé à son champ. Jumeau : bloc M2 (sans client saisi).
@@ -69,7 +69,7 @@ contient: 1 affaire, résultat DEL2 à l'
 contient: 1 décision PROJ2 créée
 controle: SELECT CONCAT(CodePlumitif, '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1402531 => DEL2/M
 controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', TypeClassement, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND Id <> 1402531 => 2|1402511|TC17P|A
-controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402521 => MDEL2|20010322|1
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1402521 => MDEL2|20010322|1
 controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', CONVERT(varchar(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_ID_APPAF_DELIBERER, '|', IIF(DCJDC_ID_APPAF_PRONONCER = (SELECT Id FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND IdAudience = 1402511), 1, 0), '|', CAST(DCJDC_DECISION_PUBLIQUE AS int)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402521 => PROJ2|20010412|1402531|1|1
 controle: SELECT CONCAT(Etat, '|', (SELECT STRING_AGG(Nature, ',') FROM jeu.DemandeObjet WHERE IdDemande = Id)) FROM rcs.DemandeLiee WHERE CodeFonction = 'MJUDS' AND NumeroIndicatif = '2026J02521' => V|Evenement,Instance
 ---
@@ -98,7 +98,7 @@ valeur: Pièce numérisée = Non
 resultat: fait
 controle: SELECT CONCAT(COUNT(*), '|', MAX(DCJDC_ID_APPAF_PRONONCER), '|', MAX(DCJDC_TYPE_DECISION)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402522 => 1|1402532|PROJ2
 controle: SELECT STRING_AGG(CONCAT(IdAudience, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY NumeroOrdre) FROM pcol.AppelAffaire WHERE IdInstance = 1402522 => 1402510:M,1402512:A
-controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402522 => MDEL2|0
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1402522 => MDEL2|0
 ---
 # S6. UNE DÉCISION SEULE, sans code (D2608301498 de RIG_DEV, retrait du rôle) : l'appel ne change pas ; la décision, son juge ; son édition non imprimée
 #     (le juge signe en démat) ; demande 2J et 2W.
@@ -140,7 +140,7 @@ valeur: Audience choisie = 14:00
 valeur: Événements ajoutés = MDEL2 = 23/03/2001
 resultat: fait
 controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402525 AND Id <> 1402535 => 2|1402514|A
-controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402525 => MDEL2|20010323
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112)) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1402525 => MDEL2|20010323
 controle: SELECT STRING_AGG(CONCAT(RPJCR_ID_RPJCR, ':', RPJCR_ETAT, ISNULL(RPJCR_ETAT_TRAITEMENT_RIG, '-')), ',') WITHIN GROUP (ORDER BY RPJCR_ID_RPJCR) FROM v2.DEMAT_RPJC_REN WHERE RPJCR_NUMERO_AFFAIRE = '2026J02525' => 1402551:2A,1402553:1-
 controle: SELECT COUNT(*) FROM v2.DEMAT_RPJC_REN_HISTO WHERE RPJCRH_ID_RPJCR = 1402551 AND RPJCRH_ETAT_TRAITEMENT_RIG = 'A' => 1
 ---

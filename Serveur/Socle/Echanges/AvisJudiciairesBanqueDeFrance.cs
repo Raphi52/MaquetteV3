@@ -127,7 +127,7 @@ public static class AvisJudiciairesBanqueDeFrance
     /// <summary>_EdiBdfAExtraire de la V2 : sans numéro de fichier, d'effet échu, d'une procédure connue.</summary>
     private const string AExtraire = """
         FROM v2.EDI_BDF AS e WHERE e.EDIBDF_NUMFICHIER IS NULL AND e.EDIBDF_DATE_EFFET_JGT <= @le
-          AND EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = e.EDIBDF_NUM_PC)
+          AND EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = e.EDIBDF_NUM_PC)
         """;
 
     public static async Task<bool> AvisAExtraireAsync(SqlConnection baseGreffe, DateTime le, CancellationToken ct)
@@ -233,11 +233,11 @@ public static class AvisJudiciairesBanqueDeFrance
             SELECT TOP (1) pm.IdInscrit AS Morale, pm.Denomination AS DenominationMorale, pp.IdInscrit AS Physique, n.Id AS NonInscrit,
                    n.Denomination AS DenominationNonInscrit, x.*, a.Id AS Adresse, a.NumeroVoie, a.NomVoie, a.CodePostal, a.Localite, a.CodeInsee,
                    v.Libelle AS TypeVoie, pn.CodeDeuxLettres AS PaysNaissance, pa.CodeDeuxLettres AS PaysAdresse, pa.Code AS PaysAdresseConnu
-            FROM v2.PROCEDURE_COLLECTIVE AS p
-            LEFT JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
+            FROM pcol.ProcedureCollective AS p
+            LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs'
             LEFT JOIN rcs.InscritMoral AS pm ON pm.IdDossier = d.Id
             LEFT JOIN rcs.InscritPhysique AS pp ON pp.IdDossier = d.Id
-            LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC
+            LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier
             LEFT JOIN rcs.Etablissement AS et ON et.IdDossier = n.IdDossier
             OUTER APPLY (SELECT pp.Patronyme, pp.Prenoms, pp.NomUsage, pp.Civilite, pp.DateNaissance AS NeLe, pp.NaissanceNonControlee AS NeVers, pp.PaysNaissance AS Pays,
                                 pp.LieuNaissance AS Lieu, pp.DepartementNaissance AS Departement, pp.ArrondissementNaissance AS Arrondissement, pp.IdAdresseDomicile AS IdAdresse
@@ -250,7 +250,7 @@ public static class AvisJudiciairesBanqueDeFrance
             LEFT JOIN ref.TypeVoie AS v ON v.Code = a.TypeVoie
             LEFT JOIN ref.Pays AS pn ON pn.Code = x.Pays
             LEFT JOIN ref.Pays AS pa ON pa.Code = a.Pays
-            WHERE p.PRCLL_NUM_PC = @pc ORDER BY p.PRCLL_ID_PRCLL, et.Id;
+            WHERE p.NumeroProcedure = @pc ORDER BY p.Id, et.Id;
             """, ct, ("@pc", pc));
         if (l is null) return new Personne();
         if (l["Morale"] is not null) return new Personne(Denomination: l.T("DenominationMorale"), EstMorale: true);

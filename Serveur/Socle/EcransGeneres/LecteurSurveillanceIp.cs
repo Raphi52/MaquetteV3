@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// que si sa case est cochee ; l'ecran V3 les montre tous, un groupe chacun.
 /// Les colonnes de la ligne (RemplirLigneResult, l. 593-635) : n° de role, date de la 1re decision (ou sa date prevue), 1er
 /// demandeur et 1er defendeur (PARTIE, qualifiant D% / F%, par ordre), date de signification (et « a personne »), date
-/// d'opposition. Dans la base V3, INSTANCE, EVENEMENT_PROCEDURE, DECISION_JUDICIAIRE et PARTIE sont les tables V2 (v2.*).
+/// d'opposition. Dans la base V3, l'evenement est pcol.Evenement ; INSTANCE, DECISION_JUDICIAIRE et PARTIE sont les tables V2 (v2.*).
 /// Ecart assume : une instance a deux decisions avant 2022 apparaissait deux fois en titre executoire (LEFT JOIN
 /// DECISION_JUDICIAIRE, l. 494) ; ici une ligne par evenement futur, retenue si l'instance n'a aucune decision ou en a une sans
 /// date ou anterieure au 1er mars 2022 -- exactement les lignes que le LEFT JOIN retenait.
@@ -67,29 +67,29 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
     ];
 
     private static readonly string Requete = $"""
-        SELECT TOP (@plafond) t.Rang, t.Groupe, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, ev.EVNPR_ID_EVNPR,
-               COALESCE(ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI) AS Echeance,
+        SELECT TOP (@plafond) t.Rang, t.Groupe, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, ev.Id AS EVNPR_ID_EVNPR,
+               COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) AS Echeance,
                (SELECT TOP (1) COALESCE(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS dj
                 WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateDecision,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
                 WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
                 WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
-               (SELECT TOP (1) s.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS s WHERE s.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
-                AND s.EVNPR_SURVENU = 1 AND s.EVNPR_CODE_EVE_PRO IN ('ISIGNI','IPSIGNIF') ORDER BY s.EVNPR_DATE) AS Signification,
+               (SELECT TOP (1) s.DateEvenement FROM pcol.Evenement AS s WHERE s.IdInstance = i.INSTN_ID_INSTN
+                AND s.EstSurvenu = 1 AND s.TypeEvenement IN ('ISIGNI','IPSIGNIF') ORDER BY s.DateEvenement) AS Signification,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i
-        JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
+        JOIN pcol.Evenement AS ev ON ev.IdInstance = i.INSTN_ID_INSTN
         JOIN (VALUES {string.Join(", ", Types.Select(t => $"({t.Rang}, N'{t.Groupe}')"))}) AS t (Rang, Groupe) ON
              {string.Join("\n             OR ", Types.Select(t => $"""
-                 (t.Rang = {t.Rang} AND ev.EVNPR_CODE_EVE_PRO IN ({t.Futur})
-                  AND NOT EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
-                                  AND c.EVNPR_SURVENU = 1 AND c.EVNPR_CODE_EVE_PRO IN ({t.Clos})) {t.Plus})
+                 (t.Rang = {t.Rang} AND ev.TypeEvenement IN ({t.Futur})
+                  AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN
+                                  AND c.EstSurvenu = 1 AND c.TypeEvenement IN ({t.Clos})) {t.Plus})
                  """))}
         WHERE i.INSTN_TYPE_INSTANCE = 'IP' AND i.INSTN_IP_EUROPEENNE = 0
-          AND ev.EVNPR_SURVENU = 0 AND ev.EVNPR_DELAI_EXPIRE = 0
-          AND COALESCE(ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_FIXE, ev.EVNPR_DATE_MINI) < @aujourdhui
-        ORDER BY t.Rang, i.INSTN_NUM_ROLE, ev.EVNPR_ID_EVNPR
+          AND ev.EstSurvenu = 0 AND ev.EstDelaiExpire = 0
+          AND COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) < @aujourdhui
+        ORDER BY t.Rang, i.INSTN_NUM_ROLE, ev.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

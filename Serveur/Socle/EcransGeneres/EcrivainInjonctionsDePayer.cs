@@ -400,7 +400,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, idInstance, codeEve, dateEve, avecFutur: ajoute, ct);
             var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces;
             if (ecrit.Evenements[0].AvecPieceNumerisee && !avecPieces)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0 WHERE EVNPR_ID_EVNPR = @e", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET APieceNumerisee = 0 WHERE Id = @e", ct,
                     new SqlParameter("@e", ecrit.IdSurvenu));
             bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, codeBarre: piece));
             evenements.Add($"{codeEve} du {FormeLigne.Date(dateEve)}{(ecrit.CodeFutur is { } futur ? $" ({futur} attendu)" : "")}");
@@ -525,7 +525,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         DateTime jour, CancellationToken ct)
     {
         var evenements = new List<(string, DateTime)>();
-        var utilisable = (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_UTILISABLE_SAISIE");
+        var utilisable = (await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeEvenement", ct)).Contains("EstActif");
         foreach (var ligne in texte.Split(['\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var morceaux = ligne.Split('=', 2, StringSplitOptions.TrimEntries);
@@ -538,8 +538,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
                 date = d;
             }
             var connu = await RelancesRsurv.Scalaire(geste, utilisable
-                    ? "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c AND R_CODEEVEPRO_UTILISABLE_SAISIE = 1"
-                    : "SELECT R_CODEEVEPRO_VALEUR FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct, new SqlParameter("@c", codeEve));
+                    ? "SELECT Code AS R_CODEEVEPRO_VALEUR FROM pcol.TypeEvenement WHERE Code = @c AND EstActif = 1"
+                    : "SELECT Code AS R_CODEEVEPRO_VALEUR FROM pcol.TypeEvenement WHERE Code = @c", ct, new SqlParameter("@c", codeEve));
             if (connu is null or DBNull) return (null, $"le code d'événement « {codeEve} » est inconnu ou inutilisable en saisie dans la base du greffe.");
             evenements.Add((codeEve, date));
         }

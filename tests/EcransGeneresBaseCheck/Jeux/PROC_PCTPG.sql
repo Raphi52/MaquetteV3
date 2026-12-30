@@ -8,7 +8,6 @@
 -- supprime l'ordonnance d'une demande que si son code affaire est dans CODE_AFFAIRE (m_supprimerInstance :1172-1185, INNER JOIN CODE_AFFAIRE ;
 -- sinon « If strRoleComplet = "" Then Exit Sub ») -- type de rôle JROP, celui que la V3 prend par défaut. RIG_DEV porte OPTRESPC (lu le 10/12/2026
 -- dans la copie rigv3_rep_RIGDEV_20261204_110028 : 2026OP01716, enrôlée le 06/10/2026).
-IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_DATE_MAJ') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_DATE_MAJ datetime NULL;
 
 EXEC sp_executesql N'
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_PYEUR, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_DEMANDE_TPG,

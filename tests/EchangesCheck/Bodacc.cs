@@ -982,15 +982,12 @@ internal static class BancBodacc
             await Ajouter(2);
             var jour = heure.GetLocalNow().Date;
             await Sql(g, """
-                CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int PRIMARY KEY, PRCLL_ID_DSRCS int, PRCLL_NUM_PC varchar(12));
                 CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int, PREVE_ID_DSRCS int, PREVE_NUM_PRV varchar(12));
                 CREATE TABLE v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL int, ETBPC_ID_PREVE int, ETBPC_NUM_ORDRE int);
-                CREATE TABLE v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int, EVNPR_ID_PRCLL int, EVNPR_ID_PREVE int,
-                    EVNPR_CODE_EVE_PRO varchar(10), EVNPR_DATE datetime);
                 ALTER TABLE v2.BODACC ADD BDCCR_NUMERO_ANNONCE int, BDCCR_NUM_PARUTION varchar(8), BDCCR_DATE_PUBLICITE datetime,
                     BDCCR_NUM_FACTURE varchar(9), BDCCR_TEXTE_BODACC varchar(max);
-                INSERT v2.PROCEDURE_COLLECTIVE VALUES (1, NULL, 'PCL-BANC');
-                INSERT v2.EVENEMENT_PROCEDURE VALUES (1, 1, NULL, 'CLO', @prevue);
+                INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC) VALUES (1, NULL, 'PCL-BANC');
+                INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_ID_PREVE, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (1, 1, NULL, 'CLO', @prevue);
                 INSERT soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_JUD_DATE', 'Banc', CONVERT(varchar(10), @prevue, 103));
                 """, ("@prevue", jour.AddDays(-3)));
             await Sql(g, """

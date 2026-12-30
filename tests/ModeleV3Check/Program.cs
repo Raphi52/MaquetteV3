@@ -499,7 +499,20 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 17 du plan-30d57fd7 (RCS-217) : ce que l'observatoire statistique compte.
-        ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("rcs.Action", ParLObservatoire, "EstSurNotification"),
+        ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("pcol.MotifCloture", ParLObservatoire, "RubriqueCng"), ("pcol.TypeEvenement", ParLObservatoire, "RubriqueCng"), ("rcs.Action", ParLObservatoire, "EstSurNotification"),
+        // Lot 20 (PCOL-003) : les procédures collectives, leurs évènements et leurs codes.
+        ("pcol.EffetEtat", "ce qu'un acte, une décision ou un évènement fait de l'état d'une PC (124 règles dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne l'applique encore",
+            "Id TypeActeProcedure TypeDecision TypeEvenement TypeEvenementNonInscrit TypeEvenementMorale TypeEvenementPhysique"),
+        ("pcol.SuiteEtat", "les états qui peuvent suivre un état de PC (216 dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne propose encore l'état suivant", "Id EstParDefaut"),
+        ("pcol.TypeEvenement", "le délai de l'évènement attendu sur une PC (32 codes dans RIG_DEV), lu par DepotsPcV2.FuturLieAsync, qui compose le nom de la colonne (Procedures.ColonneV3)",
+            "MoisDateFixeProcedure SemainesDateFixeProcedure JoursDateFixeProcedure MoisDateMaximaleProcedure SemainesDateMaximaleProcedure JoursDateMaximaleProcedure " +
+            "MoisDateMinimaleProcedure SemainesDateMinimaleProcedure JoursDateMinimaleProcedure"),
+        ("pcol.TypeEvenement", "lue par le dépôt judiciaire selon le type d'affaire (EcritureDepotsJud), qui compose le nom de la colonne (Procedures.ColonneV3)",
+            "EstCompatibleOrdonnance EstCompatibleInjonctionPayer EstCompatibleJugeCommissaire EstCompatibleContentieux EstCompatibleRefere EstCompatibleProcedure EstCompatiblePrevention EstCompatibleExpertise"),
+        ("pcol.MotifCloture", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleDissolution"),
+        ("pcol.Solution", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleeDissolution"),
+        ("pcol.Evenement", "la voie de recours que l'évènement suit (1 601 dans RIG_DEV) : le lien sert à la reprise des voies de recours (lot 31)", "NumeroSourceRecours"),
+        ("pcol.Evenement", "la personne qu'une sanction vise (938 évènements de RIG_DEV), gardée avec l'évènement ; aucun écran ne la montre encore", "CiviliteSanctionne NomSanctionne PrenomSanctionne"),
         // Lot 28 (RCS-013) : le navire grevé.
         ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
     ];

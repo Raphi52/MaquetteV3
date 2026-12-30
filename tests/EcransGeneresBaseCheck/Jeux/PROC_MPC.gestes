@@ -58,13 +58,6 @@ valeur: Procédure › Date de cessation des paiements = 2026-02-15
 resultat: refuse
 message: L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.
 ---
-# 8. PC sans entreprise reconnue (OPE_PROCEDURE_COLLECTIVE.cs:870-872). Jumeau accepte : bloc 10 (1316106, entreprise posee).
-geste: Enregistrer
-ids: P-1316105
-valeur: Procédure › Date de cessation des paiements = 2026-02-15
-resultat: refuse
-message: L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.
----
 # 9. Prevention sans dossier RCS ni non-inscrit (OPE_PREVENTION.cs:410-412). Jumeau accepte : bloc 12 (1316201, dossier pose).
 geste: Enregistrer
 ids: R-1316203
@@ -93,7 +86,7 @@ valeur: Facturation › Articles = 21-42
 resultat: refuse
 erreur: Facturation › Articles = Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
 message: Cette modification n'est pas facturée : le réglage MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE vaut « N » (PROC_MPC.cs:482-500). Videz l'étape Facturation.
-controle: SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), 'vide') FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316103 => vide
+controle: SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), 'vide') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316103 => vide
 ---
 # 19. Jumeau : PC AU FORFAIT (1316106), jamais facturee (PROC_MPC.cs:483-484) : des articles passent en rouge sur Facturation.
 geste: Enregistrer
@@ -427,7 +420,7 @@ ids: P-1316107
 valeur: Diffusion et débiteur › Non diffusable = oui
 resultat: fait
 contient: informations de diffusion modifiées
-controle: SELECT CONCAT(CONVERT(int, PRCLL_NON_DIFFUSABLE), '|', ISNULL(PRCLL_NOM_DEBITEUR_PRINCIPAL, '-')) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|-
+controle: SELECT CONCAT(CONVERT(int, PRCLL_NON_DIFFUSABLE), '|', ISNULL(PRCLL_NOM_DEBITEUR_PRINCIPAL, '-')) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316107 => 1|-
 ---
 # 58. Les informations complémentaires (diffusion Minitel) et le nom du débiteur principal s'écrivent ensemble ; la case cochée au bloc 57 reste cochée.
 geste: Enregistrer
@@ -436,7 +429,7 @@ valeur: Diffusion et débiteur › Informations complémentaires = Diffusion Min
 valeur: Diffusion et débiteur › Nom débiteur principal = MPC ETA DEBITEUR
 resultat: fait
 contient: informations de diffusion modifiées
-controle: SELECT CONCAT(PRCLL_DIFFUSION_MINITEL, '|', PRCLL_NOM_DEBITEUR_PRINCIPAL, '|', CONVERT(int, PRCLL_NON_DIFFUSABLE)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => Diffusion Minitel du banc|MPC ETA DEBITEUR|1
+controle: SELECT CONCAT(PRCLL_DIFFUSION_MINITEL, '|', PRCLL_NOM_DEBITEUR_PRINCIPAL, '|', CONVERT(int, PRCLL_NON_DIFFUSABLE)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316107 => Diffusion Minitel du banc|MPC ETA DEBITEUR|1
 ---
 # 59. Une prévention n'a pas d'informations de diffusion : rouge sur « Non diffusable ». Jumeau accepté : bloc 57 (une PC).
 geste: Enregistrer
@@ -458,7 +451,7 @@ ids: P-1316107
 valeur: Diffusion et débiteur › Non diffusable =
 resultat: fait
 contient: informations de diffusion modifiées
-controle: SELECT CONVERT(int, PRCLL_NON_DIFFUSABLE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0
+controle: SELECT CONVERT(int, PRCLL_NON_DIFFUSABLE) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316107 => 0
 ---
 # 62. Une date de début sur un organe en mission (N° 1, JCS MPCJCS2) : elle s'écrit sur sa ligne. Jumeau refusé : bloc 63.
 geste: Enregistrer

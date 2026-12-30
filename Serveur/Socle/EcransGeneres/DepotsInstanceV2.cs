@@ -28,14 +28,14 @@ internal static class DepotsInstanceV2
     /// <summary>Le code <paramref name="code"/> tel qu'il depose sur une INSTANCE ; null s'il n'y depose pas (ou dans une base de banc sans ces colonnes).</summary>
     internal static async Task<DepotsPcV2.CodeAvecDepot?> CodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        if (!col.Contains("R_CODEEVEPRO_AVEC_DEPOT") || !col.Contains("R_CODEEVEPRO_CATEGORIE_DEPOT_INS")) return null;
+        var col = await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct);
+        if (!col.Contains("ADepot") || !col.Contains("CategorieDepot")) return null;
         if (await DepotsPcV2.CodeAsync(geste, code, ct, avecDepot: false) is not { } lu) return null;
         await using var r = await geste.LireAsync($"""
-            SELECT c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS AS Categorie, cd.TypeNumeroDepot AS Serie,
-                   CONVERT(bit, ISNULL({(col.Contains("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES") ? "c.R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES" : "0")}, 0)) AS Piece
-            FROM v2.CODE_EVE_PRO AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS
-            WHERE c.R_CODEEVEPRO_VALEUR = @c AND c.R_CODEEVEPRO_AVEC_DEPOT = 1
+            SELECT c.CategorieDepot AS Categorie, cd.TypeNumeroDepot AS Serie,
+                   CONVERT(bit, ISNULL({(col.Contains("APieceNumeriseeInstance") ? "c.APieceNumeriseeInstance" : "0")}, 0)) AS Piece
+            FROM pcol.TypeEvenement AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.CategorieDepot
+            WHERE c.Code = @c AND c.ADepot = 1
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct)
             ? lu with { AvecDepot = true, Categorie = FormeLigne.Texte(r, "Categorie").Trim(), SerieDepot = FormeLigne.Texte(r, "Serie").Trim() is { Length: > 0 } s ? s : null, PieceNumerisee = r["Piece"] is true }
@@ -115,8 +115,8 @@ internal static class DepotsInstanceV2
     internal static async Task<string> EcrirePieceAsync(GesteEnCours geste, int idDemande, int idEvenement, string codeEve, DateTime date, string numero, string porteur, PiecePrevue piece, CancellationToken ct,
         string? numeros = null)
     {
-        await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 1 WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", idEvenement));
-        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", idEvenement)) as string ?? "";
+        await geste.EcrireAsync("UPDATE pcol.Evenement SET APieceNumerisee = 1 WHERE Id = @e", ct, new SqlParameter("@e", idEvenement));
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS EVNPR_NUMERO_SOURCE FROM pcol.Evenement WHERE Id = @e", ct, new SqlParameter("@e", idEvenement)) as string ?? "";
         var doc = piece.Document;
         var (numeroGed, idAttente) = await EcrivainSuiviIp.PoserEnAttenteAsync(geste, doc, "VITOC_NUM_SOURCE_EVENEMENT", source,
             $"Ientite : {numero} - Evt : {source} - Libelle : {numero} - Evènement sur {porteur} : {codeEve} - {date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}", ct);
@@ -148,7 +148,7 @@ internal static class DepotsInstanceV2
     {
         foreach (var (entite, nature, table, id, numero) in new[]
                  {
-                     ("DEPOT_PC", DemandesRcs.DepotProcedure, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", DemandesRcs.Evenement, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", "EVNPR_NUMERO_SOURCE"),
+                     ("DEPOT_PC", DemandesRcs.DepotProcedure, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", "DPTPC_NUMERO_SOURCE"), ("EVT_PROC", DemandesRcs.Evenement, "pcol.Evenement", "Id", "NumeroSource"),
                      ("BODACC", DemandesRcs.AnnonceBodacc, "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", DemandesRcs.AnnonceJournal, "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
                  })
         {

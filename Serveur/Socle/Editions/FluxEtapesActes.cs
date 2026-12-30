@@ -186,8 +186,8 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("EP survenu instance");
         if (idInstance is not int id) return;
         var evenements = await Lignes("""
-            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_AUTEUR, EVNPR_TEXTE, EVNPR_TEXTE_CONVOC, EVNPR_SURVENU FROM v2.EVENEMENT_PROCEDURE
-            WHERE EVNPR_ID_INSTN = @i ORDER BY COALESCE(EVNPR_DATE, EVNPR_DATE_FIXE, EVNPR_DATE_MINI, EVNPR_DATE_MAXI), EVNPR_ID_EVNPR
+            SELECT Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, DateEvenement AS EVNPR_DATE, Auteur AS EVNPR_AUTEUR, Texte AS EVNPR_TEXTE, TexteConvocation AS EVNPR_TEXTE_CONVOC, EstSurvenu AS EVNPR_SURVENU FROM pcol.Evenement
+            WHERE IdInstance = @i ORDER BY COALESCE(DateEvenement, DateFixe, DateMinimale, DateMaximale), Id
             """, ("@i", id));
         // « EP IORDO » : la date de l'ordonnance d'injonction ou de sa notification, sinon celle de NIP ; « EP ISIGNI » : chaque signification.
         string[] ordonnances = ["IORDOACC", "IORDOPAR", "IORDOREJ", "INOTIFACC", "INOTIFPAR", "INOTIFREJ"];
@@ -287,9 +287,9 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Publicite");
         if (idPublicite is not int id || await Ligne("""
-                SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_ENVOI, p.PBLCT_DATE_REALISATION, p.PBLCT_JOURNAL_ANNONCES, p.PBLCT_DESTINATAIRE, p.PBLCT_TEXTE_JAL, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE,
-                       e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, e.EVNPR_TEXTE, c.PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
-                FROM v2.PUBLICITE AS p LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR LEFT JOIN v2.PROCEDURE_COLLECTIVE AS c ON c.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PBLCT_ID_PBLCT = @p
+                SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_ENVOI, p.PBLCT_DATE_REALISATION, p.PBLCT_JOURNAL_ANNONCES, p.PBLCT_DESTINATAIRE, p.PBLCT_TEXTE_JAL, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE,
+                       e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, e.Texte AS EVNPR_TEXTE, c.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
+                FROM v2.PUBLICITE AS p LEFT JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR LEFT JOIN pcol.ProcedureCollective AS c ON c.Id = e.IdProcedure WHERE p.PBLCT_ID_PBLCT = @p
                 """, ("@p", id)) is not { } p) return;
         var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(p, "EVNPR_CODE_EVE_PRO"));
         var op = etape.Operation("Infos Publicité").Ult("ID_PBLCT : ID publicité", T(p, "PBLCT_ID_PBLCT")).Ult("Date envoi", T(p, "PBLCT_DATE_ENVOI")).Ult("Date Realisation", T(p, "PBLCT_DATE_REALISATION"))
@@ -307,8 +307,8 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage Bodacc");
         if (idBodacc is not int id || await Ligne("""
                 SELECT b.BDCCR_ID_BDCRC, b.BDCCR_DATE_ENVOI, b.BDCCR_COUT_BODACC, b.BDCCR_TEXTE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, b.BDCCR_NUMERO_ANNONCE,
-                       e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, (SELECT TOP (1) PBLCT_DATE_REALISATION FROM v2.PUBLICITE WHERE PBLCT_ID_EVNPR = e.EVNPR_ID_EVNPR ORDER BY PBLCT_ID_PBLCT) AS Realisation
-                FROM v2.BODACC AS b LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @b
+                       e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, (SELECT TOP (1) PBLCT_DATE_REALISATION FROM v2.PUBLICITE WHERE PBLCT_ID_EVNPR = e.Id ORDER BY PBLCT_ID_PBLCT) AS Realisation
+                FROM v2.BODACC AS b LEFT JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @b
                 """, ("@b", id)) is not { } b) return;
         var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(b, "EVNPR_CODE_EVE_PRO"));
         var op = etape.Operation("Infos Bodacc").Ult("ID_BDCRC : ID BODACC RCS", T(b, "BDCCR_ID_BDCRC")).Ult("Date Envoi", T(b, "BDCCR_DATE_ENVOI")).Ult("Texte Bodacc", T(b, "BDCCR_TEXTE_BODACC"))
@@ -337,8 +337,8 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Depot PC");
         if (idDepot is not int id || await Ligne("""
-                SELECT d.DPTPC_NUM_DEPOT, d.DPTPC_DATE, e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_AVEC_PIECE_NUMERISE
-                FROM v2.DEPOT_PC AS d LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
+                SELECT d.DPTPC_NUM_DEPOT, d.DPTPC_DATE, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
+                FROM v2.DEPOT_PC AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
                 """, ("@d", id)) is not { } d) return;
         var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
         etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Date Dépôt", T(d, "DPTPC_DATE")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))

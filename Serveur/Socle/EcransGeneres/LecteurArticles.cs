@@ -270,8 +270,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     private static async Task<string[][]> EvenementsAsync(SqlConnection cnx, string code, CancellationToken ct)
     {
         if (!await TableAsync(cnx, null, "v2.CEP_ARTICLE", ct)) return [];
-        var libelle = await TableAsync(cnx, null, "v2.CODE_EVE_PRO", ct)
-            ? "(SELECT TOP (1) e.R_CODEEVEPRO_LIBELLE_ECRAN FROM v2.CODE_EVE_PRO AS e WHERE e.R_CODEEVEPRO_VALEUR = x.CEPAR_CODE_EVE_PRO)" : "''";
+        var libelle = await TableAsync(cnx, null, "pcol.TypeEvenement", ct)
+            ? "(SELECT TOP (1) e.Libelle FROM pcol.TypeEvenement AS e WHERE e.Code = x.CEPAR_CODE_EVE_PRO)" : "''";
         var lignee = await TableAsync(cnx, null, "v2.ARTICLE_CORRESP", ct)
             ? """
               OR x.CEPAR_CODE_ARTICLE IN (SELECT l.ARTCO_CODE_ARTICLE_BASE FROM v2.ARTICLE_CORRESP AS l WHERE l.ARTCO_REGROUPEMENT IN (SELECT g.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS g WHERE g.ARTCO_CODE_ARTICLE_BASE = @code OR g.ARTCO_CODE_ARTICLE_CORRESP = @code)

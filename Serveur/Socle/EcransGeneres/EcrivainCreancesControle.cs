@@ -109,9 +109,9 @@ internal sealed class LecteurControleCreances : IRechercheEcran
         SELECT TOP (@plafond) t.CRTRA_ID_CRTRA, t.CRTRA_NOM_CR, t.CRTRA_NUM_PC, t.CRTRA_NOM_DEBITEUR, t.CRTRA_NOM_FICHIER, t.CRTRA_CREANCE_IS_CONTESTE,
                t.CRTRA_NATURE_ERREUR, t.CRTRA_ADMIS_PRIVI_ECHU, t.CRTRA_ADMIS_PRIVI_NONECHU, t.CRTRA_ADMIS_PRIVI_PROVISIONNEL, t.CRTRA_ADMIS_CHIRO_ECHU,
                t.CRTRA_ADMIS_CHIRO_NONECHU, t.CRTRA_ADMIS_CHIRO_PROVISIONNEL, t.CRTRA_ADMIS_SUPER_PRIVI_ECHU, t.CRTRA_REJETE,
-               p.Trouvee, p.PRCLL_NOM_AFFAIRE, COUNT(*) OVER () AS Total
+               p.Trouvee, p.NomAffaire AS PRCLL_NOM_AFFAIRE, COUNT(*) OVER () AS Total
         FROM v2.CREANCE_TRANSITOIRE AS t
-        OUTER APPLY (SELECT TOP (1) 1 AS Trouvee, PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = t.CRTRA_NUM_PC ORDER BY PRCLL_ID_PRCLL) AS p
+        OUTER APPLY (SELECT TOP (1) 1 AS Trouvee, NomAffaire FROM pcol.ProcedureCollective WHERE NumeroProcedure = t.CRTRA_NUM_PC ORDER BY Id) AS p
         WHERE t.CRTRA_DATE_INSERTION_RIG IS NULL AND ISNULL(t.CRTRA_DEFAUT_REPONSE, 0) = 0 /*filtres*/
         ORDER BY t.CRTRA_ID_CRTRA
         """;
@@ -232,7 +232,7 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
             var numPc = numeroCommun ?? t.NumPc ?? "";
             if (numPc.Length == 0) { erreurs.Add(IssueGeste.Ligne(cle, "Le n° de PC est obligatoire")); continue; }
             var existe = false;
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = @n", ct, new SqlParameter("@n", numPc)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE NumeroProcedure = @n", ct, new SqlParameter("@n", numPc)))
                 existe = await r.ReadAsync(ct) && r.GetInt32(0) > 0;
             if (!existe) { erreurs.Add(IssueGeste.Ligne(cle, LecteurControleCreances.PcInconnue)); continue; }
             if (t.Contestee && (dateActe ?? t.DateActe) is null) { erreurs.Add(IssueGeste.Ligne(cle, "La date de l'acte introductif est obligatoire.")); continue; }
@@ -336,8 +336,8 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
             return await LectureEcran.LireAsync(baseGreffe, $"""
                 SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, t.CRTRA_DATE_ACTE, t.CRTRA_NOM_CR, t.CRTRA_REJETE, COUNT(*) OVER () AS Total
                 FROM v2.INSTANCE AS i INNER JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
-                INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-                WHERE p.PRCLL_NUM_PC = @pc AND t.CRTRA_CREANCE_IS_CONTESTE = 1
+                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
+                WHERE p.NumeroProcedure = @pc AND t.CRTRA_CREANCE_IS_CONTESTE = 1
                 ORDER BY t.CRTRA_DATE_ACTE, {heure}t.CRTRA_ID_CRTRA
                 """, r => new LigneLue(FormeLigne.Texte(r, "CRTRA_NOM_CR"),
                     FormeLigne.Joindre($"rôle {FormeLigne.Texte(r, "INSTN_NUM_ROLE")}", $"acte du {FormeLigne.Date(FormeLigne.DateDe(r, "CRTRA_DATE_ACTE"))}",
@@ -348,7 +348,7 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
         var instance = !instanceCrnpc ? ""
             : "LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_CRNPC = c.CRNPC_ID_CRNPC" + (instanceCrtra ? " LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA" : "");
         var colonnesInstance = instanceCrnpc
-            ? "i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, (SELECT TOP (1) e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN ORDER BY e.EVNPR_ID_EVNPR) AS EVNPR_DATE"
+            ? "i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN ORDER BY e.Id) AS EVNPR_DATE"
             : "CAST(NULL AS int) AS INSTN_ID_INSTN, CAST(NULL AS varchar(20)) AS INSTN_NUM_ROLE, CAST(NULL AS datetime) AS EVNPR_DATE";
         var horsContestations = instanceCrnpc && instanceCrtra ? "AND (i.INSTN_ID_CRTRA IS NULL OR ISNULL(t.CRTRA_CREANCE_IS_CONTESTE, 0) = 0)" : "";
         return await LectureEcran.LireAsync(baseGreffe, $"""
@@ -356,9 +356,9 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
                    c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL,
                    c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE, COUNT(*) OVER () AS Total
             FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-            INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
             {instance}
-            WHERE p.PRCLL_NUM_PC = @pc {horsContestations}
+            WHERE p.NumeroProcedure = @pc {horsContestations}
             ORDER BY c.CRNPC_ID_CRNPC
             """, r => new LigneLue(FormeLigne.Texte(r, "CREPC_NOM"),
                 FormeLigne.Joindre($"créance n° {FormeLigne.Texte(r, "CRNPC_NUM_ORDRE")}",
@@ -432,10 +432,10 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             string nomCreancier, numPc;
             int? instance;
             await using (var r = await geste.LireAsync($"""
-                SELECT c.CRNPC_ID_CREPC, c.CRNPC_ID_PRCLL, c.CRNPC_NUM_ORDRE, ISNULL(cr.CREPC_NOM, '') AS Nom, p.PRCLL_NUM_PC,
+                SELECT c.CRNPC_ID_CREPC, c.CRNPC_ID_PRCLL, c.CRNPC_NUM_ORDRE, ISNULL(cr.CREPC_NOM, '') AS Nom, p.NumeroProcedure AS PRCLL_NUM_PC,
                        {(instanceCrnpc ? "(SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRNPC = c.CRNPC_ID_CRNPC)" : "CAST(NULL AS int)")} AS Instance
                 FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = c.CRNPC_ID_PRCLL WHERE c.CRNPC_ID_CRNPC = @c
+                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL WHERE c.CRNPC_ID_CRNPC = @c
                 """, ct, new SqlParameter("@c", creance)))
             {
                 if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette créance n'existe plus : relisez la liste.")); continue; }
@@ -448,7 +448,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             }
             if (depot is { } d && instance is { } i)
             {
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = @d WHERE EVNPR_ID_INSTN = @i", ct, new SqlParameter("@d", d.Date), new SqlParameter("@i", i));
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET DateEvenement = @d WHERE IdInstance = @i", ct, new SqlParameter("@d", d.Date), new SqlParameter("@i", i));
                 traces.Add(new TraceGeste("affaire", $"les évènements de l'instance de la créance n° {ordre} ({nomCreancier})", i.ToString(CultureInfo.InvariantCulture), "a modifie",
                     null, new { DateDepot = d.Date }));
             }
@@ -485,7 +485,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                 }
             if (idDemande is null) { erreurs.Add(IssueGeste.Ligne(cle, "Cette contestation n'a plus de demande à laquelle rattacher ses éditions : relisez la liste.")); continue; }
             var evenements = new List<int>();
-            await using (var r = await geste.LireAsync("SELECT EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i ORDER BY EVNPR_ID_EVNPR", ct, new SqlParameter("@i", instance)))
+            await using (var r = await geste.LireAsync("SELECT Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE IdInstance = @i ORDER BY Id", ct, new SqlParameter("@i", instance)))
                 while (await r.ReadAsync(ct)) evenements.Add(r.GetInt32(0));
             var editions = 0;
             foreach (var evenement in evenements) editions += (await EditionsEvenement.CreerAsync(geste, idDemande.Value, numeroDemande, evenement, ct)).Editions.Count;
@@ -547,8 +547,8 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             var numDepot = "";
             if (instance is { } inst && await DemandeClotureeV2.TableAsync(geste, "v2.DEPOT_PC", ct))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) d.DPTPC_ID_DPTPC, d.DPTPC_NUM_DEPOT FROM v2.EVENEMENT_PROCEDURE AS e INNER JOIN v2.DEPOT_PC AS d ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
-                    WHERE e.EVNPR_ID_INSTN = @i
+                    SELECT TOP (1) d.DPTPC_ID_DPTPC, d.DPTPC_NUM_DEPOT FROM pcol.Evenement AS e INNER JOIN v2.DEPOT_PC AS d ON e.Id = d.DPTPC_ID_EVNPR
+                    WHERE e.IdInstance = @i
                     """, ct, new SqlParameter("@i", inst)))
                     if (await r.ReadAsync(ct)) { idDepot = r.GetInt32(0); numDepot = FormeLigne.Texte(r, "DPTPC_NUM_DEPOT"); }
             if (transitoire is { } idTransitoire)
@@ -557,7 +557,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             {
                 await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", i));
                 if (idDepot is { } dep) await geste.EcrireAsync("DELETE FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @d", ct, new SqlParameter("@d", dep));
-                await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i", ct, new SqlParameter("@i", i));
+                await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", i, ct);
                 await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", i));
                 foreach (var (table, sql) in Dependances)
                     if (await DemandeClotureeV2.TableAsync(geste, table, ct)) await geste.EcrireAsync(sql, ct, new SqlParameter("@i", i));

@@ -134,9 +134,9 @@ internal static partial class RejouerFormalite
     /// <summary>L'evenement de RIG v2 quitte son affaire dans la V3 (rattache a une autre) : la V3 va l'ecrire a son tour.</summary>
     private static Task MettreDeCoteAsync(SqlConnection v3, Dictionary<string, object?> e)
     {
-        var (colonne, table, cle) = e["EVNPR_ID_INSTN"] is not null ? ("EVNPR_ID_INSTN", "INSTANCE", "INSTN_ID_INSTN") : e["EVNPR_ID_PRCLL"] is not null ? ("EVNPR_ID_PRCLL", "PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL")
-            : ("EVNPR_ID_PREVE", "PREVENTION", "PREVE_ID_PREVE");
-        return ExecuterSqlAsync(v3, $"UPDATE v2.EVENEMENT_PROCEDURE SET {colonne} = (SELECT TOP (1) {cle} FROM v2.{table} WHERE {cle} <> @i ORDER BY {cle}) WHERE EVNPR_ID_EVNPR = @e", ("@i", e[colonne]), ("@e", e["EVNPR_ID_EVNPR"]));
+        var (source, colonne, table, cle) = e["EVNPR_ID_INSTN"] is not null ? ("EVNPR_ID_INSTN", "IdInstance", "v2.INSTANCE", "INSTN_ID_INSTN")
+            : e["EVNPR_ID_PRCLL"] is not null ? ("EVNPR_ID_PRCLL", "IdProcedure", "pcol.ProcedureCollective", "Id") : ("EVNPR_ID_PREVE", "IdPrevention", "v2.PREVENTION", "PREVE_ID_PREVE");
+        return ExecuterSqlAsync(v3, $"UPDATE pcol.Evenement SET {colonne} = (SELECT TOP (1) {cle} FROM {table} WHERE {cle} <> @i ORDER BY {cle}) WHERE Id = @e", ("@i", e[source]), ("@e", e["EVNPR_ID_EVNPR"]));
     }
 
     /// <summary>

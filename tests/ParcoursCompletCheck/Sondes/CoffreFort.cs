@@ -12,7 +12,7 @@ namespace ParcoursCompletCheck;
 ///
 /// LE JEU : DEMAT_ETAT (absente : 500 au 28/11) créée si absente et ses états 2, 3, 4, 8 (libellés de RIG_DEV) ; les colonnes de DEMAT_CFEC
 /// que la lecture et le geste lisent (le banc n'en a que deux), aux types de RIG_DEV (RigDatabase\dbo\Tables\DEMAT_CFEC.sql, nullables :
-/// la table a déjà des lignes) ; VGIDX_ID_EVNPR de VIDIGED_INDEX ; deux évènements 4000001 et 4000002 (sans instance : aucun écran
+/// la table a déjà des lignes) ; VGIDX_ID_EVNPR de VIDIGED_INDEX ; deux évènements 4000001 et 4000002 (d'une instance 4000001 absente : aucun écran
 /// judiciaire ne les liste), un index GED du premier (sans entité : la GED judiciaire ne le liste pas), et trois dépôts 4000001 (8, le
 /// premier évènement), 4000002 (4, le second), 4000003 (3, le premier).
 /// </summary>
@@ -48,8 +48,6 @@ public sealed class SondeCoffreFort : ISondeEcran
         IF COL_LENGTH('v2.DEMAT_CFEC', 'CFEC_IDENTIFIANT_DEPOT') IS NULL ALTER TABLE v2.DEMAT_CFEC ADD CFEC_IDENTIFIANT_DEPOT varchar(38) NULL;
         IF OBJECT_ID('v2.MANDATAIRE_PC') IS NULL CREATE TABLE v2.MANDATAIRE_PC (MNDPC_ID_MNDPC int NOT NULL PRIMARY KEY, MNDPC_NOM varchar(100) NOT NULL);
         IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_ABREGE') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_ABREGE varchar(16) NULL;
-        IF OBJECT_ID('v2.EVENEMENT_PROCEDURE') IS NULL
-            CREATE TABLE v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_CODE_EVE_PRO varchar(10) NOT NULL, EVNPR_DATE datetime NULL);
         IF OBJECT_ID('v2.VIDIGED_INDEX') IS NULL
             CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_TYPE_ENTITE varchar(50) NULL, VGIDX_GUID_DOCUMENT uniqueidentifier NULL);
         IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_ID_EVNPR') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_ID_EVNPR int NULL;
@@ -63,8 +61,8 @@ public sealed class SondeCoffreFort : ISondeEcran
             (''4'', ''Validé par Extelia'', ''La réponse a été validée par Extelia (état final)''),
             (''8'', ''Erreur d''''envoi à Extelia'', ''La génération de la réponse a échouée.'')) AS e (v, l, d)
         WHERE NOT EXISTS (SELECT 1 FROM v2.DEMAT_ETAT AS x WHERE x.R_DEMATETAT_VALEUR = e.v);
-        INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui)),
-            (4000002, ''L10EP'', DATEADD(day, -10, @aujourdhui));
+        INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (4000001, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui)),
+            (4000002, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui));
         INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_TYPE_ENTITE, VGIDX_ID_EVNPR, VGIDX_GUID_DOCUMENT) VALUES (4000001, ''INSTANCE'', 4000001, ''{Nouveau}'');
         INSERT INTO v2.DEMAT_CFEC (CFEC_ID_CFEC, CFEC_DATE_CREATION, CFEC_DATE_TRAITEMENT_RIG, CFEC_USER_TRAITEMENT_RIG, CFEC_ETAT, CFEC_GUID_DOCUMENT,
             CFEC_NATURE_DOC, CFEC_ID_ENTITE, CFEC_TYPE_ENTITE, CFEC_NUM_ENTITE, CFEC_TYPE_DE_DESTINATAIRE, CFEC_NOM_DOCUMENT_DS_COFFRE, CFEC_DATE_DOCUMENT)

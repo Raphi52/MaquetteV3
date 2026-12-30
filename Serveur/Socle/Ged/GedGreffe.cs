@@ -60,7 +60,7 @@ internal static class GedGreffe
     internal static readonly TableEntite[] Tables =
     [
         new(EntitesGed.Instance, "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUM_ROLE"),
-        new(EntitesGed.ProcedureCollective, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC"),
+        new(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure"),
         new(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV"),
         new(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE"),
         new(EntitesGed.DossierRcs, "rcs.Dossier", "Id", "NumeroGestion"),

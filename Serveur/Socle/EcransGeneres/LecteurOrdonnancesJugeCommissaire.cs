@@ -52,7 +52,7 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
     /// geste (EcrivainOrdonnancesJugeCommissaire.HorsDeLaRegleAsync), sur UNE instance.
     /// </summary>
     internal const string Requete = """
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, pc.PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
+        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
                COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
                         (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%'
                          ORDER BY p.PRT_ID_PRT)) AS Debiteur,
@@ -62,7 +62,7 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
         JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
         JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
                      WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
         LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = cab.IdJuge

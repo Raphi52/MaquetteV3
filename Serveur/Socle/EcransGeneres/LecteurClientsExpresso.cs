@@ -87,7 +87,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
                    c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe, c.Statut,
-                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.NumeroProcedure)), ''), '*NA*') FROM pcol.ProcedureCollective AS p WHERE p.IdClient = c.Id) AS NumeroProcedure,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
                    (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
                    (SELECT TOP (1) a.SuiteAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseSuite,
@@ -1066,7 +1066,7 @@ internal sealed class LecteurComptesMandataires : IRechercheEcran
 
     /// <summary>Le filtre de clôture sur la procédure <paramref name="alias"/> (strCritereMetier :1100-1106).</summary>
     internal static string FiltreCloture(string? cloture, string alias)
-        => cloture switch { "clôturées" => $" AND {alias}.PRCLL_DATE_CLOTURE IS NOT NULL", "ouvertes" => $" AND {alias}.PRCLL_DATE_CLOTURE IS NULL", _ => "" };
+        => cloture switch { "clôturées" => $" AND {alias}.DateCloture IS NOT NULL", "ouvertes" => $" AND {alias}.DateCloture IS NULL", _ => "" };
 
     internal static async Task<List<Mandataire>> MandatairesAsync(SqlConnection cnx, SqlTransaction? tx, DateTime arrete, string? cloture,
         IReadOnlyCollection<int>? ids, CancellationToken ct)
@@ -1075,22 +1075,22 @@ internal sealed class LecteurComptesMandataires : IRechercheEcran
         var cibles = ids is null ? "" : ids.Count == 0 ? " AND 1 = 0" : $" AND p.PYEUR_ID_PYEUR IN ({string.Join(", ", ids)})";
         var sql = $"""
             SELECT p.PYEUR_ID_PYEUR, ISNULL(p.PYEUR_ABREGE, '') AS Abrege, ISNULL(p.PYEUR_LIBELLE, '') AS Libelle,
-                   (SELECT COUNT(DISTINCT c.Id) FROM rec.Client AS c INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                   (SELECT COUNT(DISTINCT c.Id) FROM rec.Client AS c INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE c.EstComptePc = 1 AND c.Statut <> 'S'{filtre}
                       AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND f.FACTU_DATE_CREATION < @finExclu)
                            OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND v.VENTI_DATE_VENTILATION < @finExclu))) AS ComptesPc,
                    (SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Facture,
                    (SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Tva,
                    (SELECT ISNULL(SUM(au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
                     INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Debours,
                    (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND v.VENTI_DATE_VENTILATION < @finExclu{filtre}) AS Encaisse
             FROM v2.PAYEUR AS p
             WHERE p.PYEUR_IS_PRINCIPAL = 1{cibles}

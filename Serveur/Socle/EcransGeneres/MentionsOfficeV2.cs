@@ -127,20 +127,18 @@ internal static partial class MentionsOfficeV2
     internal static async Task<PcMof?> PcAsync(GesteEnCours geste, int idPc, CancellationToken ct, DepotsPcV2.OrganesDuDepot? changements = null,
         DepotsPcV2.DirigeantsDuDepot? dirigeants = null)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        string C(string nom) => colonnes.Contains(nom) ? $"p.{nom}" : $"NULL AS {nom}";
         string numero, nom, codeSolution, nomPrincipal, rm, juridiction, regime, lien, categorie, patrimoine;
         bool exterieure, nonDiffusable, ouverte, inscritRm;
         int? dossier, nonInscrit, entreprise, jointe, idAdresse;
         DateTime? cessation, solution, cloture;
         await using (var r = await geste.LireAsync($"""
-            SELECT {C("PRCLL_NUM_PC")}, {C("PRCLL_NOM_AFFAIRE")}, {C("PRCLL_EXTERIEUR")}, {C("PRCLL_JURIDICTION_EXTERIEURE")}, {C("PRCLL_ID_DSRCS")},
-                   {C("PRCLL_ID_NINSC")}, {C("PRCLL_ID_RPRTR")}, {C("PRCLL_DATE_CESS_PAIEMENT")}, {C("PRCLL_DATE_SOLUTION")}, {C("PRCLL_DATE_CLOTURE")},
-                   {C("PRCLL_CODE_SOLUTION")}, {C("PRCLL_NON_DIFFUSABLE")}, {C("PRCLL_NOM_DEBITEUR_PRINCIPAL")}, {C("PRCLL_NUM_RM")},
-                   {C("PRCLL_DATE_OUVERTURE")}, {C("PRCLL_DATE_SAUVEGARDE")}, {C("PRCLL_DATE_RETABL_PROF")}, {C("PRCLL_DATE_TRAITEMENT_SORTIE_CRISE")},
-                   {C("PRCLL_REGIME_PC")}, {C("PRCLL_ID_PRCLL_PC_JOINTE")}, {C("PRCLL_LIEN_PRINCIPALE")}, {C("PRCLL_INSCRIT_REGISTRE_METIER")},
-                   {C("PRCLL_CATEGORIE_JURIDIQUE")}, {C("PRCLL_ID_ADRBS")}, {C("PRCLL_TYPE_PATRIMOINE_EI")}
-            FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
+            SELECT NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, EstExterieure AS PRCLL_EXTERIEUR, JuridictionExterieure AS PRCLL_JURIDICTION_EXTERIEURE, {DebiteurPc.Dossier("p")} AS PRCLL_ID_DSRCS,
+                   {DebiteurPc.NonInscrit("p")} AS PRCLL_ID_NINSC, IdIdentite AS PRCLL_ID_RPRTR, DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, DateSolution AS PRCLL_DATE_SOLUTION, DateCloture AS PRCLL_DATE_CLOTURE,
+                   Solution AS PRCLL_CODE_SOLUTION, EstNonDiffusable AS PRCLL_NON_DIFFUSABLE, NomDebiteurPrincipal AS PRCLL_NOM_DEBITEUR_PRINCIPAL, NumeroMetiers AS PRCLL_NUM_RM,
+                   DateOuverture AS PRCLL_DATE_OUVERTURE, DateSauvegarde AS PRCLL_DATE_SAUVEGARDE, DateRetablissementProfessionnel AS PRCLL_DATE_RETABL_PROF, DateSortieCrise AS PRCLL_DATE_TRAITEMENT_SORTIE_CRISE,
+                   RegimeProcedure AS PRCLL_REGIME_PC, IdProcedureJointe AS PRCLL_ID_PRCLL_PC_JOINTE, LienProcedure AS PRCLL_LIEN_PRINCIPALE, EstInscriteMetiers AS PRCLL_INSCRIT_REGISTRE_METIER,
+                   CategorieJuridique AS PRCLL_CATEGORIE_JURIDIQUE, IdAdresse AS PRCLL_ID_ADRBS, TypePatrimoine AS PRCLL_TYPE_PATRIMOINE_EI
+            FROM pcol.ProcedureCollective AS p WHERE p.Id = @pc
             """, ct, new SqlParameter("@pc", idPc)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -199,9 +197,9 @@ internal static partial class MentionsOfficeV2
                      && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
                          new SqlParameter("@pc", idPc)) is int n && n > 0;
         var balises = new BalisesPc(
-            await DeveloppeAsync(geste, "v2.REGIME_PC", "R_REGIMEPC", regime, ct) ?? "",
-            jointe is { } j ? await Valeur(geste, "SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @v", j.ToString(CultureInfo.InvariantCulture), ct) : null,
-            await DeveloppeAsync(geste, "v2.LIEN_PRINCIPALE", "R_LIENPRINCI", lien, ct),
+            await DeveloppeAsync(geste, "pcol.RegimeProcedure", regime, ct) ?? "",
+            jointe is { } j ? await Valeur(geste, "SELECT NomAffaire AS PRCLL_NOM_AFFAIRE FROM pcol.ProcedureCollective WHERE Id = @v", j.ToString(CultureInfo.InvariantCulture), ct) : null,
+            await DeveloppeAsync(geste, "pcol.LienProcedure", lien, ct),
             inscritRm, await SirenAsync(geste, dossier, nonInscrit, ct), await VilleGreffeAsync(geste, ct), dossier is not null,
             categorie.Length == 0 ? "" : await Valeur(geste, "SELECT LibelleDeveloppe FROM ref.CategorieJuridique WHERE Code = @v", categorie, ct),
             await PremierDirigeantAsync(geste, idPc, dirigeants, ct),
@@ -217,15 +215,10 @@ internal static partial class MentionsOfficeV2
             await OrganesAsync(geste, organes, ct), await JugesAsync(geste, juges, ct), FinPo: null, balises);
     }
 
-    /// <summary>Le developpe (ou la colonne <paramref name="suffixe"/>) de la valeur <paramref name="valeur"/> d'une table de reference ; null si la
-    /// valeur est vide, absente de la table, ou si la base n'a pas la table (RIG v2 : l'objet de reference est alors null).</summary>
-    private static async Task<string?> DeveloppeAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct,
-        string suffixe = "_DEVELOPPE_EDIT")
-    {
-        if (valeur.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(prefixe + suffixe)) return null;
-        await using var r = await geste.LireAsync($"SELECT ISNULL({prefixe}{suffixe}, '') FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur));
-        return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!.Trim() : null;
-    }
+    /// <summary>Le developpe de la valeur <paramref name="valeur"/> d'une liste de codes ; null si la valeur est vide ou absente de la liste
+    /// (RIG v2 : l'objet de reference est alors null).</summary>
+    private static Task<string?> DeveloppeAsync(GesteEnCours geste, string table, string valeur, CancellationToken ct)
+        => valeur.Length == 0 ? Task.FromResult<string?>(null) : Valeur(geste, $"SELECT ISNULL(LibelleDeveloppe, '') FROM {table} WHERE Code = @v", valeur, ct);
 
     /// <summary>GetSiren (EvenementProcedure.cs:4672-4697) : le SIREN du dossier RCS, sinon celui de son entreprise ; sans dossier, celui du
     /// non-inscrit, sinon celui de son entreprise ; formate « 123 456 789 » (Siren.Format, Numerotation\Siren.cs:36-58).</summary>
@@ -557,15 +550,15 @@ internal static partial class MentionsOfficeV2
     /// d'un code « NI » quand il existe (CodeEveProNiConvertiPpSiExistant ; TexteMOF :4016-4027 ; Get_CodeEveProUsed_EdiBDF :5036-5070).</summary>
     internal static async Task<CodeMof?> CodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        if (!colonnes.Contains("R_CODEEVEPRO_MASQUE_NARRATIF")) return null;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct);
+        if (!colonnes.Contains("MasqueNarratif")) return null;
         string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         async Task<(string Developpe, string Type, string Masque, string? Bdf, bool Duree, string? DureeMention)?> Lire(string valeur)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT {C("R_CODEEVEPRO_DEVELOPPE_EDIT")}, {C("R_CODEEVEPRO_TYPE_MENTION")}, R_CODEEVEPRO_MASQUE_NARRATIF, {C("R_CODEEVEPRO_CODE_JGT_BDF")},
-                       {C("R_CODEEVEPRO_MENTION_AVEC_DUREE")}, {C("R_CODEEVEPRO_DUREE_MENTION")}
-                FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+                SELECT LibelleDeveloppe AS R_CODEEVEPRO_DEVELOPPE_EDIT, TypeMention AS R_CODEEVEPRO_TYPE_MENTION, MasqueNarratif AS R_CODEEVEPRO_MASQUE_NARRATIF, CodeJugementBanqueFrance AS R_CODEEVEPRO_CODE_JGT_BDF,
+                       AMentionDuree AS R_CODEEVEPRO_MENTION_AVEC_DUREE, DureeMention AS R_CODEEVEPRO_DUREE_MENTION
+                FROM pcol.TypeEvenement WHERE Code = @c
                 """, ct, new SqlParameter("@c", valeur));
             if (!await r.ReadAsync(ct)) return null;
             return (FormeLigne.Texte(r, "R_CODEEVEPRO_DEVELOPPE_EDIT"), FormeLigne.Texte(r, "R_CODEEVEPRO_TYPE_MENTION").Trim(),
@@ -801,8 +794,8 @@ internal static partial class MentionsOfficeV2
     internal static async Task<Ecrite> EcrireAsync(GesteEnCours geste, Prevue p, PcMof pc, int idPc, string numeroPc, int idEvenement, string numeroSource,
         DateTime date, int idDemande, CancellationToken ct)
     {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE_NARRATIF"))
-            await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE_NARRATIF = @t WHERE EVNPR_ID_EVNPR = @e", ct,
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct)).Contains("TexteNarratif"))
+            await geste.EcrireAsync("UPDATE pcol.Evenement SET TexteNarratif = @t WHERE Id = @e", ct,
                 new SqlParameter("@t", p.Texte), new SqlParameter("@e", idEvenement));
         var mentions = new List<(int, string)>();
         var bdf = new List<int>();
@@ -823,7 +816,7 @@ internal static partial class MentionsOfficeV2
             // Comme RIG v2 l'enregistre (RIG_DEV, demande 6809705) : le processus et la maquette du reglage, au document interne, le numero de la procedure, « code - date (EP n° ordre) ».
             var reglage = await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct);
             object? P(string cle) => reglage?.Parametres.GetValueOrDefault(cle, "").Trim() is { Length: > 0 } v ? v : null;
-            var ordre = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUM_ORDRE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", idEvenement));
+            var ordre = await RelancesRsurv.Scalaire(geste, "SELECT NumeroOrdre AS EVNPR_NUM_ORDRE FROM pcol.Evenement WHERE Id = @e", ct, new SqlParameter("@e", idEvenement));
             suppression = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, "", "EVT_PROC", numeroSource, null, null, ct,
                 new Dictionary<string, object?>
                 {

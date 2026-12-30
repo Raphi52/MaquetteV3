@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 
 namespace RigV3.Repetition;
 
@@ -310,8 +311,8 @@ internal static partial class RejouerFormalite
         if (apportees > 0) sortie.WriteLine($"  apporte au jeu : {apportees} ligne(s) de RIG_DEV");
         // La procedure telle qu'elle etait ce jour-la : sans cet evenement (l'original et les rejeux d'avant), et pas encore au forfait si RIG v2 l'a facturee.
         var articles = await LireAsync(v2, "SELECT ARTUT_CODE_ARTICLE AS c, ARTUT_QUANTITE AS q, ARTUT_COMMENTAIRE AS t FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
-        await ExecuterSqlAsync(v3, "DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = @p AND (EVNPR_ID_EVNPR >= @e AND EVNPR_CODE_EVE_PRO = @c AND CONVERT(date, EVNPR_DATE) = CONVERT(date, @j))", ("@p", e["EVNPR_ID_PRCLL"]), ("@e", e["EVNPR_ID_EVNPR"]), ("@c", e["EVNPR_CODE_EVE_PRO"]), ("@j", e["EVNPR_DATE"]));
-        if (articles.Count > 0) await ExecuterSqlAsync(v3, "UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_FORFAIT_FACTURE = 0 WHERE PRCLL_ID_PRCLL = @p", ("@p", e["EVNPR_ID_PRCLL"]));
+        await ExecuterSqlAsync(v3, "DELETE FROM pcol.Evenement WHERE IdProcedure = @p AND Id >= @e AND TypeEvenement = @c AND DateEvenement = CONVERT(date, @j)", ("@p", e["EVNPR_ID_PRCLL"]), ("@e", e["EVNPR_ID_EVNPR"]), ("@c", e["EVNPR_CODE_EVE_PRO"]), ("@j", e["EVNPR_DATE"]));
+        if (articles.Count > 0) await ExecuterSqlAsync(v3, "UPDATE pcol.ProcedureCollective SET EstAuForfait = 0 WHERE Id = @p", ("@p", e["EVNPR_ID_PRCLL"]));
         // Le deposant etait en mission ce jour-la ; sa mission a pu finir depuis.
         await ExecuterSqlAsync(v3, "UPDATE v2.GERER_PC SET GRRPC_FIN_MISSION = 0 WHERE GRRPC_ID_PRCLL = @p AND GRRPC_ID_MNDPC = @m", ("@p", e["EVNPR_ID_PRCLL"]), ("@m", e["EVNPR_ID_DEPOSANT_GED"]));
         // La demande telle qu'elle etait a l'arrivee du document : qualifiee, sans le nom de l'affaire ; sa fiche a traiter.
@@ -376,13 +377,32 @@ internal static partial class RejouerFormalite
         var colonnes = (await LireAsync(v3, "SELECT name AS n FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", ("@t", "v2." + table))).Select(x => T(x, "n")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var identite = (await LireAsync(v3, "SELECT 1 AS n FROM sys.identity_columns WHERE object_id = OBJECT_ID(@t)", ("@t", "v2." + table))).Count > 0;
         var n = 0;
+        var carte = Procedures.Tables.FirstOrDefault(t => t.V2 == table);
         foreach (var l in await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", [.. p.Where(x => filtre.Contains(x.Item1, StringComparison.Ordinal))]))
         {
+            if (carte is not null) { n += await ApporterAsync(v3, carte, l); continue; }
             var c = l.Where(x => colonnes.Contains(x.Key) && x.Value is not null).ToList();
             var sql = $"IF NOT EXISTS (SELECT 1 FROM v2.{table} WHERE {cle} = @cle) BEGIN {(identite ? $"SET IDENTITY_INSERT v2.{table} ON; " : "")}INSERT INTO v2.{table} ({string.Join(", ", c.Select(x => x.Key))}) VALUES ({string.Join(", ", c.Select((_, i) => "@c" + i))}); {(identite ? $"SET IDENTITY_INSERT v2.{table} OFF; " : "")}SELECT 1 AS n END";
             n += (await LireAsync(v3, sql, [("@cle", l[cle]), .. c.Select((x, i) => ("@c" + i, x.Value))])).Count;
         }
         return n;
+    }
+
+    /// <summary>Une ligne de RIG v2 dans sa table neuve, si elle n'y est pas : la procedure prend l'entreprise de son dossier, un code vide n'est pas un code.</summary>
+    private static async Task<int> ApporterAsync(SqlConnection v3, CarteTable carte, Dictionary<string, object?> ligne)
+    {
+        var c = carte.Colonnes.Where(x => x.V3 != "IdCompte" && ligne.GetValueOrDefault(x.V2) is { } v && !(v is string s && s.Trim().Length == 0)).ToList();
+        var (noms, valeurs) = (string.Join(", ", c.Select(x => x.V3)), string.Join(", ", c.Select((_, i) => "@c" + i)));
+        if (carte == Procedures.Procedure) (noms, valeurs) = (noms + ", IdIdentite", valeurs + ", (SELECT IdIdentite FROM rcs.Dossier WHERE Id = @dossier)");
+        return (await LireAsync(v3, $"""
+            IF NOT EXISTS (SELECT 1 FROM {carte.Cible} WHERE Id = @cle)
+            BEGIN
+                SET IDENTITY_INSERT {carte.Cible} ON;
+                INSERT INTO {carte.Cible} ({noms}) VALUES ({valeurs});
+                SET IDENTITY_INSERT {carte.Cible} OFF;
+                SELECT 1 AS n;
+            END
+            """, [("@cle", ligne[carte.CleV2]), ("@dossier", ligne.GetValueOrDefault("PRCLL_ID_DSRCS")), .. c.Select((x, i) => ("@c" + i, ligne[x.V2]))])).Count;
     }
 
     /// <summary>Une ligne du jeu recopiee sous un identifiant neuf, avec ces valeurs a la place ; rend l'identifiant.</summary>

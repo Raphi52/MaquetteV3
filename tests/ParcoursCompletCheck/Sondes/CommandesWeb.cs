@@ -159,7 +159,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''</document></documentParIdentifiantCommande>'' AS varbinary(max))
         FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.Genre = ''Rcs'' AND s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
-          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
+          AND NOT EXISTS (SELECT 1 FROM jeu.ProcedureCollectiveV2 AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id;
         INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
@@ -177,7 +177,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     AS varbinary(max))
         FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.Genre = ''Rcs'' AND s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
-          AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
+          AND NOT EXISTS (SELECT 1 FROM jeu.ProcedureCollectiveV2 AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id DESC;
         INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,

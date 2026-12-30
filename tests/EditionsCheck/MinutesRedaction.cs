@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Numerotation.Compteur;
@@ -144,6 +145,7 @@ internal static partial class Programme
     /// <summary>Le resultat de <paramref name="sql"/> dans une table neuve de la base jetable, aux memes types.</summary>
     private static async Task RecopierAsync(SqlConnection source, string sql, SqlConnection cible, string table)
     {
+        (sql, table) = await LiensDuJeu.EnTableNeuveAsync(sql, cible, table);
         var lignes = new DataTable();
         await using (var cmd = new SqlCommand(sql, source) { CommandTimeout = 180 })
         await using (var r = await cmd.ExecuteReaderAsync()) lignes.Load(r);

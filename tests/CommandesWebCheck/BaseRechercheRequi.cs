@@ -67,7 +67,7 @@ internal static partial class BancRequisitions
                 UNION ALL SELECT CONCAT(t.Enseigne, ' ', t.NomCommercial) FROM rcs.Etablissement AS t JOIN rcs.Dossier AS o ON o.Id = t.IdDossier WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 UNION ALL SELECT CONCAT(g.Patronyme, ' ', g.Prenoms, ' ', g.NomUsage, ' ', g.Pseudonyme, ' ', g.Denomination, ' ', g.Sigle) FROM rcs.DirigeantNomme AS g JOIN rcs.Dossier AS o ON o.Id = g.IdDossier
                           WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i AND (g.EstPhysique = 0 OR @dirigeant = 1)
-                UNION ALL SELECT p.PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rcs.Identite AS mp ON mp.Id = p.PRCLL_ID_RPRTR JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN rcs.Dossier AS o ON o.IdIdentite = mc.Id
+                UNION ALL SELECT p.NomAffaire FROM pcol.ProcedureCollective AS p JOIN rcs.Identite AS mp ON mp.Id = p.IdIdentite JOIN rcs.Identite AS mc ON mc.IdPersonne = mp.IdPersonne JOIN rcs.Dossier AS o ON o.IdIdentite = mc.Id
                           WHERE {(fiche[0] == 'D' ? "o.Id" : "o.NumeroNonInscrit")} = @i
                 """, ("@i", int.Parse(fiche[1..])), ("@dirigeant", r.Dirigeant.Length > 0));
             var mots = textes.SelectMany(l => RechercheEntreprisesRequi.MotsDe((string)l[0]).Append(string.Concat(RechercheEntreprisesRequi.MotsDe((string)l[0])))).Where(m => m.Length > 0).ToHashSet();

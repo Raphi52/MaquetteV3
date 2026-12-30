@@ -88,13 +88,13 @@ internal static class SuitesSuppressionPcV2
                 if (await r.ReadAsync(ct)) (mentions, premiereGeneree) = (r.GetInt32(0), r.GetBoolean(1));
 
         // CodeEveProMOF : le code « PP » d'un code « NI » quand il existe ; null si le code n'est pas dans CODE_EVE_PRO.
-        var colCode = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
+        var colCode = await EditionsV2.ColonnesAsync(geste, "pcol.TypeEvenement", ct);
         async Task<(string Type, string Bdf)?> CodeAsync(string valeur)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT {(colCode.Contains("R_CODEEVEPRO_TYPE_MENTION") ? "ISNULL(RTRIM(R_CODEEVEPRO_TYPE_MENTION), '')" : "''")},
-                       {(colCode.Contains("R_CODEEVEPRO_CODE_JGT_BDF") ? "ISNULL(RTRIM(R_CODEEVEPRO_CODE_JGT_BDF), '')" : "''")}
-                FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+                SELECT {(colCode.Contains("TypeMention") ? "ISNULL(RTRIM(TypeMention), '')" : "''")},
+                       {(colCode.Contains("CodeJugementBanqueFrance") ? "ISNULL(RTRIM(CodeJugementBanqueFrance), '')" : "''")}
+                FROM pcol.TypeEvenement WHERE Code = @c
                 """, ct, new SqlParameter("@c", valeur));
             return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : null;
         }
@@ -103,14 +103,14 @@ internal static class SuitesSuppressionPcV2
         var (type, bdf) = codeMof ?? ("", "");
 
         // Ce que l'édition et l'annulation lisent de l'évènement (colonnes absentes d'une base de banc : vides).
-        var colEve = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var colEve = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         string C(string nom, string type) => colEve.Contains(nom) ? nom : $"CAST(NULL AS {type}) AS {nom}";
         string narratif = "", numMof = "", numRof = "";
         short? numOrdre = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT {C("EVNPR_TEXTE_NARRATIF", "varchar(max)")}, {C("EVNPR_NUM_CHRONO_MOF", "varchar(20)")}, {C("EVNPR_NUM_CHRONO_ROF", "varchar(20)")},
-                   {C("EVNPR_NUM_ORDRE", "smallint")}
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e
+            SELECT TexteNarratif AS EVNPR_TEXTE_NARRATIF, NumeroMention AS EVNPR_NUM_CHRONO_MOF, NumeroRadiation AS EVNPR_NUM_CHRONO_ROF,
+                   NumeroOrdre AS EVNPR_NUM_ORDRE
+            FROM pcol.Evenement WHERE Id = @e
             """, ct, new SqlParameter("@e", e.Id)))
             if (await r.ReadAsync(ct))
             {
@@ -165,14 +165,14 @@ internal static class SuitesSuppressionPcV2
     /// <summary>Le dossier RCS de la PC est radié (DossierRCS.IsRadie, DossierRCS.cs:634 : sa date de radiation).</summary>
     private static async Task<bool> DossierRadieAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-               SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p JOIN rcs.Dossier AS d ON d.Id = p.PRCLL_ID_DSRCS
-               WHERE p.PRCLL_ID_PRCLL = @p AND d.DateRadiation IS NOT NULL
+               SELECT COUNT(*) FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs'
+               WHERE p.Id = @p AND d.DateRadiation IS NOT NULL
                """, ct, new SqlParameter("@p", idPc)) is int n && n > 0;
 
     /// <summary>La PC est extérieure (PRCLL_EXTERIEUR) ; une base sans la colonne : non.</summary>
     private static async Task<bool> ExterieureAsync(GesteEnCours geste, int idPc, CancellationToken ct)
-        => (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_EXTERIEUR")
-           && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(PRCLL_EXTERIEUR, 0)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct,
+        => (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("EstExterieure")
+           && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(EstExterieure, 0)) FROM pcol.ProcedureCollective WHERE Id = @p", ct,
                   new SqlParameter("@p", idPc)) is int n && n == 1;
 
     /// <summary>
@@ -307,7 +307,7 @@ internal static class SuitesSuppressionPcV2
     {
         int? dossier = null, nonInscrit = null;
         DateTime? cessation = null;
-        await using (var r = await geste.LireAsync("SELECT PRCLL_ID_DSRCS, PRCLL_ID_NINSC, PRCLL_DATE_CESS_PAIEMENT FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct,
+        await using (var r = await geste.LireAsync($"SELECT {DebiteurPc.Dossier("pcol.ProcedureCollective")} AS PRCLL_ID_DSRCS, {DebiteurPc.NonInscrit("pcol.ProcedureCollective")} AS PRCLL_ID_NINSC, DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT FROM pcol.ProcedureCollective WHERE Id = @p", ct,
                          new SqlParameter("@p", p.Id)))
             if (await r.ReadAsync(ct)) (dossier, nonInscrit, cessation) = (r["PRCLL_ID_DSRCS"] as int?, r["PRCLL_ID_NINSC"] as int?, FormeLigne.DateDe(r, "PRCLL_DATE_CESS_PAIEMENT"));
         var debiteurs = new List<(int? Dossier, int? NonInscrit)> { (dossier, nonInscrit) };

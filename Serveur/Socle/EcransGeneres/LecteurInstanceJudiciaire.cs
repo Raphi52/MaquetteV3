@@ -408,7 +408,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     {
         var sql = $"""
             SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_TYPE_INSTANCE, i.INSTN_CODE_AFFAIRE,
-                   ca.R_CODEAFFAIR_LIBELLE_ECRAN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.R_CODEACTEPR_LIBELLE_ECRAN, ac.R_CODEACTEPR_ISO,
+                   ca.R_CODEAFFAIR_LIBELLE_ECRAN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, ac.CodeActe AS R_CODEACTEPR_ISO,
                    i.INSTN_DATE_ACTE, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
                    i.INSTN_IP_EUROPEENNE, i.INSTN_NOTE_AUDIENCE,
                    (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.INSTN_ID_INSTN) AS NbAppels,
@@ -416,7 +416,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             FROM v2.INSTANCE AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
             LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-            LEFT JOIN v2.CODE_ACTE_PROCE AS ac ON ac.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
+            LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.INSTN_CODE_ACTE_PROCE
             LEFT JOIN v2.DELIVRANCE AS dl ON dl.R_DELIVRANCE_VALEUR = i.INSTN_DELIVRANCE
             WHERE i.INSTN_ID_INSTN = @id AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {TypesMjud}
             """;
@@ -446,7 +446,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     private static async Task<string> ProcedureDeAsync(SqlConnection cn, int instance, CancellationToken ct)
     {
         const string sql = """
-            SELECT COALESCE(p.PRCLL_NUM_PC, r.PREVE_NUM_PRV, '') FROM v2.INSTANCE AS i LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+            SELECT COALESCE(p.NumeroProcedure, r.PREVE_NUM_PRV, '') FROM v2.INSTANCE AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
             LEFT JOIN v2.PREVENTION AS r ON r.PREVE_ID_PREVE = i.INSTN_ID_PREVE WHERE i.INSTN_ID_INSTN = @i
             """;
         LectureV2.ExigerLecture(sql);
@@ -591,9 +591,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     internal static async Task<SectionFiche> EvenementsAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var tous = await LignesAsync(cn, """
-            SELECT e.EVNPR_SURVENU, e.EVNPR_DELAI_EXPIRE, e.EVNPR_DATE, e.EVNPR_CODE_EVE_PRO, c.R_CODEEVEPRO_LIBELLE_ECRAN
-            FROM v2.EVENEMENT_PROCEDURE AS e LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = e.EVNPR_CODE_EVE_PRO
-            WHERE e.EVNPR_ID_INSTN = @id ORDER BY e.EVNPR_NUM_ORDRE, e.EVNPR_ID_EVNPR
+            SELECT e.EstSurvenu AS EVNPR_SURVENU, e.EstDelaiExpire AS EVNPR_DELAI_EXPIRE, e.DateEvenement AS EVNPR_DATE, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, c.Libelle AS R_CODEEVEPRO_LIBELLE_ECRAN
+            FROM pcol.Evenement AS e LEFT JOIN pcol.TypeEvenement AS c ON c.Code = e.TypeEvenement
+            WHERE e.IdInstance = @id ORDER BY e.NumeroOrdre, e.Id
             """, id, r => [r["EVNPR_SURVENU"] is true ? "1" : "0", r["EVNPR_DELAI_EXPIRE"] is true ? "expiré" : "",
                            FormeLigne.Date(FormeLigne.DateDe(r, "EVNPR_DATE")),
                            FormeLigne.Joindre(FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO"), FormeLigne.Texte(r, "R_CODEEVEPRO_LIBELLE_ECRAN"))], ct);

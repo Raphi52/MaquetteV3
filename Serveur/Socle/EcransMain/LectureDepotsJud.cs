@@ -33,7 +33,7 @@ public static class LectureDepotsJud
     private const string Requete = """
         SELECT TOP (@plafond) i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
                COALESCE(na.R_NATUREAFFA_LIBELLE_ECRAN, i.INSTN_NATURE_AFFAIRE) AS Nature,
-               ev.Evenement, ev.EVNPR_DATE, v.NumeroDemande AS Verrou,
+               ev.Evenement, ev.DateEvenement AS EVNPR_DATE, v.NumeroDemande AS Verrou,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
                                               JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                                               JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
@@ -43,10 +43,10 @@ public static class LectureDepotsJud
         FROM v2.INSTANCE AS i
         JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        OUTER APPLY (SELECT TOP (1) COALESCE(c.R_CODEEVEPRO_LIBELLE_ECRAN, e.EVNPR_CODE_EVE_PRO) AS Evenement, e.EVNPR_DATE
-                     FROM v2.EVENEMENT_PROCEDURE AS e LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = e.EVNPR_CODE_EVE_PRO
-                     WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1
-                     ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS ev
+        OUTER APPLY (SELECT TOP (1) COALESCE(c.Libelle, e.TypeEvenement) AS Evenement, e.DateEvenement
+                     FROM pcol.Evenement AS e LEFT JOIN pcol.TypeEvenement AS c ON c.Code = e.TypeEvenement
+                     WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+                     ORDER BY e.DateEvenement DESC, e.Id DESC) AS ev
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
                      WHERE dd.IdInstance = i.INSTN_ID_INSTN

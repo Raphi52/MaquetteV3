@@ -225,8 +225,8 @@ internal static class CourriersNeufs
                 ORDER BY INSTN_ID_INSTN DESC
                 """,
             RoutesCourriers.EntiteProcedureCollective => """
-                SELECT TOP (@n) PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE FROM v2.PROCEDURE_COLLECTIVE
-                WHERE @r = N'' OR PRCLL_NUM_PC LIKE @debut OR PRCLL_NOM_AFFAIRE LIKE @dedans ORDER BY PRCLL_ID_PRCLL DESC
+                SELECT TOP (@n) Id AS PRCLL_ID_PRCLL, NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, DateOuverture AS PRCLL_DATE_OUVERTURE FROM pcol.ProcedureCollective
+                WHERE @r = N'' OR NumeroProcedure LIKE @debut OR NomAffaire LIKE @dedans ORDER BY Id DESC
                 """,
             _ => """
                 SELECT TOP (@n) d.Id, d.NumeroGestion, e.Denomination, CONVERT(datetime, NULL) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
@@ -274,7 +274,7 @@ internal static class CourriersNeufs
         {
             RoutesCourriers.EntiteInstance =>
                 "SELECT TOP (1) PRT_DESIGNATION AS Nom, PRT_ID_ADRBS AS Adresse FROM v2.PARTIE WHERE PRT_ID_INSTN = @id AND PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT",
-            RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NOM_AFFAIRE AS Nom, PRCLL_ID_ADRBS AS Adresse FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
+            RoutesCourriers.EntiteProcedureCollective => "SELECT NomAffaire AS Nom, IdAdresse AS Adresse FROM pcol.ProcedureCollective WHERE Id = @id",
             _ => """
                 SELECT e.Denomination AS Nom, (SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = d.Id AND ISNULL(EstSupprime, 0) = 0
                     ORDER BY CASE WHEN TypeAdresse IN ('SPM', 'HRM') THEN 0 ELSE 1 END, Id) AS Adresse
@@ -303,7 +303,7 @@ internal static class CourriersNeufs
         }
         else
         {
-            if (await FluxModelesHtml.LigneAsync(cn, "SELECT PRCLL_ID_PRCLL FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct, ("@id", id)) is null) return null;
+            if (await FluxModelesHtml.LigneAsync(cn, "SELECT Id AS PRCLL_ID_PRCLL FROM pcol.ProcedureCollective WHERE Id = @id", ct, ("@id", id)) is null) return null;
             Tete(DemandesRcs.Procedure, id);
         }
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, Processus, maintenant, ct, tetes);

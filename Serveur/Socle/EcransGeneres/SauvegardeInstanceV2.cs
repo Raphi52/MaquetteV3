@@ -188,7 +188,7 @@ internal static class SauvegardeInstanceV2
         var procedure = "";
         if (numerosAvecProcedure && (pc ?? prevention) is { } idProcedure)
         {
-            var (table, colId, colNum) = pc is not null ? ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC") : ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV");
+            var (table, colId, colNum) = pc is not null ? ("pcol.ProcedureCollective", "Id", "NumeroProcedure") : ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV");
             var colProcedure = await RelancesRsurv.ColonnesAsync(geste, table, ct);
             if (colProcedure.Contains(colId) && colProcedure.Contains(colNum))
                 await using (var r = await geste.LireAsync($"SELECT {colNum} FROM {table} WHERE {colId} = @p", ct, new SqlParameter("@p", idProcedure)))

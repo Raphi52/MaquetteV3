@@ -81,7 +81,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal const string ChampAuteurSurvenu = "Auteur de l'évènement survenu", ChampTexteSurvenu = "Texte de l'évènement survenu";
 
     /// <summary>Le tableau « Événements de la procédure » de la section Événements : les évènements survenus et à venir de la PC ou de la prévention
-    /// (v2.EVENEMENT_PROCEDURE, EVNPR_ID_PRCLL / EVNPR_ID_PREVE), ceux que la saisie ajoute (EcrireSurvenuAsync, EcrireAVenirAsync). Repris du commit
+    /// (pcol.Evenement, EVNPR_ID_PRCLL / EVNPR_ID_PREVE), ceux que la saisie ajoute (EcrireSurvenuAsync, EcrireAVenirAsync). Repris du commit
     /// a5d2531e (lignée autowin/lot30-mpc-7539), que cette lignée n'avait pas reçu : sans cette section, l'écran ne proposait ni l'évènement
     /// survenu ni les évènements à venir que l'écrivain enregistre (« Non lu dans la base par la V3 », capture du 08/12/2026).</summary>
     internal const string ChampEvenementsProcedure = "Événements de la procédure";
@@ -190,10 +190,10 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     // Le type en clair : le libelle ecran de TYPE_PC (ProcedureCollective.cs:2608-2612, TYPE_PC.GetTYPE_PC) ou de TYPE_PRV ; le
     // code si la table n'a pas la valeur (RIG_DEV en a d'anciennes : « 4 », « 11 »...).
     private const string Affaires = """
-        SELECT 'P' AS Lettre, p.PRCLL_ID_PRCLL AS Id, p.PRCLL_ID_PRCLL AS IdProcedure, CAST(NULL AS int) AS IdPrevention, p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom,
-               COALESCE(tpc.R_TYPEPC_LIBELLE_ECRAN, p.PRCLL_TYPE_PC) AS Type, p.PRCLL_DATE_OUVERTURE AS Ouverture
-        FROM v2.PROCEDURE_COLLECTIVE AS p
-        LEFT JOIN v2.TYPE_PC AS tpc ON tpc.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
+        SELECT 'P' AS Lettre, p.Id AS Id, p.Id AS IdProcedure, CAST(NULL AS int) AS IdPrevention, p.NumeroProcedure AS Numero, p.NomAffaire AS Nom,
+               COALESCE(tpc.Libelle, p.TypeProcedure) AS Type, p.DateOuverture AS Ouverture
+        FROM pcol.ProcedureCollective AS p
+        LEFT JOIN pcol.TypeProcedure AS tpc ON tpc.Code = p.TypeProcedure
         UNION ALL
         SELECT 'R', r.PREVE_ID_PREVE, NULL, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE,
                COALESCE(tpr.R_TYPEPRV_LIBELLE_ECRAN, r.PREVE_TYPE_PRV), r.PREVE_DATE_OUVERTURE
@@ -354,25 +354,26 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         public string ChampModifiable => Pc ? ChampCessation : ChampOuverture;
     }
 
+    // RIG v2 n'a la date de creation d'aucune PC (PRCLL_DATE_CREATION vide sur les 28 423 de RIG_DEV, 29/12/2026) : seule une prevention en a une.
     // Lu sur la PC : son client (rec.Client, reprise REC-013 de CLIENT) et le reglage du greffe (soc.Reglage, reprise SOC-003 de
     // PARAMETRAGE) qui decident de la facturation, comme PROC_MPC.cs:482-500.
     private const string FichePc = """
-        SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, p.PRCLL_DATE_CREATION AS Creation, p.PRCLL_DATE_OUVERTURE AS Ouverture,
-               p.PRCLL_DATE_CESS_PAIEMENT AS Cessation, p.PRCLL_DATE_SOLUTION AS Solution, p.PRCLL_DATE_SOLUTION_2 AS Solution2, p.PRCLL_DATE_CLOTURE AS Cloture,
-               p.PRCLL_FORFAIT_FACTURE AS Forfait, c.Type AS TypeClient, p.PRCLL_ID_CLIEN AS IdClient, p.PRCLL_NUMERO_SOURCE AS NumeroSource,
+        SELECT p.NumeroProcedure AS Numero, p.NomAffaire AS Nom, CAST(NULL AS date) AS Creation, p.DateOuverture AS Ouverture,
+               p.DateCessationPaiements AS Cessation, p.DateSolution AS Solution, p.DateSecondeSolution AS Solution2, p.DateCloture AS Cloture,
+               p.EstAuForfait AS Forfait, c.Type AS TypeClient, p.IdClient AS IdClient, p.NumeroSource AS NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
-               p.PRCLL_NON_DIFFUSABLE AS NonDiffusable, p.PRCLL_DIFFUSION_MINITEL AS InfoMinitel, p.PRCLL_NOM_DEBITEUR_PRINCIPAL AS NomDebiteur,
-               CASE WHEN p.PRCLL_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
-               CASE WHEN p.PRCLL_ID_RPRTR IS NULL THEN 0 ELSE 1 END AS AvecEntreprise,
-               p.PRCLL_ETAT_PC AS EtatPc, p.PRCLL_TYPE_PC AS TypePc, p.PRCLL_CODE_CLOTURE AS CodeCloture,
-               p.PRCLL_CODE_SOLUTION AS CodeSolution, p.PRCLL_CODE_SOLUTION_2 AS CodeSolution2,
-               p.PRCLL_DATE_RETABL_PROF AS Retablissement, p.PRCLL_DATE_SAUVEGARDE AS Sauvegarde,
-               p.PRCLL_DATE_TRAITEMENT_SORTIE_CRISE AS SortieDeCrise,
-               (SELECT TOP (1) il.INSTN_NUM_ROLE FROM v2.INSTANCE AS il WHERE il.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL ORDER BY il.INSTN_ID_INSTN) AS Instance
-        FROM v2.PROCEDURE_COLLECTIVE AS p /*verrou*/
-        LEFT JOIN rec.Client AS c ON c.Id = p.PRCLL_ID_CLIEN
-        WHERE p.PRCLL_ID_PRCLL = @id
+               p.EstNonDiffusable AS NonDiffusable, p.InformationsComplementaires AS InfoMinitel, p.NomDebiteurPrincipal AS NomDebiteur,
+               CASE WHEN p.IdAdresse IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
+               1 AS AvecEntreprise,
+               p.Etat AS EtatPc, p.TypeProcedure AS TypePc, p.MotifCloture AS CodeCloture,
+               p.Solution AS CodeSolution, p.SecondeSolution AS CodeSolution2,
+               p.DateRetablissementProfessionnel AS Retablissement, p.DateSauvegarde AS Sauvegarde,
+               p.DateSortieCrise AS SortieDeCrise,
+               (SELECT TOP (1) il.INSTN_NUM_ROLE FROM v2.INSTANCE AS il WHERE il.INSTN_ID_PRCLL = p.Id ORDER BY il.INSTN_ID_INSTN) AS Instance
+        FROM pcol.ProcedureCollective AS p /*verrou*/
+        LEFT JOIN rec.Client AS c ON c.Id = p.IdClient
+        WHERE p.Id = @id
         """;
 
     private const string FichePrevention = """

@@ -73,7 +73,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_GCOM/lignes | * | `lignes[].precisions` | 1 | la même demande, dans la recherche de la gestion commerciale : son état y a maintenant un nom | lot 19 |
 | GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 32 | la liste montre aussi les modifications d'établissement secondaire (MB2) et les notifications d'un autre greffe (MY), ajoutées par un autre plan : 16 demandes plus récentes prennent la place de 16 anciennes, dont la demande supprimée du lot 19 | 07c1ebeb (conv-3231), réuni le 29/12/2026 |
 | GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | les mêmes MB2 et MY, moins la demande supprimée du lot 19 : 809 au lieu de 657 | 07c1ebeb (conv-3231) et lot 19 |
-| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux échanges ajoutés par un autre plan (INSEE, enrôlements du site web) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 |
+| GET /socle/supervision/etat | * | `planifies[]` | 5 | cinq échanges ajoutés par d'autres plans (INSEE, enrôlements du site web ; puis activité et réponse aux surveillances de l'Observatoire ; puis l'interconnexion des juridictions) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 ; 1d116094 (conv-3263), réuni le 29/12/2026 ; 9b303403 (conv-3280), réuni le 30/12/2026 |
 | GET /ecrans-generes/{greffe}/editions/{id}/document | id=4452905 | `contenu.archive.word/document.xml` | 1 | un certificat d'opposition dont la demande ne nomme pas son dossier dans DOSSIER_DEMANDE : la société, vide avant, y est maintenant (guichet.md § 5) ; RIG v2 n'a jamais produit ces 7 éditions | lot 19 |
 | GET /socle/greffes | * | `[].archiveLe` | 1 | la date d'archivage de l'ancienne base, ajoutée par le passage en 11 étapes (442f8be5) : déjà là sur main sans ce plan | conv-3189 |
 | GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même, sur la fiche d'un greffe | conv-3189 |
@@ -82,8 +82,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].document.confidentiel` | 739 | chaque pièce dit si elle est confidentielle, ajouté par un autre plan : déjà là sur main sans ce plan | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].document.confidentiel` | 427 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].elements[].document.confidentiel` | 217 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.documents[].document.confidentiel` | 12 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.editions[].document.confidentiel` | 11 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.documents[].document.confidentiel` | 131 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
+| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.editions[].document.confidentiel` | 12 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

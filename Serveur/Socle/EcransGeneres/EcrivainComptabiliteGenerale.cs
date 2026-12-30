@@ -2514,7 +2514,7 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
         {
             if (!int.TryParse(cle, NumberStyles.None, CultureInfo.InvariantCulture, out var idPc)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette ligne ne se lit pas : relisez la liste.")); continue; }
             string? numeroPc = null; int? entreprise = null; int? client = null;
-            await using (var r = await geste.LireAsync("SELECT PRCLL_NUM_PC, PRCLL_ID_RPRTR, PRCLL_ID_CLIEN FROM v2.PROCEDURE_COLLECTIVE WITH (UPDLOCK) WHERE PRCLL_ID_PRCLL = @id", ct,
+            await using (var r = await geste.LireAsync("SELECT NumeroProcedure AS PRCLL_NUM_PC, IdIdentite AS PRCLL_ID_RPRTR, IdClient AS PRCLL_ID_CLIEN FROM pcol.ProcedureCollective WITH (UPDLOCK) WHERE Id = @id", ct,
                              new SqlParameter("@id", idPc)))
                 if (await r.ReadAsync(ct))
                 {
@@ -2538,7 +2538,7 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
                 ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant.Date, ["BlocNotes"] = "Client crée automatiquement par la moulinette PC",
             }, ct);
             await CreationPcV2.AjouterAdresseClientAsync(geste, id, adresse.Value, ct);
-            await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = @c WHERE PRCLL_ID_PRCLL = @id", ct, new SqlParameter("@c", id), new SqlParameter("@id", idPc));
+            await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET IdClient = @c WHERE Id = @id", ct, new SqlParameter("@c", id), new SqlParameter("@id", idPc));
             traces.Add(new TraceGeste("client", $"le compte client {abrege} de la PC {numeroPc}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Pc = numeroPc, Client = id, Abrege = abrege, Nom = nomClient }));
         }

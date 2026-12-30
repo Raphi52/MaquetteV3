@@ -34,20 +34,9 @@ internal static class CreationV2
                 ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_IDEM_PRESENTATION"] = false, ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
                 ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "X",
             },
-            ["v2.PROCEDURE_COLLECTIVE"] = new Dictionary<string, object>
-            {
-                ["PRCLL_ETAT_TRANSMISSION"] = "M", ["PRCLL_EXTERIEUR"] = false, ["PRCLL_FORFAIT_FACTURE"] = false,
-                ["PRCLL_INSCRIT_REGISTRE_METIER"] = false, ["PRCLL_NE_PAS_TRANSFERER"] = false, ["PRCLL_NON_DIFFUSABLE"] = false,
-                ["PRCLL_PC_PRINCIPALE"] = false, ["PRCLL_PROCEDURE_INSOLVABILITE"] = false, ["PRCLL_REPRISE_TGI"] = false,
-                ["PRCLL_TAE"] = false, ["PRCLL_TC_SPECIALISE"] = false, ["PRCLL_TOP_CENTRA_INFOG"] = false, ["PRCLL_TOP_EXPERIAN"] = false,
-            },
             ["v2.PREVENTION"] = new Dictionary<string, object>
             {
                 ["PREVE_PRV_PRINCIPALE"] = false, ["PREVE_TAE"] = false, ["PREVE_TOP_EXPERIAN"] = false,
-            },
-            ["v2.EVENEMENT_PROCEDURE"] = new Dictionary<string, object>
-            {
-                ["EVNPR_AVEC_PIECE_NUMERISE"] = false, ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_SURVENU"] = false,
             },
             ["v2.DEPOT_PC"] = new Dictionary<string, object> { ["DPTPC_TOP_EXPERIAN"] = false },
             // Lot 54 du plan-0b5d53ce (12/12/2026) : le tiers payeur d'Expresso (frmPayeurFiche.frm:360-362) laisse PYEUR_IS_ACTIF a son DEFAULT
@@ -161,7 +150,7 @@ internal static class CreationV2
         await using var r = await geste.LireAsync("""
             SELECT ca.R_CODEAFFAIR_VALEUR, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, ca.R_CODEAFFAIR_TYPE_INSTANCE,
                    CONVERT(bit, ISNULL(ca.R_CODEAFFAIR_NUM_REPERTOIRE, 0)) AS Repertoire, ca.R_CODEAFFAIR_NAT_AFF_PART,
-                   (SELECT TOP (1) ap.R_CODEACTEPR_ISO FROM v2.CODE_ACTE_PROCE AS ap WHERE ap.R_CODEACTEPR_VALEUR = @acte) AS Iso
+                   (SELECT TOP (1) ap.CodeActe FROM pcol.TypeActeProcedure AS ap WHERE ap.Code = @acte) AS Iso
             FROM v2.CODE_AFFAIRE AS ca WHERE ca.R_CODEAFFAIR_VALEUR = @code
             """, ct, new SqlParameter("@code", code), new SqlParameter("@acte", acte));
         if (!await r.ReadAsync(ct)) return null;

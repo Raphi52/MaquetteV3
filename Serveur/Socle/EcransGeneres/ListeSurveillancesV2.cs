@@ -101,9 +101,9 @@ internal static class ListeSurveillancesV2
                          WHERE d.IdDossier = s.Id AND d.EstSupprime = 0) AS dg
             OUTER APPLY (SELECT TOP (1) 1 AS France FROM rcs.Etablissement AS t JOIN rcs.Adresse AS a ON a.Id = t.IdAdresse AND a.Pays = 'FRA'
                          WHERE t.IdDossier = s.Id AND t.TypeAdresse IN ('SPM', 'HRM') AND t.EstSupprime = 0) AS siege
-            OUTER APPLY (SELECT TOP (1) ISNULL(p.PRCLL_NUM_PC, 'non ouverte') AS Numero FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_DATE_CLOTURE IS NULL ORDER BY p.PRCLL_ID_PRCLL) AS pc
+            OUTER APPLY (SELECT TOP (1) ISNULL(p.NumeroProcedure, 'non ouverte') AS Numero FROM pcol.ProcedureCollective AS p WHERE p.IdDossier = s.Id AND p.DateCloture IS NULL ORDER BY p.Id) AS pc
             {(greffe ? """
-            OUTER APPLY (SELECT COUNT(*) AS Nue FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_DSRCS = s.Id AND p.PRCLL_CODE_SOLUTION IS NULL AND p.PRCLL_CODE_CLOTURE IS NULL) AS pn
+            OUTER APPLY (SELECT COUNT(*) AS Nue FROM pcol.ProcedureCollective AS p WHERE p.IdDossier = s.Id AND p.Solution IS NULL AND p.MotifCloture IS NULL) AS pn
             OUTER APPLY (SELECT TOP (1) CONCAT('Demande N° ', q.NumeroDemande, ' (', q.CodeFonction, ') ', CASE WHEN q.EstEnCours = 1 THEN 'en cours' ELSE
                                 CASE q.Etat WHEN 'N' THEN 'en état réclamée' WHEN 'I' THEN 'en état interrompue' WHEN 'W' THEN 'en attente' ELSE 'en état Qualifiée' END END, ' sur le dossier') AS Demande
                          FROM rcs.DemandeLiee AS q WHERE q.IdDossier = s.Id AND (q.Etat IN ('N', 'I', 'W', 'Q') OR q.EstEnCours = 1) ORDER BY q.Id) AS dm

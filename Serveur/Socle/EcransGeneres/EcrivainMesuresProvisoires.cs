@@ -329,12 +329,10 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
             if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEOPERAT_CODE_EVE_PRO") is { Length: > 0 } v) valeur = v;
         }
         if (valeur is null) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-        string Colonne(string c) => colonnes.Contains(c) ? c : $"NULL AS {c}";
         await using (var r = await geste.LireAsync($"""
-            SELECT R_CODEEVEPRO_TYPE_EVE_PRO, CONVERT(bit, ISNULL(R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES, 0)) AS Piece, R_CODEEVEPRO_NATURE_DOC_GED,
-                   R_CODEEVEPRO_TYPE_DEPOSANT_GED, {Colonne("R_CODEEVEPRO_DEVELOPPE_EDIT")}, {Colonne("R_CODEEVEPRO_CODE_EVE_PRO_FUTUR")}
-            FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
+            SELECT FamilleEvenement AS R_CODEEVEPRO_TYPE_EVE_PRO, CONVERT(bit, ISNULL(APieceNumeriseeInstance, 0)) AS Piece, NaturePiece AS R_CODEEVEPRO_NATURE_DOC_GED,
+                   TypeDeposant AS R_CODEEVEPRO_TYPE_DEPOSANT_GED, LibelleDeveloppe AS R_CODEEVEPRO_DEVELOPPE_EDIT, TypeEvenementFutur AS R_CODEEVEPRO_CODE_EVE_PRO_FUTUR
+            FROM pcol.TypeEvenement WHERE Code = @c
             """, ct, new SqlParameter("@c", valeur)))
             if (await r.ReadAsync(ct))
             {
@@ -354,9 +352,9 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
     {
         var lus = new List<EvenementLu>();
         await using var r = await geste.LireAsync("""
-            SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, CONVERT(bit, ISNULL(EVNPR_SURVENU, 0)) AS Survenu, EVNPR_DATE, EVNPR_DATE_MAXI,
-                   ISNULL(EVNPR_NUMERO_SOURCE, '') AS NumeroSource
-            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = @m ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+            SELECT Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, CONVERT(bit, ISNULL(EstSurvenu, 0)) AS Survenu, DateEvenement AS EVNPR_DATE, DateMaximale AS EVNPR_DATE_MAXI,
+                   ISNULL(NumeroSource, '') AS NumeroSource
+            FROM pcol.Evenement WHERE IdMesure = @m ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@m", idMesure));
         while (await r.ReadAsync(ct))
             lus.Add(new EvenementLu(r.GetInt32(0), FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO"), r["Survenu"] is true, FormeLigne.DateDe(r, "EVNPR_DATE"),
@@ -395,7 +393,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
             else if (!survenu)
             {
                 // La limite avance la date maxi du futur (:200-201) ; son texte suit (EVNPR_TEXTE.SetString(ConstructionTexte()), :2246).
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE_MAXI = @d, EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET DateMaximale = @d, Texte = @t WHERE Id = @id", ct,
                     new SqlParameter("@d", date), new SqlParameter("@t", Texte(false, date, code.Developpe)), new SqlParameter("@id", lus[i].Id));
                 faits.Add($"{code.Valeur} au plus tard le {FormeLigne.Date(date)}");
                 traces.Add(new TraceGeste("affaire", $"l'événement {code.Valeur}", lus[i].Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -406,7 +404,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
             {
                 // Le depot fait passer le futur en survenu a sa date (PasserEnSurvenuEveProFutur, :203-205).
                 await EvenementsProcedureV2.PasserEnSurvenuAsync(geste, lus[i].Id, idInstance ?? 0, code.Valeur, lus[i].NumeroSource, date, creerFutur: false, ct);
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TEXTE = @t WHERE EVNPR_ID_EVNPR = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET Texte = @t WHERE Id = @id", ct,
                     new SqlParameter("@t", Texte(true, date, code.Developpe)), new SqlParameter("@id", lus[i].Id));
                 faits.Add($"{code.Valeur} survenu le {FormeLigne.Date(date)}");
                 traces.Add(new TraceGeste("affaire", $"l'événement {code.Valeur}", lus[i].Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -422,18 +420,18 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
         {
             var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
             int rang;
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = @m", ct, new SqlParameter("@m", idMesure)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Evenement WHERE IdMesure = @m", ct, new SqlParameter("@m", idMesure)))
             {
                 await r.ReadAsync(ct);
                 rang = r.GetInt32(0) + 1;
             }
-            var id = await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+            var id = await CreationV2.InsererAsync(geste, "pcol.Evenement", "Id", new Dictionary<string, object?>
             {
-                ["EVNPR_ID_MSINS"] = idMesure, ["EVNPR_CODE_EVE_PRO"] = code.Valeur, ["EVNPR_NUM_ORDRE"] = (short)rang, ["EVNPR_SURVENU"] = survenu,
-                ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_DATE"] = survenu ? date : null, ["EVNPR_DATE_MAXI"] = survenu ? null : date,
-                ["EVNPR_NUMERO_SOURCE"] = numeroSource, ["EVNPR_TYPE_EVE_PRO"] = code.Type, ["EVNPR_TEXTE"] = Texte(survenu, date, code.Developpe),
-                ["EVNPR_AVEC_PIECE_NUMERISE"] = code.Piece, ["EVNPR_NATURE_DOC_GED"] = code.Piece ? code.Nature : null,
-                ["EVNPR_TYPE_DEPOSANT_GED"] = code.Piece ? code.Deposant : null,
+                ["IdMesure"] = idMesure, ["TypeEvenement"] = code.Valeur, ["NumeroOrdre"] = (short)rang, ["EstSurvenu"] = survenu,
+                ["EstDelaiExpire"] = false, ["DateEvenement"] = survenu ? date : null, ["DateMaximale"] = survenu ? null : date,
+                ["NumeroSource"] = numeroSource, ["FamilleEvenement"] = code.Type, ["Texte"] = Texte(survenu, date, code.Developpe),
+                ["APieceNumerisee"] = code.Piece, ["NaturePiece"] = code.Piece ? code.Nature : null,
+                ["TypeDeposant"] = code.Piece ? code.Deposant : null,
             }, ct);
             faits.Add(survenu ? $"{code.Valeur} survenu le {FormeLigne.Date(date)}" : $"{code.Valeur} au plus tard le {FormeLigne.Date(date)}");
             traces.Add(new TraceGeste("affaire", $"l'événement {code.Valeur}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,

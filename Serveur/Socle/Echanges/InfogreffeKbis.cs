@@ -30,9 +30,9 @@ public static partial class TransmissionsInfogreffe
 
     /// <summary>EdiKbisXmlNiEdiSortant._NonInscritsAExtraire ; depuis la version 2026.6.5 (fiche 2372, 15/12/2026), le non-inscrit qui n'est que « débiteur autre » de la procedure aussi.</summary>
     private const string NonInscritsAEnvoyer = """
-        SELECT DISTINCT n.Id FROM v2.PROCEDURE_COLLECTIVE AS p
-            JOIN rcs.NonInscrit AS n ON n.Id = p.PRCLL_ID_NINSC OR n.Id IN (SELECT a.DBTAT_ID_NINSC FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_PRCLL = p.PRCLL_ID_PRCLL)
-        WHERE p.PRCLL_TOP_CENTRA_INFOG = 0 OR p.PRCLL_DATE_MAJ > p.PRCLL_DATE_CENTRA_INFOG ORDER BY n.Id
+        SELECT DISTINCT n.Id FROM pcol.ProcedureCollective AS p
+            JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier OR n.Id IN (SELECT a.DBTAT_ID_NINSC FROM v2.DEBITEUR_AUTRE AS a WHERE a.DBTAT_ID_PRCLL = p.Id)
+        WHERE p.EstEnvoyeeInfogreffe = 0 OR p.ModifieeLe > p.EnvoyeeInfogreffeLe ORDER BY n.Id
         """;
 
     private static bool EstUnKbis(string codeEdi) => codeEdi is CodeKbis or CodeNonInscrits;
@@ -186,8 +186,8 @@ public static partial class TransmissionsInfogreffe
             reference = $"NumeroEnvoi={numero};NumNonInscrit={n.T("NumeroGestion")};NumSiren={n.T("Siren")};Denomination={nom}";
             // Un jugement a venir : la procedure reste « a envoyer », l'extrait repart demain.
             marque = aVenir ? "" : """
-                UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_TOP_CENTRA_INFOG = 1, PRCLL_DATE_CENTRA_INFOG = @le
-                WHERE PRCLL_ID_NINSC = @id OR PRCLL_ID_PRCLL IN (SELECT DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC = @id);
+                UPDATE pcol.ProcedureCollective SET pcol.ProcedureCollective.EstEnvoyeeInfogreffe = 1, pcol.ProcedureCollective.EnvoyeeInfogreffeLe = @le
+                WHERE IdDossier = (SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @id) OR pcol.ProcedureCollective.Id IN (SELECT DBTAT_ID_PRCLL FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_NINSC = @id);
                 """;
         }
         await ExecuterAsync(commune, tx, "UPDATE edi.FluxSortant SET Flux = @x, Reference = @ref WHERE Id = @id;", ct, ("@x", octets), ("@id", flux), ("@ref", FluxEntrants.Couper(reference, FluxEntrants.LongueurReference)));

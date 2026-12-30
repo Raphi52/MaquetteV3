@@ -98,6 +98,17 @@ internal static class DemandesRcs
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@n", nature), new SqlParameter("@v", valeur));
     }
 
+    /// <summary>
+    /// Supprime des événements de procédure ; les demandes qui les nommaient restent, sans eux. DOSSIER_DEMANDE de RIG v2 n'avait pas de clé étrangère : la ligne y restait, sur un événement disparu.
+    /// Tout autre lien (annonce, publicité, casier, dépôt, événement en attente) refuse la suppression, comme les clés de RIG v2.
+    /// </summary>
+    /// <param name="condition">Les événements : « IdInstance = @id », « Id = @id ».</param>
+    internal static async Task SupprimerEvenementsAsync(GesteEnCours geste, string condition, int id, CancellationToken ct)
+    {
+        await geste.EcrireAsync($"DELETE FROM rcs.DemandeObjet WHERE IdEvenement IN (SELECT Id FROM pcol.Evenement WHERE {condition})", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync($"DELETE FROM pcol.Evenement WHERE {condition}", ct, new SqlParameter("@id", id));
+    }
+
     /// <summary>Le type d'une demande : celui dont <paramref name="reference"/> est le code de traitement, le plus ancien s'il y en a plusieurs. Aucun : elle garde le sien.</summary>
     internal static Task<int> TyperAsync(GesteEnCours geste, int idDemande, string reference, CancellationToken ct)
         => geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = ISNULL((SELECT TOP (1) t.Id FROM rcs.TypeDemande AS t WHERE t.Reference = @r ORDER BY t.Id), IdTypeDemande) WHERE Id = @d", ct,

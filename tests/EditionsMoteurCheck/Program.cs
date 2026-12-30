@@ -124,6 +124,7 @@ internal static class Banc
         var greffe = await BaseJetable.CreerAsync("EdMoteurGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await LiensDuJeu.DemandesAsync(greffe.Connexion);
         await Executer(greffe.Connexion, """
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'EDI', N'Éditions');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_EDITIONS', 'Banc des éditions'), ('BANC_LECTURE', 'Banc : sans POOL_EDIT');
@@ -157,14 +158,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_DSRCS int NULL, PRCLL_NUM_PC varchar(10) NULL,
-                PRCLL_TYPE_PC varchar(5) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL, PRCLL_DATE_OUVERTURE datetime NULL, PRCLL_DATE_SAUVEGARDE datetime NULL,
-                PRCLL_DATE_SOLUTION datetime NULL, PRCLL_DATE_CLOTURE datetime NULL, PRCLL_CODE_SOLUTION varchar(5) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL,
-                PRCLL_INSCRIT_REGISTRE_METIER bit NULL, PRCLL_NUM_RM varchar(20) NULL, PRCLL_DATE_CESS_PAIEMENT datetime NULL, PRCLL_DATE_ACTE datetime NULL,
-                PRCLL_NOM_DEBITEUR_PRINCIPAL varchar(255) NULL);
-            CREATE TABLE v2.CODE_SOLUTION (R_CODESOLUTI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODESOLUTI_SIMPLIFIE_EDIT varchar(100) NULL);
-            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_SIMPLIFIE_EDIT varchar(100) NULL);
-            CREATE TABLE v2.TYPE_PC (R_TYPEPC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEPC_SIMPLIFIE_EDIT varchar(100) NULL);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3930401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
                 DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
                 DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
@@ -178,9 +171,9 @@ internal static class Banc
                 '04.56.58.50.50', '04.56.58.50.00', 'Place Firmin Gautier');
             INSERT INTO v2.CODE_GREFFE VALUES ('9381', 'C', 'GTC Banc');
             INSERT INTO v2.TYPE_GREFFE VALUES ('C', 'Greffe du Tribunal de Commerce', 'GREFFE DU TRIBUNAL DE COMMERCE', 'Tribunal de Commerce', 'TRIBUNAL DE COMMERCE');
-            INSERT INTO v2.CODE_SOLUTION VALUES ('LIJI', 'liquidation judiciaire');
-            INSERT INTO v2.CODE_CLOTURE VALUES ('CIA', 'clôture pour insuffisance d''actif');
-            INSERT INTO v2.TYPE_PC VALUES ('3', 'liquidation judiciaire directe');
+            INSERT INTO jeu.SolutionV2 (R_CODESOLUTI_VALEUR, R_CODESOLUTI_SIMPLIFIE_EDIT) VALUES ('LIJI', 'liquidation judiciaire');
+            INSERT INTO jeu.MotifClotureV2 (R_CODECLOTUR_VALEUR, R_CODECLOTUR_SIMPLIFIE_EDIT) VALUES ('CIA', 'clôture pour insuffisance d''actif');
+            INSERT INTO jeu.TypeProcedureV2 (R_TYPEPC_VALEUR, R_TYPEPC_SIMPLIFIE_EDIT) VALUES ('3', 'liquidation judiciaire directe');
             SET IDENTITY_INSERT rcs.Demande ON;
             INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (3930501, 'D2635200001', 'V', '20261201', 'EDIT_BANC');
             SET IDENTITY_INSERT rcs.Demande OFF;
@@ -340,7 +333,7 @@ internal static class Banc
             INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
                 (3930201, 3930301, 'B1', '2020B09001', '418900001', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rcs.Dossier OFF;
-            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_TYPE_PC, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE,
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_TYPE_PC, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE,
                 PRCLL_DATE_SOLUTION, PRCLL_DATE_CLOTURE, PRCLL_CODE_SOLUTION, PRCLL_CODE_CLOTURE, PRCLL_INSCRIT_REGISTRE_METIER)
             VALUES (3930101, 3930201, '2025RJ9001', '3', 'La SARL BANC FAILLITE', '20250702', '20250702', '20260224', 'LIJI', 'CIA', 0);
             """));
@@ -556,32 +549,25 @@ internal static class Banc
             await copie.WriteToServerAsync(r);
         }
         await Executer(b.Greffe.Connexion, "DELETE FROM v2.PARAM_EDITIONS; DELETE FROM ref.Greffe; DELETE FROM ref.TypeGreffe; " +
-                                           "DELETE FROM v2.CODE_SOLUTION; DELETE FROM v2.CODE_CLOTURE; DELETE FROM v2.TYPE_PC;");
+                                           "DELETE FROM pcol.Solution; DELETE FROM pcol.MotifCloture; DELETE FROM pcol.TypeProcedure;");
         await Copier("SELECT TOP (1) * FROM v2.PARAM_EDITIONS", "v2.PARAM_EDITIONS");
         // Le greffe et son tribunal au modele cible (REF-002), comme le moteur les lit : ref.TypeGreffe, puis la ligne ref.Greffe du greffe de la copie.
         await Copier("SELECT Code, Libelle, NomGreffeMinuscule, NomGreffeMajuscule, NomTribunalMinuscule, NomTribunalMajuscule FROM ref.TypeGreffe", "ref.TypeGreffe");
         await Copier("SELECT @g AS Code, TypeGreffe, LibelleDeveloppe FROM ref.Greffe WHERE Code = @dev", "ref.Greffe", ("@g", Greffe), ("@dev", greffeDev));
-        await Copier("SELECT R_CODESOLUTI_VALEUR, R_CODESOLUTI_SIMPLIFIE_EDIT FROM v2.CODE_SOLUTION", "v2.CODE_SOLUTION");
-        await Copier("SELECT R_CODECLOTUR_VALEUR, R_CODECLOTUR_SIMPLIFIE_EDIT FROM v2.CODE_CLOTURE", "v2.CODE_CLOTURE");
-        await Copier("SELECT R_TYPEPC_VALEUR, R_TYPEPC_SIMPLIFIE_EDIT FROM v2.TYPE_PC", "v2.TYPE_PC");
-        await Copier("""
-            SELECT PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_TYPE_PC, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE, PRCLL_DATE_SAUVEGARDE,
-                   PRCLL_DATE_SOLUTION, PRCLL_DATE_CLOTURE, PRCLL_CODE_SOLUTION, PRCLL_CODE_CLOTURE, PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_NUM_RM,
-                   PRCLL_DATE_CESS_PAIEMENT, PRCLL_DATE_ACTE, PRCLL_NOM_DEBITEUR_PRINCIPAL
-            FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id
-            """, "v2.PROCEDURE_COLLECTIVE", ("@id", idPc));
-        await Copier("SELECT q.* FROM rcs.Personne AS q JOIN rcs.Identite AS e ON e.IdPersonne = q.Id JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+        foreach (var liste in new[] { "pcol.Solution", "pcol.MotifCloture", "pcol.TypeProcedure" }) await Copier($"SELECT Code, LibelleEdition FROM {liste}", liste);
+        await Copier("SELECT * FROM pcol.ProcedureCollective WHERE Id = @id", "pcol.ProcedureCollective", ("@id", idPc));
+        await Copier("SELECT q.* FROM rcs.Personne AS q JOIN rcs.Identite AS e ON e.IdPersonne = q.Id JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN pcol.ProcedureCollective AS p ON p.IdDossier = d.Id WHERE p.Id = @id",
                      "rcs.Personne", ("@id", idPc));
-        await Copier("SELECT e.* FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+        await Copier("SELECT e.* FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN pcol.ProcedureCollective AS p ON p.IdDossier = d.Id WHERE p.Id = @id",
                      "rcs.Identite", ("@id", idPc));
-        await Copier("SELECT d.* FROM rcs.Dossier AS d JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_DSRCS = d.Id WHERE p.PRCLL_ID_PRCLL = @id",
+        await Copier("SELECT d.* FROM rcs.Dossier AS d JOIN pcol.ProcedureCollective AS p ON p.IdDossier = d.Id WHERE p.Id = @id",
                      "rcs.Dossier", ("@id", idPc));
         await Copier("""
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
             FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX WHERE m.MQTT_CODE_MAQUETTE = @m
             """, "v2.GED_RIG", ("@m", maquette));
         await Copier("SELECT MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @m", "v2.MAQUETTE", ("@m", maquette));
-        var affaire = await Valeur(b.Greffe.Connexion, "SELECT PRCLL_NUM_PC + ' ' + PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE");
+        var affaire = await Valeur(b.Greffe.Connexion, "SELECT NumeroProcedure + ' ' + NomAffaire FROM pcol.ProcedureCollective");
         exiger(affaire.Length > 0, $"copie de dev : l'affaire {idPc} est lue ({affaire})");
 
         var id = await EditionAsync(b, "Certificat de faillite", maquette, "C", "PROC_COLL", idPc.ToString(CultureInfo.InvariantCulture), destinataire: "Document interne");

@@ -49,23 +49,23 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereType, CritereNumero, CritereNom];
 
-    // Les evenements d'une affaire (la colonne visee : EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_ID_PREVE).
+    // Les evenements d'une affaire (la colonne visee : IdInstance, IdProcedure, IdPrevention).
     private static string Evenements(string colonne, string id) => $"""
-        (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.{colonne} = {id}) AS NbEvenements,
-        (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.{colonne} = {id} AND e.EVNPR_DATE IS NULL) AS NbAVenir
+        (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.{colonne} = {id}) AS NbEvenements,
+        (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.{colonne} = {id} AND e.DateEvenement IS NULL) AS NbAVenir
         """;
 
     // Bloc : 0 instance, 1 PC, 2 prevention. /*i*/, /*p*/, /*r*/ : les filtres de chaque bloc.
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (SELECT 0 AS Bloc, i.INSTN_ID_INSTN AS Id, i.INSTN_NUM_ROLE AS Numero, i.INSTN_NOM_COURANT AS Nom,
-                     i.INSTN_DATE_ENROLEMENT AS DateCle, i.INSTN_CODE_AFFAIRE AS Code, {Evenements("EVNPR_ID_INSTN", "i.INSTN_ID_INSTN")}
+                     i.INSTN_DATE_ENROLEMENT AS DateCle, i.INSTN_CODE_AFFAIRE AS Code, {Evenements("IdInstance", "i.INSTN_ID_INSTN")}
               FROM v2.INSTANCE AS i WHERE 1 = 1 /*i*/
               UNION ALL
-              SELECT 1, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE, NULL, {Evenements("EVNPR_ID_PRCLL", "p.PRCLL_ID_PRCLL")}
-              FROM v2.PROCEDURE_COLLECTIVE AS p WHERE 1 = 1 /*p*/
+              SELECT 1, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE, NULL, {Evenements("IdProcedure", "p.Id")}
+              FROM pcol.ProcedureCollective AS p WHERE 1 = 1 /*p*/
               UNION ALL
-              SELECT 2, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE, r.PREVE_DATE_OUVERTURE, NULL, {Evenements("EVNPR_ID_PREVE", "r.PREVE_ID_PREVE")}
+              SELECT 2, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE, r.PREVE_DATE_OUVERTURE, NULL, {Evenements("IdPrevention", "r.PREVE_ID_PREVE")}
               FROM v2.PREVENTION AS r WHERE 1 = 1 /*r*/) AS l
         ORDER BY l.Bloc, l.Numero DESC, l.Id DESC
         """;
@@ -89,14 +89,14 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         {
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));
             Ajouter("(REPLACE(i.INSTN_NUM_ROLE, ' ', '') = @tn OR i.INSTN_NOM_COURANT LIKE @tl)",
-                    "(REPLACE(p.PRCLL_NUM_PC, ' ', '') = @tn OR p.PRCLL_NOM_AFFAIRE LIKE @tl)",
+                    "(REPLACE(p.NumeroProcedure, ' ', '') = @tn OR p.NomAffaire LIKE @tl)",
                     "(REPLACE(r.PREVE_NUM_PRV, ' ', '') = @tn OR r.PREVE_NOM_AFFAIRE LIKE @tl)", "@tn", CriteresConsultation.Numero(recherche.Texte));
         }
         if (recherche.Critere(CritereNumero) is { } numero)
-            Ajouter("REPLACE(i.INSTN_NUM_ROLE, ' ', '') = @numero", "REPLACE(p.PRCLL_NUM_PC, ' ', '') = @numero",
+            Ajouter("REPLACE(i.INSTN_NUM_ROLE, ' ', '') = @numero", "REPLACE(p.NumeroProcedure, ' ', '') = @numero",
                     "REPLACE(r.PREVE_NUM_PRV, ' ', '') = @numero", "@numero", CriteresConsultation.Numero(numero));
         if (recherche.Critere(CritereNom) is { } nom)
-            Ajouter("i.INSTN_NOM_COURANT LIKE @nom", "p.PRCLL_NOM_AFFAIRE LIKE @nom", "r.PREVE_NOM_AFFAIRE LIKE @nom", "@nom", FormeLigne.Contient(nom));
+            Ajouter("i.INSTN_NOM_COURANT LIKE @nom", "p.NomAffaire LIKE @nom", "r.PREVE_NOM_AFFAIRE LIKE @nom", "@nom", FormeLigne.Contient(nom));
         if (recherche.Critere(CritereType) is { } type)
         {
             // Le type d'entite : un groupe de l'ecran (Instance, Procédure collective, Prévention), son debut suffit.
@@ -138,16 +138,16 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
 
     private const string FicheInstance = """
         SELECT i.INSTN_NUM_ROLE AS Numero, i.INSTN_NOM_COURANT AS Nom, i.INSTN_CODE_AFFAIRE AS Code, i.INSTN_DATE_ENROLEMENT AS Ouverture,
-               i.INSTN_DATE_ACTE AS Acte, pc.PRCLL_NUM_PC AS Pc
+               i.INSTN_DATE_ACTE AS Acte, pc.NumeroProcedure AS Pc
         FROM v2.INSTANCE AS i
-        LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+        LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
         WHERE i.INSTN_ID_INSTN = @id
         """;
 
     private const string FichePc = """
-        SELECT p.PRCLL_NUM_PC AS Numero, p.PRCLL_NOM_AFFAIRE AS Nom, NULL AS Code, p.PRCLL_DATE_OUVERTURE AS Ouverture,
-               p.PRCLL_DATE_ACTE AS Acte, NULL AS Pc
-        FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @id
+        SELECT p.NumeroProcedure AS Numero, p.NomAffaire AS Nom, NULL AS Code, p.DateOuverture AS Ouverture,
+               p.DateActe AS Acte, NULL AS Pc
+        FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
         """;
 
     private const string FichePrevention = """
@@ -171,11 +171,11 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
 
     // Survenus : EVNPR_DATE ; futurs : sans elle, a leurs dates mini et maxi.
     private const string Evenement = """
-        SELECT COALESCE(c.R_CODEEVEPRO_LIBELLE_ECRAN, e.EVNPR_CODE_EVE_PRO) AS Libelle, e.EVNPR_DATE, e.EVNPR_DATE_MINI, e.EVNPR_DATE_MAXI
-        FROM v2.EVENEMENT_PROCEDURE AS e
-        LEFT JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = e.EVNPR_CODE_EVE_PRO
-        WHERE e./*colonne*/ = @id AND e.EVNPR_DATE IS /*survenu*/ NULL
-        ORDER BY ISNULL(e.EVNPR_DATE, e.EVNPR_DATE_MAXI) DESC, e.EVNPR_ID_EVNPR DESC
+        SELECT COALESCE(c.Libelle, e.TypeEvenement) AS Libelle, e.DateEvenement AS EVNPR_DATE, e.DateMinimale AS EVNPR_DATE_MINI, e.DateMaximale AS EVNPR_DATE_MAXI
+        FROM pcol.Evenement AS e
+        LEFT JOIN pcol.TypeEvenement AS c ON c.Code = e.TypeEvenement
+        WHERE e./*colonne*/ = @id AND e.DateEvenement IS /*survenu*/ NULL
+        ORDER BY ISNULL(e.DateEvenement, e.DateMaximale) DESC, e.Id DESC
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -197,7 +197,7 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
                 new(ChampActe, FormeLigne.DateFiche(FormeLigne.DateDe(r, "Acte"))), new(ChampPc, FormeLigne.Texte(r, "Pc")),
             ];
         }
-        var colonne = bloc switch { 0 => "EVNPR_ID_INSTN", 1 => "EVNPR_ID_PRCLL", _ => "EVNPR_ID_PREVE" };
+        var colonne = bloc switch { 0 => "IdInstance", 1 => "IdProcedure", _ => "IdPrevention" };
         string[] Evt(SqlDataReader e) =>
         [
             FormeLigne.Texte(e, "Libelle"), FormeLigne.Date(FormeLigne.DateDe(e, "EVNPR_DATE")),

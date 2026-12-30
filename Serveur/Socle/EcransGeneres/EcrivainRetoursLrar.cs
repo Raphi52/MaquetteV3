@@ -192,14 +192,14 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             var survenu = date ?? geste.Maintenant;
             int? consignation = null;
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0
-                  AND EVNPR_CODE_EVE_PRO IN ('{string.Join("', '", ReceptionsConsignation)}')
-                ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+                SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement
+                WHERE IdInstance = @i AND EstSurvenu = 0 AND EstDelaiExpire = 0
+                  AND TypeEvenement IN ('{string.Join("', '", ReceptionsConsignation)}')
+                ORDER BY NumeroOrdre, Id
                 """, ct, new SqlParameter("@i", l.IdInstance)))
                 if (await r.ReadAsync(ct)) consignation = r.GetInt32(0);
             if (consignation is { } dejaLa)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUMERO_SOURCE_EP_LIE = @s WHERE EVNPR_ID_EVNPR = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET NumeroSourceLie = @s WHERE Id = @id", ct,
                     new SqlParameter("@s", l.NumeroSourceFutur), new SqlParameter("@id", dejaLa));
             var futur = await EvenementsProcedureV2.PasserEnSurvenuAsync(geste, l.IdFutur, l.IdInstance, l.CodeFutur, l.NumeroSourceFutur, survenu,
                                                                          consignation is null, ct);
@@ -219,22 +219,20 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     /// </summary>
     private static async Task<Lie?> LieAsync(GesteEnCours geste, string numero, IReadOnlyCollection<string> duGeste, CancellationToken ct)
     {
-        var evenements = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
         var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!new[] { "EVNPR_NUMERO_SOURCE", "EVNPR_ID_INSTN", "EVNPR_NUMERO_SOURCE_EP_LIE", "EVNPR_SURVENU", "EVNPR_DELAI_EXPIRE", "EVNPR_NUM_ORDRE" }.All(evenements.Contains)
-            || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
+        if (!editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
         int idFutur, idInstance;
         string codeFutur, sourceFutur, source, role;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.EVNPR_ID_EVNPR, f.EVNPR_CODE_EVE_PRO, f.EVNPR_NUMERO_SOURCE, f.EVNPR_ID_INSTN, ev.EVNPR_NUMERO_SOURCE AS SOURCE_EP,
+            SELECT TOP (1) f.Id AS EVNPR_ID_EVNPR, f.TypeEvenement AS EVNPR_CODE_EVE_PRO, f.NumeroSource AS EVNPR_NUMERO_SOURCE, f.IdInstance AS EVNPR_ID_INSTN, ev.NumeroSource AS SOURCE_EP,
                    i.INSTN_NUM_ROLE
             FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS f ON f.EVNPR_NUMERO_SOURCE_EP_LIE = ev.EVNPR_NUMERO_SOURCE AND f.EVNPR_ID_INSTN = ev.EVNPR_ID_INSTN
-                                                   AND f.EVNPR_SURVENU = 0 AND f.EVNPR_DELAI_EXPIRE = 0
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.EVNPR_ID_INSTN
+            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
+                                                   AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
+            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = f.IdInstance
             WHERE de.DMNED_NUM_LRAR = @n
-            ORDER BY de.DMNED_ID_DMNED, f.EVNPR_NUM_ORDRE, f.EVNPR_ID_EVNPR
+            ORDER BY de.DMNED_ID_DMNED, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -277,23 +275,20 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     /// </summary>
     private static async Task<string?> RefusAccuseOppositionAsync(GesteEnCours geste, string numero, DateTime? date, CancellationToken ct)
     {
-        var evenements = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
         var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!new[] { "EVNPR_NUMERO_SOURCE", "EVNPR_ID_INSTN", "EVNPR_NUMERO_SOURCE_EP_LIE", "EVNPR_SURVENU", "EVNPR_DELAI_EXPIRE", "EVNPR_NUM_ORDRE",
-                     "EVNPR_DATE_MAXI", "EVNPR_DATE_MINI", "EVNPR_DATE_FIXE" }.All(evenements.Contains)
-            || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
+        if (!editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
         string code, role;
         DateTime? prevue, opposition;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.EVNPR_CODE_EVE_PRO, COALESCE(f.EVNPR_DATE_MAXI, f.EVNPR_DATE_MINI, f.EVNPR_DATE_FIXE) AS Prevue, ev.EVNPR_DATE AS Opposition,
+            SELECT TOP (1) f.TypeEvenement AS EVNPR_CODE_EVE_PRO, COALESCE(f.DateMaximale, f.DateMinimale, f.DateFixe) AS Prevue, ev.DateEvenement AS Opposition,
                    i.INSTN_NUM_ROLE
             FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS f ON f.EVNPR_NUMERO_SOURCE_EP_LIE = ev.EVNPR_NUMERO_SOURCE AND f.EVNPR_ID_INSTN = ev.EVNPR_ID_INSTN
-                                                   AND f.EVNPR_SURVENU = 0 AND f.EVNPR_DELAI_EXPIRE = 0
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.EVNPR_ID_INSTN
+            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
+                                                   AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
+            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.IdInstance
             WHERE de.DMNED_NUM_LRAR = @n
-            ORDER BY de.DMNED_ID_DMND, f.EVNPR_NUM_ORDRE, f.EVNPR_ID_EVNPR
+            ORDER BY de.DMNED_ID_DMND, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -328,15 +323,15 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     /// </summary>
     private static async Task<bool> SurveillanceAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        var evenements = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var evenements = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         var relances = await EditionsV2.ColonnesAsync(geste, "rcs.Relance", ct);
         var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!evenements.Contains("EVNPR_NUMERO_SOURCE") || !evenements.Contains("EVNPR_ID_INSTN") || !relances.Contains("IdInstance")
+        if (!evenements.Contains("NumeroSource") || !evenements.Contains("IdInstance") || !relances.Contains("IdInstance")
             || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return false;
         await using var r = await geste.LireAsync("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = ev.EVNPR_ID_INSTN
+            INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = ev.IdInstance
             WHERE de.DMNED_NUM_LRAR = @n
             """, ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;

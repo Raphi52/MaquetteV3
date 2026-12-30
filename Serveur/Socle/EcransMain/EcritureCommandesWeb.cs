@@ -572,21 +572,21 @@ public static partial class EcritureCommandesWeb
         int ordre;
         string? type;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(MAX(EVNPR_NUM_ORDRE),0)+1,
-                (SELECT R_CODEEVEPRO_TYPE_EVE_PRO FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR='CERTFAILL')
-            FROM v2.EVENEMENT_PROCEDURE WITH (UPDLOCK,HOLDLOCK) WHERE EVNPR_ID_PRCLL=@id
+            SELECT ISNULL(MAX(pcol.Evenement.NumeroOrdre),0)+1,
+                (SELECT pcol.TypeEvenement.FamilleEvenement FROM pcol.TypeEvenement WHERE pcol.TypeEvenement.Code='CERTFAILL')
+            FROM pcol.Evenement WITH (UPDLOCK,HOLDLOCK) WHERE pcol.Evenement.IdProcedure=@id
             """, ct, new SqlParameter("@id", procedure)))
         {
             await r.ReadAsync(ct);
             ordre = r.GetInt32(0);
             type = r[1] as string;
         }
-        await geste.InsererAsync("v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+        await geste.InsererAsync("pcol.Evenement", "Id", new Dictionary<string, object?>
         {
-            ["EVNPR_ID_PRCLL"] = procedure, ["EVNPR_NUM_ORDRE"] = checked((short)ordre),
-            ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
-            ["EVNPR_CODE_EVE_PRO"] = "CERTFAILL", ["EVNPR_TYPE_EVE_PRO"] = type, ["EVNPR_DATE"] = geste.Maintenant.Date,
-            ["EVNPR_AUTEUR"] = geste.Agent.CompteWindows, ["EVNPR_TEXTE"] = $"Certificat de faillite délivré par {geste.Agent.CompteWindows}",
+            ["IdProcedure"] = procedure, ["NumeroOrdre"] = checked((short)ordre),
+            ["NumeroSource"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
+            ["TypeEvenement"] = "CERTFAILL", ["FamilleEvenement"] = type, ["DateEvenement"] = geste.Maintenant.Date,
+            ["Auteur"] = geste.Agent.CompteWindows, ["Texte"] = $"Certificat de faillite délivré par {geste.Agent.CompteWindows}",
         }, ct);
     }
 

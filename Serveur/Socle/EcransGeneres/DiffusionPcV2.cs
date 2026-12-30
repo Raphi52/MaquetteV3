@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// La section « Diffusion et débiteur » de la fiche PROC_MPC (lot 30 du plan-0b5d53ce, 07/12/2026) : les trois informations de diffusion d'une PC,
-/// dans v2.PROCEDURE_COLLECTIVE (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL).
+/// dans pcol.ProcedureCollective (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL).
 ///
 /// SOURCE (ancien RIG) : ETP_PROCEDURE_COLLECTIVE, OPE_PROCEDURE_COLLECTIVE.cs:179-205 (ultTBNomDebiteurPrincipal « Nom débiteur principal » ;
 /// ultTBInformations « Informations complémentaires », liée à PRCLL_DIFFUSION_MINITEL ; ultChBNonDiffusable « Non diffusable ») ; longueurs :
@@ -88,19 +88,19 @@ internal static class DiffusionPcV2
         var parametres = new List<SqlParameter> { new("@id", p.Id) };
         if (prevue.Avant.ContainsKey(ChampNonDiffusable))
         {
-            sets.Add("PRCLL_NON_DIFFUSABLE = @nonDiffusable");
+            sets.Add("EstNonDiffusable = @nonDiffusable");
             parametres.Add(new SqlParameter("@nonDiffusable", prevue.NonDiffusable));
         }
         if (prevue.Avant.ContainsKey(ChampMinitel))
         {
-            sets.Add("PRCLL_DIFFUSION_MINITEL = @minitel");
+            sets.Add("InformationsComplementaires = @minitel");
             parametres.Add(new SqlParameter("@minitel", (object?)(prevue.Minitel.Length == 0 ? null : prevue.Minitel) ?? DBNull.Value));
         }
         if (prevue.Avant.ContainsKey(ChampNomDebiteur))
         {
-            sets.Add("PRCLL_NOM_DEBITEUR_PRINCIPAL = @nomDebiteur");
+            sets.Add("NomDebiteurPrincipal = @nomDebiteur");
             parametres.Add(new SqlParameter("@nomDebiteur", (object?)(prevue.NomDebiteur.Length == 0 ? null : prevue.NomDebiteur) ?? DBNull.Value));
         }
-        await geste.EcrireAsync($"UPDATE v2.PROCEDURE_COLLECTIVE SET {string.Join(", ", sets)} WHERE PRCLL_ID_PRCLL = @id", ct, [.. parametres]);
+        await geste.EcrireAsync($"UPDATE pcol.ProcedureCollective SET {string.Join(", ", sets)} WHERE Id = @id", ct, [.. parametres]);
     }
 }

@@ -140,27 +140,24 @@ internal static class CreancesPcV2
     private static readonly string[] AudienceColonnes =
         ["CRTRA_ID_CAB", "CRTRA_TYPE_CLASSEMENT", "CRTRA_HEURE_CONVOC", "CRTRA_LIEU_CONTEST_CREANCE", "CRTRA_DATE_ACTE", "CRTRA_ID_ADRBS_MAND"];
 
-    /// <summary>La PC d'une creance : son id, son numero, sa date d'ouverture (ou de sauvegarde), son nom de fichier, son etat info, son
+    /// <summary>La PC d'une creance : son id, son numero, sa date d'ouverture (ou de sauvegarde), son nom de fichier, son
     /// entreprise (PRCLL_ID_RPRTR : le representant du defendeur de l'instance, 497611) et son client (PRCLL_ID_CLIEN : la facture).</summary>
-    internal sealed record Pc(int Id, string Numero, DateTime? DateSauvOuv, string? NomAffaireFichier, string? EtatInfo, int? IdEntreprise, int? IdClient,
+    internal sealed record Pc(int Id, string Numero, DateTime? DateSauvOuv, string? NomAffaireFichier, int? IdEntreprise, int? IdClient,
                               int? IdDossier, int? IdNonInscrit);
 
     /// <summary>La PC de la creance transitoire (CRTRA_NUM_PC = PRCLL_NUM_PC, CreanceTransitoire.cs:59-73) ; null si absente. Son debiteur est lu par
     /// ses liens (PRCLL_ID_DSRCS, PRCLL_ID_NINSC : CreationPcV2.DebiteurDePartieAsync), pas par son numero.</summary>
     internal static async Task<Pc?> PcAsync(GesteEnCours geste, Transitoire t, CancellationToken ct)
     {
-        var presentes = await RelancesRsurv.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
-        string C(string c) => presentes.Contains(c) ? c : $"NULL AS {c}";
-        var dossier = C("PRCLL_ID_DSRCS");
-        var ninsc = C("PRCLL_ID_NINSC");
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) PRCLL_ID_PRCLL, PRCLL_NUM_PC, ISNULL(PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_OUVERTURE) AS DateSauvOuv,
-                   PRCLL_NOM_AFFAIRE_FICHIER, PRCLL_ETAT_INFO, PRCLL_ID_RPRTR, PRCLL_ID_CLIEN, {dossier}, {ninsc}
-            FROM v2.PROCEDURE_COLLECTIVE WITH (UPDLOCK, HOLDLOCK) WHERE PRCLL_NUM_PC = @num ORDER BY PRCLL_ID_PRCLL
+            SELECT TOP (1) Id AS PRCLL_ID_PRCLL, NumeroProcedure AS PRCLL_NUM_PC, ISNULL(DateSauvegarde, DateOuverture) AS DateSauvOuv,
+                   NomAffaireFichier AS PRCLL_NOM_AFFAIRE_FICHIER, IdIdentite AS PRCLL_ID_RPRTR, IdClient AS PRCLL_ID_CLIEN, {DebiteurPc.Dossier("pcol.ProcedureCollective")} AS PRCLL_ID_DSRCS,
+                   {DebiteurPc.NonInscrit("pcol.ProcedureCollective")} AS PRCLL_ID_NINSC
+            FROM pcol.ProcedureCollective WITH (UPDLOCK, HOLDLOCK) WHERE NumeroProcedure = @num ORDER BY Id
             """, ct, new SqlParameter("@num", (object?)t.NumPc ?? DBNull.Value));
         if (!await r.ReadAsync(ct)) return null;
         return new Pc(r.GetInt32(0), FormeLigne.Texte(r, "PRCLL_NUM_PC"), FormeLigne.DateDe(r, "DateSauvOuv"),
-            r["PRCLL_NOM_AFFAIRE_FICHIER"] as string, r["PRCLL_ETAT_INFO"] as string,
+            r["PRCLL_NOM_AFFAIRE_FICHIER"] as string,
             CriteresConsultation.EntierDe(r, "PRCLL_ID_RPRTR"), CriteresConsultation.EntierDe(r, "PRCLL_ID_CLIEN"),
             CriteresConsultation.EntierDe(r, "PRCLL_ID_DSRCS"), CriteresConsultation.EntierDe(r, "PRCLL_ID_NINSC"));
     }
@@ -268,19 +265,17 @@ internal static class CreancesPcV2
         return (new CreanceIntegree(creance, ordre, creancier, pc.Id, pc.Numero, demande), null, null);
     }
 
-    /// <summary>La procedure sauvee avec chaque creance, admission comme contestation (CreanceTransitoire.SauveImportation, :1069 : procedureCollective.Sauve) : son compteur, sa date de mise a
+    /// <summary>La procedure sauvee avec chaque creance, admission comme contestation (CreanceTransitoire.SauveImportation, :1069 : procedureCollective.Sauve) : sa date de mise a
     /// jour, le nom que le fichier du mandataire lui donne (IntegrationCreances.cs:522-530) et son etat recalcule.</summary>
     internal static async Task SauverProcedureAsync(GesteEnCours geste, int idPc, string? nomDebiteur, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.PROCEDURE_COLLECTIVE SET
-                PRCLL_COMPTEUR_MAJ = ISNULL(PRCLL_COMPTEUR_MAJ, 0) + 1, PRCLL_DATE_MAJ = @maintenant,
-                PRCLL_ETAT_INFO = CASE WHEN PRCLL_ETAT_INFO IN ('1', '2') THEN PRCLL_ETAT_INFO
-                                       WHEN PRCLL_ETAT_INFO IN ('3', '4', '5', '6') THEN '2' ELSE '1' END,
-                PRCLL_NOM_AFFAIRE_FICHIER = CASE WHEN @debiteur IS NOT NULL AND @debiteur <> PRCLL_NOM_AFFAIRE
-                                                 AND ISNULL(PRCLL_NOM_AFFAIRE_FICHIER, '') <> @debiteur THEN LEFT(@debiteur, 250)
-                                                 ELSE PRCLL_NOM_AFFAIRE_FICHIER END
-            WHERE PRCLL_ID_PRCLL = @id
+            UPDATE pcol.ProcedureCollective SET
+                ModifieeLe = @maintenant,
+                NomAffaireFichier = CASE WHEN @debiteur IS NOT NULL AND @debiteur <> NomAffaire
+                                                 AND ISNULL(NomAffaireFichier, '') <> @debiteur THEN LEFT(@debiteur, 250)
+                                                 ELSE NomAffaireFichier END
+            WHERE Id = @id
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debiteur", (object?)nomDebiteur ?? DBNull.Value),
             new SqlParameter("@id", idPc));
         // ProcedureCollective.Sauve (:2959-2965) recalcule aussi l'etat et le type de la PC et son acte de saisine : le meme calcul que la fiche
@@ -296,7 +291,7 @@ internal static class CreancesPcV2
     internal static async Task<(DemandeCreee? Demande, string Nom, string? Refus)> DemandeDuLotAsync(GesteEnCours geste, string mode, int nombre, int idPc, string numPc, CancellationToken ct)
     {
         var nomPc = "";
-        await using (var r = await geste.LireAsync("SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id", ct, new SqlParameter("@id", idPc)))
+        await using (var r = await geste.LireAsync("SELECT NomAffaire AS PRCLL_NOM_AFFAIRE FROM pcol.ProcedureCollective WHERE Id = @id", ct, new SqlParameter("@id", idPc)))
             if (await r.ReadAsync(ct)) nomPc = FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE");
         var (demande, refus) = await CreerDemandeAvecArriveeAsync(geste, "INTCREA", "V", ct);
         if (demande is null) return (null, "", refus);

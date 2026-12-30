@@ -186,10 +186,10 @@ static class ContreLaBase
             SELECT TOP (6) g.Id AS Diligence, r.Id AS Relance, ISNULL(r.IdInstance, 0) AS Instance, ISNULL(a.IdDossier, 0) AS Dossier, ISNULL(g.IdParametreDiligence, 0) AS Parametre,
                    ISNULL(g.IdActionRcs, 0) AS Action, ISNULL(pli.DMNED_ID_DMNED, 0) AS Edition, ISNULL(pli.DMNED_NUM_LRAR, '') AS Lrar
             FROM rcs.Diligence AS g JOIN rcs.Relance AS r ON r.IdDiligence = g.Id LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-            OUTER APPLY (SELECT TOP (1) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR FROM v2.EVENEMENT_PROCEDURE AS ev
-                         JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            OUTER APPLY (SELECT TOP (1) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR FROM pcol.Evenement AS ev
+                         JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
                          JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-                         WHERE ev.EVNPR_ID_INSTN = r.IdInstance ORDER BY de.DMNED_ID_DMNED) AS pli
+                         WHERE ev.IdInstance = r.IdInstance ORDER BY de.DMNED_ID_DMNED) AS pli
             ORDER BY CASE WHEN pli.DMNED_NUM_LRAR IS NULL THEN 1 ELSE 0 END, CASE WHEN r.IdInstance IS NULL THEN 1 ELSE 0 END, CASE WHEN g.IdParametreDiligence IS NULL THEN 1 ELSE 0 END, g.Id DESC
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync();

@@ -58,7 +58,7 @@ public sealed class ReglesCasier : IReglesImport
                 ("date de la communication au juge ou au parquet (570 demandes), qu'aucun ecran de la V3 ne lit", "DATE_JUGE DATE_PARQUET"),
                 ("evenement et annulation que RIG v2 n'a jamais remplis", "ID_EVNPC DECISION RAISON_ANNULATION_FNIG")),
         },
-        ("IdAction", null), ("IdIdentite", Demande), ("IdAdresse", "ADRESSE_BASE"), ("IdCompte", null))
+        ("IdAction", null), ("IdEvenement", null), ("IdIdentite", Demande), ("IdAdresse", "ADRESSE_BASE"), ("IdCompte", null))
         with { Numeros = [new("Numero", $"SELECT CSRJD_NUM_CHRONO FROM dbo.{Demande}")] };
 
     // ------------------------------------------------------------------------------------------------ Les interdictions de gerer

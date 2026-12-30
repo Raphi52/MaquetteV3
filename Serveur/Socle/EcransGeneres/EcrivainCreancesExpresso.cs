@@ -82,7 +82,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
         else
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) PRCLL_NOM_AFFAIRE, ISNULL(PRCLL_DATE_SAUVEGARDE, PRCLL_DATE_OUVERTURE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = @n
+                SELECT TOP (1) NomAffaire AS PRCLL_NOM_AFFAIRE, ISNULL(DateSauvegarde, DateOuverture) FROM pcol.ProcedureCollective WHERE NumeroProcedure = @n
                 """, ct, new SqlParameter("@n", numero));
             if (await r.ReadAsync(ct)) { pcTrouvee = true; nomPc = FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE"); ouverture = r.IsDBNull(1) ? null : r.GetDateTime(1); }
         }

@@ -35,4 +35,4 @@ ids: 1316171
 resultat: refuse
 message: Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : 2027P16171
 erreur: ligne 1316171 = Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : 2027P16171
-controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 AND PRCLL_ID_CLIEN IS NULL => 1
+controle: SELECT COUNT(*) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316171 AND PRCLL_ID_CLIEN IS NULL => 1

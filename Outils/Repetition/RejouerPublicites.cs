@@ -45,7 +45,7 @@ internal static partial class RejouerFormalite
         var evenements = publicites.SelectMany(p => new[] { p["EVNPA_ID_EVNPR_INST"], p["EVNPA_ID_EVNPR_PC"] }).Where(e => e is int).Select(e => (int)e!).ToList();
         foreach (var p in publicites)
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.EVENEMENT_PROCEDURE_EN_ATTENTE SET EVNPA_DATE_TRAITEMENT = NULL, EVNPA_ID_UTLST_TRAITEMENT = NULL, EVNPA_ID_EVNPR_INST = NULL, EVNPA_ID_EVNPR_PC = NULL WHERE EVNPA_ID_EVNPA = @p;
+                UPDATE pcol.EvenementEnAttente SET TraiteLe = NULL, IdCompte = NULL, IdEvenementInstance = NULL, IdEvenementProcedure = NULL WHERE Id = @p;
                 UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3' WHERE DCJDC_ID_DCJDC = @dj;
                 """, ("@p", p["EVNPA_ID_EVNPA"]), ("@dj", p["Decision"]));
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
@@ -65,11 +65,11 @@ internal static partial class RejouerFormalite
         jour = DateTime.MinValue;
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE", await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", idDemande)),
             await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d ORDER BY 1", ("@d", neuve["DMND_ID_DMND"])), sortie);
-        var faits = (await LireAsync(v3, $"SELECT EVNPA_ID_EVNPR_INST AS i, EVNPA_ID_EVNPR_PC AS p FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN ({string.Join(",", ids)}) ORDER BY EVNPA_ID_EVNPA"))
+        var faits = (await LireAsync(v3, $"SELECT IdEvenementInstance AS i, IdEvenementProcedure AS p FROM pcol.EvenementEnAttente WHERE Id IN ({string.Join(",", ids)}) ORDER BY Id"))
             .SelectMany(e => new[] { e["i"], e["p"] }).Where(e => e is int).Select(e => (int)e!).ToList();
         if (evenements.Count > 0 && faits.Count > 0)
             ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", await LireAsync(v2, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({string.Join(",", evenements)}) ORDER BY EVNPR_ID_EVNPR", retirer: ApresIntegration),
-                await LireAsync(v3, $"SELECT * FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({string.Join(",", faits)}) ORDER BY EVNPR_ID_EVNPR"), sortie);
+                await LireAsync(v3, $"SELECT * FROM {{EVENEMENT_PROCEDURE}} WHERE EVNPR_ID_EVNPR IN ({string.Join(",", faits)}) ORDER BY EVNPR_ID_EVNPR"), sortie);
 
         var nees = await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(day, 1, @j) ORDER BY DMNED_ID_DMNED", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
         var produites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));

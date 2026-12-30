@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Import;
 /// CE QUE LA V2 PORTE ET QUE LA V3 DOIT RETROUVER, vu depuis la table V2 (lot 15 du plan-ed72ac5b, 21/12/2026) :
 ///  - LA REPARTITION : une table V2 qui donne plusieurs tables V3 doit donner chacune de ses lignes UNE fois. Une ligne qu'aucune regle ne prend
 ///    (ni declaree ecartee) est perdue ; une ligne que deux regles prennent est comptee deux fois. Une regle qui prend d'autres colonnes de
-///    lignes deja prises le dit (<see cref="OrigineV2.EstComplement"/>).
+///    lignes deja prises le dit (<see cref="OrigineV2.EstComplement"/>), et si personne ne prend encore ces lignes, <see cref="OrigineV2.EstEncoreEnV2"/>.
 ///  - LES COLONNES : une colonne V2 qui porte une valeur est reprise, ou ecartee avec sa raison. Recompte a chaque import : une colonne vide dans
 ///    un greffe peut etre pleine dans un autre.
 /// Toutes les regles declarees comptent, meme celles d'un autre domaine.
@@ -27,6 +27,13 @@ internal static class ControleOrigines
         {
             var siennes = toutes.Where(r => r.Table.Origine is { } o && string.Equals(o.Table, table, StringComparison.OrdinalIgnoreCase)).ToList();
             var cible = regles.First(r => string.Equals(r.Table.Origine!.Table, table, StringComparison.OrdinalIgnoreCase)).Table.Nom;
+            if (siennes.Any(r => r.Table.Origine!.EstEncoreEnV2))
+            {
+                controles++;
+                if (siennes.Where(r => !r.Table.Origine!.EstComplement).Select(r => r.Table.Nom).ToList() is { Count: > 0 } reprise)
+                    ecart(cible, $"repartition {table}", null, null, $"{table} est dite encore lue dans v2, mais {string.Join(", ", reprise)} la reprend : retirer EstEncoreEnV2");
+                else continue;
+            }
             if (await RepartitionAsync(v2, table, cible, siennes, ecart, ct)) controles++;
             controles++;
             var (reprises, ecartees) = Reprises(siennes);

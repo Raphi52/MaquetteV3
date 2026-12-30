@@ -304,12 +304,12 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
             var ecrit = await EvenementsProcedureV2.SurvenuAsync(geste, instance.Id, codeEve, dateEve, avecFutur: ajoute, ct);
             var piece = ecrit.Evenements[0].AvecPieceNumerisee && avecPieces && !(pieceRequeteSeule && codeEve == EvenementNotification);
             if (ecrit.Evenements[0].AvecPieceNumerisee && !piece)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_AVEC_PIECE_NUMERISE = 0 WHERE EVNPR_ID_EVNPR = @e", ct, new SqlParameter("@e", ecrit.IdSurvenu));
+                await geste.EcrireAsync("UPDATE pcol.Evenement SET APieceNumerisee = 0 WHERE Id = @e", ct, new SqlParameter("@e", ecrit.IdSurvenu));
             if (piece && deposant.Length > 0)
                 await geste.EcrireAsync("""
-                    UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_TYPE_DEPOSANT_GED = @type, EVNPR_NOM_DEPOSANT_GED = @nom, EVNPR_ID_DEPOSANT_GED = @avocat WHERE EVNPR_ID_EVNPR = @e
+                    UPDATE pcol.Evenement SET TypeDeposant = @type, NomDeposant = @nom, IdDeposant = @avocat WHERE Id = @e
                     """, ct, new SqlParameter("@type", avocatDeposant is null ? "AUTRE" : "MANDATAIRE"), Entier("@avocat", avocatDeposant?.Id),
-                    new SqlParameter("@nom", System.Data.SqlDbType.VarChar, 128) { Value = avocatDeposant is null ? deposant : DBNull.Value }, new SqlParameter("@e", ecrit.IdSurvenu));
+                    new SqlParameter("@nom", System.Data.SqlDbType.NVarChar, 128) { Value = avocatDeposant is null ? deposant : DBNull.Value }, new SqlParameter("@e", ecrit.IdSurvenu));
             if (!evenementLie && (evenementLie = piece))
                 await DemandesRcs.AjouterObjetAsync(geste, demande.Id, DemandesRcs.Evenement, ecrit.IdSurvenu, ct);
             bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, codeBarre: piece));
@@ -424,7 +424,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         }
         var idDossier = await geste.InsererAsync("v2.DOSSIER_JUDICIAIRE", "DSJUD_ID_DSJUD",
             new Dictionary<string, object?> { ["DSJUD_NUM_DOSSIER"] = dossier, ["DSJUD_NOM_DOSSIER"] = nomDossier }, ct);
-        var texteActe = await RelancesRsurv.Scalaire(geste, "SELECT R_CODEACTEPR_DEVELOPPE_EDIT FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @a", ct,
+        var texteActe = await RelancesRsurv.Scalaire(geste, "SELECT LibelleDeveloppe AS R_CODEACTEPR_DEVELOPPE_EDIT FROM pcol.TypeActeProcedure WHERE Code = @a", ct,
                                                      new SqlParameter("@a", acte)) is string developpe && developpe.Trim().Length > 0
             ? developpe.Trim() + (dateActe is { } le ? $" du {FormeLigne.Date(le)}" : "") : null;
         var note = Saisi(geste, EtapeInstance, ChampNote);
@@ -584,7 +584,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     /// <summary>Une saisine d'office (ISO 20) ou une requête (ISO 02) du parquet (auteur 3) : CODE_ACTE_PROCE.cs:45-67.</summary>
     private static async Task<bool> OfficeOuParquetAsync(GesteEnCours geste, string acte, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_CODEACTEPR_ISO, R_CODEACTEPR_AUTEUR_SAISINE FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = @a", ct,
+        await using var r = await geste.LireAsync("SELECT CodeActe AS R_CODEACTEPR_ISO, AuteurSaisine AS R_CODEACTEPR_AUTEUR_SAISINE FROM pcol.TypeActeProcedure WHERE Code = @a", ct,
             new SqlParameter("@a", acte));
         if (!await r.ReadAsync(ct)) return false;
         var iso = FormeLigne.Texte(r, "R_CODEACTEPR_ISO").Trim();

@@ -145,7 +145,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
 
     /// <summary>Les tables que lit la famille des references (une base de banc n'en porte qu'une partie, une base de greffe toutes).</summary>
     private static readonly string[] TablesReferences =
-        ["v2.INSTANCE", "v2.PREVENTION", "v2.PROCEDURE_COLLECTIVE", "v2.INTERVENANT_PC", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
+        ["v2.INSTANCE", "v2.PREVENTION", "pcol.ProcedureCollective", "v2.INTERVENANT_PC", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
 
     /// <summary>
     /// Les destinataires « references » de l'instance que les supplements du document nomment, comme RIG v2 les ajoute a la grille
@@ -177,9 +177,9 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         var civilite = A("ref.Civilite", "LibelleDeveloppe")
             ? "ISNULL(UPPER(LEFT(cv.LibelleDeveloppe, 1)) + LOWER(SUBSTRING(cv.LibelleDeveloppe, 2, 4000)) + ' ', '')" : "''";
         var prevention = A("v2.INSTANCE", "INSTN_ID_PREVE") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
-        var pc = A("v2.INSTANCE", "INSTN_ID_PRCLL") && A("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL");
+        var pc = A("v2.INSTANCE", "INSTN_ID_PRCLL") && A("pcol.ProcedureCollective", "Id");
         var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.INSTN_ID_PREVE)" : "1 = 0";
-        var aPc = pc ? "EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS c0 WHERE c0.PRCLL_ID_PRCLL = ri.INSTN_ID_PRCLL)" : "1 = 0";
+        var aPc = pc ? "EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS c0 WHERE c0.Id = ri.INSTN_ID_PRCLL)" : "1 = 0";
         var familles = new List<string>();
         if (prevention)
             familles.Add($"""

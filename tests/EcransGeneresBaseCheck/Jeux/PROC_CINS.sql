@@ -222,8 +222,6 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'INS_MAX_FEUILLES_ENVELOPP
 -- changerait la liste de toutes les PC de PROC_MPC.attendu (fichier d'un autre lot) ; il reste au code, non prouve au banc.
 -- Les colonnes que RIG v2 lit et que le banc n'a pas encore (PRCLL_NON_DIFFUSABLE, R_CODECLOTUR_ARRET_DIFF_INFO) sont ajoutees ici, comme PROC_DEP.sql
 -- le fait pour les siennes (IF COL_LENGTH) : le certificat lit la PC de chaque debiteur (le contrôle PC passe avant les autres motifs).
-IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NON_DIFFUSABLE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NON_DIFFUSABLE bit NULL;
-IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
 -- X2 DU BANC (1 313 303) : un B1 (2013B13303) et un B2 PLUS RECENT (2014B13304) ; MENTION DU BANC (1 313 305) : un B1 (2015B13305, le plus recent)
 -- et un B2 plus ancien (2010B13306).
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);

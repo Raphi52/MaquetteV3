@@ -60,8 +60,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
         SELECT p.*, n.Libelle AS LibelleNature, n.GestionDiligence AS Gestion, e.Denomination,
                pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
                (SELECT COUNT(*) FROM rcs.Exercice AS x WHERE x.IdDiligence = p.IdDiligence) AS Exercices,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS rt WHERE rt.EVNPR_ID_INSTN = p.IdInstance
-                                 AND rt.EVNPR_CODE_EVE_PRO LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS rt WHERE rt.IdInstance = p.IdInstance
+                                 AND rt.TypeEvenement LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
                (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
                 AND q.Nom = 'ModaliteRetraitRole' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ModaliteRetraitRole,
                (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
@@ -75,8 +75,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.LRAR_DEMAT AS ld ON li.LRARI_NUM_LRAR = ld.LRDMT_NUM_LRAR
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.EVNPR_ID_INSTN
+            INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.IdInstance
             INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.INSTN_ID_INSTN
             INNER JOIN rcs.Diligence AS g ON rr.IdDiligence = g.Id
             INNER JOIN rcs.Action AS a ON g.IdActionRcs = a.Id
