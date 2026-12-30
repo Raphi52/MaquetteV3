@@ -26,6 +26,8 @@ import {
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { Intitule } from '../../composants/Vignette'
+import { blocsLarges, famillesDe, tailleDeSection } from '../../composants/blocs'
+import { Bloc, Mosaique } from '../../composants/Mosaique'
 
 /** Le lot n'a pas de panneau de criteres ; un objet stable : la recherche part a chaque nouvel objet. */
 export const SANS_CRITERE: Saisies = {}
@@ -108,6 +110,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   const sections = d.sections.filter(saisissable)
     .map((s) => ({ ...s, champs: s.champs.filter((c) => c.type !== 'Tableau' && modifiables.saisit(cleChamp(s.titre, c.libelle))) }))
     .filter((s) => s.champs.length > 0)
+  const [familles, larges] = [famillesDe(sections.map((s) => s.titre)), blocsLarges(sections.map(tailleDeSection))]
   const offerts = new Set(sections.flatMap((s) => s.champs.map((c) => cleChamp(s.titre, c.libelle))))
   // Une saisie d'un champ qui n'est plus offert (ses lignes decochees) ne part pas.
   const valeurs = Object.fromEntries(Object.entries(saisies).filter(([c, v]) => v.trim() !== '' && offerts.has(c)))
@@ -207,7 +210,15 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
                     : 'Les fiches cochées ne laissent rien modifier : seuls les gestes nommés s’y jouent.'}
               </p>
             )}
-            <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />
+            {sections.length > 0 && (
+              <Mosaique>
+                {sections.map((s, i) => (
+                  <Bloc key={s.titre} titre={s.titre} teinte={familles[i]!.teinte} large={larges[i]} enErreur={!!rouges.erreurs[s.titre]}>
+                    <Sections sections={[s]} sansCadre saisies={saisies} erreurs={rouges.erreurs} changer={changer} />
+                  </Bloc>
+                ))}
+              </Mosaique>
+            )}
           </section>
         </div>
         {/* Les gestes sur les lignes cochees : la barre noire de selection sous la liste, a la place du compte en haut et des boutons du pied

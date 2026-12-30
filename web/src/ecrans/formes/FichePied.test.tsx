@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 // Ce que jsdom ne dessine pas (une hauteur, un alignement) se lit sur la feuille, comme dans ListeModerne.test.tsx.
 const feuille = (nom: string) => readFileSync(join(import.meta.dirname, '../../../../wwwroot', nom), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const regle = (texte: string, selecteur: string) => texte.split('}').find((r) => r.split('{')[0]!.trim() === selecteur)?.split('{')[1] ?? ''
-const hauteur = (declarations: string) => Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(declarations)?.[1])
+const hauteur = (declarations: string) => Number(/(?:^|[;\s])(?:min-)?height:\s*(\d+)px/.exec(declarations)?.[1])
 
 const descripteur = (gestes: string[] = []): DescripteurEcranVue => ({
   code: 'ECRAN_TEST', titre: 'Dossiers test', forme: 'Fiche', sujet: 'dossiers', recherche: 'Rechercher…', criteres: [],
@@ -71,15 +71,17 @@ describe('Pied d’une fiche lue', () => {
     expect(boutons()).toEqual(['Enregistrer', 'Vérifier', 'Clôturer'])
   })
 
-  it('Enregistrer et Vérifier sont grands et à droite ; le geste nommé reste hors de leur groupe, à sa taille', async () => {
+  it('Enregistrer et Vérifier sont grands et à droite ; le geste nommé reste hors de leur groupe', async () => {
     const { container } = await ouvrir(descripteur(['Clôturer']), true)
     const groupe = container.querySelector('.rig-lm-pied > .rig-eg-principaux')
     expect([...groupe?.querySelectorAll('button') ?? []].map((b) => b.textContent)).toEqual(['Enregistrer', 'Vérifier'])
     const ecrans = feuille('rig-ecrans-generes.css')
     expect(regle(ecrans, '.rig-eg-principaux')).toMatch(/margin-left:\s*auto/)
-    const ordinaire = hauteur(regle(feuille('rig-listes.css'), '.rig-lm-outil'))
-    expect(ordinaire).toBe(26)
-    expect(hauteur(regle(ecrans, '.rig-eg-principaux > .rig-lm-outil'))).toBeGreaterThanOrEqual(36)
+    // Les boutons d'un pied ont tous la taille du formulaire depuis « La coulée nette » (.rig-gestes-hauts).
+    const clore = [...container.querySelectorAll('.rig-lm-pied > button')]
+    expect(clore.map((b) => b.textContent)).toEqual(['Clôturer'])
+    for (const b of [groupe!, ...clore]) expect(b.closest('.rig-gestes-hauts')).not.toBeNull()
+    expect(hauteur(feuille('rig-blocs.css').split('.rig-gestes-hauts .rig-lm-outil {')[1]!.split('}')[0]!)).toBeGreaterThanOrEqual(36)
   })
 
   it('fiche en lecture seule (verrou RIG v2) : aucun pied, meme avec un champ modifiable et un geste', async () => {

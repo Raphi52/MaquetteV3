@@ -590,12 +590,7 @@ foreach (var (nom, texte) in feuilles)
                     int[] Lire(string nom, int[]? dessous = null) => Encre("--rig-" + nom, dessous)
                         ?? throw new InvalidOperationException($"{code}/{matiere} : couleur non résolue {nom}");
                     var fond = Lire("surface", Lire("fond"));
-                    if (selecteur.Contains("rig-eg-passeport") || selecteur.Contains("rig-eg-sommaire"))
-                    {
-                        fond = Meler(Lire("texte"), fond, .05);
-                        if (selecteur.Contains("entree--active")) fond = Meler(Lire("texte"), fond, .10);
-                        else if (selecteur.Contains(":hover")) fond = Meler(Lire("texte"), fond, .05);
-                    }
+                    if (selecteur.Contains("rig-eg-passeport")) fond = Meler(Lire("texte"), fond, .05);
                     else if (selecteur.Contains("rig-eg-saisir")) fond = Meler(Lire("accent"), fond, .06);
                     if (selecteur.Contains("rig-eg-tuile")) fond = Lire("fond-2", fond);
                     // Le fond que pose une AUTRE regle : l'entree active et l'en-tete du bloc actif en teinte pleine, l'en-tete des autres teinte

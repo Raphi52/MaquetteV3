@@ -44,11 +44,21 @@
 .rig-parcours__dit { flex: none; font: 500 calc(var(--rig-lettre) * .94)/1 var(--rig-font); font-variant-numeric: tabular-nums; color: var(--rig-texte-2); }
 .rig-parcours__gauche .rig-frise__pas--courant .rig-frise__bouton { background: var(--rig-lm-teinte-texte); border-color: transparent; color: var(--rig-surface); font-weight: 650; }
 .rig-parcours__gauche .rig-frise__pas--courant :is(.rig-frise__libelle, .rig-parcours__dit) { color: var(--rig-surface); }
-.rig-parcours .rig-parcours__gauche .rig-frise__pas--courant .rig-frise__pastille,
+:is(.rig-parcours, .rig-panneau) .rig-parcours__gauche .rig-frise__pas--courant .rig-frise__pastille,
 .rig-parcours .rig-parcours__gauche .rig-frise__pas--courant:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-surface); box-shadow: none; color: var(--rig-lm-teinte-texte); }
 .rig-parcours__gauche .rig-frise__pas--erreur .rig-frise__pastille { box-shadow: 0 0 0 2px var(--rig-erreur); background: var(--rig-surface); color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
 .rig-parcours__gauche .rig-frise__pas--erreur .rig-frise__libelle { color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
 .rig-parcours__gauche .rig-frise__pas--erreur.rig-frise__pas--courant .rig-frise__libelle { color: var(--rig-surface); }
+/* Les sections repliees : le chevron tient la place des pastilles. */
+.rig-parcours__pli { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rig-bord-faible); }
+.rig-parcours__pli > summary { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 5px 9px; border-radius: 10px; list-style: none; cursor: pointer; font: 600 var(--rig-lettre)/1.25 var(--rig-font); color: var(--rig-texte-2); }
+.rig-parcours__pli > summary::-webkit-details-marker { display: none; }
+.rig-parcours__pli > summary::before { content: '▸'; flex: none; width: 1.95em; text-align: center; }
+.rig-parcours__pli[open] > summary::before { content: '▾'; }
+.rig-parcours__pli > summary > :first-child { flex: 1 1 auto; }
+.rig-parcours__pli > summary:hover { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); }
+.rig-parcours__pli > summary:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+.rig-parcours__pli > ol { margin: 0; padding: 0; list-style: none; }
 
 /* --- LA MOSAÏQUE : deux blocs par ligne des que chacun a 287,5 px (une saisie de 881 px, sa limite mesuree), sinon ils s'empilent. La place se mesure sur elle-meme : aucun conteneur
    nomme autour d'elle. --- */
