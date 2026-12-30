@@ -398,6 +398,9 @@ export interface ChampEcranVue {
   ajouter?: string | null
   ligneNeuve?: Record<string, string>
   colonnesEnPlus?: string[]
+  colonnesCases?: string[]
+  plusieurs?: boolean
+  colonnesPlusieurs?: string[]
 }
 /** Ce qui peut arriver a une ligne inscrite : « Part », « Déménage » (GesteInscrit). remplit : par colonne, « @nom » une donnee qui la designe, « ~capital » une donnee que l'agent corrige, sinon une valeur telle quelle. */
 export interface GesteInscritVue { source: string; libelle: string; remplit: Record<string, string>; coche?: string | null; cumule?: string | null; si?: string[] | null; demande?: string[] | null }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -84,6 +85,8 @@ internal static class ArticlesInscriptionV2
                 if (r.GetString(0) == "INSCRIPTION_CODE_ARTICLE") articles.Add((greffeLigne, entier, valeur ?? ""));
                 else bornes.Add((r.GetString(1), greffeLigne, valeur, entier));
             }
+        if (articles.Count == 0 && await ArticleDOrigineAsync(geste, typeInscription, formalite, meuble, montant, ct) is { } origine)
+            return (origine with { Code = avecCourrier ? origine.Code + "C" : origine.Code }, null);
         if (articles.Count == 0)
             return (null, await TableVideAsync(geste, ct) ? SansBareme : Aucun(typeInscription, formalite, meuble) + ".");
 
@@ -111,6 +114,34 @@ internal static class ArticlesInscriptionV2
         if (code.Length == 0)
             return (null, $"{Aucun(typeInscription, formalite, meuble)}, au palier {palier}.");
         return (new ArticleCalcule(avecCourrier ? code + "C" : code, palier, cle, valeursBornes, montant), null);
+    }
+
+    /// <summary>Les bornes d'origine (Inscription.MONTANT_PALIER_1 à _3, Inscription.cs:2187-2191), avant que RIG_PARAMETRE ne les porte.</summary>
+    private static readonly int[] BornesDOrigine = [7800, 20800, 41600];
+
+    /// <summary>
+    /// SANS LA REPRISE DES BASES COMMUNES (aucun article d'inscription dans RIG_PARAMETRE, comme sur la base de développement) : l'article d'une inscription ou d'un renouvellement que la base DU GREFFE
+    /// porte pour son type, le réglage de RIG v2 avant RIG_PARAMETRE -- TYPE_INSCRIPTION.R_TYPEINSCRI_ARTICLE_*, et pour un gage ou des parts, TYPE_CATEGORIE_BIEN (« 1 » corporel, « 9 »
+    /// incorporel) -- aux bornes d'origine. Null : la base commune est reprise (elle seule compte), ou ce type n'a pas d'article (« TODO » dans RIG_DEV). Plan-502d009e, lot 2, 30/12/2026.
+    /// </summary>
+    private static async Task<ArticleCalcule?> ArticleDOrigineAsync(GesteEnCours geste, string type, string formalite, string? meuble, decimal montant, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {Table} WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'", ct))
+            if (await r.ReadAsync(ct)) return null;
+        if (formalite is not ("C" or "REN")) return null;
+        var (table, prefixe) = meuble is null ? ("v2.TYPE_INSCRIPTION", "R_TYPEINSCRI") : ("v2.TYPE_CATEGORIE_BIEN", "R_TYPECATEGO");
+        var sansPalier = meuble is null ? $"{prefixe}_ARTICLE_{(formalite == "C" ? "INS" : "REN")}_SANS_PALIER" : null;
+        var palier = Palier(type, montant, BornesDOrigine[0], BornesDOrigine[1], BornesDOrigine[2]);
+        var duPalier = formalite == "C" ? $"{prefixe}_ARTICLE_INS_PALIER{palier}" : null;
+        foreach (var (colonne, retenu) in new[] { (sansPalier, 0), (duPalier, palier) })
+        {
+            if (colonne is null || !await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct)) continue;
+            await using var r = await geste.LireAsync($"SELECT TOP (1) ISNULL(RTRIM({colonne}), '') FROM {table} WHERE {prefixe}_VALEUR = @v", ct,
+                new SqlParameter("@v", meuble is null ? type : meuble == "Corporel" ? "1" : "9"));
+            if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code and not "TODO")
+                return new ArticleCalcule(code, retenu, Cle(type, formalite, meuble), retenu == 0 ? [] : BornesDOrigine, montant);
+        }
+        return null;
     }
 
     private static async Task<bool> TableVideAsync(GesteEnCours geste, CancellationToken ct)

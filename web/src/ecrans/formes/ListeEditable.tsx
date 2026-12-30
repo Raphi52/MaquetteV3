@@ -13,6 +13,7 @@ import { useContext, useState, type ReactNode } from 'react'
 import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import type { ChampEcranVue, ChoixEcranVue } from '../../plan/types'
 import { ChampCode } from './ChampCode'
+import { ChampCodes } from './ChampCodes'
 import { ChoixDuDossier, designation } from './choixDuDossier'
 import { ecrireLignes, lireLignes, type LigneEditable } from './lignes'
 
@@ -173,7 +174,7 @@ function Fiche({ champ, choix, ligne, rang, seule, lecture, changer, retirer }: 
   )
 }
 
-function Cellule({ champ, choix, colonne, ligne, rang, lecture, changer }: {
+export function Cellule({ champ, choix, colonne, ligne, rang, lecture, changer }: {
   champ: ChampEcranVue; choix: ChoixEcranVue | null; colonne: string; ligne: LigneEditable; rang: number; lecture: boolean; changer: (valeurs: LigneEditable) => void
 }) {
   const valeur = ligne[colonne] ?? ''
@@ -184,7 +185,7 @@ function Cellule({ champ, choix, colonne, ligne, rang, lecture, changer }: {
     return <ChampCommune libelle={colonne} codePostal={ligne[cp] ?? ''} pays={pays} valeur={valeur} lecture={lecture} changer={(v) => changer({ [colonne]: v })}
                          choisir={(commune, codePostal) => changer({ [colonne]: commune, [cp]: codePostal })} />
   }
-  if (colonne.endsWith('(oui)'))
+  if (colonne.endsWith('(oui)') || champ.colonnesCases?.includes(colonne))
     return (
       <label className="rig-eg-case">
         <input type="checkbox" aria-label={commun['aria-label']} disabled={lecture} checked={valeur.toLowerCase() === 'oui'} onChange={(e) => changer({ [colonne]: e.target.checked ? 'oui' : '' })} />
@@ -201,7 +202,8 @@ function Cellule({ champ, choix, colonne, ligne, rang, lecture, changer }: {
         <select {...commun} value={valeur.toLowerCase()} onChange={(e) => changer({ [colonne]: e.target.value })}>
           <option value="">—</option><option value="oui">Oui</option><option value="non">Non</option>
         </select>
-      ) : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} {...(/pays|nationalité/i.test(colonne) ? { placeholder: 'France' } : {})} changer={(v) => changer({ [colonne]: v })} />
+      ) : codes.length > 0 && champ.colonnesPlusieurs?.includes(colonne) ? <ChampCodes {...commun} codes={codes} valeur={valeur} changer={(v) => changer({ [colonne]: v })} />
+        : codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} {...(/pays|nationalité/i.test(colonne) ? { placeholder: 'France' } : {})} changer={(v) => changer({ [colonne]: v })} />
         : /^(Date|Associé depuis)\b/.test(colonne) ? <input {...commun} type="date" value={jour ? `${jour[3]}-${jour[2]}-${jour[1]}` : valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />
           : /^(Activité|Texte de la mention|Texte)$/.test(colonne) ? <textarea {...commun} rows={Math.min(8, Math.max(2, valeur.split('\n').length))} value={valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />
             : <input {...commun} type="text" value={valeur} onChange={(e) => changer({ [colonne]: e.target.value })} />}

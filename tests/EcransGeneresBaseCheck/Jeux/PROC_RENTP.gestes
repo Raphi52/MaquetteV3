@@ -25,4 +25,4 @@ valeur: Inscription › Date d'inscription = 2025-06-16
 valeur: Facturation › Client à facturer = L3CPT
 verifier: oui
 resultat: refuse
-erreur: Facturation › Articles = Aucun article de renouvellement n'est réglé pour le privilège du Trésor. Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux déjà calculés : 801.
+erreur: Facturation › Articles = Aucun article de renouvellement n'est réglé pour le privilège du Trésor : choisissez-le dans « Facturation », puis ceux déjà calculés : 801.

@@ -13,21 +13,12 @@ static class ReglesParType
     /// <summary>Ce que la V3 ne montre pas encore, ou autrement, et pourquoi. Le lot qui ajoute un champ ote sa ligne d'ici et la compare.</summary>
     static readonly Dictionary<string, string> Ecarts = new()
     {
-        ["EtatDateEffet"] = "champ absent de l'ecran V3 : lot 2 (la date d'effet s'ecrit a la date d'inscription)",
-        ["EtatDebEndMatriculeEmplo"] = "champ absent de l'ecran V3 : lot 2 (matricule employeur, type S)",
-        ["EtatBienConAdresse"] = "champ absent : lot 2 ; U et SP n'ont que celui-la dans leur bien, leur etape ne se montre donc pas",
-        ["EtatBienConDesignContrat"] = "champ absent : lot 2", ["EtatBienConImmatBien"] = "champ absent : lot 2", ["EtatBienConPrix"] = "champ absent : lot 2",
-        ["EtatBienConAutresElements"] = "champ absent : lot 2", ["GererBienConDeplacement"] = "champ absent : lot 2 (type O)", ["GererBienConFactuAnnexBor"] = "facturation du bordereau annexe, pas un champ de cet ecran : lot 2",
-        ["EtatCreEndTauxInteret"] = "champ absent : lot 2", ["EtatCreEndCreancesFutures"] = "champ absent : lot 2", ["EtatCreEndDateEcheance"] = "champ absent : lot 2 (protet)",
-        ["EtatCreEndActionResol"] = "champ absent : lot 2", ["EtatCreEndAlienerFongible"] = "champ absent : lot 2", ["EtatCreEndAlienerParSoc"] = "champ absent : lot 2",
-        ["EtatCreEndConvPartArt244"] = "champ absent : lot 2", ["EtatCreEndDeplaceFongible"] = "champ absent : lot 2", ["EtatCreEndDisposPart"] = "champ absent : lot 2",
-        ["EtatCreEndElementsPropInt"] = "champ absent : lot 2", ["EtatCreEndExistePacteCom"] = "champ absent : lot 2", ["GererCreEndSaufMemoire"] = "champ absent : lot 2",
-        ["GererCreancierResolution"] = "champ absent : lot 2 (0 pour tous les types)",
+        ["GererCreancierResolution"] = "0 pour tous les types de RIG v2 : aucun greffe ne montre ce champ",
         ["EtatBateau"] = "types sur bateau, non saisissables dans la V3 : lot 7", ["EtatBateauHF"] = "types sur bateau, non saisissables dans la V3 : lot 7",
         ["NbAnneeDeValiditeProv"] = "peremption provisoire d'un nantissement judiciaire : calculee par l'ecrivain, rien a montrer", ["NbMoisDeValiditeProv"] = "idem NbAnneeDeValiditeProv",
         ["NbJourMaxApresActeEndDate"] = "delai entre l'acte et l'inscription, controle de l'ecrivain, rien a montrer", ["NbJoursAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain",
         ["NbMoisAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain", ["IsObliDatePeremption"] = "la peremption est calculee, jamais saisie dans la V3",
-        ["IsObliDebAddressInRessort"] = "adresse du debiteur hors du ressort : lot 2", ["GererCertifRadiation"] = "edition de la radiation, pas de l'inscription",
+        ["IsObliDebAddressInRessort"] = "adresse du debiteur hors du ressort : controle de l'ecrivain, sur l'adresse du dossier ou saisie", ["GererCertifRadiation"] = "edition de la radiation, pas de l'inscription",
     };
 
     static readonly string[] Compares =
@@ -35,6 +26,10 @@ static class ReglesParType
         "EtatCreancier", "IsObliCreancierAdresse", "EtatDomicileElu", "EtatCreEnd", "IsObliCreEndMontant", "EtatCreEndDateExpiration", "EtatCreEndDateExigibilite", "EtatBienCon",
         "EtatBienConDescription", "EtatActeEnd", "EtatActeEndReponseImpaye", "EtatActeEndDureeValidite", "EtatWarrant", "EtatActIns", "EtatActInsSiren", "EtatActInsVilleRcs", "EtatActInsAdresse",
         "EtatActInsNumDepot", "EtatActInsDateDepot", "GererCertifInpi", "GererDemandeProvision", "GererCertifMentionMarge", "NbAnneeDeValidite", "NbMoisDeValidite",
+        // Les champs du lot 2.
+        "EtatDateEffet", "EtatDebEndMatriculeEmplo", "EtatBienConAdresse", "EtatBienConDesignContrat", "EtatBienConImmatBien", "EtatBienConPrix", "EtatBienConAutresElements", "GererBienConDeplacement",
+        "GererBienConFactuAnnexBor", "EtatCreEndTauxInteret", "EtatCreEndCreancesFutures", "EtatCreEndDateEcheance", "EtatCreEndActionResol", "EtatCreEndAlienerFongible", "EtatCreEndAlienerParSoc",
+        "EtatCreEndConvPartArt244", "EtatCreEndDeplaceFongible", "EtatCreEndDisposPart", "EtatCreEndElementsPropInt", "EtatCreEndExistePacteCom", "GererCreEndSaufMemoire",
     ];
 
     const string Masque = "Masque", Facultatif = "Facultatif", Obligatoire = "Obligatoire";
@@ -54,7 +49,7 @@ static class ReglesParType
         var warrant = A("EtatWarrant");
         // Avec un warrant, le locataire avec avis avise un acteur : il est alors exige (OPE_WARRANT.cs:83-94).
         var acteur = A("EtatActIns") != Masque && warrant != Masque ? Obligatoire : A("EtatActIns");
-        var expiration = new[] { A("EtatCreEndDateExpiration"), A("EtatCreEndDateExigibilite") };
+        var prix = A("EtatBienConPrix") == Masque ? Masque : Obligatoire;
         return new()
         {
             ["Débiteur"] = Obligatoire, ["Inscription"] = Obligatoire, ["Inscription › N° de l'inscription renouvelée"] = Si(type == "T"),
@@ -62,7 +57,22 @@ static class ReglesParType
             ["Créancier › Adresse du créancier"] = Sous(creancier, p("IsObliCreancierAdresse") == "1" ? Obligatoire : Facultatif),
             ["Créancier › Domicile élu"] = Sous(creancier, A("EtatDomicileElu")), ["Autres créanciers"] = Si(Plusieurs("EtatCreancier")),
             ["Créance"] = creance, ["Créance › Montant total"] = creance,
-            ["Créance › Date d'expiration"] = Sous(creance, expiration.Contains(Obligatoire) ? Obligatoire : expiration.Contains(Facultatif) ? Facultatif : Masque),
+            ["Créance › Date d'expiration"] = Sous(creance, A("EtatCreEndDateExpiration")), ["Créance › Date d'exigibilité"] = Sous(creance, A("EtatCreEndDateExigibilite")),
+            ["Débiteur › Matricule employeur"] = A("EtatDebEndMatriculeEmplo"), ["Inscription › Date d'effet"] = A("EtatDateEffet"),
+            ["Créance › Taux d'intérêt"] = Sous(creance, A("EtatCreEndTauxInteret")), ["Créance › Date d'échéance"] = Sous(creance, A("EtatCreEndDateEcheance")),
+            ["Créance › Créances futures"] = Sous(creance, A("EtatCreEndCreancesFutures")), ["Créance › Sauf mémoire"] = Sous(creance, Si(p("GererCreEndSaufMemoire") == "1")),
+            ["Créance › Dispositions particulières"] = Sous(creance, A("EtatCreEndDisposPart")),
+            ["Créance › Convention particulière (article 244 du code des douanes)"] = Sous(creance, A("EtatCreEndConvPartArt244")),
+            ["Créance › Faculté d'aliéner les choses fongibles"] = Sous(creance, A("EtatCreEndAlienerFongible")), ["Créance › Faculté de déplacer les choses fongibles"] = Sous(creance, A("EtatCreEndDeplaceFongible")),
+            ["Créance › Faculté d'aliéner les parts sociales"] = Sous(creance, A("EtatCreEndAlienerParSoc")), ["Créance › Action résolutoire"] = Sous(creance, A("EtatCreEndActionResol")),
+            ["Créance › Pacte commissoire"] = Sous(creance, A("EtatCreEndExistePacteCom")), ["Créance › Marque, brevet, dessin ou modèle"] = Sous(creance, A("EtatCreEndElementsPropInt")),
+            ["Bien concerné › Désignation du contrat"] = Sous(bien, A("EtatBienConDesignContrat")), ["Bien concerné › Immatriculation"] = Sous(bien, A("EtatBienConImmatBien")),
+            // Avec un prix visible, RIG v2 en exige au moins un des trois : aucun saisi, chacun est demande.
+            ["Bien concerné › Prix du matériel"] = Sous(bien, prix), ["Bien concerné › Prix des marchandises"] = Sous(bien, prix), ["Bien concerné › Prix des éléments incorporels"] = Sous(bien, prix),
+            ["Bien concerné › Autres éléments"] = Sous(bien, A("EtatBienConAutresElements")), ["Bien concerné › Matériel susceptible d'être déplacé"] = Sous(bien, Si(p("GererBienConDeplacement") == "1")),
+            ["Bien concerné › Facture annexée au bordereau"] = Sous(bien, Si(p("GererBienConFactuAnnexBor") == "1")), ["Bien concerné › Adresse du bien"] = Sous(bien, A("EtatBienConAdresse")),
+            ["Bien concerné › Biens suivants"] = Sous(bien, Si(Plusieurs("EtatBienCon"))), ["Bien concerné › Type de bien"] = Sous(bien, Si(type is not ("G" or "NP"))),
+            ["Bien concerné › Catégorie du bien"] = Sous(bien, Si(type == "G")),
             ["Bien concerné"] = bien, ["Bien concerné › Désignation du bien"] = Sous(bien, A("EtatBienConDescription")),
             ["Parts nanties"] = type == "NP" ? A("EtatBienCon") : Si(type == "G"),
             ["Acte d'endettement"] = acte, ["Acte d'endettement › Code de l'acte"] = Sous(acte, Obligatoire), ["Acte d'endettement › Actes suivants"] = Si(Plusieurs("EtatActeEnd")),
@@ -142,8 +152,9 @@ static class ReglesParType
         }
         Cas("sans bien : refuse", "C", Complete(), $"{LeBien} = « Désignation du bien » est obligatoire pour « Crédit bail ».");
         Cas("avec son bien : accepte", "C", Complete((LeBien, "Pelleteuse")));
-        Cas("sans bien (le type n'en a pas) : accepte", "S", Complete());
-        Cas("avec un bien (le type n'en a pas) : refuse", "S", Complete((LeBien, "Pelleteuse")), $"{LeBien} = L'étape « Bien concerné » ne sert pas pour « Sécurité sociale » avec les choix faits : videz ses champs.");
+        Cas("sans bien (le type n'en a pas) : accepte", "S", Complete(("Débiteur › Matricule employeur", "2110000001")));
+        Cas("sans matricule employeur : refuse", "S", Complete(), "Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Sécurité sociale ».");
+        Cas("avec un bien (le type n'en a pas) : refuse", "S", Complete(("Débiteur › Matricule employeur", "2110000001"), (LeBien, "Pelleteuse")), $"{LeBien} = L'étape « Bien concerné » ne sert pas pour « Sécurité sociale » avec les choix faits : videz ses champs.");
         Cas("sans acte : refuse", "E", Complete(("Créance › Montant total", "10")), $"{LActe} = « Code de l'acte » est obligatoire pour « Certificat de non paiement ».");
         Cas("avec son acte sous seing prive : accepte", "E", Complete(("Créance › Montant total", "10"), (LActe, "SSP")));
         Cas("acte notarie sans date ni auteur : refuse", "E", Complete(("Créance › Montant total", "10"), (LActe, "NOT")), "Acte d'endettement › Date de l'acte = « Date de l'acte » est obligatoire pour « Certificat de non paiement ».",

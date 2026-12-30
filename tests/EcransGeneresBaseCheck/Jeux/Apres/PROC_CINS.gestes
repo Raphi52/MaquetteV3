@@ -510,3 +510,81 @@ resultat: fait
 contient: Réclamation de l'inscription de type L (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
 controle: SELECT CONCAT(d.Etat, '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.NumeroIndicatif = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
 controle: SELECT COUNT(*) FROM rcs.Identite WHERE SirenDeclare = '513152001' => 0
+---
+# Lot 2 du plan-502d009e (N). Un NANTISSEMENT DE FONDS DE COMMERCE avec tout ce que RIG v2 y saisit et que l'écran n'avait pas : la date d'effet, le taux, l'échéance, les clauses
+#   (OPE_CREANCE_ENDETTEMENT), le bien à son adresse, ses prix et leur total, un SECOND bien à l'adresse du premier (OPEGS_BIEN_CONCERNE), le type de bien par défaut du type
+#   (TypeDefautBienCon, FT 14770), et le créancier RÉPERTORIÉ L6DBL (la personne du répertoire, pas une neuve). Jumeau des refus « Lot 2 (R1) ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Inscription › Date d'effet = 2025-06-01
+valeur: Créancier › Nom du créancier = CREDIT BANC BETA
+valeur: Créancier › Créancier répertorié = L6DBL
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créancier › Domicile élu = Maître DU BANC
+valeur: Créancier › Adresse du domicile élu = 4 place du Domicile
+valeur: Créancier › Code postal du domicile élu = 38000
+valeur: Créancier › Ville du domicile élu = Grenoble
+valeur: Créance › Montant total = 15000
+valeur: Créance › Taux d'intérêt = 4,85 %
+valeur: Créance › Date d'échéance = 2032-06-12
+valeur: Créance › Pacte commissoire = oui
+valeur: Bien concerné › Désignation du bien = Fonds de commerce de boulangerie
+valeur: Bien concerné › Adresse du bien = 6 avenue du Fonds
+valeur: Bien concerné › Code postal du bien = 38000
+valeur: Bien concerné › Ville du bien = Grenoble
+valeur: Bien concerné › Prix du matériel = 1 200,50
+valeur: Bien concerné › Prix des marchandises = 800
+valeur: Bien concerné › Biens suivants = [{"Désignation":"Second fonds, même adresse"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: péremption le 12/06/2030
+controle: SELECT CONCAT(CONVERT(varchar(8), s.DateEffet, 112), '|', s.TauxInteret, '|', CONVERT(varchar(8), s.DateEcheance, 112), '|', s.AvecPacteCommissoire, s.AvecActionResolutoire, '|', CONVERT(varchar(8), s.DatePeremption, 112)) FROM rcs.Surete AS s WHERE s.Id = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => 20250601|4,85 %|20320612|10|20300612
+controle: SELECT STRING_AGG(CONCAT(b.Ordre, ':', b.Description, ':', b.TypeBien, ':', a.NomVoie, ':', a.Localite, ':', CONVERT(varchar(20), b.PrixTotal)), ' / ') WITHIN GROUP (ORDER BY b.Ordre) FROM rcs.BienGreve AS b JOIN rcs.Adresse AS a ON a.Id = b.IdAdresse WHERE b.IdSurete = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => 1:Fonds de commerce de boulangerie:FC:6 avenue du Fonds:GRENOBLE:2000.5000 / 2:Second fonds, même adresse:FC:6 avenue du Fonds:GRENOBLE:
+controle: SELECT CONCAT(CASE WHEN i.IdPersonne = 2203003 THEN 'la personne du repertoire' ELSE 'une autre personne' END, '|', p.DomicileElu, '|', a.CodePostal) FROM rcs.PartieSurete AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresseDomicileElu WHERE p.Qualite = 'Creancier' AND p.IdSurete = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => la personne du repertoire|Maître DU BANC|38000
+---
+# Lot 2 du plan-502d009e (S). Un PRIVILÈGE DE LA SÉCURITÉ SOCIALE : le matricule employeur, demandé pour ce seul type (EtatDebEndMatriculeEmplo ; OPEG_DEBITEUR), un premier débiteur PERSONNE
+#   PHYSIQUE hors RCS (civilité, prénoms, naissance ; DebiteurEnd.cs:440-456) et un second hors RCS, chacun son matricule ; aucun bien ; péremption à 2 ans et 6 mois.
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = oui
+valeur: Débiteur › Civilité du débiteur = MR
+valeur: Débiteur › Dénomination du débiteur = DUPONT BANC
+valeur: Débiteur › Prénoms du débiteur = Jean
+valeur: Débiteur › Date de naissance du débiteur = 1970-05-04
+valeur: Débiteur › Lieu de naissance du débiteur = Voiron
+valeur: Débiteur › Adresse du débiteur = 3 rue du Banc
+valeur: Débiteur › Code postal du débiteur = 38000
+valeur: Débiteur › Ville du débiteur = Grenoble
+valeur: Débiteur › Matricule employeur = 387000001122334455
+valeur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = [{"Nom":"SECOND HORS RCS","Adresse":"5 rue du Banc","Code postal":"38000","Ville":"Grenoble","Matricule employeur":"MAT-2"}]
+valeur: Inscription › Type d'inscription = S · Privilège de la sécurité sociale
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = URSSAF DU BANC
+valeur: Créancier › Adresse du créancier = 1 rue des Cotisations
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 4200
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+contient: péremption le 12/12/2027
+controle: SELECT STRING_AGG(CONCAT(p.Ordre, ':', p.Civilite, ':', p.Patronyme, p.Denomination, ':', p.Prenoms, ':', CONVERT(varchar(8), p.DateNaissance, 112), ':', p.LieuNaissance, ':', p.MatriculeEmployeur), ' / ') WITHIN GROUP (ORDER BY p.Ordre) FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur' AND p.IdSurete = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => 1:MR:DUPONT BANC:Jean:19700504:Voiron:387000001122334455 / 2:PM:SECOND HORS RCS::::MAT-2
+controle: SELECT COUNT(*) FROM rcs.BienGreve WHERE IdSurete = (SELECT MAX(x.Id) FROM rcs.Surete AS x) => 0
+---
+# Lot 2 du plan-502d009e (S refusé). Le même privilège SANS matricule employeur : obligatoire pour ce type, en rouge sur le champ. Rien d'écrit.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = S · Privilège de la sécurité sociale
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = URSSAF DU BANC
+valeur: Créancier › Adresse du créancier = 1 rue des Cotisations
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Créance › Montant total = 4200
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: refuse
+erreur: Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Privilège de la sécurité sociale ».
