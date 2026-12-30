@@ -20,6 +20,7 @@ import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
 import { RepriseDeLaSaisie } from '../plan/Reprise'
 import { FilJarvitel } from './FilJarvitel'
+import { Bloc } from './Mosaique'
 import { Intitule } from './Vignette'
 
 export interface ContexteSignalement {
@@ -167,7 +168,8 @@ function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, ferme
   ]
 
   const informations = (
-    <div aria-label="Ce qui part avec votre phrase" style={{ display: 'grid', gap: '2px' }}>
+    <Bloc titre="Ce qui part avec votre phrase" sujet="Informations" teinte="ardoise" large>
+    <div style={{ display: 'grid', gap: '2px' }}>
       {part.map(([libelle, valeur]) => (
         <p key={libelle} style={Ligne}>
           <span style={Libelle}>{libelle}</span>
@@ -175,6 +177,7 @@ function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, ferme
         </p>
       ))}
     </div>
+    </Bloc>
   )
 
   const signalement = (

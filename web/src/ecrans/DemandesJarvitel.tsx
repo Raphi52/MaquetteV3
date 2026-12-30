@@ -6,7 +6,8 @@ import {
   aAccorder, extrait, fil, filtrer, libelles, lunes, mondes, prochaine, statut,
   type CommitCarnet, type GesteCarnet, type MessageDuChat, type Monde, type Statut, type VueCarnet, type VueDemande,
 } from './carnet/modele'
-import { Intitule } from '../composants/Vignette'
+import type { Teinte } from '../composants/ListeModerne'
+import { Bloc } from '../composants/Mosaique'
 
 // LE CARNET JARVITEL, « la 1 avec des lunes » (conv-2629, 16/12/2026) : le ciel des demandes a gauche, celle qu'on lit
 // dans le panneau. Il remplace la liste « Demandes du chat » et la grille « A accorder » (conv-2580).
@@ -26,14 +27,13 @@ export function IconeCarnet({ nom, taille = 16 }: { nom: keyof typeof traces, ta
     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={traces[nom]} /></svg>
 }
 
-function Commits({ titre, commits }: { titre: string, commits: CommitCarnet[] }) {
-  return <section>
-    <Intitule balise="h3">{titre}</Intitule>
+function Commits({ titre, teinte, commits }: { titre: string, teinte: Teinte, commits: CommitCarnet[] }) {
+  return <Bloc titre={titre} teinte={teinte}>
     <ol className="jv-commits">{commits.map(c => <li key={c.sha}>
       <p title={c.sujet}><code>{c.court}</code> {c.sujet}</p>
       <small title={c.fichiers.join('\n')}><DateHeure instant={c.instant} />{c.fichiers.length > 0 && ' · ' + c.fichiers.join(', ')}</small>
     </li>)}</ol>
-  </section>
+  </Bloc>
 }
 
 /** Les demandes d'un ecran : une pastille par lune, et la liste entiere quand il y en a trop pour des lunes. */
@@ -79,15 +79,15 @@ function Panneau({ vue, monde, limite, bloque, commence, noter, agir, choisir }:
         <button type="button" className="rig-bouton" onClick={() => noter('')}>Oublier ce motif</button></p>}
       <p className="jv-source"><IconeCarnet nom={m.capture ? 'joindre' : 'chat'} taille={14} />
         {m.capture ? 'capture de l’écran jointe · ' : 'Échange dans Autowin · '}{m.fil}</p>
-      <section><Intitule balise="h3">Pourquoi</Intitule><p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p></section>
-      {vue.commits.length > 0 ? <Commits titre={'Ce qui a changé (' + vue.commits.length + ')'} commits={vue.commits} /> :
-        <section><Intitule balise="h3">Ce qui a changé</Intitule><p>{etat === 'Lancee'
-          ? 'Rien encore. Autowin travaille sur la correction.' : 'Rien. Le code n’a pas été modifié.'}</p></section>}
-      {vue.annulations.length > 0 && <Commits titre="Annulé par" commits={vue.annulations} />}
-      {d.decisions.length > 0 && <section><Intitule balise="h3">Décisions</Intitule>
+      <Bloc titre="Pourquoi" sujet="Motif" teinte="violet"><p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p></Bloc>
+      {vue.commits.length > 0 ? <Commits titre={'Ce qui a changé (' + vue.commits.length + ')'} teinte="bleu" commits={vue.commits} /> :
+        <Bloc titre="Ce qui a changé" teinte="bleu"><p>{etat === 'Lancee'
+          ? 'Rien encore. Autowin travaille sur la correction.' : 'Rien. Le code n’a pas été modifié.'}</p></Bloc>}
+      {vue.annulations.length > 0 && <Commits titre="Annulé par" teinte="orange" commits={vue.annulations} />}
+      {d.decisions.length > 0 && <Bloc titre="Décisions" teinte="vert">
         <ol className="jv-decisions" aria-label="Décisions">{d.decisions.map((x, i) => <li key={i}>
           <p>{x.action}{x.motif && <> · <span>{x.motif}</span></>}</p><small><span>{x.auteur}</span> · <DateHeure instant={x.instant} /></small>
-        </li>)}</ol></section>}
+        </li>)}</ol></Bloc>}
     </article>
     {(etat === 'AAccorder' || etat === 'Faite') ? <form onSubmit={e => e.preventDefault()}>
       <fieldset disabled={bloque} aria-label={etat === 'AAccorder' ? 'Décision d’Amitel' : 'Revenir en arrière'}>

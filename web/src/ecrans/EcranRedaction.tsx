@@ -44,6 +44,7 @@ import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 export interface Decision {
@@ -252,9 +253,9 @@ export function EcranRedaction() {
         </div>
 
         {d ? (
-          <>
+          <div className="rig-cadre-blocs"><Mosaique>
             {vue?.mode === 'serveur' && listes.length > 0 && (
-              <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
+              <Bloc titre={valeurs === null ? 'Traiter la décision' : 'Décision judiciaire — Valider'} teinte="bleu" large>
                 {valeurs === null ? (
                   <div>
                     <button className="rig-bouton" onClick={modifier}>Modifier la décision</button>{' '}
@@ -264,7 +265,6 @@ export function EcranRedaction() {
                   </div>
                 ) : (
                   <>
-                    <Intitule className="rig-kicker">Décision judiciaire — Valider</Intitule>
                     <AvisCroises choix={choix} />
                     <ZoneSaisir titre="Décision judiciaire" nombre={listes.length + 4}
                                 requis={{ total: exigees.length, faits: exigees.filter((l) => (valeurs[l.champ] ?? '') !== '').length }}>
@@ -298,10 +298,10 @@ export function EcranRedaction() {
                 )}
                 <Annonce texte={annonce} />
                 {editions?.decision === d.id && <TableauEditionsGeste editions={editions.lignes} />}
-              </div>
+              </Bloc>
             )}
 
-            <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
+            <Bloc titre="Decision judiciaire" teinte="orange" large>
               <ZoneLire titre="Decision judiciaire">
                 <TuileLue libelle="Type de decision" valeur={d.typeDecision} />
                 <TuileLue libelle="Sens general" valeur={d.sensGeneral} />
@@ -314,26 +314,22 @@ export function EcranRedaction() {
                 <TuileLue libelle="Mise en delibere le" valeur={d.miseEnDelibere} />
                 <TuileLue libelle="Prononce le" valeur={d.prononce} />
               </ZoneLire>
-            </div>
+            </Bloc>
 
-            <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <Intitule className="rig-kicker">Caracteres de la decision</Intitule>
-              {/* Le bloc parent est une colonne flexible : sans ce conteneur,
-                  chaque pastille serait etiree sur toute la largeur. */}
+            <Bloc titre="Caracteres de la decision" teinte="violet">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)' }}>
                 {caracteres(d).map(([libelle, oui]) => (
                   <span key={libelle} className={`rig-etat rig-etat--${oui ? 'ok' : 'attente'}`}>{libelle}</span>
                 ))}
               </div>
-            </div>
+            </Bloc>
 
-            <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <Intitule className="rig-kicker">Mesures d'instruction liees</Intitule>
+            <Bloc titre="Mesures d'instruction liees" teinte="cyan">
               {d.mesures.length === 0
                 ? <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>Aucune mesure liee a cette decision.</div>
                 : d.mesures.map((m) => <div key={m} className="rig-table__mono">{m}</div>)}
-            </div>
-          </>
+            </Bloc>
+          </Mosaique></div>
         ) : (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
             {vue === null ? 'Lecture des decisions…'

@@ -1,0 +1,18 @@
+/* ============================================================
+   LES BLOCS TEINTES DES ECRANS FAITS MAIN ET DU CADRE (plan-3f307c79, lot 7) : ce que rig-blocs.css laisse a l'ecran qui les pose --
+   la marge autour, les rangees de boutons, les petits panneaux deroules de l'accueil. Chargee apres rig-blocs.css.
+   ============================================================ */
+.rig-cadre-blocs { flex: none; padding: 0 16px 16px; }
+.rig-cadre-suite { display: grid; gap: 10px; align-content: start; }
+.rig-cadre-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rig-cadre-gestes--pied { margin-top: 14px; }
+/* Les boutons d'un bloc, a la hauteur de ses champs. */
+.rig-bloc .rig-bouton:not(.rig-bouton--plat) { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: var(--rig-lettre); }
+.rig-bloc__champs > :is(.rig-bouton, .rig-cadre-gestes) { justify-self: start; }
+
+/* Les choix de l'accueil (Apparence, comptes) : des bandeaux bas, pour ne rien faire defiler de plus. */
+.rig-cadre-bloc + .rig-cadre-bloc { margin-top: 10px; }
+.rig-cadre-bloc > .rig-bloc__tete { min-height: 36px; padding: 3px 12px; gap: 9px; }
+.rig-cadre-bloc > .rig-bloc__tete > .rig-vignette { width: 28px; height: 28px; }
+.rig-cadre-bloc .rig-bloc__titre { font-size: calc(var(--rig-lettre) * 1.12); }
+.rig-cadre-bloc > .rig-bloc__corps { padding: 10px 12px; }

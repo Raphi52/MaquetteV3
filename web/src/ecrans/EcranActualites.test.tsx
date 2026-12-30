@@ -37,7 +37,7 @@ describe('EcranActualites', () => {
     expect(espaces(container.querySelector('.rig-lm-synthese')!.textContent)).toBe('1 actualite · 1 epinglee · 1 alerte')
     expect(screen.getByText('C:\\partage\\bulletins.json')).toBeTruthy()
     // « À saisir / À lire » (conv-2576).
-    expect(libellesZone(document.querySelector('.rig-criteres > .rig-kicker')!.textContent!, 'à saisir')).toEqual(
+    expect(libellesZone(document.querySelector('.rig-criteres .rig-bloc__titre')!.textContent!, 'à saisir')).toEqual(
       ['Titre', 'Message', 'Type', 'Signature', 'Retirer apres (jours) — 0 = epingle'])
     expect(container.querySelector('.rig-eg-zone__detail')!.textContent).toBe('5 champs')
     const choix = container.querySelectorAll('.rig-actualite__choix')

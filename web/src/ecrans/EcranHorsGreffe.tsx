@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 import type { GestePlan, HorsGreffeVue } from '../plan/types'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 export interface ProprietesEcranHorsGreffe {
   vue: HorsGreffeVue | null
@@ -28,7 +28,7 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
   return (
     <div className="rig-proc__corps rig-proc__corps--simple">
       <section className="rig-hg rig-zone rig-zone--defile rig-panneau">
-        <Intitule className="rig-zone__titre">Hors du greffe</Intitule>
+        <Mosaique><Bloc titre="Hors du greffe" teinte="vert" large>
         {societe
           ? <>
               {/* Sans nom (un SIREN tape seul), le titre dit deja le SIREN : la ligne ne le repete pas. */}
@@ -50,15 +50,13 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
                 Cherche une societe dans la barre de recherche (ou Ctrl K), puis clique une de ses lignes « Hors du greffe ».
               </p>
             </>}
+        </Bloc></Mosaique>
 
         <ul className="rig-hg__sources" aria-label="Fichiers hors du greffe">
           {vue.sources.map((s) => (
-            <li key={s.code} className={'rig-hg__source' + (s.code === vue.choisie ? ' rig-hg__source--choisie' : '')}
+            <li key={s.code} className="rig-hg__source"
                 aria-current={s.code === vue.choisie ? 'true' : undefined}>
-              <div className="rig-hg__tete">
-                <b>{s.nom}</b>
-                <span className="rig-palette__etat">a brancher</span>
-              </div>
+              <Bloc titre={s.nom} teinte="ardoise" compte="a brancher" actif={s.code === vue.choisie}>
               <div className="rig-nonmaq__texte rig-hg__objet">{s.objet}</div>
               <div className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
                 Pas encore branche : RIG V3 n interroge pas ce fichier{societe ? ' pour cette societe' : ''}.
@@ -71,6 +69,7 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
                   </button>
                 </div>
               )}
+              </Bloc>
             </li>
           ))}
         </ul>

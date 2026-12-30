@@ -18,6 +18,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 import { Annonce, type CompteRendu } from './formes/commun'
 import { avecChamp, useSaisieDepliee } from './guichet/saisie'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 /** L'ecran ouvert (Pont/EcranEtiquettes.cs, VueEtiquettes) : le jour propose et, sans la fonction RETIQ1, le refus du serveur. */
@@ -95,8 +96,8 @@ export function EcranEtiquettes() {
                      synthese={planche ? <>{nombre(planche.etiquettes)}{' · déclarations du '}{enClair(planche.jour)}</> : 'aucune planche éditée'} />
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Étiquettes" />}
         {/* Le geste, dans la zone principale : la liste replie le panneau des criteres derriere « Filtres » (le jour y reste, en puce). */}
-        <section className="rig-panneau" aria-label="Éditer les étiquettes"
-                 style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="rig-panneau rig-cadre-blocs"><Mosaique><Bloc titre="Éditer les étiquettes" teinte="orange" large>
+          <div className="rig-cadre-gestes">
           <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || jour === ''}
                   title={refus ?? 'Une étiquette par inscription au RCS de ce jour'}
                   {...(refus ? { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } } : {})}
@@ -107,7 +108,8 @@ export function EcranEtiquettes() {
           <span className="rig-eg-note" role="note">
             Une étiquette par inscription : chrono, date, type d'inscription, dénomination, gestion et SIREN.
           </span>
-        </section>
+          </div>
+        </Bloc></Mosaique></div>
         <Annonce texte={annonce} />
         {planche ? (
           <section aria-label="Visionneuse" style={{ height: 'min(70vh, 640px)', minHeight: 320, marginTop: 'var(--rig-esp-3)' }}>

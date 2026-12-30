@@ -1,5 +1,5 @@
 
-import { Intitule } from '../composants/Vignette'// Ecran des procedures du menu qui n'ont PAS d'ecran porte.
+// Ecran des procedures du menu qui n'ont PAS d'ecran porte.
 // Avant, elles retombaient sur l'ecran des Demandes : en demonstration,
 // cela laissait croire que « Cloture » ou « Factures » affichaient les
 // demandes. Un ecran qui se nomme est plus honnete qu'un ecran qui ment.
@@ -10,6 +10,8 @@ import { Intitule } from '../composants/Vignette'// Ecran des procedures du menu
 //
 // La largeur de lecture du motif reste celle de rig-nonmaq. Le panneau
 // garde ainsi la hauteur du texte, meme dans une grande fenetre.
+
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 export interface ProprietesEcranNonMaquette {
   code: string
@@ -23,9 +25,9 @@ export function EcranNonMaquette({ libelle, motif }: ProprietesEcranNonMaquette)
     <div className="rig-nonmaq">
       <div className="rig-proc__corps rig-proc__corps--simple">
         <section className="rig-zone rig-panneau">
-          <div className="rig-nonmaq__kicker">Ecran a venir</div>
-          <Intitule className="rig-nonmaq__titre rig-zone__titre">{libelle}</Intitule>
+          <Mosaique><Bloc titre={libelle} teinte="ardoise" compte="Ecran a venir" large>
           <p className="rig-nonmaq__texte">{motif?.trim() ? motif : "Cet ecran n'est pas encore disponible."}</p>
+          </Bloc></Mosaique>
         </section>
       </div>
     </div>
