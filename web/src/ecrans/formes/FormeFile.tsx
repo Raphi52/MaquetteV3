@@ -50,6 +50,7 @@ import {
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
   actionsCopieLignes, clesDesLignes, partAuServeur, sansFichiersParmi, useSaisiesAVue, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
+import { ChoixDeLAction, apresLeChoix, avecChoixParDefaut } from './ChoixDeLAction'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { PreuveLrar, titresLrar, type PieceLrar } from './PreuveLrar'
@@ -76,8 +77,11 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   // Un clic sur une ligne ouvre le dossier qu'elle nomme (conv-3050) ; une ligne qui n'en nomme aucun deplie son detail.
   const dossier = useOuvrirDossier(vue, annoncer)
   const [piece, consulter] = useState<PieceLrar>()
-  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
-  useSaisiesAVue(saisies)
+  const [tenues, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, { ...SAISIES_QUI_RESTENT, jamaisGarde: sansFichiersParmi(d.parametres) })
+  // Un choix montre pres de l'action (choixDeLAction) a une case cochee au depart ; il ne vit pas dans « Filtres », rien a y rouvrir.
+  const choix = d.choixDeLAction ?? null
+  const saisies = useMemo(() => avecChoixParDefaut(choix, d.parametres, tenues), [choix, d.parametres, tenues])
+  useSaisiesAVue(choix ? {} : tenues)
   // Ce que l'agent a change sur les lignes, par « Libelle › id » ; la derniere date saisie sert aux lignes sans date de depart, le jour sinon.
   const [parLigne, poserParLigne] = useBrouillon<Saisies>('saisies des lignes', {}, SAISIES_QUI_RESTENT)
   const [derniereDate, poserDerniereDate] = useState(aujourdhui)
@@ -98,7 +102,10 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
   const { visibles: trouvees, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, { ...lues, lignes }, texte, envoyes, { criteresALEcran: false, etats: false, garde: 'filtres' })
-  const rien = useRienPourLeDossier(texte, poserTexte, etablie && etatChoisi === null)
+  const rienPourLeDossier = useRienPourLeDossier(texte, poserTexte, etablie && etatChoisi === null)
+  // Un ecran qui s'ouvre vide invite a chercher (d.invite) ; ses tuiles, toutes a zero, ne diraient rien.
+  const invite = d.invite && vue !== null && vue.mode !== 'erreur' && lignes.length === 0 && !filtre ? d.invite : undefined
+  const rien = rienPourLeDossier ?? invite
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
@@ -207,7 +214,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
         const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
         rouges.poser(Object.assign({}, parLigne, parChamp))
         // Les saisies de l'action vivent dans le panneau « Filtres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
-        if (Object.keys(parChamp).length > 0) rouvrirCriteres()
+        if (Object.keys(parChamp).length > 0 && !choix) rouvrirCriteres()
         // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
         // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
         poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
@@ -272,7 +279,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   }
 
   const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
-  const saisiesAction = champs.length > 0 && (
+  const saisiesAction = champs.length > 0 && !choix && (
     <div className="rig-eg-saisies-action" data-saisies-action>
       <Intitule className="rig-kicker">Saisies de l’action</Intitule>
       {champs.map((c) => (
@@ -291,7 +298,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
                          changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}>
           {saisiesAction}
         </PanneauCriteres>
-      ) : champs.length > 0 && (
+      ) : saisiesAction && (
         <aside className="rig-criteres rig-panneau" aria-label={`Saisies de l’action — ${d.titre}`}>
           {saisiesAction}
           <div className="rig-criteres__actions">
@@ -305,7 +312,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} facettes={facettes} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
-        <CartesChiffrees cartes={cartes} />
+        {!invite && <CartesChiffrees cartes={cartes} />}
 
         <Annonce texte={annonce} />
         {coches.reprise}
@@ -342,6 +349,8 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
                        }
                        return actions
                      }} />
+        {choix && <ChoixDeLAction choix={choix} champs={champs} saisies={saisies} erreurs={rouges.erreurs}
+                                  changer={(c, v) => { poserSaisies((avant) => apresLeChoix(choix, champs, avant, c, v)); rouges.retirer(c, choix.parDefaut) }} />}
         {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}

@@ -18,7 +18,9 @@ public sealed class DomaineRechercheInscriptions : IDomaineEcrans
                 Champ.Periode("Date d'inscription"), Champ.Liste("État", "En vigueur", "Radiées", "Périmées"), Champ.Texte("Type") with { ListeDeCodes = "types" },
             ],
             Valider = "Rechercher",
-            Etats = EtatsEcran.Trois("En vigueur", "Périmée", "Radiée"),
+            Invite = "Sans critère, la liste montre les 50 dernières inscriptions.",
+            // Radiée n'est pas « tout va bien » : le vert est à l'inscription en vigueur, une radiée est éteinte (ardoise).
+            Etats = [new("AFaire", "En vigueur", "validee"), new("EnCours", "Périmée", "saisie-manuelle"), new("Validee", "Radiée", "en-attente")],
             Groupes = ["Inscriptions"],
             Colonnes =
             [
@@ -29,7 +31,7 @@ public sealed class DomaineRechercheInscriptions : IDomaineEcrans
             [
                 new("Inscription", "", false,
                 [
-                    Champ.Texte("Numéro d'inscription"), Champ.Texte("Type d'inscription"), Champ.Texte("État"), Champ.Date("Date d'inscription"), Champ.Date("Date d'effet"), Champ.Date("Date de péremption"),
+                    Champ.Texte("Numéro d'inscription"), Champ.Texte("Type d'inscription"), Champ.Texte("État"), Champ.Date("Date d'inscription"), Champ.Date("Date d'effet"), Champ.Date("Date de péremption"), Champ.Date("Date de radiation"),
                     Champ.Date("Date de diffusion"), Champ.Texte("Numéro au registre"), Champ.Case("Renouvelable"), Champ.Case("Par transfert"),
                 ]),
                 new("Créance", "", false,

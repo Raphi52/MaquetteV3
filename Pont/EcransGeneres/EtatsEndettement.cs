@@ -24,10 +24,12 @@ public sealed class DomaineEtatsEndettement : IDomaineEcrans
             // Sans inscription, l'état édité est l'état néant ; une entreprise radiée a aussi le sien.
             EtatsGestes = new Dictionary<string, string[]> { ["Éditer l'état"] = ["AFaire", "EnCours", "Validee"] },
             Parametres = [Champ.Case(TypesInscription.Toutes), .. TypesInscription.Cases.Select(c => Champ.Case(c.Libelle))],
+            ChoixDeLAction = new("Inscriptions à porter sur l'état", "Cet état n'est pas facturé : pour un client, passez par « Réquisitions ».", TypesInscription.Toutes, [TypesInscription.Libelle("X")!]),
+            Invite = "Cherchez un débiteur par son nom, son SIREN ou son numéro de gestion.",
             Rang = 1,
             Etats = EtatsEcran.Trois("Sans inscription", "Avec inscriptions", "Radiée"),
             Groupes = ["En vigueur", "Aucune inscription en vigueur"],
-            Sections = [new("État d'endettement", "Cochez le débiteur et les types d'inscription : l'état s'ouvre par « Visualiser » avant d'être imprimé. Sans inscription, c'est un état néant. Il n'est pas facturé : pour un client, passez par « Réquisitions ».", false, [])],
+            Sections = [new("État d'endettement", "L'état s'ouvre par « Visualiser » avant d'être imprimé. Sans inscription, c'est un état néant.", false, [])],
             Lignes =
             [
                 Ligne("ALPES MENUISERIE", "SIREN 900 100 001 · 2019B00601 · Grenoble · 3 inscriptions", "En vigueur", "EnCours", 0),

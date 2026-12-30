@@ -7,6 +7,11 @@ texte: 1987B80002
 lignes:
 ENDETTEMENT BETA | SIREN 502 800 029 · 1987B80002 | Aucune inscription en vigueur | AFaire | []
 ---
+# Son homonyme non inscrit au registre (jumeau : le bloc précédent) : son nom le dit.
+texte: 502 800 045
+lignes:
+ENDETTEMENT BETA — non inscrit au registre | SIREN 502 800 045 · non inscrit 1987ZZ80004 | Aucune inscription en vigueur | AFaire | []
+---
 texte: ENDETTEMENT GAMMA
 lignes:
 ENDETTEMENT GAMMA | SIREN 502 800 037 · 1987B80003 · radiée | Aucune inscription en vigueur | Validee | []
