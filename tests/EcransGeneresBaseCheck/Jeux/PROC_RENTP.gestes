@@ -1,0 +1,28 @@
+# Les refus de « Renouveler le privilège du Trésor » (EcrivainRenouvellementTresor). Données : PROC_TRA_INS.sql. Leur jumeau accepté : Apres/PROC_RENTP.gestes.
+# 1. Un débiteur sans dossier ni SIREN.
+geste: Confirmer
+ids: I1106011
+resultat: refuse
+contient: n'a ni dossier au registre ni SIREN
+---
+# 2. Une location : seules les inscriptions du Trésor se renouvellent ici.
+geste: Confirmer
+ids: I1313101
+resultat: refuse
+contient: seules les inscriptions du Trésor
+---
+# 3. Le créancier effacé par l'agent n'est pas repris de l'ancienne : le champ est en rouge.
+geste: Confirmer
+ids: I1106010
+valeur: Créancier › Nom du créancier =
+resultat: refuse
+contient: Nom du créancier
+---
+# 4. « Vérifier », sans article réglé pour ce renouvellement : le même refus que par le numéro (PROC_CINS.gestes, 14 bis), en mots d'agent.
+geste: Confirmer
+ids: I1106010
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+verifier: oui
+resultat: refuse
+erreur: Facturation › Articles = Aucun article de renouvellement n'est réglé pour le privilège du Trésor. Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux déjà calculés : 801.

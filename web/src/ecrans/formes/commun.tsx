@@ -425,7 +425,8 @@ export function FicheLue({ d, l, vue, sections }: {
     <>
       {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
       {fiche?.fiche?.lectureSeule && fiche.fiche.motif && <p className="rig-eg-note" role="note">Verrouillé : {fiche.fiche.motif}.</p>}
-      <Sections sections={sections ?? d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+      <Sections sections={d.ficheAuxConsequences && fiche?.fiche ? sectionsDeLaFiche(sections ?? d.sections, fiche.fiche) : sections ?? d.sections}
+                saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
     </>
   )
 }
@@ -1018,6 +1019,10 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     </label>
   )
 }
+
+/** Les sections et les champs que la fiche porte, elle seule : ce que l'objet n'a pas (un warrant, des parts nanties) ne se montre pas. */
+export const sectionsDeLaFiche = (sections: MarcheEcranVue[], fiche: FicheVue): MarcheEcranVue[] =>
+  sections.map((s) => ({ ...s, champs: s.champs.filter((c) => champLu(fiche, s.titre, c.libelle)) })).filter((s) => s.champs.length > 0)
 
 /** Le champ lu d'une fiche, a la section et au libelle du descripteur ; undefined si la V3 ne le lit pas. */
 export const champLu = (fiche: FicheVue | null | undefined, section: string, libelle: string) =>

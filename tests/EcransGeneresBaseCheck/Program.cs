@@ -2353,7 +2353,8 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
         var avecId = lues.Lignes.Where(l => l.Id is not null).Take(3).ToList();
         Exiger(avecId.Count > 0, $"{code} : lit des fiches, et ses lignes du banc portent leur Id ({avecId.Count})");
         var gestes = ecrivains.ParProcedure.GetValueOrDefault(code)?.Gestes ?? [];
-        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier);
+        var enregistre = gestes.Contains(TypeGeste.Enregistrer) || gestes.Contains(TypeGeste.Modifier)
+                         || (d.FicheAuxConsequences && gestes.Contains(TypeGeste.Confirmer));   // la fiche d'une operation, saisie a « Conséquences »
         var sectionsLues = d.Sections.Concat(d.Resultat).ToArray();
         foreach (var l in avecId)
         {

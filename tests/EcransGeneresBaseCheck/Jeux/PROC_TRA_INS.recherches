@@ -1,0 +1,5 @@
+# Le débiteur de départ se cherche aussi par son numéro de gestion ; une inscription à deux débiteurs a deux lignes.
+critere: Numéro de gestion = 2020 B 61302
+lignes:
+DEPART DU BANC | Inscription 2026C920009 · Crédit bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
+ARRIVEE DU BANC | Inscription 2026C920009 · Crédit bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 302 · PRETEUR DU BANC | Inscriptions | AFaire | []

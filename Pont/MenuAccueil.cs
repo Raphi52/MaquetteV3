@@ -300,6 +300,16 @@ public static class MenuAccueil
                 new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS")
             ])
         ]),
+        // XXINS, TRA_INS et RENTP, lot 5 du plan-502d009e (Pont/EcransGeneres/GestesInscriptions.cs) : « Endettement » a deja six ecrans, le maximum est huit.
+        new("Endettement, cas particuliers", "jud", "N",
+        [
+            new("",
+            [
+                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS"),
+                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
+                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP")
+            ])
+        ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
         new("Suivis", "surv", "S",
         [

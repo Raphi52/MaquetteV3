@@ -259,6 +259,25 @@ internal static class PersonnesRcs
             [.. Parametres(propres), new SqlParameter("@ligne", ligne)]);
     }
 
+    /// <summary>La ligne <paramref name="ligne"/> de <paramref name="vue"/> passe a une AUTRE personne, celle de l'identite <paramref name="cible"/>, SOUS LE NOM QU'ELLE PORTAIT (un transfert d'inscriptions ne change
+    /// que l'entreprise du debiteur, jamais son nom, ULT_9TRA_INS.cls) : une identite de plus chez elle, qui n'est pas son nom courant.</summary>
+    public static async Task TransfererRoleAsync(GesteEnCours geste, string vue, int ligne, int cible, CancellationToken ct)
+    {
+        var role = Roles[vue];
+        int personne;
+        await using (var r = await geste.LireAsync("SELECT IdPersonne FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", cible)))
+            personne = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"rcs.Identite {cible.ToString(CultureInfo.InvariantCulture)} introuvable.");
+        var nom = new Dictionary<string, object?>();
+        await using (var r = await geste.LireAsync($"SELECT {string.Join(", ", Colonnes.Select(c => "i." + c))} FROM {role.Table} AS x JOIN rcs.Identite AS i ON i.Id = x.{role.Identite} WHERE x.{role.Cle} = @l", ct,
+                         new SqlParameter("@l", ligne)))
+        {
+            if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"{role.Table} {ligne.ToString(CultureInfo.InvariantCulture)} introuvable.");
+            for (var i = 0; i < Colonnes.Length; i++) nom[Colonnes[i]] = r.IsDBNull(i) ? null : r.GetValue(i);
+        }
+        var identite = await AjouterAsync(geste, personne, nom, ct, courante: false);
+        await geste.EcrireAsync($"UPDATE {role.Table} SET {role.Identite} = @i WHERE {role.Cle} = @l", ct, new SqlParameter("@i", identite), new SqlParameter("@l", ligne));
+    }
+
     /// <summary>Les valeurs d'un role, partagees entre son nom (aux colonnes de rcs.Identite) et ce qui est a lui. Les vues disent « Siren » le SIREN declare.</summary>
     private static (Dictionary<string, object?> Nom, Dictionary<string, object?> Propres) Separer(string vue, Dictionary<string, object?> valeurs)
     {
