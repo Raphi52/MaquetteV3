@@ -95,6 +95,8 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<InpiOffice>(services);
         // Lot 15 : le portail des divergences, lu et répondu, éteint par défaut (DivergencesPortail.cs).
         Planifier<DivergencesPortail>(services);
+        // Lot 19 du plan-30d57fd7 : les hypothèques maritimes au portail des sûretés mobilières, éteintes par défaut (HypothequesMaritimes.cs).
+        Planifier<HypothequesMaritimes>(services);
         // Lot 15 : les inscriptions et le PDF de leur liasse pour l'INPI, éteintes par défaut (InpiInscriptions.cs).
         Planifier<EnvoiInscriptionsInpi>(services);
         // Lot 6 du plan-30d57fd7 : inscriptions en masse et surveillances reçues par fichier, réponse préparée, éteintes par défaut (InscriptionsRecues.cs).
