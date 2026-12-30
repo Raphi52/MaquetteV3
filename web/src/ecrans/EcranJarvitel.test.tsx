@@ -49,7 +49,7 @@ it('conserve le dernier blocage et ses choix après rattachement, question et co
   expect(article.textContent).toContain('<script>exemple</script>')
   expect(article.textContent).toContain(complement.texte)
   decisions()
-  const section = screen.getByRole('heading', { name: 'Pourquoi le travail est suspendu' }).parentElement!
+  const section = screen.getByRole('region', { name: 'Pourquoi le travail est suspendu' })
   expect(within(section).getByText(blocage.motif)).toBeTruthy()
   expect(within(section).getByText('Garde le texte')).toBeTruthy()
   expect(within(section).getByText('Demander le format')).toBeTruthy()

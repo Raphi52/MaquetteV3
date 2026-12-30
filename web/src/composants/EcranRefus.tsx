@@ -16,6 +16,7 @@
 
 import type { CSSProperties } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
+import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
 
 /** L'identite refusee (Contrats/Socle/IdentiteAgent.cs, en camelCase). */
@@ -71,24 +72,6 @@ const PASTILLE: CSSProperties = {
   background: 'color-mix(in srgb, var(--rig-erreur) 14%, transparent)',
 }
 
-const COMPTE: CSSProperties = {
-  display: 'flex',
-  alignItems: 'baseline',
-  gap: 'var(--rig-esp-2)',
-  marginTop: 'var(--rig-esp-4)',
-  padding: '8px 12px',
-  borderRadius: 8,
-  background: 'var(--rig-fond-2)',
-  border: '1px solid var(--rig-bord-faible)',
-}
-
-const ASSISTANCE: CSSProperties = {
-  marginTop: 'var(--rig-esp-4)',
-  paddingLeft: 12,
-  borderLeft: '3px solid var(--rig-or)',
-  color: 'var(--rig-texte-2)',
-}
-
 const PIED: CSSProperties = {
   display: 'flex',
   justifyContent: 'flex-end',
@@ -123,13 +106,14 @@ export function EcranRefus({ refus, theme, fondUni, panneaux, icones, fermer, de
             <p className="rig-refus__message" role="alert" style={{ margin: '6px 0 0', lineHeight: 1.45 }}>
               {refus.message}
             </p>
-            <div className="rig-refus__compte" style={COMPTE}>
-              <Intitule balise="span" className="rig-kicker">Compte Windows</Intitule>
+            <Mosaique>
+            <Bloc titre="Compte Windows" teinte="violet" large={!refus.assistance} classe="rig-refus__compte">
               <b style={{ fontFamily: 'var(--rig-font-mono)' }}>{refus.compte}</b>
-            </div>
+            </Bloc>
             {refus.assistance && (
-              <p className="rig-refus__assistance" style={ASSISTANCE}>{refus.assistance}</p>
+              <Bloc titre="Assistance" teinte="cyan" classe="rig-refus__assistance"><p>{refus.assistance}</p></Bloc>
             )}
+            </Mosaique>
           </div>
         </div>
         <div style={PIED}>

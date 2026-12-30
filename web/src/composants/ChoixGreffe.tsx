@@ -15,6 +15,7 @@
 
 import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
+import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
 
 /** Un greffe propose (Pont/RacineChoixGreffe.cs, GreffePropose). */
@@ -58,21 +59,9 @@ const PASTILLE: CSSProperties = {
   background: 'color-mix(in srgb, var(--rig-accent) 14%, transparent)',
 }
 
-const COMPTE: CSSProperties = {
-  display: 'flex',
-  alignItems: 'baseline',
-  gap: 'var(--rig-esp-2)',
-  marginTop: 'var(--rig-esp-3)',
-  padding: '6px 12px',
-  borderRadius: 8,
-  background: 'var(--rig-fond-2)',
-  border: '1px solid var(--rig-bord-faible)',
-}
-
 const LISTE: CSSProperties = {
   display: 'grid',
   gap: 6,
-  marginTop: 'var(--rig-esp-4)',
 }
 
 function styleLigne(choisie: boolean): CSSProperties {
@@ -100,13 +89,6 @@ const CODE: CSSProperties = {
   borderRadius: 6,
   border: '1px solid var(--rig-bord)',
   background: 'var(--rig-surface)',
-}
-
-const NON_PROPOSES: CSSProperties = {
-  marginTop: 'var(--rig-esp-4)',
-  paddingLeft: 12,
-  borderLeft: '3px solid var(--rig-or)',
-  color: 'var(--rig-texte-2)',
 }
 
 const PIED: CSSProperties = {
@@ -180,10 +162,11 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, fondUni, pann
             <p style={{ margin: '6px 0 0', lineHeight: 1.45, color: 'var(--rig-texte-2)' }}>
               Votre compte est déclaré dans {greffes.length} greffes de ce poste.
             </p>
-            <div className="rig-choix-greffe__compte" style={COMPTE}>
-              <Intitule balise="span" className="rig-kicker">Compte Windows</Intitule>
+            <Mosaique>
+            <Bloc titre="Compte Windows" teinte="violet" large classe="rig-choix-greffe__compte">
               <b style={{ fontFamily: 'var(--rig-font-mono)' }}>{compte}</b>
-            </div>
+            </Bloc>
+            <Bloc titre="Greffes de ce poste" sujet="Greffe" teinte="bleu" compte={greffes.length} large>
             <div className="rig-choix-greffe__liste" role="listbox" aria-label="Greffes de ce poste"
                  aria-activedescendant={choisi ? `rig-greffe-${choisi}` : undefined}
                  tabIndex={0} autoFocus style={LISTE} onKeyDown={clavier}>
@@ -197,14 +180,15 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, fondUni, pann
                 </div>
               ))}
             </div>
+            </Bloc>
             {nonProposes.length > 0 && (
-              <div className="rig-choix-greffe__non-proposes" style={NON_PROPOSES}>
-                <Intitule balise="span" className="rig-kicker">Non proposés</Intitule>
+              <Bloc titre="Non proposés" teinte="orange" compte={nonProposes.length} large classe="rig-choix-greffe__non-proposes">
                 {nonProposes.map((g) => (
                   <div key={g.code}><b style={{ fontFamily: 'var(--rig-font-mono)' }}>{g.code}</b>{' · '}{g.raison}</div>
                 ))}
-              </div>
+              </Bloc>
             )}
+            </Mosaique>
             {(enCours || erreur) && (
               <p className="rig-choix-greffe__etat" role={erreur ? 'alert' : 'status'}
                  style={{ margin: 'var(--rig-esp-4) 0 0', color: erreur ? 'var(--rig-erreur)' : 'var(--rig-texte-2)' }}>

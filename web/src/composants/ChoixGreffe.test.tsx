@@ -79,7 +79,7 @@ describe('ChoixGreffe', () => {
   it('nomme les greffes du poste non proposes et leur raison ; rien quand il n\'y en a pas', () => {
     const { container, unmount } = monter()
     expect(container.querySelector('.rig-choix-greffe__non-proposes')!.textContent)
-      .toBe('Non proposés9203 · sa base ne répond pas')
+      .toBe('Non proposés1' /* le compte, au bandeau */ + '9203 · sa base ne répond pas')
     unmount()
     const sans = monter({ nonProposes: [] })
     expect(sans.container.querySelector('.rig-choix-greffe__non-proposes')).toBeNull()

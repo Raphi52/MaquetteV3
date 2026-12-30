@@ -4,6 +4,8 @@
 // (Entete.tsx), au-dessus de ses tuiles. Memes classes que ce panneau-la (rig-accueil.css).
 
 import type { ReactNode } from 'react'
+import type { Teinte } from '../../composants/ListeModerne'
+import { Bloc } from '../../composants/Mosaique'
 import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue } from '../types'
@@ -32,11 +34,10 @@ function CaseFondUni({ fond: { couleur, changer } }: { fond: FondUni }) {
   )
 }
 
-function Apercus({ titre, themes, panneau, fond, geste, children }: { titre: string, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, fond: FondUni, geste: GesteAccueil, children?: ReactNode }) {
+function Apercus({ titre, teinte, themes, panneau, fond, geste, children }: { titre: string, teinte: Teinte, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, fond: FondUni, geste: GesteAccueil, children?: ReactNode }) {
   if (!themes.length && !children) return null
   return (
-    <>
-      <p className="na-themes__titre">{titre}</p>
+    <Bloc titre={titre} sujet="Apparence" teinte={teinte} classe="rig-cadre-bloc">
       <div className="na-themes" role="group" aria-label={titre}>
         {themes.map(({ code, libelle }) => (
           <button type="button" key={code} aria-pressed={!fond.couleur && panneau.theme === code} onClick={() => geste('theme', code)}>
@@ -46,15 +47,15 @@ function Apercus({ titre, themes, panneau, fond, geste, children }: { titre: str
         ))}
         {children}
       </div>
-    </>
+    </Bloc>
   )
 }
 
 function ApercusThemes({ panneau, fond, geste }: { panneau: PanneauTuilesVue, fond: FondUni, geste: GesteAccueil }) {
   return (
     <>
-      <Apercus titre="Tableaux vivants" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} fond={fond} geste={geste} />
-      <Apercus titre="Matières" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} fond={fond} geste={geste}><CaseFondUni fond={fond} /></Apercus>
+      <Apercus titre="Tableaux vivants" teinte="bleu" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} fond={fond} geste={geste} />
+      <Apercus titre="Matières" teinte="orange" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} fond={fond} geste={geste}><CaseFondUni fond={fond} /></Apercus>
     </>
   )
 }
@@ -63,9 +64,8 @@ function ApercusThemes({ panneau, fond, geste }: { panneau: PanneauTuilesVue, fo
  *  du bas, toujours visible sous lui, le porte aussitot. */
 function ChoixIcones({ icones, geste }: { icones: string, geste: GesteAccueil }) {
   return (
-    <div className="na-icones">
-      <p className="na-themes__titre" id="rig-icones-titre">Icônes</p>
-      <div role="group" aria-labelledby="rig-icones-titre">
+    <Bloc titre="Icônes" sujet="Apparence" teinte="violet" classe="rig-cadre-bloc">
+      <div className="na-icones" role="group" aria-label="Icônes">
         {JEUX.map(({ code, nom }) => (
           <button type="button" key={code} aria-pressed={icones === code} onClick={() => geste('icones', code)}>
             <Objet nom="audiences" jeu={code} classe="na-icones__objet" />
@@ -73,7 +73,7 @@ function ChoixIcones({ icones, geste }: { icones: string, geste: GesteAccueil })
           </button>
         ))}
       </div>
-    </div>
+    </Bloc>
   )
 }
 

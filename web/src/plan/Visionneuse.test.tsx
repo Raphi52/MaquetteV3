@@ -821,7 +821,7 @@ describe('Visionneuse : a cote de Commandes web, passe d\'ensemble', () => {
   it('l\'arbre, le fil et l\'historique portent le titre de la liste de Commandes web : l\'accent a la taille commune, le nombre dans une pilule', () => {
     const { container } = rendre()
     const liste = regles.find((r) => r.selecteur === '.rig-tcw__liste-titre')!.declarations
-    expect(liste).toMatch(/color: var\(--rig-accent\).*font-weight: 600; font-size: 14px/)
+    expect(liste).toMatch(/color: var\(--rig-accent\).*font-weight: 600; font-size: var\(--rig-lettre\)/)
     const titres = ['.rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle', '.rig-fil__entete > .rig-suivi__titre', '.rig-chrono__titre']
     for (const s of titres) {
       const titre = container.querySelector(s)!

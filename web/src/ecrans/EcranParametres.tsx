@@ -47,6 +47,7 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { PointEtat } from '../composants/ListeModerne'
 import { dansUneSaisie, toucheDeRecherche } from '../plan/clavier'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 export type EtatEtape = 'ok' | 'ko' | 'inconnu'
@@ -632,10 +633,9 @@ export function EcranParametres() {
       )}
 
       <div className="rig-parametres__entete rig-panneau">
-        <div className="rig-parametres__haut">
-          <div className="rig-parametres__actuel">
+        <div className="rig-parametres__haut"><Mosaique>
+          <Bloc titre="Votre scanner" teinte="cyan"><div className="rig-parametres__actuel">
             <span className={`rig-parametres__voyant rig-parametres__voyant--${voyant}`} aria-hidden="true" />
-            <Intitule balise="span" className="rig-kicker">Votre scanner</Intitule>
             {choisi === ''
               ? <span className="rig-parametres__vide">Aucun scanner choisi</span>
               : (
@@ -649,8 +649,9 @@ export function EcranParametres() {
             <button className="rig-parametres__btn rig-parametres__btn--fantome rig-parametres__relire" onClick={relire} disabled={vue === null}>
               <Icone nom="relire" />Relire la liste
             </button>
-          </div>
+          </div></Bloc>
 
+          <Bloc titre="Chercher sur le réseau" sujet="Recherche" teinte="bleu">
           <div className="rig-parametres__recherche">
             <input className="rig-saisie-champ__saisie rig-parametres__plages" value={plages} placeholder="172.20.4.0/22, 172.20.5.10-60"
                    aria-label="Plages d'adresses" title="Plages d'adresses"
@@ -709,7 +710,8 @@ export function EcranParametres() {
               )}
             </div>
           )}
-        </div>
+          </Bloc>
+        </Mosaique></div>
 
         <div className="rig-parametres__bande">
           <div className="rig-parametres__onglets" role="tablist" aria-label="Appareils">

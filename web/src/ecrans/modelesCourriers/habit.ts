@@ -16,6 +16,8 @@
 
 /** Tant d'unités. */
 const u = (n: number) => `calc(var(--mc-u) * ${n})`
+/** Un texte de tant d'unités, jamais sous 13 px : dans une petite fenêtre l'unité descend à 12 px (« La coulée nette », plan-3f307c79). */
+const t = (n: number) => `max(13px, calc(var(--mc-u) * ${n}))`
 
 export const Habit = `
 /* ---------- la page ---------- */
@@ -28,11 +30,11 @@ export const Habit = `
 .rig-proc:has(> .rig-mc)::after { content: none; }
 .rig-mc-page { --mc-haut: calc(100vh - var(--rig-bandeau-h, 39px)); --mc-u: max(12px, min(100vw / 72, var(--mc-haut) / 40.5, 26px)); position: relative; box-sizing: border-box; display: grid; width: 100%; height: 100%;
   grid-template: ${u(3)} auto minmax(0, 1fr) ${u(6.3)} / ${u(16.6)} minmax(0, 1fr) ${u(16.6)}; gap: ${u(.75)} ${u(1.1)}; padding: ${u(.4)} ${u(1.6)} ${u(.7)};
-  overflow: hidden; font: 400 ${u(.86)}/1.32 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--rig-texte); }
-.rig-mc-page h3 { margin: 0; font-size: ${u(.98)}; font-weight: 640; line-height: 1.25; white-space: nowrap; color: var(--rig-accent); }
-.rig-mc-page h3 i { display: inline-block; margin-left: ${u(.15)}; padding: 0 ${u(.5)}; border-radius: 999px; font-size: ${u(.82)}; font-style: normal; font-variant-numeric: tabular-nums;
+  overflow: hidden; font: 400 ${t(.86)}/1.32 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--rig-texte); }
+.rig-mc-page h3 { margin: 0; font-size: ${t(.98)}; font-weight: 640; line-height: 1.25; white-space: nowrap; color: var(--rig-accent); }
+.rig-mc-page h3 i { display: inline-block; margin-left: ${u(.15)}; padding: 0 ${u(.5)}; border-radius: 999px; font-size: ${t(.82)}; font-style: normal; font-variant-numeric: tabular-nums;
   color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 11%, transparent); }
-.rig-mc-page small, .rig-mc-aide { margin: 0; font-size: ${u(.78)}; color: var(--rig-texte-2); }
+.rig-mc-page small, .rig-mc-aide { margin: 0; font-size: ${t(.78)}; color: var(--rig-texte-2); }
 
 /* Les panneaux, peints par la portée, à peine teintés de l'accent, comme les cartes de l'accueil ; un panneau noir le reste. En Verre, ce qui
    s'ouvre par-dessus la lettre est presque plein. */
@@ -51,14 +53,14 @@ export const Habit = `
 .rig-mc-page .rig-mc-champ { border-radius: ${u(1.5)}; }
 .rig-mc-recherche label { display: flex; flex: 1 1 0; align-items: center; gap: ${u(.7)}; min-width: 0; color: var(--rig-accent); }
 .rig-mc-recherche label svg { flex: none; width: ${u(1.25)}; height: ${u(1.25)}; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.rig-mc-recherche input { flex: 1; min-width: 0; padding: ${u(.4)} 0; border: 0; outline: 0; background: none; font: inherit; font-size: ${u(1.04)}; color: var(--rig-texte); }
+.rig-mc-recherche input { flex: 1; min-width: 0; padding: ${u(.4)} 0; border: 0; outline: 0; background: none; font: inherit; font-size: ${t(1.04)}; color: var(--rig-texte); }
 .rig-mc-recherche input::placeholder { color: var(--rig-texte-2); opacity: 1; }
 .rig-mc-recherche input::-webkit-search-cancel-button { appearance: none; width: ${u(1)}; height: ${u(1)}; cursor: pointer; background: var(--rig-texte-2);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .rig-mc-page .rig-mc-champ:has(input:focus-visible) { --rig-panneau-filet: inset 0 0 0 ${u(.16)} var(--rig-accent); }
 .rig-mc-ouverte { --t: 2.1; display: flex; align-items: center; gap: ${u(.55)}; min-width: 0; max-width: 58%; }
 .rig-mc-ouverte > :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rig-mc-ouverte > b { font-size: ${u(1.04)}; font-weight: 660; }
+.rig-mc-ouverte > b { font-size: ${t(1.04)}; font-weight: 660; }
 .rig-mc-ouverte > b::first-letter, .rig-mc-ligne b::first-letter { text-transform: uppercase; }
 
 /* ---------- les cartes ---------- */
@@ -80,10 +82,10 @@ export const Habit = `
 .rig-mc-ligne:hover { background: color-mix(in srgb, var(--rig-accent) 9%, transparent); }
 .rig-mc-ligne[aria-current="true"] { background: color-mix(in srgb, var(--rig-accent) 13%, transparent); box-shadow: inset ${u(.2)} 0 0 var(--rig-accent); }
 .rig-mc-ligne :is(b, .rig-mc-aide) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rig-mc-ligne b { font-size: ${u(.9)}; font-weight: 640; }
+.rig-mc-ligne b { font-size: ${t(.9)}; font-weight: 640; }
 .rig-mc-ligne__tete { display: flex; align-items: center; justify-content: space-between; gap: ${u(.5)}; min-width: 0; }
-.rig-mc-page .rig-etat { flex: none; padding: 0 ${u(.45)}; font-size: ${u(.74)}; }
-.rig-mc-probleme { font-size: ${u(.78)}; color: var(--rig-erreur); }
+.rig-mc-page .rig-etat { flex: none; padding: 0 ${u(.45)}; font-size: ${t(.74)}; }
+.rig-mc-probleme { font-size: ${t(.78)}; color: var(--rig-erreur); }
 .rig-mc-version { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 ${u(.5)}; padding: ${u(.3)} ${u(.65)}; }
 .rig-mc-version > :last-child:not(:first-child) { grid-area: 1 / 2; }
 .rig-mc-version > .rig-mc-aide { grid-column: 1 / -1; }
@@ -101,7 +103,7 @@ export const Habit = `
 /* ---------- les gestes : un objet et son nom ---------- */
 .rig-mc-gestes { --t: 3.3; flex: none; flex-direction: row; align-items: center; justify-content: space-around; padding-block: ${u(.75)} ${u(.65)}; }
 .rig-mc-geste { position: relative; display: flex; flex-direction: column; align-items: center; gap: ${u(.12)}; padding: 0 ${u(.25)}; border: 0; background: none; color: var(--rig-texte);
-  font: inherit; font-size: ${u(.8)}; line-height: 1.15; white-space: nowrap; cursor: pointer; transition: opacity .2s; }
+  font: inherit; font-size: ${t(.8)}; line-height: 1.15; white-space: nowrap; cursor: pointer; transition: opacity .2s; }
 .rig-mc-geste:hover:not(:disabled) .rig-mc-objet { transform: translateY(${u(-.25)}) scale(1.15); }
 .rig-mc-geste:active:not(:disabled) .rig-mc-objet { transform: scale(.93); }
 .rig-mc-geste:disabled { opacity: .42; cursor: default; }
@@ -111,7 +113,7 @@ export const Habit = `
 .rig-mc-outils { --t: 1.9; grid-area: 2 / 2; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: ${u(.4)}; min-height: ${u(3.7)}; box-sizing: border-box; padding: ${u(.3)} ${u(.8)}; }
 .rig-mc-formes { display: flex; align-items: center; gap: ${u(.1)}; }
 .rig-mc-formes s { width: 1px; height: ${u(1.5)}; margin: 0 ${u(.25)}; background: color-mix(in srgb, var(--rig-texte) 16%, transparent); }
-.rig-mc-forme { min-width: ${u(1.75)}; height: ${u(1.75)}; padding: 0 ${u(.3)}; border: 0; border-radius: ${u(.5)}; background: none; color: var(--rig-texte); font: inherit; font-size: ${u(.98)}; cursor: pointer; transition: background .15s; }
+.rig-mc-forme { min-width: ${u(1.75)}; height: ${u(1.75)}; padding: 0 ${u(.3)}; border: 0; border-radius: ${u(.5)}; background: none; color: var(--rig-texte); font: inherit; font-size: ${t(.98)}; cursor: pointer; transition: background .15s; }
 .rig-mc-forme:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-accent) 10%, transparent); }
 .rig-mc-forme[aria-pressed="true"] { color: var(--rig-accent); background: color-mix(in srgb, var(--rig-accent) 15%, transparent); }
 .rig-mc-forme:disabled { opacity: .38; cursor: default; }
@@ -141,7 +143,7 @@ export const Habit = `
 .rig-mc-dialogue { display: grid; gap: ${u(.55)}; max-height: calc(var(--mc-haut) * .6); overflow: auto; padding: ${u(.9)} ${u(1.1)}; animation: rig-mc-volet .3s cubic-bezier(.2, 1.2, .4, 1); }
 .rig-mc-page .rig-mc-dialogue { --rig-panneau-filet: inset 0 0 0 ${u(.14)} var(--rig-accent); }
 .rig-mc-dialogue fieldset { display: grid; gap: ${u(.3)}; margin: 0; padding: 0; border: 0; }
-.rig-mc-page .rig-mc-dialogue .rig-bouton { padding: ${u(.38)} ${u(.95)}; font-size: ${u(.84)}; }
+.rig-mc-page .rig-mc-dialogue .rig-bouton { padding: ${u(.38)} ${u(.95)}; font-size: ${t(.84)}; }
 .rig-mc-dialogue legend { padding: 0; margin-bottom: ${u(.3)}; }
 
 /* ---------- les volets : une famille au-dessus de la barre, les modèles trouvés sous la recherche ---------- */
@@ -159,10 +161,10 @@ export const Habit = `
 .rig-mc-dock { --t: 3.9; display: flex; height: 100%; padding: 0 ${u(1.4)}; }
 .rig-mc-page .rig-mc-dock { border-radius: ${u(3.1)}; }
 .rig-mc-famille { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; background: none; color: var(--rig-texte);
-  font: inherit; font-size: ${u(.82)}; line-height: 1.05; text-align: center; cursor: pointer; }
+  font: inherit; font-size: ${t(.82)}; line-height: 1.05; text-align: center; cursor: pointer; }
 .rig-mc-famille .rig-mc-objet { margin-top: ${u(-.5)}; transform-origin: 50% 88%; }
 .rig-mc-famille > span { max-width: ${u(6.6)}; }
-.rig-mc-famille em { position: absolute; left: calc(50% + ${u(.75)}); top: ${u(-.4)}; padding: 0 ${u(.45)}; border-radius: 999px; font: 680 ${u(.8)}/${u(1.35)} "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+.rig-mc-famille em { position: absolute; left: calc(50% + ${u(.75)}); top: ${u(-.4)}; padding: 0 ${u(.45)}; border-radius: 999px; font: 680 ${t(.8)}/${u(1.35)} "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
   color: var(--rig-surface); background: var(--rig-texte); box-shadow: 0 0 0 ${u(.1)} var(--na-metal-3); transition: transform .32s cubic-bezier(.3, 1.9, .5, 1); }
 .rig-mc-famille:has(+ .rig-mc-famille--visee) .rig-mc-objet, .rig-mc-famille--visee + .rig-mc-famille .rig-mc-objet { transform: translateY(${u(-.15)}) scale(1.13); }
 .rig-mc-famille.rig-mc-famille--visee .rig-mc-objet { transform: translateY(${u(-.4)}) scale(1.4); }
@@ -186,7 +188,7 @@ export const Habit = `
 .rig-mc-menu button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 5px 10px; border: 0;
   border-radius: 8px; background: transparent; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
 .rig-mc-menu button[aria-selected="true"] { background: color-mix(in srgb, var(--rig-accent) 20%, transparent); }
-.rig-mc-page .rig-mc-menu small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--rig-texte-3); }
+.rig-mc-page .rig-mc-menu small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); }
 .rig-mc-menu span { flex: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-mc-menu img { max-height: 28px; max-width: 120px; background: #fff; }
 
