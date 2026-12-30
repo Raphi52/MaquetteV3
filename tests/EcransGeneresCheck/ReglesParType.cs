@@ -14,7 +14,7 @@ static class ReglesParType
     static readonly Dictionary<string, string> Ecarts = new()
     {
         ["GererCreancierResolution"] = "0 pour tous les types de RIG v2 : aucun greffe ne montre ce champ",
-        ["EtatBateau"] = "types sur bateau, non saisissables dans la V3 : lot 7", ["EtatBateauHF"] = "types sur bateau, non saisissables dans la V3 : lot 7",
+        ["EtatBateauHF"] = "types sur bateau, non saisissables dans la V3 : lot 7",
         ["NbAnneeDeValiditeProv"] = "peremption provisoire d'un nantissement judiciaire : calculee par l'ecrivain, rien a montrer", ["NbMoisDeValiditeProv"] = "idem NbAnneeDeValiditeProv",
         ["NbJourMaxApresActeEndDate"] = "delai entre l'acte et l'inscription, controle de l'ecrivain, rien a montrer", ["NbJoursAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain",
         ["NbMoisAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain", ["IsObliDatePeremption"] = "la peremption est calculee, jamais saisie dans la V3",
@@ -24,7 +24,7 @@ static class ReglesParType
     static readonly string[] Compares =
     [
         "EtatCreancier", "IsObliCreancierAdresse", "EtatDomicileElu", "EtatCreEnd", "IsObliCreEndMontant", "EtatCreEndDateExpiration", "EtatCreEndDateExigibilite", "EtatBienCon",
-        "EtatBienConDescription", "EtatActeEnd", "EtatActeEndReponseImpaye", "EtatActeEndDureeValidite", "EtatWarrant", "EtatActIns", "EtatActInsSiren", "EtatActInsVilleRcs", "EtatActInsAdresse",
+        "EtatBienConDescription", "EtatBateau", "EtatActeEnd", "EtatActeEndReponseImpaye", "EtatActeEndDureeValidite", "EtatWarrant", "EtatActIns", "EtatActInsSiren", "EtatActInsVilleRcs", "EtatActInsAdresse",
         "EtatActInsNumDepot", "EtatActInsDateDepot", "GererCertifInpi", "GererDemandeProvision", "GererCertifMentionMarge", "NbAnneeDeValidite", "NbMoisDeValidite",
         // Les champs du lot 2.
         "EtatDateEffet", "EtatDebEndMatriculeEmplo", "EtatBienConAdresse", "EtatBienConDesignContrat", "EtatBienConImmatBien", "EtatBienConPrix", "EtatBienConAutresElements", "GererBienConDeplacement",
@@ -74,6 +74,8 @@ static class ReglesParType
             ["Bien concerné › Biens suivants"] = Sous(bien, Si(Plusieurs("EtatBienCon"))), ["Bien concerné › Type de bien"] = Sous(bien, Si(type is not ("G" or "NP"))),
             ["Bien concerné › Catégorie du bien"] = Sous(bien, Si(type == "G")),
             ["Bien concerné"] = bien, ["Bien concerné › Désignation du bien"] = Sous(bien, A("EtatBienConDescription")),
+            // Les autres types sur bateau ne se saisissent pas dans la V3 : lot 7 du plan-502d009e.
+            ["Navire"] = type == "Q" ? A("EtatBateau") : Masque, ["Navire › Nom du navire"] = type == "Q" ? Sous(A("EtatBateau"), Obligatoire) : Masque,
             ["Parts nanties"] = type == "NP" ? A("EtatBienCon") : Si(type == "G"),
             ["Acte d'endettement"] = acte, ["Acte d'endettement › Code de l'acte"] = Sous(acte, Obligatoire), ["Acte d'endettement › Actes suivants"] = Si(Plusieurs("EtatActeEnd")),
             ["Acte d'endettement › Réponse à l'impayé"] = Sous(acte, A("EtatActeEndReponseImpaye")), ["Acte d'endettement › Durée de validité de l'acte"] = Sous(acte, A("EtatActeEndDureeValidite")),

@@ -57,7 +57,7 @@ internal static class ListeInscriptions
         var (filtres, demandes) = (Filtres(recherche, false), Filtres(recherche, true));
         var fraicheur = await DemandeInscriptionV2.FraicheurAsync(LecteurRechercheInscriptions.Hors(cn), ct) ?? aujourdhui.Date;
         var bateaux = string.Join(", ", TypesBateau.Select(t => $"'{t}'"));
-        var enVigueur = $"NOT {EstRadiee} AND (i.DatePeremption IS NULL OR i.DatePeremption >= @f) AND i.IdNavire IS NULL AND i.TypeSurete NOT IN ({bateaux})";
+        var enVigueur = $"NOT {EstRadiee} AND (i.DatePeremption IS NULL OR i.DatePeremption >= @f) AND (i.IdNavire IS NULL OR i.TypeSurete = '{EtatMaritimeV2.Type}') AND i.TypeSurete NOT IN ({bateaux})";
         if (reglage.ARenouveler) enVigueur += $" AND i.EstRenouvelable = 1 AND i.TypeSurete <> '{TypeTresor}' AND NOT EXISTS (SELECT 1 FROM rcs.Surete AS s WHERE s.IdSuretePrecedente = i.Id)";
         // Le numéro tapé en entier désigne UNE inscription : elle se montre toujours, son état dit pourquoi elle ne se traite pas.
         var exact = recherche?.Critere(CritereNumero) ?? recherche?.Texte?.Trim();
@@ -195,6 +195,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
         if (await DemandeInscriptionV2.LireAsync(lire, inscription, false, ct) is not { } i || await ListeInscriptions.ViseeAsync(baseGreffe, inscription, ct) is not { } visee) return null;
         var motif = etat is "V" or "T" or "O" ? ListeInscriptions.Close(libelle)
             : DemandeInscriptionV2.SurBateau(i) ? "cette inscription porte sur un bateau, elle ne se traite pas encore ici"
+            : await EtatMaritimeV2.RefusAsync(lire, i, Entree.EnVigueur ? EtatMaritimeV2.Geste.Radier : EtatMaritimeV2.Geste.Modifier, ct) is { } attente ? ListeInscriptions.EnPhrase(attente)
             : Entree.Renouvelable && i.Type == TypeTresor ? "une inscription du Trésor se renouvelle en saisissant la nouvelle, dans « Inscriptions d'endettement »"
             : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, demande, Entree.EnVigueur && etat != "N", Entree.Renouvelable, DemandeInscriptionV2.LibelleTraitement, ct) is { } refus ? ListeInscriptions.EnPhrase(refus) : null;
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(lire, maintenant, ct);

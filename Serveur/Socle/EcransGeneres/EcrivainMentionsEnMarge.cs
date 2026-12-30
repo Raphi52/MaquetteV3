@@ -205,7 +205,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         if (decide) return await DeciderAsync(geste, d, decision, motif!, recommande, reception, ct);
 
-        // 6. Une hypotheque maritime suit la blockchain des inscriptions maritimes.
+        // 6. Une hypotheque maritime attend la fin de son envoi au portail des suretes mobilieres (EtatMaritimeV2) ; les autres inscriptions sur bateau ne sont pas reprises.
+        var mentionnee = (await DemandeInscriptionV2.LireAsync(geste.LireAsync, d.IdInscription, true, ct))!;
+        if (await EtatMaritimeV2.RefusAsync(geste.LireAsync, mentionnee, EtatMaritimeV2.Geste.Modifier, ct) is { } attente) return IssueGeste.Refuser(attente);
         if (d.Maritime)
             return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} porte sur un bateau : sa mention ne se valide pas encore ici.");
 
@@ -267,6 +269,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@peremption", (object?)peremption?.Nouvelle ?? DBNull.Value),
             new SqlParameter("@i", d.IdInscription));
+        await EtatMaritimeV2.ModifieeAsync(geste, mentionnee, ct);
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
         var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
@@ -627,13 +630,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>L'inscription choisie dans la liste, sans demande encore.</summary>
     private static async Task<Demande?> LireInscriptionAsync(GesteEnCours geste, int id, CancellationToken ct)
-        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero, i.Bateau) : null;
+        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero, DemandeInscriptionV2.SurBateau(i)) : null;
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
             SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle, i.Id AS IdInscription,
-                   i.NumeroInscription, i.IdNavire
+                   i.NumeroInscription, i.IdNavire, i.TypeSurete
             FROM rcs.DemandeLiee AS d WITH (UPDLOCK, HOLDLOCK)
             JOIN rcs.Surete AS i WITH (UPDLOCK) ON i.Id = d.IdSurete
             LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
@@ -642,7 +645,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new Demande(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"),
             FormeLigne.Texte(r, "EtatLibelle"), Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture),
-            FormeLigne.Texte(r, "NumeroInscription"), r["IdNavire"] is not DBNull);
+            FormeLigne.Texte(r, "NumeroInscription"), r["IdNavire"] is not DBNull && FormeLigne.Texte(r, "TypeSurete") != EtatMaritimeV2.Type);
     }
 
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>

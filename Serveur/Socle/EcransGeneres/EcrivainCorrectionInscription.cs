@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ContenuInscriptionV2.cs), sa radiation (:93-104, :176-184) : posée, corrigée ou retirée. La demande naît validée, au nom de l'inscription (NomDemandeValidee), à son registre et à sa formalité (:164-187), SANS
 /// facture (DoGetArticles vide, :83-85) ; une seule édition, le récépissé (DoGenererEditions sans bordereau), au client que l'écran propose ou nomme.
 ///
-/// NON REPRIS : le numéro et le type d'une inscription (RIG v2 les montre sans les laisser changer) ; un bateau (voir DemandeInscriptionV2).
+/// NON REPRIS : le numéro et le type d'une inscription (RIG v2 les montre sans les laisser changer) ; le navire d'une hypothèque maritime ; un autre bateau (voir DemandeInscriptionV2).
 /// </summary>
 internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
 {
@@ -32,6 +32,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         var changements = await ContenuInscriptionV2.ControlerAsync(geste, i.Id, ContenuInscriptionV2.Toutes, erreurs, ct);
         var radiation = await RadiationAsync(geste, i, erreurs, ct);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+        if (radiation.DateChange && await EtatMaritimeV2.RadiationBloqueeAsync(geste, i, ct)) return IssueGeste.Refuser(IssueGeste.Champ(SectionRadiation, ChampDate, EtatMaritimeV2.DateBloquee));
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
         var (client, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, Processus, ct, await EcrivainMentionsEnMarge.CreancierAsync(geste, i.Id, ct));
         if (client is null) return refusClient!;
@@ -46,6 +47,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, i.Id, travail, null, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
         if (radiation.Action is { } action) await action();
         await SuretesRcs.ToucherAsync(geste, i.Id, ct);
+        await EtatMaritimeV2.ModifieeAsync(geste, i, ct, radiation.DateChange);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, i.Id, travail, ct);
         int? formalite = null;
         await using (var r = await geste.LireAsync($"SELECT TOP (1) f.Id FROM rcs.FormaliteSurete AS f WHERE f.IdSurete = @i AND {SuretesRcs.PasseInscription("f")} ORDER BY f.Id", ct, new SqlParameter("@i", i.Id)))
@@ -68,7 +70,7 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
     }
 
     /// <summary>La radiation, posée, corrigée ou retirée : contrôlée ici, écrite après. Retirer une radiation délie son acte (il reste à l'inscription) et supprime sa formalité.</summary>
-    private static async Task<(Func<Task>? Action, string? Dit)> RadiationAsync(GesteEnCours geste, DemandeInscriptionV2.Inscription i, List<ChampEnErreur> erreurs, CancellationToken ct)
+    private static async Task<(Func<Task>? Action, string? Dit, bool DateChange)> RadiationAsync(GesteEnCours geste, DemandeInscriptionV2.Inscription i, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         int? existante = null;
         DateTime? date = null;
@@ -79,9 +81,10 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         if (DemandeInscriptionV2.Coche(geste.Valeur(SectionRadiation, ChampSupprimer)))
         {
             if (existante is null) erreurs.Add(IssueGeste.Champ(SectionRadiation, ChampSupprimer, "Cette inscription n'est pas radiée."));
-            return (() => SuretesRcs.RetirerFormaliteAsync(geste, existante!.Value, ct), "radiation retirée");
+            return (() => SuretesRcs.RetirerFormaliteAsync(geste, existante!.Value, ct), "radiation retirée", true);
         }
-        if (dateSaisie is null && texteSaisi is null) return (null, null);
+        if (dateSaisie is null && texteSaisi is null) return (null, null, false);
+        var ancienne = date;
         if (dateSaisie is not null)
         {
             var lue = CreationV2.Date(dateSaisie);
@@ -94,11 +97,11 @@ internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
         {
             // Le texte sans la date : RIG v2 l'ignore sans le dire (IsRadiationTotaleSaisie, OPE_RADIATION_TOTALE.cs:36-40) ; la V3 le met en rouge.
             if (texte.Length > 0 && erreurs.Count == 0) erreurs.Add(IssueGeste.Champ(SectionRadiation, ChampDate, $"« {ChampDate} » est obligatoire pour radier l'inscription."));
-            return (null, null);
+            return (null, null, false);
         }
         if (existante is { } id)
             return (() => geste.EcrireAsync("UPDATE rcs.FormaliteSurete SET DateEffet = @d, Texte = @t, NumeroRegistre = @n WHERE Id = @r", ct,
-                new SqlParameter("@d", date.Value), new SqlParameter("@t", texte.Length > 0 ? texte : DBNull.Value), new SqlParameter("@n", (object?)i.Registre ?? DBNull.Value), new SqlParameter("@r", id)), "radiation");
-        return (async () => await DemandeInscriptionV2.RadierAsync(geste, i, date.Value, texte.Length > 0 ? texte : null, ct), "radiation posée");
+                new SqlParameter("@d", date.Value), new SqlParameter("@t", texte.Length > 0 ? texte : DBNull.Value), new SqlParameter("@n", (object?)i.Registre ?? DBNull.Value), new SqlParameter("@r", id)), "radiation", date != ancienne);
+        return (async () => await DemandeInscriptionV2.RadierAsync(geste, i, date.Value, texte.Length > 0 ? texte : null, ct), "radiation posée", true);
     }
 }

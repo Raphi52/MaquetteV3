@@ -34,8 +34,9 @@ internal static class DemandeInscriptionV2
         }
         if (await LireAsync(geste.LireAsync, idInscription, true, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
         if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : elle se relit, rien ne s'y enregistre."));
-        // Le chemin des bateaux (hypothèques maritimes et fluviales) suit l'état de transmission à la blockchain : la V3 ne le reprend pour aucune inscription.
+        // Une hypothèque maritime attend la fin de son envoi au portail des sûretés mobilières (EtatMaritimeV2) ; les autres inscriptions sur bateau ne sont pas reprises.
         if (SurBateau(i)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
+        if (await EtatMaritimeV2.RefusAsync(geste.LireAsync, i, EtatMaritimeV2.DuProcessus(processus), ct) is { } attente) return (null, IssueGeste.Refuser(attente));
         var debiteur = "";
         await using (var r = await geste.LireAsync($"SELECT TOP (1) COALESCE(NULLIF(Denomination, ''), Designation, '') AS Nom FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct,
                          new SqlParameter("@i", i.Id)))
@@ -43,7 +44,7 @@ internal static class DemandeInscriptionV2
         return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero, false) { Processus = processus, Quoi = quoi }), null);
     }
 
-    internal static bool SurBateau(Inscription i) => i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type);
+    internal static bool SurBateau(Inscription i) => i.Type != EtatMaritimeV2.Type && (i.Bateau || EcrivainInscriptionsEndettement.TypesBateau.Contains(i.Type));
 
     /// <param name="verrou">Vrai : l'inscription est tenue jusqu'à la fin de la transaction du geste.</param>
     internal static async Task<Inscription?> LireAsync(Lecture lire, int id, bool verrou, CancellationToken ct)

@@ -24,7 +24,7 @@ public static class ReglesInscription
     /// <summary>Les listes de codes de l'endettement (ChoixEcran.Listes). « actes » et « motifsRadiation » suivies d'une espace et du type : ceux que ce type admet.</summary>
     public const string TypesInscription = "typesInscription", Actes = "actes", TypesMention = "typesMention", MotifsRadiation = "motifsRadiation", TypesEtat = "typesEtat",
                           Formes = "formes", Greffes = "greffes", Civilites = "civilites", Monnaies = "monnaies", TypesBien = "typesBien", CategoriesBien = "categoriesBien",
-                          Voies = "voies", MotifsReclamation = "motifsReclamation", MotifsRsm = "motifsRsm", ModesPaiement = "modesPaiement", MotifsDecision = "motifsDecision";
+                          Voies = "voies", MotifsReclamation = "motifsReclamation", MotifsRsm = "motifsRsm", ModesPaiement = "modesPaiement", MotifsDecision = "motifsDecision", Ports = "ports", DomainesNavire = "domainesNavire";
 
     /// <summary>Les civilites d'une personne physique ; PM, ou rien, designe une societe.</summary>
     private static readonly string[] CivilitesPhysiques = ["MR", "MME", "MLLE", "ME"];
@@ -113,6 +113,10 @@ public static class ReglesInscription
         Dit(SectionParts, np ? bien : gage && bien != masque ? facultatif : masque);
         Dit(parts, np ? bien : facultatif);
         if (Multiple("EtatBienCon")) multiples.Add(Bien);
+
+        // Le navire d'une hypotheque maritime ; les autres types sur bateau ne se saisissent pas ici.
+        Dit(SectionNavire, type.Code == EtatMaritimeV2.Type ? Etat("EtatBateau", obligatoire) : masque);
+        foreach (var champ in new[] { ChampNomNavire, ChampEnregistrement, ChampPort }) Dit(Cle(SectionNavire, champ), obligatoire);
 
         // Un acte exige l'est aussi par un acte suivant, ou par ceux de la formalite reçue (PROC_CINS._DeduireActesRsmDesPieces). La date et l'auteur suivent le code de l'acte.
         var code = Cle(Acte, ChampCodeActe);
@@ -221,9 +225,11 @@ public static class ReglesInscription
         Task<CodeAChoisir[]> Codes(string table, string condition = "") => InscritsDuDossier.CodesAsync(cn, ListeDeCodes.ChoixSql(table, condition), ct);
         var listes = new Dictionary<string, CodeAChoisir[]>(StringComparer.Ordinal)
         {
-            // Les types sur bateau ne se saisissent pas encore ici (l'ecrivain les refuse) ; un etat les porte.
+            // Sur bateau, seule l'hypotheque maritime (Q) se saisit ici (l'ecrivain refuse les autres) ; un etat les porte.
             [TypesInscription] = [.. (await Codes("rcs.TypeSurete")).Where(c => !TypesBateau.Contains(c.Code))],
             [TypesEtat] = await Codes("rcs.TypeSurete"),
+            [Ports] = await InscritsDuDossier.CodesAsync(cn, $"SELECT Code, Libelle FROM {ListeDeCodes.Fermees[ListeDeCodes.QuartierMaritime]} AS f ORDER BY 2", ct),
+            [DomainesNavire] = await InscritsDuDossier.CodesAsync(cn, $"SELECT Code, Libelle FROM {ListeDeCodes.Fermees["TYPE_DOMAINE_COMMERCE_NAVIRE"]} AS f ORDER BY 2", ct),
             [TypesMention] = await Codes("rcs.TypeMentionSurete"),
             [Actes] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisInscription = 1)"),
             [MotifsRadiation] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisRadiation = 1)"),
