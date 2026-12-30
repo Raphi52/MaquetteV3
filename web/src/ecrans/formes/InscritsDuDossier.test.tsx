@@ -65,7 +65,7 @@ const ouvrir = async (reponse: ChoixEcranVue = choix) => {
 const etape = (v: { container: HTMLElement }, titre: string) => fireEvent.click([...v.container.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent!.includes(titre))!)
 
 /** Une section : toutes sont a l'ecran (la mosaïque, conv-3290), et une personne se montre dans chacune de celles qui la changent. */
-const dans = (v: { container: HTMLElement }, titre: string) => within(v.container.querySelector<HTMLElement>(`.rig-eg-bloc[aria-label="${titre}"]`)!)
+const dans = (v: { container: HTMLElement }, titre: string) => within(v.container.querySelector<HTMLElement>(`.rig-bloc[aria-label="${titre}"]`)!)
 
 describe('les inscrits du dossier se choisissent', () => {
   it('un gérant part, un autre arrive, un associé déménage : l’écrivain reçoit les codes et les noms de la base, sans qu’aucun soit tapé', async () => {
@@ -86,7 +86,7 @@ describe('les inscrits du dossier se choisissent', () => {
 
     fireEvent.change(dans(v, 'Dirigeants').getByLabelText('Ce qui arrive à EXEMPLE Paul (Associé)'), { target: { value: '1' } })
     fireEvent.click(v.getByRole('button', { name: 'Déménage : compléter →' }))
-    expect(v.container.querySelector('.rig-eg-bloc--actif')?.getAttribute('aria-label')).toBe('Adresse')
+    expect(v.container.querySelector('.rig-bloc--actif')?.getAttribute('aria-label')).toBe('Adresse')
     // Menée à l'étape qui le complète : sa voie seule est demandée, sa date d'effet est repliée.
     fireEvent.change(v.getByLabelText('Voie 1'), { target: { value: 'Rue Neuve' } })
     expect(v.queryByLabelText('Date d’effet 1')).toBeNull()
