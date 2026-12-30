@@ -1,4 +1,4 @@
-# jour: 1999-12-31
-# À l'ouverture : les débiteurs des dernières inscriptions (31/12/1999), la plus récente d'abord. L'inscription de GAMMA est radiée : son état est néant. BETA n'en a aucune : il se cherche (PROC_ETATEND.recherches).
-ENDETTEMENT ALPHA | SIREN 502 800 011 · 1998B80001 · 1 inscription | En vigueur | EnCours | [0]
-ENDETTEMENT GAMMA | SIREN 502 800 037 · 1998B80003 · radiée | Aucune inscription en vigueur | Validee | []
+# jour: 1988-12-31
+# À l'ouverture : les débiteurs des dernières inscriptions (31/12/1988), la plus récente d'abord. L'inscription de GAMMA est radiée : son état est néant. BETA n'en a aucune : il se cherche (PROC_ETATEND.recherches).
+ENDETTEMENT ALPHA | SIREN 502 800 011 · 1987B80001 · 1 inscription | En vigueur | EnCours | [0]
+ENDETTEMENT GAMMA | SIREN 502 800 037 · 1987B80003 · radiée | Aucune inscription en vigueur | Validee | []

@@ -1,4 +1,5 @@
 # « Éditer l'état » (EcrivainEtatEndettement) : la commande et l'édition que la réquisition de RIG v2 écrit pour son état, sans client ni facture.
+# Joué après les autres jeux : il crée des demandes, dont les numéros décaleraient ceux que les jeux suivants attendent.
 geste: Agir Éditer l'état
 valeur: Toutes les inscriptions (sauf proxénétisme) = oui
 resultat: refuse
@@ -17,7 +18,7 @@ valeur: Crédit-bail = oui
 valeur: Trésor public = oui
 resultat: fait
 message: État édité pour ENDETTEMENT ALPHA, à visualiser avant l'impression.
-controle: SELECT CONCAT(c.TypesSurete, '|', c.IdIdentite, '|', d.CodeFonction, '|', d.Etat, '|', d.IdDossier, '|', d.NumeroIndicatif) FROM rcs.CommandeEtatSurete AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE c.Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => T,C|5028001|LPLURI|V|5028001|1998B80001
+controle: SELECT CONCAT(c.TypesSurete, '|', c.IdIdentite, '|', d.CodeFonction, '|', d.Etat, '|', d.IdDossier, '|', d.NumeroIndicatif) FROM rcs.CommandeEtatSurete AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE c.Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => T,C|5028001|LPLURI|V|5028001|1987B80001
 controle: SELECT CONCAT(COUNT(*), '|', MAX(e.DMNED_CODE_PROCESSUS), '|', MAX(e.DMNED_CODE_ENTITE_SOURCE)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = (SELECT CONVERT(varchar(12), MAX(Id)) FROM rcs.CommandeEtatSurete) AND e.DMNED_CODE_PROCESSUS = 'ETAT_ENDETTEMENT' => 1|ETAT_ENDETTEMENT|CMD_ETAT_END
 ---
 # L'état néant, sur toutes les inscriptions, à côté d'un débiteur disparu, refusé seul.

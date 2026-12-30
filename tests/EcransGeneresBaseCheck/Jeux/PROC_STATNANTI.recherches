@@ -1,5 +1,5 @@
-# Un type, et une autre année : 2000 n'a que la radiation du 1er janvier (celle du 31/12/1999 est la dernière de 1999) et l'état du même jour.
+# Un type, et une autre année : 1989 n'a que la radiation du 1er janvier (celle du 31/12/1988 est la dernière de 1988) et l'état du même jour.
 texte: Trésor public
-critere: Période (cette année par défaut) = 2000-01-01|2000-12-31
+critere: Période (cette année par défaut) = 1989-01-01|1989-12-31
 lignes:
 Trésor public | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Trésor public ; 0 ; 1 ;  ; 0 ; 1 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
