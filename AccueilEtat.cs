@@ -279,7 +279,8 @@ public sealed class AccueilEtat
     /// « ?? » plus bas : un champ ajoute pendant un « dotnet watch » (dev.ps1) resterait nul dans l'application ouverte.</summary>
     public static IReadOnlyList<string> JeuxIcones =>
         ["or", "vives", "porcelaine", "origami", "vitrail", "peinture", "affiche", "trait", "givre", "laque", "feutrine", "bd",
-         "encre", "aplat", "pastel", "relief", "gravure", "riso"];
+         "encre", "aplat", "pastel", "relief", "gravure", "riso", "silhouette", "duo", "demi", "geometrie",
+         "reserve", "pastille", "papier", "gras", "pinceau", "isometrique"];
 
     /// <summary>
     /// Le jeu d'icones des cartes et de la barre du bas du nouvel accueil, choisi dans la popup des themes

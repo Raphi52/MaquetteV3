@@ -5,11 +5,19 @@ valeur: Toutes les inscriptions (sauf proxénétisme) = oui
 resultat: refuse
 message: Cochez le débiteur dont vous voulez l'état.
 ---
-# Aucun type coché (jumeaux acceptés : les deux blocs suivants).
+# « Toutes » décochée par l'agent, aucun type (jumeaux acceptés : les blocs suivants).
 geste: Agir Éditer l'état
 ids: D5028001
+valeur: Toutes les inscriptions (sauf proxénétisme) = non
 resultat: refuse
 erreur: Toutes les inscriptions (sauf proxénétisme) = Choisissez les inscriptions de l'état : toutes, ou au moins un type.
+---
+# Rien de saisi : édité du premier coup, toutes les inscriptions sauf le proxénétisme.
+geste: Agir Éditer l'état
+ids: D5028001
+resultat: fait
+message: État édité pour ENDETTEMENT ALPHA, à visualiser avant l'impression.
+controle: SELECT CASE WHEN TypesSurete LIKE 'N,J,A,%' AND ',' + TypesSurete + ',' NOT LIKE '%,X,%' THEN 'toutes sauf X' ELSE TypesSurete END FROM rcs.CommandeEtatSurete WHERE Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => toutes sauf X
 ---
 # Deux types.
 geste: Agir Éditer l'état

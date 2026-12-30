@@ -329,6 +329,14 @@ public sealed record DescripteurEcran
     /// au plafond du serveur s'imprime donc entiere, comme RIG v2 (web/src/ecrans/formes/FormeEtat.tsx). Lot 22 : journaux de l'Expresso.</summary>
     public bool ParametresCherchent { get; init; }
 
+    /// <summary>Une <see cref="FormeEcran.File"/> dont les <see cref="Parametres"/> sont des cases qui decident de ce que l'action produit : elles se montrent sous la
+    /// liste, au-dessus de l'action, et non dans le panneau « Filtres » (web/src/ecrans/formes/ChoixDeLAction.tsx). Null : le panneau. Lot 10 du plan-502d009e (30/12/2026).</summary>
+    public ChoixDeLAction? ChoixDeLAction { get; init; }
+
+    /// <summary>Ce que l'ecran dit avant toute recherche : a la place des lignes d'une <see cref="FormeEcran.File"/> qui s'ouvre vide ; au pied d'une liste de resultats en
+    /// colonnes, qui montre deja des lignes. Null : rien. Meme lot.</summary>
+    public string? Invite { get; init; }
+
     /// <summary>Par lot : les champs PROPRES a chaque ligne de la grille, cle « Etape › Libelle » (GesteEcran.Cle) ; tous les autres se saisissent
     /// une fois en tete du lot. Vide : les champs de la PREMIERE etape (l'objet vise : « Dossier RCS › Numéro de gestion »). Le banc
     /// tests/EcransGeneresCheck exige que chaque cle soit un champ saisissable d'une etape.</summary>
@@ -541,3 +549,10 @@ public static class EtatsEcran
         new("Validee", valide, "validee"),
     ];
 }
+
+/// <summary>Le choix qui accompagne l'action d'une file.</summary>
+/// <param name="Titre">Ce que l'agent choisit.</param>
+/// <param name="Avis">Ce qu'il doit savoir avant d'agir ; null : rien.</param>
+/// <param name="ParDefaut">La case cochee au depart : elle vaut pour toutes les autres, et cocher l'une d'elles la decoche.</param>
+/// <param name="HorsDefaut">Les cases que <paramref name="ParDefaut"/> ne couvre pas : elles se cochent en plus.</param>
+public sealed record ChoixDeLAction(string Titre, string? Avis, string ParDefaut, string[] HorsDefaut);

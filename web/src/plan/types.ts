@@ -363,7 +363,14 @@ export interface DescripteurEcranVue {
   /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce) ;
    *  un Etat dont l'ecrivain relit toutes les lignes de ses parametres : une liste coupee s'imprime entiere (journaux Expresso, lot 22). */
   parametresCherchent?: boolean
+  /** Une File dont les parametres sont des cases montrees au-dessus de l'action, pas dans « Filtres » (formes/ChoixDeLAction.tsx). */
+  choixDeLAction?: ChoixDeLActionVue | null
+  /** Ce que l'ecran dit avant toute recherche (DescripteurEcran.Invite). */
+  invite?: string | null
 }
+
+/** Pont/EcransGeneres/Descripteur.cs, ChoixDeLAction : parDefaut est cochee au depart et vaut pour toutes les cases, sauf horsDefaut. */
+export type ChoixDeLActionVue = { titre: string; avis: string | null; parDefaut: string; horsDefaut: string[] }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
 export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
