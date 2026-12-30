@@ -159,7 +159,7 @@ export function ResultatsEnColonnes({ d, lignes: lues, ouvrir, annonce }: { d: D
         </div>
         <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
                         actions={actionsExportCopie({ fichier: `${d.titre}.csv`, entetes, lignes: () => rangees.filter((l) => selection.estCochee(cleDe(l))).map(affichee) })} />
-        <PiedListe aide="Cliquez une ligne pour lire sa fiche.">
+        <PiedListe aide={`${cherche || !d.invite ? '' : `${d.invite} `}Cliquez une ligne pour lire sa fiche.`}>
           {vue && <Provenance vue={vue} />}
           <NoteRecherche enBase={enBase} />
         </PiedListe>

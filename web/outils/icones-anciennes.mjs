@@ -1,5 +1,5 @@
 // LES ICONES TIREES DES ANCIENNES (conv-3066, 22/12/2026) : les vingt-cinq objets de l'accueil, dessines ici en traits, et
-// declines en six jeux (src/accueil/nouveau/jeux.ts, la derniere ligne de la popup). Et, dans les DIX-HUIT jeux, ceux de
+// declines en six jeux (src/accueil/nouveau/jeux.ts, d'« Encre et or » a « Deux encres »). Et, dans les dix-huit premiers jeux, ceux de
 // « Modèles de courriers » et de la boite a outils (conv-3082).
 //
 //   node outils/icones-anciennes.mjs [encre,aplat,...] [imprimante,pdf,...]     refait wwwroot/objets/<jeu>/ : tous les jeux, tous

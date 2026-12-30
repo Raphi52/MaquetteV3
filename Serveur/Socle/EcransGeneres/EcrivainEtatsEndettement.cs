@@ -25,7 +25,9 @@ internal sealed class EcrivainEtatEndettement : IEcrivainEcran
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count == 0) return IssueGeste.Refuser("Cochez le débiteur dont vous voulez l'état.");
         bool Coche(string libelle) => CriteresConsultation.OuiNon(geste.Demande.Valeurs.GetValueOrDefault(libelle)) == true;
-        var toutes = Coche(TypesInscription.Toutes);
+        // Rien de saisi : toutes, comme l'écran les coche au départ (DescripteurEcran.ChoixDeLAction) ; décochées par l'agent (« non ») sans autre type, le refus reste.
+        var toutes = Coche(TypesInscription.Toutes)
+            || string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(TypesInscription.Toutes)) && !TypesInscription.Cases.Any(c => Coche(c.Libelle));
         var choisies = TypesInscription.Cases.Where(c => Coche(c.Libelle) || toutes && c.Case != "X").Select(c => c.Case).ToHashSet(StringComparer.Ordinal);
         if (choisies.Count == 0) return IssueGeste.Refuser(new ChampEnErreur(TypesInscription.Toutes, "Choisissez les inscriptions de l'état : toutes, ou au moins un type."));
 

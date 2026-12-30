@@ -196,6 +196,12 @@
    plus bas), et la grille d'un Referentiel garde la mise en page fixe : mesure le 10/12/2026 (Banques, 12 colonnes en saisie), en largeur
    automatique ses boutons Enregistrer et Annuler sortaient du cadre a droite. */
 .rig-lm-table.rig-eg-colonnes { table-layout: auto; width: max-content; min-width: 100%; }
+/* Treize colonnes et plus (Statistiques des nantissements, 14) : les titres passent sur deux lignes et les cellules se resserrent.
+   fix-ok: cause mesuree le 30/12/2026 a 1500 px -- les titres, sur une ligne, dictaient la largeur : « États délivrés » sortait du cadre. */
+.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) thead th,
+.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) thead th button { white-space: normal; line-height: 1.2; }
+.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) :is(th, td) { padding-left: 8px; padding-right: 8px; }
+.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) :is(th, td):last-child { padding-right: 18px; }
 /* Une valeur tres longue (le libelle legal d'un article tarifaire) s'arrete a 260 px, coupee par « … » (son texte entier dans la bulle,
    title) : sinon une seule colonne poussait le client et les montants hors du cadre (mesure : 2 020 px de table pour 1 024 de cadre ; a 260 px, le Journal des ventes tient en 1 080 px de fenetre). */
 .rig-lm-table.rig-eg-colonnes tbody td:not([colspan]) { max-width: 260px; }
@@ -239,6 +245,12 @@
 
 /* Les saisies de l'action d'une File, dans le panneau des criteres : un groupe sans boite (elles s'espacent comme les criteres). */
 .rig-eg-saisies-action { display: contents; }
+/* Le choix qui accompagne l'action d'une file (ChoixDeLAction.tsx) : entre la liste et la barre de l'action. */
+.rig-eg-choix { flex: none; display: grid; gap: 8px; margin: 0 14px 10px; padding: 10px 14px; border-radius: 14px; background: var(--rig-surface); box-shadow: inset 0 0 0 1px var(--rig-bord); }
+.rig-eg-choix__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.rig-eg-choix__titre { font-size: 13px; font-weight: 600; color: var(--rig-texte); }
+.rig-eg-choix__avis { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--rig-texte); }
+.rig-eg-choix__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 4px 14px; max-height: 172px; overflow: auto; }
 
 /* LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/SaisieParLot.tsx) : le choix « Un dossier |
    Par lot » a droite de la barre, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc

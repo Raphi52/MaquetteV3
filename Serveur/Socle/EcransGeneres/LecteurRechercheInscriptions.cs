@@ -17,9 +17,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : la recherche, OPE_RECHERCHE_INSCRIPTIONS.cs (PROC_RECHERCHE_INSCRIPTIONS) ; la fiche, PROC_VINS (OPE_INFOS_GENERALES).
 /// ETATS, comme sa requête : « en vigueur » = péremption après la date de fraîcheur des inscriptions (WINS) et pas de radiation ; « radiées » = une radiation ; « périmées » = péremption à cette
-/// date ou avant, radiées comprises. L'écran nomme « Radiée » une inscription radiée puis périmée. Tri : le numéro.
-/// REFUS : aucun critère (l'état seul n'en est pas un) ; une date de début qui n'est pas avant la date de fin. L'écran les dit (ResultatsEnColonnes.tsx) ; ici, la liste est vide.
+/// date ou avant, radiées comprises. L'écran nomme « Radiée » une inscription radiée puis périmée. Tri : les plus récentes d'abord (date, puis numéro), plafond compris.
+/// REFUS : une date de début qui n'est pas avant la date de fin. L'écran le dit (ResultatsEnColonnes.tsx) ; ici, la liste est vide.
 /// ECARTS, voulus :
+///   - sans critère, ou avec l'état seul, les 50 dernières inscriptions : RIG v2 refusait de chercher (lot 10, 30/12/2026) ;
 ///   - RIG v2 ne cherche que le SIREN, les dates, les types et l'état ; le numéro, le nom, le numéro de gestion et le créancier s'y ajoutent (demande du plan) ;
 ///   - un débiteur se cherche sur TOUS ceux de l'inscription : RIG v2 ne lit que le premier et rate les autres (6 384 inscriptions de RIG_DEV en ont plusieurs) ;
 ///   - une inscription sans premier débiteur ou sans créancier est gardée : la jointure de RIG v2 la cachait (727 et 237 sur 258 707) ;
@@ -34,12 +35,17 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
 
     internal const string CritereNumero = "Numéro d'inscription", CritereDebiteur = "Nom du débiteur", CritereSiren = "SIREN du débiteur", CritereGestion = "Numéro de gestion",
                           CritereCreancier = "Créancier", CritereType = "Type", CritereDates = "Date d'inscription", CritereEtat = "État";
+    /// <summary>Une inscription sans débiteur ou sans créancier : RIG_DEV en a (727 et 237 sur 258 707), l'écran le dit.</summary>
+    private const string NonRenseigne = "Non renseigné";
     internal const string EnVigueur = "En vigueur", Radiees = "Radiées", Perimees = "Périmées";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero, CritereDebiteur, CritereSiren, CritereGestion, CritereCreancier, CritereType, CritereDates, CritereEtat];
 
-    /// <summary>Rien avant une recherche : RIG v2 exige un critère.</summary>
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
+    /// <summary>Sans critère : les dernières inscriptions, au nombre que dit l'invite du descripteur (Pont/EcransGeneres/RechercheInscriptions.cs).</summary>
+    private const int DernieresSansCritere = 50;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
 
     private const string NomPartie = "COALESCE(NULLIF(LTRIM(RTRIM({0}.Denomination)), ''), NULLIF(LTRIM(RTRIM({0}.Designation)), ''), LTRIM(RTRIM(CONCAT({0}.Patronyme, ' ', {0}.Prenoms))))";
     internal static string Nom(string alias) => string.Format(CultureInfo.InvariantCulture, NomPartie, alias);
@@ -86,7 +92,11 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
             if (debut is { } d) f.Ajouter("i.DateInscription >= @du", ("@du", d));
             if (fin is { } x) f.Ajouter("i.DateInscription <= @au", ("@au", x));
         }
-        if (f.Vide) return new LignesLues([], 0);
+        if (f.Vide)
+        {
+            f.Ajouter("i.DateInscription <= @jour", ("@jour", aujourdhui.Date));
+            plafond = Math.Min(plafond, DernieresSansCritere);
+        }
         var fraicheur = await DemandeInscriptionV2.FraicheurAsync(Hors(baseGreffe), ct) ?? aujourdhui.Date;
         const string radiee = "EXISTS (SELECT 1 FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'Radiation')";
         switch (recherche.Critere(CritereEtat)?.Trim())
@@ -100,10 +110,10 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
                    COALESCE(NULLIF(m.LibelleAbrege, ''), i.Monnaie) AS MonnaieClaire,
                    (SELECT TOP (1) {Nom("b")} FROM rcs.PartieSureteNommee AS b WHERE b.IdSurete = i.Id AND b.Qualite = N'Debiteur' ORDER BY b.Ordre, b.Id) AS Debiteur,
                    (SELECT TOP (1) {Nom("c")} FROM rcs.PartieSureteNommee AS c WHERE c.IdSurete = i.Id AND c.Qualite = N'Creancier' ORDER BY c.Ordre, c.Id) AS Creancier
-            FROM (SELECT TOP (@plafond) i.Id, COUNT(*) OVER () AS Total FROM rcs.Surete AS i WHERE 1 = 1{f.EnSuite} ORDER BY i.NumeroInscription) AS p
+            FROM (SELECT TOP (@plafond) i.Id, COUNT(*) OVER () AS Total FROM rcs.Surete AS i WHERE 1 = 1{f.EnSuite} ORDER BY i.DateInscription DESC, i.NumeroInscription DESC) AS p
             JOIN rcs.Surete AS i ON i.Id = p.Id LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete LEFT JOIN ref.Monnaie AS m ON m.Code = i.Monnaie
             OUTER APPLY (SELECT TOP (1) x.Id, x.DateEffet FROM rcs.FormaliteSurete AS x WHERE x.IdSurete = i.Id AND x.Nature = N'Radiation' ORDER BY x.Ordre) AS r
-            ORDER BY i.NumeroInscription
+            ORDER BY i.DateInscription DESC, i.NumeroInscription DESC
             """, r => Ligne(r, fraicheur), ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@f", SqlDbType.Date) { Value = fraicheur }));
     }
 
@@ -112,12 +122,12 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
         var (numero, type, peremption, radiation) = (FormeLigne.Texte(r, "NumeroInscription"), Clair(FormeLigne.Texte(r, "TypeClair"), FormeLigne.Texte(r, "TypeSurete")), FormeLigne.DateDe(r, "DatePeremption"), FormeLigne.DateDe(r, "DateRadiation"));
         var (etat, libelle) = EtatDe(r["IdRadiation"] is not DBNull, peremption, fraicheur);
         var (debiteur, creancier, montant) = (FormeLigne.Texte(r, "Debiteur"), FormeLigne.Texte(r, "Creancier"), CriteresConsultation.Decimal(r, "MontantTotal"));
-        return new LigneLue(debiteur.Length > 0 ? debiteur : "Sans débiteur", FormeLigne.Joindre($"Inscription {numero}", type, $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}"), Groupe, etat, [])
+        return new LigneLue(debiteur.Length > 0 ? debiteur : "Débiteur non renseigné", FormeLigne.Joindre($"Inscription {numero}", type, $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}"), Groupe, etat, [])
         {
             Id = $"I{r.GetInt32(0).ToString(CultureInfo.InvariantCulture)}",
             Valeurs = [numero, type, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateInscription")), libelle, FormeLigne.DateFiche(radiation), FormeLigne.DateFiche(peremption),
                        // L'écran met « € » ; une autre monnaie s'écrit entière.
-                       FormeLigne.Texte(r, "Monnaie") is "EUR" ? CriteresConsultation.MontantFiche(montant) : Montant(montant, FormeLigne.Texte(r, "MonnaieClaire")), debiteur, creancier],
+                       FormeLigne.Texte(r, "Monnaie") is "EUR" ? CriteresConsultation.MontantFiche(montant) : Montant(montant, FormeLigne.Texte(r, "MonnaieClaire")), debiteur.Length > 0 ? debiteur : NonRenseigne, creancier.Length > 0 ? creancier : NonRenseigne],
         };
     }
 
@@ -142,6 +152,8 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
 
     // ------------------------------------------------------------------------------------------------------------------ LA FICHE
 
+    /// <summary>Dite dès la première section ; « Radiation » en garde le texte et le numéro au registre.</summary>
+    internal const string DateRadiation = "Date de radiation";
     internal const string SectionInscription = "Inscription", SectionCreance = "Créance", SectionParties = "Débiteurs et créanciers", SectionBiens = "Biens concernés", SectionMentions = "Mentions en marge",
                           SectionRadiation = "Radiation", SectionRenouvellements = "Renouvellements", SectionActes = "Actes et warrant", SectionPieces = "Pièces et éditions", SectionHistorique = "Historique";
 
@@ -180,7 +192,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
             new(SectionInscription,
             [
                 new(CritereNumero, i.Numero), new("Type d'inscription", Clair(type, i.Type)), new(CritereEtat, EtatDe(radiation is not null, i.Peremption, fraicheur).Libelle),
-                Reprise("Date d'inscription"), Reprise("Date d'effet"), Reprise("Date de péremption"), Reprise("Date de diffusion"), new("Numéro au registre", i.Registre ?? ""),
+                Reprise("Date d'inscription"), Reprise("Date d'effet"), Reprise("Date de péremption"), new(DateRadiation, FormeLigne.DateFiche(radiation?.D("DateEffet"))), Reprise("Date de diffusion"), new("Numéro au registre", i.Registre ?? ""),
                 Reprise("Renouvelable"), Reprise("Par transfert"),
             ]),
             new(SectionCreance,

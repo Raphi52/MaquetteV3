@@ -59,7 +59,7 @@ function ApercusThemes({ panneau, fond, geste }: { panneau: PanneauTuilesVue, fo
   )
 }
 
-/** Les jeux d'icones, six par ligne. Ils se choisissent comme un fond : un clic le garde, le panneau reste entier, et la barre
+/** Les jeux d'icones, sept par ligne. Ils se choisissent comme un fond : un clic le garde, le panneau reste entier, et la barre
  *  du bas, toujours visible sous lui, le porte aussitot. */
 function ChoixIcones({ icones, geste }: { icones: string, geste: GesteAccueil }) {
   return (

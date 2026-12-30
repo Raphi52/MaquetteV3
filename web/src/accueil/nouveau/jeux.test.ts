@@ -13,9 +13,9 @@ describe('les jeux d\'icones', () => {
     expect([...liste.matchAll(/"([a-z]+)"/g)].map((m) => m[1]!).sort()).toEqual(JEUX.map((j) => j.code).sort())
   })
 
-  it('dix-huit jeux, trois lignes de six pleines, chacun son nom', () => {
-    expect(JEUX.length).toBe(18)
-    expect(new Set(JEUX.map((j) => j.nom)).size).toBe(18)
+  it('vingt-huit jeux, quatre lignes de sept pleines, chacun son nom', () => {
+    expect(JEUX.length).toBe(28)
+    expect(new Set(JEUX.map((j) => j.nom)).size).toBe(28)
   })
 
   it('un code inconnu rend les objets d\'or', () => expect(jeuDe('plomb').code).toBe('or'))

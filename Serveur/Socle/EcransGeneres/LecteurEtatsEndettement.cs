@@ -20,40 +20,27 @@ internal sealed class LecteurEtatEndettement : IRechercheEcran
 
     internal const string AvecInscriptions = "En vigueur", Neant = "Aucune inscription en vigueur";
 
-    /// <summary>Sans recherche : les débiteurs des dernières inscriptions, un clic suffit pour l'état de celui qu'on vient d'inscrire.</summary>
-    private const int Derniers = 60;
-
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
+    /// <summary>Rien avant une recherche : l'écran invite à chercher un débiteur (DescripteurEcran.Invite).</summary>
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
 
     public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var texte = recherche.Texte?.Trim() ?? "";
-        IReadOnlyList<EntrepriseLue> lues;
-        int total;
-        if (texte.Length == 0)
-        {
-            lues = await LectureEntreprisesRequi.LireParIdsAsync(baseGreffe, await DerniersAsync(baseGreffe, aujourdhui, ct), ct);
-            total = lues.Count;
-        }
-        else
-        {
-            // Un numéro (SIREN, gestion, non-inscrit) commence par un chiffre et n'a pas d'autre mot ; tout le reste est un nom.
-            var numero = CriteresConsultation.Numero(texte);
-            var estNumero = numero.Length >= 6 && char.IsDigit(numero[0]) && numero.Count(char.IsDigit) >= numero.Length - 2;
-            var trouvees = await LectureEntreprisesRequi.LireAsync(baseGreffe, new RechercheEntreprises(estNumero ? "" : texte, estNumero ? numero : "", "", "", "", "", InclureRadies: true, plafond, NonInscrits: true, Moteur: true), ct);
-            (lues, total) = (trouvees.Lignes, trouvees.Total);
-        }
-        var gardees = lues.Where(e => e.Designation.Length > 0).ToList();
-        return new LignesLues([.. gardees.Take(plafond).Select(Ligne)], total);
+        if (texte.Length == 0) return new LignesLues([], 0);
+        // Un numéro (SIREN, gestion, non-inscrit) commence par un chiffre et n'a pas d'autre mot ; tout le reste est un nom.
+        var numero = CriteresConsultation.Numero(texte);
+        var estNumero = numero.Length >= 6 && char.IsDigit(numero[0]) && numero.Count(char.IsDigit) >= numero.Length - 2;
+        var trouvees = await LectureEntreprisesRequi.LireAsync(baseGreffe, new RechercheEntreprises(estNumero ? "" : texte, estNumero ? numero : "", "", "", "", "", InclureRadies: true, plafond, NonInscrits: true, Moteur: true), ct);
+        return new LignesLues([.. trouvees.Lignes.Where(e => e.Designation.Length > 0).Take(plafond).Select(Ligne)], trouvees.Total);
     }
 
+    // fix-ok: deux HYDROKARST identiques à l'écran (30/12/2026) : « non inscrit » n'était que dans les précisions ; les villes, lues dans les précisions, passaient pour des natures (facettes.ts, naturesDe).
     private static LigneLue Ligne(EntrepriseLue e)
     {
-        return new LigneLue(e.Designation, FormeLigne.Joindre(e.Siren.Length > 0 ? $"SIREN {FormeLigne.Siren(e.Siren)}" : "", e.NonInscrit ? $"non inscrit {e.Gestion}" : e.Gestion, e.Ville, e.Radie ? "radiée" : "",
+        return new LigneLue(e.NonInscrit ? $"{e.Designation} — non inscrit au registre" : e.Designation, FormeLigne.Joindre(e.Siren.Length > 0 ? $"SIREN {FormeLigne.Siren(e.Siren)}" : "", e.NonInscrit ? $"non inscrit {e.Gestion}" : e.Gestion, e.Ville, e.Radie ? "radiée" : "",
             e.NbInscriptions switch { 0 => "", 1 => "1 inscription", var n => $"{n} inscriptions" }),
             e.NbInscriptions > 0 ? AvecInscriptions : Neant, e.Radie ? "Validee" : e.NbInscriptions > 0 ? "EnCours" : "AFaire", e.NbInscriptions > 0 ? [0] : [])
-        { Id = Id(e.NonInscrit, e.Id) };
+        { Id = Id(e.NonInscrit, e.Id), Filtres = new Dictionary<string, string> { ["Registre"] = e.NonInscrit ? "Non inscrit au registre" : "Inscrit au registre", ["Ville"] = e.Ville } };
     }
 
     private static string Id(bool nonInscrit, int id) => (nonInscrit ? "N" : "D") + id.ToString(CultureInfo.InvariantCulture);
@@ -61,20 +48,6 @@ internal sealed class LecteurEtatEndettement : IRechercheEcran
     /// <summary>« D123 » (dossier) ou « N45 » (non-inscrit), relu ; null s'il ne se lit pas.</summary>
     internal static (bool NonInscrit, int Id)? Lire(string id)
         => id.Length > 1 && id[0] is 'D' or 'N' && int.TryParse(id.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (id[0] == 'N', n) : null;
-
-    private static async Task<List<(bool, int)>> DerniersAsync(SqlConnection cn, DateTime aujourdhui, CancellationToken ct)
-    {
-        var avecNonInscrits = await LectureEntreprisesRequi.AvecNonInscritsAsync(cn, ct);
-        var lues = await FluxEditionsRcs.LignesAsync(cn, $"""
-            SELECT TOP ({Derniers}) f.NonInscrit, f.Id, MAX(p.Le) AS Le, MAX(p.Id) AS Dernier
-            FROM (SELECT TOP (300) b.Id, b.IdIdentite, s.DateInscription AS Le FROM rcs.Surete AS s JOIN rcs.PartieSurete AS b ON b.IdSurete = s.Id AND b.Qualite = N'Debiteur' AND b.IdIdentite IS NOT NULL
-                  WHERE s.DateInscription <= @jour ORDER BY s.DateInscription DESC, b.Id DESC) AS p
-            CROSS APPLY (SELECT TOP (1) x.NonInscrit, x.Id FROM (SELECT 0 AS NonInscrit, d.Id FROM rcs.Dossier AS d WHERE d.Genre = 'Rcs' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "p.IdIdentite")}
-                {(avecNonInscrits ? $"UNION ALL SELECT 1, n.Id FROM rcs.NonInscrit AS n WHERE {PersonnesRcs.MemePersonne("n.IdIdentite", "p.IdIdentite")}" : "")}) AS x ORDER BY x.NonInscrit, x.Id DESC) AS f
-            GROUP BY f.NonInscrit, f.Id ORDER BY MAX(p.Le) DESC, MAX(p.Id) DESC
-            """, ct, ("@jour", aujourdhui.Date));
-        return [.. lues.Select(l => ((int)l["NonInscrit"]! == 1, (int)l["Id"]!))];
-    }
 }
 
 /// <summary>La période d'un écran : « du|au » ; une seule date suffit, vide elle est celle du libellé.</summary>
@@ -118,11 +91,14 @@ internal sealed class LecteurRegistreRequisitions : IRechercheEcran
         return new LignesLues([.. toutes.Take(plafond)], toutes.Count);
     }
 
+    /// <summary>Une cellule vide passait pour un défaut de l'écran : RIG_DEV a 36 états sans commande sur 13 633 (30/12/2026), et un état peut survivre à sa demande.</summary>
+    private static string Dit(string valeur, string sinon) => valeur.Length > 0 ? valeur : sinon;
+
     private static LigneLue Ligne(EtatsEndettement.Etat e)
-        => new(e.Debiteur, FormeLigne.Joindre(e.Demande.Length > 0 ? $"demande {e.Demande}" : "", e.Client), Groupe, e.Facture.Length > 0 ? "Validee" : e.Article.Length > 0 ? "EnCours" : "AFaire", [])
+        => new(e.Debiteur, FormeLigne.Joindre(e.Demande.Length > 0 ? $"demande {e.Demande}" : "demande absente de la base", e.Client), Groupe, e.Facture.Length > 0 ? "Validee" : e.Article.Length > 0 ? "EnCours" : "AFaire", [])
         {
             Id = e.Cle,
-            Valeurs = [e.Le.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), e.Demande, e.Facture, e.Client, e.Debiteur, e.Descriptif.Replace("|", ", ")],
+            Valeurs = [e.Le.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Dit(e.Demande, "Absente de la base"), e.Facture, e.Client, e.Debiteur, Dit(e.Descriptif.Replace("|", ", "), "Non précisé")],
         };
 }
 

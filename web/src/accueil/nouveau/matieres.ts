@@ -1,4 +1,4 @@
-// LES MATIERES DES JEUX D'ICONES (conv-3066, 22/12/2026) : ce que devient un petit dessin EN TRAITS dans chacun des dix-huit
+// LES MATIERES DES JEUX D'ICONES (conv-3066, 22/12/2026) : ce que devient un petit dessin EN TRAITS dans chacun des vingt-huit
 // jeux (jeux.ts). Les grands objets sont des images ; les icones des vues (accueil/vues.ts), la maison et Jarvitel
 // (illustrationsBarre.tsx) sont des traces, qui prennent ici les couleurs relevees dans les images de leur jeu.
 //
@@ -40,6 +40,9 @@ const degrade = (...arrets: [number, string][]): Fond => ({ arrets, x: .5, y: 1 
 const volume = (c: string, ombre = .28) => degrade([0, meler(c, '#FFFFFF', .45)], [.4, c], [1, meler(c, '#000000', ombre)])
 /** Deux tons coupes net, en biais : un pli de papier, une affiche. */
 const biais = (a: string, b: string): Fond => ({ arrets: [[.5, a], [.5, b]], x: 1, y: 1 })
+
+/** Deux moities, de gauche a droite. */
+const moitie = (a: string, b: string): Fond => ({ arrets: [[.5, a], [.5, b]], x: 1, y: 0 })
 
 /** Une couleur par corps, son contour dans la meme teinte. */
 const enCouleurs = (couleurs: string[], fond: (c: string) => Fond, sur: string, part: number): Corps[] =>
@@ -141,6 +144,59 @@ export const MATIERES: Readonly<Record<string, Matieres>> = {
     fonce: plat('#6E7FC0'), papier: plat('#FFF3E0'), email: plat('#FF6552'),
     bord: '#2B4BA0', tube: '#FFB3A2', blanc: '#FFF3E0', rouge: '#F0503C', decale: true,
   },
+  silhouette: {
+    corps: [{ fond: plat('#28262E'), bord: '#28262E', sur: '#FFFFFF' }],
+    fonce: plat('#28262E'), papier: plat('#FFFFFF'), email: plat('#28262E'),
+    bord: '#28262E', tube: '#28262E', blanc: '#FFFFFF', rouge: '#28262E',
+  },
+  duo: {
+    corps: [{ fond: plat('#C5CEDB'), bord: '#3E5C86', sur: '#3E5C86' }],
+    fonce: plat('#3E5C86'), papier: plat('#E8EDF4'), email: plat('#3E5C86'),
+    bord: '#3E5C86', tube: '#C5CEDB', blanc: '#FFFFFF', rouge: '#3E5C86',
+  },
+  demi: {
+    corps: [{ fond: moitie('#FFFFFF', '#1F4D43'), bord: '#1F4D43', sur: '#1F4D43' }],
+    fonce: plat('#1F4D43'), papier: plat('#FFFFFF'), email: plat('#1F4D43'),
+    bord: '#1F4D43', tube: '#FFFFFF', blanc: '#FFFFFF', rouge: '#1F4D43', toit: '#1F4D43',
+  },
+  geometrie: {
+    corps: [
+      { fond: plat('#B9B2A7'), bord: '#222222', sur: '#222222' },
+      { fond: plat('#C98B2B'), bord: '#222222', sur: '#222222' },
+    ],
+    fonce: plat('#222222'), papier: plat('#E4DFD6'), email: plat('#C98B2B'),
+    bord: '#222222', tube: '#C98B2B', blanc: '#FFFFFF', rouge: '#C98B2B',
+  },
+  reserve: {
+    corps: [{ fond: plat('#22304A'), bord: '#22304A', sur: '#FFFFFF' }],
+    fonce: plat('#22304A'), papier: plat('#FFFFFF'), email: plat('#22304A'),
+    bord: '#22304A', tube: '#FFFFFF', blanc: '#FFFFFF', rouge: '#22304A', toit: '#22304A',
+  },
+  pastille: {
+    corps: [{ fond: plat('#E4DFF5'), bord: '#54458C', sur: '#54458C' }],
+    fonce: plat('#C9C0EA'), papier: plat('#F6F4FC'), email: plat('#C9C0EA'),
+    bord: '#54458C', tube: '#E4DFF5', blanc: '#FFFFFF', rouge: '#54458C',
+  },
+  papier: {
+    corps: [{ fond: plat('#F8F3E8'), bord: '#7F9A84', sur: '#7F9A84' }],
+    fonce: plat('#7F9A84'), papier: plat('#F8F3E8'), email: plat('#7F9A84'),
+    bord: '#7F9A84', tube: '#F8F3E8', blanc: '#FFFFFF', rouge: '#7F9A84', toit: '#7F9A84', contour: 2.2,
+  },
+  gras: {
+    corps: [{ fond: plat('#FFFFFF'), bord: '#B85C3E', sur: '#B85C3E' }],
+    fonce: plat('#B85C3E'), papier: plat('#FFFFFF'), email: plat('#B85C3E'),
+    bord: '#B85C3E', tube: '#B85C3E', blanc: '#FFFFFF', rouge: '#B85C3E', contour: 2.6,
+  },
+  pinceau: {
+    corps: [{ fond: plat('#FFFFFF'), bord: '#201E26', sur: '#201E26' }],
+    fonce: plat('#201E26'), papier: plat('#FFFFFF'), email: plat('#201E26'),
+    bord: '#201E26', tube: '#201E26', blanc: '#FFFFFF', rouge: '#201E26', contour: 2.2,
+  },
+  isometrique: {
+    corps: [{ fond: plat('#D5E3F3'), bord: '#263B5E', sur: '#263B5E' }],
+    fonce: plat('#A9C2DF'), papier: plat('#FFFFFF'), email: plat('#A9C2DF'),
+    bord: '#263B5E', tube: '#D5E3F3', blanc: '#FFFFFF', rouge: '#263B5E', contour: 1.1,
+  },
 }
 
 /** Les tons des objets d'or : la teinte du metal et du rouge du theme, a une clarte fixe. Un metal pale (Barbie) reste ainsi
@@ -170,7 +226,8 @@ export const COULEURS = 6
 export function matieresDe(jeu: Jeu, theme: string, nuit: boolean): { tons: Record<string, string>, fonds: Record<string, Fond>, feuille: string } {
   const m = MATIERES[jeu.code], lueur = m?.autocollant ? ['1px 0', '-1px 0', '0 1px', '0 -1px'].map((d) => `drop-shadow(${d} 0 #FFFFFF)`)
     : nuit && jeu.sombre ? [`drop-shadow(0 0 .7px ${LISERE_NUIT})`, `drop-shadow(0 0 .7px ${LISERE_NUIT})`] : []
-  const portee = `.rig-vue,svg.rig-dessin-haut{filter:${[...lueur, 'drop-shadow(0 .6px .7px rgba(0,0,0,.3))'].join(' ')}}`
+  const filtres = jeu.sansOmbre ? lueur : [...lueur, 'drop-shadow(0 .6px .7px rgba(0,0,0,.3))']
+  const portee = `.rig-vue,svg.rig-dessin-haut{filter:${filtres.join(' ') || 'none'}}`
   if (!m) return { tons: tonsOr(nuit), fonds: FONDS_OR, feuille: portee }
 
   const palette = PALETTES[theme] ?? PALETTES.clair!

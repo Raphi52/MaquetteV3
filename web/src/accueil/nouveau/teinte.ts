@@ -72,13 +72,13 @@ function teinter(pixels: Uint8ClampedArray, metal: string, rouge: string): void 
 const ACCORD_MAX = 1.35
 
 /** Repeint sur place un jeu d'une seule matiere (porcelaine, papier, trait) : elle tourne vers la couleur du theme, le blanc
- *  reste blanc. `clarte` eclaircit la partie coloree seule. */
-function accorder(pixels: Uint8ClampedArray, matiere: Teinte, couleur: string, clarte = 0): void {
+ *  reste blanc. `clarte` eclaircit la partie coloree seule, ou tout le dessin d'une encre unie. */
+function accorder(pixels: Uint8ClampedArray, matiere: Teinte & Pick<Matiere, 'unie'>, couleur: string, clarte = 0): void {
   const [c, s] = versCouleur(matiere, couleur, ACCORD_MAX)
   for (let i = 0; i < pixels.length; i += 4) {
     if (!pixels[i + 3]) continue
     const [clair, a, b] = oklab(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!)
-    poser(pixels, i, clair + clarte * Math.min(1, Math.hypot(a, b) / matiere.vif), a * c - b * s, a * s + b * c)
+    poser(pixels, i, clair + clarte * (matiere.unie ? 1 : Math.min(1, Math.hypot(a, b) / matiere.vif)), a * c - b * s, a * s + b * c)
   }
 }
 

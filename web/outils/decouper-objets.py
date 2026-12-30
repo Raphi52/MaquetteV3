@@ -1,12 +1,17 @@
 """LES OBJETS DE L'ACCUEIL : une planche dessinee par ChatGPT devient des icones pretes a poser (conv-3057, 21/12/2026).
 
     python outils/decouper-objets.py <planche.png> <nom,nom,...> [--colonnes 3] [--sortie ../wwwroot/objets/or]
+                                     [--encre '#28262E' | --tons '#22304A,#FFFFFF'] [--sans-ombre]
 
 Chaque objet de la planche (rangee par rangee, de gauche a droite) devient <sortie>/<nom>.webp : centre sur le plus petit
 cercle qui le contient, et au meme poids a l'oeil que les autres : un objet elance remplit son
 cercle, un objet plein laisse de l'air. Son ombre est dans l'image : posee par la feuille (drop-shadow), elle se recalculait a
 chaque pas d'une carte qu'on deplace (mesure : 34 ms contre 25 sur les images les plus lentes). Code de sortie : 0 tout est ecrit, 1 un objet touche le bord de sa case ou manque,
 2 usage. Demande Pillow et numpy.
+
+LES JEUX SOBRES (/swipe conv-3324) sont des aplats, sans ombre (--sans-ombre), dont le grain de ChatGPT s'efface. --encre : la planche est
+sur fond blanc, chaque pixel devient cette seule encre, plus ou moins opaque ; le blanc du dessin est donc transparent. --tons : un
+carreau et son dessin, chaque pixel passe entre ces deux couleurs, l'opacite reste celle de la planche.
 
 LA PLANCHE se dessine par le compte ChatGPT (<Autowin>/scripts/image-chatgpt.mjs --fond transparent --ratio 3:2), six
 objets a la fois, avec en --reference une planche deja faite : c'est elle qui tient la famille. Les autres jeux d'icones ont
@@ -50,7 +55,7 @@ def cercle(masque):
     return centre, np.hypot(*(points - centre).T).max()
 
 
-def sans_miettes(masque):
+def sans_miettes(masque, part=.02):
     """Seulement les morceaux qui pesent : ChatGPT laisse parfois une poussiere, qui decentrerait l'objet."""
     petit = np.array(Image.fromarray((masque * 255).astype('uint8')).filter(ImageFilter.MaxFilter(9)).resize((128, 128))) > 60
     vu, tailles = np.zeros(petit.shape, int), [0]
@@ -67,8 +72,52 @@ def sans_miettes(masque):
                     vu[v] = numero
                     pile.append(v)
         tailles.append(taille)
-    gardes = [i for i, t in enumerate(tailles) if t > max(tailles) * .02]
+    gardes = [i for i, t in enumerate(tailles) if t > max(tailles) * part]
     return masque & (np.array(Image.fromarray((np.isin(vu, gardes) * 255).astype('uint8')).resize(masque.shape[::-1], 0)) > 0)
+
+
+def couleur(texte):
+    return np.array([int(texte[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+def entre(pixels, de, vers):
+    """Ou se trouve chaque pixel entre deux couleurs, de 0 a 1 ; le grain des deux bouts s'efface."""
+    axe = vers - de
+    return np.clip(((pixels[..., :3] - de) @ axe / (axe @ axe) - .06) / .86, 0, 1)
+
+
+def en_encre(pixels, encre):
+    alpha = entre(pixels, np.full(3, 255.), couleur(encre))
+    return np.dstack([np.broadcast_to(couleur(encre), (*alpha.shape, 3)), alpha * 255]).round().astype('uint8')
+
+
+def en_deux_tons(pixels, tons):
+    carreau, dessin = (couleur(t) for t in tons.split(','))
+    part = entre(pixels, carreau, dessin)[..., None]
+    return np.dstack([carreau + (dessin - carreau) * part, pixels[..., 3]]).round().astype('uint8')
+
+
+def coupes(plein, combien):
+    """Les bords des cases : pres de la coupe egale, le milieu du vide (ChatGPT deborde parfois un peu de sa grille)."""
+    total, bords = len(plein), [0]
+    for i in range(1, combien):
+        milieu, jeu = i * total // combien, total // combien // 7
+        zone = plein[milieu - jeu:milieu + jeu]
+        vides = zone == zone.min()
+        ou = np.nonzero(vides)[0]
+        debut = fin = int(ou[np.abs(ou - jeu).argmin()])
+        while debut and vides[debut - 1]:
+            debut -= 1
+        while fin + 1 < len(vides) and vides[fin + 1]:
+            fin += 1
+        bords.append(milieu - jeu + (debut + fin + 1) // 2)
+    return [*bords, total]
+
+
+def sur_toile(objet):
+    toile = Image.new('RGBA', (TOILE, TOILE))
+    toile.paste(objet, ((TOILE - COTE) // 2,) * 2)
+    return toile
 
 
 def avec_ombre(objet):
@@ -83,20 +132,26 @@ def avec_ombre(objet):
     return ombre
 
 
-def decouper(planche, noms, colonnes, sortie):
+def decouper(planche, noms, colonnes, sortie, encre=None, tons=None, ombre=True):
     image = Image.open(planche).convert('RGBA')
-    pixels, (large, haut), rangees = np.asarray(image), image.size, math.ceil(len(noms) / colonnes)
+    pixels, rangees = np.asarray(image), math.ceil(len(noms) / colonnes)
+    if encre or tons:
+        pixels = en_encre(pixels, encre) if encre else en_deux_tons(pixels, tons)
+    opaque = pixels[..., 3] > 40
+    lignes = coupes(opaque.sum(1), rangees)
     sortie.mkdir(parents=True, exist_ok=True)
     fautes = 0
     for i, nom in enumerate(noms):
         (r, c) = divmod(i, colonnes)
-        case = pixels[r * haut // rangees:(r + 1) * haut // rangees, c * large // colonnes:(c + 1) * large // colonnes]
+        rangee = slice(lignes[r], lignes[r + 1])
+        bords = coupes(opaque[rangee].sum(0), colonnes)
+        case = pixels[rangee, bords[c]:bords[c + 1]]
         masque = case[..., 3] > 40
         if not masque.any():
             print(f'{nom} : la case est vide', file=sys.stderr)
             fautes += 1
             continue
-        masque = sans_miettes(masque)
+        masque = sans_miettes(masque) if ombre else sans_miettes(masque, .004)
         # Sa matiere (la moitie de l'opacite), pas le halo que ChatGPT laisse parfois autour.
         bord = np.concatenate([case[0], case[-1], case[:, 0], case[:, -1]])
         if (bord[:, 3] > 128).any():
@@ -105,12 +160,18 @@ def decouper(planche, noms, colonnes, sortie):
         centre, rayon = cercle(masque)
         plein = math.sqrt(masque.sum() / math.pi) / rayon
         demi = rayon * max(1, 1.03 * (plein / PLEIN) ** .45)
+        if tons:
+            # Un carreau se mesure a son cote : par son cercle, ses coins le rapetissaient.
+            ys, xs = np.nonzero(masque)
+            centre = np.array([xs.min() + xs.max(), ys.min() + ys.max()]) / 2
+            demi = max(np.ptp(xs), np.ptp(ys)) / 2 * 1.1
         # Le bord doux de l'objet reste ; les miettes partent.
         propre = case.copy()
         propre[..., 3] = np.where(np.array(Image.fromarray((masque * 255).astype('uint8')).filter(ImageFilter.MaxFilter(9))) > 0, case[..., 3], 0)
         cadre = [round(v) for v in (centre[0] - demi, centre[1] - demi, centre[0] + demi, centre[1] + demi)]
         fichier = sortie / f'{nom}.webp'
-        avec_ombre(Image.fromarray(propre, 'RGBA').crop(cadre).resize((COTE, COTE), Image.LANCZOS)).save(fichier, 'WEBP', quality=86, method=6)
+        objet = Image.fromarray(propre, 'RGBA').crop(cadre).resize((COTE, COTE), Image.LANCZOS)
+        (avec_ombre if ombre else sur_toile)(objet).save(fichier, 'WEBP', quality=86, method=6)
         print(f'{fichier.name} : plein a {plein:.0%}, {fichier.stat().st_size // 1024} Ko')
     return fautes
 
@@ -121,5 +182,8 @@ if __name__ == '__main__':
     a.add_argument('noms', help='dans l\'ordre de la planche, separes par des virgules')
     a.add_argument('--colonnes', type=int, default=3)
     a.add_argument('--sortie', type=pathlib.Path, default=pathlib.Path(__file__).parents[2] / 'wwwroot' / 'objets' / 'or')
+    a.add_argument('--encre')
+    a.add_argument('--tons')
+    a.add_argument('--sans-ombre', action='store_true')
     o = a.parse_args()
-    sys.exit(1 if decouper(o.planche, o.noms.split(','), o.colonnes, o.sortie) else 0)
+    sys.exit(1 if decouper(o.planche, o.noms.split(','), o.colonnes, o.sortie, o.encre, o.tons, not o.sans_ombre) else 0)
