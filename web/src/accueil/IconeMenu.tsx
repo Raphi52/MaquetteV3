@@ -292,6 +292,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_IPSUIVI: 'bouclier-coche',
   // Endettement
   PROC_CINS: 'livre-ouvert',
+  PROC_RECHERCHE_INSCRIPTIONS: 'loupe',
   PROC_INS_M: 'liste-cochee',
   PROC_INS_S: 'oeil',
   PROC_RADINS: 'feuille-barree',
@@ -300,6 +301,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_XXINS: 'interdit',
   PROC_TRA_INS: 'echange',
   PROC_RENTP: 'billet',
+  PROC_CREANREP: 'fiche-contact',
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',

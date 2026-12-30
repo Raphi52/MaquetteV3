@@ -62,9 +62,9 @@ const SUJETS: ReadonlyArray<readonly [RegExp, string]> = [
 
   // --- Le registre
   [/surveill|observation|visibilite|voit|voir\b|visualis|vigilance|consultation/, 'surveillances'],
-  [/cloture|fermeture|verrou|detenteur|retention|sommeil/, 'collegues'],
+  [/cloture|desactiv|fermeture|verrou|detenteur|retention|sommeil/, 'collegues'],
   [/certificat|endettement|kbis|extrait|diplome|autoris|attestation|justificat|licence/, 'certificat'],
-  [/nantissement|nanti|privilege|surete|gage|warrant|bateau|liee?s?\b|lier\b|lien/, 'chaine'],
+  [/garantie|nantissement|nanti|privilege|surete|gage|warrant|bateau|liee?s?\b|lier\b|lien/, 'chaine'],
   [/inscription|mention/, 'finale'],
   [/\bregistre|\blivres?\b/, 'registre'],
   [/archiv|historisation|stock|casier/, 'archives'],

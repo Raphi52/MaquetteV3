@@ -237,8 +237,6 @@ erDiagram
     Personne ||--o{ Identite : "IdPersonne"
     ref_Commune |o--o{ Adresse : "IdCommune"
     Identite ||--o{ Repertoire : "IdIdentite"
-    Adresse |o--o{ Repertoire : "IdAdresse"
-    fac_Client |o--o{ Repertoire : "IdClient"
     Personne ||--o{ Dossier : "IdPersonne"
     Identite ||--o{ Dossier : "IdIdentite"
     Dossier ||--o| DossierMorale : "IdDossier"
@@ -286,11 +284,11 @@ erDiagram
     }
     Repertoire {
         int Id PK
-        nvarchar Usage UK
-        nvarchar Abrege UK
+        nvarchar Usage
+        nvarchar Abrege
         int IdIdentite FK
-        int IdAdresse FK
-        int IdClient FK
+        nvarchar CodeGreffe
+        bit EstActif
     }
     Dossier {
         int Id PK
@@ -376,7 +374,7 @@ erDiagram
 | `rcs.Personne` | quelqu'un que le greffe connaît, personne physique ou morale, une seule fois | `Siren` | — | Nature : Physique, Morale (CHECK) | — |
 | `rcs.Identite` | comment cette personne s'appelle et se présente à partir d'une date : nom, prénoms, dénomination, forme, naissance, nationalité. Ne se modifie jamais : un changement ajoute une ligne | `IdPersonne`, `DepuisLe`, `IdV2` | IdPersonne → `rcs.Personne` | EstCourante (une seule par personne) ; Civilite, FormeJuridique, Nationalite, Pays (ref) ; SirenDeclare = le SIREN tel qu'écrit sur l'acte | DepuisLe |
 | `rcs.Adresse` | un lieu écrit une fois pour toutes. Ne se modifie jamais : un changement ajoute une ligne | — | IdCommune → `ref.Commune`? | TypeVoie, Pays (ref) ; EstInconnue | — |
-| `rcs.Repertoire` | une personne souvent saisie, retrouvée par son abrégé (partie, créancier ou intervenant habituel) | `Usage`, `Abrege` | IdIdentite → `rcs.Identite`, IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`? | Usage : Partie, Creancier, Intervenant ; EstActif | — |
+| `rcs.Repertoire` | une personne souvent saisie, retrouvée par son abrégé (partie, créancier ou intervenant habituel) | `Usage`, `Abrege` | IdIdentite → `rcs.Identite` (son adresse est la sienne) | Usage : Partie, Creancier, Intervenant ; CodeGreffe ; EstActif. Abrégé non unique : la reprise en porte 55 en double | — |
 | `rcs.Dossier` | le dossier ouvert au greffe pour une personne : immatriculée (Genre = Rcs) ou non (Genre = NonInscrit) | `Genre`, `NumeroGestion` | IdPersonne → `rcs.Personne`, IdIdentite → `rcs.Identite` | Genre ; Etat (ouvert, radié…) ; TypeRcs, MotifImmatriculation, MotifNonInscrit | DateImmatriculation, DateEffet, DateCessation, DateRadiation, ModifieLe |
 | `rcs.DossierMorale` | la vie sociale d'une société, une ligne par dossier de société (même Id que le dossier) | `IdDossier` | IdDossier → `rcs.Dossier`, IdAdresseLiquidation → `rcs.Adresse`? | EstDissoute, EstAssocieUnique, EstCotee, EstMission ; DureeSociete, Fusion, LieuLiquidation | DateExpiration, DateDissolution, DateLiquidation ; Capital et ses bornes en decimal(19,4) |
 | `rcs.DossierPhysique` | la situation d'un commerçant, une ligne par dossier de personne physique (même Id que le dossier) | `IdDossier` | IdDossier → `rcs.Dossier`, IdAdresseDomicile → `rcs.Adresse`? | EstAmbulant, EstSousTutelle, EstSousCuratelle, ConjointCollaborateur | DateFinEmploi |

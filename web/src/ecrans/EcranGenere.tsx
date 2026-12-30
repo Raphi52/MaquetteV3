@@ -27,6 +27,7 @@
 
 import { useMemo } from 'react'
 import { HabitDesListes } from '../composants/ListeModerne'
+import { EcranCreanciersRepertories } from './EcranCreanciersRepertories'
 import { EcranInscriptionsMasse } from './EcranInscriptionsMasse'
 import type { ContexteDossierVue, DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
 import { DossierDeLEcran, GroupeOuvert, OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
@@ -82,6 +83,8 @@ export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDo
 function Forme({ d }: { d: DescripteurEcranVue }) {
   // Une file dont une ligne s'ouvre chez elle : le lot d'inscriptions recu, controle ligne par ligne (INS_M, lot 11 du plan-9ec7f16d).
   if (d.contenuDuLot) return <EcranInscriptionsMasse key={d.code} descripteur={d} />
+  // Un repertoire qui se cherche a gauche et se tient a droite (CREANREP, lot 6 du plan-502d009e).
+  if (d.code === 'PROC_CREANREP') return <EcranCreanciersRepertories key={d.code} descripteur={d} />
   switch (d.forme) {
     case 'File': return <FormeFile key={d.code} d={d} />
     case 'Consultation': return <FormeConsultation key={d.code} d={d} />
