@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - une MY porte sur un dossier principal : un autre greffe y a ouvert (OETSN) ou ferme (FETSN) un etablissement de la societe, ou recoit le principal (TETSN, DAN). OETSN et FETSN
 ///     n'ecrivent que la liste des immatriculations hors ressort (HORS_RESSORT, ici rcs.ImmatriculationExterieure) ;
 ///   - la facture suit l'origine : 47 pour une notification, 44 ou 40 pour le guichet unique.
-/// NON REPRIS, refuse par son nom : CESMN (2 demandes depuis 2025), ABDAC (4), AFDCC, et l'identite du nouveau locataire-gerant (MLOG).
+/// NON REPRIS, refuse par son nom : CESMN (2 demandes depuis 2025), et l'identite du nouveau locataire-gerant (MLOG).
 /// </summary>
 internal sealed partial class EcrivainModificationRcs
 {
@@ -26,7 +26,7 @@ internal sealed partial class EcrivainModificationRcs
     private static readonly string[] Ouvertures = ["OETSC", "OETSL", "OETSA"];
 
     /// <summary>Les evenements qui se saisissent seuls sur leur ligne, et ceux qui ne designent pas d'etablissement inscrit.</summary>
-    private static readonly string[] Seuls = [.. Ouvertures, "FETS", "DACR", "TSSM", .. HorsRessort], SansDesignation = [.. Ouvertures, "DACR", "TSSM", "OETSN", "FETSN", "DAN"];
+    private static readonly string[] Seuls = [.. Ouvertures, "FETS", "DACR", "DAAC", "DAAP", "DALG", "TSSM", .. HorsRessort], SansDesignation = [.. Ouvertures, "DACR", "DAAC", "DAAP", "DALG", "TSSM", "OETSN", "FETSN", "DAN"];
 
     private static bool Secondaire(string code) => code is LecteurModificationRcs.CodeSecondaire or LecteurModificationRcs.CodeNotification or LecteurModificationRcs.CodeCivileSecondaire or LecteurModificationRcs.CodeGroupementSecondaire
         or LecteurModificationCommercant.CodeSecondaire || Transformations.TryGetValue(code, out var t) && t.Arrivee[1] == '2';
@@ -104,7 +104,7 @@ internal sealed partial class EcrivainModificationRcs
     /// Les articles (RIG_DEV, demandes validees depuis le 01/11/2025). MY : son titre et 47. MB2 notifiee : RCMPM et 47, le titre seul pour une rue renommee. MB2 du guichet unique : 44, ou 40 pour
     /// une ouverture, 55 en plus quand un fonds s'y attache (location-gerance, achat) ; le titre seul pour une rue ; 833 avec l'activite du principal ; 47 et 49 quand le principal arrive chez nous.
     /// </summary>
-    private static IEnumerable<FacturationV2.ArticleDemande> ArticlesSecondaire(string processus, string[] codes, bool notification, bool depot, string denomination)
+    private static IEnumerable<FacturationV2.ArticleDemande> ArticlesSecondaire(string processus, string[] codes, string origineFonds, bool notification, bool depot, string denomination, string? taxe)
     {
         yield return new(processus == LecteurModificationRcs.CodeNotification ? "21-MY" : "21-RCMPM", 1, denomination);
         if (processus == LecteurModificationRcs.CodeNotification) yield return new("21-47", 1);
@@ -114,11 +114,13 @@ internal sealed partial class EcrivainModificationRcs
             else
             {
                 yield return new(codes.All(Ouvertures.Contains) ? "21-40" : "21-44", 1);
-                if (codes.Any(c => c is "OETSL" or "OETSA")) yield return new("21-55", 1);
+                if (FactureFonds(codes, origineFonds)) yield return new("21-55", 1);
                 if (codes.Contains("AACT2")) yield return new("833", 1);
                 if (codes.Contains("TEPPM")) { yield return new("21-47", 1); yield return new("21-49", 1); }
             }
         }
+        // La vente d'un fonds paraît, elle, au BODACC (3 OETSA sur 5, l'ABDA et l'ACHA depuis 2025).
+        if (taxe is not null) yield return new(taxe, 1) { SansPrix = true, TauxGarde = true };
         if (depot) yield return new("21-52", 1);
     }
 

@@ -1,0 +1,126 @@
+/* ============================================================
+   L'ALLURE « LA COULÉE NETTE » : LES MORCEAUX COMMUNS A TOUTES LES VUES (plan-3f307c79, 30/12/2026 ; nee dans les saisies, conv-3290).
+   Composants : web/src/composants/Mosaique.tsx et useMosaique.ts. Mode d'emploi : web/README.md, « Les blocs teintés ».
+     - les textes suivent --rig-lettre et ses parts (rig-charte.css) : 14 a 17 px, jamais moins de 13 ;
+     - la teinte d'un bloc ou d'une entree est celle des classes .rig-lm-t-* (rig-listes.css), les memes dans la liste et sur le bloc ;
+     - une encre posee sur un voile de sa teinte se mele au texte : seule, elle descendait a 4,1:1 (argile, sombre en verre).
+       tests/CharteCheck mesure chaque « color » de cette feuille, dans chaque theme, chaque matiere et chaque teinte.
+   Chargee APRES rig-ecrans-generes.css : a poids egal, l'allure passe devant les anciennes briques.
+   ============================================================ */
+
+/* --- LE PARCOURS : la liste de sections a gauche, le formulaire qui defile a droite, le pied en place. Il lui faut une hauteur. --- */
+.rig-parcours {
+  display: grid; grid-template-columns: clamp(250px, 21%, 350px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto; min-height: 0; border-top: 1px solid var(--rig-bord-faible);
+  container: rig-parcours / inline-size;
+}
+.rig-parcours__droite { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.rig-parcours__defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: auto; padding: 0 16px 16px; }
+
+/* A gauche : l'avancement, puis les sections. Une famille, sa teinte ; l'entree active en couleur pleine. */
+.rig-parcours__gauche { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rig-bord-faible); }
+.rig-parcours__avancement { flex: none; display: flex; gap: 3px; padding: 14px 16px 4px; }
+.rig-parcours__avancement > i { flex: 1 1 0; height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--rig-lm-teinte) 34%, transparent); transition: background .25s ease; }
+.rig-parcours__avancement > i[data-fait] { background: var(--rig-lm-teinte); }
+.rig-parcours__avancement > i[data-ici] { outline: 2px solid var(--rig-texte); outline-offset: 1px; }
+.rig-parcours__gauche > .rig-frise { flex: 1 1 auto; min-height: 0; padding: 6px 10px 12px; border-right: 0; }
+.rig-parcours__gauche .rig-frise__pas + .rig-frise__pas::before { content: none; }
+.rig-parcours__famille {
+  display: block; padding: 10px 8px 4px;
+  font: 650 calc(var(--rig-lettre) * .95)/1.2 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 90%, var(--rig-texte));
+}
+.rig-frise__pas:first-child > .rig-parcours__famille { padding-top: 4px; }
+.rig-parcours__gauche .rig-frise__bouton { gap: 9px; margin-bottom: 2px; padding: 5px 9px; border-radius: 10px; font-size: calc(var(--rig-lettre) * 1.02); line-height: 1.25; color: var(--rig-texte); }
+.rig-parcours__gauche .rig-frise__bouton:hover { background: var(--rig-lm-teinte-fond); }
+.rig-parcours__gauche .rig-frise__bouton:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-parcours__gauche .rig-frise__pastille, .rig-bloc__pastille {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.95em; height: 1.95em; border-radius: 50%; border: 0;
+  font: 700 calc(var(--rig-lettre) * .94)/1 var(--rig-font); font-variant-numeric: tabular-nums;
+  background: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rig-lm-teinte) 55%, transparent); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte));
+}
+.rig-parcours .rig-parcours__gauche .rig-frise__pas--complet:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-lm-teinte-texte); color: var(--rig-surface); box-shadow: none; font-size: calc(var(--rig-lettre) * .94); }
+.rig-parcours__gauche .rig-frise__libelle { min-width: 0; overflow-wrap: anywhere; }
+.rig-parcours__dit { flex: none; font: 500 calc(var(--rig-lettre) * .94)/1 var(--rig-font); font-variant-numeric: tabular-nums; color: var(--rig-texte-2); }
+.rig-parcours__gauche .rig-frise__pas--courant .rig-frise__bouton { background: var(--rig-lm-teinte-texte); border-color: transparent; color: var(--rig-surface); font-weight: 650; }
+.rig-parcours__gauche .rig-frise__pas--courant :is(.rig-frise__libelle, .rig-parcours__dit) { color: var(--rig-surface); }
+.rig-parcours .rig-parcours__gauche .rig-frise__pas--courant .rig-frise__pastille,
+.rig-parcours .rig-parcours__gauche .rig-frise__pas--courant:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-surface); box-shadow: none; color: var(--rig-lm-teinte-texte); }
+.rig-parcours__gauche .rig-frise__pas--erreur .rig-frise__pastille { box-shadow: 0 0 0 2px var(--rig-erreur); background: var(--rig-surface); color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
+.rig-parcours__gauche .rig-frise__pas--erreur .rig-frise__libelle { color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
+.rig-parcours__gauche .rig-frise__pas--erreur.rig-frise__pas--courant .rig-frise__libelle { color: var(--rig-surface); }
+
+/* --- LA MOSAÏQUE : deux blocs par ligne des que chacun a 287,5 px (une saisie de 881 px, sa limite mesuree), sinon ils s'empilent. La place se mesure sur elle-meme : aucun conteneur
+   nomme autour d'elle. --- */
+.rig-mosaique { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(287.5px, 100%), (100% - 16px) / 2), 1fr)); gap: 16px; padding-top: 14px; }
+
+/* --- LE BLOC --- */
+.rig-bloc {
+  display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: clip; border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-lm-teinte) 45%, transparent);
+  transition: background .18s ease, box-shadow .18s ease, opacity .3s ease;
+}
+.rig-bloc--large { grid-column: 1 / -1; }
+.rig-bloc__tete { display: flex; align-items: center; gap: 12px; padding: 8px 18px; min-height: 58px; background: color-mix(in srgb, var(--rig-lm-teinte) 24%, transparent); transition: background .18s ease; }
+.rig-bloc__tete > .rig-vignette { width: 40px; height: 40px; }
+.rig-bloc__titre { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font: 650 var(--rig-lettre-bloc)/1.2 var(--rig-font); letter-spacing: -.01em; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
+.rig-bloc__pastille { width: 2.1em; height: 2.1em; background: var(--rig-lm-teinte-texte); color: var(--rig-surface); box-shadow: none; }
+.rig-bloc__compte { flex: none; font: 600 var(--rig-lettre)/1 var(--rig-font); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
+.rig-bloc__corps { flex: 1 1 auto; min-width: 0; padding: 14px 18px 20px; }
+/* Le bloc choisi : cadre epais, bandeau plein qui reste en haut pendant qu'on le remplit. */
+.rig-bloc--actif { background: color-mix(in srgb, var(--rig-lm-teinte) 9%, transparent); box-shadow: inset 0 0 0 4px var(--rig-lm-teinte-texte); }
+.rig-bloc--actif > .rig-bloc__tete { position: sticky; top: 0; z-index: 3; background: var(--rig-lm-teinte-texte); }
+.rig-bloc--actif > .rig-bloc__tete > :is(.rig-bloc__titre, .rig-bloc__compte) { color: var(--rig-surface); }
+.rig-bloc--actif > .rig-bloc__tete > .rig-bloc__pastille { background: var(--rig-surface); color: var(--rig-lm-teinte-texte); }
+.rig-parcours__defile--vise .rig-bloc:not(.rig-bloc--actif) { opacity: .32; }
+.rig-bloc--erreur { box-shadow: inset 0 0 0 3px var(--rig-erreur); }
+/* La consigne : deux lignes, la suite a la demande. */
+.rig-bloc__aide { margin-bottom: 12px; }
+.rig-bloc__consigne { margin: 0; font-size: var(--rig-lettre-libelle); line-height: 1.45; color: var(--rig-texte-2); }
+.rig-bloc__consigne--courte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rig-bloc__suite { padding: 2px 0; border: 0; background: none; cursor: pointer; font: 600 var(--rig-lettre-libelle)/1.3 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte)); text-decoration: underline; text-underline-offset: 2px; }
+.rig-bloc__suite:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* --- LES CHAMPS D'UN BLOC : trois par ligne au plus dans un grand bloc, deux dans un petit, moins quand la place manque. Le bloc est la
+   tuile : ses champs perdent la leur (« À saisir »). Un ecran fait main pose .rig-bloc__champs sur sa grille. --- */
+.rig-bloc .rig-eg-zone--saisir > .rig-eg-zone__bande { display: none; }
+.rig-bloc .rig-bloc__champs, .rig-bloc .rig-champs.rig-eg-saisir {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(180px, (100% - 20px) / 2), 1fr));
+  gap: 14px 20px; max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none; align-items: end;
+}
+.rig-bloc--large .rig-bloc__champs, .rig-bloc--large .rig-champs.rig-eg-saisir { grid-template-columns: repeat(auto-fill, minmax(max(200px, (100% - 40px) / 3), 1fr)); }
+.rig-bloc__champs .rig-saisie-champ:not(.rig-saisie-champ--erreur) > .rig-saisie-champ__libelle { color: var(--rig-texte-2); }
+.rig-bloc__champs .rig-saisie-champ__saisie { background: var(--rig-champ); color: var(--rig-texte); }
+.rig-bloc .rig-saisie-champ__libelle { font-size: var(--rig-lettre-libelle); line-height: 1.25; }
+.rig-bloc .rig-saisie-champ__requis { font: 700 var(--rig-lettre-petite)/1 var(--rig-font); letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte)); }
+.rig-bloc .rig-saisie-champ > .rig-saisie-champ__saisie, .rig-bloc :is(input:not([type="checkbox"], [type="radio"]), select, textarea).rig-saisie-champ__saisie { min-height: 2.6em; padding: 7px 13px; border-radius: 10px; font-size: calc(var(--rig-lettre) * 1.08); }
+.rig-bloc .rig-eg-case { align-self: center; gap: 10px; font-size: var(--rig-lettre); line-height: 1.25; color: var(--rig-texte); }
+.rig-bloc .rig-eg-case input { flex: none; width: 20px; height: 20px; accent-color: var(--rig-lm-teinte-texte); }
+.rig-bloc .rig-eg-tuile > .rig-saisie-champ__libelle { font-size: var(--rig-lettre-petite); }
+.rig-bloc .rig-eg-tuile .rig-eg-lu__valeur { font-size: calc(var(--rig-lettre) * 1.04); }
+.rig-bloc :is(.rig-saisie-champ__erreur, .rig-eg-section__erreur) { font-size: calc(var(--rig-lettre) * .95); }
+/* Un champ exige encore vide se voit : il prend la teinte de son bloc. Le curseur aussi. */
+.rig-bloc .rig-saisie-champ--attendu:not(.rig-saisie-champ--erreur) .rig-saisie-champ__saisie:not(:focus) {
+  border-color: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rig-lm-teinte) 60%, transparent);
+  background: color-mix(in srgb, var(--rig-lm-teinte) 14%, var(--rig-champ));
+}
+.rig-bloc .rig-saisie-champ:not(.rig-saisie-champ--erreur) .rig-saisie-champ__saisie:focus { border-color: transparent; box-shadow: inset 0 0 0 3px var(--rig-lm-teinte-texte); }
+
+/* --- LES BOUTONS, a la taille du formulaire : le pied d'un parcours, ou toute rangee qui porte .rig-gestes-hauts. --- */
+.rig-parcours > .rig-parcours__droite > .rig-lm-pied .rig-lm-outil,
+.rig-gestes-hauts .rig-lm-outil { height: auto; min-height: 40px; padding: 0 18px; border-radius: 12px; font-size: var(--rig-lettre); font-weight: 600; }
+.rig-parcours .rig-parcours__droite > .rig-lm-pied .rig-lm-outil--fort:not(:disabled) { background: var(--rig-accent); color: var(--rig-surface); }
+
+/* --- FENETRE ETROITE : la liste se serre, puis passe au-dessus. --- */
+@media (max-width: 1100px) {
+  .rig-parcours { grid-template-columns: 230px minmax(0, 1fr); }
+  .rig-parcours__gauche > .rig-frise { max-height: none; border-bottom: 0; }
+}
+@media (max-width: 720px) {
+  .rig-parcours { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rig-parcours__gauche { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--rig-bord-faible); }
+  .rig-mosaique { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rig-bloc, .rig-bloc__tete, .rig-parcours__avancement > i { transition: none; }
+}

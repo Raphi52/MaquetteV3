@@ -27,8 +27,8 @@ internal sealed partial class EcrivainModificationRcs
                           ChampObservations = EcrivainImmatriculation.ChampObservations;
 
     /// <summary>Les evenements que la modification inscrit sans rien changer au dossier : statuts, cessions et transmissions de parts, apports, pertes,
-    /// substitution d'actes. Tout autre code est refuse par son nom : l'inscrire seul laisserait le dossier faux.</summary>
-    private static readonly string[] SansDonnee = ["MSTA", "CPAR", "DONA", "DEVO", "PART", "APPO", "RMAND", "PERT", "RECP", "SUBST", "SUBRP"];
+    /// substitution d'actes, réduction et augmentation du capital, société à mission et de l'économie sociale (leur seule case change). VENTE et RESLG accompagnent la fermeture qu'elles expliquent (9 et 5 fois depuis 2025, jamais seules). Tout autre code est refuse par son nom : l'inscrire seul laisserait le dossier faux.</summary>
+    private static readonly string[] SansDonnee = ["MSTA", "CPAR", "DONA", "DEVO", "PART", "APPO", "RMAND", "PERT", "RECP", "SUBST", "SUBRP", "RCAP", "ACAP", "EURO", "SCISS", "VENTE", "RESLG", "AESS", "MISSI"];
 
     /// <summary>Un evenement a inscrire : son code, sa date d'effet, son texte saisi (null : celui du code) ; <paramref name="Precise"/> : la ligne
     /// ne fait que donner sa date et son texte a un evenement saisi dans son etape.</summary>
@@ -88,7 +88,7 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>L'etape qui saisit un evenement portant une donnee (EcrivainModificationRcs.Societe.cs et .Beneficiaires.cs) ; null pour les autres.</summary>
     private static string? Etape(string code) => EvenementsEtablissement.ContainsKey(code) ? EtapeEtablissements : code switch
     {
-        "FORM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}",
+        "FORM" or "GAEAR" or "NODOM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}", "FUSI" or "APAF" => EtapeFusion,
         "MBE" or "MBEG" or "BEFH" or "BEF" => EtapeBeneficiaires, "OBS" => $"{EtapeAutres} › {ChampObservations}",
         "DOMI" or "RUEPP" or "NUSA" or "NOPA" or "COLL" or "CTEM" => EtapeCommercant, _ => null,
     };
@@ -180,16 +180,18 @@ internal sealed partial class EcrivainModificationRcs
         {
             // « - » : l'agent a retiré la mention de cet évènement (26 des 340 MACTM depuis le 01/09/2025, quand l'activité de l'établissement la dit déjà ; 6809296).
             if (saisi == Retiree) continue;
-            var texte = saisi ?? await EcrivainImmatriculation.TexteMentionAsync(geste, code, ct);
+            // Le principal venu d'un autre ressort (TEPMH) a la mention du transfert, comme à l'immatriculation (8 sur 8 depuis 2025).
+            var mention = code == "TEPMH" ? "TEPPM" : code;
+            var texte = saisi ?? await EcrivainImmatriculation.TexteMentionAsync(geste, mention, ct);
             if (texte is null && avecTextes) continue;
             texte = texte?.Replace("[DATE_EFFET]", effet.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);
             foreach (var (jeton, valeur) in parEvenement?.GetValueOrDefault(code) ?? []) texte = texte?.Replace(jeton, valeur, StringComparison.Ordinal);
             foreach (var (jeton, valeur) in jetons) texte = texte?.Replace(jeton, valeur, StringComparison.Ordinal);
-            var (kbis, historique) = await MentionDiffusableAsync(geste, code, ct);
+            var (kbis, historique) = await MentionDiffusableAsync(geste, mention, ct);
             await geste.InsererAsync("rcs.Mention", "Id", Present(colonnes, new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["Texte"] = string.IsNullOrWhiteSpace(texte) ? null : texte, ["EstDiffusable"] = diffusee ?? kbis, ["Ordre"] = ++rang, ["DateMention"] = jour,
-                ["TypeMention"] = code, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historiques is not null && historiques.TryGetValue(code, out var choisi) ? choisi : historique, ["EstArticle60AEnvoyer"] = true,
+                ["TypeMention"] = mention, ["NumeroMention"] = chrono, ["EstDiffusableHistorique"] = historiques is not null && historiques.TryGetValue(code, out var choisi) ? choisi : historique, ["EstArticle60AEnvoyer"] = true,
             }), ct);
         }
     }

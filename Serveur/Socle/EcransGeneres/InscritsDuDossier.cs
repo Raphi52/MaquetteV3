@@ -73,18 +73,20 @@ internal static class InscritsDuDossier
                     AND (x.Nic = e.Nic OR ISNULL(e.Nic, '') = '' AND y.NomVoie = a.NomVoie)) THEN '1' ELSE '' END AS EnDouble, ISNULL(RTRIM(e.Enseigne), '') AS Enseigne, ISNULL(RTRIM(e.NomCommercial), '') AS NomCommercial,
                ISNULL((SELECT TOP (1) CONVERT(nvarchar(90), v.ActiviteDeclaree) FROM rcs.Activite AS v WHERE v.IdEtablissement = e.Id ORDER BY v.Id DESC), '') AS Activite, a.*, COALESCE(NULLIF(RTRIM(tv.LibelleDeveloppe), ''), a.TypeVoie) AS TypeVoieClair
         FROM rcs.Etablissement AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
-        WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'EC', 'EPAM', 'EPP', 'APA', 'ESM', 'HRM') AND e.EstSupprime = 0
-        ORDER BY CASE WHEN RTRIM(e.TypeAdresse) IN ('SPM', 'HRM') THEN 0 WHEN RTRIM(e.TypeAdresse) IN ('EPM', 'EPP', 'APA', 'ESM') THEN 1 ELSE 2 END, e.Ordre, e.Id
+        WHERE e.IdDossier = @d AND e.TypeAdresse IN ('SPM', 'EPM', 'EC', 'EPAM', 'EPP', 'APA', 'ESM', 'HRM', 'NQ') AND e.EstSupprime = 0
+        ORDER BY CASE WHEN RTRIM(e.TypeAdresse) IN ('SPM', 'HRM') THEN 0 WHEN RTRIM(e.TypeAdresse) IN ('EPM', 'EPP', 'APA', 'ESM') THEN 1 WHEN RTRIM(e.TypeAdresse) = 'NQ' THEN 3 ELSE 2 END, e.Ordre, e.Id
         """, dossier, r =>
         {
             var (nic, type) = (T(r, "Nic"), T(r, "Type") is var t && EcrivainModificationRcs.EstSiege(t) ? "siège" : EcrivainModificationRcs.EstPrincipal(t) ? "principal" : "secondaire");
-            var sien = nic.Length > 0 ? nic : T(r, "NomVoie");
+            // Le fonds qu'un avis préalable a annoncé, que la société n'exploite pas encore.
+            if (T(r, "Type") == "NQ") type = "fonds annoncé";
+            var sien = nic.Length > 0 && type != "fonds annoncé" ? nic : T(r, "NomVoie");
             // Un NIC ou une voie que portent plusieurs secondaires se précise du rang au dossier.
             if (T(r, "EnDouble").Length > 0) sien = $"{sien} (rang {T(r, "Rang")})";
-            return new InscritAuDossier(type switch { "siège" => "Siège", "principal" => "Établissement principal", _ => "Établissement secondaire" }, Adresse(r),
+            return new InscritAuDossier(type switch { "siège" => "Siège", "principal" => "Établissement principal", "fonds annoncé" => "Fonds annoncé", _ => "Établissement secondaire" }, Adresse(r),
                 FormeLigne.Joindre(nic.Length > 0 ? $"NIC {nic}" : null, T(r, "Enseigne") is { Length: > 0 } enseigne ? $"enseigne {enseigne}" : null, T(r, "NomCommercial") is { Length: > 0 } nom ? $"nom commercial {nom}" : null,
                     T(r, "Activite") is { Length: > 0 } activite ? activite.ReplaceLineEndings(" ") : null),
-                new Dictionary<string, string> { ["designation"] = type != "secondaire" ? type : sien, ["genre"] = T(r, "Type") switch { "HRM" => "siège hors ressort", "ESM" => "principal d'une secondaire", _ => type } });
+                new Dictionary<string, string> { ["designation"] = type is "siège" or "principal" ? type : sien, ["genre"] = T(r, "Type") switch { "HRM" => "siège hors ressort", "ESM" => "principal d'une secondaire", _ => type } });
         }, ct);
 
     /// <summary>Les greffes où la société est immatriculée à titre secondaire : ce que ferme la notification d'un autre greffe (FETSN).</summary>

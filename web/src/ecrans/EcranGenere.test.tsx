@@ -351,7 +351,7 @@ describe('Forme Saisie : creer en etapes, aux vrais champs', () => {
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Instance', 'Parties', 'Décision'])
     expect(container.querySelector('input[aria-label="Aide juridictionnelle"]')).not.toBeNull()
     fireEvent.click([...container.querySelectorAll('.rig-frise__bouton')].find((b) => b.textContent!.includes('Parties'))!)
-    expect(container.querySelector('.rig-eg-bloc--actif')?.getAttribute('aria-label')).toBe('Parties')
+    expect(container.querySelector('.rig-bloc--actif')?.getAttribute('aria-label')).toBe('Parties')
     fireEvent.click(bouton('Créer'))
     // Lot 1 du plan-0b5d53ce : l'etape obligatoire vide est EN ROUGE avec son message (plus une phrase en bas d'ecran), la saisie y revient.
     expect(annonce()).toBe('Refus 1 erreur à corriger, en rouge : rien n’est envoyé.')
@@ -621,7 +621,7 @@ describe('Formes Audience, Operation', () => {
 // posees dans son ordre. wwwroot/ est hors de la racine de Vite, qui refuse de l'importer : lu sur le disque, comme
 // ListeModerne.test.tsx. Le dessin lui-meme se prouve par la capture du bureau cache.
 function poserFeuilles(): () => void {
-  const styles = ['rig-accueil.css', 'rig-listes.css', 'rig-ecrans-generes.css'].map((nom) => {
+  const styles = ['rig-accueil.css', 'rig-listes.css', 'rig-ecrans-generes.css', 'rig-blocs.css'].map((nom) => {
     const style = document.createElement('style')
     style.textContent = readFileSync(join(import.meta.dirname, '../../../wwwroot', nom), 'utf8')
     document.head.appendChild(style)
@@ -1273,7 +1273,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
 // (selon le theme, Clair, Sombre, Verre). On monte chaque forme avec ses donnees, y compris les deux listes de la saisie.
 // Les regles sont lues dans les feuilles et jouees sur le vrai DOM (src/test/feuille.ts), comme pour le dossier (Visionneuse.test.tsx).
 describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en panneaux (habit des references)', () => {
-  const regles = ['wwwroot/rig-accueil.css', 'wwwroot/rig-listes.css', 'wwwroot/rig-ecrans-generes.css'].flatMap((f) => lireRegles(lireDepot(f)))
+  const regles = ['wwwroot/rig-accueil.css', 'wwwroot/rig-listes.css', 'wwwroot/rig-ecrans-generes.css', 'wwwroot/rig-blocs.css'].flatMap((f) => lireRegles(lireDepot(f)))
   const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
   /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant la portee .rig-panneau. */
   const devant = (p: Element, liste = regles) =>
