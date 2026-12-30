@@ -238,7 +238,7 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, ISNULL(DSSRC_TYPE_RCS, 'B1') TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, CONVERT(date, '20000101') DateImmatriculation, 'C' MotifImmatriculation, DSSRC_DATE_RADIATION DateRadiation, GETDATE() ModifieLe, '1' EtatDossier FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers})", "rcs.Dossier");
         await Copier(b, $"SELECT INSPM_ID_DSRCS Id, INSPM_ID_DSRCS IdPersonne, INSPM_DENOMINATION_USAGE Denomination FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})", "rcs.Identite");
         await Copier(b, $"SELECT INSPM_ID_DSRCS IdDossier, INSPM_ID_DSRCS IdIdentite FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN ({dossiers})", "rcs.DossierMorale");
-        await Copier(b, $"SELECT ETBLS_ID_ETBLS Id, ETBLS_ID_DSRCS IdDossier, ETBLS_EUID Euid FROM dbo.ETABLISSEMENT WHERE ETBLS_SUPPRIME = 0 AND ETBLS_EUID IS NOT NULL AND ETBLS_ID_DSRCS IN ({dossiers})", "rcs.Etablissement");
+        await Copier(b, $"SELECT ETBLS_ID_ETBLS Id, ETBLS_ID_DSRCS IdDossier, 1 Ordre, ISNULL(ETBLS_TYPE_ADRESSE, 'EPM') TypeAdresse, ETBLS_EUID Euid FROM dbo.ETABLISSEMENT WHERE ETBLS_SUPPRIME = 0 AND ETBLS_EUID IS NOT NULL AND ETBLS_ID_DSRCS IN ({dossiers})", "rcs.Etablissement");
 
         var (reception, sortie) = (Path.Combine(b.Dossier, "bris-recus"), Path.Combine(b.Dossier, "bris-sortie"));
         Directory.CreateDirectory(reception);
@@ -305,8 +305,10 @@ internal static partial class BancJudiciaire
             await Lire(b.Greffe, "UPDATE rcs.Demande SET Etat = @e WHERE Id = @d", ("@e", ((string)d["e"]!).Trim()), ("@d", ici["BRSNTF_ID_DMND"]));
             foreach (var m in await Lire(b.Rig, "SELECT e.EVNAT_ID_EVNAT i, e.EVNAT_TYPE_EVENEMENT t, m.MTFEV_NUM_ORDRE o, m.MTFEV_CODE_MOTIF c, m.MTFEV_TEXTE_MOTIF x FROM EVENEMENT_ATTENDU e LEFT JOIN MOTIF_EVENEMENT m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE e.EVNAT_ID_DMND = @d ORDER BY 1, 3", ("@d", l["BRSNTF_ID_DMND"])))
                 await Lire(b.Greffe, """
+                    IF NOT EXISTS (SELECT 1 FROM rcs.TypeReclamation WHERE Code = @t) INSERT INTO rcs.TypeReclamation (Code) VALUES (@t);
+                    IF @x IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ref.Motif WHERE Code = @c) INSERT INTO ref.Motif (Code) VALUES (@c);
                     IF NOT EXISTS (SELECT 1 FROM rcs.Reclamation WHERE IdV2 = @i) INSERT INTO rcs.Reclamation (IdDemande, TypeReclamation, IdV2) VALUES (@d, @t, @i);
-                    IF @x IS NOT NULL INSERT INTO rcs.ReclamationMotif (IdReclamation, Ordre, Motif, Texte) SELECT Id, ISNULL(@o, 1), ISNULL(@c, ''), @x FROM rcs.Reclamation WHERE IdV2 = @i;
+                    IF @x IS NOT NULL INSERT INTO rcs.ReclamationMotif (IdReclamation, Ordre, Motif, Texte) SELECT Id, ISNULL(@o, 1), @c, @x FROM rcs.Reclamation WHERE IdV2 = @i;
                     """, ("@d", ici["BRSNTF_ID_DMND"]), ("@t", m["t"]), ("@i", m["i"]), ("@o", m["o"] is null ? null : Convert.ToInt32(m["o"], CultureInfo.InvariantCulture)), ("@c", m["c"]), ("@x", m["x"]));
         }
         deja = (await JournalAsync(b)).Count;

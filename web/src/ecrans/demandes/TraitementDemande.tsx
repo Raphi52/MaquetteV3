@@ -254,7 +254,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
                               changer={(evenements) => changer('evenements', evenements)} />
         </>
       )}
-      <LiasseXml numero={fiche.numero} correction={correction} />
+      <LiasseXml numero={fiche.numero} correction={correction} quoi={fiche.nom.startsWith('Notification BRIS') ? 'notification BRIS' : 'liasse XML'} />
       <Annonce texte={annonce} />
       <div className="rig-criteres__actions">
         <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || envoi}
