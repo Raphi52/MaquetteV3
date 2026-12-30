@@ -1554,11 +1554,6 @@
   color: var(--rig-texte); border-color: var(--rig-bord); background: var(--rig-fond-2);
 }
 
-.rig-saisie {
-  display: grid; grid-template-columns: 268px 1fr;
-  min-height: 0;
-}
-
 /* --- La frise : verticale, chaque pas porte son etat --- */
 .rig-frise {
   list-style: none; margin: 0; padding: var(--rig-esp-4) var(--rig-esp-3);
@@ -1640,7 +1635,6 @@
 .rig-saisie-champ__colonne { font: 9px var(--rig-font-mono); color: var(--rig-texte-3); }
 
 @media (max-width: 1100px) {
-  .rig-saisie { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .rig-frise { border-right: 0; border-bottom: 1px solid var(--rig-bord); max-height: 28vh; }
   .rig-champs { grid-template-columns: 1fr; }
 }

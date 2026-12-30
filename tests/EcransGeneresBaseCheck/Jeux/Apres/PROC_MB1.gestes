@@ -497,3 +497,109 @@ valeur: Établissements › Établissements modifiés = [{"Évènements": "FETSN
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(CodeGreffe, '|', CAST(EstSupprimee AS int)) FROM rcs.ImmatriculationExterieure WHERE IdDossier = 9030202 => 7301|1
+---
+# LOT 14 du plan-30d57fd7 (30/12/2026) -- UN ÉTABLISSEMENT OUVERT PAR ACHAT DU FONDS (OETSA, 46 fois depuis 2025) : le fonds et son vendeur sur le complémentaire, la vente et les oppositions au BODACC. ROUGE avant :
+# « OETSA » ne s'inscrit pas encore dans la V3. Identifiants 90314xx.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400001
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Établissements › Établissements modifiés = [{"Évènements": "OETSA", "Activité": "Boulangerie", "Date de début": "25/11/2026", "N° de voie": "6", "Type de voie": "R", "Voie": "du Moulin", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Fonds repris › Origine du fonds = Achat
+valeur: Fonds repris › Nature de l'acte = Acte sous seing privé
+valeur: Fonds repris › Date de l'acte = 2026-11-20
+valeur: Fonds repris › Prix = 25000
+valeur: Fonds repris › Oppositions = 8 rue Neuve 38000 Grenoble
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = VENDEUR DU MOULIN
+valeur: Précédent exploitant › SIREN = 903140317
+valeur: Précédent exploitant › Voie = du Vendeur
+valeur: Précédent exploitant › Code postal = 38000
+valeur: Précédent exploitant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.OrigineFonds), '|', o.Nature, '|', CONVERT(int, o.Montant), '|', n.Role, '|', n.Denomination), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction LEFT JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id LEFT JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id WHERE d.Id = 9031401 => EC|O|A|Mutation|25000|PE|VENDEUR DU MOULIN
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031401 => OETSA:Ouverture d'un nouvel établissement complémentaire situé : 6 R du Moulin 38000 GRENOBLE à compter du 25/11/2026
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031401 => A0004|VPMAS|Acte sous seing privé en date du 20/11/2026. Adresse de l'ancien propriétaire : du Vendeur 38000 GRENOBLE. Adresse du nouveau propriétaire : 4 R des Fontaines 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400001' => 26-RCMPM,26-40,26-55
+---
+# UNE FUSION QUI AUGMENTE LE CAPITAL (FUSI, 99 fois), et un nom de domaine ajouté (NODOM, 27 fois) : la société apporteuse à l'entourage du dossier, sa phrase à la mention et à l'annonce.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400002
+valeur: Évènements › Date d'effet = 2026-11-26
+valeur: Société › Noms de domaine de la société = [{"Nom de domaine": "lambda.example"}]
+valeur: Fusion, apport › Fusion (FUSI) = true
+valeur: Fusion, apport › L'opération augmente le capital = true
+valeur: Fusion, apport › Sociétés participantes = [{"Dénomination": "ABSORBEE", "Forme juridique": "SARL", "SIREN": "903140317", "Greffe": "3801", "N° de gestion": "2020B00777", "N° de voie": "8", "Type de voie": "R", "Voie": "du Vendeur", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(n.Role, '|', RTRIM(n.TypeRole), '|', n.Denomination, '|', n.CodeGreffe, '|', n.NumeroGestion), ',') FROM rcs.EntourageNomme AS n WHERE n.IdDossier = 9031401 AND n.IdEtablissement IS NULL => FU|A|ABSORBEE|3801|2020B00777
+controle: SELECT CONCAT(n.Nom, '|', n.Etat) FROM rcs.NomDomaine AS n WHERE n.IdDossier = 9031401 => lambda.example|Nouveau
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031402 => FUSI:Fusion ayant entrainé une augmentation de capital  : sociétés ayant participé à l'opération :  sARL - ABSORBEE 8 R du Vendeur 38000 GRENOBLE, 903 140 317 RCS GTC Grenoble, société apporteuse  avec date d'effet au 26/11/2026 / NODOM:Ajout du nom de domaine : lambda.example à compter du 26/11/2026
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031402 => B0003|MODIF|Sociétés ayant participé à l'opération de fusion : ABSORBEE SARL RCS B 903140317, 8 R du Vendeur 38000 GRENOBLE.
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400002' => 26-RCMPM,26-44,833,26-52
+---
+# UNE BRANCHE D'ACTIVITÉ ACHETÉE (ABDA, 18 fois) : le principal se ferme « M », sa copie porte la branche et sa mutation.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400003
+valeur: Évènements › Date d'effet = 2026-11-27
+valeur: Établissements › Établissements modifiés = [{"Évènements": "ABDA", "Établissement": "principal", "Branche d'activité": "Meunerie", "Début de la branche": "27/11/2026"}]
+valeur: Fonds repris › Origine du fonds = Achat
+valeur: Fonds repris › Nature de l'acte = Acte sous seing privé
+valeur: Fonds repris › Date de l'acte = 2026-11-20
+valeur: Fonds repris › Prix = 25000
+valeur: Fonds repris › Oppositions = 8 rue Neuve 38000 Grenoble
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = VENDEUR DU MOULIN
+valeur: Précédent exploitant › SIREN = 903140317
+valeur: Précédent exploitant › Voie = du Vendeur
+valeur: Précédent exploitant › Code postal = 38000
+valeur: Précédent exploitant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', a.Niveau, '|', a.ActiviteDeclaree, '|', RTRIM(a.OrigineFonds), '|', o.Nature, '|', CONVERT(int, o.Montant), '|', (SELECT COUNT(*) FROM rcs.Etablissement AS x WHERE x.IdActionFermeture = d.IdAction AND RTRIM(x.Etat) = 'M')) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.Activite AS a ON a.IdEtablissement = e.Id AND a.Niveau = 'Branche' JOIN rcs.OrigineFonds AS o ON o.IdActivite = a.Id WHERE d.Id = 9031403 => EPM|Branche|Meunerie|A|Mutation|25000|1
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031403 => ABDA:Achat d'une branche d'activité de Meunerie sise 4 R des Fontaines 38000 GRENOBLE au prix stipulé de 25000 Euro - Vendeur : VENDEUR DU MOULIN (903140317 RCS) - Lieu des oppositions : 8 rue Neuve 38000 Grenoble - Date d'effet : 27/11/2026
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031403 => A0004|VAAUM|Acte sous seing privé en date du 20/11/2026. Adresse de l'ancien propriétaire : du Vendeur 38000 GRENOBLE. Adresse du nouveau propriétaire : 4 R des Fontaines 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400003' => 26-RCMPM,26-44,26-55
+---
+# LE DÉBUT D'ACTIVITÉ APRÈS UN AVIS PRÉALABLE (DAAC, 208 fois) : le fonds annoncé attend au dossier (« NQ ») ; la formalité le reprend sans rien ressaisir et le ferme (« S »), son vendeur devient le précédent exploitant.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400004
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Établissements › Établissements modifiés = [{"Évènements": "DAAC", "Activité": "Boulangerie", "Date de début": "28/11/2026", "N° de voie": "8", "Type de voie": "R", "Voie": "du Vendeur", "Code postal": "38000", "Commune": "Grenoble"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.OrigineFonds), '|', o.Nature, '|', CONVERT(int, o.Montant), '|', n.Role, '|', n.Denomination), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction LEFT JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id LEFT JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id WHERE d.Id = 9031404 => EPM|O|A|Mutation|40000|PE|VENDEUR DU MOULIN
+controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', CAST(s.EstSansActivite AS int)) FROM rcs.DemandeLiee AS d JOIN rcs.Dossier AS s ON s.Id = d.IdDossier JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031404 => ANQ|S|0
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031404 => DAAC:Déclaration de début d'activité suite à l'achat de l'établissement sis à 8 R du Vendeur 38000 GRENOBLE au prix stipulé de 40000 Euro - Vendeur : VENDEUR DU MOULIN (903140317 RCS 3801) - Lieu des oppositions : 4 rue des Fontaines 38000 Grenoble - Date d'effet : 28/11/2026
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031404 => B0003|MODIF|Mise en activité de la société suite à achat.
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400004' => 26-RCMPM,26-44,26-55,833
+---
+# LE FONDS MIS EN LOCATION-GÉRANCE (MLGE, 34 fois) : l'établissement se ferme « L », sa copie porte son locataire-gérant, saisi à l'étape « Précédent exploitant » sans origine à dire.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400005
+valeur: Évènements › Date d'effet = 2026-11-29
+valeur: Établissements › Établissements modifiés = [{"Évènements": "MLGE", "Établissement": "principal"}]
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = LE PREMIER LOCATAIRE
+valeur: Précédent exploitant › Situation déclarée = Nouveau
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(n.Role, '|', n.Denomination, '|', n.Ordre, '|', CAST(n.EstSupprime AS int), '|', RTRIM(n.ModificationCfe)), ',') WITHIN GROUP (ORDER BY n.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id AND n.Role = 'LG' WHERE d.Id = 9031405 => LG|LE PREMIER LOCATAIRE|1|0|N
+controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.Destination)) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031405 => AEPM|L|LGP
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031405 => MLGE:Mise en location gérance d'un établissement sis 4 R des Fontaines 38000 GRENOBLE à compter du 29/11/2026
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400005' => 26-RCMPM,26-44
+---
+# LE LOCATAIRE-GÉRANT CHANGÉ (MLOG, 7 fois) : l'ancien reste, parti (« P », supprimé), le nouveau suit ; la mention les nomme tous les deux. ROUGE avant : « MLOG » ne s'inscrit pas encore dans la V3.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2631400006
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Établissements › Établissements modifiés = [{"Évènements": "MLOG", "Établissement": "principal"}]
+valeur: Précédent exploitant › Civilité = Société
+valeur: Précédent exploitant › Dénomination = LE SECOND LOCATAIRE
+valeur: Précédent exploitant › Situation déclarée = Nouveau
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(n.Role, '|', n.Denomination, '|', n.Ordre, '|', CAST(n.EstSupprime AS int), '|', RTRIM(n.ModificationCfe)), ',') WITHIN GROUP (ORDER BY n.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id AND n.Role = 'LG' WHERE d.Id = 9031406 => LG|LE PREMIER LOCATAIRE|100001|1|P,LG|LE SECOND LOCATAIRE|1|0|N
+controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.Destination)) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031406 => AEPM|M|
+controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031406 => MLOG:Modification du locataire gérant : Locataire gérant partant : LE PREMIER LOCATAIRE Nouveau locataire gérant : LE SECOND LOCATAIRE à compter du 30/11/2026
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400006' => 26-RCMPM,26-44

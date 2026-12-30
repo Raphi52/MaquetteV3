@@ -400,15 +400,15 @@ internal static partial class RejouerFormalite
     }
 
     /// <summary>Le fonds repris de l'etablissement principal, sa vente ou sa location-gerance, et l'ancien exploitant.</summary>
-    private static async Task FondsAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> principal, Dictionary<string, object?> action)
+    private static async Task FondsAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> principal, Dictionary<string, object?> action, List<Dictionary<string, object?>>? exploitants = null)
     {
         async Task<Dictionary<string, object?>> Un(string sql, object? id) => (await LireAsync(v2, sql, ("@i", id ?? DBNull.Value))).FirstOrDefault() ?? [];
-        const string f = "Fonds repris › ", p = "Précédent exploitant › ";
+        const string f = "Fonds repris › ";
         string V(Dictionary<string, object?> ligne, string colonne) => ligne.Count == 0 ? "" : T(ligne, colonne);
         var vente = await Un("SELECT * FROM dbo.MUTATION_FONDS WHERE MTFND_ID_MTFND = @i", principal["ETBLS_ID_MTFND"]);
         var location = await Un("SELECT * FROM dbo.LOI_1956 WHERE LOI56_ID_LOI56 = @i", principal["ETBLS_ID_LOI56"]);
-        var ancien = await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ETBLS = @i AND ENTRG_ROLE_ENTOURAGE = 'PE' ORDER BY ENTRG_ID_ENTRG", principal["ETBLS_ID_ETBLS"]);
-        if (ancien.Count == 0) ancien = await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ENTRG = @i", vente.Count > 0 ? vente["MTFND_ID_ENTRG"] : location.GetValueOrDefault("LOI56_ID_ENTRG"));
+        var ancien = exploitants is not null ? exploitants.FirstOrDefault() ?? [] : await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ETBLS = @i AND ENTRG_ROLE_ENTOURAGE = 'PE' ORDER BY ENTRG_ID_ENTRG", principal["ETBLS_ID_ETBLS"]);
+        if (ancien.Count == 0 && exploitants is null) ancien = await Un("SELECT * FROM dbo.ENTOURAGE WHERE ENTRG_ID_ENTRG = @i", vente.Count > 0 ? vente["MTFND_ID_ENTRG"] : location.GetValueOrDefault("LOI56_ID_ENTRG"));
         var annonce = await Un("SELECT * FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @i", action["ACTRC_ID_BDCRC"]);
         var origine = T(principal, "ETBLS_ORIGINE_FONDS");
         s[f + "Origine du fonds"] = origine switch { "ADJ" => "Adjudication", "AFAV" => "Achat d'un fonds artisanal", "AP" => "Apport", "APFAV" => "Apport d'un fonds artisanal", "LG" => "Location-gérance", "D" => "Donation", _ => "Achat" };
@@ -430,6 +430,13 @@ internal static partial class RejouerFormalite
         }
         if (System.Text.RegularExpressions.Regex.Match(V(annonce, "BDCRCX_DESCRIPTIF"), @"premier avis publié au Bodacc : (\d\d)/(\d\d)/(\d{4})") is { Success: true } avis)
             s[f + "Premier avis publié au BODACC le"] = $"{avis.Groups[3]}-{avis.Groups[2]}-{avis.Groups[1]}";
+        await PrecedentAsync(v2, s, ancien);
+    }
+
+    /// <summary>La personne de l'étape « Précédent exploitant » : celui qui cède le fonds, ou le locataire qui le prend.</summary>
+    private static async Task PrecedentAsync(SqlConnection v2, Dictionary<string, string> s, Dictionary<string, object?> ancien)
+    {
+        const string p = "Précédent exploitant › ";
         if (ancien.Count == 0) return;
         s[p + "Civilité"] = T(ancien, "ENTRG_CIVILITE") switch { "PM" => "Société", "MR" => "Monsieur", "MME" => "Madame", _ => "Autre" };
         (s[p + "Dénomination"], s[p + "Nom de naissance"], s[p + "Prénoms"], s[p + "Nom d'usage"]) = (T(ancien, "ENTRG_DENOMINATION"), T(ancien, "ENTRG_PATRONYME"), T(ancien, "ENTRG_PRENOMS"), T(ancien, "ENTRG_NOM_USAGE"));
