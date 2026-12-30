@@ -59,7 +59,7 @@ import {
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   SAISIES,
-  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, clesDesLignes, controleChamp, controlerSaisies,
+  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, SectionsEnBlocs, aCorriger, champLu, cleChamp, clesDesLignes, controleChamp, controlerSaisies,
   controlerSections, deLaBase, enClair, enExemple, Exemple, masque, memeValeur, nombreDe, erreursDeChamps, objetDeCle, refus, sansFichiers, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, useRienPourLeDossier, useTexteDeDepart, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
@@ -448,7 +448,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             {contactsDisparus > 0 && <Annonce texte={{ aVerifier: contactsDisparus > 1
               ? `${contactsDisparus} lignes que vous aviez modifiées dans cette fiche n’existent plus : vos modifications n’y sont pas reprises.`
               : 'Une ligne que vous aviez modifiée dans cette fiche n’existe plus : votre modification n’y est pas reprise.' }} />}
-            <Sections sections={sectionsDe(l)} saisies={saisies} erreurs={enRouge} changer={changerSection}
+            <SectionsEnBlocs sections={sectionsDe(l)} saisies={saisies} erreurs={enRouge} changer={changerSection}
                       lecture={!saisitSections(l) || fiche.lectureSeule} fiche={ficheSousLigne} />
           </td>
         </tr>
@@ -459,7 +459,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             {edition.source && (
               <p className="rig-eg-note" role="note">Copie de « {visee?.nom || fiche?.nom || '…'} » : ce qui n’est pas saisi ici est repris de la ligne copiée.</p>
             )}
-            <Sections sections={sectionsNeuves(edition)} saisies={saisiesNeuves} erreurs={rouges.erreurs} changer={changerSection} />
+            <SectionsEnBlocs sections={sectionsNeuves(edition)} saisies={saisiesNeuves} erreurs={rouges.erreurs} changer={changerSection} />
           </td>
         </tr>
       )}

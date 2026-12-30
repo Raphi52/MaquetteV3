@@ -24,6 +24,8 @@ import { aujourdhui } from '../format'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { avecChamp } from './guichet/saisie'
+import { Bloc, Mosaique } from '../composants/Mosaique'
+import { blocsLarges } from '../composants/blocs'
 import { Intitule } from '../composants/Vignette'
 
 /** Une lettre recommandee du jour (Contrats/Socle/Recommandes.cs, LettreRecommandee). */
@@ -101,10 +103,10 @@ const COURRIERS_NPAI: { cle: LettreDossierSaisie['courrierNpai']; libelle: strin
 ]
 /** Les champs du destinataire d'une societe, d'une personne, puis son adresse : le libelle, la largeur. */
 type ChampLettre = Exclude<keyof LettreDossierSaisie, 'type' | 'courrierNpai'>
-const CHAMPS_ADRESSE: [ChampLettre, string, number][] = [
-  ['numero', 'N°', 70], ['typeVoie', 'Type de voie', 90], ['voie', 'Voie', 260], ['complement', 'Complément d\'adresse', 200], ['codePostal', 'Code postal', 90], ['commune', 'Commune', 220],
+const CHAMPS_ADRESSE: [ChampLettre, string][] = [
+  ['numero', 'N°'], ['typeVoie', 'Type de voie'], ['voie', 'Voie'], ['complement', 'Complément d\'adresse'], ['codePostal', 'Code postal'], ['commune', 'Commune'],
 ]
-const CHAMPS_REFERENCES: [ChampLettre, string, number][] = [['reference1', 'Référence 1', 140], ['reference2', 'Référence 2', 140], ['reference3', 'Référence 3', 140]]
+const CHAMPS_REFERENCES: [ChampLettre, string][] = [['reference1', 'Référence 1'], ['reference2', 'Référence 2'], ['reference3', 'Référence 3']]
 
 /** Le retour des plis, hors leurs numeros. */
 interface Retour { modalite: string; date: string; sansDate: boolean }
@@ -222,14 +224,15 @@ export function EcranRecommandes() {
     })
     if (r?.fait) { setLettreSaisie({}); setNumeroDossier(''); setDossierLu(''); setLecturesDossier(0); setDossier(null) }
   }
-  const zone = ([c, libelle, largeur]: [ChampLettre, string, number]) => (
+  const zone = ([c, libelle]: [ChampLettre, string]) => (
     <label key={c} className="rig-saisie-champ">
       <span className="rig-saisie-champ__libelle">{libelle}</span>
-      <input className="rig-saisie-champ__saisie" style={{ width: largeur }} aria-label={libelle} maxLength={c.startsWith('reference') ? 15 : undefined} value={lettre[c]}
+      <input className="rig-saisie-champ__saisie" aria-label={libelle} maxLength={c.startsWith('reference') ? 15 : undefined} value={lettre[c]}
              onChange={(e) => saisirLettre(c, e.target.value)} />
       {champ(`Lettre › ${libelle}`)}
     </label>
   )
+  const [typeLarge, ...larges] = blocsLarges([{ champs: 2 }, ...destinataires.map(() => ({ champs: 3 }))])
   const bordereau = () => void jouer('EcranRecommandes.Bordereau', jour, cochees.filter((l) => l.type === 'LRAR').map((l) => l.idEdition))
   const enregistrerRetour = async () => {
     const r = await jouer('EcranRecommandes.Retour', {
@@ -282,162 +285,184 @@ export function EcranRecommandes() {
 
         <section className="rig-panneau rig-recommandes__geste" aria-label={GESTES.find((g) => g.cle === geste)?.libelle}>
           {geste === 'dossier' && (
-            <>
-              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'flex-end' }}>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Dossier RCS (n° de gestion ou SIREN)</span>
-                  <input className="rig-saisie-champ__saisie" aria-label="Dossier RCS" placeholder="2026B00123" value={numeroDossier}
-                         onChange={(e) => setNumeroDossier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ouvrirDossier() }} />
-                  {champ('Lettre › Dossier RCS')}
-                </label>
-                <button type="button" className="rig-bouton" onClick={ouvrirDossier}>Ouvrir le dossier</button>
-              </div>
-              {dossier && dossier.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{dossier.message}</p>}
+            <Mosaique>
+              <Bloc titre="Le dossier" teinte="vert" large>
+                <div className="rig-bloc__champs">
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Dossier RCS (n° de gestion ou SIREN)</span>
+                    <input className="rig-saisie-champ__saisie" aria-label="Dossier RCS" placeholder="2026B00123" value={numeroDossier}
+                           onChange={(e) => setNumeroDossier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ouvrirDossier() }} />
+                    {champ('Lettre › Dossier RCS')}
+                  </label>
+                  <button type="button" className="rig-bouton" onClick={ouvrirDossier}>Ouvrir le dossier</button>
+                </div>
+                {dossier && dossier.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{dossier.message}</p>}
+              </Bloc>
               {d && (
-                <div aria-label={`Lettre du dossier ${d.numero}`} role="group" style={{ display: 'grid', gap: 'var(--rig-esp-3)' }}>
-                  {d.avertissement && <p className="rig-eg-note" role="note"><PointEtat teinte="rouge">{d.avertissement}</PointEtat></p>}
-                  <div role="radiogroup" aria-label="Type de lettre du dossier" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
-                    {(['LRAR', 'LR'] as const).map((t) => (
-                      <button key={t} role="radio" aria-checked={lettre.type === t} className={`rig-bascule${lettre.type === t ? ' rig-bascule--actif' : ''}`}
-                              disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => saisirLettre('type', t)}>
-                        <span className="rig-bascule__temoin"></span>
-                        <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap' }}>
-                    {(d.nom === '' ? [['denomination', 'Dénomination', 320]] as [ChampLettre, string, number][]
-                      : [['civilite', 'Civilité', 70], ['nom', 'Nom', 200], ['prenom', 'Prénom', 160]] as [ChampLettre, string, number][]).map(zone)}
-                    {zone(['complementNom', 'Complément', 220])}
-                    {champ('Lettre › Destinataire')}
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap' }}>{CHAMPS_ADRESSE.map(zone)}</div>
-                  {champ('Lettre › Adresse')}
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                    {CHAMPS_REFERENCES.map(zone)}
-                    <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Courrier joint</span>
-                      <select className="rig-saisie-champ__saisie" aria-label="Courrier joint" value={lettre.courrierNpai}
-                              onChange={(e) => saisirLettre('courrierNpai', e.target.value as LettreDossierSaisie['courrierNpai'])}>
-                        {COURRIERS_NPAI.map((n) => <option key={n.cle} value={n.cle}>{n.libelle}</option>)}
-                      </select>
-                    </label>
-                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void saisirDossier()}>Éditer la lettre</button>
-                  </div>
+                <div aria-label={`Lettre du dossier ${d.numero}`} role="group" style={{ display: 'contents' }}>
+                  <Bloc titre="Type de lettre" teinte="bleu">
+                    {d.avertissement && <p className="rig-eg-note" role="note"><PointEtat teinte="rouge">{d.avertissement}</PointEtat></p>}
+                    <div role="radiogroup" aria-label="Type de lettre du dossier" className="rig-bloc__champs">
+                      {(['LRAR', 'LR'] as const).map((t) => (
+                        <button key={t} role="radio" aria-checked={lettre.type === t} className={`rig-bascule${lettre.type === t ? ' rig-bascule--actif' : ''}`}
+                                disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => saisirLettre('type', t)}>
+                          <span className="rig-bascule__temoin"></span>
+                          <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </Bloc>
+                  <Bloc titre="Destinataire" teinte="violet">
+                    <div className="rig-bloc__champs">
+                      {(d.nom === '' ? [['denomination', 'Dénomination']] as [ChampLettre, string][]
+                        : [['civilite', 'Civilité'], ['nom', 'Nom'], ['prenom', 'Prénom']] as [ChampLettre, string][]).map(zone)}
+                      {zone(['complementNom', 'Complément'])}
+                      {champ('Lettre › Destinataire')}
+                    </div>
+                  </Bloc>
+                  <Bloc titre="Adresse" teinte="violet">
+                    <div className="rig-bloc__champs">{CHAMPS_ADRESSE.map(zone)}</div>
+                    {champ('Lettre › Adresse')}
+                  </Bloc>
+                  <Bloc titre="Références" teinte="orange">
+                    <div className="rig-bloc__champs">
+                      {CHAMPS_REFERENCES.map(zone)}
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">Courrier joint</span>
+                        <select className="rig-saisie-champ__saisie" aria-label="Courrier joint" value={lettre.courrierNpai}
+                                onChange={(e) => saisirLettre('courrierNpai', e.target.value as LettreDossierSaisie['courrierNpai'])}>
+                          {COURRIERS_NPAI.map((n) => <option key={n.cle} value={n.cle}>{n.libelle}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void saisirDossier()}>Éditer la lettre</button>
+                    </div>
+                  </Bloc>
                 </div>
               )}
-            </>
+            </Mosaique>
           )}
           {geste === 'saisir' && (
-            <>
-              <div role="radiogroup" aria-label="Type de lettre" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
-                {(['LRAR', 'LR'] as const).map((t) => (
-                  <button key={t} role="radio" aria-checked={type === t} className={`rig-bascule${type === t ? ' rig-bascule--actif' : ''}`}
-                          disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => setType(t === 'LRAR' ? {} : { type: t })}>
-                    <span className="rig-bascule__temoin"></span>
-                    <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
-                  </button>
-                ))}
-              </div>
-              {vue?.plageLrCommandee === false && <p className="rig-eg-note">Impossible vous n'avez pas commandé de plage de LR</p>}
-              {champ('Lettre › Type de lettre')}
-              {destinataires.map((d, i) => (
-                <div key={i} className="rig-recommandes__destinataire" style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Désignation</span>
-                    <input className="rig-saisie-champ__saisie" aria-label={`Désignation du destinataire ${i + 1}`} value={d.designation}
-                           onChange={(e) => changer(i, { designation: e.target.value })} />
-                    {champ(`Destinataire ${i + 1} › Désignation`)}
-                  </label>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Adresse (3 lignes au plus)</span>
-                    <textarea className="rig-saisie-champ__saisie" rows={3} aria-label={`Adresse du destinataire ${i + 1}`} value={d.adresse}
-                              onChange={(e) => changer(i, { adresse: e.target.value })} />
-                    {champ(`Destinataire ${i + 1} › Adresse`)}
-                  </label>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Exemplaires</span>
-                    <input className="rig-saisie-champ__saisie" inputMode="numeric" style={{ width: 60 }} aria-label={`Exemplaires du destinataire ${i + 1}`}
-                           value={d.exemplaires} onChange={(e) => changer(i, { exemplaires: e.target.value.replace(/\D/g, '') })} />
-                  </label>
-                  {destinataires.length > 1 && (
-                    <button type="button" className="rig-bouton" aria-label={`Retirer le destinataire ${i + 1}`}
-                            onClick={() => setDestinataires(destinataires.filter((_, k) => k !== i))}>Retirer</button>
-                  )}
+            <Mosaique>
+              <Bloc titre="Type de lettre" teinte="bleu" large={typeLarge}>
+                <div role="radiogroup" aria-label="Type de lettre" className="rig-bloc__champs">
+                  {(['LRAR', 'LR'] as const).map((t) => (
+                    <button key={t} role="radio" aria-checked={type === t} className={`rig-bascule${type === t ? ' rig-bascule--actif' : ''}`}
+                            disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => setType(t === 'LRAR' ? {} : { type: t })}>
+                      <span className="rig-bascule__temoin"></span>
+                      <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
+                    </button>
+                  ))}
                 </div>
+                {vue?.plageLrCommandee === false && <p className="rig-eg-note">Impossible vous n'avez pas commandé de plage de LR</p>}
+                {champ('Lettre › Type de lettre')}
+              </Bloc>
+              {destinataires.map((d, i) => (
+                <Bloc key={i} titre={destinataires.length > 1 ? `Destinataire ${i + 1}` : 'Destinataire'} teinte="violet" large={larges[i]}>
+                  <div className="rig-bloc__champs">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Désignation</span>
+                      <input className="rig-saisie-champ__saisie" aria-label={`Désignation du destinataire ${i + 1}`} value={d.designation}
+                             onChange={(e) => changer(i, { designation: e.target.value })} />
+                      {champ(`Destinataire ${i + 1} › Désignation`)}
+                    </label>
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Adresse (3 lignes au plus)</span>
+                      <textarea className="rig-saisie-champ__saisie" rows={3} aria-label={`Adresse du destinataire ${i + 1}`} value={d.adresse}
+                                onChange={(e) => changer(i, { adresse: e.target.value })} />
+                      {champ(`Destinataire ${i + 1} › Adresse`)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Exemplaires</span>
+                      <input className="rig-saisie-champ__saisie" inputMode="numeric" aria-label={`Exemplaires du destinataire ${i + 1}`}
+                             value={d.exemplaires} onChange={(e) => changer(i, { exemplaires: e.target.value.replace(/\D/g, '') })} />
+                    </label>
+                    {destinataires.length > 1 && (
+                      <button type="button" className="rig-bouton" aria-label={`Retirer le destinataire ${i + 1}`}
+                              onClick={() => setDestinataires(destinataires.filter((_, k) => k !== i))}>Retirer</button>
+                    )}
+                  </div>
+                </Bloc>
               ))}
-              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+              <div className="rig-lettres__gestes">
                 <button type="button" className="rig-bouton" disabled={destinataires.length >= 20}
                         onClick={() => setDestinataires([...destinataires, DestinataireVide])}>Ajouter un destinataire</button>
                 <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void saisir()}>Éditer les lettres</button>
               </div>
-            </>
+            </Mosaique>
           )}
           {geste === 'bordereau' && (
-            <>
-              <p className="rig-eg-note">
-                Le bordereau du {jour.split('-').reverse().join('/')} : les lettres avec accusé de réception émises ce jour-là
-                {cochees.length > 0 ? `, ${cochees.filter((l) => l.type === 'LRAR').length} cochée(s) seulement` : ', toutes (cochez des lignes pour n\'en garder que certaines)'}.
-              </p>
-              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={bordereau}>Éditer le bordereau</button>
-            </>
+            <Mosaique>
+              <Bloc titre="Bordereau La Poste" teinte="orange" large>
+                <p className="rig-eg-note">
+                  Le bordereau du {jour.split('-').reverse().join('/')} : les lettres avec accusé de réception émises ce jour-là
+                  {cochees.length > 0 ? `, ${cochees.filter((l) => l.type === 'LRAR').length} cochée(s) seulement` : ', toutes (cochez des lignes pour n\'en garder que certaines)'}.
+                </p>
+                <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={bordereau}>Éditer le bordereau</button>
+              </Bloc>
+            </Mosaique>
           )}
           {geste === 'retour' && (
-            <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Numéro du recommandé (scanné)</span>
-                <input className="rig-saisie-champ__saisie" aria-label="Numéro du recommandé" placeholder="2C 034 739 9335 0" value={numeros}
-                       onChange={(e) => setNumeros(e.target.value)} />
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Modalité de retour</span>
-                <select className="rig-saisie-champ__saisie" aria-label="Modalité de retour" value={retour.modalite}
-                        onChange={(e) => saisirRetour('modalite', e.target.value)}>
-                  {MODALITES.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date de réception</span>
-                <input className="rig-saisie-champ__saisie" type="date" aria-label="Date de réception" value={retour.date} disabled={retour.sansDate}
-                       onChange={(e) => saisirRetour('date', e.target.value)} />
-                {champ('Retour › Date de réception')}
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date non renseignée</span>
-                <input type="checkbox" aria-label="Date non renseignée" checked={retour.sansDate}
-                       onChange={(e) => saisirRetour('sansDate', e.target.checked)} />
-              </label>
-              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerRetour()}>Enregistrer le retour</button>
-            </div>
+            <Mosaique>
+              <Bloc titre="Retour d'un pli" teinte="orange" large>
+                <div className="rig-bloc__champs">
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Numéro du recommandé (scanné)</span>
+                    <input className="rig-saisie-champ__saisie" aria-label="Numéro du recommandé" placeholder="2C 034 739 9335 0" value={numeros}
+                           onChange={(e) => setNumeros(e.target.value)} />
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Modalité de retour</span>
+                    <select className="rig-saisie-champ__saisie" aria-label="Modalité de retour" value={retour.modalite}
+                            onChange={(e) => saisirRetour('modalite', e.target.value)}>
+                      {MODALITES.map((m) => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Date de réception</span>
+                    <input className="rig-saisie-champ__saisie" type="date" aria-label="Date de réception" value={retour.date} disabled={retour.sansDate}
+                           onChange={(e) => saisirRetour('date', e.target.value)} />
+                    {champ('Retour › Date de réception')}
+                  </label>
+                  <label className="rig-eg-case">
+                    <input type="checkbox" aria-label="Date non renseignée" checked={retour.sansDate}
+                           onChange={(e) => saisirRetour('sansDate', e.target.checked)} />
+                    <span>Date non renseignée</span>
+                  </label>
+                  <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerRetour()}>Enregistrer le retour</button>
+                </div>
+              </Bloc>
+            </Mosaique>
           )}
           {geste === 'npai' && (
-            <>
-              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'flex-end' }}>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">N° de demande ou de recommandé du courrier revenu</span>
-                  <input className="rig-saisie-champ__saisie" aria-label="Courrier revenu" placeholder="D2635400001" value={courrier}
-                         onChange={(e) => setCourrier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') flasher() }} />
-                </label>
-                <button type="button" className="rig-bouton" onClick={flasher}>Rechercher</button>
-              </div>
-              {revenu && revenu.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{revenu.message}</p>}
+            <Mosaique>
+              <Bloc titre="Courrier revenu (NPAI)" teinte="orange" large>
+                <div className="rig-bloc__champs">
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">N° de demande ou de recommandé du courrier revenu</span>
+                    <input className="rig-saisie-champ__saisie" aria-label="Courrier revenu" placeholder="D2635400001" value={courrier}
+                           onChange={(e) => setCourrier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') flasher() }} />
+                  </label>
+                  <button type="button" className="rig-bouton" onClick={flasher}>Rechercher</button>
+                </div>
+                {revenu && revenu.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{revenu.message}</p>}
+              </Bloc>
               {revenu?.courrier && (
-                <div className="rig-recommandes__courrier">
+                <Bloc titre="Ce que dit le courrier" teinte="ardoise" sujet="Courrier" large>
                   <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{revenu.courrier.formalite}</p>
                   {revenu.courrier.dossier && <p style={{ margin: 0 }}>{revenu.courrier.dossier}{revenu.courrier.siege ? ` · siège : ${revenu.courrier.siege}` : ''}</p>}
                   {(revenu.courrier.dejaTraite ?? revenu.courrier.sansAction) && (
                     <p className="rig-eg-note" role="note"><PointEtat teinte="rouge">Aucune action</PointEtat>{' '}{revenu.courrier.dejaTraite ?? revenu.courrier.sansAction}</p>
                   )}
-                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+                  <div className="rig-lettres__gestes">
                     {revenu.courrier.actions.map((a) => (
                       <button key={a} type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(a)}>
                         {ACTIONS_NPAI[a] ?? a}
                       </button>
                     ))}
                   </div>
-                </div>
+                </Bloc>
               )}
-            </>
+            </Mosaique>
           )}
         </section>
 

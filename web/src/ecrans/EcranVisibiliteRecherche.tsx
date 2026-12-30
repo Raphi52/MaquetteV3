@@ -24,7 +24,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useBrouillon, useRepere } from '../brouillons'
 import { BarreChoixMultiples, normaliser } from '../composants/ListeModerne'
 import { appeler } from '../pont'
-import { Intitule } from '../composants/Vignette'
+import { Bloc } from '../composants/Mosaique'
 
 /** Ce qu'un greffe voit d'un autre (Contrats/Socle/RechercheNationale.cs, RegleVisibilite). */
 export interface RegleVisibilite {
@@ -190,7 +190,7 @@ export function EcranVisibiliteRecherche() {
   return (
     <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
       <section className="rig-visibilite rig-zone rig-panneau">
-        <Intitule className="rig-zone__titre">Qui voit quoi</Intitule>
+        <Bloc titre="Qui voit quoi" teinte="bleu" large><div className="rig-cadre-suite">
         <p className="rig-visibilite__aide">
           La recherche « Dans tous les greffes » : ce que chaque greffe <b>qui cherche</b> (en ligne) voit des autres
           greffes (en colonne). Sans réglage, un greffe ne voit que lui-même. La prévention n'est jamais visible.
@@ -246,6 +246,7 @@ export function EcranVisibiliteRecherche() {
         <div className="rig-visibilite__actions rig-zone__actions">
           <button className="rig-bouton" onClick={() => { setVue(null); lire() }} disabled={vue === null || enCours}>Relire</button>
         </div>
+        </div></Bloc>
       </section>
     </div>
   )

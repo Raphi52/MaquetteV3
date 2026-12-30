@@ -174,8 +174,8 @@ describe('Les textes de la saisie se lisent', () => {
     expect(petitsTextesDe('wwwroot/rig-blocs.css')).toEqual([])
   })
   it('jumeau : l’aide voit un texte trop petit, ecrit en font, en jeton ou dans une regle imbriquee, et laisse passer 13 px', () => {
-    expect(petitsTextes('.a { font: 600 12px/1.2 var(--rig-font); } .b { font-size: var(--rig-fs-kicker); } .c { color: red; & .d { font-size: calc(var(--rig-lettre) * .9); } } .e { font-size: 1vw; }'))
-      .toEqual(['.a : 12px = 12 px', '.b : var(--rig-fs-kicker) = 10 px', '.c & .d : calc(var(--rig-lettre) * .9) = 12.6 px', '.e : 1vw (illisible)'])
+    expect(petitsTextes(':root { --petit: 10px; } .a { font: 600 12px/1.2 var(--rig-font); } .b { font-size: var(--petit); } .c { color: red; & .d { font-size: calc(var(--rig-lettre) * .9); } } .e { font-size: 1vw; }'))
+      .toEqual(['.a : 12px = 12 px', '.b : var(--petit) = 10 px', '.c & .d : calc(var(--rig-lettre) * .9) = 12.6 px', '.e : 1vw (illisible)'])
     expect(petitsTextes('.a { font: 13px/1.2 var(--rig-font); } .b { font-size: var(--rig-lettre-petite); } .c { font-size: .9em; }')).toEqual([])
     expect(petitsTextes('.a { font-size: 11px; } .b { font-size: 14px; }', ['.b'])).toEqual([])
     expect(() => petitsTextes('.a { font-size: 14px; }', ['.absente'])).toThrow('Aucune taille')

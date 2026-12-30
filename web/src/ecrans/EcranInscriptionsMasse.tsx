@@ -17,6 +17,7 @@ import {
   Annonce, ChampSaisie, SAISIES, champLu, cleChamp, enClair, erreursDeChamps, etatDe, teinteEtat, useAnnonce, useErreurs, useFiche, useGeste, useLignes, type FicheVue, type LigneTenue, type Saisies,
 } from './formes/commun'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 const DEBITEUR = 'Débiteur', DECISION = 'Décision', LOT = 'Lot', RECUE = 'Inscription reçue'
 const ACCEPTEE = 'Acceptée', REJETEE = 'Rejetée'
@@ -78,7 +79,7 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
   return (
     <div className="rig-proc__corps rig-eg rig-insm" data-forme="Lot d’inscriptions" data-saisie-tenue>
       <aside className="rig-zone rig-panneau rig-insm__lot" aria-label="Le lot">
-        <button type="button" className="rig-lm-outil" onClick={() => ouvrir(null)}>← Les lots</button>
+        <div className="rig-gestes-hauts"><button type="button" className="rig-lm-outil" onClick={() => ouvrir(null)}>← Les lots</button></div>
         {lot === null ? <p className="rig-eg-note" role="note">{vueFiche?.message ?? 'Lecture du lot…'}</p> : (
           <>
             <Intitule className="rig-kicker">Lot {valeur('N° lot')}</Intitule>
@@ -102,7 +103,7 @@ function LotOuvert({ d, id, ouvrir }: { d: DescripteurEcranVue; id: string; ouvr
                 </li>
               ))}
             </ul>
-            <div className="rig-insm__gestes">
+            <div className="rig-insm__gestes rig-gestes-hauts">
               {!fige && <button ref={validation} type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={!aValider || enCours !== null} onClick={() => void valider()}
                                 title={aValider ? mot === 'inscription' ? 'Crée les inscriptions, leurs demandes et leurs bordereaux' : 'Enregistre la demande du lot' : `Décidez d’abord de toutes les ${mot}s du lot`}>{VALIDER}</button>}
               {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={enCours !== null} onClick={() => void surLeLot(IMPRIMER, [id])}>Imprimer le lot</button>}
@@ -203,88 +204,88 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
   return (
     <div className="rig-insm__recue" ref={rouges.racine} onKeyDown={clavier}>
       <div className="rig-insm__defile">
-      <header className="rig-insm__entete">
+      <header className="rig-insm__entete rig-gestes-hauts">
         <div>
           <Intitule className="rig-kicker">{mot === 'inscription' ? 'Inscription' : 'Surveillance'} n° {lu(RECUE, 'N° reçu')} · {lu(RECUE, 'Type')}{lu(RECUE, 'N° inscription') && ` · ${lu(RECUE, 'N° inscription')}`}</Intitule>
           <h2>{fiche.nom.split(' · ').slice(1).join(' · ')}</h2>
         </div>
         {mot === 'inscription' && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={imprimer}>Imprimer son bordereau</button>}
       </header>
-      <dl className="rig-insm__recu">
-        {['Montant', "Date d'expiration", 'Référence du contrat', 'SIREN reçu', 'Date de la demande', 'Référence du client', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
-          <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{l === 'Montant' ? montantRecu(lu(RECUE, l), lu(RECUE, 'Monnaie')) : enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
-        ))}
-      </dl>
-
-      <fieldset className="rig-insm__decision" disabled={fige}>
-        <Intitule balise="legend" className="rig-kicker">Décision</Intitule>
-        <div role="radiogroup" aria-label="Décision" className="rig-insm__choix">
-          {[ACCEPTEE, REJETEE].map((x) => (
-            <label key={x} className={decision === x ? 'rig-insm__choisi' : undefined}>
-              <input type="radio" name={`decision-${id}`} checked={decision === x} onChange={() => poser(DECISION, { Décision: x })} />
-              {x === ACCEPTEE ? 'Accepter (Alt+A)' : 'Rejeter (Alt+R)'}
-            </label>
-          ))}
-        </div>
-        {rouges.erreurs[cleChamp(DECISION, 'Décision')] && <span className="rig-saisie-champ__erreur" role="alert">{rouges.erreurs[cleChamp(DECISION, 'Décision')]}</span>}
-        {rejet && (
-          <ChampSaisie champ={{ ...champ(DECISION, 'Motif de rejet'), type: 'Liste', obligatoire: true, options: tableau(fiche, 'Listes', 'Motifs de rejet').map((l) => l[0]!) }} valeur={v(DECISION, 'Motif de rejet')}
-                       lecture={fige} erreur={rouges.erreurs[cleChamp(DECISION, 'Motif de rejet')]} changer={(x) => poser(DECISION, { 'Motif de rejet': x })} />
-        )}
-        {aLeChamp(d, DECISION, 'Commentaire') && <details open={v(DECISION, 'Commentaire') !== '' || undefined}>
-          <summary>Commentaire</summary>
-          <div className="rig-insm__champs">{['Commentaire', 'Date du commentaire', 'Publiable'].map((l) => saisie(DECISION, l))}</div>
-        </details>}
-      </fieldset>
-
-      {!rejet && (
-        <fieldset disabled={fige}>
-          <Intitule balise="legend" className="rig-kicker">Le débiteur au greffe</Intitule>
-          {!fige && (
-            <form className="rig-insm__recherche" role="search" onSubmit={(e) => { e.preventDefault(); poserMots(tapes.trim()) }}>
-              <input className="rig-saisie-champ__saisie" type="search" aria-label="Chercher une entreprise" placeholder="Chercher par nom ou SIREN…" value={tapes} onChange={(e) => poserTapes(e.target.value)} />
-              <button type="submit" className="rig-lm-outil">Rechercher</button>
-            </form>
-          )}
-          <div ref={choix} role="radiogroup" aria-label="Entreprise retenue" className={`rig-insm__entreprises${erreurEntreprise ? ' rig-insm__entreprises--erreur' : ''}`} aria-invalid={!!erreurEntreprise || undefined}>
-            {entreprises.map((e, k) => (
-              <label key={`${e.cle} ${e.idAdresse}`} className={k === choisie ? 'rig-insm__choisi' : undefined}>
-                <input type="radio" name={`entreprise-${id}`} checked={k === choisie} onChange={() => { poserLigne(k); poser(DEBITEUR, { 'Entreprise retenue': e.cle, 'Nouvelle entreprise': '', ...(mot === 'surveillance' && e.idAdresse !== '' ? { 'Adresse retenue': e.idAdresse } : {}) }) }} />
-                <span><b>{e.nom}</b>{e.nature && <> [{e.nature}]</>}<br />{e.adresse}</span>
-                <span className={e.siren !== '' && e.siren !== v(DEBITEUR, 'SIREN') ? 'rig-insm__alerte' : undefined}>{e.siren || 'sans SIREN'}<br />{e.numero}</span>
-                <span>{e.inscriptions !== '' && `${e.inscriptions} inscription${Number(e.inscriptions) > 1 ? 's' : ''}`}
-                  {e.procedure && <><br /><span className="rig-insm__alerte">procédure collective</span></>}{e.radie && <><br /><span className="rig-insm__alerte">radié</span></>}</span>
-              </label>
-            ))}
-            {entreprises.length === 0 && !fige && <p className="rig-eg-note" role="note">Aucune entreprise du greffe ne ressemble à ce débiteur : cherchez-la, ou créez-la.</p>}
-            {!fige && (
-              <label className={nouvelle ? 'rig-insm__choisi' : undefined}>
-                <input type="radio" name={`entreprise-${id}`} checked={nouvelle} onChange={() => poser(DEBITEUR, { 'Nouvelle entreprise': 'oui', 'Entreprise retenue': '' })} />
-                <span><b>Nouvelle entreprise</b><br />Créée avec le nom et l’adresse ci-dessous, comme non-inscrit.</span>
-              </label>
-            )}
-          </div>
-          {erreurEntreprise && <span className="rig-saisie-champ__erreur" role="alert">{erreurEntreprise}</span>}
-          {(autreNom || autreAdresse) && !fige && mot === 'inscription' && (
-            <div className="rig-insm__ecarts" role="note">
-              L’entreprise choisie n’a pas {autreNom && autreAdresse ? 'le même nom ni la même adresse' : autreNom ? 'le même nom' : 'la même adresse'} que l’inscription reçue.
-              {autreNom && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, entreprise!.physique ? { Désignation: entreprise!.nom } : { Dénomination: entreprise!.nom, Civilité: 'PM' })}>Reprendre son nom</button>}
-              {autreAdresse && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, { 'Adresse retenue': entreprise!.idAdresse })}>Reprendre son adresse</button>}
+      <fieldset disabled={fige}>
+        <MosaiqueDe groupes={[
+          { titre: mot === 'inscription' ? RECUE : 'Surveillance reçue', champs: 9, contenu: (
+            <dl className="rig-insm__recu">
+              {['Montant', "Date d'expiration", 'Référence du contrat', 'SIREN reçu', 'Date de la demande', 'Référence du client', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].filter((l) => lu(RECUE, l) !== '').map((l) => (
+                <div key={l} className={l === 'Description du bien' ? 'rig-insm__pleine' : undefined}><dt>{l}</dt><dd>{l === 'Montant' ? montantRecu(lu(RECUE, l), lu(RECUE, 'Monnaie')) : enClair(champ(RECUE, l), lu(RECUE, l))}</dd></div>
+              ))}
+            </dl>
+          ) },
+          { titre: DECISION, champs: 2, contenu: <>
+            <div role="radiogroup" aria-label="Décision" className="rig-insm__choix">
+              {[ACCEPTEE, REJETEE].map((x) => (
+                <label key={x} className={decision === x ? 'rig-insm__choisi' : undefined}>
+                  <input type="radio" name={`decision-${id}`} checked={decision === x} onChange={() => poser(DECISION, { Décision: x })} />
+                  {x === ACCEPTEE ? 'Accepter (Alt+A)' : 'Rejeter (Alt+R)'}
+                </label>
+              ))}
             </div>
-          )}
-          <p className="rig-insm__adresse">{mot === 'inscription' ? 'Adresse écrite dans l’inscription' : 'Adresse surveillée'} : <b>{adresse || 'aucune'}</b></p>
-          {rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')] && <span className="rig-saisie-champ__erreur" role="alert">{rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')]}</span>}
-          {(mot === 'inscription' || nouvelle) && <div className="rig-insm__champs">
-            <ChampSaisie champ={{ ...champ(DEBITEUR, 'Civilité'), type: 'Liste', options: tableau(fiche, 'Listes', 'Civilités').map((l) => l[0]!) }} valeur={v(DEBITEUR, 'Civilité')} lecture={fige}
-                         erreur={rouges.erreurs[cleChamp(DEBITEUR, 'Civilité')]} changer={(x) => poser(DEBITEUR, { Civilité: x })} />
-            {(pm ? ['Dénomination', 'SIREN', 'Forme juridique', 'Activité'] : ['Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Activité']).filter((l) => aLeChamp(d, DEBITEUR, l)).map((l) => saisie(DEBITEUR, l))}
-          </div>}
-        </fieldset>
-      )}
+            {rouges.erreurs[cleChamp(DECISION, 'Décision')] && <span className="rig-saisie-champ__erreur" role="alert">{rouges.erreurs[cleChamp(DECISION, 'Décision')]}</span>}
+            {rejet && (
+              <ChampSaisie champ={{ ...champ(DECISION, 'Motif de rejet'), type: 'Liste', obligatoire: true, options: tableau(fiche, 'Listes', 'Motifs de rejet').map((l) => l[0]!) }} valeur={v(DECISION, 'Motif de rejet')}
+                           lecture={fige} erreur={rouges.erreurs[cleChamp(DECISION, 'Motif de rejet')]} changer={(x) => poser(DECISION, { 'Motif de rejet': x })} />
+            )}
+            {aLeChamp(d, DECISION, 'Commentaire') && <details open={v(DECISION, 'Commentaire') !== '' || undefined}>
+              <summary>Commentaire</summary>
+              <div className="rig-insm__champs rig-bloc__champs">{['Commentaire', 'Date du commentaire', 'Publiable'].map((l) => saisie(DECISION, l))}</div>
+            </details>}
+          </> },
+          !rejet && { titre: 'Le débiteur au greffe', champs: 7, liste: true, contenu: <>
+            {!fige && (
+              <form className="rig-insm__recherche rig-gestes-hauts" role="search" onSubmit={(e) => { e.preventDefault(); poserMots(tapes.trim()) }}>
+                <input className="rig-saisie-champ__saisie" type="search" aria-label="Chercher une entreprise" placeholder="Chercher par nom ou SIREN…" value={tapes} onChange={(e) => poserTapes(e.target.value)} />
+                <button type="submit" className="rig-lm-outil">Rechercher</button>
+              </form>
+            )}
+            <div ref={choix} role="radiogroup" aria-label="Entreprise retenue" className={`rig-insm__entreprises${erreurEntreprise ? ' rig-insm__entreprises--erreur' : ''}`} aria-invalid={!!erreurEntreprise || undefined}>
+              {entreprises.map((e, k) => (
+                <label key={`${e.cle} ${e.idAdresse}`} className={k === choisie ? 'rig-insm__choisi' : undefined}>
+                  <input type="radio" name={`entreprise-${id}`} checked={k === choisie} onChange={() => { poserLigne(k); poser(DEBITEUR, { 'Entreprise retenue': e.cle, 'Nouvelle entreprise': '', ...(mot === 'surveillance' && e.idAdresse !== '' ? { 'Adresse retenue': e.idAdresse } : {}) }) }} />
+                  <span><b>{e.nom}</b>{e.nature && <> [{e.nature}]</>}<br />{e.adresse}</span>
+                  <span className={e.siren !== '' && e.siren !== v(DEBITEUR, 'SIREN') ? 'rig-insm__alerte' : undefined}>{e.siren || 'sans SIREN'}<br />{e.numero}</span>
+                  <span>{e.inscriptions !== '' && `${e.inscriptions} inscription${Number(e.inscriptions) > 1 ? 's' : ''}`}
+                    {e.procedure && <><br /><span className="rig-insm__alerte">procédure collective</span></>}{e.radie && <><br /><span className="rig-insm__alerte">radié</span></>}</span>
+                </label>
+              ))}
+              {entreprises.length === 0 && !fige && <p className="rig-eg-note" role="note">Aucune entreprise du greffe ne ressemble à ce débiteur : cherchez-la, ou créez-la.</p>}
+              {!fige && (
+                <label className={nouvelle ? 'rig-insm__choisi' : undefined}>
+                  <input type="radio" name={`entreprise-${id}`} checked={nouvelle} onChange={() => poser(DEBITEUR, { 'Nouvelle entreprise': 'oui', 'Entreprise retenue': '' })} />
+                  <span><b>Nouvelle entreprise</b><br />Créée avec le nom et l’adresse ci-dessous, comme non-inscrit.</span>
+                </label>
+              )}
+            </div>
+            {erreurEntreprise && <span className="rig-saisie-champ__erreur" role="alert">{erreurEntreprise}</span>}
+            {(autreNom || autreAdresse) && !fige && mot === 'inscription' && (
+              <div className="rig-insm__ecarts" role="note">
+                L’entreprise choisie n’a pas {autreNom && autreAdresse ? 'le même nom ni la même adresse' : autreNom ? 'le même nom' : 'la même adresse'} que l’inscription reçue.
+                {autreNom && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, entreprise!.physique ? { Désignation: entreprise!.nom } : { Dénomination: entreprise!.nom, Civilité: 'PM' })}>Reprendre son nom</button>}
+                {autreAdresse && <button type="button" className="rig-lm-outil" onClick={() => poser(DEBITEUR, { 'Adresse retenue': entreprise!.idAdresse })}>Reprendre son adresse</button>}
+              </div>
+            )}
+            <p className="rig-insm__adresse">{mot === 'inscription' ? 'Adresse écrite dans l’inscription' : 'Adresse surveillée'} : <b>{adresse || 'aucune'}</b></p>
+            {rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')] && <span className="rig-saisie-champ__erreur" role="alert">{rouges.erreurs[cleChamp(DEBITEUR, 'Adresse retenue')]}</span>}
+            {(mot === 'inscription' || nouvelle) && <div className="rig-insm__champs rig-bloc__champs">
+              <ChampSaisie champ={{ ...champ(DEBITEUR, 'Civilité'), type: 'Liste', options: tableau(fiche, 'Listes', 'Civilités').map((l) => l[0]!) }} valeur={v(DEBITEUR, 'Civilité')} lecture={fige}
+                           erreur={rouges.erreurs[cleChamp(DEBITEUR, 'Civilité')]} changer={(x) => poser(DEBITEUR, { Civilité: x })} />
+              {(pm ? ['Dénomination', 'SIREN', 'Forme juridique', 'Activité'] : ['Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Activité']).filter((l) => aLeChamp(d, DEBITEUR, l)).map((l) => saisie(DEBITEUR, l))}
+            </div>}
+          </> },
+        ]} />
+      </fieldset>
 
       </div>
       {!fige && (
-        <footer className="rig-insm__pied">
+        <footer className="rig-insm__pied rig-gestes-hauts">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe} onClick={() => void enregistrer()}>Enregistrer et passer à la suivante</button>
           <span>Ctrl+Entrée</span>
           {commencee && <button type="button" className="rig-lm-outil" onClick={() => { poserSaisies({}); rouges.poser({}) }}>Reprendre ce qui a été reçu</button>}

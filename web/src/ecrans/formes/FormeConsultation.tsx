@@ -4,8 +4,8 @@
 // lot 2) ; ses gestes vont a l'ecrivain de la procedure (type Agir), sinon ils disent « Demonstration ».
 // Ouvert par le geste d'un autre ecran (« Envoyer au VGED » ouvre « Dossier RCS », lot 19 du plan-0b5d53ce), l'ecran s'ouvre sur la fiche
 // rendue par ce geste (useFicheOuverte), lue sans recherche ; « ← Résultats » revient a la liste.
-// LE PASSEPORT ET « À LIRE » (/draft du 11/12/2026, conv-2477, proposition 3 du tour 3) : comme la Fiche (FicheSommaire.tsx), l'objet
-// ouvert et ses sections numerotees dans le passeport, une section a la fois, ses valeurs en tuiles « À lire ».
+// LE PASSEPORT ET LA MOSAÏQUE (plan-3f307c79, lot 2) : comme la Fiche (FicheSommaire.tsx), l'objet ouvert et ses sections numerotees dans le
+// passeport, toutes ses sections en blocs teintes, leurs valeurs en tuiles « À lire ».
 
 import { useContext, useState } from 'react'
 import { PointEtat } from '../../composants/ListeModerne'
@@ -55,7 +55,7 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const retour = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
-      {/* Le passeport et la section en deux panneaux, comme la Fiche (FicheSommaire.tsx). */}
+      {/* Le passeport et les sections en deux panneaux, comme la Fiche (FicheSommaire.tsx). */}
       <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null}
                      erreurs={AUCUN_ROUGE} etiquette={`${d.titre} — ${sel.nom}`} passeport={{
                        procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour,
@@ -63,7 +63,7 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
                        source: fiche?.fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
                      }}
                      entete={<>
-                       {gestes.length > 0 && <div className="rig-lm-outils">
+                       {gestes.length > 0 && <div className="rig-lm-outils rig-gestes-hauts">
                          {page && ouvrirPage && <button type="button" className="rig-lm-outil" onClick={() => ouvrirPage(page)}>Voir les pièces et éditions</button>}
                          <span className="rig-eg-espace" />
                          {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »

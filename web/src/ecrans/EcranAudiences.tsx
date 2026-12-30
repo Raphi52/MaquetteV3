@@ -41,7 +41,7 @@ import {
   BarreChoixMultiples, BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
   PointEtat, actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 export interface AudienceLigne {
   /** aaaa-mm-jj */
@@ -273,67 +273,72 @@ export function EcranAudiences() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"}</Intitule>
-
-        <ZoneSaisir titre="Creation d'une audience" nombre={7 + Classements.length}>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Date d'audience</span>
-            <input className="rig-saisie-champ__saisie" type="date" value={dateAudience}
-                   onChange={(e) => changer({ date: e.target.value })} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Heure de debut</span>
-            <input className="rig-saisie-champ__saisie" type="time" value={heureTexte}
-                   onChange={(e) => saisirHeure(e.target.value)} />
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Type d'audience</span>
-            <select className="rig-saisie-champ__saisie" value={typeAudience}
-                    onChange={(e) => changer({ type: e.target.value })}>
-              {typeAudience === '' && vue && <option value="">—</option>}
-              {TypesAudience.map((t) => <option key={t.valeur} value={t.valeur}>{t.libelle}</option>)}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Chambre</span>
-            <select className="rig-saisie-champ__saisie" value={chambre} onChange={(e) => choisirChambre(e.target.value)}>
-              {chambre === '' && Chambres.length > 0 && <option value="">—</option>}
-              {Chambres.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle}</option>)}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Section</span>
-            <select className="rig-saisie-champ__saisie" value={section} onChange={(e) => changer({ section: e.target.value })}>
-              {avecCodes && <option value="">—</option>}
-              {Sections.map((s) => <option key={s.valeur} value={s.valeur}>{s.libelle}</option>)}
-            </select>
-          </label>
-          <div className="rig-eg-groupe">
-            <button className={`rig-bascule${publique ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => changer({ publique: !publique })}>
-              <span className="rig-bascule__temoin"></span>
-              <span>Audience publique</span>
-            </button>
-            <button className={`rig-bascule${nonWeb ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => changer({ nonWeb: !nonWeb })}>
-              <span className="rig-bascule__temoin"></span>
-              <span>Non disponible dans les choix d'audience web</span>
-            </button>
-          </div>
-          <div className="rig-eg-groupe">
-            <Intitule className="rig-kicker">Types de classement admis</Intitule>
-            <BarreChoixMultiples etiquette="types de classement admis" total={Classements.length} visibles={classementsMontres.length}
-                                 actifs={classementsMontres.filter((c) => admis.has(c.valeur)).length} basculerTout={basculerAdmisMontres}
-                                 filtre={filtreClassements} changerFiltre={setFiltreClassements} />
-            {classementsMontres.map((c) => (
-              <button key={c.valeur} className={`rig-bascule${admis.has(c.valeur) ? ' rig-bascule--actif' : ''}`}
-                      onClick={() => basculerAdmis(c.valeur)}>
-                <span className="rig-bascule__temoin"></span>
-                <span>{c.libelle}</span>
-              </button>
-            ))}
-          </div>
-        </ZoneSaisir>
+        <Mosaique>
+          <Bloc titre={modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"} teinte="bleu" large>
+            <ZoneSaisir titre="Creation d'une audience" nombre={7}>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date d'audience</span>
+                <input className="rig-saisie-champ__saisie" type="date" value={dateAudience}
+                       onChange={(e) => changer({ date: e.target.value })} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Heure de debut</span>
+                <input className="rig-saisie-champ__saisie" type="time" value={heureTexte}
+                       onChange={(e) => saisirHeure(e.target.value)} />
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Type d'audience</span>
+                <select className="rig-saisie-champ__saisie" value={typeAudience}
+                        onChange={(e) => changer({ type: e.target.value })}>
+                  {typeAudience === '' && vue && <option value="">—</option>}
+                  {TypesAudience.map((t) => <option key={t.valeur} value={t.valeur}>{t.libelle}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Chambre</span>
+                <select className="rig-saisie-champ__saisie" value={chambre} onChange={(e) => choisirChambre(e.target.value)}>
+                  {chambre === '' && Chambres.length > 0 && <option value="">—</option>}
+                  {Chambres.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Section</span>
+                <select className="rig-saisie-champ__saisie" value={section} onChange={(e) => changer({ section: e.target.value })}>
+                  {avecCodes && <option value="">—</option>}
+                  {Sections.map((s) => <option key={s.valeur} value={s.valeur}>{s.libelle}</option>)}
+                </select>
+              </label>
+              <div className="rig-eg-groupe">
+                <button className={`rig-bascule${publique ? ' rig-bascule--actif' : ''}`}
+                        onClick={() => changer({ publique: !publique })}>
+                  <span className="rig-bascule__temoin"></span>
+                  <span>Audience publique</span>
+                </button>
+                <button className={`rig-bascule${nonWeb ? ' rig-bascule--actif' : ''}`}
+                        onClick={() => changer({ nonWeb: !nonWeb })}>
+                  <span className="rig-bascule__temoin"></span>
+                  <span>Non disponible dans les choix d'audience web</span>
+                </button>
+              </div>
+            </ZoneSaisir>
+          </Bloc>
+          <Bloc titre="Types de classement admis" teinte="orange" large>
+            <ZoneSaisir titre="Types de classement admis" nombre={Classements.length}>
+              <div className="rig-eg-groupe">
+                <BarreChoixMultiples etiquette="types de classement admis" total={Classements.length} visibles={classementsMontres.length}
+                                     actifs={classementsMontres.filter((c) => admis.has(c.valeur)).length} basculerTout={basculerAdmisMontres}
+                                     filtre={filtreClassements} changerFiltre={setFiltreClassements} />
+                {classementsMontres.map((c) => (
+                  <button key={c.valeur} className={`rig-bascule${admis.has(c.valeur) ? ' rig-bascule--actif' : ''}`}
+                          onClick={() => basculerAdmis(c.valeur)}>
+                    <span className="rig-bascule__temoin"></span>
+                    <span>{c.libelle}</span>
+                  </button>
+                ))}
+              </div>
+            </ZoneSaisir>
+          </Bloc>
+        </Mosaique>
         {plusProposes.length > 0 && (
           <p className="rig-eg-note" role="note">Ce que vous aviez choisi n’est plus proposé par la base, choisissez de nouveau : {plusProposes.join(', ')}.</p>
         )}

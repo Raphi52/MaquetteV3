@@ -56,6 +56,7 @@ import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue 
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { avecChamp, useNombreRepere } from './guichet/saisie'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 export interface OptionArrivee {
   code: string
@@ -453,74 +454,79 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         </VuesListe>
 
         {saisie && (
-          <div role="group" aria-label="Nouveau pli" style={{ display: 'grid', gap: 'var(--rig-esp-2)', padding: '4px 0 8px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--rig-esp-3)' }}>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
-                <select className="rig-saisie-champ__saisie" aria-label="Mode du pli" value={saisie.mode}
-                        onChange={(e) => setPli((avant) => avecChamp(avant, 'mode', e.target.value, modePropose))}>
-                  {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
-                </select>
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
-                <input className="rig-saisie-champ__saisie" type="date" aria-label="Date du pli" value={saisie.date}
-                       onChange={(e) => setPli((avant) => avecChamp(avant, 'date', e.target.value, ''))} />
-              </label>
-            </div>
+          <div role="group" aria-label="Nouveau pli" className="rig-registre-fiche">
             {choix && choix.mode !== 'serveur' && choix.message && <p className="rig-eg-note" role="note">{choix.message}</p>}
-            {saisie.demandes.map((d, i) => (
-              <div key={i} role="group" aria-label={`Demande ${i + 1} du pli`}
-                   style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--rig-esp-3)' }}>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Type de demande</span>
-                  <select className="rig-saisie-champ__saisie" aria-label={`Type de la demande ${i + 1}`} value={d.typeDemande}
-                          onChange={(e) => changerDemande(i, { typeDemande: e.target.value })}>
-                    <option value="">—</option>
-                    {types.map((t) => <option key={t.reference} value={t.reference}>{t.nom}</option>)}
-                  </select>
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom de la demande</span>
-                  <input className="rig-saisie-champ__saisie" aria-label={`Nom de la demande ${i + 1}`} value={d.nom}
-                         onChange={(e) => changerDemande(i, { nom: e.target.value })} />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">N dossier (gestion)</span>
-                  <input className="rig-saisie-champ__saisie" aria-label={`Dossier de la demande ${i + 1}`} placeholder="2020B00030" value={d.dossier}
-                         onChange={(e) => changerDemande(i, { dossier: e.target.value })} />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Numerisation</span>
-                  <input type="checkbox" aria-label={`Numérisation de la demande ${i + 1}`} checked={d.numerisation}
-                         disabled={!numerisable(d.typeDemande)} onChange={(e) => changerDemande(i, { numerisation: e.target.checked })} />
-                </label>
-                {d.numerisation && (
+            <MosaiqueDe groupes={[
+              { titre: 'Le pli', champs: 2, teinte: 'bleu', contenu: (
+                <div className="rig-bloc__champs">
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Utilisateur designe</span>
-                    <select className="rig-saisie-champ__saisie" aria-label={`Utilisateur désigné de la demande ${i + 1}`} value={d.utilisateurDesigne}
-                            onChange={(e) => changerDemande(i, { utilisateurDesigne: e.target.value })}>
-                      <option value="">—</option>
-                      {(choix?.agents ?? []).map((a) => <option key={a.idV2} value={String(a.idV2)}>{a.nom}</option>)}
+                    <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
+                    <select className="rig-saisie-champ__saisie" aria-label="Mode du pli" value={saisie.mode}
+                            onChange={(e) => setPli((avant) => avecChamp(avant, 'mode', e.target.value, modePropose))}>
+                      {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
                     </select>
                   </label>
-                )}
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Attestation de depot</span>
-                  <input type="checkbox" aria-label={`Attestation de dépôt de la demande ${i + 1}`} checked={d.attestationDepot}
-                         onChange={(e) => changerDemande(i, { attestationDepot: e.target.checked })} />
-                </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
+                    <input className="rig-saisie-champ__saisie" type="date" aria-label="Date du pli" value={saisie.date}
+                           onChange={(e) => setPli((avant) => avecChamp(avant, 'date', e.target.value, ''))} />
+                  </label>
+                </div>
+              ) },
+              ...saisie.demandes.map((d, i) => ({ titre: `Demande ${i + 1}`, champs: 6, teinte: 'orange' as const, contenu: <>
+                <div className="rig-bloc__champs" role="group" aria-label={`Demande ${i + 1} du pli`}>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Type de demande</span>
+                    <select className="rig-saisie-champ__saisie" aria-label={`Type de la demande ${i + 1}`} value={d.typeDemande}
+                            onChange={(e) => changerDemande(i, { typeDemande: e.target.value })}>
+                      <option value="">—</option>
+                      {types.map((t) => <option key={t.reference} value={t.reference}>{t.nom}</option>)}
+                    </select>
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Nom de la demande</span>
+                    <input className="rig-saisie-champ__saisie" aria-label={`Nom de la demande ${i + 1}`} value={d.nom}
+                           onChange={(e) => changerDemande(i, { nom: e.target.value })} />
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">N dossier (gestion)</span>
+                    <input className="rig-saisie-champ__saisie" aria-label={`Dossier de la demande ${i + 1}`} placeholder="2020B00030" value={d.dossier}
+                           onChange={(e) => changerDemande(i, { dossier: e.target.value })} />
+                  </label>
+                  <label className="rig-eg-case">
+                    <input type="checkbox" aria-label={`Numérisation de la demande ${i + 1}`} checked={d.numerisation}
+                           disabled={!numerisable(d.typeDemande)} onChange={(e) => changerDemande(i, { numerisation: e.target.checked })} />
+                    <span>Numerisation</span>
+                  </label>
+                  {d.numerisation && (
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Utilisateur designe</span>
+                      <select className="rig-saisie-champ__saisie" aria-label={`Utilisateur désigné de la demande ${i + 1}`} value={d.utilisateurDesigne}
+                              onChange={(e) => changerDemande(i, { utilisateurDesigne: e.target.value })}>
+                        <option value="">—</option>
+                        {(choix?.agents ?? []).map((a) => <option key={a.idV2} value={String(a.idV2)}>{a.nom}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <label className="rig-eg-case">
+                    <input type="checkbox" aria-label={`Attestation de dépôt de la demande ${i + 1}`} checked={d.attestationDepot}
+                           onChange={(e) => changerDemande(i, { attestationDepot: e.target.checked })} />
+                    <span>Attestation de depot</span>
+                  </label>
+                </div>
                 {saisie.demandes.length > 1 && (
-                  <button type="button" className="rig-bouton" aria-label={`Retirer la demande ${i + 1}`}
-                          onClick={() => poserDemandes(saisie.demandes.filter((_, k) => k !== i))}>Retirer</button>
+                  <div className="rig-registre-gestes rig-gestes-hauts">
+                    <button type="button" className="rig-lm-outil" aria-label={`Retirer la demande ${i + 1}`}
+                            onClick={() => poserDemandes(saisie.demandes.filter((_, k) => k !== i))}>Retirer</button>
+                  </div>
                 )}
-              </div>
-            ))}
-            <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
-              <button type="button" className="rig-bouton" disabled={saisie.demandes.length >= DemandesAuPlus}
+              </> })),
+            ]} />
+            <div className="rig-registre-gestes rig-gestes-hauts">
+              <button type="button" className="rig-lm-outil" disabled={saisie.demandes.length >= DemandesAuPlus}
                       onClick={() => poserDemandes([...saisie.demandes, DemandeVide])}>Ajouter une demande</button>
-              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={enregistrer}>Enregistrer</button>
-              <button type="button" className="rig-bouton" disabled={envoi} onClick={fermerSaisie}>Annuler</button>
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={enregistrer}>Enregistrer</button>
+              <button type="button" className="rig-lm-outil" disabled={envoi} onClick={fermerSaisie}>Annuler</button>
             </div>
           </div>
         )}

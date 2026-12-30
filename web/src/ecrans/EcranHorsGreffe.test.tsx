@@ -28,10 +28,10 @@ describe('EcranHorsGreffe', () => {
     const blocs = [...p.container.querySelectorAll('.rig-hg__source')]
     expect(p.container.querySelector('.rig-proc__corps--simple > .rig-zone--defile.rig-panneau .rig-hg__sources')).not.toBeNull()
     expect(p.container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
-    expect(blocs.map((b) => b.querySelector('b')!.textContent)).toEqual(['FIBEN', 'Interdits de gerer', 'Beneficiaires effectifs'])
+    expect(blocs.map((b) => b.querySelector('.rig-bloc__titre')!.textContent)).toEqual(['FIBEN', 'Interdits de gerer', 'Beneficiaires effectifs'])
     expect(blocs.every((b) => b.textContent!.includes('Pas encore branche : RIG V3 n interroge pas ce fichier pour cette societe.'))).toBe(true)
     // Le fichier clique dans la recherche est marque ; FIBEN n'a pas d'ecran dans RIG.
-    expect(p.container.querySelector('.rig-hg__source--choisie b')!.textContent).toBe('Beneficiaires effectifs')
+    expect(p.container.querySelector('.rig-hg__source[aria-current] .rig-bloc--actif .rig-bloc__titre')!.textContent).toBe('Beneficiaires effectifs')
     expect(blocs[0]!.querySelector('.rig-hg__ecran')).toBeNull()
 
     fireEvent.click(p.bouton('Ouvrir le dossier')!)

@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Saisie, type Geste } from '../../session'
 import { filtrerSuggestions } from '../../composants/ChampSuggere'
 import { usePlaceListe } from '../../composants/placeListe'
+import { Bloc } from '../../composants/Mosaique'
 import { Intitule } from '../../composants/Vignette'
 
 interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
@@ -118,20 +119,21 @@ export function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
           <div className="rig-tcw__discret">Commande déjà traitée : l'adresse se consulte sans se modifier.</div>
         )}
         <div className="rig-tcw__dialogue-corps">
-          <div className="rig-tcw__adresse">
-            {d.champs.map((ch) => (
-              <label key={ch.cle} className={`rig-saisie-champ ${ch.large ? 'rig-saisie-champ--pleine' : ''}`}>
-                <span className="rig-saisie-champ__libelle">{ch.libelle}</span>
-                {champ(ch)}
-              </label>
-            ))}
-          </div>
-          <div className="rig-tcw__enveloppe-apercu">
-            <span className="rig-tcw__libelle-fiche">Aperçu de l'enveloppe</span>
-            <div className="rig-tcw__fenetre-enveloppe">
-              {d.lignes.map((l, i) => <div key={i}>{l}</div>)}
+          <Bloc titre="Le destinataire" teinte="violet" sujet="Destinataire">
+            <div className="rig-tcw__adresse rig-bloc__champs">
+              {d.champs.map((ch) => (
+                <label key={ch.cle} className={`rig-saisie-champ ${ch.large ? 'rig-saisie-champ--pleine' : ''}`}>
+                  <span className="rig-saisie-champ__libelle">{ch.libelle}</span>
+                  {champ(ch)}
+                </label>
+              ))}
             </div>
-          </div>
+          </Bloc>
+          <Bloc titre="Aperçu de l'enveloppe" teinte="bleu" sujet="Courrier">
+              <div className="rig-tcw__fenetre-enveloppe">
+                {d.lignes.map((l, i) => <div key={i}>{l}</div>)}
+              </div>
+          </Bloc>
         </div>
         {d.erreur && <div role="alert" className="rig-tcw__message rig-tcw__message--erreur">{d.erreur}</div>}
         {d.alertes.map((a, i) => (

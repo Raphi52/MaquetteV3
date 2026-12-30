@@ -8,7 +8,7 @@
 // texte (lus dans le code que Razor generait).
 
 import { arreter, type GesteAccueil, type ProfilVue } from './types'
-import { Intitule } from '../composants/Vignette'
+import { Bloc } from '../composants/Mosaique'
 
 export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteAccueil }) {
   return (
@@ -24,8 +24,7 @@ export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteA
           <div className="rig-voile-clic" onClick={() => geste('fermerProfil')}></div>
           {' '}
           <div className="rig-tuiles-panneau rig-profil-panneau rig-panneau">
-            <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-2)' }}>Login connecte</Intitule>
-            {profil.comptes.map((compte) => (
+            <Bloc titre="Login connecte" teinte="violet" classe="rig-cadre-bloc">{profil.comptes.map((compte) => (
               <button key={compte.login}
                       className={'rig-compte ' + (compte.actif ? 'rig-compte--actif' : '')}
                       aria-pressed={compte.actif ? 'true' : 'false'}
@@ -38,7 +37,7 @@ export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteA
                   <span className="rig-compte__domaines">{compte.domaines}</span>
                 </span>
               </button>
-            ))}
+            ))}</Bloc>
           </div>
         </>
       )}

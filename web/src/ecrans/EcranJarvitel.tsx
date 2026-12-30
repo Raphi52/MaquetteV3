@@ -12,6 +12,7 @@ import { DemandesJarvitel, IconeCarnet } from './DemandesJarvitel'
 import { fil as filDe, statut, type GesteCarnet, type VueCarnet } from './carnet/modele'
 // La fenêtre charge uniquement rig-iles.js. Embarquer la feuille de cette racine dans le module.
 import styles from './Jarvitel.css?inline'
+import { Bloc } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 const etats = {
@@ -113,9 +114,7 @@ function Propositions({ conseil, retenir }: Pick<Trace, 'conseil'> & { retenir?:
 }
 
 function Historique({ dossier, reduit = false }: { dossier: Intervention, reduit?: boolean }) {
-  return <section>
-    {!reduit && <Intitule balise="h3">Historique des interventions</Intitule>}
-    <ol className="jv-historique">{dossier.carnet.map((t, i) =>
+  const liste = <ol className="jv-historique">{dossier.carnet.map((t, i) =>
       <li key={i}>
         <div className="jv-ligne"><strong>{t.action ? actions[t.action][3] : etats[t.etat]}</strong>
           <span>{t.auteur} · Rév. {t.revision}</span><DateHeure instant={t.instant} /></div>
@@ -123,19 +122,18 @@ function Historique({ dossier, reduit = false }: { dossier: Intervention, reduit
         {!reduit && <Propositions conseil={t.conseil} />}
         {t.livraison && <Controles bilan={t.livraison} />}
       </li>)}</ol>
-  </section>
+  return reduit ? <section>{liste}</section> : <Bloc titre="Historique des interventions" teinte="cyan" large>{liste}</Bloc>
 }
 
 function Contexte({ dossier: d }: { dossier: Intervention }) {
   const premier = declaration(d)
   if (!premier) return <p className="jv-objet">{titre(d)}</p>
   if (d.messages.length === 1) return <p className="jv-objet">{premier.texte}</p>
-  return <section>
-    <Intitule balise="h3">Échange avec le déclarant</Intitule>
+  return <Bloc titre="Échange avec le déclarant" teinte="bleu">
     {d.messages.map((m, i) => <p key={i}>
       <b>{m.source === 'Declarant' ? 'Déclarant' : 'Jarvitel'}</b> · <DateHeure instant={m.instant} />{'\n'}{m.texte}
     </p>)}
-  </section>
+  </Bloc>
 }
 
 /** Une decision commencee sur un suivi : le texte de chaque geste, et la revision que l'agent lisait. */
@@ -163,8 +161,7 @@ function Arbitrer({ dossier: d, limite, bloque, commencee, garder, envoyer }: Sa
   const publicVisible = action === 'Preciser'
   const interdit = bloque || aRelire || !texte.trim() || texte.length > limite
   return <>
-    {blocage && <section>
-      <Intitule balise="h3">Pourquoi le travail est suspendu</Intitule>
+    {blocage && <Bloc titre="Pourquoi le travail est suspendu" sujet="Motif" teinte="orange">
       <p>{blocage.motif}</p>
       {bloque || brouillons.Trancher ? <Propositions conseil={blocage.conseil} /> :
         <Propositions conseil={blocage.conseil} retenir={choix => {
@@ -172,12 +169,11 @@ function Arbitrer({ dossier: d, limite, bloque, commencee, garder, envoyer }: Sa
           noter({ ...brouillons, Trancher: choix })
           saisie.current?.focus()
         }} />}
-    </section>}
+    </Bloc>}
     {aRelire && <AvisDeChangement texte={`Ce suivi est passé à la révision ${d.revision} depuis votre saisie (révision ${commencee.revision}).`}
       verifier={() => garder({ ...commencee, revision: d.revision })} />}
-    <form onSubmit={e => { e.preventDefault(); if (!interdit) envoyer(action, texte) }}>
-      <fieldset disabled={bloque}>
-        <legend>Décision d’exploitation</legend>
+    <Bloc titre="Décision d’exploitation" teinte="vert"><form onSubmit={e => { e.preventDefault(); if (!interdit) envoyer(action, texte) }}>
+      <fieldset disabled={bloque} aria-label="Décision d’exploitation">
         <div className="jv-ligne">{(Object.keys(actions) as Action[]).map(a =>
           (a !== 'Preciser' || declaration(d)) &&
           <label key={a}><input type="radio" name="action" value={a} checked={a === action}
@@ -199,7 +195,7 @@ function Arbitrer({ dossier: d, limite, bloque, commencee, garder, envoyer }: Sa
           <kbd>Ctrl Entrée</kbd>
         </div>
       </fieldset>
-    </form>
+    </form></Bloc>
     <details><summary>Historique des interventions ({d.carnet.length})</summary><Historique dossier={d} reduit /></details>
   </>
 }

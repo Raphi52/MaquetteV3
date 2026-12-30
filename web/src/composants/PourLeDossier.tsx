@@ -13,7 +13,7 @@
 // filet en bas), comme les autres blocs de criteres.
 
 import type { ContexteDossierVue } from '../plan/types'
-import { Intitule } from './Vignette'
+import { Bloc } from './Mosaique'
 
 export interface ProprietesPourLeDossier {
   dossier: ContexteDossierVue
@@ -21,9 +21,8 @@ export interface ProprietesPourLeDossier {
 
 export function PourLeDossier({ dossier }: ProprietesPourLeDossier) {
   return (
-    <div className="rig-criteres__dossier">
-      <Intitule className="rig-kicker">Pour le dossier</Intitule>
-      <div className="rig-criteres__paire">
+    <Bloc titre="Pour le dossier" teinte="bleu">
+      <div className="rig-bloc__champs">
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">N de dossier</span>
           <input className="rig-saisie-champ__saisie" value={dossier.numero} readOnly />
@@ -35,11 +34,11 @@ export function PourLeDossier({ dossier }: ProprietesPourLeDossier) {
             <input className="rig-saisie-champ__saisie" value={dossier.siren} readOnly />
           </label>
         )}
-      </div>
-      <label className="rig-saisie-champ">
+      <label className="rig-saisie-champ rig-saisie-champ--pleine">
         <span className="rig-saisie-champ__libelle">Denomination</span>
         <input className="rig-saisie-champ__saisie" value={dossier.nom} readOnly />
       </label>
-    </div>
+      </div>
+    </Bloc>
   )
 }

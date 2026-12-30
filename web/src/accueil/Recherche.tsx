@@ -30,7 +30,7 @@ export function Recherche({ geste, palette = null, plan }: ProprietesRecherche) 
   if (palette && plan) return <Palette vue={palette} plan={plan} ancree />
   return (
     <div className="rig-recherche rig-recherche--fixe">
-      <span style={{ font: '13px var(--rig-font-mono)', color: 'var(--rig-focus)' }}>{'⌕'}</span>
+      <span style={{ font: 'var(--rig-lettre) var(--rig-font-mono)', color: 'var(--rig-focus)' }}>{'⌕'}</span>
       {' '}
       {/* Le champ reste vide : ce qui y est tape part a la palette, qui s'ouvre
           par-dessus et garde la suite de la frappe. Le clic n'y pose pas le

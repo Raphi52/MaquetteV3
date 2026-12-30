@@ -7,6 +7,7 @@ import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
 import { EnCours, PointEtat } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
 import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
 import {
   AFAIRE, Annonce, ChampSaisie, ENCOURS, SAISIES, aCorriger, champLu, cleChamp, envoyerGeste, erreursDeChamps, formatFaux, obligatoire, sirenValide, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
@@ -54,7 +55,7 @@ export function EcranCreanciersRepertories({ descripteur: d }: { descripteur: De
             {lignes.length === 0 && <li><p className="rig-eg-note" role="note">{etablie || lues.vue?.mode === 'exemple' ? 'Aucun créancier ne répond à cette recherche.' : 'Lecture du répertoire…'}</p></li>}
           </ul>
           {lues.vue?.message && <p className="rig-eg-note" role="note">{lues.vue.message}</p>}
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { ouvrir(NOUVEAU); annoncer(null) }}>Nouveau créancier</button>
+          <div className="rig-gestes-hauts"><button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { ouvrir(NOUVEAU); annoncer(null) }}>Nouveau créancier</button></div>
         </aside>
         <section className="rig-zone rig-panneau rig-insm__fiche" aria-label="Le créancier">
           <Annonce texte={annonce} />
@@ -149,43 +150,39 @@ function Creancier({ d, cle, ligne, lues, annoncer, ouvrir }: {
           {!neuf && <PointEtat teinte={deLaBase(RETRAIT, 'Désactivé') === 'oui' ? 'gris' : 'vert'}>{deLaBase(RETRAIT, 'Désactivé') === 'oui' ? 'Désactivé : plus proposé à la saisie' : 'Proposé à la saisie'}</PointEtat>}
         </header>
         <fieldset disabled={occupe}>
-          <div role="radiogroup" aria-label={TYPE} className="rig-insm__choix">
-            {['Personne morale', PHYSIQUE].map((x) => (
-              <label key={x} className={v(CREANCIER, TYPE) === x ? 'rig-insm__choisi' : undefined}>
-                <input type="radio" name={`type-${cle}`} checked={v(CREANCIER, TYPE) === x} onChange={() => poser(CREANCIER, TYPE, x)} />{x}
-              </label>
-            ))}
-          </div>
-          <div className="rig-insm__champs">{saisie(CREANCIER)}</div>
-          {commencee && sirenValide(siren) && <div><button type="button" className="rig-lm-outil" onClick={() => void reprendre()}>Reprendre ce que le greffe connaît de ce SIREN</button></div>}
-        </fieldset>
-        <fieldset disabled={occupe}>
-          <Intitule balise="legend" className="rig-kicker">Adresse</Intitule>
-          <div className="rig-insm__champs">{saisie(ADRESSE)}</div>
-        </fieldset>
-        {!neuf && (
-          <fieldset disabled={occupe}>
-            <Intitule balise="legend" className="rig-kicker">Désactivation</Intitule>
-            {saisie(RETRAIT)}
-            <p className="rig-insm__adresse">{d.sections.find((s) => s.titre === RETRAIT)?.consigne}</p>
-          </fieldset>
-        )}
-        {inscriptions && (
-          <section aria-label={LIEES}>
-            <Intitule className="rig-kicker">{nombre === '0' ? 'Aucune inscription liée' : `${Number(nombre).toLocaleString('fr-FR')} inscription${nombre === '1' ? ' liée' : 's liées'}`}</Intitule>
-            {inscriptions.lignes.length > 0 && (
-              <div className="rig-crep__inscriptions">
-                <table>
-                  <thead><tr>{inscriptions.colonnes.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
-                  <tbody>{inscriptions.lignes.map((l) => <tr key={l[0]}>{l.map((x, k) => <td key={k}>{x}</td>)}</tr>)}</tbody>
-                </table>
+          <MosaiqueDe groupes={[
+            { titre: CREANCIER, champs: 8, sujet: 'Créancier', contenu: <>
+              <div role="radiogroup" aria-label={TYPE} className="rig-insm__choix">
+                {['Personne morale', PHYSIQUE].map((x) => (
+                  <label key={x} className={v(CREANCIER, TYPE) === x ? 'rig-insm__choisi' : undefined}>
+                    <input type="radio" name={`type-${cle}`} checked={v(CREANCIER, TYPE) === x} onChange={() => poser(CREANCIER, TYPE, x)} />{x}
+                  </label>
+                ))}
               </div>
-            )}
-            {Number(nombre) > inscriptions.lignes.length && <p className="rig-insm__adresse">Les {inscriptions.lignes.length} plus récentes.</p>}
-          </section>
-        )}
+              <div className="rig-insm__champs rig-bloc__champs">{saisie(CREANCIER)}</div>
+              {commencee && sirenValide(siren) && <div><button type="button" className="rig-lm-outil" onClick={() => void reprendre()}>Reprendre ce que le greffe connaît de ce SIREN</button></div>}
+            </> },
+            { titre: ADRESSE, champs: 6, contenu: <div className="rig-insm__champs rig-bloc__champs">{saisie(ADRESSE)}</div> },
+            !neuf && { titre: RETRAIT, champs: 2, contenu: <>
+              {saisie(RETRAIT)}
+              <p className="rig-insm__adresse">{d.sections.find((s) => s.titre === RETRAIT)?.consigne}</p>
+            </> },
+            inscriptions && { titre: LIEES, champs: 1, liste: true, compte: Number(nombre).toLocaleString('fr-FR'), contenu: <>
+              {inscriptions.lignes.length === 0 && <p className="rig-insm__adresse">Aucune inscription liée</p>}
+              {inscriptions.lignes.length > 0 && (
+                <div className="rig-crep__inscriptions">
+                  <table>
+                    <thead><tr>{inscriptions.colonnes.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+                    <tbody>{inscriptions.lignes.map((l) => <tr key={l[0]}>{l.map((x, k) => <td key={k}>{x}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              )}
+              {Number(nombre) > inscriptions.lignes.length && <p className="rig-insm__adresse">Les {inscriptions.lignes.length} plus récentes.</p>}
+            </> },
+          ]} />
+        </fieldset>
       </div>
-      <footer className="rig-insm__pied">
+      <footer className="rig-insm__pied rig-gestes-hauts">
         <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || !commencee} onClick={() => void enregistrer()}>{neuf ? 'Créer le créancier' : 'Enregistrer'}</button>
         <span>Ctrl+Entrée</span>
         {commencee && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => { poserSaisies({}); rouges.poser({}); annoncer(null) }}>Annuler la saisie</button>}

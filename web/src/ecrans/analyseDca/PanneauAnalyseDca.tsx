@@ -21,6 +21,7 @@ import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue, MarcheEcranVue } from '../../plan/types'
 import { cleChamp, partiesDe, type Saisies } from '../formes/commun'
 import { Intitule } from '../../composants/Vignette'
+import { MosaiqueDe } from '../guichet/MosaiqueDe'
 
 // ------------------------------------------------------------------------------------------------------------------------------
 // Ce que le pont rend (Contrats/Socle/AnalyseDepots.cs, Pont/AnalyseDca.cs ; JSON camelCase)
@@ -277,7 +278,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
 
   return (
     <section className="rig-adca" aria-label="Analyse du dépôt" data-saisie-tenue="">
-      <div className="rig-adca__barre">
+      <div className="rig-adca__barre rig-gestes-hauts">
         <Intitule balise="span" className="rig-kicker">Analyse du dépôt dématérialisé</Intitule>
         <span className="rig-eg-espace" />
         <button type="button" className="rig-lm-outil" aria-expanded={ouvert} onClick={() => poserOuvert(!ouvert)}>
@@ -306,7 +307,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
           {vue?.valeur && (
             <>
               <EnteteAnalyse analyse={analyse} compte={compte} total={resultats.length} />
-              <div className="rig-adca__actions">
+              <div className="rig-adca__actions rig-gestes-hauts">
                 <button type="button" className="rig-lm-outil" disabled={occupe || analyse?.etat === 'EnCours'} onClick={() => lancer(analyse !== null)}
                         title={analyse === null ? 'Lit les pièces et la base, contrôle par contrôle' : 'Refait l’analyse avec la version du moteur du serveur'}>
                   {analyse?.etat === 'EnCours' ? 'Analyse en cours…' : analyse === null ? 'Lancer l’analyse' : 'Relancer'}
@@ -320,19 +321,20 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
             </>
           )}
           {annonce && <p className="rig-eg-annonce" role="status">{annonce}</p>}
-          {analyse?.etat === 'Finie' && groupes(resultats).map((g) => (
-            <section key={g.theme} className="rig-adca__theme" aria-label={`Contrôles : ${g.theme}`}>
-              <Intitule balise="h4" className="rig-adca__titre-theme">{g.theme}</Intitule>
-              <ul className="rig-adca__controles">
-                {g.controles.map((r) => (
-                  <Controle key={r.id} r={r} avis={avisDe(r.id)} ferme={avisFermes} occupe={occupe}
-                            commentaire={commentaires[r.id] ?? avisDe(r.id)?.commentaire ?? ''}
-                            commenter={(t) => commenter(r.id, t)}
-                            donner={(dAccord) => donnerAvis(r, dAccord)} />
-                ))}
-              </ul>
-            </section>
-          ))}
+          {analyse?.etat === 'Finie' && (
+            <MosaiqueDe groupes={groupes(resultats).map((g) => ({
+              titre: g.theme, champs: g.controles.length, liste: true, compte: g.controles.length, contenu: (
+                <ul className="rig-adca__controles">
+                  {g.controles.map((r) => (
+                    <Controle key={r.id} r={r} avis={avisDe(r.id)} ferme={avisFermes} occupe={occupe}
+                              commentaire={commentaires[r.id] ?? avisDe(r.id)?.commentaire ?? ''}
+                              commenter={(t) => commenter(r.id, t)}
+                              donner={(dAccord) => donnerAvis(r, dAccord)} />
+                  ))}
+                </ul>
+              ),
+            }))} />
+          )}
         </div>
       )}
     </section>
@@ -401,7 +403,7 @@ function Controle({ r, avis, ferme, occupe, commentaire, commenter, donner }: {
       )}
       {r.raison && <Raison texte={r.raison} />}
       {r.motifReclamation && <p className="rig-adca__raison">Motif de réclamation proposé : {r.motifReclamation}</p>}
-      <div className="rig-adca__avis" role="group" aria-label={`Votre avis sur « ${r.libelle} »`}>
+      <div className="rig-adca__avis rig-gestes-hauts" role="group" aria-label={`Votre avis sur « ${r.libelle} »`}>
         <button type="button" className="rig-lm-outil" aria-pressed={avis?.dAccord === true} disabled={occupe || ferme !== null}
                 title={ferme ?? undefined} onClick={() => donner(true)}>D’accord</button>
         <button type="button" className="rig-lm-outil" aria-pressed={avis?.dAccord === false} disabled={occupe || ferme !== null}
