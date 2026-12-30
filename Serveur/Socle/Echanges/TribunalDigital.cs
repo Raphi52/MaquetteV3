@@ -165,8 +165,8 @@ public static class SaisinesTribunalDigital
         .. new[] { CodeReponse, DocumentsTribunalDigital.CodeEnvoi }.SelectMany(c => new[] { c + SuffixeAccuse, c + SuffixeCompteRendu })];
 
     /// <summary>DocapostAREdiEntrant, DocapostCTEdiEntrant : le fichier envoye est accuse, puis traite (TC), rejete en partie (RP) ou en entier (RT) ; un rejet passe
-    /// le fichier en erreur avec ses motifs et se dit au journal.</summary>
-    private static async Task<string> AccuseAsync(SqlConnection commune, GesteEnCours geste, FluxEntrantAIntegrer flux, List<string> aDire, CancellationToken ct)
+    /// le fichier en erreur avec ses motifs et se dit au journal. Sert aussi a BRIS (RegistresEuropeens.cs), dont le code d'envoi n'est pas celui de l'accuse.</summary>
+    internal static async Task<string> AccuseAsync(SqlConnection commune, GesteEnCours geste, FluxEntrantAIntegrer flux, List<string> aDire, CancellationToken ct, string? codeEnvoi = null, string plateforme = "Tribunal digital")
     {
         var doc = MessagesExtelia.Lire(flux.Flux ?? []).DocumentElement;
         var (nom, accuse) = (MessagesExtelia.Valeur(doc, "nomFichierRecu"), flux.CodeEdi.EndsWith(SuffixeAccuse, StringComparison.Ordinal));
@@ -174,7 +174,7 @@ public static class SaisinesTribunalDigital
         await using (var cmd = new SqlCommand("SELECT TOP (1) Id, AccuseRecuLe FROM edi.FichierSortant WHERE Nom = @n AND CodeEdi = @c ORDER BY Id DESC", commune))
         {
             cmd.Parameters.AddWithValue("@n", nom);
-            cmd.Parameters.AddWithValue("@c", flux.CodeEdi[..^SuffixeAccuse.Length]);
+            cmd.Parameters.AddWithValue("@c", codeEnvoi ?? flux.CodeEdi[..^SuffixeAccuse.Length]);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct)) fichier = (r.GetInt32(0), !r.IsDBNull(1));
         }
@@ -194,7 +194,7 @@ public static class SaisinesTribunalDigital
             await cmd.ExecuteNonQueryAsync(ct);
         }
         if (accuse && flux.CodeEdi.StartsWith(DocumentsTribunalDigital.CodeEnvoi, StringComparison.Ordinal)) await DocumentsTribunalDigital.AccuseAsync(commune, geste, f.Id, le, ct);
-        if (motifs is not null) aDire.Add($"Tribunal digital : le portail a rejeté {(etat == "RP" ? "une partie du" : "le")} fichier {nom} : {motifs}");
+        if (motifs is not null) aDire.Add($"{plateforme} : le portail a rejeté {(etat == "RP" ? "une partie du" : "le")} fichier {nom} : {motifs}");
         return "";
     }
 

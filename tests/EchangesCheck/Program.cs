@@ -130,6 +130,9 @@ if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.Elem
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
+// « --bris » : les notifications des registres européens ; « --bris-temoin » : leur lecture et leurs réponses contre le code de RIG v2, sans base (lot 19 du plan-30d57fd7, RegistresEuropeens.cs).
+if (args is ["--bris"]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, "bris"); return Fin(); }
+if (args is ["--bris-temoin"]) { await BancJudiciaire.TemoinBrisAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? (args.ElementAtOrDefault(1) == "casier" ? "300" : "20"))); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 

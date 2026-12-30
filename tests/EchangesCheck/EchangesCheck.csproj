@@ -48,6 +48,7 @@
     <Compile Include="RecusFabriques.cs" />
     <Compile Include="HypothequesMaritimes.cs" />
     <Compile Include="TemoinMaritime.cs" />
+    <Compile Include="RegistresEuropeens.cs" />
     <Compile Include="Divergences.cs" />
     <Compile Include="OracleV2/ReceptionFormalites.cs" />
     <!-- Compiler les seuls blocs locaux du guichet unique avec le compilateur du SDK du banc. -->

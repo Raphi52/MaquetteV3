@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BR-Notification xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://ec.europa.eu/bris/v2_0/br/GenericNotification">
+  <UpdateParentCompanyNotificationTemplate xmlns="http://ec.europa.eu/bris/v3_0/br/UpdateParentCompanyNotificationTemplate">
+    <NotificationDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</NotificationDateTime>
+    <IssuanceDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</IssuanceDateTime>
+    <IssuingOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 14" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 16</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 17</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 18" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </IssuingOrganisation>
+    <RecipientOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 19" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">3801</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 21</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 22</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 23" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </RecipientOrganisation>
+    <LegislationReferences xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/LegislationReferences">
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 24</LegislationReference>
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 25</LegislationReference>
+    </LegislationReferences>
+    <CompanyNameChangeProceedingDataTemplate xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNameChangeProceedingDataTemplate">
+      <RegistrationDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-09</RegistrationDate>
+      <EffectiveDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-10</EffectiveDate>
+      <FormerCompanyNames>
+        <QualifiedCompanyName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai FormerCompanyNames 2</QualifiedCompanyName>
+        <QualifiedCompanyName languageID="de" qualifierValue="parallel" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai FormerCompanyNames 4</QualifiedCompanyName>
+      </FormerCompanyNames>
+      <NewCompanyNames>
+        <QualifiedCompanyName languageID="de" qualifierValue="secondary" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai NewCompanyNames 6</QualifiedCompanyName>
+        <QualifiedCompanyName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai NewCompanyNames 8</QualifiedCompanyName>
+      </NewCompanyNames>
+    </CompanyNameChangeProceedingDataTemplate>
+    <CompanyData>
+      <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100011</CompanyEUID>
+      <AlternateIdentifiers xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/Company">
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 12</AlternateID>
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 13</AlternateID>
+      </AlternateIdentifiers>
+    </CompanyData>
+  </UpdateParentCompanyNotificationTemplate>
+</BR-Notification>
