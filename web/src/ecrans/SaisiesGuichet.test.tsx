@@ -287,7 +287,7 @@ describe('Fiche client', () => {
   }
 
   it('la fiche modifiée revient ouverte ; seuls les champs changés se reposent sur la fiche relue', async () => {
-    const { garde, base, rouvrir, tenue, depliee, repondre, pont } = ouvrir()
+    const { garde, base, rouvrir, tenue, repondre, pont } = ouvrir()
     await choisir8()
     expect(garde()).toBeNull()
     saisir('Notes client', 'relancer')
@@ -299,7 +299,7 @@ describe('Fiche client', () => {
     await waitFor(() => expect(valeur('Raison sociale')).toBe('CLIENT 8'))
     expect(tenue()).toBe(true)
     expect(['Notes client', 'Principal', 'E-mail du client'].map(valeur)).toEqual(['relancer', '03 22', 'corrige@exemple.fr'])
-    expect(depliee()).toBe(true)
+    expect(screen.getByLabelText('Notes client').closest('.rig-criteres')).toBeNull()   // la fiche ne se replie pas
     cliquer('Valider la fiche')
     await screen.findByText(/Refus du greffe/)
     expect(garde()).toContain('relancer')

@@ -5,7 +5,7 @@
 .rig-adca {
   margin: 8px 14px; padding: 8px 12px;
   border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
-  color: var(--rig-texte); font-size: 12.5px; overflow-wrap: anywhere;
+  color: var(--rig-texte); font-size: var(--rig-lettre); overflow-wrap: anywhere;
 }
 .rig-adca__barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); }
 .rig-adca__corps { display: flex; flex-direction: column; gap: var(--rig-esp-2); padding-top: var(--rig-esp-2); }
@@ -19,13 +19,8 @@
 .rig-adca__impossible { margin: 0; font-weight: 600; }
 .rig-adca__actions { display: flex; flex-wrap: wrap; gap: var(--rig-esp-2); }
 .rig-adca__texte {
-  margin: 0; padding: 6px 10px; white-space: pre-wrap; font: 12px/1.45 var(--rig-font);
+  margin: 0; padding: 6px 10px; white-space: pre-wrap; font: var(--rig-lettre-libelle)/1.45 var(--rig-font);
   background: var(--rig-champ); border: 1px solid var(--rig-bord-faible); border-radius: var(--rig-radius-sm);
-}
-.rig-adca__theme { display: flex; flex-direction: column; gap: 4px; }
-.rig-adca__titre-theme {
-  margin: 6px 0 0; font: 600 var(--rig-fs-kicker)/1.4 var(--rig-font-mono); letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase; color: var(--rig-accent);
 }
 .rig-adca__controles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .rig-adca__controle {

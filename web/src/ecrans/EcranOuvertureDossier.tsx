@@ -29,12 +29,12 @@
 // pas des criteres. La fiche, ses controles et l'ouverture ne changent pas.
 //
 // LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la fiche commencee pour un SIREN revient remplie (ficheModifiee.ts). Un dossier
-// deja ouvert pour ce SIREN est dit au-dessus des boutons, et ne s'ouvre pas une seconde fois.
+// deja ouvert pour ce SIREN est dit sous les boutons, et ne s'ouvre pas une seconde fois.
 
 import { useEffect, useState } from 'react'
 import { useFinDeSaisie, useRepere } from '../brouillons'
 import { useFicheModifiee } from './ficheModifiee'
-import { useSaisieDepliee } from './guichet/saisie'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 import { appeler } from '../pont'
 import { dateSaisie, decimalLisible } from '../saisie'
 import {
@@ -134,10 +134,9 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const demande = (sirenDemande ?? '').trim()
   // Ce que l'ecran propose avant toute frappe ; seul ce que l'agent change est garde, sous le SIREN demande.
   const [depart, setDepart] = useState<FicheOuverture>(() => ({ ...FicheNeuve, siren: demande }))
-  const { fiche: tenue, modifiee, changer, oublier } = useFicheModifiee(`dossier ${demande === '' ? 'neuf' : demande}`, depart)
+  const { fiche: tenue, changer, oublier } = useFicheModifiee(`dossier ${demande === '' ? 'neuf' : demande}`, depart)
   const fiche = tenue ?? depart
   const poser = (champs: Partial<FicheOuverture>) => changer((f) => ({ ...f, ...champs }))
-  useSaisieDepliee(modifiee)
 
   const [message, setMessage] = useState('')
   const [bloquant, setBloquant] = useState(false)
@@ -206,91 +205,104 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const totaux = monnaies.map(capitalEcrit).join(' · ')
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps rig-fiche-et-liste" data-saisie-tenue="">
 
-      <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</Intitule>
+      <section className="rig-panneau rig-fiche-et-liste__fiche" aria-label="Ouverture d'un dossier">
+        <Intitule className="rig-kicker">Ouverture d'un dossier</Intitule>
 
-        <ZoneSaisir titre="Ouverture d'un dossier" nombre={12}>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">D'ou vient la demande</span>
-            <select className="rig-saisie-champ__saisie" value={fiche.origine} onChange={(e) => poser({ origine: e.target.value })}>
-              {Origines.map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">N° SIREN</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.siren} onChange={(e) => poser({ siren: e.target.value })} placeholder="9 chiffres" />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Date d'immatriculation</span>
-            <input className="rig-saisie-champ__saisie" type="date"
-                   value={fiche.dateImmat ?? ''} onChange={(e) => poser({ dateImmat: e.target.value })} />
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Denomination</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.denomination} onChange={(e) => poser({ denomination: e.target.value })} placeholder="raison sociale" />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Forme juridique utilisee</span>
-            <select className="rig-saisie-champ__saisie" value={fiche.formeJuridique} onChange={(e) => poser({ formeJuridique: e.target.value })}>
-              {Formes.map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Montant du capital</span>
-            <input className="rig-saisie-champ__saisie" type="number"
-                   value={fiche.capital.texte} onChange={(e) => {
-                     const texte = e.target.value
-                     changer((f) => ({ ...f, capital: { texte, valeur: decimalLisible(texte) ?? f.capital.valeur } }))
-                   }} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Code NAF</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.codeNaf} onChange={(e) => poser({ codeNaf: e.target.value })} placeholder="ex. 6201Z" />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Monnaie</span>
-            <select className="rig-saisie-champ__saisie" value={fiche.monnaie} onChange={(e) => poser({ monnaie: e.target.value })}>
-              <option>EUR</option><option>CHF</option><option>USD</option>
-            </select>
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.activite} onChange={(e) => poser({ activite: e.target.value })} />
-          </label>
-          <label className="rig-saisie-champ rig-saisie-champ--pleine">
-            <span className="rig-saisie-champ__libelle">Adresse du siege</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.adresseSiege} onChange={(e) => poser({ adresseSiege: e.target.value })} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Dirigeant</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.dirigeant} onChange={(e) => poser({ dirigeant: e.target.value })} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Qualite</span>
-            <select className="rig-saisie-champ__saisie" value={fiche.qualiteDirigeant} onChange={(e) => poser({ qualiteDirigeant: e.target.value })}>
-              {Qualites.map((q) => (
-                <option key={q} value={q}>{q}</option>
-              ))}
-            </select>
-          </label>
-        </ZoneSaisir>
+        <MosaiqueDe groupes={[
+          { titre: 'La demande', champs: 3, contenu: (
+            <ZoneSaisir titre="La demande" nombre={3}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">D'ou vient la demande</span>
+                <select className="rig-saisie-champ__saisie" value={fiche.origine} onChange={(e) => poser({ origine: e.target.value })}>
+                  {Origines.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">N° SIREN</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.siren} onChange={(e) => poser({ siren: e.target.value })} placeholder="9 chiffres" />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date d'immatriculation</span>
+                <input className="rig-saisie-champ__saisie" type="date"
+                       value={fiche.dateImmat ?? ''} onChange={(e) => poser({ dateImmat: e.target.value })} />
+              </label>
+            </ZoneSaisir>
+          ) },
+          { titre: 'La société', champs: 6, contenu: (
+            <ZoneSaisir titre="La société" nombre={6}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Denomination</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.denomination} onChange={(e) => poser({ denomination: e.target.value })} placeholder="raison sociale" />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Forme juridique utilisee</span>
+                <select className="rig-saisie-champ__saisie" value={fiche.formeJuridique} onChange={(e) => poser({ formeJuridique: e.target.value })}>
+                  {Formes.map((f) => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Montant du capital</span>
+                <input className="rig-saisie-champ__saisie" type="number"
+                       value={fiche.capital.texte} onChange={(e) => {
+                         const texte = e.target.value
+                         changer((f) => ({ ...f, capital: { texte, valeur: decimalLisible(texte) ?? f.capital.valeur } }))
+                       }} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Code NAF</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.codeNaf} onChange={(e) => poser({ codeNaf: e.target.value })} placeholder="ex. 6201Z" />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Monnaie</span>
+                <select className="rig-saisie-champ__saisie" value={fiche.monnaie} onChange={(e) => poser({ monnaie: e.target.value })}>
+                  <option>EUR</option><option>CHF</option><option>USD</option>
+                </select>
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.activite} onChange={(e) => poser({ activite: e.target.value })} />
+              </label>
+            </ZoneSaisir>
+          ) },
+          { titre: 'Le siège', champs: 1, contenu: (
+            <ZoneSaisir titre="Le siège" nombre={1}>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Adresse du siege</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.adresseSiege} onChange={(e) => poser({ adresseSiege: e.target.value })} />
+              </label>
+            </ZoneSaisir>
+          ) },
+          { titre: 'Le dirigeant', champs: 2, contenu: (
+            <ZoneSaisir titre="Le dirigeant" nombre={2}>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Dirigeant</span>
+                <input className="rig-saisie-champ__saisie" value={fiche.dirigeant} onChange={(e) => poser({ dirigeant: e.target.value })} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Qualite</span>
+                <select className="rig-saisie-champ__saisie" value={fiche.qualiteDirigeant} onChange={(e) => poser({ qualiteDirigeant: e.target.value })}>
+                  {Qualites.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+              </label>
+            </ZoneSaisir>
+          ) },
+        ]} />
 
-        {/* Le bloc d'actions n'est pas une colonne souple : l'espace entre
-            les deux boutons est celui que Razor laissait entre eux. */}
-        <div className="rig-criteres__actions">
-          <button className="rig-bouton rig-bouton--fort" disabled={deja !== undefined} onClick={() => void ouvrir()}>Ouvrir le dossier</button>
-          {' '}
-          <button className="rig-bouton" onClick={viderLaFiche}>Vider</button>
+        <div className="rig-fiche-et-liste__gestes rig-gestes-hauts">
+          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={deja !== undefined} onClick={() => void ouvrir()}>Ouvrir le dossier</button>
+          <button type="button" className="rig-lm-outil" onClick={viderLaFiche}>Vider</button>
         </div>
 
         {deja && (
-          <div className="rig-etat rig-etat--attente" role="alert" style={{ display: 'block', whiteSpace: 'normal', lineHeight: 1.5, padding: '6px 10px' }}>
+          <div className="rig-etat rig-etat--attente rig-etat--phrase" role="alert">
             {`Ce SIREN a déjà un dossier ouvert : ${deja.numero}. Rien ne sera créé en double.`}
           </div>
         )}
@@ -299,12 +311,11 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
             la ligne (voulu pour les etats de tableau), ce qui faisait
             deborder ce message hors de la colonne. */}
         {message !== '' && (
-          <div className={`rig-etat rig-etat--${bloquant ? 'attente' : 'ok'}`}
-               style={{ display: 'block', whiteSpace: 'normal', lineHeight: 1.5, padding: '6px 10px' }}>
+          <div className={`rig-etat rig-etat--${bloquant ? 'attente' : 'ok'} rig-etat--phrase`} role="status">
             {message}
           </div>
         )}
-      </aside>
+      </section>
 
       <ListeModerne etiquette="Dossiers ouverts">
         <EnteteListe titre="Dossiers ouverts"
@@ -348,7 +359,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
               ))}
               {ouverts && ouverts.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">
-                  Aucun dossier ouvert pour l'instant : remplissez la fiche a gauche.
+                  Aucun dossier ouvert pour l'instant : remplissez la fiche.
                 </td></tr>
               )}
               {tous.length > 0 && affiches.length === 0 && (

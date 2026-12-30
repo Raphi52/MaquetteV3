@@ -494,6 +494,8 @@
 .rig-criteres > [data-colonne]:nth-child(4n + 3) { --rig-lm-teinte: var(--rig-liste-bleu); --rig-lm-teinte-texte: var(--rig-liste-bleu-texte); }
 .rig-criteres > [data-colonne][data-saisies-action] { --rig-lm-teinte: var(--rig-liste-orange); --rig-lm-teinte-texte: var(--rig-liste-orange-texte); }
 
+/* L'etiquette « exemple » d'une forme generee : lisible comme le reste de son pied. */
+.rig-eg .rig-tcw__exemple { font-size: 13px; }
 /* Bouton discret « Tout / Aucun » et filtre texte d'une colonne multi-choix (ColonnesFiltres.tsx). */
 .rig-filtre-tout {
   height: 24px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent;

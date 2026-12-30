@@ -55,6 +55,7 @@ import { FicheJuge } from './FicheJuge'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 interface Acteur {
   abrege: string
@@ -303,49 +304,52 @@ function Acteurs() {
             </p>
             <AvisCroises choix={choix} />
             <Annonce texte={annonce} />
-            {enBase && (
-              <ZoneSaisir titre="Identite" nombre={3}>
-                {champ('tel', 15)}
-                {champ('fax', 15)}
-                {champ('mail')}
-              </ZoneSaisir>
-            )}
-            <ZoneLire titre="Identite">
-              <TuileLue libelle="Civilite" valeur={a.civilite} />
-              <TuileLue libelle="Abrege" valeur={a.abrege} />
-              <TuileLue libelle="Nom" valeur={a.nom} />
-              <TuileLue libelle="Prenom" valeur={a.prenom} />
-              <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
-              <TuileLue libelle="Adresse" valeur={a.adresse} />
-              {!enBase && (
-                <>
-                  <TuileLue libelle="Telephone" valeur={a.tel} />
-                  <TuileLue libelle="Fax" valeur={a.fax} />
-                  <TuileLue libelle="E-mail" valeur={a.mail} />
-                </>
-              )}
-            </ZoneLire>
-            <ZoneLire titre="Fonction">
-              <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
-              <TuileLue libelle="Statut" valeur={a.statut} />
-              <TuileLue libelle="Chambre" valeur={a.chambre} />
-              <TuileLue libelle="Section" valeur={a.section} />
-              <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
-              <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
-              <TuileLue libelle="Bureau" valeur={a.bureau} />
-              <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
-              <TuileLue libelle="Type d'acteur" valeur={a.type} />
-              {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
-              {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
-              {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
-            </ZoneLire>
-            {/* v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq. */}
-            {Roles[a.type] && (
-              <section>
-                <Intitule balise="h3" className="rig-lm-fiche__section">{a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire'}</Intitule>
-                {Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}
-              </section>
-            )}
+            <MosaiqueDe groupes={[
+              enBase && { titre: 'Coordonnees', champs: 3, teinte: 'bleu', contenu: (
+                <ZoneSaisir titre="Coordonnees" nombre={3}>
+                  {champ('tel', 15)}
+                  {champ('fax', 15)}
+                  {champ('mail')}
+                </ZoneSaisir>
+              ) },
+              { titre: 'Identite', champs: enBase ? 6 : 9, contenu: (
+                <ZoneLire titre="Identite">
+                  <TuileLue libelle="Civilite" valeur={a.civilite} />
+                  <TuileLue libelle="Abrege" valeur={a.abrege} />
+                  <TuileLue libelle="Nom" valeur={a.nom} />
+                  <TuileLue libelle="Prenom" valeur={a.prenom} />
+                  <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
+                  <TuileLue libelle="Adresse" valeur={a.adresse} />
+                  {!enBase && (
+                    <>
+                      <TuileLue libelle="Telephone" valeur={a.tel} />
+                      <TuileLue libelle="Fax" valeur={a.fax} />
+                      <TuileLue libelle="E-mail" valeur={a.mail} />
+                    </>
+                  )}
+                </ZoneLire>
+              ) },
+              { titre: 'Fonction', champs: 10, teinte: 'vert', contenu: (
+                <ZoneLire titre="Fonction">
+                  <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
+                  <TuileLue libelle="Statut" valeur={a.statut} />
+                  <TuileLue libelle="Chambre" valeur={a.chambre} />
+                  <TuileLue libelle="Section" valeur={a.section} />
+                  <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
+                  <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
+                  <TuileLue libelle="Bureau" valeur={a.bureau} />
+                  <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
+                  <TuileLue libelle="Type d'acteur" valeur={a.type} />
+                  {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
+                  {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
+                  {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
+                </ZoneLire>
+              ) },
+              // v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq.
+              Roles[a.type] !== undefined && { titre: a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire', champs: 2, teinte: 'orange', contenu: (
+                <div className="rig-registre-roles">{Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}</div>
+              ) },
+            ]} />
           </FicheLaterale>
         )}
         <PiedListe aide="Choisissez un acteur pour voir sa fiche." />
