@@ -51,7 +51,8 @@ public static partial class JeuDeCopie
         if (aReprendre) Noter("l'import du registre avait ete coupe : il est repris");
         // Les tables du modele neuf (rcs.*) ne se completent pas ligne a ligne : leur domaine se reimporte de la copie.
         // Les pieces (doc) avec lui : doc.Piece vise rcs.Divergence, et --refaire rcs seul est refuse (mesure le 24/12/2026, lot 33 du plan-9ec7f16d).
-        string[] refaits = audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"];
+        // Et les domaines que le jeu partage a importes depuis et qui visent le registre : les procedures collectives (pcol), sans quoi « --refaire rcs » est refuse (mesure le 30/12/2026).
+        var refaits = await MoteurImport.DomainesARefaireAsync(Chaine(jeu.BaseV3), audiences ? [Registre.Schema, Audiences.Schema, "doc"] : [Registre.Schema, "doc"], ct: ct);
         async Task ImporterAsync(OptionsImport options, string quoi)
         {
             var import = await MoteurImport.ImporterAsync(options with { Suivre = m => Noter("  import : " + m) }, ct);

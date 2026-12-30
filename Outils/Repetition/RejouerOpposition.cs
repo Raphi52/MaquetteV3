@@ -71,9 +71,9 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             DECLARE @ailleurs int = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN NOT IN (@i, @j) ORDER BY INSTN_ID_INSTN);
             UPDATE v2.INSTANCE SET INSTN_ID_INSTN_INSTANCE_PRINCIPA = NULL WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = @i AND INSTN_CODE_AFFAIRE = 'TIP1';
-            UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = @ailleurs WHERE EVNPR_ID_INSTN = @i AND EVNPR_ID_EVNPR <> @p
-              AND (EVNPR_DATE > @v OR (ISNULL(EVNPR_SURVENU, 0) = 0 AND (EVNPR_CODE_EVE_PRO IN ('IPCONSOPOS', 'ICONSOIP') OR EVNPR_ID_EVNPR > @p)));
-            UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_ID_INSTN = @i, EVNPR_SURVENU = 0, EVNPR_DELAI_EXPIRE = 0, EVNPR_DATE = NULL, EVNPR_DATE_MAXI = DATEADD(day, 10, CONVERT(date, GETDATE())) WHERE EVNPR_ID_EVNPR = @p;
+            UPDATE pcol.Evenement SET IdInstance = @ailleurs WHERE IdInstance = @i AND ISNULL(IdV2, 0) <> @p
+              AND (DateEvenement > @v OR (EstSurvenu = 0 AND (TypeEvenement IN ('IPCONSOPOS', 'ICONSOIP') OR IdV2 > @p)));
+            UPDATE pcol.Evenement SET IdInstance = @i, EstSurvenu = 0, EstDelaiExpire = 0, DateEvenement = NULL, DateMaximale = DATEADD(day, 10, CONVERT(date, GETDATE())) WHERE IdV2 = @p;
             UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance IN (@i, @j));
             """, ("@i", ip), ("@j", j["j"]), ("@p", provision["n"]), ("@v", validee));
         await ExecuterSqlAsync(v3, """
@@ -91,13 +91,12 @@ internal static partial class RejouerFormalite
         Saisir("Audience", "Type de classement", T(appel, "t"));
         Saisir("Audience", "H. appel", T(appel, "ha"));
         Saisir("Audience", "Commentaire pour l’audience (présent sur plumitif)", T(appel, "note"));
-        // La facture : ses articles sont ceux que la V3 propose ; le client et l'impression, ceux que l'agent a laisses.
+        // La facture : ses articles sont ceux que la V3 propose ; le client, celui que l'agent a laisse (la fiche ne propose pas l'impression de la facture).
         var facture = (await LireAsync(v2, "SELECT FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).FirstOrDefault();
         if (facture is null) Saisir("Facturation", "Facturer", "non");
         else
         {
             Saisir("Facturation", "Client à facturer", await ClientDuJeuAsync(v3, facture["FACTU_ID_CLIEN"], sortie));
-            Saisir("Facturation", "Impression de la facture", await ImpressionAsync(v2, d));
         }
         var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
 
@@ -118,10 +117,11 @@ internal static partial class RejouerFormalite
         void Meme2(string quoi, object? p, object? q) { if (T(new() { ["x"] = p }, "x") != T(new() { ["x"] = q }, "x")) { ecarts++; sortie.WriteLine($"  ECART {quoi} : V2 « {p} », V3 « {q} »"); } }
         Meme2("APPEL_AFFAIRE.APPAF_ID_ADNC", appel["n"], nee["n"]);
         Meme2("INSTANCE.INSTN_ID_INSTN_INSTANCE_PRINCIPA", ip, nee["ip"]);
-        async Task<string> EvenementsDuJour(SqlConnection cn, string schema, object? i, DateTime le) => string.Join(" ", (await LireAsync(cn,
-            $"SELECT EVNPR_CODE_EVE_PRO AS c FROM {schema}.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @j ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i), ("@j", le.Date))).Select(x => T(x, "c")));
-        Meme2("EVENEMENT_PROCEDURE de l'instance au fond", await EvenementsDuJour(v2, "dbo", j["j"], jour), await EvenementsDuJour(v3, "v2", nee["j"], DateTime.Today));
-        var survenue = (await LireAsync(v3, "SELECT EVNPR_SURVENU AS s, EVNPR_DATE AS le FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @p", ("@p", provision["n"]))).Single();
+        static async Task<string> EvenementsDuJour(SqlConnection cn, string requete, object? i, DateTime le) => string.Join(" ", (await LireAsync(cn, requete,
+            ("@i", i), ("@j", le.Date))).Select(x => T(x, "c")));
+        Meme2("EVENEMENT_PROCEDURE de l'instance au fond", await EvenementsDuJour(v2, "SELECT EVNPR_CODE_EVE_PRO AS c FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @j ORDER BY EVNPR_CODE_EVE_PRO", j["j"], jour),
+            await EvenementsDuJour(v3, "SELECT TypeEvenement AS c FROM pcol.Evenement WHERE IdInstance = @i AND EstSurvenu = 1 AND DateEvenement = @j ORDER BY TypeEvenement", nee["j"], DateTime.Today));
+        var survenue = (await LireAsync(v3, "SELECT EstSurvenu AS s, DateEvenement AS le FROM pcol.Evenement WHERE IdV2 = @p", ("@p", provision["n"]))).Single();
         Meme2("EVENEMENT_PROCEDURE de la provision", $"survenue J{(recue.Date - jour).Days}", survenue["s"] is true && survenue["le"] is DateTime sl ? $"survenue J{(sl.Date - DateTime.Today).Days}" : "attendue");
         ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie);
         // Et la demande du suivi elle-meme.

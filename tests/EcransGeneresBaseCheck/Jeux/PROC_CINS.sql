@@ -290,6 +290,9 @@ INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
     ('G', 'TypeNumeroMetier', 'EGD', '18000101'),
     ('G', 'EtatActeEnd', '3', '18000101'),
     (NULL, 'EtatBienCon', '1', '18000101'),
+    -- Le bien selon le type (ReglesInscription, plan-502d009e) : 0 pour T, E et H (RIG_DEV) ; 2 pour L et W, VALEUR DE BANC (leurs blocs saisissent rarement un bien ; RIG_DEV : 1).
+    ('T', 'EtatBienCon', '0', '18000101'), ('E', 'EtatBienCon', '0', '18000101'), ('H', 'EtatBienCon', '0', '18000101'),
+    ('L', 'EtatBienCon', '2', '18000101'), ('W', 'EtatBienCon', '2', '18000101'),
     ('NP', 'TypeNumeroMetier', 'ENPS', '18000101');
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'EGD' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('EGD', 2025, 'ALC', 4, 'G', 6, 1);

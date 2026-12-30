@@ -1189,6 +1189,8 @@ Exiger(aCompleter.SequenceEqual(["mot"]) && listeArrivee.Etat == "Fini" && liste
        && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(IdV2, ':', Motif), ',') WITHIN GROUP (ORDER BY IdV2) FROM gui.LigneU;") == "1:RSMAUTRE,2:ENJF,3:"
        && (await MoteurImport.DomainesACompleterAsync(v3.Connexion, ["gui"], grandis)).Count == 0,
        $"U. le domaine a completer est trouve ({string.Join(", ", aCompleter)}), sa liste nouvelle seule importee, puis « gui » refait avec ses motifs (code {code})");
+Exiger((await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["mot"], grandis)).SequenceEqual(["mot", "gui"]) && (await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["gui"], grandis)).SequenceEqual(["gui"]),
+       "U. refaire « mot » demande aussi « gui », deja importe et qui le vise ; refaire « gui » ne demande que lui");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

@@ -334,6 +334,10 @@ public sealed record DescripteurEcran
     /// se saisit. Le banc tests/EcransGeneresCheck exige un champ par ligne. Lot 11 du plan-0b5d53ce (03/12/2026).</summary>
     public string? RepriseParLigne { get; init; }
 
+    /// <summary>Une Saisie : le champ (cle « Etape › Libelle ») dont la valeur dit quelles etapes et quels champs se montrent ou s'exigent. Le lecteur (IChoixEcran) donne la regle de chaque
+    /// valeur (ChoixEcran.Regles), la page l'applique (web/src/ecrans/formes/etapesSelon.ts) et l'ecrivain la controle (ReglesDeSaisie.cs). Null : les etapes ne changent pas.</summary>
+    public string? RegleSelon { get; init; }
+
     /// <summary>Les SECTIONS : les parties de l'objet, sans ordre a franchir (une fiche en lecture, un formulaire, les
     /// regles d'une file, les consequences d'une operation). Vide pour une Saisie, qui les tient en etapes.</summary>
     public MarcheEcran[] Sections { get; init; } = [];
@@ -405,6 +409,11 @@ public sealed record DescripteurEcran
     /// l'ecran. Faux : l'operation se choisit dans une liste et peut viser plusieurs objets (les filles d'une
     /// jonction).</summary>
     public bool ObjetUnique { get; init; }
+
+    /// <summary>Une <see cref="FormeEcran.Operation"/> ou l'agent voit l'objet ENTIER avant de confirmer (supprimer, renouveler une inscription) : un seul objet coche, sa
+    /// fiche lue s'affiche aux consequences, ses champs modifiables s'y corrigent ; plusieurs, les champs a remplir seuls. La fiche ne montre que les listes que
+    /// l'objet a. Faux : les sections sans valeurs, comme avant.</summary>
+    public bool FicheAuxConsequences { get; init; }
 
     /// <summary>Un <see cref="FormeEcran.Referentiel"/> dont la fiche RIG v2 AJOUTE une ligne (vrai par defaut). Faux : la
     /// grille n'offre pas « Ajouter » -- PROC_GESTDATE ne montre que des blocs de dates existantes (ETP_CATEGORIE.cs:10-12).

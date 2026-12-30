@@ -1,0 +1,70 @@
+# Les quatre boutons de la fiche d'une inscription : ils ouvrent l'écran existant, déjà rempli. L'état l'interdit : le bouton est gris, et le geste refusé de même.
+geste: Agir Radier
+ids: I1502001
+resultat: fait
+message: Inscription 2018N950001 : l'écran s'ouvre déjà rempli.
+ouvre: PROC_RADINS = Inscriptions › I1502001 › Inscription 2018N950001
+fiche: I1502001
+Inscription › Numéro d'inscription = 2018N950001
+Inscription › État = En vigueur
+Débiteurs et créanciers › Débiteurs › 1 = MENUISERIE RABOT | 515 020 010 | 2018 B 15021 | 3 quai du Rabot, 38000 GRENOBLE | Civilité : Personne morale
+---
+geste: Agir Renouveler
+ids: I1502001
+resultat: fait
+message: Inscription 2018N950001 : l'écran s'ouvre déjà rempli.
+ouvre: PROC_REN = Inscriptions › I1502001 › Inscription 2018N950001
+---
+geste: Agir Corriger
+ids: I1502001
+resultat: fait
+message: Inscription 2018N950001 : l'écran s'ouvre déjà rempli.
+ouvre: PROC_XINS = Inscriptions › I1502001 › Inscription 2018N950001
+---
+# Radiée : ni radier, ni renouveler.
+geste: Agir Radier
+ids: I1502002
+resultat: refuse
+message: Inscription radiée le 10/01/2020.
+fiche: I1502002
+Radiation › Radiée le = 2020-01-10
+Radiation › Texte de la radiation = Radiation totale
+---
+geste: Agir Renouveler
+ids: I1502002
+resultat: refuse
+message: Inscription radiée le 10/01/2020.
+---
+# Radiée, une mention reste possible, comme dans RIG v2 (PROC_MMA.cs:123, ModifieEtRadie).
+geste: Agir Ajouter une mention
+ids: I1502002
+resultat: fait
+message: Inscription 2018N950002 : la demande de mention est créée, son écran s'ouvre.
+ouvre: PROC_MMA = Autres inscriptions › ? › Inscription 2018N950002
+---
+# Périmée.
+geste: Agir Radier
+ids: I1502003
+resultat: refuse
+message: Inscription périmée le 06/05/2008.
+fiche: I1502003
+Inscription › État = Périmée
+---
+# Non renouvelable.
+geste: Agir Renouveler
+ids: I1502006
+resultat: refuse
+message: Inscription non renouvelable.
+---
+# La mention : la demande est créée, et celle qui attend déjà est reprise.
+geste: Agir Ajouter une mention
+ids: I1502007
+resultat: fait
+message: Inscription 2018N950007 : la demande de mention est créée, son écran s'ouvre.
+ouvre: PROC_MMA = Autres inscriptions › ? › Inscription 2018N950007
+---
+geste: Agir Ajouter une mention
+ids: I1502008
+resultat: fait
+message: Inscription 2018L950008 : la demande de mention qui attendait s'ouvre.
+ouvre: PROC_MMA = Autres inscriptions › 1502602 › Inscription 2018L950008

@@ -10,6 +10,9 @@ import { cleChamp, etatDeSection, masque, saisissable, type Saisies } from './co
 const COMMANDES = 'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
 const DEFILENT: ReadonlySet<string> = new Set(['PageDown', 'PageUp', 'Home', 'End'])
 
+/** Combien de temps les autres blocs restent pales, en ms. */
+const PALEUR = 1600
+
 const doux = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const)
 
 /** Les champs que l'agent doit encore remplir, dans l'ordre de la fiche : un exige vide ; d'une section obligatoire sans exige, le premier. */
@@ -33,6 +36,14 @@ export function useMosaique({ etapes, saisies, courante, choisir }: {
   // Le champ ou est le curseur : « Prochain champ » part de lui.
   const [curseur, poserCurseur] = useState<{ etape: number; libelle: string } | null>(null)
 
+  // Un clic a gauche : les autres blocs palissent un instant, l'œil tombe sur le bon.
+  const [vise, poserVise] = useState(0)
+  useEffect(() => {
+    if (vise === 0) return
+    const fin = setTimeout(() => poserVise(0), PALEUR)
+    return () => clearTimeout(fin)
+  }, [vise])
+
   const blocDe = (rang: number) => racine.current?.querySelector<HTMLElement>(`[data-etape="${rang}"]`) ?? null
   const recadrer = useCallback(() => racine.current?.closest('.rig-lm')?.scrollIntoView?.({ block: 'nearest' }), [])
   // Le formulaire defile dans son cadre, jamais l'ecran avec lui (scrollIntoView emporterait les deux).
@@ -47,7 +58,9 @@ export function useMosaique({ etapes, saisies, courante, choisir }: {
     tenu.current = true
     choisir(rang)
     const bloc = blocDe(rang)
-    if (defiler && bloc) amener(bloc, false)
+    if (!defiler || !bloc) return
+    amener(bloc, false)
+    poserVise((n) => n + 1)
   }
   const entrer = (rang: number) => {
     tenu.current = true
@@ -122,5 +135,5 @@ export function useMosaique({ etapes, saisies, courante, choisir }: {
       suivant.focus()
     },
   }
-  return { zone, mener, entrer, recadrer, prochain: cible?.libelle ?? null, allerAuProchain }
+  return { vise: vise > 0, zone, mener, entrer, recadrer, prochain: cible?.libelle ?? null, allerAuProchain }
 }

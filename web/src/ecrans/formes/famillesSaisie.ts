@@ -11,7 +11,7 @@ const DEMANDE: Famille = { nom: 'La demande', teinte: 'bleu' }
 const ENTREPRISE: Famille = { nom: 'L’entreprise', teinte: 'vert' }
 const PERSONNES: Famille = { nom: 'Les personnes', teinte: 'violet' }
 const CONTENU: Famille = { nom: 'Ce qui est déposé', teinte: 'orange' }
-const SUITES: Famille = { nom: 'Les suites', teinte: 'ardoise' }
+const SUITES: Famille = { nom: 'Les suites', teinte: 'cyan' }
 
 /** Le premier motif reconnu l'emporte : « Commande d'état » est une suite avant d'etre une demande. */
 const REGLES: readonly (readonly [RegExp, Famille])[] = [
@@ -28,8 +28,8 @@ export function famillesDe(sections: readonly MarcheEcranVue[]): Famille[] {
   return sections.map((s) => (avant = REGLES.find(([motif]) => motif.test(normaliser(s.titre)))?.[1] ?? avant))
 }
 
-/** Assez de champs pour prendre toute la largeur : la grille de quatre champs par ligne. */
-const GRAND = 6
+/** Assez de champs pour prendre toute la largeur. Jusqu'a huit, une demi-largeur suffit : quatre rangs de deux. */
+const GRAND = 9
 /**
  * Les blocs en pleine largeur. Les petites sections vont deux par deux ; un grand formulaire, une liste a remplir, un texte long ou les
  * inscrits du dossier prennent la ligne, et une petite section sans voisine aussi : la mosaïque ne laisse pas de trou. Compte sur TOUS les

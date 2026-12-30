@@ -29,6 +29,7 @@
   --rig-liste-vert: #34D399;    --rig-liste-vert-fond: rgba(16, 185, 129, .16);   --rig-liste-vert-texte: #6EE7B7;
   --rig-liste-rouge: #F87171;   --rig-liste-rouge-fond: rgba(248, 113, 113, .16); --rig-liste-rouge-texte: #FCA5A5;
   --rig-liste-violet: #A78BFA;  --rig-liste-violet-fond: rgba(167, 139, 250, .16); --rig-liste-violet-texte: #C4B5FD;
+  --rig-liste-cyan: #22D3EE;    --rig-liste-cyan-fond: rgba(34, 211, 238, .16);   --rig-liste-cyan-texte: #67E8F9;
   --rig-liste-gris: #A1A1AA;    --rig-liste-gris-fond: rgba(161, 161, 170, .14);  --rig-liste-gris-texte: #D4D4D8;
   /* Avatars : aplats vifs sous des initiales blanches, les memes de jour comme de nuit (maquette). */
   --rig-liste-avatar-texte: #FFFFFF;
@@ -57,6 +58,7 @@
   --rig-liste-vert: #10B981;    --rig-liste-vert-fond: rgba(16, 185, 129, .12);   --rig-liste-vert-texte: #047857;
   --rig-liste-rouge: #DC2626;   --rig-liste-rouge-fond: rgba(220, 38, 38, .10);   --rig-liste-rouge-texte: #B91C1C;
   --rig-liste-violet: #7C3AED;  --rig-liste-violet-fond: rgba(124, 58, 237, .10); --rig-liste-violet-texte: #6D28D9;
+  --rig-liste-cyan: #0891B2;    --rig-liste-cyan-fond: rgba(8, 145, 178, .12);    --rig-liste-cyan-texte: #0E7490;
   --rig-liste-gris: #71717A;    --rig-liste-gris-fond: rgba(113, 113, 122, .12);  --rig-liste-gris-texte: #52525B;
 }
 
@@ -67,6 +69,7 @@
 .rig-lm-t-vert    { --rig-lm-teinte: var(--rig-liste-vert);    --rig-lm-teinte-fond: var(--rig-liste-vert-fond);    --rig-lm-teinte-texte: var(--rig-liste-vert-texte); }
 .rig-lm-t-rouge   { --rig-lm-teinte: var(--rig-liste-rouge);   --rig-lm-teinte-fond: var(--rig-liste-rouge-fond);   --rig-lm-teinte-texte: var(--rig-liste-rouge-texte); }
 .rig-lm-t-violet  { --rig-lm-teinte: var(--rig-liste-violet);  --rig-lm-teinte-fond: var(--rig-liste-violet-fond);  --rig-lm-teinte-texte: var(--rig-liste-violet-texte); }
+.rig-lm-t-cyan    { --rig-lm-teinte: var(--rig-liste-cyan);    --rig-lm-teinte-fond: var(--rig-liste-cyan-fond);    --rig-lm-teinte-texte: var(--rig-liste-cyan-texte); }
 .rig-lm-t-gris    { --rig-lm-teinte: var(--rig-liste-gris);    --rig-lm-teinte-fond: var(--rig-liste-gris-fond);    --rig-lm-teinte-texte: var(--rig-liste-gris-texte); }
 
 /* ---------- Le cadre : une carte de surface dans la colonne des resultats ---------- */
@@ -388,7 +391,7 @@
     transition: background-color .12s;
   }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) > span:not(.rig-bascule__temoin) { overflow: hidden; text-overflow: ellipsis; }
-  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):not([aria-pressed="true"], .rig-bascule--actif):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
   & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
   & .rig-filtre-valeur[data-teinte]::before, & [data-valeurs] > .rig-bascule[data-teinte]::before {
     content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte);
@@ -737,6 +740,7 @@
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-ardoise) { --rig-lm-trait: var(--rig-liste-ardoise); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-bleu)    { --rig-lm-trait: var(--rig-liste-bleu); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-violet)  { --rig-lm-trait: var(--rig-liste-violet); }
+.rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-cyan)    { --rig-lm-trait: var(--rig-liste-cyan); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-vert)    { --rig-lm-trait: var(--rig-liste-vert); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-orange)  { --rig-lm-trait: var(--rig-liste-orange); }
 .rig-lm .rig-table.rig-lm-table tbody tr:has(.rig-lm-etat.rig-lm-t-rouge)   { --rig-lm-trait: var(--rig-liste-rouge); }
@@ -956,7 +960,7 @@
 :is(.rig-lm-carte, .rig-lm-vue__icone) > .rig-vignette { width: 24px; height: 24px; }
 .rig-lm-vue__icone:has(> .rig-vignette) { display: inline-flex; align-items: center; }
 .rig-vged__vignette { width: 38px; height: 38px; }
-.rig-eg-bloc > .rig-eg-section__tete > .rig-vignette { width: 32px; height: 32px; }
+.rig-eg-bloc > .rig-eg-section__tete > .rig-vignette { width: 40px; height: 40px; }
 .rig-eg-onglet .rig-eg-section__titre > .rig-vignette { width: 36px; height: 36px; }
 :is(.rig-zone__titre, .rig-guide__titre, .rig-titre) > .rig-vignette { width: 32px; height: 32px; }
 
