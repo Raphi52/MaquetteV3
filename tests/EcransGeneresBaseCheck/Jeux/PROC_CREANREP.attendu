@@ -1,6 +1,6 @@
 # « Créanciers répertoriés » sur PROC_CREANREP.sql : tout le repertoire des creanciers, desactives compris (OPE_SELECTION_CREANREP.cs:11), par nom. L'entree d'un autre usage
 # (L6AUTRE) n'en est pas. Etat : desactive -> EnCours, sinon AFaire. L'inscription de 2010 compte pour BANQUE BANC ALPHA, qui portait alors un autre nom.
-BANQUE BANC ALPHA | L6BQA · 912 003 019 · PARIS · 1 inscription | Personnes morales | AFaire | [] | valeurs: L6BQA ; BANQUE BANC ALPHA ; 912003019 ; PARIS ; 1 ; 
+BANQUE BANC ALPHA | L6BQA · 912 003 019 · PARIS · 1 inscription | Personnes morales | AFaire | []
 CREDIT BANC BETA | L6DBL · 0 inscription | Personnes morales | AFaire | []
 CREDIT BANC GAMMA | L6DBL · 0 inscription | Personnes morales | AFaire | []
 MARTIN BANC | L6MART · DIJON · 1 inscription | Personnes physiques | EnCours | [] | valeurs: L6MART ; MARTIN BANC ;  ; DIJON ; 1 ; oui

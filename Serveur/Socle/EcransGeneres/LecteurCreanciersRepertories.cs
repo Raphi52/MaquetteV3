@@ -52,8 +52,8 @@ internal sealed class LecteurCreanciersRepertories : IRechercheEcran, IFicheEcra
         return LectureEcran.LireAsync(baseGreffe, $"""
             SELECT x.*, (SELECT COUNT(DISTINCT z.IdSurete) FROM {SesInscriptions} WHERE q.IdPersonne = x.IdPersonne) AS Inscriptions
             FROM (SELECT TOP (@plafond) e.Id, e.Abrege, e.EstActif, i.Denomination, i.SirenDeclare, i.IdPersonne, p.Nature, a.Localite, COUNT(*) OVER () AS Total
-                  FROM {De} WHERE {string.Join(" AND ", filtres)} ORDER BY i.Denomination, e.Abrege, e.Id) AS x
-            ORDER BY x.Denomination, x.Abrege, x.Id
+                  FROM {De} WHERE {string.Join(" AND ", filtres)} ORDER BY LTRIM(i.Denomination), e.Abrege, e.Id) AS x
+            ORDER BY LTRIM(x.Denomination), x.Abrege, x.Id
             """, Ligne, ct, [.. parametres]);
     }
 

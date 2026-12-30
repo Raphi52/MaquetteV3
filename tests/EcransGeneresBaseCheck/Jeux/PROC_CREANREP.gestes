@@ -4,7 +4,7 @@ geste: Ajouter
 valeur: Créancier › Type de créancier = Personne physique
 resultat: refuse
 erreur: Créancier › Code abrégé = « Code abrégé » est obligatoire.
-erreur: Créancier › Désignation = « Désignation » est obligatoire.
+erreur: Créancier › Désignation = « Nom » est obligatoire.
 erreur: Adresse › Nom de la voie = « Nom de la voie » est obligatoire.
 erreur: Adresse › Ville = « Ville » est obligatoire.
 erreur: Créancier › Civilité = « Civilité » est obligatoire.

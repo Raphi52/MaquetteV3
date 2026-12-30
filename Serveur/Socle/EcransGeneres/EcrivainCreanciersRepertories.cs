@@ -98,11 +98,11 @@ internal sealed class EcrivainCreanciersRepertories : IEcrivainEcran
         bool AControler(string champ) => connue is null || changes.Contains(champ);
 
         foreach (var champ in new[] { Abrege, Designation, Voie, Ville })
-            if (AControler(champ) && v[champ].Length == 0) Rouge(champ, CreationV2.Obligatoire(champ));
+            if (AControler(champ) && v[champ].Length == 0) Rouge(champ, CreationV2.Obligatoire(champ == Designation && v[TypeCreancier] == Physique ? "Nom" : champ));   // l'ecran appelle « Nom » la designation d'une personne physique
         if (v[TypeCreancier] is not (Morale or Physique)) Rouge(TypeCreancier, $"« {TypeCreancier} » : {Morale.ToLowerInvariant()} ou {Physique.ToLowerInvariant()}.");
         if (v[TypeCreancier] == Physique && v[Civilite].Length == 0 && (AControler(TypeCreancier) || AControler(Civilite))) Rouge(Civilite, CreationV2.Obligatoire(Civilite));
         foreach (var c in Champs.Where(c => changes.Contains(c.Libelle) && c.Libelle is not (TypeCreancier or Desactive or Siren) && v[c.Libelle].Length > c.Longueur))
-            Rouge(c.Libelle, c.Libelle == Designation ? "La désignation du créancier est trop longue. Un maximum de 128 caractères est accepté."
+            Rouge(c.Libelle, c.Libelle == Designation ? v[TypeCreancier] == Physique ? "Le nom du créancier est trop long. Un maximum de 128 caractères est accepté." : "La désignation du créancier est trop longue. Un maximum de 128 caractères est accepté."
                 : $"« {c.Libelle} » : {c.Longueur.ToString(CultureInfo.InvariantCulture)} caractères au plus.");
         if (changes.Contains(Siren) && v[Siren].Length > 0 && !PersonnesRcs.SirenValide(v[Siren])) Rouge(Siren, "Numéro de Siren invalide.");
         if (changes.Contains(Civilite) && v[Civilite].Length > 0)
@@ -201,8 +201,8 @@ internal sealed class EcrivainCreanciersRepertories : IEcrivainEcran
         // Son SIREN suit, s'il est libre : une personne ne porte que le sien, et un SIREN n'a qu'une personne (UX_Personne_Siren).
         if (changes.Contains(Siren))
             await geste.EcrireAsync("""
-                UPDATE p SET Siren = CASE WHEN @s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Personne AS q WHERE q.Siren = @s AND q.Id <> p.Id) THEN @s END
-                FROM rcs.Personne AS p WHERE p.Id = @p AND p.EstEntreprise = 0
+                UPDATE rcs.Personne SET Siren = CASE WHEN @s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Personne AS q WHERE q.Siren = @s AND q.Id <> @p) THEN @s END
+                WHERE Id = @p AND EstEntreprise = 0
                 """, ct, new SqlParameter("@s", System.Data.SqlDbType.NVarChar, 9) { Value = Vide(v[Siren]) ?? DBNull.Value }, new SqlParameter("@p", connue.Personne));
         return identite;
     }

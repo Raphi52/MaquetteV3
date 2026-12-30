@@ -569,6 +569,9 @@
 .rig-insm__pied { flex: none; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
 /* LE REPERTOIRE DES CREANCIERS (web/src/ecrans/EcranCreanciersRepertories.tsx, lot 6 du plan-502d009e, 30/12/2026) : la mise en page ci-dessus, et ce qu'il a en propre. */
 .rig-proc__corps.rig-eg.rig-crep { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
+.rig-crep .rig-insm__lot > .rig-lm-outil, .rig-crep .rig-insm__lot > .rig-crep__recherche, .rig-crep .rig-insm__lot > .rig-crep__filtres { flex: none; }
+.rig-crep .rig-insm__defile > fieldset + fieldset, .rig-crep .rig-insm__defile > section { margin-top: 12px; }
+.rig-crep .rig-insm__defile legend { margin-bottom: 6px; }
 .rig-crep__recherche { align-self: stretch; border-radius: 999px; }
 .rig-crep__filtres { display: flex; flex-wrap: wrap; gap: var(--rig-esp-1, 4px); }
 .rig-crep__filtres button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }

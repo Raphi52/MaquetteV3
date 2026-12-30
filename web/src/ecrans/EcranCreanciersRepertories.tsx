@@ -80,7 +80,7 @@ function Creancier({ d, cle, ligne, lues, annoncer, ouvrir }: {
   const [occupe, poserOccupe] = useState(false)
   const exemple = ligne !== undefined && !ligne.id
   const deLaBase = (section: string, libelle: string): string => champLu(fiche, section, libelle)?.valeur
-    ?? (exemple && section !== RETRAIT ? ligne.valeurs?.[d.colonnes.findIndex((c) => c.libelle === libelle)] : undefined) ?? (libelle === TYPE ? 'Personne morale' : '')
+    ?? (exemple && section !== RETRAIT ? ligne.valeurs?.[d.colonnes.findIndex((c) => c.libelle === libelle)] : undefined) ?? (libelle === TYPE ? 'Personne morale' : neuf && libelle === 'Pays' ? 'FRA' : '')
   const v = (section: string, libelle: string) => saisies[cleChamp(section, libelle)] ?? deLaBase(section, libelle)
   const poser = (section: string, libelle: string, valeur: string) => {
     const c = cleChamp(section, libelle)
@@ -97,7 +97,7 @@ function Creancier({ d, cle, ligne, lues, annoncer, ouvrir }: {
   const controler = (): Erreurs => Object.fromEntries([CREANCIER, ADRESSE].flatMap((s) => champs(s).flatMap((c) => {
     const k = cleChamp(s, c.libelle), valeur = v(s, c.libelle).trim()
     if (!neuf && !(k in saisies) && !(c.libelle === 'Civilité' && cleChamp(CREANCIER, TYPE) in saisies)) return []
-    const message = valeur === '' ? (c.obligatoire ? obligatoire(c.libelle) : null) : formatFaux(c, valeur)
+    const message = valeur === '' ? (c.obligatoire ? obligatoire(physique && c.libelle === 'Désignation' ? 'Nom' : c.libelle) : null) : formatFaux(c, valeur)
     return message ? [[k, message] as const] : []
   })))
   const valeurs = (): Saisies => (neuf ? { [cleChamp(CREANCIER, TYPE)]: v(CREANCIER, TYPE), ...saisies } : saisies)
@@ -145,7 +145,7 @@ function Creancier({ d, cle, ligne, lues, annoncer, ouvrir }: {
       <div className="rig-insm__defile">
         <header>
           <Intitule className="rig-kicker">{neuf ? 'Nouveau créancier' : `Créancier ${deLaBase(CREANCIER, 'Code abrégé')}`}</Intitule>
-          <h2>{v(CREANCIER, 'Désignation') || 'Sans nom'}</h2>
+          {v(CREANCIER, 'Désignation') && <h2>{v(CREANCIER, 'Désignation')}</h2>}
           {!neuf && <PointEtat teinte={deLaBase(RETRAIT, 'Désactivé') === 'oui' ? 'gris' : 'vert'}>{deLaBase(RETRAIT, 'Désactivé') === 'oui' ? 'Désactivé : plus proposé à la saisie' : 'Proposé à la saisie'}</PointEtat>}
         </header>
         <fieldset disabled={occupe}>
