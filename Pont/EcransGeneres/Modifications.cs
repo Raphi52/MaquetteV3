@@ -36,8 +36,8 @@ public sealed class DomaineModifications : IDomaineEcrans
                 Marche("Établissements", "Dites ce qui change pour son établissement, ou ajoutez celui qui ouvre. Un « - » retire une enseigne ou un nom de domaine.", false,
                     Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Activité ambulante (oui ou non)", "Même activité que le dossier (oui ou non)", "Enseigne", "Nom commercial", "Nom de domaine", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie",
                         "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)", "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds",
-                        "Salariés (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés") with { Inscrits = _gestes, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
-                            ColonnesEnPlus = ["Activité ambulante (oui ou non)", "Même activité que le dossier (oui ou non)", "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés"] }),
+                        "Salariés (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Fonds annoncé", "Branche d'activité", "Début de la branche") with { Inscrits = _gestes, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
+                            ColonnesEnPlus = ["Activité ambulante (oui ou non)", "Même activité que le dossier (oui ou non)", "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Fonds annoncé", "Branche d'activité", "Début de la branche"] }),
                 Marche("Autres évènements", "Une mention d'office rapportée, une reprise d'activité ; ou la date et le texte propres à un évènement saisi plus haut.", false,
                     Champ.ListeEditable("Autres évènements", "Évènement", "Date d'effet", "Texte de la mention", "Diffusée sur l'extrait (oui ou non)", "Diffusée dans l'historique (oui ou non)"),
                     Champ.ListeEditable("Observations au registre", "Mention", "Texte", "Diffusée sur l'extrait (oui ou non)")),
@@ -57,7 +57,7 @@ public sealed class DomaineModifications : IDomaineEcrans
                 Marche("Réclamation ou refus", "Laissez vide pour valider la modification. Sinon, la décision et son motif.", false,
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), Champ.Date("Date de réception"),
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"), Champ.Case("Copie de la lettre au CFE")),
-            }.Select(Champ.AvecCodes)],
+            }.Concat(DomaineFormalites.FondsRepris(DomaineFormalites.OriginesModification)).Select(Champ.AvecCodes)],
             Lignes =
             [
                 Ligne("MARTIN Lucie", "Demande D2633900001 · reçue le 10/03/2026", "Guichet", "AFaire"),
@@ -80,6 +80,8 @@ public sealed class DomaineModifications : IDomaineEcrans
             ("Transféré", "TSPP", "principal", [.. _adresse, "NIC"]), ("Activité ajoutée", "AACT", "principal", _activite), ("Activité supprimée", "SACT", "principal", _activite), ("Nom commercial", "NOCOP", "principal", ["Nom commercial"]),
             ("Nom commercial retiré", "SNCOP", "principal", []), ("Enseigne", "ENSE", "principal", ["Enseigne"]), ("Nom de domaine", "NODET", "principal", ["Nom de domaine"]), ("Date de début d'activité", "MDDA", "principal", ["Date de début"]),
             ("Rue renommée par la commune", "RUE", "principal", _adresse),
+            ("Fonds acheté", "AFDC", "principal", []), ("Fonds acheté par son locataire-gérant", "ACHA", "principal", []), ("Pris en location-gérance", "RELG", "principal", []), ("Repris après une location-gérance", "RALG", "principal", []),
+            ("Branche d'activité achetée", "ABDA", "principal", ["Branche d'activité", "Début de la branche"]),
             ("Activité ajoutée", "AACTS", "secondaire", _activite), ("Transféré", "TETS", "secondaire", [.. _adresse, "NIC"]), ("Rue renommée par la commune", "RUE", "secondaire", _adresse), ("Fermé", "FETS", "secondaire", []),
         }.Select(g => new GesteInscrit("etablissements", g.Libelle, new Dictionary<string, string> { ["Évènements"] = g.Code, ["Établissement"] = "@designation" }) { Cumule = "Évènements", Si = ["genre", g.Genre], Demande = g.Demande }),
     ];

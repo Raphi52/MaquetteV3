@@ -391,7 +391,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
                 // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
                 // alors ses champs.
-                Marche("Évènements", "La date de la décision. Dites ensuite ce qui change, étape par étape. Seule une déclaration de bénéficiaires s'en passe. L'achat d'un fonds, la location-gérance et les fusions ne se valident pas encore dans la V3.", true,
+                Marche("Évènements", "La date de la décision. Dites ensuite ce qui change, étape par étape. Seule une déclaration de bénéficiaires s'en passe. L'achat d'un fonds et la location-gérance se disent dans « Établissements », puis dans « Fonds repris » ; une fusion dans « Fusion, apport ».", true,
                     Champ.Date("Date d'effet").Requis() with { BloqueSi = "Sans date d'effet" },
                     // 29 déclarations de bénéficiaires accompagnées d'une cession sur 139 n'en ont pas (6959390).
                     Champ.Case("Sans date d'effet")),
@@ -508,12 +508,14 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Nouvelle dénomination").Requis() with { VisibleSi = "Modification de la dénomination (DENO)" }),
                 // 2RIPM_1 et RACT : ce qu'une modification change à la société même (EcrivainModificationRcs.Societe.cs) ; chaque champ rempli inscrit son évènement.
                 Marche("Société", "Ne remplissez que ce qui change. Un « - » retire le sigle.", false,
-                    "Forme juridique", Champ.Zone("Objet social"), "Sigle", "Clôture de l'exercice", Champ.Date("Date d'expiration"), Champ.Date("Clôture du premier exercice")),
+                    "Forme juridique", Champ.Zone("Objet social"), "Sigle", "Clôture de l'exercice", Champ.Date("Date d'expiration"), Champ.Date("Clôture du premier exercice"),
+                    // NODOM (NOMDOMAINE_PM) : les noms de domaine de la société même, un par ligne.
+                    Champ.ListeEditable("Noms de domaine de la société", "Nom de domaine", "Mouvement (ajouté ou supprimé)")),
                 // ETB_PCPEC et 2RMOB_1 : un établissement se ferme et sa copie porte la modification.
                 Marche("Établissements", "Dites ce qui change pour chaque établissement, ou ajoutez celui qui ouvre. Un « - » retire une enseigne ou un nom commercial.", false,
                     Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)",
-                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Greffe") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
-                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Greffe"] }),
+                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
+                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche"] }),
                 // BEEFFECTIF, FORMALBE : les bénéficiaires effectifs (EcrivainModificationRcs.Beneficiaires.cs).
                 Marche("Bénéficiaires effectifs", "Dites ce qui change pour chaque bénéficiaire, ou ajoutez-en un. Sans date, celle de la modification.", false,
                     Champ.Liste("Nature de la déclaration", "Modification", "Modification gratuite", "Régularisation", "Première déclaration"), Champ.Date("Date d'effet"),
@@ -556,6 +558,12 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
                     // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe ; 739 refus MB1 de RIG_DEV la portent).
                     Champ.Case("Copie de la lettre au CFE")),
+                // Les états des lignes désignent les étapes par leur rang : celles-ci restent les dernières.
+                .. FondsRepris(OriginesModification),
+                // FUSI et APAF (EcrivainModificationRcs.Fonds.cs) : les sociétés qui ont pris part, ENTOURAGE « FU » et « APA ».
+                Marche("Fusion, apport", "Une fusion ou un apport partiel d'actif : les sociétés qui y ont pris part. L'annonce ne paraît que si le capital augmente.", false,
+                    Champ.Case("Fusion (FUSI)"), Champ.Case("Apport partiel d'actif (APAF)"), Champ.Case("L'opération augmente le capital"),
+                    Champ.ListeEditable("Sociétés participantes", ["Rôle (apporteuse ou bénéficiaire)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de gestion", .. _adresse])),
             ]),
             Lignes =
             [
@@ -571,17 +579,20 @@ public sealed class DomaineFormalites : IDomaineEcrans
 
     /// <summary>Le fonds repris d'une immatriculation (B1_A, B1_L, B1_TA, B1_TL, A1_A, A1_L de RIG v2 ; lot 11 du plan-30d57fd7) : Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Fonds.cs. Ces deux étapes sont les
     /// dernières : les états des listes désignent les autres par leur rang.</summary>
-    private static MarcheEcran[] FondsRepris(params string[] origines) =>
+    internal static MarcheEcran[] FondsRepris(params string[] origines) =>
     [
         Marche("Fonds repris", "Laissez l'étape vide pour un fonds créé. Pour un fonds acheté ou apporté : l'acte, le prix et le lieu des oppositions (pour un apport, le greffe où déclarer les créances). Pour une location-gérance : ses dates. « Vérifier » compose le texte de l'annonce, que vous pouvez corriger.", false,
             Champ.Liste("Origine du fonds", ["Création", .. origines]), Champ.Liste("Nature de l'acte", "Acte sous seing privé", "Acte authentique"), Champ.Date("Date de l'acte"), "Précision sur l'acte", Champ.Date("Entrée en jouissance"),
             Champ.Montant("Prix"), "Enregistré à", Champ.Date("Enregistré le"), "Dossier d'enregistrement", "Référence d'enregistrement", Champ.Zone("Oppositions"), "Journal d'annonces légales", Champ.Date("Date de parution"),
             Champ.Date("Premier avis publié au BODACC le"), Champ.Date("Début de la location-gérance"), Champ.Date("Fin de la location-gérance"), Champ.Case("Tacite reconduction"), Champ.Zone("Texte de l'annonce")),
-        Marche("Précédent exploitant", "Celui qui vend, apporte, loue ou donne le fonds : une société par sa dénomination, une personne par son nom.", false,
+        Marche("Précédent exploitant", "Celui qui vend, apporte, loue ou donne le fonds : une société par sa dénomination, une personne par son nom. Quand la société met elle-même son fonds en location-gérance, ou change de locataire : celui qui le prend.", false,
             Champ.Liste("Civilité", "Société", "Monsieur", "Madame", "Autre"), "Dénomination", "Nom de naissance", "Prénoms", "Nom d'usage", "SIREN", "Code du greffe", "Numéro de gestion", Champ.Case("Non inscrit au registre"),
             "Forme juridique", Champ.Liste("Situation déclarée", "Nouveau"), Champ.Date("Date de naissance"), "Lieu de naissance", "Département de naissance", "Pays de naissance", "Nationalité",
             "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune"),
     ];
+
+    /// <summary>D'où vient le fonds qu'une modification inscrit : toutes les origines que RIG v2 y a écrites depuis 2025.</summary>
+    internal static readonly string[] OriginesModification = ["Achat", "Achat d'un fonds artisanal", "Adjudication", "Achat en liquidation judiciaire", "Achat dans un plan de cession", "Apport", "Apport d'un fonds artisanal", "Apport partiel d'actif", "Apport par fusion", "Acquisition par fusion", "Transmission universelle du patrimoine", "Location-gérance", "Gérance-mandat", "Donation", "Concession", "Achat d'un fonds artisanal, sans annonce", "Achat d'une clientèle civile", "Apport d'un fonds artisanal, sans annonce"];
 
     private static MarcheEcran[] Codes(MarcheEcran[] marches) => [.. marches.Select(Champ.AvecCodes)];
 
@@ -605,14 +616,25 @@ public sealed class DomaineFormalites : IDomaineEcrans
             ("Nom commercial retiré", "SNCOM", "principal", []), ("Date de début d'activité", "MDDA", "principal", ["Date de début"]), ("Rue renommée par la commune", "RUE", "principal", _adresse), ("Transféré", "TETS", "principal", [.. _adresse, "NIC"]),
             ("Activité ajoutée", "AACTS", "secondaire", _activite), ("Activité supprimée", "SACT", "secondaire", _activite), ("Enseigne", "ENSE", "secondaire", ["Enseigne"]), ("Nom commercial", "NOCOM", "secondaire", ["Nom commercial"]),
             ("Nom commercial retiré", "SNCOM", "secondaire", []), ("Rue renommée par la commune", "RUE", "secondaire", _adresse), ("Transféré", "TETS", "secondaire", [.. _adresse, "NIC"]), ("Fermé", "FETS", "secondaire", []),
-            ("Mis en location-gérance", "MLGE", "secondaire", []), ("Origine du fonds", "ORIG", "secondaire", ["Origine du fonds"]),
+            ("Mis en location-gérance", "MLGE", "principal", []), ("Locataire-gérant changé", "MLOG", "principal", []), ("Transféré ici depuis un autre ressort", "TEPMH", "principal", [.. _adresse, "NIC"]),
+            ("Mis en location-gérance", "MLGE", "secondaire", []), ("Locataire-gérant changé", "MLOG", "secondaire", []), ("Origine du fonds", "ORIG", "secondaire", ["Origine du fonds"]),
             // Une société immatriculée ici à titre secondaire (MB2) : son siège est dans un autre ressort, son principal peut être chez nous.
             ("Transféré", "TSSM", "siège hors ressort", [.. _adresse, "Greffe"]), ("Rue renommée par la commune", "RUEN", "siège hors ressort", _adresse),
             ("Activité modifiée", "AACT2", "principal d'une secondaire", _activite), ("Enseigne", "ENSE", "principal d'une secondaire", ["Enseigne"]), ("Nom commercial", "NOCOM", "principal d'une secondaire", ["Nom commercial"]),
-            ("Rue renommée par la commune", "RUE", "principal d'une secondaire", _adresse), ("Transféré", "TETS", "principal d'une secondaire", [.. _adresse, "NIC"]), ("Mis en location-gérance", "MLGE", "principal d'une secondaire", []),
+            ("Rue renommée par la commune", "RUE", "principal d'une secondaire", _adresse), ("Transféré", "TETS", "principal d'une secondaire", [.. _adresse, "NIC"]), ("Mis en location-gérance", "MLGE", "principal d'une secondaire", []), ("Locataire-gérant changé", "MLOG", "principal d'une secondaire", []),
             // La notification d'un autre greffe (MY).
             ("Transféré dans un autre ressort", "TETSN", "principal", ["Greffe", "NIC"]),
-        }.Select(g => new GesteInscrit("etablissements", g.Libelle, new Dictionary<string, string> { ["Évènements"] = g.Code, ["Établissement"] = "@designation" }) { Cumule = "Évènements", Si = ["genre", g.Genre], Demande = g.Demande }),
+        }
+        // Le fonds change de mains (EcrivainModificationRcs.Fonds.cs) : son prix, son vendeur et ses dates se saisissent dans « Fonds repris » et « Précédent exploitant ».
+        .Concat(new[] { "principal", "secondaire", "principal d'une secondaire" }.SelectMany(genre => new (string Libelle, string Code, string Genre, string[] Demande)[]
+        {
+            ("Fonds acheté par la société", "AFDC", genre, []), ("Fonds acheté par la société, qui en était locataire-gérante", "ACHA", genre, []), ("Pris en location-gérance", "RELG", genre, []),
+            ("Repris après une location-gérance", "RALG", genre, []), ("Branche d'activité achetée", "ABDA", genre, ["Branche d'activité", "Début de la branche"]),
+        }))
+        .Select(g => new GesteInscrit("etablissements", g.Libelle, new Dictionary<string, string> { ["Évènements"] = g.Code, ["Établissement"] = "@designation" }) { Cumule = "Évènements", Si = ["genre", g.Genre], Demande = g.Demande }),
+        // Le fonds qu'un avis préalable (BOAP) a annoncé : l'agent le reprend, sans ressaisir son adresse ni son activité.
+        .. new[] { ("Début d'activité dans ce fonds", "DAAC"), ("Établissement ouvert dans ce fonds", "OETSA") }.Select(g =>
+            new GesteInscrit("etablissements", g.Item1, new Dictionary<string, string> { ["Évènements"] = g.Item2, ["Fonds annoncé"] = "@designation" }) { Si = ["genre", "fonds annoncé"], Demande = ["Salariés (oui ou non)"] }),
         new GesteInscrit("exterieures", "Fermé, sur la notification de ce greffe", new Dictionary<string, string> { ["Évènements"] = "FETSN", ["Greffe"] = "@greffe" }) { Demande = [] },
     ];
 
