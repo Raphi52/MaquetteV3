@@ -563,9 +563,9 @@ foreach (var d in descripteurs)
     if (d.Forme is FormeEcran.Fiche or FormeEcran.Consultation)
         foreach (var s in d.Sections.Where(s => RefaitLaRecherche(d, s)))
             defauts.Add($"la section « {s.Titre} » refait la recherche que la liste a deja faite (criteres : {string.Join(", ", d.Criteres)})");
-    // Une liste n'a ses valeurs que pour les colonnes : jamais plus.
+    // Une liste a ses valeurs, ecrites ici ou lues dans la base du greffe (ListeDeCodes : les actes qui radient, les motifs) ; un autre champ n'en a pas.
     foreach (var c in d.Colonnes.Concat(d.Parametres).Concat(d.Parties.Concat(d.Resultat).SelectMany(s => s.Champs)))
-        if ((c.Type == TypeChamp.Liste) != (c.Options.Length > 0))
+        if (c.Type == TypeChamp.Liste ? c.Options.Length == 0 && string.IsNullOrEmpty(c.ListeDeCodes) : c.Options.Length > 0)
             defauts.Add($"le champ « {c.Libelle} » : une liste a ses valeurs, et seule une liste en a");
     if (defauts.Count == 0)
         Exiger(true, $"{d.Code} : forme {d.Forme}");

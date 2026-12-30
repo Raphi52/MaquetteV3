@@ -331,62 +331,31 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_MMA", Titre = "Mentions en marge", Sujet = "mentions en marge d'inscriptions",
-            Forme = FormeEcran.Fiche,
-            Recherche = "Rechercher une inscription, un débiteur, un créancier…",
-            Criteres = ["Numéro d'inscription", "Débiteur", "Créancier"],
+            // Repris au lot 4 du plan-502d009e (30/12/2026) : l'agent part de l'inscription, dans la liste commune a « Radier », « Renouveler » et « Corriger » (InscriptionsExistantes.cs).
             // Valider : fiche l.4 (« Validée (acceptation) ») et l.195 (« on ne peut pas valider un MMA sans saisir une mention ») ; Réclamer, Refuser, Attendre : l.22-23 et l.189.
-            Valider = "Valider",
-            Rang = 2,
-            // La fiche range « Reclamee » et « En Attente » parmi les issues ; l'ecran les met
-            // toutes deux en « En attente » : figees, sans geste, comme le maintien en attente.
-            Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "Validée"),
-                     new EtatEcran("EnAttente", "En attente", "en-attente"),
-                     new EtatEcran("Rejetee", "Refusée", "rejetee")],
-            Groupes = ["Inscriptions maritimes", "Autres inscriptions"],
-            // « Nouvelle mention sur l'inscription » (lot 12 du plan-0b5d53ce, 04/12/2026) : ouvrir PROC_MMA sur l'inscription de la ligne, comme
-            // depuis le menu de RIG v2 -- sa demande nait (PROC_MMA.cs:18, :55-58), a valider, reclamer, mettre en attente ou refuser ensuite.
-            Gestes = ["Nouvelle mention sur l'inscription"],
-            // Lot 6 du plan « RIG v3 complet » (28/11/2026) : la mention se saisit (LecteurMentionsEnMarge.cs, EcrivainMentionsEnMarge.cs) --
-            // « Type de mention » et le texte sont obligatoires (OPE_MENTION_MARGINALE.Designer.cs:85, :97), la date vide prend la date de
-            // travail des inscriptions (Inscription.cs:1838-1839) ; la derniere mention de l'inscription se lit a cote.
-            // Requis (lot 1 du plan-0b5d53ce, 03/12/2026) : le type, le texte et la decision passent en rouge vides avant l'envoi, comme
-            // l'ecrivain les refuse -- la mention est obligatoire des la phase de saisie (PROC_MMA.cs:34-40).
-            // fix-ok: texte de « Facturation » aligne sur l'ecrivain (lot 39, 09/12/2026) -- l'article se calcule depuis RIG_PARAMETRE (commun.RIG_PARAMETRE,
-            // REC-016) ; « Sans frais postaux » decoche « Ajout frais postaux » de RIG v2, cochee d'office (OPE_FACTU_GESTCOM.Designer.cs:165).
+            Code = "PROC_MMA", Titre = "Mentions en marge", Sujet = "inscriptions en vigueur",
+            Forme = FormeEcran.Fiche, Rang = 2, Valider = "Valider",
+            Recherche = "Numéro d'inscription, débiteur, SIREN, créancier…", Criteres = DomaineInscriptionsExistantes.Criteres,
+            Etats = DomaineInscriptionsExistantes.Etats("Validée"), Groupes = DomaineInscriptionsExistantes.Groupes, Colonnes = DomaineInscriptionsExistantes.Colonnes,
+            // INS_NJD et INS_NJSCD de RIG v2 (JugementDefinitifV2.cs) : grises quand l'inscription n'est pas un nantissement judiciaire provisoire.
+            Gestes = ["Nantissement judiciaire définitif", "Nantissement judiciaire de parts définitif"],
+            // Le type, le texte et la decision sont obligatoires (OPE_MENTION_MARGINALE.Designer.cs:85, :97 ; PROC_MMA.cs:34-40) : vides, ils passent en rouge avant l'envoi, comme l'ecrivain les refuse.
             Sections =
             [
-                Marche("Mention en marge", "Obligatoire pour valider : le type et le texte. Date vide : la date de travail des inscriptions. La validation est facturée et part avec ses éditions (lettre d'envoi, facture, certificat de mention en marge, bordereau de numérisation).", true,
-                    Champ.Requis("Type de mention"), Champ.Zone("Mention marginale").Requis(), Champ.Date("Date de la mention"), Champ.Zone("Dernière mention de l'inscription")),
-                Marche("Bateau", "Données du bateau, pour une inscription maritime seulement.", false,
-                    Champ.Tableau("Données du bateau")),
-                Marche("Débiteurs et biens", "Débiteurs et biens concernés par l'inscription.", false,
-                    Champ.Tableau("Débiteurs"), Champ.Tableau("Biens concernés")),
-                Marche("Créance et facturation", "Créance ou endettement. Le certificat est facturé automatiquement pour certains types d'inscription ; les frais postaux s'affichent en saisie.", false,
-                    "Créance ou endettement", Champ.Tableau("Facturation"), Champ.Montant("Frais postaux")),
-                // Réclamer, Refuser, Mettre en attente (lot 12 du plan-0b5d53ce, 04/12/2026) : le motif de l'evenement attendu (OPE_MOTIF_EVT),
-                // la date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL), le recommande d'un refus (chkLRAR) ; EcrivainMentionsEnMarge.cs.
-                Marche("Décision", "Valider accepte la mention. Réclamer, Mettre en attente ou Refuser : le code du motif est obligatoire (son texte d'office, ou celui que vous saisissez) ; la demande part avec sa lettre (réclamation, mise en attente ou refus). Un refus est facturé au client à facturer et peut partir en recommandé avec accusé de réception. Une demande réclamée ou en attente se valide, ou se réclame de nouveau, avec la date de réception de la réponse.", true,
-                    Champ.Liste("Décision", "Valider", "Réclamer", "Refuser", "Mettre en attente").Requis(), "Code du motif", Champ.Zone("Motif"),
-                    Champ.Date("Date de réception"), Champ.Case("Envoi en recommandé")),
-                Marche("Facturation", "Le client facturé, qui reçoit aussi la lettre : son abrégé ; vide, le premier créancier de l'inscription (client divers repris, ou créé à l'enregistrement). La validation facture l'article de la mention, calculé comme RIG v2 d'après sa table des paramètres communs : le type d'inscription, la formalité du type de mention, le bien (gage, nantissement de parts) et le palier du montant de la créance ; par courrier (frais postaux, comme la case « Ajout frais postaux » de RIG v2, cochée d'office) sauf si « Sans frais postaux » est coché ; puis, pour les types V, N, G, O, K et NP, le certificat 21-98. « Vérifier » les pose ici, modifiables : des articles saisis remplacent ce calcul. Sans article trouvé pour l'inscription, ce champ passe en rouge : saisissez-les. Un refus est facturé : en recommandé, le refus de formalité (24-PNRET) ; sinon les frais que vous saisissez. Une réclamation ou une mise en attente ne l'est pas. Articles : « code » ou « code x quantité », une ligne par article.", false,
+                Marche("Mention en marge", "Choisissez le type : son texte se propose, complétez-le là où il porte « * ». Mainlevée ou radiation partielle : ce sont des types de mention. Sans date saisie : la date de travail.", true,
+                    (Champ.Liste("Type de mention") with { ListeDeCodes = "typesMention" }).Requis(), Champ.Zone("Mention marginale").Requis(), Champ.Date("Date de la mention"),
+                    Champ.Case("Ne pas éditer dans le certificat"), Champ.Tableau("Mentions déjà portées")),
+                Marche("Jugement définitif", "Le jugement qui rend définitif un nantissement judiciaire provisoire. Remplissez la date de signification et le jugement, puis cliquez le bouton du même nom en bas de la fiche : la décision et la mention ci-dessus n'y servent pas.", false,
+                    Champ.Date("Signifié au débiteur le"), Champ.Texte("Suivant quel jugement"), Champ.Date("Date de la mention définitive"), Champ.Zone("Texte de la mention définitive"), Champ.Zone("Effet sur l'inscription")),
+                DomaineInscriptionsExistantes.Decision("Valider"),
+                Marche("Facturation", "Sans client saisi, la facture va au premier créancier de l'inscription. L'article se calcule d'après le type d'inscription, le type de mention et le montant de la créance ; « Vérifier » le montre. Pour facturer autre chose, saisissez les articles, un par ligne : « code » ou « code x quantité ». Une réclamation ou une mise en attente n'est pas facturée.", false,
                     "Client à facturer", Champ.Zone("Articles"), Champ.Case("Sans frais postaux")),
-                Marche("Éditions", "Mises dans la file des éditions de RIG v2, au client facturé. Validation : la lettre d'envoi, la facture, le certificat de mention en marge et le bordereau de numérisation. Réclamation, mise en attente ou refus : sa lettre ; un refus, aussi l'imprimé recommandé s'il part en recommandé, et sa facture. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une.", false,
-                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat de mention en marge"),
-                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans lettre de réclamation ou de refus"), Champ.Case("Sans lettre recommandée")),
+                DomaineInscriptionsExistantes.Editions("Sans certificat de mention en marge"),
+                Marche("Débiteurs et biens", "", false, Champ.Tableau("Débiteurs"), Champ.Tableau("Biens concernés")),
+                Marche("Créance", "Son montant fixe le tarif de la mention.", false, "Créance ou endettement"),
+                Marche("Bateau", "", false, Champ.Tableau("Données du bateau")),
             ],
-            Lignes =
-            [
-                Ligne("Alpha Services SARL", "Inscription 2026-0401 · modification de mention", "Autres inscriptions", "AFaire"),
-                Ligne("Bêta Navigation SAS", "Inscription 2026-0402 · bateau", "Inscriptions maritimes", "EnCours", 0),
-                Ligne("Gamma Conseil SARL", "Inscription 2026-0403 · réclamée le 05/03/2026", "Autres inscriptions", "EnAttente"),
-                Ligne("Delta Transports SAS", "Inscription 2026-0404 · validée le 06/03/2026", "Autres inscriptions", "Validee", 0, 2, 4),
-                Ligne("Epsilon Habitat SARL", "Inscription 2026-0405 · refusée le 09/03/2026", "Autres inscriptions", "Rejetee"),
-                Ligne("Zêta Pêche SAS", "Inscription 2026-0406 · bateau de pêche", "Inscriptions maritimes", "AFaire"),
-                Ligne("Êta Boulangerie SARL", "Inscription 2026-0407 · en attente de la décision", "Autres inscriptions", "EnCours"),
-                Ligne("Thêta Import SAS", "Inscription 2026-0408 · mise en attente le 10/03/2026", "Autres inscriptions", "EnAttente"),
-                Ligne("Iota Yachting SAS", "Inscription 2026-0409 · bateau · validée", "Inscriptions maritimes", "Validee", 0, 1, 4),
-            ],
+            Lignes = DomaineInscriptionsExistantes.Exemples,
         },
 
         new DescripteurEcran

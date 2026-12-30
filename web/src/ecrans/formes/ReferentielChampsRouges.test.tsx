@@ -65,7 +65,7 @@ describe('Referentiel : les contrôles avant l’envoi d’une ligne, en rouge',
   async function ajouter(remplir: Record<number, string>) {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': base,
       'EcranGenere.Geste': () => ({ fait: true, message: 'Destinataire ajouté.', sansEcrivain: false, ids: ['D-2'] }),
-      'EcranGenere.Verifier': () => ({ fait: false, message: 'Vérification : les contrôles de RIG v2 passent, rien n’est écrit.', sansEcrivain: false, ids: [], controlesPasses: true }) })
+      'EcranGenere.Verifier': () => ({ fait: false, message: 'Vérification : les contrôles passent, rien n’est écrit.', sansEcrivain: false, ids: [], controlesPasses: true }) })
     const { container } = render(<EcranGenere descripteur={exige} />)
     await waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull())
     fireEvent.click(bouton(container, 'Ajouter')!)

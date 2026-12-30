@@ -1,23 +1,26 @@
-# Les recherches de LecteurMentionsEnMarge (IRechercheEcran), jouees sur les lignes de PROC_MMA.sql.
-# Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). La recherche s'AJOUTE aux filtres de la liste.
+# Les recherches de LecteurMentionsEnMarge (IRechercheEcran), sur les lignes de PROC_MMA.sql. Une recherche rend aussi les inscriptions radiées, périmées ou sur un bateau : RIG v2 y admet une mention.
 
-# 1. Le champ de recherche : le numero d'inscription.
+# 1. Le champ de recherche : le numéro d'inscription (un bateau, hors de la liste d'ouverture).
 texte: 13702
 lignes:
-MMA sur l'inscription 2026-13702 | Inscription 2026-13702 · N · demande du 09/03/2026 · refus | Inscriptions maritimes | Rejetee | []
-MMA sur l'inscription 2026-13702 | Inscription 2026-13702 · N · demande du 07/03/2026 · arrivée | Inscriptions maritimes | AFaire | []
+Sans débiteur | Inscription 2026-13702 · Nantissement fonds de commerce · du 01/01/2026 · sans péremption | Inscriptions | AFaire | []
+Sans débiteur | Inscription 2026-13702 · Nantissement fonds de commerce · demande 26017000002 du 09/03/2026 · refus | Demandes | Rejetee | []
+Sans débiteur | Inscription 2026-13702 · Nantissement fonds de commerce · demande 26017000004 du 07/03/2026 · arrivée | Demandes | EnCours | []
 ---
-# 2. ... ou le nom de la demande.
-texte: validée
+# 2. ... ou le débiteur ; l'inscription radiée est rendue aussi, à son état.
+texte: gamma
 lignes:
-MMA sur l'inscription 2026-13701 - Validée | Inscription 2026-13701 · V · demande du 10/03/2026 · validée | Autres inscriptions | Validee | []
+Gamma Banc SAS | Inscription 2026-13704 · Gage sans dépossession · du 01/01/2026 · sans péremption · CREDIT DU BANC MMA | Inscriptions | AFaire | []
+ENDETTEMENT GAMMA | Inscription 1988C980002 · Crédit bail · du 10/01/1988 · jusqu'au 10/01/2100 · radiée le 30/06/1988 | Inscriptions | Radiee | []
+Gamma Banc SAS | Inscription 2026-13704 · Gage sans dépossession · demande 26017000013 du 11/02/2026 · arrivée | Demandes | EnCours | []
 ---
-# 3. Le critere « Numéro d'inscription ».
+# 3. Le critère « Numéro d'inscription ».
 critere: Numéro d'inscription = 2026-13701
 lignes:
-MMA sur l'inscription 2026-13701 - Validée | Inscription 2026-13701 · V · demande du 10/03/2026 · validée | Autres inscriptions | Validee | []
-MMA sur l'inscription 2026-13701 | Inscription 2026-13701 · V · demande du 08/03/2026 · réclamation | Autres inscriptions | EnAttente | []
-MMA sur l'inscription 2026-13701 | Inscription 2026-13701 · V · demande du 06/03/2026 · qualifiée | Autres inscriptions | EnCours | []
-MMA sur l'inscription 2026-13701 | Inscription 2026-13701 · V · demande du 05/03/2026 · arrivée | Autres inscriptions | AFaire | []
-MMA sur l'inscription 2026-13701 | Inscription 2026-13701 · V · demande du 03/03/2026 · arrivée | Autres inscriptions | AFaire | []
-MMA sur l'inscription 2026-13701 | Inscription 2026-13701 · V · demande du 02/03/2026 · arrivée | Autres inscriptions | AFaire | []
+Alpha Banc SARL | Inscription 2026-13701 · V · du 01/01/2026 · sans péremption · BANQUE DU BANC MMA | Inscriptions | AFaire | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000003 du 08/03/2026 · réclamation | Demandes | EnAttente | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000001 du 10/03/2026 · validée | Demandes | Validee | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000005 du 06/03/2026 · qualifiée | Demandes | EnCours | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000008 du 05/03/2026 · arrivée | Demandes | EnCours | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000009 du 03/03/2026 · arrivée | Demandes | EnCours | []
+Alpha Banc SARL | Inscription 2026-13701 · V · demande 26017000010 du 02/03/2026 · arrivée | Demandes | EnCours | []

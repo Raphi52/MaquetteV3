@@ -53,11 +53,11 @@ describe('Saisie : « Vérifier » laisse l’écrivain proposer, mais un champ 
 
   it('jumeau : le champ exigé rempli, « Vérifier » passe sans rouge, rien n’est écrit', async () => {
     const { container, pont } = await ecran({
-      'EcranGenere.Verifier': () => ({ fait: false, sansEcrivain: false, ids: [], message: 'Vérification : les contrôles de RIG v2 passent, rien n’est écrit.', controlesPasses: true }),
+      'EcranGenere.Verifier': () => ({ fait: false, sansEcrivain: false, ids: [], message: 'Vérification : les contrôles passent, rien n’est écrit.', controlesPasses: true }),
     })
     fireEvent.change(saisieDe(container, 'Référence du dépôt')!, { target: { value: 'DEP-2026-0042' } })
     fireEvent.click(bouton(container, 'Vérifier'))
-    await waitFor(() => expect(annonce(container)).toContain('les contrôles de RIG v2 passent'))
+    await waitFor(() => expect(annonce(container)).toContain('les contrôles passent'))
     expect(appelsA(pont, 'EcranGenere.Verifier')).toHaveLength(1)
     expect(saisieDe(container, 'Référence du dépôt')!.getAttribute('aria-invalid')).toBeNull()
     expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(0)

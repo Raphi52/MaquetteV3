@@ -159,5 +159,5 @@ verifier: oui
 ids: BANC10-G01
 valeur: Imprimante = Imprimante Amitel banc 10
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+message: Vérification : les contrôles passent, rien n'est écrit.
 controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert

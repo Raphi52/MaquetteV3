@@ -20,7 +20,7 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
     public string Ecran => "Radier une inscription";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    internal const string Processus = "RAD_INS", SectionRadiation = "Radiation", ChampTexte = "Texte de la radiation", SansCertificat = "Sans certificat de radiation", Radier = "Radier";
+    internal const string Processus = "RAD_INS", SectionRadiation = "Radiation", ChampTexte = "Texte de la radiation", ChampRadieeLe = "Date de radiation", SansCertificat = "Sans certificat de radiation", Radier = "Radier";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {

@@ -46,7 +46,7 @@ function ecrivain(verifierAussi = false) {
       if (numero === '2001B26098')
         return { cle: l.cle, resultat: { fait: false, sansEcrivain: false, ids: [], message: 'Dossier radié.',
           erreurs: [{ champ: 'Dossier RCS › Numéro de gestion', message: 'Dossier radié.' }] } }
-      if (verifier && verifierAussi) return { cle: l.cle, resultat: { fait: false, sansEcrivain: false, ids: [], message: 'Vérification : les contrôles de RIG v2 passent, rien n’est écrit.', controlesPasses: true } }
+      if (verifier && verifierAussi) return { cle: l.cle, resultat: { fait: false, sansEcrivain: false, ids: [], message: 'Vérification : les contrôles passent, rien n’est écrit.', controlesPasses: true } }
       return { cle: l.cle, resultat: { fait: true, sansEcrivain: false, ids: [numero], message: `Dépôt des comptes de ${numero} enregistré.` } }
     }),
   })

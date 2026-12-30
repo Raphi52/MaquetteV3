@@ -82,7 +82,7 @@ valeur: Inscription › Date d'inscription = 2025-06-13
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Réclamation ou refus › Décision = Réclamer
 resultat: refuse
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 6. La RECLAMATION d'une location de LOCATAIRE DU BANC (comme D2608200652 de RIG_DEV) : la demande CINS reclamee, plus en cours, nommee
 #    « Inscription de type L (INS_LM) en date du ... a l'encontre de <debiteur> <SIREN> », son indicatif le SIREN, sans inscription ;
@@ -236,7 +236,7 @@ valeur: Créancier › Ville = Grenoble
 valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Facturation › Articles = RIG v2 ne trouve aucun article pour « TypeInscr=T;TypeForma=REN » dans sa table commune RIG_PARAMETRE (commun.RIG_PARAMETRE). Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux que la V3 a calculés : 801.
+erreur: Facturation › Articles = Aucun article au barème pour un renouvellement (type T). Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux que la V3 a calculés : 801.
 ---
 # 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
 #     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non

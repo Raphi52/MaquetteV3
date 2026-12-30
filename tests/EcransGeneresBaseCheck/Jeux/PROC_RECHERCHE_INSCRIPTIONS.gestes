@@ -41,7 +41,7 @@ geste: Agir Ajouter une mention
 ids: I1502002
 resultat: fait
 message: Inscription 2018N950002 : la demande de mention est créée, son écran s'ouvre.
-ouvre: PROC_MMA = Autres inscriptions › ? › Inscription 2018N950002
+ouvre: PROC_MMA = Demandes › ? › Inscription 2018N950002
 ---
 # Périmée.
 geste: Agir Radier
@@ -62,10 +62,10 @@ geste: Agir Ajouter une mention
 ids: I1502007
 resultat: fait
 message: Inscription 2018N950007 : la demande de mention est créée, son écran s'ouvre.
-ouvre: PROC_MMA = Autres inscriptions › ? › Inscription 2018N950007
+ouvre: PROC_MMA = Demandes › ? › Inscription 2018N950007
 ---
 geste: Agir Ajouter une mention
 ids: I1502008
 resultat: fait
 message: Inscription 2018L950008 : la demande de mention qui attendait s'ouvre.
-ouvre: PROC_MMA = Autres inscriptions › 1502602 › Inscription 2018L950008
+ouvre: PROC_MMA = Demandes › 1502602 › Inscription 2018L950008

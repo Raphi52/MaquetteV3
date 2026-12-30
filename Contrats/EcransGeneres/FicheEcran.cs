@@ -30,11 +30,19 @@ public sealed record FicheEcran(string Procedure, string Id, string Nom, Section
     public string[]? SectionsUtiles { get; init; }
 
     /// <summary>Les gestes que l'etat de l'objet interdit, et la raison montree sous les boutons (« Radier » : « Inscription radiée le 01/06/2023. »). L'ecran les
-    /// grise ; l'ecrivain les refuse de meme (lot 3 du plan-502d009e, 30/12/2026, PROC_RECHERCHE_INSCRIPTIONS).</summary>
+    /// grise ; l'ecrivain les refuse de meme (lot 3 du plan-502d009e, 30/12/2026, PROC_RECHERCHE_INSCRIPTIONS).
+    /// Une raison VIDE : le geste n'a pas de sens sur cet objet (un jugement definitif, sur un credit-bail), une Fiche ne le montre pas.</summary>
     public IReadOnlyDictionary<string, string> GestesInactifs { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Le numero dont la page montre les pieces et les editions a ouvrir (une inscription, un dossier) : la fiche a alors son bouton. Null : aucun.</summary>
     public string? NumeroDeLaPage { get; init; }
+
+    /// <summary>Ce qui distingue l'objet, sous son nom (« Credit-bail · au profit de… · peremption le… ») : la fiche l'a meme ouverte par un autre ecran, sans ligne de liste.
+    /// Null : les precisions de la ligne. Lot 4 du plan-502d009e, 30/12/2026.</summary>
+    public string? Precisions { get; init; }
+
+    /// <summary>Ce que l'enregistrement fera (« radie l'inscription au 30/12/2026… »), annonce au-dessus de la saisie avant de valider. Null : rien a annoncer.</summary>
+    public string? Effet { get; init; }
 }
 
 /// <summary>Une section de la fiche : son titre (celui du descripteur) et ses champs lus.</summary>
@@ -58,4 +66,12 @@ public sealed record ChampFiche(string Libelle, string Valeur)
     /// grille de la fiche, pas par un numero tape) : le libelle du champ de la meme section que la ligne cochee remplit de sa premiere cellule
     /// (son n°). Ce champ ne se tape plus a l'ecran ; l'ecrivain le lit comme avant. Null : un tableau en lecture.</summary>
     public string? Choix { get; init; }
+
+    /// <summary>La liste de codes de CE champ pour CET objet (ChoixEcran.Listes) : « motifsRadiation C », les actes qui radient un credit-bail. Null : celle du descripteur.</summary>
+    public string? ListeDeCodes { get; init; }
+
+    /// <summary>Le texte propose selon la valeur d'un autre champ de la section : son libelle (<see cref="ProposeSelon"/>) et un texte par code. L'ecran le pose dans un champ vide, ou qui porte
+    /// encore une proposition ; un texte de l'agent n'est jamais remplace.</summary>
+    public string? ProposeSelon { get; init; }
+    public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
 }
