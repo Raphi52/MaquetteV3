@@ -791,12 +791,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <html> aussi (ile ThemeRig).</summary>
     private string Theme => Accueil.Theme;
 
-    internal (string Theme, string Panneaux, string Icones, int TailleTextes, int TailleIcones) Apparence
+    internal (string Theme, string FondUni, string Panneaux, string Icones, int TailleTextes, int TailleIcones) Apparence
     {
-        get => (Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes, Etat.TailleIcones);
+        get => (Theme, Etat.FondUni, Etat.Panneaux, Etat.Icones, Etat.TailleTextes, Etat.TailleIcones);
         // La copie de l'onglet doit aussi etre a jour pour son prochain Enregistrer().
         // Seul le geste de l'accueil enregistre le changement.
-        set => (Etat.Theme, Etat.Panneaux, Etat.Icones, Etat.TailleTextes, Etat.TailleIcones) = value;
+        set => (Etat.Theme, Etat.FondUni, Etat.Panneaux, Etat.Icones, Etat.TailleTextes, Etat.TailleIcones) = value;
     }
 
     internal event Action? ApparenceChange;
@@ -1214,7 +1214,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // Le theme ne peut pas rester porte par la page : le fond de la fenetre
         // WPF, qui borde le WebView de 6 px, resterait sombre et cernerait le
         // mode clair d'un cadre noir. <html>, lui, est pose par l'ile ThemeRig.
-        Fenetre?.AppliquerFond(Theme);
+        Fenetre?.AppliquerFond(Theme, Etat.FondUni);
         // Les minuteurs de l'accueil (performance chaque seconde, actualites
         // chaque minute) : la session releve, Home re-rend (SurChangeAccueil).
         Accueil.Demarrer();
@@ -2901,7 +2901,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             case Pont.DemandeAccueil.OuvrirNumero: OuvrirParNumero(demande.Valeur); break;
             case Pont.DemandeAccueil.OuvrirPalette: OuvrirPalette(demande.Valeur, ancree: true); break;
             case Pont.DemandeAccueil.LoginChange: ApresChangementLogin(); break;
-            case Pont.DemandeAccueil.ThemeChange: Fenetre?.AppliquerFond(Theme); break;
+            case Pont.DemandeAccueil.ThemeChange: Fenetre?.AppliquerFond(Theme, Etat.FondUni); break;
             case Pont.DemandeAccueil.Deplacer: Fenetre?.Deplacer(); break;
             case Pont.DemandeAccueil.Reduire: Fenetre?.Reduire(); break;
             case Pont.DemandeAccueil.Agrandir: Fenetre?.BasculerAgrandissement(); break;

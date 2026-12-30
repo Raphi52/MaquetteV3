@@ -22,6 +22,7 @@ export function tuile(id: string, partiel: Partial<TuileVue> = {}): TuileVue {
 export function panneauTuiles(partiel: Partial<PanneauTuilesVue> = {}): PanneauTuilesVue {
   return {
     theme: 'clair',
+    fondUni: '',
     panneaux: 'theme',
     themes: [{ code: 'clair', libelle: 'Clair' }, { code: 'sombre', libelle: 'Sombre' }],
     dispositions: [{ id: 'lateral', titre: 'Latéral', aide: 'A traiter a droite', actif: true }, { id: 'metiers', titre: 'Par métier', aide: 'un widget', actif: false }],
@@ -72,6 +73,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     mesuresExemple: true,
     widgets: widgets(),
     comptes: { connus: true, note: null, detail: null },
+    fondUni: '',
     panneaux: 'theme',
     icones: 'or',
     tailleTextes: 100,

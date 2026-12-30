@@ -642,8 +642,8 @@ foreach (var (nom, texte) in feuilles)
     Exiger(themeTsx.Contains("document.documentElement.setAttribute('data-rig-theme', theme)")
            && themeTsx.Contains("document.documentElement.setAttribute('data-rig-panneaux', panneaux)")
            && themeTsx.Contains("document.documentElement.setAttribute('data-rig-icones', icones)")
-           && application.Contains("<ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />")
-           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.Panneaux,\r\n            Etat.Icones,".Replace("\r\n", Environment.NewLine)),
+           && application.Contains("<ThemeRig theme={v.theme} fondUni={v.fondUni} panneaux={v.panneaux} icones={v.icones} />")
+           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.FondUni,\r\n            Etat.Panneaux,\r\n            Etat.Icones,".Replace("\r\n", Environment.NewLine)),
         "<html> porte aussi le theme, la matiere des panneaux (AccueilEtat.Panneaux) et le jeu d'icones (AccueilEtat.Icones), dans toutes les fenetres (ile ThemeRig)");
 }
 

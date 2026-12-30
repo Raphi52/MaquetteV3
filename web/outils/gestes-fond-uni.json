@@ -1,0 +1,11 @@
+[
+  {"exige": "document.querySelector('.na-uni span').getBoundingClientRect().height === document.querySelector('.na-themes button span').getBoundingClientRect().height", "quoi": "la case Fond uni a la taille des vignettes"},
+  {"image": "1-ouverte"},
+  {"exige": "(i => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '#1d4e89'); return i.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('.na-uni input'))", "quoi": "un bleu fonce est pris dans la palette"},
+  {"pause": 700, "image": "2-fonce"},
+  {"exige": "gestes.length === 1 && gestes[0].nom === 'fondUni' && gestes[0].valeur === '#1d4e89' && getComputedStyle(document.querySelector('.rig-na')).backgroundColor === 'rgb(29, 78, 137)' && !document.querySelector('.rig-fond-theme')", "quoi": "la page est bleue, sans image, et la couleur part une fois", "vaut": "gestes"},
+  {"exige": "getComputedStyle(document.querySelector('.na-resume')).color === 'rgb(255, 255, 255)'", "quoi": "le titre passe en blanc"},
+  {"exige": "(i => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '#f3e9d2'); return i.dispatchEvent(new Event('input', { bubbles: true })) })(document.querySelector('.na-uni input'))", "quoi": "puis un creme"},
+  {"pause": 700, "image": "3-clair"},
+  {"exige": "getComputedStyle(document.querySelector('.na-resume')).color === 'rgb(0, 0, 0)'", "quoi": "le titre passe en noir"}
+]

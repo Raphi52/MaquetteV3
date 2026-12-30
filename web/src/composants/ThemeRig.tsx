@@ -13,6 +13,9 @@
 // (AccueilEtat.Panneaux) va a cote, en data-rig-panneaux. wwwroot/rig-panneaux.css en tire les jetons de la portee
 // .rig-panneau. A chaque changement de racine, une preference absente revient au theme.
 //
+// LE FOND UNI (conv-3321), a la place de l'image du theme : data-rig-fond-uni et sa couleur, --rig-fond-uni. rig-accueil.css en fait la
+// peinture de tous les ecrans ; sans lui, l'attribut n'est pas la et le theme garde son image.
+//
 // LE JEU D'ICONES (conv-3066) va aussi a cote, en data-rig-icones : les onglets, l'accueil et l'icone de chaque vue le lisent
 // (accueil/nouveau/apparence.ts). Dans son propre effet : un autre theme n'interrompt pas un jeu essaye a la souris.
 
@@ -20,13 +23,18 @@ import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
 import { useImage } from '../accueil/nouveau/dessins'
 
-export interface ApparenceRig { theme: string, panneaux?: MatierePanneaux | undefined, icones?: string | undefined }
+export interface ApparenceRig { theme: string, fondUni?: string | undefined, panneaux?: MatierePanneaux | undefined, icones?: string | undefined }
 
-export function ThemeRig({ theme, panneaux = 'theme', icones = 'or' }: ApparenceRig) {
+export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or' }: ApparenceRig) {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-rig-theme', theme)
     document.documentElement.setAttribute('data-rig-panneaux', panneaux)
   }, [theme, panneaux])
+  useLayoutEffect(() => {
+    const { dataset, style } = document.documentElement
+    if (fondUni) { dataset.rigFondUni = fondUni; style.setProperty('--rig-fond-uni', fondUni) }
+    else { delete dataset.rigFondUni; style.removeProperty('--rig-fond-uni') }
+  }, [fondUni])
   useLayoutEffect(() => document.documentElement.setAttribute('data-rig-icones', icones), [icones])
   // L'objet des listes vides (rig-listes.css, --rig-objet-vide) : leur texte est ecrit dans quatre-vingts endroits, le dessin s'y pose par
   // la feuille. Adresse entiere : relative, elle se lirait depuis la feuille.

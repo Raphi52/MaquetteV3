@@ -14,6 +14,8 @@ export interface VueApplication {
   /** Pourquoi un onglet n'a pas ete sorti ou ferme : il porte une saisie en cours (Pont/PlanTravailSaisies.cs). */
   avisOnglets?: string | null
   theme: string
+  /** Le fond uni a la place de l'image du theme (AccueilEtat.FondUni), vide pour l'image : peint par ThemeRig. */
+  fondUni: string
   /** La matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux) : posee sur <html> par ThemeRig. */
   panneaux: MatierePanneaux
   /** Le jeu d'icones choisi (AccueilEtat.Icones) : pose sur <html> par ThemeRig, il habille les onglets et l'icone de chaque vue. */

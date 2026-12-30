@@ -27,7 +27,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { createPortal } from 'react-dom'
 import { FondTheme } from '../accueil/FondTheme'
 import { fondDe } from '../accueil/fond/themes'
-import { habitAffiche, suivreApparence, useApparence } from '../accueil/nouveau/apparence'
+import { fondUniAffiche, habitAffiche, suivreApparence, useApparence } from '../accueil/nouveau/apparence'
 import { Objet } from '../accueil/nouveau/dessins'
 import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { EcranVisible } from '../plan/visibilite'
@@ -664,8 +664,8 @@ export function EcranModelesCourriers() {
   return (
     <div className="rig-proc__corps rig-mc" data-saisie-tenue="" style={habit.style}>
       <style>{Habit}</style>
-      {/* Le fond de l'accueil, sur une seule image. Un tableau vivant est deja peint derriere chaque ecran (--rig-peinture, rig-accueil.css). */}
-      {fondDe(theme).matiere !== 'tableau' && <div className="rig-mc-fond"><FondTheme key={theme} theme={theme} visible={visible} fige /></div>}
+      {/* Le fond de l'accueil, sur une seule image. Un tableau vivant ou un fond uni est deja peint derriere chaque ecran (--rig-peinture, rig-accueil.css). */}
+      {!fondUniAffiche() && fondDe(theme).matiere !== 'tableau' && <div className="rig-mc-fond"><FondTheme key={theme} theme={theme} visible={visible} fige /></div>}
 
       <div className="rig-mc-page">
         <div className="rig-mc-recherche" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setCherche(false) }}

@@ -8,16 +8,19 @@ import { habitDe } from './habits'
 /** Previent quand le theme, les panneaux ou le jeu d'icones changent (useSyncExternalStore). */
 export function suivreApparence(actualiser: () => void) {
   const suivi = new MutationObserver(actualiser)
-  suivi.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-panneaux', 'data-rig-icones'] })
+  suivi.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-fond-uni', 'data-rig-panneaux', 'data-rig-icones'] })
   return () => suivi.disconnect()
 }
 
 export const themeAffiche = () => document.documentElement.dataset.rigTheme ?? 'clair'
 
+/** Le fond uni a la place de l'image du theme (« #rrggbb »), vide pour l'image. */
+export const fondUniAffiche = () => document.documentElement.dataset.rigFondUni ?? ''
+
 /** L'habit du theme et des panneaux affiches : ses couleurs, et s'ils sont sombres. */
 export function habitAffiche() {
   const { rigPanneaux } = document.documentElement.dataset
-  return habitDe(themeAffiche(), rigPanneaux === 'clair' || rigPanneaux === 'sombre' || rigPanneaux === 'verre' ? rigPanneaux : 'theme')
+  return habitDe(themeAffiche(), rigPanneaux === 'clair' || rigPanneaux === 'sombre' || rigPanneaux === 'verre' ? rigPanneaux : 'theme', fondUniAffiche())
 }
 
 /** Le code du jeu d'icones montre (jeux.ts) : celui que l'agent garde. */

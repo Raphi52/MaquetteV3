@@ -3795,6 +3795,10 @@
      rig-nouvel-accueil.css) : les deux se raccordent sans couture a la lisiere du bandeau (21/12/2026, conv-3024). */
   background: var(--rig-peinture) 50% 50% / cover no-repeat fixed;
 }
+/* Un fond uni choisi dans « Apparence » (ThemeRig.tsx, conv-3321) devient la peinture de tous les ecrans, sans reflet ni trame. Le cadre de
+   l'application redit data-rig-theme sous <html> : la regle vaut pour les deux. */
+:root[data-rig-fond-uni], :root[data-rig-fond-uni] [data-rig-theme] { --rig-peinture: linear-gradient(var(--rig-fond-uni), var(--rig-fond-uni)); }
+:root[data-rig-fond-uni] :is(.rig-tcw, .rig-vged, .rig-eg, .rig-fenetre-peinte, .rig-proc)::after { content: none; }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
 .rig-tcw::after, .rig-vged::after, .rig-eg::after, .rig-fenetre-peinte::after,
 .rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::after {

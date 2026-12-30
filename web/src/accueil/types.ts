@@ -50,7 +50,7 @@ export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, /** Nul
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }
 export interface BasculeVue { id: string, libelle: string, titre: string | null, actif: boolean }
 export interface PanneauTuilesVue {
-  theme: string, panneaux: MatierePanneaux, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
+  theme: string, /** « #rrggbb », vide pour l'image du theme. */ fondUni: string, panneaux: MatierePanneaux, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
 }
 export interface EnteteVue {
   date: string
@@ -244,6 +244,8 @@ export interface NouvelAccueilVue {
   mesuresExemple: boolean
   widgets: WidgetsVue
   comptes: ComptesVue
+  /** Le fond uni a la place de l'image du theme (AccueilEtat.FondUni) : « #rrggbb », vide pour l'image. */
+  fondUni: string
   /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
   panneaux: MatierePanneaux
   /** Le jeu d'icones choisi dans la popup des themes (AccueilEtat.Icones ; nouveau/jeux.ts). */
