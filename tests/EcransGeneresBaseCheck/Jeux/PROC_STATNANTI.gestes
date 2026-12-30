@@ -1,0 +1,16 @@
+# « Éditer les statistiques » (EcrivainStatistiquesNantissements) : la demande STATNANTI et son document interne ESTATNANTI.
+geste: Agir Éditer les statistiques
+valeur: Période (cette année par défaut) = 1999-12-31|1999-12-01
+resultat: refuse
+erreur: Période (cette année par défaut) = La date de fin est avant la date de début.
+---
+geste: Agir Éditer les statistiques
+valeur: Période (cette année par défaut) = 1999-13-45|
+resultat: refuse
+erreur: Période (cette année par défaut) = Cette date n'est pas valide.
+---
+geste: Agir Éditer les statistiques
+valeur: Période (cette année par défaut) = 1999-12-01|1999-12-31
+resultat: fait
+contient: Statistiques des nantissements du 01/12/1999 au 31/12/1999 éditées, demande 
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', e.DMNED_CODE_PROCESSUS, '|', e.DMNED_CODE_MAQUETTE, '|', CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION)) FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'STATNANTI') => STATNANTI|V|ESTATNANTI|LOT1_ESTATNANTI|<PARAMETRES DATEMAXNANTI="31/12/1999" DATEMINNANTI="01/12/1999" />

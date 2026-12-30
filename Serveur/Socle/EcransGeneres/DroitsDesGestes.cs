@@ -148,6 +148,9 @@ public static class DroitsDesGestes
         // Paraphe des livres : le processus PARAPH du moteur VB6 (lot 7 du plan-9ec7f16d).
         ["PROC_PARAPH"] = new(["PARAPH"], @"menu"),
         ["PROC_REGR"] = new(["REGR", "REGE", "VCJNETAT"], @"menu"),
+        ["PROC_ETATEND"] = new(["REQUI"], @"menu"),
+        ["PROC_RRME"] = new(["RRME"], @"menu"),
+        ["PROC_STATNANTI"] = new(["STATNANTI"], @"menu"),
         ["PROC_BOAP"] = new(["BOAP"], @"menu"),
         ["PROC_LISTEPC"] = new(["LISTEPC"], @"menu"),
         ["PROC_BODCP"] = new(["BODCP"], @"menu"),

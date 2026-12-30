@@ -1,0 +1,26 @@
+# jour: 1999-12-31
+# 1999 : deux crédits-bails (un en 1998), un Trésor (deux en 1998) ; deux radiations de crédit-bail, l'une sur acte sous seing privé, l'autre sur un bordereau (« autre acte ») ; quatre états : le
+# crédit-bail et le Trésor du 05/12, le crédit-bail du 31/12 à 18 h, l'état complet (14 types, compté une fois) et son hypothèque fluviale, que RIG v2 compte à part.
+Certificat de non-paiement | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Certificat de non-paiement ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Crédit-bail | 2 inscriptions | Types d'inscription | Validee | [] | valeurs: Crédit-bail ; 2 ; 1 ; 100% ; 1 ; 2 ;  ; 1 ; 0 ; 0 ; 0 ; 0 ; 1 ; 2
+Déclaration de créance | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Déclaration de créance ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Gage des stocks | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Gage des stocks ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Gage sans dépossession | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Gage sans dépossession ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Hypothèque fluviale | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Hypothèque fluviale ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 1
+Inaliénabilité | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Inaliénabilité ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Location | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Location ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Nantissement de l'outillage | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Nantissement de l'outillage ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Nantissement de parts de SCI | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Nantissement de parts de SCI ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Nantissement du fonds artisanal | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Nantissement du fonds artisanal ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Nantissement du fonds de commerce | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Nantissement du fonds de commerce ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Nantissement judiciaire du fonds | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Nantissement judiciaire du fonds ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Prêt et délai | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Prêt et délai ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Privilège de l'ANAEM | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Privilège de l'ANAEM ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Privilège du vendeur | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Privilège du vendeur ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Protêt | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Protêt ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Proxénétisme | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Proxénétisme ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Réserve de propriété | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Réserve de propriété ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Sécurité sociale | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Sécurité sociale ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+Trésor public | 1 inscription | Types d'inscription | EnCours | [] | valeurs: Trésor public ; 1 ; 2 ; -50% ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 1
+Warrant | aucune inscription | Types d'inscription | AFaire | [] | valeurs: Warrant ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+État complet (toutes les inscriptions) | aucune inscription | Types d'inscription | AFaire | [] | valeurs: État complet (toutes les inscriptions) ; 0 ; 0 ;  ; 0 ; 0 ;  ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 1

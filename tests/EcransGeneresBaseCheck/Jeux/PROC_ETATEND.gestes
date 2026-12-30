@@ -1,0 +1,30 @@
+# « Éditer l'état » (EcrivainEtatEndettement) : la commande et l'édition que la réquisition de RIG v2 écrit pour son état, sans client ni facture.
+geste: Agir Éditer l'état
+valeur: Toutes les inscriptions (sauf proxénétisme) = oui
+resultat: refuse
+message: Cochez le débiteur dont vous voulez l'état.
+---
+# Aucun type coché (jumeaux acceptés : les deux blocs suivants).
+geste: Agir Éditer l'état
+ids: D5028001
+resultat: refuse
+erreur: Toutes les inscriptions (sauf proxénétisme) = Choisissez les inscriptions de l'état : toutes, ou au moins un type.
+---
+# Deux types.
+geste: Agir Éditer l'état
+ids: D5028001
+valeur: Crédit-bail = oui
+valeur: Trésor public = oui
+resultat: fait
+message: État édité pour ENDETTEMENT ALPHA, à visualiser avant l'impression.
+controle: SELECT CONCAT(c.TypesSurete, '|', c.IdIdentite, '|', d.CodeFonction, '|', d.Etat, '|', d.IdDossier, '|', d.NumeroIndicatif) FROM rcs.CommandeEtatSurete AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE c.Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => T,C|5028001|LPLURI|V|5028001|1998B80001
+controle: SELECT CONCAT(COUNT(*), '|', MAX(e.DMNED_CODE_PROCESSUS), '|', MAX(e.DMNED_CODE_ENTITE_SOURCE)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = (SELECT CONVERT(varchar(12), MAX(Id)) FROM rcs.CommandeEtatSurete) AND e.DMNED_CODE_PROCESSUS = 'ETAT_ENDETTEMENT' => 1|ETAT_ENDETTEMENT|CMD_ETAT_END
+---
+# L'état néant, sur toutes les inscriptions, à côté d'un débiteur disparu, refusé seul.
+geste: Agir Éditer l'état
+ids: D5028002, D999
+valeur: Toutes les inscriptions (sauf proxénétisme) = oui
+resultat: fait
+contient: État édité pour ENDETTEMENT BETA, à visualiser avant l'impression. 1 ligne refusée, en rouge.
+erreur: ligne D999 = Ce débiteur n'est plus dans la base : relancez la recherche.
+controle: SELECT CASE WHEN TypesSurete LIKE 'N,J,A,%' AND ',' + TypesSurete + ',' NOT LIKE '%,X,%' AND IdIdentite = 5028002 THEN 'toutes sauf X' ELSE TypesSurete END FROM rcs.CommandeEtatSurete WHERE Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => toutes sauf X

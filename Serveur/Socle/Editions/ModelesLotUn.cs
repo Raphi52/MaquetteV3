@@ -69,6 +69,7 @@ public static class ModelesLotUn
         ["ECOURRIER_1_IMP"] = "Courrier vide",
         ["LENTREE_2_IMP"] = "Registre général de l'endettement",
         ["ACJNETAT_1_IMP"] = "Casiers judiciaires par état",
+        ["ARRME_1_IMP"] = "Registre des réquisitions en matière d'endettement",
     };
 
     /// <summary>Un registre a une ligne par formalite, 269 dans celui du 14/10 au 31/12/2020 : la fusion « lot 1 » de RIG v2 (ProcEtapOcc.fusion) les ecrit toutes, celle des modeles RIG .html s'arrete a 100.</summary>

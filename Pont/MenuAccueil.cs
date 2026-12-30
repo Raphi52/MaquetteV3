@@ -299,6 +299,16 @@ public static class MenuAccueil
                 new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS")
             ])
         ]),
+        // ETAT_ENDETTEMENT, RRME et STATNANTI, lot 8 du plan-502d009e (Pont/EcransGeneres/EtatsEndettement.cs).
+        new("Endettement, états et registre", "jud", "T",
+        [
+            new("",
+            [
+                new("État d'endettement",     "l'état d'un débiteur, néant compris", "PROC_ETATEND"),
+                new("Registre des réquisitions", "les états délivrés sur une période", "PROC_RRME"),
+                new("Statistiques des nantissements", "inscriptions, radiations, états, par type", "PROC_STATNANTI")
+            ])
+        ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
         new("Suivis", "surv", "S",
         [

@@ -1,0 +1,15 @@
+# Le débiteur par son nom ou son SIREN, radié compris ; l'inscription radiée de GAMMA ne compte pas.
+texte: 502 800 011
+lignes:
+ENDETTEMENT ALPHA | SIREN 502 800 011 · 1998B80001 · 1 inscription | En vigueur | EnCours | [0]
+---
+texte: 1998B80002
+lignes:
+ENDETTEMENT BETA | SIREN 502 800 029 · 1998B80002 | Aucune inscription en vigueur | AFaire | []
+---
+texte: ENDETTEMENT GAMMA
+lignes:
+ENDETTEMENT GAMMA | SIREN 502 800 037 · 1998B80003 · radiée | Aucune inscription en vigueur | Validee | []
+---
+texte: 502 999 999
+lignes:

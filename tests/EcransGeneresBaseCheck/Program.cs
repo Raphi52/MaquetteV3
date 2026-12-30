@@ -506,7 +506,8 @@ foreach (var jeu in jeux)
         .Where(l => l.Trim() is { Length: > 0 } t && !t.StartsWith('#'))
         .Select(l => Dates(l.Trim()))
         .ToArray();
-    var lues = await Lire(code);
+    // « # jour: 1999-12-31 » : le jour de cette lecture. Un ecran par periode (« cette annee ») verrait sinon les dates fixes des autres jeux, et changerait au 1er janvier.
+    var lues = await Lire(code, aujourdhui: File.ReadLines(fichier).FirstOrDefault(l => l.StartsWith("# jour: ", StringComparison.Ordinal)) is { } l ? DateTime.Parse(l[8..], System.Globalization.CultureInfo.InvariantCulture) : null);
     Comparer(lues.Lignes, attendues, $"{code} : les lignes de {Path.GetFileName(fichier)}, dans l'ordre");
     Exiger(lues.Total == attendues.Length, $"{code} : total = {attendues.Length} lignes attendues ({lues.Total})");
 }

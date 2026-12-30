@@ -384,6 +384,8 @@ sansFiche = [.. sansFiche, "PROC_LISTEPC", "PROC_BOAP"];
 sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];
 // « Surveillances reçues » (INS_S, lot 6 du plan-30d57fd7) : processus VB6 du menu de RIG v2, RCS\Exe\Surveillance des inscriptions, sans fiche proc_ins_s.md ; 282 demandes depuis 2025 dans RIG_DEV.
 sansFiche = [.. sansFiche, "PROC_INS_S"];
+// L'état d'endettement, le registre des réquisitions et les statistiques des nantissements (ETAT_ENDETTEMENT, RRME, STATNANTI : PROCVB6 ; lot 8 du plan-502d009e).
+sansFiche = [.. sansFiche, "PROC_ETATEND", "PROC_RRME", "PROC_STATNANTI"];
 
 if (Directory.Exists(fiches))
 {
