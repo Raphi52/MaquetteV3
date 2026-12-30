@@ -29,7 +29,7 @@
 .rig-ruban__onglet {
   --t: var(--rig-surface);
   flex: 0 1 auto; min-width: 0; max-width: 380px; padding: 7px 18px 8px; border: 0; border-radius: 11px 11px 0 0; cursor: pointer;
-  font: 600 13px/1.35 var(--rig-font); color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 600 min(var(--rig-lettre), 15px)/1.35 var(--rig-font); color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--rig-surface) 45%, transparent);
 }
 .rig-ruban__onglet--dossier { flex: none; }
@@ -59,7 +59,7 @@
 .rig-ruban__groupe:last-child { border-right-color: transparent; }
 .rig-ruban__boutons { flex: 1 1 auto; display: flex; align-items: flex-start; justify-content: center; gap: var(--rig-ruban-ecart); }
 .rig-ruban__bouton {
-  width: var(--rig-ruban-bouton); box-sizing: border-box; padding: 4px 3px 3px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  width: var(--rig-ruban-bouton); box-sizing: border-box; padding: 4px 0 3px; border: 0; border-radius: 10px; background: none; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--rig-texte);
   transition: background .15s, transform .15s;
 }
@@ -69,15 +69,16 @@
 .rig-ruban__bouton[aria-disabled] { opacity: .45; cursor: not-allowed; }
 .rig-ruban__bouton--presse { background: color-mix(in srgb, var(--rig-accent) 14%, transparent); box-shadow: inset 0 0 0 1px var(--rig-accent); }
 .rig-ruban__objet { flex: none; width: 36px; height: 36px; }
+/* 13 px, et non la taille qui suit la fenetre : un bouton a 88 px (Ruban.tsx, BOUTON), « Encaissements » se coupait des 14. */
 .rig-ruban__libelle {
-  max-width: 100%; font: 500 12px/1.2 var(--rig-font); text-align: center; overflow-wrap: break-word;
+  max-width: 100%; font: 500 13px/1.2 var(--rig-font); letter-spacing: -.02em; text-align: center; overflow-wrap: break-word;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 
 /* Le nom du groupe ; quand il lui reste des actions, il les deroule. */
 .rig-ruban__nom {
   display: flex; align-items: center; justify-content: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 6px; white-space: nowrap;
-  font: 500 11px/1 var(--rig-font); color: var(--rig-texte-3);
+  font: 500 min(var(--rig-lettre-petite), 14px)/1 var(--rig-font); color: var(--rig-texte-3);
 }
 .rig-ruban__autres { position: relative; }
 summary.rig-ruban__nom { list-style: none; cursor: pointer; user-select: none; }
@@ -94,7 +95,7 @@ summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
 .rig-ruban__autres--droite > .rig-ruban__menu { left: auto; right: 0; }
 .rig-ruban__menu button {
   display: flex; align-items: center; gap: 9px; width: 100%; padding: 3px 8px 3px 5px; border: 0; border-radius: 8px; background: none; cursor: pointer;
-  text-align: left; white-space: nowrap; font: 500 13px/1.35 var(--rig-font); color: var(--rig-texte);
+  text-align: left; white-space: nowrap; font: 500 min(var(--rig-lettre), 15px)/1.35 var(--rig-font); color: var(--rig-texte);
 }
 .rig-ruban__menu button > span { flex: 1 1 auto; }
 .rig-ruban__menu button:hover, .rig-ruban__menu button:focus-visible { background: var(--rig-survol-ligne); outline: none; }
@@ -106,7 +107,7 @@ summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
 .rig-ruban__crans {
   width: var(--rig-ruban-bouton); box-sizing: border-box; padding: 2px; display: flex; flex-direction: column; border-radius: 13px; box-shadow: inset 0 0 0 1px var(--rig-bord);
 }
-.rig-ruban__crans button { padding: 3px 4px; border: 0; border-radius: 99px; background: none; cursor: pointer; font: 600 11.5px/1.35 var(--rig-font); color: var(--rig-texte-2); }
+.rig-ruban__crans button { padding: 3px 4px; border: 0; border-radius: 99px; background: none; cursor: pointer; font: 600 min(var(--rig-lettre-petite), 14px)/1.35 var(--rig-font); color: var(--rig-texte-2); }
 .rig-ruban__crans button:hover:not(:disabled, [aria-checked="true"]) { background: var(--rig-survol-ligne); }
 .rig-ruban__crans button[aria-checked="true"] { background: var(--rig-accent); color: var(--rig-surface); }
 .rig-ruban__crans button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
@@ -124,7 +125,7 @@ summary.rig-ruban__nom:focus-visible { outline: 2px solid var(--rig-focus); }
 .rig-ruban__menu--fiche { width: 440px; max-width: 80vw; max-height: 60vh; overflow: auto; }
 .rig-ruban__menu--fiche > .rig-vged__puce {
   display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; flex: none; padding: 5px 8px; border: 0; border-radius: 8px;
-  background: none; box-shadow: none; font: 500 13px/1.4 var(--rig-font); text-align: left; white-space: normal;
+  background: none; box-shadow: none; font: 500 min(var(--rig-lettre), 15px)/1.4 var(--rig-font); text-align: left; white-space: normal;
 }
 .rig-ruban__menu--fiche > button.rig-vged__puce { cursor: pointer; }
 .rig-ruban__menu--fiche > button.rig-vged__puce:hover { background: var(--rig-survol-ligne); }

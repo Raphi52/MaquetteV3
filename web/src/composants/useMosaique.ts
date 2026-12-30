@@ -9,6 +9,9 @@ import { EcranVisible } from '../plan/visibilite'
 export const COMMANDES = 'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
 const DEFILENT: ReadonlySet<string> = new Set(['PageDown', 'PageUp', 'Home', 'End'])
 
+/** Ce qu'Entree ne traverse pas : un bloc replie, et le filtre d'une liste a lire. */
+const HORS_SAISIE = '[hidden], .rig-eg-zone--lire'
+
 /** Combien de temps les autres blocs restent pales, en ms. */
 const PALEUR = 1600
 
@@ -91,8 +94,8 @@ export function useMosaique({ nombre, courante, choisir }: { nombre: number; cou
       if (e.key !== 'Enter' || e.defaultPrevented || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return
       const ici = e.target as HTMLElement
       // Une liste de suggestions ouverte, un fichier a choisir, un texte a plusieurs lignes et un bouton gardent leur Entree.
-      if (!ici.matches('input:not([type="file"]), select') || ici.getAttribute('aria-expanded') === 'true') return
-      const tous = [...e.currentTarget.querySelectorAll<HTMLElement>(COMMANDES)].filter((x) => !x.closest('[hidden]'))
+      if (!ici.matches('input:not([type="file"]), select') || ici.getAttribute('aria-expanded') === 'true' || ici.closest(HORS_SAISIE)) return
+      const tous = [...e.currentTarget.querySelectorAll<HTMLElement>(COMMANDES)].filter((x) => !x.closest(HORS_SAISIE))
       const suivant = tous[tous.indexOf(ici) + 1]
       if (!suivant) return
       e.preventDefault()

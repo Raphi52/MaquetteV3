@@ -24,7 +24,7 @@ export interface ComplementModification {
 export const jourDe = (iso: string | null) => (iso ?? '').slice(0, 10)
 export const isoDe = (jour: string) => (jour === '' ? null : `${jour}T00:00:00`)
 
-const Bloc = { display: 'grid', gap: 'var(--rig-esp-2)' } as const
+const grille = { display: 'grid', gap: 'var(--rig-esp-2)' } as const
 
 interface ProprietesEvenements {
   evenements: EvenementAttendu[]
@@ -37,12 +37,14 @@ interface ProprietesEvenements {
 export function EvenementsAttendus({ evenements, types, motifs, fige, changer }: ProprietesEvenements) {
   const poser = (i: number, maj: Partial<EvenementAttendu>) => changer(evenements.map((e, j) => (j === i ? { ...e, ...maj } : e)))
   return (
-    <fieldset disabled={fige} style={{ ...Bloc, border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+    <fieldset disabled={fige} style={{ ...grille, border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <Intitule balise="legend" className="rig-kicker" style={{ padding: 0 }}>Évènement attendu</Intitule>
       {evenements.map((e, i) => {
         const motif = (j: number, maj: Partial<MotifAttendu>) => poser(i, { motifs: e.motifs.map((m, k) => (k === j ? { ...m, ...maj } : m)) })
         return (
-          <div key={e.id ?? `neuf ${i}`} role="group" aria-label={`Évènement attendu ${i + 1}`} style={Bloc}>
+          <div key={e.id ?? `neuf ${i}`} role="group" aria-label={`Évènement attendu ${i + 1}`} className="rig-bloc rig-lm-t-orange">
+            <Intitule className="rig-bloc__tete"><span className="rig-bloc__titre">{evenements.length > 1 ? `Évènement ${i + 1}` : 'Évènement'}</span></Intitule>
+            <div className="rig-bloc__corps" style={grille}>
             <div className="rig-criteres__paire">
               <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Évènement attendu</span>
                 <select className="rig-saisie-champ__saisie" value={e.type} onChange={(x) => poser(i, { type: x.target.value })}>
@@ -74,7 +76,7 @@ export function EvenementsAttendus({ evenements, types, motifs, fige, changer }:
               </label>
             ))}
             {e.motifs.map((m, j) => (
-              <div key={m.id ?? `neuf ${j}`} role="group" aria-label={`Motif ${j + 1}`} style={Bloc}>
+              <div key={m.id ?? `neuf ${j}`} role="group" aria-label={`Motif ${j + 1}`} style={grille}>
                 <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">{`Motif ${j + 1}`}</span>
                   {/* Changer de motif reprend le texte du motif choisi (ULT 3CDD). */}
                   <select className="rig-saisie-champ__saisie" value={m.code}
@@ -93,6 +95,7 @@ export function EvenementsAttendus({ evenements, types, motifs, fige, changer }:
               <button type="button" className="rig-lm-outil" onClick={() => poser(i, { motifs: [...e.motifs, { id: null, code: '', texte: '' }] })}>Ajouter un motif</button>
               {/* Un evenement de la base ne se retire pas : RIG v2 non plus. */}
               {e.id === null && <button type="button" className="rig-lm-outil" onClick={() => changer(evenements.filter((_, j) => j !== i))}>Ne pas ajouter d’évènement</button>}
+            </div>
             </div>
           </div>
         )
@@ -143,7 +146,7 @@ export function LiasseXml({ numero, correction }: { numero: string; correction: 
     return () => { perime = true }
   }, [ouverte, numero, correction])
   return (
-    <div style={{ ...Bloc, minWidth: 0 }}>
+    <div style={{ ...grille, minWidth: 0 }}>
       <div><button type="button" className="rig-lm-outil" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)}>{ouverte ? 'Masquer la liasse XML' : 'Voir la liasse XML'}</button></div>
       {ouverte && vue === null && <p className="rig-eg-annonce">Lecture de la liasse…</p>}
       {ouverte && vue && vue.valeur === null && <Annonce texte={{ refus: vue.message ?? 'La liasse ne se lit pas.' }} />}
@@ -151,7 +154,7 @@ export function LiasseXml({ numero, correction }: { numero: string; correction: 
       {ouverte && vue?.valeur?.fichiers.map((f, i) => (
         <details key={f.titre} open={i === 0}>
           <summary>{f.titre}</summary>
-          <pre tabIndex={0} aria-label={f.titre} style={{ maxHeight: 360, overflow: 'auto', margin: 0, fontSize: 12, whiteSpace: 'pre' }}>{enRetraits(f.contenu)}</pre>
+          <pre tabIndex={0} aria-label={f.titre} style={{ maxHeight: 360, overflow: 'auto', margin: 0, fontSize: 'var(--rig-lettre-petite)', whiteSpace: 'pre' }}>{enRetraits(f.contenu)}</pre>
         </details>
       ))}
     </div>

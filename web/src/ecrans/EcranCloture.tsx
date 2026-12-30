@@ -73,6 +73,7 @@ import {
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface LigneClot {
@@ -955,65 +956,70 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         {etapeSelection && lignesEnrolement.length > 0 && (
           // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
           <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-            <Intitule className="rig-kicker">Enrolement sur saisine d'office : une ligne par liquidateur</Intitule>
-            <table className="rig-table">
-              <thead>
-                <tr>
-                  <th>Nombre d'affaires</th>
-                  <th>Liquidateurs</th>
-                  <th>Date d'audience</th>
-                  <th>Heure de début</th>
-                  <th>Type de classement</th>
-                  <th>Heure d'appel</th>
-                  <th>Huissier utilisé si vide ci-dessus</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lignesEnrolement.map((g) => {
-                  const c = champsDe(g.liquidateur)
-                  return (
-                    <tr key={g.liquidateur}>
-                      <td className="rig-table__mono">{g.affichees}/{g.total}</td>
-                      <td title={g.liquidateur}>{g.liquidateur}</td>
-                      <td>
-                        <input className="rig-saisie-champ__saisie" type="date" aria-label={`Date d'audience — ${g.liquidateur}`} value={c.dateAudience}
-                               onChange={(e) => changerChamp(g.liquidateur, 'dateAudience', e.target.value)} />
-                      </td>
-                      <td>
-                        <input className="rig-saisie-champ__saisie" aria-label={`Heure de début — ${g.liquidateur}`} value={c.heureAudience}
-                               placeholder="09:30" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAudience', e.target.value)} />
-                      </td>
-                      <td>
-                        <input className="rig-saisie-champ__saisie" aria-label={`Type de classement — ${g.liquidateur}`} value={c.classement}
-                               placeholder="par défaut" maxLength={5} size={8} onChange={(e) => changerChamp(g.liquidateur, 'classement', e.target.value)} />
-                      </td>
-                      <td>
-                        <input className="rig-saisie-champ__saisie" aria-label={`Heure d'appel — ${g.liquidateur}`} value={c.heureAppel}
-                               placeholder="09:45" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAppel', e.target.value)} />
-                      </td>
-                      <td>
-                        {/* Le choix et, dessous, les PC du liquidateur sans huissier : une liste à toute la largeur cachait la note (capture
-                            00-ouverture du lot 22, « … »). */}
-                        <select className="rig-saisie-champ__saisie" style={{ width: 'auto', maxWidth: '100%' }}
-                                aria-label={`Huissier utilisé si vide ci-dessus — ${g.liquidateur}`} value={c.huissier}
-                                onChange={(e) => changerChamp(g.liquidateur, 'huissier', e.target.value)}>
-                          <option value="">(aucun)</option>
-                          {c.huissier !== '' && !huissiers.some((h) => String(h.id) === c.huissier) && <option value={c.huissier}>n° {c.huissier} (n’est plus au répertoire)</option>}
-                          {huissiers.map((h) => <option key={h.id} value={String(h.id)}>{h.nom}</option>)}
-                        </select>
-                        {g.sansHuissier > 0 && (
-                          <div>
-                            <PointEtat teinte={c.huissier === '' ? 'orange' : 'vert'}>
-                              {g.sansHuissier}{g.sansHuissier > 1 ? ' affaires sans huissier' : ' affaire sans huissier'}
-                            </PointEtat>
-                          </div>
-                        )}
-                      </td>
+            <Mosaique>
+              <Bloc titre="Enrolement sur saisine d'office : une ligne par liquidateur" teinte="orange" large>
+                <div className="rig-table-cadre">
+                <table className="rig-table">
+                  <thead>
+                    <tr>
+                      <th>Nombre d'affaires</th>
+                      <th>Liquidateurs</th>
+                      <th>Date d'audience</th>
+                      <th>Heure de début</th>
+                      <th>Type de classement</th>
+                      <th>Heure d'appel</th>
+                      <th>Huissier utilisé si vide ci-dessus</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {lignesEnrolement.map((g) => {
+                      const c = champsDe(g.liquidateur)
+                      return (
+                        <tr key={g.liquidateur}>
+                          <td className="rig-table__mono">{g.affichees}/{g.total}</td>
+                          <td title={g.liquidateur}>{g.liquidateur}</td>
+                          <td>
+                            <input className="rig-saisie-champ__saisie" type="date" aria-label={`Date d'audience — ${g.liquidateur}`} value={c.dateAudience}
+                                   onChange={(e) => changerChamp(g.liquidateur, 'dateAudience', e.target.value)} />
+                          </td>
+                          <td>
+                            <input className="rig-saisie-champ__saisie" aria-label={`Heure de début — ${g.liquidateur}`} value={c.heureAudience}
+                                   placeholder="09:30" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAudience', e.target.value)} />
+                          </td>
+                          <td>
+                            <input className="rig-saisie-champ__saisie" aria-label={`Type de classement — ${g.liquidateur}`} value={c.classement}
+                                   placeholder="par défaut" maxLength={5} size={8} onChange={(e) => changerChamp(g.liquidateur, 'classement', e.target.value)} />
+                          </td>
+                          <td>
+                            <input className="rig-saisie-champ__saisie" aria-label={`Heure d'appel — ${g.liquidateur}`} value={c.heureAppel}
+                                   placeholder="09:45" maxLength={5} size={5} onChange={(e) => changerChamp(g.liquidateur, 'heureAppel', e.target.value)} />
+                          </td>
+                          <td>
+                            {/* Le choix et, dessous, les PC du liquidateur sans huissier : une liste à toute la largeur cachait la note (capture
+                                00-ouverture du lot 22, « … »). */}
+                            <select className="rig-saisie-champ__saisie" style={{ width: 'auto', maxWidth: '100%' }}
+                                    aria-label={`Huissier utilisé si vide ci-dessus — ${g.liquidateur}`} value={c.huissier}
+                                    onChange={(e) => changerChamp(g.liquidateur, 'huissier', e.target.value)}>
+                              <option value="">(aucun)</option>
+                              {c.huissier !== '' && !huissiers.some((h) => String(h.id) === c.huissier) && <option value={c.huissier}>n° {c.huissier} (n’est plus au répertoire)</option>}
+                              {huissiers.map((h) => <option key={h.id} value={String(h.id)}>{h.nom}</option>)}
+                            </select>
+                            {g.sansHuissier > 0 && (
+                              <div>
+                                <PointEtat teinte={c.huissier === '' ? 'orange' : 'vert'}>
+                                  {g.sansHuissier}{g.sansHuissier > 1 ? ' affaires sans huissier' : ' affaire sans huissier'}
+                                </PointEtat>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                </div>
+              </Bloc>
+            </Mosaique>
           </section>
         )}
 
@@ -1021,86 +1027,89 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           // L'« Enrôlement sur requête » de RIG v2 (2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : une requête PAR PC, par lot. Chaque ligne
           // part seule (son refus n'empêche pas les autres) ; un champ refusé est rouge avec son message, une ligne écrite montre ce qu'elle a fait.
           <section aria-label="Enrolement sur requete" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
-            <Intitule className="rig-kicker">Enrôlement sur requête : une requête par procédure ({lignesRequetes.length})</Intitule>
-            <div className="rig-table-cadre">
-              <table className="rig-table rig-eg-table rig-eg-parlot__grille">
-                <thead>
-                  <tr>
-                    <th>Procédure</th>
-                    {ColonnesRequete.filter((c) => facturerRequetes || c.champ !== 'articles').map((c) => <th key={c.champ}>{c.libelle}</th>)}
-                    <th>Résultat</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lignesRequetes.map(({ id, numPc, lue, resultat: r, ecrite, disparue, sansReponse }) => {
-                    const champs = ecrite && r ? r.champs : requeteDe(id)
-                    const colonnes = ColonnesRequete.filter((c) => facturerRequetes || c.champ !== 'articles')
-                    // Un refus sans champ de la grille (la PC bloquée, le client de la facture…) : sous la ligne.
-                    const autres = r ? Object.entries(r.erreurs).filter(([cle]) => cle !== ClePcRequete && !colonnes.some((c) => c.cle === cle)).map(([, m]) => m) : []
-                    const erreurLigne = r?.etat === 'refusee' && (Object.keys(r.erreurs).length === 0 || autres.length > 0)
-                      ? (autres.length > 0 ? autres.join(' ') : r.message)
-                      : disparue ? `${numPc} n’est plus à clôturer : enrôlée ou sortie de la sélection depuis. Sa requête ne part pas.`
-                      : sansReponse ? `${numPc} est partie sans réponse : vérifiez dans « Enrolement / requete » si elle est enrôlée.` : null
-                    return (
-                      <Fragment key={id}>
-                        <tr className={r?.etat === 'refusee' ? 'rig-eg-ligne--erreur' : ecrite ? 'rig-eg-parlot__ecrite' : undefined} data-etat={r?.etat ?? 'a-faire'}>
-                          <td title={lue?.affaire} className={r?.erreurs[ClePcRequete] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : undefined}
-                              aria-invalid={r?.erreurs[ClePcRequete] ? true : undefined}>
-                            {numPc}<div className="rig-lm-identite__objet">{lue?.affaire}{lue?.auForfait ? ' · au forfait' : ''}</div>
-                            {r?.erreurs[ClePcRequete] && <span className="rig-saisie-champ__erreur">{r.erreurs[ClePcRequete]}</span>}
-                          </td>
-                          {colonnes.map((c) => {
-                            const message = r?.erreurs[c.cle]
-                            const valeur = champs[c.champ]
-                            const libelle = `${c.libelle} — ${numPc}`
-                            return (
-                              <td key={c.champ} className={message ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
-                                {c.type === 'lignes'
-                                  ? <textarea className="rig-saisie-champ__saisie" rows={2} aria-label={libelle} aria-invalid={message ? true : undefined}
-                                              placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />
-                                  : <input className="rig-saisie-champ__saisie" type={c.type} aria-label={libelle} aria-invalid={message ? true : undefined}
-                                           placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />}
-                                {message && <span className="rig-saisie-champ__erreur">{message}</span>}
+            <Mosaique>
+              <Bloc titre={`Enrôlement sur requête : une requête par procédure (${lignesRequetes.length})`} teinte="violet" large>
+                <div className="rig-table-cadre">
+                  <table className="rig-table rig-eg-table rig-eg-parlot__grille">
+                    <thead>
+                      <tr>
+                        <th>Procédure</th>
+                        {ColonnesRequete.filter((c) => facturerRequetes || c.champ !== 'articles').map((c) => <th key={c.champ}>{c.libelle}</th>)}
+                        <th>Résultat</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lignesRequetes.map(({ id, numPc, lue, resultat: r, ecrite, disparue, sansReponse }) => {
+                        const champs = ecrite && r ? r.champs : requeteDe(id)
+                        const colonnes = ColonnesRequete.filter((c) => facturerRequetes || c.champ !== 'articles')
+                        // Un refus sans champ de la grille (la PC bloquée, le client de la facture…) : sous la ligne.
+                        const autres = r ? Object.entries(r.erreurs).filter(([cle]) => cle !== ClePcRequete && !colonnes.some((c) => c.cle === cle)).map(([, m]) => m) : []
+                        const erreurLigne = r?.etat === 'refusee' && (Object.keys(r.erreurs).length === 0 || autres.length > 0)
+                          ? (autres.length > 0 ? autres.join(' ') : r.message)
+                          : disparue ? `${numPc} n’est plus à clôturer : enrôlée ou sortie de la sélection depuis. Sa requête ne part pas.`
+                          : sansReponse ? `${numPc} est partie sans réponse : vérifiez dans « Enrolement / requete » si elle est enrôlée.` : null
+                        return (
+                          <Fragment key={id}>
+                            <tr className={r?.etat === 'refusee' ? 'rig-eg-ligne--erreur' : ecrite ? 'rig-eg-parlot__ecrite' : undefined} data-etat={r?.etat ?? 'a-faire'}>
+                              <td title={lue?.affaire} className={r?.erreurs[ClePcRequete] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : undefined}
+                                  aria-invalid={r?.erreurs[ClePcRequete] ? true : undefined}>
+                                {numPc}<div className="rig-lm-identite__objet">{lue?.affaire}{lue?.auForfait ? ' · au forfait' : ''}</div>
+                                {r?.erreurs[ClePcRequete] && <span className="rig-saisie-champ__erreur">{r.erreurs[ClePcRequete]}</span>}
                               </td>
-                            )
-                          })}
-                          <td>{r ? <PointEtat teinte={ecrite ? 'vert' : r.etat === 'refusee' ? 'rouge' : 'gris'}>
-                                     {ecrite ? 'enrôlée' : r.etat === 'refusee' ? 'à corriger' : 'démonstration'}</PointEtat>
-                                 : <PointEtat teinte={disparue || sansReponse ? 'orange' : 'gris'}>{disparue ? 'ne part pas' : sansReponse ? 'à vérifier' : lue ? 'à enrôler' : 'pas encore relue'}</PointEtat>}</td>
-                        </tr>
-                        {erreurLigne && (
-                          <tr className="rig-eg-ligne-erreur"><td colSpan={colonnes.length + 2}><span className="rig-eg-ligne__erreur">{erreurLigne}</span>
-                            {sansReponse && !disparue && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat"
-                              onClick={() => setRequetesParties((avant) => avant.filter((x) => x !== id))}>{numPc} n’est pas enrôlée : la renvoyer</button></>}
-                            {(disparue || sansReponse) && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat" onClick={() => retirerRequete(id)}>Retirer {numPc} de la grille</button></>}
-                          </td></tr>
-                        )}
-                        {ecrite && <tr className="rig-eg-parlot__message"><td colSpan={colonnes.length + 2}>{r?.message}</td></tr>}
-                      </Fragment>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', margin: 'var(--rig-esp-2) 0' }}>
-              <input className="rig-saisie-champ__saisie" aria-label="N° de la procédure collective à ajouter" placeholder="n° de PC hors de la liste (2023RJ0102…)"
-                     value={pcAjoutee} disabled={envoi} onChange={(e) => setPcAjoutee(e.target.value)}
-                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterPcRequete() } }} />
-              <button className="rig-bouton" disabled={envoi || pcAjoutee.trim().length === 0} onClick={ajouterPcRequete}
-                      title="RIG v2 prend la PC de la requête par sa recherche, toute PC du greffe : une PC hors de la sélection des clôtures s'ajoute ici par son numéro.">
-                Ajouter la PC
-              </button>
-            </div>
-            <label style={{ display: 'inline-flex', gap: 'var(--rig-esp-2)', alignItems: 'center', margin: 'var(--rig-esp-2) 0' }}>
-              <input type="checkbox" checked={facturerRequetes} onChange={(e) => setFacturerRequetes(e.target.checked)} />
-              <span>Facturation : la facture de chaque enrôlement, au compte de la PC hors forfait (articles saisis, sinon ceux des évènements)</span>
-            </label>
-            <div>
-              <button className="rig-bouton rig-bouton--fort" disabled={envoi || requetesAEnvoyer.length === 0}
-                      onClick={() => void enrolerRequetes(requetesAEnvoyer)}>
-                Enrôler les requêtes ({requetesAEnvoyer.length})
-              </button>
-            </div>
+                              {colonnes.map((c) => {
+                                const message = r?.erreurs[c.cle]
+                                const valeur = champs[c.champ]
+                                const libelle = `${c.libelle} — ${numPc}`
+                                return (
+                                  <td key={c.champ} className={message ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
+                                    {c.type === 'lignes'
+                                      ? <textarea className="rig-saisie-champ__saisie" rows={2} aria-label={libelle} aria-invalid={message ? true : undefined}
+                                                  placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />
+                                      : <input className="rig-saisie-champ__saisie" type={c.type} aria-label={libelle} aria-invalid={message ? true : undefined}
+                                               title={c.indication} placeholder={c.indication} value={valeur} readOnly={ecrite || !lue} onChange={(e) => changerRequete(id, c.champ, e.target.value)} />}
+                                    {message && <span className="rig-saisie-champ__erreur">{message}</span>}
+                                  </td>
+                                )
+                              })}
+                              <td>{r ? <PointEtat teinte={ecrite ? 'vert' : r.etat === 'refusee' ? 'rouge' : 'gris'}>
+                                         {ecrite ? 'enrôlée' : r.etat === 'refusee' ? 'à corriger' : 'démonstration'}</PointEtat>
+                                     : <PointEtat teinte={disparue || sansReponse ? 'orange' : 'gris'}>{disparue ? 'ne part pas' : sansReponse ? 'à vérifier' : lue ? 'à enrôler' : 'pas encore relue'}</PointEtat>}</td>
+                            </tr>
+                            {erreurLigne && (
+                              <tr className="rig-eg-ligne-erreur"><td colSpan={colonnes.length + 2}><span className="rig-eg-ligne__erreur">{erreurLigne}</span>
+                                {sansReponse && !disparue && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat"
+                                  onClick={() => setRequetesParties((avant) => avant.filter((x) => x !== id))}>{numPc} n’est pas enrôlée : la renvoyer</button></>}
+                                {(disparue || sansReponse) && <>{' '}<button type="button" className="rig-bouton rig-bouton--plat" onClick={() => retirerRequete(id)}>Retirer {numPc} de la grille</button></>}
+                              </td></tr>
+                            )}
+                            {ecrite && <tr className="rig-eg-parlot__message"><td colSpan={colonnes.length + 2}>{r?.message}</td></tr>}
+                          </Fragment>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', margin: 'var(--rig-esp-2) 0' }}>
+                  <input className="rig-saisie-champ__saisie" aria-label="N° de la procédure collective à ajouter" placeholder="n° de PC hors de la liste (2023RJ0102…)"
+                         value={pcAjoutee} disabled={envoi} onChange={(e) => setPcAjoutee(e.target.value)}
+                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterPcRequete() } }} />
+                  <button className="rig-bouton" disabled={envoi || pcAjoutee.trim().length === 0} onClick={ajouterPcRequete}
+                          title="RIG v2 prend la PC de la requête par sa recherche, toute PC du greffe : une PC hors de la sélection des clôtures s'ajoute ici par son numéro.">
+                    Ajouter la PC
+                  </button>
+                </div>
+                <label className="rig-eg-case">
+                  <input type="checkbox" checked={facturerRequetes} onChange={(e) => setFacturerRequetes(e.target.checked)} />
+                  <span>Facturation : la facture de chaque enrôlement, au compte de la PC hors forfait (articles saisis, sinon ceux des évènements)</span>
+                </label>
+                <div>
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi || requetesAEnvoyer.length === 0}
+                          onClick={() => void enrolerRequetes(requetesAEnvoyer)}>
+                    Enrôler les requêtes ({requetesAEnvoyer.length})
+                  </button>
+                </div>
+              </Bloc>
+            </Mosaique>
           </section>
         )}
       </ListeModerne>

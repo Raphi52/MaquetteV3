@@ -14,10 +14,10 @@ const SUITES: Famille = { nom: 'Les suites', teinte: 'cyan' }
 /** Le premier motif reconnu l'emporte : « Commande d'état » est une suite avant d'etre une demande. */
 const REGLES: readonly (readonly [RegExp, Famille])[] = [
   [/factur|encaiss|ventilation|edition|reclamation|refus|cfe|bodacc|courrier|commande d.etat|reglement|tribunal digital/, SUITES],
-  [/dirigeant|beneficiaire|commercant|agent commercial|debiteur|creancier|demandeur|defendeur|intervenant|client|identite|naissance|filiation|acteur|organe|proprietaire|payeur/, PERSONNES],
+  [/dirigeant|beneficiaire|commercant|agent commercial|debiteur|creancier|demandeur|defendeur|intervenant|client|identite|naissance|filiation|partie|acteur|organe|proprietaire|payeur/, PERSONNES],
   [/entreprise|etablissement|siege|activite|capital|denomination|societe|dissolution|immatriculation|fonds|ressort/, ENTREPRISE],
   [/evenement|acte|piece|exercice|comptes|annonce|decision|inscription|creance|bien|parts|warrant|mention|depot|formalite|radiation|chef|livre|montant|audience|vente|casier|note|prevention|ligne|chiffre/, CONTENU],
-  [/demande|dossier|procedure|instance|document|numero|transfert/, DEMANDE],
+  [/demande|dossier|procedure|instance|affaire|document|numero|transfert/, DEMANDE],
 ]
 
 /**

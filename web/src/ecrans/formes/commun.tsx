@@ -27,7 +27,7 @@
 // et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
 // par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact, type ReactNode, type RefObject } from 'react'
+import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import { useBrouillon, useDepotImmediat, useFinDeSaisie, useRepere, type OptionsBrouillon } from '../../brouillons'
 import { EcranVisible } from '../../plan/visibilite'
@@ -1145,12 +1145,6 @@ function TableauLuEnLot({ champ }: { champ: ChampFicheVue }) {
 /** Ce que dit un champ que la V3 ne lit pas encore dans la base (il n'est pas dans la fiche). */
 export const NON_LU = 'Non lu dans la base par la V3'
 
-/** Les sections en ONGLETS (FicheSommaire.tsx) : une seule est montree ; les autres restent dans la page, cachees -- une saisie, un rouge
- *  ou une proposition de l'ecrivain y tient sans qu'elle soit montree. */
-export interface Onglets {
-  montree: string | undefined
-}
-
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 // LES REGLES D'UN CHAMP DE SECTION, une seule fois pour Sections (sa tuile « À saisir », son anneau) et le passeport (FicheSommaire.tsx).
@@ -1209,14 +1203,14 @@ const RepliLire = createContext<RepliLireVue | null>(null)
  * LE REPLI DE « À LIRE », PAR ECRAN (EcranGenere.tsx en pose un par onglet, un ecran fait main a plusieurs sections aussi : EcranFicheClient,
  * EcranActeurs, EcranFactures ; sans lui, chaque Sections ou ZoneLire porte le sien) : toutes les Sections de l'ecran le partagent -- un mode « par lot » en monte deux, et un bloc monte apres coup (une autre fiche ouverte) demarre sur
  * le choix en cours --, celles d'un autre onglet non. Alt+L le bascule si l'ecran est MONTRE (EcranVisible, plan/visibilite.ts : les
- * ecrans des onglets caches restent montes, Application.tsx) et MONTRE une zone « À lire » -- hors d'une section cachee (une fiche n'en
- * montre qu'une, FicheSommaire.tsx).
+ * ecrans des onglets caches restent montes, Application.tsx) et MONTRE une zone « À lire » -- hors des sections repliees (« Autres étapes »,
+ * FicheSommaire.tsx).
  * fix-ok: relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig) -- le repli etait annonce a toute la fenetre : « Replier »
  * repliait les onglets caches, Alt+L decidait sur eux, et une fiche ouverte apres un repli demarrait depliee (FicheSommaire.test.tsx, « un
  * onglet cache ne ressent ni le repli de « À lire » ni Ctrl+chiffre », rouge sans ce repli par ecran). fix-ok: relecture suivante (run
  * judge-1-corrige-repli-lire-doit-mxj939ju) -- Alt+L comptait les zones des sections cachees de la fiche : sur une section sans valeur a lire,
- * il basculait le choix sans rien changer a l'ecran (FicheSommaire.test.tsx, « Alt+L ne joue que sur ce que montre la section affichee »,
- * rouge sans le filtre section[hidden]).
+ * il basculait le choix sans rien changer a l'ecran (FicheSommaire.test.tsx, « Alt+L ne joue que sur ce que la fiche montre »,
+ * rouge sans le filtre [hidden]).
  */
 export function RepliLireEcran({ children }: { children: ReactNode }) {
   const visible = useContext(EcranVisible)
@@ -1226,7 +1220,7 @@ export function RepliLireEcran({ children }: { children: ReactNode }) {
     if (!visible) return
     const touche = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
-      if (![...zones.current].some((z) => !z.closest('section[hidden]'))) return
+      if (![...zones.current].some((z) => !z.closest('[hidden]'))) return
       e.preventDefault()
       poser((r) => !r)
     }
@@ -1325,8 +1319,8 @@ type ProprietesSections = {
   fiche?: FicheVue | null
   /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
   erreurs?: ErreursMontrees | undefined
-  /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
-  onglets?: Onglets | undefined
+  /** Le contenu des sections, sans leur cadre ni leur titre : l'appelant le pose dans ses blocs (FicheSommaire.tsx, FicheParLot.tsx). */
+  sansCadre?: boolean
   /** Ce qui se montre avant les champs d'une section : les inscrits du dossier (InscritsDuDossier.tsx). */
   avant?: (s: MarcheEcranVue) => ReactNode
   /** Une Saisie : toutes ses sections en blocs teintes, deux par deux quand elles sont petites (FormeSaisie.tsx). */
@@ -1355,7 +1349,7 @@ export function etatDeSection(s: MarcheEcranVue, saisies: Saisies): { faite: boo
 /** La consigne d'un bloc : deux lignes, puis la suite a la demande -- certaines font plusieurs paragraphes. */
 function ConsigneRepliee({ texte }: { texte: string }) {
   const [entiere, poser] = useState(false)
-  if (texte === '') return null
+  if (!texte) return null
   const longue = texte.length > 150
   return (
     <div className="rig-bloc__aide">
@@ -1398,7 +1392,7 @@ export function Sections(props: ProprietesSections) {
 
 /** Les sections d'une forme qui n'a pas de parcours (operation, ligne de referentiel, etapes communes d'un lot, fiche sous une ligne), en blocs
  *  teintes : ceux de la Saisie, sans bloc choisi ni liste a gauche. */
-export function SectionsEnBlocs(props: Omit<ProprietesSections, 'mosaique' | 'onglets'>) {
+export function SectionsEnBlocs(props: Omit<ProprietesSections, 'mosaique' | 'sansCadre'>) {
   if (props.sections.length === 0) return null
   return (
     <div className="rig-eg-sections">
@@ -1415,16 +1409,14 @@ export function BlocDeChamps({ titre, children }: { titre: string; children: Rea
   return <div className="rig-eg-sections"><Mosaique><Bloc titre={titre} teinte={famillesDe([titre])[0]!.teinte} large>{children}</Bloc></Mosaique></div>
 }
 
-function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets, avant, mosaique }: ProprietesSections) {
+function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, sansCadre = false, avant, mosaique }: ProprietesSections) {
   const choix = useContext(ChoixDuDossier)
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
-  const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
-  // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps. En onglets, son rang et son titre en grand, et
-  // seule la section montree est visible.
-  const cadre = (s: MarcheEcranVue, i: number, enPlus: ReactNode, corps: ReactNode) => (
-    <section key={s.titre} className={classeSection(s)} aria-label={s.titre} hidden={onglets ? onglets.montree !== s.titre : undefined}>
+  const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}`
+  // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps.
+  const cadre = (s: MarcheEcranVue, enPlus: ReactNode, corps: ReactNode) => (
+    <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
       <header className="rig-eg-section__tete">
-        {onglets && <span className="rig-eg-onglet__rang">{i + 1} · {s.titre}</span>}
         <Intitule balise="span" className="rig-eg-section__titre">{s.titre}</Intitule>{enPlus}
       </header>
       {corps}
@@ -1508,7 +1500,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   const corps = (s: MarcheEcranVue) => {
     const { champs, valeurs, lireEnRouge } = partager(s)
     return <>
-      {mosaique ? <ConsigneRepliee texte={s.consigne} /> : <p className="rig-eg-section__consigne">{s.consigne}</p>}
+      {mosaique || sansCadre ? <ConsigneRepliee texte={s.consigne} /> : <p className="rig-eg-section__consigne">{s.consigne}</p>}
       {erreurSection(s)}
       {avant?.(s)}
       {champs.length > 0 && (
@@ -1519,9 +1511,10 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     </>
   }
   if (mosaique) return <Mosaique>{sections.map((s, i) => bloc(mosaique, s, i))}</Mosaique>
+  if (sansCadre) return <>{sections.map((s) => <Fragment key={s.titre}>{corps(s)}</Fragment>)}</>
   return (
     <div className="rig-eg-sections">
-      {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
+      {sections.map((s) => cadre(s, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
     </div>
   )
 }
