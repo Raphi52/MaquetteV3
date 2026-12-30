@@ -14,6 +14,7 @@
 // Sans serveur (demonstration), les listes sont vides, leur motif s'affiche sous le champ, la saisie reste libre.
 // Mode d'emploi : docs/reconstruction/transverse-references.md ; preuve : SaisieAdresse.test.tsx.
 
+import { Bloc, Mosaique } from './Mosaique'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { appeler } from '../pont'
 import { ChampSuggere } from './ChampSuggere'
@@ -204,10 +205,9 @@ export function SaisieAdresse({ adresse, changer, identite, changerIdentite, err
   const lignes = lignesAdresse(adresse, adresse.pays)
   const neEnFrance = enFrance(identite?.paysNaissance)
   return (
-    <div className="rig-saisie-adresse">
+    <Mosaique>
       {identite && (
-        <fieldset className="rig-saisie-adresse__bloc">
-          <legend>Identité</legend>
+        <Bloc titre="Identité" teinte="violet" large><div className="rig-bloc__champs">
           <ChampListe libelle="Civilité" liste={listes.civilites} valeur={identite.civilite ?? ''} changer={poserId('civilite')} erreur={erreurs.Civilite} lecture={lecture} />
           <ChampTexte libelle="Nom" valeur={identite.nom ?? ''} changer={poserId('nom')} erreur={erreurs.Nom} lecture={lecture} requis />
           <ChampTexte libelle="Prénoms" valeur={identite.prenoms ?? ''} changer={poserId('prenoms')} erreur={erreurs.Prenoms} lecture={lecture} />
@@ -217,10 +217,9 @@ export function SaisieAdresse({ adresse, changer, identite, changerIdentite, err
           {neEnFrance && <ChampListe libelle="Département de naissance" liste={listes.departements} valeur={identite.departementNaissance ?? ''} changer={poserId('departementNaissance')} erreur={erreurs.DepartementNaissance} lecture={lecture} />}
           <ChampTexte libelle={neEnFrance ? 'Commune de naissance' : 'Lieu de naissance'} valeur={identite.communeNaissance ?? ''} changer={poserId('communeNaissance')} erreur={erreurs.CommuneNaissance} lecture={lecture} />
           <ChampListe libelle="Nationalité" liste={listes.nationalites} valeur={identite.nationalite ?? ''} changer={poserId('nationalite')} erreur={erreurs.Nationalite} lecture={lecture} />
-        </fieldset>
+        </div></Bloc>
       )}
-      <fieldset className="rig-saisie-adresse__bloc">
-        <legend>Adresse</legend>
+      <Bloc titre="Adresse" teinte="vert" large><div className="rig-bloc__champs">
         <ChampListe libelle="Pays" liste={listes.pays} valeur={adresse.pays ?? ''} changer={poser('pays')} erreur={erreurs.Pays} lecture={lecture} />
         <ChampTexte libelle="N° de voie" valeur={adresse.numero ?? ''} changer={poser('numero')} lecture={lecture} />
         <ChampTexte libelle="Complément du numéro" valeur={adresse.complementNumero ?? ''} changer={poser('complementNumero')} lecture={lecture} />
@@ -238,8 +237,8 @@ export function SaisieAdresse({ adresse, changer, identite, changerIdentite, err
             {lignes.map((l, i) => <div key={i}>{l}</div>)}
           </div>
         )}
-      </fieldset>
-    </div>
+      </div></Bloc>
+    </Mosaique>
   )
 }
 
