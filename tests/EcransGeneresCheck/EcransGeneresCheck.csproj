@@ -16,7 +16,10 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="ValidationDatee.cs" />
+    <Compile Include="ReglesParType.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
+    <!-- La regle de saisie de l'endettement selon le type (ReglesParType.cs) : celle du serveur, comparee a RIG v2 sans base. -->
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
   </ItemGroup>
 
 </Project>

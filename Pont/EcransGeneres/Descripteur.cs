@@ -334,6 +334,10 @@ public sealed record DescripteurEcran
     /// se saisit. Le banc tests/EcransGeneresCheck exige un champ par ligne. Lot 11 du plan-0b5d53ce (03/12/2026).</summary>
     public string? RepriseParLigne { get; init; }
 
+    /// <summary>Une Saisie : le champ (cle « Etape › Libelle ») dont la valeur dit quelles etapes et quels champs se montrent ou s'exigent. Le lecteur (IChoixEcran) donne la regle de chaque
+    /// valeur (ChoixEcran.Regles), la page l'applique (web/src/ecrans/formes/etapesSelon.ts) et l'ecrivain la controle (ReglesDeSaisie.cs). Null : les etapes ne changent pas.</summary>
+    public string? RegleSelon { get; init; }
+
     /// <summary>Les SECTIONS : les parties de l'objet, sans ordre a franchir (une fiche en lecture, un formulaire, les
     /// regles d'une file, les consequences d'une operation). Vide pour une Saisie, qui les tient en etapes.</summary>
     public MarcheEcran[] Sections { get; init; } = [];
