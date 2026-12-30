@@ -72,9 +72,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// evenements de creation de l'OP, sur sa demande OPE (Instance.cs:3471-3476) : EditionsEvenement.cs (maquettes CEP_EDITION du
 /// code, une ligne v2.DEMANDE_EDITION par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
 ///
-/// LES MOTS DIRECTEURS de l'OP (GenererMotDirecteur, :552-556) : calcules et enregistres a sa creation, MotsDirecteursV2.cs (socle du lot 5 du
-/// plan-0b5d53ce, 03/12/2026).
-///
 /// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
 /// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
 ///
@@ -219,7 +216,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
 
             // L'OP.
-            (int Id, string Role, string? Ordonnance, string? Mots)? op = null;
+            (int Id, string Role, string? Ordonnance)? op = null;
             if (codeOp is not null)
             {
                 var (creee, refusOp) = await CreerOpAsync(geste, e, codeOp, juge!, idGreffier, datePrevue, bilans, ct);
@@ -276,7 +273,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             }
 
             var quoi = FormeLigne.Joindre($"IP {e.Role} {Libelle(type)}", survenu is null ? null : $"événement {survenu}",
-                                          op is { } o2 ? $"opposition {o2.Role} enrôlée{(o2.Mots is null ? "" : ", ses mots directeurs enregistrés")}" : null);
+                                          op is { } o2 ? $"opposition {o2.Role} enrôlée" : null);
             faits.Add(quoi);
             objets.Add(e.IdEvenement.ToString(CultureInfo.InvariantCulture));
             traces.Add(new TraceGeste("affaire", $"l'injonction de payer {e.Role}", idInstance, "a modifie",
@@ -284,7 +281,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 new Dictionary<string, string?>
                 {
                     ["Traitement"] = type, ["Evenement"] = type == CertifNonOpposition ? $"{e.Code} survenu" : $"{e.Code} expiré",
-                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role, ["MotsDirecteurs"] = op?.Mots,
+                    ["Survenu"] = survenu, ["Demande"] = numeroDemande, ["Opposition"] = op?.Role,
                     ["Envoi"] = codeOp is null && type != CertifNonOpposition ? lrar ? "LRAR" : lr ? "LR" : null : null,
                     ["TitreExecutoire"] = titre is null ? null : $"VidiGED {titre.Piece.Guid}",
                 }));
@@ -456,7 +453,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
 
     /// <summary>CreateInstanceOPSurIP puis ValiderInstancesDemandes (en tete du fichier) : l'OP, ses parties, son dossier judiciaire,
     /// ses evenements, sa decision et son ordonnance, et sa demande OPE validee.</summary>
-    internal static async Task<((int Id, string Role, string? Ordonnance, string? Mots)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
+    internal static async Task<((int Id, string Role, string? Ordonnance)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
         Juge juge, int? idGreffier, DateTime? datePrevue, List<EditionsEvenement.Bilan> bilans, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
@@ -584,9 +581,6 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
-        // Ses mots directeurs (objInsDde.instanceOP.GenererMotDirecteur, OPE_TRAITEMENTS.cs:556 ; insOp.GenererMotDirecteur,
-        // OPE_IPSUIVI.cs:1583) : l'OP complete (parties, decision et son juge), dans la transaction du geste (MotsDirecteursV2.cs).
-        var mots = await MotsDirecteursV2.GenererAsync(geste, idOp, ct);
-        return ((idOp, role, ordonnance, mots), null);
+        return ((idOp, role, ordonnance), null);
     }
 }

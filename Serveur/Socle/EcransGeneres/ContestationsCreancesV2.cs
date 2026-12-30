@@ -11,8 +11,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// des Creances Transitoires\IntegrationCreances.cs) : l'affaire « Intégration auto de créances » suffixee « (contestation) » ou « (défaut de
 /// réponse) » (:95-104), la demande INTCREA nommee « Contestation créance » / « Défaut de réponse » (:121-139), l'instance numerotee (:191-236 :
 /// code affaire du reglage, numero de role et de repertoire JGAFF, INSTN_ID_CRTRA, PRCLL), ses dates et son code d'acte (:237-264), ses parties
-/// (:268-310), l'appel au cabinet, heure = CRTRA_HEURE_CONVOC (:313-323), la decision du defaut (:326-413), les evenements (:416-455), puis les
-/// mots directeurs (OPE_CREANCES_CONTESTATION.cs:604-610). Les controles d'avant validation : OPE_CREANCES_CONTESTATION.cs:366-476 et :479-504.
+/// (:268-310), l'appel au cabinet, heure = CRTRA_HEURE_CONVOC (:313-323), la decision du defaut (:326-413), les evenements
+/// (:416-455). Les controles d'avant validation : OPE_CREANCES_CONTESTATION.cs:366-476 et :479-504.
 /// LES ARTICLES DE LA FACTURE (contestation seulement) : OPE_CREANCES_CONTESTATION.cs:550-585 (ceux de l'evenement du debiteur, puis ceux de
 /// chaque evenement des creanciers).
 /// CE QUI S'ECRIT (les memes tables v2.*, dans la transaction du geste) : une demande INTCREA validee par l'integration, son affaire, l'instance
@@ -21,7 +21,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// creation, AppelAffaire.cs:684), les evenements (2CONCECDEB du debiteur puis 2CONCEC des creanciers ; defaut : ceux du code affaire) avec leur
 /// texte (TexteSurvenu, comme DepotsPcV2), leurs editions (socle du lot 20, EditionsEvenement.CreerAsync), la facture des articles (contestation),
 /// la decision du defaut (ordonnance du juge-commissaire de non-reponse : rejet total ou partiel selon les montants, juge, greffier, date prevue),
-/// les mots directeurs, et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
+/// et la transitoire integree (audience saisie : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
 /// CRTRA_LIEU_CONTEST_CREANCE ; CRTRA_ETAT_CREANCE pour le defaut).
 /// LA CONVOCATION (EVNPR_TEXTE_CONVOC) est posee par le socle (EvenementsProcedureV2.SurvenuAsync) : le modele du code, recopie tel quel
 /// (EvenementProcedure.Sauve, :2227-2234). Sa salle est dans ce modele, pas celle du lieu de la creance (RIG_DEV : evenement 1716403 « salle
@@ -358,7 +358,7 @@ internal static class ContestationsCreancesV2
 
     /// <summary>
     /// ECRIT la creance : la demande, l'instance et ses parties, l'appel, les evenements (texte et editions), la facture (contestation), la
-    /// decision (defaut), les mots directeurs, la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
+    /// decision (defaut), la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
     /// </summary>
     /// <remarks><paramref name="articlesDuLot"/> : les articles de la contestation y vont, et la facture est celle du lot (<see cref="FacturerLotAsync"/>) ; null : la creance a sa facture (Expresso).</remarks>
     internal static async Task<(Integree? Integree, IssueGeste? Refus)> EcrireAsync(GesteEnCours geste, Prevu p, bool editionDuDebiteur,
@@ -518,9 +518,6 @@ internal static class ContestationsCreancesV2
             traces.Add(new TraceGeste("affaire", $"la décision {typeDecision} du rôle {instance.NumRole}", dec.Id.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Type = typeDecision, p.DatePrevue, Juge = p.IdJuge, Greffier = p.IdGreffier }));
         }
-
-        // Les mots directeurs de l'instance (OPE_CREANCES_CONTESTATION.cs:604-610, :607).
-        await MotsDirecteursV2.GenererAsync(geste, idInstance, ct);
 
         // La transitoire integree : sa date d'insertion, son erreur effacee, ses fiches, et l'audience saisie (contestation) ou son etat (defaut).
         await CreancesPcV2.SauverProcedureAsync(geste, p.Pc.Id, t.NomDebiteur, ct);

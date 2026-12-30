@@ -323,7 +323,6 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var (compteFacture, tracesFacture, refusFacture) = await FacturerAsync(geste, facturation, mode, demande, instance.Id, instance.NumRole, null, ct, courriel);
         if (refusFacture is not null) return IssueGeste.Refuser(refusFacture);
         traces.AddRange(tracesFacture);
-        await MotsDirecteursV2.GenererAsync(geste, instance.Id, ct);
 
         var precisions = new List<string>();
         if (reprise is not null) precisions.Add($"demande réclamée {demande.Numero} reprise, réponse reçue le {FormeLigne.Date(reception)}");

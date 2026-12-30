@@ -70,7 +70,6 @@ Serveur/Socle/Echanges/InterJuridictionsListes.cs	PARQUETIER	1	lot 18	plan-30d57
 Serveur/Socle/Echanges/InterJuridictionsListes.cs	TYPE_CLASSEMENT	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsListes.cs	TYPE_DECISION	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	FONCTION_PC	1	a16e5739	plan-9ec7f16d lot 36
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	GERER_PC	1	a16e5739	plan-9ec7f16d lot 36
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC	1	a16e5739	plan-9ec7f16d lot 36
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs	INTERVENANT_PC_REPER	1	a16e5739	plan-9ec7f16d lot 36
@@ -123,7 +122,6 @@ Serveur/Socle/Editions/FluxEtapesActes.cs	ETRE_JUGE_COMM_EN_ATTENTE	1	198ff225	c
 Serveur/Socle/Editions/FluxEtapesActes.cs	INSTANCE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	INSTANCE_JUGE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	JUGE	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxEtapesActes.cs	JURIDICTION_EXTERIEURE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	MANDATAIRE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	MANDATAIRE_PC	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	PARTIE	1	198ff225	conv-3072 : données des courriers les plus demandés
@@ -372,7 +370,6 @@ Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC_RCS_XML	1	plan-9ec7f16d lot 28
 Serveur/Socle/Echanges/BodaccRedaction.cs	BODACC_RCS_XML_DET	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRedaction.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRedaction.cs	ETABLISSEMENT_PC	1	plan-9ec7f16d lot 28	
-Serveur/Socle/Echanges/BodaccRedaction.cs	JURIDICTION_EXTERIEURE	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRedaction.cs	PREVENTION	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRedaction.cs	TYPE_BODACC	1	plan-9ec7f16d lot 28	
 Serveur/Socle/Echanges/BodaccRetours.cs	BODACC	3	plan-9ec7f16d lot 14	
@@ -513,7 +510,6 @@ Serveur/Socle/Echanges/InfogreffeKbis.cs	KBIS_XML	1	plan-9ec7f16d lot 26	les Kbi
 Serveur/Socle/Echanges/InfogreffeRetours.cs	DEMAT_GEIDE_DDE_EDITION	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/InfogreffeRetours.cs	VIDIGED_INDEX	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/KbisNonInscrit.cs	DEBITEUR_AUTRE	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
-Serveur/Socle/EcransMain/FichesJuge.cs	ACTEUR_SUPP	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	AUDIENCE_CABINET	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	DECISION_JUDICIAIRE	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/Editions/LettreEnvoiReda.cs	DECISION_JUDICIAIRE	1	18c16842	lot 25 (plan-9ec7f16d)

@@ -30,11 +30,11 @@ internal sealed partial class ExtractionJudiciaire
     private const string ColonnesDecision = """
         SELECT d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_CONTRADICTOIRE, d.DCJDC_RESSORT, d.DCJDC_TYPE_DECISION,
                d.DCJDC_AVEC_PIECE_NUMERISE, d.DCJDC_NATURE_DOC_GED, d.DCJDC_TYPE_DEPOSANT_GED, d.DCJDC_ID_DEPOSANT_GED, d.DCJDC_NOM_DEPOSANT_GED,
-               x.R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.JUG_CIVILITE, j.JUG_PRENOM, j.JUG_NOM, j.JUG_STATUT,
+               x.Nom AS R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.JUG_CIVILITE, j.JUG_PRENOM, j.JUG_NOM, j.JUG_STATUT,
                t.R_TYPEDECISI_TEXTE_LOI, i.INSTN_DATE_SAISINE_GREFFE
         FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
         LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-        LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = d.DCJDC_JURIDICTION_EXTERIEURE
+        LEFT JOIN ref.Juridiction AS x ON x.Code = d.DCJDC_JURIDICTION_EXTERIEURE
         """;
 
     /// <summary>Les ULT d'une decision, communes a « décision judiciaire » et a « Premiere Decision ». Sans juge : « * » et « juge » (valeurs initiales de M_ULT) ; sans

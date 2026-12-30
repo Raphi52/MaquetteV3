@@ -1167,12 +1167,12 @@ internal static class EditionsEvenementV2
         var colInt = await RelancesRsurv.ColonnesAsync(geste, "v2.INTERVENANT_PC", ct);
         if (Toutes(colInt, "INTRP_ID_PRCLL", "INTRP_ID_INTRP", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM"))
         {
-            var (colRep, colFct) = (await RelancesRsurv.ColonnesAsync(geste, "v2.INTERVENANT_PC_REPER", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.FONCTION_PC", ct));
-            var coffre = colInt.Contains("INTRP_ID_INTRPR") && Toutes(colRep, "INTRPR_ID_INTRPR", "INTRPR_NOM_COFFRE") && colFct.Contains("R_FONCTIONPC_TYPE_COFFRE_EXPERIAN")
+            var colRep = await RelancesRsurv.ColonnesAsync(geste, "v2.INTERVENANT_PC_REPER", ct);
+            var coffre = colInt.Contains("INTRP_ID_INTRPR") && Toutes(colRep, "INTRPR_ID_INTRPR", "INTRPR_NOM_COFFRE")
                 ? $"""
                   (SELECT TOP (1) CASE WHEN {Ou(colRep, "INTRPR_DATE_DEMARRAGE_COFFRE", "rp", "date")} > @auj THEN NULL ELSE rp.INTRPR_NOM_COFFRE END
-                   FROM v2.INTERVENANT_PC_REPER AS rp JOIN v2.FONCTION_PC AS f ON f.R_FONCTIONPC_VALEUR = i.INTRP_FONCTION_PC
-                   WHERE rp.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR AND f.R_FONCTIONPC_TYPE_COFFRE_EXPERIAN IS NOT NULL)
+                   FROM v2.INTERVENANT_PC_REPER AS rp JOIN pcol.FonctionOrgane AS f ON f.Code = i.INTRP_FONCTION_PC
+                   WHERE rp.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR AND f.TypeCoffre IS NOT NULL)
                   """
                 : "CAST(NULL AS nvarchar(100))";
             await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
@@ -1374,26 +1374,20 @@ internal static class EditionsEvenementV2
     }
 
     /// <summary>« VREXT » : la juridiction exterieure de chaque voie de recours des decisions de l'instance, si elle n'est pas le greffe
-    /// (:1414-1463) ; libelle et adresse de JURIDICTION_EXTERIEURE composes comme RIG v2 (:1430-1455).</summary>
+    /// (:1414-1463) ; libelle et adresse de ref.Juridiction composes comme RIG v2 (:1430-1455).</summary>
     private static async Task<List<Destinataire>> RecoursAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
-        var (colVr, colJe, colDj) = (await RelancesRsurv.ColonnesAsync(geste, "v2.VOIE_RECOURS", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct),
-                                     await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct));
+        var (colVr, colDj) = (await RelancesRsurv.ColonnesAsync(geste, "v2.VOIE_RECOURS", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct));
         if (!Toutes(colVr, "VRCRS_JURIDICTION_EXTERIEURE", "VRCRS_ID_DCJDC", "VRCRS_ID_VRCRS") || !Toutes(colDj, "DCJDC_ID_DCJDC", "DCJDC_ID_INSTN")) return liste;
-        var colTv = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
-        var avecJe = colJe.Contains("R_JURIDICTIO_VALEUR");
-        string J(string c) => avecJe ? Ou(colJe, "R_JURIDICTIO_" + c, "je") : "CAST(NULL AS nvarchar(400))";
-        var typeVoie = avecJe && colTv.Contains("Libelle") && colJe.Contains("R_JURIDICTIO_TYPE_VOIE")
-            ? $"ISNULL((SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = je.R_JURIDICTIO_TYPE_VOIE), je.R_JURIDICTIO_TYPE_VOIE)"
-            : J("TYPE_VOIE");
         var lus = new List<(string Valeur, string Cle, string Libelle, string[] P)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT v.VRCRS_JURIDICTION_EXTERIEURE AS Valeur, {Ou(colVr, "VRCRS_NUMERO_SOURCE_VR", "v")} AS Cle, {J("LIBELLE_ECRAN")} AS Libelle, {J("NUM_VOIE")} AS NumVoie,
-                   {J("COMPLEMENT_NO")} AS Complement, {typeVoie} AS TypeVoie, {J("NOM_VOIE")} AS NomVoie, {J("SUITE_ADRESSE")} AS Suite,
-                   {J("BOITE_POSTALE")} AS Bp, {J("CODE_POSTAL")} AS Cp, {J("LOCALITE_POSTALE")} AS Localite, {J("CEDEX")} AS Cedex
+            SELECT v.VRCRS_JURIDICTION_EXTERIEURE AS Valeur, {Ou(colVr, "VRCRS_NUMERO_SOURCE_VR", "v")} AS Cle, je.Libelle, je.NumeroVoie AS NumVoie,
+                   je.ComplementNumero AS Complement, ISNULL(tv.Libelle, je.TypeVoie) AS TypeVoie, je.NomVoie, je.SuiteAdresse AS Suite,
+                   je.BoitePostale AS Bp, je.CodePostal AS Cp, je.LocalitePostale AS Localite, je.Cedex
             FROM v2.VOIE_RECOURS AS v JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = v.VRCRS_ID_DCJDC
-            {(avecJe ? "LEFT JOIN v2.JURIDICTION_EXTERIEURE AS je ON je.R_JURIDICTIO_VALEUR = v.VRCRS_JURIDICTION_EXTERIEURE" : "")}
+            LEFT JOIN ref.Juridiction AS je ON je.Code = v.VRCRS_JURIDICTION_EXTERIEURE
+            LEFT JOIN ref.TypeVoie AS tv ON tv.Code = je.TypeVoie
             WHERE d.DCJDC_ID_INSTN = @i AND ISNULL(v.VRCRS_JURIDICTION_EXTERIEURE, '') NOT IN ('', @greffe)
             ORDER BY {(colDj.Contains("DCJDC_NUM_ORDRE") ? "d.DCJDC_NUM_ORDRE, " : "")}d.DCJDC_ID_DCJDC, {(colVr.Contains("VRCRS_NUM_ORDRE") ? "v.VRCRS_NUM_ORDRE, " : "")}v.VRCRS_ID_VRCRS
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@greffe", await BodaccV2.CodeGreffeAsync(geste, ct) ?? "")))

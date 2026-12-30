@@ -15,7 +15,7 @@ valeur: Événements › Événements survenus = N15DIR 26/11/2026
 resultat: fait
 controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM jeu.EvenementV2 AS e JOIN jeu.ProcedureCollectiveV2 AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NOM_AFFAIRE = 'NPC DIRIGEANT SA' AND e.EVNPR_CODE_EVE_PRO = 'N15DIR' => HOLDING EPSILON, dirigeant de NPC DIRIGEANT SA, 516 301 000 RCS BANC, activité : Activité du dossier.
 ---
-# 2. Une balise de la PC sans valeur sur la PC ecrite (N15GRF : <NOMGREFFE> d'une PC exterieure, J15EX n'a pas de R_JURIDICTIO_NOM_GREFFE ;
+# 2. Une balise de la PC sans valeur sur la PC ecrite (N15GRF : <NOMGREFFE> d'une PC exterieure, J15EX n'a pas de nom de greffe ;
 #    :4359-4376 : « Nom du greffe de la juridiction extérieure ») : refusee comme RIG v2 (DoVerifier, OPE_EVENEMENT.cs:1800-1806), le texte en
 #    rouge ; le controle se fait apres l'ecriture de la PC, dans la transaction du geste : tout est annule, aucune PC « NPC GREFFE SA ».
 #    Jumeau accepte : bloc 3 (le texte saisi).

@@ -239,7 +239,7 @@ internal static class AutresChiffresPcV2
             if (montant is null) return (null, Rouge(ChampMontant, $"« {ChampMontant} » est obligatoire pour un code de taxe ou d'acompte ({codeFinal})."));
             if (fonction.Length > 0)
             {
-                if (fonction.Length > 5 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @v", fonction, ct))
+                if (fonction.Length > 5 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.FonctionOrgane WHERE Code = @v", fonction, ct))
                     return (null, Rouge(ChampFonction, $"« {fonction} » n'est pas une fonction de la base du greffe (FONCTION_PC)."));
                 Poser("ACHFF_FONCTION_PC", ChampFonction, fonction, cible?.Fonction ?? "", fonction);
             }

@@ -304,12 +304,12 @@ internal static class BodaccRedaction
     private const string Judiciaire = Commun + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
-            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.R_JURIDICTIO_VILLE AS VilleExterieure, j.R_JURIDICTIO_NOM_TRIBUNAL AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
+            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.Ville AS VilleExterieure, j.NomTribunal AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
         FROM v2.BODACC b
         JOIN pcol.Evenement ev ON ev.Id=b.BDCCR_ID_EVNPR
         LEFT JOIN v2.TYPE_BODACC ty ON ty.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
         LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=ev.IdProcedure
-        LEFT JOIN v2.JURIDICTION_EXTERIEURE j ON j.R_JURIDICTIO_VALEUR=pc.JuridictionExterieure
+        LEFT JOIN ref.Juridiction j ON j.Code=pc.JuridictionExterieure
         """ + DuGreffe;
 
     /// <summary>Le débiteur de la procédure d'abord, puis chaque débiteur à qui elle est étendue (d'un jugement d'extension : ceux de ce jour-là). Un non-inscrit l'emporte sur un dossier (LignePersonne).</summary>

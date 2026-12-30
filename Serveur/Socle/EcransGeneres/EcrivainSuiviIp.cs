@@ -96,8 +96,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'AUDIENCE ABSENTE : sans audience au jour saisi, RIG v2 ouvre la creation d'audience (PROC_AUDIENCE, OPE_APP_AFFAIRE_AUDIENCE.cs:
 ///     384-420, date, heure et chambre transmises) : avec « Audience › Type d'audience », la V3 joue le geste « Créer une audience »
 ///     (EcritureAudiences, ses controles et son doublon) dans la transaction, puis y appelle l'instance ;
-///   - LES MOTS DIRECTEURS de l'instance au fond (insJ.GenererMotDirecteur, :1570-1576) et de l'OP de caducite (insOp, :1580-1586,
-///     EcrivainSurveillanceIp.CreerOpAsync) : MotsDirecteursV2.cs ;
 ///   - LE TABLEAU RECAPITULATIF (MajListeDemande, :2520-2600 : la ligne de l'IP validee, ses 14 colonnes, ajoutee a la liste
 ///     ETP_LISTESUIVI de la session) : la ligne est rendue dans le message du geste et sa trace ;
 ///   - les dates en faute passent en ROUGE (le champ et son message ; lot 1 du plan).
@@ -461,21 +459,20 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             string? enrolee = null;
             if (codeJ is not null)
             {
-                var (role, demandeJ, motsJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
+                var (role, demandeJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
                 if (role is null) return IssueGeste.Refuser(refusJ!);
                 enrolee = roleJ = role;
                 demandeFacturee = demandeJ;
                 apres["InstanceAuFond"] = role;
                 apres["Audience"] = appelJ!.Libelle;
                 if (appelJ.Commentaire is { } com) apres["CommentaireAudience"] = com;
-                if (motsJ is not null) apres["MotsDirecteurs"] = motsJ;
             }
             else if (etat.Exterieure) Noter("Dossier à renvoyer à la nouvelle juridiction");
             var code = etat.CodeFuturConso ?? "IPCONSOPOS";
             var (idEve, _) = await SurvenirAsync(geste, n, code, dprov, null, false, colEve, ct);
             await Editions(idEve);
             if (etat.MaxiProvision is { } mp && dprov > mp) Noter("Date de provision forcée, malgré Caducité");
-            faits.Add($"provision du {FormeLigne.Date(dprov)} (événement {code}{(enrolee is null ? "" : $" ; opposition enrôlée au fond sous le n° {enrolee}, code affaire TIP1, appelée à l'{appelJ!.Libelle}{(appelJ.HeureAppel is { } ha ? $", appel à {ha}" : "")}, classement {appelJ.TypeClassement}{(appelJ.Commentaire is null ? "" : ", avec son commentaire")}{(apres.ContainsKey("MotsDirecteurs") ? ", ses mots directeurs enregistrés" : "")}")})");
+            faits.Add($"provision du {FormeLigne.Date(dprov)} (événement {code}{(enrolee is null ? "" : $" ; opposition enrôlée au fond sous le n° {enrolee}, code affaire TIP1, appelée à l'{appelJ!.Libelle}{(appelJ.HeureAppel is { } ha ? $", appel à {ha}" : "")}, classement {appelJ.TypeClassement}{(appelJ.Commentaire is null ? "" : ", avec son commentaire")}")})");
             apres["Provision"] = FormeLigne.Date(dprov);
         }
         else if (provision is { } dcad)
@@ -502,13 +499,12 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                         new SqlParameter("@op", creee.Value.Id));
                     roleOp = opRole;
                     apres["Opposition"] = opRole;
-                    if (creee.Value.Mots is not null) apres["MotsDirecteursOpposition"] = creee.Value.Mots;
                 }
                 code = await CodeExpireAsync(geste, futur.Code, ct);
             }
             var (survenu, idSurvenu) = await EcrivainSurveillanceIp.ExpirerAsync(geste, Echeance(futur, n, etat, nom), code is { Length: > 0 } ? code : null, colEve, ct);
             if (idSurvenu is { } idS) await Editions(idS);
-            faits.Add($"provision du {FormeLigne.Date(dcad)} après sa date prévue ({FormeLigne.Date(etat.MaxiProvision!.Value)}) : caducité ({futur.Code} expiré{(survenu is null ? "" : $", événement {survenu}")}{(opRole is null ? "" : $", opposition {opRole} enrôlée{(apres.ContainsKey("MotsDirecteursOpposition") ? ", ses mots directeurs enregistrés" : "")}")})");
+            faits.Add($"provision du {FormeLigne.Date(dcad)} après sa date prévue ({FormeLigne.Date(etat.MaxiProvision!.Value)}) : caducité ({futur.Code} expiré{(survenu is null ? "" : $", événement {survenu}")}{(opRole is null ? "" : $", opposition {opRole} enrôlée")})");
             if (ordonnance is not null) faits.Add($"ordonnance « {ordonnance} » en file d'édition");
             apres["Caducite"] = survenu ?? $"{futur.Code} expiré";
         }
@@ -715,19 +711,19 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// numerotee a la validation :1556-1561, sa demande validee :2497-2504 et :2606-2608), en tete du fichier. Rend son role, ou le
     /// refus de la numerotation.
     /// </summary>
-    private static async Task<(string? Role, CreationV2.DemandeCreee? Demande, string? Mots, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste,
+    private static async Task<(string? Role, CreationV2.DemandeCreee? Demande, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste,
         int idIp, EtatIp ip, CodeTip1 code, AppelAuFond appel, List<EditionsEvenement.Bilan> bilans, List<TraceGeste> traces, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
         var (role, refusRole) = await CreationV2.NumeroAsync(geste, code.TypeNumRole, geste.Maintenant.Year, ct);
-        if (role is null) return (null, null, null, refusRole);
+        if (role is null) return (null, null, refusRole);
         string? repertoire = null;
         if (code.Repertoire)
         {
             // RIG v2 demande JGAFF sans annee (Numerotation.Generer(.., "JGAFF", 0, ..), :1559) ; la numerotation de la V3 tient ses
             // series par annee : l'annee en cours, comme l'OP (EcrivainSurveillanceIp.CreerOpAsync).
             var (rep, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
-            if (rep is null) return (null, null, null, refusRep);
+            if (rep is null) return (null, null, refusRep);
             repertoire = rep;
         }
         var colIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
@@ -755,7 +751,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         // La demande OIPE et son affaire (Affaire.CreateAffaire puis Demande.CreateDemande(false, affaire de la J, ..., "OIPE", "2J"),
         // :3110-3111, :2037-2039), validee a la fin.
         var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "OIPE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande OIPE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
-        if (demande is null) return (null, null, null, refusDemande);
+        if (demande is null) return (null, null, refusDemande);
         var instance = new Dictionary<string, object?>
         {
             ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = "TIP1", ["INSTN_NATURE_AFFAIRE"] = nature,
@@ -812,9 +808,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
-        // Ses mots directeurs (insJ.GenererMotDirecteur, :1570-1576) : parties, appel et audience ecrits, dans la transaction du geste.
-        var mots = await MotsDirecteursV2.GenererAsync(geste, idJ, ct);
-        return (role, demande, mots, null);
+        return (role, demande, null);
     }
 
     // ------------------------------------------------------------------ LA FACTURE DE L'OPPOSITION OU DU CERTIFICAT

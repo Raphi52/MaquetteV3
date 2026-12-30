@@ -1426,14 +1426,11 @@ internal static partial class DepotsPcV2
         public bool Vide => Ajouts.Count == 0 && Fins.Count == 0;
     }
 
-    /// <summary>Les fonctions de juge quand la base n'a pas FONCTION_PC (un banc) : celles que la V3 ecrit dans ETRE_JUGE_COMM.</summary>
-    private static readonly string[] FonctionsJuge = ["JCT", "JCS", "JCP", "JC"];
-
     /// <summary>
     /// LA GRILLE DES ORGANES DE L'ETAPE « Organes » (EtapeOrganesPc / EtapeOrganesPrv : PROC_DEPPC.cs:75-76, PROC_DEPPRV.cs:74-75), ses controles
     /// AVANT toute ecriture. Une ligne par organe, « FONCTION ABREGE » (« ADJ ABREGE MISSION » pour un administrateur) :
-    ///   - la fonction est une fonction d'organe de FONCTION_PC (R_FONCTIONPC_EST_ORGANE_PC) ; ses types 1 et 3 (juge commissaire, juge de la
-    ///     prevention : R_FONCTIONPC_TYPE_FONCTION, lus sur RIG_DEV le 03/12/2026) sont des JUGES (ETRE_JUGE_COMM), les autres des MANDATAIRES
+    ///   - la fonction est une fonction d'organe de pcol.FonctionOrgane (EstOrgane) ; ses types 1 et 3 (juge commissaire, juge de la
+    ///     prevention : TypeFonction, lus sur RIG_DEV le 03/12/2026) sont des JUGES (ETRE_JUGE_COMM), les autres des MANDATAIRES
     ///     (GERER_PC) ;
     ///   - le juge est actif et a la qualite de sa fonction (JCT : JUG_JUGE_COMMISSAIRE, JCS : JUG_JUGE_COMMISS_SUPPLEANT, JCP :
     ///     JUG_JUGE_PREVENTION) ; le mandataire est actif au repertoire (MANDATAIRE_PC) ;
@@ -1478,17 +1475,13 @@ internal static partial class DepotsPcV2
         return (o, null, null);
     }
 
-    /// <summary>La fonction <paramref name="fonction"/> est-elle une fonction de juge (types 1 et 3 de FONCTION_PC) ? Le refus si elle n'est pas
-    /// une fonction d'organe. Sans FONCTION_PC (un banc) : les fonctions de juge de la V3, toute autre est un mandataire.</summary>
+    /// <summary>La fonction <paramref name="fonction"/> est-elle une fonction de juge (types 1 et 3 de pcol.FonctionOrgane) ? Le refus si elle n'est pas
+    /// une fonction d'organe.</summary>
     private static async Task<(bool Juge, string? Refus)> FonctionOrganeAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FONCTION_PC", ct);
-        if (!colonnes.Contains("R_FONCTIONPC_TYPE_FONCTION")) return (FonctionsJuge.Contains(fonction), null);
-        var organe = colonnes.Contains("R_FONCTIONPC_EST_ORGANE_PC") ? "CONVERT(int, ISNULL(R_FONCTIONPC_EST_ORGANE_PC, 0))" : "1";
-        await using var r = await geste.LireAsync($"SELECT {organe}, ISNULL(R_FONCTIONPC_TYPE_FONCTION, 0) FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @f", ct,
-            new SqlParameter("@f", fonction));
-        if (!await r.ReadAsync(ct) || r.GetInt32(0) != 1) return (false, $"« {fonction} » n'est pas une fonction d'organe de procédure collective (FONCTION_PC).");
-        return (Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture) is 1 or 3, null);
+        await using var r = await geste.LireAsync("SELECT EstOrgane, TypeFonction FROM pcol.FonctionOrgane WHERE Code = @f", ct, new SqlParameter("@f", fonction));
+        if (!await r.ReadAsync(ct) || !r.GetBoolean(0)) return (false, $"« {fonction} » n'est pas une fonction d'organe de procédure collective (FONCTION_PC).");
+        return (!r.IsDBNull(1) && r.GetString(1) is "1" or "3", null);
     }
 
     /// <summary>Le mandataire actif d'abrege <paramref name="abrege"/> du repertoire (MANDATAIRE_PC) ; null sinon.</summary>

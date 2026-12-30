@@ -70,7 +70,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// COMPARE A RIG v2 (lot 2 du plan-9ec7f16d, 22/12/2026) : le geste rejoue sur la PC 2022RJ0260 de la copie, colonne par colonne avec la demande
 /// 6724430 du 01/07/2025. Manquaient, ajoutes : le texte de l'acte, la presentation « A » des parties, le sens general et le greffier de la
-/// decision, le dossier 2W de la demande, les numeros et le destinataire de l'edition, les mots directeurs.
+/// decision, le dossier 2W de la demande, les numeros et le destinataire de l'edition.
 /// LOT 21 (23/12/2026) : le rapport Excel (_GenererRapport, :327-361) est remis a l'agent ; le courriel a la hotline d'une facture en erreur est prepare (:244-249) ; les
 /// parametres saisis (code affaire, mode de facturation) sont controles puis enregistres au greffe (Sauver, ChangementJugeParametres.cs:304-315).
 /// </summary>
@@ -341,8 +341,6 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                     }
                 }
             }
-
-            await MotsDirecteursV2.GenererAsync(geste, instance.Id, ct); // Ordonnance.GenererMotDirecteur (:232-238)
 
             // Le changement en attente (PROC_CHJCM.cs:252-261).
             await geste.InsererAsync("v2.ETRE_JUGE_COMM_EN_ATTENTE", "ETJCMA_ID_ETJCMA", new Dictionary<string, object?>

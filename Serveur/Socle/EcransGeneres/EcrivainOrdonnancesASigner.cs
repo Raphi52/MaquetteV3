@@ -951,11 +951,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 WHERE m.MNDPC_DATE_DEMARRAGE_COFFRE IS NOT NULL AND m.MNDPC_ID_MNDPC IN (SELECT g.GRRPC_ID_MNDPC FROM v2.GERER_PC AS g WHERE g.GRRPC_ID_{lien} = @p)
                 """, new SqlParameter("@p", porteur));
         if (c.IdPc is not null && await Porte("v2.INTERVENANT_PC", "INTRP_ID_INTRPR", "INTRP_ID_PRCLL", "INTRP_NUMERO_SOURCE", "INTRP_FONCTION_PC")
-            && await Porte("v2.INTERVENANT_PC_REPER", "INTRPR_DATE_DEMARRAGE_COFFRE") && await Porte("v2.FONCTION_PC", "R_FONCTIONPC_TYPE_FONCTION", "R_FONCTIONPC_TYPE_COFFRE_EXPERIAN"))
+            && await Porte("v2.INTERVENANT_PC_REPER", "INTRPR_DATE_DEMARRAGE_COFFRE"))
             await Lire("""
                 SELECT i.INTRP_FONCTION_PC AS Genre, i.INTRP_NUMERO_SOURCE AS Valeur, r.INTRPR_DATE_DEMARRAGE_COFFRE AS Debut
                 FROM v2.INTERVENANT_PC AS i JOIN v2.INTERVENANT_PC_REPER AS r ON r.INTRPR_ID_INTRPR = i.INTRP_ID_INTRPR
-                JOIN v2.FONCTION_PC AS f ON f.R_FONCTIONPC_VALEUR = i.INTRP_FONCTION_PC AND f.R_FONCTIONPC_TYPE_FONCTION = '0' AND f.R_FONCTIONPC_TYPE_COFFRE_EXPERIAN <> ''
+                JOIN pcol.FonctionOrgane AS f ON f.Code = i.INTRP_FONCTION_PC AND f.TypeFonction = '0' AND f.TypeCoffre <> ''
                 WHERE i.INTRP_ID_PRCLL = @p AND r.INTRPR_DATE_DEMARRAGE_COFFRE IS NOT NULL AND i.INTRP_NUMERO_SOURCE IS NOT NULL
                 """, new SqlParameter("@p", porteur));
         return ouverts;

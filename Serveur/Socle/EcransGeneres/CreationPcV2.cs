@@ -583,7 +583,7 @@ internal static class CreationPcV2
     /// <summary>La juridiction exterieure <paramref name="code"/> si la table de reference la porte (ULT_COMBO_JURIDICTION_EXTERIEURE.cs:17).</summary>
     internal static async Task<bool> JuridictionExisteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT 1 FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @c", ct,
+        await using var r = await geste.LireAsync("SELECT 1 FROM ref.Juridiction WHERE Code = @c", ct,
             new SqlParameter("@c", code));
         return await r.ReadAsync(ct);
     }

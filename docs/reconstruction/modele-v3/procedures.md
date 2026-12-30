@@ -57,3 +57,20 @@ autour d'elle (juges, mandataires, dirigeants, intervenants, établissements, d�
 - `TemoinsCheck` compare la procédure 2023RJ0021 (`Outils/Temoins/cles.json`), avant et après, avec quatorze autres.
 - `EchangesCheck --interjct` : les procédures et leurs dépôts envoyés à l'interconnexion des juridictions sortent comme chez RIG v2 (60 cas tirés au sort de chaque
   extraction). `EstEnvoyeeExperian` et `EstEnvoyeeInfogreffe` reprennent PRCLL_TOP_EXPERIAN et PRCLL_TOP_CENTRA_INFOG : 1 = déjà envoyée.
+
+## 5. Les personnes autour de la procédure (lot 30, 30/12/2026)
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `JURIDICTION_EXTERIEURE` | `ref.Juridiction` (`Base/migrations/REF-132_juridictions.sql`) |
+| `FONCTION_PC`, `CODE_MISSION` | `pcol.FonctionOrgane`, `pcol.TypeMission` (`Base/migrations/PCOL-004_listes-organes.sql`) |
+| `RIG_MOTS_DIRECTEUR_*`, `ACTEUR_SUPP` | archive : plus rien ne les écrit |
+
+Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
+
+1. **Les mots directeurs ne sont pas repris.** RIG v2 y préparait, à chaque geste, les mots d'un courrier que Word fusionnait ensuite. La V3 compose ses courriers
+   depuis les données : elle écrivait encore ces tables et personne ne les relisait. Les écritures sont retirées.
+2. **`ACTEUR_SUPP` n'est pas repris.** RIG v2 y notait le nom d'un juge ou d'un mandataire supprimé. Le journal de la V3 garde la fiche entière.
+3. **`TypeFonction` dit qui peut tenir une fonction** (juge ou mandataire, d'une procédure ou d'une prévention ; 0 : un intervenant) et `EstOrgane` si c'est un organe :
+   les listes proposées à l'écran en viennent, aucun code n'est écrit dans le programme.
+4. **Les formules de politesse et le vocatif d'une juridiction** sont vides partout dans RIG_DEV : non repris.

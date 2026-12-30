@@ -553,7 +553,7 @@ internal sealed partial class ExtractionJudiciaire
         if (coutIp) etape.Dernier.Ult("Cout IP", await CoutIpAsync(derniere));
         // « voie de recours IP » : l'opposition portee devant un autre greffe (I1408), la premiere ; l'operation n'est pas ecrite sans elle.
         if (await Ligne("""
-                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = r.VRCRS_JURIDICTION_EXTERIEURE
+                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN ref.Juridiction AS x ON x.Code = r.VRCRS_JURIDICTION_EXTERIEURE
                 WHERE r.VRCRS_ID_DCJDC = @d AND r.VRCRS_TYPE_RECOURS = 'I1408' ORDER BY r.VRCRS_NUM_ORDRE
                 """, ("@d", derniere["DCJDC_ID_DCJDC"]!)) is { } recours && T(recours, "VRCRS_JURIDICTION_EXTERIEURE").Length > 0)
             etape.Operation("voie de recours IP").Ult("type recours", T(recours, "VRCRS_TYPE_RECOURS")).Ult("code juridiction extérieure", T(recours, "VRCRS_JURIDICTION_EXTERIEURE"))
@@ -649,7 +649,7 @@ internal sealed partial class ExtractionJudiciaire
             var phrase = "Jugement du " + FluxModelesHtml.Texte(await Scalaire("SELECT NomTribunal FROM ref.Greffe WHERE Code = @c",
                                                                                 ("@c", await CodeGreffeAsync())));
             if (T(pc, "PRCLL_JURIDICTION_EXTERIEURE").Length > 0
-                && await Ligne("SELECT R_JURIDICTIO_LIBELLE_ECRAN, R_JURIDICTIO_NOM_TRIBUNAL FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @j",
+                && await Ligne("SELECT Libelle AS R_JURIDICTIO_LIBELLE_ECRAN, NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM ref.Juridiction WHERE Code = @j",
                                ("@j", T(pc, "PRCLL_JURIDICTION_EXTERIEURE"))) is { } j)
             {
                 numPc += " (" + T(j, "R_JURIDICTIO_LIBELLE_ECRAN") + ")";

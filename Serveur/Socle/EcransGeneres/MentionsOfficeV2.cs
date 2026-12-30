@@ -314,10 +314,10 @@ internal static partial class MentionsOfficeV2
         return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)! : "";
     }
 
-    /// <summary>&lt;NOMGREFFE&gt; d'une PC exterieure (:4362-4366) : JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_GREFFE ; vide sans elle.</summary>
+    /// <summary>&lt;NOMGREFFE&gt; d'une PC exterieure (:4362-4366) : ref.Juridiction.NomGreffe ; vide sans elle.</summary>
     private static async Task<string> NomGreffeExterieurAsync(GesteEnCours geste, string juridiction, CancellationToken ct)
-        => juridiction.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct)).Contains("R_JURIDICTIO_NOM_GREFFE") ? ""
-            : await Valeur(geste, "SELECT TOP (1) R_JURIDICTIO_NOM_GREFFE FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @v", juridiction, ct);
+        => juridiction.Length == 0 ? ""
+            : await Valeur(geste, "SELECT TOP (1) NomGreffe FROM ref.Juridiction WHERE Code = @v", juridiction, ct);
 
     /// <summary>Les noms des autres debiteurs de la PC (ListeDebiteursPCAutres, DBTAT_NOM_DEBITEUR), par ordre.</summary>
     private static async Task<List<string>> DebiteursAsync(GesteEnCours geste, int idPc, CancellationToken ct)
@@ -357,17 +357,17 @@ internal static partial class MentionsOfficeV2
     }
 
     /// <summary>&lt;NomTC&gt; (EvenementProcedure.cs:4359-4377) : une PC exterieure, le nom du tribunal de sa juridiction
-    /// (JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_TRIBUNAL) ; sinon le tribunal du greffe, RigGreffe.ParametresEdition.TypeEtNomTribunalMin
+    /// (ref.Juridiction.NomTribunal) ; sinon le tribunal du greffe, RigGreffe.ParametresEdition.TypeEtNomTribunalMin
     /// (RigTools\TOOLS\RigGreffe.cs:1586) : TYPE_GREFFE.NomTribunalMinuscule du CODE_GREFFE du greffe (INFO_GREFFE.CODE_GREFFE), une
     /// espace, PARAM_EDITIONS.PRMED_DE_NOM_MIN (« | » devenus « &lt;BR&gt; », :1541). Vide : la balise manque.</summary>
     internal static async Task<string> TribunalAsync(GesteEnCours geste, bool exterieure, string juridiction, CancellationToken ct)
     {
         if (exterieure)
         {
-            if (juridiction.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct)).Contains("R_JURIDICTIO_NOM_TRIBUNAL")) return "";
-            await using var j = await geste.LireAsync("SELECT TOP (1) R_JURIDICTIO_NOM_TRIBUNAL FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @j", ct,
+            if (juridiction.Length == 0) return "";
+            await using var j = await geste.LireAsync("SELECT TOP (1) NomTribunal FROM ref.Juridiction WHERE Code = @j", ct,
                 new SqlParameter("@j", juridiction));
-            return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "R_JURIDICTIO_NOM_TRIBUNAL").Trim() : "";
+            return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "NomTribunal").Trim() : "";
         }
         var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
             ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
@@ -381,7 +381,7 @@ internal static partial class MentionsOfficeV2
     }
 
     /// <summary>Les mandataires (MANDATAIRE_PC) mis en forme pour la mention : civilite (developpe), nom, complement, adresse
-    /// (AdresseBase.AdresseCompleteForBodacc) ; la mission (CODE_MISSION, developpe).</summary>
+    /// (AdresseBase.AdresseCompleteForBodacc) ; la mission (pcol.TypeMission, developpe).</summary>
     internal static async Task<List<OrganeMof>> OrganesAsync(GesteEnCours geste, IEnumerable<(string Fonction, int Id, string? Mission)> organes, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
@@ -441,10 +441,10 @@ internal static partial class MentionsOfficeV2
 
     private static async Task<string?> MissionAsync(GesteEnCours geste, string? mission, CancellationToken ct)
     {
-        if (mission is null || !(await EditionsV2.ColonnesAsync(geste, "v2.CODE_MISSION", ct)).Contains("R_CODEMISSIO_DEVELOPPE_EDIT")) return null;
-        await using var r = await geste.LireAsync("SELECT R_CODEMISSIO_DEVELOPPE_EDIT FROM v2.CODE_MISSION WHERE R_CODEMISSIO_VALEUR = @m", ct,
+        if (mission is null) return null;
+        await using var r = await geste.LireAsync("SELECT LibelleDeveloppe FROM pcol.TypeMission WHERE Code = @m", ct,
             new SqlParameter("@m", mission));
-        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEMISSIO_DEVELOPPE_EDIT").Trim() is { Length: > 0 } d ? d : null;
+        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "LibelleDeveloppe").Trim() is { Length: > 0 } d ? d : null;
     }
 
     /// <summary>AdresseBase.AdresseCompleteForBodacc (RigMetier\ADRESSE\AdresseBase.cs) sur rcs.Adresse : type special (Toque, Case, Boîte

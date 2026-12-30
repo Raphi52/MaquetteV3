@@ -84,11 +84,10 @@ internal static class IntervenantsPcV2
     /// <summary>Un refus qui met en rouge le champ « Intervenant de la PC › Libellé » et son message.</summary>
     private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
 
-    /// <summary>La fonction figure dans FONCTION_PC (sans cette table, aucune fonction n'est reconnue : refus).</summary>
+    /// <summary>La fonction figure dans pcol.FonctionOrgane.</summary>
     private static async Task<bool> FonctionAsync(GesteEnCours geste, string fonction, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.FONCTION_PC", ct)).Contains("R_FONCTIONPC_VALEUR")) return false;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.FONCTION_PC WHERE R_FONCTIONPC_VALEUR = @f", ct, new SqlParameter("@f", fonction));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.FonctionOrgane WHERE Code = @f", ct, new SqlParameter("@f", fonction));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }
 

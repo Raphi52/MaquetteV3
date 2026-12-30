@@ -81,7 +81,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("JURIDICTION_EXTERIEURE", "R_JURIDICTIO_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEVOIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS INS_M_INS_S"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -147,6 +147,23 @@ public static class Referentiels
                 ("reglage de la compensation entre greffes, que la V3 ne fait pas", "DISTRI_GENE_AUTO EN_COMPTE UNITAIRE_CHEQUE UNITAIRE_VIREMENT MENSUEL_COMPENSA"),
                 ("ressort du greffe : la V3 le lit commune par commune (ref.Commune)", "DEPARTEMENT_ENTIER"),
                 ("telephones et telecopie des autres greffes, qu'aucun ecran ne lit", "PHONE_STANDARD PHONE_RCS PHONE_JUDICIAIRE FAX CODE_ROUTAGE")),
+        },
+        new("JURIDICTION_EXTERIEURE", "Juridiction", "R_JURIDICTIO_VALEUR",
+        [
+            ("R_JURIDICTIO_VALEUR", "Code"), ("R_JURIDICTIO_LIBELLE_ECRAN", "Libelle"), ("R_JURIDICTIO_ABREGE_EDIT", "LibelleAbrege"), ("R_JURIDICTIO_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_JURIDICTIO_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_JURIDICTIO_UTILISABLE_SAISIE", "EstActif"), ("R_JURIDICTIO_NOM_JURIDICTION", "Nom"), ("R_JURIDICTIO_NOM_GREFFE", "NomGreffe"),
+            ("R_JURIDICTIO_NOM_TRIBUNAL", "NomTribunal"), ("R_JURIDICTIO_VILLE", "Ville"), ("R_JURIDICTIO_NUM_VOIE", "NumeroVoie"), ("R_JURIDICTIO_COMPLEMENT_NO", "ComplementNumero"),
+            ("R_JURIDICTIO_TYPE_VOIE", "TypeVoie"), ("R_JURIDICTIO_NOM_VOIE", "NomVoie"), ("R_JURIDICTIO_SUITE_ADRESSE", "SuiteAdresse"), ("R_JURIDICTIO_BOITE_POSTALE", "BoitePostale"),
+            ("R_JURIDICTIO_CODE_POSTAL", "CodePostal"), ("R_JURIDICTIO_LOCALITE_POSTALE", "LocalitePostale"), ("R_JURIDICTIO_CEDEX", "Cedex")
+        ])
+        {
+            EstListe = true, Liens = ["TypeVoie"], Conversions = new() { ["R_JURIDICTIO_TYPE_VOIE"] = Conversion.VideEnNull },
+            HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_JURIDICTION_EXTERIEURE", "PRCLL_JURIDICTION_EXTERIEURE <> ''")]),
+            Ecartees = EcartsDeListe.Ecarter("R_JURIDICTIO_",
+                (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE")),
         },
         new("ANCIEN_CODE_GREFFE", "AncienCodeGreffe", "ANCIEN_CODE",
         [

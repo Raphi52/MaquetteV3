@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     ou « Modification du juge : … », suivie de l'abrégé ;
 ///   - CRÉER (:259-281) : actif, les douze rôles « 9 - Indéterminé » ;
 ///   - SUPPRIMER (:174-198) : refusé quand le juge est lié à une audience, une instance, une décision, une procédure, une mesure, un événement ou un document
-///     (Juge.HaveLiaisonEntite :496-511) ; sinon la demande « Suppression du juge : … », sa trace dans ACTEUR_SUPP (:222-230), puis la ligne.
+///     (Juge.HaveLiaisonEntite :496-511) ; sinon la demande « Suppression du juge : … », sa trace (:222-230 : le journal de la V3, avec la fiche entiere), puis la ligne.
 /// ÉCARTS : une valeur trop longue est refusée avec la longueur de la colonne (RIG v2 la coupe en silence) ; le remplacement d'un juge lié, que RIG v2 ouvre alors
 /// (PROC_SUPP_ACTEUR_JUD), est un autre écran : le refus dit par quoi le juge est tenu.
 /// </summary>
@@ -265,13 +265,6 @@ internal static class FichesJuge
         var nom = $"{(fiche[Civilite] is "PM" or "ND" ? "" : civilite)} {fiche[Nom]} {fiche[Prenom]}".Trim();                                             // Outils.FormerNomComplet
         var (_, _, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, Procedure, $"Suppression du juge : {nom}", ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
-        static string Couper(string s, int n) => s.Length <= n ? s : s[..n];
-        await geste.InsererAsync("v2.ACTEUR_SUPP", "ACTSUP_ID_ACTSUP", new Dictionary<string, object?>
-        {
-            ["ACTSUP_TABLE_SUPP"] = "JUGE", ["ACTSUP_ID_SUPP"] = id, ["ACTSUP_REQUETE"] = "Aucune mise à jour à faire", ["ACTSUP_DATE_CREATION"] = geste.Maintenant,
-            ["ACTSUP_AUTEUR"] = Couper($"{geste.Agent.NomAffiche} ({geste.Agent.CompteWindows})", 128),
-            ["ACTSUP_SUPP_DESIGNATION"] = $"{nom} {(fiche[Abrege].Length > 0 ? $"({fiche[Abrege]})" : "")}", ["ACTSUP_REMPL_DESIGNATION"] = "",
-        }, ct);
         await geste.EcrireAsync("DELETE FROM v2.JUGE WHERE JUG_ID_JUG = @id", ct, new SqlParameter("@id", id));
         return IssueGeste.Ecrit($"Juge {nom} supprimé.", [id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("reglage", $"le juge {nom}", $"Juge-{id}", "a supprime", fiche.Where(x => x.Value.Length > 0).ToDictionary(x => x.Key, x => x.Value), null));

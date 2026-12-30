@@ -4,8 +4,6 @@
 -- Les tables, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 26/11/2026). jeu.ProcedureCollectiveV2
 -- est creee par le banc (Program.cs), recreee ici a l'IDENTIQUE si besoin ;
 -- elles recoivent les colonnes de ce lot, nullables (des lignes d'autres jeux n'en ont pas).
-IF OBJECT_ID(N'v2.JURIDICTION_EXTERIEURE') IS NULL
-    CREATE TABLE v2.JURIDICTION_EXTERIEURE (R_JURIDICTIO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_JURIDICTIO_LIBELLE_ECRAN varchar(35) NOT NULL);
 
 -- Les compteurs (num.Compteur, NUM-001) s'ils manquent : JPCEX (PC exterieure, lettre EX comme RIG_DEV : 2026EX0008, lu le
 -- 26/11/2026) et DMD (demandes).
@@ -18,7 +16,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num
 
 -- Les references : la juridiction J15EX, le type de voie R15 (son libelle d'ecran va dans l'adresse du client).
 EXEC sp_executesql N'
-INSERT INTO v2.JURIDICTION_EXTERIEURE (R_JURIDICTIO_VALEUR, R_JURIDICTIO_LIBELLE_ECRAN) VALUES (''J15EX'', ''GTC du banc'');
+INSERT INTO ref.Juridiction (Code, Libelle) VALUES (''J15EX'', ''GTC du banc'');
 INSERT INTO ref.TypeVoie (Code, Libelle) VALUES (''R15'', ''rue du banc'');';
 
 -- Les debiteurs : A, dossier RCS d'une personne morale (civilite PM) avec adresse (voie R15, BP, CEDEX) ; B, non-inscrit d'une
@@ -269,23 +267,20 @@ INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_ACTIF, J
 -- LOT 8 (suite, 03/12/2026) : LE TEXTE NARRATIF ET LA MENTION D'OFFICE D'UNE PC CREEE (MentionsOfficeV2.cs). Identifiants 1 516 6xx.
 -- Le nom du tribunal de la juridiction exterieure J15EX (<NomTC> d'une PC exterieure, EvenementProcedure.cs:4362-4366) ; la civilite
 -- developpee de « ME » (Maitre, celle de RIG_DEV) ; l'adresse du mandataire ABMDJ (MandataireToStringForMOF : nom, adresse « BODACC ») ;
--- la mission ASS developpee (CODE_MISSION) ; N15RJ, le masque de 1RJ de RIG_DEV (lu le 03/12/2026 : mandataire, administrateur et sa
+-- la mission ASS developpee (pcol.TypeMission) ; N15RJ, le masque de 1RJ de RIG_DEV (lu le 03/12/2026 : mandataire, administrateur et sa
 -- mission, cessation), type C, code BDF RJ1 ; N15PA, une balise <DatePA> que la V3 ne saisit pas (le texte reste a completer).
-IF COL_LENGTH('v2.JURIDICTION_EXTERIEURE', 'R_JURIDICTIO_NOM_TRIBUNAL') IS NULL ALTER TABLE v2.JURIDICTION_EXTERIEURE ADD R_JURIDICTIO_NOM_TRIBUNAL varchar(128) NULL;
 IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_ID_ADRBS') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_ID_ADRBS int NULL;
-IF OBJECT_ID(N'v2.CODE_MISSION') IS NULL
-    CREATE TABLE v2.CODE_MISSION (R_CODEMISSIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMISSIO_DEVELOPPE_EDIT varchar(1000) NOT NULL);
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES
     (1516611, '3', 'RUE DES MANDATAIRES', '38000', 'GRENOBLE', 'FRA');
 SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
-UPDATE v2.JURIDICTION_EXTERIEURE SET R_JURIDICTIO_NOM_TRIBUNAL = ''Tribunal de Commerce du Banc'' WHERE R_JURIDICTIO_VALEUR = ''J15EX'';
+UPDATE ref.Juridiction SET NomTribunal = ''Tribunal de Commerce du Banc'' WHERE Code = ''J15EX'';
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''ME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''ME'', ''Me'');
 UPDATE ref.Civilite SET LibelleDeveloppe = ''Maître'' WHERE Code = ''ME'';
 UPDATE v2.MANDATAIRE_PC SET MNDPC_ID_ADRBS = 1516611 WHERE MNDPC_ID_MNDPC = 1516371;
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_MISSION WHERE R_CODEMISSIO_VALEUR = ''ASS'')
-    INSERT INTO v2.CODE_MISSION (R_CODEMISSIO_VALEUR, R_CODEMISSIO_DEVELOPPE_EDIT) VALUES (''ASS'', ''assistance'');
+IF NOT EXISTS (SELECT 1 FROM pcol.TypeMission WHERE Code = ''ASS'')
+    INSERT INTO pcol.TypeMission (Code, LibelleDeveloppe) VALUES (''ASS'', ''assistance'');
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT_PC,
     R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF, R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
     (''N15RJ'', ''Ouverture RJ du banc'', ''1'', 0, ''ouverture du redressement du banc'', ''C'', ''RJ1'',
@@ -302,7 +297,7 @@ WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = 'PCPRV_LA_SOCIET
 -- Lot 37 (plan-0b5d53ce, 09/12/2026) : LES BALISES DE LA PC A SA CREATION (GetValeurTagMOF, EvenementProcedure.cs:4245-4357) ; jeu :
 -- Jeux/Apres/PROC_NPC.gestes. N15DIR, sans mention (type vide : le texte narratif seul) : <DIRIGEANTPC>, <RCS> et <ACTIVITEPC> lisent la PC
 -- que la creation vient d'ecrire, ses dirigeants et etablissements recopies du debiteur. N15GRF : <NOMGREFFE> d'une PC exterieure, sans
--- R_JURIDICTIO_NOM_GREFFE pour J15EX : a completer, refuse APRES l'ecriture de la PC (la transaction annulee).
+-- ref.Juridiction.NomGreffe pour J15EX : a completer, refuse APRES l'ecriture de la PC (la transaction annulee).
 EXEC sp_executesql N'
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT_PC,
     R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF, R_CODEEVEPRO_MASQUE_NARRATIF) VALUES

@@ -1542,7 +1542,7 @@ internal static partial class EtapesInstanceV2
         }
         foreach (var (champ, table, colonne) in new[]
                  {
-                     (ChampJuridictionExterieure, "v2.JURIDICTION_EXTERIEURE", "R_JURIDICTIO_VALEUR"), (ChampQualifJuridiction, "v2.QUALIF_JURIDICTION", "R_QUALIFJURI_VALEUR"),
+                     (ChampJuridictionExterieure, "ref.Juridiction", "Code"), (ChampQualifJuridiction, "v2.QUALIF_JURIDICTION", "R_QUALIFJURI_VALEUR"),
                      (ChampCodeActeRecours, "pcol.TypeActeProcedure", "Code"), (ChampSensRecours, "v2.SENS_GENERAL", "R_SENSGENERA_VALEUR"),
                  })
             if (Code(Saisi(champ)) is { Length: > 0 } code && !await ExisteAsync(geste, table, colonne, code, ct))
