@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES HYPOTHEQUES MARITIMES (lot 19 du plan-30d57fd7), compile TEL QUEL sous .NET Framework 4.8 : les trois envois de EdiHypothequesMaritimes (creation, modification, radiation), leur
+       message (HypothequesMaritimes.Json.cs) et les outils d'AmiSystem qui l'ecrivent. SocleMaritime.cs ne remplace que les tables et l'appel au portail : l'inscription lui est donnee en JSON. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleMaritime</AssemblyName>
+    <RootNamespace>OracleMaritime</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591</NoWarn>
+    <Envois>$(SourcesV2)\Edi\DLL\EdiMetier\EdiHypothequesMaritimes</Envois>
+    <Ami>$(SourcesV2)\Outils\AmiDLL\AmiSystem</Ami>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Compile Include="SocleMaritime.cs" />
+    <Compile Include="$(Envois)\HypothequesMaritimesEdi.cs" Link="V2\HypothequesMaritimesEdi.cs" />
+    <Compile Include="$(Envois)\HypothequesMaritimesEdiSortant.cs" Link="V2\HypothequesMaritimesEdiSortant.cs" />
+    <Compile Include="$(Envois)\HypothequesMaritimesModifEdiSortant.cs" Link="V2\HypothequesMaritimesModifEdiSortant.cs" />
+    <Compile Include="$(Envois)\HypothequesMaritimesRadieEdiSortant.cs" Link="V2\HypothequesMaritimesRadieEdiSortant.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigServiceWeb\HypothequesMaritimes.Json.cs" Link="V2\HypothequesMaritimes.Json.cs" />
+    <Compile Include="$(Ami)\AmiJson.cs;$(Ami)\AmiSerialisation.cs;$(Ami)\AmiString.cs;$(Ami)\ListeParametre.cs;$(Ami)\HexEncoding.cs;$(Ami)\AmiStream.cs" Link="V2\%(Filename).cs" />
+  </ItemGroup>
+
+</Project>
