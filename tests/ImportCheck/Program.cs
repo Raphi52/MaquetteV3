@@ -662,6 +662,15 @@ if (code != 1) Console.WriteLine(sortie);
 await Executer(v3.Connexion, "DROP TABLE fus.Envoi; DELETE FROM imp.Correspondance WHERE TableV3 = N'fus.Envoi';");
 await Executer(v2.Connexion, "DROP TABLE dbo.ENVOI;");
 
+// Des identifiants neufs suivent les numeros de la V2, meme quand elle rend ses lignes dans un autre ordre (ici rangees par nom).
+await Executer(v2.Connexion, "CREATE TABLE dbo.RANGEE (RNG_ID int NOT NULL PRIMARY KEY NONCLUSTERED, RNG_NOM varchar(20) NOT NULL); CREATE CLUSTERED INDEX IX_RANGEE ON dbo.RANGEE (RNG_NOM); INSERT INTO dbo.RANGEE VALUES (1, 'Zoe'), (2, 'Marc'), (3, 'Abel');");
+await Executer(v3.Connexion, "CREATE TABLE fus.Rangee (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Rangee PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL); CREATE UNIQUE INDEX UX_Rangee_IdV2 ON fus.Rangee (IdV2) WHERE IdV2 IS NOT NULL;");
+var rangee = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fus", [.. TouteFusion(), Tiree("fus.Rangee", new OrigineV2("RANGEE", "RNG_ID", [new("RNG_NOM", "Nom")]), "1 = 1")])] });
+var ranges = await Texte(v3.Connexion, "SELECT STRING_AGG(Nom, ',') WITHIN GROUP (ORDER BY Id) FROM fus.Rangee;");
+Exiger(rangee.Etat == "Fini" && ranges == "Zoe,Marc,Abel", $"J. des identifiants neufs dans l'ordre des numeros de la V2 ({ranges} ; {rangee.Etat}, {rangee.Motif})");
+await Executer(v3.Connexion, "DROP TABLE fus.Rangee; DELETE FROM imp.Correspondance WHERE TableV3 = N'fus.Rangee';");
+await Executer(v2.Connexion, "DROP TABLE dbo.RANGEE;");
+
 // --- K. Une liste de codes, et les gardes de la carte -------------------------------------------------------------------------------------------
 Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Code, '=', Libelle), ',') WITHIN GROUP (ORDER BY Code) FROM fus.Couleur;") == "R=Rouge,V=Vert"
        && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM imp.Correspondance WHERE TableV3 = N'fus.Couleur';") is 0,

@@ -71,7 +71,7 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 
 -- LA COLONNE « JUGE » DE L'ORDRE DES AFFAIRES (troisieme controle du lot 7, 27/11/2026 ; FichesAudienceV2.PreparationAsync,
 -- OPE_ORDRE_INSTANCE.cs:69-107). Les tables des organes de PC : les definitions de PROC_CHM.sql (joue avant). Aucune ligne dans
--- jeu.ProcedureCollectiveV2 (lue sans filtre par PROC_MPC) : les organes visent les PC 1703911-1703913 par leur identifiant.
+-- jeu.ProcedureCollectiveV2 (lue sans filtre par PROC_MPC, qui les montre : PROC_MPC.attendu) : les PC 1703911-1703916, sans numero ; un organe vise sa PC par une cle (lot 30).
 --   - 1703130 (17/12/2001, P17S, sans section) : 2026J17671 (PC 1703911 : un JC en mission au rang 1, un JCT en mission au rang 2,
 --     un JCT en fin de mission au rang 1) -> le JCT en mission, « M. TITULAIRE Luc » ; 2026J17672 (PC 1703912 : un JC seul, civilite
 --     ND, sans prenom) -> « COLLEGE » ; 2026J17673, sans PC -> vide ;
@@ -81,6 +81,8 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 -- Les trois audiences ont leurs numeros attribues : « Valider » sans recalcul les refuse sans rien ecrire, la fiche se relit.
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
 EXEC sp_executesql N'
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR) VALUES (1703911, ''PREP JUGE T'', 0, 0),
+    (1703912, ''PREP JUGE C'', 0, 0), (1703913, ''PREP SANCTION'', 0, 0), (1703914, ''PREP PC ORGANES'', 0, 0), (1703915, ''PREP PC ADMIN SEUL'', 0, 0), (1703916, ''PREP SANCTION RANGS'', 0, 0);
 INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES
     (1703311, ''M.'', ''TITULAIRE'', ''Luc'', 1), (1703312, ''MME'', ''SUPPLEANT'', ''Ida'', 1), (1703313, ''M.'', ''PARTI'', ''Max'', 1),
     (1703314, ''ND'', ''COLLEGE'', NULL, 1), (1703315, ''MME'', ''JUGEPC'', ''Ana'', 1);
@@ -110,7 +112,7 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 --     (FINI, ecarte ; jumeau : le MDJ), un ADJ en mission (ADMIN SCP). Ordre de la liste de la PC : fonction decroissante (MDJ avant
 --     LIQ), MandatairePC_PC.cs:257 -> « [2] MANDA /LIQUI Paul » (le « / » de chacun apres Trim, le dernier retire) et « ADMIN SCP » ;
 --   - 2026J17677 (PC 1703915) : un ADJ seul en mission (SOLO), un MDJ en fin de mission (ecarte) -> mandataire vide, « SOLO ».
--- Aucun juge-commissaire pour ces PC : la colonne « Juge » reste vide. Aucune ligne dans jeu.ProcedureCollectiveV2 (lue sans filtre).
+-- Aucun juge-commissaire pour ces PC : la colonne « Juge » reste vide.
 EXEC sp_executesql N'
 INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES
     (1703714, ''ME'', ''MANDA'', NULL), (1703715, ''ME'', ''LIQUI'', ''Paul''), (1703716, ''ME'', ''FINI'', NULL),

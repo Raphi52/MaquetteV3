@@ -458,6 +458,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'RUE');
             IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'M.') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('M.', 'M');
             IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MLLE') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('MLLE', 'Mlle');
+            UPDATE ref.Civilite SET LibelleAbrege = CASE Code WHEN 'M.' THEN 'M' ELSE 'Mlle' END WHERE Code IN ('M.', 'MLLE') AND LibelleAbrege IS NULL;
             INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
             INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
             SET IDENTITY_INSERT rcs.Adresse ON;

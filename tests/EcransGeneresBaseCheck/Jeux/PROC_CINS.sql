@@ -246,7 +246,8 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 -- celle de son Kbis le bloque, parce qu'il est un X2 (CNF-5). Tables creees si elles manquent, colonnes de RIG v2 ; les INSERT passent par EXEC (ils
 -- referencent une table ou une colonne creee dans ce meme lot).
 -- DEBITEUR_AUTRE a la definition de RIG_DEV de Retires/PROC_DEBITEURS_MULTIPLES.sql (jouee ensuite : sa creation est sautee si la table existe, et
--- ses lignes ont TOUTES ces colonnes). Le lien de ce dossier : une extension de la PC 1313990, identifiant sans PC posee (seul le lien compte ici).
+-- ses lignes ont TOUTES ces colonnes). Le lien de ce dossier : une extension de la PC 1313990, sans numero (seul le lien compte ici ; la liste de PROC_MPC la montre).
+EXEC('INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR) VALUES (1313990, ''PC MENTION DU BANC'', 0, 0);');
 EXEC('INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_DATE_EXTENSION,
     DBTAT_INSCRIT_REGISTRE_METIER, DBTAT_ID_DSRCS) VALUES (1313991, 1313990, 1313305, 1, ''MENTION DU BANC'', 1, ''20100101'', 0, 1313306);');
 EXEC('IF NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''PCVEC'') INSERT INTO rcs.TypeMention (Code, Nature) VALUES (''PCVEC'', ''P'');');

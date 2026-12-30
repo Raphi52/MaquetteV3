@@ -848,7 +848,9 @@ public static class MoteurImport
         var chrono = Stopwatch.StartNew();
         var t = c.Catalogue[r.Table.Cible];
         LectureV2.ExigerLecture(r.Table.Source);
-        await using var cmd = new SqlCommand(r.Table.Source, c.Lecture) { CommandTimeout = 0 };
+        // Des identifiants neufs suivent l'ordre de la V2 : une liste triee par numero reste dans le meme ordre (TemoinsCheck, 30/12/2026 : les liquidateurs d'une procedure s'inversaient).
+        var ordre = t.Identite is not null && r.Table.Origine is not null && !r.Table.ReprendIdentifiant ? $" ORDER BY {t.SqlReprise}" : "";
+        await using var cmd = new SqlCommand(r.Table.Source + ordre, c.Lecture) { CommandTimeout = 0 };
         await using var lecteur = await cmd.ExecuteReaderAsync(ct);
         var noms = Enumerable.Range(0, lecteur.FieldCount).Select(lecteur.GetName).ToList();
         static bool Egal(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

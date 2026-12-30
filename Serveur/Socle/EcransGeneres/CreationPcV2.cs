@@ -362,6 +362,7 @@ internal static class CreationPcV2
             }
             foreach (var ligne in lignes)
             {
+                if (ligne["IdIdentite"] is int identite) ligne["IdIdentite"] = await PersonnesRcs.AvecCiviliteAsync(geste, identite, ct);
                 ligne["Qualite"] = "Dirigeant";
                 ligne[OrganesPc.Porteur(porteur)] = idPc;
                 ligne["Ordre"] = (short)(++dirigeants);

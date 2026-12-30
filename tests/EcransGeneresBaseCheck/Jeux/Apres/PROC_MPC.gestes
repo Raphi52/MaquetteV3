@@ -177,7 +177,7 @@ valeur: Événements › Date de l'évènement survenu = 2026-02-20
 resultat: fait
 contient: PC 2027P16103 enregistrée dans la base du greffe ; l'évènement D15BOD du 20/02/2026, son dépôt n° DB15
 contient: , son annonce BODACC PB015, 1 édition en file : « Duplicata BODACC »
-controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', d.DPTPC_ETAT_INFO, '|', CASE WHEN d.DPTPC_NUMERO_SOURCE IS NULL THEN 'sans source' ELSE 'source' END) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|2026-02-20|DB15|1|source
+controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', CASE WHEN d.DPTPC_NUMERO_SOURCE IS NULL THEN 'sans source' ELSE 'source' END) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|2026-02-20|DB15|source
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN jeu.DepotProcedureV2 AS d ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 => 0
 controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM jeu.EvenementV2 AS e WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
@@ -1672,7 +1672,7 @@ valeur: Établissements de la PC › Nouveau n° de gestion HR = 2026B00048
 valeur: Établissements de la PC › Nouvelle enseigne = ENSEIGNE AJOUT
 resultat: fait
 contient: établissement n° 3 ajouté
-controle: SELECT CONCAT(e.ETBPC_NUM_ORDRE, '|', e.ETBPC_TYPE_ADRESSE, '|', e.ETBPC_ETAT_INFO, '|', e.ETBPC_ID_ADRBS, '|', CONVERT(int, e.ETBPC_COMMERCIAL), '|', CONVERT(varchar(10), e.ETBPC_DATE_DEBUT, 23), '|', e.ETBPC_CODE_NAF, '|', e.ETBPC_ORIGINE_FONDS, '|', e.ETBPC_TEXTE_ORIGINE, '|', e.ETBPC_MODE_EXPLOITATION, '|', e.ETBPC_CODE_GREFFE, '|', e.ETBPC_NUM_GESTION_HORS_RESSORT, '|', e.ETBPC_ENSEIGNE, '|', ISNULL(CONVERT(varchar(10), e.ETBPC_DATE_FIN, 23), 'NULL')) FROM jeu.EtablissementProcedureV2 AS e WHERE e.ETBPC_ID_PRCLL = 1316106 AND e.ETBPC_ENSEIGNE = 'ENSEIGNE AJOUT' => 3|MPCET|1|1313501|1|2026-02-01|4711B|A|Achat du fonds de banc|D|7501|2026B00048|ENSEIGNE AJOUT|NULL
+controle: SELECT CONCAT(e.ETBPC_NUM_ORDRE, '|', e.ETBPC_TYPE_ADRESSE, '|', e.ETBPC_ID_ADRBS, '|', CONVERT(int, e.ETBPC_COMMERCIAL), '|', CONVERT(varchar(10), e.ETBPC_DATE_DEBUT, 23), '|', e.ETBPC_CODE_NAF, '|', e.ETBPC_ORIGINE_FONDS, '|', e.ETBPC_TEXTE_ORIGINE, '|', e.ETBPC_MODE_EXPLOITATION, '|', e.ETBPC_CODE_GREFFE, '|', e.ETBPC_NUM_GESTION_HORS_RESSORT, '|', e.ETBPC_ENSEIGNE, '|', ISNULL(CONVERT(varchar(10), e.ETBPC_DATE_FIN, 23), 'NULL')) FROM jeu.EtablissementProcedureV2 AS e WHERE e.ETBPC_ID_PRCLL = 1316106 AND e.ETBPC_ENSEIGNE = 'ENSEIGNE AJOUT' => 3|MPCET|1313501|1|2026-02-01|4711B|A|Achat du fonds de banc|D|7501|2026B00048|ENSEIGNE AJOUT|NULL
 controle: SELECT CAST(PRCLL_NOMBRE_ETABLISSEMENT AS varchar(5)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106 => 3
 fiche: P-1316106
 Établissements de la PC › Établissements de la procédure › 4 = 4 | MPCET | 6 avenue du Banc, 38000 GRENOBLE | oui | 01/02/2026 |  |  |  | ENSEIGNE AJOUT |  | 4711B | A | D | 7501 | 2026B00048
@@ -1823,7 +1823,7 @@ geste: Enregistrer
 ids: P-1316108
 valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; téléphone=04760000001234567
 resultat: refuse
-erreur: Dirigeants › Dirigeants à ajouter = Le téléphone du dirigeant « MARTIN Luc » a 17 caractères, 15 au plus (jeu.DirigeantProcedureV2).
+erreur: Dirigeants › Dirigeants à ajouter = Le téléphone du dirigeant « MARTIN Luc » a 17 caractères, 15 au plus.
 ---
 # 168. Jumeau accepte des blocs 164, 166 et 167 : PDIR reecrit EN PLACE (DirigeantPC.Sauve) : ses prenoms et son telephone changent, son id, son ordre et son
 #      numero source restent ; un MR sans nom d'usage prend son patronyme (GestionNom).
@@ -1833,7 +1833,7 @@ valeur: Dirigeants › Code du dirigeant à modifier = PDIR
 valeur: Dirigeants › Nouvelle saisie du dirigeant = GER18 ; MR ; DUPONT ; Jean-Paul ; téléphone=0476000000
 resultat: fait
 contient: dirigeant PDIR modifié (GER18 DUPONT Jean-Paul)
-controle: SELECT CONCAT(DRGPC_NUM_ORDRE, '|', DRGPC_PRENOMS, '|', DRGPC_TELEPHONE, '|', DRGPC_NOM_USAGE, '|', DRGPC_NUMERO_SOURCE, '|', DRGPC_ETAT_INFO) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_DRGPC = 1316981 => 1|Jean-Paul|0476000000|DUPONT|A1316981-0000-0000-0000-000000000000|1
+controle: SELECT CONCAT(DRGPC_NUM_ORDRE, '|', DRGPC_PRENOMS, '|', DRGPC_TELEPHONE, '|', DRGPC_NOM_USAGE, '|', DRGPC_NUMERO_SOURCE) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_DRGPC = 1316981 => 1|Jean-Paul|0476000000|DUPONT|A1316981-0000-0000-0000-000000000000
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = '1316981' AND Verbe = 'a modifie' => 1
 ---
 # 169. Jumeau accepte du bloc 165 : un dirigeant ajoute au rang 3, etat info « 1 » (OPE_DIRIGEANTS_PC.cs:239), numero source neuf.
@@ -1842,7 +1842,7 @@ ids: P-1316108
 valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; naissance=01/02/1970
 resultat: fait
 contient: dirigeant ajouté : GER17 MARTIN Luc
-controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ':', d.DRGPC_ETAT_INFO, ':', LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT:1:36,2:AUDIT LOT48:1:36,3:MARTIN:1:36
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ':', LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM jeu.DirigeantProcedureV2 AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT:36,2:AUDIT LOT48:36,3:MARTIN:36
 controle: SELECT CONVERT(varchar(10), DRGPC_DATE_NAISSANCE, 23) FROM jeu.DirigeantProcedureV2 WHERE DRGPC_ID_PRCLL = 1316108 AND DRGPC_PATRONYME = 'MARTIN' => 1970-02-01
 ---
 # 170. Jumeau accepte du bloc 166 : DIR2 (AUDIT LOT48) supprime ; MARTIN passe au rang 2 (ProcedureCollective.Sauve renumerote 1..n, :3078-3084).

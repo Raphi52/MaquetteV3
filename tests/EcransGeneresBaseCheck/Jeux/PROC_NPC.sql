@@ -120,8 +120,8 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (1516301, 1516301, 'B1', '1990B16301', '516301000', '19900101', 'C', 0, '19900101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
-INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES
-    (''SPM'', 0), (''EPM'', 0), (''SEC'', 0), (''ANC'', 1), (''XPP'', 0);
+INSERT INTO ref.TypeAdresse (Code) SELECT v.c FROM (VALUES (''SPM''), (''EPM''), (''SEC''), (''ANC''), (''XPP'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = v.c);
+UPDATE ref.TypeAdresse SET EstAncienEtablissement = CASE WHEN Code = ''ANC'' THEN 1 ELSE 0 END WHERE Code IN (''SPM'', ''EPM'', ''SEC'', ''ANC'', ''XPP'');
 INSERT INTO jeu.Activite (Id, IdDossier, IdEtablissement, ActiviteDeclaree, CodeNaf) VALUES
     (1516321, 1516301, NULL, ''Activité du dossier'', ''4711A''), (1516322, 1516301, 1516333, ''Activité du secondaire'', ''5610A'');
 INSERT INTO jeu.Etablissement (Id, IdDossier, IdAdresse, TypeAdresse, EstSupprime, EstCommercial,
@@ -200,10 +200,11 @@ SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 UPDATE ref.Juridiction SET NomTribunal = ''Tribunal de Commerce du Banc'' WHERE Code = ''J15EX'';
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''ME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''ME'', ''Me'');
-UPDATE ref.Civilite SET LibelleDeveloppe = ''Maître'' WHERE Code = ''ME'';
+UPDATE ref.Civilite SET LibelleDeveloppe = ''Maître'', LibelleAbrege = ISNULL(LibelleAbrege, ''Me'') WHERE Code = ''ME'';
 UPDATE jeu.MandataireNommeV2 SET MNDPC_ID_ADRBS = 1516611 WHERE MNDPC_ID_MNDPC = 1516371;
 IF NOT EXISTS (SELECT 1 FROM pcol.TypeMission WHERE Code = ''ASS'')
     INSERT INTO pcol.TypeMission (Code, LibelleDeveloppe) VALUES (''ASS'', ''assistance'');
+UPDATE pcol.TypeMission SET LibelleDeveloppe = ''assistance'' WHERE Code = ''ASS'';
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT_PC,
     R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF, R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
     (''N15RJ'', ''Ouverture RJ du banc'', ''1'', 0, ''ouverture du redressement du banc'', ''C'', ''RJ1'',

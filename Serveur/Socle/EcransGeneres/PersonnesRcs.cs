@@ -131,6 +131,22 @@ internal static class PersonnesRcs
         await geste.InsererAsync(table, "IdDossier", new Dictionary<string, object?>(valeurs) { ["IdDossier"] = idDossier, ["IdIdentite"] = identite }, ct);
     }
 
+    /// <summary>L'identite <paramref name="id"/>, ou, quand elle nomme une personne morale sans civilite (le registre n'en ecrit pas), la meme a la civilite « PM » que RIG v2 donne a un dirigeant
+    /// recopie dans une procedure : sans elle, les listes et les textes de la procedure l'ecartent. Le nom courant de la personne ne change pas.</summary>
+    public static async Task<int> AvecCiviliteAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        var valeurs = new Dictionary<string, object?>();
+        int personne;
+        await using (var r = await geste.LireAsync($"SELECT IdPersonne, {string.Join(", ", Colonnes)} FROM rcs.Identite WHERE Id = @id AND Denomination IS NOT NULL AND Civilite IS NULL", ct, new SqlParameter("@id", id)))
+        {
+            if (!await r.ReadAsync(ct)) return id;
+            personne = r.GetInt32(0);
+            for (var i = 1; i < r.FieldCount; i++) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+        }
+        valeurs["Civilite"] = "PM";
+        return await AjouterAsync(geste, personne, valeurs, ct, courante: false);
+    }
+
     private static async Task<int> AjouterAsync(GesteEnCours geste, int personne, Dictionary<string, object?> valeurs, CancellationToken ct, bool courante = true)
     {
         if (courante) await geste.EcrireAsync("UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne = @p AND EstCourante = 1", ct, new SqlParameter("@p", personne));

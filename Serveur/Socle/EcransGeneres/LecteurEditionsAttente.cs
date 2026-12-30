@@ -359,13 +359,13 @@ internal static class LecteurEditionsAttente
         return colonnes;
     }
 
-    /// <summary>La table v2.<paramref name="table"/> porte toutes les <paramref name="colonnes"/> (table ou vue de la base). Une base qui
+    /// <summary>La table <paramref name="table"/> (son schema compris) porte toutes les <paramref name="colonnes"/> (table ou vue de la base). Une base qui
     /// ne les a pas toutes -- un banc dont les jeux creent la table avec d'autres colonnes -- n'en lit rien : un SELECT qui nomme une
     /// colonne ou une table absente echoue.</summary>
     private static async Task<bool> ColonnesPresentesAsync(BaseLue baseGreffe, CancellationToken ct, string table, params string[] colonnes)
     {
         var n = await baseGreffe.ValeurAsync($"""
-            SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'v2.{table}')
+            SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'{table}')
               AND c.name IN ({string.Join(", ", colonnes.Select(c => $"N'{c}'"))})
             """, ct);
         return Convert.ToInt32(n, CultureInfo.InvariantCulture) == colonnes.Length;
@@ -443,7 +443,7 @@ internal static class LecteurEditionsAttente
                 if (titulaire.Length > 0 && !titulaires.Contains(titulaire, StringComparer.OrdinalIgnoreCase)) titulaires.Add(titulaire);
             }
         }
-        await LireAsync("DESTINATAIRE_INSTITUTIONNEL", ["DTINS_NOM_COFFRE", "DTINS_LIBELLE"], """
+        await LireAsync("v2.DESTINATAIRE_INSTITUTIONNEL", ["DTINS_NOM_COFFRE", "DTINS_LIBELLE"], """
             SELECT DTINS_NOM_COFFRE AS Nom, DTINS_LIBELLE AS Titulaire FROM v2.DESTINATAIRE_INSTITUTIONNEL
             WHERE LTRIM(RTRIM(ISNULL(DTINS_NOM_COFFRE, ''))) <> '' ORDER BY DTINS_NOM_COFFRE, DTINS_LIBELLE
             """);

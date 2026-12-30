@@ -242,6 +242,7 @@ IF NOT EXISTS (SELECT 1 FROM rcs.FonctionDirigeant WHERE Code = ''GER17'')
 IF NOT EXISTS (SELECT 1 FROM rcs.FonctionDirigeant WHERE Code = ''CAC17'')
     INSERT INTO rcs.FonctionDirigeant (Code, Libelle, EstRepresentantLegal) VALUES (''CAC17'', ''Commissaire lot 16'', 0);
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MR'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''MR'', ''M.'');
+UPDATE ref.Civilite SET LibelleAbrege = ''M.'' WHERE Code = ''MR'' AND LibelleAbrege IS NULL;
 INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, IdAdresse) VALUES
     (1706780, 1706732, 0, 0, ''CAC17'', 1706501), (1706781, 1706732, 1, 1, ''GER17'', 1706501), (1706782, 1706732, 2, 0, ''GER17'', 1706502);
 INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, NomUsage, Prenom) VALUES
