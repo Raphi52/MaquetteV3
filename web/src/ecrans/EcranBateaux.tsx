@@ -6,6 +6,7 @@ import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
 import { EnCours, PointEtat } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
 import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
 import {
@@ -16,6 +17,7 @@ import { Cellule, ecrireLignes, lireLignes, type LigneEditable } from './formes/
 
 const NOUVEAU = 'nouveau'
 const BATEAU = 'Bateau', COPROPRIETE = 'Copropriété', PARTS = 'Copropriétaires', NATURE = 'Nature', NAVIRE = 'Navire', FLUVIAL = 'Bateau fluvial'
+const LIEES = 'Inscriptions liées', PRECEDENTES = 'Fiches précédentes'
 const ETAT = "Éditer l'état des inscriptions"
 const FILTRES = [['', 'Tous'], ['Navire', 'Navires'], ['Bateau fluvial', 'Bateaux fluviaux']] as const
 /** Les champs d'une seule nature ; « Nom » est des deux. */
@@ -68,7 +70,7 @@ export function EcranBateaux({ descripteur: d }: { descripteur: DescripteurEcran
             {lignes.length === 0 && <li><p className="rig-eg-note" role="note">{etablie || lues.vue?.mode === 'exemple' ? 'Aucun bateau ne répond à cette recherche.' : 'Lecture des bateaux…'}</p></li>}
           </ul>
           {lues.vue?.message && <p className="rig-eg-note" role="note">{lues.vue.message}</p>}
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { ouvrir(NOUVEAU); annoncer(null) }}>Nouveau bateau</button>
+          <div className="rig-gestes-hauts"><button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { ouvrir(NOUVEAU); annoncer(null) }}>Nouveau bateau</button></div>
         </aside>
         <section className="rig-zone rig-panneau rig-insm__fiche" aria-label="Le bateau">
           <Annonce texte={annonce} />
@@ -152,8 +154,8 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }:
   }
 
   if (!neuf && !exemple && fiche === null) return <p className="rig-eg-note" role="note">{lue?.message ?? 'Lecture du bateau…'}</p>
-  const inscriptions = champLu(fiche, 'Inscriptions liées', 'Inscriptions du bateau')?.lignes ?? []
-  const anciennes = champLu(fiche, 'Fiches précédentes', 'Anciennes fiches')
+  const inscriptions = champLu(fiche, LIEES, 'Inscriptions du bateau')?.lignes ?? []
+  const anciennes = champLu(fiche, PRECEDENTES, 'Anciennes fiches')
   const fautePart = rouges.erreurs[cleChamp(COPROPRIETE, PARTS)]
   return (
     <div className="rig-insm__recue" ref={rouges.racine} onKeyDown={(e) => { if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); void enregistrer() } }}>
@@ -163,23 +165,22 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }:
           {v(BATEAU, 'Nom') && <h2>{v(BATEAU, 'Nom')}</h2>}
         </header>
         {lecture && fiche?.motif && <p className="rig-eg-note" role="note">{fiche.motif}</p>}
-        <fieldset disabled={occupe || lecture}>
-          {neuf && (
-            <div role="radiogroup" aria-label={NATURE} className="rig-insm__choix">
-              {[[NAVIRE, 'Navire (de mer)'], [FLUVIAL, 'Bateau fluvial']].map(([x, dit]) => (
-                <label key={x} className={v(BATEAU, NATURE) === x ? 'rig-insm__choisi' : undefined}>
-                  <input type="radio" name="nature-du-bateau" checked={v(BATEAU, NATURE) === x} onChange={() => poser(BATEAU, NATURE, x!)} />{dit}
-                </label>
-              ))}
+        <MosaiqueDe groupes={[
+          { titre: navire ? NAVIRE : BATEAU, champs: 8, sujet: BATEAU, contenu: <fieldset disabled={occupe || lecture}>
+            {neuf && (
+              <div role="radiogroup" aria-label={NATURE} className="rig-insm__choix">
+                {[[NAVIRE, 'Navire (de mer)'], [FLUVIAL, 'Bateau fluvial']].map(([x, dit]) => (
+                  <label key={x} className={v(BATEAU, NATURE) === x ? 'rig-insm__choisi' : undefined}>
+                    <input type="radio" name="nature-du-bateau" checked={v(BATEAU, NATURE) === x} onChange={() => poser(BATEAU, NATURE, x!)} />{dit}
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="rig-insm__champs rig-bloc__champs">
+              {champs.map((c) => <ChampSaisie key={c.libelle} champ={c} valeur={v(BATEAU, c.libelle)} erreur={rouges.erreurs[cleChamp(BATEAU, c.libelle)]} changer={(x) => poser(BATEAU, c.libelle, x)} />)}
             </div>
-          )}
-          <div className="rig-insm__champs">
-            {champs.map((c) => <ChampSaisie key={c.libelle} champ={c} valeur={v(BATEAU, c.libelle)} erreur={rouges.erreurs[cleChamp(BATEAU, c.libelle)]} changer={(x) => poser(BATEAU, c.libelle, x)} />)}
-          </div>
-        </fieldset>
-        {navire && liste && !exemple && (
-          <fieldset disabled={occupe || lecture} aria-invalid={fautePart ? true : undefined}>
-            <Intitule balise="legend" className="rig-kicker">Copropriétaires</Intitule>
+          </fieldset> },
+          navire && !!liste && !exemple && { titre: PARTS, champs: 1, liste: true, contenu: <fieldset disabled={occupe || lecture} aria-label={PARTS} aria-invalid={fautePart ? true : undefined}>
             {parts.map((l, i) => (
               <Coproprietaire key={l.id ?? `neuf-${i}`} champ={liste} ligne={l} rang={i + 1} lecture={occupe || lecture} seul={parts.length === 1}
                               changer={(x) => poserParts(parts.map((p, j) => (j === i ? { ...p, ...x } : p)))} retirer={() => poserParts(parts.filter((_, j) => j !== i))} />
@@ -189,19 +190,16 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }:
               : parts.length > 0 && <p className={somme === 100 ? 'rig-insm__adresse' : 'rig-insm__alerte'} role="status">Parts : {somme.toLocaleString('fr-FR')} % sur 100 %</p>}
             {!lecture && <div><button type="button" className="rig-lm-outil" onClick={() => poserParts([...parts, parts.length === 0 ? { Civilité: MORALE, 'Part (%)': '100', Gérant: 'oui' }
               : { Civilité: MORALE, ...(somme < 100 ? { 'Part (%)': String(Math.round((100 - somme) * 1e6) / 1e6).replace('.', ',') } : {}) }])}>Ajouter un copropriétaire</button></div>}
-          </fieldset>
-        )}
-        {!neuf && !exemple && <Inscriptions lignes={inscriptions} />}
-        {!navire && !neuf && <p className="rig-insm__adresse">L’état des inscriptions d’un bateau fluvial s’édite au nom de son débiteur, dans « État d’endettement ».</p>}
+          </fieldset> },
+          !neuf && !exemple && { titre: LIEES, champs: 1, liste: true, compte: inscriptions.length, contenu: <>
+            <Inscriptions lignes={inscriptions} />
+            {!navire && <p className="rig-insm__adresse">L’état des inscriptions d’un bateau fluvial s’édite au nom de son débiteur, dans « État d’endettement ».</p>}
+          </> },
+          !!anciennes && anciennes.lignes.length > 0 && { titre: PRECEDENTES, champs: 1, liste: true, contenu: <Tableau colonnes={anciennes.colonnes} lignes={anciennes.lignes} /> },
+        ]} />
         <TableauEditionsGeste editions={editions} />
-        {anciennes && anciennes.lignes.length > 0 && (
-          <section aria-label="Fiches précédentes">
-            <Intitule className="rig-kicker">Fiches précédentes</Intitule>
-            <Tableau colonnes={anciennes.colonnes} lignes={anciennes.lignes} />
-          </section>
-        )}
       </div>
-      <footer className="rig-insm__pied">
+      <footer className="rig-insm__pied rig-gestes-hauts">
         <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || !commencee || lecture} onClick={() => void enregistrer()}>{neuf ? 'Créer le bateau' : 'Enregistrer'}</button>
         <span>Ctrl+Entrée</span>
         {commencee && <button type="button" className="rig-lm-outil" disabled={occupe} onClick={() => { poserSaisies({}); rouges.poser({}); annoncer(null) }}>Annuler la saisie</button>}
@@ -242,30 +240,27 @@ function Coproprietaire({ champ, ligne, rang, seul, lecture, changer, retirer }:
 /** Les inscriptions prises sur le bateau ; une inscription en vigueur s'ouvre dans la mention en marge ou la radiation, deja choisie. */
 function Inscriptions({ lignes }: { lignes: readonly (readonly string[])[] }) {
   const ouvrirEcran = useContext(OuvrirEcran)
-  if (lignes.length === 0) return <section aria-label="Inscriptions liées"><Intitule className="rig-kicker">Aucune inscription liée</Intitule></section>
+  if (lignes.length === 0) return <p className="rig-insm__adresse">Aucune inscription liée</p>
   return (
-    <section aria-label="Inscriptions liées">
-      <Intitule className="rig-kicker">{lignes.length} inscription{lignes.length > 1 ? 's liées' : ' liée'}</Intitule>
-      <div className="rig-crep__inscriptions">
-        <table>
-          <thead><tr>{['Inscription', 'Date', 'Type', 'Débiteurs', 'Situation'].map((c) => <th key={c} scope="col">{c}</th>)}{ouvrirEcran && <th scope="col">Suite</th>}</tr></thead>
-          <tbody>
-            {lignes.map(([numero, date, type, debiteurs, situation, id]) => (
-              <tr key={id}>
-                <td>{numero}</td><td>{date}</td><td>{type}</td><td>{debiteurs}</td><td>{situation}</td>
-                {ouvrirEcran && <td>{situation === 'En vigueur' && (
-                  <div className="rig-insm__gestes">
-                    {[['PROC_MMA', 'Mention'], ['PROC_RADINS', 'Radier']].map(([code, dit]) => (
-                      <button key={code} type="button" className="rig-lm-outil" aria-label={`${dit} ${numero}`} onClick={() => ouvrirEcran({ code: code!, groupe: 'Inscriptions', id: `I${id}`, nom: debiteurs ?? '' })}>{dit}</button>
-                    ))}
-                  </div>
-                )}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div className="rig-crep__inscriptions">
+      <table>
+        <thead><tr>{['Inscription', 'Date', 'Type', 'Débiteurs', 'Situation'].map((c) => <th key={c} scope="col">{c}</th>)}{ouvrirEcran && <th scope="col">Suite</th>}</tr></thead>
+        <tbody>
+          {lignes.map(([numero, date, type, debiteurs, situation, id]) => (
+            <tr key={id}>
+              <td>{numero}</td><td>{date}</td><td>{type}</td><td>{debiteurs}</td><td>{situation}</td>
+              {ouvrirEcran && <td>{situation === 'En vigueur' && (
+                <div className="rig-insm__gestes">
+                  {[['PROC_MMA', 'Mention'], ['PROC_RADINS', 'Radier']].map(([code, dit]) => (
+                    <button key={code} type="button" className="rig-lm-outil" aria-label={`${dit} ${numero}`} onClick={() => ouvrirEcran({ code: code!, groupe: 'Inscriptions', id: `I${id}`, nom: debiteurs ?? '' })}>{dit}</button>
+                  ))}
+                </div>
+              )}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

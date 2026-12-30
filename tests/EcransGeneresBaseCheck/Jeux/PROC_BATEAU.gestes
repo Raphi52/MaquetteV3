@@ -3,10 +3,10 @@
 geste: Ajouter
 valeur: Bateau › Nature = Navire
 resultat: refuse
+erreur: Copropriété › Copropriétaires = La somme des parts est différente de 100 (0).
 erreur: Bateau › Numéro d'enregistrement = « Numéro d'enregistrement » est obligatoire.
 erreur: Bateau › Nom = « Nom » est obligatoire.
 erreur: Bateau › Port = « Port » est obligatoire.
-erreur: Copropriété › Copropriétaires = La somme des parts est différente de 100 (0).
 ---
 # 2. Un numéro déjà pris, un port hors de la liste, 90 % seulement. Jumeau : bloc 5.
 geste: Ajouter
