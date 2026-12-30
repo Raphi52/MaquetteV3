@@ -43,7 +43,8 @@ import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEdit
 import { ChampCode } from './ChampCode'
 import { ChampCodes } from './ChampCodes'
 import { ChoixDuDossier, direCode, listeSansObjet } from './choixDuDossier'
-import { Intitule, Vignette } from '../../composants/Vignette'
+import { Bloc, Mosaique } from '../../composants/Mosaique'
+import { Intitule } from '../../composants/Vignette'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -1328,11 +1329,11 @@ type ProprietesSections = {
   /** Ce qui se montre avant les champs d'une section : les inscrits du dossier (InscritsDuDossier.tsx). */
   avant?: (s: MarcheEcranVue) => ReactNode
   /** Une Saisie : toutes ses sections en blocs teintes, deux par deux quand elles sont petites (FormeSaisie.tsx). */
-  mosaique?: Mosaique | undefined
+  mosaique?: MosaiqueDeSaisie | undefined
 }
 
 /** LA MOSAÏQUE d'une Saisie (/draft du 29/12/2026, conv-3290, proposition 4) : le bloc actif et ce que chaque bloc porte de sa section. */
-export interface Mosaique {
+export interface MosaiqueDeSaisie {
   active: number; teintes: readonly Teinte[]; larges: readonly boolean[]
   /** L'agent entre dans un bloc : un clic, ou le curseur dans l'un de ses champs. */
   entrer: (rang: number) => void
@@ -1356,9 +1357,9 @@ function ConsigneRepliee({ texte }: { texte: string }) {
   if (texte === '') return null
   const longue = texte.length > 150
   return (
-    <div className="rig-eg-bloc__aide">
-      <p className={`rig-eg-section__consigne${longue && !entiere ? ' rig-eg-section__consigne--courte' : ''}`}>{texte}</p>
-      {longue && <button type="button" className="rig-eg-bloc__suite" aria-expanded={entiere} onClick={() => poser(!entiere)}>{entiere ? 'Réduire' : 'Lire la suite'}</button>}
+    <div className="rig-bloc__aide">
+      <p className={`rig-bloc__consigne${longue && !entiere ? ' rig-bloc__consigne--courte' : ''}`}>{texte}</p>
+      {longue && <button type="button" className="rig-bloc__suite" aria-expanded={entiere} onClick={() => poser(!entiere)}>{entiere ? 'Réduire' : 'Lire la suite'}</button>}
     </div>
   )
 }
@@ -1409,19 +1410,13 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {corps}
     </section>
   )
-  const bloc = (m: Mosaique, s: MarcheEcranVue, i: number) => {
+  const bloc = (m: MosaiqueDeSaisie, s: MarcheEcranVue, i: number) => {
     const { faite, dit } = etatDeSection(s, saisies)
     return (
-      <section key={s.titre} aria-label={s.titre} data-etape={i} onFocus={() => m.entrer(i)} onClick={() => m.entrer(i)}
-               className={`${classeSection(s)} rig-eg-bloc rig-lm-t-${m.teintes[i]}${m.larges[i] ? ' rig-eg-bloc--large' : ''}${m.active === i ? ' rig-eg-bloc--actif' : ''}`}>
-        <header className="rig-eg-section__tete">
-          <span className="rig-eg-bloc__pastille" aria-hidden="true">{faite ? '✓' : i + 1}</span>
-          <Vignette de={s.titre} />
-          <span className="rig-eg-section__titre">{s.titre}</span>
-          {dit !== '' && <span className="rig-eg-bloc__etat">{dit}</span>}
-        </header>
-        <div className="rig-eg-bloc__corps">{corps(s)}{m.apres?.(s)}</div>
-      </section>
+      <Bloc key={s.titre} titre={s.titre} teinte={m.teintes[i]!} rang={i} faite={faite} compte={dit} large={m.larges[i]} actif={m.active === i}
+            enErreur={!!erreurs[s.titre]} entrer={m.entrer} classe={classeSection(s)}>
+        {corps(s)}{m.apres?.(s)}
+      </Bloc>
     )
   }
   const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
@@ -1501,7 +1496,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {valeurs.length > 0 && <ZoneLire titre={s.titre} enRouge={lireEnRouge}>{valeurs}</ZoneLire>}
     </>
   }
-  if (mosaique) return <div className="rig-eg-mosaique">{sections.map((s, i) => bloc(mosaique, s, i))}</div>
+  if (mosaique) return <Mosaique>{sections.map((s, i) => bloc(mosaique, s, i))}</Mosaique>
   return (
     <div className="rig-eg-sections">
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}

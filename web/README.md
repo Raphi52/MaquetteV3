@@ -76,6 +76,34 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    au moins porcelaine (clair) et abysses (sombre) × les quatre matières, capture posée à côté de Commandes web
    (`node <Autowin>\scripts\maquette-cote-a-cote.mjs --paire <commandes-web.png> <ecran.png>`).
 
+## Les blocs teintés : l'allure « La coulée nette »
+
+Un groupe de champs ou d'informations est un **bloc** à bandeau de couleur, deux petits par ligne. Tout est commun : ne rien recopier dans
+la feuille d'un écran. Modèle : `src/ecrans/formes/FormeSaisie.tsx`. Une liste ou un tableau reste une liste : elle ne prend que les textes.
+
+```tsx
+const titres = ['Dossier RCS', 'Dirigeants']
+const familles = famillesDe(titres)                                    // composants/blocs.ts : la teinte, lue dans le titre
+const larges = blocsLarges([{ champs: 3 }, { champs: 2, liste: true }]) // pleine ligne : 9 champs, une liste, ou pas de petit voisin
+<Mosaique>{titres.map((t, i) => <Bloc key={t} titre={t} teinte={familles[i]!.teinte} large={larges[i]} compte="2 / 3">…</Bloc>)}</Mosaique>
+```
+
+- **Composants** (`src/composants/Mosaique.tsx`) : `Mosaique` (la grille), `Bloc` (`titre`, `teinte` ; au choix `compte`, `large`, `sujet`,
+  `rang`, `faite`, `actif`, `enErreur`, `entrer`, `classe`). Avec une liste de sections à gauche : `Parcours`, `SectionsAGauche`,
+  `CadreDefilant`, conduits par `useMosaique({ nombre, courante, choisir })` (`src/composants/useMosaique.ts`) : `mener` (clic à gauche),
+  `entrer` (sur chaque `Bloc`, avec son `rang`), `zone` et `vise` (donner le tout à `CadreDefilant`). `Parcours` remplit un parent en
+  colonne flexible **qui a une hauteur** ; sans elle, rien ne défile et le titre du bloc choisi ne se colle pas. Section d'écran généré :
+  `tailleDeSection(s)`.
+- **Classes** (`wwwroot/rig-blocs.css`) : `.rig-mosaique` ; `.rig-bloc`, `--large`, `--actif`, `--erreur`, `__tete`, `__titre`,
+  `__pastille`, `__compte`, `__corps`, `__aide`, `__consigne`, `__suite` ; `.rig-bloc__champs` sur la grille de champs d'un écran fait main ;
+  `.rig-parcours`, `__gauche`, `__droite`, `__defile`, `__avancement`, `__famille`, `__dit` ; `.rig-gestes-hauts` sur une rangée de
+  `.rig-lm-outil` hors d'un parcours. Teintes : `.rig-lm-t-bleu|vert|violet|orange|cyan|ardoise|rouge|gris`.
+- **Textes** (jetons de `rig-charte.css`, 14 à 17 px selon la place) : `--rig-lettre` (corps), `--rig-lettre-libelle`,
+  `--rig-lettre-petite` (jamais sous 13 px), `--rig-lettre-bloc`, `--rig-lettre-ecran`. Ils servent partout, sans conteneur : ils suivent
+  le plus proche s'il y en a un, sinon la fenêtre. Ne pas en poser un exprès autour d'un écran.
+- **Preuves** : `petitsTextesDe('wwwroot/<feuille>.css', ['.rig-mon-ecran'])` (`src/test/textes.ts` ; `petitsTextes(css)` pour un texte)
+  rend les textes sous 13 px, à comparer à `[]`. `.\tests.ps1 CharteCheck` mesure chaque `color` de `rig-blocs.css`.
+
 ## Une saisie commencée ne se perd pas
 
 Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte, ferme le programme ou change de serveur
