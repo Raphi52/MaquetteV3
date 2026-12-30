@@ -7,7 +7,7 @@ ouvre: PROC_RADINS = Inscriptions › I1502001 › Inscription 2018N950001
 fiche: I1502001
 Inscription › Numéro d'inscription = 2018N950001
 Inscription › État = En vigueur
-Débiteurs et créanciers › Débiteurs › 1 = MENUISERIE RABOT | 515 020 010 | 2018 B 15021 | 3 quai du Rabot, 38000 GRENOBLE | 
+Débiteurs et créanciers › Débiteurs › 1 = MENUISERIE RABOT | 515 020 010 | 2018 B 15021 | 3 quai du Rabot, 38000 GRENOBLE | Civilité : Personne morale
 ---
 geste: Agir Renouveler
 ids: I1502001
@@ -35,10 +35,12 @@ ids: I1502002
 resultat: refuse
 message: Inscription radiée le 10/01/2020.
 ---
+# Radiée, une mention reste possible, comme dans RIG v2 (PROC_MMA.cs:123, ModifieEtRadie).
 geste: Agir Ajouter une mention
 ids: I1502002
-resultat: refuse
-message: Inscription radiée le 10/01/2020.
+resultat: fait
+message: Inscription 2018N950002 : la demande de mention est créée, son écran s'ouvre.
+ouvre: PROC_MMA = Autres inscriptions › ? › Inscription 2018N950002
 ---
 # Périmée.
 geste: Agir Radier

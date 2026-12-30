@@ -165,6 +165,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
         var monnaie = creance is null ? "" : await clairs.DireAsync("ref.Monnaie", creance["Monnaie"], ct);
         ChampFiche Creance(string titre) => new(titre, creance?.GetValueOrDefault(titre) ?? "");
         ChampFiche Somme(string titre) => new(titre, decimal.TryParse(creance?.GetValueOrDefault(titre), CultureInfo.InvariantCulture, out var m) ? Montant(m, monnaie) : "");
+        // fix-ok: le taux est rangé avec ses décimales nulles (« 3.420000 ») et s'affichait tel quel, sans unité.
         ChampFiche Taux(string titre) => new(titre, decimal.TryParse(creance?.GetValueOrDefault(titre), CultureInfo.InvariantCulture, out var t) ? t.ToString("0.####", CultureInfo.GetCultureInfo("fr-FR")) + " %" : creance?.GetValueOrDefault(titre) ?? "");
         ChampFiche Reprise(string titre) => new(titre, inscription[titre]);
 
