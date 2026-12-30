@@ -69,6 +69,7 @@ internal static partial class BancDemat
     private static (string, string, string) MarquesSuivies(string table, string p)
     {
         var sql = $"SELECT {p}_ID_{p} cas, CONCAT({p}_TOP_EXPERIAN, '|', CONVERT(date, {p}_DATE_EXPERIAN)) v FROM ";
+        if (table == "DEPOT_PC") return ("envoi", sql + "dbo.DEPOT_PC", "SELECT Id cas, CONCAT(EstEnvoyeExperian, '|', CONVERT(date, EnvoyeExperianLe)) v FROM pcol.DepotProcedure");
         return ("envoi", sql + "dbo." + table, table == "PROCEDURE_COLLECTIVE" ? "SELECT Id cas, CONCAT(EstEnvoyeeExperian, '|', CONVERT(date, EnvoyeeExperianLe)) v FROM pcol.ProcedureCollective" : sql + "v2." + table);
     }
 

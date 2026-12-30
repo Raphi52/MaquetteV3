@@ -23,7 +23,7 @@ internal static partial class LiensDuJeu
         if (DesProcedures.FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
-        var colonnes = neuve.Colonnes.Select(c => c.V2 == "PRCLL_ID_DSRCS" ? "COALESCE(x.PRCLL_ID_DSRCS, -x.PRCLL_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
+        var colonnes = neuve.Colonnes.Select(c => c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
         if (!neuve.EstListe && neuve.ColonneV3(neuve.CleV2) is null) colonnes = colonnes.Prepend($"x.{neuve.CleV2} AS Id");
         return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x", neuve.Cible);
     }
@@ -50,7 +50,7 @@ internal static partial class LiensDuJeu
     /// <summary>La valeur qu'un jeu dit pour cette colonne, en V3 (<paramref name="i"/> : la ligne posee, sous ses noms V2).</summary>
     private static string Dite(CarteTable t, (string V2, string V3) c, string i) => c.V2 switch
     {
-        "PRCLL_ID_DSRCS" => $"ISNULL({i}.PRCLL_ID_DSRCS, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.PRCLL_ID_NINSC))",
+        "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
         _ when c.V3 == "IdCompte" => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
         _ when t is Organes.Role && CodesDunRole.Contains(c.V3) => $"NULLIF({i}.{c.V2}, '')",
         _ when ReferenceEquals(t.Conversions.GetValueOrDefault(c.V2), Conversion.VideEnNull) => $"NULLIF({i}.{c.V2}, '')",
@@ -125,7 +125,7 @@ internal static partial class LiensDuJeu
     {
         var (vue, cle) = ($"{t.V3}V2", t.ColonneV3(t.CleV2) ?? Cle(t));
         var gestes = t.Colonnes.Where(c => c.V3 != cle)
-            .Select(c => $"IF UPDATE({c.V2}){(c.V2 == "PRCLL_ID_DSRCS" ? " OR UPDATE(PRCLL_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
+            .Select(c => $"IF UPDATE({c.V2}){(c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
                 + $" FROM {Ecrite(t)} AS d JOIN inserted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)}{(t is Organes.Role && DuNom.Contains(c.V3) ? " JOIN rcs.Identite AS n ON n.Id = d.IdIdentite" : "")};");
         return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {Echappe(string.Join(" ", gestes))}');";
     }

@@ -250,10 +250,10 @@ internal static partial class DepotsPcV2
         DateTime dateDepot, CancellationToken ct)
     {
         var sourceDepot = Guid.NewGuid().ToString().ToUpperInvariant();
-        var depot = await InsererAsync(geste, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", new Dictionary<string, object?>
+        var depot = await InsererAsync(geste, "pcol.DepotProcedure", "Id", new Dictionary<string, object?>
         {
-            ["DPTPC_ID_EVNPR"] = idEvenement, ["DPTPC_NUM_DEPOT"] = numero, ["DPTPC_DATE"] = dateDepot, ["DPTPC_CATEGORIE_DEPOT"] = categorie,
-            ["DPTPC_ETAT_INFO"] = "1", ["DPTPC_NUMERO_SOURCE"] = sourceDepot, ["DPTPC_TOP_EXPERIAN"] = false,
+            ["IdEvenement"] = idEvenement, ["NumeroDepot"] = numero, ["DateDepot"] = dateDepot, ["CategorieDepot"] = categorie.Length == 0 ? null : categorie,
+            ["NumeroSource"] = sourceDepot, ["EstEnvoyeExperian"] = false,
         }, ct);
         return (depot, sourceDepot);
     }
@@ -857,8 +857,8 @@ internal static partial class DepotsPcV2
         {
             var presentes = await EditionsV2.ColonnesAsync(geste, table, ct);
             if (presentes.Count == 0) return;
-            // Les colonnes de CETTE table que la requete lit (toutes les colonnes d'une table v2 ont le meme prefixe : GRRPC_, ERGPC_...).
-            var prefixe = table.StartsWith("v2.", StringComparison.Ordinal) ? presentes.First()[..6] : "";
+            // Les colonnes de CETTE table que la requete lit (celles d'une table de RIG v2 ont toutes le meme prefixe : CRNPC_...).
+            var prefixe = presentes.First() is { Length: > 6 } c1 && c1[5] == '_' ? c1[..6] : "";
             if (prefixe.Length > 0 && System.Text.RegularExpressions.Regex.Matches(sql, @"\b[A-Z]{5}_[A-Z0-9_]+\b").Select(m => m.Value)
                     .Any(c => c.StartsWith(prefixe, StringComparison.Ordinal) && !presentes.Contains(c))) return;
             await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@pc", pc.Id), new SqlParameter("@greffe", (object?)greffe ?? ""));
@@ -891,9 +891,9 @@ internal static partial class DepotsPcV2
             SELECT INTRP_ID_INTRP, ISNULL(RTRIM(INTRP_FONCTION_PC), '') FROM v2.INTERVENANT_PC WHERE INTRP_ID_PRCLL = @pc
             """, r => [(r.GetString(1) switch { "HUI" or "COMP" or "CTRL" or "CI" => r.GetString(1), "EXP" => "EXPPC", _ => "IPC" }, "INT" + r.GetInt32(0))]);
         // Les etablissements exterieurs (ListeEtablissementsPCExterieurs, ProcedureCollective.cs:956-960 ; :1817-1834).
-        await AjouterAsync("v2.ETABLISSEMENT_PC", """
-            SELECT ETBPC_ID_ETBPC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL = @pc AND ETBPC_TYPE_ADRESSE IS NOT NULL
-              AND ISNULL(ETBPC_CODE_GREFFE, '') NOT IN ('', @greffe)
+        await AjouterAsync("pcol.EtablissementProcedure", """
+            SELECT Id FROM pcol.EtablissementProcedure WHERE IdProcedure = @pc AND TypeAdresse IS NOT NULL
+              AND ISNULL(CodeGreffe, '') NOT IN ('', @greffe)
             """, r => [("ETSEXT", "ETB" + r.GetInt32(0))]);
         // Les creanciers, un par creancier (:1836-1860).
         await AjouterAsync("v2.CREANCE_PC", """

@@ -4,6 +4,7 @@ using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Numerotation;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurProceduresCollectives;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -275,10 +276,10 @@ internal static class EvenementsSaisisPcV2
                 dateDepot = dateLue.Date;
             }
             var depots = new List<(int Id, string Numero, DateTime? Date, string Categorie)>();
-            await using (var r = await geste.LireAsync("SELECT DPTPC_ID_DPTPC, ISNULL(DPTPC_NUM_DEPOT, '') AS Numero, DPTPC_DATE, ISNULL(DPTPC_CATEGORIE_DEPOT, '') AS Categorie " +
-                "FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e ORDER BY DPTPC_ID_DPTPC", ct, new SqlParameter("@e", cible.Id)))
+            await using (var r = await geste.LireAsync("SELECT Id, ISNULL(NumeroDepot, '') AS Numero, DateDepot, ISNULL(CategorieDepot, '') AS Categorie " +
+                "FROM pcol.DepotProcedure WHERE IdEvenement = @e ORDER BY Id", ct, new SqlParameter("@e", cible.Id)))
                 while (await r.ReadAsync(ct))
-                    depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "Numero").Trim(), r["DPTPC_DATE"] as DateTime?, FormeLigne.Texte(r, "Categorie").Trim()));
+                    depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "Numero").Trim(), r["DateDepot"] as DateTime?, FormeLigne.Texte(r, "Categorie").Trim()));
             if (depots.Count == 0)
                 return (null, Rouge(champDepot, $"L'évènement n° {k} ({cible.Code}) n'a pas de dépôt : RIG v2 ne montre de dépôt que pour un évènement déposé. Videz ce champ."));
             if (depots.Count > 1)
@@ -581,10 +582,10 @@ internal static class EvenementsSaisisPcV2
     private static async Task<List<(string Numero, DateTime Date)>> DepotsNumerotesAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
     {
         var liste = new List<(string, DateTime)>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_PC", ct);
-        if (!colonnes.Contains("DPTPC_ID_EVNPR") || !colonnes.Contains("DPTPC_NUM_DEPOT") || !colonnes.Contains("DPTPC_DATE")) return liste;
-        await using var r = await geste.LireAsync("SELECT DPTPC_NUM_DEPOT, DPTPC_DATE FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @id AND ISNULL(DPTPC_NUM_DEPOT, '') <> '' " +
-                                                  "AND DPTPC_DATE IS NOT NULL", ct, new SqlParameter("@id", idEvenement));
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.DepotProcedure", ct);
+        if (!colonnes.Contains("IdEvenement") || !colonnes.Contains("NumeroDepot") || !colonnes.Contains("DateDepot")) return liste;
+        await using var r = await geste.LireAsync("SELECT NumeroDepot, DateDepot FROM pcol.DepotProcedure WHERE IdEvenement = @id AND ISNULL(NumeroDepot, '') <> '' " +
+                                                  "AND DateDepot IS NOT NULL", ct, new SqlParameter("@id", idEvenement));
         while (await r.ReadAsync(ct)) liste.Add((r.GetString(0).Trim(), r.GetDateTime(1)));
         return liste;
     }
@@ -667,19 +668,19 @@ internal static class EvenementsSaisisPcV2
             var dit = new List<string>();
             if (d.Apres is { } dateApres)
             {
-                colonnes.Add("DPTPC_DATE = @d");
+                colonnes.Add("DateDepot = @d");
                 parametres.Add(new SqlParameter("@d", dateApres));
                 (avantDepot["Date"], apresDepot["Date"]) = (FormeLigne.Date(d.Avant), FormeLigne.Date(dateApres));
                 dit.Add($"au {Fr(dateApres)}");
             }
             if (d.CategorieApres is { } categorieApres)
             {
-                colonnes.Add("DPTPC_CATEGORIE_DEPOT = @c");
+                colonnes.Add("CategorieDepot = @c");
                 parametres.Add(new SqlParameter("@c", categorieApres));
                 (avantDepot["Catégorie"], apresDepot["Catégorie"]) = (d.CategorieAvant, categorieApres);
                 dit.Add($"en catégorie {categorieApres}");
             }
-            await geste.EcrireAsync($"UPDATE v2.DEPOT_PC SET {string.Join(", ", colonnes)} WHERE DPTPC_ID_DPTPC = @id", ct, [.. parametres]);
+            await geste.EcrireAsync($"UPDATE pcol.DepotProcedure SET {string.Join(", ", colonnes)} WHERE Id = @id", ct, [.. parametres]);
             traces.Add(new TraceGeste("affaire", $"le dépôt {d.Numero} de l'évènement {cible.Code}", d.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 avantDepot, apresDepot));
             message += (message.Length > 0 ? ", " : "") + $"dépôt {d.Numero} de l'évènement n° {cible.Rang} ({cible.Code}) {string.Join(" et ", dit)}";
@@ -852,16 +853,11 @@ internal static class EvenementsSaisisPcV2
         var id = e.Id.ToString(CultureInfo.InvariantCulture);
         var rendus = new List<string>();
         var depots = new List<(int Id, string? Numero, string? Categorie, DateTime? Date)>();
-        var colonnesDepot = await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_PC", ct);
-        if (colonnesDepot.Contains("DPTPC_ID_EVNPR"))
-        {
-            string Col(string nom, string type) => colonnesDepot.Contains(nom) ? nom : $"CAST(NULL AS {type}) AS {nom}";
-            await using (var r = await geste.LireAsync($"SELECT DPTPC_ID_DPTPC, {Col("DPTPC_NUM_DEPOT", "varchar(20)")}, {Col("DPTPC_CATEGORIE_DEPOT", "varchar(5)")}, " +
-                             $"{Col("DPTPC_DATE", "datetime")} FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @id", ct, new SqlParameter("@id", e.Id)))
+        if (await DemandeClotureeV2.TableAsync(geste, "pcol.DepotProcedure", ct))
+            await using (var r = await geste.LireAsync("SELECT Id, NumeroDepot, CategorieDepot, DateDepot FROM pcol.DepotProcedure WHERE IdEvenement = @id", ct, new SqlParameter("@id", e.Id)))
                 while (await r.ReadAsync(ct))
-                    depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "DPTPC_NUM_DEPOT") is { Length: > 0 } n ? n : null,
-                                FormeLigne.Texte(r, "DPTPC_CATEGORIE_DEPOT") is { Length: > 0 } c ? c : null, FormeLigne.DateDe(r, "DPTPC_DATE")));
-        }
+                    depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "NumeroDepot") is { Length: > 0 } n ? n : null,
+                                FormeLigne.Texte(r, "CategorieDepot") is { Length: > 0 } c ? c : null, FormeLigne.DateDe(r, "DateDepot")));
         foreach (var d in depots)
         {
             // « Libérer le numéro de dépôt car supprimé » : la série de sa catégorie, l'année du dépôt, ou celle que le numéro contient (±10 ans).
@@ -878,7 +874,7 @@ internal static class EvenementsSaisisPcV2
                     rendus.Add($"{numero} ({serie} {annee} : {rendu.Issue ?? rendu.Code.ToString(CultureInfo.InvariantCulture)})");
                 }
             }
-            await geste.EcrireAsync("DELETE FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @id", ct, new SqlParameter("@id", d.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.DepotProcedure WHERE Id = @id", ct, new SqlParameter("@id", d.Id));
         }
         // Une annonce ou une publicité ENVOYÉE (bordereau) reste en base, détachée de l'évènement (BodaccJud.Delete, :296-304 ; Publicite.Delete, :463-473) ;
         // les autres, et les casiers, se suppriment.

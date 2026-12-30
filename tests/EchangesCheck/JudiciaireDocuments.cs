@@ -102,7 +102,7 @@ internal static partial class BancJudiciaire
         var editions = $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", tirees.Select(t => t["i"]))}) OR DMNED_ID_DMNED IN ({td})";
         await Copier(b, editions, "v2.DEMANDE_EDITION");
         string Vers(string origine) => $"SELECT DMNED_VALEUR_ID_SOURCE FROM ({editions}) e WHERE DMNED_CODE_ENTITE_SOURCE IN ({origine})";
-        await Copier(b, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")})", "v2.DEPOT_PC");
+        await Copier(b, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")})", "jeu.DepotProcedureV2");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))", "jeu.EvenementV2");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD'")})", "v2.DECISION_JUDICIAIRE");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");

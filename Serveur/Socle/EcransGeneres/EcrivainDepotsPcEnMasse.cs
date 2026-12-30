@@ -115,7 +115,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         // L'avertissement des doublons (PROC_DEPPCM.cs:144-150), lu avant l'ecriture.
         var doublon = false;
         await using (var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM pcol.Evenement AS e JOIN v2.DEPOT_PC AS d ON d.DPTPC_ID_EVNPR = e.Id
+            SELECT COUNT(*) FROM pcol.Evenement AS e JOIN pcol.DepotProcedure AS d ON d.IdEvenement = e.Id
             WHERE e.IdProcedure = @pc AND e.TypeEvenement = @c AND CONVERT(date, e.DateEvenement) = @d
             """, ct, new Microsoft.Data.SqlClient.SqlParameter("@pc", pc.Id), new Microsoft.Data.SqlClient.SqlParameter("@c", code.Code),
             new Microsoft.Data.SqlClient.SqlParameter("@d", date.Date)))

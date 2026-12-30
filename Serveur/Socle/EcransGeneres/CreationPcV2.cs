@@ -405,7 +405,7 @@ internal static class CreationPcV2
 
         // LES ETABLISSEMENTS.
         var etablissements = 0;
-        var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
+        var colEtab = await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct);
         var colSource = await EditionsV2.ColonnesAsync(geste, "rcs.Etablissement", ct);
         if (colEtab.Count > 0 && colSource.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement"))
         {
@@ -450,25 +450,25 @@ internal static class CreationPcV2
                 {
                     if (lignes.FirstOrDefault() is { } premier)
                     {
-                        premier["ETBPC_ENSEIGNE"] = e["Enseigne"]; premier["ETBPC_NOM_COMMERCIAL"] = e["NomCommercial"]; premier["ETBPC_SIGLE"] = sigle;
+                        premier["Enseigne"] = e["Enseigne"]; premier["NomCommercial"] = e["NomCommercial"]; premier["Sigle"] = sigle;
                     }
                     continue;
                 }
                 var horsGreffe = (e["CodeGreffe"] as string ?? "").Trim() is { Length: > 0 } cg && codeGreffe is not null && cg != codeGreffe;
                 var ligne = new Dictionary<string, object?>
                 {
-                    ["ETBPC_TYPE_ADRESSE"] = e["TypeAdresse"], ["ETBPC_ETAT_INFO"] = "1",
-                    ["ETBPC_COMMERCIAL"] = e["EstCommercial"], ["ETBPC_DATE_DEBUT"] = e["DateDebut"], ["ETBPC_DATE_FIN"] = e["DateFin"],
-                    ["ETBPC_NB_SALARIES"] = e["NombreSalaries"], ["ETBPC_NIC"] = e["Nic"], ["ETBPC_ID_ADRBS"] = e["IdAdresse"],
-                    ["ETBPC_CODE_GREFFE"] = horsGreffe ? e["CodeGreffe"] : null,
-                    ["ETBPC_ACTIVITE"] = e["ActiviteDeclaree"], ["ETBPC_CODE_NAF"] = e["CodeNaf"],
-                    ["ETBPC_ENSEIGNE"] = e["Enseigne"], ["ETBPC_SIGLE"] = sigle, ["ETBPC_NOM_COMMERCIAL"] = e["NomCommercial"],
-                    ["ETBPC_NUM_GESTION_HORS_RESSORT"] = horsGreffe ? e["NumeroGestion"] : "",
+                    ["TypeAdresse"] = e["TypeAdresse"],
+                    ["EstCommercial"] = e["EstCommercial"], ["DateDebut"] = e["DateDebut"], ["DateFin"] = e["DateFin"],
+                    ["NombreSalaries"] = e["NombreSalaries"], ["Nic"] = e["Nic"], ["IdAdresse"] = e["IdAdresse"],
+                    ["CodeGreffe"] = horsGreffe ? e["CodeGreffe"] : null,
+                    ["Activite"] = e["ActiviteDeclaree"], ["CodeNaf"] = e["CodeNaf"],
+                    ["Enseigne"] = e["Enseigne"], ["Sigle"] = sigle, ["NomCommercial"] = e["NomCommercial"],
+                    ["NumeroGestion"] = horsGreffe ? e["NumeroGestion"] : "",
                 };
                 if (type.StartsWith('S'))
                 {
-                    if (activiteDossier.Activite is not null) ligne["ETBPC_ACTIVITE"] = activiteDossier.Activite;
-                    if (activiteDossier.Naf is not null) ligne["ETBPC_CODE_NAF"] = activiteDossier.Naf;
+                    if (activiteDossier.Activite is not null) ligne["Activite"] = activiteDossier.Activite;
+                    if (activiteDossier.Naf is not null) ligne["CodeNaf"] = activiteDossier.Naf;
                 }
                 lignes.Add(ligne);
             }
@@ -480,14 +480,14 @@ internal static class CreationPcV2
                     while (await r.ReadAsync(ct))
                         lignes.Add(new Dictionary<string, object?>
                         {
-                            ["ETBPC_TYPE_ADRESSE"] = d.EstDossier ? "HPC" : null, ["ETBPC_ETAT_INFO"] = "1",
-                            ["ETBPC_NUM_GESTION_HORS_RESSORT"] = Val(r, "NumeroGestion"), ["ETBPC_CODE_GREFFE"] = Val(r, "CodeGreffe"),
+                            ["TypeAdresse"] = d.EstDossier ? "HPC" : null,
+                            ["NumeroGestion"] = Val(r, "NumeroGestion"), ["CodeGreffe"] = Val(r, "CodeGreffe"),
                         });
             foreach (var ligne in lignes)
             {
-                ligne["ETBPC_ID_" + porteur] = idPc;
-                ligne["ETBPC_NUM_ORDRE"] = (short)(++etablissements);
-                await InsererPresentesAsync(geste, "v2.ETABLISSEMENT_PC", "ETBPC_ID_ETBPC", colEtab, ligne, ct);
+                ligne[prevention ? "IdPrevention" : "IdProcedure"] = idPc;
+                ligne["Ordre"] = (short)(++etablissements);
+                await InsererPresentesAsync(geste, "pcol.EtablissementProcedure", "Id", colEtab, ligne, ct);
             }
             // Une prevention ne garde pas ce nombre : Prevention.Sauve le pose APRES avoir sauve la prevention (:2399-2430) -- mesure sur RIG_DEV
             // le 03/12/2026, PREVE_NOMBRE_ETABLISSEMENT nul sur les 8 dernieres preventions.

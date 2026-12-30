@@ -139,7 +139,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         if (procedure is { } pc)
             await using (var r = await geste.LireAsync("""
                 SELECT 1 FROM pcol.ProcedureCollective WHERE Id = @p AND IdDossier = @d
-                UNION ALL SELECT 1 FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @p AND DBTAT_ID_DSRCS = @d
+                UNION ALL SELECT 1 FROM pcol.DebiteurEtendu WHERE IdProcedure = @p AND IdDossier = @d
                 """, ct, new SqlParameter("@p", pc), new SqlParameter("@d", dossier.Id)))
                 if (!await r.ReadAsync(ct))
                     return (null, null, $"Le dossier {FormeLigne.NumeroGestion(l.Gestion)} n'appartient pas à la procédure {l.NumeroPc} de l'évènement.");

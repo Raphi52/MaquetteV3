@@ -64,13 +64,13 @@ internal static class EtablissementsPcV2
     /// Le type d'adresse, obligatoire (Designer:211), n'y est pas.</summary>
     internal static readonly (string Libelle, string Colonne, string Champ)[] Effacables =
     [
-        ("Adresse", "ETBPC_ID_ADRBS", ChampAdresse), ("Commercial", "ETBPC_COMMERCIAL", ChampCommercial), ("Date de début", "ETBPC_DATE_DEBUT", ChampDebut),
-        ("Date de fin", "ETBPC_DATE_FIN", ChampFin), ("Nombre de salariés", "ETBPC_NB_SALARIES", ChampSalaries), ("NIC", "ETBPC_NIC", ChampNic),
-        ("Enseigne", "ETBPC_ENSEIGNE", ChampEnseigne), ("Sigle", "ETBPC_SIGLE", ChampSigle), ("Nom commercial", "ETBPC_NOM_COMMERCIAL", ChampNomCommercial),
-        ("Activité", "ETBPC_ACTIVITE", ChampActivite), ("Code NAF", "ETBPC_CODE_NAF", ChampNaf), ("Origine des fonds", "ETBPC_ORIGINE_FONDS", ChampOrigineFonds),
-        ("Texte de l'origine des fonds", "ETBPC_TEXTE_ORIGINE", ChampTexteOrigine), ("Mode d'exploitation", "ETBPC_MODE_EXPLOITATION", ChampModeExploitation),
-        ("Texte du mode d'exploitation", "ETBPC_TEXTE_EXPLOITATION", ChampTexteExploitation), ("Code greffe HR", "ETBPC_CODE_GREFFE", ChampCodeGreffe),
-        ("N° de gestion HR", "ETBPC_NUM_GESTION_HORS_RESSORT", ChampGestionHr),
+        ("Adresse", "IdAdresse", ChampAdresse), ("Commercial", "EstCommercial", ChampCommercial), ("Date de début", "DateDebut", ChampDebut),
+        ("Date de fin", "DateFin", ChampFin), ("Nombre de salariés", "NombreSalaries", ChampSalaries), ("NIC", "Nic", ChampNic),
+        ("Enseigne", "Enseigne", ChampEnseigne), ("Sigle", "Sigle", ChampSigle), ("Nom commercial", "NomCommercial", ChampNomCommercial),
+        ("Activité", "Activite", ChampActivite), ("Code NAF", "CodeNaf", ChampNaf), ("Origine des fonds", "OrigineFonds", ChampOrigineFonds),
+        ("Texte de l'origine des fonds", "TexteOrigine", ChampTexteOrigine), ("Mode d'exploitation", "ModeExploitation", ChampModeExploitation),
+        ("Texte du mode d'exploitation", "TexteExploitation", ChampTexteExploitation), ("Code greffe HR", "CodeGreffe", ChampCodeGreffe),
+        ("N° de gestion HR", "NumeroGestion", ChampGestionHr),
     ];
 
     /// <summary>Un établissement de la PC ou de la prévention : son identifiant, son rang, et les colonnes de l'étape.</summary>
@@ -128,18 +128,18 @@ internal static class EtablissementsPcV2
     {
         var liste = new List<Etablissement>();
         var sql = $"""
-            SELECT e.ETBPC_ID_ETBPC AS Id, e.ETBPC_NUM_ORDRE AS Ordre, ISNULL(RTRIM(e.ETBPC_TYPE_ADRESSE), '') AS TypeAdresse,
-                   e.ETBPC_DATE_DEBUT AS DateDebut, e.ETBPC_DATE_FIN AS DateFin, e.ETBPC_NB_SALARIES AS Salaries,
-                   ISNULL(RTRIM(e.ETBPC_NIC), '') AS Nic, ISNULL(RTRIM(e.ETBPC_ENSEIGNE), '') AS Enseigne, ISNULL(RTRIM(e.ETBPC_SIGLE), '') AS Sigle,
-                   ISNULL(RTRIM(e.ETBPC_NOM_COMMERCIAL), '') AS NomCommercial, ISNULL(e.ETBPC_ACTIVITE, '') AS Activite,
-                   e.ETBPC_COMMERCIAL AS Commercial, e.ETBPC_ID_ADRBS AS IdAdresse, ISNULL({AdresseLue}, '') AS Adresse,
-                   ISNULL(RTRIM(e.ETBPC_CODE_NAF), '') AS CodeNaf, ISNULL(RTRIM(e.ETBPC_ORIGINE_FONDS), '') AS OrigineFonds,
-                   ISNULL(e.ETBPC_TEXTE_ORIGINE, '') AS TexteOrigine, ISNULL(RTRIM(e.ETBPC_MODE_EXPLOITATION), '') AS ModeExploitation,
-                   ISNULL(e.ETBPC_TEXTE_EXPLOITATION, '') AS TexteExploitation, ISNULL(RTRIM(e.ETBPC_CODE_GREFFE), '') AS CodeGreffe,
-                   ISNULL(RTRIM(e.ETBPC_NUM_GESTION_HORS_RESSORT), '') AS GestionHr, CASE WHEN e.ETBPC_ID_DBTAT IS NULL THEN 0 ELSE 1 END AS Extension
-            FROM v2.ETABLISSEMENT_PC AS e
-            LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS
-            WHERE e.ETBPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
+            SELECT e.Id, e.Ordre, ISNULL(RTRIM(e.TypeAdresse), '') AS TypeAdresse,
+                   e.DateDebut, e.DateFin, e.NombreSalaries AS Salaries,
+                   ISNULL(RTRIM(e.Nic), '') AS Nic, ISNULL(RTRIM(e.Enseigne), '') AS Enseigne, ISNULL(RTRIM(e.Sigle), '') AS Sigle,
+                   ISNULL(RTRIM(e.NomCommercial), '') AS NomCommercial, ISNULL(e.Activite, '') AS Activite,
+                   e.EstCommercial AS Commercial, e.IdAdresse, ISNULL({AdresseLue}, '') AS Adresse,
+                   ISNULL(RTRIM(e.CodeNaf), '') AS CodeNaf, ISNULL(RTRIM(e.OrigineFonds), '') AS OrigineFonds,
+                   ISNULL(e.TexteOrigine, '') AS TexteOrigine, ISNULL(RTRIM(e.ModeExploitation), '') AS ModeExploitation,
+                   ISNULL(e.TexteExploitation, '') AS TexteExploitation, ISNULL(RTRIM(e.CodeGreffe), '') AS CodeGreffe,
+                   ISNULL(RTRIM(e.NumeroGestion), '') AS GestionHr, CASE WHEN e.IdDebiteurEtendu IS NULL THEN 0 ELSE 1 END AS Extension
+            FROM pcol.EtablissementProcedure AS e
+            LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
+            WHERE e.{(p.Pc ? "IdProcedure" : "IdPrevention")} = @id ORDER BY e.Ordre, e.Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -239,7 +239,7 @@ internal static class EtablissementsPcV2
         {
             if (await RefusListeAsync(geste, ListeDeCodes.Referentiel("TYPE_ADRESSE"), type, ChampTypeAdresse, "un type d'adresse", ct) is { } refus)
                 return (null, refus);
-            Ajouter("ETBPC_TYPE_ADRESSE", ChampTypeAdresse, type, cible?.TypeAdresse ?? "", type);
+            Ajouter("TypeAdresse", ChampTypeAdresse, type, cible?.TypeAdresse ?? "", type);
         }
 
         // Les dates, comme RIG v2 : une date lisible, puis la fin ne précède pas le début (la date saisie, ou effacée, remplace celle de la fiche).
@@ -258,12 +258,12 @@ internal static class EtablissementsPcV2
                 return (null, Rouge(ChampFin, $"« {ChampFin} » : date illisible ({texteFin})."));
             fin = f;
         }
-        if (efface?.Colonne == "ETBPC_DATE_DEBUT") debut = null;
-        if (efface?.Colonne == "ETBPC_DATE_FIN") fin = null;
+        if (efface?.Colonne == "DateDebut") debut = null;
+        if (efface?.Colonne == "DateFin") fin = null;
         if (debut is { } db && fin is { } df && df < db)
             return (null, Rouge(texteFin.Length > 0 ? ChampFin : ChampDebut, "La date de fin est antérieure à la date de début."));
-        if (texteDebut.Length > 0) Ajouter("ETBPC_DATE_DEBUT", ChampDebut, debut, FormeLigne.DateFiche(cible?.Debut), FormeLigne.DateFiche(debut));
-        if (texteFin.Length > 0) Ajouter("ETBPC_DATE_FIN", ChampFin, fin, FormeLigne.DateFiche(cible?.Fin), FormeLigne.DateFiche(fin));
+        if (texteDebut.Length > 0) Ajouter("DateDebut", ChampDebut, debut, FormeLigne.DateFiche(cible?.Debut), FormeLigne.DateFiche(debut));
+        if (texteFin.Length > 0) Ajouter("DateFin", ChampFin, fin, FormeLigne.DateFiche(cible?.Fin), FormeLigne.DateFiche(fin));
 
         // La case « commercial » (CheckBoxCommercial) : « oui » ou « non ».
         var commercial = Saisie(ChampCommercial).ToLowerInvariant();
@@ -271,7 +271,7 @@ internal static class EtablissementsPcV2
         {
             if (commercial is not ("oui" or "non"))
                 return (null, Rouge(ChampCommercial, $"« {ChampCommercial} » : « oui » ou « non » ({commercial})."));
-            Ajouter("ETBPC_COMMERCIAL", ChampCommercial, commercial == "oui", cible?.Commercial is { } c ? (c ? "oui" : "non") : "", commercial);
+            Ajouter("EstCommercial", ChampCommercial, commercial == "oui", cible?.Commercial is { } c ? (c ? "oui" : "non") : "", commercial);
         }
 
         // Le nombre de salariés : des chiffres (MetierRegExSaisie « [0-9] », Designer:125).
@@ -280,16 +280,16 @@ internal static class EtablissementsPcV2
         {
             if (!int.TryParse(salaries, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
                 return (null, Rouge(ChampSalaries, $"« {ChampSalaries} » : un nombre entier est attendu ({salaries})."));
-            Ajouter("ETBPC_NB_SALARIES", ChampSalaries, n, cible?.Salaries?.ToString(CultureInfo.InvariantCulture) ?? "", n.ToString(CultureInfo.InvariantCulture));
+            Ajouter("NombreSalaries", ChampSalaries, n, cible?.Salaries?.ToString(CultureInfo.InvariantCulture) ?? "", n.ToString(CultureInfo.InvariantCulture));
         }
 
         // Les listes de référence (combos de RIG v2), saisies par leur code : chacune dans sa table, encore utilisable en saisie.
         foreach (var (libelle, listeSaisie, nature, colonne, actuel, longueur) in new[]
         {
-            (ChampNaf, ListeDeCodes.Referentiel("CODE_NAF"), "un code NAF", "ETBPC_CODE_NAF", cible?.CodeNaf, 6),
-            (ChampOrigineFonds, ListeDeCodes.Referentiel("ORIGINE_FONDS"), "une origine des fonds", "ETBPC_ORIGINE_FONDS", cible?.OrigineFonds, 5),
-            (ChampModeExploitation, ListeDeCodes.Referentiel("MODE_EXPLOITATION"), "un mode d'exploitation", "ETBPC_MODE_EXPLOITATION", cible?.ModeExploitation, 5),
-            (ChampCodeGreffe, ListeDeCodes.Referentiel("CODE_GREFFE"), "un code greffe", "ETBPC_CODE_GREFFE", cible?.CodeGreffe, 4),
+            (ChampNaf, ListeDeCodes.Referentiel("CODE_NAF"), "un code NAF", "CodeNaf", cible?.CodeNaf, 6),
+            (ChampOrigineFonds, ListeDeCodes.Referentiel("ORIGINE_FONDS"), "une origine des fonds", "OrigineFonds", cible?.OrigineFonds, 5),
+            (ChampModeExploitation, ListeDeCodes.Referentiel("MODE_EXPLOITATION"), "un mode d'exploitation", "ModeExploitation", cible?.ModeExploitation, 5),
+            (ChampCodeGreffe, ListeDeCodes.Referentiel("CODE_GREFFE"), "un code greffe", "CodeGreffe", cible?.CodeGreffe, 4),
         })
         {
             var code = Saisie(libelle).ToUpperInvariant();
@@ -302,10 +302,10 @@ internal static class EtablissementsPcV2
         // Les textes, chacun dans sa colonne de RIG v2 : un texte plus long que sa colonne passe en rouge, sans écriture (RIG v2 le tronquait).
         foreach (var (libelle, longueurMax, colonne, actuel) in new[]
         {
-            (ChampNic, 5, "ETBPC_NIC", cible?.Nic), (ChampEnseigne, 512, "ETBPC_ENSEIGNE", cible?.Enseigne), (ChampSigle, 128, "ETBPC_SIGLE", cible?.Sigle),
-            (ChampNomCommercial, 512, "ETBPC_NOM_COMMERCIAL", cible?.NomCommercial), (ChampActivite, 8000, "ETBPC_ACTIVITE", cible?.Activite),
-            (ChampTexteOrigine, int.MaxValue, "ETBPC_TEXTE_ORIGINE", cible?.TexteOrigine), (ChampTexteExploitation, int.MaxValue, "ETBPC_TEXTE_EXPLOITATION", cible?.TexteExploitation),
-            (ChampGestionHr, 10, "ETBPC_NUM_GESTION_HORS_RESSORT", cible?.GestionHr),
+            (ChampNic, 5, "Nic", cible?.Nic), (ChampEnseigne, 512, "Enseigne", cible?.Enseigne), (ChampSigle, 128, "Sigle", cible?.Sigle),
+            (ChampNomCommercial, 512, "NomCommercial", cible?.NomCommercial), (ChampActivite, 8000, "Activite", cible?.Activite),
+            (ChampTexteOrigine, int.MaxValue, "TexteOrigine", cible?.TexteOrigine), (ChampTexteExploitation, int.MaxValue, "TexteExploitation", cible?.TexteExploitation),
+            (ChampGestionHr, 10, "NumeroGestion", cible?.GestionHr),
         })
         {
             var texte = Saisie(libelle);
@@ -344,13 +344,13 @@ internal static class EtablissementsPcV2
         }
         if (efface is { } e)
         {
-            if (e.Colonne == "ETBPC_ID_ADRBS")
+            if (e.Colonne == "IdAdresse")
             {
                 adresseChange = cible!.IdAdresse is not null;
                 idAdresse = null;
                 if (adresseChange) { avant[ChampAdresse] = cible.Adresse; apres[ChampAdresse] = ""; }
             }
-            else if (e.Colonne is not ("ETBPC_DATE_DEBUT" or "ETBPC_DATE_FIN"))
+            else if (e.Colonne is not ("DateDebut" or "DateFin"))
             {
                 colonnes.Add((e.Colonne, e.Libelle, null));
                 avant[e.Libelle] = ValeurAffichee(cible!, e.Colonne);
@@ -359,7 +359,7 @@ internal static class EtablissementsPcV2
             else
             {
                 colonnes.Add((e.Colonne, e.Libelle, null));
-                avant[e.Libelle] = FormeLigne.DateFiche(e.Colonne == "ETBPC_DATE_DEBUT" ? cible!.Debut : cible!.Fin);
+                avant[e.Libelle] = FormeLigne.DateFiche(e.Colonne == "DateDebut" ? cible!.Debut : cible!.Fin);
                 apres[e.Libelle] = "";
             }
         }
@@ -383,7 +383,7 @@ internal static class EtablissementsPcV2
         {
             var premier = ajouter && liste.All(x => x.TypeAdresse.Length == 0) ? null : liste.FirstOrDefault(x => x.TypeAdresse.Length > 0);
             var activite = premier is null ? (ajouter ? Saisie(ChampActivite) : null)
-                : premier.Id == cible?.Id ? (efface?.Colonne == "ETBPC_ACTIVITE" ? "" : Saisie(ChampActivite) is { Length: > 0 } nouvelle ? nouvelle : premier.Activite)
+                : premier.Id == cible?.Id ? (efface?.Colonne == "Activite" ? "" : Saisie(ChampActivite) is { Length: > 0 } nouvelle ? nouvelle : premier.Activite)
                 : premier.Activite;
             if ((premier is null || !premier.Extension) && activite is not null)
                 avertissements.AddRange(VerifierActivite(activite).Select(m =>
@@ -400,12 +400,12 @@ internal static class EtablissementsPcV2
     /// <summary>La valeur actuelle d'une colonne effaçable, telle que la trace la montre.</summary>
     private static string ValeurAffichee(Etablissement e, string colonne) => colonne switch
     {
-        "ETBPC_COMMERCIAL" => e.Commercial is { } c ? (c ? "oui" : "non") : "",
-        "ETBPC_NB_SALARIES" => e.Salaries?.ToString(CultureInfo.InvariantCulture) ?? "",
-        "ETBPC_NIC" => e.Nic, "ETBPC_ENSEIGNE" => e.Enseigne, "ETBPC_SIGLE" => e.Sigle, "ETBPC_NOM_COMMERCIAL" => e.NomCommercial,
-        "ETBPC_ACTIVITE" => e.Activite, "ETBPC_CODE_NAF" => e.CodeNaf, "ETBPC_ORIGINE_FONDS" => e.OrigineFonds, "ETBPC_TEXTE_ORIGINE" => e.TexteOrigine,
-        "ETBPC_MODE_EXPLOITATION" => e.ModeExploitation, "ETBPC_TEXTE_EXPLOITATION" => e.TexteExploitation, "ETBPC_CODE_GREFFE" => e.CodeGreffe,
-        "ETBPC_NUM_GESTION_HORS_RESSORT" => e.GestionHr,
+        "EstCommercial" => e.Commercial is { } c ? (c ? "oui" : "non") : "",
+        "NombreSalaries" => e.Salaries?.ToString(CultureInfo.InvariantCulture) ?? "",
+        "Nic" => e.Nic, "Enseigne" => e.Enseigne, "Sigle" => e.Sigle, "NomCommercial" => e.NomCommercial,
+        "Activite" => e.Activite, "CodeNaf" => e.CodeNaf, "OrigineFonds" => e.OrigineFonds, "TexteOrigine" => e.TexteOrigine,
+        "ModeExploitation" => e.ModeExploitation, "TexteExploitation" => e.TexteExploitation, "CodeGreffe" => e.CodeGreffe,
+        "NumeroGestion" => e.GestionHr,
         _ => "",
     };
 
@@ -466,7 +466,7 @@ internal static class EtablissementsPcV2
                 "a cree", null, new { Table = "rcs.Adresse" }));
         }
         var colonnes = m.Colonnes.ToList();
-        if (m.AdresseChange) colonnes.Add(("ETBPC_ID_ADRBS", ChampAdresse, idAdresse));
+        if (m.AdresseChange) colonnes.Add(("IdAdresse", ChampAdresse, idAdresse));
         var objet = $"l'établissement n° {m.Rang} de {p.EnMots}";
         int idEtablissement;
         if (m.Cible is { } cible)
@@ -474,7 +474,7 @@ internal static class EtablissementsPcV2
             var sets = string.Join(", ", colonnes.Select((c, i) => $"{c.Colonne} = @v{i}"));
             var parametres = colonnes.Select((c, i) => new SqlParameter($"@v{i}", c.Valeur ?? DBNull.Value)).ToList();
             var touchees = await geste.EcrireAsync(
-                $"UPDATE v2.ETABLISSEMENT_PC SET {sets} WHERE ETBPC_ID_ETBPC = @id AND ETBPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @pc", ct,
+                $"UPDATE pcol.EtablissementProcedure SET {sets} WHERE Id = @id AND {(p.Pc ? "IdProcedure" : "IdPrevention")} = @pc", ct,
                 [.. parametres, new SqlParameter("@id", cible.Id), new SqlParameter("@pc", p.Id)]);
             if (touchees != 1) throw new InvalidOperationException($"Établissement {cible.Id} de {p.EnMots} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
             idEtablissement = cible.Id;
@@ -485,15 +485,15 @@ internal static class EtablissementsPcV2
         {
             // La renumérotation 1..n de ceux qui ont un type d'adresse (ProcedureCollective.Sauve, :3087-3096), puis l'ajouté en dernier.
             foreach (var (id, rang) in m.Renumerotes)
-                await geste.EcrireAsync("UPDATE v2.ETABLISSEMENT_PC SET ETBPC_NUM_ORDRE = @o WHERE ETBPC_ID_ETBPC = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.EtablissementProcedure SET Ordre = @o WHERE Id = @id", ct,
                     new SqlParameter("@o", rang), new SqlParameter("@id", id));
             var ligne = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                [p.Pc ? "ETBPC_ID_PRCLL" : "ETBPC_ID_PREVE"] = p.Id, ["ETBPC_NUM_ORDRE"] = (short)m.Rang, ["ETBPC_ETAT_INFO"] = "1",
+                [p.Pc ? "IdProcedure" : "IdPrevention"] = p.Id, ["Ordre"] = (short)m.Rang,
             };
             foreach (var (colonne, _, valeur) in colonnes) ligne[colonne] = valeur;
-            idEtablissement = await CreationPcV2.InsererPresentesAsync(geste, "v2.ETABLISSEMENT_PC", "ETBPC_ID_ETBPC",
-                await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct), ligne, ct);
+            idEtablissement = await CreationPcV2.InsererPresentesAsync(geste, "pcol.EtablissementProcedure", "Id",
+                await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct), ligne, ct);
             traces.Add(new("affaire", objet, idEtablissement.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new Dictionary<string, string>(m.Apres, StringComparer.Ordinal)));
         }

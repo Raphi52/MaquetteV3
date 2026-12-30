@@ -316,16 +316,12 @@ public sealed class SondeCloture : ISondeEcran
 
         // fix-ok: cause mesurée (lot 25, 04/12/2026) : la jumelle attendait le refus « a d'autres débiteurs », posé à tort par EcritureCloture.EnrolerAsync ;
         // RIG v2 n'en pose aucun (une partie défenderesse par débiteur, Instance.cs:1465-1489). Le contrôle passe aux parties (étape 5).
-        // 2 bis. Le second défendeur (lot 25 du plan-0b5d53ce, 04/12/2026) : la seconde PC reçoit un autre débiteur dans v2.DEBITEUR_AUTRE
+        // 2 bis. Le second défendeur (lot 25 du plan-0b5d53ce, 04/12/2026) : la seconde PC reçoit un autre débiteur dans jeu.DebiteurEtenduV2
         //    (la table de RIG_DEV). RIG v2 l'enrôle SANS refus, avec une partie défenderesse par débiteur (Instance.cs:1465-1489) : le refus
         //    « a d'autres débiteurs » que la V3 posait est retiré. Le débiteur est posé pour l'enrôlement (étape 3), retiré aussitôt après, et
         //    contrôlé en 5 (v2.PARTIE : le défendeur PC puis l'autre débiteur).
         await c.Sql($"""
-            IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL
-                CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NOT NULL, DBTAT_ID_NINSC int NULL,
-                    DBTAT_ID_DSRCS int NULL, DBTAT_ID_RPRTR int NOT NULL, DBTAT_NUM_ORDRE int NOT NULL, DBTAT_NOM_DEBITEUR varchar(250) NOT NULL,
-                    DBTAT_ID_ADRBS int NOT NULL, DBTAT_DATE_EXTENSION datetime NOT NULL, DBTAT_INSCRIT_REGISTRE_METIER bit NOT NULL);
-            INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+            INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
                 DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (5200171, {PcSecond}, 5200171, 1, 'SONDE AUTRE DEBITEUR', 5200171, GETDATE(), 0);
             """);
         // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
@@ -337,7 +333,7 @@ public sealed class SondeCloture : ISondeEcran
             """;
         var recapAvant = await c.Valeur(Recapitulatifs());
         var r = await EcranCloture.CreerEnrolementsAsync(c.Client, c.Greffe, [id, idSecond], [ligne1, ligne2], facturer: false);
-        await c.Sql("DELETE FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_DBTAT = 5200171");
+        await c.Sql("DELETE FROM jeu.DebiteurEtenduV2 WHERE DBTAT_ID_DBTAT = 5200171");
         if (!r.Fait) return new(false, false, $"Enrôlement sur saisine d'office : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »");
         if (await c.Journal() == journal) return new(true, false, "Enrôlement rendu fait sans trace au journal des gestes");
 

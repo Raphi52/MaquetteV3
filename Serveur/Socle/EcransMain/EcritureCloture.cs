@@ -503,7 +503,7 @@ public static class EcritureCloture
         // fix-ok: mesure le 03/12/2026 (lot 8 du plan-0b5d53ce) -- la table des autres debiteurs s'appelle DEBITEUR_AUTRE dans RIG_DEV (et
         // EcrivainChangementJuge, EcrivainDebiteursMultiples) ; « v2.DEBITEUR_PC_AUTRE » n'existait nulle part : le refus ne partait jamais
         // (sonde Cloture, jumelle 2 bis : enrolement fait malgre l'autre debiteur, rouge ; vert avec ce nom).
-        var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_AUTRE')", ct) is int;
+        var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.DebiteurEtendu')", ct) is int;
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "ref.Civilite" })
             foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
@@ -557,17 +557,16 @@ public static class EcritureCloture
         var debiteursAutres = new Dictionary<int, List<DebiteurAutre>>();
         if (autresDebiteurs)
         {
-            var ordre = (await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_NUM_ORDRE") ? "d.DBTAT_NUM_ORDRE, " : "";
             foreach (var pc in aEnroler)
             {
                 var liste = new List<DebiteurAutre>();
                 await using (var r = await geste.LireAsync($"""
-                    SELECT d.DBTAT_NOM_DEBITEUR, d.DBTAT_ID_ADRBS, d.DBTAT_ID_DSRCS, d.DBTAT_ID_NINSC, d.DBTAT_ID_RPRTR
-                    FROM v2.DEBITEUR_AUTRE AS d WHERE d.DBTAT_ID_PRCLL = @pc ORDER BY {ordre}d.DBTAT_ID_DBTAT
+                    SELECT d.NomDebiteur, d.IdAdresse, {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit, d.IdIdentite
+                    FROM pcol.DebiteurEtendu AS d WHERE d.IdProcedure = @pc ORDER BY d.Ordre, d.Id
                     """, ct, new SqlParameter("@pc", pc.Id)))
                     while (await r.ReadAsync(ct))
-                        liste.Add(new DebiteurAutre(FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR").Trim(), EntierOuNul(r, "DBTAT_ID_ADRBS"),
-                                                    EntierOuNul(r, "DBTAT_ID_DSRCS"), EntierOuNul(r, "DBTAT_ID_NINSC"), EntierOuNul(r, "DBTAT_ID_RPRTR")));
+                        liste.Add(new DebiteurAutre(FormeLigne.Texte(r, "NomDebiteur").Trim(), EntierOuNul(r, "IdAdresse"),
+                                                    EntierOuNul(r, "IdRcs"), EntierOuNul(r, "IdNonInscrit"), EntierOuNul(r, "IdIdentite")));
                 debiteursAutres[pc.Id] = liste;
             }
         }
@@ -1251,16 +1250,15 @@ public static class EcritureCloture
                 case "PC":
                 {
                     var autres = new List<(string Nom, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire, int Id)>();
-                    if (await DemandeClotureeV2.TableAsync(geste, "v2.DEBITEUR_AUTRE", ct))
+                    if (await DemandeClotureeV2.TableAsync(geste, "pcol.DebiteurEtendu", ct))
                     {
-                        var ordre = (await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_NUM_ORDRE") ? "DBTAT_NUM_ORDRE, " : "";
                         await using var r = await geste.LireAsync($"""
-                            SELECT DBTAT_ID_DBTAT, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR FROM v2.DEBITEUR_AUTRE
-                            WHERE DBTAT_ID_PRCLL = @pc ORDER BY {ordre}DBTAT_ID_DBTAT
+                            SELECT Id, NomDebiteur, IdAdresse, {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit, IdIdentite FROM pcol.DebiteurEtendu AS d
+                            WHERE IdProcedure = @pc ORDER BY d.Ordre, d.Id
                             """, ct, new SqlParameter("@pc", pc.Id));
                         while (await r.ReadAsync(ct))
-                            autres.Add((FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR").Trim(), EntierOuNul(r, "DBTAT_ID_ADRBS"), EntierOuNul(r, "DBTAT_ID_DSRCS"),
-                                        EntierOuNul(r, "DBTAT_ID_NINSC"), EntierOuNul(r, "DBTAT_ID_RPRTR"), Convert.ToInt32(r["DBTAT_ID_DBTAT"], CultureInfo.InvariantCulture)));
+                            autres.Add((FormeLigne.Texte(r, "NomDebiteur").Trim(), EntierOuNul(r, "IdAdresse"), EntierOuNul(r, "IdRcs"),
+                                        EntierOuNul(r, "IdNonInscrit"), EntierOuNul(r, "IdIdentite"), Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture)));
                     }
                     var (civ, siren) = await EntrepriseAsync(pc.Repertoire);
                     retour.Add(new PartieRequete(civ, SansCivilite(autres.Count > 0 ? pc.DebiteurPrincipal ?? pc.Nom : pc.Nom), pc.Adresse, pc.Dossier, pc.NonInscrit,

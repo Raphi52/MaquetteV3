@@ -1113,12 +1113,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             // que la sauvegarde recompte (ListeEtablissementsPC, :945-951 : ceux qui ont un type d'adresse). Lot 8 du plan-0b5d53ce.
             // fix-ok: cause lue le 03/12/2026 -- un type d'adresse '' est « vide » pour la V2 (DBString : chaine vide = isNull, DBObject.cs:158-166) ;
             // le recomptage par IS NOT NULL le comptait. Banc : PROC_MPC.sql pose un etablissement sans type (bloc 10 de PROC_MPC.gestes).
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct)).Contains("ETBPC_TYPE_ADRESSE")
+            if ((await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct)).Contains("TypeAdresse")
                 && (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NombreEtablissements"))
             {
                 int? avantNombre = null, nombre = 0;
                 await using (var r = await geste.LireAsync("""
-                    SELECT p.NombreEtablissements AS PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = p.Id AND ISNULL(e.ETBPC_TYPE_ADRESSE, '') <> '')
+                    SELECT p.NombreEtablissements AS PRCLL_NOMBRE_ETABLISSEMENT, (SELECT COUNT(*) FROM pcol.EtablissementProcedure AS e WHERE e.IdProcedure = p.Id AND ISNULL(e.TypeAdresse, '') <> '')
                     FROM pcol.ProcedureCollective AS p WHERE p.Id = @id
                     """, ct, new SqlParameter("@id", p.Id)))
                     if (await r.ReadAsync(ct)) { avantNombre = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); nombre = r.GetInt32(1); }
@@ -1705,9 +1705,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         CancellationToken ct)
     {
         var depots = new List<(int Id, string Numero, string Source)>();
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_PC", ct)).Contains("DPTPC_NUMERO_SOURCE"))
-            await using (var r = await geste.LireAsync("SELECT DPTPC_ID_DPTPC, ISNULL(DPTPC_NUM_DEPOT, '') AS Numero, ISNULL(DPTPC_NUMERO_SOURCE, '') AS Source " +
-                                                       "FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e ORDER BY DPTPC_ID_DPTPC", ct, new SqlParameter("@e", cible.Id)))
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.DepotProcedure", ct)).Contains("NumeroSource"))
+            await using (var r = await geste.LireAsync("SELECT Id, ISNULL(NumeroDepot, '') AS Numero, ISNULL(NumeroSource, '') AS Source " +
+                                                       "FROM pcol.DepotProcedure WHERE IdEvenement = @e ORDER BY Id", ct, new SqlParameter("@e", cible.Id)))
                 while (await r.ReadAsync(ct)) depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "Numero").Trim(), FormeLigne.Texte(r, "Source").Trim()));
         if (depots.Count == 0) return (new ReeditionPrevue(null), null);
         if (depots.Count > 1)

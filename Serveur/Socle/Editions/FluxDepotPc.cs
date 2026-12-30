@@ -26,14 +26,14 @@ internal static class FluxDepotPc
 {
     public static async Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct)
     {
-        const string colonnesDepot = "SELECT DPTPC_ID_DPTPC, DPTPC_ID_EVNPR, DPTPC_NUM_DEPOT FROM v2.DEPOT_PC";
+        const string colonnesDepot = "SELECT Id, IdEvenement, NumeroDepot FROM pcol.DepotProcedure";
         Dictionary<string, object?>? depot = null;
         if (e.EntiteSource.Equals("DEPOT_PC", StringComparison.OrdinalIgnoreCase) && e.IdSource.Length > 0)
-            depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE DPTPC_NUMERO_SOURCE = @s", ct, ("@s", e.IdSource));
+            depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE NumeroSource = @s", ct, ("@s", e.IdSource));
         var dossier = await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct);
         if (depot is null && dossier.TryGetValue(DemandesRcs.DepotProcedure, out var depots) && int.TryParse(depots[0], out var idDepot))
-            depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE DPTPC_ID_DPTPC = @id", ct, ("@id", idDepot));
-        if (depot is null || depot["DPTPC_ID_EVNPR"] is not int idEvt) return null;
+            depot = await FluxModelesHtml.LigneAsync(cn, colonnesDepot + " WHERE Id = @id", ct, ("@id", idDepot));
+        if (depot is null || depot["IdEvenement"] is not int idEvt) return null;
         var evt = await FluxModelesHtml.LigneAsync(cn, """
             SELECT Id AS EVNPR_ID_EVNPR, IdProcedure AS EVNPR_ID_PRCLL, TypeEvenement AS EVNPR_CODE_EVE_PRO, DateEvenement AS EVNPR_DATE, APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE FROM pcol.Evenement WHERE Id = @id
             """, ct, ("@id", idEvt));
@@ -47,7 +47,7 @@ internal static class FluxDepotPc
 
         var avecPiece = FluxModelesHtml.Texte(evt["EVNPR_AVEC_PIECE_NUMERISE"]);
         flux.Etape("Affichage Depot PC").Operation("Infos Depot PC")
-            .Ult("N° du dépôt", FluxModelesHtml.Texte(depot["DPTPC_NUM_DEPOT"]))
+            .Ult("N° du dépôt", FluxModelesHtml.Texte(depot["NumeroDepot"]))
             .Ult("Lib Code Eve Pro", await FluxModelesHtml.DeveloppeAsync(cn, "CODE_EVE_PRO", "CODEEVEPRO", FluxModelesHtml.Texte(evt["EVNPR_CODE_EVE_PRO"]), ct))
             .Ult("Date", FluxModelesHtml.Texte(evt["EVNPR_DATE"])).Ult("avec pièce numérisée", avecPiece)
             .Ult("code barre", avecPiece == "1" ? "*JUDJ" + idEvt.ToString(FluxModelesHtml.Fr).PadLeft(9, '0') + "*" : "");
@@ -81,11 +81,11 @@ internal static class FluxDepotPc
                     .Ult("Nom commercial", FluxModelesHtml.Texte(ni["NomCommercial"]));
 
             if (await FluxModelesHtml.LigneAsync(cn, """
-                    SELECT TOP (1) ETBPC_NOM_COMMERCIAL, ETBPC_ID_ADRBS FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL = @id ORDER BY ETBPC_NUM_ORDRE, ETBPC_ID_ETBPC
+                    SELECT TOP (1) NomCommercial, IdAdresse FROM pcol.EtablissementProcedure WHERE IdProcedure = @id ORDER BY Ordre, Id
                     """, ct, ("@id", idPc)) is { } etb)
                 flux.Etape("Affichage établissement").Operation("Premier établissement")
-                    .Ult("Nom commercial", FluxModelesHtml.Texte(etb["ETBPC_NOM_COMMERCIAL"]))
-                    .Ult("Adresse Ligne", etb["ETBPC_ID_ADRBS"] is int idAdr ? await FluxModelesHtml.AdresseLigneAsync(cn, idAdr, ct) : "");
+                    .Ult("Nom commercial", FluxModelesHtml.Texte(etb["NomCommercial"]))
+                    .Ult("Adresse Ligne", etb["IdAdresse"] is int idAdr ? await FluxModelesHtml.AdresseLigneAsync(cn, idAdr, ct) : "");
         }
         return flux.Document;
     }

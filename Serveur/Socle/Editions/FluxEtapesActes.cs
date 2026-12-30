@@ -337,11 +337,11 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Depot PC");
         if (idDepot is not int id || await Ligne("""
-                SELECT d.DPTPC_NUM_DEPOT, d.DPTPC_DATE, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
-                FROM v2.DEPOT_PC AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
+                SELECT d.NumeroDepot, d.DateDepot, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
+                FROM pcol.DepotProcedure AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @d
                 """, ("@d", id)) is not { } d) return;
         var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
-        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Date Dépôt", T(d, "DPTPC_DATE")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
+        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "NumeroDepot")).Ult("Date Dépôt", T(d, "DateDepot")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
             .Ult("Date", T(d, "EVNPR_DATE")).Ult("avec pièce numérisée", piece).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
     }
 }

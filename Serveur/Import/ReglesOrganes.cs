@@ -44,8 +44,65 @@ public static class Organes
         ("ETJCMA_TYPE_CHANGEMENT_JUGE", "Nature"), ("ETJCMA_DATE_CREATION", "CreeLe"), ("ETJCMA_AUTEUR_CREATION", "CreePar"), ("ETJCMA_DATE_ORDOSIGN", "SigneLe"), ("ETJCMA_AUTEUR_ORDOSIGN", "SignePar"),
     ]) { Liens = ["IdProcedure", "IdMagistratAncien", "IdMagistratNouveau"], Visees = new() { ["IdMagistratAncien"] = "JUGE", ["IdMagistratNouveau"] = "JUGE" } };
 
+    internal const string AdresseAncienne = "adresse d'avant ADRESSE_BASE, que la V3 n'a jamais lue";
+
+    private static readonly Audiences.Table DebiteurEtendu = new("DEBITEUR_AUTRE", "DebiteurEtendu", "DBTAT_ID_DBTAT",
+    [
+        ("DBTAT_ID_DBTAT", "Id"), ("DBTAT_ID_PRCLL", "IdProcedure"), ("DBTAT_NUM_ORDRE", "Ordre"), ("DBTAT_ID_DSRCS", "IdDossier"), ("DBTAT_ID_RPRTR", "IdIdentite"), ("DBTAT_NOM_DEBITEUR", "NomDebiteur"),
+        ("DBTAT_ID_ADRBS", "IdAdresse"), ("DBTAT_DATE_EXTENSION", "DateExtension"), ("DBTAT_LIEN_PRINCIPALE", "LienProcedure"), ("DBTAT_INSCRIT_REGISTRE_METIER", "EstInscritMetiers"),
+        ("DBTAT_NUM_RM", "NumeroMetiers"), ("DBTAT_DEPARTEMENT_RM", "DepartementMetiers"), ("DBTAT_RM_DEPENDANT", "DependanceMetiers"),
+    ])
+    {
+        Liens = ["IdProcedure", "IdDossier", "IdIdentite", "IdAdresse", "LienProcedure"],
+        Visees = new() { ["IdDossier"] = LienImport.SelonLaLigne, ["IdIdentite"] = "ENTREPRISE", ["IdAdresse"] = "ADRESSE_BASE" },
+        Conversions = new()
+        {
+            ["DBTAT_ID_DSRCS"] = Conversion.LUnOuLAutre(("DOSSIER_RCS", "DBTAT_ID_DSRCS"), ("NON_INSCRIT", "DBTAT_ID_NINSC")) with { Vides = "DBTAT_ID_DSRCS IS NULL AND DBTAT_ID_NINSC IS NULL" },
+            ["DBTAT_LIEN_PRINCIPALE"] = Conversion.VideEnNull,
+        },
+        Rendues = new()
+        {
+            ["DBTAT_ID_DSRCS"] = "(SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = f.IdDossier AND dos.Genre = N'Rcs')",
+            ["DBTAT_ID_NINSC"] = "(SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = f.IdDossier)",
+        },
+        Ecartees = EcartsDeListe.Ecarter("DBTAT_", ("le non-inscrit est le dossier du debiteur (IdDossier)", "ID_NINSC")),
+    };
+
+    private static readonly Audiences.Table EtablissementProcedure = new("ETABLISSEMENT_PC", "EtablissementProcedure", "ETBPC_ID_ETBPC",
+    [
+        ("ETBPC_ID_ETBPC", "Id"), ("ETBPC_ID_PRCLL", "IdProcedure"), ("ETBPC_ID_PREVE", "IdPrevention"), ("ETBPC_ID_DBTAT", "IdDebiteurEtendu"), ("ETBPC_NUM_ORDRE", "Ordre"), ("ETBPC_ID_ADRBS", "IdAdresse"),
+        ("ETBPC_TYPE_ADRESSE", "TypeAdresse"), ("ETBPC_COMMERCIAL", "EstCommercial"), ("ETBPC_DATE_DEBUT", "DateDebut"), ("ETBPC_DATE_FIN", "DateFin"), ("ETBPC_ORIGINE_FONDS", "OrigineFonds"),
+        ("ETBPC_TEXTE_ORIGINE", "TexteOrigine"), ("ETBPC_MODE_EXPLOITATION", "ModeExploitation"), ("ETBPC_TEXTE_EXPLOITATION", "TexteExploitation"), ("ETBPC_ACTIVITE", "Activite"), ("ETBPC_CODE_NAF", "CodeNaf"),
+        ("ETBPC_ENSEIGNE", "Enseigne"), ("ETBPC_SIGLE", "Sigle"), ("ETBPC_NOM_COMMERCIAL", "NomCommercial"), ("ETBPC_NIC", "Nic"), ("ETBPC_NB_SALARIES", "NombreSalaries"), ("ETBPC_CODE_GREFFE", "CodeGreffe"),
+        ("ETBPC_NUM_GESTION_HORS_RESSORT", "NumeroGestion"),
+    ])
+    {
+        Liens = ["IdProcedure", "IdDebiteurEtendu", "IdAdresse", "TypeAdresse", "OrigineFonds", "ModeExploitation", "CodeNaf", "CodeGreffe"],
+        Visees = new() { ["IdAdresse"] = "ADRESSE_BASE" },
+        Numeros = ["Nic"],
+        Conversions = new()
+        {
+            ["ETBPC_TYPE_ADRESSE"] = Conversion.VideEnNull, ["ETBPC_ORIGINE_FONDS"] = Conversion.VideEnNull, ["ETBPC_MODE_EXPLOITATION"] = Conversion.VideEnNull, ["ETBPC_CODE_NAF"] = Conversion.VideEnNull,
+            ["ETBPC_CODE_GREFFE"] = Conversion.VideEnNull,
+        },
+        Ecartees = EcartsDeListe.Ecarter("ETBPC_",
+            ("etat de la saisie de RIG v2, qu'aucun ecran de la V3 ne lit", "ETAT_INFO"),
+            ("destination et plan de licenciement, et l'adresse d'origine : vides partout dans RIG_DEV", "TEXTE_DESTI TEXTE_PLAN SALARIES_PLAN ID_ADRESSE_BASE"),
+            (AdresseAncienne, "SUITE_ADRESSE_X TYPE_LIEU_X LIEU_RATTACHE_1_X LIEU_RATTACHE_2_X BOITE_POSTALE_X CEDEX_X DIVISION_TERRIT_X TYPE_LIAISON_2EMEADR_X DEUXIEME_ADRESSE_X")),
+    };
+
+    private static readonly Audiences.Table DepotProcedure = new("DEPOT_PC", "DepotProcedure", "DPTPC_ID_DPTPC",
+    [
+        ("DPTPC_ID_DPTPC", "Id"), ("DPTPC_ID_EVNPR", "IdEvenement"), ("DPTPC_NUM_DEPOT", "NumeroDepot"), ("DPTPC_DATE", "DateDepot"), ("DPTPC_CATEGORIE_DEPOT", "CategorieDepot"),
+        ("DPTPC_NUMERO_SOURCE", "NumeroSource"), ("DPTPC_TOP_EXPERIAN", "EstEnvoyeExperian"), ("DPTPC_DATE_EXPERIAN", "EnvoyeExperianLe"),
+    ])
+    {
+        Liens = ["IdEvenement", "CategorieDepot"], Numeros = ["NumeroDepot"], Conversions = new() { ["DPTPC_CATEGORIE_DEPOT"] = Conversion.VideEnNull },
+        Ecartees = EcartsDeListe.Ecarter("DPTPC_", ("etat de la saisie de RIG v2, qu'aucun ecran de la V3 ne lit", "ETAT_INFO")),
+    };
+
     /// <summary>Les tables que l'import reprend telles quelles, une ligne V2 pour une ligne neuve.</summary>
-    public static readonly Audiences.Table[] Tables = [FonctionOrgane, TypeMission, ChangementJuge];
+    public static readonly Audiences.Table[] Tables = [FonctionOrgane, TypeMission, ChangementJuge, DebiteurEtendu, EtablissementProcedure, DepotProcedure];
 
     // ------------------------------------------------------------------------------------------------ Ce que le code lit, sous les noms de RIG v2
 
@@ -133,7 +190,7 @@ public sealed class ReglesPersonnesOrganes : IReglesImport
 /// <summary>LES ROLES : qui est juge, parquetier ou mandataire, et qui est nomme dans quelle procedure (<see cref="Organes"/>).</summary>
 public sealed class ReglesOrganes : IReglesImport
 {
-    private const string Adresse = "adresse d'avant ADRESSE_BASE, que la V3 n'a jamais lue", Envois = "le suivi de ses envois est dans edi.EnvoiListe (ReglesInterJuridictions)";
+    private const string Adresse = Organes.AdresseAncienne, Envois = "le suivi de ses envois est dans edi.EnvoiListe (ReglesInterJuridictions)";
 
     public string Domaine => Audiences.Schema;
 

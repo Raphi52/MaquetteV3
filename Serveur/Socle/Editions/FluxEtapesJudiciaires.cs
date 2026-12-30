@@ -734,39 +734,39 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>Etape « Affichage établissement » : le « Premier établissement » (ETABLISSEMENT_PC de NUM_ORDRE 1 de la PC ou de la prevention, 2P5), les suivants (tous, puis ceux du
     /// ressort et ceux d'un autre greffe a part) et « ETB2_Titre », qui n'annonce que les genres presents.</summary>
-    public async Task EtablissementsAsync(int? idEntite, string colonne = "ETBPC_ID_PRCLL")
+    public async Task EtablissementsAsync(int? idEntite, string colonne = "IdProcedure")
     {
         var etape = Flux.Etape("Affichage établissement");
         var tous = idEntite is int id ? await Lignes($"""
-            SELECT e.ETBPC_ID_ETBPC, e.ETBPC_NUM_ORDRE, e.ETBPC_ACTIVITE, e.ETBPC_ENSEIGNE, e.ETBPC_SIGLE, e.ETBPC_NOM_COMMERCIAL, e.ETBPC_ID_ADRBS, e.ETBPC_NB_SALARIES,
-                   e.ETBPC_TYPE_ADRESSE, e.ETBPC_CODE_GREFFE, e.ETBPC_NUM_GESTION_HORS_RESSORT, g.LibelleEdition AS Greffe
-            FROM v2.ETABLISSEMENT_PC AS e LEFT JOIN ref.Greffe AS g ON g.Code = e.ETBPC_CODE_GREFFE
-            WHERE e.{colonne} = @p AND e.ETBPC_NUM_ORDRE >= 1 ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
+            SELECT e.Id, e.Ordre, e.Activite, e.Enseigne, e.Sigle, e.NomCommercial, e.IdAdresse, e.NombreSalaries,
+                   e.TypeAdresse, e.CodeGreffe, e.NumeroGestion, g.LibelleEdition AS Greffe
+            FROM pcol.EtablissementProcedure AS e LEFT JOIN ref.Greffe AS g ON g.Code = e.CodeGreffe
+            WHERE e.{colonne} = @p AND e.Ordre >= 1 ORDER BY e.Ordre, e.Id
             """, ("@p", id)) : [];
-        if (tous.FirstOrDefault(e => T(e, "ETBPC_NUM_ORDRE") == "1") is { } premier) await EtablissementAsync(etape.Operation("Premier établissement"), premier);
-        var suivants = tous.Where(e => T(e, "ETBPC_NUM_ORDRE") != "1").ToList();
+        if (tous.FirstOrDefault(e => T(e, "Ordre") == "1") is { } premier) await EtablissementAsync(etape.Operation("Premier établissement"), premier);
+        var suivants = tous.Where(e => T(e, "Ordre") != "1").ToList();
         foreach (var e in suivants) await EtablissementAsync(etape.Operation("Etablissement suivant"), e);
-        var duRessort = suivants.Where(e => T(e, "ETBPC_CODE_GREFFE").Length == 0).ToList();
+        var duRessort = suivants.Where(e => T(e, "CodeGreffe").Length == 0).ToList();
         var horsRessort = suivants.Except(duRessort).ToList();
         var titre = etape.Operation("ETB2_Titre");
         if (duRessort.Count > 0) titre.Ult("Annoncer Ets DR", "Etablissement dans le ressort :");
         if (horsRessort.Count > 0) titre.Ult("Annoncer Ets HR", "Etablissement hors ressort :");
         foreach (var e in duRessort) await EtablissementAsync(etape.Operation("Ets suivant dans le ressort"), e);
         foreach (var e in horsRessort)
-            etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC"))
-                .Ult("Adresse Ligne", e["ETBPC_ID_ADRBS"] is int adresse ? await FluxModelesHtml.AdresseAsync(_cn, adresse, FluxModelesHtml.AdresseHorsRessort, _ct) : "").Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"))
-                .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
+            etape.Operation("Etablissement suivant hors ressort").Ult("ID_ETBPC : ID Etablissement PC", T(e, "Id"))
+                .Ult("Adresse Ligne", e["IdAdresse"] is int adresse ? await FluxModelesHtml.AdresseAsync(_cn, adresse, FluxModelesHtml.AdresseHorsRessort, _ct) : "").Ult("Lib code greffe", T(e, "Greffe")).Ult("Num gestion HR", T(e, "NumeroGestion"))
+                .Ult("Ets HR", "RCS " + T(e, "Greffe") + " " + T(e, "NumeroGestion"));
     }
 
     private async Task EtablissementAsync(FluxXml.Noeud op, Dictionary<string, object?> e)
     {
         static string Intitule(string titre, string valeur) => valeur.Length > 0 ? titre + " : " + valeur : "";
-        var (enseigne, sigle, nom) = (T(e, "ETBPC_ENSEIGNE"), T(e, "ETBPC_SIGLE"), T(e, "ETBPC_NOM_COMMERCIAL"));
-        op.Ult("ID_ETBPC : ID Etablissement PC", T(e, "ETBPC_ID_ETBPC")).Ult("Activité", T(e, "ETBPC_ACTIVITE"))
+        var (enseigne, sigle, nom) = (T(e, "Enseigne"), T(e, "Sigle"), T(e, "NomCommercial"));
+        op.Ult("ID_ETBPC : ID Etablissement PC", T(e, "Id")).Ult("Activité", T(e, "Activite"))
           .Ult("Enseigne", enseigne).Ult("Enseigne avec texte fixe", Intitule("Enseigne", enseigne)).Ult("Sigle", sigle).Ult("Sigle avec texte fixe", Intitule("Sigle", sigle))
-          .Ult("Nom commercial", nom).Ult("Nom commercial avec texte fixe", Intitule("Nom commercial", nom)).Ult("Nombre salaries", T(e, "ETBPC_NB_SALARIES"))
-          .Ult("Lib Type Adresse", await Reference("TYPE_ADRESSE", "TYPEADRESS", T(e, "ETBPC_TYPE_ADRESSE")))
-          .Ult("Adresse", await AdresseLignes(e["ETBPC_ID_ADRBS"])).Ult("Adresse Ligne", await AdresseLigne(e["ETBPC_ID_ADRBS"])).Ult("Num gestion HR", T(e, "ETBPC_NUM_GESTION_HORS_RESSORT"));
+          .Ult("Nom commercial", nom).Ult("Nom commercial avec texte fixe", Intitule("Nom commercial", nom)).Ult("Nombre salaries", T(e, "NombreSalaries"))
+          .Ult("Lib Type Adresse", await Reference("TYPE_ADRESSE", "TYPEADRESS", T(e, "TypeAdresse")))
+          .Ult("Adresse", await AdresseLignes(e["IdAdresse"])).Ult("Adresse Ligne", await AdresseLigne(e["IdAdresse"])).Ult("Num gestion HR", T(e, "NumeroGestion"));
     }
 
     /// <summary>Etape « Evenements de procedure », « Fin période observation futur » (ecrite une fois) : la fin de periode d'observation non

@@ -596,17 +596,17 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Siren")) : ("PM", "");
         }
         var extensions = new List<(int? Rprtr, string Nom, int? Adresse, int? Dossier, int? NonInscrit)>();
-        await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'v2.DEBITEUR_AUTRE')", ct))
+        await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'pcol.DebiteurEtendu')", ct))
             if (await t.ReadAsync(ct) && !t.IsDBNull(0))
             {
                 await t.CloseAsync();
-                await using var r = await geste.LireAsync("""
-                    SELECT DBTAT_ID_RPRTR, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS, DBTAT_ID_DSRCS, DBTAT_ID_NINSC FROM v2.DEBITEUR_AUTRE
-                    WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_NUM_ORDRE, DBTAT_ID_DBTAT
+                await using var r = await geste.LireAsync($"""
+                    SELECT IdIdentite, NomDebiteur, IdAdresse, {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit FROM pcol.DebiteurEtendu AS d
+                    WHERE IdProcedure = @pc ORDER BY Ordre, Id
                     """, ct, new SqlParameter("@pc", pc.Id));
                 int? E(SqlDataReader x, string c) => x[c] is DBNull ? null : Convert.ToInt32(x[c], CultureInfo.InvariantCulture);
                 while (await r.ReadAsync(ct))
-                    extensions.Add((E(r, "DBTAT_ID_RPRTR"), FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR"), E(r, "DBTAT_ID_ADRBS"), E(r, "DBTAT_ID_DSRCS"), E(r, "DBTAT_ID_NINSC")));
+                    extensions.Add((E(r, "IdIdentite"), FormeLigne.Texte(r, "NomDebiteur"), E(r, "IdAdresse"), E(r, "IdRcs"), E(r, "IdNonInscrit")));
             }
         var (civilitePc, sirenPc) = await EntrepriseAsync(pc.IdEntreprise);
         var designationPc = extensions.Count > 0 ? pc.DebiteurPrincipal ?? "" : pc.NomAffaire;

@@ -1639,7 +1639,7 @@ File.Delete(supportVidiged);
     const string ParametresLot = """
         SELECT CONCAT(CASE WHEN g.p LIKE '<PARAMETRES GreffeNom="Greffe du Tribunal de Commerce du Banc" HAS_OBSERVATION="0" NUM_DEMANDE="'
                                          + RTRIM(m.NumeroDemande) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
-                      (SELECT COUNT(*) FROM v2.DEPOT_PC AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
+                      (SELECT COUNT(*) FROM jeu.DepotProcedureV2 AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
                       CASE WHEN g.p LIKE '%where %DPTPC_NUMERO_SOURCE% in (''%'', ''%'', ''%'')" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
         FROM rcs.DemandeLiee AS m
         CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM v2.DEMANDE_EDITION AS e
@@ -1914,7 +1914,7 @@ File.Delete(supportVidiged);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
                       p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_TEXTE)
-        FROM v2.DEPOT_PC AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
+        FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
         """);
     var facturePrv = await Valeur("""
         SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
@@ -1926,7 +1926,7 @@ File.Delete(supportVidiged);
                       -- Le destinataire tel que RIG v2 l'enregistre (aucun certificat PC de RIG_DEV ne garde LISTE_ENTITE_DESTINATION) : le document interne.
                       CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="%" />' AND e.DMNED_TYPE_DESTINATAIRE = 'ENTITE'
                                 AND e.DMNED_DESIGNATION_DESTINATAIRE = 'Document interne' AND e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'interne' ELSE '?' END)
-        FROM v2.DEPOT_PC AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
+        FROM jeu.DepotProcedureV2 AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
         """);
     const string ChampCode = "Événement survenu › Code de l'événement", ChampArticles = "Facturation › Articles",
                  ChampTexteMof = "Événement survenu › Texte de la mention d'office";
@@ -3384,11 +3384,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),
             PRCLL_TYPE_PATRIMOINE_EI = 'P15', PRCLL_ID_NINSC = 1515370
         WHERE PRCLL_ID_PRCLL = 1400104;
-        INSERT INTO v2.ETABLISSEMENT_PC (ETBPC_ID_ETBPC, ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ACTIVITE) VALUES
+        INSERT INTO jeu.EtablissementProcedureV2 (ETBPC_ID_ETBPC, ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ACTIVITE) VALUES
             (1515371, 1400104, 1, 'SIE', 'Vente de matériel du banc');
-        INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+        INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
             DBTAT_DATE_EXTENSION, DBTAT_LIEN_PRINCIPALE, DBTAT_INSCRIT_REGISTRE_METIER) VALUES
-            (1515372, 1400104, 0, 1, 'DEBITEUR UN', 0, '20261101', 'L15', 0), (1515373, 1400104, 0, 2, 'DEBITEUR DEUX', 0, '20261101', 'L15', 0);
+            (1515372, 1400104, 1, 1, 'DEBITEUR UN', 1, '20261101', 'L15', 0), (1515373, 1400104, 1, 2, 'DEBITEUR DEUX', 1, '20261101', 'L15', 0);
         INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
             R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
             R_CODEEVEPRO_MASQUE_NARRATIF) VALUES

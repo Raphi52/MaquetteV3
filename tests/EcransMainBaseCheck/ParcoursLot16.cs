@@ -44,13 +44,6 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PREVE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PREVE int NULL;
             IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
             IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
-            IF OBJECT_ID(N'v2.DEPOT_PC') IS NULL CREATE TABLE v2.DEPOT_PC (DPTPC_ID_DPTPC int NOT NULL PRIMARY KEY, DPTPC_ID_EVNPR int NOT NULL);
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_NUM_DEPOT') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_NUM_DEPOT varchar(15) NULL;
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_DATE') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_DATE datetime NULL;
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_CATEGORIE_DEPOT') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_CATEGORIE_DEPOT varchar(3) NULL;
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_ETAT_INFO') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_ETAT_INFO varchar(1) NULL;
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_NUMERO_SOURCE') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_NUMERO_SOURCE varchar(36) NULL;
-            IF COL_LENGTH('v2.DEPOT_PC', 'DPTPC_TOP_EXPERIAN') IS NULL ALTER TABLE v2.DEPOT_PC ADD DPTPC_TOP_EXPERIAN bit NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
             IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PHASE_TRAITEMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PHASE_TRAITEMENT varchar(10) NULL;
@@ -98,7 +91,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             ', N'@aujourdhui datetime', @aujourdhui;
             """);
         var date = Jour.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        string Depots() => "SELECT COUNT(*) FROM v2.DEPOT_PC AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_INSTN = 4600001";
+        string Depots() => "SELECT COUNT(*) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_INSTN = 4600001";
         const string Certificats = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Certificat de dépôt - DP46%'";
 
         // REFUS : la case cochee, sans le parametre DEPOT_INS.
@@ -123,7 +116,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             """);
         var avec = await EcranDepotsJud.EnregistrerAsync(Client, Greffe, Role, CodeEvenement, date, certificat: true);
         var numero = await Valeur("""
-            SELECT TOP (1) d.DPTPC_NUM_DEPOT FROM v2.DEPOT_PC AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
+            SELECT TOP (1) d.DPTPC_NUM_DEPOT FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR
             WHERE e.EVNPR_ID_INSTN = 4600001 ORDER BY d.DPTPC_ID_DPTPC DESC
             """);
         var relu = await Valeur($"""
@@ -131,7 +124,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
                           CAST(de.DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@CODE_MAQUETTE)[1]', 'varchar(40)'), '|',
                           CAST(de.DMNED_PARAMETRE_GENERATION AS xml).exist('/PARAMETRES/@LISTE_ENTITE_DESTINATION'))
             FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
-            JOIN v2.DEPOT_PC AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+            JOIN jeu.DepotProcedureV2 AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE de.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt - {numero}' AND d.DPTPC_NUM_DEPOT = N'{numero}'
             """);
         Verifier(avec.Fait && numero.StartsWith("DP46", StringComparison.Ordinal) && await Valeur(Certificats) == "1"

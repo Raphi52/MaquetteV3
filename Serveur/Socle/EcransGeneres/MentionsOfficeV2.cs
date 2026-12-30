@@ -182,8 +182,8 @@ internal static partial class MentionsOfficeV2
             juges.RemoveAll(j => changements.Fins.Any(f => f.Organe.Juge && f.Organe.Fonction == j.Fonction && f.Organe.Id == j.Id));
             juges.AddRange(changements.Ajouts.Where(a => a.Juge).Select(a => (a.Fonction, a.Id)));
         }
-        var autres = (await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_ID_PRCLL")
-                     && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
+        var autres = (await EditionsV2.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct)).Contains("IdProcedure")
+                     && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.DebiteurEtendu WHERE IdProcedure = @pc", ct,
                          new SqlParameter("@pc", idPc)) is int n && n > 0;
         var balises = new BalisesPc(
             await DeveloppeAsync(geste, "pcol.RegimeProcedure", regime, ct) ?? "",
@@ -294,11 +294,11 @@ internal static partial class MentionsOfficeV2
     /// par ordre) ; vide sans etablissement.</summary>
     private static async Task<string> ActiviteAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
-        if (!colonnes.Contains("ETBPC_ID_PRCLL") || !colonnes.Contains("ETBPC_ACTIVITE")) return "";
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct);
+        if (!colonnes.Contains("IdProcedure") || !colonnes.Contains("Activite")) return "";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(ETBPC_ACTIVITE, '') FROM v2.ETABLISSEMENT_PC
-            WHERE ETBPC_ID_PRCLL = @pc AND ISNULL(ETBPC_TYPE_ADRESSE, '') <> '' ORDER BY ETBPC_NUM_ORDRE, ETBPC_ID_ETBPC
+            SELECT TOP (1) ISNULL(Activite, '') FROM pcol.EtablissementProcedure
+            WHERE IdProcedure = @pc AND ISNULL(TypeAdresse, '') <> '' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@pc", idPc));
         return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)! : "";
     }
@@ -312,10 +312,10 @@ internal static partial class MentionsOfficeV2
     private static async Task<List<string>> DebiteursAsync(GesteEnCours geste, int idPc, CancellationToken ct)
     {
         var liste = new List<string>();
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
-        if (!colonnes.Contains("DBTAT_ID_PRCLL") || !colonnes.Contains("DBTAT_NOM_DEBITEUR")) return liste;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct);
+        if (!colonnes.Contains("IdProcedure") || !colonnes.Contains("NomDebiteur")) return liste;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(DBTAT_NOM_DEBITEUR, '') FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_NUM_ORDRE, DBTAT_ID_DBTAT
+            SELECT ISNULL(NomDebiteur, '') FROM pcol.DebiteurEtendu WHERE IdProcedure = @pc ORDER BY Ordre, Id
             """, ct, new SqlParameter("@pc", idPc));
         while (await r.ReadAsync(ct)) liste.Add(r.GetString(0));
         return liste;
@@ -792,10 +792,10 @@ internal static partial class MentionsOfficeV2
         // Les dossiers et non-inscrits : celui de la PC, puis ceux des autres debiteurs (DEBITEUR_AUTRE).
         var debiteurs = new List<(int? Dossier, int? NonInscrit, int? Entreprise)> { (pc.IdDossier, pc.IdNonInscrit, pc.IdEntreprise) };
         if (pc.AutresDebiteurs)
-            await using (var r = await geste.LireAsync("SELECT DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_ID_DBTAT",
+            await using (var r = await geste.LireAsync($"SELECT {DebiteurPc.Dossier("d")} AS IdRcs, {DebiteurPc.NonInscrit("d")} AS IdNonInscrit, IdIdentite FROM pcol.DebiteurEtendu AS d WHERE IdProcedure = @pc ORDER BY Id",
                        ct, new SqlParameter("@pc", idPc)))
                 while (await r.ReadAsync(ct))
-                    debiteurs.Add((r["DBTAT_ID_DSRCS"] as int?, r["DBTAT_ID_NINSC"] as int?, r["DBTAT_ID_RPRTR"] as int?));
+                    debiteurs.Add((r["IdRcs"] as int?, r["IdNonInscrit"] as int?, r["IdIdentite"] as int?));
         var reglageRadie = await CreationPcV2.ParametreAsync(geste, ReglageRadie, ct);
 
         if (p.Mention && p.Code.TypeMention == "S" && p.Suppression is { } parametre)

@@ -119,7 +119,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''"), new("DEBITEUR_AUTRE", "DBTAT_LIEN_PRINCIPALE", "DBTAT_LIEN_PRINCIPALE <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_LIENPRINCI_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),

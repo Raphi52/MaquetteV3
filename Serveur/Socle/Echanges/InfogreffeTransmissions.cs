@@ -106,12 +106,12 @@ public static partial class TransmissionsInfogreffe
         LEFT JOIN pcol.ProcedureCollective ON VGIDX_ID_ENTITE = pcol.ProcedureCollective.Id AND VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE'
         LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE ON GEIDE_VALEUR = VGPRM_EXPERIAN_GEIDE
         LEFT JOIN pcol.Evenement ON pcol.Evenement.Id = VGIDX_ID_EVNPR
-        LEFT JOIN v2.DEPOT_PC ON DPTPC_ID_EVNPR = pcol.Evenement.Id
+        LEFT JOIN pcol.DepotProcedure AS dep ON dep.IdEvenement = pcol.Evenement.Id
         LEFT JOIN v2.DECISION_JUDICIAIRE ON DCJDC_ID_DCJDC = VGIDX_ID_DCJDC
         WHERE VGIDX_ETAT IN ('V', 'VR') AND ISNULL(VGIDX_ETAT_DEMAT_GEID, 1) = 1
-          AND ((INSTN_TOP_EXPERIAN = 1 AND INSTN_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NULL) OR GEIDE_EST_DEPOT = 0))
-               OR (pcol.ProcedureCollective.EstEnvoyeeExperian = 1 AND pcol.ProcedureCollective.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NULL) OR GEIDE_EST_DEPOT = 0))
-               OR (DPTPC_TOP_EXPERIAN = 1 AND DPTPC_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND GEIDE_EST_DEPOT = 1 AND DPTPC_ID_DPTPC IS NOT NULL))
+          AND ((INSTN_TOP_EXPERIAN = 1 AND INSTN_DATE_EXPERIAN <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
+               OR (pcol.ProcedureCollective.EstEnvoyeeExperian = 1 AND pcol.ProcedureCollective.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
+               OR (dep.EstEnvoyeExperian = 1 AND dep.EnvoyeExperianLe <= DATEADD(hour, -4, @le) AND GEIDE_EST_DEPOT = 1 AND dep.Id IS NOT NULL))
           AND (GEIDE_DONNEES_DECISION = 0 OR (GEIDE_DONNEES_DECISION = 1 AND VGIDX_ID_DCJDC IS NOT NULL
                AND ISNULL(ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE), '20990101') < CAST(@le AS date)))
         """;
@@ -358,7 +358,7 @@ public static partial class TransmissionsInfogreffe
         var (depot, sansDepot) = (nature.Oui("GEIDE_EST_DEPOT") && p.IdEvenement > 0, false);
         if (depot)
         {
-            if (await TexteAsync(cn, "SELECT TOP (1) DPTPC_NUM_DEPOT FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @id ORDER BY DPTPC_ID_DPTPC", p.IdEvenement, ct, absent: null) is { } n) affaire = n;
+            if (await TexteAsync(cn, "SELECT TOP (1) NumeroDepot FROM pcol.DepotProcedure WHERE IdEvenement = @id ORDER BY Id", p.IdEvenement, ct, absent: null) is { } n) affaire = n;
             else (depot, sansDepot) = (false, true);
         }
         XElement? donnees = null;

@@ -962,20 +962,20 @@ internal static class EditionsEvenementV2
 
     /// <summary>ListDepots d'un evenement (EvenementProcedure.cs:1018-1024) non vide : un DEPOT_PC date le porte. Faux sans la table.</summary>
     private static async Task<bool> DeposeAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "v2.DEPOT_PC", ct)).Contains("DPTPC_ID_EVNPR")
-           && Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e AND DPTPC_DATE IS NOT NULL", ct,
+        => (await RelancesRsurv.ColonnesAsync(geste, "pcol.DepotProcedure", ct)).Contains("IdEvenement")
+           && Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.DepotProcedure WHERE IdEvenement = @e AND DateDepot IS NOT NULL", ct,
                                                            new SqlParameter("@e", idEvenement)), CultureInfo.InvariantCulture) > 0;
 
     /// <summary>Le numero source de l'UNIQUE depot de l'evenement (source DEPOT_PC, « if (ListDepots.Count == 1) », :2899-2903) ; null
     /// sinon.</summary>
     private static async Task<string?> DepotUniqueAsync(GesteEnCours geste, int idEvenement, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.DEPOT_PC", ct);
-        if (!col.Contains("DPTPC_ID_EVNPR") || !col.Contains("DPTPC_NUMERO_SOURCE")) return null;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.DepotProcedure", ct);
+        if (!col.Contains("IdEvenement") || !col.Contains("NumeroSource")) return null;
         var depots = new List<string>();
-        await using var r = await geste.LireAsync("SELECT DPTPC_NUMERO_SOURCE FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e AND DPTPC_DATE IS NOT NULL", ct,
+        await using var r = await geste.LireAsync("SELECT NumeroSource FROM pcol.DepotProcedure WHERE IdEvenement = @e AND DateDepot IS NOT NULL", ct,
                                                   new SqlParameter("@e", idEvenement));
-        while (await r.ReadAsync(ct)) depots.Add(FormeLigne.Texte(r, "DPTPC_NUMERO_SOURCE"));
+        while (await r.ReadAsync(ct)) depots.Add(FormeLigne.Texte(r, "NumeroSource"));
         return depots.Count == 1 ? depots[0] : null;
     }
 
@@ -1143,10 +1143,9 @@ internal static class EditionsEvenementV2
         SqlParameter[] Id() => [new("@id", idPc)];
         var colPc = await RelancesRsurv.ColonnesAsync(geste, "pcol.ProcedureCollective", ct);
         if (!colPc.Contains("Id")) return liste;
-        var colExt = await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
-        var avecExt = Toutes(colExt, "DBTAT_ID_PRCLL", "DBTAT_ID_DBTAT", "DBTAT_NOM_DEBITEUR");
+        var avecExt = (await RelancesRsurv.ColonnesAsync(geste, "pcol.DebiteurEtendu", ct)).Count > 0;
         var nomPc = avecExt && colPc.Contains("NomDebiteurPrincipal")
-            ? "CASE WHEN EXISTS (SELECT 1 FROM v2.DEBITEUR_AUTRE AS x WHERE x.DBTAT_ID_PRCLL = p.Id) THEN p.NomDebiteurPrincipal ELSE p.NomAffaire END"
+            ? "CASE WHEN EXISTS (SELECT 1 FROM pcol.DebiteurEtendu AS x WHERE x.IdProcedure = p.Id) THEN p.NomDebiteurPrincipal ELSE p.NomAffaire END"
             : "p.NomAffaire";
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
@@ -1156,11 +1155,9 @@ internal static class EditionsEvenementV2
         if (avecExt)
             await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
             {
-                ["Code"] = "'PC'", ["Valeur"] = "CONVERT(varchar(40), d.DBTAT_ID_DBTAT)", ["P1"] = "d.DBTAT_NOM_DEBITEUR", ["IdAdr"] = Ou(colExt, "DBTAT_ID_ADRBS", "d", "int"),
-                ["Cle"] = colExt.Contains("DBTAT_ID_DSRCS") && colExt.Contains("DBTAT_ID_NINSC")
-                    ? "CASE WHEN d.DBTAT_ID_DSRCS IS NOT NULL THEN 'DEBITEUR_AUTRE_DOSSIER_RCS_' + CONVERT(varchar(20), d.DBTAT_ID_DSRCS) WHEN d.DBTAT_ID_NINSC IS NOT NULL THEN 'DEBITEUR_AUTRE_NON_INSCRIT_' + CONVERT(varchar(20), d.DBTAT_ID_NINSC) ELSE '' END"
-                    : "''",
-            }, $"FROM v2.DEBITEUR_AUTRE AS d WHERE d.DBTAT_ID_PRCLL = @id ORDER BY {(colExt.Contains("DBTAT_NUM_ORDRE") ? "d.DBTAT_NUM_ORDRE, " : "")}d.DBTAT_ID_DBTAT", ct, Id());
+                ["Code"] = "'PC'", ["Valeur"] = "CONVERT(varchar(40), d.Id)", ["P1"] = "d.NomDebiteur", ["IdAdr"] = "d.IdAdresse",
+                ["Cle"] = "ISNULL((SELECT CASE WHEN dos.Genre = N'Rcs' THEN 'DEBITEUR_AUTRE_DOSSIER_RCS_' + CONVERT(varchar(20), dos.Id) ELSE 'DEBITEUR_AUTRE_NON_INSCRIT_' + CONVERT(varchar(20), dos.NumeroNonInscrit) END FROM rcs.Dossier AS dos WHERE dos.Id = d.IdDossier), '')",
+            }, "FROM pcol.DebiteurEtendu AS d WHERE d.IdProcedure = @id ORDER BY d.Ordre, d.Id", ct, Id());
         await OrganesAsync(geste, liste, "PRCLL", idPc, estPc: true, ct);
 
         // Les intervenants (:1769-1812) : HUI, COMP, EXP (« EXPPC »), CTRL, CI d'abord, puis les autres « IPC », chacun trie par fonction.
@@ -1316,9 +1313,9 @@ internal static class EditionsEvenementV2
     /// CODE_GREFFE.cs:273-291) et le pays du greffe.</summary>
     private static async Task EtablissementsExterieursAsync(GesteEnCours geste, List<Destinataire> liste, string lien, int id, CancellationToken ct)
     {
-        var (colEtb, colCg, colTv) = (await RelancesRsurv.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "ref.Greffe", ct),
+        var (colEtb, colCg, colTv) = (await RelancesRsurv.ColonnesAsync(geste, "pcol.EtablissementProcedure", ct), await RelancesRsurv.ColonnesAsync(geste, "ref.Greffe", ct),
                                       await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct));
-        if (!Toutes(colEtb, "ETBPC_ID_" + lien, "ETBPC_ID_ETBPC", "ETBPC_CODE_GREFFE")
+        if (!Toutes(colEtb, OrganesPc.Porteur(lien), "Id", "CodeGreffe")
             || !Toutes(colCg, "Code", "NomGreffe", "NomVoie", "CodePostal", "LocalitePostale"))
             return;
         string Cg(string c) => $"ISNULL({Ou(colCg, c, "cg")}, '')";
@@ -1327,13 +1324,13 @@ internal static class EditionsEvenementV2
             : Cg("TypeVoie");
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
-            ["Code"] = "'ETSEXT'", ["Valeur"] = "e.ETBPC_CODE_GREFFE", ["P1"] = "cg.NomGreffe", ["Pays"] = Ou(colCg, "Pays", "cg"),
+            ["Code"] = "'ETSEXT'", ["Valeur"] = "e.CodeGreffe", ["P1"] = "cg.NomGreffe", ["Pays"] = Ou(colCg, "Pays", "cg"),
             ["Adresse"] = $"LTRIM(RTRIM({Cg("NumeroVoie")} + ' ' + {Cg("ComplementNumero")} + ' ' + {typeVoie} + ' ' + {Cg("NomVoie")})) + CHAR(13) + CHAR(10) + LTRIM(RTRIM({Cg("CodePostal")} + ' ' + {Cg("LocalitePostale")}))",
-            ["Cle"] = $"'ETABLISSEMENT_PC_' + e.ETBPC_CODE_GREFFE + '_' + ISNULL(CONVERT(varchar(20), {Ou(colEtb, "ETBPC_ID_ADRBS", "e", "int")}), '')",
+            ["Cle"] = $"'ETABLISSEMENT_PC_' + e.CodeGreffe + '_' + ISNULL(CONVERT(varchar(20), e.IdAdresse), '')",
         }, $"""
-           FROM v2.ETABLISSEMENT_PC AS e JOIN ref.Greffe AS cg ON cg.Code = e.ETBPC_CODE_GREFFE
-           WHERE e.ETBPC_ID_{lien} = @id AND ISNULL(e.ETBPC_CODE_GREFFE, '') NOT IN ('', @greffe){(colEtb.Contains("ETBPC_TYPE_ADRESSE") ? " AND e.ETBPC_TYPE_ADRESSE IS NOT NULL" : "")}
-           ORDER BY {(colEtb.Contains("ETBPC_NUM_ORDRE") ? "e.ETBPC_NUM_ORDRE, " : "")}e.ETBPC_ID_ETBPC
+           FROM pcol.EtablissementProcedure AS e JOIN ref.Greffe AS cg ON cg.Code = e.CodeGreffe
+           WHERE e.{OrganesPc.Porteur(lien)} = @id AND ISNULL(e.CodeGreffe, '') NOT IN ('', @greffe) AND e.TypeAdresse IS NOT NULL
+           ORDER BY e.Ordre, e.Id
            """, ct, [new("@id", id), new("@greffe", await BodaccV2.CodeGreffeAsync(geste, ct) ?? "")]);
     }
 

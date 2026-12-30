@@ -126,7 +126,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i)
             """, ("@i", instance));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM v2.DEPOT_PC) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM {DEPOT_PC}) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -173,7 +173,7 @@ internal static partial class RejouerFormalite
         foreach (var x in neufs.Append(evenement)) if (x["EVNPR_DATE"] is DateTime p) x["EVNPR_DATE"] = $"JOUR{(p.Date - (x == evenement ? jour : DateTime.Today)).Days:+0;-0;+0}";
         var ecarts = await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", [evenement], neufs, sortie);
         if (depot is null) return ecarts;
-        var depots = await LireAsync(v3, "SELECT * FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC > @p", ("@p", borne["p"]));
+        var depots = await LireAsync(v3, "SELECT * FROM {DEPOT_PC} WHERE DPTPC_ID_DPTPC > @p", ("@p", borne["p"]));
         if (autres && depots.Count > 1) depots = [.. depots.OrderBy(x => Convert.ToInt32(x["DPTPC_ID_DPTPC"], CultureInfo.InvariantCulture)).Take(1)];
         // Un service les pose ensuite : l'envoi a Experian.
         foreach (var c in new[] { "DPTPC_TOP_EXPERIAN", "DPTPC_DATE_EXPERIAN" }) depot.Remove(c);

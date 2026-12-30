@@ -173,10 +173,10 @@ internal static class EcritureDepotsJud
         if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
         var ecrits = await EvenementsProcedureV2.SurvenuAsync(geste, instance.Id, code, date, avecFutur: true, ct);
         var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
-        var depot = await InsererAsync(geste, "v2.DEPOT_PC", "DPTPC_ID_DPTPC", new Dictionary<string, object?>
+        var depot = await InsererAsync(geste, "pcol.DepotProcedure", "Id", new Dictionary<string, object?>
         {
-            ["DPTPC_ID_EVNPR"] = ecrits.IdSurvenu, ["DPTPC_NUM_DEPOT"] = numero, ["DPTPC_DATE"] = date.Date, ["DPTPC_CATEGORIE_DEPOT"] = categorie,
-            ["DPTPC_ETAT_INFO"] = "1", ["DPTPC_NUMERO_SOURCE"] = numeroSource, ["DPTPC_TOP_EXPERIAN"] = false,
+            ["IdEvenement"] = ecrits.IdSurvenu, ["NumeroDepot"] = numero, ["DateDepot"] = date.Date, ["CategorieDepot"] = categorie,
+            ["NumeroSource"] = numeroSource, ["EstEnvoyeExperian"] = false,
         }, ct);
 
         // LES EDITIONS (en tete) : celles de l'evenement survenu, puis le certificat de depot si la case est cochee.
