@@ -306,6 +306,9 @@ public sealed class SondeCloture : ISondeEcran
         //    « a d'autres débiteurs » que la V3 posait est retiré. Le débiteur est posé pour l'enrôlement (étape 3), retiré aussitôt après, et
         //    contrôlé en 5 (v2.PARTIE : le défendeur PC puis l'autre débiteur).
         await c.Sql($"""
+            SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) VALUES (5200171, N'Morale', 0); SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, Denomination) VALUES (5200171, 5200171, 1, N'SONDE AUTRE DEBITEUR'); SET IDENTITY_INSERT rcs.Identite OFF;
+            SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, Localite) VALUES (5200171, N'GRENOBLE'); SET IDENTITY_INSERT rcs.Adresse OFF;
             INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
                 DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (5200171, {PcSecond}, 5200171, 1, 'SONDE AUTRE DEBITEUR', 5200171, GETDATE(), 0);
             """);

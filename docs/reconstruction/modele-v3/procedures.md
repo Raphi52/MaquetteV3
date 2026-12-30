@@ -98,3 +98,11 @@ Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 13. **Un établissement de procédure est figé** : tel que déclaré à l'ouverture, jamais réuni avec `rcs.Etablissement`.
 14. **Un dirigeant personne morale recopié du registre reçoit la civilité « PM »** : le registre ne l'écrit pas, et sans elle les listes et les textes de la procédure
     l'écartent. C'est une identité de plus de la même société (`PersonnesRcs.AvecCiviliteAsync`), jamais son nom courant.
+15. **Un seul répertoire** : `rcs.Repertoire` est née le même jour pour les créanciers habituels (`RCS-218`). Les intervenants y ajoutent leurs colonnes (`RCS-219`), sans
+    seconde table. Une entrée porte toujours un abrégé.
+16. **Une ligne posée à la main dans la base de développement n'est pas reprise** : l'import part de RIG v2, qui ne l'a jamais reçue (même règle qu'aux créanciers, `registre.md`).
+    Du 03 au 04/12/2026 : 3 mandataires nommés, 23 dépôts, 1 établissement et 1 changement de juge. `v2` les garde.
+
+**Captures** (procédure 2023RJ0021, `P-25511`, code d'avant puis code du lot, même base, 30/12/2026) : l'arbre des 598 pièces a 0 pixel différent ; la fiche dépliée (juges-commissaires,
+administrateurs, liquidateurs, chargés d'inventaire) porte les mêmes textes, au plus 2 niveaux de teinte sur 255 d'écart dans l'ombre du bandeau. Le liquidateur ajouté à la main
+dans la V3 le 03/12 manquait d'abord (décision 16) : il a été reposé avant la capture.
