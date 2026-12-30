@@ -28,6 +28,7 @@
 import { useMemo } from 'react'
 import { HabitDesListes } from '../composants/ListeModerne'
 import { EcranCreanciersRepertories } from './EcranCreanciersRepertories'
+import { EcranInscriptionEndettement } from './EcranInscriptionEndettement'
 import { EcranInscriptionsMasse } from './EcranInscriptionsMasse'
 import type { ContexteDossierVue, DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
 import { DossierDeLEcran, GroupeOuvert, OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
@@ -85,6 +86,8 @@ function Forme({ d }: { d: DescripteurEcranVue }) {
   if (d.contenuDuLot) return <EcranInscriptionsMasse key={d.code} descripteur={d} />
   // Un repertoire qui se cherche a gauche et se tient a droite (CREANREP, lot 6 du plan-502d009e).
   if (d.code === 'PROC_CREANREP') return <EcranCreanciersRepertories key={d.code} descripteur={d} />
+  // L'inscription d'endettement : le type d'abord, le recapitulatif toujours visible (PROC_CINS, lot 2 du plan-502d009e).
+  if (d.code === 'PROC_CINS') return <EcranInscriptionEndettement key={d.code} descripteur={d} />
   switch (d.forme) {
     case 'File': return <FormeFile key={d.code} d={d} />
     case 'Consultation': return <FormeConsultation key={d.code} d={d} />

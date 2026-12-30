@@ -231,9 +231,9 @@ internal static class BodaccV2
     /// d'annonce sans type BODACC (codeEvenement.TypeBodaccPM1, ActionRcs.cs:262) : rend le refus qui le dit.
     /// </summary>
     internal static async Task<(Annonce? Annonce, string? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, string evenement,
-        CancellationToken ct)
+        CancellationToken ct, string? colonneDuType = null)
     {
-        var (annonce, refus) = await EvenementAsync(geste, evenement, ct);
+        var (annonce, refus) = await EvenementAsync(geste, evenement, ct, colonneDuType: colonneDuType);
         if (annonce is null) return (null, refus);
         return await CompleterDossierAsync(geste, dossier, annonce, ct);
     }
@@ -490,6 +490,10 @@ internal static class BodaccV2
         /// <summary>La date d'effet, publiee pour la seule reprise d'activite d'un commercant (RACT : 9 annonces MA1 sur 9 depuis 2025 ; aucun autre evenement).</summary>
         public DateTime? DateEffet { get; init; }
 
+        /// <summary>Le fonds achete, apporte ou pris en location-gerance (EcrivainModificationRcs.Fonds.cs), et le siege publie avec lui.</summary>
+        public FondsPublie? Fonds { get; init; }
+        public int? AdresseSiege { get; init; }
+
         /// <summary>Un commercant : son etat civil a la place de la denomination ; l'adresse de son etablissement (0 : aucune) seulement s'il en change.</summary>
         public Commercant? Personne { get; init; }
     }
@@ -616,12 +620,15 @@ internal static class BodaccV2
             var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
             {
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
-                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege,
+                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege ?? m.AdresseSiege,
                 ["BDCRCX_MONTANT"] = m.Capital, ["BDCRCX_MONNAIE"] = m.Capital is null ? null : m.Monnaie, ["BDCRCX_VARIABLE"] = m.Capital is not null && m.CapitalVariable,
                 ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_ACTIVITE_DECLAREE"] = m.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = m.DateDebut, ["BDCRCX_DATE_EFFET"] = m.DateEffet, ["BDCRCX_NOM_COMMERCIAL"] = m.NomCommercial, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
-                ["BDCRCX_PATRONYME"] = m.Personne?.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = m.Personne?.Prenoms, ["BDCRCX_NOM_USAGE"] = m.Personne?.NomUsage, ["BDCRCX_ID_ADRBS_EP"] = m.Personne is { AdresseEtablissement: > 0 } p ? p.AdresseEtablissement : null,
+                ["BDCRCX_PATRONYME"] = m.Personne?.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = m.Personne?.Prenoms, ["BDCRCX_NOM_USAGE"] = m.Personne?.NomUsage, ["BDCRCX_ID_ADRBS_EP"] = m.Fonds?.AdresseEtablissement ?? (m.Personne is { AdresseEtablissement: > 0 } p ? p.AdresseEtablissement : null),
+                ["BDCRCX_TYPE_ADRESSE"] = m.Fonds?.TypeAdresse, ["BDCRCX_JOURNAL_TITRE"] = m.Fonds?.Journal, ["BDCRCX_JOURNAL_DATE"] = m.Fonds?.Parution, ["BDCRCX_ORIGINE_FONDS"] = m.Fonds?.Origine,
+                ["BDCRCX_OPPOSITIONS"] = m.Fonds?.Oppositions, ["BDCRCX_DECLARATION_CREANCES"] = m.Fonds?.DeclarationCreances,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
+            if (det.Contains("BDCRCXD_ID_BDCRCX") && m.Fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, m.Fonds.Vente ? "PPRO" : "PE", ancien, ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))
                 foreach (var phrase in m.Administration.Where(p => p.Length > 0))
                     await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>

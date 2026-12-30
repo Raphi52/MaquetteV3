@@ -431,7 +431,7 @@ valeur: Facturation = Facturer
 valeur: Client à facturer = L3CPT
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue pour le client L3CPT, articles ART17B.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue pour le client L3CPT, articles ART17B.
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700038 => 0
 ---
 # 35. (Lot 55 : avec l'édition « Facture » du tableau de facturation, OPE_FACTU_GESTCOM.cs:1438-1548, imprimée, le client coché.)

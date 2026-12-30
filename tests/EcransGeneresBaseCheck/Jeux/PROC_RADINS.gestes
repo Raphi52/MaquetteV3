@@ -12,7 +12,7 @@ ids: I1102001
 valeur: Décision › Décision = Radier
 valeur: Radiation › Code de l'acte = SSP
 resultat: refuse
-erreur: Radiation › Code de l'acte = « Code de l'acte » : SSP n'est pas un acte d'endettement compatible avec le type C (CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND).
+erreur: Radiation › Code de l'acte = « Code de l'acte » : SSP n'est pas un acte qui radie ce type d'inscription : choisissez-le dans la liste.
 ---
 # 3. Déjà radiée.
 geste: Enregistrer
@@ -40,7 +40,7 @@ geste: Enregistrer
 ids: I1102001
 valeur: Décision › Décision = Réclamer
 resultat: refuse
-erreur: Décision › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Décision › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 7. La réponse à une réclamation veut sa date de réception.
 geste: Enregistrer

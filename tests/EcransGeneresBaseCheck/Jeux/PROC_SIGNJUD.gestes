@@ -122,7 +122,7 @@ geste: Agir Corriger
 verifier: oui
 ids: 2000301
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+message: Vérification : les contrôles passent, rien n'est écrit.
 controle: SELECT OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = 2000301 => EN_ATTENTE
 ---
 # 12. Lot 10 du plan-0b5d53ce, 3e passage (03/12/2026) -- refus : 2000315 est saisie par requete et a DEUX requetes en GED

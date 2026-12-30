@@ -524,7 +524,7 @@ internal static class FacturationV2
                        (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : $"le client {client.Abrege}") +
                        (client.Reactiver ? " (en sommeil, remis en activité à l'enregistrement)" : "") +
                        (ignores.Count > 0 ? $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", ignores)}" : "") +
-                       " ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».");
+                       " ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.");
 
         // L'encaissement (OPE_FACTU_ENCAISS.DoVerifier, :196-235).
         EncaissementSaisi? encaissement = null;
@@ -814,7 +814,7 @@ internal static class FacturationV2
             statut = r.GetString(6);
             if (!r.GetBoolean(7)) return (null, Erreur(champ, $"Le client à facturer ({client.Abrege}) n'a pas d'adresse."));
         }
-        if (statut == "S") return (null, Erreur(champ, $"Le client {client.Abrege} est en sommeil : RIG v2 ne le propose pas."));
+        if (statut == "S") return (null, Erreur(champ, $"Le client {client.Abrege} est en sommeil : choisissez-en un autre."));
         return (client, null);
     }
 
@@ -954,7 +954,7 @@ internal static class FacturationV2
                 return (null, Erreur(ChampCourriel, $"Adresse courriel invalide : « {invalide} »."));
             if (client.Type == "C" && !string.Equals(courriel, actuel?.Trim(), StringComparison.OrdinalIgnoreCase))
                 return (null, Erreur(ChampCourriel, $"Le client {client.Abrege} est un client en compte : son courriel ({(string.IsNullOrWhiteSpace(actuel) ? "aucun" : actuel)}) " +
-                                                    "ne se change pas ici (zone en lecture seule dans RIG v2) ; videz le champ, ou changez-le sur la fiche du client."));
+                                                    "ne se change pas ici ; videz le champ, ou changez-le sur la fiche du client."));
         }
         return (references.Length == 0 && attention.Length == 0 && courriel.Length == 0 ? null
             : new Interlocuteur(references.Length == 0 ? null : references, attention.Length == 0 ? null : attention,

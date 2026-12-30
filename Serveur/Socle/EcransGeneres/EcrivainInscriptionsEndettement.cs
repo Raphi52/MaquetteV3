@@ -212,7 +212,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON PROUVÉ AU BANC : le motif « PC en cours » (choix de l'utilisateur, 07/12/2026) -- une PC de banc changerait PROC_MPC.attendu, qui liste
 /// toutes les PC ; les autres motifs sont prouvés (tests/EcransGeneresBaseCheck/Jeux/PROC_CINS.gestes).
 /// </summary>
-internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
+internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 {
     public string Procedure => "PROC_CINS";
     public string Ecran => NomEcran;
@@ -235,7 +235,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Les champs qui ne servent qu'à un débiteur hors RCS : saisis sans la case, ils sont refusés (en rouge), pas ignorés.</summary>
     internal static readonly string[] ChampsDebiteurHorsRcs =
-        [ChampDenominationDebiteur, ChampFormeDebiteur, ChampAdresseDebiteur, ChampCodePostalDebiteur, ChampVilleDebiteur];
+        [ChampDenominationDebiteur, ChampFormeDebiteur, ChampAdresseDebiteur, ChampCodePostalDebiteur, ChampVilleDebiteur, ChampCiviliteDebiteur, ChampPrenomsDebiteur, ChampNaissanceDebiteur, ChampLieuNaissanceDebiteur];
 
     // fix-ok: extension (lot 38 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : le lot 28 n'écrivait qu'un 2e débiteur et un 2e créancier (sections fixes) ;
     // RIG v2 répète OPEG_DEBITEUR et OPEG_CREANCIER sans limite (OPEGS_DEBITEUR, OPEGS_CREANCIER ; Inscription.Sauve, Inscription.cs:1754-1768 et :1813-1838).
@@ -245,14 +245,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal const string SectionAutresDebiteurs = "Autres débiteurs", ChampAutresDebiteurs = "Débiteurs d'ordre 2 et suivants";
     internal const string ColGestion = "Numéro de gestion", ColSiren = "SIREN", ColCommander = "Commander l'état", ColKbis = "Joindre un Kbis",
                           ColCertificat = "Certificat de non-faillite", ColTypesEtat = "Types de l'état";
-    internal static readonly string[] ColonnesDebiteurs = [ColGestion, ColSiren, ColCommander, ColKbis, ColCertificat, ColTypesEtat];
+    internal static readonly string[] ColonnesDebiteurs =
+        [ColGestion, ColSiren, ColNom, ColCivilite, ColPrenoms, ColNaissance, ColLieuNaissance, ColForme, ColAdresse, ColCodePostal, ColVille, ChampMatricule, ColCommander, ColKbis, ColCertificat, ColTypesEtat];
 
     /// <summary>Les CRÉANCIERS d'ordre 2 et suivants (RIG v2 : OPEGS_CREANCIER, une OPEG_CREANCIER par créancier ; Inscription.cs:1754-1768) : chacun
     /// son nom, sa forme, son SIREN, la ville de son RCS, son adresse (ADRESSE_BASE) et son domicile élu (DOMICILE_ELU), comme le premier.</summary>
     internal const string SectionAutresCreanciers = "Autres créanciers", ChampAutresCreanciers = "Créanciers d'ordre 2 et suivants";
     internal const string ColNom = "Nom", ColForme = "Forme juridique", ColVilleRcs = "Ville du RCS", ColAdresse = "Adresse", ColCodePostal = "Code postal",
                           ColVille = "Ville", ColDomicile = "Domicile élu";
-    internal static readonly string[] ColonnesCreanciers = [ColNom, ColForme, ColSiren, ColVilleRcs, ColAdresse, ColCodePostal, ColVille, ColDomicile];
+    internal static readonly string[] ColonnesCreanciers =
+        [ColNom, ColCivilite, ColPrenoms, ColNomUsage, ColForme, ColSiren, ColVilleRcs, ColAdresse, ColCodePostal, ColVille, ColDomicile, ColAdresseDomicile, ColCodePostalDomicile, ColVilleDomicile, ChampRepertoire];
 
     /// <summary>Les PARTS NANTIES (RIG v2 : OPE_PARTS_NANTIES dans l'OPEG_BIEN_CONCERNE, visible pour un gage G ou un nantissement de parts NP de
     /// catégorie de bien 12, OPEG_BIEN_CONCERNE.cs:95 et :166-170) : une ligne par société dont les parts sont nanties -- un BIEN_CONCERNE de
@@ -301,6 +303,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Le nom de l'écran : le journal des gestes le porte, et la demande mère d'un lot se retrouve par lui (LotEnCoursAsync-like).</summary>
     internal const string NomEcran = "Inscriptions d'endettement";
+
+    /// <summary>Le début du refus d'une inscription sans article réglé ; EcrivainRenouvellementTresor y nomme le renouvellement.</summary>
+    internal const string SansArticle = "Aucun article n'est réglé pour ce type d'inscription";
 
     // L'acte d'endettement (lot 28 du plan-0b5d53ce, 07/12/2026 ; OPE_ACTE_ENDETTEMENT.cs ; paramètre EtatActeEnd du type, Inscription.parametre.cs:523-532) :
     // visible pour un type dont EtatActeEnd vaut 1 à 4 (0 : masqué), obligatoire pour 1 et 3 ; 3 et 4 admettent PLUSIEURS actes (eTypeAffichage
@@ -387,7 +392,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     // fix-ok: correction (lot 52, 12/12/2026) -- cause : la réponse RSM à Infogreffe et l'acteur avisé sont faits (PorterDecisionRsmAsync, LireActeurAsync).
     // fix-ok: correction (lot 52, 12/12/2026, refus du chef) -- cause : le commentaire publiable (OPE_COMMENTAIRE) et les avertissements du certificat de
     // non-faillite (CertificatAvertissementAsync) sont faits ; seules restent les inscriptions sur bateau, hors de la V3.
-    internal const string NonRepris = "Non repris par la V3 : les inscriptions sur bateau (hypothèques fluviale et maritime, chaîne blockchain absente).";
+    internal const string NonRepris = "Les inscriptions sur bateau ne se saisissent pas encore ici.";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
     internal const string TypeTresor = "T";
@@ -429,6 +434,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                                           bool Nouveau = false, int IdDossier = 0)
     {
         /// <summary>Inscription.DesignationDebiteursSansCivilite (Inscription.cs:571-578) : la dénomination, sinon le nom, et « (SIREN) ».</summary>
+        public FacturationV2.AdresseSaisie? Adresse { get; init; }
+        public DateTime? Naissance { get; init; }
+        public string LieuNaissance { get; init; } = "";
+        public string? Matricule { get; init; }
+
         public string Designation => (Denomination.Length > 0 ? Denomination : $"{Patronyme} {Prenom}".Trim()) + (Siren.Length > 0 ? $" ({Siren})" : "");
     }
 
@@ -451,7 +461,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var horsRcs = Coche(S(Debiteur, ChampHorsRcs));
         DossierDebiteur? debiteur = null;
         if (horsRcs)
-            debiteur = await DebiteurHorsRcsAsync(geste, gestion, siren, erreurs, ct);
+            {
+            if (gestion.Length > 0)
+                erreurs.Add(IssueGeste.Champ(Debiteur, ChampGestion, $"« {ChampGestion} » désigne un dossier RCS : décochez « {ChampHorsRcs} » ou videz ce champ."));
+            debiteur = await LireHorsRcsAsync(geste, c => S(Debiteur, c), (c, m) => erreurs.Add(IssueGeste.Champ(Debiteur, c, m)), ct);
+        }
         else if (gestion.Length == 0 && siren.Length == 0)
             erreurs.Add(IssueGeste.Champ(Debiteur, ChampGestion, CreationV2.Obligatoire(ChampGestion) + " Ou saisir le SIREN du débiteur."));
         else
@@ -490,7 +504,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             erreurs.Add(IssueGeste.Champ(SectionCommande, ChampCommande, "Une commande d'état ne s'écrit qu'à la validation de l'inscription : videz « Décision » ou décochez la commande."));
         foreach (var typeSaisi in typesSaisis)
             if (await TypeAsync(geste, typeSaisi, ct) is null)
-                erreurs.Add(IssueGeste.Champ(SectionCommande, ChampTypesEtat, $"« {typeSaisi} » n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION)."));
+                erreurs.Add(IssueGeste.Champ(SectionCommande, ChampTypesEtat, $"« {typeSaisi} » n'est pas un type d'inscription du greffe."));
         // fix-ok: extension (lot 28, 07/12/2026) -- cause mesurée : le certificat de non-faillite se commandait sur un débiteur que RIG v2 bloque (PC en cours,
         // dossier X2 plus récent, mention PC diffusable, hors RCS) ; OPE_COMMANDE_ETAT.TesterNonFaillite (:172-200) le refuse. Le motif va au champ, rien n'est écrit.
         if (commander && certificat && debiteur is not null && await CertificatBloqueAsync(geste, debiteur, ct) is { } motifCnf)
@@ -502,10 +516,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         TypeLu? type = null;
         if (code.Length == 0) erreurs.Add(IssueGeste.Champ(Inscription, ChampType, CreationV2.Obligatoire(ChampType)));
         else if (TypesBateau.Contains(code))
-            erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"Une inscription sur bateau ({code}) n'est pas reprise par la V3 : le bateau, sa copropriété " +
-                                                                  "et la transmission des hypothèques maritimes restent dans RIG v2."));
+            erreurs.Add(IssueGeste.Champ(Inscription, ChampType, "Une inscription sur bateau ne se saisit pas encore sur cet écran."));
         else if ((type = await TypeAsync(geste, code, ct)) is null)
-            erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"« {ChampType} » : {code} n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION)."));
+            erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"« {ChampType} » : {code} n'est pas un type d'inscription du greffe."));
 
         // La date d'inscription : saisie, sinon la date de travail des inscriptions (WINS).
         var texteDate = S(Inscription, ChampDate);
@@ -532,8 +545,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             var refusRenouvellement =
                 precedente is null ? $"Aucune inscription ne porte le numéro {numeroPrecedente}."
                 : type is not null && type.Code != TypeTresor
-                    ? $"Seule une inscription du Trésor ({TypeTresor}) en renouvelle une autre : RIG v2 ne propose les inscriptions à renouveler qu'à ce type (OPEG_DEBITEUR.cs:400-411)."
-                : precedente.Type != TypeTresor ? $"L'inscription {numeroPrecedente} est de type {precedente.Type} : seules les inscriptions du Trésor ({TypeTresor}) se renouvellent ici."
+                    ? "Seule une inscription du privilège du Trésor en renouvelle une autre."
+                : precedente.Type != TypeTresor ? $"L'inscription {numeroPrecedente} n'est pas un privilège du Trésor : seules les inscriptions du Trésor se renouvellent ici."
                 : debiteur is not null && !precedente.Debiteurs.Contains(debiteur.IdEntreprise)
                     ? $"L'inscription {numeroPrecedente} n'est pas prise contre {debiteur.Designation}."
                 : precedente.Radiee ? $"L'inscription {numeroPrecedente} est radiée."
@@ -575,9 +588,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // fix-ok: correction (lot 38, 09/12/2026) -- cause mesurée : banc PROC_CINS bloc « Lot 38 (R10) », 500 « Erreur technique » à l'écriture de CREANCIER ;
         // les « Autres créanciers » contrôlaient les colonnes (LireAutresCreanciers), le premier non. Mêmes règles, mêmes messages, sur ses champs.
         var sirenCreancier = S(Creancier, ChampSirenCreancier).Replace(" ", "", StringComparison.Ordinal);
-        if (nomCreancier.Length > 512) erreurs.Add(IssueGeste.Champ(Creancier, ChampNom, $"« {ChampNom} » : 512 caractères au plus (CREND_NOM)."));
+        if (nomCreancier.Length > 512) erreurs.Add(IssueGeste.Champ(Creancier, ChampNom, $"« {ChampNom} » : 512 caractères au plus."));
+        var civiliteCreancier = await CiviliteAsync(geste, ChampCiviliteCreancier, S(Creancier, ChampCiviliteCreancier), m => erreurs.Add(IssueGeste.Champ(Creancier, ChampCiviliteCreancier, m)), ct);
+        ControlerPersonne(civiliteCreancier, ChampPrenomsCreancier, S(Creancier, ChampPrenomsCreancier), (c, m) => erreurs.Add(IssueGeste.Champ(Creancier, c, m)));
+        if (S(Creancier, ChampRepertoire) is { Length: > 0 } repertorie && await CreancierRepertorieAsync(geste, repertorie, ct) is null)
+            erreurs.Add(IssueGeste.Champ(Creancier, ChampRepertoire, $"« {repertorie} » n'est pas un créancier actif du répertoire du greffe."));
         if (S(Creancier, ChampForme).Length > 10)
-            erreurs.Add(IssueGeste.Champ(Creancier, ChampForme, $"« {ChampForme} » : 10 caractères au plus (CREND_FORME_JURIDIQUE_UTI)."));
+            erreurs.Add(IssueGeste.Champ(Creancier, ChampForme, $"« {ChampForme} » : 10 caractères au plus."));
         else if (await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ChampForme, S(Creancier, ChampForme), ct) is { } refusForme) erreurs.Add(IssueGeste.Champ(Creancier, ChampForme, refusForme));
         if (sirenCreancier.Length > 0 && (sirenCreancier.Length != 9 || !sirenCreancier.All(char.IsAsciiDigit)))
             erreurs.Add(IssueGeste.Champ(Creancier, ChampSirenCreancier, $"« {ChampSirenCreancier} » : 9 chiffres ({S(Creancier, ChampSirenCreancier)})."));
@@ -585,6 +602,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (await VilleRcsRefuseeAsync(geste, S(Creancier, ChampVilleRcs), ct) is { } refusVille) erreurs.Add(IssueGeste.Champ(Creancier, ChampVilleRcs, refusVille));
         foreach (var autre in autresCreanciers)
         {
+            if (autre.Civilite.Length > 0 && await HorsListeAsync(geste, "CIVILITE", ColCivilite, autre.Civilite, ct) is { } refusCiviliteAutre)
+                erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {autre.Rang} : {refusCiviliteAutre}"));
+            if (autre.Repertoire is { } codeAutre && await CreancierRepertorieAsync(geste, codeAutre, ct) is null)
+                erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {autre.Rang} : « {codeAutre} » n'est pas un créancier actif du répertoire du greffe."));
             if (await VilleRcsRefuseeAsync(geste, autre.VilleRcs ?? "", ct) is { } refusVilleAutre)
                 erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {autre.Rang} : {refusVilleAutre}"));
             if (autre.Forme is { Length: <= 10 } && await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ColForme, autre.Forme, ct) is { } refusFormeAutre)
@@ -680,10 +701,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 $"« {etapeDecision} › {champMotif} » est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} » ou « {ReclamationRefusV2.Refuser} », ou videz le motif pour valider l'inscription."));
         if (recommande && decision != ReclamationRefusV2.Refuser)
             erreurs.Add(IssueGeste.Champ(etapeDecision, ChampRecommande,
-                $"Le recommandé ne part qu'avec un refus d'inscription (PROC_CINS.cs:357-367) : choisissez « {ReclamationRefusV2.Refuser} » ou décochez la case."));
+                $"Le recommandé ne part qu'avec un refus d'inscription : choisissez « {ReclamationRefusV2.Refuser} » ou décochez la case."));
         if (decision.Length > 0 && Coche(geste.Valeur(FacturationV2.Etape, ChampFraisPostaux)))
             erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, ChampFraisPostaux,
-                "Les frais postaux d'envoi des documents ne se facturent qu'à la validation de l'inscription (PROC_CINS.cs:528-571) : décochez la case."));
+                "Les frais postaux d'envoi des documents ne se facturent qu'à la validation de l'inscription : décochez la case."));
         DateTime? reception = null;
         if (S(etapeDecision, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
         {
@@ -701,12 +722,23 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var monnaieParDefaut = papeete ? "XPF" : "EUR";
         var monnaie = S(Creance, ChampMonnaie) is { Length: > 0 } mo ? mo.ToUpperInvariant() : monnaieParDefaut;
 
+        // Les champs de RIG v2 que la créance, le bien et le débiteur portent en plus (EcrivainInscriptionsEndettement.Complements.cs), et l'adresse du débiteur au ressort.
+        var complements = await LireComplementsAsync(geste, type?.Code, dateInscription, decision.Length > 0, expiration, erreurs, ct);
+        if (decision.Length == 0 && type is not null && await ParametreAsync(geste, type.Code, "IsObliDebAddressInRessort", dateInscription, ct) == "1")
+        {
+            if (debiteur is not null && await HorsDuRessortExigeAsync(geste, debiteur, ct))
+                erreurs.Add(IssueGeste.Champ(Debiteur, horsRcs ? ChampAdresseDebiteur : ChampGestion, $"L'adresse de {debiteur.Designation} n'est pas dans le ressort du greffe : « {type.Libelle} » ne s'inscrit que contre un débiteur du ressort."));
+            foreach (var (autre, _) in autresDebiteurs)
+                if (await HorsDuRessortExigeAsync(geste, autre, ct))
+                    erreurs.Add(IssueGeste.Champ(SectionAutresDebiteurs, ChampAutresDebiteurs, $"L'adresse de {autre.Designation} n'est pas dans le ressort du greffe."));
+        }
+
         // Ce que le type exige et qui manque, ou ce qu'il ne montre pas et qui est saisi ; une réclamation, une attente ou un refus n'enregistre pas l'inscription.
         if (decision.Length == 0 && regle is not null) ReglesDeSaisie.Controler(regle, Saisie, erreurs);
 
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var t = type!;
-        var deb = debiteur!;
+        var deb = debiteur! with { Matricule = complements.Matricule };
 
         // La réponse à une réclamation : la demande CINS en réclamation du débiteur (son numéro indicatif est le SIREN, PROC_CINS.cs:202).
         DemandeReclamee? reclamee = null;
@@ -730,8 +762,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Les paramètres du type (Inscription.parametre.cs:445-480).
         var serie = await ParametreAsync(geste, t.Code, "TypeNumeroMetier", dateInscription, ct);
         if (string.IsNullOrWhiteSpace(serie))
-            return IssueGeste.Refuser(IssueGeste.Champ(Inscription, ChampType, $"Le type {t.Code} n'a pas de série de numéro d'inscription (paramètre TypeNumeroMetier) " +
-                                                                               "dans la base du greffe : RIG v2 ne peut pas le numéroter."));
+            return IssueGeste.Refuser(IssueGeste.Champ(Inscription, ChampType, $"« {t.Libelle} » n'a pas de série de numéros dans les réglages du greffe : l'inscription ne peut pas être numérotée."));
         // Un nantissement judiciaire (N à mention NJP) : la durée de validité PROVISOIRE du type (Inscription.cs:458-465). Sans durée paramétrée, RIG v2
         // laisse la péremption vide et avertit (OPE_INSCRIPTION.cs:219-225) : la V3 l'écrit vide et le dit dans le message.
         var provisoire = mention?.Njp == true;
@@ -739,8 +770,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var mois = Entier(await ParametreAsync(geste, t.Code, provisoire ? "NbMoisDeValiditeProv" : "NbMoisDeValidite", dateInscription, ct));
         DateTime? peremption = annees == 0 && mois == 0 ? null : dateInscription.AddYears(annees).AddMonths(mois);
         var avisPeremption = provisoire && peremption is null
-            ? " Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire (NbAnneeDeValiditeProv, NbMoisDeValiditeProv du type N, " +
-              "INSCRIPTION_PARAMETRE) n'est pas paramétrée dans la base du greffe -- RIG v2 laisse aussi la date vide et demande de la vérifier."
+            ? " Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire n'est pas réglée au greffe, la date reste vide."
             : "";
         var diffusion = dateInscription.AddMonths(Entier(await ParametreAsync(geste, t.Code, "NbMoisAvantDiffusion", dateInscription, ct)))
                                        .AddDays(Entier(await ParametreAsync(geste, t.Code, "NbJoursAvantDiffusion", dateInscription, ct)));
@@ -753,7 +783,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // warrant agricole par transfert, FT 17222 ; meuble de l'unique bien pour G et NP) ; le lot 13 lisait les colonnes R_TYPEINSCRI_ARTICLE_INS_* de
         // TYPE_INSCRIPTION aux bornes écrites en dur, l'« ancien traitement » que RIG v2 a mis en commentaire (PROC_CINS.cs:872-873, :899-903).
         var formalite = precedente is not null ? "REN" : t.Code == "WA" && warrant?.Transfert == true ? "MM" : "C";
-        var (articleType, motifArticle) = await ArticleDuTypeAsync(geste, t.Code, formalite, S(Bien, ChampBien).Length > 0, parts.Count,
+        var (articleType, _) = await ArticleDuTypeAsync(geste, t.Code, formalite, complements.Biens, parts.Count,
             monnaie == monnaieParDefaut ? montant ?? 0 : 0, ct);
         var codeArticle = articleType?.Code;
         // Le commentaire (Fiche 13639) : « |N° : débiteurs » -- tous les débiteurs (Inscription.DesignationDebiteursSansCivilite, Inscription.cs:585-591, « / »
@@ -766,7 +796,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // 16-98 à sa version de la date de l'inscription s'il n'est pas déjà dans le titre -- pour un gage, seulement sur un premier bien de catégorie 9 ou 12
         // (FT 15084 ; ici, sans désignation, la première société dont les parts sont nanties) ; la demande de provision, le 801 « Demande de provision |N° »
         // (le numéro de l'inscription n'est pas encore attribué quand RIG v2 calcule ses articles, PROC_CINS.cs:956-965).
-        if (demandees.Depot && (t.Code != TypeGage || (S(Bien, ChampBien).Length == 0 && parts.Count > 0))
+        if (demandees.Depot && (t.Code != TypeGage || (complements.Biens.Count == 0 ? parts.Count > 0 : EstIncorporelle(complements.Biens[0].Categorie)))
             && await FacturationV2.CorrespondanceAsync(geste, "16-98", dateInscription, ct) is { } code98
             && (codeArticle is null || !await DansCompositionAsync(geste, codeArticle, code98, dateInscription, ct)))
             articles.Add(new FacturationV2.ArticleDemande(code98, 1, ""));
@@ -838,8 +868,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // calcul) : le message cite les autres articles calculés (éditions, commandes d'état, envoi), à saisir avec lui pour ne pas les perdre.
         if (codeArticle is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
-                $"{motifArticle} Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun)" +
-                (articles.Count == 0 ? "." : $", puis ceux que la V3 a calculés : {string.Join(", ", articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"))}.")));
+                SansArticle + " : choisissez-le dans « Facturation »" +
+                (articles.Count == 0 ? "." : $", puis ceux déjà calculés : {string.Join(", ", articles.Select(a => a.Quantite == 1 ? a.Code : $"{a.Code} x {a.Quantite}"))}.")));
         // Le créancier proposé en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174) : sans « Client à facturer », la facture
         // va à son client divers, de son nom et de son adresse, créé à l'écriture ; sans adresse, « n'a pas d'adresse » comme RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
         // Le compte du DÉCLARANT d'une formalité RSM passe devant (PROC_INSCRIPTION_GENERIQUE._PreparerFacturationRsm, :664-700).
@@ -914,6 +944,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, 0, 0, "", null)), ct);
         if (parametres is null) return refusEdition!;
 
+        if (!enLot)
+            ProposerRecapitulatif(geste, deb, dateInscription, peremption, EditionsRcsV2.Retenues(geste, Prevues(0, 0, 0, "", null)).Select(e => e.Parametre),
+                await AvertissementsAsync(geste, t.Code, dateInscription, montant, monnaie, monnaieParDefaut, new[] { acte }.Concat(autresActes).Select(a => a?.DateActe), ct));
+
         // ---------------------------------------------------------------- Écritures (aucun contrôle après).
         var (numeroInscription, refusNumero) = await CreationV2.NumeroAsync(geste, serie.Trim(), dateInscription.Year, ct);
         if (numeroInscription is null) return IssueGeste.Refuser(refusNumero!);
@@ -921,7 +955,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
 
         var idInscription = await EcrireInscriptionAsync(geste, new InscriptionAEcrire(t.Code, numeroInscription, registre, dateInscription, peremption, diffusion, renouvelable)
-            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant }, ct);
+            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant, Complements = complements.Surete }, ct);
 
         // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : 1, 2, 3...) : chacun son adresse et son domicile élu. L'adresse saisie écrite ici
         // sert aussi au client divers qui la reprend (une seule, comme RIG v2 où le client du créancier pointe CREND_ID_ADRBS, ETP_FACTU_INS.cs:105-120).
@@ -934,8 +968,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // Les BIENS CONCERNÉS (Inscription.cs:1771-1782 : 1, 2...) : la désignation saisie, puis un bien de catégorie 12 par société dont les parts
         // sont nanties, chacun suivi de ses parts (BienConcerne.Sauve, BienConcerne.cs:58-65).
         var ordreBien = 0;
-        if (S(Bien, ChampBien) is { Length: > 0 } bien)
-            await EcrireBienAsync(geste, idInscription, ++ordreBien, bien, null, ct);
+        foreach (var bien in complements.Biens)
+            await EcrireBienSaisiAsync(geste, idInscription, ++ordreBien, bien, adressesEcrites, ct);
         foreach (var part in parts)
         {
             var idBien = await EcrireBienAsync(geste, idInscription, ++ordreBien, part.Description, CategoriePartsSociales, ct);
@@ -951,25 +985,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         int? idEntrepriseCreee = null;
         if (deb.Nouveau)
         {
-            int? idAdresseDebiteur = null;
-            if (AdresseDebiteurHorsRcs(geste) is { } adresseDebiteur)
-            {
-                idAdresseDebiteur = await FacturationV2.InsererAdresseAsync(geste, adresseDebiteur, ct);
-                adressesEcrites.TryAdd(adresseDebiteur, idAdresseDebiteur.Value);
-            }
-            var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
-            {
-                ["IdAdresse"] = idAdresseDebiteur, ["SirenDeclare"] = Vide(deb.Siren), ["Civilite"] = "PM", ["Denomination"] = deb.Denomination,
-                ["FormeJuridique"] = Vide(deb.FormeJuridique),
-            }, ct);
-            idEntrepriseCreee = idEntreprise;
-            deb = deb with { IdEntreprise = idEntreprise, IdAdresse = idAdresseDebiteur, Nouveau = false };
+            deb = await CreerDebiteurAsync(geste, deb, adressesEcrites, ct);
+            idEntrepriseCreee = deb.IdEntreprise;
         }
 
         // Les DÉBITEURS, dans l'ordre (Inscription.cs:1803-1838 : 1, 2...), écrits à la validation seule ; d'un nantissement de parts (NP), la société ÉMETTRICE, la
         // première dont les parts sont nanties (FT 17851, Inscription.cs:1815-1833, qui la réécrivait à chaque débiteur).
         var debiteurs = new List<DossierDebiteur> { deb };
-        debiteurs.AddRange(autresDebiteurs.Select(a => a.Dossier));
+        foreach (var autre in autresDebiteurs) debiteurs.Add(autre.Dossier.Nouveau ? await CreerDebiteurAsync(geste, autre.Dossier, adressesEcrites, ct) : autre.Dossier);
         var idsDebiteurs = new List<int>();
         for (var i = 0; i < debiteurs.Count; i++)
             idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, i + 1, debiteurs[i], ct));
@@ -1175,7 +1198,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                  "renouvelable, une mention en marge sur chacune") +
                       $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}" +
                       (commandes.Count == 0 ? "" : $" ; {(commandes.Count > 1 ? $"{commandes.Count} certificats d'endettement commandés" : "certificat d'endettement commandé")}, en attente de traitement") +
-                      $".{avisPoids}{avisCertificat}{avisPeremption} {NonRepris}";
+                      $".{avisPoids}{avisCertificat}{avisPeremption}";
         var repris = reclamee is not null || rsm is not null;
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
@@ -1232,7 +1255,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             if (SaisiesFacture.FirstOrDefault(c => CreationV2.Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
-                    $"{(attente ? "Une mise en attente" : "Une réclamation")} d'inscription n'est pas facturée (RIG v2 : aucune facture sur une réclamation ni sur une attente) : seul le client à facturer sert, sa lettre lui est adressée."));
+                    $"{(attente ? "Une mise en attente" : "Une réclamation")} d'inscription n'est pas facturée : seul le client à facturer sert, sa lettre lui est adressée."));
             var (lu, _, refusClient) = await FacturationV2.ClientsAsync(geste, null, CodeProcessus, ct, clientPropose, rsm?.IdCompteDeclarant);
             if (lu is null) return refusClient!;
             client = lu;
@@ -1426,7 +1449,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             if (premier is not null)
                 erreurs.Add(IssueGeste.Champ(SectionWarrant, premier, $"« {premier} » : un warrant ne se saisit qu'à la validation de l'inscription ; " +
-                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide)."));
+                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription."));
             return null;
         }
         if (!visible)
@@ -1500,13 +1523,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (decision)
         {
             Rouge(premier, $"« {premier} » : l'acteur avisé ne s'enregistre qu'à la validation de l'inscription ; une réclamation, une mise en attente ou un refus " +
-                           "n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide).");
+                           "n'enregistre pas l'inscription.");
             return null;
         }
         if (type is not null && !visible)
         {
             Rouge(premier, warrantVisible && etat is "1" or "2" or "3" or "4"
-                ? $"« {premier} » : l'acteur avisé d'un warrant est le propriétaire avisé d'un locataire avec avis (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) : choisissez la " +
+                ? $"« {premier} » : l'acteur avisé d'un warrant est le propriétaire avisé d'un locataire avec avis : choisissez la " +
                   "qualité « Locataire avec avis au propriétaire » ou videz cette section."
                 : $"« {premier} » : ce type d'inscription n'a pas d'acteur avisé : videz cette section.");
             return null;
@@ -1518,12 +1541,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (nom.Length == 0) Rouge(ChampNomActeur, CreationV2.Obligatoire(ChampNomActeur) + " Un acteur se nomme.");
         foreach (var (champ, propre) in new[] { (ChampFormeActeur, !physique), (ChampCiviliteActeur, physique), (ChampPrenomsActeur, physique), (ChampNomUsageActeur, physique) })
             if (!propre && Saisi(champ).Length > 0)
-                Rouge(champ, $"« {champ} » ne se saisit que pour une {(physique ? "personne morale" : PersonnePhysique.ToLowerInvariant())} (OPE_ACTEUR_INSCRIPTION.cs:76-98).");
+                Rouge(champ, $"« {champ} » ne se saisit que pour une {(physique ? "personne morale" : PersonnePhysique.ToLowerInvariant())}.");
         foreach (var (champ, max, colonne) in new[] { (ChampNomActeur, physique ? 70 : 4000, physique ? "ACTINS_PATRONYME" : "ACTINS_DENOMINATION"),
                                                       (ChampNomUsageActeur, 70, "ACTINS_NOM_USAGE"), (ChampPrenomsActeur, 64, "ACTINS_PRENOMS"),
                                                       (ChampCiviliteActeur, 7, "ACTINS_CIVILITE"), (ChampFormeActeur, 10, "ACTINS_FORME_JURIDIQUE_UTI"),
                                                       (ChampNumeroDepot, 32, "ACTINS_NUM_DEPOT") })
-            if (Saisi(champ).Length > max) Rouge(champ, $"« {champ} » : {max} caractères au plus ({colonne}).");
+            if (Saisi(champ).Length > max) Rouge(champ, $"« {champ} » : {max} caractères au plus.");
             else if (champ == ChampFormeActeur && await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", champ, Saisi(champ), ct) is { } refusForme) Rouge(champ, refusForme);
             else if (champ == ChampCiviliteActeur && await HorsListeAsync(geste, "CIVILITE", champ, Saisi(champ), ct) is { } refusCivilite) Rouge(champ, refusCivilite);
         // Les zones que le greffe masque (0) ou exige (1, 3) : EtatActInsSiren, EtatActInsVilleRcs, EtatActInsAdresse, EtatActInsNumDepot, EtatActInsDateDepot.
@@ -1599,21 +1622,20 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             if (premier is not null)
                 erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » : une mention ou un commentaire ne se saisit qu'à la validation de l'inscription ; " +
-                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide)."));
+                    "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription."));
             return null;
         }
         // La case « Nantissement judiciaire » n'est visible que pour un N (OPEG_INSCRIPTION.cs:347).
         var caseVisible = typeInscription == TypeNantissementFonds;
         if (nantissement && typeInscription is not null && !caseVisible)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, $"« {ChampNantissementJudiciaire} » ne se coche que pour un nantissement de " +
-                $"fonds de commerce (type {TypeNantissementFonds}, OPEG_INSCRIPTION.cs:347) : décochez la case."));
+                $"fonds de commerce : décochez la case."));
         // La mention NJP d'office : la case cochée d'un N, ou un J (sa mention est visible d'office, comme pour un N à la case cochée).
         var njpOffice = (nantissement && caseVisible) || typeInscription == TypeNantissementJudiciaire;
         if (!visible && !njpOffice)
         {
             if (premier is not null && premier != ChampNantissementJudiciaire)
-                erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » ne se saisit que si la case « {ChampMentionVisible} » est cochée " +
-                    "(OPEG_INSCRIPTION.Designer.cs:179)."));
+                erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » ne se saisit que si la case « {ChampMentionVisible} » est cochée."));
             return null;
         }
         var typeOffice = njpOffice && type.Length == 0;
@@ -1629,11 +1651,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         // autre mention est refusée (RIG v2 en ajouterait une seconde, NJP).
         if (caseVisible && nantissement && type != MentionNjp)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, $"La case « {ChampNantissementJudiciaire} » exige la mention NJP (Précision " +
-                $"judiciaire provisoire, OPEG_INSCRIPTION.cs:467-471) ; une seule mention se saisit avec l'inscription : videz « {ChampTypeMention} » ({type}) " +
+                $"judiciaire provisoire) ; une seule mention se saisit avec l'inscription : videz « {ChampTypeMention} » ({type}) " +
                 "pour que la mention soit la NJP, ou décochez la case."));
         if (caseVisible && !nantissement && type == MentionNjp)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, "Une mention NJP (Précision Judiciaire Provisoire) est présente alors que " +
-                $"la case « {ChampNantissementJudiciaire} » n'est pas cochée (OPEG_INSCRIPTION.cs:473-474) : cochez-la, ou changez le type de mention."));
+                $"la case « {ChampNantissementJudiciaire} » n'est pas cochée : cochez-la, ou changez le type de mention."));
 
         string? typeValide = null;
         if (type.Length > 0)
@@ -1644,19 +1666,19 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 if (await r.ReadAsync(ct)) (typeValide, texteParDefaut) = (type, r.IsDBNull(1) ? null : r.GetString(1).Trim());
             if (typeValide is null)
                 erreurs.Add(IssueGeste.Champ(SectionMention, typeOffice ? ChampNantissementJudiciaire : ChampTypeMention,
-                    $"« {ChampTypeMention} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+                    $"« {ChampTypeMention} » : {type} n'est pas un type de mention du greffe."));
             else if (typeOffice && texte.Length == 0)
             {
                 if (texteParDefaut is { Length: > 0 }) texte = texteParDefaut;
                 else erreurs.Add(IssueGeste.Champ(SectionMention, ChampTexteMention, $"La mention {MentionNjp} posée d'office n'a pas de texte par défaut dans la " +
-                                                                                    "base du greffe (TYPE_MMA) : saisissez son texte."));
+                                                                                    "base du greffe : saisissez son texte."));
             }
         }
         // fix-ok: extension (lot 52, 12/12/2026, refus du chef) -- cause lue : le NON REPRIS « le commentaire publiable » ; OPE_COMMENTAIRE (:30-35) lie la case
         // « Publiable » à ZNNT_PUBLIABLE et rend alors le texte obligatoire -- une règle conditionnelle que le descripteur ne dit pas : elle est contrôlée ici.
         if (publiable && commentaire.Length == 0)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampTexteCommentaire, $"« {ChampTexteCommentaire} » est obligatoire quand le commentaire est publiable " +
-                $"(« {ChampCommentairePubliable} » cochée, OPE_COMMENTAIRE.cs:34-35) : saisissez-le, ou décochez la case."));
+                $"(« {ChampCommentairePubliable} » cochée) : saisissez-le, ou décochez la case."));
         DateTime? date = null;
         if (dateSaisie.Length > 0)
         {
@@ -1674,7 +1696,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static async Task<ActeSaisi?> LireActeAsync(GesteEnCours geste, string type, bool obligatoire, Func<string, string> lu, Action<string, string> erreur,
                                                        CancellationToken ct, bool radiation = false)
     {
-        var code = lu(ChampCodeActe);
+        var code = EcrivainNouvelleInstance.Code(lu(ChampCodeActe));   // une liste envoie « code · libellé »
         if (code.Length == 0)
         {
             erreur(ChampCodeActe, obligatoire
@@ -1699,8 +1721,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         if (codeTable is null)
         {
-            erreur(ChampCodeActe, $"« {ChampCodeActe} » : {code} n'est pas un acte d'endettement compatible avec le type {type} " +
-                                  "(CODE_ACTE_END, COMPATIBILITE_TYPEINS_ACTEEND).");
+            erreur(ChampCodeActe, $"« {ChampCodeActe} » : {code} n'est pas un acte {(radiation ? "qui radie" : "admis pour")} ce type d'inscription : choisissez-le dans la liste.");
             return null;
         }
 
@@ -1726,11 +1747,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var lieu = lu(ChampLieuEnregistrement);
         var reponse = lu(ChampReponseImpaye);
         var duree = lu(ChampDuree);
-        if (auteur.Length > 128) erreur(ChampAuteur, $"« {ChampAuteur} » : 128 caractères au plus (ACEND_AUTEUR).");
-        if (localisation.Length > 128) erreur(ChampLocalisation, $"« {ChampLocalisation} » : 128 caractères au plus (ACEND_LOCALISATION_AUTEUR).");
-        if (lieu.Length > 35) erreur(ChampLieuEnregistrement, $"« {ChampLieuEnregistrement} » : 35 caractères au plus (ACEND_LIEU_ENREGISTREMENT).");
-        if (reponse.Length > 35) erreur(ChampReponseImpaye, $"« {ChampReponseImpaye} » : 35 caractères au plus (ACEND_REPONSE_IMPAYE).");
-        if (duree.Length > 2) erreur(ChampDuree, $"« {ChampDuree} » : 2 caractères au plus (ACEND_DUREE_VALIDITE).");
+        if (auteur.Length > 128) erreur(ChampAuteur, $"« {ChampAuteur} » : 128 caractères au plus.");
+        if (localisation.Length > 128) erreur(ChampLocalisation, $"« {ChampLocalisation} » : 128 caractères au plus.");
+        if (lieu.Length > 35) erreur(ChampLieuEnregistrement, $"« {ChampLieuEnregistrement} » : 35 caractères au plus.");
+        if (reponse.Length > 35) erreur(ChampReponseImpaye, $"« {ChampReponseImpaye} » : 35 caractères au plus.");
+        if (duree.Length > 2) erreur(ChampDuree, $"« {ChampDuree} » : 2 caractères au plus.");
         return new ActeSaisi(codeTable, dateActe, Vide(auteur), Vide(localisation), dateEnregistrement, Vide(lieu), Vide(reponse), Vide(duree), designation);
     }
 
@@ -1791,7 +1812,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Un créancier de l'inscription (OPEG_CREANCIER) : son nom, sa forme, son SIREN, la ville de son RCS, son adresse saisie et son domicile élu.</summary>
     private sealed record CreancierSaisi(string Nom, string? Forme, string? Siren, string? VilleRcs, FacturationV2.AdresseSaisie? Adresse, string? Domicile,
-                                         int Rang = 0);
+                                         int Rang = 0)
+    {
+        public string Civilite { get; init; } = "";
+        public string? Prenoms { get; init; }
+        public string? NomUsage { get; init; }
+
+        /// <summary>Son code au répertoire du greffe, si l'agent l'y a choisi.</summary>
+        public string? Repertoire { get; init; }
+
+        /// <summary>L'adresse du domicile élu, si elle n'est pas celle du créancier.</summary>
+        public FacturationV2.AdresseSaisie? AdresseDomicile { get; init; }
+    }
+
+    private static FacturationV2.AdresseSaisie? AdresseOuNulle(string voie, string codePostal, string ville)
+        => voie.Length > 0 ? new FacturationV2.AdresseSaisie(voie, codePostal, ville.ToUpperInvariant()) : null;
 
     /// <summary>Le PREMIER créancier, de l'étape « Créancier » (son adresse saisie : sa voie, son code postal, sa ville en majuscules).</summary>
     private static CreancierSaisi PremierCreancier(GesteEnCours geste)
@@ -1799,7 +1834,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         string S(string champ) => CreationV2.Saisi(geste, Creancier, champ);
         var adresse = S(ChampAdresse);
         return new CreancierSaisi(S(ChampNom), Vide(S(ChampForme)), Vide(S(ChampSirenCreancier).Replace(" ", "", StringComparison.Ordinal)), Vide(CodeVille(S(ChampVilleRcs))),
-            adresse.Length > 0 ? new FacturationV2.AdresseSaisie(adresse, S(ChampCodePostal), S(ChampVille).ToUpperInvariant()) : null, Vide(S(ChampDomicile)));
+            adresse.Length > 0 ? new FacturationV2.AdresseSaisie(adresse, S(ChampCodePostal), S(ChampVille).ToUpperInvariant()) : null, Vide(S(ChampDomicile)))
+        {
+            Civilite = S(ChampCiviliteCreancier).Split(" · ", 2)[0].Trim().ToUpperInvariant(), Prenoms = Vide(S(ChampPrenomsCreancier)), NomUsage = Vide(S(ChampNomUsageCreancier)), Repertoire = Vide(S(ChampRepertoire)),
+            AdresseDomicile = AdresseOuNulle(S(ChampAdresseDomicile), S(ChampCodePostalDomicile), S(ChampVilleDomicile)),
+        };
     }
 
     /// <summary>Les créanciers d'ordre 2 et suivants (« Autres créanciers »), contrôlés ligne par ligne -- en rouge sur la liste, « Ligne n : … » : le nom
@@ -1821,16 +1860,21 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             void Refus(string message) => erreurs.Add(IssueGeste.Champ(SectionAutresCreanciers, ChampAutresCreanciers, $"Ligne {l.Rang} : {message}"));
             var siren = l[ColSiren].Replace(" ", "", StringComparison.Ordinal);
             if (l[ColNom].Length == 0) Refus($"« {ColNom} » est obligatoire : un créancier se nomme.");
-            if (l[ColNom].Length > 512) Refus($"« {ColNom} » : 512 caractères au plus (CREND_NOM).");
+            if (l[ColNom].Length > 512) Refus($"« {ColNom} » : 512 caractères au plus.");
             if (siren.Length > 0 && (siren.Length != 9 || !siren.All(char.IsAsciiDigit))) Refus($"« {ColSiren} » : 9 chiffres ({l[ColSiren]}).");
-            if (l[ColForme].Length > 10) Refus($"« {ColForme} » : 10 caractères au plus (CREND_FORME_JURIDIQUE_UTI).");
+            if (l[ColForme].Length > 10) Refus($"« {ColForme} » : 10 caractères au plus.");
             if (l[ColAdresse].Length > 0 && l[ColCodePostal].Length == 0) Refus(CreationV2.Obligatoire(ColCodePostal) + " Une adresse a son code postal.");
             if (l[ColAdresse].Length > 0 && l[ColVille].Length == 0) Refus(CreationV2.Obligatoire(ColVille) + " Une adresse a sa ville.");
             if (l[ColAdresse].Length == 0 && (l[ColCodePostal].Length > 0 || l[ColVille].Length > 0))
                 Refus($"« {ColCodePostal} » et « {ColVille} » se saisissent avec « {ColAdresse} ».");
             creanciers.Add(new CreancierSaisi(l[ColNom], Vide(l[ColForme]), Vide(siren), Vide(CodeVille(l[ColVilleRcs])),
                 l[ColAdresse].Length > 0 ? new FacturationV2.AdresseSaisie(l[ColAdresse], l[ColCodePostal], l[ColVille].ToUpperInvariant()) : null,
-                Vide(l[ColDomicile]), l.Rang));
+                Vide(l[ColDomicile]), l.Rang)
+            {
+                Civilite = l[ColCivilite].Split(" · ", 2)[0].Trim().ToUpperInvariant(), Prenoms = Vide(l[ColPrenoms]), NomUsage = Vide(l[ColNomUsage]), Repertoire = Vide(l[ChampRepertoire]),
+                AdresseDomicile = AdresseOuNulle(l[ColAdresseDomicile], l[ColCodePostalDomicile], l[ColVilleDomicile]),
+            });
+            ControlerPersonne(creanciers[^1].Civilite, ColPrenoms, l[ColPrenoms], (_, m) => Refus(m));
         }
         return creanciers;
     }
@@ -1847,11 +1891,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             idAdresse = await FacturationV2.InsererAdresseAsync(geste, a, ct);
             adressesEcrites.TryAdd(a, idAdresse.Value);
         }
+        var physique = EstPhysique(c.Civilite);
         await SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Creancier, new Dictionary<string, object?>
         {
-            ["Civilite"] = "PM", ["Denomination"] = c.Nom, ["FormeJuridique"] = c.Forme, ["Siren"] = c.Siren, ["CodeGreffe"] = c.VilleRcs, ["IdAdresse"] = idAdresse,
-            ["DomicileElu"] = c.Domicile, ["IdAdresseDomicileElu"] = c.Domicile is null ? null : idAdresse,
-        }, ct, ordre);
+            ["Civilite"] = physique ? c.Civilite : "PM", ["Denomination"] = physique ? null : c.Nom, ["Patronyme"] = physique ? c.Nom : null, ["Prenoms"] = physique ? c.Prenoms : null,
+            ["NomUsage"] = physique ? c.NomUsage : null, ["FormeJuridique"] = physique ? null : c.Forme, ["Siren"] = c.Siren, ["CodeGreffe"] = c.VilleRcs, ["IdAdresse"] = idAdresse,
+            ["DomicileElu"] = c.Domicile, ["IdAdresseDomicileElu"] = c.AdresseDomicile is { } elu ? await AdresseEcriteAsync(geste, elu, adressesEcrites, ct) : c.Domicile is null ? null : idAdresse,
+        }, ct, ordre, connue: c.Repertoire is { } code ? await CreancierRepertorieAsync(geste, code, ct) : null);
     }
 
     /// <summary>La commande d'état d'un débiteur (OPEG_DEBITEUR.InfosCommande, OPEG_DEBITEUR.cs:672-680) : le Kbis, le certificat de non-faillite, les types
@@ -1886,7 +1932,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             var gestion = l[ColGestion].Replace(" ", "", StringComparison.Ordinal);
             var siren = l[ColSiren].Replace(" ", "", StringComparison.Ordinal);
             DossierDebiteur? dossier = null;
-            if (gestion.Length == 0 && siren.Length == 0) Refus($"saisissez le « {ColGestion} » ou le « {ColSiren} » du débiteur.");
+            if (gestion.Length == 0 && l[ColNom].Length > 0)
+            {
+                dossier = await LireHorsRcsAsync(geste, c => ColonnesHorsRcs.TryGetValue(c, out var colonne) ? l[colonne] : "", (_, m) => Refus(m), ct);
+                if (!dossier.Nouveau && !dejaDebiteurs.Add(dossier.IdEntreprise)) Refus($"{dossier.Designation} est déjà débiteur de cette inscription : saisissez un autre débiteur.");
+            }
+            else if (gestion.Length == 0 && siren.Length == 0) Refus($"saisissez le « {ColGestion} » ou le « {ColSiren} » du débiteur, ou son nom s'il est hors RCS.");
             else
             {
                 var parGestion = gestion.Length > 0 ? await DossierAsync(geste, "d.NumeroGestion = @v", gestion, ct) : null;
@@ -1905,11 +1956,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (commander != true && (kbis == true || certificat == true || types.Length > 0))
                 Refus($"« {ColKbis} », « {ColCertificat} » et les types se commandent avec l'état : « {ColCommander} » à oui.");
             foreach (var typeEtat in types)
-                if (await TypeAsync(geste, typeEtat, ct) is null) Refus($"« {typeEtat} » n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION).");
+                if (await TypeAsync(geste, typeEtat, ct) is null) Refus($"« {typeEtat} » n'est pas un type d'inscription du greffe.");
             if (commander == true && certificat == true && dossier is not null && await CertificatBloqueAsync(geste, dossier, ct) is { } motif)
                 Refus($"« {ColCertificat} » : {motif}");
             if (erreurs.Count == avant && dossier is not null)
-                debiteurs.Add(new AutreDebiteur(dossier, commander == true ? new CommandeSaisie(kbis == true, certificat == true, types) : null));
+                debiteurs.Add(new AutreDebiteur(dossier with { Matricule = Vide(l[ChampMatricule]) }, commander == true ? new CommandeSaisie(kbis == true, certificat == true, types) : null));
         }
         return debiteurs;
     }
@@ -1919,11 +1970,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static Task<int> EcrireDebiteurAsync(GesteEnCours geste, int idInscription, int ordre, DossierDebiteur d, CancellationToken ct)
     {
         var pm = d.Patronyme.Length == 0;
-        return SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Debiteur, new Dictionary<string, object?>
+        var valeurs = new Dictionary<string, object?>
         {
             ["IdAdresse"] = d.IdAdresse, ["Civilite"] = d.Civilite.Length > 0 ? d.Civilite : pm ? "PM" : null, ["FormeJuridique"] = Vide(d.FormeJuridique),
             ["Denomination"] = pm ? Vide(d.Denomination) : null, ["Patronyme"] = pm ? null : d.Patronyme, ["Prenoms"] = pm ? null : Vide(d.Prenom), ["Siren"] = Vide(d.Siren),
-        }, ct, ordre, connue: d.IdEntreprise);
+        };
+        if (d.Matricule is not null) valeurs["MatriculeEmployeur"] = d.Matricule;
+        if (d.Naissance is not null) valeurs["DateNaissance"] = d.Naissance;
+        if (d.LieuNaissance.Length > 0) valeurs["LieuNaissance"] = d.LieuNaissance;
+        return SuretesRcs.AjouterPartieAsync(geste, idInscription, SuretesRcs.Debiteur, valeurs, ct, ordre, connue: d.IdEntreprise);
     }
 
     /// <summary>La société ÉMETTRICE des parts nanties d'une inscription (FT 17851, Inscription.cs:1815-1833), et son dossier s'il est au greffe.</summary>
@@ -1940,6 +1995,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         public CreanceAEcrire? Creance { get; init; }
         public int? IdPrecedente { get; init; }
         public WarrantSaisi? Warrant { get; init; }
+
+        /// <summary>Les colonnes de rcs.Surete que les compléments de la saisie remplissent (leur date d'effet, sinon celle de l'inscription).</summary>
+        public IReadOnlyDictionary<string, object?>? Complements { get; init; }
     }
 
     /// <summary>L'INSCRIPTION elle-même, saisie (CINS, CINSM) ou reçue en masse (INS_M : EcrivainInscriptionsMasse), avec sa créance et ses clauses de warrant.</summary>
@@ -1959,6 +2017,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                          ("EstGardeAcceptee", w.Garde), ("EstAlienationInterdite", w.Interdiction),
                      })
                 valeurs[colonne] = valeur;
+        foreach (var (colonne, valeur) in i.Complements ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         return geste.InsererAsync("rcs.Surete", "Id", valeurs, ct);
     }
 
@@ -1984,12 +2043,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var lignes = LignesSaisies(geste, SectionParts, ChampParts, erreurs);
         var np = type?.Code == TypeNantissementParts;
         if (np && !decision && CreationV2.Saisi(geste, Bien, ChampBien).Length > 0)
-            erreurs.Add(IssueGeste.Champ(Bien, ChampBien, $"Un nantissement de parts ({TypeNantissementParts}) ne porte que des parts sociales (catégorie 12 imposée, " +
-                                                          $"OPEG_BIEN_CONCERNE.cs:166-170) : videz « {ChampBien} » et saisissez les sociétés dans « {SectionParts} »."));
+            erreurs.Add(IssueGeste.Champ(Bien, ChampBien, $"Un nantissement de parts ne porte que des parts sociales : " +
+                                                          $"videz « {ChampBien} » et saisissez les sociétés dans « {SectionParts} »."));
         if (lignes.Count == 0)
         {
             if (np && !decision && await ParametreAsync(geste, TypeNantissementParts, "EtatBienCon", geste.Maintenant.Date, ct) is "1" or "3")
-                erreurs.Add(IssueGeste.Champ(SectionParts, ChampParts, $"« {ChampParts} » est obligatoire pour un nantissement de parts ({TypeNantissementParts}) : " +
+                erreurs.Add(IssueGeste.Champ(SectionParts, ChampParts, $"« {ChampParts} » est obligatoire pour un nantissement de parts : " +
                                                                        "son bien n'est fait que de parts sociales."));
             return [];
         }
@@ -2001,8 +2060,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         if (type is not null && type.Code is not (TypeGage or TypeNantissementParts))
         {
-            erreurs.Add(IssueGeste.Champ(SectionParts, ChampParts, $"Des parts nanties ne se saisissent que pour un gage ({TypeGage}) ou un nantissement de parts " +
-                                                                   $"({TypeNantissementParts}) (OPEG_BIEN_CONCERNE.cs:95) : le type {type.Code} n'en porte pas, videz la liste."));
+            erreurs.Add(IssueGeste.Champ(SectionParts, ChampParts, $"Des parts nanties ne se saisissent que pour un gage ou un nantissement de parts : " +
+                                                                   $"« {type.Libelle} » n'en porte pas, videz la liste."));
             return [];
         }
         var monnaieParDefaut = papeete ? "XPF" : "EUR";
@@ -2021,12 +2080,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             var codeGreffe = l[ColCodeGreffe].Length > 0 ? l[ColCodeGreffe] : dossier?.IdAdresse is { } adresse ? await CodeGreffeAsync(geste, adresse, ct) : null;
             if (denomination.Length == 0)
                 Refus($"« {ColDenomination} » est obligatoire : {(siren.Length > 0 ? $"aucun dossier RCS ne porte le SIREN {siren}, " : "")}saisissez la dénomination de la société.");
-            if (denomination.Length > 256) Refus($"« {ColDenomination} » : 256 caractères au plus (PRTNA_DENOMINATION).");
-            if (forme.Length > 10) Refus($"« {ColForme} » : 10 caractères au plus (PRTNA_FORME_JURIDIQUE_UTI).");
+            if (denomination.Length > 256) Refus($"« {ColDenomination} » : 256 caractères au plus.");
+            if (forme.Length > 10) Refus($"« {ColForme} » : 10 caractères au plus.");
             else if (await HorsListeAsync(geste, "FORME_JURIDIQUE_UTI", ColForme, forme, ct) is { } refusForme) Refus(refusForme);
-            if (codeGreffe?.Length > 4) Refus($"« {ColCodeGreffe} » : 4 caractères au plus (PRTNA_CODE_GREFFE).");
-            if (l[ColNombreParts].Length > 64) Refus($"« {ColNombreParts} » : 64 caractères au plus (PRTNA_NOMBRE).");
-            if (l[ColNumerosParts].Length > 64) Refus($"« {ColNumerosParts} » : 64 caractères au plus (PRTNA_NUM_PARTS).");
+            if (codeGreffe?.Length > 4) Refus($"« {ColCodeGreffe} » : 4 caractères au plus.");
+            if (l[ColNombreParts].Length > 64) Refus($"« {ColNombreParts} » : 64 caractères au plus.");
+            if (l[ColNumerosParts].Length > 64) Refus($"« {ColNumerosParts} » : 64 caractères au plus.");
             decimal? valeur = null;
             if (l[ColValeurNominale].Length > 0)
             {
@@ -2036,7 +2095,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 else Refus($"« {ColValeurNominale} » : {l[ColValeurNominale]} n'est pas un montant.");
             }
             var monnaie = l[ColMonnaie].Length > 0 ? l[ColMonnaie].ToUpperInvariant() : monnaieParDefaut;
-            if (monnaie.Length > 3) Refus($"« {ColMonnaie} » : un code de 3 lettres (PRTNA_MONNAIE).");
+            if (monnaie.Length > 3) Refus($"« {ColMonnaie} » : un code de 3 lettres.");
             else if (await HorsListeAsync(geste, "MONNAIE", ColMonnaie, monnaie, ct) is { } refusMonnaie) Refus(refusMonnaie);
             var agree = CaseSaisie(l[ColCreancierAgree]);
             if (agree is null) Refus($"« {ColCreancierAgree} » : « oui » ou « non » ({l[ColCreancierAgree]}).");
@@ -2335,23 +2394,17 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<FacturationV2.ClientChoisi?> ClientProposeAsync(GesteEnCours geste, DossierDebiteur deb, CancellationToken ct)
     {
         var creancier = PremierCreancier(geste);
+        var civiliteCreancier = EstPhysique(creancier.Civilite) ? creancier.Civilite : "PM";
         if (creancier.Nom.Length > 0)
-            return creancier.Adresse is { } a ? await FacturationV2.ClientDiversAsync(geste, "PM", creancier.Nom, null, a, ct)
-                                              : FacturationV2.ClientDiversSansAdresse("PM", creancier.Nom);
+            return creancier.Adresse is { } a ? await FacturationV2.ClientDiversAsync(geste, civiliteCreancier, creancier.Nom, creancier.Prenoms, a, ct)
+                                              : FacturationV2.ClientDiversSansAdresse(civiliteCreancier, creancier.Nom);
         var nom = deb.Denomination.Length > 0 ? deb.Denomination : $"{deb.Patronyme} {deb.Prenom}".Trim();
         if (nom.Length == 0) return null;
         var civilite = deb.Civilite.Length > 0 ? deb.Civilite : deb.Patronyme.Length == 0 ? "PM" : "";
         if (deb.IdAdresse is { } idAdresse) return await FacturationV2.ClientDiversAsync(geste, civilite, nom, null, idAdresse, ct);
-        if (deb.Nouveau && AdresseDebiteurHorsRcs(geste) is { } saisie) return await FacturationV2.ClientDiversAsync(geste, civilite, nom, null, saisie, ct);
+        if (deb.Nouveau && deb.Adresse is { } saisie) return await FacturationV2.ClientDiversAsync(geste, civilite, nom, null, saisie, ct);
         return FacturationV2.ClientDiversSansAdresse(civilite, nom);
     }
-
-    /// <summary>L'adresse saisie d'un débiteur hors RCS (sa voie, son code postal, sa ville en majuscules) ; null sans voie.</summary>
-    private static FacturationV2.AdresseSaisie? AdresseDebiteurHorsRcs(GesteEnCours geste)
-        => CreationV2.Saisi(geste, Debiteur, ChampAdresseDebiteur) is { Length: > 0 } voie
-            ? new FacturationV2.AdresseSaisie(voie, CreationV2.Saisi(geste, Debiteur, ChampCodePostalDebiteur),
-                                              CreationV2.Saisi(geste, Debiteur, ChampVilleDebiteur).ToUpperInvariant())
-            : null;
 
     /// <summary>Le courrier au poids de l'envoi d'un S ou d'un T (PROC_CINS.cs:984-1007) : deux feuilles (l'inscription et la facture) à 5 g chacune, et une
     /// enveloppe de 5, 7 ou 15 g selon le nombre de feuilles que les réglages du greffe admettent (INS_MAX_FEUILLES_ENVELOPPE_DL, _C5, lus à 0 quand ils
@@ -2454,7 +2507,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 regroupes.Add($"{retire.Code} « {retire.Commentaire} » retiré (un seul {envoi} par facture)");
             }
         }
-        return regroupes.Count == 0 ? "" : $", articles regroupés comme RIG v2 ({string.Join(", ", regroupes)})";
+        return regroupes.Count == 0 ? "" : $", articles regroupés ({string.Join(", ", regroupes)})";
     }
 
     /// <summary>Un article tarifé de la demande mère d'un lot, comme <see cref="RegrouperArticlesDuLotAsync"/> le lit.</summary>
@@ -2519,33 +2572,6 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                    new SqlParameter("@m", numeroMere)))
             if (await r.ReadAsync(ct)) return r.GetString(0).Trim();
         return null;
-    }
-
-    /// <summary>Le débiteur HORS RCS que la saisie nomme (RIG v2 : un débiteur non répertorié, DebiteurEnd.cs:440-456, sauvé avec son entreprise du
-    /// répertoire). Ses contrôles en rouge s'ajoutent à <paramref name="erreurs"/> : pas de numéro de gestion (il désigne un dossier RCS), une
-    /// dénomination, un SIREN qui n'est celui d'aucun dossier RCS, une adresse avec son code postal et sa ville. Un SIREN déjà répertorié hors
-    /// RCS reprend cette entreprise (EntrepriseSansDossierAsync) ; sinon elle est NOUVELLE et s'écrit avec la créance (Nouveau = vrai).</summary>
-    private static async Task<DossierDebiteur> DebiteurHorsRcsAsync(GesteEnCours geste, string gestion, string siren, List<ChampEnErreur> erreurs,
-                                                                    CancellationToken ct)
-    {
-        var denomination = CreationV2.Saisi(geste, Debiteur, ChampDenominationDebiteur);
-        var forme = CreationV2.Saisi(geste, Debiteur, ChampFormeDebiteur);
-        var adresse = CreationV2.Saisi(geste, Debiteur, ChampAdresseDebiteur);
-        var codePostal = CreationV2.Saisi(geste, Debiteur, ChampCodePostalDebiteur);
-        var ville = CreationV2.Saisi(geste, Debiteur, ChampVilleDebiteur);
-        if (gestion.Length > 0)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampGestion, $"« {ChampGestion} » désigne un dossier RCS : décochez « {ChampHorsRcs} » ou videz ce champ."));
-        if (denomination.Length == 0)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampDenominationDebiteur, CreationV2.Obligatoire(ChampDenominationDebiteur) + " Un débiteur hors RCS se nomme."));
-        if (siren.Length > 0 && await DossierAsync(geste, "d.Siren = @v", siren, ct) is { } dossier)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampSiren, $"Le SIREN {siren} désigne le dossier RCS {dossier.NumeroGestion} : décochez « {ChampHorsRcs} »."));
-        if (adresse.Length > 0 && codePostal.Length == 0)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampCodePostalDebiteur, CreationV2.Obligatoire(ChampCodePostalDebiteur)));
-        if (adresse.Length > 0 && ville.Length == 0)
-            erreurs.Add(IssueGeste.Champ(Debiteur, ChampVilleDebiteur, CreationV2.Obligatoire(ChampVilleDebiteur)));
-
-        var existante = siren.Length > 0 ? await EntrepriseSansDossierAsync(geste, siren, ct) : null;
-        return new DossierDebiteur(existante?.IdEntreprise ?? 0, "", "PM", denomination, "", "", forme, siren, null, Nouveau: existante is null);
     }
 
     /// <summary>L'entreprise du répertoire qui porte ce SIREN et n'a AUCUN dossier RCS : un débiteur hors RCS déjà saisi. Null sinon.</summary>
@@ -2693,8 +2719,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             (pays, codePostal) = (r.GetString(0), r.GetString(1));
         }
         if (pays is not ("" or "FRA") || codePostal.Length == 0) return false;
-        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
-        if (greffe is not { Length: > 0 }) return false;
+        if (await GreffeDuRessortAsync(geste, ct) is not { Length: > 0 } greffe) return false;
         if (await CodeGreffeAsync(geste, id, ct) is { } commune) return commune != greffe;
         if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", "CodePostal", ct)) return false;
         await using var c = await geste.LireAsync("SELECT TOP (1) 1 FROM ref.Commune WHERE CodePostal LIKE @cp + '%' AND CodeGreffe = @g", ct,
@@ -2758,6 +2783,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return await r.ReadAsync(ct) ? new TypeLu(code, FormeLigne.Texte(r, "Libelle")) : null;
     }
 
+    /// <summary>Une catégorie de bien incorporelle (TYPE_CATEGORIE_BIEN.IsIncorporel) : « Meubles incorporels » et les parts sociales.</summary>
+    private static bool EstIncorporelle(string? categorie) => categorie is "9" or CategoriePartsSociales;
+
     /// <summary>
     /// L'ARTICLE DU TYPE (Inscription.GetCodeArticle, Inscription.cs:1220-1252 ; ArticlesInscriptionV2) : la clé du type et de la formalité dans RIG_PARAMETRE,
     /// au palier du montant retenu (celui de la monnaie du greffe, sinon 0). Pour G et NP, le MEUBLE de l'UNIQUE bien concerné (:1231-1246) : un bien saisi par sa
@@ -2765,16 +2793,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// (TYPE_CATEGORIE_BIEN.IsIncorporel) ; plusieurs biens, ou aucun : aucun article. Null, avec le motif, quand RIG v2 n'en trouverait aucun.
     /// </summary>
     private static async Task<(ArticlesInscriptionV2.ArticleCalcule? Article, string? Motif)> ArticleDuTypeAsync(GesteEnCours geste, string type, string formalite,
-        bool designationSaisie, int societesNanties, decimal montantRetenu, CancellationToken ct)
+        IReadOnlyList<BienSaisi> biensSaisis, int societesNanties, decimal montantRetenu, CancellationToken ct)
     {
         string? meuble = null;
         if (type is TypeGage or TypeNantissementParts)
         {
-            var biens = (designationSaisie ? 1 : 0) + societesNanties;
-            meuble = biens != 1 ? null : societesNanties == 1 ? "Incorporel" : type == TypeGage ? "Corporel" : null;
+            var biens = biensSaisis.Count + societesNanties;
+            meuble = biens != 1 ? null : societesNanties == 1 || EstIncorporelle(biensSaisis[0].Categorie) ? "Incorporel" : type == TypeGage ? "Corporel" : null;
             if (meuble is null)
-                return (null, $"RIG v2 ne calcule l'article d'un {(type == TypeGage ? "gage" : "nantissement de parts")} ({type}) que sur un SEUL bien concerné de " +
-                              $"catégorie connue (Inscription.cs:1231-1246) ; cette inscription en porte {biens}.");
+                return (null, $"L'article d'un {(type == TypeGage ? "gage" : "nantissement de parts")} se calcule sur un seul bien ; cette inscription en porte {biens}.");
         }
         return await ArticlesInscriptionV2.ArticleAsync(geste, type, formalite, meuble, montantRetenu, false, ct);
     }
@@ -2845,15 +2872,14 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (decision)
         {
             foreach (var champ in aCocher.Where(C))
-                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, champ, $"« {champ} » ne s'édite qu'à la validation de l'inscription (PROC_CINS.cs:785-804) : " +
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, champ, $"« {champ} » ne s'édite qu'à la validation de l'inscription : " +
                                                                          "décochez-la pour une réclamation, une mise en attente ou un refus."));
             return EditionsDemandees.Aucune;
         }
         var demandees = new EditionsDemandees(C(EditionInpi), mentionComplete && !C(SansCertificatMention), C(EditionDepot), C(EditionProvision),
                                               C(EditionRequisition), transfert && !C(SansCertificatTransfert));
         if (demandees is { Provision: true, CertificatMention: true })
-            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, EditionProvision, "RIG v2 n'édite pas la demande de provision avec le certificat de mention en " +
-                "marge : tous deux posent la lettre LOT2_ARECLAE_4_IMP (PROC_INSCRIPTION_GENERIQUE.cs:929-940), et la clé en double arrête la validation. " +
+            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, EditionProvision, "La demande de provision ne s'édite pas avec le certificat de mention en marge : ils partent dans la même lettre. " +
                 $"Décochez « {EditionProvision} » ou cochez « {SansCertificatMention} »."));
         return demandees;
     }
@@ -3013,12 +3039,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         var code = CodeVille(saisie);
         if (code.Length == 0) return null;
-        if (code.Length > 4) return $"« {ChampVilleRcs} » : {saisie} n'est pas un greffe de la liste (son code a 4 caractères, CREND_RCS_VILLE).";
+        if (code.Length > 4) return $"« {ChampVilleRcs} » : {saisie} n'est pas un greffe de la liste : choisissez-le dans la liste.";
         if (!await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct)) return null;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) 1 FROM ref.Greffe WHERE RTRIM(Code) = @c AND ISNULL(EstActif, 0) = 1
             """, ct, new SqlParameter("@c", code));
-        return await r.ReadAsync(ct) ? null : $"« {ChampVilleRcs} » : {code} n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.";
+        return await r.ReadAsync(ct) ? null : $"« {ChampVilleRcs} » : {code} n'est pas un greffe de la liste : choisissez-le dans la liste.";
     }
 
     internal static int Entier(string? valeur) => int.TryParse(valeur, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;

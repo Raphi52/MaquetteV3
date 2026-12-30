@@ -33,7 +33,7 @@ internal static class DemandeInscriptionV2
             (numero, etat, libelle) = (FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), FormeLigne.Texte(r, "EtatLibelle"));
         }
         if (await LireAsync(geste.LireAsync, idInscription, true, ct) is not { } i) return (null, IssueGeste.Refuser("Cette inscription n'existe plus dans la base du greffe."));
-        if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : RIG v2 la rouvre en consultation, rien ne s'y enregistre."));
+        if (etat is "V" or "T" or "O") return (null, IssueGeste.Refuser($"La demande {numero} est close (« {libelle} ») : elle se relit, rien ne s'y enregistre."));
         // Le chemin des bateaux (hypothèques maritimes et fluviales) suit l'état de transmission à la blockchain : la V3 ne le reprend pour aucune inscription.
         if (SurBateau(i)) return (null, IssueGeste.Refuser($"L'inscription {i.Numero} porte sur un bateau. {EcrivainInscriptionsEndettement.NonRepris}"));
         var debiteur = "";

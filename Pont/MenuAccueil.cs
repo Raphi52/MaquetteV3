@@ -80,7 +80,7 @@ public static class MenuAccueil
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une société arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
+                new("Mentions en marge",      "porter une mention sur une inscription", "PROC_MMA"),
                 new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX")
             ])
         ]),

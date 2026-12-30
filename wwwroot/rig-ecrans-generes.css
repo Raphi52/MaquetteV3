@@ -104,6 +104,13 @@
 
 /* Une note discrete (provenance, groupes vides, fiche figee) et le compte rendu d'un geste. */
 .rig-eg-note { margin: 0 14px 8px; font-size: 12px; color: var(--rig-texte-3); }
+/* Ce que l'enregistrement fera (FicheEcran.Effet) : se lit avant de saisir, pas comme une provenance. */
+.rig-eg-note.rig-eg-effet {
+  margin: 10px 14px; padding: 9px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--rig-accent) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--rig-accent);
+  font-size: 13px; line-height: 1.45; color: var(--rig-texte);
+}
 .rig-eg-annonce {
   margin: 4px 14px 8px; padding: 7px 10px;
   border-radius: 8px;
@@ -161,9 +168,6 @@
 .rig-eg-lecture dt { font-size: 11.5px; color: var(--rig-texte-3); }
 .rig-eg-lecture dd { margin: 0; font-size: 12.5px; color: var(--rig-texte); text-align: right; }
 
-/* La saisie en etapes : la frise a gauche, l'etape a droite (motif .rig-saisie de rig-accueil.css). */
-.rig-eg-saisie { border-top: 1px solid var(--rig-bord-faible); }
-.rig-eg-etape { display: flex; flex-direction: column; min-width: 0; }
 /* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */
 .rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; font-size: 12.5px; color: var(--rig-texte); }
 .rig-eg-recap__message { margin: 0; }
@@ -598,128 +602,82 @@
 }
 
 /* ============================================================
-   LA MOSAÏQUE D'UNE SAISIE (/draft du 29/12/2026, conv-3290, proposition 4 ; web/src/ecrans/formes/FormeSaisie.tsx, useMosaique.ts,
-   famillesSaisie.ts). Tout le formulaire dans un cadre qui defile, les sections en blocs teintes par famille, les petites deux par deux ; la
-   liste de gauche et le pied restent en place. La teinte est celle des classes .rig-lm-t-* (rig-listes.css), les memes dans la liste et sur
-   le bloc. Les champs perdent la tuile « À saisir » : ici, le bloc est la tuile.
-   L'ALLURE est celle de la maquette « La coulée nette » (demande du 30/12/2026 : « textes plus petits, couleurs moins impactantes ») : de
-   grands textes qui suivent la largeur de l'ecran, des bandeaux francs, le bloc choisi en couleur pleine, trois champs par ligne.
+   LA SAISIE EN MOSAÏQUE (web/src/ecrans/formes/FormeSaisie.tsx) : ses blocs, sa liste de gauche et ses textes sont les morceaux communs de
+   rig-blocs.css. Ici, ce qui n'est qu'a elle.
    ============================================================ */
 /* Le formulaire tient dans l'ecran ; dessous, le haut des saisies du greffe depasse et se voit. */
-.rig-proc__corps.rig-eg[data-forme="Saisie"] > .rig-lm:has(> .rig-eg-saisie) {
+.rig-proc__corps.rig-eg[data-forme="Saisie"] > .rig-lm:has(> .rig-parcours) {
   display: flex; flex-direction: column; overflow: hidden;
   height: calc(100% - 76px); min-height: 420px;
 }
-.rig-lm > .rig-eg-saisie { flex: 1 1 auto; min-height: 0; grid-template-columns: clamp(250px, 21%, 350px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); container: rig-saisie / inline-size; }
-/* LA LETTRE de la saisie : tout le reste en est une part. 14 px dans une petite fenetre, 17 sur un grand ecran. */
-.rig-eg-saisie > * { --rig-eg-lettre: clamp(14px, 9px + .4cqi, 17px); }
-.rig-eg-saisie > .rig-eg-etape { min-height: 0; }
-.rig-eg-etape > .rig-eg-recap { overflow-y: auto; min-height: 0; }
-.rig-eg-defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: auto; padding: 0 16px 16px; }
-
-/* --- A gauche : l'avancement, puis les sections. Une famille, sa teinte ; l'entree active en couleur pleine. Une encre posee sur un voile
-   de sa teinte se mele au texte : seule, elle descendait a 4,1:1 (argile, sombre en verre ; tests/CharteCheck les mesure toutes). --- */
-.rig-eg-saisie__gauche { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rig-bord-faible); }
-.rig-eg-avancement { flex: none; display: flex; gap: 3px; padding: 14px 16px 4px; }
-.rig-eg-avancement > i { flex: 1 1 0; height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--rig-lm-teinte) 34%, transparent); transition: background .25s ease; }
-.rig-eg-avancement > i[data-fait] { background: var(--rig-lm-teinte); }
-.rig-eg-avancement > i[data-ici] { outline: 2px solid var(--rig-texte); outline-offset: 1px; }
-.rig-eg-saisie__gauche > .rig-frise { flex: 1 1 auto; min-height: 0; padding: 6px 10px 12px; border-right: 0; }
-.rig-eg-saisie .rig-frise__pas + .rig-frise__pas::before { content: none; }
-.rig-eg-saisie__famille {
-  display: block; padding: 10px 8px 4px;
-  font: 650 calc(var(--rig-eg-lettre) * .95)/1.2 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 90%, var(--rig-texte));
-}
-.rig-frise__pas:first-child > .rig-eg-saisie__famille { padding-top: 4px; }
-.rig-eg-saisie .rig-frise__bouton { gap: 9px; margin-bottom: 2px; padding: 5px 9px; border-radius: 10px; font-size: calc(var(--rig-eg-lettre) * 1.02); line-height: 1.25; color: var(--rig-texte); }
-.rig-eg-saisie .rig-frise__bouton:hover { background: var(--rig-lm-teinte-fond); }
-.rig-eg-saisie .rig-frise__bouton:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
-.rig-eg-saisie .rig-frise__pastille, .rig-eg-bloc__pastille {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 1.95em; height: 1.95em; border-radius: 50%; border: 0;
-  font: 700 calc(var(--rig-eg-lettre) * .94)/1 var(--rig-font); font-variant-numeric: tabular-nums;
-  background: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rig-lm-teinte) 55%, transparent); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte));
-}
-.rig-eg .rig-eg-saisie .rig-frise__pas--complet:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-lm-teinte-texte); color: var(--rig-surface); box-shadow: none; font-size: calc(var(--rig-eg-lettre) * .94); }
-.rig-eg-saisie .rig-frise__libelle { min-width: 0; overflow-wrap: anywhere; }
-.rig-eg-saisie__dit { flex: none; font: 500 calc(var(--rig-eg-lettre) * .94)/1 var(--rig-font); font-variant-numeric: tabular-nums; color: var(--rig-texte-2); }
-.rig-eg-saisie .rig-frise__pas--courant .rig-frise__bouton { background: var(--rig-lm-teinte-texte); border-color: transparent; color: var(--rig-surface); font-weight: 650; }
-.rig-eg-saisie .rig-frise__pas--courant :is(.rig-frise__libelle, .rig-eg-saisie__dit) { color: var(--rig-surface); }
-.rig-eg .rig-eg-saisie .rig-frise__pas--courant .rig-frise__pastille,
-.rig-eg .rig-eg-saisie .rig-frise__pas--courant:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-surface); box-shadow: none; color: var(--rig-lm-teinte-texte); }
-.rig-eg-saisie .rig-frise__pas--erreur .rig-frise__pastille { box-shadow: 0 0 0 2px var(--rig-erreur); background: var(--rig-surface); color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
-.rig-eg-saisie .rig-frise__pas--erreur .rig-frise__libelle { color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
-.rig-eg-saisie .rig-frise__pas--erreur.rig-frise__pas--courant .rig-frise__libelle { color: var(--rig-surface); }
-
-/* --- Les blocs --- */
-.rig-eg-mosaique { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-top: 14px; }
-.rig-eg-section.rig-eg-bloc {
-  display: flex; flex-direction: column; padding: 0; overflow: clip; border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-lm-teinte) 45%, transparent);
-  transition: background .18s ease, box-shadow .18s ease, opacity .3s ease;
-}
-.rig-eg-bloc--large { grid-column: 1 / -1; }
-.rig-eg-bloc > .rig-eg-section__tete { gap: 12px; padding: 8px 18px; min-height: 58px; background: color-mix(in srgb, var(--rig-lm-teinte) 24%, transparent); transition: background .18s ease; }
-.rig-eg-bloc > .rig-eg-section__tete > .rig-eg-section__titre { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font: 650 calc(var(--rig-eg-lettre) * 1.36)/1.2 var(--rig-font); letter-spacing: -.01em; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
-.rig-eg-bloc__pastille { width: 2.1em; height: 2.1em; background: var(--rig-lm-teinte-texte); color: var(--rig-surface); box-shadow: none; }
-.rig-eg-bloc__etat { flex: none; font: 600 var(--rig-eg-lettre)/1 var(--rig-font); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
-.rig-eg-bloc__corps { flex: 1 1 auto; padding: 14px 18px 20px; }
-/* Le bloc choisi : cadre epais, bandeau plein qui reste en haut pendant qu'on le remplit. */
-.rig-eg-bloc--actif.rig-eg-bloc { background: color-mix(in srgb, var(--rig-lm-teinte) 9%, transparent); box-shadow: inset 0 0 0 4px var(--rig-lm-teinte-texte); }
-.rig-eg-bloc--actif > .rig-eg-section__tete { position: sticky; top: 0; z-index: 3; background: var(--rig-lm-teinte-texte); }
-.rig-eg-bloc--actif > .rig-eg-section__tete > :is(.rig-eg-section__titre, .rig-eg-bloc__etat) { color: var(--rig-surface); }
-.rig-eg-bloc--actif > .rig-eg-section__tete > .rig-eg-bloc__pastille { background: var(--rig-surface); color: var(--rig-lm-teinte-texte); }
-.rig-eg-defile--vise .rig-eg-bloc:not(.rig-eg-bloc--actif) { opacity: .32; }
-.rig-eg-bloc.rig-eg-section--erreur { box-shadow: inset 0 0 0 3px var(--rig-erreur); }
-/* La consigne : deux lignes, la suite a la demande. */
-.rig-eg-bloc__aide { margin-bottom: 12px; }
-.rig-eg-bloc__aide > .rig-eg-section__consigne { margin: 0; font-size: calc(var(--rig-eg-lettre) * .97); line-height: 1.45; color: var(--rig-texte-2); }
-.rig-eg-section__consigne--courte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.rig-eg-bloc__suite { padding: 2px 0; border: 0; background: none; cursor: pointer; font: 600 calc(var(--rig-eg-lettre) * .97)/1.3 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte)); text-decoration: underline; text-underline-offset: 2px; }
-.rig-eg-bloc__suite:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 4px; }
-/* Les champs : trois par ligne au plus dans un grand bloc, deux dans un petit, moins quand la place manque. */
-.rig-eg-bloc .rig-eg-zone--saisir > .rig-eg-zone__bande { display: none; }
-.rig-eg-bloc .rig-champs.rig-eg-saisir {
-  grid-template-columns: repeat(auto-fill, minmax(max(180px, (100% - 20px) / 2), 1fr));
-  gap: 14px 20px; padding: 0; border-radius: 0; background: none; box-shadow: none; align-items: end;
-}
-.rig-eg-bloc--large .rig-champs.rig-eg-saisir { grid-template-columns: repeat(auto-fill, minmax(max(200px, (100% - 40px) / 3), 1fr)); }
-.rig-eg-bloc .rig-saisie-champ__libelle { font-size: calc(var(--rig-eg-lettre) * .97); line-height: 1.25; }
-.rig-eg-bloc .rig-saisie-champ__requis { font: 700 calc(var(--rig-eg-lettre) * .93)/1 var(--rig-font); letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--rig-lm-teinte-texte) 80%, var(--rig-texte)); }
-.rig-eg-bloc .rig-saisie-champ > .rig-saisie-champ__saisie, .rig-eg-bloc :is(input:not([type="checkbox"], [type="radio"]), select, textarea).rig-saisie-champ__saisie { min-height: 2.6em; padding: 7px 13px; border-radius: 10px; font-size: calc(var(--rig-eg-lettre) * 1.08); }
-.rig-eg-bloc .rig-eg-case { align-self: center; gap: 10px; font-size: var(--rig-eg-lettre); line-height: 1.25; color: var(--rig-texte); }
-.rig-eg-bloc .rig-eg-case input { flex: none; width: 20px; height: 20px; accent-color: var(--rig-lm-teinte-texte); }
-.rig-eg-bloc .rig-eg-tuile > .rig-saisie-champ__libelle { font-size: calc(var(--rig-eg-lettre) * .93); }
-.rig-eg-bloc .rig-eg-tuile .rig-eg-lu__valeur { font-size: calc(var(--rig-eg-lettre) * 1.04); }
-.rig-eg-bloc :is(.rig-saisie-champ__erreur, .rig-eg-section__erreur) { font-size: calc(var(--rig-eg-lettre) * .95); }
-/* Un champ exige encore vide se voit : il prend la teinte de son bloc. Le curseur aussi. */
-.rig-eg-bloc .rig-saisie-champ--attendu:not(.rig-saisie-champ--erreur) .rig-saisie-champ__saisie:not(:focus) {
-  border-color: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rig-lm-teinte) 60%, transparent);
-  background: color-mix(in srgb, var(--rig-lm-teinte) 14%, var(--rig-champ));
-}
-.rig-eg-bloc .rig-saisie-champ:not(.rig-saisie-champ--erreur) .rig-saisie-champ__saisie:focus { border-color: transparent; box-shadow: inset 0 0 0 3px var(--rig-lm-teinte-texte); }
-/* Le pied : ce qui vient, puis les gestes, a la taille du formulaire. */
-.rig-eg-saisie > .rig-eg-etape > .rig-lm-pied .rig-lm-outil { height: auto; min-height: 40px; padding: 0 18px; border-radius: 12px; font-size: var(--rig-eg-lettre); font-weight: 600; }
-.rig-eg-etape > .rig-lm-pied .rig-eg-prochain { background: color-mix(in srgb, var(--rig-accent) 14%, transparent); color: var(--rig-texte); box-shadow: none; }
+.rig-parcours__droite > .rig-eg-recap { overflow-y: auto; min-height: 0; }
+/* Au pied : ce qui vient, puis les gestes. */
+.rig-parcours__droite > .rig-lm-pied .rig-eg-prochain { background: color-mix(in srgb, var(--rig-accent) 14%, transparent); color: var(--rig-texte); box-shadow: none; }
 .rig-eg-prochain b { font-weight: 700; }
-.rig-eg .rig-eg-etape > .rig-lm-pied .rig-lm-outil--fort:not(:disabled) { background: var(--rig-accent); color: var(--rig-surface); }
-
-/* Deux blocs par ligne des que la place le permet ; sinon ils s'empilent, puis la liste passe au-dessus. */
-@container rig-saisie (max-width: 880px) {
-  .rig-eg-mosaique { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 1100px) {
-  .rig-lm > .rig-eg-saisie { grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .rig-eg-saisie__gauche > .rig-frise { max-height: none; border-bottom: 0; }
-}
-@media (max-width: 720px) {
-  .rig-lm > .rig-eg-saisie { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .rig-eg-saisie__gauche { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--rig-bord-faible); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rig-eg-section.rig-eg-bloc, .rig-eg-bloc > .rig-eg-section__tete, .rig-eg-avancement > i { transition: none; }
-}
 
 /* Les boutons d'une fiche de Consultation : alignes sur ses sections, ils touchaient les bords du cadre. */
 [data-forme="Consultation"] > .rig-lm > .rig-lm-outils { padding: 12px 18px 8px; }
 [data-forme="Consultation"] > .rig-lm > .rig-eg-note { margin-inline: 18px; }
+
+/* L'INSCRIPTION D'ENDETTEMENT (EcranInscriptionEndettement.tsx, lot 2 du plan-502d009e) : la saisie a gauche, son recapitulatif a droite, toujours visible. */
+.rig-proc__corps.rig-eg.rig-insc { grid-template-columns: minmax(0, 1fr) minmax(290px, 350px); }
+.rig-insc__saisie, .rig-insc__recap { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: var(--rig-esp-2); }
+.rig-insc__barre { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); }
+.rig-insc__defile { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--rig-esp-3); padding-right: 6px; }
+.rig-insc__defile > * { max-width: 980px; }
+.rig-insc h2 { margin: 0; }
+.rig-insc__types { display: grid; gap: var(--rig-esp-3); }
+.rig-insc__tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--rig-esp-2); }
+.rig-insc__tuiles button { display: grid; align-content: start; gap: 4px; padding: 14px 16px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--rig-accent) 9%, transparent); color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
+.rig-insc__tuiles button:hover { background: color-mix(in srgb, var(--rig-accent) 17%, transparent); }
+.rig-insc__tuiles span { color: var(--rig-texte-2); font-size: 13px; }
+.rig-insc__autres { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px var(--rig-esp-2); }
+.rig-insc__autres button { padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
+.rig-insc__autres button:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+.rig-insc__tuiles button[aria-pressed="true"], .rig-insc__autres button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-insc__type, .rig-insc__tete, .rig-insc__choisi { display: flex; justify-content: space-between; align-items: center; gap: var(--rig-esp-3); }
+.rig-insc__carte { display: grid; gap: var(--rig-esp-2); min-width: 0; padding: 14px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); }
+.rig-insc__carte--repliable { padding: 0 16px; }
+.rig-insc__carte--repliable:has(> [aria-expanded="true"]) { padding-bottom: 14px; }
+.rig-insc__titre { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rig-esp-3); width: 100%; padding: 0; border: 0; background: none; color: var(--rig-texte); font: inherit; text-align: left; }
+button.rig-insc__titre { padding: 11px 0; cursor: pointer; }
+button.rig-insc__titre:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.rig-insc__titre span, .rig-insc__note, .rig-insc__vide, .rig-insc__recap footer span { color: var(--rig-texte-2); }
+.rig-insc__titre span { font-size: 13px; }
+.rig-insc__note { margin: 0; font-size: 13px; }
+.rig-insc .rig-insc__faite { color: color-mix(in srgb, var(--rig-palier-vide) 75%, var(--rig-texte)); font-weight: 600; }
+.rig-insc__large { grid-column: 1 / -1; }
+.rig-insc__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px var(--rig-esp-3); }
+.rig-insc__cases .rig-eg-case { font-size: 13px; color: var(--rig-texte); }
+.rig-insc__lien { padding: 2px 0; border: 0; background: none; color: color-mix(in srgb, var(--rig-accent) 70%, var(--rig-texte)); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rig-insc__recherche { display: grid; gap: 4px; }
+.rig-insc__recherche input { width: 100%; border-radius: 999px; padding-inline: 14px; }
+.rig-insc__recherche ul { max-height: 260px; overflow: auto; margin: 0; padding: 4px; list-style: none; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rig-bord); }
+.rig-insc__recherche li button { display: grid; width: 100%; padding: 7px 10px; border: 0; border-radius: 9px; background: none; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
+.rig-insc__recherche li button:hover, .rig-insc__recherche li button:focus-visible { background: color-mix(in srgb, var(--rig-accent) 13%, transparent); }
+.rig-insc__recherche li span { color: var(--rig-texte-2); font-size: 13px; }
+.rig-insc__choisi { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--rig-accent) 8%, transparent); }
+.rig-insc__choisi > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.rig-insc__choisi span:not(.rig-insm__alerte) { color: var(--rig-texte-2); }
+.rig-insc__articles { display: grid; gap: var(--rig-esp-2); }
+.rig-insc__quantite { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--rig-texte-2); }
+.rig-insc__quantite input { width: 72px; }
+.rig-insc__suivants, .rig-insc__personne { display: grid; gap: var(--rig-esp-2); min-width: 0; }
+.rig-insc__personne { padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); }
+.rig-insc__recap dl { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; gap: 9px; margin: 0; }
+.rig-insc__recap dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+.rig-insc__recap dt { color: var(--rig-texte-2); }
+.rig-insc__recap dd { margin: 0; overflow-wrap: anywhere; }
+.rig-insc__recap ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rig-insc__recap dd li { display: flex; justify-content: space-between; gap: 8px; }
+.rig-insc__recap dd li span { flex: none; color: var(--rig-texte-2); font-variant-numeric: tabular-nums; }
+.rig-insc__perime dd { opacity: .6; }
+.rig-insc__etat { flex: 0 1 auto; min-height: 60px; overflow: auto; display: grid; align-content: start; gap: 4px; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
+.rig-insc__recap footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
+.rig-insc__recap footer button { flex: 1 1 100%; justify-content: center; min-height: 40px; }
+.rig-insc__faite-carte { display: grid; gap: var(--rig-esp-2); }
+.rig-insc__faite-carte td:first-child::first-letter { text-transform: uppercase; }
+.rig-insc__faite-carte ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.rig-eg-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.rig-eg-codes__choisi { padding: 3px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--rig-accent) 14%, transparent); color: var(--rig-texte); font: inherit; font-size: 13px; cursor: pointer; }
+@media (max-width: 900px) { .rig-proc__corps.rig-eg.rig-insc { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .rig-insc__defile { overflow: visible; } }

@@ -4,17 +4,17 @@
 // LA REGLE DE RIG v2 : au moins un critere, l'etat seul n'en est pas un ; une date de debut avant la date de fin. L'ecran le dit, la base ne rend rien (LecteurRechercheInscriptions.cs).
 // Les criteres et le tri reviennent quand l'agent ferme la fiche (useRepere).
 
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { useRepere } from '../../brouillons'
 import { BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie, useSelectionListe } from '../../composants/ListeModerne'
 import { EnteteTriable } from '../../composants/EnteteTriable'
 import { Intitule } from '../../composants/Vignette'
 import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import { ChoixDuDossier } from './choixDuDossier'
-import { cellules, lisible } from './FormeReferentiel'
+import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
 import {
   Annonce, ChampSaisie, DossierDeLEcran, NoteRecherche, Provenance, cleLigne, etatDe, nombreDe, synthese, teinteEtat, useRecherche, useRienPourLeDossier, useTexteDeDepart,
-  type CompteRendu, type LignesTenues, type LigneTenue, type Saisies,
+  type CompteRendu, type LignesTenues, type LigneTenue, type Saisies, type VueLignesEcran,
 } from './commun'
 
 const AuMoinsUn = 'Remplissez au moins un critère de recherche.'
@@ -46,6 +46,38 @@ function CodesACocher({ champ, valeur, changer }: { champ: ChampEcranVue; valeur
   )
 }
 
+type Tri = { cle: string; ascendant: boolean } | null
+
+/** Les lignes dans l'ordre de la colonne triee, une cellule vide en dernier ; sans tri, l'ordre recu. */
+function trierLignes(d: DescripteurEcranVue, lignes: LigneTenue[], tri: Tri): LigneTenue[] {
+  const k = tri === null ? -1 : d.colonnes.findIndex((c) => c.libelle === tri.cle)
+  return k < 0 ? lignes : [...lignes].sort((a, b) => {
+    const [x, y] = [cellules(d, a)[k]!, cellules(d, b)[k]!]
+    return x === '' || y === '' ? Number(x === '') - Number(y === '') : comparer(d.colonnes[k]!, x, y) * (tri!.ascendant ? 1 : -1)
+  })
+}
+
+/** Les vraies colonnes d'une Fiche (Resultats.tsx) : ses lignes triees, et ce que TableLignes met a la place de l'identite. Sans colonnes au descripteur : rien ne change.
+ *  Lot 4 du plan-502d009e, 30/12/2026 : numero, type, debiteur, creancier, montant et dates d'une inscription se lisaient bout a bout. */
+export function useColonnes(d: DescripteurEcranVue, vue: VueLignesEcran | null, visibles: LigneTenue[]) {
+  const [tri, poserTri] = useState<Tri>(null)
+  if (d.colonnes.length === 0) return { rangees: visibles, colonnes: undefined }
+  const trier = (cle: string) => poserTri((avant) => (avant?.cle === cle ? { cle, ascendant: !avant.ascendant } : { cle, ascendant: true }))
+  return {
+    rangees: trierLignes(d, visibles, tri),
+    colonnes: {
+      nombre: d.colonnes.length,
+      entetes: d.colonnes.map((c) => <EnteteTriable key={c.libelle} libelle={c.libelle} cle={c.libelle} cleActive={tri?.cle ?? null} ascendant={tri?.ascendant ?? true} trier={trier}
+                                                    {...(enChiffres(c) ? { classe: 'rig-lm-droite' } : {})} />),
+      cellules: (l: LigneTenue) => sansValeurs(l) ? <CasesSansValeurs d={d} vue={vue} l={l} /> : cellules(d, l).map((v, n) => {
+        const c = d.colonnes[n]!
+        const dit = v === '' ? '' : lisible(c, v)
+        return <td key={c.libelle} title={dit} className={enChiffres(c) ? 'rig-lm-droite' : undefined}>{dit}</td>
+      }),
+    },
+  }
+}
+
 export function ResultatsEnColonnes({ d, lignes: lues, ouvrir, annonce }: { d: DescripteurEcranVue; lignes: LignesTenues; ouvrir: (l: LigneTenue) => void; annonce: CompteRendu }) {
   const { vue } = lues
   const dossier = useContext(DossierDeLEcran)
@@ -71,11 +103,7 @@ export function ResultatsEnColonnes({ d, lignes: lues, ouvrir, annonce }: { d: D
   const cherche = texte.trim() !== '' || d.parametres.some((p) => p.type !== 'Liste' && (criteres[p.libelle] ?? '').replace('|', '').trim() !== '')
   const invite = !enBase ? null : Object.values(dates).find((e) => e !== undefined) ?? (cherche ? null : AuMoinsUn)
 
-  const k = tri === null ? -1 : d.colonnes.findIndex((c) => c.libelle === tri.cle)
-  const rangees = k < 0 ? visibles : [...visibles].sort((a, b) => {
-    const [x, y] = [cellules(d, a)[k]!, cellules(d, b)[k]!]
-    return x === '' || y === '' ? Number(x === '') - Number(y === '') : comparer(d.colonnes[k]!, x, y) * (tri!.ascendant ? 1 : -1)
-  })
+  const rangees = trierLignes(d, visibles, tri)
   const trier = (cle: string) => poserTri((avant) => (avant?.cle === cle ? { cle, ascendant: !avant.ascendant } : { cle, ascendant: true }))
   const cleDe = (l: LigneTenue) => (l.id ? cleLigne(l) : String(l.i))
   const selection = useSelectionListe(rangees.map(cleDe))

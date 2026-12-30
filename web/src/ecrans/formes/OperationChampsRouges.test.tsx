@@ -85,7 +85,7 @@ describe('Opération : les contrôles avant l’envoi, en rouge, et « Vérifier
   async function jusquAuConfirmer(remplir: (c: HTMLElement) => void) {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Chercher': () => base, 'EcranGenere.Fiche': () => null,
       'EcranGenere.Geste': () => ({ fait: true, message: 'Retour enregistré.', sansEcrivain: false, ids: ['1A2110124'] }),
-      'EcranGenere.Verifier': () => ({ fait: false, message: 'Vérification : les contrôles de RIG v2 passent, rien n’est écrit.', sansEcrivain: false, ids: [], controlesPasses: true }) })
+      'EcranGenere.Verifier': () => ({ fait: false, message: 'Vérification : les contrôles passent, rien n’est écrit.', sansEcrivain: false, ids: [], controlesPasses: true }) })
     const { container: c } = render(<EcranGenere descripteur={exige} />)
     await waitFor(() => expect(c.querySelector('tbody input[type="checkbox"]')).not.toBeNull())
     fireEvent.click(c.querySelector('tbody input[type="checkbox"]')!)
@@ -117,7 +117,7 @@ describe('Opération : les contrôles avant l’envoi, en rouge, et « Vérifier
     fireEvent.click(bouton(c, 'Vérifier'))
     await waitFor(() => expect(appels(pont, 'EcranGenere.Verifier')).toHaveLength(1))
     expect(appels(pont, 'EcranGenere.Geste')).toHaveLength(0)
-    await waitFor(() => expect(c.textContent).toContain('les contrôles de RIG v2 passent'))
+    await waitFor(() => expect(c.textContent).toContain('les contrôles passent'))
     fireEvent.click(bouton(c, 'Enregistrer le retour'))
     await waitFor(() => expect(appels(pont, 'EcranGenere.Geste')).toHaveLength(1))
     expect(appels(pont, 'EcranGenere.Geste')[0]![6]).toEqual({

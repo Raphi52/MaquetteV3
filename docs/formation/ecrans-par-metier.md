@@ -13,7 +13,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 |---|---|---|---|---|
 | Formalités | Commandes web | traiter les commandes reçues | `PROC_COMMANDES_WEB` | dans la V3 |
 | Formalités | Ouvrir un dossier | une société arrive au registre | `OUVERTURE_DOSSIER` | dans la V3 |
-| Formalités | Mentions en marge | MMA du registre | `PROC_MMA` | a venir |
+| Formalités | Mentions en marge | porter une mention sur une inscription | `PROC_MMA` | a venir |
 | Formalités | Édition interne d'un Kbis | extrait Kbis à usage interne | `PROC_XEX` | a venir |
 | Dossiers RCS | Dossier RCS | voir un dossier du registre | `PROC_VDOSSIER` | a venir |
 | Dossiers RCS | Diligences RCS | les diligences d'un dossier | `PROC_MDIL` | a venir |

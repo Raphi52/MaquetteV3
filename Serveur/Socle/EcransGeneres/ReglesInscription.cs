@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 using static RigV3.Serveur.Socle.EcransGeneres.EcrivainInscriptionsEndettement;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -21,7 +22,26 @@ public sealed record TypeRegle(string Code, string Libelle, IReadOnlyDictionary<
 public static class ReglesInscription
 {
     /// <summary>Les listes de codes de l'endettement (ChoixEcran.Listes). « actes » et « motifsRadiation » suivies d'une espace et du type : ceux que ce type admet.</summary>
-    public const string TypesInscription = "typesInscription", Actes = "actes", TypesMention = "typesMention", MotifsRadiation = "motifsRadiation", TypesEtat = "typesEtat";
+    public const string TypesInscription = "typesInscription", Actes = "actes", TypesMention = "typesMention", MotifsRadiation = "motifsRadiation", TypesEtat = "typesEtat",
+                          Formes = "formes", Greffes = "greffes", Civilites = "civilites", Monnaies = "monnaies", TypesBien = "typesBien", CategoriesBien = "categoriesBien",
+                          Voies = "voies", MotifsReclamation = "motifsReclamation", MotifsRsm = "motifsRsm", ModesPaiement = "modesPaiement", MotifsDecision = "motifsDecision";
+
+    /// <summary>Les civilites d'une personne physique ; PM, ou rien, designe une societe.</summary>
+    private static readonly string[] CivilitesPhysiques = ["MR", "MME", "MLLE", "ME"];
+
+    /// <summary>Les types d'inscription qui admettent chaque type de mention (TYPE_MMA et sa table de compatibilite, relevees dans RIG_DEV le 30/12/2026 ; rcs.TypeMentionSurete ne la porte pas) :
+    /// la liste « typesMention &lt;type&gt; » n'offre que ceux-la. Un type de mention que le greffe a ajoute (absent d'ici) reste offert partout. L'ecrivain ne le refuse pas : RIG v2 filtre sa liste, sans controle.</summary>
+    private static readonly Dictionary<string, string> TypesDeLaMention = new(StringComparer.Ordinal)
+    {
+        ["ACRE1"] = "V", ["ACRE2"] = "V", ["ADR"] = "K", ["ALI"] = "G;NP", ["CHFOR"] = "V;N;A;B;O", ["CHLOC"] = "L;C;R", ["CONP"] = "S;T", ["CONS"] = "S;T", ["CONT"] = "S;T",
+        ["DENOC"] = Ordinaires, ["DENOD"] = Ordinaires, ["NOMJF"] = Ordinaires, ["DIM"] = "K", ["DOM"] = "K", ["ELDO"] = "V;N;A;B;O", ["FORM"] = "V;N;A;B;O", ["GAG"] = "G;K;NP", ["LIVR"] = "O",
+        ["MENTI"] = "A;C;D;E;H;L;N;O;P;R;V;W;Y;I;J;X;F;K;G;Z;B;Q;NP;WA", ["NJD"] = "N;Y;J;Z", ["NJP"] = "N;Y;J", ["NJP9"] = "N;Y;J", ["NJPSC"] = "Y;Z", ["NOD"] = "O", ["NOD2"] = "O", ["NPAR"] = "Y",
+        ["OBS"] = "M", ["PARI1"] = "V;N;A;B;O;G;NP", ["PARI2"] = "V;N;A;B;O;G;NP", ["PREN"] = "V;N;A;B;O", ["PRIM1"] = "V;N;A;B", ["PRIM2"] = "V;N;A;B", ["RANG1"] = "V;N;A;B", ["RANG2"] = "V;N;A;B",
+        ["RAR"] = "V", ["RCS"] = "V;N;A;B", ["REN1"] = "V;N;A;B", ["REN2"] = "V;N;A;B;O", ["RPAM"] = "V;N;A;B;O", ["RPAS"] = Ordinaires + ";S;T", ["SUBD1"] = Ordinaires + ";S;T",
+        ["SUBD2"] = Ordinaires + ";S;T", ["TRS"] = Ordinaires + ";S;T", ["SERI"] = "O;C;R;L", ["SIS"] = "O", ["SUB1"] = "V;N;A;B;O", ["SUB2"] = "V;N;A;B;O", ["SUB3"] = "V;N;A;B;O",
+        ["TRCB"] = "C;L;R", ["TRF"] = "V;N;A;B", ["TRM"] = "O", ["TRSF"] = "V;N;A;B",
+    };
+    private const string Ordinaires = "A;B;C;D;E;H;I;J;L;N;O;P;R;V;W;Y;X;F;Q;WA";
 
     private const string SelonLocataire = "Locataire avec avis au propriétaire";
 
@@ -41,6 +61,8 @@ public static class ReglesInscription
 
         Dit(Debiteur, obligatoire);
         Dit(EcrivainInscriptionsEndettement.Inscription, obligatoire);
+        Dit(Cle(Debiteur, ChampMatricule), Etat("EtatDebEndMatriculeEmplo", masque));
+        Dit(Cle(EcrivainInscriptionsEndettement.Inscription, ChampDateEffet), Etat("EtatDateEffet"));
         // Le type est saisi quand sa regle sert : l'etape n'est donc jamais vide.
         Dit(Cle(EcrivainInscriptionsEndettement.Inscription, ChampType), obligatoire);
         // Seul le Tresor renouvelle ici une autre inscription (OPEG_DEBITEUR.cs:400-411).
@@ -55,18 +77,22 @@ public static class ReglesInscription
         var avecAdresse = new ConditionDeSaisie(Cle(Creancier, ChampAdresse));
         champs[Cle(Creancier, ChampCodePostal)] = new(facultatif) { ExigeSi = avecAdresse };
         champs[Cle(Creancier, ChampVille)] = new(facultatif) { ExigeSi = avecAdresse };
-        Dit(Cle(Creancier, ChampDomicile), Etat("EtatDomicileElu"));
+        var domicile = Etat("EtatDomicileElu");
+        Dit(Cle(Creancier, ChampDomicile), domicile);
+        foreach (var champ in new[] { ChampAdresseDomicile, ChampCodePostalDomicile, ChampVilleDomicile }) Dit(Cle(Creancier, champ), domicile == masque ? masque : facultatif);
+        var creancierPhysique = new ConditionDeSaisie(Cle(Creancier, ChampCiviliteCreancier), CivilitesPhysiques);
+        foreach (var champ in new[] { ChampPrenomsCreancier, ChampNomUsageCreancier }) champs[Cle(Creancier, champ)] = new(facultatif) { MontreSi = creancierPhysique };
         Dit(SectionAutresCreanciers, R("EtatCreancier") is null || Multiple("EtatCreancier") ? facultatif : masque);
         Dit(Cle(SectionAutresCreanciers, ChampAutresCreanciers), facultatif);
         if (Multiple("EtatCreancier")) multiples.Add(Creancier);
 
-        // La creance entiere est exigee comme son montant (OPE_CREANCE_ENDETTEMENT.cs:44-76, FT 17549). « Date d'expiration » porte aussi l'exigibilite : la meme colonne de RIG v2.
+        // La creance entiere est exigee comme son montant (OPE_CREANCE_ENDETTEMENT.cs:44-76, FT 17549). L'expiration et l'exigibilite s'ecrivent dans la meme colonne de RIG v2 (CREED_DATE_EXPIRATION).
         var montant = R("IsObliCreEndMontant") == "1" ? obligatoire : facultatif;
         Dit(Creance, Etat("EtatCreEnd") == masque ? masque : montant);
         Dit(Cle(Creance, ChampMontant), montant);
         Dit(Cle(Creance, ChampMonnaie), facultatif);
-        string[] dates = [Etat("EtatCreEndDateExpiration"), Etat("EtatCreEndDateExigibilite")];
-        Dit(Cle(Creance, ChampExpiration), dates.Contains(obligatoire) ? obligatoire : dates.Contains(facultatif) ? facultatif : masque);
+        Dit(Cle(Creance, ChampExpiration), Etat("EtatCreEndDateExpiration"));
+        Dit(Cle(Creance, ChampExigibilite), Etat("EtatCreEndDateExigibilite", masque));
 
         // Le bien d'un nantissement de parts n'est fait que de parts ; un gage en porte ou non (OPEG_BIEN_CONCERNE.cs:95, :166-170).
         var bien = Etat("EtatBienCon");
@@ -75,6 +101,15 @@ public static class ReglesInscription
         string[] ouParts = gage ? [parts] : [];
         champs[Bien] = new(np ? masque : bien) { SaufSi = ouParts };
         champs[Cle(Bien, ChampBien)] = new(Etat("EtatBienConDescription")) { SaufSi = ouParts };
+        // Les clauses de la creance et la description du bien ; un reglage « Gerer… » a 1 offre le champ sans l'exiger.
+        foreach (var c in Complements) Dit(Cle(c.Etape, c.Champ), EtatDuComplement(c, type.Code, n => n.StartsWith("Gerer", StringComparison.Ordinal) ? Gere(n) : Etat(n)));
+        // Un prix montre est exige jusqu'a ce qu'un des trois soit saisi (OPE_BIEN_CONCERNE_PRIX).
+        string[] prix = [.. new[] { ChampPrixMateriel, ChampPrixMarchandises, ChampPrixIncorporels }.Select(c => Cle(Bien, c))];
+        if (Etat("EtatBienConPrix") != masque) foreach (var c in prix) champs[c] = new(R("EtatBienConPrix") is null ? facultatif : obligatoire) { SaufSi = [.. prix.Where(p => p != c)] };
+        var adresseBien = Etat("EtatBienConAdresse");
+        Dit(Cle(Bien, ChampAdresseBien), adresseBien);
+        foreach (var champ in new[] { ChampCodePostalBien, ChampVilleBien }) champs[Cle(Bien, champ)] = new(adresseBien == masque ? masque : facultatif) { ExigeSi = new(Cle(Bien, ChampAdresseBien)) };
+        Dit(Cle(Bien, ChampBiensSuivants), R("EtatBienCon") is null || Multiple("EtatBienCon") ? facultatif : masque);
         Dit(SectionParts, np ? bien : gage && bien != masque ? facultatif : masque);
         Dit(parts, np ? bien : facultatif);
         if (Multiple("EtatBienCon")) multiples.Add(Bien);
@@ -192,6 +227,18 @@ public static class ReglesInscription
             [TypesMention] = await Codes("rcs.TypeMentionSurete"),
             [Actes] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisInscription = 1)"),
             [MotifsRadiation] = await Codes("rcs.TypeActeSurete", "EXISTS (SELECT 1 FROM rcs.ActeParTypeSurete AS p WHERE p.TypeActe = Code AND p.EstAdmisRadiation = 1)"),
+            [Formes] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), Libelle) FROM ref.FormeJuridique WHERE EstActif = 1 ORDER BY 2", ct),
+            [Greffes] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM ref.Greffe WHERE EstActif = 1 ORDER BY 2", ct),
+            [Civilites] = await InscritsDuDossier.ReferenceAsync(cn, ListesReference.Civilites, ct),
+            [Monnaies] = await Codes("ref.Monnaie"),
+            [TypesBien] = await Codes("rcs.TypeBien"),
+            // La categorie 12 est celle des parts, qui ont leur etape.
+            [Voies] = await InscritsDuDossier.ReferenceAsync(cn, ListesReference.TypesVoie, ct),
+            // Le motif d'une reclamation, d'un refus ou d'une attente ; une formalite d'Infogreffe a les siens (ULT_COMBO_CODE_MOTIF.cs:26).
+            [MotifsReclamation] = await Codes("ref.Motif", $"{ColonneMotif} <> 0"),
+            [MotifsRsm] = await Codes("ref.Motif", $"{ColonneMotifRsm} <> 0"),
+            [ModesPaiement] = await InscritsDuDossier.CodesAsync(cn, "SELECT R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_UTILISABLE_SAISIE = 1 ORDER BY 2", ct),
+            [CategoriesBien] = await Codes("rcs.CategorieBien", "RTRIM(Code) <> '12'"),
         };
         await using var cmd = new SqlCommand("SELECT TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation FROM rcs.ActeParTypeSurete", cn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -211,4 +258,23 @@ public static class ReglesInscription
         {
             Regles = (await TypesAsync(cn, null, DateTime.Today, null, ct)).ToDictionary(t => t.Code, Regle, StringComparer.Ordinal),
         };
+
+    /// <summary>Ce que recoivent les ecrans d'une inscription EXISTANTE (radier, renouveler, corriger, mentionner ; lot 4 du plan-502d009e, 30/12/2026) : les memes listes, les types de mention
+    /// que chaque type d'inscription admet, les motifs d'une reclamation, d'une attente ou d'un refus, et les codes des tableaux de son contenu (ContenuInscriptionV2).</summary>
+    internal static async Task<ChoixEcran> ChoixExistantesAsync(SqlConnection cn, CancellationToken ct)
+    {
+        Task<CodeAChoisir[]> Codes(string table, string condition = "") => InscritsDuDossier.CodesAsync(cn, ListeDeCodes.ChoixSql(table, condition), ct);
+        var listes = await ListesAsync(cn, ct);
+        foreach (var type in listes[TypesEtat])
+            listes[$"{TypesMention} {type.Code}"] = [.. listes[TypesMention].Where(m => !TypesDeLaMention.TryGetValue(m.Code, out var admis) || admis.Split(';').Contains(type.Code))];
+        listes[MotifsDecision] = await Codes("ref.Motif", $"{EcrivainInscriptionsEndettement.ColonneMotif} = 1");
+        listes["monnaies"] = await Codes("ref.Monnaie");
+        listes["categoriesBien"] = await Codes("rcs.CategorieBien");
+        listes["typesBien"] = await Codes("rcs.TypeBien");
+        listes["formes"] = await Codes("ref.FormeJuridique");
+        listes["greffes"] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM ref.Greffe WHERE EstActif = 1 ORDER BY 2", ct);
+        foreach (var liste in new[] { ListesReference.Civilites, ListesReference.Pays, ListesReference.Nationalites }) listes[liste] = await InscritsDuDossier.ReferenceAsync(cn, liste, ct);
+        listes["qualitesDebiteur"] = [new("PROPRIETAIRE", "Propriétaire"), new("LOCAT_AVEC_AVIS", "Locataire avec avis au propriétaire"), new("LOCAT_SANS_AVIS", "Locataire sans avis au propriétaire")];
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+    }
 }

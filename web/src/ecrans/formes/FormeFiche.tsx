@@ -88,7 +88,8 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
 
   // « ← Résultats » : la fiche unique du dossier d'ou l'ecran vient ne se rouvre pas d'elle-meme (Resultats.tsx).
   const dossier = useContext(DossierDeLEcran)
-  const fermer = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); annoncer(null); rouges.poser({}) }
+  const revenir = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); rouges.poser({}) }
+  const fermer = () => { revenir(); annoncer(null) }
   // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
   // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
   const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {
@@ -101,7 +102,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     }).filter((x): x is readonly [string, string] => x !== null)))
     void jouer({ type: 'Enregistrer', nom: geste, groupe: l.groupe, ids: [l.id], valeurs: affiches },
       refus(geste, `: « ${l.nom} » n’est pas modifiée dans la base`),
-      () => { poserSaisies(() => ({})); fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+      // fix-ok: cause mesuree au bureau cache (30/12/2026, jugement definitif 2017J000012) -- fermer() effacait le compte rendu que useGeste venait
+      // d'annoncer : la fiche se fermait sans dire ce qui etait ecrit. La liste le montre (Resultats, annonce).
+      () => { poserSaisies(() => ({})); revenir(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
   }
 
   const lotOffert = d.parLot !== false
@@ -111,9 +114,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     return <ChoixDuDossier.Provider value={codes}><Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
                       mode={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined} annonce={annonce}
                       gestes={{
-                        ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? 'Ouvrir la fiche' : 'Modifier'),
+                        ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) || d.colonnes.length > 0 ? 'Ouvrir la fiche' : 'Modifier'),
                         gestes: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? []
-                          : d.gestes.map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
+                          : d.gestes.filter((g) => lueIci?.gestesInactifs?.[g] === undefined).map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
                       }}
                       ouvrir={(l) => {
                         poserOuverte({ groupe: l.groupe, id: l.id ?? null, i: l.i }); rouges.poser({})
@@ -123,7 +126,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   }
 
   // Une fiche relue hors de la liste n'a pas de ligne : la base dit son nom.
-  const nom = sel.nom || (fiche?.nom ?? '')
+  const nom = (fiche?.precisions ? fiche.nom : sel.nom) || (fiche?.nom ?? '')
   const etat = etatDe(d, sel)
   // fix-ok: mesure sur le bureau cache (26/11/2026, instance 2026OP01662 de la base de dev) -- apres un Enregistrer, la
   // ligne relue passe « Modifiée » (Validee), que figee() fige : la fiche se rouvrait en lecture seule, alors que RIG v2
@@ -208,7 +211,18 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     const c = d.sections.find((s) => s.titre === titre)?.champs.find((x) => x.libelle === libelle)
     const lu = champLu(fiche, titre, libelle)
     const inchange = c !== undefined && memeValeur(c)(lu?.valeur ?? '', v)
-    poserSaisies((avant) => (inchange ? Object.fromEntries(Object.entries(avant).filter(([c]) => c !== cle)) : { ...avant, [cle]: v }))
+    // Le texte propose suit le choix (ChampFiche.ProposeSelon) tant que l'agent n'a rien ecrit de lui-meme.
+    const code = v.split(' · ')[0]!.trim()
+    const proposes = fiche?.sections.find((s) => s.titre === titre)?.champs.filter((x) => x.modifiable && x.proposeSelon === libelle) ?? []
+    poserSaisies((avant) => {
+      const apres = inchange ? Object.fromEntries(Object.entries(avant).filter(([c]) => c !== cle)) : { ...avant, [cle]: v }
+      for (const x of proposes) {
+        const sienne = cleChamp(titre, x.libelle)
+        const actuel = avant[sienne] ?? x.valeur
+        if (actuel.trim() === '' || Object.values(x.propositions ?? {}).includes(actuel)) apres[sienne] = x.propositions?.[code] ?? ''
+      }
+      return apres
+    })
     rouges.retirer(cle, cle.split(' › ')[0]!)
   }
   // Le pied ne porte que ce qui sert, hors lecture seule : Enregistrer et Vérifier si un champ se saisit (fiche lue : un champ modifiable ;
@@ -217,7 +231,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // verrouillee, ou dont l'ecrivain n'enregistre aucun champ de CET objet (ChampFiche.Modifiable faux partout), gardait Enregistrer et
   // Vérifier, grises ou sans rien a envoyer.
   const enregistrable = !lecture && (!fiche || fiche.sections.some((s) => s.champs.some((c) => c.modifiable)))
-  const gestes = lecture ? [] : d.gestes
+  // Un bouton gris dit pourquoi, sous l'en-tete et au survol (comme FormeConsultation.tsx) ; une raison vide : le geste n'a pas de sens ici, il ne se montre pas.
+  const inactifs = fiche?.gestesInactifs ?? {}
+  const gestes = lecture ? [] : d.gestes.filter((g) => inactifs[g] !== '')
+  const raisons = [...new Set(gestes.flatMap((g) => inactifs[g] ?? []))].map((r) => `${gestes.filter((g) => inactifs[g] === r).join(', ')} : ${r}`)
   return (
     <ChoixDuDossier.Provider value={codes}><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
@@ -226,15 +243,18 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                      sectionGardee={section?.fiche === cleFiche(sel) ? section.titre : undefined}
                      surSection={(titre) => { if (section?.fiche !== cleFiche(sel) || section.titre !== titre) poserSection({ fiche: cleFiche(sel), titre }) }}
                      passeport={{
-                       procedure: d.titre, nom, precisions: sel.precisions, retour: fermer,
-                       etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
+                       procedure: d.titre, nom, precisions: fiche?.precisions ?? sel.precisions, retour: fermer,
+                       // Ouverte par un autre ecran, ou sortie de la liste par son geste (radiee) : aucune ligne ne dit l'etat, un point sans mot n'apprend rien.
+                       etat: (etat || sel.etat) && <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
                        source: fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
                      }}
                      entete={<>
                        <AvisCroises choix={choix} />
                        {fiche?.lectureSeule && fiche.motif
-                         ? <p className="rig-eg-note" role="note">Fiche en lecture seule : {fiche.motif}.</p>
+                         ? <p className="rig-eg-note rig-eg-effet" role="note">Fiche en lecture seule : {fiche.motif}.</p>
                          : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
+                       {!lecture && fiche?.effet && <p className="rig-eg-note rig-eg-effet" role="note">{fiche.effet}</p>}
+                       {raisons.map((r) => <p key={r} className="rig-eg-note" role="note">{r}</p>)}
                        {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
                      </>}>
         <Annonce texte={annonce} />
@@ -244,7 +264,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
               <div className="rig-eg-principaux">
                 <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={enregistrer}>Enregistrer</button>
                 <button type="button" className="rig-lm-outil" onClick={verifier}
-                        title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+                        title="Contrôle la fiche sans rien enregistrer">Vérifier</button>
                 {Object.keys(changes).length > 0 && (
                   <button type="button" className="rig-lm-outil" title="Remet les valeurs de la base ; rien n’est enregistré"
                           onClick={() => { poserSaisies(() => ({})); rouges.poser({}); annoncer(null) }}>Abandonner la saisie</button>
@@ -252,7 +272,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
               </div>
             )}
             {gestes.map((g) => (
-              <button key={g} type="button" className="rig-lm-outil" onClick={() => { if (!rouges.retenir(choix, annoncer)) agir(g, sel, fiche, saisies) }}>{g}</button>
+              <button key={g} type="button" className="rig-lm-outil" disabled={!!inactifs[g]} title={inactifs[g]} onClick={() => { if (!rouges.retenir(choix, annoncer)) agir(g, sel, fiche, saisies) }}>{g}</button>
             ))}
           </PiedListe>
         )}

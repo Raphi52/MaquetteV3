@@ -179,7 +179,7 @@ valeur: Demandeur › Civilité = PM
 valeur: Demandeur › Désignation = OPE RECLAMEE
 valeur: Réclamation › Décision = Réclamer
 resultat: refuse
-erreur: Réclamation › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 21. LA REQUÊTE RÉCLAMÉE (lot 21 du plan-9ec7f16d ; forme de 4033792, 4123191 et 4232780 de RIG_DEV) : la demande à « N », l'instance sans numéro de rôle et son
 #     demandeur, l'événement attendu JURECLAM, son détail et son motif ; ni décision, ni événement, ni facture.

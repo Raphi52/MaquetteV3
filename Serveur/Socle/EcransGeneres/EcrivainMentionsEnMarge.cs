@@ -137,16 +137,6 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>Le code processus des demandes de cet ecran.</summary>
     private const string CodeProcessus = "MMA";
 
-    /// <summary>
-    /// Le geste nomme du descripteur (ModifierAffaire.cs) : OUVRIR PROC_MMA sur l'inscription de la ligne, comme depuis le menu de RIG v2 (MMA y est
-    /// visible : PROCF_VISIBLE_DANS_MENU 1, RIG_DEV lu le 04/12/2026). PROC_MMA est un processus AVEC DEMANDE (base(param, true), PROC_MMA.cs:18) :
-    /// sa demande nait a l'ouverture, nommee « MMA sur l'inscription &lt;numero&gt; », rattachee a l'inscription (DMND_ID_INSCR), a l'indicatif son
-    /// numero (ChargerDonnees, PROC_MMA.cs:55-58), avec son arrivee, sa categorie et sa ligne du rapport (CreationV2.EnregistrerDemandeAsync).
-    /// Elle est gardee « arrivee saisie » (DMND_ARRIVEE_SAISIE) et laissee « Arrivée » : elle se valide, se reclame, se met en attente ou se refuse
-    /// ensuite, sur sa ligne. Une inscription maritime est refusee comme sa validation (controle 6).
-    /// </summary>
-    internal const string NouvelleMention = "Nouvelle mention sur l'inscription";
-
     /// <summary>La demande décidée et son inscription. Id 0 : pas encore créée (une radiation ou un renouvellement naît de l'inscription, DemandeInscriptionV2.cs).</summary>
     internal sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime)
     {
@@ -169,18 +159,20 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        // 1. La demande MMA et son inscription, verrouillees jusqu'a la fin de la transaction.
-        if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
-            || await LireDemandeAsync(geste, n, ct) is not { } d)
-            return IssueGeste.Refuser($"Demande de mention en marge introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+        // 1. La demande MMA et son inscription, verrouillees jusqu'a la fin de la transaction ; « I<id> » : l'inscription seule, la demande nait a l'ecriture (lot 4 du plan-502d009e).
+        if (geste.Demande.Ids is not [var id] || !int.TryParse(id.StartsWith('I') ? id[1..] : id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+            || await (id.StartsWith('I') ? LireInscriptionAsync(geste, n, ct) : LireDemandeAsync(geste, n, ct)) is not { } d)
+            return IssueGeste.Refuser("Cette inscription ou cette demande n'existe plus dans la base du greffe : relisez la liste.");
 
-        // 1 bis. « Nouvelle mention sur l'inscription » (lot 12 du plan-0b5d53ce, 04/12/2026) : une autre mention de l'inscription de la ligne.
-        if (geste.Demande.Nom == NouvelleMention) return await NouvelleMentionAsync(geste, d, ct);
-        if (geste.Demande.Nom is { Length: > 0 } autreGeste) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {autreGeste}.");
+        // 1 bis. Les jugements qui rendent definitif un nantissement judiciaire (JugementDefinitifV2.cs).
+        if (geste.Demande.Nom is { Length: > 0 } bouton)
+            return JugementDefinitifV2.Tous.FirstOrDefault(j => j.Geste == bouton) is { } jugement ? await JugementDefinitifV2.JouerAsync(geste, jugement, d.IdInscription, d.Id == 0, ct)
+                : IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {bouton}.");
 
-        // 2. Close : RIG v2 la rouvre en consultation.
-        if (d.Etat is "V" or "T" or "O")
-            return IssueGeste.Refuser($"La demande {d.Numero} est close (« {d.LibelleEtat} ») : RIG v2 la rouvre en consultation, rien ne s'y enregistre.");
+        // 2. Close, elle se relit ; une demande de l'inscription tenue par un autre traitement (OPE_NUM_INSCRIPTION.cs:149-186).
+        if (d.Etat is "V" or "T" or "O") return IssueGeste.Refuser($"La demande {d.Numero} est close (« {d.LibelleEtat} ») : elle se relit, rien ne s'y enregistre.");
+        if (d.Id == 0 && await DemandeInscriptionV2.LireAsync(geste.LireAsync, d.IdInscription, false, ct) is { } visee
+            && await DemandeInscriptionV2.RefusEntreeAsync(geste.LireAsync, visee, 0, false, false, DemandeInscriptionV2.LibelleTraitement, ct) is { } tenue) return IssueGeste.Refuser(tenue);
 
         // fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant : chaque controle rendait IssueGeste.Refuser(phrase) au
         // premier champ vide, aucun champ ne pouvait passer en rouge ; ils rendent maintenant leurs champs, tous a la fois (PROC_MMA.gestes).
@@ -191,7 +183,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var decide = choix.Decide;
 
         // 5. La mention, obligatoire : type et texte ; le type est un code de TYPE_MMA ; la date saisie est une date. Tous ensemble.
-        var type = geste.Valeur(SectionMention, ChampType)?.Trim() ?? "";
+        var type = EcrivainNouvelleInstance.Code(geste.Valeur(SectionMention, ChampType) ?? "");   // une liste envoie « code · libellé »
         var texte = geste.Valeur(SectionMention, ChampMention)?.Trim() ?? "";
         if (type.Length == 0) erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, CreationV2.Obligatoire(ChampType)));
         if (texte.Length == 0) erreurs.Add(IssueGeste.Champ(SectionMention, ChampMention, CreationV2.Obligatoire(ChampMention)));
@@ -201,7 +193,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             await using (var r = await geste.LireAsync("SELECT Libelle FROM rcs.TypeMentionSurete WHERE Code = @t", ct, new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct)) libelleType = FormeLigne.Texte(r, "Libelle");
             if (libelleType is null)
-                erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, $"« {ChampType} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+                erreurs.Add(IssueGeste.Champ(SectionMention, ChampType, $"« {ChampType} » : {type} n'est pas un type de mention du greffe. Choisissez-le dans la liste."));
         }
         var dateSaisie = geste.Valeur(SectionMention, ChampDate)?.Trim() ?? "";
         DateTime? date = null;
@@ -215,8 +207,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
         // 6. Une hypotheque maritime suit la blockchain des inscriptions maritimes.
         if (d.Maritime)
-            return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques " +
-                                      "maritimes, que la V3 ne reprend pas. Valider cette demande dans RIG v2.");
+            return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} porte sur un bateau : sa mention ne se valide pas encore ici.");
 
         // fix-ok: ajout mesure, pas un correctif a l'aveugle (lot 12 du plan-0b5d53ce, reprise du 04/12/2026) -- la validation ne facturait ni
         // n'editait rien et renvoyait l'agent vers RIG v2 ; mesure dans RIG_DEV : chaque MMA validee depuis 2025 a sa facture et ses quatre
@@ -258,12 +249,19 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, null)), ct);
         if (parametres is null) return refusEdition!;
 
-        // ---------------------------------------------------------------- Ecritures (aucun controle apres) : la mention, sa formalite, la
+        // ---------------------------------------------------------------- Ecritures (aucun controle apres) : la demande si elle naît ici, la mention, sa formalite, la
         // demande validee, sa facture, ses editions.
+        if (d.Id == 0)
+        {
+            var (creee, refusCreation) = await CreerAsync(geste, d, ct, "V");
+            if (creee is null) return IssueGeste.Refuser(refusCreation!);
+            d = creee;
+        }
         var dateMention = date ?? travail;
         var (registre, refusNumero) = await CreationV2.NumeroAsync(geste, SerieRegistre, dateMention.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusNumero!);
-        var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, d.IdInscription, SuretesRcs.Mention, travail, registre, ct, dateMention, texte, type);
+        var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, d.IdInscription, SuretesRcs.Mention, travail, registre, ct, dateMention, texte, type,
+            editee: Coche(geste.Valeur(SectionMention, ChampHorsCertificat)));
         // L'inscription enregistree avec sa mention (Inscription.Sauve, PROC_MMA.cs:139) : sa date de mise a jour du jour (Inscription.cs:1748-1749) et,
         // pour une mention NJD, sa nouvelle date de peremption (7 bis).
         await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
@@ -325,7 +323,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var recommande = Coche(geste.Valeur(SectionDecision, ChampRecommande));
         if (recommande && decision != Refuser)
             erreurs.Add(IssueGeste.Champ(SectionDecision, ChampRecommande,
-                $"Le recommandé ne part qu'avec un refus (chkLRAR d'OPE_MOTIF_EVT) : choisissez « {Refuser} » ou décochez la case."));
+                $"Le recommandé ne part qu'avec un refus : choisissez « {Refuser} » ou décochez la case."));
         // 4 bis. La date de reception de la reponse (OPE_EVT_ATTENDU_DETAIL.cs:72-79) : la demande a-t-elle deja un detail d'evenement attendu ?
         var evenement = d.Id == 0 ? null : await ReclamationRefusV2.EvenementAsync(geste, d.Id, EcrivainInscriptionsEndettement.TypeEvenement, ct);
         var avecDetail = evenement is { } ev && await DetailAsync(geste, ev, ct);
@@ -343,7 +341,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         else if (avecDetail && (decision == valider || decision == Reclamer))
             erreurs.Add(IssueGeste.Champ(SectionDecision, ReclamationRefusV2.ChampDateReception,
                 $"La demande {d.Numero} est {(d.Etat == "W" ? "en attente" : "réclamée")} : la date de réception de la réponse est obligatoire pour la " +
-                $"{(decision == valider ? valider.ToLowerInvariant() : "réclamer de nouveau")} (OPE_EVT_ATTENDU_DETAIL.cs:76-79)."));
+                $"{(decision == valider ? valider.ToLowerInvariant() : "réclamer de nouveau")}."));
         return new DecisionSaisie(decision, motif, recommande, reception, evenement);
     }
 
@@ -407,8 +405,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                 monnaie = FormeLigne.Texte(r, "Monnaie");
             }
         if (cle is null)
-            return (null, $"RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de catégorie connue " +
-                          "(Inscription.cs:1231-1246).");
+            return (null, $"Aucun article ne se calcule pour une inscription {typeInscription} qui n'a pas un seul bien concerné, de catégorie connue.");
         // Le montant corrigé dans le même geste (un renouvellement) passe devant celui de la base.
         if (montantForce is not null) montant = montantForce;
         // Le montant qui fixe le palier (Inscription.cs:1222-1230) : le montant total de la creance s'il est dans la monnaie du greffe (EUR, XPF a
@@ -463,8 +460,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var mois = EcrivainInscriptionsEndettement.Entier(await EcrivainInscriptionsEndettement.ParametreAsync(geste, "N", "NbMoisDeValidite", dateInscription, ct));
         if (annees == 0 && mois == 0)
             return (null, $"Une mention NJD fixe la péremption de l'inscription {d.NumeroInscription} à la date de travail plus la durée de validité du type N, " +
-                          "mais cette durée n'a pas pu être déterminée (paramètres NbAnneeDeValidite et NbMoisDeValidite du type N, INSCRIPTION_PARAMETRE ; " +
-                          "Inscription.cs:491-500) : faites compléter le paramétrage du greffe avant de valider.");
+                          "mais cette durée n'a pas pu être déterminée : " +
+                          "faites compléter le paramétrage du greffe avant de valider.");
         return (new PeremptionNjd(ancienne, travail.AddYears(annees).AddMonths(mois),
             $"date de travail du {FormeLigne.Date(travail)} plus {annees} an{(annees > 1 ? "s" : "")}{(mois > 0 ? $" et {mois} mois" : "")}"), null);
     }
@@ -514,8 +511,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         {
             if (EcrivainInscriptionsEndettement.SaisiesFacture.FirstOrDefault(c => CreationV2.Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
-                    $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} n'est pas facturée (RIG v2 : aucune facture sur ses " +
-                    "réclamations) : seul le client à facturer sert, sa lettre lui est adressée."));
+                    $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} n'est pas facturée : " +
+                    "seul le client à facturer sert, sa lettre lui est adressée."));
             var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, d.Processus, ct, creancier);
             if (lu is null) return refusClient!;
             client = lu;
@@ -612,19 +609,6 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         return await r.ReadAsync(ct);
     }
 
-    /// <summary>« Nouvelle mention sur l'inscription » (voir <see cref="NouvelleMention"/>) : la demande MMA neuve de l'inscription de <paramref name="d"/>.</summary>
-    private static async Task<IssueGeste> NouvelleMentionAsync(GesteEnCours geste, Demande d, CancellationToken ct)
-    {
-        if (d.Maritime)
-            return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} est maritime : sa mention suit l'état de transmission blockchain des hypothèques maritimes, que la V3 ne reprend pas.");
-        var (creee, refus) = await CreerAsync(geste, d with { Id = 0, Nom = $"MMA sur l'inscription {d.NumeroInscription}" }, ct);
-        if (creee is null) return IssueGeste.Refuser(refus!);
-        return IssueGeste.Ecrit($"Demande {creee.Numero} « MMA sur l'inscription {d.NumeroInscription} » créée dans la base du greffe : ouvrez-la pour valider, réclamer, mettre en attente ou refuser la mention.",
-            [creee.Id.ToString(CultureInfo.InvariantCulture)],
-            new TraceGeste("dossier", $"la demande de mention en marge de l'inscription {d.NumeroInscription}", creee.Id.ToString(CultureInfo.InvariantCulture), "a cree",
-                null, new { Demande = creee.Numero, Inscription = d.NumeroInscription, Processus = CodeProcessus }));
-    }
-
     /// <summary>La demande de <paramref name="d"/>, née de son inscription comme à l'ouverture du processus de RIG v2 : son nom, son inscription, son numéro indicatif,
     /// son arrivée ; laissée « Arrivée », la décision du même geste la reprend.</summary>
     internal static async Task<(Demande? Demande, string? Refus)> CreerAsync(GesteEnCours geste, Demande d, CancellationToken ct, string etat = "A")
@@ -640,6 +624,10 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             new SqlParameter("@l", $"Affaire créée le {geste.Maintenant:dd-MM-yyyy}"), new SqlParameter("@a", creee.IdAffaire));
         return (d with { Id = creee.Id, Numero = creee.Numero, Etat = etat, LibelleEtat = "Arrivée" }, null);
     }
+
+    /// <summary>L'inscription choisie dans la liste, sans demande encore.</summary>
+    private static async Task<Demande?> LireInscriptionAsync(GesteEnCours geste, int id, CancellationToken ct)
+        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero, i.Bateau) : null;
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
@@ -658,12 +646,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     }
 
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>
-    internal static async Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct)
+    internal static Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct) => DateTravailAsync(geste.LireAsync, geste.Maintenant, ct);
+
+    /// <summary>La meme, pour une fiche qui l'annonce avant le geste.</summary>
+    internal static async Task<DateTime> DateTravailAsync(DemandeInscriptionV2.Lecture lire, DateTime maintenant, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync(
-            "SELECT DateTravail FROM ref.DateTravail WHERE Code = @code AND EstActif = 1", ct,
-            new SqlParameter("@code", DateTravailInscriptions));
-        return await r.ReadAsync(ct) && r[0] is DateTime d ? d.Date : geste.Maintenant.Date;
+        await using var r = await lire("SELECT DateTravail FROM ref.DateTravail WHERE Code = @code AND EstActif = 1", ct, new SqlParameter("@code", DateTravailInscriptions));
+        return await r.ReadAsync(ct) && r[0] is DateTime d ? d.Date : maintenant.Date;
     }
 
     /// <summary>DesignationDebiteursSansCivilite (Inscription.cs:571-578) et le SIREN du PREMIER debiteur, vide s'il n'en a pas

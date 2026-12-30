@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -26,12 +27,18 @@ internal static class ArticlesInscriptionV2
     /// <summary>La table commune lue (le schéma commun de la base du greffe).</summary>
     internal const string Table = "commun.RIG_PARAMETRE";
 
+    private const string SansBareme = "Le barème des articles d'inscription manque dans la base du greffe : prévenez votre informaticien.";
+
+    /// <summary>« Aucun article au barème pour une mention en marge (type V, bien corporel) » : la clé sans ligne, dite au greffier.</summary>
+    private static string Aucun(string type, string formalite, string? meuble) => $"Aucun article au barème pour {formalite switch { "C" => "une inscription", "REN" => "un renouvellement", "MM" => "une mention en marge",
+        "RP" => "une radiation partielle", "SUB" => "une subrogation", "CO" => "une contestation", "R" => "une radiation", "CERT" => "un certificat", _ => $"la formalité {formalite}" }} (type {type}{(string.IsNullOrEmpty(meuble) ? "" : $", bien {meuble.ToLowerInvariant()}")})";
+
     /// <summary>L'article calculé : son code (avant la correspondance de période), le palier (0 = sans palier), la clé, les bornes lues
     /// (vides sans palier) et le montant retenu.</summary>
     internal sealed record ArticleCalcule(string Code, int Palier, string Cle, int[] Bornes, decimal Montant)
     {
-        /// <summary>Ce que l'écran dit du calcul : la clé, le palier et ses bornes, le montant retenu.</summary>
-        public string Explication => $"article {Code} de RIG_PARAMETRE ({Cle}, " +
+        /// <summary>Ce que l'écran dit du calcul : le palier et ses bornes, le montant retenu.</summary>
+        public string Explication => $"article {Code} du barème (" +
             (Palier == 0 ? "sans palier" : $"palier {Palier} pour {Montant.ToString("N2", Format)} aux bornes " +
                                            string.Join(" / ", Bornes.Select(b => b.ToString("N0", Format)))) + ")";
 
@@ -58,8 +65,7 @@ internal static class ArticlesInscriptionV2
         string? meuble, decimal montant, bool avecCourrier, CancellationToken ct)
     {
         if ((await EditionsV2.ColonnesAsync(geste, Table, ct)).Count == 0)
-            return (null, $"La table des paramètres communs de RIG v2 ({Table}, Base\\migrations\\REC-016_rig-parametre.sql) est absente de la base du greffe : " +
-                          "jouez ses migrations, puis la reprise des bases communes (RigV3.Transfert commun).");
+            return (null, SansBareme);
         var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         var cle = Cle(typeInscription, formalite, meuble);
 
@@ -79,9 +85,10 @@ internal static class ArticlesInscriptionV2
                 if (r.GetString(0) == "INSCRIPTION_CODE_ARTICLE") articles.Add((greffeLigne, entier, valeur ?? ""));
                 else bornes.Add((r.GetString(1), greffeLigne, valeur, entier));
             }
+        if (articles.Count == 0 && await ArticleDOrigineAsync(geste, typeInscription, formalite, meuble, montant, ct) is { } origine)
+            return (origine with { Code = avecCourrier ? origine.Code + "C" : origine.Code }, null);
         if (articles.Count == 0)
-            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » dans sa table commune RIG_PARAMETRE ({Table}" +
-                          (await TableVideAsync(geste, ct) ? ", vide dans la base du greffe : la reprise des bases communes n'a pas été faite" : "") + ").");
+            return (null, await TableVideAsync(geste, ct) ? SansBareme : Aucun(typeInscription, formalite, meuble) + ".");
 
         // Sans palier (_IsSansPalier : une ligne de la clé au palier 0, quel que soit son greffe) ; sinon le palier du montant.
         int palier;
@@ -105,8 +112,36 @@ internal static class ArticlesInscriptionV2
         var code = (duPalier.FirstOrDefault(a => a.Greffe is not null && a.Greffe == greffe).Code
                     ?? duPalier.FirstOrDefault(a => a.Greffe is null).Code ?? "").Trim();
         if (code.Length == 0)
-            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » au palier {palier} dans sa table commune RIG_PARAMETRE ({Table}).");
+            return (null, $"{Aucun(typeInscription, formalite, meuble)}, au palier {palier}.");
         return (new ArticleCalcule(avecCourrier ? code + "C" : code, palier, cle, valeursBornes, montant), null);
+    }
+
+    /// <summary>Les bornes d'origine (Inscription.MONTANT_PALIER_1 à _3, Inscription.cs:2187-2191), avant que RIG_PARAMETRE ne les porte.</summary>
+    private static readonly int[] BornesDOrigine = [7800, 20800, 41600];
+
+    /// <summary>
+    /// SANS LA REPRISE DES BASES COMMUNES (aucun article d'inscription dans RIG_PARAMETRE, comme sur la base de développement) : l'article d'une inscription ou d'un renouvellement que la base DU GREFFE
+    /// porte pour son type, le réglage de RIG v2 avant RIG_PARAMETRE -- TYPE_INSCRIPTION.R_TYPEINSCRI_ARTICLE_*, et pour un gage ou des parts, TYPE_CATEGORIE_BIEN (« 1 » corporel, « 9 »
+    /// incorporel) -- aux bornes d'origine. Null : la base commune est reprise (elle seule compte), ou ce type n'a pas d'article (« TODO » dans RIG_DEV). Plan-502d009e, lot 2, 30/12/2026.
+    /// </summary>
+    private static async Task<ArticleCalcule?> ArticleDOrigineAsync(GesteEnCours geste, string type, string formalite, string? meuble, decimal montant, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {Table} WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'", ct))
+            if (await r.ReadAsync(ct)) return null;
+        if (formalite is not ("C" or "REN")) return null;
+        var (table, prefixe) = meuble is null ? ("v2.TYPE_INSCRIPTION", "R_TYPEINSCRI") : ("v2.TYPE_CATEGORIE_BIEN", "R_TYPECATEGO");
+        var sansPalier = meuble is null ? $"{prefixe}_ARTICLE_{(formalite == "C" ? "INS" : "REN")}_SANS_PALIER" : null;
+        var palier = Palier(type, montant, BornesDOrigine[0], BornesDOrigine[1], BornesDOrigine[2]);
+        var duPalier = formalite == "C" ? $"{prefixe}_ARTICLE_INS_PALIER{palier}" : null;
+        foreach (var (colonne, retenu) in new[] { (sansPalier, 0), (duPalier, palier) })
+        {
+            if (colonne is null || !await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct)) continue;
+            await using var r = await geste.LireAsync($"SELECT TOP (1) ISNULL(RTRIM({colonne}), '') FROM {table} WHERE {prefixe}_VALEUR = @v", ct,
+                new SqlParameter("@v", meuble is null ? type : meuble == "Corporel" ? "1" : "9"));
+            if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code and not "TODO")
+                return new ArticleCalcule(code, retenu, Cle(type, formalite, meuble), retenu == 0 ? [] : BornesDOrigine, montant);
+        }
+        return null;
     }
 
     private static async Task<bool> TableVideAsync(GesteEnCours geste, CancellationToken ct)

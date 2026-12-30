@@ -33,7 +33,7 @@ const dca: DescripteurEcranVue = {
 const ARTICLES = '26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC\n26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC\n801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC'
 const verifie = {
   fait: false, controlesPasses: true, sansEcrivain: false, ids: [],
-  message: 'Vérification : les contrôles de RIG v2 passent, rien n\'est écrit. Facture prévue : 3 articles, 8,57 € TTC dont 1,22 € de TVA, pour le client DI00571350.',
+  message: 'Vérification : les contrôles passent, rien n\'est écrit. Facture prévue : 3 articles, 8,57 € TTC dont 1,22 € de TVA, pour le client DI00571350.',
   propositions: { 'Facturation › Articles': ARTICLES, 'Facturation › Client à facturer': 'DI00571350' },
 }
 const base = { mode: 'base', message: null, greffe: '9201', lignes: [], exemples: [] }

@@ -41,8 +41,10 @@ import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import { aChoisir, type ChoixCroises } from './entreTemps'
 import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
 import { ChampCode } from './ChampCode'
-import { ChoixDuDossier, listeSansObjet } from './choixDuDossier'
-import { Intitule, Vignette } from '../../composants/Vignette'
+import { ChampCodes } from './ChampCodes'
+import { ChoixDuDossier, direCode, listeSansObjet } from './choixDuDossier'
+import { Bloc, Mosaique } from '../../composants/Mosaique'
+import { Intitule } from '../../composants/Vignette'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -81,6 +83,11 @@ export interface ChampFicheVue {
   /** Un tableau dont une ligne se COCHE (Contrats/EcransGeneres/FicheEcran.cs, ChampFiche.Choix) : le libelle du champ de la meme section que
    * la ligne cochee remplit de sa premiere cellule (son n°) ; ce champ ne se tape pas. Absent : un tableau en lecture. */
   choix?: string | null
+  /** La liste de codes de ce champ pour CET objet (ChampFiche.ListeDeCodes) : les actes qui radient un credit-bail. Absente : celle du descripteur. */
+  listeDeCodes?: string | null
+  /** Le texte propose selon la valeur d'un autre champ de la section (ChampFiche.ProposeSelon, Propositions). */
+  proposeSelon?: string | null
+  propositions?: Readonly<Record<string, string>>
 }
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
@@ -93,6 +100,9 @@ export interface FicheVue {
   gestesInactifs?: Readonly<Record<string, string>>
   /** Le numero de la page ou s'ouvrent les pieces et les editions de l'objet ; null : il n'en a pas. */
   numeroDeLaPage?: string | null
+  /** Ce qui distingue l'objet, sous son nom, meme ouvert par un autre ecran ; et ce que l'enregistrement fera, annonce avant de valider. */
+  precisions?: string | null
+  effet?: string | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }
@@ -913,8 +923,10 @@ export function lireFichier(f: File): Promise<string> {
  *  modifiee d'un Referentiel) aussi : le message se lit sous la cellule, pas seulement dans une bulle. */
 // fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- en compact, le message n'etait qu'un title (bulle au survol) : une cellule refusee
 // d'un Referentiel etait rouge sans dire pourquoi, et SaisieParLot recopiait le message a la main sous sa cellule.
-export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, decritPar }: {
+export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, decritPar, invite }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
+  /** Ce que dit une liste de codes encore vide (« Choisir »). */
+  invite?: string
   erreur?: ReactNode
   /** En rouge aussi, mais son message se lit ailleurs, sous cet id : une cellule est trop etroite pour un choix (FormeReferentiel). */
   decritPar?: string | undefined
@@ -995,7 +1007,8 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     }
     default:
       // Un champ a code (ChampEcran.ListeDeCodes) : l'agent choisit le libelle, la saisie garde le code.
-      controle = codes.length > 0 ? <ChampCode {...commun} codes={codes} valeur={valeur} changer={changer} />
+      controle = codes.length > 0 && champ.plusieurs ? <ChampCodes {...commun} codes={codes} valeur={valeur} changer={changer} />
+        : codes.length > 0 ? <ChampCode {...commun} {...(invite ? { placeholder: invite } : {})} codes={codes} valeur={valeur} changer={changer} />
         : <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}{message}</>
@@ -1034,7 +1047,8 @@ export const champLu = (fiche: FicheVue | null | undefined, section: string, lib
 const lue = (c: ChampEcranVue, valeur: string) =>
   c.type === 'Case' ? (valeur === 'oui' ? 'Oui' : 'Non')
     : valeur === '' ? '—'
-      : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/') : valeur
+      : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/')
+        : c.type === 'Montant' && /^-?\d+(\.\d+)?$/.test(valeur) ? Number(valeur).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) : valeur
 
 /** Ce que la base dit d'un champ croise (entreTemps.tsx) ; une liste editable, ligne a ligne. */
 export const enClair = (c: ChampEcranVue, valeur: string): string =>
@@ -1315,11 +1329,11 @@ type ProprietesSections = {
   /** Ce qui se montre avant les champs d'une section : les inscrits du dossier (InscritsDuDossier.tsx). */
   avant?: (s: MarcheEcranVue) => ReactNode
   /** Une Saisie : toutes ses sections en blocs teintes, deux par deux quand elles sont petites (FormeSaisie.tsx). */
-  mosaique?: Mosaique | undefined
+  mosaique?: MosaiqueDeSaisie | undefined
 }
 
 /** LA MOSAÏQUE d'une Saisie (/draft du 29/12/2026, conv-3290, proposition 4) : le bloc actif et ce que chaque bloc porte de sa section. */
-export interface Mosaique {
+export interface MosaiqueDeSaisie {
   active: number; teintes: readonly Teinte[]; larges: readonly boolean[]
   /** L'agent entre dans un bloc : un clic, ou le curseur dans l'un de ses champs. */
   entrer: (rang: number) => void
@@ -1343,9 +1357,9 @@ function ConsigneRepliee({ texte }: { texte: string }) {
   if (texte === '') return null
   const longue = texte.length > 150
   return (
-    <div className="rig-eg-bloc__aide">
-      <p className={`rig-eg-section__consigne${longue && !entiere ? ' rig-eg-section__consigne--courte' : ''}`}>{texte}</p>
-      {longue && <button type="button" className="rig-eg-bloc__suite" aria-expanded={entiere} onClick={() => poser(!entiere)}>{entiere ? 'Réduire' : 'Lire la suite'}</button>}
+    <div className="rig-bloc__aide">
+      <p className={`rig-bloc__consigne${longue && !entiere ? ' rig-bloc__consigne--courte' : ''}`}>{texte}</p>
+      {longue && <button type="button" className="rig-bloc__suite" aria-expanded={entiere} onClick={() => poser(!entiere)}>{entiere ? 'Réduire' : 'Lire la suite'}</button>}
     </div>
   )
 }
@@ -1396,19 +1410,13 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {corps}
     </section>
   )
-  const bloc = (m: Mosaique, s: MarcheEcranVue, i: number) => {
+  const bloc = (m: MosaiqueDeSaisie, s: MarcheEcranVue, i: number) => {
     const { faite, dit } = etatDeSection(s, saisies)
     return (
-      <section key={s.titre} aria-label={s.titre} data-etape={i} onFocus={() => m.entrer(i)} onClick={() => m.entrer(i)}
-               className={`${classeSection(s)} rig-eg-bloc rig-lm-t-${m.teintes[i]}${m.larges[i] ? ' rig-eg-bloc--large' : ''}${m.active === i ? ' rig-eg-bloc--actif' : ''}`}>
-        <header className="rig-eg-section__tete">
-          <span className="rig-eg-bloc__pastille" aria-hidden="true">{faite ? '✓' : i + 1}</span>
-          <Vignette de={s.titre} />
-          <span className="rig-eg-section__titre">{s.titre}</span>
-          {dit !== '' && <span className="rig-eg-bloc__etat">{dit}</span>}
-        </header>
-        <div className="rig-eg-bloc__corps">{corps(s)}{m.apres?.(s)}</div>
-      </section>
+      <Bloc key={s.titre} titre={s.titre} teinte={m.teintes[i]!} rang={i} faite={faite} compte={dit} large={m.larges[i]} actif={m.active === i}
+            enErreur={!!erreurs[s.titre]} entrer={m.entrer} classe={classeSection(s)}>
+        {corps(s)}{m.apres?.(s)}
+      </Bloc>
     )
   }
   const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
@@ -1427,6 +1435,11 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   const tuile = (c: ChampEcranVue, cle: string, valeur: ReactNode) => (
     <TuileLue key={c.libelle} libelle={c.libelle} pleine={c.type === 'Tableau' || c.type === 'Zone'} erreur={erreurs[cle]}>{valeur}</TuileLue>
   )
+  // Un code lu se dit a son libelle, comme dans l'apercu (Resultats.tsx).
+  const lireChamp = (c: ChampEcranVue, lu: ChampFicheVue) => {
+    const code = choix?.listes[lu.listeDeCodes ?? c.listeDeCodes ?? '']?.find((x) => x.code === lu.valeur)
+    return code ? direCode(code) : lue(c, lu.valeur)
+  }
   // Le partage d'une section : ses champs a saisir, ses valeurs a lire.
   const partager = (s: MarcheEcranVue) => {
     const champs: ReactNode[] = []
@@ -1452,7 +1465,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
                 ? <span className="rig-eg-lu__valeur" aria-label={c.libelle}>
                     {courante(s, c.libelle, saisies, fiche) || `— (cochez une ligne de « ${choisiPar(s, c, fiche)!.libelle} »)`}
                   </span>
-                : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
+                : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lireChamp(c, lu)}</span>))
         continue
       }
       // Une commune que suit le code postal de sa section : la liste postale du composant commun (TRA-023, SaisieAdresse.tsx).
@@ -1465,7 +1478,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
                                   choisir={(commune, codePostal) => { changerSuivi(s, c.libelle, commune); changerSuivi(s, cp, codePostal) }} />)
         continue
       }
-      champs.push(<ChampSaisie key={c.libelle} champ={c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}
+      champs.push(<ChampSaisie key={c.libelle} champ={lu?.listeDeCodes ? { ...c, listeDeCodes: lu.listeDeCodes } : c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}
                                erreur={erreurs[cle]} changer={(v) => changerSuivi(s, c.libelle, v)} />)
     }
     return { champs, valeurs, lireEnRouge }
@@ -1483,7 +1496,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {valeurs.length > 0 && <ZoneLire titre={s.titre} enRouge={lireEnRouge}>{valeurs}</ZoneLire>}
     </>
   }
-  if (mosaique) return <div className="rig-eg-mosaique">{sections.map((s, i) => bloc(mosaique, s, i))}</div>
+  if (mosaique) return <Mosaique>{sections.map((s, i) => bloc(mosaique, s, i))}</Mosaique>
   return (
     <div className="rig-eg-sections">
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
@@ -1589,6 +1602,8 @@ export interface ProprietesTableLignes {
   erreurs?: Erreurs | undefined
   /** Ce que dit la liste sans ligne, une fois lue (useRienPourLeDossier) ; absent, son message habituel. */
   rien?: ReactNode
+  /** Les vraies colonnes du descripteur (ResultatsEnColonnes.tsx, useColonnes) a la place de l'identite ; absent, l'identite et ses precisions. */
+  colonnes?: { nombre: number; entetes: ReactNode; cellules: (l: LigneTenue) => ReactNode } | undefined
 }
 
 /** Ce que l'agent doit corriger sur une ligne : le refus d'un geste, sinon l'erreur lue avec elle (LigneLue.Erreur). */
@@ -1600,10 +1615,10 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
  * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
  * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {}, rien }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {}, rien, colonnes }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
-  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (saisies?.champs.length ?? 0) + (actions ? 1 : 0)
+  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 1 + (colonnes?.nombre ?? 1) + (saisies?.champs.length ?? 0) + (actions ? 1 : 0)
   const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat) && !l.erreur)
   const cochables = cases ? lignes.filter((l) => cochable(l) && (cases.enTout?.(l) ?? true)) : []
   const toutesCochees = cases !== undefined && cochables.length > 0 && cochables.every((l) => cases.cochees.has(l.i))
@@ -1653,9 +1668,9 @@ export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouv
           </td>
         )}
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}
-        <CelluleIdentite nom={nom} objet={[...numeros, l.precisions, avecGroupe ? l.groupe : ''].filter((t) => t !== '').join(' · ')}
+        {colonnes ? colonnes.cellules(l) : <CelluleIdentite nom={nom} objet={[...numeros, l.precisions, avecGroupe ? l.groupe : ''].filter((t) => t !== '').join(' · ')}
                          apres={<>{avecGroupe && enExemple(vue, l) && <Exemple />}{attend && <EnCours>Ouverture du dossier…</EnCours>}</>}
-                         titre={`${l.nom} — ${l.precisions}`} />
+                         titre={`${l.nom} — ${l.precisions}`} />}
         {saisies?.champs.map((c) => {
           const valeur = saisies.valeur(l, c)
           const cochee = cases?.cochees.has(l.i) ?? false
@@ -1683,11 +1698,11 @@ export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouv
   })
   return (
     <div className="rig-table-cadre" tabIndex={clavier ? 0 : undefined} onKeyDown={auClavier}>
-      <table className={`rig-table rig-lm-table rig-eg-table rig-eg-lignes${cases ? '' : ' rig-lm-table--sans-titres'}`}>
+      <table className={`rig-table rig-lm-table rig-eg-table ${colonnes ? 'rig-eg-colonnes' : 'rig-eg-lignes'}${cases ? '' : ' rig-lm-table--sans-titres'}`}>
         <colgroup>
           {cases && <col style={{ width: '34px' }} />}
           {detail && <col style={{ width: '30px' }} />}
-          <col />
+          {colonnes ? <col span={colonnes.nombre} /> : <col />}
           {saisies?.champs.map((c) => <col key={c.libelle} />)}
           <col />
           {actions && <col style={{ width: '40px' }} />}
@@ -1703,7 +1718,7 @@ export function TableLignes({ d, vue, lignes, total, cases, saisies, detail, ouv
               </th>
             )}
             {detail && <th aria-label="Déplier" />}
-            <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
+            {colonnes ? colonnes.entetes : <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>}
             {saisies?.champs.map((c) => <th key={c.libelle} className="rig-eg-ajuste">{c.libelle}</th>)}
             <th className="rig-eg-ajuste">État</th>
             {actions && <th aria-label="Actions" />}

@@ -29,6 +29,8 @@ internal static class ContenuInscriptionV2
         /// <summary>Les seules valeurs admises, quand elles ne sont dans aucune liste de la base.</summary>
         public string[] Admises { get; init; } = [];
         public bool Requise { get; init; }
+        /// <summary>Le titre d'une case sans sa réponse attendue « (oui) », que l'écran de saisie rend en case à cocher : celui des écrans de lecture.</summary>
+        public string Nu => Titre.Replace(" (oui)", "", StringComparison.Ordinal);
         public bool Adresse => Nature is Nature.Voie or Nature.CodePostal or Nature.Ville;
     }
 
@@ -81,7 +83,7 @@ internal static class ContenuInscriptionV2
         new("Civilité", "Civilite") { Reference = "ref.Civilite" }, new("Nom", "Denomination") { Requise = true }, new("Prénoms", "Prenoms"), new("Nom d'usage", "NomUsage"),
         new("Forme juridique", "FormeJuridique") { Reference = "ref.FormeJuridique" }, new("SIREN", "Siren"), new("Ville du RCS", "CodeGreffe"),
         new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
-        new("Résolution", "AvecResolution", Nature.Case), new("Domicile élu", "DomicileElu"),
+        new("Résolution (oui)", "AvecResolution", Nature.Case), new("Domicile élu", "DomicileElu"),
         new("Adresse du domicile élu", AdresseDomicile, Nature.Voie), new("Code postal du domicile élu", AdresseDomicile, Nature.CodePostal), new("Ville du domicile élu", AdresseDomicile, Nature.Ville),
     ]) { Ordonnee = true, Renumerote = true, Selon = ("Qualite", SuretesRcs.Creancier), Defauts = [("Civilite", "PM")] };
 
@@ -102,7 +104,7 @@ internal static class ContenuInscriptionV2
         new("Prix du matériel", "PrixMateriel", Nature.Montant), new("Prix des marchandises", "PrixMarchandise", Nature.Montant),
         new("Prix des éléments incorporels", "PrixElementIncorporel", Nature.Montant), new("Prix total", "PrixTotal", Nature.Montant),
         new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
-        new("Déplaçable", "EstDeplacable", Nature.Case), new("Facture annexée", "AvecFactureAnnexee", Nature.Case), new("Diminution des stocks", "AvecDiminutionStocks", Nature.Case),
+        new("Déplaçable (oui)", "EstDeplacable", Nature.Case), new("Facture annexée (oui)", "AvecFactureAnnexee", Nature.Case), new("Diminution des stocks (oui)", "AvecDiminutionStocks", Nature.Case),
     ]) { Ordonnee = true, Renumerote = true };
 
     /// <summary>Les parts nanties d'un bien de catégorie 12 : elles se corrigent ; une ligne neuve se rattache au premier bien de l'inscription.</summary>
@@ -110,7 +112,7 @@ internal static class ContenuInscriptionV2
     [
         new("SIREN", "Siren"), new("Dénomination", "Denomination") { Requise = true }, new("Forme juridique", "FormeJuridique") { Reference = "ref.FormeJuridique" }, new("Code greffe", "CodeGreffe"),
         new("Nombre de parts", "Nombre", Nature.Entier), new("Valeur nominale", "ValeurNominale", Nature.Montant), new("Monnaie", "Monnaie") { Reference = "ref.Monnaie" }, new("Numéros des parts", "Numeros"),
-        new("Créancier agréé", "EstCreancierAgree", Nature.Case),
+        new("Créancier agréé (oui)", "EstCreancierAgree", Nature.Case),
         new("Adresse", "IdAdresse", Nature.Voie), new("Code postal", "IdAdresse", Nature.CodePostal), new("Ville", "IdAdresse", Nature.Ville),
     ]);
 
@@ -125,11 +127,11 @@ internal static class ContenuInscriptionV2
     internal static readonly Liste Mentions = new("Mentions et commentaires", "Mentions marginales", "rcs.FormaliteSurete", "IdSurete",
     [
         new("Type de mention", "TypeMention") { Reference = "rcs.TypeMentionSurete", Requise = true }, new("Texte de la mention", "Texte") { Requise = true },
-        new("Date de la mention", "DateEffet", Nature.Date), new("Ne pas éditer dans le certificat", "EstEditee", Nature.Case),
+        new("Date de la mention", "DateEffet", Nature.Date), new("Ne pas éditer dans le certificat (oui)", "EstEditee", Nature.Case),
     ]) { Ordonnee = true, Selon = ("Nature", SuretesRcs.Mention) };
 
     internal static readonly Liste Commentaires = new("Mentions et commentaires", "Commentaires", "rcs.Note", "IdSurete",
-        [new("Commentaire", "Texte") { Requise = true }, new("Publiable", "EstDiffusable", Nature.Case)]) { Defauts = [("EstDiffusable", false)] };
+        [new("Commentaire", "Texte") { Requise = true }, new("Publiable (oui)", "EstDiffusable", Nature.Case)]) { Defauts = [("EstDiffusable", false)] };
 
     internal static readonly Liste Acteurs = new("Acteurs et warrant", "Acteurs", SuretesRcs.Parties, "IdSurete",
     [
@@ -141,10 +143,10 @@ internal static class ContenuInscriptionV2
 
     internal static readonly Liste Warrant = new("Acteurs et warrant", "Warrant", "rcs.Surete", "Id",
     [
-        new("Qualité du débiteur", "QualiteDebiteur") { Admises = ["PROPRIETAIRE", "LOCAT_SANS_AVIS", "LOCAT_AVEC_AVIS"] }, new("Propriétaire avisé", "EstProprietaireAvise", Nature.Case),
+        new("Qualité du débiteur", "QualiteDebiteur") { Admises = ["PROPRIETAIRE", "LOCAT_SANS_AVIS", "LOCAT_AVEC_AVIS"] }, new("Propriétaire avisé (oui)", "EstProprietaireAvise", Nature.Case),
         new("Date d'envoi du recommandé", "DateEnvoiRecommande", Nature.Date),
-        new("Date d'opposition", "DateOpposition", Nature.Date), new("Dispense à l'escompteur", "EstDispenseEscompteur", Nature.Case), new("Numéro d'ordre attribué", "AvecNumeroOrdre", Nature.Case),
-        new("Acceptation de la garde", "EstGardeAcceptee", Nature.Case), new("Interdiction d'aliéner", "EstAlienationInterdite", Nature.Case), new("Par transfert", "EstWarrantTransfere", Nature.Case),
+        new("Date d'opposition", "DateOpposition", Nature.Date), new("Dispense à l'escompteur (oui)", "EstDispenseEscompteur", Nature.Case), new("Numéro d'ordre attribué (oui)", "AvecNumeroOrdre", Nature.Case),
+        new("Acceptation de la garde (oui)", "EstGardeAcceptee", Nature.Case), new("Interdiction d'aliéner (oui)", "EstAlienationInterdite", Nature.Case), new("Par transfert (oui)", "EstWarrantTransfere", Nature.Case),
         new("Numéro initial", "NumeroInitial"), new("Date initiale", "DateInitiale", Nature.Date), new("Lieu initial", "LieuInitial"),
     ]) { Presence = "EstProprietaireAvise", Defauts = [("EstProprietaireAvise", false)] };
 
@@ -255,7 +257,8 @@ internal static class ContenuInscriptionV2
                 foreach (var c in liste.Colonnes)
                 {
                     if (!cellules.TryGetValue(c.Titre, out var brut)) { if (liste.Simple) continue; brut = ""; }
-                    var valeur = brut.Trim();
+                    // Une liste de choix envoie « code · libellé » : le code seul s'écrit.
+                    var valeur = c.Reference is null ? brut.Trim() : EcrivainNouvelleInstance.Code(brut.Trim());
                     if (c.Requise && valeur.Length == 0) { Erreur(c, CreationV2.Obligatoire(c.Titre)); continue; }
                     var (objet, lisible) = Lire(c, valeur);
                     if (!lisible) { Erreur(c, $"« {c.Titre} » : {valeur} n'est pas {(c.Nature == Nature.Date ? "une date (jj/mm/aaaa)" : c.Nature == Nature.Case ? "« oui » ou vide" : "un nombre")}."); continue; }

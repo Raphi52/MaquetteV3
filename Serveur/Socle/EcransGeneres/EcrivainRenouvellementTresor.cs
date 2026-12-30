@@ -51,8 +51,6 @@ internal sealed class EcrivainRenouvellementTresor : IEcrivainEcran
         }
         return issue switch
         {
-            // Le rappel sur les bateaux ne concerne pas le Trésor.
-            IssueGeste.Fait fait => fait with { Message = fait.Message.Replace(NonRepris, "", StringComparison.Ordinal).TrimEnd() },
             IssueGeste.Refus { Erreurs.Length: > 0 } refus => Traduire(refus, permis),
             _ => issue,
         };
@@ -62,8 +60,8 @@ internal sealed class EcrivainRenouvellementTresor : IEcrivainEcran
     private static IssueGeste Traduire(IssueGeste.Refus refus, HashSet<string> permis)
     {
         var articles = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles);
-        ChampEnErreur Clair(ChampEnErreur e) => e.Champ == articles && e.Message.IndexOf("Saisissez l", StringComparison.Ordinal) is > 0 and var i
-            ? e with { Message = "Aucun article de renouvellement n'est réglé pour le privilège du Trésor. " + e.Message[i..].Replace("que la V3 a calculés", "déjà calculés", StringComparison.Ordinal) } : e;
+        ChampEnErreur Clair(ChampEnErreur e) => e.Champ == articles && e.Message.StartsWith(EcrivainInscriptionsEndettement.SansArticle, StringComparison.Ordinal)
+            ? e with { Message = "Aucun article de renouvellement n'est réglé pour le privilège du Trésor" + e.Message[EcrivainInscriptionsEndettement.SansArticle.Length..] } : e;
         var (ici, ailleurs) = (refus.Erreurs.Where(e => permis.Contains(e.Champ)).Select(Clair).ToArray(), refus.Erreurs.Where(e => !permis.Contains(e.Champ)).Select(e => e.Message).ToArray());
         return new IssueGeste.Refus(string.Join(" ", ailleurs.Concat(ici.Select(e => e.Message)))) { Erreurs = ici, Propositions = refus.Propositions, Remplacements = refus.Remplacements };
     }
