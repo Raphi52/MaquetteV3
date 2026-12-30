@@ -76,9 +76,9 @@ internal static class ReclamationRefusV2
             erreurs.Add(IssueGeste.Champ(etape, ChampDecision, attenteAdmise
                 ? $"« {decision} » n'est pas une décision : « {Reclamer} », « {Refuser} » ou « {Attendre} »."
                 : $"« {decision} » n'est pas une décision : « {Reclamer} » ou « {Refuser} »."));
-        var code = Saisi(geste, ChampCodeMotif, etape).ToUpperInvariant();
+        var code = EcrivainNouvelleInstance.Code(Saisi(geste, ChampCodeMotif, etape)).ToUpperInvariant();   // une liste envoie « code · libellé »
         if (code.Length == 0)
-            erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, "Le motif est obligatoire pour réclamer ou refuser."));
+            erreurs.Add(IssueGeste.Champ(etape, ChampCodeMotif, "Le motif est obligatoire pour réclamer, refuser ou mettre en attente."));
         if (erreurs.Count > 0) return (null, erreurs);
 
         var colonne = decision == Refuser ? colonneRefus : colonneReclamation;

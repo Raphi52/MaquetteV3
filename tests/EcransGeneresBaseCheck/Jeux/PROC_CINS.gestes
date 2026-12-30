@@ -82,7 +82,7 @@ valeur: Inscription › Date d'inscription = 2025-06-13
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Réclamation ou refus › Décision = Réclamer
 resultat: refuse
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 6. La RECLAMATION d'une location de LOCATAIRE DU BANC (comme D2608200652 de RIG_DEV) : la demande CINS reclamee, plus en cours, nommee
 #    « Inscription de type L (INS_LM) en date du ... a l'encontre de <debiteur> <SIREN> », son indicatif le SIREN, sans inscription ;

@@ -24,10 +24,24 @@ public static class ReglesInscription
     /// <summary>Les listes de codes de l'endettement (ChoixEcran.Listes). « actes » et « motifsRadiation » suivies d'une espace et du type : ceux que ce type admet.</summary>
     public const string TypesInscription = "typesInscription", Actes = "actes", TypesMention = "typesMention", MotifsRadiation = "motifsRadiation", TypesEtat = "typesEtat",
                           Formes = "formes", Greffes = "greffes", Civilites = "civilites", Monnaies = "monnaies", TypesBien = "typesBien", CategoriesBien = "categoriesBien",
-                          Voies = "voies", MotifsReclamation = "motifsReclamation", MotifsRsm = "motifsRsm", ModesPaiement = "modesPaiement";
+                          Voies = "voies", MotifsReclamation = "motifsReclamation", MotifsRsm = "motifsRsm", ModesPaiement = "modesPaiement", MotifsDecision = "motifsDecision";
 
     /// <summary>Les civilites d'une personne physique ; PM, ou rien, designe une societe.</summary>
     private static readonly string[] CivilitesPhysiques = ["MR", "MME", "MLLE", "ME"];
+
+    /// <summary>Les types d'inscription qui admettent chaque type de mention (TYPE_MMA et sa table de compatibilite, relevees dans RIG_DEV le 30/12/2026 ; rcs.TypeMentionSurete ne la porte pas) :
+    /// la liste « typesMention &lt;type&gt; » n'offre que ceux-la. Un type de mention que le greffe a ajoute (absent d'ici) reste offert partout. L'ecrivain ne le refuse pas : RIG v2 filtre sa liste, sans controle.</summary>
+    private static readonly Dictionary<string, string> TypesDeLaMention = new(StringComparer.Ordinal)
+    {
+        ["ACRE1"] = "V", ["ACRE2"] = "V", ["ADR"] = "K", ["ALI"] = "G;NP", ["CHFOR"] = "V;N;A;B;O", ["CHLOC"] = "L;C;R", ["CONP"] = "S;T", ["CONS"] = "S;T", ["CONT"] = "S;T",
+        ["DENOC"] = Ordinaires, ["DENOD"] = Ordinaires, ["NOMJF"] = Ordinaires, ["DIM"] = "K", ["DOM"] = "K", ["ELDO"] = "V;N;A;B;O", ["FORM"] = "V;N;A;B;O", ["GAG"] = "G;K;NP", ["LIVR"] = "O",
+        ["MENTI"] = "A;C;D;E;H;L;N;O;P;R;V;W;Y;I;J;X;F;K;G;Z;B;Q;NP;WA", ["NJD"] = "N;Y;J;Z", ["NJP"] = "N;Y;J", ["NJP9"] = "N;Y;J", ["NJPSC"] = "Y;Z", ["NOD"] = "O", ["NOD2"] = "O", ["NPAR"] = "Y",
+        ["OBS"] = "M", ["PARI1"] = "V;N;A;B;O;G;NP", ["PARI2"] = "V;N;A;B;O;G;NP", ["PREN"] = "V;N;A;B;O", ["PRIM1"] = "V;N;A;B", ["PRIM2"] = "V;N;A;B", ["RANG1"] = "V;N;A;B", ["RANG2"] = "V;N;A;B",
+        ["RAR"] = "V", ["RCS"] = "V;N;A;B", ["REN1"] = "V;N;A;B", ["REN2"] = "V;N;A;B;O", ["RPAM"] = "V;N;A;B;O", ["RPAS"] = Ordinaires + ";S;T", ["SUBD1"] = Ordinaires + ";S;T",
+        ["SUBD2"] = Ordinaires + ";S;T", ["TRS"] = Ordinaires + ";S;T", ["SERI"] = "O;C;R;L", ["SIS"] = "O", ["SUB1"] = "V;N;A;B;O", ["SUB2"] = "V;N;A;B;O", ["SUB3"] = "V;N;A;B;O",
+        ["TRCB"] = "C;L;R", ["TRF"] = "V;N;A;B", ["TRM"] = "O", ["TRSF"] = "V;N;A;B",
+    };
+    private const string Ordinaires = "A;B;C;D;E;H;I;J;L;N;O;P;R;V;W;Y;X;F;Q;WA";
 
     private const string SelonLocataire = "Locataire avec avis au propriétaire";
 
@@ -244,4 +258,23 @@ public static class ReglesInscription
         {
             Regles = (await TypesAsync(cn, null, DateTime.Today, null, ct)).ToDictionary(t => t.Code, Regle, StringComparer.Ordinal),
         };
+
+    /// <summary>Ce que recoivent les ecrans d'une inscription EXISTANTE (radier, renouveler, corriger, mentionner ; lot 4 du plan-502d009e, 30/12/2026) : les memes listes, les types de mention
+    /// que chaque type d'inscription admet, les motifs d'une reclamation, d'une attente ou d'un refus, et les codes des tableaux de son contenu (ContenuInscriptionV2).</summary>
+    internal static async Task<ChoixEcran> ChoixExistantesAsync(SqlConnection cn, CancellationToken ct)
+    {
+        Task<CodeAChoisir[]> Codes(string table, string condition = "") => InscritsDuDossier.CodesAsync(cn, ListeDeCodes.ChoixSql(table, condition), ct);
+        var listes = await ListesAsync(cn, ct);
+        foreach (var type in listes[TypesEtat])
+            listes[$"{TypesMention} {type.Code}"] = [.. listes[TypesMention].Where(m => !TypesDeLaMention.TryGetValue(m.Code, out var admis) || admis.Split(';').Contains(type.Code))];
+        listes[MotifsDecision] = await Codes("ref.Motif", $"{EcrivainInscriptionsEndettement.ColonneMotif} = 1");
+        listes["monnaies"] = await Codes("ref.Monnaie");
+        listes["categoriesBien"] = await Codes("rcs.CategorieBien");
+        listes["typesBien"] = await Codes("rcs.TypeBien");
+        listes["formes"] = await Codes("ref.FormeJuridique");
+        listes["greffes"] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM ref.Greffe WHERE EstActif = 1 ORDER BY 2", ct);
+        foreach (var liste in new[] { ListesReference.Civilites, ListesReference.Pays, ListesReference.Nationalites }) listes[liste] = await InscritsDuDossier.ReferenceAsync(cn, liste, ct);
+        listes["qualitesDebiteur"] = [new("PROPRIETAIRE", "Propriétaire"), new("LOCAT_AVEC_AVIS", "Locataire avec avis au propriétaire"), new("LOCAT_SANS_AVIS", "Locataire sans avis au propriétaire")];
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+    }
 }

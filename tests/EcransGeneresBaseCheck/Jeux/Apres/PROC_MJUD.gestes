@@ -556,7 +556,7 @@ geste: Enregistrer
 ids: 1200001
 valeur: Réclamation ou refus › Décision = Réclamer
 resultat: refuse
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer ou refuser.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 42-36. Une reclamation avec une autre etape : RIG v2 ne l'enregistrerait pas (Etape.Moteur.cs:665-672), la V3 refuse au lieu de la perdre. Jumeau : 42-38.
 geste: Enregistrer

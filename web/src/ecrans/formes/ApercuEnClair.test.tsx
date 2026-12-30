@@ -43,3 +43,17 @@ it("l'aperçu dit le libellé d'un code du greffe, pas le code (« Type d'exerci
   fireEvent.click(screen.getByText('CORRIGE ALPHA'))
   await waitFor(() => expect(screen.getByText('Exercice statutaire standard (2)')).toBeTruthy())
 })
+
+it("l'aperçu dit un montant en clair, et saute une section de saisie encore vide", async () => {
+  const lu = (libelle: string, valeur: string) => ({ libelle, valeur, modifiable: true, colonnes: [], lignes: [] })
+  installerFauxPont({
+    'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [{ nom: 'CORRIGE ALPHA', precisions: '', groupe: 'Sans annonce', etat: 'AFaire', faites: [], id: '1' }], exemples: [] }),
+    'EcranGenere.Fiche': () => ({ mode: 'base', message: null, greffe: '3801', fiche: { procedure: 'PROC_XINS', id: '1', nom: 'CORRIGE ALPHA', lectureSeule: false, motif: null,
+      sections: [{ titre: 'Décision', champs: [lu('Motif du refus', '')] }, { titre: 'Créance', champs: [lu('Montant total', '120000.00')] }] } }),
+  })
+  const { container } = render(<EcranGenere descripteur={{ ...d, code: 'PROC_XINS', sections: [{ titre: 'Décision', consigne: '', obligatoire: false, champs: [champ('Motif du refus', 'Texte')] }, { titre: 'Créance', consigne: '', obligatoire: false, champs: [champ('Montant total', 'Montant')] }] }} />)
+  await waitFor(() => expect(screen.getByText('CORRIGE ALPHA')).toBeTruthy())
+  fireEvent.click(screen.getByText('CORRIGE ALPHA'))
+  await waitFor(() => expect(container.textContent?.replace(/\s/g, ' ')).toContain('120 000,00'))
+  expect(container.textContent).not.toContain('Motif du refus')
+})

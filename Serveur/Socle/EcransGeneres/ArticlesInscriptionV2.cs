@@ -27,12 +27,18 @@ internal static class ArticlesInscriptionV2
     /// <summary>La table commune lue (le schéma commun de la base du greffe).</summary>
     internal const string Table = "commun.RIG_PARAMETRE";
 
+    private const string SansBareme = "Le barème des articles d'inscription manque dans la base du greffe : prévenez votre informaticien.";
+
+    /// <summary>« Aucun article au barème pour une mention en marge (type V, bien corporel) » : la clé sans ligne, dite au greffier.</summary>
+    private static string Aucun(string type, string formalite, string? meuble) => $"Aucun article au barème pour {formalite switch { "C" => "une inscription", "REN" => "un renouvellement", "MM" => "une mention en marge",
+        "RP" => "une radiation partielle", "SUB" => "une subrogation", "CO" => "une contestation", "R" => "une radiation", "CERT" => "un certificat", _ => $"la formalité {formalite}" }} (type {type}{(string.IsNullOrEmpty(meuble) ? "" : $", bien {meuble.ToLowerInvariant()}")})";
+
     /// <summary>L'article calculé : son code (avant la correspondance de période), le palier (0 = sans palier), la clé, les bornes lues
     /// (vides sans palier) et le montant retenu.</summary>
     internal sealed record ArticleCalcule(string Code, int Palier, string Cle, int[] Bornes, decimal Montant)
     {
-        /// <summary>Ce que l'écran dit du calcul : la clé, le palier et ses bornes, le montant retenu.</summary>
-        public string Explication => $"article {Code} de RIG_PARAMETRE ({Cle}, " +
+        /// <summary>Ce que l'écran dit du calcul : le palier et ses bornes, le montant retenu.</summary>
+        public string Explication => $"article {Code} du barème (" +
             (Palier == 0 ? "sans palier" : $"palier {Palier} pour {Montant.ToString("N2", Format)} aux bornes " +
                                            string.Join(" / ", Bornes.Select(b => b.ToString("N0", Format)))) + ")";
 
@@ -59,8 +65,7 @@ internal static class ArticlesInscriptionV2
         string? meuble, decimal montant, bool avecCourrier, CancellationToken ct)
     {
         if ((await EditionsV2.ColonnesAsync(geste, Table, ct)).Count == 0)
-            return (null, $"La table des paramètres communs de RIG v2 ({Table}, Base\\migrations\\REC-016_rig-parametre.sql) est absente de la base du greffe : " +
-                          "jouez ses migrations, puis la reprise des bases communes (RigV3.Transfert commun).");
+            return (null, SansBareme);
         var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         var cle = Cle(typeInscription, formalite, meuble);
 
@@ -83,8 +88,7 @@ internal static class ArticlesInscriptionV2
         if (articles.Count == 0 && await ArticleDOrigineAsync(geste, typeInscription, formalite, meuble, montant, ct) is { } origine)
             return (origine with { Code = avecCourrier ? origine.Code + "C" : origine.Code }, null);
         if (articles.Count == 0)
-            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » dans sa table commune RIG_PARAMETRE ({Table}" +
-                          (await TableVideAsync(geste, ct) ? ", vide dans la base du greffe : la reprise des bases communes n'a pas été faite" : "") + ").");
+            return (null, await TableVideAsync(geste, ct) ? SansBareme : Aucun(typeInscription, formalite, meuble) + ".");
 
         // Sans palier (_IsSansPalier : une ligne de la clé au palier 0, quel que soit son greffe) ; sinon le palier du montant.
         int palier;
@@ -108,7 +112,7 @@ internal static class ArticlesInscriptionV2
         var code = (duPalier.FirstOrDefault(a => a.Greffe is not null && a.Greffe == greffe).Code
                     ?? duPalier.FirstOrDefault(a => a.Greffe is null).Code ?? "").Trim();
         if (code.Length == 0)
-            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » au palier {palier} dans sa table commune RIG_PARAMETRE ({Table}).");
+            return (null, $"{Aucun(typeInscription, formalite, meuble)}, au palier {palier}.");
         return (new ArticleCalcule(avecCourrier ? code + "C" : code, palier, cle, valeursBornes, montant), null);
     }
 

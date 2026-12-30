@@ -215,7 +215,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
         <BarreSelection nombre={choisies.length} vider={coches.vider} actions={[
           { libelle: 'Enregistrer le lot', fort: true, desactive: occupe, agir: () => void jouer(undefined, false) },
           { libelle: 'Vérifier le lot', desactive: occupe, agir: () => void jouer(undefined, true),
-            titre: 'Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer' },
+            titre: 'Contrôle chaque ligne sans rien enregistrer' },
           ...d.gestes.map((g) => ({ libelle: g, desactive: occupe, agir: () => void jouer(g, false) })),
           ...actionsCopieLignes(d, () => choisies),
         ]} />

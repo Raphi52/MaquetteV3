@@ -524,7 +524,7 @@ internal static class FacturationV2
                        (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : $"le client {client.Abrege}") +
                        (client.Reactiver ? " (en sommeil, remis en activité à l'enregistrement)" : "") +
                        (ignores.Count > 0 ? $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", ignores)}" : "") +
-                       " ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».");
+                       " ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.");
 
         // L'encaissement (OPE_FACTU_ENCAISS.DoVerifier, :196-235).
         EncaissementSaisi? encaissement = null;

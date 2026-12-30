@@ -145,9 +145,14 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
 
 type Puces = Partial<Record<Genre, string>>
 
+/** Le groupe d'office : celui de l'entree du menu ; sinon, pour une Fiche a colonnes, son premier -- les inscriptions d'abord, les demandes passees a la demande (lot 4 du plan-502d009e). */
+const groupeDeDepart = (d: DescripteurEcranVue, groupeOuvert: string | null): string | undefined =>
+  groupeOuvert !== null && d.groupes.includes(groupeOuvert) ? groupeOuvert
+    : d.forme === 'Fiche' && d.colonnes.length > 0 && d.groupes.length > 1 ? d.groupes[0] : undefined
+
 /** Les puces posees : celle du groupe ouvert d'abord. Gardees, elles reviennent, sauf si l'agent rouvre l'ecran par une AUTRE entree a groupe. */
 function usePuces(d: DescripteurEcranVue, groupeOuvert: string | null, garde: string | undefined): [Puces, (maj: (avant: Puces) => Puces) => void] {
-  const [depart] = useState<Puces>(() => (groupeOuvert !== null && d.groupes.includes(groupeOuvert) ? { groupe: groupeOuvert } : {}))
+  const [depart] = useState<Puces>(() => { const groupe = groupeDeDepart(d, groupeOuvert); return groupe ? { groupe } : {} })
   const [ici, poserIci] = useState(depart)
   const [gardees, poserGardees] = useRepere<{ groupe: string | null; puces: Puces } | null>(garde ?? 'puces', null)
   if (garde === undefined) return [ici, poserIci]

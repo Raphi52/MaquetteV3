@@ -21,6 +21,7 @@ import {
 } from './commun'
 import { ChoixDuDossier, direCode } from './choixDuDossier'
 import { useRechercheEtFacettes } from './facettes'
+import { useColonnes } from './ResultatsEnColonnes'
 import { Intitule } from '../../composants/Vignette'
 
 /** Ce que l'apercu d'une ligne sait faire : le libelle du bouton qui ouvre la fiche entiere, et les gestes nommes. */
@@ -54,7 +55,8 @@ function Apercu({ d, l, vue, fermer, ouvrir, gestes }: {
     const code = listes?.[decrit?.listeDeCodes ?? '']?.find((c) => c.code === valeur)
     return code ? direCode(code) : decrit ? enClair(decrit, valeur) : valeur
   }
-  const sections = fiche?.sections.map((s) => ({ ...s, champs: s.champs.filter((c) => c.colonnes.length === 0) })).filter((s) => s.champs.length > 0) ?? []
+  // L'apercu montre ce que l'objet PORTE : une section de saisie encore vide (Decision, Facturation) attend la fiche ouverte.
+  const sections = fiche?.sections.map((s) => ({ ...s, champs: s.champs.filter((c) => c.colonnes.length === 0) })).filter((s) => s.champs.some((c) => c.valeur.trim() !== '')) ?? []
   const [nom = '', ...numeros] = l.nom.split(' · ')
   return (
     <FicheLaterale nom={nom} precisions={[...numeros, l.precisions].filter((t) => t !== '').join(' · ')} fermer={fermer} actions={enLecture ? [] : [
@@ -88,7 +90,8 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
   const dossier = useContext(DossierDeLEcran)
   const [texte, poserTexte] = useState(dossier?.numero ?? '')
   const [criteres, poserCriteres] = useState<Saisies>({})
-  const { visibles, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
+  const { visibles: trouvees, enBase, filtre, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
+  const { rangees: visibles, colonnes } = useColonnes(d, vue, trouvees)
   const rien = useRienPourLeDossier(texte, poserTexte, etablie)
   // La fiche unique du dossier s'ouvre a l'arrivee, et une fois : revenu aux resultats (« ← Résultats »), l'agent y reste.
   const arrivee = dossier !== null && !dossier.arrive && etablie && texte === dossier.numero
@@ -118,7 +121,7 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
         <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, { montrees: filtre ? visibles.length : undefined })}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche, valider, parcourir }} facettes={facettes} mode={mode} />
         <Annonce texte={annonce} />
-        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={ligne?.i} ouvrirEntiere={ouvrir} rien={rien}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={ligne?.i} ouvrirEntiere={ouvrir} rien={rien} colonnes={colonnes}
                      ouvrir={(l) => poserApercue(apercue === cleDApercu(l) ? null : cleDApercu(l))}
                      clavier={{ parcourir, valider, fermer: ligne ? () => poserApercue(null) : undefined }}
                      cases={{

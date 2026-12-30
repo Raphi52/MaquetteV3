@@ -104,6 +104,13 @@
 
 /* Une note discrete (provenance, groupes vides, fiche figee) et le compte rendu d'un geste. */
 .rig-eg-note { margin: 0 14px 8px; font-size: 12px; color: var(--rig-texte-3); }
+/* Ce que l'enregistrement fera (FicheEcran.Effet) : se lit avant de saisir, pas comme une provenance. */
+.rig-eg-note.rig-eg-effet {
+  margin: 10px 14px; padding: 9px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--rig-accent) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--rig-accent);
+  font-size: 13px; line-height: 1.45; color: var(--rig-texte);
+}
 .rig-eg-annonce {
   margin: 4px 14px 8px; padding: 7px 10px;
   border-radius: 8px;

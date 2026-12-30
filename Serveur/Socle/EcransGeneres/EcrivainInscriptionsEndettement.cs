@@ -1696,7 +1696,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static async Task<ActeSaisi?> LireActeAsync(GesteEnCours geste, string type, bool obligatoire, Func<string, string> lu, Action<string, string> erreur,
                                                        CancellationToken ct, bool radiation = false)
     {
-        var code = lu(ChampCodeActe);
+        var code = EcrivainNouvelleInstance.Code(lu(ChampCodeActe));   // une liste envoie « code · libellé »
         if (code.Length == 0)
         {
             erreur(ChampCodeActe, obligatoire
@@ -1721,7 +1721,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         if (codeTable is null)
         {
-            erreur(ChampCodeActe, $"« {ChampCodeActe} » : {code} n'est pas un acte admis pour ce type d'inscription : choisissez-le dans la liste.");
+            erreur(ChampCodeActe, $"« {ChampCodeActe} » : {code} n'est pas un acte {(radiation ? "qui radie" : "admis pour")} ce type d'inscription : choisissez-le dans la liste.");
             return null;
         }
 
