@@ -22,7 +22,7 @@ valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
 valeur: Activité › Activité déclarée = Négoce de bois.
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 4 articles, 93,01 € TTC dont 15,50 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 4 articles, 93,01 € TTC dont 15,50 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 ---
 # 2. LES CHAMPS EN ROUGE, tous à la fois (la capture d'écran du lot les montre) : le SIREN à la clé fausse (G1SIR02), la dénomination oubliée, le
 #    greffe principal qui est celui de la base (9201 : une société immatriculée ici ouvre un établissement par une modification), le code postal

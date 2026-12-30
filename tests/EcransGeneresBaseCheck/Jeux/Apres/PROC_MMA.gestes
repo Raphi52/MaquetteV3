@@ -1,0 +1,64 @@
+# « Mentions en marge » depuis l'inscription, et les deux jugements définitifs (JugementDefinitifV2 ; lot 4 du plan-502d009e, 30/12/2026). Données : Apres/PROC_MMA.sql.
+# 1. Une mention validée depuis l'inscription, hors certificat : la demande, la mention et les quatre éditions ; l'inscription reste en vigueur.
+geste: Enregistrer
+ids: I1317304
+valeur: Mention en marge › Type de mention = ADR · Changement d'adresse
+valeur: Mention en marge › Mention marginale = Transfert du siège au 4 rue du Banc
+valeur: Mention en marge › Ne pas éditer dans le certificat = oui
+valeur: Décision › Décision = Valider
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: enregistrée sur l'inscription 2026V013304
+controle: SELECT CONCAT(d.Etat, '|', m.TypeMention, '|', CAST(m.EstEditee AS int), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM rcs.FormaliteSurete WHERE IdSurete = 1317304 AND Nature = 'Radiation')) FROM rcs.DemandeLiee AS d JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.IdSurete = 1317304 => V|ADR|1|4|0
+---
+# 2. Le jugement d'un nantissement judiciaire, rien de saisi : ses deux champs en rouge. Jumeau : 5.
+geste: Enregistrer Nantissement judiciaire définitif
+ids: I1317301
+resultat: refuse
+erreur: Jugement définitif › Signifié au débiteur le = « Signifié au débiteur le » est obligatoire.
+erreur: Jugement définitif › Suivant quel jugement = « Suivant quel jugement » est obligatoire. Exemple : « jugement du tribunal de commerce du 12/03/2026 ».
+---
+# 3. Sur une autre inscription qu'un nantissement judiciaire. Jumeau : 5.
+geste: Enregistrer Nantissement judiciaire définitif
+ids: I1317304
+resultat: refuse
+message: Ce jugement ne vaut que pour un nantissement judiciaire provisoire.
+---
+# 4. Une inscription non renouvelable ; et un agent sans le droit. Jumeau : 5.
+geste: Enregistrer Nantissement judiciaire définitif
+ids: I1317303
+resultat: refuse
+message: Inscription non renouvelable.
+---
+geste: Enregistrer Nantissement judiciaire définitif
+agent: banc.l4.sansdroit
+ids: I1317301
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'MMA'.
+---
+# 4 bis. Des articles sur un geste qui ne se facture pas. Jumeau : 5.
+geste: Enregistrer Nantissement judiciaire définitif
+ids: I1317301
+valeur: Jugement définitif › Texte de la mention définitive = Texte de l'agent
+valeur: Facturation › Articles = 24-98
+resultat: refuse
+erreur: Facturation › Articles = « Nantissement judiciaire définitif » n'est pas facturé : effacez les articles.
+---
+# 5. Accepté : la mention, la péremption dix ans après elle, ni facture ni édition.
+geste: Enregistrer Nantissement judiciaire définitif
+ids: I1317301
+valeur: Jugement définitif › Signifié au débiteur le = 2026-01-12
+valeur: Jugement définitif › Suivant quel jugement = jugement du tribunal de commerce du 02/02/2026
+valeur: Jugement définitif › Date de la mention définitive = 2026-02-09
+resultat: fait
+contient: péremption portée au 09/02/2036
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJD' AND i.Id = 1317301 => 2036-02-09|NJD|2026-02-09|V|c/ JUGE DU BANC 1 (513173301)|sans dossier|0|0
+controle: SELECT Texte FROM rcs.FormaliteSurete WHERE IdSurete = 1317301 AND Nature = 'Mention' => Nantissement judiciaire provisoire signifié au débiteur le 12/01/2026. Inscription de nantissement judiciaire définitif suivant jugement du tribunal de commerce du 02/02/2026.
+---
+# 6. Des parts sociales : le texte de l'agent, plus de péremption, la demande au dossier de la société dont les parts sont nanties.
+geste: Enregistrer Nantissement judiciaire de parts définitif
+ids: I1317302
+valeur: Jugement définitif › Texte de la mention définitive = Définitif suivant arrêt du banc
+resultat: fait
+contient: l'inscription n'a plus de date de péremption
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJSCD' AND i.Id = 1317302 => sans péremption|NJD|2026-02-10|V|c/ JUGE DU BANC 2 (513173302)|au dossier|0|0

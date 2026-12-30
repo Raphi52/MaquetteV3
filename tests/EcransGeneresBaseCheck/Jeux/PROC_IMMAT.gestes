@@ -39,7 +39,7 @@ valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
 valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 ---
 # 1 bis. La même sans date d'arrivée : sans demande reçue, rien ne la donne. Jumeau : bloc 1, la date saisie.
 geste: Creer
@@ -255,7 +255,7 @@ valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Anc
 valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
 valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
 resultat: verifie
-contient: Vérification : les contrôles de RIG v2 passent, rien n'est écrit.
+contient: Vérification : les contrôles passent, rien n'est écrit.
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer
@@ -725,9 +725,9 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001012
 valeur: Réclamation ou refus › Décision = Classer
 resultat: refuse
-message: « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente » ; Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+message: « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente » ; Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 erreur: Réclamation ou refus › Décision = « Classer » n'est pas une décision : « Réclamer », « Refuser » ou « Mettre en attente ».
-erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire pour réclamer, refuser ou mettre en attente.
 ---
 # 12. Un refus sur un motif que les refus RCS n'admettent pas (L11NOREF : EstRefusRegistre = 0). Jumeau : bloc 20, le motif 9LIB.
 geste: Creer

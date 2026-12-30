@@ -572,7 +572,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 /// Pas une <see cref="InvalidOperationException"/> : un ecrivain en attrape (EcrivainRequetesMetier.cs:149).</summary>
 // fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant l'ajout : IssueGeste.Refus ne portait que Motif (un refus = une
 // phrase, aucun champ a mettre en rouge) et aucun geste ne jouait ses controles sans ecrire. Ajouts : Refus.Erreurs, Champ/Ligne, « Vérifier ».
-internal sealed class ControlesPasses() : Exception("Vérification : les contrôles de RIG v2 passent, rien n'est écrit.");
+internal sealed class ControlesPasses() : Exception("Vérification : les contrôles passent, rien n'est écrit.");
 
 /// <summary>Les ecrivains trouves dans le serveur, par procedure.</summary>
 public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> parProcedure)

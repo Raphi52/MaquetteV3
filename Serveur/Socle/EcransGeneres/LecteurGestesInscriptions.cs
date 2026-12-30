@@ -20,7 +20,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
     internal const string Groupe = "Inscriptions", CritereGestion = "Numéro de gestion";
 
     public IReadOnlyCollection<string> Criteres { get; } =
-        [LecteurInscriptionsExistantes.CritereNumero, LecteurInscriptionsExistantes.CritereDebiteur, LecteurInscriptionsExistantes.CritereSiren, CritereGestion, LecteurInscriptionsExistantes.CritereCreancier];
+        [ListeInscriptions.CritereNumero, ListeInscriptions.CritereDebiteur, ListeInscriptions.CritereSiren, CritereGestion, ListeInscriptions.CritereCreancier];
 
     /// <summary>Ce que la ligne désigne : l'inscription, ou un de ses débiteurs.</summary>
     private protected virtual string Cle => "CONCAT('I', i.Id)";
@@ -69,11 +69,11 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
         // Un SIREN ou un numéro de gestion collé avec ses espaces.
         var serre = texte.Replace(" ", "", StringComparison.Ordinal);
         Filtrer(texte.Any(char.IsAsciiDigit) && serre.Length >= 9 ? serre : texte, "@texte", $"{numero} OR {debiteur} OR {siren} OR {creancier} OR {gestion}");
-        Filtrer(recherche.Critere(LecteurInscriptionsExistantes.CritereNumero), "@numero", numero);
-        Filtrer(recherche.Critere(LecteurInscriptionsExistantes.CritereDebiteur), "@debiteur", debiteur);
-        Filtrer(recherche.Critere(LecteurInscriptionsExistantes.CritereSiren)?.Replace(" ", "", StringComparison.Ordinal), "@siren", siren);
+        Filtrer(recherche.Critere(ListeInscriptions.CritereNumero), "@numero", numero);
+        Filtrer(recherche.Critere(ListeInscriptions.CritereDebiteur), "@debiteur", debiteur);
+        Filtrer(recherche.Critere(ListeInscriptions.CritereSiren)?.Replace(" ", "", StringComparison.Ordinal), "@siren", siren);
         Filtrer(recherche.Critere(CritereGestion)?.Replace(" ", "", StringComparison.Ordinal), "@gestion", gestion);
-        Filtrer(recherche.Critere(LecteurInscriptionsExistantes.CritereCreancier), "@creancier", creancier);
+        Filtrer(recherche.Critere(ListeInscriptions.CritereCreancier), "@creancier", creancier);
         return ListerAsync(baseGreffe, filtres, parametres, aujourdhui, plafond, ct);
     }
 
@@ -184,7 +184,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
                         foreach (var c in colonnes) cellules.Add(await DireAsync(cn, c, l.Cellules[c.Titre], libelles, ct));
                         dites.Add([.. cellules]);
                     }
-                    champs.Add(Tableau(liste.Champ, [.. colonnes.Select(c => c.Titre)], dites));
+                    champs.Add(Tableau(liste.Champ, [.. colonnes.Select(c => c.Nu)], dites));
                 }
                 if (liste == ContenuInscriptionV2.Mentions && radiation.Count > 0) champs.Add(Tableau("Radiation", ["Date", "Texte"], radiation));
             }

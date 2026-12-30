@@ -456,4 +456,4 @@ valeur: Facturation › Ajout frais réclamation = oui
 # dans l'ordre de RIG v2 (refus non factures, puis la reclamation), sont ce que ce bloc compare -- un DAS traite en DCA y mettrait 809.
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 31,71 € TTC dont 4,30 € de TVA, pour le client DAS6CLI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 21-RCDAS, 21-RCDASRET, 21-RCDASRET, 21-RCDASREJ ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 5 articles, 31,71 € TTC dont 4,30 € de TVA, pour le client DAS6CLI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 21-RCDAS, 21-RCDASRET, 21-RCDASRET, 21-RCDASREJ ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.

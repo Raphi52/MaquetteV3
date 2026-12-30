@@ -141,7 +141,7 @@ describe('Fiche : les champs exiges, en rouge avant l’envoi, et les refus de l
     const { container, pont } = await ouvrir({
       'EcranGenere.Verifier': () => refuse
         ? { fait: false, message: motif, sansEcrivain: false, ids: [], erreurs: [{ champ: 'Mention en marge › Type de mention', message: motif }] }
-        : { fait: false, message: 'Vérification : les contrôles de RIG v2 passent, rien n\'est écrit.', sansEcrivain: false, ids: [], controlesPasses: true },
+        : { fait: false, message: 'Vérification : les contrôles passent, rien n\'est écrit.', sansEcrivain: false, ids: [], controlesPasses: true },
     })
     saisir(container, 'Type de mention', 'ZZZ')
     saisir(container, 'Mention marginale', 'Mention inconnue')
@@ -154,7 +154,7 @@ describe('Fiche : les champs exiges, en rouge avant l’envoi, et les refus de l
     refuse = false
     saisir(container, 'Type de mention', 'ADR')
     fireEvent.click(bouton(container, 'Vérifier'))
-    await waitFor(() => expect(annonce(container)).toBe('Vérification : les contrôles de RIG v2 passent, rien n\'est écrit.'))
+    await waitFor(() => expect(annonce(container)).toBe('Vérification : les contrôles passent, rien n\'est écrit.'))
     expect(container.querySelector('.rig-eg-annonce')!.getAttribute('role')).toBe('status')
     expect(container.querySelector('[aria-invalid="true"]')).toBeNull()
     expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(0)

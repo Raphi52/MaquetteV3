@@ -23,7 +23,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
     public string Ecran => "Renouveler une inscription";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    internal const string Processus = "REN", Renouveler = "Renouveler", Caducite = "Inscription radiée par caducité à la suite de son renouvellement";
+    internal const string Processus = "REN", Renouveler = "Renouveler", SectionNouvelle = "Nouvelle inscription", Caducite = "Inscription radiée par caducité à la suite de son renouvellement";
 
     /// <summary>Ce que l'agent corrige de la copie : tout ce que RIG v2 duplique.</summary>
     internal static readonly ContenuInscriptionV2.Liste[] Listes =
@@ -49,12 +49,11 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
-        var type = await TypeNeufAsync(geste, i, ct);
+        var type = await TypeNeufAsync(geste.LireAsync, i, ct);
         var serie = await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "TypeNumeroMetier", travail, ct);
-        if (string.IsNullOrWhiteSpace(serie)) return IssueGeste.Refuser($"Le type {type} n'a pas de série de numéro d'inscription (paramètre TypeNumeroMetier) dans la base du greffe : RIG v2 ne peut pas le numéroter.");
-        var annees = EcrivainInscriptionsEndettement.Entier(await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "NbAnneeDeValidite", travail, ct));
-        var mois = EcrivainInscriptionsEndettement.Entier(await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "NbMoisDeValidite", travail, ct));
-        DateTime? peremption = annees == 0 && mois == 0 ? null : travail.AddYears(annees).AddMonths(mois);
+        if (string.IsNullOrWhiteSpace(serie)) return IssueGeste.Refuser($"Le type {type} n'a pas de série de numéro d'inscription dans la base du greffe : l'inscription neuve ne peut pas être numérotée. Prévenez votre informaticien.");
+        var peremption = Peremption(travail, await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "NbAnneeDeValidite", travail, ct),
+            await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "NbMoisDeValidite", travail, ct));
 
         var (debiteurs, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, i.Id, ct);
         var articles = new List<FacturationV2.ArticleDemande>();
@@ -111,13 +110,17 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
             [$"I{texteNeuve}"]));
     }
 
+    /// <summary>La péremption de la nouvelle : la date de travail et la durée de validité de son type ; null sans durée réglée. La fiche l'annonce, l'enregistrement l'écrit.</summary>
+    internal static DateTime? Peremption(DateTime travail, string? annees, string? mois)
+        => (EcrivainInscriptionsEndettement.Entier(annees), EcrivainInscriptionsEndettement.Entier(mois)) is var (a, m) && (a, m) != (0, 0) ? travail.AddYears(a).AddMonths(m) : null;
+
     /// <summary>Le type de la nouvelle (PROC_REN.cs:142-160) : G à UN bien de catégorie 12, et Y : NP ; K et O : G ; les autres gardent le leur.</summary>
-    private static async Task<string> TypeNeufAsync(GesteEnCours geste, DemandeInscriptionV2.Inscription i, CancellationToken ct)
+    internal static async Task<string> TypeNeufAsync(DemandeInscriptionV2.Lecture lire, DemandeInscriptionV2.Inscription i, CancellationToken ct)
     {
         if (i.Type is "K" or "O") return EcrivainInscriptionsEndettement.TypeGage;
         if (i.Type == "Y") return EcrivainInscriptionsEndettement.TypeNantissementParts;
         if (i.Type != EcrivainInscriptionsEndettement.TypeGage) return i.Type;
-        await using var r = await geste.LireAsync("SELECT COUNT(*), MAX(CategorieBien) FROM rcs.BienGreve WHERE IdSurete = @i", ct, new SqlParameter("@i", i.Id));
+        await using var r = await lire("SELECT COUNT(*), MAX(CategorieBien) FROM rcs.BienGreve WHERE IdSurete = @i", ct, new SqlParameter("@i", i.Id));
         return await r.ReadAsync(ct) && r.GetInt32(0) == 1 && !r.IsDBNull(1) && r.GetString(1).Trim() == EcrivainInscriptionsEndettement.CategoriePartsSociales
             ? EcrivainInscriptionsEndettement.TypeNantissementParts : i.Type;
     }

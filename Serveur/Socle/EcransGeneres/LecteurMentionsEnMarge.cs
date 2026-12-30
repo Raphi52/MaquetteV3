@@ -6,67 +6,29 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Mentions en marge » (PROC_MMA) : les demandes de mention en marge des
-/// inscriptions (suretes), une recherche par numero d'inscription, et la FICHE (en lecture) d'une demande. Mode d'emploi :
-/// LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 3, 26/11/2026.
+/// « Mentions en marge » (PROC_MMA) : porter une mention sur une inscription, par un choix dans la liste des inscriptions. Lot 3 du plan « RIG v3 100 % fonctionnel », 26/11/2026 ; repris au lot 4 du
+/// plan-502d009e, 30/12/2026 : l'agent part de l'INSCRIPTION, plus d'une demande créée d'avance.
+/// SOURCE (ancien RIG) : PROC_MMA (D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_MMA, fiche proc_mma.md), une demande MMA sur UNE inscription (PROC_MMA.cs:56-58).
 ///
-/// SOURCE (ancien RIG) : PROC_MMA (D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_MMA, fiche proc_mma.md), une
-/// demande MMA sur UNE inscription : « MMA sur l'inscription <numero> », DMND_ID_INSCR = l'inscription (PROC_MMA.cs:56-58).
-///
-/// FILTRE DE LA LISTE : les demandes du processus MMA (DEMANDE.DMND_CODE_PROSS = 'MMA', MetierCodeProcessus,
-/// PROC_MMA.Designer.cs:162) rattachees a leur inscription (DMND_ID_INSCR -> rcs.Surete, au numero de RIG v2). ORDRE : date de creation
-/// de la demande decroissante.
-///
-/// GROUPES (descripteur) : « Inscriptions maritimes » = l'inscription porte un bateau (INEDT_ID_BTEAU, l'etape Bateau que la
-/// V2 n'affiche qu'alors, proc_mma.md « ChargerDonnees » 3) ; « Autres inscriptions » sinon.
-///
-/// REGLE D'ETAT, par l'etat de la demande (ETAT_DEMANDE) et les issues de PROC_MMA (Validee, Reclamee, Refusee, En attente,
-/// proc_mma.md « DoGenererLesDemandesEditions ») :
-///   - « Validée » (Validee) : V (validee) ou T (terminee) ;
-///   - « Refusée » (Rejetee) : O (refus) ;
-///   - « En attente » (EnAttente) : N (reclamation) ou W (en attente) -- le descripteur range la reclamation avec l'attente ;
-///   - « En cours » (EnCours) : en cours de saisie (DMND_EN_COURS) ou interrompue (I) ;
-///   - « À traiter » (AFaire) : toute autre (arrivee A, qualifiee Q...).
-///
-/// RECHERCHE (IRechercheEcran) : « Numéro d'inscription » (INEDT_NUM_INSCRIPTION) ; le champ de recherche cherche ce numero ou
-/// le nom de la demande. NON CHERCHES (nommes) : « Débiteur » et « Créancier », que la V2 lit dans les debiteurs et creanciers
-/// de l'inscription (etapes Debiteurs, Creance), non lus par cet ecran.
-///
-/// FICHE (IFicheEcran) : « Mention en marge » -- la mention de la demande : vierge et SAISISSABLE (type, texte, date) tant que la
-/// demande est ouverte (RIG v2 ajoute une mention vierge pour la saisie, _AddOpeMentionMarginaleVierge, PROC_MMA.cs:62-66), celle
-/// que la demande a ecrite (DMND_ID_FMEDT -> rcs.FormaliteSurete, PROC_MMA.cs:134-138) une fois close ; et
-/// « Dernière mention de l'inscription », en lecture (par date decroissante, proc_mma.md « Chargement des
-/// mentions marginales ») ; « Décision » -- l'issue lue de l'etat de la demande, saisissable tant qu'elle est ouverte. En lecture (lot 17
-/// du plan « RIG v3 complet », 28/11/2026 -- ces sections disaient « Non lu ») : « Bateau » -- le bateau d'une inscription maritime
-/// (rcs.Navire), aux champs d'OPEG_BATEAU ; « Débiteurs et biens » -- les debiteurs et les biens concernes
-/// de l'inscription, comme PROC_MMA les charge (PROC_MMA.cs:72-84 ; Inscription.cs:521, :752) ; « Créance et
-/// facturation › Créance ou endettement » (lot 12 du plan-0b5d53ce, 04/12/2026) -- le montant total de la creance de l'inscription et sa
-/// monnaie : le montant qui fixe le palier de l'article
-/// de la mention (Inscription.GetCodeArticle, Inscription.cs:1209-1218), que l'agent confirme (EcrivainMentionsEnMarge). NON RENDUS :
-/// « Facturation » et « Frais postaux » de la section (l'article facture et les frais postaux de la saisie).
-///
-/// GESTES : EcrivainMentionsEnMarge.cs (lot 6 du plan « RIG v3 complet », 28/11/2026) -- Valider ecrit la mention et valide la
-/// demande, sans la facture ni les editions (nommees) ; Réclamer, Refuser et Attendre sont refuses en le disant (les motifs de
-/// l'evenement attendu et les lettres ne sont pas repris).
+/// LA LISTE : ListeInscriptions (LecteurInscriptionsExistantes.cs), les inscriptions en vigueur puis, dans leur groupe, les demandes de mention et de jugement définitif. RIG v2 mentionne aussi
+/// une inscription radiée ou périmée : la recherche les rend.
+/// LA FICHE s'ouvre sur « I&lt;id de rcs.Surete&gt; » (la demande naît à l'enregistrement) ou sur l'identifiant d'une demande : ouverte, elle se décide ; close, elle se relit. Le type de mention se
+/// choisit parmi ceux que le type d'inscription admet et propose son texte (OPE_MENTION_MARGINALE), les mentions déjà portées se lisent à côté, le bateau, les débiteurs, les biens et la créance
+/// de l'inscription aussi (PROC_MMA.cs:72-84). « Jugement définitif » : JugementDefinitifV2.cs.
 /// </summary>
-// fix-ok: mesure le 28/11/2026 (EcransGeneresBaseCheck, PROC_MMA.gestes blocs 1 et 5 rouges : « Bateau › Données du bateau ... (lue :
-// absent) ») -- la fiche ne rendait que « Mention en marge » et « Décision » : Bateau et Débiteurs et biens restaient « Non lu ».
-internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
+internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, IChoixEcran
 {
     public string Procedure => "PROC_MMA";
 
-    /// <summary>Les groupes du descripteur, au mot pres.</summary>
-    internal const string Maritimes = "Inscriptions maritimes", Autres = "Autres inscriptions";
-
-    /// <summary>Le critere du descripteur cherche dans la base.</summary>
-    internal const string CritereNumero = "Numéro d'inscription";
+    /// <summary>Le groupe des demandes : « Rechercher une inscription » y ouvre celle qui attend.</summary>
+    internal const string Autres = ListeInscriptions.GroupeDemandes;
 
     /// <summary>Les sections et champs de la fiche, aux titres et libelles du descripteur (ModifierAffaire.cs).</summary>
     internal const string SectionMention = "Mention en marge", SectionBateau = "Bateau", SectionDebiteursBiens = "Débiteurs et biens",
-                          SectionCreance = "Créance et facturation", SectionDecision = "Décision";
+                          SectionCreance = "Créance", SectionDecision = "Décision";
 
     internal const string ChampType = "Type de mention", ChampMention = "Mention marginale", ChampDate = "Date de la mention",
-                          ChampDerniere = "Dernière mention de l'inscription", ChampBateau = "Données du bateau", ChampDebiteurs = "Débiteurs",
+                          ChampPortees = "Mentions déjà portées", ChampHorsCertificat = "Ne pas éditer dans le certificat", ChampBateau = "Données du bateau", ChampDebiteurs = "Débiteurs",
                           ChampBiens = "Biens concernés", ChampCreance = "Créance ou endettement", ChampDecision = "Décision";
 
     /// <summary>Les montants au format de l'ecran (« 72 512,78 »), comme CriteresConsultation.Euros.</summary>
@@ -76,48 +38,19 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
     internal static string Creance(decimal? montant, string monnaie)
         => montant is { } m ? $"{m.ToString("N2", FormatMontant)} {monnaie}".TrimEnd() : "";
 
-    public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero];
+    private static readonly ListeInscriptions.Reglage Reglage = new("MMA")
+    {
+        ChercheToutes = true, PrefixeDemande = "", Aussi = JugementDefinitifV2.Tous.ToDictionary(j => j.Processus, j => j.Geste),
+    };
 
-    private const string Requete = $"""
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.EstEnCours AS DMND_EN_COURS, d.CreeLe AS DMND_DATE_CREATION,
-               e.Libelle AS EtatLibelle, i.NumeroInscription, i.TypeSurete, i.IdNavire, COUNT(*) OVER () AS Total
-        FROM rcs.DemandeLiee AS d
-        JOIN rcs.Surete AS i ON i.Id = d.IdSurete
-        LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
-        WHERE d.CodeFonction = 'MMA' /*recherche*/
-        ORDER BY d.CreeLe DESC, d.Id DESC
-        """;
+    public IReadOnlyCollection<string> Criteres => ListeInscriptions.Criteres;
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*recherche*/", ""), Ligne, ct, new SqlParameter("@plafond", plafond));
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => ListeInscriptions.LireAsync(baseGreffe, Reglage, null, aujourdhui, plafond, ct);
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
-    {
-        var parametres = new List<SqlParameter> { new("@plafond", plafond) };
-        var filtres = new List<string>();
-        if (!string.IsNullOrWhiteSpace(recherche.Texte))
-        {
-            filtres.Add("(i.NumeroInscription LIKE @texte OR d.Nom LIKE @texte)");
-            parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
-        }
-        if (recherche.Critere(CritereNumero) is { } numero)
-        {
-            filtres.Add("i.NumeroInscription LIKE @numero");
-            parametres.Add(new SqlParameter("@numero", FormeLigne.Contient(numero)));
-        }
-        var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));
-        return LectureEcran.LireAsync(baseGreffe, sql, Ligne, ct, [.. parametres]);
-    }
+        => ListeInscriptions.LireAsync(baseGreffe, Reglage, recherche, aujourdhui, plafond, ct);
 
-    /// <summary>La regle d'etat (en tete du fichier).</summary>
-    internal static string Etat(string etatDemande, bool enCours) => enCours ? "EnCours" : etatDemande switch
-    {
-        "V" or "T" => "Validee",
-        "O" => "Rejetee",
-        "N" or "W" => "EnAttente",
-        "I" => "EnCours",
-        _ => "AFaire",
-    };
+    public Task<ChoixEcran> LireChoixAsync(SqlConnection baseGreffe, string demande, string dossier, CancellationToken ct) => ReglesInscription.ChoixExistantesAsync(baseGreffe, ct);
 
     /// <summary>L'issue d'une demande CLOSE dans la liste « Décision » du descripteur (V, T, O) ; vide pour une demande ouverte -- une demande
     /// reclamee ou en attente attend sa nouvelle decision (lot 12 du plan-0b5d53ce : la valider, la reclamer de nouveau, la refuser).</summary>
@@ -136,63 +69,73 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Motif"), FormeLigne.Texte(r, "Texte")) : ("", "");
     }
 
-    private static LigneLue Ligne(SqlDataReader r)
-    {
-        var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        var creation = FormeLigne.DateDe(r, "DMND_DATE_CREATION");
-        var precisions = FormeLigne.Joindre(
-            $"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", FormeLigne.Texte(r, "TypeSurete"),
-            creation is null ? null : $"demande du {FormeLigne.Date(creation)}",
-            FormeLigne.Texte(r, "EtatLibelle").ToLowerInvariant());
-        var nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } n ? n : $"MMA sur l'inscription {FormeLigne.Texte(r, "NumeroInscription")}";
-        return new LigneLue(nom, precisions, r["IdNavire"] is DBNull ? Autres : Maritimes, Etat(etat, r["DMND_EN_COURS"] is true), [])
-        {
-            Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
-        };
-    }
-
-    // ------------------------------------------------------------------ LA FICHE (en lecture)
+    // ------------------------------------------------------------------ LA FICHE
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
-        if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        // La mention de la demande close : sa formalite.
-        string nom, etat;
-        int inscription;
-        int? bateau;
+        var parInscription = id.StartsWith('I');
+        if (!int.TryParse(parInscription ? id[1..] : id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
+        var lire = LecteurRechercheInscriptions.Hors(baseGreffe);
+        // Une demande : son état, et la mention qu'elle a portée (sa formalité).
+        var (inscription, demande, etat, libelle, typePorte, textePorte, datePortee, horsCertificat) = (n, 0, "", "", "", "", "", false);
+        if (!parInscription)
+            await using (var r = await lire($"""
+                SELECT d.IdSurete, d.Etat, e.Libelle AS EtatLibelle, m.TypeMention, m.Texte, m.DateEffet, m.EstEditee FROM rcs.DemandeLiee AS d LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
+                LEFT JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete AND m.Nature = N'Mention'
+                WHERE d.Id = @n AND d.IdSurete IS NOT NULL AND d.CodeFonction IN ('MMA'{string.Concat(JugementDefinitifV2.Tous.Select(j => $", '{j.Processus}'"))})
+                """, ct, new SqlParameter("@n", n)))
+            {
+                if (!await r.ReadAsync(ct)) return null;
+                (inscription, demande, etat, libelle) = (r.GetInt32(0), n, FormeLigne.Texte(r, "Etat"), FormeLigne.Texte(r, "EtatLibelle"));
+                (typePorte, textePorte, datePortee, horsCertificat) = (FormeLigne.Texte(r, "TypeMention"), FormeLigne.Texte(r, "Texte"), FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateEffet")), r["EstEditee"] is true);
+            }
+        if (await DemandeInscriptionV2.LireAsync(lire, inscription, false, ct) is not { } i || await ListeInscriptions.ViseeAsync(baseGreffe, inscription, ct) is not { } visee) return null;
+        var motif = etat is "V" or "T" or "O" ? ListeInscriptions.Close(libelle)
+            : !parInscription ? null
+            : i.Bateau ? "cette inscription porte sur un bateau, ses mentions ne se saisissent pas encore ici"
+            : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, 0, false, false, DemandeInscriptionV2.LibelleTraitement, ct) is { } refus ? ListeInscriptions.EnPhrase(refus) : null;
+        var ouverte = motif is null;
+        var travail = await EcrivainMentionsEnMarge.DateTravailAsync(lire, maintenant, ct);
+        var textes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (ouverte)
+            await using (var r = await lire("SELECT Code, TexteParDefaut FROM rcs.TypeMentionSurete WHERE NULLIF(TexteParDefaut, '') IS NOT NULL", ct))
+                while (await r.ReadAsync(ct)) textes[r.GetString(0).Trim()] = r.GetString(1).Trim();
+        var portees = await CriteresConsultation.SousListeAsync(baseGreffe, """
+            SELECT m.DateEffet, COALESCE(NULLIF(t.Libelle, ''), m.TypeMention) AS TypeClair, m.Texte, m.NumeroRegistre FROM rcs.FormaliteSurete AS m LEFT JOIN rcs.TypeMentionSurete AS t ON t.Code = m.TypeMention
+            WHERE m.IdSurete = @i AND m.Nature = N'Mention' ORDER BY m.DateEffet DESC, m.Ordre DESC
+            """, m => [FormeLigne.Date(FormeLigne.DateDe(m, "DateEffet")), LecteurRechercheInscriptions.Clair(FormeLigne.Texte(m, "TypeClair"), ""), FormeLigne.Texte(m, "Texte"), FormeLigne.Texte(m, "NumeroRegistre")], ct, new SqlParameter("@i", inscription));
         string creance;
-        SectionFiche mention;
-        await using (var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, i.Id AS IdInscription, i.IdNavire, i.NumeroInscription, m.Texte, m.DateEffet,
-                   md.TypeMention AS TypeDemande, md.Texte AS TexteDemande, md.DateEffet AS DateDemande, i.MontantTotal, i.Monnaie
-            FROM rcs.DemandeLiee AS d
-            JOIN rcs.Surete AS i ON i.Id = d.IdSurete
-            OUTER APPLY (SELECT TOP (1) mm.Texte, mm.DateEffet FROM rcs.FormaliteSurete AS mm WHERE mm.IdSurete = i.Id AND mm.Nature = N'Mention' ORDER BY mm.DateEffet DESC, mm.Ordre DESC) AS m
-            LEFT JOIN rcs.FormaliteSurete AS md ON md.Id = d.IdFormaliteSurete AND md.Nature = N'Mention'
-            WHERE d.Id = @id AND d.CodeFonction = 'MMA'
-            """, ct, new SqlParameter("@id", n)))
-        {
-            if (!await r.ReadAsync(ct)) return null;
-            nom = FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } x ? x : $"MMA sur l'inscription {FormeLigne.Texte(r, "NumeroInscription")}";
-            inscription = Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture);
-            bateau = r["IdNavire"] is int navire ? navire : null;
-            creance = Creance(r["MontantTotal"] is decimal montant ? montant : null, FormeLigne.Texte(r, "Monnaie"));
-            // Ouverte (ni validee, ni terminee, ni refusee) : la mention vierge et la decision se saisissent (EcrivainMentionsEnMarge).
-            etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-            var ouvert = etat is not ("V" or "T" or "O");
-            mention = new SectionFiche(SectionMention,
-            [
-                M(ChampType, FormeLigne.Texte(r, "TypeDemande"), ouvert), M(ChampMention, FormeLigne.Texte(r, "TexteDemande"), ouvert),
-                M(ChampDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateDemande")), ouvert),
-                new(ChampDerniere, FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "DateEffet")), FormeLigne.Texte(r, "Texte"))),
-            ]);
-        }
-        var ouverte = etat is not ("V" or "T" or "O");
-        var motif = await DernierMotifAsync(baseGreffe, n, ct);
-        return new FicheEcran(Procedure, id, nom,
+        await using (var r = await lire("SELECT MontantTotal, Monnaie FROM rcs.Surete WHERE Id = @i", ct, new SqlParameter("@i", inscription)))
+            creance = await r.ReadAsync(ct) ? Creance(r["MontantTotal"] is decimal montant ? montant : null, FormeLigne.Texte(r, "Monnaie")) : "";
+        int? bateau = null;
+        if (i.Bateau)
+            await using (var r = await lire("SELECT IdNavire FROM rcs.Surete WHERE Id = @i", ct, new SqlParameter("@i", inscription)))
+                if (await r.ReadAsync(ct)) bateau = r.GetInt32(0);
+        var decide = await DernierMotifAsync(baseGreffe, demande, ct);
+        var inactifs = new Dictionary<string, string>();
+        foreach (var j in JugementDefinitifV2.Tous)
+            if (await JugementDefinitifV2.RaisonAsync(lire, i, parInscription, j, ct) is { } raison) inactifs[j.Geste] = i.Type == j.Type ? raison : ""; // d'un autre type : le geste n'a pas de sens ici, il ne se montre pas
+        var jugement = JugementDefinitifV2.Tous.FirstOrDefault(j => !inactifs.ContainsKey(j.Geste));
+
+        return new FicheEcran(Procedure, id, visee.Nom,
         [
-            mention,
-            new SectionFiche(SectionBateau, [CriteresConsultation.Tableau(ChampBateau, ["Donnée", "Valeur"], await BateauAsync(baseGreffe, bateau, ct))]),
+            new SectionFiche(SectionMention,
+            [
+                M(ChampType, typePorte, ouverte) with { ListeDeCodes = ouverte ? $"{ReglesInscription.TypesMention} {i.Type}" : null },
+                M(ChampMention, textePorte, ouverte) with { ProposeSelon = ouverte ? ChampType : null, Propositions = textes },
+                M(ChampDate, datePortee, ouverte), M(ChampHorsCertificat, horsCertificat ? "oui" : "", ouverte),
+                CriteresConsultation.Tableau(ChampPortees, ["Date", "Type de mention", "Texte", "N° au registre"], portees),
+            ]),
+            JugementDefinitifV2.SectionFiche(jugement, ouverte && jugement is not null, travail),
+            // La decision et son motif (lot 12) : saisis sur une demande ouverte ; le dernier motif se relit sur une demande close.
+            new SectionFiche(SectionDecision,
+            [
+                M(ChampDecision, Decision(etat), ouverte), M(ReclamationRefusV2.ChampCodeMotif, ouverte ? "" : decide.Code, ouverte),
+                M(ReclamationRefusV2.ChampMotif, ouverte ? "" : decide.Texte, ouverte), M(ReclamationRefusV2.ChampDateReception, "", ouverte),
+                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
+            ]),
+            new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte), M(EcrivainMentionsEnMarge.SansFraisPostaux, "", ouverte)]),
+            new SectionFiche(EditionsRcsV2.Etape, [.. CasesEditions.Select(c => M(c, "", ouverte))]),
             new SectionFiche(SectionDebiteursBiens,
             [
                 CriteresConsultation.Tableau(ChampDebiteurs, ["Civilité", "Désignation", "Dénomination", "Siren"],
@@ -205,19 +148,28 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
                               b["Valeur"] is decimal v ? v.ToString("0.00", CultureInfo.InvariantCulture) : ""],
                         ct, new SqlParameter("@i", inscription))),
             ]),
-            // Le montant de la creance qui fixe le palier de l'article de la mention (lot 12, en-tete) ; vide sans creance.
+            // Le montant de la creance fixe le palier de l'article de la mention (ArticlesInscriptionV2).
             new SectionFiche(SectionCreance, [new(ChampCreance, creance)]),
-            // La decision et son motif (lot 12) : saisis sur une demande ouverte ; le dernier motif se relit sur une demande close.
-            new SectionFiche(SectionDecision,
-            [
-                M(ChampDecision, Decision(etat), ouverte), M(ReclamationRefusV2.ChampCodeMotif, ouverte ? "" : motif.Code, ouverte),
-                M(ReclamationRefusV2.ChampMotif, ouverte ? "" : motif.Texte, ouverte), M(ReclamationRefusV2.ChampDateReception, "", ouverte),
-                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
-            ]),
-            new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte)]),
-            // Les cases « Sans … » des editions de la decision (EcrivainMentionsEnMarge, EditionsRcsV2.Retenues ; lot 12 du plan-0b5d53ce).
-            new SectionFiche(EditionsRcsV2.Etape, [.. CasesEditions.Select(c => M(c, "", ouverte))]),
-        ]);
+            new SectionFiche(SectionBateau, [CriteresConsultation.Tableau(ChampBateau, ["Donnée", "Valeur"], await BateauAsync(baseGreffe, bateau, ct))]),
+        ])
+        {
+            LectureSeule = !ouverte, Motif = motif, Precisions = visee.Precisions, GestesInactifs = inactifs,
+            Effet = ouverte ? await EffetAsync(baseGreffe, i, visee, travail, ct) : null,
+            SectionsUtiles = [SectionMention, .. jugement is null ? Array.Empty<string>() : [JugementDefinitifV2.Section], SectionDecision, FacturationV2.Etape, EditionsRcsV2.Etape, SectionDebiteursBiens, SectionCreance,
+                .. i.Bateau ? [SectionBateau] : Array.Empty<string>()],
+        };
+    }
+
+    /// <summary>Ce que « Valider » fera : la mention portée, l'inscription qui reste en vigueur, sa péremption si la mention la change, les éditions.</summary>
+    private static async Task<string> EffetAsync(SqlConnection cn, DemandeInscriptionV2.Inscription i, ListeInscriptions.Visee visee, DateTime travail, CancellationToken ct)
+    {
+        if (i.Bateau) return "Une mention sur un bateau ne se valide pas encore ici ; la demande peut être réclamée, mise en attente ou refusée.";
+        var peremption = "";
+        if (i.Type == "N" && (await ReglesInscription.TypesAsync(cn, null, i.Date, i.Type, ct)).FirstOrDefault() is { } type
+            && EcrivainRenouvellementInscription.Peremption(travail, type.Reglages.GetValueOrDefault("NbAnneeDeValidite"), type.Reglages.GetValueOrDefault("NbMoisDeValidite")) is { } p)
+            peremption = $" Une première mention de nantissement judiciaire définitif porte la péremption au {FormeLigne.Date(p)}.";
+        return $"Décision « {EcrivainMentionsEnMarge.Valider} » : la mention est portée sur l'inscription {visee.Numero}, à la date du {FormeLigne.Date(travail)} si vous n'en saisissez pas d'autre. L'inscription n'est pas radiée, même par une mainlevée partielle.{peremption} " +
+               "Éditions produites : la lettre d'envoi, la facture, le certificat de mention en marge et le bordereau de numérisation.";
     }
 
     private static ChampFiche M(string libelle, string valeur, bool modifiable) => new(libelle, valeur) { Modifiable = modifiable };
@@ -237,7 +189,8 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran
         """;
 
     private const string Biens = """
-        SELECT TypeBien, CategorieBien, Description, Nombre, Valeur FROM rcs.BienGreve WHERE IdSurete = @i ORDER BY Ordre, Id
+        SELECT COALESCE(NULLIF(t.Libelle, ''), b.TypeBien) AS TypeBien, COALESCE(NULLIF(c.Libelle, ''), b.CategorieBien) AS CategorieBien, b.Description, b.Nombre, b.Valeur
+        FROM rcs.BienGreve AS b LEFT JOIN rcs.TypeBien AS t ON t.Code = b.TypeBien LEFT JOIN rcs.CategorieBien AS c ON c.Code = b.CategorieBien WHERE b.IdSurete = @i ORDER BY b.Ordre, b.Id
         """;
 
     /// <summary>Les donnees du bateau d'une inscription maritime (rcs.Navire), une ligne par champ d'OPEG_BATEAU dans l'ordre ou

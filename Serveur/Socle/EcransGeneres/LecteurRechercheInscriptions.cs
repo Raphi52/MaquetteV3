@@ -42,10 +42,10 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
 
     private const string NomPartie = "COALESCE(NULLIF(LTRIM(RTRIM({0}.Denomination)), ''), NULLIF(LTRIM(RTRIM({0}.Designation)), ''), LTRIM(RTRIM(CONCAT({0}.Patronyme, ' ', {0}.Prenoms))))";
-    private static string Nom(string alias) => string.Format(CultureInfo.InvariantCulture, NomPartie, alias);
+    internal static string Nom(string alias) => string.Format(CultureInfo.InvariantCulture, NomPartie, alias);
 
-    private static string Partie(string qualite, string filtre) => $"i.Id IN (SELECT b.IdSurete FROM rcs.PartieSureteNommee AS b WHERE b.Qualite = N'{qualite}' AND ({filtre}))";
-    private static string ParNom(string qualite, string p) => Partie(qualite, $"b.Denomination LIKE {p} OR b.Designation LIKE {p} OR CONCAT(b.Patronyme, ' ', b.Prenoms) LIKE {p}");
+    internal static string Partie(string qualite, string filtre) => $"i.Id IN (SELECT b.IdSurete FROM rcs.PartieSureteNommee AS b WHERE b.Qualite = N'{qualite}' AND ({filtre}))";
+    internal static string ParNom(string qualite, string p) => Partie(qualite, $"b.Denomination LIKE {p} OR b.Designation LIKE {p} OR CONCAT(b.Patronyme, ' ', b.Prenoms) LIKE {p}");
 
     /// <summary>Le débiteur est l'entreprise du dossier : la même personne, ou le même SIREN.</summary>
     private static string ParGestion(string p) => $"""
@@ -125,10 +125,10 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
     private static (string Code, string Libelle) EtatDe(bool radiee, DateTime? peremption, DateTime fraicheur)
         => radiee ? ("Validee", "Radiée") : peremption is null ? ("AFaire", "Sans péremption") : peremption <= fraicheur ? ("EnCours", "Périmée") : ("AFaire", EnVigueur);
 
-    private static string Clair(string libelle, string code) => libelle.Length > 0 ? Majuscule(libelle) : code;
+    internal static string Clair(string libelle, string code) => libelle.Length > 0 ? Majuscule(libelle) : code;
     private static string Majuscule(string t) => t.Length == 0 ? t : char.ToUpper(t[0], CultureInfo.GetCultureInfo("fr-FR")) + t[1..];
-    private static string Montant(decimal? m, string monnaie) => m is null ? "" : $"{CriteresConsultation.Euros(m)[..^2]} {monnaie}".TrimEnd();
-    private static DemandeInscriptionV2.Lecture Hors(SqlConnection cn) => (sql, ct, p) => LectureV2.LireAsync(cn, sql, ct, p);
+    internal static string Montant(decimal? m, string monnaie) => m is null ? "" : $"{CriteresConsultation.Euros(m)[..^2]} {monnaie}".TrimEnd();
+    internal static DemandeInscriptionV2.Lecture Hors(SqlConnection cn) => (sql, ct, p) => LectureV2.LireAsync(cn, sql, ct, p);
 
     [GeneratedRegex(@"^\d{4}[A-Z]\d+$")]
     private static partial Regex NumeroDeGestion();
@@ -335,7 +335,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
                 foreach (var c in liste.Colonnes)
                 {
                     var valeur = l.Cellules[c.Titre];
-                    clair[c.Titre] = c.Reference is { } table ? await DireAsync(table, valeur, ct)
+                    clair[c.Nu] = c.Reference is { } table ? await DireAsync(table, valeur, ct)
                         : c.Nom == "CodeGreffe" ? await DireAsync("ref.Greffe", valeur, ct)
                         : c.Nature == Contenu.Nature.Montant && decimal.TryParse(valeur, CultureInfo.InvariantCulture, out var m) ? Montant(m, "")
                         : c.Titre == "SIREN" ? FormeLigne.Siren(valeur) : Qualites.GetValueOrDefault(valeur, valeur);
