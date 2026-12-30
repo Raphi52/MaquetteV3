@@ -51,6 +51,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface Etape {
@@ -228,35 +229,39 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
 
         {etapeCourante === 'ETP_EVENEMENT_SURVENU' && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <ZoneSaisir titre="Evenement survenu" nombre={3}>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Evenement survenu</span>
-                <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setSaisie({ ...saisie, evenement: e.target.value })}
-                        disabled={ouverte === null}>
-                  {ouverte === null && <option value="">Depliez une instance de la liste</option>}
-                  {horsListe && <option value="">Choisissez un evenement</option>}
-                  {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
-                </select>
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
-                <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement}
-                       onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
-              </label>
-              <label className="rig-eg-case">
-                <input type="checkbox" checked={certificat} onChange={(e) => { const { certificat: _, ...reste } = saisie; setSaisie(e.currentTarget.checked ? { ...reste, certificat: true } : reste) }} />
-                <span>Editer un certificat de dépôt</span>
-              </label>
-            </ZoneSaisir>
-            {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
-            {horsListe && !disparue && <p className="rig-eg-note" role="note">L’événement {saisie.evenement} n’est pas proposé pour {ouverte} : choisissez-en un autre.</p>}
-            {disparue && <p className="rig-eg-note" role="note">L’instance {ouverte} n’est plus dans la liste : dépliez-en une autre pour y poser ce dépôt, ou « Repartir à vide ».</p>}
-            {ouverte !== null && !disparue && (
-              <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
-                <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
-                  Enregistrer le depot sur {ouverte}</button>
-              </div>
-            )}
+            <Mosaique>
+              <Bloc titre="Nouvel evenement survenu" teinte="orange" large>
+                <ZoneSaisir titre="Evenement survenu" nombre={3}>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Evenement survenu</span>
+                    <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setSaisie({ ...saisie, evenement: e.target.value })}
+                            disabled={ouverte === null}>
+                      {ouverte === null && <option value="">Depliez une instance de la liste</option>}
+                      {horsListe && <option value="">Choisissez un evenement</option>}
+                      {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
+                    </select>
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
+                    <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement}
+                           onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
+                  </label>
+                  <label className="rig-eg-case">
+                    <input type="checkbox" checked={certificat} onChange={(e) => { const { certificat: _, ...reste } = saisie; setSaisie(e.currentTarget.checked ? { ...reste, certificat: true } : reste) }} />
+                    <span>Editer un certificat de dépôt</span>
+                  </label>
+                </ZoneSaisir>
+                {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
+                {horsListe && !disparue && <p className="rig-eg-note" role="note">L’événement {saisie.evenement} n’est pas proposé pour {ouverte} : choisissez-en un autre.</p>}
+                {disparue && <p className="rig-eg-note" role="note">L’instance {ouverte} n’est plus dans la liste : dépliez-en une autre pour y poser ce dépôt, ou « Repartir à vide ».</p>}
+                {ouverte !== null && !disparue && (
+                  <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
+                      Enregistrer le depot sur {ouverte}</button>
+                  </div>
+                )}
+              </Bloc>
+            </Mosaique>
             <Annonce texte={annonce} />
           </div>
         )}
