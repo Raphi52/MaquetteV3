@@ -382,7 +382,7 @@ describe('dans l’écran des comptes annuels', () => {
     expect(container.textContent).toContain('Rien n’est encore enregistré.')
     expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(false)
     // Le panneau n'est que dans le bloc « Pièces jointes ».
-    expect([...container.querySelectorAll('[aria-label="Analyse du dépôt"]')].map((p) => p.closest('.rig-eg-bloc')?.getAttribute('aria-label'))).toEqual(['Pièces jointes'])
+    expect([...container.querySelectorAll('[aria-label="Analyse du dépôt"]')].map((p) => p.closest('.rig-bloc')?.getAttribute('aria-label'))).toEqual(['Pièces jointes'])
   })
 
   it('un autre flux choisi dans l’écran, puis « Réclamer avec ces motifs » : ni décision ni motif posés, la réclamation n’est pas préremplie', async () => {
