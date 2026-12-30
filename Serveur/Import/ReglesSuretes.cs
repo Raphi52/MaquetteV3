@@ -31,7 +31,7 @@ public sealed class ReglesSuretes : IReglesImport
     [
         .. Suretes.Listes.Select(l => l.Regle()), Reglages, ActesAdmis, PiecesParForme,
         Navires, PersonnesCoproprietaires, IdentitesCoproprietaires, Coproprietes, LesSuretes,
-        PersonnesDebitrices, IdentitesDebitrices, Debiteurs, PersonnesDuRepertoire, IdentitesDuRepertoire, PersonnesCreancieres, IdentitesCreancieres, Creanciers,
+        PersonnesDebitrices, IdentitesDebitrices, Debiteurs, PersonnesDuRepertoire, IdentitesDuRepertoire, EntreesDuRepertoire, PersonnesCreancieres, IdentitesCreancieres, Creanciers,
         PersonnesActrices, IdentitesActrices, Acteurs, PersonnesEmettrices, IdentitesEmettrices, Emettrices,
         Biens, PersonnesNanties, IdentitesNanties, LesParts, Formalites, MentionsSansFormalite, RadiationsSansFormalite, Actes, Commandes,
         PersonnesDAppui, IdentitesDAppui, Appuis,
@@ -209,8 +209,7 @@ public sealed class ReglesSuretes : IReglesImport
 
     // ------------------------------------------------------------------------------------------------ Le creancier
 
-    /// <summary>L'entree du repertoire des creanciers habituels : une personne, que ses creances nomment. Le repertoire lui-meme (son abrege, ses entrees retirees) n'a pas de lecteur : rcs.Repertoire
-    /// le reprendra avec celui des parties et des intervenants.</summary>
+    /// <summary>L'entree du repertoire des creanciers habituels : une personne, que ses creances nomment. Son abrege, son greffe et son retrait : <see cref="EntreesDuRepertoire"/>.</summary>
     private static TableImport PersonnesDuRepertoire => Personne(Repertoire, CleRepertoire, SelonCivilite("CRRPR_CIVILITE"), []);
 
     private static TableImport IdentitesDuRepertoire
@@ -219,7 +218,8 @@ public sealed class ReglesSuretes : IReglesImport
         {
             var regle = Identite(Repertoire, CleRepertoire,
                 [
-                    new("CRRPR_ID_ADRBS", "IdAdresse"), new("CRRPR_CIVILITE", "Civilite", Conversion.VideEnNull), new("CRRPR_NOM", "Denomination"), new("CRRPR_FORME_JURIDIQUE_UTI", "FormeJuridique", Conversion.VideEnNull),
+                    new("CRRPR_ID_ADRBS", "IdAdresse"), new("CRRPR_CIVILITE", "Civilite", Conversion.VideEnNull), new("CRRPR_NOM", "Denomination"), new("CRRPR_PRENOMS", "Prenoms"),
+                    new("CRRPR_NOM_USAGE", "NomUsage"), new("CRRPR_FORME_JURIDIQUE_UTI", "FormeJuridique", Conversion.VideEnNull),
                     new("CRRPR_NUM_SIREN", "SirenDeclare", new Conversion("sans les blancs de sa colonne de largeur fixe", "RTRIM({0})")),
                 ], [], complement: false);
             return regle with
@@ -228,7 +228,7 @@ public sealed class ReglesSuretes : IReglesImport
                 {
                     ColonnesEcartees =
                     [
-                        .. EcartsDeListe.Ecarter("CRRPR_", ("aide a la saisie du repertoire, sans lecteur dans la V3 : rcs.Repertoire la reprendra", "ABREGE SUPPRIME RCS_VILLE")),
+                        .. EcartsDeListe.Ecarter("CRRPR_", ("champ que RIG v2 masque a l'agent (OPE_CREANREP.cs), vide dans les 1 085 entrees de RIG_DEV", "TEXTE_CREANCIER")),
                         ReglesPersonnes.SousAdresse("CRRPR_ID_SSADR_X", "CRRPR_ID_ADRBS"),
                     ],
                 },
@@ -236,6 +236,14 @@ public sealed class ReglesSuretes : IReglesImport
             };
         }
     }
+
+    /// <summary>L'entree elle-meme (RCS-218, lot 6 du plan-502d009e) : son abrege, tel quel meme en double, son greffe, et si la saisie la propose encore.</summary>
+    private static TableImport EntreesDuRepertoire => ReglesPersonnes.Regle("rcs.Repertoire", Repertoire, new OrigineV2(Repertoire, CleRepertoire,
+        [
+            new("", "Usage", Conversion.Constante("Creancier")), new("CRRPR_ABREGE", "Abrege"), De("IdIdentite", "son nom : l'identite de meme numero V2", CleRepertoire),
+            new("CRRPR_RCS_VILLE", "CodeGreffe", Conversion.VideEnNull), new("CRRPR_SUPPRIME", "EstActif", new Conversion("retiree : plus proposee a la saisie", "CAST(1 - {0} AS bit)")),
+        ]) { EstComplement = true },
+        ("IdIdentite", Repertoire));
 
     private static readonly Reunion[] CreanciersConnus =
     [

@@ -296,6 +296,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RADINS: 'feuille-barree',
   PROC_REN: 'calendrier-jours',
   PROC_XINS: 'crayon-ligne',
+  PROC_CREANREP: 'fiche-contact',
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',
