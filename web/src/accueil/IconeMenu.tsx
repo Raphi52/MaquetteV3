@@ -166,6 +166,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'Injonctions de payer': 'billet',
   'Endettement': 'cadenas',
   'Suivis': 'pouls',
+  'Endettement, états et registre': 'feuille-texte',
   'Tarifs': 'etiquette',
   'Expresso': 'tasse',
   'Clients': 'fiche-contact',
