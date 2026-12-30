@@ -1,0 +1,76 @@
+/* ============================================================
+   LE DOSSIER OUVERT, SES PANNEAUX ET SES FENETRES A L'ALLURE « LA COULÉE NETTE » (plan-3f307c79, lot 4, 30/12/2026).
+   Les blocs eux-memes : rig-blocs.css ; ici, ce que le dossier leur change : une colonne a cote du document, donc des bandeaux plus bas et
+   des champs serres. L'arbre, le document et les listes de pieces gardent leur agencement (rig-accueil.css, rig-ruban.css).
+   Chargee APRES rig-blocs.css et rig-ruban.css. tests/CharteCheck mesure chaque « color » de cette feuille.
+   ============================================================ */
+
+/* --- LE BANDEAU, plus bas que celui d'un formulaire en pleine page : la place va aux champs et au document. --- */
+:is(.rig-infos, .rig-accordeon, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau) .rig-bloc { border-radius: 14px; }
+:is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau) .rig-bloc__tete { min-height: 46px; padding: 6px 14px; gap: 10px; }
+:is(.rig-infos, .rig-accordeon, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau) .rig-bloc__tete > .rig-vignette,
+.rig-accordeon__ligne > .rig-vignette { width: 30px; height: 30px; flex: none; }
+:is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau) .rig-bloc__titre { font-size: calc(var(--rig-lettre) * 1.15); }
+:is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau) .rig-bloc__corps { padding: 12px 14px 16px; }
+
+/* --- LES INFORMATIONS DU DOSSIER : une section, un bloc qui se replie. Replie, il ne s'etire pas a la hauteur de son voisin. --- */
+.rig-infos .rig-mosaique { flex: none; gap: 14px; padding-top: 4px; }
+.rig-infos__section.rig-bloc { padding: 0; border: 0; }
+.rig-infos__section.rig-bloc:not([open]) { align-self: start; }
+.rig-infos__section > .rig-infos__titre { flex-wrap: wrap; font: 650 calc(var(--rig-lettre) * 1.15)/1.25 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
+.rig-infos__section > .rig-infos__titre:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -3px; border-radius: 14px; }
+.rig-infos__section > .rig-infos__titre > .rig-infos__table { min-width: 0; overflow-wrap: anywhere; color: var(--rig-texte); }
+.rig-infos__section > .rig-infos__titre > .rig-infos__compte { color: var(--rig-surface); background: var(--rig-lm-teinte-texte); }
+.rig-infos__section > .rig-champs.rig-bloc__champs { padding: 12px 14px 16px; }
+.rig-infos__section .rig-bloc__champs { grid-template-columns: repeat(auto-fill, minmax(max(150px, (100% - 32px) / 3), 1fr)); gap: 12px 16px; align-items: start; }
+.rig-infos__section .rig-saisie-champ .rig-saisie-champ__saisie { width: 100%; box-sizing: border-box; min-height: 2.3em; padding: 5px 10px; border: 1px solid var(--rig-bord); border-radius: 9px; background: var(--rig-champ); font-size: var(--rig-lettre); }
+.rig-infos__section .rig-saisie-champ .rig-infos__long { min-height: 0; }
+/* Le nom d'une colonne se pose au survol, par-dessus ce qui suit : sous sa case, il laissait un vide de deux lignes a chaque champ. */
+.rig-infos__section .rig-saisie-champ { position: relative; }
+.rig-infos__section .rig-saisie-champ__colonne { position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 2; padding: 2px 8px; border-radius: 6px; pointer-events: none; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); background: var(--rig-surface); }
+.rig-infos__section > .rig-infos__ligne { margin: 0 14px; padding: 7px 0; }
+.rig-infos__section > .rig-infos__ligne:last-child { padding-bottom: 14px; }
+.rig-infos__section > .rig-infos__ligne > .rig-champs.rig-bloc__champs { padding: 10px 0 4px; }
+.rig-infos .rig-frise :is(.rig-frise__compte, .rig-frise__requis-restants) { font-size: var(--rig-lettre-petite); }
+:is(.rig-infos, .rig-guide__controle, .rig-vged__defauts-liste) .rig-bouton { font-size: var(--rig-lettre-petite); }
+.rig-infos__demande { overflow-wrap: anywhere; }
+.rig-ruban__tete > .rig-bouton--plat { font-size: min(var(--rig-lettre-petite), 14px); }
+.rig-guide__controle .rig-saisie-champ__requis { font: 700 var(--rig-lettre-petite)/1 var(--rig-font); letter-spacing: 0; text-transform: none; }
+:is(.rig-accordeon, .rig-guide__controle) :is(.rig-saisie-champ__refus, .rig-saisie-champ__manque) { font-size: var(--rig-lettre-petite); }
+
+/* --- LES ETAPES : une etape, un bloc ; sa ligne en est le bandeau. L'etape choisie est en couleur pleine. --- */
+.rig-accordeon__etapes { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 10px; padding: 10px 12px; }
+.rig-accordeon__etape.rig-bloc { border-bottom: 0; }
+.rig-accordeon__etape > .rig-accordeon__ligne { min-height: 46px; padding: 6px 12px; gap: 10px; background: color-mix(in srgb, var(--rig-lm-teinte) 24%, transparent); }
+.rig-accordeon__etape > .rig-accordeon__ligne:hover { background: color-mix(in srgb, var(--rig-lm-teinte) 34%, transparent); }
+.rig-accordeon__etape--ouverte > .rig-accordeon__ligne { box-shadow: none; }
+.rig-accordeon__etape > .rig-accordeon__ligne .rig-accordeon__nom { font: 650 calc(var(--rig-lettre) * 1.08)/1.25 var(--rig-font); color: color-mix(in srgb, var(--rig-lm-teinte-texte) 70%, var(--rig-texte)); }
+.rig-accordeon__etape > .rig-accordeon__ligne :is(.rig-accordeon__fiches, .rig-accordeon__source, .rig-accordeon__requis) { color: var(--rig-texte); }
+.rig-accordeon__etape > .rig-accordeon__ligne .rig-accordeon__defaut { color: color-mix(in srgb, var(--rig-alerte) 60%, var(--rig-texte)); }
+.rig-accordeon__etape > .rig-accordeon__ligne .rig-accordeon__compte { font: 600 var(--rig-lettre-petite)/1.5 var(--rig-font); color: var(--rig-texte); background: color-mix(in srgb, var(--rig-surface) 60%, transparent); }
+.rig-accordeon__etape > .rig-accordeon__ligne .rig-accordeon__chevron { width: 15px; height: 15px; stroke: var(--rig-texte-2); }
+.rig-accordeon__etape--choisie.rig-bloc { box-shadow: inset 0 0 0 3px var(--rig-lm-teinte-texte); }
+.rig-accordeon__etape > .rig-accordeon__corps { padding: 12px 14px 16px; }
+.rig-accordeon .rig-saisie-champ__colonne { font-size: var(--rig-lettre-petite); }
+@container (min-width: 900px) {
+  .rig-accordeon__etapes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+
+/* --- LES FENETRES : deux blocs par ligne quand la fenetre est assez large, sinon l'un sous l'autre. --- */
+.rig-impression.rig-panneau > .rig-kicker { letter-spacing: .06em; }
+.rig-impression .rig-bloc__corps { display: grid; gap: 12px; }
+.rig-impression.rig-panneau .rig-bloc .rig-saisie-champ__libelle { padding-left: 0; }
+.rig-impression.rig-panneau .rig-bloc .rig-bascule { justify-self: start; font-size: var(--rig-lettre); }
+.rig-impression.rig-panneau .rig-bloc .rig-saisie-cases label { padding-left: 0; font-size: var(--rig-lettre); }
+.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton,
+.rig-tcw__dialogue-pied .rig-bouton { min-height: 40px; font-size: var(--rig-lettre); }
+.rig-tcw__dialogue-corps { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); gap: 14px; }
+.rig-tcw__dialogue .rig-tcw__adresse.rig-bloc__champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Le controle de delivrance, dans la commande ouverte : le bandeau remplace l'espace de la zone. */
+.rig-tcw__zone.rig-bloc { gap: 0; padding: 0; }
+.rig-tcw__zone.rig-bloc > .rig-bloc__tete { align-items: center; }
+.rig-tcw__zone.rig-bloc > .rig-bloc__corps { display: flex; flex-direction: column; gap: var(--rig-esp-2); }
+
+@media (max-width: 1200px) {
+  .rig-tcw__dialogue-corps { grid-template-columns: minmax(0, 1fr); }
+}

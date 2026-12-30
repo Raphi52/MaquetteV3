@@ -25,6 +25,8 @@ import { appeler } from '../pont'
 import { Saisie } from '../session'
 import { allerEtape, suivreEtapeVisible } from './pagination'
 import type { ChampSaisieVue, DefilementVue, EtapesVue, GestePlan, PageEtapeVue, PasEtapeVue, RecapVue } from './types'
+import { famillesDe } from '../composants/blocs'
+import type { Teinte } from '../composants/ListeModerne'
 import { Vignette } from '../composants/Vignette'
 
 export interface ProprietesEtapes {
@@ -75,6 +77,7 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, o
     return suivreEtapeVisible(z, (index) => planCourant.current('etapeVisible', index))
   }, [pagination])
 
+  const familles = famillesDe(etapes.pas.map((p) => p.titre))
   return (
     <div className="rig-vged__guide rig-vged__donnees rig-accordeon">
       <div className="rig-accordeon__cadre">
@@ -83,7 +86,7 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, o
           {etapes.pages.map((page, index) => {
             const pas = etapes.pas[index]
             return pas
-              ? <Etape key={index} pas={pas} page={page} index={index} choisie={index === choisie} choisir={choisir} plan={plan} />
+              ? <Etape key={index} pas={pas} page={page} index={index} teinte={familles[index]!.teinte} choisie={index === choisie} choisir={choisir} plan={plan} />
               : null
           })}
         </div>
@@ -118,10 +121,10 @@ function Numeros({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
   )
 }
 
-/** Une etape de l'accordeon : sa ligne, puis ses champs quand elle est depliee. */
-function Etape({ pas, page, index, choisie, choisir, plan }:
-  { pas: PasEtapeVue, page: PageEtapeVue, index: number, choisie: boolean, choisir: ((index: number) => void) | undefined, plan: GestePlan }) {
-  const classes = 'rig-accordeon__etape rig-accordeon__etape--' + pas.etat
+/** Une etape de l'accordeon : un bloc a la teinte de sa famille. Sa ligne en est le bandeau, ses champs viennent dessous quand elle est depliee. */
+function Etape({ pas, page, index, teinte, choisie, choisir, plan }:
+  { pas: PasEtapeVue, page: PageEtapeVue, index: number, teinte: Teinte, choisie: boolean, choisir: ((index: number) => void) | undefined, plan: GestePlan }) {
+  const classes = 'rig-bloc rig-lm-t-' + teinte + ' rig-accordeon__etape rig-accordeon__etape--' + pas.etat
     + (page.ouverte ? ' rig-accordeon__etape--ouverte' : '')
     + (pas.courant ? ' rig-accordeon__etape--courante' : '')
     + (choisie ? ' rig-accordeon__etape--choisie' : '')

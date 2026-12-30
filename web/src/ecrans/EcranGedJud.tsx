@@ -63,6 +63,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface DocGed {
@@ -700,207 +701,205 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <Intitule className="rig-kicker">{s.decision} — {s.id === undefined ? `minute ${s.minute}` : `${s.typeEntite ?? ''} ${s.instance}`.trim()}</Intitule>
-            <div className="rig-criteres__actions">
-              <button className="rig-bouton" onClick={() => void afficher(s)}>Afficher le document</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Imprimer')}>Imprimer</button>{' '}
-              <button className="rig-bouton rig-bouton--plat"
-                      onClick={() => { if (s.id === undefined) setAction('Envoyer par e-mail'); else preparerDiffusion(s) }}>Envoyer par e-mail</button>{' '}
-              {s.id !== undefined && (
-                <><button className="rig-bouton rig-bouton--plat" onClick={() => void preparerLiaison(s)}>Lier à une décision</button>{' '}</>
-              )}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Envoyer par courrier')}>Envoyer par courrier</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setHistorique(!historique)}>Historique</button>
-              {s.id !== undefined && etatsGed.length > 0 && (
-                <>{' '}<button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { setAnnonce(null); setEnModification(true) }}>
-                  Modifier le document</button></>
-              )}
-            </div>
-            {modification !== null && (
-              <div className="rig-criteres__bloc">
-                <Intitule className="rig-kicker">Modifier le document</Intitule>
-                <AvisCroises choix={choix} />
-                <ZoneSaisir titre="Modifier le document" nombre={(modification.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
-                  {natures.length > 0 && (
-                    <ChampTenu libelle="Nature doc GED" erreur={enRouge.nature}>{(controle) => (
-                      <select {...controle} value={modification.nature} onChange={(e) => changerModif({ nature: e.target.value })}>
-                        {modification.nature !== '' && !natures.some((n) => n.code === modification.nature) && <option value={modification.nature}>{modification.nature}</option>}
-                        {modification.nature === '' && <option value="">(aucune)</option>}
-                        {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
-                      </select>
-                    )}</ChampTenu>
-                  )}
-                  <ChampTenu libelle="État" erreur={enRouge.etat}>{(controle) => (
-                    <select {...controle} value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
-                      {!etatsGed.some((e) => e.code === modification.etat) && <option value={modification.etat}>{modification.etat}</option>}
-                      {etatsGed.map((e) => <option key={e.code} value={e.code}>{e.libelle || e.code}</option>)}
-                    </select>
-                  )}</ChampTenu>
-                  {modification.etat === 'R' && (
-                    <ChampTenu libelle="Motif rejet" erreur={enRouge.motif}>{(controle) => (
-                      <input {...controle} maxLength={1000} value={modification.motif} onChange={(e) => changerModif({ motif: e.target.value })} />
-                    )}</ChampTenu>
-                  )}
-                  <ChampTenu libelle="Libellé" pleine erreur={enRouge.commentaire}>{(controle) => (
-                    <input {...controle} maxLength={1000} value={modification.commentaire} onChange={(e) => changerModif({ commentaire: e.target.value })} />
-                  )}</ChampTenu>
-                </ZoneSaisir>
+            <Mosaique>
+              <Bloc titre={`${s.decision} — ${s.id === undefined ? `minute ${s.minute}` : `${s.typeEntite ?? ''} ${s.instance}`.trim()}`} teinte="bleu" sujet="Document" large>
                 <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument(s.id!, modification)}>Enregistrer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={fermerModification}>Annuler</button>
-                </div>
-              </div>
-            )}
-            {volet !== null && volet.genre !== 'depot' && horsGed(s) !== null && <p className="rig-eg-note" role="note">{horsGed(s)}</p>}
-            {decisionsDuDocument !== null && (
-              <div className="rig-criteres__bloc">
-                <Intitule className="rig-kicker">Lier à une décision judiciaire</Intitule>
-                <ZoneSaisir titre="Décisions de l'affaire" nombre={decisionsDuDocument.length}>
-                  {decisionsDuDocument.map((d) => (
-                    <label key={d.id} className="rig-saisie-champ rig-saisie-champ--pleine">
-                      <span className="rig-saisie-champ__libelle">{`${d.role} — ${d.libelle}${d.date ? ' du ' + dateCourte(d.date.slice(0, 10)) : ''}`}</span>
-                      <input type="checkbox" checked={choisies.includes(d.id)}
-                             onChange={(e) => cocherDecision(d.id, e.target.checked)} />
-                    </label>
-                  ))}
-                </ZoneSaisir>
-                {decisionsPerdues > 0 && (
-                  <p className="rig-eg-note" role="note">{decisionsPerdues > 1 ? `${decisionsPerdues} décisions que vous aviez cochées ne sont plus` : '1 décision que vous aviez cochée n’est plus'} dans cette affaire : rien n’y sera lié.</p>
-                )}
-                <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi}
-                          onClick={() => void jouer('EcranGedJud.Lier', s.document, choisies).then((fait) => { if (fait) { setLiens({}); montrerVolet(s, null) } })}>Enregistrer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setLiens({}); montrerVolet(s, null) }}>Annuler</button>
-                </div>
-              </div>
-            )}
-            {volet?.genre === 'diffusion' && horsGed(s) === null && (
-              <div className="rig-criteres__bloc">
-                <Intitule className="rig-kicker">{`Envoyer par e-mail — ${numeros.length} document${numeros.length > 1 ? 's' : ''}`}</Intitule>
-                {numeros.length < numerosVoulus.length && (
-                  <p className="rig-eg-note" role="note">{numerosVoulus.length - numeros.length > 1 ? `${numerosVoulus.length - numeros.length} documents à envoyer ne sont plus` : '1 document à envoyer n’est plus'} dans la GED : {numerosVoulus.length - numeros.length > 1 ? 'ils ne partiront pas' : 'il ne partira pas'}.</p>
-                )}
-                <ZoneSaisir titre="Destinataires" nombre={courriel.destinataires.length * 2 + 3}>
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Modèle de courriel</span>
-                    <select className="rig-saisie-champ__saisie" value={courriel.modele}
-                            onChange={(e) => {
-                              const m = modeles.find((x) => x.type === e.target.value)
-                              changerCourriel({ modele: e.target.value, ...(m ? { objet: m.sujet, texte: m.corps } : {}) })
-                            }}>
-                      <option value="">Choisir un modèle</option>
-                      {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
-                    </select>
-                  </label>
-                  {copies.length > 0 && (
-                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                      <span className="rig-saisie-champ__libelle">Type de copie conforme</span>
-                      <select className="rig-saisie-champ__saisie" value={copieConforme} onChange={(e) => changerCourriel({ copieConforme: e.target.value })}>
-                        <option value="">Aucune : le document tel quel</option>
-                        {copies.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle || c.valeur}</option>)}
-                      </select>
-                    </label>
-                  )}
-                  {proposes.length > 0 && (
-                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                      <span className="rig-saisie-champ__libelle">Ajouter un destinataire connu</span>
-                      <select className="rig-saisie-champ__saisie" value=""
-                              onChange={(e) => {
-                                const p = proposes[Number(e.target.value)]
-                                if (!p) return
-                                // Une liste de diffusion porte plusieurs adresses : une ligne pour chacune, comme les mails separes par « ; » de RIG v2.
-                                const lignes = p.adresse.split(';').map((a) => a.trim()).filter((a) => a !== '').map((adresse) => ({ designation: p.designation, adresse }))
-                                const gardes = courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== '')
-                                changerCourriel({ destinataires: [...gardes, ...lignes.filter((l) => !gardes.some((d) => d.adresse.trim() === l.adresse))] })
-                              }}>
-                        <option value="" disabled>Choisir dans l’affaire, une liste ou le greffe</option>
-                        {[...new Set(proposes.map((p) => p.groupe))].map((g) => (
-                          <optgroup key={g} label={g}>
-                            {proposes.map((p, i) => p.groupe === g && <option key={i} value={i}>{`${p.designation} — ${p.adresse}`}</option>)}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {courriel.destinataires.map((d, i) => (
-                    <Fragment key={i}>
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">{`Destinataire ${i + 1}`}</span>
-                        <input className="rig-saisie-champ__saisie" value={d.designation}
-                               onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, designation: e.target.value } : x) })} />
-                      </label>
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">{`Adresse mail ${i + 1}`}</span>
-                        <input className="rig-saisie-champ__saisie" type="email" value={d.adresse}
-                               onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, adresse: e.target.value } : x) })} />
-                      </label>
-                    </Fragment>
-                  ))}
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Objet</span>
-                    <input className="rig-saisie-champ__saisie" value={courriel.objet} onChange={(e) => changerCourriel({ objet: e.target.value })} />
-                  </label>
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Texte</span>
-                    <textarea className="rig-saisie-champ__saisie" rows={3} value={courriel.texte} onChange={(e) => changerCourriel({ texte: e.target.value })} />
-                  </label>
-                </ZoneSaisir>
-                <div className="rig-criteres__actions">
+                  <button className="rig-bouton" onClick={() => void afficher(s)}>Afficher le document</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Imprimer')}>Imprimer</button>{' '}
                   <button className="rig-bouton rig-bouton--plat"
-                          onClick={() => changerCourriel({ destinataires: [...courriel.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi}
-                          onClick={() => void jouer('EcranGedJud.Diffuser', numeros, courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
-                                                    courriel.objet, courriel.texte, courriel.modele, copieConforme).then((fait) => { if (fait) { setDiffusion({}); montrerVolet(s, null) } })}>Envoyer</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setDiffusion({}); montrerVolet(s, null) }}>Annuler</button>
+                          onClick={() => { if (s.id === undefined) setAction('Envoyer par e-mail'); else preparerDiffusion(s) }}>Envoyer par e-mail</button>{' '}
+                  {s.id !== undefined && (
+                    <><button className="rig-bouton rig-bouton--plat" onClick={() => void preparerLiaison(s)}>Lier à une décision</button>{' '}</>
+                  )}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Envoyer par courrier')}>Envoyer par courrier</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setHistorique(!historique)}>Historique</button>
+                  {s.id !== undefined && etatsGed.length > 0 && (
+                    <>{' '}<button className="rig-bouton rig-bouton--plat"
+                      onClick={() => { setAnnonce(null); setEnModification(true) }}>
+                      Modifier le document</button></>
+                  )}
                 </div>
-              </div>
-            )}
-            {volet?.genre === 'depot' && (
-              <div className="rig-criteres__bloc">
-                <Intitule className="rig-kicker">{`Insérer un document — ${`${s.typeEntite ?? ''} ${s.instance}`.trim()}`}</Intitule>
-                <ZoneSaisir titre="Document reçu" nombre={natures.length > 0 ? 3 : 2}>
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Fichier (PDF, JPG, PNG, TIFF)</span>
-                    <input className="rig-saisie-champ__saisie" type="file" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"
-                           onChange={(e) => {
-                             const f = e.target.files?.[0]
-                             if (!f) return
-                             void lireEnBase64(f).then((contenu) => setDepot((avant) => ({ ...avant, nom: f.name, contenu, libelle: avant.libelle || f.name.replace(/\.[^.]*$/, '') })))
-                           }} />
-                  </label>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Libellé</span>
-                    <input className="rig-saisie-champ__saisie" maxLength={200} value={recu.libelle} onChange={(e) => changerDepot({ libelle: e.target.value })} />
-                  </label>
-                  {natures.length > 0 && (
-                    <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Nature doc GED</span>
-                      <select className="rig-saisie-champ__saisie" value={recu.nature} onChange={(e) => changerDepot({ nature: e.target.value })}>
-                        <option value="">Celle du greffe par défaut</option>
-                        {recu.nature !== '' && !natures.some((n) => n.code === recu.nature) && <option value={recu.nature}>{recu.nature} (n’est plus proposée)</option>}
-                        {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
+              </Bloc>
+              {modification !== null && (
+                <Bloc titre="Modifier le document" teinte="orange" large>
+                  <AvisCroises choix={choix} />
+                  <ZoneSaisir titre="Modifier le document" nombre={(modification.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
+                    {natures.length > 0 && (
+                      <ChampTenu libelle="Nature doc GED" erreur={enRouge.nature}>{(controle) => (
+                        <select {...controle} value={modification.nature} onChange={(e) => changerModif({ nature: e.target.value })}>
+                          {modification.nature !== '' && !natures.some((n) => n.code === modification.nature) && <option value={modification.nature}>{modification.nature}</option>}
+                          {modification.nature === '' && <option value="">(aucune)</option>}
+                          {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
+                        </select>
+                      )}</ChampTenu>
+                    )}
+                    <ChampTenu libelle="État" erreur={enRouge.etat}>{(controle) => (
+                      <select {...controle} value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
+                        {!etatsGed.some((e) => e.code === modification.etat) && <option value={modification.etat}>{modification.etat}</option>}
+                        {etatsGed.map((e) => <option key={e.code} value={e.code}>{e.libelle || e.code}</option>)}
+                      </select>
+                    )}</ChampTenu>
+                    {modification.etat === 'R' && (
+                      <ChampTenu libelle="Motif rejet" erreur={enRouge.motif}>{(controle) => (
+                        <input {...controle} maxLength={1000} value={modification.motif} onChange={(e) => changerModif({ motif: e.target.value })} />
+                      )}</ChampTenu>
+                    )}
+                    <ChampTenu libelle="Libellé" pleine erreur={enRouge.commentaire}>{(controle) => (
+                      <input {...controle} maxLength={1000} value={modification.commentaire} onChange={(e) => changerModif({ commentaire: e.target.value })} />
+                    )}</ChampTenu>
+                  </ZoneSaisir>
+                  <div className="rig-criteres__actions">
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument(s.id!, modification)}>Enregistrer</button>{' '}
+                    <button className="rig-bouton rig-bouton--plat" onClick={fermerModification}>Annuler</button>
+                  </div>
+                </Bloc>
+              )}
+              {decisionsDuDocument !== null && (
+                <Bloc titre="Lier à une décision judiciaire" teinte="violet" large>
+                  <ZoneSaisir titre="Décisions de l'affaire" nombre={decisionsDuDocument.length}>
+                    {decisionsDuDocument.map((d) => (
+                      <label key={d.id} className="rig-saisie-champ rig-saisie-champ--pleine">
+                        <span className="rig-saisie-champ__libelle">{`${d.role} — ${d.libelle}${d.date ? ' du ' + dateCourte(d.date.slice(0, 10)) : ''}`}</span>
+                        <input type="checkbox" checked={choisies.includes(d.id)}
+                               onChange={(e) => cocherDecision(d.id, e.target.checked)} />
+                      </label>
+                    ))}
+                  </ZoneSaisir>
+                  {decisionsPerdues > 0 && (
+                    <p className="rig-eg-note" role="note">{decisionsPerdues > 1 ? `${decisionsPerdues} décisions que vous aviez cochées ne sont plus` : '1 décision que vous aviez cochée n’est plus'} dans cette affaire : rien n’y sera lié.</p>
+                  )}
+                  <div className="rig-criteres__actions">
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi}
+                            onClick={() => void jouer('EcranGedJud.Lier', s.document, choisies).then((fait) => { if (fait) { setLiens({}); montrerVolet(s, null) } })}>Enregistrer</button>{' '}
+                    <button className="rig-bouton rig-bouton--plat" onClick={() => { setLiens({}); montrerVolet(s, null) }}>Annuler</button>
+                  </div>
+                </Bloc>
+              )}
+              {volet?.genre === 'diffusion' && horsGed(s) === null && (
+                <Bloc titre={`Envoyer par e-mail — ${numeros.length} document${numeros.length > 1 ? 's' : ''}`} teinte="cyan" large>
+                  {numeros.length < numerosVoulus.length && (
+                    <p className="rig-eg-note" role="note">{numerosVoulus.length - numeros.length > 1 ? `${numerosVoulus.length - numeros.length} documents à envoyer ne sont plus` : '1 document à envoyer n’est plus'} dans la GED : {numerosVoulus.length - numeros.length > 1 ? 'ils ne partiront pas' : 'il ne partira pas'}.</p>
+                  )}
+                  <ZoneSaisir titre="Destinataires" nombre={courriel.destinataires.length * 2 + 3}>
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Modèle de courriel</span>
+                      <select className="rig-saisie-champ__saisie" value={courriel.modele}
+                              onChange={(e) => {
+                                const m = modeles.find((x) => x.type === e.target.value)
+                                changerCourriel({ modele: e.target.value, ...(m ? { objet: m.sujet, texte: m.corps } : {}) })
+                              }}>
+                        <option value="">Choisir un modèle</option>
+                        {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
                       </select>
                     </label>
-                  )}
-                </ZoneSaisir>
-                <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" disabled={envoi || recu.contenu === ''}
-                          onClick={() => void jouer('EcranGedJud.Deposer', s.codeTypeEntite, s.idEntite, recu.nom, recu.contenu, recu.libelle, recu.nature)
-                                          .then((fait) => { if (fait) { setDepot({}); montrerVolet(s, null) } })}>Ranger</button>{' '}
-                  <button className="rig-bouton rig-bouton--plat" onClick={() => { setDepot({}); montrerVolet(s, null) }}>Annuler</button>
-                </div>
-              </div>
-            )}
+                    {copies.length > 0 && (
+                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                        <span className="rig-saisie-champ__libelle">Type de copie conforme</span>
+                        <select className="rig-saisie-champ__saisie" value={copieConforme} onChange={(e) => changerCourriel({ copieConforme: e.target.value })}>
+                          <option value="">Aucune : le document tel quel</option>
+                          {copies.map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle || c.valeur}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    {proposes.length > 0 && (
+                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                        <span className="rig-saisie-champ__libelle">Ajouter un destinataire connu</span>
+                        <select className="rig-saisie-champ__saisie" value=""
+                                onChange={(e) => {
+                                  const p = proposes[Number(e.target.value)]
+                                  if (!p) return
+                                  // Une liste de diffusion porte plusieurs adresses : une ligne pour chacune, comme les mails separes par « ; » de RIG v2.
+                                  const lignes = p.adresse.split(';').map((a) => a.trim()).filter((a) => a !== '').map((adresse) => ({ designation: p.designation, adresse }))
+                                  const gardes = courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== '')
+                                  changerCourriel({ destinataires: [...gardes, ...lignes.filter((l) => !gardes.some((d) => d.adresse.trim() === l.adresse))] })
+                                }}>
+                          <option value="" disabled>Choisir dans l’affaire, une liste ou le greffe</option>
+                          {[...new Set(proposes.map((p) => p.groupe))].map((g) => (
+                            <optgroup key={g} label={g}>
+                              {proposes.map((p, i) => p.groupe === g && <option key={i} value={i}>{`${p.designation} — ${p.adresse}`}</option>)}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {courriel.destinataires.map((d, i) => (
+                      <Fragment key={i}>
+                        <label className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{`Destinataire ${i + 1}`}</span>
+                          <input className="rig-saisie-champ__saisie" value={d.designation}
+                                 onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, designation: e.target.value } : x) })} />
+                        </label>
+                        <label className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{`Adresse mail ${i + 1}`}</span>
+                          <input className="rig-saisie-champ__saisie" type="email" value={d.adresse}
+                                 onChange={(e) => changerCourriel({ destinataires: courriel.destinataires.map((x, j) => j === i ? { ...x, adresse: e.target.value } : x) })} />
+                        </label>
+                      </Fragment>
+                    ))}
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Objet</span>
+                      <input className="rig-saisie-champ__saisie" value={courriel.objet} onChange={(e) => changerCourriel({ objet: e.target.value })} />
+                    </label>
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Texte</span>
+                      <textarea className="rig-saisie-champ__saisie" rows={3} value={courriel.texte} onChange={(e) => changerCourriel({ texte: e.target.value })} />
+                    </label>
+                  </ZoneSaisir>
+                  <div className="rig-criteres__actions">
+                    <button className="rig-bouton rig-bouton--plat"
+                            onClick={() => changerCourriel({ destinataires: [...courriel.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi}
+                            onClick={() => void jouer('EcranGedJud.Diffuser', numeros, courriel.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
+                                                      courriel.objet, courriel.texte, courriel.modele, copieConforme).then((fait) => { if (fait) { setDiffusion({}); montrerVolet(s, null) } })}>Envoyer</button>{' '}
+                    <button className="rig-bouton rig-bouton--plat" onClick={() => { setDiffusion({}); montrerVolet(s, null) }}>Annuler</button>
+                  </div>
+                </Bloc>
+              )}
+              {volet?.genre === 'depot' && (
+                <Bloc titre={`Insérer un document — ${`${s.typeEntite ?? ''} ${s.instance}`.trim()}`} teinte="orange" large>
+                  <ZoneSaisir titre="Document reçu" nombre={natures.length > 0 ? 3 : 2}>
+                    <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">Fichier (PDF, JPG, PNG, TIFF)</span>
+                      <input className="rig-saisie-champ__saisie" type="file" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"
+                             onChange={(e) => {
+                               const f = e.target.files?.[0]
+                               if (!f) return
+                               void lireEnBase64(f).then((contenu) => setDepot((avant) => ({ ...avant, nom: f.name, contenu, libelle: avant.libelle || f.name.replace(/\.[^.]*$/, '') })))
+                             }} />
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Libellé</span>
+                      <input className="rig-saisie-champ__saisie" maxLength={200} value={recu.libelle} onChange={(e) => changerDepot({ libelle: e.target.value })} />
+                    </label>
+                    {natures.length > 0 && (
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">Nature doc GED</span>
+                        <select className="rig-saisie-champ__saisie" value={recu.nature} onChange={(e) => changerDepot({ nature: e.target.value })}>
+                          <option value="">Celle du greffe par défaut</option>
+                          {recu.nature !== '' && !natures.some((n) => n.code === recu.nature) && <option value={recu.nature}>{recu.nature} (n’est plus proposée)</option>}
+                          {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
+                        </select>
+                      </label>
+                    )}
+                  </ZoneSaisir>
+                  <div className="rig-criteres__actions">
+                    <button className="rig-bouton rig-bouton--fort" disabled={envoi || recu.contenu === ''}
+                            onClick={() => void jouer('EcranGedJud.Deposer', s.codeTypeEntite, s.idEntite, recu.nom, recu.contenu, recu.libelle, recu.nature)
+                                            .then((fait) => { if (fait) { setDepot({}); montrerVolet(s, null) } })}>Ranger</button>{' '}
+                    <button className="rig-bouton rig-bouton--plat" onClick={() => { setDepot({}); montrerVolet(s, null) }}>Annuler</button>
+                  </div>
+                </Bloc>
+              )}
+              {historique && (
+                <Bloc titre="Historique" teinte="ardoise" large>
+                  {s.historiques.length > 0
+                    ? <ul className="rig-historique__liste">{s.historiques.map((h, i) => <li key={i}>{h}</li>)}</ul>
+                    : <p className="rig-nonmaq__texte">L'historique de ce document n'est pas encore relu dans la base de l'ancien RIG.</p>}
+                </Bloc>
+              )}
+            </Mosaique>
+            {volet !== null && volet.genre !== 'depot' && horsGed(s) !== null && <p className="rig-eg-note" role="note">{horsGed(s)}</p>}
             <Annonce texte={annonce} />
-            {historique && s.historiques.length > 0 && (
-              <ul className="rig-historique__liste">
-                {s.historiques.map((h, i) => <li key={i}>{h}</li>)}
-              </ul>
-            )}
-            {historique && s.historiques.length === 0 && (
-              <p className="rig-nonmaq__texte">L'historique de ce document n'est pas encore relu dans la base de l'ancien RIG.</p>
-            )}
           </div>
         )}
 

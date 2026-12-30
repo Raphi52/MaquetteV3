@@ -9,12 +9,11 @@ import { EnCours } from '../composants/ListeModerne'
 import { Mosaique } from '../composants/Mosaique'
 import { ChampCommune } from '../composants/SaisieAdresse'
 import { Intitule, Vignette } from '../composants/Vignette'
-import { appeler } from '../pont'
 import type { ChampEcranVue, DescripteurEcranVue, MarcheEcranVue } from '../plan/types'
 import {
   AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CLIENT_EXPEDITION, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, FACTURATION, GESTION,
   HORS_RCS, INSCRIPTION, LA_DECISION, MENTION, MENTION_VISIBLE, MONNAIE, MONTANT, NOM_CREANCIER, NOM_DEBITEUR, RECAPITULATIF, REPERTOIRE, SIREN_DEBITEUR, TYPE, TYPES_COURANTS, court, chercher, lireArticles,
-  lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
+  lireEditions, lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
 } from './endettement/inscription'
 import { ChoixArticles, ChoixClient, ChoixPersonne, REGISTRE, REPERTOIRE_CREANCIERS, Recherche, Suivants, creancierDe, estDebiteur, estPhysique, horsRcsDe, identiteDe } from './endettement/Personnes'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
@@ -334,7 +333,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
             <TableLignes d={d} vue={vue} lignes={lignes.map((l) => ({ ...l, nom: nomDeDemande(l.nom, types) }))} total={lignes.length} ouvrir={(l) => {
               if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
               if (!figee(l.etat) && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
-              void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id).then((lus) => { montrerDemandes(false); poserFini({ message: `${l.nom} — ${l.precisions}`, editions: lus ?? [] }) })
+              void lireEditions(l.id).then((editions) => { montrerDemandes(false); poserFini({ message: `${l.nom} — ${l.precisions}`, editions }) })
             }} />
           </> : fini ? <Faite fini={fini} nouvelle={() => { poserFini(null); annoncer(null) }} />
             : choisitUnType ? <ChoixType types={types} actuel={type} choisir={(t) => { poser({ [TYPE]: t.valeur }); poserChoisitType(false) }} />

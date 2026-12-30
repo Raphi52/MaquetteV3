@@ -529,8 +529,8 @@ foreach (var (nom, texte) in feuilles)
             var ecrans = File.ReadAllText(Path.Combine(racine, "wwwroot", "rig-ecrans-generes.css")).Replace("\r\n", "\n");
             var debut = ecrans.IndexOf("/* « À SAISIR / À LIRE »", StringComparison.Ordinal);
             Exiger(debut >= 0, "rig-ecrans-generes.css porte le bloc « À saisir / À lire »");
-            // Puis l'allure commune (rig-blocs.css) : ses blocs et sa liste de sections.
-            var blocSaisir = Regex.Replace((debut >= 0 ? ecrans[debut..] : "") + "\n" + feuilles["rig-blocs.css"].Replace("\r\n", "\n"), @"/\*.*?\*/", "", RegexOptions.Singleline);
+            // Puis l'allure commune (rig-blocs.css) : ses blocs et sa liste de sections ; et le dossier ouvert, qui la serre (rig-dossier.css).
+            var blocSaisir = Regex.Replace((debut >= 0 ? ecrans[debut..] : "") + "\n" + feuilles["rig-blocs.css"].Replace("\r\n", "\n") + "\n" + feuilles["rig-dossier.css"].Replace("\r\n", "\n"), @"/\*.*?\*/", "", RegexOptions.Singleline);
             int[] Canaux(string h) => Convert.FromHexString(h.TrimStart('#')).Select(b => (int)b).ToArray();
             string Hexa6(int[] c) => "#" + string.Concat(c.Select(v => v.ToString("X2")));
             int[] Meler(int[] a, int[] b, double part) => a.Select((v, i) => (int)Math.Round(v * part + b[i] * (1 - part))).ToArray();
@@ -560,6 +560,8 @@ foreach (var (nom, texte) in feuilles)
                 var jour = matiere == "clair" || (matiere == "verre" && palettes[1].selecteur.Contains($"[data-rig-theme=\"{code}\"]"));
                 return Regex.Match(palettes[jour ? 1 : 0].jetons, $@"--rig-liste-{teinte}{genre}:\s*([^;]+);").Groups[1].Value.Trim();
             }
+            // Dans le dossier, le bandeau d'un bloc est le titre d'une section ou la ligne d'une etape.
+            static bool EnBandeau(string s) => s.Contains("rig-infos__titre") || s.Contains("rig-accordeon__ligne");
             var mesures = 0;
             foreach (Match regle in Regex.Matches(blocSaisir, @"([^{}]+)\{([^{}]*)\}"))
             {
@@ -573,7 +575,7 @@ foreach (var (nom, texte) in feuilles)
                 if (!simple.Success && !melangeTexte.Success) continue;
                 foreach (var code in themes.Keys)
                 foreach (var matiere in new[] { "theme", "clair", "sombre", "verre" })
-                foreach (var famille in selecteur.Contains("rig-bloc") || selecteur.Contains("rig-parcours") ? new[] { "bleu", "vert", "violet", "orange", "cyan", "ardoise", "rouge", "gris" } : new[] { "" })
+                foreach (var famille in selecteur.Contains("rig-bloc") || selecteur.Contains("rig-parcours") || expr.Contains("--rig-lm-teinte") || regle.Groups[2].Value.Contains("--rig-lm-teinte") || EnBandeau(selecteur) ? new[] { "bleu", "vert", "violet", "orange", "cyan", "ardoise", "rouge", "gris" } : new[] { "" })
                 {
                     if (selecteur.StartsWith(":where([data-rig-panneaux=", StringComparison.Ordinal)
                         && !selecteur.Contains($"[data-rig-panneaux=\"{matiere}\"]")) continue;
@@ -590,18 +592,13 @@ foreach (var (nom, texte) in feuilles)
                     int[] Lire(string nom, int[]? dessous = null) => Encre("--rig-" + nom, dessous)
                         ?? throw new InvalidOperationException($"{code}/{matiere} : couleur non résolue {nom}");
                     var fond = Lire("surface", Lire("fond"));
-                    if (selecteur.Contains("rig-eg-passeport") || selecteur.Contains("rig-eg-sommaire"))
-                    {
-                        fond = Meler(Lire("texte"), fond, .05);
-                        if (selecteur.Contains("entree--active")) fond = Meler(Lire("texte"), fond, .10);
-                        else if (selecteur.Contains(":hover")) fond = Meler(Lire("texte"), fond, .05);
-                    }
+                    if (selecteur.Contains("rig-eg-passeport")) fond = Meler(Lire("texte"), fond, .05);
                     else if (selecteur.Contains("rig-eg-saisir")) fond = Meler(Lire("accent"), fond, .06);
                     if (selecteur.Contains("rig-eg-tuile")) fond = Lire("fond-2", fond);
                     // Le fond que pose une AUTRE regle : l'entree active et l'en-tete du bloc actif en teinte pleine, l'en-tete des autres teinte
                     // a 24 %, le corps du bloc actif voile de 9 %.
                     if (selecteur.Contains("frise__pas--courant") || (selecteur.Contains("bloc--actif") && selecteur.Contains("bloc__tete"))) fond = Lire("lm-teinte-texte");
-                    else if (selecteur is ".rig-bloc__titre" or ".rig-bloc__compte") fond = Meler(Lire("lm-teinte"), fond, .24);
+                    else if (selecteur is ".rig-bloc__titre" or ".rig-bloc__compte" || EnBandeau(selecteur)) fond = Meler(Lire("lm-teinte"), fond, .24);
                     else if (selecteur is ".rig-bloc__consigne" or ".rig-bloc__suite") fond = Meler(Lire("lm-teinte"), fond, .09);
                     var arriere = Regex.Match(regle.Groups[2].Value, @"background:\s*var\(--rig-([a-z0-9-]+)\)");
                     if (arriere.Success) fond = Lire(arriere.Groups[1].Value, fond);
