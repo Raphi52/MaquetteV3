@@ -84,7 +84,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].elements[].document.confidentiel` | 217 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 | GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.documents[].document.confidentiel` | 131 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
 | GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.editions[].document.confidentiel` | 12 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/acteurs | * | `lignes[].id` | 36 | les parquetiers et les intervenants habituels ont un numéro neuf : c'est une clé interne, jamais montrée ; mêmes noms, mêmes coordonnées, même ordre | lot 30 |
+| GET /ecrans-main/{greffe}/acteurs | * | `lignes[].id` | 36 | les parquetiers et les intervenants habituels ont un numéro neuf : c'est une clé interne, jamais montrée ; mêmes noms, mêmes coordonnées | lot 30 |
+| GET /ecrans-main/{greffe}/acteurs | * | `(ordre) lignes[]` | 1 | les acteurs sont triés par abrégé dans une table au format Unicode (pcol, rcs) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes acteurs | lot 30 |
 | POST /ecrans-main/{greffe}/cloture | * | `huissiers[]` | 8 | les deux huissiers proposés ont un numéro neuf (rcs.Repertoire), clé interne, jamais montrée : mêmes noms, même ordre | lot 30 |
 | GET /ecrans-generes/{greffe}/PROC_IMMAT/lignes | * | `total` | 1 | les mêmes lignes ajoutées | 9cbb564d (conv-3277), réuni le 30/12/2026 |
 | GET /ecrans-generes/{greffe}/PROC_IMMATPP/lignes | * | `lignes[]` | 29 | la liste montre aussi les commerçants qui reprennent un fonds, ajoutés par un autre plan : déjà là sur main sans ce plan | 9cbb564d (conv-3277), réuni le 30/12/2026 |
