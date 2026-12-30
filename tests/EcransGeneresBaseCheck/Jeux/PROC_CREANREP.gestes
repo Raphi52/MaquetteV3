@@ -1,0 +1,154 @@
+# Les gestes de EcrivainCreanciersRepertories (« Créanciers répertoriés »), sur les lignes de PROC_CREANREP.sql. Chaque refus a son jumeau accepte, nomme au bloc.
+# 1. Rien de saisi : tous les champs obligatoires a la fois (MetierObligatoire, OPE_CREANREP.Designer.cs). Jumeau : bloc 4.
+geste: Ajouter
+valeur: Créancier › Type de créancier = Personne physique
+resultat: refuse
+erreur: Créancier › Code abrégé = « Code abrégé » est obligatoire.
+erreur: Créancier › Désignation = « Désignation » est obligatoire.
+erreur: Adresse › Nom de la voie = « Nom de la voie » est obligatoire.
+erreur: Adresse › Ville = « Ville » est obligatoire.
+erreur: Créancier › Civilité = « Civilité » est obligatoire.
+---
+# 2. Un abrege deja pris, sans la casse, meme par un creancier desactive (OPE_CREANREP.cs:128-139). Jumeau : bloc 4.
+geste: Ajouter
+valeur: Créancier › Code abrégé = l6mart
+valeur: Créancier › Désignation = NOUVEAU CREANCIER
+valeur: Adresse › Nom de la voie = du Port
+valeur: Adresse › Ville = Marseille
+resultat: refuse
+message: Le code abrégé l6mart est déjà utilisé. Merci de saisir une valeur différente.
+erreur: Créancier › Code abrégé = Le code abrégé l6mart est déjà utilisé. Merci de saisir une valeur différente.
+---
+# 3. 129 caracteres de designation (OPE_CREANREP.cs:82-84), un SIREN a la cle fausse, un pays hors de sa liste. Jumeau : bloc 4, 128 caracteres.
+geste: Ajouter
+valeur: Créancier › Code abrégé = L6NEW
+valeur: Créancier › Désignation = NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
+valeur: Créancier › SIREN = 912003036
+valeur: Adresse › Nom de la voie = du Port
+valeur: Adresse › Ville = Marseille
+valeur: Adresse › Pays = ZZZ
+resultat: refuse
+erreur: Créancier › Désignation = La désignation du créancier est trop longue. Un maximum de 128 caractères est accepté.
+erreur: Créancier › SIREN = Numéro de Siren invalide.
+erreur: Adresse › Pays = « ZZZ » n'est pas un pays de la liste (FRA pour la France).
+---
+# 4. LA CREATION : 128 caracteres, un SIREN juste ecrit avec ses blancs, la ville du RCS. L'identite n'est pas une entreprise du greffe.
+geste: Ajouter
+valeur: Créancier › Code abrégé = L6NEW
+valeur: Créancier › Désignation = NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
+valeur: Créancier › SIREN = 912 003 035
+valeur: Créancier › Ville du RCS = 7501
+valeur: Adresse › Numéro = 9
+valeur: Adresse › Type de voie = R
+valeur: Adresse › Nom de la voie = du Port
+valeur: Adresse › Code postal = 13001
+valeur: Adresse › Ville = Marseille
+resultat: fait
+message: Créancier L6NEW ajouté au répertoire.
+lignes:
+BANQUE BANC ALPHA | L6BQA · 912 003 019 · PARIS · 1 inscription | Personnes morales | AFaire | []
+CREDIT BANC BETA | L6DBL · 0 inscription | Personnes morales | AFaire | []
+CREDIT BANC GAMMA | L6DBL · 0 inscription | Personnes morales | AFaire | []
+MARTIN BANC | L6MART · DIJON · 1 inscription | Personnes physiques | EnCours | []
+NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN | L6NEW · 912 003 035 · MARSEILLE · 0 inscription | Personnes morales | AFaire | []
+controle: SELECT CONCAT(p.Nature, '|', p.Siren, '|', p.EstEntreprise, '|', i.Civilite, '|', e.CodeGreffe, '|', a.NumeroVoie, ' ', a.TypeVoie, ' ', a.NomVoie, '|', a.Pays) FROM rcs.Repertoire AS e JOIN rcs.Identite AS i ON i.Id = e.IdIdentite JOIN rcs.Personne AS p ON p.Id = i.IdPersonne JOIN rcs.Adresse AS a ON a.Id = i.IdAdresse WHERE e.Abrege = 'L6NEW' => Morale|912003035|0|PM|7501|9 R du Port|FRA
+---
+# 5. « Vérifier » un SIREN que le greffe connait : sa designation, sa forme et son adresse remplissent les champs vides, sans rien ecrire. Jumeau : bloc 6.
+geste: Ajouter
+verifier: oui
+valeur: Créancier › Code abrégé = L6CON
+valeur: Créancier › SIREN = 912003027
+resultat: refuse
+proposition: Créancier › Désignation = CONNUE DU GREFFE
+proposition: Créancier › Forme juridique = RL
+proposition: Adresse › Numéro = 8
+proposition: Adresse › Type de voie = AV
+proposition: Adresse › Nom de la voie = de la Gare
+proposition: Adresse › Code postal = 69002
+proposition: Adresse › Ville = LYON
+proposition: Adresse › Pays = FRA
+---
+# 6. Un SIREN que le greffe ne connait pas : rien a proposer.
+geste: Ajouter
+verifier: oui
+valeur: Créancier › Code abrégé = L6CON
+valeur: Créancier › SIREN = 912003043
+resultat: refuse
+proposition: aucune
+---
+# 7. Un nom qui commence autrement que celui de ce SIREN : un avertissement, et l'enregistrement se fait (OPE_CREANREP.cs:140-170). Jumeau sans avertissement : bloc 8.
+geste: Modifier
+ids: 2203003
+valeur: Créancier › SIREN = 912003027
+resultat: fait
+message: Créancier L6DBL corrigé. La désignation saisie semble différente de celle que le greffe connaît pour le SIREN 912 003 027 : CONNUE DU GREFFE.
+---
+# 8. Le meme premier mot : pas d'avertissement. L'abrege en double repris de l'ancien logiciel ne bloque pas la correction, et l'adresse absente non plus.
+geste: Modifier
+ids: 2203003
+valeur: Créancier › Désignation = CONNUE BANC
+resultat: fait
+message: Créancier L6DBL corrigé.
+---
+# 9. Prendre l'abrege d'un autre. Jumeau : bloc 10.
+geste: Modifier
+ids: 2203004
+valeur: Créancier › Code abrégé = L6BQA
+resultat: refuse
+message: Le code abrégé L6BQA est déjà utilisé. Merci de saisir une valeur différente.
+---
+# 10. Un abrege libre leve le doublon.
+geste: Modifier
+ids: 2203004
+valeur: Créancier › Code abrégé = L6GAM
+resultat: fait
+message: Créancier L6GAM corrigé.
+---
+# 11. Une designation effacee. Jumeau : bloc 12.
+geste: Modifier
+ids: 2203001
+valeur: Créancier › Désignation = 
+resultat: refuse
+message: « Désignation » est obligatoire.
+---
+# 12. LE NOM ET L'ADRESSE CHANGENT : l'inscription de 2010 garde son nom, et reste comptee.
+geste: Modifier
+ids: 2203001
+valeur: Créancier › Désignation = BANQUE NOUVEAU NOM
+valeur: Adresse › Ville = Nantes
+resultat: fait
+message: Créancier L6BQA corrigé.
+fiche: 2203001
+Créancier › Désignation = BANQUE NOUVEAU NOM
+Créancier › SIREN = 912003019
+Adresse › Ville = NANTES
+Adresse › Nom de la voie = du Banc
+Inscriptions liées › Nombre d'inscriptions = 1
+controle: SELECT i.Denomination FROM rcs.PartieSurete AS p JOIN rcs.Identite AS i ON i.Id = p.IdIdentite WHERE p.IdSurete = 2203201 AND p.Qualite = 'Creancier' => ANCIENNE BANQUE ALPHA
+controle: SELECT Localite FROM rcs.Adresse WHERE Id = 2203101 => PARIS
+---
+# 13. LA DESACTIVATION : son inscription reste lisible, sous son nom.
+geste: Modifier
+ids: 2203001
+valeur: Désactivation › Désactivé = oui
+resultat: fait
+message: Créancier L6BQA désactivé : il n'est plus proposé à la saisie, ses inscriptions restent lisibles.
+fiche: 2203001
+Désactivation › Désactivé = oui
+Inscriptions liées › Nombre d'inscriptions = 1
+controle: SELECT COUNT(*) FROM rcs.PartieSureteNommee WHERE IdSurete = 2203201 AND Qualite = 'Creancier' AND Denomination = 'ANCIENNE BANQUE ALPHA' => 1
+---
+# 14. LA REACTIVATION.
+geste: Modifier
+ids: 2203002
+valeur: Désactivation › Désactivé = 
+resultat: fait
+message: Créancier L6MART réactivé : il est de nouveau proposé à la saisie.
+controle: SELECT CONCAT(EstActif, '') FROM rcs.Repertoire WHERE Id = 2203002 => 1
+---
+# 15. Rien de change.
+geste: Modifier
+ids: 2203002
+valeur: Créancier › Désignation = MARTIN BANC
+resultat: refuse
+message: Rien n'a changé : le créancier garde ses valeurs.

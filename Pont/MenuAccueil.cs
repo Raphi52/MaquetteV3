@@ -296,7 +296,9 @@ public static class MenuAccueil
                 // RAD_INS, REN et XINS, lot 11 du plan-9ec7f16d : une inscription qui existe deja (Pont/EcransGeneres/InscriptionsExistantes.cs).
                 new("Radier une inscription", "radiation totale sur un acte",       "PROC_RADINS"),
                 new("Renouveler une inscription", "avant sa péremption",            "PROC_REN"),
-                new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS")
+                new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS"),
+                // CREANREP et XCREANREP, lot 6 du plan-502d009e : retire du menu le 03/12/2026, rouvert le 30/12/2026 (Pont/EcransGeneres/CreanciersRepertories.cs).
+                new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -624,7 +626,6 @@ public static class MenuAccueil
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
-        "PROC_CREANREP", // Representation
         "PROC_JLR", // Livre de repertoire
         "PROC_VLETTRAGE", // Lettrage
         "PROC_COMPTABILISATION", // Figer les ecritures
