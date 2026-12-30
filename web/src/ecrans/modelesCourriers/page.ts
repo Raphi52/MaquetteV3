@@ -149,7 +149,9 @@ export function lireZones(commentaire: string): Zone[] {
   if (!/^\[if [^\]]*vml/i.test(commentaire)) return []
   const zones: Zone[] = []
   for (const m of commentaire.matchAll(Forme)) {
-    const vide = /<v:textbox\b((?:[^>"']|"[^"]*"|'[^']*')*)\/>()/i.exec(m[3]!)
+    // Une zone de texte (forme 202) peut ne rien dire de son texte, pas meme une balise vide : il est juste apres, lui aussi.
+    const muette = !/<v:(textbox|imagedata)\b/i.test(m[3]!) && /_x0000_t202$/.test(attributDe(m[2]!, 'type') ?? '') ? ['', '', ''] : null
+    const vide = /<v:textbox\b((?:[^>"']|"[^"]*"|'[^']*')*)\/>()/i.exec(m[3]!) ?? muette
     const boite = vide ?? /<v:textbox\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/v:textbox>/i.exec(m[3]!)
     const image = boite ? null : attributDe(/<v:imagedata\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i.exec(m[3]!)?.[1] ?? '', 'src')
     if (!boite && !image) continue
@@ -180,13 +182,14 @@ export function lireZones(commentaire: string): Zone[] {
 const Css = `
 .rv-lettre { position: relative; box-sizing: border-box; overflow: hidden; background: #fff; color: #000; color-scheme: light; font-family: "Times New Roman", Times, serif;
   font-size: 10pt; line-height: normal; text-align: left; letter-spacing: normal; word-spacing: normal; text-transform: none; font-weight: normal;
-  font-style: normal; white-space: normal; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  font-style: normal; white-space: normal; font-variant-ligatures: none; font-kerning: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rv-lettre * { page: auto !important; break-before: auto !important; break-after: auto !important; break-inside: auto !important; }
 .rv-corps { box-sizing: border-box; position: relative; outline: none; overflow-wrap: break-word; }
 .rv-marge { position: absolute; box-sizing: border-box; }
 .rv-lettre p { overflow-wrap: break-word; }
 .rv-lettre ul, .rv-lettre ol { margin: 0; padding-left: 36pt; }
 .rv-lettre img { max-width: none; }
+.rv-lettre :is(td, th) { box-sizing: border-box; }
 .rv-lettre [data-rv-absent], .rv-lettre br[style*="mso-ignore:vglayout"], .rv-lettre br[style*="section-break"] { display: none !important; }
 .rv-lettre [data-rv-tour] { display: contents !important; }
 .rv-lettre [data-rv-tour] > :not([data-rv-tour], [data-rv-z]) { display: none !important; }
@@ -231,13 +234,17 @@ export interface Feuille {
   pages: number
 }
 
+/** Word nomme MsoNormalCxSpFirst/Middle/Last les paragraphes MsoNormal serres entre eux, sans toujours redire leur style : ils suivent celui de MsoNormal. */
+const avecSerres = (styles: string) => (/\.MsoNormalCxSp/.test(styles) ? styles
+  : styles.replace(/p\.MsoNormal(?=\s*[,{])/g, 'p.MsoNormal, p.MsoNormalCxSpFirst, p.MsoNormalCxSpMiddle, p.MsoNormalCxSpLast'))
+
 /** Monte une feuille vide dans <c>hote</c>, aux styles du modele. */
 export function creerFeuille(hote: HTMLElement, styles: string): Feuille {
   const racine: ShadowRoot | HTMLElement = 'getSelection' in ShadowRoot.prototype ? (hote.shadowRoot ?? hote.attachShadow({ mode: 'open' })) : hote
   racine.replaceChildren()
   const doc = hote.ownerDocument
   const modele = doc.createElement('style')
-  modele.textContent = reglesDuModele(styles)
+  modele.textContent = reglesDuModele(avecSerres(styles))
   const nous = doc.createElement('style')
   nous.textContent = Css
   const regles = doc.createElement('style')
@@ -247,7 +254,7 @@ export function creerFeuille(hote: HTMLElement, styles: string): Feuille {
   corps.className = 'rv-corps'
   lettre.append(corps)
   racine.append(modele, nous, regles, lettre)
-  return { racine, lettre, corps, regles, geo: lireGeometrie(styles), classes: stylesDesClasses(styles), colonnes: lireColonnes(styles), entete: null, images: new Map(), pages: 1 }
+  return { racine, lettre, corps, regles, geo: lireGeometrie(styles), classes: stylesDesClasses(avecSerres(styles)), colonnes: lireColonnes(styles), entete: null, images: new Map(), pages: 1 }
 }
 
 /** Pose les images : le modele les nomme (« maquette_fichiers/image004.gif »), leurs octets sont dans f.images. Le nom d'origine reste pour l'ecriture. */
@@ -278,7 +285,7 @@ export function mettreEnPage(f: Feuille): number {
   while (feuille && feuille.cssRules.length > 0) feuille.deleteRule(0)
   const regle = (css: string) => { feuille?.insertRule(css, feuille.cssRules.length) }
   lettre.querySelectorAll('[data-rv-ajout]').forEach((e) => e.remove())
-  for (const a of ['data-rv-s', 'data-rv-t', 'data-rv-n', 'data-rv-x', 'data-rv-h', 'data-rv-g', 'data-rv-ancre', 'data-rv-z', 'data-rv-tour', 'data-rv-colonne', 'data-rv-loin', 'data-rv-case', 'data-rv-trait']) lettre.querySelectorAll(`[${a}]`).forEach((e) => e.removeAttribute(a))
+  for (const a of ['data-rv-s', 'data-rv-t', 'data-rv-n', 'data-rv-x', 'data-rv-h', 'data-rv-g', 'data-rv-ancre', 'data-rv-z', 'data-rv-tour', 'data-rv-colonne', 'data-rv-loin', 'data-rv-case', 'data-rv-trait', 'data-rv-haut', 'data-rv-bas', 'data-rv-encadre']) lettre.querySelectorAll(`[${a}]`).forEach((e) => e.removeAttribute(a))
   poserImagesVml(corps)
   poserImages(corps, f.images)
 
@@ -290,8 +297,10 @@ export function mettreEnPage(f: Feuille): number {
   const haut = (e: Element) => pt(e.getBoundingClientRect().top - lettre.getBoundingClientRect().top)
   const bas = (e: Element) => pt(e.getBoundingClientRect().bottom - lettre.getBoundingClientRect().top)
 
-  const outils: Outils = { regle, pt, haut, place: geo.largeur - geo.gauche - geo.droite, taquets: 0, interlignes: new Map(), tableaux: 0, cadres: new Map() }
+  const outils: Outils = { regle, pt, haut, place: geo.largeur - geo.gauche - geo.droite, taquets: 0, interlignes: new Map(), espaces: new Set(), tableaux: 0, cadres: new Map() }
   poserColonnes(corps, f, outils)
+  poserEspaces(corps, outils)
+  poserEncadres(corps, outils)
   poserCadres(corps, outils)
   poserTableaux(corps, outils)
   marquerAncres(corps, outils)
@@ -311,6 +320,9 @@ export function mettreEnPage(f: Feuille): number {
     e.style.top = `${page * geo.hauteur + geo.entete}pt`
     source.childNodes.forEach((n) => e.append(lettre.ownerDocument.importNode(n, true)))
     lettre.insertBefore(e, corps)
+    poserNumeros(e, page)
+    poserEspaces(e, outils)
+    poserEncadres(e, outils)
     poserImagesVml(e)
     poserImages(e, f.images)
     poserCadres(e, outils)
@@ -395,6 +407,7 @@ export function mettreEnPage(f: Feuille): number {
   }
   dessinerZones(f, corps, outils)
   f.pages = page + 1
+  lettre.querySelectorAll('.rv-marge [data-rv-total]').forEach((e) => { e.textContent = String(f.pages) })
   for (let p = 1; p < f.pages; p++) {
     const trait = lettre.ownerDocument.createElement('div')
     trait.className = 'rv-coupe'
@@ -409,7 +422,7 @@ export function mettreEnPage(f: Feuille): number {
 
 /** Ce que la mise en page en cours partage : ses regles, ses mesures, le numero du dernier taquet pose. */
 interface Outils {
-  regle: (css: string) => void; pt: (px: number) => number; haut: (e: Element) => number; taquets: number; interlignes: Map<string, number>; tableaux: number
+  regle: (css: string) => void; pt: (px: number) => number; haut: (e: Element) => number; taquets: number; interlignes: Map<string, number>; espaces: Set<string>; tableaux: number
   /** La largeur du texte, entre les marges. */
   place: number
   /** Les cadres dont le texte est dans la lettre, par leur dessin (poserCadres). */
@@ -417,6 +430,94 @@ interface Outils {
 }
 
 const CSS_escape = (s: string) => (typeof CSS !== 'undefined' && 'escape' in CSS ? CSS.escape(s) : s.replace(/[^\w-]/g, '\\$&'))
+
+const Paragraphes = 'p, li, h1, h2, h3, h4, h5, h6'
+const FinCxSp = /CxSp(First|Middle|Last)$/
+
+/** Les espaces entre paragraphes que Word ne dit qu'a lui-meme. « Automatique » (mso-margin-top-alt:auto) vaut 14 pt, sauf en tete du texte ou d'une cellule.
+ *  « Pas d'espace entre les paragraphes du meme style » (mso-add-space:auto) retire l'espace de ce paragraphe du plus grand des deux qui se touchent.
+ *  Verifie sur les lettres imprimees par RIG v2 (30/12/2026). */
+function poserEspaces(racine: HTMLElement, o: Outils) {
+  const poser = (p: Element, cote: 'haut' | 'bas', points: number) => {
+    const valeur = String(Math.round(points * 100) / 100)
+    p.setAttribute(`data-rv-${cote}`, valeur)
+    if (o.espaces.has(cote + valeur)) return
+    o.espaces.add(cote + valeur)
+    o.regle(`.rv-lettre [data-rv-${cote}="${valeur}"] { margin-${cote === 'haut' ? 'top' : 'bottom'}: ${valeur}pt !important; }`)
+  }
+  const lus = Array.from(racine.querySelectorAll<HTMLElement>(Paragraphes)).map((p) => ({ p, d: declarations((p.getAttribute('style') ?? '').replace(/\s+/g, ' ')) }))
+  for (const { p, d } of lus) {
+    if (d.get('mso-margin-top-alt') === 'auto') poser(p, 'haut', p.previousElementSibling ? 14 : 0)
+    if (d.get('mso-margin-bottom-alt') === 'auto') poser(p, 'bas', 14)
+  }
+  const serres = new Set<Element>(lus.filter(({ d }) => d.get('mso-add-space') === 'auto').map(({ p }) => p))
+  const style = (e: Element) => `${e.localName}.${(e.classList[0] ?? '').replace(FinCxSp, '')}`
+  const marge = (e: Element, cote: 'marginTop' | 'marginBottom') => (parseFloat(getComputedStyle(e)[cote]) || 0) / pxParPt
+  for (const { p } of lus) {
+    const suivant = p.nextElementSibling
+    if (!suivant || style(suivant) !== style(p) || (!serres.has(p) && !serres.has(suivant))) continue
+    const apres = marge(p, 'marginBottom')
+    const avant = marge(suivant, 'marginTop')
+    const retire = Math.max(serres.has(p) ? apres : 0, serres.has(suivant) ? avant : 0)
+    poser(p, 'bas', 0)
+    poser(suivant, 'haut', serres.has(p) && serres.has(suivant) ? 0 : Math.max(0, Math.max(apres, avant) - retire))
+  }
+}
+
+/** Word trace le cadre d'un paragraphe autour de son texte, dans les marges ; le navigateur le met dedans et serre le texte. */
+function poserEncadres(racine: HTMLElement, o: Outils) {
+  racine.querySelectorAll<HTMLElement>('div[style*="para-border-div"]').forEach((e) => {
+    const s = getComputedStyle(e)
+    const dehors = (cote: 'Left' | 'Right') => ((parseFloat(s[`padding${cote}`]) || 0) + (parseFloat(s[`border${cote}Width`]) || 0)) / pxParPt
+    const [gauche, droite] = [dehors('Left'), dehors('Right')].map((v) => Math.round(v * 100) / 100)
+    if (!gauche && !droite) return
+    const cle = `${gauche} ${droite}`
+    e.setAttribute('data-rv-encadre', cle)
+    if (o.espaces.has(cle)) return
+    o.espaces.add(cle)
+    o.regle(`.rv-lettre [data-rv-encadre="${cle}"] { margin-left: -${gauche}pt !important; margin-right: -${droite}pt !important; }`)
+  })
+}
+
+/** Les champs PAGE et NUMPAGES d'un en-tete ou d'un pied : Word y laisse le resultat de son dernier calcul (« 1/1 » sur toutes les pages). Le total, inconnu
+ *  a ce moment, est pose a la fin de la mise en page. */
+function poserNumeros(marge: HTMLElement, page: number) {
+  const poser = (textes: Text[], champ: string) => {
+    const [premier, ...autres] = textes.filter((t) => /\S/.test(t.data))
+    if (!premier) return
+    autres.forEach((t) => { t.data = '' })
+    if (champ === 'PAGE') { premier.data = String(page + 1); return }
+    const total = marge.ownerDocument.createElement('span')
+    total.setAttribute('data-rv-total', '')
+    total.textContent = premier.data
+    premier.replaceWith(total)
+  }
+  const champs: { champ: string; textes: Text[] }[] = []
+  // Le champ court : une balise qui porte son code.
+  marge.querySelectorAll('[style*="mso-field-code"]').forEach((e) => {
+    const champ = /mso-field-code\s*:\s*["'\s]*(NUMPAGES|PAGE)\b/i.exec(e.getAttribute('style') ?? '')?.[1]
+    if (champ) champs.push({ champ: champ.toUpperCase(), textes: textesDe(e) })
+  })
+  // Le champ long : son code dans un commentaire, son resultat jusqu'au commentaire qui le ferme.
+  let ouvert: { champ: string; textes: Text[] } | null = null
+  const parcours = document.createTreeWalker(marge, NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT)
+  while (parcours.nextNode()) {
+    const n = parcours.currentNode
+    if (n instanceof Text) { ouvert?.textes.push(n); continue }
+    const code = (n as Comment).data
+    if (/field-end/.test(code)) { if (ouvert) champs.push(ouvert); ouvert = null }
+    const champ = /field-begin/.test(code) ? /^\s*(NUMPAGES|PAGE)\b/i.exec(code.replace(/^\[if[^\]]*\]>/, '').replace(/<[^>]*>/g, ''))?.[1] : undefined
+    if (champ) ouvert = { champ: champ.toUpperCase(), textes: [] }
+  }
+  champs.forEach((c) => poser(c.textes, c.champ))
+}
+
+function textesDe(e: Element): Text[] {
+  const textes: Text[] = []
+  const parcours = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+  while (parcours.nextNode()) textes.push(parcours.currentNode as Text)
+  return textes
+}
 
 /** Les tabulations d'un texte : celles de Word, et le blanc qui suit une puce (« mso-list:Ignore »), que Word ecrit en espaces pour les autres logiciels. */
 const Tabulations = '[style*="mso-tab-count"], [style*="mso-list:Ignore"] > span:last-child'
@@ -446,7 +547,7 @@ function poserCadres(racine: HTMLElement, o: Outils) {
     if (!zone || !texte) continue
     o.cadres.set(c, texte)
     texte.setAttribute('data-rv-z', String(o.cadres.size))
-    o.regle(`.rv-lettre [data-rv-z="${o.cadres.size}"] { position: absolute; box-sizing: border-box; width: ${zone.largeur}pt; height: ${zone.hauteur}pt; }`)
+    o.regle(`.rv-lettre [data-rv-z="${o.cadres.size}"] { position: absolute; box-sizing: border-box; width: ${zone.largeur}pt; height: ${zone.hauteur}pt;${zone.trait ? ' border: .75pt solid #000;' : ''} }`)
     for (let e = texte.parentElement; e && e !== racine && !e.contains(c); e = e.parentElement) e.setAttribute('data-rv-tour', '')
   }
 }
@@ -467,7 +568,6 @@ function poserTableaux(racine: HTMLElement, o: Outils) {
     o.tableaux += 1
     t.setAttribute('data-rv-g', String(o.tableaux))
     o.regle(`[data-rv-g="${o.tableaux}"] { margin-left: ${gauche}pt !important;${large ? ` width: ${largeur}pt !important;` : ''} }`)
-    if (large) o.regle(`[data-rv-g="${o.tableaux}"] > * > tr > td { box-sizing: border-box; }`)
   })
 }
 
@@ -546,12 +646,19 @@ function porteursDe(p: HTMLElement): Set<Element> {
   return porteurs
 }
 
-/** Un paragraphe souligne par son style, dont un morceau dit « text-decoration:none » : Word ne souligne pas ce morceau, le navigateur si. */
+/** Un morceau qui dit « text-decoration:none » dans un texte souligne (par le style du paragraphe, ou par une balise <u>) : Word ne le souligne pas, le
+ *  navigateur si (un tiret sur chaque ligne vide). */
 function poserSoulignes(p: HTMLElement, porteurs: ReadonlySet<Element>) {
   const sans = Array.from(p.querySelectorAll('[style]')).filter((e) => /text-decoration\s*:\s*none/i.test(e.getAttribute('style') ?? ''))
-  if (sans.length === 0 || porteurs.has(p) || !/underline/.test(getComputedStyle(p).textDecorationLine)) return
-  p.setAttribute('data-rv-trait', 'sans')
-  porteurs.forEach((e) => { if (!sans.some((s) => s.contains(e))) e.setAttribute('data-rv-trait', 'avec') })
+  const soulignes = new Set<Element>()
+  for (const s of sans) {
+    for (let e = s.parentElement; e && p.contains(e); e = e.parentElement) if (!sans.includes(e) && /underline/.test(getComputedStyle(e).textDecorationLine)) soulignes.add(e)
+  }
+  if (Array.from(soulignes).some((e) => porteurs.has(e))) return
+  soulignes.forEach((e) => {
+    e.setAttribute('data-rv-trait', 'sans')
+    porteurs.forEach((t) => { if (e.contains(t) && !sans.some((s) => s.contains(t))) t.setAttribute('data-rv-trait', 'avec') })
+  })
 }
 
 /** L'interligne de Word (voir l'en-tete du fichier) : seules comptent les balises qui portent du texte (ou une tabulation), et un interligne en pourcentage
