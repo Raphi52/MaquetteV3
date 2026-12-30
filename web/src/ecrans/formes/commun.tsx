@@ -43,6 +43,7 @@ import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEdit
 import { ChampCode } from './ChampCode'
 import { ChampCodes } from './ChampCodes'
 import { ChoixDuDossier, direCode, listeSansObjet } from './choixDuDossier'
+import { blocsLarges, famillesDe, tailleDeSection } from '../../composants/blocs'
 import { Bloc, Mosaique } from '../../composants/Mosaique'
 import { Intitule } from '../../composants/Vignette'
 
@@ -431,12 +432,12 @@ export function FicheLue({ d, l, vue, sections }: {
   sections?: MarcheEcranVue[] | undefined
 }) {
   const { fiche } = useFiche(d, l, vue)
+  const montrees = d.ficheAuxConsequences && fiche?.fiche ? sectionsDeLaFiche(sections ?? d.sections, fiche.fiche) : sections ?? d.sections
   return (
     <>
       {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
       {fiche?.fiche?.lectureSeule && fiche.fiche.motif && <p className="rig-eg-note" role="note">Verrouillé : {fiche.fiche.motif}.</p>}
-      <Sections sections={d.ficheAuxConsequences && fiche?.fiche ? sectionsDeLaFiche(sections ?? d.sections, fiche.fiche) : sections ?? d.sections}
-                saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+      <SectionsEnBlocs sections={montrees} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
     </>
   )
 }
@@ -1395,6 +1396,25 @@ export function Sections(props: ProprietesSections) {
   return useContext(RepliLire) ? <SectionsDeLEcran {...props} /> : <RepliLireEcran><SectionsDeLEcran {...props} /></RepliLireEcran>
 }
 
+/** Les sections d'une forme qui n'a pas de parcours (operation, ligne de referentiel, etapes communes d'un lot, fiche sous une ligne), en blocs
+ *  teintes : ceux de la Saisie, sans bloc choisi ni liste a gauche. */
+export function SectionsEnBlocs(props: Omit<ProprietesSections, 'mosaique' | 'onglets'>) {
+  if (props.sections.length === 0) return null
+  return (
+    <div className="rig-eg-sections">
+      <Sections {...props} mosaique={{
+        active: -1, entrer: () => undefined, teintes: famillesDe(props.sections.map((s) => s.titre)).map((f) => f.teinte),
+        larges: blocsLarges(props.sections.map(tailleDeSection)),
+      }} />
+    </div>
+  )
+}
+
+/** Un groupe seul, en pleine largeur : le numero d'une operation, une question a confirmer, la zone ou coller une liste. */
+export function BlocDeChamps({ titre, children }: { titre: string; children: ReactNode }) {
+  return <div className="rig-eg-sections"><Mosaique><Bloc titre={titre} teinte={famillesDe([titre])[0]!.teinte} large>{children}</Bloc></Mosaique></div>
+}
+
 function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets, avant, mosaique }: ProprietesSections) {
   const choix = useContext(ChoixDuDossier)
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
@@ -1411,9 +1431,11 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     </section>
   )
   const bloc = (m: MosaiqueDeSaisie, s: MarcheEcranVue, i: number) => {
-    const { faite, dit } = etatDeSection(s, saisies)
+    // En lecture, rien n'est exige : ni rang, ni compte. Avec une fiche lue, ce qui est deja rempli dans la base compte.
+    const lus = lecture || fiche ? requisDeSection(s, saisies, fiche, lecture) : null
+    const { faite, dit } = lus ? { faite: lus.total > 0 && lus.faits === lus.total, dit: lus.total > 0 ? `${lus.faits} / ${lus.total}` : '' } : etatDeSection(s, saisies)
     return (
-      <Bloc key={s.titre} titre={s.titre} teinte={m.teintes[i]!} rang={i} faite={faite} compte={dit} large={m.larges[i]} actif={m.active === i}
+      <Bloc key={s.titre} titre={s.titre} teinte={m.teintes[i]!} rang={lecture ? undefined : i} faite={faite} compte={dit} large={m.larges[i]} actif={m.active === i}
             enErreur={!!erreurs[s.titre]} entrer={m.entrer} classe={classeSection(s)}>
         {corps(s)}{m.apres?.(s)}
       </Bloc>

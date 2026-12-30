@@ -185,6 +185,14 @@ function figerEcartes(ecartes: readonly HTMLButtonElement[]) {
   for (const b of ecartes) b.hidden = true
 }
 
+/** Le bloc teinté derriere les champs qui s'ecrivent (rig-listes.css, data-libres) : aussi large qu'eux. A la ligne (data-flux), chacun a sa place. */
+function poserFondLibre(panneau: HTMLElement) {
+  const champs = [...panneau.querySelectorAll<HTMLElement>('.rig-saisie-champ:not([data-colonne]), .rig-bascule')].filter((c) => !c.closest('[data-colonne]') && c.offsetWidth > 0)
+  const bout = champs.length === 0 ? 0 : Math.max(...champs.map((c) => c.getBoundingClientRect().right)) - panneau.getBoundingClientRect().left
+  poser(panneau, 'libres', champs.length > 0 ? '' : undefined)
+  panneau.style.setProperty('--rig-filtres-libres', `${Math.max(0, Math.round(bout + panneau.scrollLeft - 4))}px`)
+}
+
 /**
  * Le moins de rangees qui fait tenir toutes les colonnes dans la largeur de la barre ; puis la barre prend la hauteur du panneau.
  * Faux : il en faudrait plus de « plafond ». En dernier recours, les colonnes passent a la ligne et tout tient.
@@ -194,6 +202,7 @@ function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean):
   if (!barre) return true
   const ecartes = montrerEcartes(panneau)
   poser(panneau, 'flux', undefined)
+  poserFondLibre(panneau) // avant la mesure : ses marges prennent de la place
   const toutes = [...panneau.querySelectorAll<HTMLElement>('[data-colonne]')].map((e) => ({ e, n: places(e), sans: enteteColonne(e) }))
   // Une colonne sans rien a choisir (aucun detenteur, aucun greffe) ne montre pas son titre seul.
   for (const { e, n } of toutes) poser(e, 'vacante', n === 0 ? '' : undefined)
@@ -208,7 +217,8 @@ function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean):
   // Un ou deux champs de trop ne font pas une colonne a eux seuls : une rangee de plus.
   const voulues = seuls > RANGEES && seuls <= RANGEES + 2 ? seuls : Math.min(RANGEES, Math.max(seuls, 1, ...colonnes.map((c) => c.n + c.sans)))
   // Les gestes empiles a droite (« Enrôler… », « Courrier… ») tiennent aussi dans la hauteur.
-  const depart = Math.max(voulues, Math.ceil(((gestes?.offsetHeight ?? 0) - 4) / 27))
+  const rangee = parseFloat(getComputedStyle(panneau).getPropertyValue('--rig-rangee')) || 34
+  const depart = Math.max(voulues, Math.ceil(((gestes?.offsetHeight ?? 0) - 4) / rangee))
   let tient = false
   for (let rangees = depart; rangees <= Math.max(depart, plafond) && !tient; rangees++) {
     panneau.style.setProperty('--rig-filtres-rangees', String(rangees))
@@ -225,6 +235,7 @@ function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean):
     }
   }
   figerEcartes(ecartes)
+  poserFondLibre(panneau)
   barre.style.setProperty('--rig-filtres-h', `${panneau.offsetHeight}px`)
   return tient
 }

@@ -53,7 +53,7 @@
    brique commune (rig-listes.css) en faisait une bande opaque en haut de la liste, quand celle de Commandes web est en verre (conv-3024). */
 .rig-eg > .rig-lm.rig-panneau > .rig-lm-tete { background: transparent; }
 .rig-eg .rig-lm--filtres > .rig-lm-tete { border-radius: 18px; }
-.rig-eg .rig-lm-tete .rig-lm-titre { font: 600 14px/1.35 var(--rig-font); color: var(--rig-accent); }
+.rig-eg .rig-lm-tete .rig-lm-titre { font: 650 calc(var(--rig-lettre) * 1.12)/1.35 var(--rig-font); color: var(--rig-accent); }
 .rig-eg .rig-lm-synthese b {
   padding: 2px 7px; border-radius: 999px;
   background: color-mix(in srgb, var(--rig-texte) 8%, transparent); color: var(--rig-texte);
@@ -127,7 +127,7 @@
 /* La question a confirmer d'un Etat (FormeEtat), a la place de ses gestes. Les gestes sur les lignes cochees (File, Audience, par lot)
    sont dans la barre noire de selection du socle (.rig-lm-selection, rig-listes.css) depuis le 09/12/2026 (conv-2427). */
 .rig-eg-lot { padding: 6px 14px; flex-wrap: wrap; }
-.rig-eg-lot__compte { font-size: 12px; color: var(--rig-texte-3); margin-right: 4px; }
+.rig-eg-lot__compte { font-size: var(--rig-lettre); color: var(--rig-texte); margin-right: 4px; }
 .rig-eg-lot__compte b { color: var(--rig-texte); }
 
 /* La table des lignes : case a cocher, ligne ouvrable, ligne ouverte. */
@@ -165,17 +165,18 @@
 /* La fiche en lecture : libelle a gauche, valeur a droite. */
 .rig-eg-lecture { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; margin: 0; }
 .rig-eg-lecture__champ { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--rig-bord-faible); }
-.rig-eg-lecture dt { font-size: 11.5px; color: var(--rig-texte-3); }
-.rig-eg-lecture dd { margin: 0; font-size: 12.5px; color: var(--rig-texte); text-align: right; }
+.rig-eg-lecture dt { font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
+.rig-eg-lecture dd { margin: 0; font-size: var(--rig-lettre); font-weight: 600; color: var(--rig-texte); text-align: right; }
 
 /* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */
-.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; font-size: 12.5px; color: var(--rig-texte); }
+.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; font-size: var(--rig-lettre); color: var(--rig-texte); }
+.rig-bloc .rig-eg-recap { padding: 0; }
 .rig-eg-recap__message { margin: 0; }
 .rig-eg-recap__saisies { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); overflow-wrap: anywhere; gap: 2px 12px; margin: 0; }
 .rig-eg-recap__saisie { display: contents; }
 /* Le document produit d'une edition, ouvert depuis le tableau des editions (lot 5 du plan-0b5d53ce). */
 .rig-eg-recap__document { width: 100%; min-height: 420px; border: 1px solid var(--rig-bord); }
-.rig-eg-recap__saisie dt { font-size: 11.5px; color: var(--rig-texte-3); }
+.rig-eg-recap__saisie dt { font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
 .rig-eg-recap__saisie dd { margin: 0; font-weight: 600; }
 .rig-eg-recap__editions { border-collapse: collapse; width: 100%; overflow-wrap: anywhere; }
 .rig-eg-recap__editions th, .rig-eg-recap__editions td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rig-bord-faible); }
@@ -194,10 +195,12 @@
    automatique ses boutons Enregistrer et Annuler sortaient du cadre a droite. */
 .rig-lm-table.rig-eg-colonnes { table-layout: auto; width: max-content; min-width: 100%; }
 /* Treize colonnes et plus (Statistiques des nantissements, 14) : les titres passent sur deux lignes et les cellules se resserrent.
-   fix-ok: cause mesuree le 30/12/2026 a 1500 px -- les titres, sur une ligne, dictaient la largeur : « États délivrés » sortait du cadre. */
+   fix-ok: cause mesuree le 30/12/2026 a 1500 px -- les titres, sur une ligne, dictaient la largeur : « États délivrés » sortait du cadre.
+   La table suit alors son cadre (width: auto) : a sa largeur « max-content », un titre ne passait jamais a la ligne et la lettre de 13 px
+   faisait ressortir la derniere colonne de 59 px (plan-3f307c79, lot 3). La marge des cellules est celle de rig-listes.css. */
+.rig-lm .rig-table.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) { width: auto; --rig-lm-marge-cellule: 6px; }
 .rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) thead th,
 .rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) thead th button { white-space: normal; line-height: 1.2; }
-.rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) :is(th, td) { padding-left: 8px; padding-right: 8px; }
 .rig-lm-table.rig-eg-colonnes:has(thead th:nth-child(13)) :is(th, td):last-child { padding-right: 18px; }
 /* Une valeur tres longue (le libelle legal d'un article tarifaire) s'arrete a 260 px, coupee par « … » (son texte entier dans la bulle,
    title) : sinon une seule colonne poussait le client et les montants hors du cadre (mesure : 2 020 px de table pour 1 024 de cadre ; a 260 px, le Journal des ventes tient en 1 080 px de fenetre). */
@@ -217,13 +220,13 @@
 .rig-lm-table.rig-eg-lignes { table-layout: auto; }
 .rig-eg-lignes th.rig-eg-ajuste, .rig-eg-lignes td.rig-eg-ajuste { width: 1%; white-space: nowrap; }
 .rig-eg-lignes .rig-lm-identite { width: 0; min-width: 100%; }
-.rig-eg-saisie-ligne .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }
+.rig-eg-saisie-ligne .rig-saisie-champ__saisie { padding: 4px 6px; font-size: var(--rig-lettre-petite); }
 
 /* La grille editable d'un referentiel : la ligne en cours de modification porte ses champs. */
-.rig-eg-grille td .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }
+.rig-eg-grille td .rig-saisie-champ__saisie { padding: 4px 6px; font-size: var(--rig-lettre-table, var(--rig-lettre-petite)); }
 .rig-eg-grille tr.rig-eg-ligne--edition td { overflow: visible; }
 /* Sous une ligne lue sans cellules mise en modification : ses precisions, en lecture, sur toute la largeur. */
-.rig-eg-grille tr.rig-eg-edition-lu td { white-space: normal; color: var(--rig-texte-2); font-size: 12px; }
+.rig-eg-grille tr.rig-eg-edition-lu td { white-space: normal; color: var(--rig-texte-2); font-size: var(--rig-lettre-petite); }
 .rig-eg-edition-actions { display: flex; gap: 4px; justify-content: flex-end; }
 
 /* Les totaux d'un etat, au pied : par groupe, puis le total general en gras. */
@@ -243,25 +246,27 @@
 /* Les saisies de l'action d'une File, dans le panneau des criteres : un groupe sans boite (elles s'espacent comme les criteres). */
 .rig-eg-saisies-action { display: contents; }
 /* Le choix qui accompagne l'action d'une file (ChoixDeLAction.tsx) : entre la liste et la barre de l'action. */
-.rig-eg-choix { flex: none; display: grid; gap: 8px; margin: 0 14px 10px; padding: 10px 14px; border-radius: 14px; background: var(--rig-surface); box-shadow: inset 0 0 0 1px var(--rig-bord); }
-.rig-eg-choix__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
-.rig-eg-choix__titre { font-size: 13px; font-weight: 600; color: var(--rig-texte); }
-.rig-eg-choix__avis { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--rig-texte); }
-.rig-eg-choix__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 4px 14px; max-height: 172px; overflow: auto; }
+.rig-eg-choix { flex: none; margin: 0 14px 10px; border-radius: 16px; background: var(--rig-surface); }
+.rig-eg-choix .rig-bloc__corps { padding-block: 12px; }
+.rig-eg-choix__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 8px 16px; max-height: 190px; overflow: auto; font-size: var(--rig-lettre); }
 
 /* LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/SaisieParLot.tsx) : le choix « Un dossier |
    Par lot » a droite de la barre, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc
    distinct de .rig-lm-selection, la barre noire des gestes sur les lignes cochees. Le rouge d'une ligne : LES CHAMPS EN ROUGE, plus bas. */
-.rig-eg-mode { display: flex; gap: 2px; flex: none; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
-.rig-eg-mode .rig-lm-outil { height: 24px; background: transparent; box-shadow: none; }
+.rig-eg-mode { display: flex; font-size: var(--rig-lettre-petite); gap: 2px; flex: none; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+.rig-eg-mode .rig-lm-outil { height: 30px; background: transparent; box-shadow: none; }
 .rig-eg-mode .rig-lm-outil[aria-pressed="true"] { background: var(--rig-texte); color: var(--rig-surface); box-shadow: none; font-weight: 600; }
 .rig-eg-parlot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
-.rig-eg-parlot__titre { margin: 0 14px; font-size: 12px; font-weight: 600; color: var(--rig-texte-3); }
+.rig-eg-parlot__titre { margin: 0 14px; font-size: var(--rig-lettre-bloc); font-weight: 650; color: var(--rig-texte); }
+/* Les lignes neuves d'un lot : leur groupe, leur grille et leur bouton dans un bloc ; la grille prend sa largeur et defile seule. */
+.rig-eg-parlot__neuves .rig-bloc__corps { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.rig-lm .rig-eg-parlot__neuves .rig-table-cadre:has(> .rig-lm-table) { align-self: stretch; margin: 0; }
+.rig-eg-parlot__neuves .rig-bloc__corps > .rig-saisie-champ { width: min(100%, 24em); }
 /* Les etapes communes facultatives, repliees sous un resume (ouvertes d'elles-memes si l'une est remplie ou en rouge). */
 .rig-eg-parlot__facultatives { margin: 0 14px; }
-.rig-eg-parlot__facultatives > summary { padding: 4px 0; font-size: 12px; color: var(--rig-texte-2); cursor: pointer; }
+.rig-eg-parlot__facultatives > summary { padding: 6px 0; font-size: var(--rig-lettre); font-weight: 600; color: var(--rig-texte); cursor: pointer; }
 .rig-eg-parlot__facultatives > .rig-eg-sections { padding-left: 0; padding-right: 0; }
-.rig-eg-parlot__coller { display: flex; align-items: flex-end; gap: 8px; padding: 0 14px; }
+.rig-eg-parlot__coller { display: flex; align-items: flex-end; gap: 12px; }
 .rig-eg-parlot__coller .rig-saisie-champ { flex: 1 1 auto; }
 .rig-eg-parlot__coller textarea { resize: vertical; font-family: var(--rig-font); }
 .rig-eg-parlot__grille .rig-eg-parlot__rang { width: 32px; text-align: right; color: var(--rig-texte-3); }
@@ -278,9 +283,9 @@
 .rig-lm-table.rig-eg-parlot__grille { table-layout: auto; }
 .rig-lm-table.rig-eg-parlot__grille thead th { white-space: normal; padding-top: 6px; padding-bottom: 6px; line-height: 1.25; }
 .rig-eg-parlot__grille td.rig-eg-parlot__cellule { overflow: visible; white-space: normal; }
-.rig-eg-parlot__cellule .rig-saisie-champ__saisie { width: 100%; min-width: 150px; padding: 3px 6px; font-size: 12px; }
+.rig-eg-parlot__cellule .rig-saisie-champ__saisie { width: 100%; min-width: 150px; padding: 4px 6px; font-size: var(--rig-lettre-petite); }
 .rig-eg-parlot__grille tr.rig-eg-parlot__ecrite td { color: var(--rig-texte-2); }
-.rig-eg-parlot__grille tr.rig-eg-parlot__message td { padding-top: 0; white-space: normal; font-size: 12px; color: var(--rig-texte-3); }
+.rig-eg-parlot__grille tr.rig-eg-parlot__message td { padding-top: 0; white-space: normal; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
 
 /* LES CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/commun.tsx) : un champ, une section, une etape ou une
    ligne que l'agent doit corriger, en --rig-erreur du theme (rig-charte.css, une valeur par theme) -- jamais une couleur en dur. Le
@@ -291,7 +296,7 @@
   box-shadow: inset 0 0 0 1px var(--rig-erreur);
 }
 .rig-saisie-champ--erreur > .rig-saisie-champ__libelle { color: var(--rig-erreur); }
-.rig-saisie-champ__erreur { display: block; margin-top: 2px; font-size: 11.5px; color: var(--rig-erreur); white-space: normal; }
+.rig-saisie-champ__erreur { display: block; margin-top: 2px; font-size: var(--rig-lettre-petite); color: var(--rig-erreur); white-space: normal; }
 .rig-eg-case--erreur { color: var(--rig-erreur); flex-wrap: wrap; }
 .rig-eg-case input[aria-invalid="true"] { outline: 1px solid var(--rig-erreur); outline-offset: 1px; }
 .rig-eg-section--erreur { box-shadow: inset 0 0 0 1px var(--rig-erreur); }
@@ -305,7 +310,7 @@
 .rig-eg-table tr.rig-eg-ligne--erreur td { border-bottom-color: transparent; }
 .rig-eg-table tr.rig-eg-ligne--erreur:focus { outline: none; }
 .rig-eg-table tr.rig-eg-ligne-erreur td { padding-top: 0; white-space: normal; }
-.rig-eg-ligne__erreur { font-size: 12px; color: var(--rig-erreur); }
+.rig-eg-ligne__erreur { font-size: var(--rig-lettre-petite); font-weight: 600; color: var(--rig-erreur); }
 
 /* « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477 : proposition 3 du tour 3, pour toutes les vues de saisie et de lecture ;
    web/src/ecrans/formes/commun.tsx, Sections). Chaque section se coupe en deux zones, chacune sous une bande titree en petites capitales :
@@ -352,6 +357,11 @@
 .rig-eg-saisir .rig-saisie-champ__libelle { color: var(--rig-texte-2); }
 .rig-eg-saisir .rig-saisie-champ__requis { color: color-mix(in srgb, var(--rig-alerte) 80%, var(--rig-texte)); }
 .rig-eg .rig-saisie-champ__saisie, .rig-eg-saisir .rig-saisie-champ__saisie { background: var(--rig-champ); color: var(--rig-texte); }
+/* La fiche d'une ligne s'ouvre dans la table, dont les cellules tiennent sur une ligne : ses blocs, eux, vont a la ligne. */
+.rig-lm-table td > .rig-eg-sections { white-space: normal; }
+/* Les temps d'une operation : a l'echelle commune, comme la liste des sections d'une saisie. */
+.rig-eg .rig-frise--h .rig-frise__pastille { width: 26px; height: 26px; font-size: var(--rig-lettre-petite); font-weight: 700; }
+.rig-eg .rig-frise--h .rig-frise__libelle { font-size: var(--rig-lettre); }
 .rig-eg .rig-frise__pas--complet:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-accent); color: var(--rig-surface); }
 .rig-eg-saisir .rig-saisie-champ__saisie:disabled { opacity: .55; }
 /* Le cadre d'erreur reste visible y compris au focus. */

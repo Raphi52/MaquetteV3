@@ -78,7 +78,7 @@ describe('Pied d’une fiche lue', () => {
     const ecrans = feuille('rig-ecrans-generes.css')
     expect(regle(ecrans, '.rig-eg-principaux')).toMatch(/margin-left:\s*auto/)
     const ordinaire = hauteur(regle(feuille('rig-listes.css'), '.rig-lm-outil'))
-    expect(ordinaire).toBe(26)
+    expect(ordinaire).toBe(34)
     expect(hauteur(regle(ecrans, '.rig-eg-principaux > .rig-lm-outil'))).toBeGreaterThanOrEqual(36)
   })
 
