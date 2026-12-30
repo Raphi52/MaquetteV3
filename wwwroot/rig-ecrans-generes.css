@@ -671,3 +671,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rig-eg-section.rig-eg-bloc, .rig-eg-bloc > .rig-eg-section__tete { transition: none; }
 }
+
+/* Les boutons d'une fiche de Consultation : alignes sur ses sections, ils touchaient les bords du cadre. */
+[data-forme="Consultation"] > .rig-lm > .rig-lm-outils { padding: 12px 18px 8px; }
+[data-forme="Consultation"] > .rig-lm > .rig-eg-note { margin-inline: 18px; }

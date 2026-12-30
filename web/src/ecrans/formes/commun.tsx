@@ -89,6 +89,10 @@ export interface FicheVue {
   /** Les sections dont le metier de l'objet se sert (Contrats/EcransGeneres/FicheEcran.cs, SectionsUtiles) : montrees d'abord, les autres
    *  repliees sous « Autres étapes » (FicheSommaire.tsx). Absent ou null : toutes. */
   sectionsUtiles?: string[] | null
+  /** Les gestes que l'etat de l'objet interdit, et pourquoi (Contrats FicheEcran.GestesInactifs) : leurs boutons sont gris. */
+  gestesInactifs?: Readonly<Record<string, string>>
+  /** Le numero de la page ou s'ouvrent les pieces et les editions de l'objet ; null : il n'en a pas. */
+  numeroDeLaPage?: string | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }

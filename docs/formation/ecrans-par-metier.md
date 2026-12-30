@@ -137,6 +137,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Procédures collectives | Clôture | fermer une affaire terminée | `PROC_CLOT` | dans la V3 |
 | Procédures collectives | Ordonnances du juge-commissaire | contestations de créances, en série | `PROC_ORDOJC` | a venir |
 | Endettement | Inscriptions d'endettement | saisir une inscription ou un lot | `PROC_CINS` | a venir |
+| Endettement | Rechercher une inscription | retrouver une inscription et lire sa fiche | `PROC_RECHERCHE_INSCRIPTIONS` | a venir |
 | Endettement | Inscriptions en masse | contrôler et valider les lots reçus | `PROC_INS_M` | a venir |
 | Endettement | Surveillances reçues | accepter ou rejeter les demandes de surveillance | `PROC_INS_S` | a venir |
 | Endettement | Radier une inscription | radiation totale sur un acte | `PROC_RADINS` | a venir |

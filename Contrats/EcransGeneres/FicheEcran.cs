@@ -28,6 +28,13 @@ public sealed record FicheEcran(string Procedure, string Id, string Nom, Section
     /// LecteurInstanceJudiciaire.SectionsUtilesDe, choix mesure sur RIG_DEV) : l'ecran les montre d'abord, et replie les autres sous
     /// « Autres étapes », toujours atteignables (web/src/ecrans/formes/FicheSommaire.tsx). Null : toutes les sections sont utiles.</summary>
     public string[]? SectionsUtiles { get; init; }
+
+    /// <summary>Les gestes que l'etat de l'objet interdit, et la raison montree sous les boutons (« Radier » : « Inscription radiée le 01/06/2023. »). L'ecran les
+    /// grise ; l'ecrivain les refuse de meme (lot 3 du plan-502d009e, 30/12/2026, PROC_RECHERCHE_INSCRIPTIONS).</summary>
+    public IReadOnlyDictionary<string, string> GestesInactifs { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Le numero dont la page montre les pieces et les editions a ouvrir (une inscription, un dossier) : la fiche a alors son bouton. Null : aucun.</summary>
+    public string? NumeroDeLaPage { get; init; }
 }
 
 /// <summary>Une section de la fiche : son titre (celui du descripteur) et ses champs lus.</summary>

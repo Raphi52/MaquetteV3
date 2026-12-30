@@ -11,7 +11,8 @@ import { ecrireLignes, lireLignes, type LigneEditable } from './lignes'
 export const ChoixDuDossier = createContext<ChoixEcranVue | null>(null)
 
 const avecChoix = (d: DescripteurEcranVue) =>
-  [...d.marches, ...d.sections].some((m) => m.champs.some((c) => !!c.listeDeCodes || (c.inscrits?.length ?? 0) > 0 || Object.keys(c.listesColonnes ?? {}).length > 0))
+  d.parametres.some((c) => !!c.listeDeCodes)
+  || [...d.marches, ...d.sections].some((m) => m.champs.some((c) => !!c.listeDeCodes || (c.inscrits?.length ?? 0) > 0 || Object.keys(c.listesColonnes ?? {}).length > 0))
 
 /** Les inscrits du dossier de la demande saisie, relus quand elle change ; null : l'ecran n'en a pas, ou ils ne sont pas encore lus. */
 export function useChoixDuDossier(d: DescripteurEcranVue, demande: string, dossier: string): ChoixEcranVue | null {

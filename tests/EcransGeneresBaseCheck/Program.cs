@@ -949,7 +949,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         // L'ecran que le geste ouvre (lot 19 du plan-0b5d53ce) : celui du bloc, ou aucun.
         var ecranOuvert = r?.Ouvrir is { } ouvertRendu ? $"{ouvertRendu.Code} = {ouvertRendu.Groupe} › {ouvertRendu.Id} › {ouvertRendu.Nom}" : "aucun";
         var ecranAttendu = bloc.Ouvre is { } ouvertAttendu ? $"{ouvertAttendu.Code} = {ouvertAttendu.Fiche}" : "aucun";
-        Exiger(ecranOuvert == ecranAttendu, $"{quoi} : l'ecran ouvert « {ecranAttendu} » (rendu « {ecranOuvert} »)");
+        // « › ? › » : la demande que le geste vient de creer, dont le numero depend des autres jeux (lot 3 du plan-502d009e).
+        Exiger(ecranOuvert == ecranAttendu || ecranAttendu.Split(" › ? › ") is [var avantId, var apresId] && System.Text.RegularExpressions.Regex.IsMatch(ecranOuvert, $@"^{System.Text.RegularExpressions.Regex.Escape(avantId)} › \d+ › {System.Text.RegularExpressions.Regex.Escape(apresId)}$"),
+            $"{quoi} : l'ecran ouvert « {ecranAttendu} » (rendu « {ecranOuvert} »)");
         if (bloc.Fichier is { } nomFichier)
         {
             // Le fichier rendu : son nom, une fin de ligne au bout (le WriteLine de RIG v2), ses lignes non vides sans les blancs de fin.

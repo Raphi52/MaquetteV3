@@ -289,6 +289,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
+                new("Rechercher une inscription", "sa fiche et son historique",      "PROC_RECHERCHE_INSCRIPTIONS"),
                 // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
                 new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
                 // INS_S, lot 6 du plan-30d57fd7 : les surveillances demandees par fichier (Pont/EcransGeneres/SurveillancesRecues.cs).
