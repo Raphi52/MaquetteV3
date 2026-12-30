@@ -1,0 +1,9 @@
+# L'inscription se cherche par son numéro, son débiteur, son SIREN, le numéro de gestion du débiteur ou son créancier.
+critere: Numéro d'inscription = 2026Z000012
+lignes:
+DEPART DU BANC | Inscription 2026Z000012 · Sûreté du banc · du 04/05/2026 · jusqu'au 04/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
+---
+texte: 511 060 301
+critere: Numéro d'inscription = 2018C92
+lignes:
+DEPART DU BANC | Inscription 2018C920008 · Crédit bail · du 11/05/2018 · jusqu'au 11/05/2023 · SIREN 511 060 301 · PRETEUR DU BANC · radiée le 01/06/2021 | Inscriptions | EnCours | []

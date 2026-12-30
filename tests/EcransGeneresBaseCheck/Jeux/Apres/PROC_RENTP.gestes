@@ -1,0 +1,19 @@
+# « Renouveler le privilège du Trésor » (EcrivainRenouvellementTresor) : ÉGAL au renouvellement par le numéro (PROC_CINS.gestes, 14 : 1313104 renouvelée par 2025T000001), sur sa jumelle 1106010.
+# Rien n'est saisi du débiteur, du créancier ni du montant : ils viennent de l'ancienne. Chaque contrôle compare les deux renouvellements, numéros à part.
+geste: Confirmer
+ids: I1106010
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNPTRS · commentaire : | : LOCATAIRE DU BANC (513133010)
+resultat: fait
+contient: elle renouvelle l'inscription 2023T920010, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
+controle: SELECT CONCAT(COUNT(*), ' inscriptions, ', COUNT(DISTINCT q.v), ' contenu : ', MIN(q.v)) FROM (SELECT CONCAT(n.TypeSurete, '|', CONVERT(varchar(8), n.DateInscription, 112), '|', CONVERT(varchar(8), n.DatePeremption, 112), '|', CONVERT(int, n.EstRenouvelable), '|', n.MontantTotal, '|', n.Monnaie, '|', p.v) AS v FROM rcs.Surete AS n CROSS APPLY (SELECT STRING_AGG(CONCAT(b.Qualite, ':', b.Denomination, ':', b.Siren, ':', d.NomVoie, ':', d.CodePostal, ':', d.Localite), ',') WITHIN GROUP (ORDER BY b.Qualite) AS v FROM rcs.PartieSureteNommee AS b LEFT JOIN rcs.Adresse AS d ON d.Id = b.IdAdresse WHERE b.IdSurete = n.Id) AS p WHERE n.IdSuretePrecedente IN (1106010, 1313104)) AS q => 2 inscriptions, 1 contenu : T|20250616|20290616|1|1234.5600|EUR|Creancier:POLE DE RECOUVREMENT SPECIALISE DE L'ISERE::8 rue de Belgrade:38000:Grenoble,Debiteur:LOCATAIRE DU BANC:513133010:::
+controle: SELECT STRING_AGG(CONCAT(CONVERT(int, o.EstRenouvelable), '|', CONVERT(varchar(8), f.DateEffet, 112), '|', CASE WHEN f.NumeroRegistre = o.NumeroRegistre THEN 'son registre' ELSE 'autre' END), ' / ') FROM rcs.Surete AS o JOIN rcs.FormaliteSurete AS f ON f.IdSurete = o.Id AND f.Nature = 'Radiation' WHERE o.Id IN (1106010, 1313104) => 0|20250616|son registre / 0|20250616|son registre
+controle: SELECT STRING_AGG(CONCAT(m.TypeMention, '|', CONVERT(varchar(8), m.DateEffet, 112), '|', CONVERT(int, m.EstEditee)), ' / ') WITHIN GROUP (ORDER BY m.TypeMention, m.Id) FROM rcs.FormaliteSurete AS m JOIN rcs.Surete AS n ON n.Id = m.IdSurete WHERE m.Nature = 'Mention' AND m.TypeMention IN ('REN1', 'REN2') AND (n.Id IN (1106010, 1313104) OR n.IdSuretePrecedente IN (1106010, 1313104)) => REN1|20250616|1 / REN1|20250616|1 / REN2|20250616|1 / REN2|20250616|1
+controle: SELECT STRING_AGG(CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', a.v), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Surete AS n ON n.Id = d.IdSurete OUTER APPLY (SELECT STRING_AGG(CONCAT(x.ARTUT_CODE_ARTICLE, ':', x.ARTUT_COMMENTAIRE), ',') WITHIN GROUP (ORDER BY x.ARTUT_ID_ARTUT) AS v FROM v2.ARTICLE_UTILISE AS x WHERE x.ARTUT_NUM_DEMANDE = d.NumeroDemande) AS a WHERE d.CodeFonction = 'CINS' AND n.IdSuretePrecedente IN (1106010, 1313104) => CINS|V|LOCATAIRE DU BANC (513133010) (INS_PT)|24-PNPTRS:| : LOCATAIRE DU BANC (513133010),24-86: / CINS|V|LOCATAIRE DU BANC (513133010) (INS_PT)|24-PNPTRS:| : LOCATAIRE DU BANC (513133010),24-86:
+---
+# 2. Rejoué : l'inscription vient d'être radiée.
+geste: Confirmer
+ids: I1106010
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse

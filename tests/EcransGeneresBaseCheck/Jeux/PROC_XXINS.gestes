@@ -1,0 +1,35 @@
+# Les refus de « Supprimer une inscription » (EcrivainSuppressionInscription). Données : PROC_TRA_INS.sql. Leurs jumeaux acceptés : Apres/PROC_XXINS.gestes.
+# 1. Venue des inscriptions en masse : le message de RIG v2 au mot près (Inscription.cs:2052-2055).
+geste: Confirmer
+ids: I1106004
+resultat: refuse
+message: L'inscription ne peut pas être supprimé - L'inscription a été validée dans le programme des inscriptions en masse (INS_M)
+controle: SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106004 => 1
+---
+# 2. Le numéro ne peut pas être libéré (jamais donné par sa série) : le refus vient APRÈS les suppressions, et les annule toutes.
+geste: Confirmer
+ids: I1106003
+valeur: Suppression › Libérer le numéro d'inscription = true
+resultat: refuse
+contient: Le numéro 2026Z000999 n'a pas pu être libéré, l'inscription n'est donc pas supprimée
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106003), '|', (SELECT COUNT(*) FROM rcs.PartieSurete WHERE IdSurete = 1106003), '|', (SELECT COUNT(*) FROM rcs.Demande WHERE CodeFonction = 'XXINS')) => 1|1|0
+---
+# 3. Un bateau : son état au portail des sûretés mobilières n'est pas encore repris.
+geste: Confirmer
+ids: I1102008
+resultat: refuse
+contient: porte sur un bateau
+---
+# 4. Deux à la fois.
+geste: Confirmer
+ids: I1106001,I1106005
+resultat: refuse
+---
+# 5. « Vérifier » dit ce qui sera fait, et n'écrit rien.
+geste: Confirmer
+ids: I1106001
+valeur: Suppression › Libérer le numéro d'inscription = true
+verifier: oui
+resultat: verifie
+contient: L'inscription 2026Z000012 sera supprimée, son numéro libéré.
+controle: SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1106001 => 1

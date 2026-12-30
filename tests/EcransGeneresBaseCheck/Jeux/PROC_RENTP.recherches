@@ -1,0 +1,9 @@
+# Le débiteur du Trésor ; une location du même débiteur (2026L000101) n'y est pas.
+critere: SIREN du débiteur = 513 133 010
+critere: Numéro d'inscription = T9200
+lignes:
+LOCATAIRE DU BANC | Inscription 2023T920010 · du 15/01/2023 · jusqu'au 15/01/2100 · SIREN 513 133 010 · POLE DE RECOUVREMENT SPECIALISE DE L'ISERE | Inscriptions | AFaire | []
+---
+# Une inscription radiée du crédit-bail ne se propose pas, même par son numéro.
+critere: Numéro d'inscription = 2018C920008
+lignes:

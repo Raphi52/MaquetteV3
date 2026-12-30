@@ -22,6 +22,7 @@ export const OBJETS_DOCK: Readonly<Record<string, string>> = {
   'Procédures collectives': 'procedures-collectives',
   'Injonctions de payer': 'injonctions',
   'Endettement': 'certificat',
+  'Endettement, cas particuliers': 'echange',
   'Suivis': 'suivis',
   'compta': 'comptabilite',
   'feuille': 'feuille',

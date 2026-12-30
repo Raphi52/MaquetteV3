@@ -406,6 +406,11 @@ public sealed record DescripteurEcran
     /// jonction).</summary>
     public bool ObjetUnique { get; init; }
 
+    /// <summary>Une <see cref="FormeEcran.Operation"/> ou l'agent voit l'objet ENTIER avant de confirmer (supprimer, renouveler une inscription) : un seul objet coche, sa
+    /// fiche lue s'affiche aux consequences, ses champs modifiables s'y corrigent ; plusieurs, les champs a remplir seuls. La fiche ne montre que les listes que
+    /// l'objet a. Faux : les sections sans valeurs, comme avant.</summary>
+    public bool FicheAuxConsequences { get; init; }
+
     /// <summary>Un <see cref="FormeEcran.Referentiel"/> dont la fiche RIG v2 AJOUTE une ligne (vrai par defaut). Faux : la
     /// grille n'offre pas « Ajouter » -- PROC_GESTDATE ne montre que des blocs de dates existantes (ETP_CATEGORIE.cs:10-12).
     /// Un geste sans equivalent V2 ne s'invente pas (plan « RIG v3 100 % fonctionnel », lot 14).</summary>
