@@ -106,3 +106,12 @@ Règles d'import : `Serveur/Import/ReglesOrganes.cs`. Décisions :
 **Captures** (procédure 2023RJ0021, `P-25511`, code d'avant puis code du lot, même base, 30/12/2026) : l'arbre des 598 pièces a 0 pixel différent ; la fiche dépliée (juges-commissaires,
 administrateurs, liquidateurs, chargés d'inventaire) porte les mêmes textes, au plus 2 niveaux de teinte sur 255 d'écart dans l'ombre du bandeau. Le liquidateur ajouté à la main
 dans la V3 le 03/12 manquait d'abord (décision 16) : il a été reposé avant la capture.
+
+**Contrôles du lot 30** (30/12/2026, code réuni avec main) :
+
+| Contrôle | Résultat |
+|---|---|
+| ImportCheck, EcransMainBaseCheck, ParcoursCompletCheck (226 sur 226), ModeleV3Check, ReecritureCheck, EchangesCheck (avant la dernière réunion de main) | verts |
+| LecturesV2Check | 0 lecture des tables du lot ; plafond du domaine 567 → 398. Deux rouges de main : l'état d'endettement (`FluxEtatEndettement.cs`) lit six tables non inscrites |
+| TemoinsCheck | 2 214 réponses, une seule non inscrite : `GET /recherche/visibilite` (503 → 200), le moteur de recherche du poste était éteint à l'enregistrement |
+| EditionsCheck, sections des modèles et des éditions à la demande | 5 rouges sur 1 107, les mêmes sur main : `LOT2_ENVOI_FORMA_RCS`, `LOT2_CDCA_CERTIF_DEP`, `3801_DEPOT_INS` (deux), le compte des lignes « couvert » d'`editions.md`. Les autres sections sont vertes (passage entier de 2 660 contrôles) |
