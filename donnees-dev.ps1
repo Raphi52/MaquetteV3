@@ -384,6 +384,11 @@ function Start-Partage {
     $partage = "http://${ip}:$portPartage"
     $source = Get-ServeurDev
     if (-not $source) { throw "Partage impossible : le serveur de $adresse n'a pas ete lance par ce script." }
+    # Le moteur de la recherche dans les greffes, eteint avec Docker le 29/12/2026 : chaque recherche des collegues rendait
+    # 503 (conv-3304). Son index est deja charge, le conteneur suffit ; absent, recherche-nationale.ps1 le cree.
+    if ((Invoke-Docker @('start', 'rigv3-recherche') 60).code -ne 0) {
+        Ecrire 'Attention : la recherche dans les greffes ne marchera pas, son moteur ne demarre pas (.\recherche-nationale.ps1).' Yellow
+    }
     $dll = [regex]::Match((Get-CimInstance Win32_Process -Filter "ProcessId=$($source.Id)").CommandLine, '[A-Za-z]:\\[^"]*RigV3\.Serveur\.dll').Value
     $enCours = Get-ServeurDev ([regex]::Escape($partage))
     if ($enCours -and (Get-CimInstance Win32_Process -Filter "ProcessId=$($enCours.Id)").CommandLine.Contains($dll) -and (Get-Sante $partage).base -eq $d.commune) {

@@ -68,6 +68,33 @@ function rendre(v: Partial<PaletteVue> = {}) {
   return { ...r, plan, titres, section, lignes, champ, appels }
 }
 
+describe('Recherche de l accueil : un clic n ouvre rien', () => {
+  // 30/12/2026 (conv-3304) : au clic, une liste haute comme la fenetre cachait l'accueil avant la moindre frappe.
+  it('sans texte, la barre seule : ni liste ni bouton ; la premiere lettre ouvre la liste, l effacer la referme', () => {
+    const p = rendre({ texte: '', nationale: null })
+    const liste = () => p.container.querySelector('.rig-palette')
+    expect(liste()).toBeNull()
+    expect(p.container.querySelector('.rig-palette__enpage')).toBeNull()
+    expect(document.activeElement).toBe(p.champ())
+    // Rien n'est montre : Entree ne joue pas une ligne que l'agent ne voit pas.
+    fireEvent.keyDown(p.champ(), { key: 'Enter' })
+    fireEvent.keyDown(p.champ(), { key: 'ArrowRight' })
+    fireEvent.keyDown(p.champ(), { key: 'm', ctrlKey: true })
+    expect(p.plan).not.toHaveBeenCalled()
+    fireEvent.keyDown(p.champ(), { key: 'Escape' })
+    expect(p.appels('paletteFermer')).toHaveLength(1)
+
+    cleanup()
+    const q = rendre({ texte: 'rognart' })
+    const boite = () => q.container.querySelector<HTMLElement>('.rig-palette')
+    expect(boite()).not.toBeNull()
+    // La liste laisse voir l'accueil dessous : jamais plus de 55 % de la fenetre.
+    expect(parseInt(boite()!.style.height, 10)).toBeLessThanOrEqual(Math.round(window.innerHeight * 0.55))
+    fireEvent.change(q.champ(), { target: { value: '' } })
+    expect(boite()).toBeNull()
+  })
+})
+
 describe('Recherche de l accueil : « Dans tous les greffes »', () => {
   it('une ligne par fiche : son greffe, son type, son libelle, son SIREN et le genre de correspondance, la plus exacte d abord', () => {
     const p = rendre()

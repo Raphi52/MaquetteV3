@@ -278,7 +278,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
   })
 
   it('ouverte sur l\'accueil (barre ou Ctrl K), la palette pend sous la barre ; sur un ecran, elle flotte au milieu', () => {
-    const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, accueil: vuePlan(), palette: paletteVue({ ancree: true }) }))
+    const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, accueil: vuePlan(), palette: paletteVue({ ancree: true, texte: 'transnord' }) }))
     expect(container.querySelector('.rig-plan__tete .rig-recherche--palette .rig-palette--ancree')).not.toBeNull()
     expect(container.querySelector('.rig-palette__voile')).toBeNull()
     expect(container.querySelectorAll('.rig-palette')).toHaveLength(1)
