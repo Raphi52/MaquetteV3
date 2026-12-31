@@ -25,8 +25,11 @@ static class ListeColleeSurveillances
             var lues = await new LecteurRelancesSurveillances().ChercherAsync(cn, r, jour, 200, CancellationToken.None);
             return string.Join(",", lues.Lignes.Select(l => l.Id!.Split(':')[^1]).Distinct().Order(StringComparer.Ordinal));
         }
-        var trouves = await Trouves("514310010 514 310 036 514310028");
+        // 514310028 est le SIREN de 1431002, que d'autres surveillances proposent : colle, il sort ; ici un numero inconnu le remplace.
+        var trouves = await Trouves("514310010 514 310 036 514319999");
         exiger(trouves == "1431001,1431003", $"relances : la liste collée ne rend que ses dossiers à relancer, pas 1431002 qui n'y est pas ({trouves})");
+        var avecLui = await Trouves("514310010 514 310 036 514310028");
+        exiger(avecLui == "1431001,1431002,1431003", $"relances : 1431002 sort dès que son numéro est collé ({avecLui})");
         exiger(await Trouves("514310010") == "1431001", "relances : un seul numéro cherche comme avant");
     }
 }

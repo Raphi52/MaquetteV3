@@ -1073,6 +1073,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
 Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, greffe.Connexion, commune.Connexion,
     async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
+if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -1902,6 +1903,8 @@ File.Delete(supportVidiged);
 // article 26-2 « +HF »), D15PRVX (article a condition « +PM », que la V3 ne lit pas sur une prevention), D15PRVB (avec BODACC, que la V3 ne
 // redige pas pour une prevention). Refus en rouge, rien d'ecrit : D15PRVB (le code), D15PRVX (Facturation › Articles), un texte de mention
 // saisi (une prevention n'a pas de mention d'office, OPE_EVENEMENT.cs:1876). Jumeau accepte : D15PRV.
+// En fonction pour jouer aussi en mise au point avec RIGV3_BANC_SEUL=PROC_DEP (comme la chaine maritime).
+async Task JouerDepotPreventionAsync()
 {
     await Sql("""
         INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
@@ -1939,9 +1942,10 @@ File.Delete(supportVidiged);
     var apresRefus = await Valeur(EvenementsPrv);
     var depot = await DeposerPrv("D15PRV", "2026-11-12");
     var demandePrv = await Valeur("""
-        SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', dd.Nature, '|', CONVERT(int, d.EstFacturee))
-        FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id
-        WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
+        -- Deux liens comme RIG v2 : la prevention, et le depot que cite le certificat (66 DEPPR sur 67 depuis juin 2025, RIG_DEV).
+        SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', (SELECT STRING_AGG(dd.Nature, ',') WITHIN GROUP (ORDER BY dd.Nature) FROM jeu.DemandeObjet AS dd WHERE dd.IdDemande = d.Id),
+                      '|', CONVERT(int, d.EstFacturee))
+        FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
         """);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
@@ -1967,13 +1971,15 @@ File.Delete(supportVidiged);
            && texteMention is { Fait: false } && texteMention.Erreurs is [{ Champ: ChampTexteMof }] && apresRefus == avant
            && depot is { Fait: true } && depot.Message.StartsWith("Dépôt DR1500001 enregistré dans la base du greffe sur la prévention 1990V15197 (D15PRV du 12/11/2026)", StringComparison.Ordinal)
            && depot.Message.Contains("certificat de dépôt Prévention - DR1500001 dans la file des éditions", StringComparison.Ordinal)
-           && demandePrv == "V|1990V15197|Prevention|1"
+           && demandePrv == "V|1990V15197|DepotProcedure,Prevention|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
            && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne",
         $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
         $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}");
-
+}
+await JouerDepotPreventionAsync();
+{
     // (h) Une AUDIENCE par lot (lot 16 du plan-0b5d53ce, web/src/ecrans/formes/FormeAudience.tsx) : les audiences cochees de la preparation
     // d'audience partent une par ligne par le pont, chacune dans sa transaction, « Recalculer » en valeur commune -- l'audience absente
     // refusee SEULE, en rouge avec son message (la ligne), les deux autres renumerotees et tracees. Jumeau du refus : PROC_PREAUD.gestes,
