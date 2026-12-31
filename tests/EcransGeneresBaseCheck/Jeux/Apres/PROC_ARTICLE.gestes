@@ -413,6 +413,7 @@ ids: 2315102
 valeur: Historisation › Ajouter les versions = Tarif 2021
 resultat: fait
 message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT ; versions ajoutées : 21-L15V (Tarif 2021).
+controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9, 2)), '/', CAST(ARTUT_MONTANT_TTC AS decimal(9, 2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2315801 => 3.00/3.60
 controle: SELECT CONCAT(Libelle, ':', CAST(PrixUnitaire AS decimal(9, 2)), ':', IdCategorieArticle, ':', Service, ':', Statut, ':', CodeArticle, ':', CASE WHEN DateApplication = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM fac.Article WHERE CodeArticle = '21-L15V' => Version banc 2026:3.00:2315902:JUDICIAIRE:A:21-L15V:du jour
 controle: SELECT CONCAT(CodeArticleRemplace, '>', CodeArticle, '>', CONVERT(varchar(10), DateDebut, 23), '>', Regroupement, '>', IdPeriodeTarif, '>', ISNULL(CONVERT(varchar(10), DateFin, 23), 'sans fin')) FROM fac.CorrespondanceArticle WHERE CodeArticle = '24-L15V' => 21-L15V>24-L15V>2021-01-01>R-L15V>5>sans fin
 controle: SELECT STRING_AGG(f.CodeArticle, ' ') FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE p.CodeArticle = '21-L15V' => L15DE09
