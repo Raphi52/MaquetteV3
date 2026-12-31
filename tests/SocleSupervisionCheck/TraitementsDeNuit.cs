@@ -477,7 +477,7 @@ internal static class BancDeNuit
         // Sur le compteur, que chaque piece avance : les lignes d'ecriture rendent leur numero automatique (OUTPUT), ce que SQL Server refuse sous un declencheur.
         await m.Sql(m.Base, """
             CREATE TRIGGER fac.CoupureDuBanc ON fac.CompteurPiece AFTER UPDATE AS
-            IF (SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture) >= 3 THROW 51000, 'coupure du banc', 1;
+            IF (SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture) >= 4 THROW 51000, 'coupure du banc', 1;
             """);
         await m.Passer(traitement, socle, nuit);
         var coupee = await m.Passage(traitement.Nom);
