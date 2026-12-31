@@ -32,3 +32,14 @@ VALUES (2202115, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCI
        (2202118, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''SARLU'', ''CREANCIER MAL NOMME'', 40.00, @aujourdhui, 1, 0, ''AMITEL'', ''10 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc'');
 ', N'@aujourdhui date', @aujourdhui;
+-- RIG v2 2026.6.6 : une civilite « ND » s'integre apres confirmation (bloc 14h, 14i) ; celle du mandataire manquante reste refusee (bloc 14j).
+INSERT INTO ref.Civilite (Code) SELECT 'ND' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'ND');
+EXEC sp_executesql N'
+INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_NUM_PC, CRTRA_CIVILITE_CR, CRTRA_NOM_CR, CRTRA_REJETE, CRTRA_DATE_ACTE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE,
+    CRTRA_NOM_FICHIER, CRTRA_LIGNE_ADRESSE_CR, CRTRA_CP_CR, CRTRA_VILLE_CR, CRTRA_CIVILITE_MAND, CRTRA_NOM_MAND, CRTRA_LIGNE_ADRESSE_MAND, CRTRA_CP_MAND, CRTRA_VILLE_MAND, CRTRA_ID_CAB,
+    CRTRA_TYPE_CLASSEMENT, CRTRA_HEURE_CONVOC, CRTRA_LIEU_CONTEST_CREANCE)
+VALUES (2202119, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''ND'', ''CREANCIER SANS CIVILITE'', 30.00, @aujourdhui, 1, 0, ''AMITEL'', ''11 RUE DU BANC'', ''38000'', ''GRENOBLE'', ''ND'',
+        ''MANDATAIRE SANS CIVILITE'', ''12 RUE DU BANC'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc''),
+       (2202120, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCIER AU MANDATAIRE SANS CIVILITE'', 20.00, @aujourdhui, 1, 0, ''AMITEL'', ''13 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL,
+        ''MANDATAIRE ANONYME'', ''14 RUE DU BANC'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc'');
+', N'@aujourdhui date', @aujourdhui;

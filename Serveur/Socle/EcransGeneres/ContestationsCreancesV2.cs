@@ -238,6 +238,8 @@ internal static class ContestationsCreancesV2
         }
         if (string.IsNullOrWhiteSpace(t.Civilite)) Ligne("la civilité du créancier est obligatoire.");
         else if (await PersonnesRcs.CiviliteInconnueAsync(geste, t.Civilite, ct) is { } inconnue) Ligne(inconnue);
+        if (await CiviliteMandataireAsync(geste, t, ct) is { } civiliteMand && string.IsNullOrWhiteSpace(civiliteMand))
+            Ligne("la civilité du mandataire est obligatoire.");
         if (t.IdAdresse is null && (t.Lignes.CpCr.Trim().Length == 0 || t.Lignes.VilleCr.Trim().Length == 0))
             Ligne("l'adresse du créancier (ou du mandataire) est manquante.");
         if ((t.IdMandataire is not null || t.Lignes.NomMand.Length > 0) && t.IdAdresseMand is null
@@ -357,6 +359,28 @@ internal static class ContestationsCreancesV2
                           heure, classement, lieu, idJuge, idGreffier, a.DatePrevue, typeDecision, etat, codeDebiteur, codes) { Convocation = a.Convocation, ConvocationCreancier = a.ConvocationCreancier, SansEdition = a.SansEdition }, erreurs);
     }
 
+    /// <summary>La civilite du mandataire du creancier : celle de sa fiche, sinon celle du fichier ; « » si elle manque, null sans mandataire.</summary>
+    private static async Task<string?> CiviliteMandataireAsync(GesteEnCours geste, CreancesPcV2.Transitoire t, CancellationToken ct)
+        => t.IdMandataire is { } id
+            ? await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(Civilite, '') AS Civilite FROM pcol.Mandataire WHERE Id = @id", ct, new SqlParameter("@id", id)) as string
+            : t.Lignes.NomMand.Length > 0 ? t.Lignes.CiviliteMand : null;
+
+    /// <summary>
+    /// LES AVERTISSEMENTS d'une creance controlee, a confirmer avant l'integration (RIG v2 2026.6.6, #1840 et #1841 : OPE_CREANCES_CONTESTATION.cs:479-499,
+    /// OPE_CREANCES_DEFAUT_REPONSE.cs:462-482, OPE_CREANCES_BASE.cs ConfirmerAvertissements) : la civilite « ND » n'est plus une erreur, l'agent passe outre.
+    /// </summary>
+    internal static async Task<List<ChampEnErreur>> AvertissementsAsync(GesteEnCours geste, CreancesPcV2.Transitoire t, CancellationToken ct)
+    {
+        const string Suite = " est « ND » : si vous ne la corrigez pas, l'affaire ne sera pas centralisée, Infogreffe la rejette.";
+        static bool Nd(string? civilite) => string.Equals(civilite?.Trim(), "ND", StringComparison.OrdinalIgnoreCase);
+        var nom = t.Nom.Length > 0 ? t.Nom : $"la créance transitoire n° {t.Id}";
+        var avertis = new List<ChampEnErreur>();
+        void Ligne(string qui) => avertis.Add(IssueGeste.Ligne(t.Id.ToString(CultureInfo.InvariantCulture), $"{nom} : la civilité du {qui}{Suite}"));
+        if (Nd(t.Civilite)) Ligne("créancier");
+        if (Nd(await CiviliteMandataireAsync(geste, t, ct))) Ligne("mandataire");
+        return avertis;
+    }
+
     /// <summary>
     /// ECRIT la creance : la demande, l'instance et ses parties, l'appel, les evenements (texte et editions), la facture (contestation), la
     /// decision (defaut), la transitoire. Rend ce qui a ete cree, ou le refus de l'etape (le socle annule le geste).
@@ -378,8 +402,11 @@ internal static class ContestationsCreancesV2
         var (demande, refusDemande) = await CreerDemandeAsync(geste, "INTCREA", "Q", ct);
         if (demande is null) return (null, IssueGeste.Refuser(refusDemande ?? "La demande de la créance n'a pas pu être créée."));
         var libelleAffaire = "Intégration auto de créances" + (p.Defaut ? " (défaut de réponse)" : " (contestation)");
-        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle WHERE Id = @id", ct,
-            new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@id", demande.IdAffaire));
+        // Le client de la procedure, celui de la facture INTCREA : la facturation en masse d'une audience ne facture que les affaires qui en ont un
+        // (IntegrationCreances._RenseignerClientAffaire, :552-560, RIG v2 2026.6.6, #1892). Sans client, l'affaire n'en prend pas.
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdClient = ISNULL(@client, IdClient) WHERE Id = @id", ct,
+            new SqlParameter("@libelle", libelleAffaire), new SqlParameter("@client", System.Data.SqlDbType.Int) { Value = (object?)p.Pc.IdClient ?? DBNull.Value },
+            new SqlParameter("@id", demande.IdAffaire));
         await CreancesPcV2.CategorieEtLigneAsync(geste, demande.Id, ct);
 
         // Le mandataire et les adresses (les memes fiches que l'admission) ; le debiteur est le defendeur.
@@ -397,12 +424,13 @@ internal static class ContestationsCreancesV2
                              DemandesRcs.Procedure, p.Pc.Id.ToString(CultureInfo.InvariantCulture), ct);
 
         // Ce que RIG v2 pose en plus de CreationV2.CreerInstanceAsync : la transitoire (INSTN_ID_CRTRA), la PC, l'etat VAX, les qualifications,
-        // les references et l'adresse des parties (PRT_*), le representant du debiteur (PRT_ID_RPRTR = PRCLL_ID_RPRTR, mesure sur 497611).
+        // les references et l'adresse des parties (PRT_*), le representant du debiteur (PRT_ID_RPRTR = PRCLL_ID_RPRTR, mesure sur 497611). Le nom courant reste
+        // « créancier # débiteur », celui de CreerInstanceAsync : depuis RIG v2 2026.6.6 l'integration ne le remplace plus par le seul creancier (IntegrationCreances.cs:235, :305).
         await geste.EcrireAsync("""
             UPDATE pcol.Instance SET IdCreanceTransitoire = @t, IdProcedure = @pc,
-                   QualiteJuridiction = @qj, QualiteProcedure = @qp, NomCourant = LEFT(@nom, 250)
+                   QualiteJuridiction = @qj, QualiteProcedure = @qp
             WHERE Id = @i
-            """, ct, new SqlParameter("@nom", nom), new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
+            """, ct, new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
             new SqlParameter("@qp", p.QualifProcedure), new SqlParameter("@i", idInstance));
         await Parties.ChangerCellesAsync(geste, idInstance, "D", new Dictionary<string, object?>
         {

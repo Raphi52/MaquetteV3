@@ -74,3 +74,27 @@ ids: 2000174
 resultat: fait
 controle: SELECT STRING_AGG(ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '-') + ' ' + ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND e.DMNED_VALEUR_ID_SOURCE = '2000174' => Document interne ENTITE ; Document interne INTERNE
 controle: SELECT CONVERT(varchar(10), DATEDIFF(day, a.DateArrivee, GETDATE())) FROM rcs.Action AS a WHERE a.IdInstance = 2000174 => 3
+---
+# « Ordonnance Trésor » : la demande au Tresor 2000181 est deja transmise (« T ») -- hors de la liste, et hors de « JC », qui ecarte le code affaire. Jumeau accepte : 2000180.
+geste: Agir Signer la sélection
+ids: 2000181
+resultat: refuse
+contient: Ordonnance introuvable dans la liste à signer (2000181).
+controle: SELECT COUNT(*) FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000181 AND DCJDC_DATE IS NOT NULL => 0
+---
+# De meme sans aucune demande au Tresor (TPG_ORDONNANCE).
+geste: Agir Signer la sélection
+ids: 2000182
+resultat: refuse
+contient: Ordonnance introuvable dans la liste à signer (2000182).
+controle: SELECT COUNT(*) FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000182 AND DCJDC_DATE IS NOT NULL => 0
+---
+# L'ordonnance au Tresor du juge-commissaire, demande « E » : signee a sa date prevue, sa piece en copie conforme (GetCopieConforme : la mention des OP, sans JC_TYPE_COPIE),
+# et la facture de l'affaire n'est PAS reeditee (« on ne facture pas les ordonnances TPG »). Jumeau : 2000170, dont la facture l'est.
+geste: Agir Signer la sélection
+ids: 2000180
+resultat: fait
+contient: {J-2}
+controle: SELECT DATEDIFF(day, DCJDC_DATE, GETDATE()) FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000180 => 2
+controle: SELECT COUNT(DISTINCT e.DMNED_PARAMETRAGE_COPIE_CONFORME) FROM v2.DEMANDE_EDITION AS e JOIN jeu.DemandeObjet AS s ON s.IdDemande = e.DMNED_ID_DMND AND s.Nature = 'Instance' AND s.Valeur = '2000180' AND e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND e.DMNED_PARAMETRAGE_COPIE_CONFORME = 'COPIE_CONFORME' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN jeu.DemandeObjet AS s ON s.IdDemande = e.DMNED_ID_DMND AND s.Nature = 'Instance' AND s.Valeur = '2000180' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => 0

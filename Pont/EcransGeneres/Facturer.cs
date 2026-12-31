@@ -78,7 +78,7 @@ public sealed class DomaineFacturer : IDomaineEcrans
             Parametres = [Champ.Fichier("Fichier de créances"), Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement",
                           "Lieu de l'audience", Champ.Date("Date de l'acte introductif (pour les contestations)"),
                           Champ.Liste("Convocation du débiteur", "Le débiteur et son dirigeant", "Le débiteur seul", "Le dirigeant seul"),
-                          Champ.Liste("Convocation du créancier", "Le créancier et son mandataire", "Le créancier seul", "Le mandataire seul"), Champ.Case("Sans aucune édition"), "Juge", "Greffier", Champ.Date("Date prévue")],
+                          Champ.Liste("Convocation du créancier", "Le créancier et son mandataire", "Le créancier seul", "Le mandataire seul"), Champ.Case("Sans aucune édition"), Champ.Case("Intégrer malgré une civilité ND"), "Juge", "Greffier", Champ.Date("Date prévue")],
             Confirmations = new Dictionary<string, string>
             {
                 ["Supprimer le fichier"] = "Les créances en attente du fichier de : {lignes} seront supprimées.",
