@@ -540,9 +540,13 @@ Exiger(System.Text.RegularExpressions.Regex.IsMatch(FonctionDonnees("Get-EnvServ
 // Ouvert au reseau (2026-12-29, conv-3289) : en Development, l'en-tete X-RigV3-Compte ferait de n'importe qui un administrateur.
 Exiger(partage.Contains("Get-EnvServeur 'Production'") && partage.Contains("DomainAuthenticated") && !partage.Contains("0.0.0.0"),
     "donnees-dev.ps1, Start-Partage : en Production (session Windows exigee), sur la seule adresse du reseau du domaine");
+// Jarvitel (2026-12-30, conv-3320) : sans la cle, les deux serveurs ferment les routes du relais et la barre repond « pas joignable » sans fin.
+Exiger(FonctionDonnees("Get-EnvServeur").Contains("$variables['Jarvitel__CleRelais'] = $cleRelais") && partage.Contains("Test-CleRelais $partage $cleRelais")
+       && FonctionDonnees("Start-RelaisJarvitel").Contains("RIGV3_SERVEURS_JUMEAUX = $jumeaux"),
+    "donnees-dev.ps1 : la cle du relais Jarvitel va aux deux serveurs, et le relais connait celui des collegues");
 // Une fenetre SQL en cours (fenetre-sql.ps1) eteint a la fin la base qu'elle a allumee, sauf si son repere a disparu : le partage
 // le retire avant tout, meme deja ouvert, sinon les collegues perdent les donnees a la fin des essais d'un agent (2026-12-29).
-Exiger(partage.IndexOf("Remove-Item (Join-Path $reglages 'sql-fenetre.txt')", StringComparison.Ordinal) is > 0 and var retrait
+Exiger(partage.IndexOf("Remove-Item (Join-Path $reglages 'sql-allumee.txt')", StringComparison.Ordinal) is > 0 and var retrait
        && retrait < partage.IndexOf("Donnees deja partagees", StringComparison.Ordinal),
     "donnees-dev.ps1, Start-Partage : reprend la base a une fenetre SQL en cours, qui ne l'eteindra plus");
 
