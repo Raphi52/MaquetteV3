@@ -108,6 +108,11 @@ IF NOT EXISTS (SELECT 1 FROM jeu.NatureAffaireV2 WHERE R_NATUREAFFA_VALEUR = 'CE
 IF NOT EXISTS (SELECT 1 FROM jeu.NatureAffaireV2 WHERE R_NATUREAFFA_VALEUR = 'JCCREANR')
     INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES ('JCCREANR', N'JC : Non réponse à contestation de créance');
 
+-- Leurs deux actes, de meme (CODE_ACTE_PROCE de RIG_DEV), inactifs : aucune liste montree ne change.
+INSERT INTO pcol.TypeActeProcedure (Code, Libelle, EstActif) SELECT v.Code, v.Libelle, 0
+    FROM (VALUES (N'QRE', N'requête du représentant créanciers'), (N'SVP', N'saisine du JC vérification passif')) AS v (Code, Libelle)
+    WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeActeProcedure AS t WHERE t.Code = v.Code);
+
 -- Les series de numeros de role (JRJC) et de repertoire (JGAFF), comme celles des autres codes du banc (PROC_DBE_INJ.sql:175-177).
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRJC')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES ('JRJC', YEAR(GETDATE()), 'JC', 4, 5, 1);

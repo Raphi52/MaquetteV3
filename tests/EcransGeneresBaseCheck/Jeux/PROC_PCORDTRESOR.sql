@@ -93,6 +93,8 @@ INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
 -- La nature de l''ordonnance au Tresor (ORDOTPG_NATURE_AFFAIRE, DIV par defaut) : l''instance creee la vise par une cle etrangere (PCOL-009).
 IF NOT EXISTS (SELECT 1 FROM pcol.NatureAffaire WHERE Code = ''DIV'')
     INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES (''DIV'', ''Divers'');
+-- Son acte de meme (ORDOTPG_CODE_ACTE_PROCE, Q par defaut).
+INSERT INTO pcol.TypeActeProcedure (Code, Libelle, EstActif) SELECT N''Q'', N''requête'', 0 WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeActeProcedure WHERE Code = N''Q'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, Nom, ValideeLe) VALUES
     (2470701, ''24PC0000701'', ''V'', ''FACT'', 2470401, ''FACTURE du Cmpt N° 26RJ7404'', DATEADD(DAY, -20, @aujourdhui)),
     (2470703, ''24PC0000703'', ''V'', ''FACT'', 2470403, ''FACTURE du Cmpt N° 26RJ7401'', DATEADD(DAY, -40, @aujourdhui));
