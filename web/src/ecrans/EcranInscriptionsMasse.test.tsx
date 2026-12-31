@@ -1,7 +1,7 @@
 // « Inscriptions en masse » (INS_M, lot 11 du plan-9ec7f16d) : le lot ouvert se controle au clavier, ligne par ligne ; une ligne refusee reste ouverte, en rouge, avec
 // ce que l'agent a saisi ; corrigee, elle s'enregistre et l'ecran passe a la suivante ; la derniere decidee, le lot se valide. Le faux pont joue le serveur.
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { EcranGenere } from './EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, TypeChampVue } from '../plan/types'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
@@ -65,19 +65,18 @@ const gestes = (pont: ReturnType<typeof installerFauxPont>) => pont.appels.mock.
 async function ouvrir(refus: Parameters<typeof lot>[0]) {
   const serveur = lot(refus)
   const vue = render(<SaisieCourante.Provider value={new SaisieDeLEcran()}><EcranGenere descripteur={descripteur} /></SaisieCourante.Provider>)
-  await waitFor(() => expect(vue.container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
-  fireEvent.click(vue.container.querySelector('.rig-lm-identite__nom')!)
-  await vue.findByRole('heading', { name: 'DEBITEUR I1' })
-  return { ...serveur, ...vue }
+  // L'ecran s'ouvre sur la liste a traiter, au premier lot : aucun clic.
+  await vue.findByRole('heading', { name: 'DEBITEUR I1' }, { timeout: 5000 })
+  return { ...serveur, ...vue, recap: within(vue.getByRole('complementary', { name: 'Récapitulatif' })) }
 }
 
 describe('Inscriptions en masse', () => {
   it('une ligne refusée reste ouverte en rouge avec sa saisie, puis passe une fois corrigée ; la dernière décidée, le lot se valide', async () => {
     const e = await ouvrir((v) => v['Décision › Décision'] === 'Rejetée' && !v['Décision › Motif de rejet'] ? [{ champ: 'Décision › Motif de rejet', message: 'Veuillez choisir un motif de rejet' }] : [])
     const zone = () => e.container.querySelector('.rig-insm__recue')!
-    // Le montant se lit à la française, et le pied reste hors de ce qui défile : posé par-dessus, il se mélangeait aux champs (capture du 23/12/2026).
-    expect(e.getByText('12 000,50 €')).toBeTruthy()
-    expect(e.getByRole('button', { name: 'Enregistrer et passer à la suivante' }).closest('.rig-insm__defile')).toBeNull()
+    // Le montant se lit à la française, et le bouton reste hors de ce qui défile.
+    expect(e.recap.getByText('12 000,50 €')).toBeTruthy()
+    expect(e.getByRole('button', { name: 'Enregistrer et passer à la suivante' }).closest('.rig-insc__defile')).toBeNull()
 
     // Alt+R rejette, Ctrl+Entrée envoie : refusée, la ligne reste là, en rouge, et rien n'est enregistré.
     fireEvent.keyDown(zone(), { key: 'r', altKey: true })
@@ -132,5 +131,46 @@ describe('Inscriptions en masse', () => {
     fireEvent.keyDown(e.container.querySelector('.rig-insm__recue')!, { key: 'Enter', ctrlKey: true })
     await e.findByRole('heading', { name: 'DEBITEUR I2' })
     expect((e.getByLabelText('Dénomination') as HTMLInputElement).value).toBe('NOM CORRIGÉ')
+  })
+
+  it('la présentation de la saisie manuelle, remplie par ce qui est reçu : le débiteur au SIREN reçu est proposé, et part avec la décision', async () => {
+    const e = await ouvrir(() => [])
+    for (const bloc of ['Débiteur', 'Créance']) expect(e.getByRole('region', { name: bloc })).toBeTruthy()
+    expect((e.getByRole('radio', { name: /1 rue A/ }) as HTMLInputElement).checked).toBe(true)
+    expect(e.recap.getByText('DEBITEUR I1')).toBeTruthy()
+    expect(e.recap.getByText('BAILLEUR')).toBeTruthy()
+    expect(e.recap.getByRole('status').textContent).toBe('Tout est prêt.')
+    fireEvent.keyDown(e.container.querySelector('.rig-insm__recue')!, { key: 'Enter', ctrlKey: true })
+    await e.findByRole('heading', { name: 'DEBITEUR I2' })
+    expect(gestes(e.pont).at(-1)!.valeurs).toMatchObject({ 'Débiteur › Entreprise retenue': 'D10', 'Débiteur › Adresse retenue': '7', 'Décision › Décision': 'Acceptée' })
+  })
+
+  it('la liste à traiter ne garde que ce qui attend ; « Toutes » montre les décisions prises, « Tous les lots » la liste des lots', async () => {
+    const e = await ouvrir(() => [])
+    fireEvent.keyDown(e.container.querySelector('.rig-insm__recue')!, { key: 'Enter', ctrlKey: true })
+    await e.findByRole('heading', { name: 'DEBITEUR I2' })
+    const liste = within(e.getByRole('complementary', { name: 'Liste à traiter' }))
+    await waitFor(() => expect(liste.queryByRole('button', { name: /DEBITEUR I1/ })).toBeNull())
+    fireEvent.click(liste.getByRole('button', { name: 'Toutes (2)' }))
+    expect(liste.getByRole('button', { name: /DEBITEUR I1/ }).textContent).toContain('Acceptée')
+    fireEvent.click(liste.getByRole('button', { name: 'Tous les lots' }))
+    await waitFor(() => expect(e.container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
+  })
+
+  it('« Saisir une inscription », par lot : les inscriptions reçues à traiter ; la grille à coller reste à un clic, et on en revient', async () => {
+    lot(() => [])
+    const saisie = {
+      code: 'PROC_CINS', titre: 'Saisir une inscription', forme: 'Saisie', sujet: 'inscriptions', recherche: '', criteres: [], valider: "Valider l'inscription", rang: 1,
+      etats: [{ code: 'AFaire', libelle: 'À saisir', icone: 'a-faire' }], groupes: ['Saisie unitaire'], sections: [], colonnes: [], parametres: [], lignes: [], gestes: [], parFlux: descripteur,
+      marches: [{ titre: 'Inscription', consigne: '', obligatoire: true, champs: [champ("Type d'inscription", 'Liste')] }],
+    } as unknown as DescripteurEcranVue
+    const e = render(<SaisieCourante.Provider value={new SaisieDeLEcran()}><EcranGenere descripteur={saisie} /></SaisieCourante.Provider>)
+    fireEvent.click(await e.findByRole('button', { name: 'Par lot' }, { timeout: 5000 }))
+    await e.findByRole('heading', { name: 'DEBITEUR I1' })
+    expect(e.getByRole('complementary', { name: 'Liste à traiter' })).toBeTruthy()
+    fireEvent.click(e.getByRole('button', { name: 'Saisir un lot à la main' }))
+    expect(e.queryByRole('heading', { name: 'DEBITEUR I1' })).toBeNull()
+    fireEvent.click(e.getByRole('button', { name: 'Inscriptions reçues' }))
+    await e.findByRole('heading', { name: 'DEBITEUR I1' })
   })
 })

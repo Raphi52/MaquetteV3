@@ -26,6 +26,7 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
             ["fondUni"] = Apparence.FondUni,
             ["panneaux"] = Apparence.Panneaux,
             ["icones"] = Apparence.Icones,
+            ["tailleTextes"] = Apparence.TailleTextes,
             ["limite"] = RoutesSupervision.PhraseAuPlus,
             // Le ciel du carnet (web/src/ecrans/carnet/scene.ts) ralentit au repos : chaque image traverse le reseau.
             ["distant"] = System.Windows.SystemParameters.IsRemoteSession,

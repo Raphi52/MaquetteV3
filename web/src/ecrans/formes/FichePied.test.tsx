@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 // Ce que jsdom ne dessine pas (une hauteur, un alignement) se lit sur la feuille, comme dans ListeModerne.test.tsx.
 const feuille = (nom: string) => readFileSync(join(import.meta.dirname, '../../../../wwwroot', nom), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const regle = (texte: string, selecteur: string) => texte.split('}').find((r) => r.split('{')[0]!.trim() === selecteur)?.split('{')[1] ?? ''
-const hauteur = (declarations: string) => Number(/(?:^|[;\s])(?:min-)?height:\s*(\d+)px/.exec(declarations)?.[1])
+const hauteur = (declarations: string) => Number(/(?:^|[;\s])(?:min-)?height:\s*(?:max\(\d+px, )?(\d+)px/.exec(declarations)?.[1])
 
 const descripteur = (gestes: string[] = []): DescripteurEcranVue => ({
   code: 'ECRAN_TEST', titre: 'Dossiers test', forme: 'Fiche', sujet: 'dossiers', recherche: 'Rechercher…', criteres: [],

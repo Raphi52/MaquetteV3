@@ -16,7 +16,7 @@ public sealed class RacineRefus(IdentiteAgent refus, FenetreInterop? fenetre) : 
     public override string[] Rappels => ["fermer", "deplacer"];
 
     public override IReadOnlyDictionary<string, object?> Proprietes()
-        => new Dictionary<string, object?> { ["refus"] = refus, ["theme"] = Apparence.Theme, ["fondUni"] = Apparence.FondUni, ["panneaux"] = Apparence.Panneaux, ["icones"] = Apparence.Icones };
+        => new Dictionary<string, object?> { ["refus"] = refus, ["theme"] = Apparence.Theme, ["fondUni"] = Apparence.FondUni, ["panneaux"] = Apparence.Panneaux, ["icones"] = Apparence.Icones, ["tailleTextes"] = Apparence.TailleTextes };
 
     public override void Ouvrir() => fenetre?.AppliquerFond(Apparence.Theme, Apparence.FondUni);
 

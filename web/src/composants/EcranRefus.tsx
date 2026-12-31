@@ -79,14 +79,14 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function EcranRefus({ refus, theme, fondUni, panneaux, icones, fermer, deplacer }: ApparenceRig & {
+export function EcranRefus({ refus, theme, fondUni, panneaux, icones, tailleTextes, fermer, deplacer }: ApparenceRig & {
   refus: IdentiteRefusee
   fermer: () => void
   deplacer: () => void
 }) {
   return (
     <div className="rig-refus rig-fenetre-peinte">
-      <ThemeRig theme={theme} fondUni={fondUni} panneaux={panneaux} icones={icones} />
+      <ThemeRig theme={theme} fondUni={fondUni} panneaux={panneaux} icones={icones} tailleTextes={tailleTextes} />
       <section className="rig-refus__carte rig-panneau" aria-labelledby="rig-refus-titre">
         <div className="rig-refus__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
           <Intitule balise="span" className="rig-kicker">RIG · ouverture de session</Intitule>

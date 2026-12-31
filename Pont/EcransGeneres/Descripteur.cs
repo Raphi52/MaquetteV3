@@ -486,6 +486,10 @@ public sealed record DescripteurEcran
     /// contient (« inscription », « surveillance ») ; null pour toute autre File.</summary>
     public string? ContenuDuLot { get; init; }
 
+    /// <summary>L'ecran des objets RECUS PAR FLUX que le mode « Par lot » d'une Saisie montre, deja remplis (« Saisir une inscription » : les lots de
+    /// PROC_INS_M ; demande du 31/12/2026, conv-3309). Ses lignes et ses gestes partent au nom de SA procedure, donc avec ses droits. Null : la grille a coller.</summary>
+    public DescripteurEcran? ParFlux { get; init; }
+
     /// <summary>Une Saisie dont l'agent lit le document recu avant de decider (« N° de la demande » de la section « Document recu ») : le depot au coffre-fort.</summary>
     public bool DocumentAConsulter { get; init; }
 
