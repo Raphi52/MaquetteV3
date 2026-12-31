@@ -168,7 +168,7 @@ namespace RIG.METIER
         }
 
         /// <summary>DossierRCS.cs:1698.</summary>
-        public List<Demande> Demandes => Demande.Lire("DMND_ID_DSRCS = " + id.Valeur + " order by DMND_ID_DMND", greffe);
+        public List<Demande> Demandes => Demande.Lire("DMND_ID_DSRCS = " + id.Valeur + " order by DMND_ID_DMND", greffe, d => d.DMND_ID_DSRCS.Valeur == id.Valeur);
 
         /// <summary>DossierRCS.cs:599-615 et Metier.cs:324-350 : la denomination d'usage de l'inscrit PM, sinon civilite, nom d'usage (ou patronyme), prenom, ne(e).</summary>
         public string Designation
@@ -230,7 +230,7 @@ namespace RIG.METIER
             return n.Lire("SELECT NON_INSCRIT.* FROM NON_INSCRIT WHERE NINSC_ID_NINSC = " + id) ? n : null;
         }
         /// <summary>NonInscrit.cs:892 : ses demandes, par son numéro.</summary>
-        public List<Demande> Demandes => Demande.Lire("DMND_NUM_INDICATIF = '" + NINSC_NUM_NON_INSCRIT.Valeur + "' AND DMND_NUM_INDICATIF like '%ni%'", greffe);
+        public List<Demande> Demandes => Demande.Lire("DMND_NUM_INDICATIF = '" + NINSC_NUM_NON_INSCRIT.Valeur + "' AND DMND_NUM_INDICATIF like '%ni%'", greffe, d => NINSC_NUM_NON_INSCRIT.Valeur.Contains("ni") && d.DMND_NUM_INDICATIF.Valeur == NINSC_NUM_NON_INSCRIT.Valeur);
         public string Designation => pm.Valeur ? denomination.Valeur
             : civilite + " " + usage + " " + prenoms + (patronyme.Valeur != usage.Valeur ? (civilite.Valeur == "MR" ? " né " : civilite.Valeur == "MME" || civilite.Valeur == "MLLE" ? " née " : " né(e) ") + patronyme : "");
     }
@@ -238,8 +238,11 @@ namespace RIG.METIER
     /// <summary>La demande d'edition : lue pour l'adresse de la formalite d'origine, journalisee quand le code V2 la cree.</summary>
     public sealed class Demande
     {
-        private readonly int id;
+        private int id;
         private readonly string greffe, processus;
+        /// <summary>Les demandes creees pendant ce passage, avec leurs lignes : la V2 les enregistre aussitot (BodaccEdiEntrant.cs, Cloturer puis Sauve), la suivante du meme dossier les relit.</summary>
+        private static readonly List<Demande> Creees = new List<Demande>();
+        private List<LigneEdition> lignesCreees;
         public DBBool DMND_ARRIVEE_SAISIE { get; } = new DBBool();
         public DBInt DMND_ID_AUTRE { get; } = new DBInt();
         public DBInt DMND_ID_DSRCS { get; } = new DBInt();
@@ -258,20 +261,33 @@ namespace RIG.METIER
         }
 
         public void Cloturer(SqlRigConnection cnx)
-            => Console.WriteLine("DEMANDE|" + string.Join("|", processus, DMND_NOM, DMND_NUM_INDICATIF, DMND_ID_DSRCS, DMND_ID_AUTRE, DMND_ID_ACTRC, DMND_ARRIVEE_SAISIE.Valeur ? "1" : "0"));
+        {
+            id = 1000000000 + Creees.Count;
+            DMND_ID_DMND_DEMANDE.Valeur = id;
+            lignesCreees = new List<LigneEdition>();
+            Creees.Add(this);
+            Console.WriteLine("DEMANDE|" + string.Join("|", processus, DMND_NOM, DMND_NUM_INDICATIF, DMND_ID_DSRCS, DMND_ID_AUTRE, DMND_ID_ACTRC, DMND_ARRIVEE_SAISIE.Valeur ? "1" : "0"));
+        }
 
         private short rang;
         public LigneEdition AddLigneEdition(string modele, string imprimante, RIG.TOOLS.IMPRIMANTES.eBac bac, int exemplaires, bool differe, string sceau, bool rectoVerso)
-            => new LigneEdition { Modele = modele, Rang = ++rang, Sceau = sceau, RectoVerso = rectoVerso, Differe = differe, Imprimante = imprimante };
+        {
+            var ligne = new LigneEdition { Modele = modele, Rang = ++rang, Sceau = sceau, RectoVerso = rectoVerso, Differe = differe, Imprimante = imprimante };
+            ligne.LGEDT_CODE_MODELE_DOC.Valeur = modele;
+            ligne.LGEDT_ID_INFDS.Valeur = id;
+            lignesCreees.Add(ligne);
+            return ligne;
+        }
 
-        internal static List<Demande> DeLAction(int action, string greffe) => Lire("DMND_ID_ACTRC = " + action + " order by DMND_ID_DMND", greffe);
+        internal static List<Demande> DeLAction(int action, string greffe) => Lire("DMND_ID_ACTRC = " + action + " order by DMND_ID_DMND", greffe, d => d.DMND_ID_ACTRC.Valeur == action);
 
-        internal static List<Demande> Lire(string filtre, string greffe)
+        internal static List<Demande> Lire(string filtre, string greffe, Func<Demande, bool> creee)
         {
             var l = new List<Demande>();
             using (var cn = new SqlRigConnection(greffe))
             using (var dr = cn.select("SELECT DMND_ID_DMND, DMND_CODE_PROSS FROM DEMANDE WHERE " + filtre))
                 while (dr.Read()) l.Add(new Demande(dr.GetIntValeur("DMND_ID_DMND"), greffe, dr["DMND_CODE_PROSS"].ToString()));
+            l.AddRange(Creees.Where(d => d.greffe == greffe && creee(d)));
             return l;
         }
 
@@ -280,6 +296,7 @@ namespace RIG.METIER
         {
             get
             {
+                if (lignesCreees != null) return lignesCreees;
                 var l = new List<LigneEdition>();
                 using (var cn = new SqlRigConnection(greffe))
                 using (var dr = cn.select("SELECT LIGNE_EDITION.*, INFDS_BLOC_ADRESSE FROM LIGNE_EDITION LEFT JOIN INFO_DESTINATAIRE ON INFDS_ID_INFDS = LGEDT_ID_INFDS WHERE LGEDT_ID_DMND = " + id + " ORDER BY LGEDT_DESTINATION_PHYSIQUE, LGEDT_ID_INFDS, LGEDT_NUM_ORDRE"))
