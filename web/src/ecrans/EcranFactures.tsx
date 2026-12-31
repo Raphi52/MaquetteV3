@@ -419,7 +419,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     if (!demande?.numero) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranFactures.Facturer', demande.numero)
+      const r = await appeler<ResultatGesteVue>('EcranFactures.Facturer', demande.numero, references, attention)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { setSaisie({}); setRelecture((n) => n + 1) }
     } catch {
@@ -438,7 +438,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   async function creerFacture() {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranFactures.CreerDansAffaireNeuve', nouveauClient, nouveauxArticles, imprimer)
+      const r = await appeler<ResultatGesteVue>('EcranFactures.CreerDansAffaireNeuve', nouveauClient, nouveauxArticles, imprimer, references, attention)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) setSaisie({})
     } catch {
@@ -622,11 +622,11 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
                 <span className="rig-saisie-champ__libelle">References client</span>
-                <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => saisir('references', e.target.value, '')} />
+                <input className="rig-saisie-champ__saisie" maxLength={100} value={references} onChange={(e) => saisir('references', e.target.value, '')} />
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
                 <span className="rig-saisie-champ__libelle">A l'attention de</span>
-                <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => saisir('attention', e.target.value, '')} />
+                <input className="rig-saisie-champ__saisie" maxLength={100} value={attention} onChange={(e) => saisir('attention', e.target.value, '')} />
               </label>
             </ZoneSaisir>
           </Bloc>

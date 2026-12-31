@@ -56,6 +56,8 @@ internal static partial class RejouerFormalite
         {
             saisies[RoutesFactures.ChampClient] = await ClientDuJeuAsync(v3, f["FACTU_ID_CLIEN"], sortie);
             saisies[RoutesFactures.ChampArticles] = Texte(articles);
+            if (T(f, "FACTU_REFERENCES_CLIENT") is { Length: > 0 } references) saisies[RoutesFactures.ChampReferences] = references;
+            if (T(f, "FACTU_ALATTENTION") is { Length: > 0 } attention) saisies[RoutesFactures.ChampAttention] = attention;
             (route, geste) = (RoutesFactures.Facturer.Replace("{greffe}", Uri.EscapeDataString(jeu.Greffe), StringComparison.Ordinal), new GesteEcran(TypeGeste.Creer, [], saisies));
         }
         var reponse = await http.PostAsJsonAsync(route, geste, new JsonSerializerOptions(JsonSerializerDefaults.Web));

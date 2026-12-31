@@ -1910,35 +1910,38 @@ File.Delete(supportVidiged);
 // l'écran (RoutesFactures.Facturer). Refusés, rien d'écrit : sans client, sans article, un article inconnu. Jumeau accepté : le même, complet.
 async Task JouerFactureAffaireNeuveAsync()
 {
-    async Task<ResultatGeste?> Creer(string client, string articles, string sansImpression = "Non")
+    async Task<ResultatGeste?> Creer(string client, string articles, string sansImpression = "Non", string references = "", string attention = "")
         => await (await http.PostAsJsonAsync(RigV3.Contrats.EcransMain.RoutesEcransMain.Pour(RigV3.Contrats.EcransMain.RoutesFactures.Facturer, Greffe),
             new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
             {
                 [RigV3.Contrats.EcransMain.RoutesFactures.ChampClient] = client, [RigV3.Contrats.EcransMain.RoutesFactures.ChampArticles] = articles,
                 [RigV3.Contrats.EcransMain.RoutesFactures.ChampSansImpression] = sansImpression,
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampReferences] = references, [RigV3.Contrats.EcransMain.RoutesFactures.ChampAttention] = attention,
             }), json)).Content.ReadFromJsonAsync<ResultatGeste>(json);
     const string Compte = "SELECT CONCAT((SELECT COUNT(*) FROM v2.FACTURE), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION))";
     var avant = await Valeur(Compte);
     var sansClient = await Creer("", "26-2");
     var sansArticle = await Creer("L22CLIA", "");
     var inconnu = await Creer("L22CLIA", "ZZ-INCONNU");
+    var tropLong = await Creer("L22CLIA", "26-2", references: new string('r', 101));
     Exiger(sansClient is { Fait: false } && sansClient.Erreurs.Any(e => e.Champ == "Client à facturer") && sansArticle is { Fait: false } && sansArticle.Erreurs.Any(e => e.Champ == "Articles")
-           && inconnu is { Fait: false } && inconnu.Erreurs.Any(e => e.Champ == "Articles") && await Valeur(Compte) == avant,
-        $"facture d'une affaire neuve, refus sans rien ecrire : « {sansClient?.Message} » ; « {sansArticle?.Message} » ; « {inconnu?.Message} »");
-    foreach (var (sansImpression, imprimee) in new[] { ("Non", "1"), ("Oui", "0") })
+           && inconnu is { Fait: false } && inconnu.Erreurs.Any(e => e.Champ == "Articles") && tropLong is { Fait: false } && await Valeur(Compte) == avant,
+        $"facture d'une affaire neuve, refus sans rien ecrire : « {sansClient?.Message} » ; « {sansArticle?.Message} » ; « {inconnu?.Message} » ; « {tropLong?.Message} »");
+    foreach (var (sansImpression, imprimee, references, attention) in new[] { ("Non", "1", new string('r', 100), "Service comptable"), ("Oui", "0", "", "") })
     {
-        var fait = await Creer("L22CLIA", "26-2 x 3 · Article du banc", sansImpression);
+        var fait = await Creer("L22CLIA", "26-2 x 3 · Article du banc", sansImpression, references, attention);
         var numero = fait?.Ids.FirstOrDefault() ?? "";
         var ecrit = await Valeur($"""
             SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', CAST(d.EstFacturee AS int), '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans' ELSE 'avec' END, ' arrivee|',
                    REPLACE(a.Libelle, CONVERT(char(10), GETDATE(), 105), 'JOUR'), '|', a.IdClient, '|', f.FACTU_ID_CLIEN, '|',
                    (SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x ', u.ARTUT_QUANTITE), ',') FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE), '|',
                    (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_ENTITE_SOURCE, ' ', e.DMNED_VALEUR_ID_SOURCE, ' ', e.DMNED_TYPE_DESTINATAIRE, ' ', CAST(e.DMNED_IMPRESSION AS int), ' ', CAST(e.DMNED_RECTO_VERSO AS int), ' ',
-                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id))
+                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|',
+                   f.FACTU_REFERENCES_CLIENT, '|', f.FACTU_ALATTENTION)
             FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
             WHERE f.FACTU_NUMERO_FACTURE = '{numero.Replace("'", "''")}'
             """);
-        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee",
+        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee|{references}|{attention}",
             $"facture d'une affaire neuve, impression {imprimee} : « {fait?.Message} » ; lu : {ecrit}");
     }
 }

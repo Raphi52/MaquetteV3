@@ -55,26 +55,34 @@ public static class EcranFactures
     /// Sans serveur : « Démonstration », rien d'écrit.
     /// </summary>
     [JSInvokable("EcranFactures.Facturer")]
-    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> Facturer(string demande)
-        => ValiderFactureAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, demande);
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> Facturer(string demande, string? references, string? attention)
+        => ValiderFactureAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, demande, references, attention);
 
     /// <summary>« Créer la facture » dans une affaire neuve, l'écran ouvert depuis l'accueil (RIG v2 : PROC_FACTURE.cs:400-424, :646-668) :
     /// l'abrégé du client, les articles (un code par ligne, « 801 x 2 »), imprimée ou non. Ids = [la facture, l'affaire].</summary>
     [JSInvokable("EcranFactures.CreerDansAffaireNeuve")]
-    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> CreerDansAffaireNeuve(string client, string articles, bool imprimer)
-        => CreerDansAffaireNeuveAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, client, articles, imprimer);
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> CreerDansAffaireNeuve(string client, string articles, bool imprimer,
+        string? references, string? attention)
+        => CreerDansAffaireNeuveAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, client, articles, imprimer, references, attention);
 
     /// <summary>Comme <see cref="CreerDansAffaireNeuve"/>, sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/>.</summary>
-    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> CreerDansAffaireNeuveAsync(ClientServeur? serveur, string? greffe, string client, string articles, bool imprimer)
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> CreerDansAffaireNeuveAsync(ClientServeur? serveur, string? greffe, string client, string articles, bool imprimer,
+        string? references = null, string? attention = null)
         => EnvoyerAsync(serveur, greffe, new Dictionary<string, string>
         {
             [RoutesFactures.ChampClient] = client?.Trim() ?? "", [RoutesFactures.ChampArticles] = articles?.Trim() ?? "",
             [RoutesFactures.ChampSansImpression] = imprimer ? "Non" : "Oui",
+            [RoutesFactures.ChampReferences] = references?.Trim() ?? "", [RoutesFactures.ChampAttention] = attention?.Trim() ?? "",
         });
 
     /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/>.</summary>
-    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> ValiderFactureAsync(ClientServeur? serveur, string? greffe, string demande)
-        => EnvoyerAsync(serveur, greffe, new Dictionary<string, string> { [RoutesFactures.ChampDemande] = demande?.Trim() ?? "" });
+    public static Task<RigV3.Contrats.EcransGeneres.ResultatGeste> ValiderFactureAsync(ClientServeur? serveur, string? greffe, string demande,
+        string? references = null, string? attention = null)
+        => EnvoyerAsync(serveur, greffe, new Dictionary<string, string>
+        {
+            [RoutesFactures.ChampDemande] = demande?.Trim() ?? "",
+            [RoutesFactures.ChampReferences] = references?.Trim() ?? "", [RoutesFactures.ChampAttention] = attention?.Trim() ?? "",
+        });
 
     private static async Task<RigV3.Contrats.EcransGeneres.ResultatGeste> EnvoyerAsync(ClientServeur? serveur, string? greffe, Dictionary<string, string> valeurs)
     {

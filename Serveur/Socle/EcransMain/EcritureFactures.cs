@@ -60,15 +60,22 @@ public static class EcritureFactures
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var numeroDemande = DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampDemande) ?? "";
+        foreach (var zone in new[] { RoutesFactures.ChampReferences, RoutesFactures.ChampAttention })
+            if (DemandeClotureeV2.Saisi(geste, zone) is { Length: > 100 } trop)
+                return IssueGeste.Refuser($"« {zone} » : 100 caractères au plus ({trop.Length} saisis).");
         // Ouverte depuis l'accueil, sans dossier : la facture d'une affaire neuve (GestesGestionCommerciale.FactureNouvelleAffaireAsync).
         if (numeroDemande.Length == 0 && geste.Demande.Valeurs.ContainsKey(RoutesFactures.ChampClient))
             return await GestesGestionCommerciale.FactureNouvelleAffaireAsync(geste, ct);
         if (numeroDemande.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesFactures.ChampDemande));
-        var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct);
+        var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct, zones: ZonesSaisies(geste));
         if (f is null) return IssueGeste.Refuser(refus!);
         return IssueGeste.Ecrit($"Facture n°{f.Numero} de {CriteresConsultation.Euros(f.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(f.Tva)}) enregistrée pour {f.Abrege}, " +
                                 $"{f.Articles.Length} article(s) de la demande {f.Demande}.", [f.Numero], Trace(f));
     }
+
+    /// <summary>« Références client » et « À l'attention de » saisies à l'écran, null laissée vide.</summary>
+    internal static (string? References, string? Attention) ZonesSaisies(GesteEnCours geste)
+        => (DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampReferences), DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampAttention));
 
     /// <summary>La ligne du journal des gestes d'une facture écrite (famille « facture », « a cree »).</summary>
     internal static TraceGeste Trace(FactureEcrite f)
@@ -92,7 +99,8 @@ public static class EcritureFactures
     // la nouvelle facture d'une affaire, la refacturation) : le moteur n'y passe pas Demande.SetFacture, DMND_FACTURE reste 0 (RIG_DEV : D2632700090,
     // D2632600005, la refacturation D2004100795).
     internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct,
-        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true, bool rangerFlux = true)
+        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true, bool rangerFlux = true,
+        (string? References, string? Attention) zones = default)
     {
         int idDemande;
         int? affaire;
@@ -214,6 +222,11 @@ public static class EcritureFactures
         if (payeur is { } idPayeur)
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_NUMERO_FACTURE = @numero", ct,
                 new SqlParameter("@p", idPayeur), new SqlParameter("@numero", numero));
+        // « Références client », « À l'attention de » (OPE_FACTURE_INFOS.cs:54-57), avant le flux qui les porte. Une base de banc peut ne pas avoir les colonnes.
+        foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", zones.References), ("FACTU_ALATTENTION", zones.Attention) })
+            if (!string.IsNullOrWhiteSpace(valeur) && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", colonne, ct))
+                await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+                    new SqlParameter("@v", valeur.Trim()), new SqlParameter("@numero", numero));
         foreach (var a in articles)
             await geste.EcrireAsync("""
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUMERO_FACTURE = @numero, ARTUT_NUM_DEMANDE = ISNULL(ARTUT_NUM_DEMANDE, @demande) WHERE ARTUT_ID_ARTUT = @id

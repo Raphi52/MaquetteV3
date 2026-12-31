@@ -1428,7 +1428,8 @@ internal static class GestesGestionCommerciale
         if (demande is null) return IssueGeste.Refuser(refusDemande ?? "La demande de la facture n'a pas pu être écrite.");
         await ReactiverAsync(geste, p.Client, ct);
         await EcrireLignesTarifeesAsync(geste, p.Lignes, affaire, demande.Numero, client, ct);
-        var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false);
+        var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false,
+            zones: EcritureFactures.ZonesSaisies(geste));
         if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La facture n'a pas pu être écrite.");
         await DemanderEditionFactureAsync(geste, demande.Id, demande.Numero, client, !Coche(geste, ParamSansImpression), ct);
         return IssueGeste.Ecrit($"Facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} enregistrée pour {p.Client.EnClair}, dans la nouvelle affaire {affaire}.",
