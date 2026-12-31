@@ -4,9 +4,10 @@
    LES MESURES sont celles de scene.ts : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque cote.
    UN TEXTE D'INTERFACE (compteurs, bandeaux, boutons, messages) ne s'ecrit jamais sous 13 px (--rig-lettre-petite, plan-3f307c79) ; a plat,
    `--u` vaut 15,2 px pour la meme raison. Sa boite grandit alors avec lui (min-height et min-width, en em) : dans une petite fenetre la
-   place que la scene lui donne descend sous son texte. UN TEXTE POSE SUR UN OBJET (adresse, titre d'un document, etiquette collee) recoit son
+   place que la scene lui donne descend sous son texte. UN TEXTE POSE SUR UN OBJET (adresse, titre d'un document) recoit son
    `--u` de la scene, a la taille de l'objet, tout entier : un plancher sur une seule de ses lignes la rend plus grosse que le nom, et la
-   coupe. `node outils/planche-enveloppes.mjs --taille 820x560` refuse un texte qui sort de sa boite ou passe sous 13 px. */
+   coupe. `node outils/planche-enveloppes.mjs --taille 820x560` refuse un texte qui sort de sa boite ou passe sous 13 px a l'ecran, et ecrit la
+   plus petite taille de ceux des objets. */
 .rig-vged__editions--scene { grid-row: 2 / -1; grid-column: 1; z-index: 6; max-height: none; padding-top: 10px }
 /* L'arbre, le document et le suivi gardent leur place (et leur etat) dessous, sans se dessiner ni prendre le clavier. */
 .rig-vged:has(> .rig-vged__editions--scene) > .rig-vged__corps { grid-row: 2; grid-column: 1; visibility: hidden }
@@ -34,7 +35,7 @@
 .rig-env[data-lit] .rig-env__zones > [data-feuille] { cursor: pointer }
 .rig-env[data-tire], .rig-env[data-tire] * { cursor: grabbing !important }
 .rig-env[data-tire] .rig-env__zones > button { pointer-events: none }
-.rig-env :is(.rig-env__pans, .rig-env__caps) > *, .rig-env__etiquette:not([data-libre]) { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
+.rig-env :is(.rig-env__pans, .rig-env__caps) > * { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
 
 /* Les etiquettes de papier sur la Terre. */
 .rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__plus, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
@@ -175,49 +176,49 @@
 .rig-env__cap > * svg { width: calc(var(--u)*var(--c)); height: calc(var(--u)*var(--c)) }
 .rig-env__cap[data-ecrit][data-vise] > :is(.rig-env__retirer, .rig-env__verrou) { display: grid }
 
-/* L'etiquette collee sur l'enveloppe ouverte, et ses timbres (t8/style.js, .f). */
-.rig-env__etiquette { z-index: 300; display: flex; align-items: stretch; gap: calc(var(--u)*.9); color: #231d16; font: 400 calc(var(--u)*1.12)/1.3 var(--rig-font); text-align: left; animation: rig-env-vient .25s ease-out }
-.rig-env__etiq {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: safe center; padding: calc(var(--u)*.6) calc(var(--u)*1.1); overflow: hidden;
-  border-radius: calc(var(--u)*.3); background: #fffdf6; box-shadow: 0 calc(var(--u)*.1) calc(var(--u)*.35) rgb(60 35 5/.4);
+/* L'etiquette de l'enveloppe ouverte, et ses timbres : une fiche droite au bas de l'enveloppe, au-dessus de « Cacheter », que la scene ne
+   fait que montrer. Ses textes et ses commandes ont la taille de l'interface, jamais sous 13 px A L'ECRAN.
+   fix-ok: collee en perspective (jusqu'au 31/12/2026), elle rapetissait avec l'enveloppe : 6,4 px affiches en 820x560, 8,9 en 1100x720. */
+.rig-env__etiquette {
+  position: absolute; z-index: 600; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*4.4); translate: -50% 0; width: max(24.6*var(--u), min(36.8*var(--u), 26em)); max-height: calc(var(--u)*25);
+  display: flex; flex-wrap: wrap; align-items: center; gap: .55em 1em; padding: .55em .85em; overflow-y: auto; border-radius: calc(var(--u)*.4); background: #fffdf6; color: #231d16;
+  box-shadow: 0 calc(var(--u)*.1) calc(var(--u)*.35) rgb(60 35 5/.4); font: 400 max(var(--rig-lettre-petite), calc(var(--u)*.95))/1.28 var(--rig-font); text-align: left; animation: rig-env-vient .25s ease-out;
 }
-.rig-env__etiq > * { flex: none }
-.rig-env__etiquette h3 { --h: 1; font: 700 calc(var(--u)*1.6*var(--h))/1.08 var(--serif); text-wrap: balance; overflow-wrap: anywhere }
-.rig-env__etiquette h3.rig-env__long { --h: .9 }
-.rig-env__etiquette h3.rig-env__tres-long { --h: .78 }
+.rig-env__etiq { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column }
+.rig-env__etiquette h3 { font: 700 max(var(--rig-lettre), calc(var(--u)*1.35))/1.12 var(--serif); text-wrap: balance; overflow-wrap: anywhere }
+.rig-env__etiquette h3:is(.rig-env__long, .rig-env__tres-long) { font-size: max(var(--rig-lettre), calc(var(--u)*1.15)) }
 .rig-env :is(.rig-env__etiquette h3, .rig-env__nom-n)[data-vide] { font-style: italic; color: var(--douce) }
-.rig-env .rig-env__qualite { font-size: calc(var(--u)*1.18); color: #5d4e37; font-weight: 600 }
-.rig-env .rig-env__adresse { font-size: calc(var(--u)*1.12); margin-top: calc(var(--u)*.15); line-height: 1.22 }
+.rig-env .rig-env__qualite { color: #5d4e37; font-weight: 600 }
+.rig-env .rig-env__adresse { margin-top: .1em }
 .rig-env__adresse > span { display: block }
-.rig-env__canaux { display: flex; flex-wrap: wrap; gap: .1em 1.2em; margin-top: calc(var(--u)*.35) }
-.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: calc(var(--u)*1.04); font-weight: 600 }
+.rig-env__canaux { display: flex; flex-wrap: wrap; gap: .1em 1.2em; margin-top: .3em }
+.rig-env__canaux > li { display: flex; align-items: center; gap: .4em; min-width: 0; font-weight: 600 }
 .rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .rig-env__canaux svg { color: #8c5a12 }
 .rig-env__canaux > [data-erreur], .rig-env__canaux > [data-erreur] svg { color: var(--rouge) }
-.rig-env .rig-env__alerte { display: flex; gap: .4em; align-items: center; margin-top: calc(var(--u)*.35); color: var(--rouge); font-weight: 700 }
+.rig-env .rig-env__alerte { display: flex; gap: .4em; align-items: center; margin-top: .3em; color: var(--rouge); font-weight: 700 }
 .rig-env__erreurs {
-  display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*.3) calc(var(--u)*.9); margin-top: calc(var(--u)*.35); padding: calc(var(--u)*.3) calc(var(--u)*.6);
-  border-radius: calc(var(--u)*.5); background: #ffe1d8; color: #8d1708; font-weight: 700;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3em .9em; margin-top: .4em; padding: .35em .6em;
+  border-radius: .5em; background: #ffe1d8; color: #8d1708; font-weight: 700;
 }
 .rig-env__erreurs p { display: flex; gap: .4em; align-items: center }
 .rig-env__erreurs :is(select, button) { max-width: 100%; padding: .25em .9em; border: 0; border-radius: 99px; background: var(--rouge); color: #fff; font: 700 1em var(--rig-font); cursor: pointer }
 .rig-env__erreurs option { background: #fff; color: #1d1204 }
-.rig-env__etiq-cote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u)*.6) }
-.rig-env__timbres { display: flex; gap: calc(var(--u)*.45) }
+.rig-env__etiq-cote { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35em .5em }
+.rig-env__timbres { display: flex; gap: .25em }
+/* Un timbre : son bord dentele, et dedans le mode d'envoi ; colore, celui qui est choisi, papier et encre, les autres. */
 .rig-env .rig-env__timbres button {
-  width: calc(var(--u)*4); height: calc(var(--u)*4.9); padding: calc(var(--u)*.38); filter: grayscale(1) opacity(.62);
-  background: radial-gradient(circle at 50% 50%, transparent calc(var(--u)*.2), #fffaf0 calc(var(--u)*.22)) calc(var(--u)*-.35) calc(var(--u)*-.35)/calc(var(--u)*.7) calc(var(--u)*.7);
+  min-width: 3em; height: 2.5em; padding: .25em; filter: drop-shadow(0 1px 1px rgb(50 30 5/.35));
+  background: radial-gradient(circle at 50% 50%, transparent .12em, #fffaf0 .14em) -.25em -.25em/.5em .5em;
 }
-.rig-env__timbres span { display: grid; place-items: center; width: 100%; height: 100%; background: #c8892f; color: #fff6e0 }
-.rig-env__timbres b { letter-spacing: -.02em; font-size: calc(var(--u)*.92); font-weight: 800 }
-.rig-env__timbres button:nth-child(3) span { background: #b93f1c }
-.rig-env .rig-env__timbres button:hover:not(:disabled) { filter: opacity(.85) }
-.rig-env .rig-env__timbres [aria-checked=true] { filter: drop-shadow(0 calc(var(--u)*.12) calc(var(--u)*.2) rgb(50 30 5/.55)) }
+.rig-env__timbres span { display: grid; place-items: center; width: 100%; height: 100%; padding: 0 .25em; background: #ece6da; color: #5d4e37 }
+.rig-env__timbres b { letter-spacing: -.02em; font-weight: 800 }
+.rig-env__timbres [aria-checked=true] span { background: #8c5a12; color: #fffaf0 }
+.rig-env__timbres button:nth-child(3)[aria-checked=true] span { background: var(--accent) }
+.rig-env .rig-env__timbres button:hover:not(:disabled, [aria-checked=true]) span { background: #f0c277; color: #1d1204 }
 .rig-env .rig-env__timbres button:disabled { cursor: not-allowed }
 .rig-env .rig-env__lien { color: #8c5a12; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; white-space: nowrap }
 .rig-env .rig-env__lien:hover { color: #5d3a08 }
-/* Une enveloppe sans document n'a plus d'enveloppe a l'ecran : son etiquette se tient au centre. */
-.rig-env__etiquette[data-libre] { position: absolute; left: calc(50% + 2.7*var(--u)); top: 50%; translate: -50% -50%; width: calc(var(--u)*31.4); min-height: calc(var(--u)*10.2) }
 
 /* En bas : Cacheter (Entree) ; pendant une lecture, Reposer, Ouvrir et Retirer avant lui. */
 .rig-env__bas { position: absolute; z-index: 1100; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*.8); translate: -50% 0; display: flex; align-items: center; gap: calc(var(--u)*.5); white-space: nowrap }
@@ -265,7 +266,7 @@
 .rig-env[data-plat] > .rig-env__depot[data-depot=rouvrir] { grid-column: 1 }
 .rig-env[data-plat] [data-bandeau] { position: static; width: auto; height: auto; min-height: 2.2em; translate: none; animation: none }
 .rig-env[data-plat] .rig-env__astuce { padding: .3em .8em }
-.rig-env[data-plat] .rig-env__etiquette { flex-wrap: wrap; animation: none }
+.rig-env[data-plat] .rig-env__etiquette { width: auto; max-height: none; animation: none }
 .rig-env[data-plat] .rig-env__bas { flex-wrap: wrap }
 .rig-env[data-plat] .rig-env__mot:empty { display: none }
 .rig-env :is(.rig-env__liste, .rig-env__pile, .rig-env__documents) { display: flex; flex-direction: column; gap: 4px }
