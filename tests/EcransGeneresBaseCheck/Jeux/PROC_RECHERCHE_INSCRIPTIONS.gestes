@@ -42,6 +42,8 @@ ids: I1502002
 resultat: fait
 message: Inscription 2018N950002 : la demande de mention est créée, son écran s'ouvre.
 ouvre: PROC_MMA = Demandes › ? › Inscription 2018N950002
+# Son nom se lit dans les tâches de l'accueil : jamais « MMA sur… » (contrôle final du plan-502d009e).
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MMA' AND Nom = 'Mention en marge sur l''inscription 2018N950002' => 1
 ---
 # Périmée.
 geste: Agir Radier

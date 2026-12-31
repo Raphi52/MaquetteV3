@@ -80,7 +80,7 @@ public sealed class DomaineGestesInscriptions : IDomaineEcrans
                 Marche("Créancier", "Le comptable public qui demande le renouvellement.",
                     "Nom du créancier", "SIREN du créancier", "Adresse du créancier", "Code postal", "Ville", "Domicile élu"),
                 Marche("Facturation", "Client vide : le créancier. Articles vides : l'article du renouvellement ; « Vérifier » les calcule et les pose ici.",
-                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux")),
+                    Champ.Client("Client à facturer"), Champ.Client("Client d'expédition"), Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux")),
                 Marche("Éditions", "La lettre d'envoi, le récépissé, la facture et le bordereau de numérisation partent dans la file des éditions, sauf ceux que vous cochez.",
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans récépissé"), Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans facture")),
                 .. Contenu,

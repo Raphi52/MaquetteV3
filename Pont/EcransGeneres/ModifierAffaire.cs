@@ -349,7 +349,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     Champ.Date("Signifié au débiteur le"), Champ.Texte("Suivant quel jugement"), Champ.Date("Date de la mention définitive"), Champ.Zone("Texte de la mention définitive"), Champ.Zone("Effet sur l'inscription")),
                 DomaineInscriptionsExistantes.Decision("Valider"),
                 Marche("Facturation", "Sans client saisi, la facture va au premier créancier de l'inscription. L'article se calcule d'après le type d'inscription, le type de mention et le montant de la créance ; « Vérifier » le montre. Pour facturer autre chose, saisissez les articles, un par ligne : « code » ou « code x quantité ». Une réclamation ou une mise en attente n'est pas facturée.", false,
-                    "Client à facturer", Champ.Zone("Articles"), Champ.Case("Sans frais postaux")),
+                    Champ.Client("Client à facturer"), Champ.Zone("Articles"), Champ.Case("Sans frais postaux")),
                 DomaineInscriptionsExistantes.Editions("Sans certificat de mention en marge"),
                 Marche("Débiteurs et biens", "", false, Champ.Tableau("Débiteurs"), Champ.Tableau("Biens concernés")),
                 Marche("Créance", "Son montant fixe le tarif de la mention.", false, "Créance ou endettement"),

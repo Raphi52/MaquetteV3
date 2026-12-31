@@ -26,7 +26,7 @@ valeur: Activité › Activité déclarée = Création et entretien de jardins.
 valeur: Activité › Code NAF = 8130Z
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 2 articles, 21,74 € TTC dont 3,62 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 2 articles, 21,74 € TTC dont 3,62 € de TVA, pour FORMALITES DU BANC ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 ---
 # 2. LES CHAMPS EN ROUGE, tous à la fois (la capture d'écran du lot les montre) : le SIREN à la clé fausse (G1SIR02), une civilité qui n'est
 #    pas celle d'un commerçant, une naissance après le jour (VRFAGEPP, bloquant), le code postal du domicile sur trois chiffres, un établissement

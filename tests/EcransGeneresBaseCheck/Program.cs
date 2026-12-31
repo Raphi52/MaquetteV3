@@ -3290,10 +3290,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var l1 = envoi1.Lignes;
     Exiger(envoi1.Ok && envoi2.Ok && envoi3.Ok && l1 is { Length: 5 } && idMere > 0 && meres == "1"
            && l1[0].Resultat.Fait && !l1[1].Resultat.Fait
-           && l1[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client", StringComparison.Ordinal))
+           && l1[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client CABINET DU BANC LOT3 ; cette ligne vise FORMALITES DU BANC.", StringComparison.Ordinal))
            && l1[2].Resultat.Fait && l1[3].Resultat.Fait && l1[4].Resultat.Fait
            && l1[4].Resultat.Message.Contains("se fera à sa dernière ligne écrite", StringComparison.Ordinal) && facturesApres1 == "0"
-           && envoi2.Lignes is [{ Resultat: { Fait: true } r2 }] && r2.Message.Contains("facture unique du lot", StringComparison.Ordinal)
+           && envoi2.Lignes is [{ Resultat: { Fait: true } r2 }] && r2.Message.Contains("facture unique du lot", StringComparison.Ordinal) && r2.Message.Contains(" pour CABINET DU BANC LOT3, ses frais", StringComparison.Ordinal)
+           // Contrôle final du plan-502d009e : ces messages nomment le client et ne citent aucun code, ni client ni article.
+           && !l1.Select(x => x.Resultat.Message).Append(r2.Message).Any(m => m.Contains("L3CPT", StringComparison.Ordinal) || m.Contains("24-PNLM", StringComparison.Ordinal))
            && envoi3.Lignes is [{ Resultat: { Fait: false } r3 }] && r3.Message.Contains("déjà facturé", StringComparison.Ordinal)
            && nomMere.StartsWith("Inscriptions en masse du ", StringComparison.Ordinal)
            && filles == "5" && numeros.Length == 5 && factures == "1" && facturesDesFilles == "0" && nonFactures == "0" && envois == "1" && articles == "3"

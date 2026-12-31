@@ -42,6 +42,7 @@ import { aChoisir, type ChoixCroises } from './entreTemps'
 import { ListeEditable, direLignes, ecrireLignes, lireLignes } from './ListeEditable'
 import { ChampCode } from './ChampCode'
 import { ChampCodes } from './ChampCodes'
+import { ChoixClient } from '../endettement/Personnes'
 import { ChoixDuDossier, direCode, listeSansObjet } from './choixDuDossier'
 import { blocsLarges, famillesDe, tailleDeSection } from '../../composants/blocs'
 import { Bloc, Mosaique } from '../../composants/Mosaique'
@@ -666,7 +667,8 @@ export const refus = (geste: string, portee?: string) => `${DEMONSTRATION} — �
 
 /** Les saisies d'un formulaire : une valeur par champ, cle « section › champ ». */
 export type Saisies = Readonly<Record<string, string>>
-export const cleChamp = (section: string, champ: string) => `${section} › ${champ}`
+// Une fonction, pas une constante : endettement/inscription.ts s'en sert a son chargement, et commun.tsx importe cette page (ChoixClient).
+export function cleChamp(section: string, champ: string): string { return `${section} › ${champ}` }
 
 /** Des saisies sont commencees des qu'un champ porte quelque chose (useBrouillon, src/brouillons.tsx). */
 const commencees = (s: Saisies) => Object.values(s).some((v) => v.trim() !== '')
@@ -939,6 +941,8 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
   const enErreur = erreur || decritPar ? { 'aria-invalid': true as const, 'aria-describedby': decritPar ?? idErreur } : {}
   const message = erreur ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
+  // Un client se cherche et se lit par son nom ; plusieurs commandes, donc pas dans un <label>. Dans une cellule, son abrege se saisit.
+  if (champ.type === 'Client' && !compact) return <ChoixClient libelle={champ.libelle} abrege={valeur} erreur={erreur} changer={changer} lecture={lecture} />
   let controle: ReactNode
   switch (champ.type) {
     case 'Zone':

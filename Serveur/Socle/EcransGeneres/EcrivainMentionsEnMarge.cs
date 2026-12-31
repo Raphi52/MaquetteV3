@@ -270,7 +270,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         await EtatMaritimeV2.ModifieeAsync(geste, mentionnee, ct);
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
-        var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
+        var nom = (d.Nom.Length > 0 ? TypesInscription.NomDeDemande(d.Nom) : NomDe(d.NumeroInscription)) + " - " + debiteurs;
         if (nom.Length > 255) nom = nom[..255];
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, "V", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -624,9 +624,12 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         return (d with { Id = creee.Id, Numero = creee.Numero, Etat = etat, LibelleEtat = "Arrivée" }, null);
     }
 
+    /// <summary>Le nom d'une demande de mention : il se lit dans les tâches de l'accueil (LectureTaches), sans le sigle MMA de RIG v2.</summary>
+    internal static string NomDe(string numero) => $"Mention en marge sur l'inscription {numero}";
+
     /// <summary>L'inscription choisie dans la liste, sans demande encore.</summary>
     private static async Task<Demande?> LireInscriptionAsync(GesteEnCours geste, int id, CancellationToken ct)
-        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero) : null;
+        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", NomDe(i.Numero), "A", "À saisir", i.Id, i.Numero) : null;
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {

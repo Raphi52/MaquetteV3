@@ -39,10 +39,12 @@ function rouge(c: HTMLElement, libelle: string): string | null {
   return c.querySelector(`#${CSS.escape(saisie.getAttribute('aria-describedby')!)}`)?.textContent ?? ''
 }
 
-function monter() {
+function monter(descripteur = mma) {
   let appel = 0
   const pont = installerFauxPont({
     'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] }),
+    'EcranGenere.Chercher': () => ({ mode: 'base', message: null, greffe: '3801', exemples: [],
+      lignes: [{ nom: 'SOGELEASE FRANCE', precisions: '', groupe: 'Divers', etat: 'Validee', faites: [], id: '9', valeurs: ['DIVBANC'] }] }),
     'EcranGenere.Fiche': () => ({
       mode: 'base', message: null,
       fiche: { procedure: 'PROC_MMA', id: '1317103', nom: ligne.nom, lectureSeule: false, motif: null,
@@ -54,7 +56,7 @@ function monter() {
           propositions: { 'Facturation › Articles': articles, 'Facturation › Client à facturer': 'DIVBANC' } }
       : { fait: true, message: 'Mention en marge enregistrée ; facture 26-000001.', sansEcrivain: false, ids: ['1317103'] },
   })
-  const rendu = render(<EcranGenere descripteur={mma} />)
+  const rendu = render(<EcranGenere descripteur={descripteur} />)
   return { pont, ...rendu }
 }
 
@@ -89,5 +91,19 @@ describe('Fiche : ce que l’écrivain propose se pose dans les champs vides', (
     fireEvent.click(bouton(container, 'Enregistrer'))
     await waitFor(() => expect(saisieDe(container, 'Articles')!.value).toBe(articles))
     expect(saisieDe(container, 'Client à facturer')!.value).toBe('MONCLIENT')
+  })
+
+  // Controle final du plan-502d009e (31/12/2026) : « Vérifier » posait « DI00376542 » dans le champ de l'agent.
+  it('un client propose se lit par son nom, et la saisie envoie son abrege', async () => {
+    const { pont, container } = monter({ ...mma, sections: mma.sections.map((s) => ({ ...s, champs: s.champs.map((c) => (c.libelle === 'Client à facturer' ? { ...c, type: 'Client' as const } : c)) })) })
+    await ouvrir(container)
+    expect(saisieDe(container, 'Chercher : Client à facturer')).not.toBeNull()
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Valider' } })
+    fireEvent.click(bouton(container, 'Enregistrer'))
+    await waitFor(() => expect(container.querySelector('.rig-insc__choisi b')?.textContent).toBe('SOGELEASE FRANCE'))
+    expect(container.textContent).not.toContain('DIVBANC')
+    fireEvent.click(bouton(container, 'Enregistrer'))
+    await waitFor(() => expect(container.textContent).toContain('facture 26-000001'))
+    expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')[1]![6]).toMatchObject({ 'Facturation › Client à facturer': 'DIVBANC' })
   })
 })

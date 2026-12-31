@@ -322,7 +322,7 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Ajout frais réclamation = oui
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 9 articles, 45,10 € TTC dont 2,44 € de TVA, pour le client L3CPT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 9 articles, 45,10 € TTC dont 2,44 € de TVA, pour CABINET DU BANC LOT3 ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 ZETA SARL - 31/12/2024
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
@@ -564,7 +564,7 @@ valeur: Facturation › Articles = 26-REF4
 valeur: Facturation › Articles = 801 · commentaire : envoi au cabinet
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 3 articles, 1,26 € TTC dont 0,21 € de TVA, pour le client L3CPT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 3 articles, 1,26 € TTC dont 0,21 € de TVA, pour CABINET DU BANC LOT3 ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 proposition: Facturation › Articles = 26-REFX x 2 · Partie supplémentaire ordonnance de référé · 0,00 € HT · TVA 0 % · 0,00 € TTC
 proposition: Facturation › Articles = 26-REF4 · Prov; sur ordonnance de référé 4 parties · 0,00 € HT · TVA 0 % · 0,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC · commentaire : envoi au cabinet

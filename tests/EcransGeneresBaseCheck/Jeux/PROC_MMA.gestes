@@ -67,7 +67,7 @@ Mention en marge › Date de la mention = 2026-03-12
 Mention en marge › Mentions déjà portées › 1 = 12/03/2026 | Changement d'adresse | Transfert du siège au 3 rue du Banc | 26e0000001
 Décision › Décision = Valider
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.Id = d.IdFormaliteSurete JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Mention') AS m ON m.Id = f.Id WHERE d.Id = 1317103 AND d.Etat = 'V' AND d.EstEnCours = 0 AND m.IdSurete = 1317001 AND m.TypeMention = 'ADR' AND m.NumeroRegistre = '26e0000001' AND f.NumeroRegistre = '26e0000001' AND m.DateEffet = '20260312' => 1
-controle: SELECT Nom FROM rcs.DemandeLiee WHERE Id = 1317103 => MMA sur l'inscription 2026-13701 - Alpha Banc SARL (123456789) / Paul MARTIN
+controle: SELECT Nom FROM rcs.DemandeLiee WHERE Id = 1317103 => Mention en marge sur l'inscription 2026-13701 - Alpha Banc SARL (123456789) / Paul MARTIN
 controle: SELECT Numeros FROM rcs.DemandeLiee WHERE Id = 1317103 => 123456789
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317103' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000003' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:|N° 2026-13701 : Alpha Banc SARL (123:titre / 24-101::lie / 802::lie / 24-98::lie
@@ -170,7 +170,7 @@ valeur: Décision › Décision = Valider
 valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
 valeur: Facturation › Articles = 24-98
 resultat: verifie
-contient: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour le client DI
+contient: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour MR MARTIN Paul
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
 controle: SELECT Etat + '/' + CONVERT(varchar(1), EstEnCours) FROM rcs.DemandeLiee WHERE Id = 1317105 => Q/1
 ---
