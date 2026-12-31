@@ -54,14 +54,14 @@ export function DecisionCertificat({ p, d, geste }: { p: PanneauCw; d: DecisionC
       <button className="rig-tcw__lien" onClick={() => geste('Recontroler')}>Actualiser le contrôle</button>
     </div>
     <div className="rig-bloc__corps">
-    <div className="rig-tcw__mesures" style={{ flexWrap: 'wrap' }}>
+    {(d.dateTravail || controle) && <div className="rig-tcw__mesures" style={{ flexWrap: 'wrap' }}>
       {d.dateTravail && <div><span className="rig-tcw__libelle-fiche">Date de travail</span><b>{date(d.dateTravail)}</b></div>}
       {controle && <>
         <div><span className="rig-tcw__libelle-fiche">Dernière formalité</span><b>{controle.derniereFormalite}</b></div>
         <div><span className="rig-tcw__libelle-fiche">Délai écoulé</span><b>{controle.delai}</b></div>
         <div><span className="rig-tcw__libelle-fiche">Délai requis</span><b>{controle.seuil} jours</b></div>
       </>}
-    </div>
+    </div>}
     {d.refus && <div role="alert" className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet">{d.refus}</div>}
     {d.reserve && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente"><b>Réserve</b> <span>{d.reserve}</span></div>}
     {!d.refus && !d.reserve && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--ok">Délivrance possible</div>}

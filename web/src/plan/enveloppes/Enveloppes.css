@@ -2,8 +2,11 @@
    couvre la vue du dossier, sous son entete ; la barre reste en bas. Tout ce qui se lit sur la Terre est une etiquette de papier, fond
    clair et encre sombre (decision de Raphael Vilain : du vrai papier, le futuriste est dans le fonctionnement et la lisibilite).
    LES MESURES sont celles de scene.ts : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque cote.
-   Une etiquette ne s'ecrit jamais sous 13 px (--rig-lettre-petite, plan-3f307c79, lot 8) ; a plat, `--u` vaut 15,2 px pour la meme raison.
-   Un texte pose sur un objet (adresse, titre d'un document, etiquette) recoit son `--u` de la scene, a la taille de l'objet. */
+   UN TEXTE D'INTERFACE (compteurs, bandeaux, boutons, messages) ne s'ecrit jamais sous 13 px (--rig-lettre-petite, plan-3f307c79) ; a plat,
+   `--u` vaut 15,2 px pour la meme raison. Sa boite grandit alors avec lui (min-height et min-width, en em) : dans une petite fenetre la
+   place que la scene lui donne descend sous son texte. UN TEXTE POSE SUR UN OBJET (adresse, titre d'un document, etiquette collee) recoit son
+   `--u` de la scene, a la taille de l'objet, tout entier : un plancher sur une seule de ses lignes la rend plus grosse que le nom, et la
+   coupe. `node outils/planche-enveloppes.mjs --taille 820x560` refuse un texte qui sort de sa boite ou passe sous 13 px. */
 .rig-vged__editions--scene { grid-row: 2 / -1; grid-column: 1; z-index: 6; max-height: none; padding-top: 10px }
 /* L'arbre, le document et le suivi gardent leur place (et leur etat) dessous, sans se dessiner ni prendre le clavier. */
 .rig-vged:has(> .rig-vged__editions--scene) > .rig-vged__corps { grid-row: 2; grid-column: 1; visibility: hidden }
@@ -13,7 +16,7 @@
   container-type: size; flex: 1 1 auto; min-height: 0; margin-bottom: 8px; position: relative; isolation: isolate; overflow: hidden; border-radius: 14px;
   background: #0b0d12; color: var(--encre); user-select: none; outline: none;
 }
-.rig-env > * { --u: min(100cqw/72, 100cqh/45); --bord: min(13*var(--u), (100cqw - 72*var(--u))/2); font: 400 calc(var(--u)*1.1)/1.3 var(--rig-font) }
+.rig-env > * { --u: min(100cqw/72, 100cqh/45); --bord: min(13*var(--u), (100cqw - 72*var(--u))/2); font: 400 max(var(--rig-lettre-petite), calc(var(--u)*1.1))/1.3 var(--rig-font) }
 .rig-env * { box-sizing: border-box }
 .rig-env :is(h3, p, ul, ol, dl, dd) { margin: 0; padding: 0 }
 .rig-env :is(ul, ol) { list-style: none }
@@ -43,17 +46,17 @@
 .rig-env__choix .rig-editions__par-choix { height: auto; padding: .12em .8em; border-radius: 99px; box-shadow: none; color: var(--douce); font-size: max(var(--rig-lettre-petite), calc(var(--u)*.86)); line-height: 1.4 }
 .rig-env__choix .rig-editions__par-choix:hover { color: var(--encre); background: rgb(0 0 0/.05) }
 .rig-env__choix .rig-editions__par-choix--actif, .rig-env__choix .rig-editions__par-choix--actif:hover { background: var(--or); color: #1d1204; box-shadow: none }
-.rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .85; font-size: .8em; margin-left: .2em }
+.rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .85; font-size: max(var(--rig-lettre-petite), .8em); margin-left: .2em }
 .rig-env .rig-env__tete {
   position: absolute; z-index: 1100; top: calc(var(--u)*.6); translate: -50% 0; display: flex; gap: .6em; align-items: baseline; white-space: nowrap;
-  padding: .2em 1.1em; border-radius: 99px; font-size: calc(var(--u)*1.2); font-weight: 700;
+  padding: .2em 1.1em; border-radius: 99px; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.2)); font-weight: 700;
 }
 .rig-env__tete b { color: var(--accent) }
 .rig-env__tete[data-cote=gauche] { left: calc(50% - 25.7*var(--u) - var(--bord)) }
 .rig-env__tete[data-cote=droite] { left: calc(50% + 28.6*var(--u) + var(--bord)) }
 .rig-env .rig-env__mot {
-  position: absolute; z-index: 2000; left: calc(50% + 2.7*var(--u)); top: calc(var(--u)*2.9); translate: -50% 0; padding: .25em 1em; border-radius: 99px;
-  white-space: nowrap; font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: none;
+  position: absolute; z-index: 2000; left: calc(50% + 2.7*var(--u)); top: max(calc(var(--u)*2.9), calc(var(--u) + var(--rig-lettre-petite)*2)); translate: -50% 0; padding: .25em 1em; border-radius: 99px;
+  white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.1)); font-weight: 700; pointer-events: none;
 }
 .rig-env[data-lit] .rig-env__mot { top: calc(var(--u)*.6) }
 
@@ -64,16 +67,18 @@
   width: calc(var(--w)*var(--u)); height: calc(var(--h)*var(--u)); translate: -50% 0; animation: rig-env-vient .35s ease-out;
 }
 .rig-env:not([data-plat]) [data-bandeau]:not([style]) { visibility: hidden }
-.rig-env .rig-env__astuce { display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.86)); font-weight: 600; color: var(--douce) }
+/* Trop etroite pour la phrase entiere, elle garde « Glissez sur la pile » : la suite passe a la ligne, sous la boite. */
+.rig-env .rig-env__astuce { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; min-height: 1.35em; padding: 0 .7em; overflow: hidden; border-radius: 99px; white-space: pre; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.86)); font-weight: 600; color: var(--douce) }
+.rig-env__astuce > span { display: flex; align-items: center; height: 100%; min-height: 1.35em }
 /* Ce que la fenetre de la colonne cache de l'escalier, en haut et en bas (scene.ts, placer : ils ne defilent pas) ; devant les bandeaux
    qui passent dessous, et la molette comme les clics les traversent. */
 .rig-env .rig-env__plus {
-  z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.94));
+  z-index: 1; display: flex; align-items: center; justify-content: center; min-width: max-content; min-height: 1.35em; padding: 0 .7em; border-radius: 99px; white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.94));
   font-weight: 700; pointer-events: none;
 }
 .rig-env__bandeau {
   --cat: #999; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*.5); padding: 0 calc(var(--u)*.25) 0 calc(var(--u)*.7);
-  border-radius: calc(var(--u)*.35); font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: auto;
+  border-radius: calc(var(--u)*.35); min-height: 1.5em; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.1)); font-weight: 700; pointer-events: auto;
 }
 .rig-env__bandeau[data-categorie=lrar] { --cat: #d8324a }
 .rig-env__bandeau[data-categorie=lr] { --cat: #e07a16 }
@@ -82,9 +87,9 @@
 .rig-env__bandeau[data-categorie=courriel] { --cat: #2f78d6 }
 .rig-env__bandeau > span { display: flex; align-items: center; gap: .5em; white-space: nowrap }
 .rig-env__bandeau > span::before { content: ""; width: calc(var(--u)*.6); height: calc(var(--u)*.6); border-radius: 50%; background: var(--cat) }
-.rig-env__bandeau i { font-style: normal; font-size: .9em; color: var(--accent) }
+.rig-env__bandeau i { font-style: normal; font-size: max(var(--rig-lettre-petite), .9em); color: var(--accent) }
 .rig-env .rig-env__bandeau button {
-  height: calc(var(--u)*1.5); padding: 0 .85em; border-radius: calc(var(--u)*.3); background: var(--or); color: #1d1204; font-weight: 700;
+  height: max(calc(var(--u)*1.5), 1.35em); padding: 0 calc(var(--u)*.83); border-radius: calc(var(--u)*.3); line-height: 1.3; background: var(--or); color: #1d1204; font-weight: 700;
   font-size: max(var(--rig-lettre-petite), calc(var(--u)*.98)); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0/.3);
 }
 .rig-env .rig-env__bandeau button:hover { filter: brightness(1.1) }
@@ -96,7 +101,7 @@
   border-radius: calc(var(--u)*.8); border: calc(var(--u)*.18) dashed #f0c277; background: rgb(240 194 119/.12); text-align: center;
 }
 .rig-env__depot:hover { background: rgb(240 194 119/.32); border-style: solid }
-.rig-env__depot > span { padding: .3em .9em; border-radius: 99px; font-weight: 700; font-size: calc(var(--u)*1.1); pointer-events: none }
+.rig-env__depot > span { padding: .3em .9em; border-radius: 99px; font-weight: 700; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.1)); pointer-events: none }
 .rig-env__depot[data-depot=cacheter] { left: calc(50% + 20.4*var(--u) + var(--bord)); width: calc(var(--u)*17) }
 /* Celle de gauche couvre la colonne, qui s'elargit avec le panneau (scene.ts, colonne : 17,8 unites + la moitie du bord, 4,4 au plus). */
 .rig-env__depot[data-depot=rouvrir] { left: calc(50% - 34.8*var(--u) - var(--bord)); width: calc(var(--u)*20 + min(var(--u)*4.4, var(--bord)*.5)) }
@@ -185,7 +190,7 @@
 .rig-env .rig-env__adresse { font-size: calc(var(--u)*1.12); margin-top: calc(var(--u)*.15); line-height: 1.22 }
 .rig-env__adresse > span { display: block }
 .rig-env__canaux { display: flex; flex-wrap: wrap; gap: .1em 1.2em; margin-top: calc(var(--u)*.35) }
-.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.04)); font-weight: 600 }
+.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: calc(var(--u)*1.04); font-weight: 600 }
 .rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .rig-env__canaux svg { color: #8c5a12 }
 .rig-env__canaux > [data-erreur], .rig-env__canaux > [data-erreur] svg { color: var(--rouge) }
@@ -218,12 +223,12 @@
 .rig-env__bas { position: absolute; z-index: 1100; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*.8); translate: -50% 0; display: flex; align-items: center; gap: calc(var(--u)*.5); white-space: nowrap }
 .rig-env .rig-env__cacheter {
   display: inline-flex; align-items: center; gap: .6em; height: calc(var(--u)*3); padding: 0 1.7em; border-radius: 99px; background: var(--or); color: #1d1204;
-  font-weight: 700; font-size: calc(var(--u)*1.3); box-shadow: 0 4px 14px rgb(0 0 0/.45);
+  font-weight: 700; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.3)); box-shadow: 0 4px 14px rgb(0 0 0/.45);
 }
 .rig-env .rig-env__cacheter:hover { filter: brightness(1.1) }
 .rig-env .rig-env__cacheter:active { transform: scale(.97) }
 .rig-env .rig-env__cacheter[aria-disabled=true] { background: #6d5a44; color: #efe3cd; filter: none }
-.rig-env__cacheter kbd { font: 600 .72em/1 var(--rig-font); padding: .3em .55em; border-radius: .4em; background: rgb(60 34 4/.2) }
+.rig-env__cacheter kbd { font: 600 max(var(--rig-lettre-petite), .72em)/1 var(--rig-font); padding: .3em .55em; border-radius: .4em; background: rgb(60 34 4/.2) }
 .rig-env .rig-env__pastille {
   display: inline-flex; align-items: center; gap: .5em; height: calc(var(--u)*2.6); padding: 0 .95em 0 .7em; border-radius: 99px; font-weight: 700; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.08));
 }
@@ -236,14 +241,15 @@
   position: absolute; z-index: 1100; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*.8); translate: -50% 0; display: flex; flex-direction: column; align-items: center;
   gap: .2em; padding: .6em 1.6em; border-radius: calc(var(--u)*1.2); text-align: center;
 }
-.rig-env__fini h3 { font-size: calc(var(--u)*1.7); font-weight: 700 }
+.rig-env__fini h3 { font-size: max(var(--rig-lettre), calc(var(--u)*1.7)); font-weight: 700 }
 .rig-env .rig-env__fini p { color: var(--douce) }
 .rig-env__parties { position: absolute; z-index: 1100; inset: 0 12%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center }
-.rig-env__parties > b { padding: .3em 1em; border-radius: 99px; font-size: calc(var(--u)*2); line-height: 1.15; font-weight: 700; text-wrap: balance }
+.rig-env__parties > b { padding: .3em 1em; border-radius: 99px; font-size: max(var(--rig-lettre), calc(var(--u)*2)); line-height: 1.15; font-weight: 700; text-wrap: balance }
 
 /* Sans WebGL : les memes listes et boutons, a plat, en trois colonnes ; un clic cachette. */
+/* fix-ok: sans max-content, une rangee se reduit au min-height de l'etiquette des que la hauteur manque : elle couvrait le premier document. */
 .rig-env[data-plat] {
-  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr) minmax(160px, 1fr); align-content: start; align-items: start; gap: 10px 16px;
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr) minmax(160px, 1fr); grid-auto-rows: max-content; align-content: start; align-items: start; gap: 10px 16px;
   padding: 12px 14px; overflow-y: auto; background: #ece8df;
 }
 .rig-env[data-plat] > * { --u: 15.2px; --bord: 0px; grid-column: 2; position: static; translate: none }
