@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranRedaction, type Decision, type VueRedaction } from './EcranRedaction'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
@@ -188,11 +188,47 @@ describe('EcranRedaction : imprimer la minute seule', () => {
     expect(screen.queryByRole('button', { name: 'Imprimer la minute seule' })).toBeNull()
   })
 
+  it('« Impression légale » s’offre aux deux états de RIG v2, et la décision se relit après elle', async () => {
+    let lues = 0
+    const pont = installerFauxPont({ ...reponses(() => null),
+      'EcranRedaction.Decisions': () => { lues++; return vue({ decisions: [decision({ id: 1, numero: '2026J1', affaire: 'A', delibere: true, imprimable: true }),
+        decision({ id: 2, numero: '2026J2', affaire: 'B', delibere: true })] }) },
+      'EcranRedaction.ImprimerLegale': () => ({ fait: true, message: 'Impression légale faite.', sansEcrivain: false, ids: ['1'],
+        editions: [{ document: '2026J1 GROSSE', destinataire: 'Maître', lot: '', etat: 'À générer', idEdition: 78 }] }) })
+    render(<EcranRedaction />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Impression légale' }))
+    expect(await screen.findByText('Impression légale faite.')).toBeTruthy()
+    expect(pont.appels).toHaveBeenCalledWith('EcranRedaction.ImprimerLegale', 1)
+    expect(screen.getByText('2026J1 GROSSE')).toBeTruthy()
+    await waitFor(() => expect(lues).toBe(2))
+    fireEvent.click(screen.getByRole('button', { name: '2026J2 — B' }))
+    expect(screen.queryByRole('button', { name: 'Impression légale' })).toBeNull()
+  })
+
   it('un refus se dit, sans édition', async () => {
     installerFauxPont(reponses(() => ({ fait: false, message: 'La décision est bloquée.', sansEcrivain: false, ids: [] })))
     render(<EcranRedaction />)
     fireEvent.click(await screen.findByRole('button', { name: 'Imprimer la minute seule' }))
     expect(await screen.findByText('La décision est bloquée.')).toBeTruthy()
     expect(screen.queryByText(/MINUTE/)).toBeNull()
+  })
+
+  it('remet une expedition aux destinataires coches ; la grosse attend la signature', async () => {
+    const recus: unknown[][] = []
+    const listes = [{ champ: 'Ressort', obligatoire: false, valeurs: [] }]
+    installerFauxPont({
+      'EcranRedaction.Decisions': () => vue({ decisions: [decision({ id: 7, numero: '2026J00007', affaire: 'ALFA', delibere: true, remettable: true })] }),
+      'EcranRedaction.Listes': () => ({ listes }),
+      'EcranRedaction.Destinataires': () => ({ destinataires: [{ cle: 'LIQ/6', nom: 'Le liquidateur', code: 'LIQ', coffre: true }, { cle: 'PART_D/9', nom: 'La partie', code: 'PART_D', coffre: false }] }),
+      'EcranRedaction.Remettre': (...a: unknown[]) => { recus.push(a); return { fait: true, message: 'Expédition remise.' } },
+    })
+    render(<EcranRedaction />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Expédition' }))
+    expect(screen.queryByRole('button', { name: 'Première grosse' })).toBeNull()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Le liquidateur — coffre-fort' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remettre' }))
+    await screen.findByText('Expédition remise.')
+    expect(recus).toEqual([[7, 'expedition', ['LIQ/6'], false]])
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remettre' })).toBeNull())
   })
 })

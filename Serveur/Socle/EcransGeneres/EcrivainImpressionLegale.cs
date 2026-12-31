@@ -137,14 +137,15 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     }
 
     /// <summary>La decision <paramref name="id"/> si elle est a l'impression legale (etat 3 « Révisé à rendre » ou 4 « Rendu avant signature »,
-    /// sur l'appel de son prononce) ; null sinon. Aussi lue par « Publicités en attente » (EcrivainPublicitesEnAttente, case « impression légale »).</summary>
-    internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
+    /// sur l'appel de son prononce) ; null sinon. Aussi lue par « Publicités en attente » (EcrivainPublicitesEnAttente, case « impression légale ») et par la
+    /// redaction (MinuteRedaction, <paramref name="prononcee"/> faux : elle part de la decision, pas d'une audience ; sans appel, l'audience est 0).</summary>
+    internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct, bool prononcee = true)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+        await using var r = await geste.LireAsync($"""
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ISNULL(ap.IdAudience, 0) AS IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
                    td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
+            {(prononcee ? "" : "LEFT ")}JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
             JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
             JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
             OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m

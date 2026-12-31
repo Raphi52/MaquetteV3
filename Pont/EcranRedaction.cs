@@ -1,3 +1,5 @@
+using RigV3.Contrats.EcransMain;
+
 namespace RigV3Desktop.Pont;
 
 /// <summary>
@@ -13,6 +15,15 @@ public sealed record DecisionRedaction(int Id, string Numero, string Affaire, bo
 {
     /// <summary>« Projet révisé à rendre » : l'écran offre « Imprimer la minute seule ».</summary>
     public bool ReviseARendre { get; init; }
+
+    /// <summary>« Révisé à rendre » ou « rendu avant signature » : « Impression légale » s'offre.</summary>
+    public bool Imprimable { get; init; }
+
+    /// <summary>Rendue : une expédition ou une copie se remet.</summary>
+    public bool Remettable { get; init; }
+
+    /// <summary>Signée : une grosse se délivre.</summary>
+    public bool Signee { get; init; }
 }
 
 /// <summary>Une valeur d'une liste de la décision (sa valeur, son libellé).</summary>
@@ -20,6 +31,9 @@ public sealed record ValeurListe(string Valeur, string Libelle);
 
 /// <summary>Une liste de la fiche « Décision judiciaire » : le titre de son champ, obligatoire ou non, ses valeurs.</summary>
 public sealed record ListeDecision(string Champ, bool Obligatoire, ValeurListe[] Valeurs);
+
+/// <summary>Les destinataires possibles d'une décision, d'où ils viennent et le motif d'une panne.</summary>
+public sealed record VueDestinatairesDecision(DestinataireDecisionLu[] Destinataires, string Mode, string? Message);
 
 /// <summary>Les listes de la fiche, d'où elles viennent et le motif d'une panne.</summary>
 public sealed record VueListesDecision(ListeDecision[] Listes, string Mode, string? Message);

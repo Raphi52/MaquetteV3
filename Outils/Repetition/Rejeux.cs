@@ -44,6 +44,7 @@ internal static class Rejeux
         new("rejouer-radiations-console", "radiations et mentions d'office de la console des surveillances, ROF et MOF « ROFSURV »", (id, t) => R.RadiationsConsoleAsync([id], t), R.RadiationsConsoleAsync),
         new("rejouer-injonctions", "injonctions des surveillances, ISURV (le meme jeu) ; --demandes : des instances, 0 : vingt au sort par type", (id, t) => R.RejouerInjonctionsAsync([id], t), R.RejouerInjonctionsAsync),
         new("rejouer-impression-legale", "impression legale d'une audience, IMPLEG (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ImpressionLegaleAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-redaction", "expeditions, copies et grosses au coffre depuis la redaction d'une decision, REDA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.RedactionAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-diffusion-judiciaire", "envoi de documents judiciaires par courriel, GEDJUD_EDITION (jeu : demandes-a-soi --judiciaires)", (id, t) => R.DiffusionJudiciaireAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-dates", "changement de la date de travail de l'endettement, GESTDATE", (id, t) => R.DatesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-juge", "creation ou modification de la fiche d'un juge, GJUGE", (id, t) => R.JugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),

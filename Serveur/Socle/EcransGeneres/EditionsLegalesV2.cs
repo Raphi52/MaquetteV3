@@ -34,6 +34,17 @@ internal static class EditionsLegalesV2
                                 + (AuCoffre == 0 ? "" : $", {AuCoffre} au coffre");
     }
 
+    /// <summary>Un seul document (<paramref name="Lettre"/> : G, C ou E) pour les destinataires <paramref name="Cles"/> (<see cref="CleChoix"/>), au lieu de l'impression legale entiere :
+    /// « Première Grosse », « Grosse supplémentaire », « Copie », « Expédition » de la Redaction (OPE_REDA_4 et 5, LancerTableauEdition) ; <paramref name="AvecLettre"/> : leur
+    /// lettre d'envoi (GenererLettreEnvoi).</summary>
+    internal sealed record Choix(char Lettre, IReadOnlyList<string> Cles, bool AvecLettre);
+
+    /// <summary>Un destinataire de l'instance, tel que l'ecran le renvoie : son code et sa valeur.</summary>
+    internal static string CleChoix(EditionsEvenementV2.Destinataire e) => $"{e.Code}/{e.Valeur}";
+
+    /// <summary>La nature du depot d'une grosse demandee seule : « COURRIER » (RIG_DEV, 48 grosses sur 48 au coffre depuis 2025), jamais celle de la decision.</summary>
+    private const string CoffreDeLaGrosse = "COURRIER";
+
     /// <summary>Une edition d'un destinataire : la lettre G, C, E ou L de RIG v2.</summary>
     private sealed record Sorte(string TypeDocument, string Nom, string CleReda, string Reglage);
 
@@ -45,14 +56,15 @@ internal static class EditionsLegalesV2
 
     /// <summary>Pose les editions legales de la decision <paramref name="idDecision"/> sur la demande <paramref name="idDemande"/>.
     /// <paramref name="avecEvenements"/> : la demande porte deja les editions de ses evenements, a accorder (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:1305-1382).</summary>
-    internal static async Task<Bilan> PoserAsync(GesteEnCours geste, int idDemande, string numeroDemande, int idDecision, bool avecEvenements, CancellationToken ct)
+    internal static async Task<Bilan> PoserAsync(GesteEnCours geste, int idDemande, string numeroDemande, int idDecision, bool avecEvenements, CancellationToken ct,
+                                                 Choix? choix = null)
     {
         var bilan = new Bilan(0, 0, 0);
         var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, idDecision, ct);
         if (await DecisionAsync(geste, idDecision, ct) is not { } d) return bilan;
         // « Publicités en attente » garde aussi la minute non imprimee (3 055 depuis 2025 dans RIG_DEV) : elle decoupe ses editions par destinataire
         // (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:1296-1299), ce qui remet NE_PAS_GENERER a 0 (DemandeEdition.cs:2637).
-        if (minute.Garder || avecEvenements)
+        if (choix is null && (minute.Garder || avecEvenements))
         {
             await EcrireAsync(new EditionsEvenementV2.Destinataire(), minute.Libelle, "Minute", minute.Imprimer, minute.Colonnes, null);
             bilan += new Bilan(1, minute.Imprimer ? 1 : 0, 0);
@@ -66,6 +78,17 @@ internal static class EditionsLegalesV2
 
         // Les editions du greffe (« Interne »), puis chaque destinataire.
         var copies = 0;
+        if (choix is not null)
+        {
+            foreach (var qui in d.Acteurs.Where(a => choix.Cles.Contains(CleChoix(a))).DistinctBy(CleChoix))
+            {
+                if (choix.AvecLettre) await PoserUneAsync(qui, 'L', 1, true);
+                await PoserUneAsync(qui, choix.Lettre, 1, true);
+            }
+            // Une grosse s'annote sur la decision : une copie a jour, non imprimee (GenererCopieAnnotation, OPE_REDA_5:466-486).
+            if (choix.Lettre == 'G') await PoserUneAsync(new(), 'C', 1, false);
+            return bilan;
+        }
         foreach (var (lettre, nombre) in new[] { ('G', nbG), ('C', nbC), ('E', nbE) }) if (nombre > 0) await PoserUneAsync(new(), lettre, nombre, true);
         var faits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (qui, edition) in await PartiesAsync(geste, idDecision, d.Acteurs, ct))
@@ -104,7 +127,7 @@ internal static class EditionsLegalesV2
                 ["DMNED_RECTO_VERSO"] = papier == "SECURISE" || reglages.GetValueOrDefault("REDA_RECTO_VERSO") == "1",
                 ["DMNED_AGRAFAGE"] = reglages.GetValueOrDefault("REDA_AGRAFAGE") == "1", ["DMNED_IMPRIMANTE"] = minute.Imprimante,
                 ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = d.NatureTribunalDigital,
-            }, auCoffre ? d.TypeCoffre : null, auCoffre);
+            }, !auCoffre ? null : choix?.Lettre == 'G' ? CoffreDeLaGrosse : d.TypeCoffre, auCoffre);
             bilan += new Bilan(1, imprimee ? 1 : 0, auCoffre ? 1 : 0);
         }
 

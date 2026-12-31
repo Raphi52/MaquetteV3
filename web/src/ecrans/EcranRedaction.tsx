@@ -42,6 +42,7 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
 import { choixDe, useFicheModifiee } from './ficheModifiee'
+import { RemiseDecision } from './RemiseDecision'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { Bloc, Mosaique } from '../composants/Mosaique'
@@ -70,6 +71,11 @@ export interface Decision {
   mesures: string[]
   /** « Projet révisé à rendre » : le seul etat ou RIG v2 offre « Imprimer la Minute seule » (OPE_REDA_3). */
   reviseARendre?: boolean
+  /** « Révisé à rendre » ou « rendu avant signature » : les deux etats ou RIG v2 offre « Impression légale » (OPE_REDA_3 et 4). */
+  imprimable?: boolean
+  /** Rendue : une expedition ou une copie se remet (OPE_REDA_4 et 5) ; signee : une grosse aussi (OPE_REDA_5). */
+  remettable?: boolean
+  signee?: boolean
 }
 
 export interface VueRedaction {
@@ -183,14 +189,18 @@ export function EcranRedaction() {
     }
   }
 
-  async function imprimerMinute(dec: Decision) {
+  async function imprimer(dec: Decision, geste: 'ImprimerMinute' | 'ImprimerLegale' | 'Remettre', ...choix: unknown[]): Promise<boolean> {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranRedaction.ImprimerMinute', dec.id)
+      const r = await appeler<ResultatGesteVue>(`EcranRedaction.${geste}`, dec.id, ...choix)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       setEditions(r.fait && r.editions?.length ? { decision: dec.id, lignes: r.editions } : null)
+      // L'impression legale fait avancer la decision : ses boutons suivent son etat.
+      if (r.fait && geste === 'ImprimerLegale') setRelecture((n) => n + 1)
+      return r.fait
     } catch {
-      setAnnonce({ refus: "Le pont n'a pas répondu : la minute n'est pas demandée." })
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est demandé." })
+      return false
     } finally {
       setEnvoi(false)
     }
@@ -260,8 +270,13 @@ export function EcranRedaction() {
                   <div>
                     <button className="rig-bouton" onClick={modifier}>Modifier la décision</button>{' '}
                     {d.reviseARendre && (
-                      <button className="rig-bouton" disabled={envoi} onClick={() => void imprimerMinute(d)}>Imprimer la minute seule</button>
+                      <button className="rig-bouton" disabled={envoi} onClick={() => void imprimer(d, 'ImprimerMinute')}>Imprimer la minute seule</button>
+                    )}{' '}
+                    {d.imprimable && (
+                      <button className="rig-bouton" disabled={envoi} onClick={() => void imprimer(d, 'ImprimerLegale')}>Impression légale</button>
                     )}
+                    {d.remettable && <RemiseDecision key={d.id} decision={d.id} signee={d.signee === true} envoi={envoi}
+                                                      remettre={(...choix) => imprimer(d, 'Remettre', ...choix)} />}
                   </div>
                 ) : (
                   <>
