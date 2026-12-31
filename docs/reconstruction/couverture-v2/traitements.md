@@ -7,7 +7,8 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 ## Comment ce fichier est fait
 
 - **Éléments** (section 1) : chaque projet (`.csproj`, `.vbproj`, `.vbp`, hors `bin` et `obj`) des dossiers `Edi\Exe`, `Edi\DLL`,
-  `Exploit\Exe`, `Exploit\DLL`, `VB6\Exe\batch`, `VB6\Exe\Services` et `VB6\Web` de `D:\RigApplication\Source` : **123 programmes**.
+  `Exploit\Exe`, `Exploit\DLL`, `VB6\Exe\batch`, `VB6\Exe\Services` et `VB6\Web`, et, depuis le lot 22 du plan-30d57fd7, de `Outils\Exe`
+  (`Batch`, `BatchOneShot`, `OutilExploit`, `Plieuse`, `RIG`, `SERVICES`), dans la version livrée aux greffes (2026.6.6) : **281 programmes** (123 avant).
   Le banc refait ce relevé : un projet absent d'ici le rend rouge. Les tâches planifiées de RIG v2 sont des tâches Windows que `EdiAdmin`
   crée par flux (`PlanificateurTaches`) ; elles ne sont dans aucune table de RIG_DEV : elles sont comptées par leurs programmes.
 - **Rôle** : déduit du nom et du dossier du projet (et de sa description d'assemblage quand elle existe), pas d'une relecture de son
@@ -44,6 +45,8 @@ dossier, elle ne l'envoie pas encore (envoi CFT : reste à faire). Détail, preu
 |---|---|---|---|---|---|---|
 | Programmes des sources | 123 | 1 | 12 | 92 | 18 | 1,0 % |
 | Échanges par partenaire | 12 | 0 | 5 | 7 | 0 | 0,0 % |
+
+Re-mesuré le 31/12/2026 (lot 22 du plan-30d57fd7, contre RIG v2 2026.6.6) : programmes = 47 / 50 / 62 / 122 sur 281 ; échanges = 14 / 2 / 0 / 0 sur 16. Ce que RIG v2 a changé depuis le 31/08 repasse « partiel » : `docs/reconstruction/couverture-v2/changements-v2.md`.
 
 Re-mesuré le 20/12/2026 sur le code réuni de la passe 3 (lot 9 du plan-5c192605, commit `a217d3f1`, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : mêmes chiffres ; reste 104 programmes (38 / 14 / 49 / 3) et 12 échanges (11 / 1 / 0 / 0). Les lots 2 à 8 de la passe 3 ont enrichi les lignes BODACC, INPI / RNE et LRAR électroniques sans en couvrir aucune : envoi extérieur, retours et autres formalités restent à faire.
 
@@ -1100,7 +1103,7 @@ Restent 21 affaires : 14 adresses (celle que l'avocat a choisie sur le site n'es
 **Alertes.** RIG v2 efface la date de l'alerte quand la pièce est servie et ne garde pas ces courriels : le nombre envoyé depuis 2025 n'est pas connu. La date de la dernière alerte est reprise à l'import
 (migration RCS-130) ; une base importée avant l'a vide, l'alerte repart une fois.
 
-**Version de référence.** `D:\RigApplication\Source` est figé au 31/08/2026 ; la version livrée est la 2026.6.5 (15/12). Comparé le 25/12/2026, programme par programme :
+**Version de référence.** `D:\RigApplication\Source` est figé au 31/08/2026 ; la version livrée était la 2026.6.5 (15/12), puis la 2026.6.6 (29/12) : la suite est dans `changements-v2.md`. Comparé le 25/12/2026, programme par programme :
 - site web (enrôlement, listes, commandes), WWWBase, EUID : aucune différence avec ce que la V3 suit ; FNIG : seul son fichier de projet change ;
 - commandes d'Infogreffe : déjà suivies dans leur version du 17/11 ;
 - extraits des non-inscrits : la 2026.6.5 envoie aussi celui qui n'est que « débiteur autre » d'une procédure (fiche 2372) ; repris (`Serveur/Socle/Echanges/InfogreffeKbis.cs`), 0 cas au greffe 3801 ;

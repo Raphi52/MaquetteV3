@@ -1,6 +1,6 @@
 // FICHIER GENERE par tests/SoclePreferencesCheck/inventorier_touches_v2.py (SOC-027 T01) : ne pas modifier a la main.
 // Relancer le script quand le banc SoclePreferencesCheck dit que le code de la V2 a change.
-// Source : D:\RigApplication, origin/Release/2026.6.5 (lecture seule) ; 205 lignes, 86 ecrans de la V2.
+// Source : RIG v2 2026.6.6 (lecture seule) ; 205 lignes, 86 ecrans de la V2.
 namespace RigV3Desktop.Pont;
 
 /// <summary>Un raccourci de la V2 : l'ecran (procedure), la touche, ce qu'elle fait, et ou le code le dit.</summary>

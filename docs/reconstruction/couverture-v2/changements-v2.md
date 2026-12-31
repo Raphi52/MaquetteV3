@@ -11,7 +11,16 @@ RIG v2 a continué d'avancer pendant que la V3 le recopiait. Ce fichier dit, él
 
 ## Avant et après
 
-Mesure en cours : voir la suite du lot 22.
+Greffe 3801, demandes et éditions de RIG_DEV depuis 2025, `avancement.py --usage` (31/12/2026). « Terminé » pèse chaque ligne « couvert » par son usage.
+
+| | Avant le lot | Lignes manquantes ajoutées | Après le tri de ce fichier |
+|---|---|---|---|
+| Écrans terminés | 92,8 % | 90,3 % | **47,8 %** (51,2 % commencés, 1,0 % pas faits) |
+| Documents terminés | 98,4 % | 98,4 % | **84,5 %** (15,3 % commencés, 0,2 % pas faits) |
+| Échanges terminés | 100 % | 100 % | **87,5 %** (12,5 % commencés) |
+| Demandes sans ligne d'inventaire | 3,4 % (43 codes) | 0,02 % (85 demandes sans code) | 0,02 % |
+
+La baisse ne dit pas que ces écrans ne marchent plus : elle dit que RIG v2 en fait désormais plus qu'eux. Dépôts de comptes, ordonnances à signer, modification d'affaire, contestations de créances et factures en font l'essentiel. Côté documents, c'est la seule facture (FACT_3_IMP).
 
 ## 1. Écrans « couvert » qui ont changé d'au moins 20 lignes (36 ; à porter : 32)
 
@@ -49,7 +58,7 @@ Mesure en cours : voir la suite du lot 22.
 | PROC_ISURV | couvert | 56 | af680e6dd, fe9cfaa97, 75d88dd9c et 3 autres | Un dossier bloqué est écarté ; l'ordonnance n'est pas imprimée si le juge signe à l'écran ; la facture ne se fait que si « Facturer » est coché. | à porter | Ces trois règles manquent dans l'injonction en masse V3. | 23 |
 | PROC_PARAMEXPRESSO | couvert | 50 | #1288 #1849 — b059871fe, 51a18dcad, 9ad513147 | Le signataire des ordonnances au Trésor et « signer » pour le juge-commissaire ne se règlent plus ici. | à porter | `Serveur/Socle/EcransGeneres/LecteurFacturationExpresso.cs:71` et `:94` les gardent. | 25 |
 | PROC_PARAM | couvert | 42 | #1457 #1899 — 20f31e8c2, b0bdcbb99, 50114af5b et 2 autres | Règle ici le lien du procès-verbal d'audience et la facturation en masse ; l'onglet des ordonnances au Trésor se lit seulement. | à porter | Réglages PVAUD_LIEN_GED et MJUDS_FACTURATION_MASSE absents de l'écran. | 26 |
-| PROC_IPSUIVI | couvert | 35 | #1278 — a183b0352, 943bc5de5 | Un chèque se relit au bon montant au lieu de 0 €. | sans effet | La V3 n'écrit aucun chèque depuis cet écran (`Serveur/Socle/EcransGeneres/EcrivainSuiviIp.cs`). | — |
+| PROC_IPSUIVI | couvert | 35 | #1278 — a183b0352, 943bc5de5 | Un chèque annulé à 0 € ne repart plus en double, sans numéro d'affaire, dans la remise en banque. | sans effet | La V3 n'écrit aucun encaissement depuis cet écran (`Serveur/Socle/EcransGeneres/EcrivainSuiviIp.cs`). | — |
 | PROC_EDT_DIFF | couvert | 31 | 51a18dcad, fc8d24348, 772f80f8c | La file réservée à Amitel ne se clôture que par Amitel et ne sort jamais sur l'imprimante du greffe. | à porter | La V3 avertit sans refuser : `Serveur/Socle/EcransGeneres/EcrivainEditionsDifferees.cs:39` et `:215`. | 26 |
 | PROC_ACTREJ_CMD_WEB | couvert | 28 | e3b78b4da, 51a18dcad | Le refus d'une pièce part à Infogreffe. | à porter | `Serveur/Socle/EcransGeneres/EcrivainActesWebNonTransmis.cs:20` et `:110` : la V3 dit elle-même que le refus n'est pas envoyé. | 23 |
 | PROC_IPE | couvert | 20 | 3c1e92d2d | Rien de visible. | sans effet | Noms internes de deux types changés (suffixe `_ip`), même contenu. | — |
@@ -101,11 +110,11 @@ Mesure en cours : voir la suite du lot 22.
 | PROC_NF | partiel | 48 | 51a18dcad, 0f07ceae1 | Boutons « Relancer » et « Rédaction » après une notification. | à porter | Boutons absents. | 24 |
 | PROC_PDF | partiel | 30 | #2306 — 7b03177f4, 51a18dcad | Les pièces du tribunal digital sortent dans l'ordre du dossier. | à porter | Ordre non repris. | 24 |
 | PROC_RELANCELOT | partiel | 19 | 51a18dcad, 772f80f8c | Un lot de la file d'Amitel ne se relance que par Amitel. | à porter | Suit PROC_EDT_DIFF. | 26 |
-| PROC_RECH_LET | partiel | 8 | a71439d5f, dad6e1305, 51a18dcad et 1 autre | Rien de visible. | sans effet | Projet recompilé, un fichier de solution ajouté. | — |
+| PROC_RECH_LET | partiel | 8 | a71439d5f, dad6e1305, 51a18dcad et 1 autre | Plusieurs commandes à la fois : chaque état d'endettement prend l'adresse de sa commande, plus celle de la dernière affichée. | déjà dans la V3 | `Serveur/Socle/EcransMain/EcritureRequisitions.cs:72` et `Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs:369` : l'adresse suit chaque commande. | — |
 
 ## 4. Écrans seulement recompilés (58, tous « sans effet »)
 
-Les seules lignes changées sont celles du fichier de projet : passage de .NET 4.7.2 à 4.8. Aucun fichier de code ne change.
+Les seules lignes changées sont celles du fichier de projet : passage de .NET 4.0 (parfois 2.0) à 4.8. Aucun fichier de code ne change.
 
 | Élément | Statut | Lignes changées | Tri |
 |---|---|---|---|
@@ -212,7 +221,7 @@ Sans dossier à eux, ils suivent l'écran ou la bibliothèque qui les porte (inj
 | RIG/DLL/EtapeJudiciaire | OPE_TRIBUNAL_DIGITAL | #2306 #1409 #1986 | Pièces du tribunal digital dans l'ordre, recto verso, au tableau d'édition ; avocat reconnu. | à porter | Ordre et recto verso absents. | 24 | ecrans.md, PROC_PDF (déjà partiel) |
 | RIG/DLL/EtapeJudiciaire | OPE_DCOFFRE | #1213 #1403 | Les pièces du coffre-fort s'impriment depuis le tableau d'édition. | à porter | Impression absente. | 24 | ecrans.md, PROC_DCOFFRE |
 | RIG/DLL/EtapeJudiciaire | OPE_PARTIE, OPE_DIRIGEANTS_PC | #1652 d6f61b919 | Alerte sur une civilité inconnue ; lieu de naissance. | à porter | Alerte absente. | 24 | ecrans.md, PROC_INTEGCREANCE |
-| RIG/DLL/EtapeJudiciaire | ETP_PREP_DECISION | #2242 | Une décision qui porte une ordonnance au Trésor ne se supprime plus. | à porter | Refus absent. | 25 | ecrans.md, PROC_MJUD |
+| RIG/DLL/EtapeJudiciaire | ETP_PREP_DECISION | #2242 | Une décision qui porte une ordonnance au Trésor ne se supprime plus. | à porter | `Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs:1262` ne refuse que pour une mesure ou un numéro de minute. | 25 | ecrans.md, PROC_MJUD |
 | RIG/DLL/EtapeJudiciaire | OPE_PROCEDURE_COLLECTIVE | #1449 | Le solde du compte de la procédure s'affiche. | à porter | Zone absente. | 25 | ecrans.md, PROC_GPCCP (déjà partiel) |
 | BaseDeDonnées/RigDatabase | SP_Hash*, SP_INSERT_*, SP_MAJ_*, SP_TotalPeriodique*, SP_VERIF_RUPTURE_SEQUENCE, fn_CertifNF525Active | #1294 | Scellement des encaissements. | déjà dans la V3 | `Serveur/Socle/Certification`, `Serveur/Socle/EcransGeneres/SignatureNf525V2.cs`. | — | — |
 | BaseDeDonnées/RigDatabase | GENERER_NUMERO, NouvelleSessionDeValidation | #1583 | Rien de visible. | sans effet | Une option de comptage des lignes ; mêmes numéros (banc NumerotationSeries vert contre 2026.6.6). | — | — |
@@ -251,3 +260,16 @@ Sans dossier à eux, ils suivent l'écran ou la bibliothèque qui les porte (inj
 ## 6. Éléments « absent »
 
 Un écran, une édition ou un traitement que la V3 n'a pas se portera d'après la version 2026.6.6 : ses changements sont alors compris. Nouveaux depuis le 31/08, donc absents : analyse automatique des dépôts de comptes (PROC_IA_DCA, PROC_IA_DCA_RESULTS), suivi des demandes d'inscription d'Infogreffe (PROC_VDRSM), échanges INPI (PROC_INPI, PROC_INPIPAY), tarifs (PROC_TARIFS), réglages de radiation (PROC_PARAM_RADIATION), PROC_DIAG_SDCA, PROC_RSERP, PROC_COMPTABILISATION, et les maquettes `Expresso_*_NET`, `FIMP_*_NET`, `GPC_*_NET`.
+
+## 7. Dix « sans effet » relus dans le code
+
+Tirés au hasard parmi les 74 lignes « sans effet » (graine 20261231) puis relus dans `git diff -w`, le 31/12/2026.
+
+| Élément | Lu dans le code | Verdict |
+|---|---|---|
+| PROC_IMPLEG, PROC_STATCA, PROC_IMAGE, PROC_LIBAFFAIRE, PROC_GESTBANQ, PROC_BORNE, PROC_BEN | seule la version de .NET change (4.0 à 4.8) dans les fichiers de projet et de configuration | confirmés |
+| PROC_IPE | trois types renommés avec le suffixe `_ip`, mêmes champs lus | confirmé |
+| Outils/Exe, RIG/FACT_MAINTENANCE | 25 fichiers nouveaux d'un outil de contrôle du support, aucun écran de greffe | confirmé |
+| PROC_RECH_LET | la raison écrite était fausse : l'adresse d'une commande était prise à la dernière affichée | **corrigé** : « déjà dans la V3 » |
+
+Après cette erreur, toutes les autres lignes « sans effet » des parties 1 à 3 ont été relues de la même façon, et la partie 4 contrôlée par un programme : aucun de ses dossiers n'a de fichier de code changé.

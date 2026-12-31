@@ -137,6 +137,7 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la ré
 
 `EchangesCheck` a besoin des sources de RIG v2 du 13/11/2026 (`df33255ff`) : `D:\RigApplication` s'arrête en septembre sur ce poste. Les extraire à part
 (`git -C D:\RigApplication archive df33255ff Source/Edi Source/Outils`) et les donner par `RIGV2_SOURCES`, **au moment de construire le banc** aussi.
+Depuis le 31/12/2026, tous les bancs lisent par défaut la version livrée (`tests/Communs/SourcesV2.cs`) : ce geste ne sert plus.
 
 ## 6. Pour les lots suivants
 

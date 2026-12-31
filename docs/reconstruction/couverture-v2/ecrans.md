@@ -6,13 +6,14 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 
 ## Comment ce fichier est fait
 
-- **Éléments** (section 1) : chaque code `PROC_` cité dans les sources de RIG v2 (`D:\RigApplication\Source`, dossiers `RCS`, `Judiciaire`,
-  `RIG`, `VB6`), fichiers `.cs .vb .cls .frm .bas .ctl .csproj .vbproj .vbp .sln .sql .config` hors `bin` et `obj`, mot `PROC_…` lu sans
-  tenir compte de la casse, mis en majuscules, suffixe `_EXE` retiré (l'exécutable d'un écran est le même écran). **437 codes.** Le banc
+- **Éléments** (section 1) : chaque code `PROC_` cité dans les sources de RIG v2 (la version livrée aux greffes, 2026.6.6 le 31/12/2026, donnée par `tests/Communs/SourcesV2.cs`,
+  dossiers `RCS`, `Judiciaire`, `RIG`, `VB6` et `Outils`), fichiers `.cs .vb .cls .frm .bas .ctl .csproj .vbproj .vbp .sln .sql .config` hors `bin` et `obj`, mot `PROC_…` lu sans
+  tenir compte de la casse, mis en majuscules, suffixe `_EXE` retiré (l'exécutable d'un écran est le même écran). **512 codes** (437 avant le lot 22 du plan-30d57fd7, qui a ajouté `Outils` et les écrans nés depuis le 31/08). Le banc
   refait ce relevé à chaque passage : un code des sources absent d'ici le rend rouge. Le plan annonçait « 610 codes PROC_ distincts » sans
   dire sa règle ; celle-ci est écrite et rejouable (684 avec les `_EXE`, 439 en lisant aussi les `.htm`).
 - **Section 2** : les processus du catalogue de RIG_DEV (`PROCESSUS_ET_FONCTIONALITE`, types DLL, EXE, PROCVB6) qu'aucun code des sources
-  ne porte — surtout les formalités du moteur VB6 (MB1, B1_C, A1_C…) : **502 processus**. Relevé figé du 19/12/2026 (le banc ne lit pas la base).
+  ne porte — surtout les formalités du moteur VB6 (MB1, B1_C, A1_C…) : **535 processus** (502 avant le lot 22, qui a donné une ligne aux programmes
+  du catalogue et aux codes de demande oubliés). Relevé figé du 31/12/2026 (le banc ne lit pas la base ; `usage_greffe.py` compte ce qui lui échappe).
 - **Lien code ↔ catalogue** : un code `PROC_X` porte les processus du catalogue dont la DLL ou l'exécutable s'appelle `PROC_X` (ex. `RDCA` →
   `PROC_SDCA.dll`), et le processus `X` s'il existe. La V3 est cherchée sous `PROC_X` et sous `PROC_<code du catalogue>`.
 - **Statut** :
@@ -39,6 +40,7 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 Re-mesuré le 20/12/2026 (lot 9 du plan-5c192605, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : fin de passe 2 = 94 / 103 / 196 / 44 (23,9 %) ; PROC_EPENATTENTE repassée « partiel » au lot 17 (« Visualiser » prouvé seulement par `OuvrirEditionAsync`), priorité 9 (P1) posée au lot 9.
 Re-mesuré le 30/12/2026 (lot 4 du plan-502d009e, `.\tests.ps1 CouvertureV2`) : codes PROC_ = 115 / 89 / 186 / 47 sur 437 (29,5 %) ; processus sans code source = 148 / 51 / 92 / 77 sur 368 ; INS_NJD et INS_NJSCD passés « couvert ».
 Re-mesuré le 31/12/2026 (lot 9 du plan-502d009e, `.\tests.ps1 CouvertureV2`) : codes PROC_ = 118 / 87 / 185 / 47 sur 437 (30,3 %) ; processus sans code source = 125 / 52 / 286 / 39 sur 502. Le menu Endettement de RIG v2 entrée par entrée : `docs/reconstruction/couverture-v2/endettement-menu.md`.
+Re-mesuré le 31/12/2026 (lot 22 du plan-30d57fd7, contre RIG v2 2026.6.6) : codes PROC_ = 82 / 143 / 198 / 89 sur 512 ; processus sans code source = 111 / 82 / 288 / 54 sur 535. Ce que RIG v2 a changé depuis le 31/08 repasse « partiel » : `docs/reconstruction/couverture-v2/changements-v2.md`.
 
 ## 1. Codes PROC_ des sources V2
 
