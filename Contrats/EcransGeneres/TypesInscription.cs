@@ -31,7 +31,8 @@ public static class TypesInscription
     /// (Inscription.NomDemande et NomDemandeValidee, que les demandes reprises de la V2 gardent). La page de saisie a la meme regle (web/src/ecrans/endettement/inscription.ts, nomDeDemande).</summary>
     public static string NomDeDemande(string nom)
     {
-        if (nom.StartsWith("MMA sur ", StringComparison.Ordinal)) nom = "Mention en marge sur " + nom["MMA sur ".Length..];
+        // Une demande reçue par surveillance porte sa référence devant : « MO26TR00000010 - MMA sur l'inscription… ».
+        nom = Regex.Replace(nom, @"\bMMA sur (?=l['’]inscription)", "Mention en marge sur ");
         nom = Regex.Replace(nom, @"\s*\((?:INS_\w*)?\)", "");
         return Regex.Replace(nom, @"Inscription de type (\w+)", m => Libelle(m.Groups[1].Value) ?? m.Value);
     }
