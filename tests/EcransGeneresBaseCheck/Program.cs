@@ -886,6 +886,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     {
         try { await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql(File.ReadAllText(sqlApres), ("@aujourdhui", jour))); Exiger(true, $"jeu Apres/{Path.GetFileName(sqlApres)} joue"); }
         catch (SqlException e) { Exiger(false, $"jeu Apres/{Path.GetFileName(sqlApres)} : {e.Message}"); continue; }
+        if (code == "PROC_RSURV") { await using var cnListe = new SqlConnection(greffe.Connexion); await cnListe.OpenAsync(); await ListeColleeSurveillances.Controler(cnListe, jour, Exiger); }
     }
     var rang = 0;
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))

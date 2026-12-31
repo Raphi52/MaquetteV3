@@ -516,3 +516,6 @@ Serveur/Socle/EcransGeneres/DemandeRsmV2.cs	TYPE_PJ_CREFO	1	f47dcb74	règle de R
 Serveur/Socle/EcransGeneres/EcrivainDepotsActes.cs	DEMAT_CREFO_PJ	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
 Serveur/Socle/EcransGeneres/ValidationRapideDca.cs	DEMAT_MAJFO_DCA	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
 Serveur/Socle/EcransMain/LecturePiecesDossier.cs	DEPOT_RCS_GED_ANNEXES	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
+Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	ENCAISSEMENT	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
+Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	FACTURE	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
+Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	VENTILATION	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction

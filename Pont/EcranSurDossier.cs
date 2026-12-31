@@ -87,7 +87,8 @@ public static partial class EcranSurDossier
     private static string? Champ(DescripteurEcran d, NatureDossier nature)
     {
         // Le champ le dit, ou la consigne de son etape quand il y est seul (« Entreprise » : « Le dossier RCS par son numéro de gestion… »).
-        string? Trouver(Regex libelle, string consigne) => d.Marches
+        // Le « Numéro de gestion » du précédent exploitant est celui d'un AUTRE dossier : sans ce filtre, une immatriculation s'ouvrait sur un dossier (31/12/2026).
+        string? Trouver(Regex libelle, string consigne) => d.Marches.Where(m => m.Titre != "Précédent exploitant")
             .SelectMany(m => m.Champs.Where(c => libelle.IsMatch(c.Libelle) || (m.Champs.Length == 1 && m.Consigne.Contains(consigne, StringComparison.OrdinalIgnoreCase)))
                                      .Select(c => $"{m.Titre} › {c.Libelle}")).FirstOrDefault();
         return (nature.HasFlag(NatureDossier.Rcs) ? Trouver(ChampGestion(), "par son numéro de gestion") : null)

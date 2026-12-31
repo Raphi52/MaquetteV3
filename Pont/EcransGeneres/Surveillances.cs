@@ -152,7 +152,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
             Sections =
             [
-                Marche("Dossier à relancer", "Les dossiers viennent de la recherche de RIG v2, surveillance par surveillance. « Surveillance » en choisit une par son type : SDCA (comptes annuels), SAGREM (activité réglementée), SPERT (perte de la moitié du capital)… SRCAP compte les bilans clos depuis une date à saisir dans « Comptes clos depuis », à trois ans au moins.", true,
+                Marche("Dossier à relancer", "Les dossiers viennent de la recherche de RIG v2, surveillance par surveillance. Une liste de SIREN, de SIRET ou de numéros de gestion copiée d’un tableur se colle dans « Numéro de gestion ou SIREN » : seuls ses dossiers sont montrés. « Surveillance » en choisit une par son type : SDCA (comptes annuels), SAGREM (activité réglementée), SPERT (perte de la moitié du capital)… SRCAP compte les bilans clos depuis une date à saisir dans « Comptes clos depuis », à trois ans au moins.", true,
                     "Surveillance", "Numéro de gestion"),
                 Marche("À vérifier", "Un dossier « À vérifier » n'est pas coché par RIG v2 : cessation, dissolution, procédure collective en cours, personne décédée introuvable… Son motif est dans la ligne ; il se relance si vous le cochez. Un dossier « Bloqué » ne se relance pas : dirigeant ou adresse à compléter au registre d'abord.", false,
                     "Motif"),
@@ -189,7 +189,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
             Sections =
             [
-                Marche("Dossier à enjoindre", "Les dossiers relancés dont la date limite est passée sans réponse, et sans injonction, surveillance par surveillance.", true,
+                Marche("Dossier à enjoindre", "Les dossiers relancés dont la date limite est passée sans réponse, et sans injonction, surveillance par surveillance. Une liste de SIREN, de SIRET ou de numéros de gestion se colle dans « Numéro de gestion ou SIREN ».", true,
                     "Surveillance", "Numéro de gestion"),
                 Marche("À vérifier", "Un dossier « À vérifier » n'est pas coché par RIG v2 : son motif est dans la ligne. Un dossier « Bloqué » ne s'enjoint pas : dirigeant ou adresse à compléter au registre d'abord.", false,
                     "Motif"),

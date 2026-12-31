@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 
@@ -19,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// RECHERCHE : « Surveillance », « Numéro de gestion ou SIREN » (les criteres de l'ecran, OPE_DOSSIER), et le texte (nom, numero, SIREN). « Comptes clos depuis » : la date
 /// de cloture que SRCAP exige (OPE_SRCAP), a la recherche comme a la relance ; sans elle, SRCAP ne propose aucun dossier. Pour SDCA, elle borne les exercices (« clos du »).
 /// </summary>
-internal abstract class LecteurSurveillancesDossiers(string procedure, string processus) : IRechercheEcran
+internal abstract partial class LecteurSurveillancesDossiers(string procedure, string processus) : IRechercheEcran
 {
     internal const string CritereSurveillance = "Surveillance", CritereDossier = "Numéro de gestion ou SIREN", CritereCloture = "Comptes clos depuis";
 
@@ -40,14 +41,16 @@ internal abstract class LecteurSurveillancesDossiers(string procedure, string pr
         if (recherche.Critere(CritereSurveillance) is { } voulue)
             surveillances = surveillances.Where(s => s.Nature.Equals(voulue, StringComparison.OrdinalIgnoreCase) || s.Libelle.Contains(voulue, StringComparison.OrdinalIgnoreCase)).ToList();
         static string Serre(string? s) => (s ?? "").Replace(" ", "", StringComparison.Ordinal);
-        var numero = Serre(recherche.Critere(CritereDossier));
+        // Plusieurs numeros colles d'un tableur : l'import de fichier de RIG v2 (FichierImportSurveillance.cs, #1277). Un seul se cherche par son debut, comme avant.
+        var liste = Numeros(recherche.Critere(CritereDossier));
+        var numero = liste.Count > 0 ? "" : Serre(recherche.Critere(CritereDossier));
         var texte = recherche.Texte?.Trim() ?? "";
         bool Repond(ListeSurveillancesV2.Ligne l) =>
-            (numero.Length == 0 || l.Trouve.NumeroGestion.Contains(numero, StringComparison.OrdinalIgnoreCase) || Serre(l.Siren).Contains(numero, StringComparison.Ordinal))
+            (liste.Count == 0 || liste.Contains(Serre(l.Siren)) || liste.Contains(l.Trouve.NumeroGestion.Trim())) && (numero.Length == 0 || l.Trouve.NumeroGestion.Contains(numero, StringComparison.OrdinalIgnoreCase) || Serre(l.Siren).Contains(numero, StringComparison.Ordinal))
             && (texte.Length == 0 || l.Nom.Contains(texte, StringComparison.CurrentCultureIgnoreCase) || l.Trouve.NumeroGestion.Contains(Serre(texte), StringComparison.OrdinalIgnoreCase)
                 || Serre(l.Siren).Contains(Serre(texte), StringComparison.Ordinal) || l.Surveillance.Nature.Equals(texte, StringComparison.OrdinalIgnoreCase));
         var depuis = AudiencesV2.Date(recherche.Critere(CritereCloture) ?? "");
-        var filtree = numero.Length > 0 || texte.Length > 0;
+        var filtree = liste.Count > 0 || numero.Length > 0 || texte.Length > 0;
 
         var lignes = new List<LigneLue>();
         var total = 0;
@@ -56,13 +59,28 @@ internal abstract class LecteurSurveillancesDossiers(string procedure, string pr
             // Un filtre s'applique aux dossiers trouves : la recherche les rend alors tous (le plafond du groupe), et la liste se coupe ensuite.
             var reste = plafond - lignes.Count;
             if (reste <= 0) break;
-            var liste = await ListeSurveillancesV2.LireAsync(baseGreffe, null, aujourdhui, s, processus, filtree ? s.NbMax : Math.Min(reste, s.NbMax), ct, depuis);
-            var retenues = liste.Lignes.Where(Repond).ToList();
-            total += filtree ? retenues.Count : liste.Total;
-            lignes.AddRange(retenues.Take(reste).Select(l => Ligne(l, liste.Relance)));
+            var trouvees = await ListeSurveillancesV2.LireAsync(baseGreffe, null, aujourdhui, s, processus, filtree ? s.NbMax : Math.Min(reste, s.NbMax), ct, depuis);
+            var retenues = trouvees.Lignes.Where(Repond).ToList();
+            total += filtree ? retenues.Count : trouvees.Total;
+            lignes.AddRange(retenues.Take(reste).Select(l => Ligne(l, trouvees.Relance)));
         }
         return new LignesLues(lignes, Math.Max(total, lignes.Count));
     }
+
+    /// <summary>
+    /// Les numeros d'une liste collee d'un tableur (un par ligne ou separes : le champ change les retours a la ligne en espaces) ; vide s'il y en a moins de deux. Un SIRET vaut son SIREN, saisi avec
+    /// ou sans espaces, points et tirets, et un zero de tete perdu par le tableur revient (8 ou 13 chiffres) : FichierImportSurveillance._GetSiren.
+    /// </summary>
+    internal static HashSet<string> Numeros(string? texte)
+    {
+        var lus = NumeroColle().Matches(texte ?? "").Select(m => string.Concat(m.Value.Where(char.IsAsciiLetterOrDigit)))
+            .Select(v => !v.All(char.IsAsciiDigit) ? v : v.Length switch { 8 => "0" + v, 13 => "0" + v[..8], _ => v[..9] }).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return lus.Count < 2 ? [] : lus;
+    }
+
+    /// <summary>Un numero de gestion (2021 B 00001), un SIRET, un SIREN, ou l'un des deux sans son zero de tete.</summary>
+    [GeneratedRegex(@"\b(?:\d{4} ?[A-Za-z] ?\d{1,5}|\d{3}[ .-]?\d{3}[ .-]?\d{3}(?:[ .-]?\d{5})?|\d{8}|\d{13})\b")]
+    private static partial Regex NumeroColle();
 
     private LigneLue Ligne(ListeSurveillancesV2.Ligne l, int relance)
     {
