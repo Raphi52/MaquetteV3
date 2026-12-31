@@ -199,9 +199,9 @@ public static class EcritureFactures
             && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_SIRET", ct)
             && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_TVA_INTRA", ct))
             await geste.EcrireAsync("""
-                UPDATE f SET FACTU_CLIEN_SIREN = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), FACTU_CLIEN_SIRET = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
+                UPDATE v2.FACTURE SET FACTU_CLIEN_SIREN = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), FACTU_CLIEN_SIRET = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
                     FACTU_CLIEN_TVA_INTRA = NULLIF(LEFT(LTRIM(RTRIM(c.TvaIntracommunautaire)), 20), '')
-                FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = @numero
+                FROM fac.ClientNomme AS c WHERE c.Id = FACTU_ID_CLIEN AND FACTU_NUMERO_FACTURE = @numero
                 """, ct, new SqlParameter("@numero", numero));
         // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
         if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_ID_ADRBS", ct))

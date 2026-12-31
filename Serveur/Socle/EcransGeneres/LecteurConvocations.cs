@@ -23,6 +23,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - REGLE D'ETAT (les noeuds de l'arbre, :91-95) : LRAR « RECEPTION » ou « NPAI » = grisee, non cochee -> « Reçue ou NPAI »
 ///     (Rejetee) ; sinon une citation existe -> « Citée » (Validee) ; sinon la LRAR porte une solution de citation
 ///     (LRARI_SLN_CITATION) -> cochee d'office, « À citer » (AFaire) ; sinon -> « Sans retour » (EnCours : pas de retour de LRAR).
+///   - LE RETRAIT DU ROLE (tag 2026.6.6, #917 et #2316 ; NodeInstance._GetRetraitDuRole, TreeViewAudience.MasquerRetireesDuRole ; lot 24 du
+///     plan-30d57fd7) : les decisions de l'instance au type que la diligence designe (RetraitRoleOrdonnanceNpai, RetraitRoleOrdonnanceDepot).
+///     L'instance retiree est masquee ; le critere « Montrer les affaires retirées du rôle » la montre, avec la decision et sa date.
 ///   ORDRE : cabinet (date, heure), numero de role, date de la LRAR.
 ///
 /// LE GESTE : « Citer par huissier » (l'evenement CITATION, ses editions dans la file, sa facture et l'edition de la facture : lot 16
@@ -39,16 +42,16 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
     /// <summary>Les groupes du descripteur (Surveiller.cs), au mot pres.</summary>
     internal const string ACiter = "Citations à envoyer", Citees = "Citées", SansRetour = "LRAR sans retour", RecuesNpai = "Reçues ou NPAI";
 
-    internal const string CritereDate = "Date de l'audience";
+    internal const string CritereDate = "Date de l'audience", CritereRetirees = "Montrer les affaires retirées du rôle";
 
-    public IReadOnlyCollection<string> Criteres { get; } = [CritereDate];
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereRetirees];
 
     // Une sous-requete dans le FROM (la garde de LectureEcran n'admet qu'une requete qui commence par SELECT : pas de WITH) :
     // les lignes distinctes de RIG v2 (son GROUP BY de tous les champs), puis la LRAR, la citation et la signification.
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC, v.NumeroRole AS INSTN_NUM_ROLE, v.NomCourant AS INSTN_NOM_COURANT,
                v.DSSRC_NUM_GESTION, v.LRARI_NUM_LRAR, v.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
-               cit.DateEvenement AS DateCitation, sig.Texte AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
+               cit.DateEvenement AS DateCitation, sig.Texte AS Signification, ret.Retrait, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
             SELECT DISTINCT a.Id, i.Id AS INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
                    g.Id AS IdDiligence, r.Id AS IdRelance, e.Id AS EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.Id AS EXRCC_ID_EXRCC, ex.DateCloture AS EXRCC_DATE_CLOTURE,
@@ -76,7 +79,13 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
                      ORDER BY c.NumeroOrdre, c.Id) AS cit
         OUTER APPLY (SELECT TOP (1) c.Texte FROM pcol.Evenement AS c WHERE c.IdInstance = v.INSTN_ID_INSTN AND c.TypeEvenement = @signification
                      ORDER BY c.NumeroOrdre, c.Id) AS sig
+        OUTER APPLY (SELECT STRING_AGG(CONCAT(d.TypeDecision, ' ' + CONVERT(varchar(10), COALESCE(d.DateDecision, d.DatePrevue), 103)), ', ')
+                            WITHIN GROUP (ORDER BY COALESCE(d.DateDecision, d.DatePrevue), d.Id) AS Retrait
+                     FROM rcs.Diligence AS g JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence
+                     JOIN pcol.Decision AS d ON d.IdInstance = v.INSTN_ID_INSTN AND NULLIF(d.TypeDecision, '') IN (p.RetraitRoleOrdonnanceNpai, p.RetraitRoleOrdonnanceDepot)
+                     WHERE g.Id = v.IdDiligence) AS ret
         {{AudiencesV2.Jointures}}
+        WHERE @retirees = 1 OR ret.Retrait IS NULL
         ORDER BY a.DateAudience, a.Heure, a.Id, v.NumeroRole, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
         """;
 
@@ -91,6 +100,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         var parametres = new List<SqlParameter>
         {
             new("@plafond", plafond), new("@citation", codes.Citation), new("@signification", codes.Signification),
+            new("@retirees", CriteresConsultation.OuiNon(recherche.Critere(CritereRetirees)) ?? false),
         };
         var filtre = AudiencesV2.Filtre(recherche, CritereDate, null, null, false, du, au, parametres);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
@@ -134,6 +144,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
             $"LRAR {FormeLigne.Texte(r, "LRARI_NUM_LRAR")}" + (FormeLigne.DateDe(r, "DMNED_DATE_CREATION") is { } envoi ? $" du {FormeLigne.Date(envoi)}" : ""),
             retour is { Length: > 0 } ? $"retour : {retour}" : null,
             citee is not null ? $"citée le {FormeLigne.Date(citee)}" : null,
+            FormeLigne.Texte(r, "Retrait") is { Length: > 0 } retrait ? $"retirée du rôle : {retrait}" : null,
             FormeLigne.Texte(r, "Signification") is { Length: > 0 } sig ? $"signification : {sig}" : null,
             FormeLigne.Texte(r, "Audience"));
         var nom = FormeLigne.Texte(r, "INSTN_NOM_COURANT") is { Length: > 0 } nc ? nc : $"Instance n° {role}";

@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nomme) : l'apercu et l'edition des releves (etats Crystal, envoi par courriel) -- la raison en tete
 /// d'EcrivainRelevesClients.cs.
 /// </summary>
-internal sealed class LecteurRelevesClients : ILecteurEcran
+internal sealed class LecteurRelevesClients : IRechercheEcran
 {
     public string Procedure => "PROC_RELCLI";
 

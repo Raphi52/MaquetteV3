@@ -286,3 +286,11 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, IdInstance, TypeRelance) VALUES (1706624, 1706706, 1, ''20010801'', 1706024, ''S''); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_DSRCS, PRT_ID_ADRBS) VALUES
     (1706834, 1706024, 1, ''PM'', N''CITATION AU DEBOURS SARL'', N''CITATION AU DEBOURS SARL'', ''F'', NULL, 1706504);';
+
+-- LE RETRAIT DU ROLE (lot 24 du plan-30d57fd7) : la diligence tarifee 1706752 designe OPRET17 ; 1706024 en porte la decision (masquee, sauf demande), 1706023
+-- n'en a pas et 1706022 porte ce type sans diligence qui le designe (jumeaux) : PROC_GCONV.recherches.
+EXEC sp_executesql N'
+INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE) VALUES (''OPRET17'', ''Ordonnance de retrait du role (banc)'', 0);
+UPDATE rcs.ParametreDiligence SET RetraitRoleOrdonnanceDepot = ''OPRET17'' WHERE Id = 1706752;
+INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_TYPE_DECISION, DCJDC_DATE) VALUES
+    (1706024, 1706024, 1, ''OPRET17'', ''20010903''), (1706022, 1706022, 1, ''OPRET17'', ''20010903'');';

@@ -16,3 +16,19 @@ CONVOC RECHERCHE SARL | Rôle 2026J17610 · LRAR 1A170600020 du 06/07/2001 · Ca
 texte: 2026J17601
 critere: Date de l'audience = 2001-08-01
 lignes:
+---
+# 4. L'affaire retirée du rôle (2026J17624) n'est pas montrée ; la même décision sans diligence qui la désigne (2026J17622) ne masque rien.
+critere: Date de l'audience = 2001-08-15
+lignes:
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION FACTUREE SAS | Rôle 2026J17621 · dossier 2001B17632 · LRAR 1A170600021 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION SANS DIRIGEANT SAS | Rôle 2026J17622 · dossier 2001B17633 · LRAR 1A170600022 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION TARIFEE SARL | Rôle 2026J17623 · LRAR 1A170600023 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+---
+# 5. Montrée sur demande, avec sa décision et sa date.
+critere: Date de l'audience = 2001-08-15
+critere: Montrer les affaires retirées du rôle = oui
+lignes:
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION FACTUREE SAS | Rôle 2026J17621 · dossier 2001B17632 · LRAR 1A170600021 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION SANS DIRIGEANT SAS | Rôle 2026J17622 · dossier 2001B17633 · LRAR 1A170600022 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION TARIFEE SARL | Rôle 2026J17623 · LRAR 1A170600023 du 01/08/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
+Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # CITATION AU DEBOURS SARL | Rôle 2026J17624 · LRAR 1A170600024 du 01/08/2001 · retirée du rôle : OPRET17 03/09/2001 · Cabinet du 15/08/2001 à 10:00 - | Citations à envoyer | AFaire | []
