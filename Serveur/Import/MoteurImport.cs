@@ -285,7 +285,9 @@ public static class MoteurImport
     }
 
     /// <summary>
-    /// <paramref name="domaines"/> et les domaines deja importes dont une table les vise, de proche en proche : ceux qu'un « --refaire » doit refaire avec eux, sinon le moteur refuse.
+    /// <paramref name="domaines"/>, les domaines deja importes dont une table les vise et ceux jamais importes qu'ils visent, de proche en proche : ceux qu'un « --refaire » doit
+    /// ecrire avec eux, sinon le moteur refuse.
+    /// fix-ok: cause mesuree le 31/12/2026 (plan-30d57fd7, lot 23) : « fac » declare depuis la preparation du jeu (pcol.OperationMesure vise fac.Banque), tout « demandes-a-soi » s'arretait.
     /// </summary>
     public static async Task<IReadOnlyList<string>> DomainesARefaireAsync(string connexionV3, IReadOnlyCollection<string> domaines, IReadOnlyList<IReglesImport>? regles = null, CancellationToken ct = default)
     {
@@ -293,9 +295,10 @@ public static class MoteurImport
         var importes = (await JournalImport.ImportesAsync(connexionV3, ct)).Select(i => i.Domaine).ToHashSet(StringComparer.Ordinal);
         var catalogue = await CatalogueImport.LireAsync(connexionV3, toutes.Select(r => r.Table.Cible), ct);
         var domaineDe = DomaineDesCibles(toutes);
+        var vises = toutes.Where(r => catalogue.ContainsKey(r.Table.Cible)).ToLookup(r => r.Domaine, r => catalogue[r.Table.Cible].Cles.Where(k => domaineDe.ContainsKey(k.Visee)).Select(k => domaineDe[k.Visee]))
+                          .ToDictionary(g => g.Key, g => g.SelectMany(d => d).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
         var vus = domaines.ToHashSet(StringComparer.Ordinal);
-        while (toutes.Where(r => importes.Contains(r.Domaine) && !vus.Contains(r.Domaine) && catalogue.TryGetValue(r.Table.Cible, out var t) && t.Cles.Any(k => domaineDe.TryGetValue(k.Visee, out var e) && vus.Contains(e)))
-                     .Select(r => r.Domaine).Distinct().ToList() is { Count: > 0 } arrivent)
+        while (vises.Keys.Where(d => !vus.Contains(d) && (importes.Contains(d) ? vises[d].Overlaps(vus) : vus.Any(v => vises.TryGetValue(v, out var siens) && siens.Contains(d)))).ToList() is { Count: > 0 } arrivent)
             vus.UnionWith(arrivent);
         return [.. domaines, .. vus.Except(domaines).Order(StringComparer.Ordinal)];
     }
@@ -692,13 +695,20 @@ public static class MoteurImport
     private static async Task RetirerAsync(Contexte c, Groupe g, SqlConnection cn, SqlTransaction tx, CancellationToken ct)
     {
         // Lu une fois : chaque cle etrangere, sous la forme « NOT EXISTS (une ligne qui vise celle-ci) », par table visee.
+        // FORCESEEK des qu'un index commence par la cle. fix-ok: cause mesuree le 31/12/2026 (plan-30d57fd7, lot 23) : les tables qui visent viennent d'etre videes dans la meme
+        // transaction ; SQL Server les croit d'une ligne et les lisait en ENTIER pour chaque ligne retiree, or leurs lignes retirees y restent jusqu'au COMMIT (une trentaine de
+        // tables par identite : 511 s pour rcs.Identite (PARTIE), 263 s pour 8 421 mandataires). OPTION (HASH JOIN) sur tout le DELETE : refuse par SQL Server (erreur 8622).
         var visees = new List<(string Table, string Libre)>();
         await using (var cles = new SqlCommand("""
             SELECT CONCAT(OBJECT_SCHEMA_NAME(k.referenced_object_id), N'.', OBJECT_NAME(k.referenced_object_id)),
-                   CONCAT(N' AND NOT EXISTS (SELECT 1 FROM ', QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)), N'.', QUOTENAME(OBJECT_NAME(k.parent_object_id)), N' AS p WHERE ',
+                   CONCAT(N' AND NOT EXISTS (SELECT 1 FROM ', QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)), N'.', QUOTENAME(OBJECT_NAME(k.parent_object_id)), N' AS p', IIF(x.Ouvre = 1, N' WITH (FORCESEEK)', N''), N' WHERE ',
                           STRING_AGG(CONCAT(N'p.', QUOTENAME(COL_NAME(kc.parent_object_id, kc.parent_column_id)), N' = e.', QUOTENAME(COL_NAME(kc.referenced_object_id, kc.referenced_column_id))), N' AND '), N')')
             FROM sys.foreign_keys AS k JOIN sys.foreign_key_columns AS kc ON kc.constraint_object_id = k.object_id
-            GROUP BY k.object_id, k.referenced_object_id, k.parent_object_id;
+            OUTER APPLY (SELECT TOP (1) 1 AS Ouvre FROM sys.indexes AS i JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.key_ordinal = 1
+                         JOIN sys.foreign_key_columns AS c1 ON c1.constraint_object_id = k.object_id AND c1.parent_column_id = ic.column_id
+                         WHERE i.object_id = k.parent_object_id AND i.type IN (1, 2) AND i.is_disabled = 0
+                           AND (i.has_filter = 0 OR i.filter_definition = CONCAT(N'(', QUOTENAME(COL_NAME(ic.object_id, ic.column_id)), N' IS NOT NULL)'))) AS x
+            GROUP BY k.object_id, k.referenced_object_id, k.parent_object_id, x.Ouvre;
             """, cn, tx) { CommandTimeout = 0 })
         await using (var l = await cles.ExecuteReaderAsync(ct))
             while (await l.ReadAsync(ct)) visees.Add((l.GetString(0), l.GetString(1)));

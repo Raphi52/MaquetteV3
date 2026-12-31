@@ -1200,6 +1200,18 @@ Exiger(aCompleter.SequenceEqual(["mot"]) && listeArrivee.Etat == "Fini" && liste
        $"U. le domaine a completer est trouve ({string.Join(", ", aCompleter)}), sa liste nouvelle seule importee, puis « gui » refait avec ses motifs (code {code})");
 Exiger((await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["mot"], grandis)).SequenceEqual(["mot", "gui"]) && (await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["gui"], grandis)).SequenceEqual(["gui"]),
        "U. refaire « mot » demande aussi « gui », deja importe et qui le vise ; refaire « gui » ne demande que lui");
+// Un domaine declare apres la preparation du jeu (« fac », 31/12/2026) : il n'est demande que si une table refaite le vise.
+await Executer(v3.Connexion, "CREATE SCHEMA neu;");
+await Executer(v3.Connexion, "CREATE TABLE neu.CaseU (Code nvarchar(10) NOT NULL CONSTRAINT PK_CaseU PRIMARY KEY, Libelle nvarchar(40) NOT NULL);");
+IReglesImport[] avecNeuf = [.. grandis, new Domaine("neu", ListeU("neu.CaseU", "SORTEU", "SOR"))];
+var sansVisee = await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["gui"], avecNeuf);
+await Executer(v3.Connexion, "ALTER TABLE gui.LigneU ADD CodeCase nvarchar(10) NULL CONSTRAINT FK_LigneU_CaseU REFERENCES neu.CaseU (Code);");
+var neufVise = await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["gui"], avecNeuf);
+var deProche = await MoteurImport.DomainesARefaireAsync(v3.Connexion, ["mot"], avecNeuf);
+Exiger(sansVisee.SequenceEqual(["gui"]) && neufVise.SequenceEqual(["gui", "neu"]) && deProche.SequenceEqual(["mot", "gui", "neu"]),
+       $"U. un domaine jamais importe s'importe avec celui qui le vise, jamais sinon ({string.Join(",", sansVisee)} ; {string.Join(",", neufVise)} ; {string.Join(",", deProche)})");
+await Executer(v3.Connexion, "ALTER TABLE gui.LigneU DROP CONSTRAINT FK_LigneU_CaseU; ALTER TABLE gui.LigneU DROP COLUMN CodeCase; DROP TABLE neu.CaseU;");
+await Executer(v3.Connexion, "DROP SCHEMA neu;");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
