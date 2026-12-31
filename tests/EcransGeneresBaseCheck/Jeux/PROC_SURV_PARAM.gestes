@@ -13,9 +13,9 @@ valeur: Radiation d'office › Délai entre la relance et la radiation = trois
 valeur: Radiation d'office › Nombre d'éditions du Kbis = -1
 valeur: Radiation d'office › Date de radiation = Peut-être
 resultat: refuse
-erreur: Radiation d'office › Délai entre la relance et la radiation = « trois » n'est pas un nombre entier.
-erreur: Radiation d'office › Nombre d'éditions du Kbis = « -1 » n'est pas un nombre entier.
 erreur: Radiation d'office › Date de radiation = « Peut-être » n'est pas un effet : Aucun effet, Avertissement, Blocage.
+erreur: Radiation d'office › Nombre d'éditions du Kbis = « -1 » n'est pas un nombre entier.
+erreur: Radiation d'office › Délai entre la relance et la radiation = « trois » n'est pas un nombre entier.
 ---
 # 3. Les réglages changés, chacun dans sa ligne ; un nombre d'éditions vidé s'écrit vide (aucune édition), pas 0 ; ceux qu'on ne touche pas restent. Le groupe reste inactif : il est rendu visible au bloc 5.
 geste: Enregistrer

@@ -469,7 +469,7 @@ resultat: refuse
 reglage: DCA_MAIL_REFUS = 1
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
-valeur: Exercices › Date de clôture = 2019-12-31
+valeur: Exercices › Date de clôture = 2009-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Exercices › Malgré les avertissements = oui
 valeur: Facturation › Client à facturer = L3CPT
@@ -483,7 +483,7 @@ controle: SELECT TOP (1) CONCAT(RRAFA_CODE_ETAT, '|', RRAFA_MODE_ENVOI) FROM v2.
 reglage: DCA_MAIL_REFUS = 0
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
-valeur: Exercices › Date de clôture = 2018-12-31
+valeur: Exercices › Date de clôture = 2008-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 valeur: Exercices › Malgré les avertissements = oui
 valeur: Facturation › Client à facturer = L3CPT
