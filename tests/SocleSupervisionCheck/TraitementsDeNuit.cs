@@ -474,9 +474,10 @@ internal static class BancDeNuit
         exiger((await m.Passer(traitement, socle, nuit.AddMinutes(-1))).Count == 0, "avant 01:00, heure du greffe, rien n'est dû");
 
         // --- D. La coupure : la 4e piece de la nuit tombe (la base lache) ; la nuit reste a finir, ce qui est valide le reste.
+        // Sur le compteur, que chaque piece avance : les lignes d'ecriture rendent leur numero automatique (OUTPUT), ce que SQL Server refuse sous un declencheur.
         await m.Sql(m.Base, """
-            CREATE TRIGGER fac.CoupureDuBanc ON fac.LigneEcriture AFTER INSERT AS
-            IF (SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture) >= 4 THROW 51000, 'coupure du banc', 1;
+            CREATE TRIGGER fac.CoupureDuBanc ON fac.CompteurPiece AFTER UPDATE AS
+            IF (SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture) >= 3 THROW 51000, 'coupure du banc', 1;
             """);
         await m.Passer(traitement, socle, nuit);
         var coupee = await m.Passage(traitement.Nom);
