@@ -70,6 +70,14 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 |---|---|---|---|---|---|
 | GET /ecrans-main/{greffe}/audiences | * | `(ordre) classements[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
 | GET /ecrans-main/{greffe}/audiences | * | `(ordre) options[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
+| GET /ecrans-main/{greffe}/coffre-fort | * | `(ordre) lignes[]` | 1 | l'historique se lit du plus récent au plus ancien : au-delà du plafond, l'ancien ordre cachait les dépôts du jour | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/coffre-fort | * | `lignes[].coffre` | 500 | le nom du coffre du destinataire, champ neuf | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/coffre-fort | * | `lignes[].envois` | 500 | les envois de la V3 (base commune), champ neuf | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/coffre-fort | * | `lignes[].nomDestinataire` | 20 | le nom d'une institution (procureur, trésor), vide avant | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/redaction | * | `lignes[].imprimable` | 500 | l'impression légale est possible, champ neuf | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/redaction | * | `lignes[].remettable` | 500 | une expédition ou une copie est possible, champ neuf | lot 20 du plan-30d57fd7 |
+| GET /ecrans-main/{greffe}/redaction | * | `lignes[].signee` | 500 | une grosse est possible, champ neuf | lot 20 du plan-30d57fd7 |
+| GET /socle/supervision/etat | * | `planifies[]` | 4 | traitements neufs : coffre-fort et indicateurs Infogreffe (lot 20), registres européens et hypothèques maritimes (lot 19) | lot 20 du plan-30d57fd7 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 
