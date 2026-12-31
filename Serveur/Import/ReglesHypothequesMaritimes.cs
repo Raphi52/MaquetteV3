@@ -4,7 +4,7 @@ namespace RigV3.Serveur.Import;
 /// de ligne ; une inscription supprimée (« Historise ») n'est plus dans INSCRIPTION.</summary>
 public sealed class ReglesHypothequesMaritimes : IReglesImport
 {
-    public string Domaine => "edi";
+    public string Domaine => "rcs";
 
     public IEnumerable<TableImport> Tables =>
     [
