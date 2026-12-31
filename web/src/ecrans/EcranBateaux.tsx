@@ -1,7 +1,7 @@
 // « BATEAUX ET NAVIRES » (Procedures RIG v2 : RECH_NAV, XNAV, CNAV, RECH_BAT, XBAT, CBAT ; lot 7 du plan-502d009e, 30/12/2026). A gauche la liste, cherchee dans la base du greffe ; a droite la
 // fiche, la meme pour creer et pour corriger : la nature choisie montre les champs d'un navire (de mer) ou d'un bateau fluvial. Serveur : LecteurBateaux.cs, EcrivainBateaux.cs.
 // Un navire corrige prend une nouvelle fiche : l'ecran la rouvre d'apres l'identifiant rendu. Les filets sont ceux des creanciers repertories (rig-insm, rig-crep, rig-ecrans-generes.css).
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState, type RefObject } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../brouillons'
 import { EnCours, PointEtat } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
@@ -30,6 +30,23 @@ const nombre = (texte: string | undefined) => Number((texte ?? '').replace(/\s/g
 /** La somme des parts, en clair ; 33,33 + 33,33 + 33,34 font 100. */
 export const sommeDesParts = (lignes: readonly LigneEditable[]) => Math.round(lignes.reduce((s, l) => s + nombre(l['Part (%)']), 0) * 1e6) / 1e6
 
+/** Compte les retours sur l'ecran : hors de son onglet, il reste monte mais cache (Procedure.tsx), et une inscription a pu etre prise ou radiee ailleurs. */
+function useRetours(ecran: RefObject<HTMLElement | null>): number {
+  const [retours, poserRetours] = useState(0)
+  useEffect(() => {
+    if (!ecran.current || typeof IntersectionObserver === 'undefined') return
+    let cache = false
+    const io = new IntersectionObserver((entrees) => {
+      const visible = entrees.at(-1)?.isIntersecting === true
+      if (visible && cache) poserRetours((n) => n + 1)
+      cache = !visible
+    })
+    io.observe(ecran.current)
+    return () => io.disconnect()
+  }, [ecran])
+  return retours
+}
+
 export function EcranBateaux({ descripteur: d }: { descripteur: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const [demandee] = useFicheOuverte()
@@ -45,10 +62,13 @@ export function EcranBateaux({ descripteur: d }: { descripteur: DescripteurEcran
   const [annonce, annoncer] = useAnnonce()
   const choix = useChoixDuDossier(d, '', '')
   const commence = useBrouillonCommence()
+  const ecran = useRef<HTMLDivElement>(null)
+  const retours = useRetours(ecran), { relire } = lues
+  useEffect(() => { if (retours > 0) relire() }, [retours, relire])
 
   return (
     <ChoixDuDossier.Provider value={choix}>
-      <div className="rig-proc__corps rig-eg rig-insm rig-crep" data-forme="Bateaux et navires" data-saisie-tenue>
+      <div className="rig-proc__corps rig-eg rig-insm rig-crep" data-forme="Bateaux et navires" data-saisie-tenue ref={ecran}>
         <aside className="rig-zone rig-panneau rig-insm__lot" aria-label="Les bateaux">
           <input className="rig-saisie-champ__saisie rig-crep__recherche" type="search" aria-label="Rechercher un bateau" placeholder={d.recherche} value={texte} onChange={(e) => poserTexte(e.target.value)} />
           <div className="rig-crep__filtres" role="group" aria-label="Afficher">
@@ -75,20 +95,23 @@ export function EcranBateaux({ descripteur: d }: { descripteur: DescripteurEcran
         <section className="rig-zone rig-panneau rig-insm__fiche" aria-label="Le bateau">
           <Annonce texte={annonce} />
           {ouvert === null ? <p className="rig-eg-note" role="note">Choisissez un bateau dans la liste, ou créez-en un.</p>
-            : <Bateau key={ouvert} d={d} cle={ouvert} ligne={lues.lignes.find((l) => (l.id ?? l.nom) === ouvert)} lues={lues} nature={nature || NAVIRE} annoncer={annoncer} ouvrir={ouvrir} />}
+            : <Bateau key={ouvert} d={d} cle={ouvert} ligne={lues.lignes.find((l) => (l.id ?? l.nom) === ouvert)} lues={lues} nature={nature || NAVIRE} annoncer={annoncer} ouvrir={ouvrir} retours={retours} />}
         </section>
       </div>
     </ChoixDuDossier.Provider>
   )
 }
 
-function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }: {
-  d: DescripteurEcranVue; cle: string; ligne: LigneTenue | undefined; lues: LignesTenues; nature: string; annoncer: ReturnType<typeof useAnnonce>[1]; ouvrir: (cle: string | null) => void
+function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir, retours }: {
+  d: DescripteurEcranVue; cle: string; ligne: LigneTenue | undefined; lues: LignesTenues; nature: string; annoncer: ReturnType<typeof useAnnonce>[1]; ouvrir: (cle: string | null) => void; retours: number
 }) {
   const neuf = cle === NOUVEAU, groupe = ligne?.groupe ?? d.groupes[0]!
   const { fiche: lue, relire } = useFiche(d, neuf || (ligne && !ligne.id) ? undefined : { i: -1, id: cle, groupe, nom: '', precisions: '', etat: '', faites: [] }, lues.vue)
   const [fiche, poserFiche] = useState<FicheVue | null>(null)
   useEffect(() => { if (lue?.fiche) poserFiche(lue.fiche) }, [lue])
+  // La saisie en cours n'y perd rien : elle est tenue a part de la fiche lue.
+  const retourLu = useRef(retours)
+  useEffect(() => { if (retourLu.current !== retours) { retourLu.current = retours; relire() } })
   const [saisies, poserSaisies] = useBrouillon<Saisies>(`bateau ${cle}`, {}, SAISIES)
   const jouer = useGeste(d, lues.vue, annoncer)
   const rouges = useErreurs()
@@ -165,6 +188,7 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }:
           {v(BATEAU, 'Nom') && <h2>{v(BATEAU, 'Nom')}</h2>}
         </header>
         {lecture && fiche?.motif && <p className="rig-eg-note" role="note">{fiche.motif}</p>}
+        <TableauEditionsGeste editions={editions} />
         <MosaiqueDe groupes={[
           { titre: navire ? NAVIRE : BATEAU, champs: 8, sujet: BATEAU, contenu: <fieldset disabled={occupe || lecture}>
             {neuf && (
@@ -197,7 +221,6 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir }:
           </> },
           !!anciennes && anciennes.lignes.length > 0 && { titre: PRECEDENTES, champs: 1, liste: true, contenu: <Tableau colonnes={anciennes.colonnes} lignes={anciennes.lignes} /> },
         ]} />
-        <TableauEditionsGeste editions={editions} />
       </div>
       <footer className="rig-insm__pied rig-gestes-hauts">
         <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || !commencee || lecture} onClick={() => void enregistrer()}>{neuf ? 'Créer le bateau' : 'Enregistrer'}</button>

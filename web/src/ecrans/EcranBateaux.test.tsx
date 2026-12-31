@@ -1,7 +1,7 @@
 // « Bateaux et navires » (PROC_BATEAU, lot 7 du plan-502d009e) : la fiche suit la nature, les parts font 100 %, et l'inscription choisit son bateau. Le faux pont joue le serveur ; ses regles sont celles
 // du banc EcransGeneresBaseCheck (Jeux/PROC_BATEAU.gestes, Jeux/Apres/PROC_CINS.gestes).
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere } from './EcranGenere'
 import { sommeDesParts } from './EcranBateaux'
 import { ChoixBateau } from './endettement/Bateau'
@@ -9,7 +9,7 @@ import type { ChampEcranVue, DescripteurEcranVue } from '../plan/types'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
-afterEach(() => { cleanup(); retirerFauxPont(); localStorage.clear() })
+afterEach(() => { vi.unstubAllGlobals(); cleanup(); retirerFauxPont(); localStorage.clear() })
 
 const champ = (libelle: string, plus: Partial<ChampEcranVue> = {}): ChampEcranVue => ({ libelle, type: 'Texte', options: [], obligatoire: false, ...plus }) as unknown as ChampEcranVue
 const descripteur = {
@@ -36,7 +36,7 @@ function serveur() {
     ] } }),
     'EcranGenere.Geste': () => ({ sansEcrivain: false, ids: ['8'], fait: true, message: 'Navire enregistré.', erreurs: [] }),
   })
-  return { gestes: () => pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste') }
+  return { lues: () => pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Fiche').length, gestes: () => pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste') }
 }
 const monter = (ouvrir?: (o: unknown) => void) => {
   const s = serveur()
@@ -86,6 +86,23 @@ describe('Bateaux et navires', () => {
     fireEvent.click(await v.findByRole('button', { name: 'Radier 2024Q700001' }))
     expect(ouvrir).toHaveBeenCalledWith({ code: 'PROC_RADINS', groupe: 'Inscriptions', id: 'I55', nom: 'ARMEMENT ALPHA' })
     expect(v.queryByRole('button', { name: 'Radier 2010Q1' })).toBeNull()
+  })
+
+  it('relit la fiche au retour sur l’onglet (une radiation a pu passer), sans perdre la saisie ni relire à l’ouverture', async () => {
+    let voir = (_: boolean) => {}
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(rappel: IntersectionObserverCallback) { voir = (isIntersecting) => act(() => rappel([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver)) }
+      observe() {} disconnect() {}
+    })
+    const v = monter()
+    fireEvent.click(await v.findByRole('button', { name: /MISTRAL/ }))
+    await v.findByText('2024Q700001')
+    v.ecrire(/^Nom$/, 'MISTRAL II')
+    voir(true)
+    expect(v.lues()).toBe(1)
+    voir(false); voir(true)
+    await waitFor(() => expect(v.lues()).toBe(2))
+    expect((v.getByRole('textbox', { name: /^Nom$/ }) as HTMLInputElement).value).toBe('MISTRAL II')
   })
 })
 

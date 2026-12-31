@@ -319,7 +319,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
     } else poser(gestion !== '' ? { [GESTION]: gestion } : { [HORS_RCS]: 'oui', ...Object.fromEntries(Object.entries(valeurs).map(([c, v]) => [cleChamp(DEBITEUR, { Nom: 'Dénomination du débiteur', SIREN: 'SIREN' }[c] ?? `${c} du débiteur`), v ?? ''])) })
   }
   const contenu = (e: MarcheEcranVue) =>
-    e.titre === BATEAU ? <div data-cle={NUMERO_BATEAU}>
+    e.titre === BATEAU ? <div data-cle={NUMERO_BATEAU} className="rig-insc__bateau">
       <ChoixBateau navire={e.champs.some((c) => c.libelle === ETAT_NAVIRE)} numero={lire(NUMERO_BATEAU)} erreur={rouges.erreurs[NUMERO_BATEAU]} changer={(numero) => poser({ [NUMERO_BATEAU]: numero })} designer={debiteurDuBateau} />
       {champsDe(e, ['Numéro du bateau'])}
     </div> : e.titre === DEBITEUR ? <>{debiteur(e)}{autresDebiteurs()}</> : e.titre === CREANCIER ? creancier(e) : e.titre === EDITIONS ? editions(e) : e.titre === FACTURATION ? facturation(e) : e.titre === DECISION ? reclamation(e)

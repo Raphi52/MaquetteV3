@@ -660,7 +660,8 @@ internal sealed partial class FluxInscriptions
         var immatriculation = date != "" ? "Immatriculé le " + date + (lieu != "" ? " à/au " + lieu : "") : lieu != "" ? "Lieu d'immatriculation : " + lieu : "";
         var fraction = (debiteurs ?? []).Sum(d => d["Part"] is { } p ? Convert.ToDecimal(p, CultureInfo.InvariantCulture) : 0m);
         var texte = fraction.ToString(Montants);
-        etape.Operation("BATEAU").Ult("LibelleBateauOuNavire", navire ? "Navire : " : "Bateau : ").Ult("BTEAU_NOM", nom)
+        // BTEAU_NUM_ENREGISTREMENT : demande par le modele LOT2_ETAT_END_BATEAU_HM, qu'OPE_BATEAU.cs n'a jamais rempli (l'etat de RIG v2 y laisse un blanc) ; la V3 l'ecrit.
+        etape.Operation("BATEAU").Ult("BTEAU_NUM_ENREGISTREMENT", navire ? numero : "").Ult("LibelleBateauOuNavire", navire ? "Navire : " : "Bateau : ").Ult("BTEAU_NOM", nom)
             .Ult("LibelleNomBateau", Dit($"Nom ou devise du {(navire ? "navire" : "bateau")} : ", nom, "")).Ult("BTEAU_NUM_ENREGISTREMENT_IMMATRICULATION", numero)
             .Ult("LibelleNumEnrImmat", Dit(navire ? "N° d'enregistrement : " : "N° d'immatriculation : ", numero)).Ult("BTEAU_PORT", port).Ult("LibellePortBateau", Dit("Port d’enregistrement : ", port))
             .Ult("BTEAU_LIEU_IMMAT", lieu).Ult("BTEAU_DATE_IMMAT", date).Ult("LibelleLieuDateImmat", Dit("", immatriculation)).Ult("BTEAU_FRACTION_INDIVISE_GREVEE", texte)

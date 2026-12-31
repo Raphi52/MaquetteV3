@@ -165,5 +165,13 @@ static class ReglesParType
         Cas("ni bien ni parts : refuse", "G", Complete((LActe, "SSP")), $"{LeBien} = « Désignation du bien » est obligatoire pour « Gage sans dépossession ».");
         Cas("parts saisies, sans bien : accepte", "G", Complete((LActe, "SSP"), ("Parts nanties › Sociétés dont les parts sont nanties", "[{\"Société\":\"SCI\"}]")));
         Cas("sans creancier ni creance (il n'en a pas) : accepte", "X", Complete(("Créancier › Nom du créancier", ""), ("Créancier › Adresse du créancier", ""), ("Créancier › Code postal", ""), ("Créancier › Ville", "")));
+
+        // Le palier de l'article, sans barème repris : les bornes de l'hypothèque maritime sont les siennes (Inscription.cs:2194-2196, :2221-2224).
+        foreach (var (type, montant, attendu) in new[] { ("Q", 85_000m, 1), ("Q", 100_000m, 1), ("Q", 100_000.01m, 2), ("Q", 10_000_000m, 2), ("Q", 10_000_000.01m, 3), ("H", 7_799m, 1), ("H", 7_800m, 2), ("H", 41_600m, 4) })
+        {
+            var b = RigV3.Serveur.Socle.EcransGeneres.ArticlesInscriptionV2.BornesDOrigine(type);
+            var lu = RigV3.Serveur.Socle.EcransGeneres.ArticlesInscriptionV2.Palier(type, montant, b[0], b[1], b[2]);
+            exiger(lu == attendu, $"endettement, type {type}, créance de {montant} : palier {attendu}" + (lu == attendu ? "" : $", lu {lu}"));
+        }
     }
 }

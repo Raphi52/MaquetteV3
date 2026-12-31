@@ -73,6 +73,8 @@ Repris de RIG v2 : l'étape suit les réglages `EtatBateau` et `EtatBateauHF` (`
 - **« Interroger la DAM »** : service externe, non repris, ni le contrôle de compétence du port qui en venait.
 - **Le débiteur copropriétaire** est reconnu par son SIREN, sinon par son nom ; RIG v2 le faisait cliquer. Une part inférieure à 100 % est dite avant d'inscrire.
 - **L'état par bateau** n'existe que pour un navire (`Bateau.cs:354-385`) : un bateau fluvial sort dans l'état de son débiteur.
+- **Le numéro d'enregistrement dans le détail de l'état** : le modèle `LOT2_ETAT_END_BATEAU_HM` demande `BTEAU_NUM_ENREGISTREMENT`, que `OPE_BATEAU.cs` ne fournit pas ; RIG v2 y laisse un blanc, la V3 l'écrit.
+- **Article de l'hypothèque maritime** : paliers de 100 000 € et 10 000 000 € (`Inscription.cs:2187-2224`), au lieu de ceux des autres inscriptions. L'article d'une mention ou d'une radiation se choisit à la main, comme pour les autres types.
 - **Données fabriquées** : la base de développement n'a ni bateau ni inscription sur bateau. Le jeu `tests/EcransGeneresBaseCheck/Jeux/PROC_BATEAU.sql` est inventé ; aucune comparaison avec une vraie inscription de RIG v2 n'a été possible.
 
 ## Parcours joués à l'écran (30/12/2026, copie de RIG_DEV)
