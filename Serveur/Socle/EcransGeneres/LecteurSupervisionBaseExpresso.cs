@@ -34,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LIGNES (règle écrite) : un contrôle qui compte des anomalies -> AFaire s'il en trouve, Validee sinon ; un contrôle d'information (nombre de
 /// factures, palmarès, quantités) -> EnCours.
 /// </summary>
-internal static partial class SupervisionBase
+internal static class SupervisionBase
 {
     internal const string CriterePeriode = "Période";
 
@@ -55,7 +55,7 @@ internal static partial class SupervisionBase
         return du > au ? null : (du, au);
     }
 
-    // Les requêtes de RIG v2 au mot près ; {M} le millésime, {DU} et {AU} les bornes ; FROM/JOIN FACTURE et ARTICLE_UTILISE deviennent v2.*.
+    // Les requêtes de RIG v2 au mot près ; {M} le millésime, {DU} et {AU} les bornes ; FACTURE et ARTICLE_UTILISE sont fac.Facture et fac.LigneFacture sous leurs noms de RIG v2 (ModeleNeuf).
     private const string Millesimes = "select distinct LEFT(FACTU_NUMERO_FACTURE,2) as MILLESIME FROM FACTURE ORDER BY 1 ASC";
     private const string Numeros = "select Right(FACTU_NUMERO_FACTURE,6) as NumFact from FACTURE where LEFT(FACTU_NUMERO_FACTURE,2)={M} AND FACTU_DATE_CREATION BETWEEN  {DU} AND {AU} order by NumFact asc";
     private const string NombreTotal = "SELECT COUNT(*) as NombreFactTot FROM FACTURE WITH (nolock) WHERE LEFT(FACTU_NUMERO_FACTURE,2)={M} AND FACTU_DATE_CREATION BETWEEN {DU} AND {AU}";
@@ -74,9 +74,6 @@ internal static partial class SupervisionBase
     private const string Palmares = "SELECT TOP 10 ARTUT_CODE_ARTICLE AS Article, COUNT(*) as NbreOccur FROM ARTICLE_UTILISE WITH (nolock) WHERE right(YEAR(ARTUT_DATE_CREATION),2)={M} AND ARTUT_DATE_CREATION BETWEEN  {DU} AND {AU} GROUP BY ARTUT_CODE_ARTICLE ORDER BY 2 DESC";
     private const string Quantites = "SELECT  ARTUT_QUANTITE AS QteFacturee, COUNT(*) as NbreLignes FROM ARTICLE_UTILISE WITH (nolock) WHERE right(YEAR(ARTUT_DATE_CREATION),2)={M} AND ARTUT_DATE_CREATION BETWEEN  {DU} AND {AU} GROUP BY ARTUT_QUANTITE ORDER BY 1 DESC";
 
-    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(FACTURE|ARTICLE_UTILISE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex TablesV2();
-
     /// <summary>ElimineZeroDevant (:315-343) : les zéros de tête retirés.</summary>
     private static string SansZeros(string s) => s.TrimStart('0');
 
@@ -90,8 +87,8 @@ internal static partial class SupervisionBase
             .Replace("{AU}", $"CONVERT(datetime,'{au.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} 23:59:59',111)", StringComparison.Ordinal);
         async Task<List<object?[]>> Lire(string modele, string m, string tri = "")
         {
-            var sql = TablesV2().Replace(modele.Replace("{M}", "@m", StringComparison.Ordinal).Replace("{DU}", "@du", StringComparison.Ordinal)
-                .Replace("{AU}", "@auSoir", StringComparison.Ordinal), "v2.$1") + tri;
+            var sql = Import.ModeleNeuf.AvecTablesCommunes(modele.Replace("{M}", "@m", StringComparison.Ordinal).Replace("{DU}", "@du", StringComparison.Ordinal)
+                .Replace("{AU}", "@auSoir", StringComparison.Ordinal) + tri);
             var lues = new List<object?[]>();
             await using var r = await lire(sql, [new SqlParameter("@m", m), new SqlParameter("@du", du), new SqlParameter("@auSoir", au.AddDays(1).AddSeconds(-1))]);
             while (await r.ReadAsync())

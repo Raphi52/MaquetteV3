@@ -18,6 +18,29 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // (EditionsEtatsV2.PoserAsync, comme l'état des comptes PC), leur REQUETE relisant les lignes que RIG v2 range dans sa table temporaire.
 // ============================================================
 
+/// <summary>Les factures, leurs lignes, les ventilations et les encaissements de la V3 sous les noms de colonnes de RIG v2 : une requête posée dans la file des
+/// éditions (écrite pour les états de RIG v2) se joue ainsi à l'identique sur la V3.</summary>
+internal static class TablesPieces
+{
+    internal const string Factures = """
+        (SELECT NumeroFacture AS FACTU_NUMERO_FACTURE, IdClient AS FACTU_ID_CLIEN, IdPayeur AS FACTU_ID_PYEUR, DateFacture AS FACTU_DATE_CREATION,
+                MontantTtc AS FACTU_MONTANT_TTC, MontantTva AS FACTU_MONTANT_TVA, ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture)
+        """;
+
+    internal const string Articles = """
+        (SELECT Id AS ARTUT_ID_ARTUT, NumeroFacture AS ARTUT_NUMERO_FACTURE, IdClient AS ARTUT_ID_CLIEN, CodeArticle AS ARTUT_CODE_ARTICLE, Libelle AS ARTUT_LIBELLE,
+                Commentaire AS ARTUT_COMMENTAIRE, PrixUnitaire AS ARTUT_PRIX_UHT, Quantite AS ARTUT_QUANTITE, MontantBodacc AS ARTUT_MONTANT_BODACC,
+                MontantInpi AS ARTUT_MONTANT_INPI, MontantAutre AS ARTUT_MONTANT_AUTRE FROM fac.LigneFacture)
+        """;
+
+    internal const string Ventilations = """
+        (SELECT IdEncaissement AS VENTI_ID_ENCMT, IdClient AS VENTI_ID_CLIEN, IdPayeur AS VENTI_ID_PYEUR, Montant AS VENTI_MONTANT,
+                DateVentilation AS VENTI_DATE_VENTILATION FROM fac.Ventilation)
+        """;
+
+    internal const string Encaissements = "(SELECT Id AS ENCMT_ID_ENCMT, NumeroTitre AS ENCMT_NUMERO_TITRE, ModePaiement AS ENCMT_MODE_PAIEMENT FROM fac.Encaissement)";
+}
+
 /// <summary>
 /// Le RELEVÉ DE COMPTE PC (ModRelCptePC.bas LancerRelCptePC :15-507), posé dans la file des éditions. Une liste de comptes, chacun avec un
 /// tiers payeur précis (« Idclt¨IdPayeur ») ou non (le payeur par défaut de la PC, :159-187) ; les options de Param2 (:22-28) : partiel (seules
@@ -51,9 +74,12 @@ internal static class RelevesComptesPc
     /// <summary>La requête des lignes du relevé, sur les tables de RIG v2 (<paramref name="v2"/> : celle que le générateur relit) ou de la V3.</summary>
     internal static string Requete(IReadOnlyList<Compte> comptes, Options o, bool v2, string? top = null)
     {
-        string s = v2 ? "" : "v2.", client = v2 ? "(SELECT CLIEN_ID_CLIEN AS ID, CLIEN_ABREGE AS ABREGE, CLIEN_NOM AS NOM, CLIEN_SEUIL_COMPTE AS SEUIL FROM CLIENT)"
+        string client = v2 ? "(SELECT CLIEN_ID_CLIEN AS ID, CLIEN_ABREGE AS ABREGE, CLIEN_NOM AS NOM, CLIEN_SEUIL_COMPTE AS SEUIL FROM CLIENT)"
                                                   : "(SELECT Id AS ID, Abrege AS ABREGE, Nom AS NOM, SeuilCompte AS SEUIL FROM fac.ClientNomme)",
                payeurs = v2 ? "PAYEUR" : "(SELECT Id AS PYEUR_ID_PYEUR, Abrege AS PYEUR_ABREGE FROM fac.Payeur)";
+        // Les pièces sous leurs noms de RIG v2 : la requête est la même, sur leurs tables neuves.
+        string factures = v2 ? "FACTURE" : TablesPieces.Factures, articles = v2 ? "ARTICLE_UTILISE" : TablesPieces.Articles,
+               ventilations = v2 ? "VENTILATION" : TablesPieces.Ventilations, encaissements = v2 ? "ENCAISSEMENT" : TablesPieces.Encaissements;
         string I(int n) => n.ToString(CultureInfo.InvariantCulture);
         var valeurs = string.Join(", ", comptes.Select(c => $"({I(c.Client)}, {(c.Payeur is { } p ? I(p) : "NULL")})"));
         var fin = $"'{o.Au:yyyy-MM-dd} 23:59:59'";
@@ -67,8 +93,8 @@ internal static class RelevesComptesPc
                     CAST(NULL AS decimal(13,3)) AS BODACC, CAST(NULL AS decimal(13,3)) AS INPI, CAST(NULL AS decimal(13,3)) AS AUTRESDEBOURS, CAST(NULL AS decimal(13,3)) AS TVA,
                     CASE WHEN so.SOLDE < 0 THEN -so.SOLDE ELSE 0 END AS DEBIT, CASE WHEN so.SOLDE < 0 THEN 0 ELSE so.SOLDE END AS CREDIT, so.SOLDE AS SOLDELIGNE,
                     ' ' AS REFERENCE, ISNULL(pd.PYEUR_ABREGE, '') AS PAYEUR
-             FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {s}VENTILATION WHERE VENTI_ID_CLIEN = l.CLIENT AND VENTI_DATE_VENTILATION < {debut}), 0)
-                        - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {s}FACTURE WHERE FACTU_ID_CLIEN = l.CLIENT AND FACTU_DATE_CREATION < {debut}), 0) AS SOLDE) AS so
+             FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} WHERE VENTI_ID_CLIEN = l.CLIENT AND VENTI_DATE_VENTILATION < {debut}), 0)
+                        - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} WHERE FACTU_ID_CLIEN = l.CLIENT AND FACTU_DATE_CREATION < {debut}), 0) AS SOLDE) AS so
              UNION ALL
             """;
         return $"""
@@ -88,8 +114,8 @@ internal static class RelevesComptesPc
                        CASE WHEN u.RANG = 1 THEN -f.FACTU_MONTANT_TTC ELSE 0 END,
                        CASE WHEN LTRIM(RTRIM(ISNULL(f.FACTU_REFERENCES_CLIENT, ''))) = '' THEN ' ' ELSE ' (' + LTRIM(RTRIM(f.FACTU_REFERENCES_CLIENT)) + ')' END,
                        ISNULL(pf.PYEUR_ABREGE, '')
-                FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ARTUT_NUMERO_FACTURE ORDER BY ARTUT_ID_ARTUT) AS RANG FROM {s}ARTICLE_UTILISE) AS u
-                INNER JOIN {s}FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
+                FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ARTUT_NUMERO_FACTURE ORDER BY ARTUT_ID_ARTUT) AS RANG FROM {articles}) AS u
+                INNER JOIN {factures} AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
                 LEFT JOIN {payeurs} AS pf ON pf.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
                 OUTER APPLY (SELECT TOP (1) {(v2 ? "ARTCL_TYPE_ARTICLE AS TypeArticle FROM ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG" : "TypeArticle FROM fac.Article WHERE CodeArticle")} = u.ARTUT_CODE_ARTICLE) AS ar
                 WHERE f.FACTU_ID_CLIEN = l.CLIENT{payeurFacture}{periodeFacture}
@@ -98,16 +124,16 @@ internal static class RelevesComptesPc
                        CASE WHEN ISNULL(e.ENCMT_NUMERO_TITRE, '') = '' THEN 'Encaissement' ELSE 'Encaissement n° ' + e.ENCMT_NUMERO_TITRE END
                        + CASE WHEN ISNULL(e.ENCMT_MODE_PAIEMENT, '') = '' THEN '' ELSE ' (' + e.ENCMT_MODE_PAIEMENT + ')' END,
                        NULL, NULL, NULL, NULL, NULL, 0, v.VENTI_MONTANT, v.VENTI_MONTANT, ' ', ISNULL(pv.PYEUR_ABREGE, '')
-                FROM {s}VENTILATION AS v INNER JOIN {s}ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+                FROM {ventilations} AS v INNER JOIN {encaissements} AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                 LEFT JOIN {payeurs} AS pv ON pv.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
                 WHERE v.VENTI_ID_CLIEN = l.CLIENT{payeurVentil}{periodeVentil}
                 UNION ALL
                 SELECT 'R', CAST({fin} AS datetime), '', 'AUCUNE ECRITURE', NULL, NULL, NULL, NULL, NULL,
                        CASE WHEN sv.SOLDE < 0 THEN -sv.SOLDE ELSE 0 END, CASE WHEN sv.SOLDE < 0 THEN 0 ELSE sv.SOLDE END, sv.SOLDE, ' ', ISNULL(pd.PYEUR_ABREGE, '')
-                FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {s}VENTILATION WHERE VENTI_ID_CLIEN = l.CLIENT), 0)
-                           - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {s}FACTURE WHERE FACTU_ID_CLIEN = l.CLIENT), 0) AS SOLDE) AS sv
-                WHERE NOT EXISTS (SELECT 1 FROM {s}FACTURE AS f WHERE f.FACTU_ID_CLIEN = l.CLIENT{payeurFacture}{periodeFacture})
-                  AND NOT EXISTS (SELECT 1 FROM {s}VENTILATION AS v WHERE v.VENTI_ID_CLIEN = l.CLIENT{payeurVentil}{periodeVentil})
+                FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} WHERE VENTI_ID_CLIEN = l.CLIENT), 0)
+                           - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} WHERE FACTU_ID_CLIEN = l.CLIENT), 0) AS SOLDE) AS sv
+                WHERE NOT EXISTS (SELECT 1 FROM {factures} AS f WHERE f.FACTU_ID_CLIEN = l.CLIENT{payeurFacture}{periodeFacture})
+                  AND NOT EXISTS (SELECT 1 FROM {ventilations} AS v WHERE v.VENTI_ID_CLIEN = l.CLIENT{payeurVentil}{periodeVentil})
             ) AS x(TYPELIGNE, DATELIGNE, NUM_FACTURE, LIBELLELIGNE, FRAISGREFFE, BODACC, INPI, AUTRESDEBOURS, TVA, DEBIT, CREDIT, SOLDELIGNE, REFERENCE, PAYEUR)
             {(top is null ? "ORDER BY x.DATELIGNE" : "")}
             """;
@@ -400,7 +426,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         foreach (var c in comptes.Where(c => c.Solde == 0m))
             erreurs.Add(IssueGeste.Ligne(c.Id.ToString(CultureInfo.InvariantCulture), $"Le compte {c.Abrege} est déjà soldé : rien n'est passé en perte ou profit."));
         if (aSolder.Count == 0) return IssueGeste.Refuser("Les comptes sélectionnés sont soldés : rien n'est passé en perte ou profit.", erreurs);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var intitule = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
         var traces = new List<TraceGeste>();
         decimal perte = 0, profit = 0;
@@ -481,7 +507,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser($"Encaissement non enregistré : {erreurs.Count} champ{(erreurs.Count > 1 ? "s" : "")} à corriger, en rouge.", erreurs);
 
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"VENTILATION du compte client : {c.Abrege}", $"VENTILATION du Cmpt {c.Abrege}",
             facturee: false, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -541,10 +567,10 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         var parTaux = new SortedDictionary<double, (decimal Ht, decimal Inpi, decimal Bodacc, decimal Autres, decimal Ttc)>();
         var parFacture = new Dictionary<(double, string), decimal>();
         await using (var r = await geste.LireAsync("""
-            SELECT ARTUT_NUMERO_FACTURE, CASE ARTUT_PRIX_UHT WHEN 0 THEN 0 ELSE ISNULL(ARTUT_TAUX_TVA, 0) END AS TAUX, ISNULL(ARTUT_PRIX_UHT * ARTUT_QUANTITE, 0) AS HT,
-                   ISNULL(ARTUT_MONTANT_INPI, 0) AS INPI, ISNULL(ARTUT_MONTANT_BODACC, 0) AS BODACC, ISNULL(ARTUT_MONTANT_AUTRE, 0) AS AUTRES
+            SELECT NumeroFacture AS ARTUT_NUMERO_FACTURE, CASE PrixUnitaire WHEN 0 THEN 0 ELSE ISNULL(TauxTva, 0) END AS TAUX, ISNULL(PrixUnitaire * Quantite, 0) AS HT,
+                   ISNULL(MontantInpi, 0) AS INPI, ISNULL(MontantBodacc, 0) AS BODACC, ISNULL(MontantAutre, 0) AS AUTRES
             FROM fac.LigneFacture WHERE IdClient = @c AND MontantTtc <> 0 AND NumeroFacture IS NOT NULL
-            ORDER BY TAUX, ARTUT_NUMERO_FACTURE
+            ORDER BY TAUX, NumeroFacture
             """, ct, new SqlParameter("@c", c.Id)))
             while (await r.ReadAsync(ct))
             {
@@ -580,7 +606,6 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         if (destinataire is null)
             return IssueGeste.Refuser("Erreur à la création de la ligne d'édition : le compte n'a pas d'adresse par défaut.",
                 [IssueGeste.Ligne(c.Id.ToString(CultureInfo.InvariantCulture), "Erreur à la création de la ligne d'édition : le compte n'a pas d'adresse par défaut.")]);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var traces = new List<TraceGeste>();
         var numeros = new List<string>();
         foreach (var (taux, (ht, inpi, bodacc, autres, ttc)) in aCreer)
@@ -994,26 +1019,27 @@ internal sealed class LecteurVentilationCoutPc : IRechercheEcran
     /// <summary>La requête de RIG v2 (:250-328), sur ses tables (<paramref name="v2"/>, celle que l'état relit) ou celles de la V3.</summary>
     internal static string Requete(Options o, bool v2, string? top = null)
     {
-        string s = v2 ? "" : "v2.", client = v2 ? "CLIENT AS c" : "fac.ClientNomme AS c", id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", nom = v2 ? "c.CLIEN_NOM" : "c.Nom",
+        string client = v2 ? "CLIENT AS c" : "fac.ClientNomme AS c", id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", nom = v2 ? "c.CLIEN_NOM" : "c.Nom",
                abrege = v2 ? "c.CLIEN_ABREGE" : "c.Abrege", pc = v2 ? "c.CLIEN_IS_COMPTE_PC = 1" : "c.EstComptePc = 1", groupe = v2 ? "c.CLIEN_GROUPE" : "c.Groupe",
                statut = v2 ? "c.CLIEN_STATUT" : "c.Statut";
-        var periode = o.Periode ? $" and ff.DateFacture > '{o.Du:yyyy-MM-dd} 00:00:00' and ff.DateFacture < '{o.Au:yyyy-MM-dd} 23:59:59'" : "";
+        string factures = v2 ? "FACTURE" : TablesPieces.Factures, articles = v2 ? "ARTICLE_UTILISE" : TablesPieces.Articles;
+        var periode = o.Periode ? $" and ff.FACTU_DATE_CREATION > '{o.Du:yyyy-MM-dd} 00:00:00' and ff.FACTU_DATE_CREATION < '{o.Au:yyyy-MM-dd} 23:59:59'" : "";
         string Somme(string colonne, string filtre, string alias)
-            => $"(select isnull(sum({colonne}),0) from {s}ARTICLE_UTILISE AS u inner join {s}FACTURE AS ff on ff.NumeroFacture = u.NumeroFacture where u.IdClient = {id}{filtre}{periode}) as {alias}";
+            => $"(select isnull(sum({colonne}),0) from {articles} AS u inner join {factures} AS ff on ff.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE where u.ARTUT_ID_CLIEN = {id}{filtre}{periode}) as {alias}";
         string Case(string c) => o.Colonnes.GetValueOrDefault(c) ? "1" : "0";
         return $"""
             select {top}p.PRCLL_NUM_PC as num_pc, {nom} as clien_nom, {abrege} as clien_abrege, {Case("Huissier")} as chkHuis, {Case("Journal")} as chkJour,
                    {Case("Notification")} as chkNotif, {Case("Autre")} as chkAutre, {Case("BODACC")} as chkBODACC, {Case("INPI")} as chkINPI,
-                   isnull(sum(f.MontantTtc),0) as montant_TTC,
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and (u.CodeArticle like 'HUIS%' or u.CodeArticle like '%826')", "montant_HUIS")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.CodeArticle like 'JOUR%'", "montant_JOUR")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.CodeArticle like 'NOTI%'", "montant_NOTI")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and left(u.CodeArticle,4) not in ('HUIS','JOUR','NOTI','826','W826')", "montant_AUTRE")},
+                   isnull(sum(f.FACTU_MONTANT_TTC),0) as montant_TTC,
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and (u.ARTUT_CODE_ARTICLE like 'HUIS%' or u.ARTUT_CODE_ARTICLE like '%826')", "montant_HUIS")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.ARTUT_CODE_ARTICLE like 'JOUR%'", "montant_JOUR")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.ARTUT_CODE_ARTICLE like 'NOTI%'", "montant_NOTI")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and left(u.ARTUT_CODE_ARTICLE,4) not in ('HUIS','JOUR','NOTI','826','W826')", "montant_AUTRE")},
                    {Somme("u.ARTUT_MONTANT_BODACC", "", "bodacc")}, {Somme("u.ARTUT_MONTANT_INPI", "", "inpi")}, {Somme("u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE", "", "HT")},
-                   isnull(sum(f.MontantTva),0) as TVA
-            from {LecteurEtatComptesPc.Procedures(v2)} AS p inner join {client} on {id} = p.PRCLL_ID_CLIEN inner join {s}FACTURE AS f on f.IdClient = {id}
-            where {pc} and {groupe} = 'PC'{(o.Periode ? $" and f.DateFacture > '{o.Du:yyyy-MM-dd} 00:00:00' and f.DateFacture < '{o.Au:yyyy-MM-dd} 23:59:59'" : $" AND {statut} <> 'S'")}
-              and f.MontantTtc <> 0
+                   isnull(sum(f.FACTU_MONTANT_TVA),0) as TVA
+            from {LecteurEtatComptesPc.Procedures(v2)} AS p inner join {client} on {id} = p.PRCLL_ID_CLIEN inner join {factures} AS f on f.FACTU_ID_CLIEN = {id}
+            where {pc} and {groupe} = 'PC'{(o.Periode ? $" and f.FACTU_DATE_CREATION > '{o.Du:yyyy-MM-dd} 00:00:00' and f.FACTU_DATE_CREATION < '{o.Au:yyyy-MM-dd} 23:59:59'" : $" AND {statut} <> 'S'")}
+              and f.FACTU_MONTANT_TTC <> 0
             group by p.PRCLL_NUM_PC, {nom}, {abrege}, {id}
             {(top is null ? $"order by {abrege}" : "")}
             """;

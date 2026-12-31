@@ -306,7 +306,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         SELECT F.Affaire, F.IdClient, F.Numero, F.DateCreation, F.Montant, F.Niveau, F.Abrege, F.Nom, ISNULL(V.Montant, 0) AS Ventile
         FROM ({FacturesSql}) AS F
         LEFT JOIN (SELECT v.IdAffaire AS Affaire, v.IdClient AS IdClient,
-                          SUM({(creances ? "CASE WHEN v.DateVentilation < @finSuivant THEN ISNULL(v.Montant, 0) ELSE 0 END" : "v.VENTI_MONTANT")}) AS Montant
+                          SUM({(creances ? "CASE WHEN v.DateVentilation < @finSuivant THEN ISNULL(v.Montant, 0) ELSE 0 END" : "v.Montant")}) AS Montant
                    FROM fac.Ventilation AS v
                    WHERE v.IdAffaire IN {portee}
                    GROUP BY v.IdAffaire, v.IdClient) AS V
@@ -366,11 +366,11 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         return (impayees, seuil);
     }
 
-    /// <summary>L'identifiant RIG v2 (UTLST_ID_UTLST, soc.Compte.IdV2) de l'agent dont le login est saisi ; null si aucun agent ne porte ce login.</summary>
+    /// <summary>Le compte (soc.Compte) de l'agent dont le login est saisi ; null si aucun agent ne porte ce login.</summary>
     private static async Task<int?> IdUtilisateurAsync(Lecture baseGreffe, string login, CancellationToken ct)
     {
         await using var r = await baseGreffe(
-            "SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login AND IdV2 IS NOT NULL", ct, new SqlParameter("@login", login));
+            "SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @login ORDER BY Id", ct, new SqlParameter("@login", login));
         if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
         return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
     }

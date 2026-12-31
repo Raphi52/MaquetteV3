@@ -1223,18 +1223,17 @@ internal static class FacturationV2
         string codeProcessus, CancellationToken ct, DateTime? dateDepot = null)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "fac.FraisAFacturer", ct)) return ([], []);
-        var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
         var lues = new List<(int Id, string Etat, DateTime Date, string Mode, int Demande)>();
-        await using (var r = await geste.LireAsync($"""
+        await using (var r = await geste.LireAsync("""
             SELECT x.Id, x.Etat, x.CreeLe, ISNULL(RTRIM(x.ModeEnvoi), ''), x.IdDemande
             FROM fac.FraisAFacturer AS x
-            WHERE x.{colonne} = @e
+            WHERE x.IdDossier = @e
                   AND ((x.Etat = 'O' AND NULLIF(x.NumeroFacture, '') IS NULL AND x.CodeProcessus = @p)
                        OR (x.Etat = 'N' AND EXISTS (SELECT 1 FROM fac.FraisAFacturer AS y
-                                                               WHERE y.{colonne} = @e AND y.Etat = 'O' AND NULLIF(y.NumeroFacture, '') IS NULL
+                                                               WHERE y.IdDossier = @e AND y.Etat = 'O' AND NULLIF(y.NumeroFacture, '') IS NULL
                                                                      AND y.IdDemande = x.IdDemande)))
             ORDER BY x.Id
-            """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
+            """, ct, new SqlParameter("@e", entite.IdDossier), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
         var articles = codeProcessus == EcrivainDepotsBeneficiaires.CodeProcessus
@@ -1254,15 +1253,14 @@ internal static class FacturationV2
         int idDemande, CancellationToken ct, DateTime? dateDepot = null)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "fac.FraisAFacturer", ct)) return ([], []);
-        var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
         var lues = new List<(int Id, string Etat, DateTime Date, string Mode, int Demande)>();
         string code = "";
-        await using (var r = await geste.LireAsync($"""
+        await using (var r = await geste.LireAsync("""
             SELECT x.Id, x.Etat, x.CreeLe, ISNULL(RTRIM(x.ModeEnvoi), ''), x.IdDemande, RTRIM(d.CodeFonction)
             FROM fac.FraisAFacturer AS x JOIN rcs.Demande AS d ON d.Id = x.IdDemande
-            WHERE x.{colonne} = @e AND x.Etat = 'N' AND x.IdDemande = @d AND x.CodeProcessus = d.CodeFonction
+            WHERE x.IdDossier = @e AND x.Etat = 'N' AND x.IdDemande = @d AND x.CodeProcessus = d.CodeFonction
             ORDER BY x.Id
-            """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@d", idDemande)))
+            """, ct, new SqlParameter("@e", entite.IdDossier), new SqlParameter("@d", idDemande)))
             while (await r.ReadAsync(ct))
             {
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
@@ -1455,15 +1453,14 @@ internal static class FacturationV2
 
     /// <summary>Les références et « à l'attention de » sur la facture (FACTU_REFERENCES_CLIENT, FACTU_ALATTENTION : le moteur de facturation,
     /// RigMoteurCPP\Facturation\Facturation.cs:316), le courriel saisi sur le client (CLIEN_EMAIL, OPE_FACTU_GESTCOM.cs:1234 : « si
-    /// l'adresse n'est pas vide »). Les colonnes absentes d'une base de banc sont sautées.</summary>
+    /// l'adresse n'est pas vide »).</summary>
     private static async Task EcrireInterlocuteurAsync(GesteEnCours geste, Interlocuteur? i, string numeroFacture, int idClient, CancellationToken ct)
     {
         if (i is null) return;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.Facture", ct);
-        if (i.References is { } references && colonnes.Contains("ReferenceClient"))
+        if (i.References is { } references)
             await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r WHERE NumeroFacture = @f", ct,
                 new SqlParameter("@r", references), new SqlParameter("@f", numeroFacture));
-        if (i.Attention is { } attention && colonnes.Contains("AttentionClient"))
+        if (i.Attention is { } attention)
             await geste.EcrireAsync("UPDATE fac.Facture SET AttentionClient = @a WHERE NumeroFacture = @f", ct,
                 new SqlParameter("@a", attention), new SqlParameter("@f", numeroFacture));
         if (i.Courriel is { } courriel)
@@ -1602,7 +1599,7 @@ internal static class FacturationV2
     private static async Task<List<ArticleEcrit>> EcrireLignesAsync(GesteEnCours geste, IReadOnlyList<LigneTarifee> lignes, int idAffaire,
         string numeroDemande, int idClient, CancellationToken ct)
     {
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var colonnes = await ColonnesAsync(geste, ct);
         var ecrits = new List<ArticleEcrit>();
         int? titre = null;
@@ -1612,14 +1609,13 @@ internal static class FacturationV2
             {
                 ["IdAffaire"] = idAffaire, ["NumeroDemande"] = l.NumDemande ?? numeroDemande, ["CodeArticle"] = l.Code,
                 ["CreeLe"] = geste.Maintenant, ["IdClient"] = idClient, ["Quantite"] = (short)l.Quantite,
-                ["PrixUnitaire"] = l.PrixUht, ["TauxTva"] = (float)l.Taux, ["MontantBodacc"] = l.Bodacc,
+                ["PrixUnitaire"] = l.PrixUht, ["TauxTva"] = (decimal)l.Taux, ["MontantBodacc"] = l.Bodacc,
                 ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
+                ["Libelle"] = l.Libelle, ["IdCompte"] = utilisateur,
             };
-            if (colonnes.Contains("ARTUT_LIBELLE")) valeurs["Libelle"] = l.Libelle;
-            if (colonnes.Contains("ARTUT_COMMENTAIRE") && l.Commentaire is { Length: > 0 } commentaire) valeurs["Commentaire"] = commentaire;
-            if (colonnes.Contains("ARTUT_ID_UTLST")) valeurs["IdCompte"] = utilisateur;
+            if (l.Commentaire is { Length: > 0 } commentaire) valeurs["Commentaire"] = commentaire;
             // Facture.SaveArticleUtilise (:878-890) : le titre (TI) n'est lié à rien ; tout article qui le suit lui est lié.
-            if (colonnes.Contains("ARTUT_ID_TITRE_LIE") && l.Type != "TI" && titre is { } lie) valeurs["IdLigneLiee"] = lie;
+            if (l.Type != "TI" && titre is { } lie) valeurs["IdLigneLiee"] = lie;
             var id = await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
             if (l.Type == "TI") titre = id;
             ecrits.Add(new ArticleEcrit(id, l.Code, l.Quantite, l.Ttc));
@@ -1976,17 +1972,14 @@ internal static class FacturationV2
             var (ecrite, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
             if (ecrite is null) return (null, null, refus);
             facture = ecrite;
-            // FACTU_REFERENCES_CLIENT (100), FACTU_COMMENTAIRE (255), FACTU_ALATTENTION (100) de RIG_DEV ; une base de banc peut ne pas les porter.
+            // FACTU_REFERENCES_CLIENT (100), FACTU_COMMENTAIRE (255), FACTU_ALATTENTION (100) de RIG_DEV.
             // Une valeur vide s'ecrit NULL, jamais '' : mesure RIG_DEV (22/12/2026, lecture seule), factures des demandes validees depuis 2025
             // (DCADEMAT 22 122, DCA 9 227, OPE 3 795, MJUD 2 305, GCONV 484, MJUDS 7) : AUCUNE chaine vide dans les trois colonnes ;
             // « a l'attention de » NULL partout, commentaire NULL partout sauf GCONV (rempli), references NULL quand absentes (DCA 9 227,
             // DCADEMAT 7 655, MJUD 23, MJUDS 3, OPE 3). Vaut pour les 7 appelants (lot 6 du plan-2e5c5f29).
             static object Valeur(string s, int n) => s.Length == 0 ? DBNull.Value : s.Length <= n ? s : s[..n];
-            foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", Valeur(referencesClient, 100)), ("FACTU_COMMENTAIRE", Valeur(commentaire, 255)),
-                                                      ("FACTU_ALATTENTION", DBNull.Value) })
-                if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", colonne, ct))
-                    await geste.EcrireAsync($"UPDATE fac.Facture SET {colonne} = @v WHERE NumeroFacture = @n", ct,
-                        new SqlParameter("@v", valeur), new SqlParameter("@n", ecrite.Numero));
+            await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r, Commentaire = @c, AttentionClient = NULL WHERE NumeroFacture = @n", ct,
+                new SqlParameter("@r", Valeur(referencesClient, 100)), new SqlParameter("@c", Valeur(commentaire, 255)), new SqlParameter("@n", ecrite.Numero));
         }
         // demande.SetFacture(fact) (Facture.cs:190) : tarifée aussi (la facture numérotée l'a fait, FacturerDemandeAsync).
         else await EcritureFactures.MarquerFactureeAsync(geste, d.IdDemande, ct);

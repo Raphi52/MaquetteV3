@@ -165,7 +165,7 @@ internal static class NotificationsLcV2
                   "OR NOT EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE))");
             if (c.Edi && c.Greffe is not null) { filtres.Add("n.NTFXML_CODE_GREFFE = @greffe"); parametres.Add(new SqlParameter("@greffe", c.Greffe)); }
             // CDSup / CDInf : du début du jour à 23:59:59 (:863).
-            filtres.Add("f.FACTU_DATE_CREATION >= @du AND f.DateFacture <= @au");
+            filtres.Add("f.DateFacture >= @du AND f.DateFacture <= @au");
             parametres.Add(new SqlParameter("@du", System.Data.SqlDbType.DateTime) { Value = c.Du });
             parametres.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime) { Value = c.Au.AddDays(1).AddSeconds(-1) });
             if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.R_TYPENOTIFI_MONTANT > 0");
@@ -469,7 +469,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         }
 
         // Les encaissements (Solde_Factures :2105-2190 ; Solde_FacturesEDI :1991-2103).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var payeur = "GTC " + await VilleGreffeAsync(geste, ct);
         var jour = geste.Maintenant.Date;
         var encaissements = new List<int>();

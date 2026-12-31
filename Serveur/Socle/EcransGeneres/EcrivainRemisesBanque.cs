@@ -114,7 +114,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
             FROM fac.Encaissement AS e WITH (UPDLOCK, HOLDLOCK)
             INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
             INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
-            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+            LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
             WHERE e.Id IN ({string.Join(", ", ids)}) AND mp.Code <> 'REG'
             ORDER BY b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
             """, ct);

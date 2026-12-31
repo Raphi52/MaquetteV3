@@ -279,7 +279,7 @@ public static class EcritureEncaissements
         {
             ["Montant"] = montant, ["DateEncaissement"] = date, ["NomPayeur"] = Coupe(payeur, 100),
             ["NumeroTitre"] = Coupe(titre, 32), ["ModePaiement"] = mode,
-            ["NomBanque"] = Coupe(banque, 100), ["IdCompte"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
+            ["NomBanque"] = Coupe(banque, 100), ["IdCompte"] = await DemandesRcs.CompteAsync(geste, ct),
             ["Guid"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["Commentaire"] = Coupe(commentaire, 255),
         }, ct);
         // NF525 : la file que le déclencheur de RIG v2 remplit (trg_AfterInsertEncaissement, SignatureNf525V2.cs).

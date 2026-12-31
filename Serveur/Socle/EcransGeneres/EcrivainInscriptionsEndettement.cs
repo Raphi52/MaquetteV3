@@ -2485,16 +2485,14 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// </summary>
     private static async Task<string> RegrouperArticlesDuLotAsync(GesteEnCours geste, CreationV2.DemandeCreee mere, DateTime dateInscription, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
-        bool avecCommentaire = colonnes.Contains("Commentaire"), avecTitre = colonnes.Contains("IdLigneLiee");
         var lignes = new List<ArticleDuLot>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_PRIX_UHT, 0), ISNULL(ARTUT_TAUX_TVA, 0),
-                   ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0),
-                   {(avecCommentaire ? "ARTUT_COMMENTAIRE" : "CAST(NULL AS varchar(1))")}, {(avecTitre ? "ARTUT_ID_TITRE_LIE" : "CAST(NULL AS int)")}
+        await using (var r = await geste.LireAsync("""
+            SELECT Id, CodeArticle, ISNULL(Quantite, 0), ISNULL(PrixUnitaire, 0), ISNULL(TauxTva, 0),
+                   ISNULL(MontantBodacc, 0), ISNULL(MontantInpi, 0), ISNULL(MontantAutre, 0),
+                   Commentaire, IdLigneLiee
             FROM fac.LigneFacture WITH (UPDLOCK)
-            WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_NUM_DEMANDE = @demande AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL
-            ORDER BY ARTUT_ID_ARTUT
+            WHERE IdAffaire = @affaire AND NumeroDemande = @demande AND NULLIF(NumeroFacture, '') IS NULL
+            ORDER BY Id
             """, ct, new SqlParameter("@affaire", mere.IdAffaire), new SqlParameter("@demande", mere.Numero)))
             while (await r.ReadAsync(ct))
                 lignes.Add(new ArticleDuLot(r.GetInt32(0), r.GetString(1).Trim(), Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture),
@@ -2519,16 +2517,19 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var quantite = groupe.Sum(a => a.Quantite);
             decimal bodacc = groupe.Sum(a => a.Bodacc), inpi = groupe.Sum(a => a.Inpi), autre = groupe.Sum(a => a.Autre);
             var ttc = decimal.Round(garde.PrixUht * quantite * (decimal)(1 + garde.Taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
-            if (commentaire.Length > 8000) commentaire = commentaire[..7997] + "...";
+            if (commentaire.Length > 4000) commentaire = commentaire[..3997] + "...";
             await geste.EcrireAsync($"""
                 UPDATE fac.LigneFacture SET Quantite = @q, MontantBodacc = @b, MontantInpi = @i, MontantAutre = @a, MontantTtc = @t
-                    {(avecCommentaire ? ", Commentaire = NULLIF(@c, '')" : "")}{(avecTitre && titre is not null ? ", IdLigneLiee = @titre" : "")}
+                    , Commentaire = NULLIF(@c, ''){(titre is not null ? ", IdLigneLiee = @titre" : "")}
                 WHERE Id = @id
                 """, ct, new SqlParameter("@q", (short)quantite), new SqlParameter("@b", bodacc), new SqlParameter("@i", inpi), new SqlParameter("@a", autre),
                 new SqlParameter("@t", ttc), new SqlParameter("@c", commentaire), new SqlParameter("@titre", (object?)titre ?? DBNull.Value),
                 new SqlParameter("@id", garde.Id));
             foreach (var retire in groupe.Skip(1))
             {
+                // La composition d'un titre retire passe sous le titre garde avant qu'il parte (IdLigneLiee vise une ligne presente).
+                await geste.EcrireAsync("UPDATE fac.LigneFacture SET IdLigneLiee = @garde WHERE IdLigneLiee = @id", ct,
+                    new SqlParameter("@garde", garde.Id), new SqlParameter("@id", retire.Id));
                 await geste.EcrireAsync("DELETE FROM fac.LigneFacture WHERE Id = @id", ct, new SqlParameter("@id", retire.Id));
                 restantes.Remove(retire.Id);
             }

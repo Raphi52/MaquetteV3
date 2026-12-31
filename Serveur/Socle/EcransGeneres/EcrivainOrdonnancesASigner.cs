@@ -976,12 +976,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         if (await TableAsync(geste, "fac.LigneFacture", ct)
             && await CompteAsync(geste, "SELECT COUNT(*) FROM fac.LigneFacture WHERE IdAffaire = @a AND NULLIF(NumeroFacture, '') IS NULL AND IdClient IS NOT NULL", affaire, ct) > 0)
             return (null, NonReprisTexte($"La facture des articles tarifés de l'affaire du rôle {o.Role} (Facture.CreateFactureFromTarification et le report des encaissements en attente, RattacherEncaissementNonAffect, Facture.cs:154-233 : absent du socle de facturation, lot 22)", feminin: true));
-        if (!await TableAsync(geste, "fac.Facture", ct)) return (null, null);
-        var fac = await EditionsV2.ColonnesAsync(geste, "fac.Facture", ct);
         string? numero = null;
         int? client = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, {(fac.Contains("IdClient") ? "f.IdClient" : "CAST(NULL AS int)")} AS Client
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, f.IdClient AS Client
             FROM rcs.Demande AS d JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande
             WHERE d.IdAffaire = @a AND ISNULL(d.Etat, '') <> 'X'
             ORDER BY d.ValideeLe DESC, d.Id DESC

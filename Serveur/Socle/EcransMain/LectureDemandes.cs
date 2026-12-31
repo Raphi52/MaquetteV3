@@ -82,7 +82,7 @@ public static class LectureDemandes
 
     /// <summary>Le client de RIG v2 (filtre :705-728), sur toute facture de la demande (la jointure LEFT de RIG v2, :285).</summary>
     private const string ClientDeLaDemande =
-        " AND EXISTS (SELECT 1 FROM fac.Facture AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN" +
+        " AND EXISTS (SELECT 1 FROM fac.Facture AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.IdClient" +
         " WHERE fa.NumeroDemande = d.NumeroDemande AND ";
 
     /// <summary>Les demandes qui repondent a <paramref name="r"/>, et les listes de choix de l'ecran.</summary>

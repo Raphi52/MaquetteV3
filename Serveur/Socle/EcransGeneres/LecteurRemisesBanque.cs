@@ -81,7 +81,7 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
         FROM fac.Encaissement AS e
         INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
         WHERE mp.Code <> 'REG' /*filtres*/
         ORDER BY b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
         """;
@@ -234,7 +234,7 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         CROSS APPLY (SELECT TOP (1) c.Nom AS ClientNom FROM fac.Ventilation AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.IdAffaire
                      INNER JOIN fac.ClientNomme AS c ON c.Id = vt.IdClient WHERE vt.IdEncaissement = e.Id ORDER BY vt.Id) AS v
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
         WHERE e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu /*filtres*/
         ORDER BY /*tri*/
         """;
@@ -280,7 +280,7 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         });
         // L'utilisateur par son login ; un login inconnu ne rend rien (« ENCMT_ID_UTLST = -1 », :147-149).
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } login)
-            f.Ajouter("e.IdCompte = ISNULL((SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
+            f.Ajouter("e.IdCompte = ISNULL((SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
         if (CriteresBanque.Coche(recherche.Critere(CritereEspeces)) && !reg && tri is TriUtilisateur or TriMode) f.Ajouter("mp.TypeMode = 'ES'");
         return f;
     }
@@ -359,7 +359,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
         var (du, au) = CriteresBanque.Periode(recherche.Critere(CriterePeriode), aujourdhui);
         var (periode, f, ordre) = Requetes(recherche);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("au.ARTUT_CODE_ARTICLE LIKE @texte OR au.Libelle LIKE @texte OR au.NumeroFacture LIKE @texte OR c.Nom LIKE @texte",
+            f.Ajouter("au.CodeArticle LIKE @texte OR au.Libelle LIKE @texte OR au.NumeroFacture LIKE @texte OR c.Nom LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         var (quantite, ttc, ht) = Montants(recherche.Critere(CritereEdition));
         var sql = Requete.Replace("/*periode*/", periode, StringComparison.Ordinal).Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)
@@ -380,8 +380,9 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     {
         var a = article is null ? "" : article + ".";
         var u = utilise is null ? "" : utilise + ".";
-        var (table, code, date) = article is null ? ("ARTICLE", "ARTCL_CODE_ARTICLE_RIG", "ARTCL_DATE_APPLICATION") : ("fac.Article", "CodeArticle", "DateApplication");
-        return $" AND {a}{date} = (SELECT MAX(v.{date}) FROM {table} AS v WHERE v.{code} = {u}ARTUT_CODE_ARTICLE AND v.{date} < GETDATE())";
+        var (table, code, date, vendu) = article is null ? ("ARTICLE", "ARTCL_CODE_ARTICLE_RIG", "ARTCL_DATE_APPLICATION", "ARTUT_CODE_ARTICLE")
+                                                        : ("fac.Article", "CodeArticle", "DateApplication", "CodeArticle");
+        return $" AND {a}{date} = (SELECT MAX(v.{date}) FROM {table} AS v WHERE v.{code} = {u}{vendu} AND v.{date} < GETDATE())";
     }
 
     /// <summary>
@@ -391,9 +392,9 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     /// </summary>
     internal static (string Quantite, string Ttc, string Ht) Montants(string? edition)
     {
-        if (!ParTitre(edition)) return ("au.ARTUT_QUANTITE", "au.ARTUT_MONTANT_TTC", "au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE");
-        const string lies = "FROM fac.LigneFacture AS x WHERE x.IdLigneLiee = au.Id AND x.NumeroFacture = au.ARTUT_NUMERO_FACTURE";
-        return (edition == EditionTitre ? "1" : "au.ARTUT_QUANTITE",
+        if (!ParTitre(edition)) return ("au.Quantite", "au.MontantTtc", "au.PrixUnitaire * au.Quantite");
+        const string lies = "FROM fac.LigneFacture AS x WHERE x.IdLigneLiee = au.Id AND x.NumeroFacture = au.NumeroFacture";
+        return (edition == EditionTitre ? "1" : "au.Quantite",
                 $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.MontantTtc) {lies}), 0) ELSE au.MontantTtc END",
                 $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.PrixUnitaire * x.Quantite) {lies}), 0) ELSE au.PrixUnitaire * au.Quantite END");
     }
@@ -418,22 +419,22 @@ internal sealed class LecteurJournalVente : IRechercheEcran
             }
             if (CriteresBanque.Coche(recherche.Critere(CritereInternes))) f.Ajouter("ISNULL(c.Groupe, '') <> 'IN'");
         }
-        if (CriteresBanque.Coche(recherche.Critere(CritereWeb))) f.Ajouter("au.ARTUT_CODE_ARTICLE = 'WEB'");
+        if (CriteresBanque.Coche(recherche.Critere(CritereWeb))) f.Ajouter("au.CodeArticle = 'WEB'");
         // Éditions par titre : les articles liés à un titre sont dans sa somme (« AND ARTUT_ID_TITRE_LIE IS NULL », :878 et :884).
-        if (ParTitre(edition)) f.Ajouter("au.ARTUT_ID_TITRE_LIE IS NULL");
+        if (ParTitre(edition)) f.Ajouter("au.IdLigneLiee IS NULL");
         if (recherche.Critere(CritereUtilisateur) is { } u && CriteresBanque.Utilisateur(u) is { } login)
-            f.Ajouter((edition == EditionFacture ? "f.FACTU_ID_UTLST" : "au.ARTUT_ID_UTLST") +
-                      " = ISNULL((SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
+            f.Ajouter((edition == EditionFacture ? "f.IdCompte" : "au.IdCompte") +
+                      " = ISNULL((SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
         if (recherche.Critere(CritereTva) is { } tva && !tva.Equals("Tous", StringComparison.OrdinalIgnoreCase)
             && decimal.TryParse(tva.TrimEnd('%').Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var taux))
         {
-            f.Ajouter("au.ARTUT_TAUX_TVA = @taux", ("@taux", taux));
-            f.Ajouter("au.ARTUT_PRIX_UHT <> 0");
+            f.Ajouter("au.TauxTva = @taux", ("@taux", taux));
+            f.Ajouter("au.PrixUnitaire <> 0");
         }
-        var ordre = edition == EditionFacture ? "au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT"
-            : edition == EditionAnalytique ? "ar.TypeArticle, ar.Nomenclature, au.CodeArticle, au.ARTUT_ID_ARTUT"
-            : recherche.Critere(CritereTri) == "Par article" ? "au.ARTUT_CODE_ARTICLE, au.NumeroFacture, au.ARTUT_ID_ARTUT"
-            : "au.ARTUT_DATE_CREATION, au.NumeroFacture, au.ARTUT_ID_ARTUT";
+        var ordre = edition == EditionFacture ? "au.NumeroFacture, au.Id"
+            : edition == EditionAnalytique ? "ar.TypeArticle, ar.Nomenclature, au.CodeArticle, au.Id"
+            : recherche.Critere(CritereTri) == "Par article" ? "au.CodeArticle, au.NumeroFacture, au.Id"
+            : "au.CreeLe, au.NumeroFacture, au.Id";
         return (periode, f, ordre);
     }
 

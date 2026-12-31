@@ -438,7 +438,7 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
         if (recherche.Critere(CritereBanque) is { Length: > 0 } banque)
             f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.IdBanque AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
                 ("@banque", banque.Trim()), ("@banqueNom", FormeLigne.Contient(banque)));
-        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.ENCMT_REMIS = @numero", ("@numero", numero));
+        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.NumeroRemise = @numero", ("@numero", numero));
         return LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) * FROM ({Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)}) AS t ORDER BY t.NoRemis",
             Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@au", au.Date.AddDays(1).AddSeconds(-1))));
     }

@@ -65,7 +65,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
                COUNT(*) OVER () AS Total
         FROM fac.Encaissement AS e
         LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
         WHERE EXISTS (SELECT 1 FROM fac.Ventilation AS v WHERE v.IdEncaissement = e.Id AND v.IdAffaire IS NOT NULL) /*filtres*/
         ORDER BY e.DateEncaissement, e.Id
         """;
@@ -177,22 +177,22 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColTitre, ColPayeur, ColMotif, ColClient];
 
     private const string Colonnes = """
-        r.ENCRR_ID_ENCRR, r.NumeroTitre, r.DateEncaissement, r.Montant, r.Raison, r.NomPayeur,
+        r.Id, r.NumeroTitre, r.DateEncaissement, r.Montant, r.Raison, r.NomPayeur,
         r.NomBanque, r.NomClient, r.AdresseClient, r.CreeLe
         """;
 
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total
         FROM fac.EncaissementRejete AS r
-        WHERE 1 = 1 /*filtres*/
-        ORDER BY r.DateEncaissement, r.ENCRR_ID_ENCRR
+        WHERE r.Sens = N'Recu' /*filtres*/
+        ORDER BY r.DateEncaissement, r.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         // Du 1er janvier de l'année à aujourd'hui (frmListeEncmtRejet.frm:440-466), bornes comprises.
         var f = new FiltresRecherche();
-        f.Ajouter("r.ENCRR_DATE_ENCMT >= @du AND r.DateEncaissement < @auExclu",
+        f.Ajouter("r.DateEncaissement >= @du AND r.DateEncaissement < @auExclu",
             ("@du", new DateTime(aujourdhui.Year, 1, 1)), ("@auExclu", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -201,12 +201,12 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("r.ENCRR_NUM_TITRE LIKE @texte OR r.NomPayeur LIKE @texte OR r.Raison LIKE @texte OR r.NomClient LIKE @texte",
+            f.Ajouter("r.NumeroTitre LIKE @texte OR r.NomPayeur LIKE @texte OR r.Raison LIKE @texte OR r.NomClient LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColTitre) is { } t) f.Ajouter("r.ENCRR_NUM_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(t)));
-        if (recherche.Critere(ColPayeur) is { } p) f.Ajouter("r.ENCRR_DESIGNATION_PAYEUR LIKE @payeur", ("@payeur", FormeLigne.Contient(p)));
-        if (recherche.Critere(ColMotif) is { } m) f.Ajouter("r.ENCRR_RAISON_REJET LIKE @motif", ("@motif", FormeLigne.Contient(m)));
-        if (recherche.Critere(ColClient) is { } c) f.Ajouter("r.ENCRR_CLIENT LIKE @client", ("@client", FormeLigne.Contient(c)));
+        if (recherche.Critere(ColTitre) is { } t) f.Ajouter("r.NumeroTitre LIKE @titre", ("@titre", FormeLigne.Contient(t)));
+        if (recherche.Critere(ColPayeur) is { } p) f.Ajouter("r.NomPayeur LIKE @payeur", ("@payeur", FormeLigne.Contient(p)));
+        if (recherche.Critere(ColMotif) is { } m) f.Ajouter("r.Raison LIKE @motif", ("@motif", FormeLigne.Contient(m)));
+        if (recherche.Critere(ColClient) is { } c) f.Ajouter("r.NomClient LIKE @client", ("@client", FormeLigne.Contient(c)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -216,20 +216,20 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var titre = FormeLigne.Texte(r, "ENCRR_NUM_TITRE");
-        var date = FormeLigne.DateDe(r, "ENCRR_DATE_ENCMT");
-        var montant = CriteresConsultation.Decimal(r, "ENCRR_MONTANT");
-        var client = FormeLigne.Texte(r, "ENCRR_CLIENT");
-        var adresse = FormeLigne.Texte(r, "ENCRR_CLIENT_ADRESSE");
+        var titre = FormeLigne.Texte(r, "NumeroTitre");
+        var date = FormeLigne.DateDe(r, "DateEncaissement");
+        var montant = CriteresConsultation.Decimal(r, "Montant");
+        var client = FormeLigne.Texte(r, "NomClient");
+        var adresse = FormeLigne.Texte(r, "AdresseClient");
         var etat = client.Length == 0 ? "AFaire" : adresse.Length == 0 ? "EnCours" : "Validee";
         return new LigneLue($"Chèque {titre}",
-            FormeLigne.Joindre($"encaissé le {FormeLigne.Date(date)}", CriteresConsultation.Euros(montant), FormeLigne.Texte(r, "ENCRR_DESIGNATION_PAYEUR"),
-                FormeLigne.Texte(r, "ENCRR_RAISON_REJET"), client.Length > 0 ? $"lettre à {client}" : "destinataire à saisir"),
+            FormeLigne.Joindre($"encaissé le {FormeLigne.Date(date)}", CriteresConsultation.Euros(montant), FormeLigne.Texte(r, "NomPayeur"),
+                FormeLigne.Texte(r, "Raison"), client.Length > 0 ? $"lettre à {client}" : "destinataire à saisir"),
             Groupe, etat, [])
         {
-            Id = FormeLigne.Texte(r, "ENCRR_ID_ENCRR"),
-            Valeurs = [titre, FormeLigne.DateFiche(date), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "ENCRR_RAISON_REJET"),
-                       FormeLigne.Texte(r, "ENCRR_DESIGNATION_PAYEUR"), FormeLigne.Texte(r, "ENCRR_DESIGNATION_BANQUE"), client, adresse],
+            Id = FormeLigne.Texte(r, "Id"),
+            Valeurs = [titre, FormeLigne.DateFiche(date), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "Raison"),
+                       FormeLigne.Texte(r, "NomPayeur"), FormeLigne.Texte(r, "NomBanque"), client, adresse],
         };
     }
 
@@ -238,24 +238,24 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM fac.EncaissementRejete AS r WHERE r.ENCRR_ID_ENCRR = @id", ct,
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM fac.EncaissementRejete AS r WHERE r.Id = @id AND r.Sens = N'Recu'", ct,
             new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
-        return new FicheEcran(Procedure, id, $"Chèque {FormeLigne.Texte(r, "ENCRR_NUM_TITRE")}",
+        return new FicheEcran(Procedure, id, $"Chèque {FormeLigne.Texte(r, "NumeroTitre")}",
         [
             new SectionFiche(SectionCheque,
             [
-                new ChampFiche(ColTitre, FormeLigne.Texte(r, "ENCRR_NUM_TITRE")),
-                new ChampFiche(ColDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "ENCRR_DATE_ENCMT"))),
-                new ChampFiche(ColMontant, CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "ENCRR_MONTANT"))),
-                new ChampFiche(ColPayeur, FormeLigne.Texte(r, "ENCRR_DESIGNATION_PAYEUR")),
-                new ChampFiche(ColBanque, FormeLigne.Texte(r, "ENCRR_DESIGNATION_BANQUE")),
+                new ChampFiche(ColTitre, FormeLigne.Texte(r, "NumeroTitre")),
+                new ChampFiche(ColDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateEncaissement"))),
+                new ChampFiche(ColMontant, CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "Montant"))),
+                new ChampFiche(ColPayeur, FormeLigne.Texte(r, "NomPayeur")),
+                new ChampFiche(ColBanque, FormeLigne.Texte(r, "NomBanque")),
             ]),
             new SectionFiche(SectionRejet,
             [
-                new ChampFiche(ColMotif, FormeLigne.Texte(r, "ENCRR_RAISON_REJET")) { Modifiable = true },
-                new ChampFiche(ColClient, FormeLigne.Texte(r, "ENCRR_CLIENT")) { Modifiable = true },
-                new ChampFiche(ColAdresse, FormeLigne.Texte(r, "ENCRR_CLIENT_ADRESSE")) { Modifiable = true },
+                new ChampFiche(ColMotif, FormeLigne.Texte(r, "Raison")) { Modifiable = true },
+                new ChampFiche(ColClient, FormeLigne.Texte(r, "NomClient")) { Modifiable = true },
+                new ChampFiche(ColAdresse, FormeLigne.Texte(r, "AdresseClient")) { Modifiable = true },
             ]),
         ]);
     }

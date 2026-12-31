@@ -542,10 +542,10 @@ public static class Facture
     private static async Task<LigneFacture?> FactureAsync(Lecture cn, string numero, CancellationToken ct)
     {
         await using var cmd = cn.Commande("""
-            SELECT FACTU_NUMERO_FACTURE, ISNULL(FACTU_NUM_DEMANDE, ''), FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION, ISNULL(FACTU_MONTANT_TTC, 0),
-                   ISNULL(FACTU_DESIGNATION_FACTURATION, ''), ISNULL(FACTU_LIGNE_ADRESSE_FACTURATION, ''), ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, ''),
-                   ISNULL(FACTU_CODE_POSTAL_FACTURATION, ''), ISNULL(FACTU_LOCALITE_POSTALE_FACTURATION, ''), ISNULL(FACTU_PAYS_FACTURATION, ''),
-                   ISNULL(FACTU_REFERENCES_CLIENT, ''), ISNULL(FACTU_ALATTENTION, ''), ISNULL(FACTU_ID_CLIEN, 0), FACTU_ID_ADRBS, FACTU_ID_UTLST
+            SELECT NumeroFacture, ISNULL(NumeroDemande, ''), DateFacture, DateComptabilisation, ISNULL(MontantTtc, 0),
+                   ISNULL(NomFacturation, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''),
+                   ISNULL(CodePostal, ''), ISNULL(Localite, ''), ISNULL(Pays, ''),
+                   ISNULL(ReferenceClient, ''), ISNULL(AttentionClient, ''), ISNULL(IdClient, 0), IdAdresse, IdCompte
             FROM fac.Facture WHERE NumeroFacture = @n
             """);
         cmd.Parameters.AddWithValue("@n", numero);
@@ -585,14 +585,14 @@ public static class Facture
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1), r.GetString(2)) : null;
     }
 
-    /// <summary>Le correspondant du coupon : l'auteur de la facture (UTILISATEUR de RIG v2, repris en soc.Compte par son IdV2), « civilite nom »
+    /// <summary>Le correspondant du coupon : l'auteur de la facture (soc.Compte), « civilite nom »
     /// (Utilisateur.CiviliteNom, rogne) ; ses initiales si le reglage INITIALES_POUR_INTERLOCUTEUR vaut 1 -- la V3 ne les a pas reprises : elle
     /// rend alors son abrege (ecart nomme ; le reglage vaut 0 sur RIG_DEV).</summary>
-    private static async Task<string?> AuteurAsync(Lecture cn, int idV2, CancellationToken ct)
+    private static async Task<string?> AuteurAsync(Lecture cn, int idCompte, CancellationToken ct)
     {
         var initiales = await GreffeEditions.ReglageAsync(cn.Base, "INITIALES_POUR_INTERLOCUTEUR", cn.Transaction, ct) == "1";
-        await using var cmd = cn.Commande("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE IdV2 = @id ORDER BY Id");
-        cmd.Parameters.AddWithValue("@id", idV2);
+        await using var cmd = cn.Commande("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE Id = @id");
+        cmd.Parameters.AddWithValue("@id", idCompte);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         return initiales ? r.GetString(2) : string.Concat(r.GetString(0), " ", r.GetString(1)).Trim();
@@ -611,9 +611,9 @@ public static class Facture
     {
         var liste = new List<Article>();
         await using var cmd = cn.Commande("""
-            SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, ''), ISNULL(ARTUT_LIBELLE, ''), ISNULL(ARTUT_COMMENTAIRE, ''), ISNULL(ARTUT_PRIX_UHT, 0),
-                   ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_TAUX_TVA, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0),
-                   ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_DATE_CREATION, ISNULL(ARTUT_NUM_DEMANDE, '')
+            SELECT Id, ISNULL(CodeArticle, ''), ISNULL(Libelle, ''), ISNULL(Commentaire, ''), ISNULL(PrixUnitaire, 0),
+                   ISNULL(Quantite, 0), ISNULL(TauxTva, 0), ISNULL(MontantInpi, 0), ISNULL(MontantBodacc, 0),
+                   ISNULL(MontantAutre, 0), CreeLe, ISNULL(NumeroDemande, '')
             FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """);
         cmd.Parameters.AddWithValue("@n", numero);

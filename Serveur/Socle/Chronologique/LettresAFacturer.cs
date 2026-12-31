@@ -39,7 +39,7 @@ internal static class LettresAFacturer
         await using var cmd = new SqlCommand("""
             SELECT x.Id, RTRIM(ISNULL(x.Etat, '')), RTRIM(ISNULL(x.ModeEnvoi, '')), x.CreeLe,
                    NULLIF(RTRIM(x.CodeProcessus), ''), RTRIM(d.NumeroDemande), RTRIM(d.Etat),
-                   g.NumeroGestion, x.RRAFA_ID_NINSC, NULLIF(RTRIM(x.NumeroFacture), '')
+                   g.NumeroGestion, CASE WHEN g.Genre = N'NonInscrit' THEN x.IdDossier END, NULLIF(RTRIM(x.NumeroFacture), '')
             FROM fac.FraisAFacturer AS x
             LEFT JOIN rcs.Demande AS d ON d.Id = x.IdDemande
             LEFT JOIN rcs.Dossier AS g ON g.Id = x.IdDossier

@@ -190,11 +190,11 @@ public sealed record DossierDca
     {
         if (schema == SchemaDca.V3) return requete;
         var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal));
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs|pcol)\.(\w+)",
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs|pcol|fac)\.(\w+)",
             m => ModeleNeuf.Tables.FirstOrDefault(t => t.Schema == m.Groups[1].Value && t.V3 == m.Groups[2].Value) is { } t ? $"({t.SourceV2})" : m.Value)
             .Replace("v2.", "dbo.", StringComparison.Ordinal);
-        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs|pcol)\.")
-            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*, pcol.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
+        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs|pcol|fac)\.")
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*, pcol.*, fac.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
             : s;
     }
 

@@ -156,9 +156,9 @@ internal sealed partial class ExtractionJudiciaire
         op.Ult("idAffaire", T(i, "INSTN_ID_AFFRE"));
         if (i["INSTN_ID_AFFRE"] is not int affaire) return;
         var frais = await Ligne("""
-            SELECT ISNULL(SUM(ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0)), 0) AS Ht,
-                   ISNULL(SUM(ISNULL(ARTUT_MONTANT_AUTRE, 0) + ISNULL(ARTUT_MONTANT_BODACC, 0) + ISNULL(ARTUT_MONTANT_INPI, 0)), 0) AS Debours,
-                   ROUND(SUM(ARTUT_PRIX_UHT * ARTUT_QUANTITE * ARTUT_TAUX_TVA / 100), 2) AS Tva
+            SELECT ISNULL(SUM(ISNULL(PrixUnitaire, 0) * ISNULL(Quantite, 0)), 0) AS Ht,
+                   ISNULL(SUM(ISNULL(MontantAutre, 0) + ISNULL(MontantBodacc, 0) + ISNULL(MontantInpi, 0)), 0) AS Debours,
+                   ROUND(SUM(PrixUnitaire * Quantite * TauxTva / 100), 2) AS Tva
             FROM fac.LigneFacture WHERE IdAffaire = @a
             """, ("@a", affaire));
         var (ht, debours) = (Convert.ToDecimal(frais!["Ht"], CultureInfo.InvariantCulture), Convert.ToDecimal(frais["Debours"], CultureInfo.InvariantCulture));

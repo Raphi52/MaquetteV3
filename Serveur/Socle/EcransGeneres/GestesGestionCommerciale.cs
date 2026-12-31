@@ -237,7 +237,6 @@ internal static class GestesGestionCommerciale
     internal static async Task<IssueGeste> SupprimerTarificationAsync(GesteEnCours geste, CancellationToken ct)
     {
         var (visees, erreurs) = Trier(geste, Noeud.Tarification);
-        var charges = await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_UTILISE_CHARGE", ct);
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         var ecrits = new List<string>();
@@ -260,12 +259,9 @@ internal static class GestesGestionCommerciale
                                                                : $"La demande {demande} n'a plus d'article tarifé : relisez la liste."));
                 continue;
             }
-            foreach (var a in articles)
-            {
-                if (charges)
-                    await geste.EcrireAsync("DELETE FROM v2.ARTICLE_UTILISE_CHARGE WHERE ARTUC_ID_ARTUT = @a", ct, new SqlParameter("@a", a.Id));
+            // Les dernières d'abord : une ligne liée part avant son titre (IdLigneLiee).
+            foreach (var a in articles.OrderByDescending(a => a.Id))
                 await geste.EcrireAsync("DELETE FROM fac.LigneFacture WHERE Id = @a", ct, new SqlParameter("@a", a.Id));
-            }
             var total = articles.Sum(a => a.Ttc);
             traces.Add(new TraceGeste("facture", $"la tarification de la demande {demande}", demande, "a supprime",
                 new { Demande = demande, Articles = articles.Select(a => a.Id).ToArray(), MontantTtc = total }, null));
@@ -347,7 +343,7 @@ internal static class GestesGestionCommerciale
             return IssueGeste.Refuser($"Le mode de paiement du passage en {mot} n'est pas paramétré ({reglage}, « Facturation Expresso ») : RIG v2 n'offre alors pas ce geste.");
         var (visees, erreurs) = Trier(geste, Noeud.Facture);
         var payeur = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var aEcrire = new List<(string Id, FactureLue F, decimal Montant)>();
         foreach (var (id, numero, _) in visees)
         {
@@ -407,7 +403,7 @@ internal static class GestesGestionCommerciale
             return IssueGeste.Refuser(new ChampEnErreur(ParamClientDestination, $"Aucun client d'abrégé « {abrege} » dans la base du greffe."));
         var (visees, erreurs) = Trier(geste, Noeud.Encaissement);
         var clients = await EncaissementsExpresso.ClientsAnnulationAsync(geste, ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         var ecrits = new List<string>();
@@ -620,7 +616,7 @@ internal static class GestesGestionCommerciale
             return IssueGeste.Refuser(new[] { IssueGeste.Ligne(id, $"La ventilation sur l'affaire {affaire} est affectée à un client en sommeil.") });
         var (date, erreurDate) = await DateAsync(geste, [client.Id], ct);
         if (erreurDate is not null) return IssueGeste.Refuser(erreurDate);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var arrivee = await ArriveeAffaireAsync(geste, affaire.Value, ct);
         var encaissement = await InsererEncaissementAsync(geste, montant, date!.Value, mode, repris?.Titre ?? Valeur(geste, ParamTitre),
             repris is { } r2 ? r2.Banque : Valeur(geste, ParamBanque), payeur, Valeur(geste, EcrivainGestionCommerciale.ParamCommentaire), arrivee, utilisateur, ct);
@@ -628,7 +624,7 @@ internal static class GestesGestionCommerciale
         // La provision reprise est consommée (Encaissement.Sauve, RigMetier\Facture\Encaissement.cs:708-713 : « Update ENCAISSEMENT_REPRIS Set
         // ENRPS_CONSOMMER=1 Where ENRPS_NUMERO_TITRE= ... AND ENRPS_CONSOMMER = 0 ») -- ici dans la transaction du geste, sous le verrou de sa lecture.
         if (repris is { } r3)
-            await geste.EcrireAsync("UPDATE rec.ProvisionReprise SET Consommee = 1 WHERE NumeroTitre = @t AND Consommee = 0", ct, new SqlParameter("@t", r3.Titre));
+            await geste.EcrireAsync("UPDATE fac.ProvisionReprise SET EstConsommee = 1 WHERE NumeroTitre = @t AND EstConsommee = 0", ct, new SqlParameter("@t", r3.Titre));
         var trace = new TraceGeste("encaissement", $"l'encaissement n° {encaissement}", encaissement.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { Geste = solder ? "solde de la facture" : "ajout", Ligne = id, Affaire = affaire, Client = client.Abrege, Montant = montant, Mode = mode, Payeur = payeur,
                   ProvisionReprise = repris?.Titre });
@@ -639,7 +635,7 @@ internal static class GestesGestionCommerciale
                                 (soldee ? $" : la facture n° {cle} est soldée." : "."), [id], trace);
     }
 
-    /// <summary>Une provision reprise d'un ancien logiciel (ENCAISSEMENT_REPRIS, rec.ProvisionReprise dans la V3, REC-013), ou le champ en rouge.</summary>
+    /// <summary>Une provision reprise d'un ancien logiciel (ENCAISSEMENT_REPRIS, fac.ProvisionReprise dans la V3), ou le champ en rouge.</summary>
     private sealed record ProvisionReprise(string Titre, decimal Montant, string Payeur, string Banque, ChampEnErreur? Erreur);
 
     /// <summary>
@@ -657,15 +653,15 @@ internal static class GestesGestionCommerciale
             return new ProvisionReprise("", 0m, "", "", new ChampEnErreur(ParamTitre,
                 "Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement."));
         await using var r = await geste.LireAsync("""
-            SELECT Montant, NomDossier, Banque, Devise FROM rec.ProvisionReprise WITH (UPDLOCK, HOLDLOCK)
-            WHERE NumeroTitre = @t AND Consommee = 0
+            SELECT Montant, NomDossier, NomBanque, Devise FROM fac.ProvisionReprise WITH (UPDLOCK, HOLDLOCK)
+            WHERE NumeroTitre = @t AND EstConsommee = 0
             """, ct, new SqlParameter("@t", titre));
         if (!await r.ReadAsync(ct))
             return new ProvisionReprise(titre, 0m, "", "", new ChampEnErreur(ParamTitre,
                 $"L'encaissement {titre} à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement."));
-        var brut = r.IsDBNull(0) ? null : r.GetString(0);
-        if (CriteresConsultation.Montant(brut) is not { } m)
-            return new ProvisionReprise(titre, 0m, "", "", new ChampEnErreur(ParamTitre, $"Le montant de la provision reprise {titre} ne se lit pas (« {brut} »)."));
+        if (r.IsDBNull(0))
+            return new ProvisionReprise(titre, 0m, "", "", new ChampEnErreur(ParamTitre, $"La provision reprise {titre} n'a pas de montant."));
+        var m = r.GetDecimal(0);
         var devise = r.IsDBNull(3) ? "" : r.GetString(3);
         var montant = decimal.Round(string.Equals(devise.Trim(), "FRF", StringComparison.OrdinalIgnoreCase) ? m / 6.55957m : m, 2, MidpointRounding.AwayFromZero);
         return new ProvisionReprise(titre, montant, r.GetString(1).Trim(), r.IsDBNull(2) ? "" : r.GetString(2).Trim(), null);
@@ -880,13 +876,11 @@ internal static class GestesGestionCommerciale
 
     private static async Task<List<ArticleFacture>> ArticlesFactureAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
-        string Col(string c, string defaut) => colonnes.Contains(c) ? c : defaut;
         var articles = new List<ArticleFacture>();
-        await using var r = await geste.LireAsync($"""
-            SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, 'LIBRE'), ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_PRIX_UHT, 0), ISNULL({Col("ARTUT_TAUX_TVA", "0")}, 0),
-                   ISNULL(ARTUT_MONTANT_TTC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_ID_CLIEN,
-                   {Col("ARTUT_COMMENTAIRE", "NULL")}, {Col("ARTUT_LIBELLE", "NULL")}
+        await using var r = await geste.LireAsync("""
+            SELECT Id, CodeArticle, Quantite, ISNULL(PrixUnitaire, 0), TauxTva,
+                   MontantTtc, ISNULL(MontantInpi, 0), ISNULL(MontantBodacc, 0), ISNULL(MontantAutre, 0), IdClient,
+                   Commentaire, Libelle
             FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """, ct, new SqlParameter("@n", numero));
         while (await r.ReadAsync(ct))
@@ -910,20 +904,17 @@ internal static class GestesGestionCommerciale
     /// <summary>Écrit les articles d'une facture neuve (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:200-225, puis les montants recopiés).</summary>
     private static async Task EcrireArticlesAsync(GesteEnCours geste, IEnumerable<ArticleFacture> lignes, int affaire, string demande, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         foreach (var l in lignes)
         {
             var valeurs = new Dictionary<string, object?>
             {
                 ["IdAffaire"] = affaire, ["NumeroDemande"] = demande, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
                 ["IdClient"] = l.Client, ["Quantite"] = (short)l.Quantite, ["PrixUnitaire"] = l.PrixUht, ["MontantBodacc"] = l.Bodacc,
-                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
+                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc, ["TauxTva"] = (decimal)l.Taux, ["Libelle"] = l.Libelle,
+                ["IdCompte"] = utilisateur,
             };
-            if (colonnes.Contains("TauxTva")) valeurs["TauxTva"] = (float)l.Taux;
-            if (colonnes.Contains("Libelle")) valeurs["Libelle"] = l.Libelle;
-            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
-            if (colonnes.Contains("IdCompte")) valeurs["IdCompte"] = utilisateur;
+            if (l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
             await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
         }
     }
@@ -1124,17 +1115,13 @@ internal static class GestesGestionCommerciale
     }
 
     /// <summary>L'en-tête que Refacturer recopie de la facture d'origine (Facture.cs:553-565) : la référence, la désignation et l'adresse de
-    /// facturation, le tiers payeur -- les colonnes que la base porte. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
+    /// facturation, le tiers payeur. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
     internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.Facture", ct);
         // La garde d'écriture du socle lit la table visée après UPDATE (EcrivainEcran.cs, ExigerEcritureV2) : pas d'alias, une sous-requête par colonne.
-        var recopiees = new[] { "FACTU_DESIGNATION_FACTURATION", "FACTU_LIGNE_ADRESSE_FACTURATION", "FACTU_SUITE_ADRESSE_FACTURATION", "FACTU_CODE_POSTAL_FACTURATION",
-                                "FACTU_LOCALITE_POSTALE_FACTURATION", "FACTU_PAYS_FACTURATION", "FACTU_ID_PYEUR", "FACTU_ALATTENTION", "FACTU_ID_ADRBS" }
-            .Where(colonnes.Contains).Select(c => $"{c} = (SELECT o.{c} FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)").ToList();
-        if (colonnes.Contains("FACTU_REFERENCES_CLIENT"))
-            recopiees.Add("FACTU_REFERENCES_CLIENT = " + (reference is null ? "(SELECT o.ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)" : "@ref"));
-        if (recopiees.Count == 0) return;
+        var recopiees = new[] { "NomFacturation", "LigneAdresse", "SuiteAdresse", "CodePostal", "Localite", "Pays", "IdPayeur", "AttentionClient", "IdAdresse" }
+            .Select(c => $"{c} = (SELECT o.{c} FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)").ToList();
+        recopiees.Add("ReferenceClient = " + (reference is null ? "(SELECT o.ReferenceClient FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)" : "@ref"));
         await geste.EcrireAsync($"UPDATE fac.Facture SET {string.Join(", ", recopiees)} WHERE NumeroFacture = @neuve", ct,
             new SqlParameter("@ref", (object?)reference ?? DBNull.Value), new SqlParameter("@neuve", neuve), new SqlParameter("@origine", origine));
     }
@@ -1186,7 +1173,6 @@ internal static class GestesGestionCommerciale
             aDeplacer.Add((id, numero, source.Value));
         }
         if (aDeplacer.Count == 0) return Refus(erreurs, "Aucune demande n'est sélectionnée dans la liste.");
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         foreach (var (_, numero, source) in aDeplacer)
@@ -1283,8 +1269,7 @@ internal static class GestesGestionCommerciale
     private static async Task EcrireLignesTarifeesAsync(GesteEnCours geste, IReadOnlyList<FacturationV2.LigneTarifee> lignes, int affaire,
         string demande, int client, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         int? titre = null;
         foreach (var l in lignes)
         {
@@ -1292,13 +1277,11 @@ internal static class GestesGestionCommerciale
             {
                 ["IdAffaire"] = affaire, ["NumeroDemande"] = demande, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
                 ["IdClient"] = client, ["Quantite"] = (short)l.Quantite, ["PrixUnitaire"] = l.PrixUht, ["MontantBodacc"] = l.Bodacc,
-                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
+                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc, ["TauxTva"] = (decimal)l.Taux, ["Libelle"] = l.Libelle,
+                ["IdCompte"] = utilisateur,
             };
-            if (colonnes.Contains("TauxTva")) valeurs["TauxTva"] = (float)l.Taux;
-            if (colonnes.Contains("Libelle")) valeurs["Libelle"] = l.Libelle;
-            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
-            if (colonnes.Contains("IdCompte")) valeurs["IdCompte"] = utilisateur;
-            if (colonnes.Contains("IdLigneLiee") && l.Type != "TI" && titre is { } lie) valeurs["IdLigneLiee"] = lie;
+            if (l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
+            if (l.Type != "TI" && titre is { } lie) valeurs["IdLigneLiee"] = lie;
             var id = await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
             if (l.Type == "TI") titre = id;
         }
@@ -1406,12 +1389,8 @@ internal static class GestesGestionCommerciale
             return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
         // Les articles tarifés de la demande remplacés par ceux du tableau (les articles facturés n'y sont pas : ils appartiennent à une facture
         // certifiée NF525), puis la facture de la demande quand l'agent facture.
-        var charges = await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_UTILISE_CHARGE", ct);
-        foreach (var a in anciens)
-        {
-            if (charges) await geste.EcrireAsync("DELETE FROM v2.ARTICLE_UTILISE_CHARGE WHERE ARTUC_ID_ARTUT = @a", ct, new SqlParameter("@a", a.Id));
+        foreach (var a in anciens.OrderByDescending(a => a.Id))   // une ligne liée part avant son titre
             await geste.EcrireAsync("DELETE FROM fac.LigneFacture WHERE Id = @a", ct, new SqlParameter("@a", a.Id));
-        }
         await ReactiverAsync(geste, p.Client, ct);
         await EcrireLignesTarifeesAsync(geste, p.Lignes, idAffaire, demande, client, ct);
         var nouveaux = string.Join(", ", p.Lignes.Where(l => !l.Composant).Select(l => $"{l.Code} x {l.Quantite}"));

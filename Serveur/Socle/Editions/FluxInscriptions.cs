@@ -337,7 +337,7 @@ internal sealed partial class FluxInscriptions
         var etape = Etape("enteteEditionRcs");
         var facture = await FactureAsync(demande) ?? (principale is null ? null : await FactureAsync(principale));
         etape.Operation("demande").Ult("NumDemande", demande.T("NumeroDemande")).Ult("NumParticulier", inscription?.T("NumeroInscription"))
-            .Ult("NumFacture", facture?.T("FACTU_NUMERO_FACTURE"));
+            .Ult("NumFacture", facture?.T("NumeroFacture"));
         Coordonnees(etape).Ult("MailRCS", _coordonnees.T("CourrielRcs"));
         AdresseGreffe(etape);
         etape.Operation("dossier RCS");
@@ -386,7 +386,7 @@ internal sealed partial class FluxInscriptions
 
     private async Task<FluxXml.Noeud> ReferencesClientAsync(FluxXml.Noeud etape, Ligne demande)
     {
-        var references = (await FactureAffaireAsync(demande))?.T("FACTU_REFERENCES_CLIENT") ?? "";
+        var references = (await FactureAffaireAsync(demande))?.T("ReferenceClient") ?? "";
         if (references == "") references = _e.Reference;
         return etape.Operation("références client").Ult("références client", references == "" ? "non indiquées" : references);
     }
@@ -457,7 +457,7 @@ internal sealed partial class FluxInscriptions
             .Ult("'N° d'inscription :'", "N° d'inscription :").Ult("INEDT_NUM_INSCRIPTION", inscription?.T("NumeroInscription"))
             .Ult("INEDT_DATE_INSCRIPTION", inscription?.DOuVide("DateInscription"))
             .Ult("INEDT_TYPE_INSCRIPTION", inscription is null ? "" : (await TypeAsync(inscription.T("TypeSurete")))?.T("LibelleDeveloppe"))
-            .Ult("'Facture n° :'", "Facture n° :").Ult("FACTU_NUMERO_FACTURE", facture?.T("FACTU_NUMERO_FACTURE")).Ult("FACTU_NUM_DEMANDE", facture?.T("FACTU_NUM_DEMANDE"))
+            .Ult("'Facture n° :'", "Facture n° :").Ult("FACTU_NUMERO_FACTURE", facture?.T("NumeroFacture")).Ult("FACTU_NUM_DEMANDE", facture?.T("NumeroDemande"))
             .Ult("DATE_ARRIVEE", action?.D("DateArrivee"));
         await InterlocuteurAsync(etape, demande, principale);
     }
@@ -474,7 +474,7 @@ internal sealed partial class FluxInscriptions
         if (principale is not null)
         {
             attention = (await UneAsync("SELECT AttentionClient FROM rcs.Demande WHERE Id = @p", principale.N("Id")))?.T("AttentionClient") ?? "";
-            var idClient = principale["IdClientExpedition"] ?? (await FactureAsync(principale))?["FACTU_ID_CLIEN"];
+            var idClient = principale["IdClientExpedition"] ?? (await FactureAsync(principale))?["IdClient"];
             if (idClient is not null) client = await UneAsync("SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", idClient);
         }
         var civilite = await ReferenceAsync("ref.Civilite", "Code", client?.T("Civilite") is { Length: > 0 } c && c != "PM" ? c : "ND");
@@ -591,8 +591,8 @@ internal sealed partial class FluxInscriptions
     private async Task DestinataireAsync(Ligne demande)
     {
         var f = await FactureAffaireAsync(demande);
-        Etape("Destinataire edition").Operation("Destinataire client").Ult("références client", f is null ? "non indiquées" : f.T("FACTU_DESIGNATION_FACTURATION"))
-            .Ult("adresse client", f is null ? "" : $"{f.T("FACTU_LIGNE_ADRESSE_FACTURATION")} {f.T("FACTU_CODE_POSTAL_FACTURATION")} {f.T("FACTU_LOCALITE_POSTALE_FACTURATION")}");
+        Etape("Destinataire edition").Operation("Destinataire client").Ult("références client", f is null ? "non indiquées" : f.T("NomFacturation"))
+            .Ult("adresse client", f is null ? "" : $"{f.T("LigneAdresse")} {f.T("CodePostal")} {f.T("Localite")}");
     }
 
     /// <summary>CompositionInscription.EtpCompositionInscription : le titre du type (et « néant »), l'inscription et tout ce qu'elle porte, le texte particulier du type.

@@ -100,12 +100,12 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
         var filtres = new List<string>();
         var parametres = new List<SqlParameter> { new("@abrege", abrege), new("@rompu", rompu) };
         if (affaires is not null)
-            filtres.Add(affaires.Count == 0 ? "1 = 0" : $"v.VENTI_ID_AFFRE IN ({string.Join(", ", affaires.Select(a => a.ToString(CultureInfo.InvariantCulture)))})");
+            filtres.Add(affaires.Count == 0 ? "1 = 0" : $"v.IdAffaire IN ({string.Join(", ", affaires.Select(a => a.ToString(CultureInfo.InvariantCulture)))})");
         else if (du is not null || au is not null)
         {
             // :727-748 : ventilées dans la période, OU facturées dans la période (FACTU_DATE_CREATION).
-            var ventile = string.Join(" AND ", new[] { du is null ? null : "vp.VENTI_DATE_VENTILATION >= @du", au is null ? null : "vp.VENTI_DATE_VENTILATION < @auExclu" }.OfType<string>());
-            var facture = string.Join(" AND ", new[] { du is null ? null : "fp.FACTU_DATE_CREATION >= @du", au is null ? null : "fp.FACTU_DATE_CREATION < @auExclu" }.OfType<string>());
+            var ventile = string.Join(" AND ", new[] { du is null ? null : "vp.DateVentilation >= @du", au is null ? null : "vp.DateVentilation < @auExclu" }.OfType<string>());
+            var facture = string.Join(" AND ", new[] { du is null ? null : "fp.DateFacture >= @du", au is null ? null : "fp.DateFacture < @auExclu" }.OfType<string>());
             filtres.Add($"(v.IdAffaire IN (SELECT vp.IdAffaire FROM fac.Ventilation AS vp WHERE {ventile}) " +
                         $"OR v.IdAffaire IN (SELECT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN fac.Facture AS fp ON fp.NumeroDemande = dp.NumeroDemande WHERE {facture}))");
             if (du is not null) parametres.Add(new SqlParameter("@du", du.Value.Date));
@@ -219,7 +219,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total
         {Jointures}
-        WHERE 1 = 1 /*filtres*/
+        WHERE e.Sens = N'Emis' /*filtres*/
         ORDER BY e.Id
         """;
 
@@ -230,7 +230,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     {
         var (du, au) = PeriodeParDefaut(aujourdhui);
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCER_DATE_CREATION >= @du AND e.CreeLe < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
+        f.Ajouter("e.CreeLe >= @du AND e.CreeLe < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -238,13 +238,13 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCER_NUM_TITRE LIKE @texte OR e.Raison LIKE @texte OR c.Abrege LIKE @texte OR c.Nom LIKE @texte",
+            f.Ajouter("e.NumeroTitre LIKE @texte OR e.Raison LIKE @texte OR c.Abrege LIKE @texte OR c.Nom LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Une borne saisie cherche à partir d'elle (ou jusqu'à elle) ; aucune : toutes les années, comme une recherche texte.
-        if (CriteresConsultation.Date(recherche.Critere(CritereDu)) is { } du) f.Ajouter("e.ENCER_DATE_CREATION >= @du", ("@du", du.Date));
-        if (CriteresConsultation.Date(recherche.Critere(CritereAu)) is { } au) f.Ajouter("e.ENCER_DATE_CREATION < @auExclu", ("@auExclu", au.Date.AddDays(1)));
-        if (recherche.Critere(ColTitre) is { } t) f.Ajouter("e.ENCER_NUM_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(t)));
-        if (recherche.Critere(ColMotif) is { } m) f.Ajouter("e.ENCER_RAISON_ECHEC LIKE @motif", ("@motif", FormeLigne.Contient(m)));
+        if (CriteresConsultation.Date(recherche.Critere(CritereDu)) is { } du) f.Ajouter("e.CreeLe >= @du", ("@du", du.Date));
+        if (CriteresConsultation.Date(recherche.Critere(CritereAu)) is { } au) f.Ajouter("e.CreeLe < @auExclu", ("@auExclu", au.Date.AddDays(1)));
+        if (recherche.Critere(ColTitre) is { } t) f.Ajouter("e.NumeroTitre LIKE @titre", ("@titre", FormeLigne.Contient(t)));
+        if (recherche.Critere(ColMotif) is { } m) f.Ajouter("e.Raison LIKE @motif", ("@motif", FormeLigne.Contient(m)));
         if (recherche.Critere(ColAbrege) is { } a) f.Ajouter("c.Abrege LIKE @abrege", ("@abrege", FormeLigne.Contient(a)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -259,22 +259,22 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var titre = FormeLigne.Texte(r, "ENCER_NUM_TITRE");
-        var date = FormeLigne.DateDe(r, "ENCER_DATE_CREATION");
-        var montant = CriteresConsultation.Decimal(r, "ENCER_MONTANT");
-        var affaire = FormeLigne.Texte(r, "ENCER_ID_AFFAIRE");
+        var titre = FormeLigne.Texte(r, "NumeroTitre");
+        var date = FormeLigne.DateDe(r, "CreeLe");
+        var montant = CriteresConsultation.Decimal(r, "Montant");
+        var affaire = FormeLigne.Texte(r, "IdAffaire");
         var fournisseur = affaire.Length == 0;
         var abrege = FormeLigne.Texte(r, "Abrege");
         var nom = NomClient(r);
         var etat = fournisseur ? "EnCours" : abrege.Length == 0 ? "AFaire" : "Validee";
         return new LigneLue($"Chèque n° {titre} · {CriteresConsultation.Euros(montant)}",
-            FormeLigne.Joindre($"perdu le {FormeLigne.Date(date)}", FormeLigne.Texte(r, "ENCER_RAISON_ECHEC"),
+            FormeLigne.Joindre($"perdu le {FormeLigne.Date(date)}", FormeLigne.Texte(r, "Raison"),
                 nom.Length > 0 ? nom : abrege.Length > 0 ? abrege : "client introuvable", fournisseur ? "fournisseur" : $"affaire {affaire}",
                 FormeLigne.Texte(r, "CodeBanque") is { Length: > 0 } b ? $"banque {b}" : null),
             fournisseur ? Fournisseurs : Perdus, etat, [])
         {
-            Id = FormeLigne.Texte(r, "ENCER_ID_ENCER"),
-            Valeurs = [titre, FormeLigne.DateFiche(date), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "ENCER_RAISON_ECHEC"), abrege, nom,
+            Id = FormeLigne.Texte(r, "Id"),
+            Valeurs = [titre, FormeLigne.DateFiche(date), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "Raison"), abrege, nom,
                        affaire, FormeLigne.Texte(r, "CodeBanque")],
         };
     }
@@ -284,22 +284,22 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} {Jointures} WHERE e.Id = @id", ct, new SqlParameter("@id", n));
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} {Jointures} WHERE e.Id = @id AND e.Sens = N'Emis'", ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
-        var fournisseur = FormeLigne.Texte(r, "ENCER_ID_AFFAIRE").Length == 0;
-        return new FicheEcran(Procedure, id, $"Chèque n° {FormeLigne.Texte(r, "ENCER_NUM_TITRE")}",
+        var fournisseur = FormeLigne.Texte(r, "IdAffaire").Length == 0;
+        return new FicheEcran(Procedure, id, $"Chèque n° {FormeLigne.Texte(r, "NumeroTitre")}",
         [
             new SectionFiche(SectionCheque,
             [
-                new ChampFiche(ColTitre, FormeLigne.Texte(r, "ENCER_NUM_TITRE")),
-                new ChampFiche(ColDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "ENCER_DATE_CREATION"))),
-                new ChampFiche(ColMontant, CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "ENCER_MONTANT"))),
+                new ChampFiche(ColTitre, FormeLigne.Texte(r, "NumeroTitre")),
+                new ChampFiche(ColDate, FormeLigne.DateFiche(FormeLigne.DateDe(r, "CreeLe"))),
+                new ChampFiche(ColMontant, CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "Montant"))),
                 new ChampFiche(ColAbrege, FormeLigne.Texte(r, "Abrege")),
                 new ChampFiche(ColNom, NomClient(r)),
-                new ChampFiche(ColAffaire, FormeLigne.Texte(r, "ENCER_ID_AFFAIRE")),
+                new ChampFiche(ColAffaire, FormeLigne.Texte(r, "IdAffaire")),
                 new ChampFiche(ColBanque, FormeLigne.Texte(r, "CodeBanque")),
             ]),
-            new SectionFiche(SectionPerte, [new ChampFiche(ColMotif, FormeLigne.Texte(r, "ENCER_RAISON_ECHEC")) { Modifiable = !fournisseur }]),
+            new SectionFiche(SectionPerte, [new ChampFiche(ColMotif, FormeLigne.Texte(r, "Raison")) { Modifiable = !fournisseur }]),
         ]);
     }
 }

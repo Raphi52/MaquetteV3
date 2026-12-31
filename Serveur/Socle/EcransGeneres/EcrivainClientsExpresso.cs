@@ -998,7 +998,7 @@ internal sealed class EcrivainProvisionsClients : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // 3. AjoutProvision : l'affaire, l'arrivée et la demande FACT à l'état V, puis EXPRIMER.
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var (demande, refus) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "FACT", "V", ct);
         if (demande is null) return IssueGeste.Refuser(refus ?? "Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée. Rien n'est enregistré.");
         var idClient = client.Id.ToString(CultureInfo.InvariantCulture);
@@ -1125,7 +1125,7 @@ internal sealed class EcrivainTropPercus : IEcrivainEcran
         if (champs.Count > 0) return IssueGeste.Refuser(champs[0].Message, champs);
 
         var decroissant = lettre && (await FacturationV2.ReglageAsync(geste, "EXPRESSO_LC_ORDRE_NUM", ct))?.Trim() == "D";
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var payeur = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
         var jour = geste.Maintenant.Date;
         var traces = new List<TraceGeste>();
@@ -1179,7 +1179,7 @@ internal sealed class EcrivainTropPercus : IEcrivainEcran
         var mode = (await FacturationV2.ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PROFIT", ct))?.Trim();
         if (string.IsNullOrEmpty(mode))
             return IssueGeste.Refuser("Le mode de paiement à utiliser pour le passage en profit n'a pas été défini. Veuillez le paramétrer dans les paramètres globaux.");
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var payeur = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
         var traces = new List<TraceGeste>();
         foreach (var a in retenues)

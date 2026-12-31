@@ -168,7 +168,7 @@ internal static class ArbreGestionCommerciale
             LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
             LEFT JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande
             LEFT JOIN fac.ClientNomme AS cf ON cf.Id = f.IdClient
-            LEFT JOIN soc.Compte AS uf ON uf.IdV2 = f.IdCompte
+            LEFT JOIN soc.Compte AS uf ON uf.Id = f.IdCompte
             WHERE d.IdAffaire = @a AND d.NumeroDemande <> 'X'
             ORDER BY d.NumeroDemande, f.NumeroFacture
             """, ct, new SqlParameter("@a", affaire));

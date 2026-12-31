@@ -207,7 +207,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     {
         var demande = recherche.Critere(CritereDemande) ?? recherche.Texte?.Trim();
         var (filtre, p) = string.IsNullOrEmpty(demande)
-            ? ("f.FACTU_DATE_CREATION >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
+            ? ("f.DateFacture >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
                new SqlParameter("@depuis", aujourdhui.Date.AddDays(-30)))
             : ("d.NumeroDemande = @demande", new SqlParameter("@demande", demande));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", filtre, StringComparison.Ordinal), Ligne, ct, new SqlParameter("@plafond", plafond), p);

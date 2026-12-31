@@ -118,7 +118,7 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
         }
         if (champErreurs.Count > 0) return IssueGeste.Refuser(champErreurs[0].Message, champErreurs);
 
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var arrivee = await ArriveeAsync(geste, retenues[0].Affaire, ct);
         var payeur = await IntituleGreffeAsync(geste, ct);
         var jour = geste.Maintenant.Date;
@@ -380,7 +380,7 @@ internal sealed class EcrivainLettresChequesComptes : IEcrivainEcran
 
         if (nom == Recapitulatif) return await RecapitulatifAsync(geste, comptes, erreurs, ct);
 
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var payeur = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
         var jour = geste.Maintenant.Date;
         var traces = new List<TraceGeste>();
@@ -725,7 +725,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
 
         var id = await geste.InsererAsync("fac.EncaissementRejete", "Id", new Dictionary<string, object?>
         {
-            ["NumeroTitre"] = titre, ["CreeLe"] = date!.Value, ["Montant"] = decimal.Round(montant!.Value, 2),
+            ["Sens"] = "Emis", ["NumeroTitre"] = titre, ["CreeLe"] = date!.Value, ["Montant"] = decimal.Round(montant!.Value, 2),
             ["Raison"] = motif, ["IdClient"] = client!.Value.Id, ["IdAffaire"] = affaire!.Value, ["IdBanque"] = banque!.Value.Id,
         }, ct);
         var cle = id.ToString(CultureInfo.InvariantCulture);
@@ -750,7 +750,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
             SELECT e.Id AS ENCER_ID_ENCER, e.NumeroTitre AS ENCER_NUM_TITRE, e.CreeLe AS ENCER_DATE_CREATION, e.Montant AS ENCER_MONTANT, e.Raison AS ENCER_RAISON_ECHEC, e.IdAffaire AS ENCER_ID_AFFAIRE, c.Abrege, b.Code AS CodeBanque
             FROM fac.EncaissementRejete AS e WITH (UPDLOCK, HOLDLOCK)
             LEFT JOIN fac.ClientNomme AS c ON c.Id = e.IdClient LEFT JOIN fac.Banque AS b ON b.Id = e.IdBanque
-            WHERE e.Id = @id
+            WHERE e.Id = @id AND e.Sens = N'Emis'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new ChequePerdu(id, FormeLigne.Texte(r, "ENCER_NUM_TITRE"), r.GetDateTime(2), CriteresConsultation.Decimal(r, "ENCER_MONTANT") ?? 0m,
@@ -772,7 +772,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
             LEFT JOIN fac.Banque AS b ON b.Id = e.IdBanque
             OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
                          WHERE e.IdAffaire IS NULL AND l.Id = e.IdEcriture) AS f
-            WHERE e.Id IN ({string.Join(", ", ids)}) ORDER BY e.Id
+            WHERE e.Sens = N'Emis' AND e.Id IN ({string.Join(", ", ids)}) ORDER BY e.Id
             """, ct))
             while (await r.ReadAsync(ct))
                 lignes.Add([FormeLigne.Texte(r, "ENCER_NUM_TITRE"), FormeLigne.Date(FormeLigne.DateDe(r, "ENCER_DATE_CREATION")),

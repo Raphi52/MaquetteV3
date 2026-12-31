@@ -187,7 +187,7 @@ public static class EcritureFactures
             VALUES (@numero, @ttc, @maintenant, @demande, @client, @utilisateur, @designation, @ligne, @suite, @cp, @localite, @pays, @tva, 0{(typePiece ? ", 'F'" : "")})
             """, ct, new SqlParameter("@numero", numero), new SqlParameter("@ttc", ttc), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
-            new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),
+            new SqlParameter("@utilisateur", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@designation", designation.Length > 255 ? designation[..255] : designation),
             new SqlParameter("@ligne", (object?)adresse.Ligne ?? DBNull.Value),
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),

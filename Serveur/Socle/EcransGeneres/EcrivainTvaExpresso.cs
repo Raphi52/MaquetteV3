@@ -559,8 +559,8 @@ internal sealed class CalculTvaV2
     internal async Task EffacerDatesAsync(DateTime mois)
     {
         var fin = DernierJour(mois);
-        await geste.EcrireAsync("UPDATE fac.LigneFacture SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", fin));
-        await geste.EcrireAsync("UPDATE fac.Encaissement SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", fin));
+        await geste.EcrireAsync("UPDATE fac.LigneFacture SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = fin });
+        await geste.EcrireAsync("UPDATE fac.Encaissement SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = fin });
     }
 
     /// <summary>Le mois entier, jour par jour (CmdImpMois_Click), puis SynthèseMensuelle : les lignes « Tmmaaaa<n> » écrites, les résultats par taux et la

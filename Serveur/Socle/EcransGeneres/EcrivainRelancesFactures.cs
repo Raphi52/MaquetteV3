@@ -343,13 +343,13 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
                    ISNULL(c.Prenom, '') AS Prenom, ad.Id AS IdAdresse, ISNULL(ad.LigneAdresse, '') AS LigneA, ISNULL(ad.SuiteAdresse, '') AS SuiteA,
                    ISNULL(ad.CodePostal, '') AS CpA, ISNULL(ad.Localite, '') AS VilleA,
                    ag.Id AS IdAgent, ISNULL(ag.Civilite, '') AS CivAgent, ISNULL(ag.Nom, '') AS NomAgent, ISNULL(ag.Prenom, '') AS PrenomAgent,
-                   CONVERT(bit, CASE WHEN f.IdCompte IS NOT NULL AND f.IdCompte = (SELECT TOP (1) m.IdV2 FROM soc.Compte AS m
-                       WHERE m.CompteWindows = 'Moulinette' AND m.IdV2 IS NOT NULL) THEN 1 ELSE 0 END) AS Migration
+                   CONVERT(bit, CASE WHEN f.IdCompte IS NOT NULL AND f.IdCompte = (SELECT TOP (1) m.Id FROM soc.Compte AS m
+                       WHERE m.CompteWindows = 'Moulinette' ORDER BY m.Id) THEN 1 ELSE 0 END) AS Migration
             FROM fac.Facture AS f
             JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
             OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.IdV2 = f.IdCompte ORDER BY k.Id) AS ag
+            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.Id = f.IdCompte ORDER BY k.Id) AS ag
             WHERE f.NumeroFacture = @n
             """, ct, new SqlParameter("@n", numero)))
         {

@@ -524,7 +524,7 @@ internal sealed record CriteresEvolutionCa(DateTime Debut, DateTime Fin, string 
     private string Population => Type switch
     {
         Pc => "c.EstComptePc = 1",
-        Web => "a.ARTUT_CODE_ARTICLE = 'WEB'",
+        Web => "a.CodeArticle = 'WEB'",
         _ => "c.EstComptePc = 0 AND a.CodeArticle <> 'WEB'",
     };
 
@@ -929,7 +929,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
         var maximum = "";
         if (c.RompuMax is { } max) { maximum = " AND s.Encaisse - s.Facture < @max"; parametres.Add(new SqlParameter("@max", max)); }
         // Le compte de l'agent : celui de la dernière facture (FACTU_ID_UTLST, un numéro RIG v2), sinon le créateur de l'affaire.
-        const string agentAffaire = "CASE WHEN dern.Utlst IS NULL THEN a2.IdCompteCreateur ELSE (SELECT MIN(su.Id) FROM soc.Compte AS su WHERE su.IdV2 = dern.Utlst) END";
+        const string agentAffaire = "ISNULL(dern.IdCompte, a2.IdCompteCreateur)";
         var utilisateur = "";
         if (c.Utilisateur is { } u) { utilisateur = $" AND {agentAffaire} = @utlst"; parametres.Add(new SqlParameter("@utlst", u)); }
         var sql = $"""
@@ -968,7 +968,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
             INNER JOIN rcs.Affaire AS a2 ON a2.Id = s.Affaire
             OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) f.IdCompte AS Utlst FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+            OUTER APPLY (SELECT TOP (1) f.IdCompte FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
                          WHERE d.IdAffaire = s.Affaire ORDER BY f.DateFacture DESC) AS dern
             WHERE {finAffaire}{service}{maximum}{utilisateur}
             ORDER BY s.Affaire, s.Client

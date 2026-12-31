@@ -145,9 +145,9 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
                 """, ct, new SqlParameter("@maintenant", maintenant), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", idTpg));
             var ventilations = await geste.EcrireAsync($"""
                 UPDATE fac.Ventilation SET DateDemandeTresor = @maintenant
-                WHERE VENTI_ID_CLIEN = @c AND VENTI_ID_PYEUR = @tpg {(globale ? "" : "AND VENTI_DATE_DEMANDE_TPG IS NULL")}
+                WHERE IdClient = @c AND IdPayeur = @tpg {(globale ? "" : "AND DateDemandeTresor IS NULL")}
                   AND EXISTS (SELECT 1 FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS m ON m.Code = e.ModePaiement
-                              WHERE e.Id = VENTI_ID_ENCMT)
+                              WHERE e.Id = IdEncaissement)
                 """, ct, new SqlParameter("@maintenant", maintenant), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", idTpg));
             traces.Add(new TraceGeste("facture", $"les écritures TPG du compte {pc.Abrege}", pc.Client.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { DemandeTpg = (DateTime?)null }, new { DemandeTpg = maintenant, Factures = factures, Ventilations = ventilations }));
@@ -340,7 +340,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
                        (SELECT COUNT(*) FROM fac.Facture WHERE IdClient = @c AND DateDemandeTresor = @d)
                        + (SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient = @c AND DateDemandeTresor = @d)
                 FROM pcol.ProcedureCollective AS p WHERE p.IdClient = @c ORDER BY p.Id
-                """, ct, new SqlParameter("@c", id.Client), new SqlParameter("@d", id.Demande)))
+                """, ct, new SqlParameter("@c", id.Client), new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = id.Demande }))
                 if (await r.ReadAsync(ct)) { idPc = r.GetInt32(0); numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC"); ecritures = r.GetInt32(2); }
             if (idPc is null || ecritures == 0)
             { erreurs.Add(IssueGeste.Ligne(cle, "Aucune écriture de ce compte n'est plus demandée au Trésor à cette date : relisez la liste.")); continue; }
@@ -361,9 +361,9 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         foreach (var (cle, client, demande, idPc, numPc, ordo) in aRefaire)
         {
             var factures = await geste.EcrireAsync("UPDATE fac.Facture SET DateDemandeTresor = NULL WHERE IdClient = @c AND DateDemandeTresor = @d", ct,
-                new SqlParameter("@c", client), new SqlParameter("@d", demande));
+                new SqlParameter("@c", client), new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = demande });
             var ventilations = await geste.EcrireAsync("UPDATE fac.Ventilation SET DateDemandeTresor = NULL WHERE IdClient = @c AND DateDemandeTresor = @d", ct,
-                new SqlParameter("@c", client), new SqlParameter("@d", demande));
+                new SqlParameter("@c", client), new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = demande });
             traces.Add(new TraceGeste("facture", $"les écritures de la PC {numPc} demandées au Trésor le {ComptesPcExpresso.Jour(demande)}", cle, "a modifie",
                 new { DemandeTpg = demande }, new { DemandeTpg = (DateTime?)null, Factures = factures, Ventilations = ventilations }));
             var fait = $"PC {numPc} : {factures} facture{(factures > 1 ? "s" : "")} et {ventilations} encaissement{(ventilations > 1 ? "s" : "")} à redemander";

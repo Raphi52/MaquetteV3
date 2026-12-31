@@ -334,7 +334,7 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
             return IssueGeste.Refuser(string.Join(" ", refus), [IssueGeste.Champ(EtapeVentilation, ChampComptes, string.Join(" ", refus))]);
 
         // L'écriture (m_Creation_Demande, puis l'encaissement, ses ventilations et les comptes clôturés).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"VENTILATION du mandataire : {tiers!.Abrege}",
             $"VENTILATION du mandataire {tiers.Abrege}", facturee: false, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -586,7 +586,6 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         else return IssueGeste.Refuser(SansPayeurGreffe, [IssueGeste.Champ(Etape, ChampPayeur, SansPayeurGreffe)]);
 
         // L'écriture : l'affaire, l'arrivée et la demande FACT facturée, puis la facture (socle FacturationV2).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var (demande, _, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"FACTURE du compte client : {compte.Abrege} - Saisie en masse",
             $"FACTURE du Cmpt N° {compte.Abrege}", facturee: true, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);

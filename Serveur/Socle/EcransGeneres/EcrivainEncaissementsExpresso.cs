@@ -57,7 +57,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // NF525 : chaque encaissement écrit (la contre-passation) ou modifié (le commentaire) entre dans la file FILE_TRAITEMENT que le déclencheur
 // trg_AfterInsertEncaissement de RIG v2 remplit et que son service de certification signe (SignatureNf525V2.cs).
 // LA TRACE NF525 DU REÇU (lot 23, 11/12/2026) : « Éditer le reçu » écrit l'événement JET 156 « reedition recu de provision » (TracerJET,
-// FrmGestionGene.frm:4399 ; SignatureNf525V2.TracerJetAsync : SP_INSERT_JET refait dans la transaction, v2.JET_P puisque 156 est purgeable).
+// FrmGestionGene.frm:4399 ; SignatureNf525V2.TracerJetAsync : dans la transaction, soc.EvenementTechnique).
 // NON REPRIS (nommés) : le verrou que RIG v2 pose puis retire sur les affaires pendant le geste
 // (m_AffaireIsLibre, FSE :3102-3170 : la transaction de la V3 en tient lieu) ; les avertissements « encaissement déjà utilisé » de
 // l'agent qui a ENCUPDEDU (FSE :3972-3993 : un message, rien d'écrit). La SUPPRESSION d'un encaissement n'est pas un geste : RIG v2 la
@@ -101,7 +101,7 @@ internal static class EncaissementsExpresso
     {
         var ventilations = new List<Ventilation>();
         await using var r = await geste.LireAsync("""
-            SELECT VENTI_ID_VENTI, VENTI_ID_CLIEN, VENTI_ID_AFFRE, VENTI_ID_PYEUR, VENTI_MONTANT
+            SELECT Id, IdClient AS VENTI_ID_CLIEN, IdAffaire AS VENTI_ID_AFFRE, IdPayeur AS VENTI_ID_PYEUR, Montant AS VENTI_MONTANT
             FROM fac.Ventilation WITH (UPDLOCK, HOLDLOCK) WHERE IdEncaissement = @id ORDER BY Id
             """, ct, new SqlParameter("@id", idEncaissement));
         while (await r.ReadAsync(ct))
@@ -322,7 +322,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
         }
         var droits = await EncaissementsExpresso.DroitsAsync(geste, ct);
         var clients = await EncaissementsExpresso.ClientsAnnulationAsync(geste, ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var erreurs = new List<ChampEnErreur>();
         var aEcrire = new List<(EncaissementsExpresso.Encaissement E, List<EncaissementsExpresso.Ventilation> V, string Mode, int? Arrivee)>();
         foreach (var id in ids.Distinct())
@@ -367,9 +367,9 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
                 var (client, adresse) = await DestinataireAsync(geste, ventilations, ct);
                 client = Valeur(geste, ParamClient) is { Length: > 0 } c ? c : client;
                 adresse = Valeur(geste, ParamAdresse) is { Length: > 0 } a ? a.Replace("\r\n", "|", StringComparison.Ordinal).Replace("\n", "|", StringComparison.Ordinal) : adresse;
-                idRejet = await geste.InsererAsync("fac.EncaissementRejete", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
+                idRejet = await geste.InsererAsync("fac.EncaissementRejete", "Id", new Dictionary<string, object?>
                 {
-                    ["NumeroTitre"] = EncaissementsExpresso.Couper(e.Titre, 32), ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = e.Date,
+                    ["Sens"] = "Recu", ["NumeroTitre"] = EncaissementsExpresso.Couper(e.Titre, 32), ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = e.Date,
                     ["Montant"] = e.Montant, ["Raison"] = motif, ["NomBanque"] = EncaissementsExpresso.Couper(e.Banque, 100),
                     ["NomPayeur"] = EncaissementsExpresso.Couper(e.Payeur, 100), ["NomClient"] = EncaissementsExpresso.Couper(client, 255),
                     ["AdresseClient"] = EncaissementsExpresso.Couper(adresse, 255),
@@ -490,7 +490,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             var (idEdition, edition) = await EncaissementsExpresso.PoserEditionAsync(geste, etat, client, ct);
             editions.Add(edition);
             // La trace NF525 de la réédition (TracerJET "156", « reedition recu de provision », FrmGestionGene.frm:4399) : un événement par reçu.
-            var jet = await SignatureNf525V2.TracerJetAsync(geste, "156", "reedition recu de provision", ct);
+            var jet = await SignatureNf525V2.TracerJetAsync(geste, 156, "reedition recu de provision", ct);
             traces.Add(new TraceGeste("demande", $"le reçu de l'encaissement n° {id}", idEdition.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Etat = "Expresso_RECU_PROV.rpt", Encaissement = e.Id, Client = client, Jet156 = jet }));
         }
@@ -582,9 +582,9 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                 else if (montant is null || montant < 0m) erreurs.Add(new ChampEnErreur(LecteurChequesRejetes.ColMontant, "Le montant est un nombre positif (« 120,50 »)."));
                 ControlerRejet(V(LecteurChequesRejetes.ColMotif), V(LecteurChequesRejetes.ColClient), V(LecteurChequesRejetes.ColAdresse), erreurs, ajout: true);
                 if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
-                var id = await geste.InsererAsync("fac.EncaissementRejete", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
+                var id = await geste.InsererAsync("fac.EncaissementRejete", "Id", new Dictionary<string, object?>
                 {
-                    ["NumeroTitre"] = titre, ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = date!.Value, ["Montant"] = decimal.Round(montant!.Value, 2),
+                    ["Sens"] = "Recu", ["NumeroTitre"] = titre, ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = date!.Value, ["Montant"] = decimal.Round(montant!.Value, 2),
                     ["Raison"] = V(LecteurChequesRejetes.ColMotif), ["NomBanque"] = Vide(V(LecteurChequesRejetes.ColBanque), 100),
                     ["NomPayeur"] = Vide(V(LecteurChequesRejetes.ColPayeur), 100), ["NomClient"] = Vide(V(LecteurChequesRejetes.ColClient), 255),
                     ["AdresseClient"] = Vide(V(LecteurChequesRejetes.ColAdresse), 255),
@@ -615,7 +615,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                     return IssueGeste.Refuser("Rien n'a changé : le motif, le client et l'adresse sont déjà ceux-là.");
                 await geste.EcrireAsync("""
                     UPDATE fac.EncaissementRejete SET Raison = @motif, NomClient = @client, AdresseClient = @adresse
-                    WHERE ENCRR_ID_ENCRR = @id
+                    WHERE Id = @id
                     """, ct, new SqlParameter("@motif", (object?)Vide(motif, 150) ?? DBNull.Value), new SqlParameter("@client", (object?)Vide(client, 255) ?? DBNull.Value),
                     new SqlParameter("@adresse", (object?)Vide(adresse, 255) ?? DBNull.Value), new SqlParameter("@id", avant.Id));
                 var cle = avant.Id.ToString(CultureInfo.InvariantCulture);
@@ -626,7 +626,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
             case TypeGeste.Supprimer:
             {
                 if (await LireAsync(geste, ct) is not { } avant) return IssueGeste.Refuser("Ce rejet n'existe plus dans la base du greffe : relisez la liste.");
-                await geste.EcrireAsync("DELETE FROM fac.EncaissementRejete WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", avant.Id));
+                await geste.EcrireAsync("DELETE FROM fac.EncaissementRejete WHERE Id = @id AND Sens = N'Recu'", ct, new SqlParameter("@id", avant.Id));
                 var cle = avant.Id.ToString(CultureInfo.InvariantCulture);
                 return IssueGeste.Ecrit($"Rejet du chèque {avant.Titre} supprimé.", [cle],
                     new TraceGeste("encaissement", $"le rejet n° {avant.Id} du chèque {avant.Titre}", cle, "a supprime",
@@ -640,7 +640,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                 foreach (var id in ids.Distinct())
                 {
                     string? client;
-                    await using (var r = await geste.LireAsync("SELECT NomClient FROM fac.EncaissementRejete WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", id)))
+                    await using (var r = await geste.LireAsync("SELECT NomClient FROM fac.EncaissementRejete WHERE Id = @id AND Sens = N'Recu'", ct, new SqlParameter("@id", id)))
                     {
                         if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(IssueGeste.Ligne(id.ToString(CultureInfo.InvariantCulture), "Ce rejet n'existe plus dans la base du greffe."));
                         client = r.IsDBNull(0) ? "" : r.GetString(0);
@@ -676,9 +676,9 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
     {
         if (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT ENCRR_ID_ENCRR, ENCRR_NUM_TITRE, ENCRR_DATE_ENCMT, ENCRR_MONTANT, ENCRR_RAISON_REJET, ENCRR_DESIGNATION_PAYEUR, ENCRR_DESIGNATION_BANQUE,
-                   ENCRR_CLIENT, ENCRR_CLIENT_ADRESSE
-            FROM fac.EncaissementRejete WITH (UPDLOCK, HOLDLOCK) WHERE ENCRR_ID_ENCRR = @id
+            SELECT Id AS ENCRR_ID_ENCRR, NumeroTitre AS ENCRR_NUM_TITRE, DateEncaissement, Montant AS ENCRR_MONTANT, Raison AS ENCRR_RAISON_REJET, NomPayeur AS ENCRR_DESIGNATION_PAYEUR, NomBanque AS ENCRR_DESIGNATION_BANQUE,
+                   NomClient AS ENCRR_CLIENT, AdresseClient AS ENCRR_CLIENT_ADRESSE
+            FROM fac.EncaissementRejete WITH (UPDLOCK, HOLDLOCK) WHERE Id = @id AND Sens = N'Recu'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => r.IsDBNull(r.GetOrdinal(c)) ? null : r.GetString(r.GetOrdinal(c));
@@ -779,7 +779,7 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
             LEFT JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
             LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
             LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
-            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+            LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
             WHERE e.Id IN ({string.Join(", ", ids)})
             ORDER BY e.DateEncaissement DESC, e.Montant, e.NumeroTitre, e.Id, v.Id
             """, ct))
