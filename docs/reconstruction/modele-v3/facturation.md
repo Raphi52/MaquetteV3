@@ -51,3 +51,8 @@ Lire un nom ou une adresse : `fac.ClientNomme`, `fac.AdresseDeClient`, `fac.Paye
 12. **Les requêtes des éditions Crystal gardent leurs noms V2** : elles sont dans les documents.
 13. **Non importées** : `ARTICLE_CORRESP_INCOHERENCE_JUSTIF`, `ARTICLE_CORRESP_REPLAY`, `CODE_TARIF_INPI`, `TYPE_FACTURATION`, `TYPE_HF`. Elles restent dans l'archive.
 14. **`rec.Client` existe encore** : la recopie, qui part au lot 10, y écrit. Plus aucun écran ne le lit.
+15. **Un client dont l'adresse n'était qu'un texte** dans RIG v2 a maintenant une adresse : il compte dans les statistiques « Créateurs ».
+16. **La voie d'une adresse** accepte 255 caractères au lieu de 70.
+17. **Le groupe « DS »** (clients divers spéciaux) manque dans la liste de RIG v2, qui l'écrit pourtant : il entre dans `fac.GroupeClient` avec le premier client qui le porte.
+18. **L'auteur** d'un article, d'une charge, d'un solde ou d'une écriture est le compte de l'agent (`soc.Compte.Id`), jamais son numéro de RIG v2 : un agent né dans la V3 n'est plus refusé.
+19. **Supprimer un taux de TVA** laisse au plan le compte créé avec lui, sans taux.

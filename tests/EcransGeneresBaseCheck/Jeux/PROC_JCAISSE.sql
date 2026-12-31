@@ -20,8 +20,8 @@ INSERT INTO fac.ModePaiement (Code, Libelle, TypeMode, EstActif)
 SELECT v.c, v.l, v.t, 0 FROM (VALUES (''CH'', ''Chèque'', ''CH''), (''ES'', ''Espèce'', ''ES''), (''CB'', ''Carte bancaire'', ''CB''),
     (''VI'', ''Virement LCL'', ''VI''), (''RBT'', ''Remboursement par chèque'', ''RBT'')) AS v (c, l, t)
 WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS m WHERE m.Code = v.c);
--- Un mode que la fiche d''un client a deja fait entrer (jeu.Client) n''a que son code pour libelle.
-UPDATE fac.ModePaiement SET Libelle = ''Chèque'' WHERE Code = ''CH'' AND Libelle = Code;';
+-- Un mode que la fiche d''un client a deja fait entrer (jeu.Client) n''a pas de libelle.
+UPDATE fac.ModePaiement SET Libelle = ''Chèque'' WHERE Code = ''CH'' AND Libelle IS NULL;';
 
 INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES
     (2300291, 'banc.l13.caisse1', 'CAISSE', 'Alice', 'L13C1', 'Mme', 0), (2300292, 'banc.l13.caisse2', 'GUICHET', 'Bruno', 'L13C2', 'M.', 0);

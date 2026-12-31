@@ -151,6 +151,8 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return IssueGeste.Refuser(IssueGeste.Ligne(idTexte, Utilise));
         }
+        // Le compte cree avec le taux reste au plan, sans taux : comme tout lien vers un disparu (facturation.md, decision 6).
+        await geste.EcrireAsync("UPDATE fac.Compte SET IdTauxTva = NULL WHERE IdTauxTva = @id", ct, new SqlParameter("@id", t.Id));
         await geste.EcrireAsync("DELETE FROM fac.TauxTva WHERE Id = @id", ct, new SqlParameter("@id", t.Id));
         var trace = new TraceGeste("reglage", $"le taux de TVA {t.Code}", idTexte, "a supprime",
             new { t.Code, t.Libelle, Taux = LecteurTauxTva.Taux(t.Valeur), Application = FormeLigne.Date(t.Application), t.Compte }, null);

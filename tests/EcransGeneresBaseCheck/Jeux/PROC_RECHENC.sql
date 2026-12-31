@@ -16,7 +16,7 @@ IF OBJECT_ID(N'v2.VENTILATION') IS NULL
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode)
 SELECT v.c, v.l, 0, v.t FROM (VALUES ('CHQ', 'Chèque', 'CH'), ('VIR', 'Virement', 'VI')) AS v (c, l, t)
 WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS m WHERE m.Code = v.c);
-UPDATE fac.ModePaiement SET Libelle = 'Virement', TypeMode = 'VI' WHERE Code = 'VIR' AND Libelle = Code;
+UPDATE fac.ModePaiement SET Libelle = 'Virement', TypeMode = 'VI' WHERE Code = 'VIR' AND Libelle IS NULL;
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (1600421, 'L6ALPHA', '411L6ALPHA', 'CLI ALPHA', 'C', 0, 0), (1600422, 'L6GAMMA', '411L6GAMMA', 'CLI GAMMA', 'C', 0, 0),
     (1600423, 'L6DELTA', '411L6DELTA', 'CLI DELTA', 'C', 0, 0);
