@@ -2154,6 +2154,9 @@
   padding: var(--rig-esp-4);
 }
 .rig-voile--haut { z-index: 93; background: rgba(0, 0, 0, .35); }
+/* Ouvert DANS un ecran plein, le voile reste dans son calque (88), donc sous la barre des onglets : il commence sous elle,
+   sinon elle cache le titre des fenetres hautes (« Client a facturer », 1500 x 900, 31/12/2026). */
+.rig-proc .rig-voile { top: var(--rig-bandeau-h, 39px); }
 .rig-apercu {
   display: flex; flex-direction: column; min-height: 0;
   width: min(900px, 92vw); height: min(88vh, 100%);
@@ -4461,7 +4464,7 @@
 /* Les deux dialogues autonomes prennent la matière des fenêtres du dossier.
    Ceux du guichet sont déjà dans le panneau de la commande. */
 .rig-tcw__dialogue {
-  width: min(780px, 96vw); max-height: 90vh; overflow: auto;
+  width: min(780px, 96vw); max-height: 100%; overflow: auto;
   display: flex; flex-direction: column; gap: var(--rig-esp-3);
   padding: var(--rig-esp-4); border-radius: 18px;
   color: var(--rig-texte); font-size: var(--rig-lettre);
@@ -4481,6 +4484,11 @@
   font: var(--rig-lettre-libelle)/1.5 var(--rig-font-mono);
 }
 .rig-tcw__dialogue-pied { display: flex; justify-content: flex-end; gap: var(--rig-esp-2); }
+/* Les blocs defilent, les gestes de la fenetre restent en vue. */
+.rig-tcw__dialogue > .rig-tcw__dialogue-pied {
+  position: sticky; bottom: calc(-1 * var(--rig-esp-4)); z-index: 4; flex-wrap: wrap;
+  margin-bottom: calc(-1 * var(--rig-esp-4)); padding: var(--rig-esp-2) 0 var(--rig-esp-4); background: linear-gradient(var(--rig-panneau-fond, var(--rig-surface)) 0 0), var(--rig-surface);
+}
 
 @media (max-width: 1200px) {
   .rig-tcw__dialogue-corps { grid-template-columns: minmax(0, 1fr); }

@@ -139,8 +139,15 @@ export const Habit = `
   border-radius: ${u(1.2)}; color: var(--rig-surface); background: var(--rig-texte); box-shadow: 0 ${u(.5)} ${u(1.4)} rgba(var(--na-ombre), .4); font-weight: 600; transform: translateX(-50%); }
 .rig-mc-dit button { flex: none; padding: 0 ${u(.2)}; border: 0; background: none; color: inherit; font: inherit; opacity: .75; cursor: pointer; }
 .rig-mc-dit button:hover { opacity: 1; }
-.rig-mc-dialogues { position: absolute; inset: 0 0 auto; z-index: 6; display: grid; gap: ${u(.6)}; }
-.rig-mc-dialogue { display: grid; gap: ${u(.55)}; max-height: calc(var(--mc-haut) * .6); overflow: auto; padding: ${u(.9)} ${u(1.1)}; animation: rig-mc-volet .3s cubic-bezier(.2, 1.2, .4, 1); }
+/* fix-ok: la fenetre se bornait a 60 % de l'ecran, pas a la place libre : son bas passait sous le bandeau des familles. Elle s'arrete
+   ou s'arrete le message (.rig-mc-dit), et au-dessus de lui quand il est la. */
+.rig-mc-dialogues { position: absolute; inset: 0 0 ${u(7.8)}; z-index: 6; display: flex; flex-direction: column; gap: ${u(.6)}; pointer-events: none; }
+.rig-mc-lettre:has(> .rig-mc-dit) > .rig-mc-dialogues { bottom: ${u(11.8)}; }
+.rig-mc-dialogue { display: grid; gap: ${u(.55)}; flex: 0 1 auto; overflow: auto; pointer-events: auto; padding: ${u(.9)} ${u(1.1)} 0; animation: rig-mc-volet .3s cubic-bezier(.2, 1.2, .4, 1); }
+/* Ses blocs defilent, ses boutons restent en vue : « Creer le courrier » passait sous le bas de la fenetre des 1500 x 900 (31/12/2026). */
+.rig-mc-dialogue > .rig-zone__actions { position: sticky; bottom: ${u(.14)}; z-index: 4; display: flex; flex-wrap: wrap; gap: ${u(.5)}; padding: ${u(.45)} 0 ${u(.66)}; margin-bottom: ${u(.14)}; background: linear-gradient(var(--rig-panneau-fond, var(--rig-surface)) 0 0), var(--rig-surface); }
+/* La suite d'un choix trop long s'aligne sous son texte, pas sous sa pastille. */
+.rig-mc-dialogue label:has(> input[type="radio"]) { padding-left: 1.7em; text-indent: -1.7em; }
 .rig-mc-page .rig-mc-dialogue { --rig-panneau-filet: inset 0 0 0 ${u(.14)} var(--rig-accent); }
 .rig-mc-dialogue fieldset { display: grid; gap: ${u(.3)}; margin: 0; padding: 0; border: 0; }
 .rig-mc-page .rig-mc-dialogue .rig-bouton { padding: ${u(.38)} ${u(.95)}; font-size: ${t(.84)}; }
@@ -199,7 +206,8 @@ export const Habit = `
   .rig-mc-lettre { grid-row: 3; margin: 0; }
   .rig-mc-lettre > .rig-mc-defile { mask: none; }
   .rig-mc-scene { padding-bottom: ${u(1)}; }
-  .rig-mc-dit { bottom: ${u(.8)}; }
+  .rig-mc-dit, .rig-mc-dialogues { bottom: ${u(.8)}; }
+  .rig-mc-lettre:has(> .rig-mc-dit) > .rig-mc-dialogues { bottom: ${u(4.8)}; }
   .rig-mc-colonne { grid-area: 4 / 1; height: ${u(34)}; }
   .rig-mc-colonne--droite { grid-column: 2; }
   .rig-mc-barre { position: sticky; bottom: 0; grid-row: 5; margin: 0; }
