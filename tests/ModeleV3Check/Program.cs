@@ -513,8 +513,6 @@ static class Refonte
         ("pcol.Solution", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleeDissolution"),
         ("pcol.Evenement", "la voie de recours que l'évènement suit (1 601 dans RIG_DEV) : le lien sert à la reprise des voies de recours (lot 31)", "NumeroSourceRecours"),
         ("pcol.Evenement", "la personne qu'une sanction vise (938 évènements de RIG_DEV), gardée avec l'évènement ; aucun écran ne la montre encore", "CiviliteSanctionne NomSanctionne PrenomSanctionne"),
-        // Lot 28 (RCS-013) : le navire grevé.
-        ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
     ];
 
     static Refonte()
