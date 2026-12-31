@@ -10,36 +10,6 @@ internal static partial class BancLrar
     // Le fichier V2 contient aussi le dézippeur du centre et les services GAGI et VidiGED.
     // Compiler les méthodes de réception originales, sans ces services. Un déplacement
     // de signature échoue explicitement, aucune décision n'est réécrite dans le témoin.
-    /// <summary>Les sources de RIG v2 jouées par le témoin des retours : celles de sa version de référence (dev, ae2c2f5fe), prises dans l'historique
-    /// git, lu et jamais modifié. Les fichiers du poste sont arrêtés au 31/08/2026 : ni le statut AARCFM tardif, ni la date saisie par un agent, ni la limite de
-    /// trois renvois, ni le poids et le prix du pli n'y sont.</summary>
-    private const string VersionV2 = "ae2c2f5fe";
-
-    private static async Task<string> SourcesAJourAsync(string racine, string sourcesV2)
-    {
-        var copie = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "rigv2-" + VersionV2);
-        foreach (var f in new[]
-        {
-            "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseRetourLaPosteEdiEntrant.cs", "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs",
-            "Edi/DLL/EdiMetier/EdiPlieuse/CmdPlieuseSuiviEdiSortant.cs", "Outils/DLL/RigTools/SQL/OBJETS/SuiviEnveloppe.cs", "Outils/DLL/RigTools/SQL/OBJETS/RemboursementEnveloppe.cs",
-            "Outils/DLL/RigMetier/Edition/LrarInfo.cs", "Outils/DLL/RigMetier/Edition/LrarDemat.cs", "Outils/DLL/RigMetier/Edition/eTypeReceptionLrar.cs",
-        })
-        {
-            var cible = Path.Combine(copie, f.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(cible)) continue;
-            var info = new System.Diagnostics.ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = Encoding.UTF8 };
-            foreach (var a in new[] { "-C", sourcesV2, "show", $"{VersionV2}:./{f}" }) info.ArgumentList.Add(a);
-            using var git = System.Diagnostics.Process.Start(info)!;
-            var erreur = git.StandardError.ReadToEndAsync();
-            var texte = await git.StandardOutput.ReadToEndAsync();
-            await git.WaitForExitAsync();
-            if (git.ExitCode != 0) throw new InvalidOperationException($"RIG v2 {VersionV2} : {f} illisible dans l'historique de {sourcesV2} ({(await erreur).Trim()}).");
-            Directory.CreateDirectory(Path.GetDirectoryName(cible)!);
-            await File.WriteAllTextAsync(cible, texte, new UTF8Encoding(true));
-        }
-        return copie;
-    }
-
     private static void ExtraireReception(string sourcesV2, string sortie)
     {
         var source = File.ReadAllText(Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs"));

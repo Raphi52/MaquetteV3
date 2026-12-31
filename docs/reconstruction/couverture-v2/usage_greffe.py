@@ -236,9 +236,9 @@ def comparer(usage):
 def essai():
     demandes = {'A': 3, 'B': 5, 'Z': 7, '': 1}
     faits = {
-        'écrans : la DLL, son _EXE et le processus de même nom': (
+        'écrans : la DLL, sauf un processus qui a sa ligne, et le processus de même nom': (
             ecrans(['PROC_X', 'PROC_A', 'B'], demandes, {'A': 'PROC_X.dll', 'B': 'PROC_X_EXE.exe'}),
-            ({'PROC_X': 8, 'PROC_A': 3, 'B': 5}, {'Z': 7, '(sans processus)': 1})),
+            ({'PROC_X': 3, 'PROC_A': 3, 'B': 5}, {'Z': 7, '(sans processus)': 1})),
         'documents : Crystal, modèle du greffe, minutes, hors inventaire': (
             documents(['Doss/BordLRAR.rpt', '3801_Avis', 'FACT', 'Impression des minutes (REDA)'],
                       {'BORDLRAR_LOT2': 4, '9999_AVIS': 6, 'FACT': 2, '(SANS CODE) JGTM': 9, '9999_AUTRE': 1}, '9999'),

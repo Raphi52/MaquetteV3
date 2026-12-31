@@ -96,7 +96,6 @@ internal static partial class BancLrar
         void Exiger(bool ok, string quoi, params string[] couverts) { exiger(ok, "LRAR : " + quoi); if (ok) foreach (var c in couverts) cas.Add(c); }
 
         // --- 6.0 Le temoin V2.
-        sourcesV2 = await SourcesAJourAsync(racine, sourcesV2);
         var sourceEntrant = Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs");
         var sortieTemoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-lrar") + Path.DirectorySeparatorChar;
         ExtraireReception(sourcesV2, sortieTemoin);

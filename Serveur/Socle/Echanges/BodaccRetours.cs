@@ -276,7 +276,7 @@ public static class RetoursBodacc
         foreach (var p in publiees)
         {
             var designation = (await SuitesSuppressionPcV2.DebiteurAsync(geste, p.NonInscrit is null ? p.Dossier : null, p.NonInscrit, ct)).Designation;
-            var adresse = await AdresseInitialeAsync(geste, p.IdAction, ct);
+            var adresse = await AdresseInitialeAsync(geste, p, ct);
             var demande = await DemandeAsync("BODCP", designation, p, p.Gestion);
             var destinataire = await DestinataireAsync(FluxEntrants.Couper(designation, 128)!, adresse);
             await LigneAsync(demande, "EFORMA1_1_IMP", 1, "signature", false, destinataire);
@@ -285,26 +285,39 @@ public static class RetoursBodacc
     }
 
     /// <summary>
-    /// _getInfoDestinataireIniByBodacc : le bloc d'adresse de la formalité d'origine. Sa première lettre d'envoi (EFORMA1), sinon sa première ligne imprimée hors
-    /// documents internes, sinon sa première demande d'édition EFORMA ; à chaque étape seule la PREMIÈRE compte (ordre d'impression de la V2, DemandePourServices.cs:56 et Demande.cs:1684), vide ou « Document interne » on passe à la suivante.
+    /// _getInfoDestinataireIniByBodacc (RIG v2 2026.6.6, BodaccEdiEntrant.cs:507-590) : le bloc d'adresse de la formalité d'origine. Sa première lettre d'envoi (EFORMA1),
+    /// sinon sa première ligne imprimée hors documents internes, sinon sa première demande d'édition EFORMA (ordre d'impression de la V2, DemandePourServices.cs:56 et
+    /// Demande.cs:1684) ; une adresse vide ou « Document interne » n'arrête pas la recherche. Rien sur l'action : les demandes du dossier, ou du non-inscrit par son numéro
+    /// (NonInscrit.cs:892), de la plus récente à la plus ancienne.
     /// </summary>
-    private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
+    private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, Publiee p, CancellationToken ct)
     {
-        const string Lignes = """
+        const string Exploitable = "i.INFDS_BLOC_ADRESSE <> '' AND i.INFDS_BLOC_ADRESSE NOT LIKE '%Document interne%' COLLATE Latin1_General_BIN2";
+        const string Lignes = $"""
             SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND {0} ORDER BY d.Id, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
+            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE @de AND @quoi AND {Exploitable}
+            ORDER BY d.Id @sens, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
             """;
-        foreach (var sql in new[]
+        foreach (var (de, valeur, sens) in new (string, object?, string)[]
         {
-            string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%'"),
-            string.Format(CultureInfo.InvariantCulture, Lignes, "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')"),
-            """
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
-            """,
+            ("d.IdAction = @v", p.IdAction, ""),
+            p.NonInscrit is null ? ("d.IdDossier = @v", p.Dossier, "DESC") : ("d.NumeroIndicatif = @v AND d.NumeroIndicatif LIKE '%ni%'", p.Gestion, "DESC"),
         })
-            await using (var r = await geste.LireAsync(sql, ct, new SqlParameter("@a", idAction)))
-                if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "Bloc") is { Length: > 0 } bloc && !bloc.Contains("Document interne", StringComparison.Ordinal)) return bloc;
+        {
+            if (valeur is null) continue;
+            foreach (var sql in new[]
+            {
+                Lignes.Replace("@quoi", "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%'", StringComparison.Ordinal),
+                Lignes.Replace("@quoi", "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')", StringComparison.Ordinal),
+                $"""
+                SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+                INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE @de AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' AND {Exploitable}
+                ORDER BY d.Id @sens, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+                """,
+            })
+                await using (var r = await geste.LireAsync(sql.Replace("@de", de, StringComparison.Ordinal).Replace("@sens", sens, StringComparison.Ordinal), ct, new SqlParameter("@v", valeur)))
+                    if (await r.ReadAsync(ct)) return FormeLigne.Texte(r, "Bloc");
+        }
         return null;
     }
 }
