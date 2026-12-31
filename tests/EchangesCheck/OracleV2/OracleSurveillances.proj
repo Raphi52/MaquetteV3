@@ -11,7 +11,6 @@
     <AssemblyName>OracleSurveillances</AssemblyName>
     <RootNamespace>OracleSurveillances</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591</NoWarn>
   </PropertyGroup>
 

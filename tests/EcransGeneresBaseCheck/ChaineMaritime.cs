@@ -94,7 +94,8 @@ internal static class ChaineMaritime
         Exiger(radie is { Fait: true } && await Etat() == "Radie", $"radiée à l'écran, sa radiation est à envoyer ({Dit(radie)})");
         await Envoi("radiation", HypothequesMaritimes.CodeRadiation);
 
-        var sources = Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } s ? s : @"D:\RigApplication\Source";
+        var sources = RigV3.Bancs.SourcesV2.Dossier;
+        Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
         var temoin = attendus.Count == prepares.Count && attendus.Count > 0 ? await TemoinMaritime.JouerAsync(racine, sources, attendus) : [];
         Exiger(temoin.Count == 3, $"les trois envois sont préparés ({prepares.Count})");
         for (var n = 0; n < temoin.Count; n++)

@@ -12,7 +12,6 @@
     <AssemblyName>OracleCasier</AssemblyName>
     <RootNamespace>OracleCasier</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414;CS0108</NoWarn>
   </PropertyGroup>
 

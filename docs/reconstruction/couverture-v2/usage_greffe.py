@@ -60,6 +60,8 @@ PARTENAIRES = {
     'Site web clients et commandes web': {'WEB_DEMANDE': 'WDMND_DATE', 'COMMANDE': 'CMMDE_DATE'},
     'Coffre-fort électronique (mandataires, procureur, Trésor)': {'DEMAT_CFEC': 'CFEC_DATE_CREATION'},
     'Interconnexion des juridictions': {'INTERJCT': None},
+    'Registres européens (BRIS)': {'BRIS_NOTIF': 'BRSNTF_DATE_CREATION', 'BRIS': None},
+    'Portail des sûretés mobilières (hypothèques maritimes)': {'HYPO': None},
 }
 # Les lettres « LRAR Premium » n'ont pas de date de création : celle de leur édition.
 SOURCES = {'LRAR_INFOS': '(SELECT DISTINCT LRARI_NUM_LRAR, 1 AS un FROM dbo.LRAR_INFOS WITH (NOLOCK) JOIN dbo.DEMANDE_EDITION WITH (NOLOCK)'

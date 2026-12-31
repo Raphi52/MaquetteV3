@@ -628,6 +628,7 @@ try
 
     // CA01 — chaque raccourci de la V2 est dans la fiche avec son ecran ; l'inventaire suit le code de la V2.
     // fix-ok: cause mesuree le 26/12/2026 -- le banc lisait les fichiers de D:\RigApplication (31/08), l'inventaire suit la version livree (SourcesV2).
+    Console.WriteLine(SourcesV2.Origine);
     if (SourcesV2.Presentes())
     {
         var duCode = LireToucheDeLaV2();

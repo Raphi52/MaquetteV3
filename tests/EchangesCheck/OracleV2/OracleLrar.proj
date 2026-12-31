@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- LE TEMOIN V2 DES RETOURS LA POSTE (lot 5 du plan-e9308773) : le code de RIG v2 qui integre les statuts La Poste des LRAR
-       Premium dans la base du greffe (EDI entrant POSTE_STATUTS), compile TEL QUEL depuis ses sources (SourcesV2,
-       D:\RigApplication\Source par defaut), sous .NET Framework 4.8 comme en production :
+       Premium dans la base du greffe (EDI entrant POSTE_STATUTS), compile TEL QUEL depuis ses sources (SourcesV2), sous .NET Framework 4.8 comme en production :
          - Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs (l'integration) ;
          - Outils\DLL\RigTools\SQL\OBJETS\SuiviEnveloppe.cs et RemboursementEnveloppe.cs (statuts, remboursement) ;
          - Outils\DLL\RigMetier\Edition\LrarInfo.cs, LrarDemat.cs et eTypeReceptionLrar.cs (la lettre, ses statuts, le mode
@@ -20,7 +19,6 @@
     <AssemblyName>OracleLrar</AssemblyName>
     <RootNamespace>OracleLrar</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
   </PropertyGroup>
 

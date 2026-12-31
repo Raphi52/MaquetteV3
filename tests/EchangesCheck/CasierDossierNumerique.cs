@@ -137,11 +137,10 @@ internal static partial class BancJudiciaire
     private static async Task CasierDossierAsync(Banc b, string racine, int nombre, Action<bool, string> exigerBrut)
     {
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Réponses du casier au dossier numérique : " + quoi);
-        if (!Directory.Exists(Sources2026)) { Exiger(false, $"les sources de RIG v2 2026.6.5 manquent ({Sources2026} ; RIGV2_SOURCES_2026)"); return; }
         await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
         var temoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-casier") + Path.DirectorySeparatorChar;
-        var (construit, dit) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleCasier.proj"), "--nologo", "-v:q", $"-p:OutputPath={temoin}", $"-p:SourcesV2={Sources2026}");
-        Exiger(construit == 0, "témoin : CasierJudiciaireEdiEntrant de RIG v2 2026.6.5 se compile tel quel (net48)" + (construit == 0 ? "" : " : " + string.Join(" | ", dit.Split('\n').Where(l => l.Contains("error")).Take(3))));
+        var (construit, dit) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleCasier.proj"), "--nologo", "-v:q", $"-p:OutputPath={temoin}", $"-p:SourcesV2={RigV3.Bancs.SourcesV2.Dossier}");
+        Exiger(construit == 0, "témoin : CasierJudiciaireEdiEntrant de RIG v2 se compile tel quel (net48)" + (construit == 0 ? "" : " : " + string.Join(" | ", dit.Split('\n').Where(l => l.Contains("error")).Take(3))));
         if (construit != 0) return;
         var (entree, sortie) = (Path.Combine(b.Dossier, "casier.txt"), Path.Combine(b.Dossier, "casier-v2.txt"));
         async Task<string[]?> RigV2(List<string> lignes)

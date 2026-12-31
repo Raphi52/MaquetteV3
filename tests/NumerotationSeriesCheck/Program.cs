@@ -200,10 +200,11 @@ await using (var cn = new SqlConnection(v2.Connexion))
     await using (var q = new SqlCommand("SET QUOTED_IDENTIFIER OFF", cn)) await q.ExecuteNonQueryAsync();
     await using (var p = new SqlCommand(definitionV2, cn)) await p.ExecuteNonQueryAsync();
 }
-var sourceV2 = Path.Combine(@"D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Stored Procedures", "GENERER_NUMERO.sql");
+const string sourceV2 = @"BaseDeDonnées\RigDatabase\dbo\Stored Procedures\GENERER_NUMERO.sql";
+Console.WriteLine(SourcesV2.Origine);
 string Normaliser(string s) => string.Join("\n", s.Replace("\r", "").TrimStart('\uFEFF').Split('\n').Select(l => l.TrimEnd())).Trim();
-if (File.Exists(sourceV2))
-    Exiger(Normaliser(definitionV2) == Normaliser(File.ReadAllText(sourceV2)),
+if (SourcesV2.Lire(sourceV2) is { } octetsV2)
+    Exiger(Normaliser(definitionV2) == Normaliser(Encoding.UTF8.GetString(octetsV2)),
         "le GENERER_NUMERO deploye dans RIG_DEV est celui de la source code_v2 (GENERER_NUMERO.sql), au caractere pres");
 else
     Reste($"comparer le GENERER_NUMERO de RIG_DEV a sa source : {sourceV2} absent de ce poste");

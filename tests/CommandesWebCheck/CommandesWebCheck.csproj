@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="../Communs/LiensDuJeu*.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/SourcesV2.cs" />
     <Compile Include="BaseRejet.cs" />
     <Compile Include="BaseDocuments.cs" />
     <Compile Include="BaseNonInscrits.cs" />

@@ -1,0 +1,11 @@
+<Project>
+  <!-- Les sources de RIG v2 que compilent les temoins de ce dossier : celles que choisit tests/Communs/SourcesV2.cs, dont la version
+       de reference est lue ici. Un banc les donne toujours par « -p:SourcesV2 » ; ceci sert au temoin construit a la main. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup Condition="'$(SourcesV2)' == ''">
+    <SourcesV2>$(RIGV2_SOURCES)</SourcesV2>
+    <VersionRigV2>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../Communs/SourcesV2.cs')), 'VersionLivree = .([0-9.]+)').get_Groups().get_Item(1).get_Value())</VersionRigV2>
+    <SourcesV2 Condition="'$(SourcesV2)' == '' And Exists('D:\Temp\rig-v2-$(VersionRigV2)\Source')">D:\Temp\rig-v2-$(VersionRigV2)\Source</SourcesV2>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+  </PropertyGroup>
+</Project>

@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/SourcesV2.cs" />
   </ItemGroup>
 </Project>

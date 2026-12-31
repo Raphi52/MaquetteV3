@@ -15,7 +15,6 @@
     <AssemblyName>OracleInfogreffe</AssemblyName>
     <RootNamespace>OracleInfogreffe</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169;CS0105</NoWarn>
   </PropertyGroup>
 

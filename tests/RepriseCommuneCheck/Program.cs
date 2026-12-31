@@ -9,7 +9,7 @@ using RigV3.Serveur.Socle.Echanges;
 
 // Banc des BASES COMMUNES de l'ancien RIG dans la V3 (lot 3 du plan « Copie de dev de RIG v3 enrichie », plan-a07e514f, 29/11/2026).
 //   1. LE SCHEMA : chaque table du schema commun (Base\migrations\REC-001_base-commune.sql) a les colonnes de sa classe generee de
-//      RIG v2 (« Champs X de type T NULL/NOT NULL dans la BD »), une par une -- sources lues dans D:\RigApplication (ou RIGV2_SOURCES) ;
+//      RIG v2 (« Champs X de type T NULL/NOT NULL dans la BD »), une par une -- sources de tests/Communs/SourcesV2.cs (RIGV2_SOURCES) ;
 //   2. LA REPRISE (Serveur\Recopie\RepriseCommune.cs) depuis des bases V2 d'ESSAI du poste, designees par REGLAGE (configuration en
 //      memoire, puis variables d'environnement) : chaque table copiee, ses lignes relues et COMPAREES UNE A UNE a la source par le
 //      banc lui-meme (valeurs, NULL, textes de plus de 8 000 caracteres, binaires, identifiants gardes), le journal commun.Reprise ;
@@ -98,8 +98,9 @@ Exiger(RepriseCommune.Tables.Select(t => t.Nom).Order().SequenceEqual(
 Exiger(await Valeur(schemaV3.Connexion, "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('v2')") is 0,
     "schema : la migration ne cree aucune table v2 (v2 = ce que le transfert de la base du greffe ecrit, RecopieTransfertCheck)");
 
-var sourcesV2 = Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } s ? s : @"D:\RigApplication";
-string Classe(TableCommune t) => Path.Combine(sourcesV2, "Source", "Outils", "DLL", t.Nom switch
+var sourcesV2 = RigV3.Bancs.SourcesV2.Dossier;
+Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
+string Classe(TableCommune t) => Path.Combine(sourcesV2, "Outils", "DLL", t.Nom switch
 {
     var n when n.StartsWith("WIKI_", StringComparison.Ordinal) => Path.Combine("RigBaseWiki", "WIKI", n + ".cs"),
     var n when n.StartsWith("CONTROLE_VIDIGED", StringComparison.Ordinal) => Path.Combine("RigBaseGreffe", "GREFFE", n + ".cs"),

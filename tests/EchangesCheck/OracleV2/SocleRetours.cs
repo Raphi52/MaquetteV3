@@ -167,6 +167,9 @@ namespace RIG.METIER
             id = Champ("DSSRC_ID_DSRCS", new DBInt());
         }
 
+        /// <summary>DossierRCS.cs:1698.</summary>
+        public List<Demande> Demandes => Demande.Lire("DMND_ID_DSRCS = " + id.Valeur + " order by DMND_ID_DMND", greffe);
+
         /// <summary>DossierRCS.cs:599-615 et Metier.cs:324-350 : la denomination d'usage de l'inscrit PM, sinon civilite, nom d'usage (ou patronyme), prenom, ne(e).</summary>
         public string Designation
         {
@@ -226,6 +229,8 @@ namespace RIG.METIER
             var n = new NonInscrit(greffe);
             return n.Lire("SELECT NON_INSCRIT.* FROM NON_INSCRIT WHERE NINSC_ID_NINSC = " + id) ? n : null;
         }
+        /// <summary>NonInscrit.cs:892 : ses demandes, par son numéro.</summary>
+        public List<Demande> Demandes => Demande.Lire("DMND_NUM_INDICATIF = '" + NINSC_NUM_NON_INSCRIT.Valeur + "' AND DMND_NUM_INDICATIF like '%ni%'", greffe);
         public string Designation => pm.Valeur ? denomination.Valeur
             : civilite + " " + usage + " " + prenoms + (patronyme.Valeur != usage.Valeur ? (civilite.Valeur == "MR" ? " né " : civilite.Valeur == "MME" || civilite.Valeur == "MLLE" ? " née " : " né(e) ") + patronyme : "");
     }
@@ -241,7 +246,8 @@ namespace RIG.METIER
         public DBInt DMND_ID_ACTRC { get; } = new DBInt();
         public DBString DMND_NOM { get; } = new DBString();
         public DBString DMND_NUM_INDICATIF { get; } = new DBString();
-        private Demande(int id, string greffe, string processus) { this.id = id; this.greffe = greffe; this.processus = processus; }
+        public DBInt DMND_ID_DMND_DEMANDE { get; } = new DBInt();
+        private Demande(int id, string greffe, string processus) { this.id = id; DMND_ID_DMND_DEMANDE.Valeur = id; this.greffe = greffe; this.processus = processus; }
 
         public static Demande CreateDemande(string nom, string indicatif, string processus, SqlRigConnection cnx)
         {
@@ -258,11 +264,13 @@ namespace RIG.METIER
         public LigneEdition AddLigneEdition(string modele, string imprimante, RIG.TOOLS.IMPRIMANTES.eBac bac, int exemplaires, bool differe, string sceau, bool rectoVerso)
             => new LigneEdition { Modele = modele, Rang = ++rang, Sceau = sceau, RectoVerso = rectoVerso, Differe = differe, Imprimante = imprimante };
 
-        internal static List<Demande> DeLAction(int action, string greffe)
+        internal static List<Demande> DeLAction(int action, string greffe) => Lire("DMND_ID_ACTRC = " + action + " order by DMND_ID_DMND", greffe);
+
+        internal static List<Demande> Lire(string filtre, string greffe)
         {
             var l = new List<Demande>();
             using (var cn = new SqlRigConnection(greffe))
-            using (var dr = cn.select("SELECT DMND_ID_DMND, DMND_CODE_PROSS FROM DEMANDE WHERE DMND_ID_ACTRC = " + action + " order by DMND_ID_DMND"))
+            using (var dr = cn.select("SELECT DMND_ID_DMND, DMND_CODE_PROSS FROM DEMANDE WHERE " + filtre))
                 while (dr.Read()) l.Add(new Demande(dr.GetIntValeur("DMND_ID_DMND"), greffe, dr["DMND_CODE_PROSS"].ToString()));
             return l;
         }

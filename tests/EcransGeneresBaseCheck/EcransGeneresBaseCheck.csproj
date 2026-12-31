@@ -19,6 +19,7 @@
   <ItemGroup>
     <Compile Include="../Communs/LiensDuJeu*.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/SourcesV2.cs" />
     <Compile Include="Blocs.cs" />
     <Compile Include="ChoixEndettement.cs" />
     <Compile Include="ChaineMaritime.cs" />

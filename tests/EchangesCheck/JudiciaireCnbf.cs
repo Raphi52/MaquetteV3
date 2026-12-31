@@ -15,14 +15,10 @@ using RigV3.Serveur.Socle.Echanges;
 //   D. l'interrupteur eteint, le secret jamais montre, un annuaire en panne.
 internal static partial class BancJudiciaire
 {
-    /// <summary>RIG v2 livre le 15/12/2026 : la reference des nouveautes posees apres le 31/08/2026.</summary>
-    private static string Sources2026 => Environment.GetEnvironmentVariable("RIGV2_SOURCES_2026") is { Length: > 0 } s ? s : @"D:\Temp\rig-v2-2026.6.5\Source";
-
     private static async Task CnbfAsync(Banc b, string racine, Action<bool, string> exigerBrut)
     {
         void Exiger(bool ok, string quoi) => exigerBrut(ok, "Annuaire des avocats (CNBF) : " + quoi);
         static string T(object? v) => Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim() ?? "";
-        if (!Directory.Exists(Sources2026)) { Exiger(false, $"les sources de RIG v2 2026.6.5 manquent ({Sources2026} ; RIGV2_SOURCES_2026)"); return; }
         using var faux = new FauxFnig { Entetes = ["Authorization", "Accept", "Accept-Encoding"] };
         const string s = ReglagesAnnuaireCnbf.Section, i = ReglagesAnnuaireIdenum.Section;
         (string, string?)[] cles = [(s + ":Url", faux.Url + "/apollon/utilisateur/"), (s + ":Identifiant", "ext_banc_01"), (s + ":Secret", "secret/du banc+1"), (i + ":Url", faux.Url + "/idenum"), (i + ":Service", "GRP_BANC"), (i + ":Cle", "cle/du banc"), (i + ":Version", "1.0")];
@@ -73,12 +69,12 @@ internal static partial class BancJudiciaire
         var temoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-cnbf") + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(temoin);
         // _CreerTRID et _GetSirenPartie, tels quels : le reste de TRIDEdiSortant.cs lit les bases de RIG v2.
-        var trid = (await File.ReadAllTextAsync(Path.Combine(Sources2026, @"Edi\DLL\EdiMetier\EdiFluxTRID\TRIDEdiSortant.cs"))).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var trid = (await File.ReadAllTextAsync(Path.Combine(RigV3.Bancs.SourcesV2.Dossier, @"Edi\DLL\EdiMetier\EdiFluxTRID\TRIDEdiSortant.cs"))).Replace("\r\n", "\n", StringComparison.Ordinal);
         var (debut, fin) = (trid.IndexOf("\t\tprivate TRID_ENVOI _CreerTRID(", StringComparison.Ordinal), trid.IndexOf("\t\tprivate string _GetNumeroRole(", StringComparison.Ordinal));
         var extrait = Path.Combine(b.Dossier, "ExtraitTrid.cs");
         await File.WriteAllTextAsync(extrait, "using System;\nnamespace RIG.EDI.EdiFluxTRID {\n\tpublic partial class ExtraitTrid {\n" + trid[debut..fin] + "\t}\n}\n");
-        var (construit, dit) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleCnbf.proj"), "--nologo", "-v:q", $"-p:OutputPath={temoin}", $"-p:SourcesV2={Sources2026}", $"-p:ExtraitTrid={extrait}");
-        Exiger(construit == 0, "témoin : les annuaires et l'envoi de RIG v2 2026.6.5 se compilent tels quels (net48)" + (construit == 0 ? "" : " : " + string.Join(" | ", dit.Split('\n').Where(l => l.Contains("error")).Take(3))));
+        var (construit, dit) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleCnbf.proj"), "--nologo", "-v:q", $"-p:OutputPath={temoin}", $"-p:SourcesV2={RigV3.Bancs.SourcesV2.Dossier}", $"-p:ExtraitTrid={extrait}");
+        Exiger(construit == 0, "témoin : les annuaires et l'envoi de RIG v2 se compilent tels quels (net48)" + (construit == 0 ? "" : " : " + string.Join(" | ", dit.Split('\n').Where(l => l.Contains("error")).Take(3))));
         if (construit != 0) return;
         var (liste, sortie) = (Path.Combine(b.Dossier, "cnbf.txt"), Path.Combine(b.Dossier, "cnbf-v2.txt"));
         await File.WriteAllLinesAsync(liste, avocats.Select(a => string.Join('\t', a.Siren, a.Nom, a.Cnbf)));
@@ -165,6 +161,6 @@ internal static partial class BancJudiciaire
             var obtenu = Donnees(DocumentsTribunalDigital.Composer([(envois[n], n, "piece.pdf")], codes, "SES", DateTime.Now));
             if (Donnees(attendu) != obtenu) differentsTrid.Add($"{Donnees(attendu)} / {obtenu}");
         }
-        Exiger(differentsTrid.Count == 0, $"{envois.Count - differentsTrid.Count}/{envois.Count} envois au portail aux données de RIG v2 2026.6.5, dont {envois.Count(e => e.Coffre && e.ParCnbf == true)} destinés par CNBF{(differentsTrid.Count == 0 ? "" : " ; " + string.Join(" ; ", differentsTrid.Take(3)))}");
+        Exiger(differentsTrid.Count == 0, $"{envois.Count - differentsTrid.Count}/{envois.Count} envois au portail aux données de RIG v2, dont {envois.Count(e => e.Coffre && e.ParCnbf == true)} destinés par CNBF{(differentsTrid.Count == 0 ? "" : " ; " + string.Join(" ; ", differentsTrid.Take(3)))}");
     }
 }

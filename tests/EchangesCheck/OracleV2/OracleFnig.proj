@@ -12,7 +12,6 @@
     <AssemblyName>OracleFnig</AssemblyName>
     <RootNamespace>OracleFnig</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162</NoWarn>
   </PropertyGroup>
 
