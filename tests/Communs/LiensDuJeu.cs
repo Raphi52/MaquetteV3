@@ -199,7 +199,7 @@ internal static partial class LiensDuJeu
                @x = STRING_AGG(CAST(n.Valeur AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id),
                @u = STRING_AGG(CAST(CASE WHEN c.name <> N'Id' THEN c.name + N' = ' + n.Valeur END AS nvarchar(max)), N', ')
         FROM sys.columns AS c LEFT JOIN sys.default_constraints AS k ON k.object_id = c.default_object_id
-        CROSS APPLY (SELECT CASE WHEN c.is_nullable = 1 AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'NULLIF(l.' + c.name + N', N'''')' WHEN c.name LIKE N'IdCompte%' THEN N'ISNULL((SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = l.' + c.name + N'), l.' + c.name + N')' WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name
+        CROSS APPLY (SELECT CASE WHEN c.is_nullable = 1 AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'NULLIF(l.' + c.name + N', N'''')' WHEN c.name LIKE N'IdCompte%' THEN N'ISNULL((SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = l.' + c.name + N'), ' + CASE WHEN N'{1}' = N'fac' THEN N'(SELECT k.Id FROM soc.Compte AS k WHERE k.Id = l.' + c.name + N')' ELSE N'l.' + c.name END + N')' WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name
             ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' WHEN N'{1}' = N'fac' AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'N''''' ELSE N'0' END) + N')' END AS Valeur) AS n
         WHERE c.object_id = OBJECT_ID(N'{1}.{0}');
         SET @s = N'CREATE VIEW jeu.{0} AS SELECT ' + @v + N'/*enplus*/ FROM (SELECT 1 AS u) AS u LEFT JOIN {1}.{0} AS v ON 1 = 1 WHERE v.Id IS NOT NULL;';

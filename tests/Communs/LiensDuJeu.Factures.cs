@@ -8,12 +8,13 @@ namespace RigV3.Bancs;
 /// </summary>
 internal static partial class LiensDuJeu
 {
-    private static readonly (string V2, string V3)[] LesPieces =
+    // Des proprietes, pas des champs : l'ordre d'initialisation des champs d'une classe en plusieurs fichiers n'est pas garanti.
+    private static (string V2, string V3)[] LesPieces =>
         [("FACTURE", "Facture"), ("ARTICLE_UTILISE", "LigneFacture"), ("ENCAISSEMENT", "Encaissement"), ("VENTILATION", "Ventilation"), ("RECLAMATION_REFUS_A_FACTURER", "FraisAFacturer"), ("LETTRAGE", "Lettrage"),
             ("INPI_REVERSEMENTS", "ReversementInpi"), ("TRANSACTION_BANQUE", "PaiementEnLigne"), ("ENCAISSEMENT_RECUS_REJETES", "EncaissementRejete")];
 
     /// <summary>Celles qu'un banc recopie de RIG v2 telles quelles : jeu.FactureV2, jeu.LigneFactureV2...</summary>
-    private static readonly (string V2, string V3)[] PiecesDeV2 = [.. LesPieces.Take(4)];
+    private static (string V2, string V3)[] PiecesDeV2 => [.. LesPieces.Take(4)];
 
     /// <summary>La vue et le declencheur d'une piece : ceux d'une table <see cref="Simples"/>, dans fac ; une facture deja la se reconnait a son numero.</summary>
     private static string VueDeLaPiece(string table) => EcrireSimple("fac", table)

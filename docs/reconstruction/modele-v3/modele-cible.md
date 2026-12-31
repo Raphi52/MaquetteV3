@@ -1674,7 +1674,7 @@ Fait au lot 23, écarts compris : [facturation.md](facturation.md).
 
 ```mermaid
 erDiagram
-    fac_Client ||--o{ Facture : "IdClient"
+    fac_Client |o--o{ Facture : "IdClient"
     fac_Payeur |o--o{ Facture : "IdPayeur"
     rcs_Demande |o--o{ Facture : "IdDemande"
     Facture |o--o{ LigneFacture : "IdFacture"
@@ -1837,7 +1837,7 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `fac.Facture` | une facture ou un avoir, avec le nom et l'adresse facturés écrits dessus | `NumeroFacture` | IdClient → `fac.Client`, IdPayeur → `fac.Payeur`?, IdDemande → `rcs.Demande`?, IdCompte → `soc.Compte`? | TypePiece : Facture, Avoir ; NiveauRelance ; SignatureV2 gardée | DateFacture, DateComptabilisation ; MontantTtc, MontantTva decimal(19,4) |
+| `fac.Facture` | une facture ou un avoir, avec le nom et l'adresse facturés écrits dessus | `NumeroFacture` | IdClient → `fac.Client`?, IdPayeur → `fac.Payeur`?, IdDemande → `rcs.Demande`?, IdCompte → `soc.Compte`? | TypePiece : Facture, Avoir ; NiveauRelance ; SignatureV2 gardée | DateFacture, DateComptabilisation ; MontantTtc, MontantTva decimal(19,4) |
 | `fac.LigneFacture` | une prestation facturée ou à facturer | `IdFacture`, `Ordre` | IdFacture → `fac.Facture`?, IdAffaire → `rcs.Affaire`, IdClient → `fac.Client`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`? | CodeArticle ; EstProvisionnelle | CreeLe ; montants HT, TTC, débours decimal(19,4) |
 | `fac.EnteteFacture` | l'en-tête légal du greffe à partir d'une date | `DateDebut` | — | — | DateDebut |
 | `fac.Encaissement` | un paiement reçu | — | IdArrivee → `rcs.Arrivee`?, IdBanque → `fac.Banque`?, IdCompte → `soc.Compte`? | ModePaiement ; EstRemis | DateEncaissement, DateComptabilisation ; Montant decimal(19,4) |

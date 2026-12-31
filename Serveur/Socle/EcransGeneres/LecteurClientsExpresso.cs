@@ -783,7 +783,7 @@ internal sealed class LecteurProvisionsClients : IRechercheEcran
                    e.Montant AS ENCMT_MONTANT, e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, COUNT(*) OVER () AS Total
             FROM rcs.Demande AS d
             INNER JOIN fac.ClientNomme AS c ON c.Id = d.IdClient
-            OUTER APPLY (SELECT TOP (1) en.Montant, en.ModePaiement, en.NumeroTitre AS ENCMT_NUMERO_TITRE, en.DateEncaissement
+            OUTER APPLY (SELECT TOP (1) en.Montant, en.ModePaiement, en.NumeroTitre, en.DateEncaissement
                          FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS en ON en.Id = v.IdEncaissement
                          WHERE v.IdAffaire = d.IdAffaire AND v.IdClient = c.Id ORDER BY v.Id) AS e
             WHERE d.CodeFonction = 'FACT' AND d.Nom LIKE @prefixe {f.EnSuite}

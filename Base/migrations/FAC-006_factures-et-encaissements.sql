@@ -24,7 +24,7 @@ CREATE TABLE fac.Facture (
     TypePiece nvarchar(1) NOT NULL CONSTRAINT DF_Facture_TypePiece DEFAULT N'F' CONSTRAINT CK_Facture_TypePiece CHECK (TypePiece IN (N'F', N'A')),  -- facture, avoir
     DateFacture datetime2(3) NOT NULL,
     NumeroDemande nvarchar(32) NOT NULL,
-    IdClient int NOT NULL CONSTRAINT FK_Facture_Client REFERENCES fac.Client (Id),
+    IdClient int NULL CONSTRAINT FK_Facture_Client REFERENCES fac.Client (Id),           -- vide : une facture ecrite sans client (depot d'un document judiciaire)
     IdPayeur int NULL CONSTRAINT FK_Facture_Payeur REFERENCES fac.Payeur (Id),
     MontantTtc decimal(19,4) NOT NULL,
     MontantTva decimal(19,4) NULL,

@@ -29,7 +29,7 @@ public static class LectureEncaissements
     private const string Requete = """
         SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.Libelle, f.IdClient AS FACTU_ID_CLIEN, c.Nom, c.Abrege,
                ROUND(ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdAffaire = d.IdAffaire AND v.IdClient = f.IdClient), 0)
-                     - ISNULL((SELECT SUM(x.MontantTtc) FROM (SELECT DISTINCT ff.NumeroFacture, ISNULL(ff.MontantTtc, 0) AS FACTU_MONTANT_TTC
+                     - ISNULL((SELECT SUM(x.MontantTtc) FROM (SELECT DISTINCT ff.NumeroFacture, ISNULL(ff.MontantTtc, 0) AS MontantTtc
                                                                      FROM fac.Facture AS ff JOIN fac.LigneFacture AS u ON u.NumeroFacture = ff.NumeroFacture
                                                                      WHERE u.IdAffaire = d.IdAffaire AND ff.IdClient = f.IdClient) AS x), 0), 2) AS SoldeAffaireClient,
                ROUND(ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdAffaire = d.IdAffaire), 0)

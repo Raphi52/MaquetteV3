@@ -201,7 +201,7 @@ Exiger(await Texte(v3.Connexion, $"""
     FROM imp.Import WHERE Id = {id};
     """) == "Import/Fini/dates/25/25/0/0/ess.Client=5:5:0,ess.Facture=20:20:0/ess=Fini/instantane",
        "A. journal imp.Import : debut, fin, etat Fini, totaux (25 lues, 25 ecrites), totaux par table, domaine Fini, instantane nomme");
-Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE name = N'FK_Facture_Client' AND is_not_trusted = 0 AND is_disabled = 0;") is 1,
+Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE name = N'FK_Facture_Client' AND parent_object_id = OBJECT_ID(N'ess.Facture') AND is_not_trusted = 0 AND is_disabled = 0;") is 1,
        "A. la cle etrangere FK_Facture_Client reste fiable apres l'ecriture par SqlBulkCopy (regles.md R3)");
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0,
        "A. l'instantane de la base V2 est supprime a la fin");
