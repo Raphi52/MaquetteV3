@@ -91,6 +91,7 @@ internal static partial class BancInfogreffe
         var pieces = await FluxReelsAsync(edi, TransmissionsInfogreffe.CodeJudiciaire);
         Exiger(actes.Count >= 100 && pieces.Count >= 200, $"témoin : {actes.Count} index d'actes et {pieces.Count} index de pièces judiciaires envoyés par RIG v2 les 16 et 17/02/2026");
         await RemplirAsync(rig, bg, Ids(actes), Ids(pieces));
+        await Sql(bg, "CREATE VIEW pcol.Mandataire AS SELECT * FROM pcol.AvocatNomme");   // ici l'avocat et son nom sont une seule table
 
         // « Remis a envoyer » : l'etat d'avant l'envoi, que la copie du 24/03 n'a plus. Tout le reste est la ligne telle quelle.
         await Sql(bg, "UPDATE rcs.ActeDepose SET EtatInfogreffe = CASE WHEN Id IN (SELECT Id FROM dbo.Tires) THEN '1' ELSE EtatInfogreffe END;");

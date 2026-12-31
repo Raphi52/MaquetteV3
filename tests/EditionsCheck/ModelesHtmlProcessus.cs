@@ -159,6 +159,7 @@ internal static partial class Programme
             await File.WriteAllBytesAsync(illisible, texteV2 is null ? docV2 : octetsV3);
             return new(xmlEgal, false, champsV2.Count, 0, $"Word ne lit pas le document de {(texteV2 is null ? "RIG v2" : "la V3")} ({illisible})");
         }
+        if (champsV2.Any(c => champsV3.Any(d => d.Champ == c.Champ && CiviliteDeLaListe(c.Champ, c.Valeur, d.Valeur)))) (texteV2, texteV3) = (CivilitesDeLaListe(texteV2), CivilitesDeLaListe(texteV3));
         var (manquent, deTrop, total) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
         // Un document que le service Word de RIG v2 a reenregistre colle parfois deux mots (« MONTBONNOT-SAINT-MARTINRCS ») : les memes caracteres dans le meme ordre suffisent.
         static string Colle(string[] lignes) => string.Concat(lignes.Select(SansTypographie).SelectMany(x => x).Where(x => !char.IsWhiteSpace(x)));
@@ -182,6 +183,8 @@ internal static partial class Programme
         }
         return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots{(docx is null ? "" : ", version Word")}" : string.Join(" ; ", ecarts.Take(5)));
     }
+
+    private static string[] CivilitesDeLaListe(string[] lignes) => [.. lignes.Select(l => Regex.Replace(l, @"\b(Mr|Mme|Mlle|Me)\b", m => m.Value.ToUpperInvariant()))];
 
     /// <summary>Un code de modele en nom de fichier (« 3801_FICHE_CON/MAH »).</summary>
     private static string NomSur(string code) => string.Join("_", code.Split(Path.GetInvalidFileNameChars()));

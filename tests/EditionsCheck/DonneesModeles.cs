@@ -282,6 +282,10 @@ internal static partial class Programme
         .Replace("\r\n", "\n", StringComparison.Ordinal).Replace(";cr;;lf;", "\n", StringComparison.Ordinal).Replace(";cr;", "\n", StringComparison.Ordinal).Replace('\r', '\n')
         .Replace("¤", "", StringComparison.Ordinal);
 
+    /// <summary>La civilite d'une partie s'ecrit comme dans sa liste (FK_Identite_Civilite, lot 31 du plan-ed72ac5b) : « MR » ; RIG v2 garde le « Mr » tape sur 4 421 parties, a cote de 134 063 « MR » (RIG_DEV,
+    /// 31/12/2026 ; 4447475).</summary>
+    private static bool CiviliteDeLaListe(string champ, string v2, string v3) => champ.EndsWith("[civilité]", StringComparison.Ordinal) && v2 is ("Mr" or "Mme" or "Mlle" or "Me") && v3 == v2.ToUpperInvariant();
+
     /// <summary>Les ecarts entre les champs qu'un modele lit dans le XML de RIG v2 et dans celui de la V3.</summary>
     private static List<string> EcartsDeChamps(List<(string Champ, string Valeur)> champsV2, List<(string Champ, string Valeur)> champsV3)
     {
@@ -292,6 +296,7 @@ internal static partial class Programme
             if (!b.TryGetValue(champ, out var v)) ecarts.Add($"{champ} absent de la V3 (V2 « {Court(valeur)} »)");
             // Le modele neuf range le sexe d'une demande de casier en « M » ou « F » (RCS-011, CK_DemandeCasier_Sexe) ; RIG v2 garde le « m » que l'agent a tape (4448433).
             else if (champ.EndsWith("[sexe]", StringComparison.Ordinal) && (valeur is "m" or "f") && v == valeur.ToUpperInvariant()) continue;
+            else if (CiviliteDeLaListe(champ, valeur, v)) continue;
             else if (v != valeur && SansTypographie(v) != SansTypographie(valeur)) ecarts.Add($"{champ} = « {Court(valeur)} » (V3 « {Court(v)} »)");
         // Un champ vide que RIG v2 n'a pas ecrit n'imprime rien : le document, compare mot a mot (« --documents »), le juge.
         foreach (var (champ, valeur) in champsV3.Where(c => c.Valeur.Length > 0 && !a.ContainsKey(c.Champ))) ecarts.Add($"{champ} en trop dans la V3 (« {Court(valeur)} »)");
