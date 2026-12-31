@@ -45,11 +45,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     l'INTERVENANT, le premier dirigeant representant legal vivant (DossierRCS.GetDirigeantsRepresentantLegauxVivants,
 ///     DossierRCS.cs ; FONCTION_DIRIGEANT.R_FONCTIONDI_REP_LEGAL, non supprime, par numero d'ordre) : nom, civilite, SIREN,
 ///     naissance, adresse. Toutes « copie de la decision » ;
-///   - v2.CHEF_DEMANDE si le reglage CodeChef est donne (PrepaChefDemande, :345-363) : texte libre = la date de cloture de
+///   - pcol.ChefDemande si le reglage CodeChef est donne (PrepaChefDemande, :345-363) : texte libre = la date de cloture de
 ///     l'exercice, sinon le texte du code chef ;
 ///   - v2.APPEL_AFFAIRE : l'appel au cabinet, numero 1, type de classement, heure (PrepaAppelAffaire, :364-367 ; la fabrique
 ///     AppelAffaire.CreateAppelAffaire, celle d'EcrivainRetourAudience.InsererAppelAsync) ;
-///   - v2.DECISION_JUDICIAIRE (PrepaDecisionjudiciaire, :368-388 ; l'ecriture d'EcrivainMiseAuPointChambres.CreerDecisionAsync,
+///   - pcol.Decision (PrepaDecisionjudiciaire, :368-388 ; l'ecriture d'EcrivainMiseAuPointChambres.CreerDecisionAsync,
 ///     puis ce que l'injonction y pose) : type du reglage, sens general ACCTT / REJTT selon R_TYPEDECISI_ACCEPTE, avec piece
 ///     numerisee, GED du type, date prevue, juge, greffier, ressort / contradictoire / avant dire droit « 0 », archivage « 0 » ;
 ///   - pcol.Evenement : ceux de creation du code affaire, survenus du jour (PrepaEveDeProcedureLieAuCodeAffaire, :426-431, _Sauve :591-596), puis la
@@ -549,16 +549,13 @@ internal static class InjonctionsIsurv
             var texte = cloture is { } dc ? FormeLigne.Date(dc)
                 : await RelancesRsurv.Scalaire(geste, "SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct,
                                                new SqlParameter("@c", codeChef)) as string;
-            var chef = new Dictionary<string, object?> { ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte };
+            var chef = new Dictionary<string, object?> { ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)1, ["TypeChef"] = codeChef, ["Precisions"] = texte };
             // Le texte de la demande (ChefDemande.ConstruireTexteDemande a la sauvegarde, ChefDemande.cs:368-395) : le modele du code chef, « [Libre] » = le texte libre, les autres balises
-            // vides ; la monnaie est celle par defaut de la table V2.
-            var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
-            if (colChef.Contains("CHFDM_TEXTE_DEMANDE")
-                && await RelancesRsurv.Scalaire(geste, "SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
-                chef["CHFDM_TEXTE_DEMANDE"] = new[] { "[Somme]", "[Somme1]", "[Date1]", "[Date2]", "[TauxInteret]", "[TypeInteret]" }.Aggregate(modele, (t, balise) => t.Replace(balise, "", StringComparison.Ordinal))
+            // vides.
+            if (await RelancesRsurv.Scalaire(geste, "SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
+                chef["TexteDemande"] = new[] { "[Somme]", "[Somme1]", "[Date1]", "[Date2]", "[TauxInteret]", "[TypeInteret]" }.Aggregate(modele, (t, balise) => t.Replace(balise, "", StringComparison.Ordinal))
                     .Replace("[Libre]", texte, StringComparison.Ordinal);
-            if (colChef.Contains("CHFDM_MONNAIE")) chef["CHFDM_MONNAIE"] = "EUR";
-            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", chef, ct);
+            await geste.InsererAsync("pcol.ChefDemande", "Id", chef, ct);
         }
 
         // Le cabinet (cree a la premiere injonction s'il est a creer), l'appel au cabinet, puis son heure.
@@ -573,10 +570,9 @@ internal static class InjonctionsIsurv
         var decision = (await EcrivainMiseAuPointChambres.CreerDecisionAsync(geste, idInstance, role, c.Type.Valeur, c.Saisie.DatePrevue, null, ct)).Traces[0];
         var idDecision = int.Parse(decision.IdObjet!, CultureInfo.InvariantCulture);
         await geste.EcrireAsync("""
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @juge, DCJDC_ID_GRASS = @greffier, DCJDC_SENS_GENERAL = @sens, DCJDC_AVEC_PIECE_NUMERISE = 1,
-                   DCJDC_NATURE_DOC_GED = @nature, DCJDC_TYPE_DEPOSANT_GED = @typeDeposant, DCJDC_NOM_DEPOSANT_GED = @nomDeposant,
-                   DCJDC_ETAT_ARCHIVAGE = '0', DCJDC_MODE_ARCHIVAGE = '0'
-            WHERE DCJDC_ID_DCJDC = @id
+            UPDATE pcol.Decision SET IdJuge = @juge, IdGreffierAssermente = @greffier, SensDecision = @sens, APieceNumerisee = 1,
+                   NaturePiece = @nature, TypeDeposant = @typeDeposant, NomDeposant = @nomDeposant
+            WHERE Id = @id
             """, ct, new SqlParameter("@juge", c.Saisie.IdJuge), new SqlParameter("@greffier", c.Saisie.IdGreffier),
             new SqlParameter("@sens", c.Type.Accepte is { } a ? a ? "ACCTT" : "REJTT" : DBNull.Value),
             new SqlParameter("@nature", (object?)c.Type.NatureDoc ?? DBNull.Value), new SqlParameter("@typeDeposant", (object?)c.Type.TypeDeposant ?? DBNull.Value),
@@ -641,7 +637,7 @@ internal static class InjonctionsIsurv
         var editionsDeposees = 0;
         if (c.Type.ParametreEdition is not null)
         {
-            var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
+            var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS DCJDC_NUMERO_SOURCE FROM pcol.Decision WHERE Id = @id", ct,
                                                             new SqlParameter("@id", idDecision)) as string ?? "";
             if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, c.Type.Valeur, numeroSource, ct) is { } edition)
             {

@@ -373,22 +373,19 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     {
         var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
         int ordre;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(DCJDC_NUM_ORDRE), 0) + 1 FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(NumeroOrdre), 0) + 1 FROM pcol.Decision WHERE IdInstance = @i", ct,
                          new SqlParameter("@i", idInstance)))
         {
             await r.ReadAsync(ct);
             ordre = Math.Max(1, Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture));
         }
-        var id = await geste.InsererAsync("v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("pcol.Decision", "Id", new Dictionary<string, object?>
         {
-            ["DCJDC_ID_INSTN"] = idInstance, ["DCJDC_NUM_ORDRE"] = (short)ordre, ["DCJDC_TYPE_DECISION"] = type, ["DCJDC_DATE_PREVUE"] = datePrevue,
-            ["DCJDC_NUMERO_SOURCE"] = numeroSource,
+            ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)ordre, ["TypeDecision"] = type, ["DatePrevue"] = datePrevue,
+            ["NumeroSource"] = numeroSource,
             // Le constructeur de DecisionJudiciaire (DecisionJudiciaire.cs:305-322).
-            ["DCJDC_CAT_DECISION"] = "I", ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_RESSORT"] = "0", ["DCJDC_AVANT_DIRE_DROIT"] = "0",
-            ["DCJDC_CONTRADICTOIRE"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
-            // Les DEFAULT de RIG_DEV (DECISION_JUDICIAIRE.sql:18-39), que la copie de dev ne porte pas.
-            ["DCJDC_ETAT_VALIDITE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true, ["DCJDC_AVEC_PIECE_NUMERISE"] = false,
-            ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
+            ["Categorie"] = "I", ["ExecutionProvisoire"] = "0", ["Ressort"] = "0", ["AvantDireDroit"] = "0",
+            ["Contradictoire"] = "0", ["EtatRedaction"] = "0", ["EtatDiffusion"] = "0", ["EtatStabilite"] = "0",
         }, ct);
         var decision = new TraceGeste("affaire", $"la décision du rôle {role}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { Instance = role, Type = type, DatePrevue = datePrevue, NumOrdre = ordre });
@@ -474,7 +471,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
                    CONVERT(bit, CASE WHEN i.IdProcedure IS NULL THEN 0 ELSE 1 END) AS AvecPc, aa.CodePlumitif, aa.EtatRetour,
                    a.Id AS IdAudience, a.DateAudience, a.Heure, CONVERT(bit, ISNULL(ch.AComposition, 0)) AS AvecCompo,
                    (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions,
-                   (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id) AS Deliberees
+                   (SELECT COUNT(*) FROM pcol.Decision AS dj WHERE dj.IdAppelDelibere = aa.Id) AS Deliberees
             FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
             JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
             JOIN pcol.Instance AS i ON i.Id = aa.IdInstance

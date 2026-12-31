@@ -92,7 +92,7 @@ internal static partial class BancJudiciaire
         Exiger(fichiers.Count >= 20 && ecarts.Count == 0, $"{justes}/{fichiers.Count} fichiers réunis, aux octets et aux noms de RIG v2{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts.Take(5)))}");
 
         // --- B. L'affaire de chaque origine d'edition.
-        foreach (var t in new[] { "INSTANCE", "TRIBUNAL_DIGITAL_ENVOI", "DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DECISION_JUDICIAIRE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE" })
+        foreach (var t in new[] { "INSTANCE", "TRIBUNAL_DIGITAL_ENVOI", "DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE" })
             await Lire(b.Greffe, $"DROP TABLE IF EXISTS v2.{t}");
         var tirees = new List<Dictionary<string, object?>>();
         foreach (var source in new[] { "INSTANCE", "EVT_PROC", "DEPOT_PC", "DECISION_JUD", "DECI_JUDICIAIRE", "VIDIGED_INDEX" })
@@ -104,7 +104,7 @@ internal static partial class BancJudiciaire
         string Vers(string origine) => $"SELECT DMNED_VALEUR_ID_SOURCE FROM ({editions}) e WHERE DMNED_CODE_ENTITE_SOURCE IN ({origine})";
         await Copier(b, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")})", "jeu.DepotProcedureV2");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))", "jeu.EvenementV2");
-        await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD'")})", "v2.DECISION_JUDICIAIRE");
+        await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD'")})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
         // Une procédure dont le dossier est un non-inscrit : ce dossier se pose avant elle.
         await Copier(b, "SELECT NINSC_ID_NINSC AS Id, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS IS NULL)", "jeu.NonInscrit");

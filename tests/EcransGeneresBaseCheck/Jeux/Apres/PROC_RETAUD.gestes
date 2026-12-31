@@ -70,7 +70,7 @@ contient: 1 décision PROJ2 créée
 controle: SELECT CONCAT(CodePlumitif, '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1402531 => DEL2/M
 controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', TypeClassement, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND Id <> 1402531 => 2|1402511|TC17P|A
 controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1402521 => MDEL2|20010322|1
-controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', CONVERT(varchar(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_ID_APPAF_DELIBERER, '|', IIF(DCJDC_ID_APPAF_PRONONCER = (SELECT Id FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND IdAudience = 1402511), 1, 0), '|', CAST(DCJDC_DECISION_PUBLIQUE AS int)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402521 => PROJ2|20010412|1402531|1|1
+controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', CONVERT(varchar(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_ID_APPAF_DELIBERER, '|', IIF(DCJDC_ID_APPAF_PRONONCER = (SELECT Id FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND IdAudience = 1402511), 1, 0), '|', CAST(DCJDC_DECISION_PUBLIQUE AS int)) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1402521 => PROJ2|20010412|1402531|1|1
 controle: SELECT CONCAT(Etat, '|', (SELECT STRING_AGG(Nature, ',') FROM jeu.DemandeObjet WHERE IdDemande = Id)) FROM rcs.DemandeLiee WHERE CodeFonction = 'MJUDS' AND NumeroIndicatif = '2026J02521' => V|Evenement,Instance
 ---
 # S3b. La case illisible. Jumeaux : S3 (vide : la pièce du code et son code-barre, une affaire seule), S5 (Non : sans pièce).
@@ -96,7 +96,7 @@ valeur: Résultat = DER2
 valeur: Prochaine audience = 2001-05-03
 valeur: Pièce numérisée = Non
 resultat: fait
-controle: SELECT CONCAT(COUNT(*), '|', MAX(DCJDC_ID_APPAF_PRONONCER), '|', MAX(DCJDC_TYPE_DECISION)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402522 => 1|1402532|PROJ2
+controle: SELECT CONCAT(COUNT(*), '|', MAX(DCJDC_ID_APPAF_PRONONCER), '|', MAX(DCJDC_TYPE_DECISION)) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1402522 => 1|1402532|PROJ2
 controle: SELECT STRING_AGG(CONCAT(IdAudience, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY NumeroOrdre) FROM pcol.AppelAffaire WHERE IdInstance = 1402522 => 1402510:M,1402512:A
 controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1402522 => MDEL2|0
 ---
@@ -110,7 +110,7 @@ valeur: Juge = RESB2
 resultat: fait
 contient: 1 affaire, sans code de résultat ; 1 décision RET2 créée ; 1 édition placée dans la file des éditions
 controle: SELECT CONCAT(ISNULL(CodePlumitif, 'sans'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1402534 => sans/A
-controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', DCJDC_ID_JUG, '|', ISNULL(CAST(DCJDC_ID_APPAF_DELIBERER AS varchar(10)), 'sans')) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402524 => RET2|1402501|sans
+controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', DCJDC_ID_JUG, '|', ISNULL(CAST(DCJDC_ID_APPAF_DELIBERER AS varchar(10)), 'sans')) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1402524 => RET2|1402501|sans
 controle: SELECT CONCAT(STRING_AGG(Nature, ',') WITHIN GROUP (ORDER BY Nature), '|', (SELECT CONCAT(DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = MAX(IdDemande))) FROM jeu.DemandeObjet JOIN rcs.DemandeLiee ON Id = IdDemande WHERE NumeroIndicatif = '2026O02524' => Decision,Instance|DECI_JUDICIAIRE:0
 ---
 # S7. Une radiation, sans prochain appel ni décision.
@@ -119,7 +119,7 @@ ids: 1402533
 valeur: Résultat = RAD2
 resultat: fait
 message: 1 affaire, résultat RAD2.
-controle: SELECT CONCAT(MAX(CodePlumitif), '|', COUNT(*), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402523)) FROM pcol.AppelAffaire WHERE IdInstance = 1402523 => RAD2|1|0
+controle: SELECT CONCAT(MAX(CodePlumitif), '|', COUNT(*), '|', (SELECT COUNT(*) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1402523)) FROM pcol.AppelAffaire WHERE IdInstance = 1402523 => RAD2|1|0
 ---
 # S8a. DEUX AUDIENCES LE MÊME JOUR (lot 21) : l'heure saisie n'en désigne aucune. Jumeau : S8.
 geste: Decider Renvoyer

@@ -91,9 +91,92 @@ internal static class Decisions
         Liens = ["IdInstance", "TypeReponse"], Conversions = new() { ["RPNDF_CODE_REPONSE"] = Conversion.VideEnNull },
     };
 
+
+    private static readonly Audiences.Table ChefDemande = new("CHEF_DEMANDE", "ChefDemande", "CHFDM_ID_CHFDM",
+    [
+        ("CHFDM_ID_CHFDM", "Id"), ("CHFDM_ID_INSTN", "IdInstance"), ("CHFDM_NUM_ORDRE", "NumeroOrdre"), ("CHFDM_CODE_CHEF", "TypeChef"), ("CHFDM_SOMME", "Montant"),
+        ("CHFDM_SOMME_1", "MontantSecond"), ("CHFDM_DATE_1", "DateDebut"), ("CHFDM_DATE_2", "DateFin"), ("CHFDM_TYPE_INTERET", "TypeInteret"), ("CHFDM_TAUX_INTERET", "TauxInteret"),
+        ("CHFDM_TEXTE_LIBRE", "Precisions"), ("CHFDM_TEXTE_DEMANDE", "TexteDemande")
+    ])
+    {
+        Liens = ["IdInstance", "TypeChef"], Sommes = ["Montant", "MontantSecond"],
+        Ecartees = EcartsDeListe.Ecarter("CHFDM_", ("toujours l'euro", "MONNAIE"), ("reprises d'un ancien logiciel : " + SansLecteur, "NUM_RC NOM_MDJ_PC"), (Vide, "CAUSE_CREANCE JUSTIFICATIF")),
+    };
+
+    private static readonly Audiences.Table ChefDecision = new("CHEF_DECISION", "ChefDecision", "CHDCS_ID_CHFDC",
+    [
+        ("CHDCS_ID_CHFDC", "Id"), ("CHDCS_ID_CHFDM", "IdChefDemande"), ("CHDCS_SENS_GENERAL", "SensDecision"), ("CHDCS_SOMME", "Montant"), ("CHDCS_DATE_1", "DateDebut"),
+        ("CHDCS_DATE_2", "DateFin"), ("CHDCS_TYPE_INTERET", "TypeInteret"), ("CHDCS_TAUX_INTERET", "TauxInteret"), ("CHDCS_TEXTE_LIBRE", "Precisions"),
+        ("CHDCS_TEXTE_MOTIF", "TexteMotif"), ("CHDCS_TEXTE_DISPOSITIF", "TexteDispositif")
+    ])
+    {
+        Liens = ["IdChefDemande", "SensDecision"], Sommes = ["Montant"], Conversions = new() { ["CHDCS_SENS_GENERAL"] = Conversion.VideEnNull },
+        Ecartees = EcartsDeListe.Ecarter("CHDCS_", ("toujours l'euro", "MONNAIE"), (SansLecteur, "DQ SOMME_1")),
+    };
+
+    // 446 662 decisions, 418 707 datees, aucune heure. Les 635 « contradictoire » et « ressort » a blanc ne sont pas des codes.
+    private static readonly Audiences.Table Decision = new("DECISION_JUDICIAIRE", "Decision", "DCJDC_ID_DCJDC",
+    [
+        ("DCJDC_ID_DCJDC", "Id"), ("DCJDC_NUMERO_SOURCE", "NumeroSource"), ("DCJDC_ID_INSTN", "IdInstance"), ("DCJDC_NUM_ORDRE", "NumeroOrdre"), ("DCJDC_NUM_REPERTOIRE", "NumeroRepertoire"),
+        ("DCJDC_TYPE_DECISION", "TypeDecision"), ("DCJDC_CAT_DECISION", "Categorie"), ("DCJDC_DATE_PREVUE", "DatePrevue"), ("DCJDC_DATE", "DateDecision"),
+        ("DCJDC_ID_APPAF_DELIBERER", "IdAppelDelibere"), ("DCJDC_ID_APPAF_PRONONCER", "IdAppelPrononce"), ("DCJDC_ID_JUG", "IdJuge"), ("DCJDC_ID_GRASS", "IdGreffierAssermente"),
+        ("DCJDC_SENS_GENERAL", "SensDecision"), ("DCJDC_AVANT_DIRE_DROIT", "AvantDireDroit"), ("DCJDC_CONTRADICTOIRE", "Contradictoire"), ("DCJDC_RESSORT", "Ressort"),
+        ("DCJDC_EXECUTION_PROVISOIRE", "ExecutionProvisoire"), ("DCJDC_DECISION_PUBLIQUE", "EstPublique"), ("DCJDC_DEBAT_PUBLIC", "EstDebatPublic"),
+        ("DCJDC_ETAT_REDACTION", "EtatRedaction"), ("DCJDC_ETAT_STABILITE", "EtatStabilite"), ("DCJDC_ETAT_DIFFUSION", "EtatDiffusion"), ("DCJDC_LOCALISATION", "Localisation"),
+        ("DCJDC_NB_COPIE_FACT_INTERV", "NombreCopies"), ("DCJDC_COPIE_EXECUTOIRE_DEMANDEUR", "ACopieExecutoireDemandeur"), ("DCJDC_AVEC_PIECE_NUMERISE", "APieceNumerisee"),
+        ("DCJDC_NATURE_DOC_GED", "NaturePiece"), ("DCJDC_TYPE_DEPOSANT_GED", "TypeDeposant"), ("DCJDC_ID_DEPOSANT_GED", "IdDeposant"), ("DCJDC_NOM_DEPOSANT_GED", "NomDeposant")
+    ])
+    {
+        Liens = ["IdInstance", "TypeDecision", "IdAppelDelibere", "IdAppelPrononce", "IdJuge", "IdGreffierAssermente", "SensDecision", "AvantDireDroit", "Contradictoire", "ExecutionProvisoire"],
+        Visees = new() { ["IdJuge"] = "JUGE" }, Numeros = ["NumeroRepertoire"],
+        Conversions = new()
+        {
+            ["DCJDC_TYPE_DECISION"] = Conversion.VideEnNull, ["DCJDC_SENS_GENERAL"] = Conversion.VideEnNull, ["DCJDC_AVANT_DIRE_DROIT"] = Conversion.VideEnNull,
+            ["DCJDC_CONTRADICTOIRE"] = Conversion.VideEnNull, ["DCJDC_RESSORT"] = Conversion.VideEnNull,
+        },
+        Ecartees = EcartsDeListe.Ecarter("DCJDC_",
+            ("la meme valeur partout", "ETAT_VALIDITE POST_DECISION"),
+            ("l'application l'ecrivait sans jamais la lire", "ETAT_ARCHIVAGE MODE_ARCHIVAGE REDIGEE_GREFFE"),
+            ("sept minutes en portent un : " + SansLecteur, "DETENTEUR"), (Vide, "JURIDICTION_EXTERIEURE")),
+    };
+
+    // L'heure est gardee : elle range deux annotations du meme jour.
+    private static readonly Audiences.Table Annotation = new("ANNOTATION", "Annotation", "ANNOT_ID_ANNOT",
+    [
+        ("ANNOT_ID_ANNOT", "Id"), ("ANNOT_ID_DCJDC", "IdDecision"), ("ANNOT_DATE", "AnnoteeLe"), ("ANNOT_TEXTE", "Texte"), ("ANNOT_TYPE_ANNOTATION", "Nature")
+    ])
+    {
+        Liens = ["IdDecision"], Ecartees = EcartsDeListe.Ecarter("ANNOT_", ("case « ajoutee a la main sur la minute » : " + SansLecteur, "AJOUT_MANUEL_MINUTE")),
+    };
+
+    private static readonly Audiences.Table DestinataireDecision = new("DESTINATAIRE_DIVERS", "DestinataireDecision", "DTDIV_ID_DTDIV",
+    [
+        ("DTDIV_ID_DTDIV", "Id"), ("DTDIV_ID_DCJDC", "IdDecision"), ("DTDIV_TYPE", "Nature"), ("DTDIV_DESIGNATION", "Designation"), ("DTDIV_BLOC_ADRESSE", "BlocAdresse"),
+        ("DTDIV_EDITION_JUGEMENT", "PresenceJugement")
+    ])
+    {
+        Liens = ["IdDecision"], Conversions = new() { ["DTDIV_TYPE"] = Conversion.VideEnNull },
+    };
+
+    private static readonly Audiences.Table VoieRecours = new("VOIE_RECOURS", "VoieRecours", "VRCRS_ID_VRCRS",
+    [
+        ("VRCRS_ID_VRCRS", "Id"), ("VRCRS_NUMERO_SOURCE_VR", "NumeroSource"), ("VRCRS_ID_DCJDC", "IdDecision"), ("VRCRS_NUM_ORDRE", "NumeroOrdre"), ("VRCRS_TYPE_RECOURS", "TypeRecours"),
+        ("VRCRS_CODE_ACTE_PROCE", "TypeActeProcedure"), ("VRCRS_DATE_ACTE", "DateActe"), ("VRCRS_AUTEUR_ACTE", "AuteurActe"), ("VRCRS_TEXTE_ACTE", "TexteActe"),
+        ("VRCRS_QUALIF_JURIDICTION", "QualiteJuridiction"), ("VRCRS_JURIDICTION_EXTERIEURE", "Juridiction"), ("VRCRS_DATE_RECEPTION", "DateReception"), ("VRCRS_DATE_ENVOI", "DateEnvoi"),
+        ("VRCRS_DATE_DECISION", "DateDecision"), ("VRCRS_SENS_GENERAL", "SensDecision"), ("VRCRS_TEXTE_RECOURS", "TexteRecours")
+    ])
+    {
+        Liens = ["IdDecision", "TypeRecours", "TypeActeProcedure", "Juridiction", "SensDecision"],
+        Conversions = new()
+        {
+            ["VRCRS_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["VRCRS_JURIDICTION_EXTERIEURE"] = Conversion.VideEnNull, ["VRCRS_SENS_GENERAL"] = Conversion.VideEnNull,
+        },
+        Ecartees = EcartsDeListe.Ecarter("VRCRS_", (Vide, "NUM_REPERTOIRE ETAT_RECOURS_X")),
+    };
+
     /// <summary>Les listes : l'instance, son type et le type de decision en nomment les codes.</summary>
     public static readonly Audiences.Table[] Listes = [QualitePartie, NatureParticuliere, SensDecision, TypeChef, ModeDelivrance, TypeRecours, AvantDireDroit, Contradictoire, ExecutionProvisoire, TypeReponse];
 
     /// <summary>Ce qui vise une instance.</summary>
-    public static readonly Audiences.Table[] DeLInstance = [Note, ReponseDefendeur];
+    public static readonly Audiences.Table[] DeLInstance = [Note, ReponseDefendeur, ChefDemande, ChefDecision, Decision, Annotation, DestinataireDecision, VoieRecours];
 }

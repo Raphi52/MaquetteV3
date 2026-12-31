@@ -45,21 +45,21 @@ public static class TransmissionCoffreFort
         """;
 
     private const string Decisions = """
-        SELECT 'DECISION_JUDICIAIRE', j.DCJDC_ID_DCJDC, t.DestinatairesCoffre, ISNULL(i.NumeroRole, ''), ISNULL(i.NomCourant, ''), t.Code, x.Document, ISNULL(j.DCJDC_DATE, j.DCJDC_DATE_PREVUE),
-               ISNULL(TRY_CONVERT(int, j.DCJDC_ETAT_REDACTION), 0), t.Libelle, i.IdProcedure, i.IdPrevention, t.NaturePieceCoffre
-        FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION LEFT JOIN pcol.Instance AS i ON i.Id = j.DCJDC_ID_INSTN
+        SELECT 'DECISION_JUDICIAIRE', j.Id, t.DestinatairesCoffre, ISNULL(i.NumeroRole, ''), ISNULL(i.NomCourant, ''), t.Code, x.Document, ISNULL(j.DateDecision, j.DatePrevue),
+               ISNULL(TRY_CONVERT(int, j.EtatRedaction), 0), t.Libelle, i.IdProcedure, i.IdPrevention, t.NaturePieceCoffre
+        FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision LEFT JOIN pcol.Instance AS i ON i.Id = j.IdInstance
         OUTER APPLY (SELECT TOP (1) TRY_CONVERT(uniqueidentifier, CONVERT(varchar(40), DMNED_NUM_DOCUMENT_EDITION)) AS Document FROM v2.DEMANDE_EDITION
-                     WHERE DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(40), j.DCJDC_ID_DCJDC) AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_TYPE_DOCUMENT = 'JGTC' ORDER BY DMNED_ID_DMNED DESC) AS x
+                     WHERE DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(40), j.Id) AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_TYPE_DOCUMENT = 'JGTC' ORDER BY DMNED_ID_DMNED DESC) AS x
         WHERE t.DestinatairesCoffre IS NOT NULL AND 
         """;
 
     private const string DecisionsNumerisees = """
-        SELECT 'DECISION_JUDICIAIRE_NUM', j.DCJDC_ID_DCJDC, t.DestinatairesCoffreNumerisation, ISNULL(i.NumeroRole, ''), ISNULL(i.NomCourant, ''), x.VGIDX_NATURE_DOC, x.VGIDX_GUID_DOCUMENT,
-               ISNULL(j.DCJDC_DATE, j.DCJDC_DATE_PREVUE), 9, t.Libelle, i.IdProcedure, i.IdPrevention, k.VGPRM_EXPERIAN_COFFRE
-        FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION LEFT JOIN pcol.Instance AS i ON i.Id = j.DCJDC_ID_INSTN
-        OUTER APPLY (SELECT TOP (1) VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_DCJDC = j.DCJDC_ID_DCJDC ORDER BY VGIDX_ID_VGIDX DESC) AS x
+        SELECT 'DECISION_JUDICIAIRE_NUM', j.Id, t.DestinatairesCoffreNumerisation, ISNULL(i.NumeroRole, ''), ISNULL(i.NomCourant, ''), x.VGIDX_NATURE_DOC, x.VGIDX_GUID_DOCUMENT,
+               ISNULL(j.DateDecision, j.DatePrevue), 9, t.Libelle, i.IdProcedure, i.IdPrevention, k.VGPRM_EXPERIAN_COFFRE
+        FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision LEFT JOIN pcol.Instance AS i ON i.Id = j.IdInstance
+        OUTER APPLY (SELECT TOP (1) VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_DCJDC = j.Id ORDER BY VGIDX_ID_VGIDX DESC) AS x
         OUTER APPLY (SELECT TOP (1) VGPRM_EXPERIAN_COFFRE FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = x.VGIDX_NATURE_DOC) AS k
-        WHERE j.DCJDC_AVEC_PIECE_NUMERISE = 1 AND t.DestinatairesCoffreNumerisation IS NOT NULL AND 
+        WHERE j.APieceNumerisee = 1 AND t.DestinatairesCoffreNumerisation IS NOT NULL AND 
         """;
 
     /// <summary>Les lignes dues : <paramref name="cles"/> faux, celles de la période @du-@au ; vrai, celles des pièces de @cles (un tableau JSON de « TYPE|id »), sous verrou jusqu'à la fin du geste.</summary>
@@ -68,15 +68,15 @@ public static class TransmissionCoffreFort
         string Piece(string type, string id, string jour) => cles
             ? $"{id} IN (SELECT CONVERT(int, SUBSTRING(value, {type.Length + 2}, 20)) FROM OPENJSON(@cles) WHERE value LIKE '{type.Replace("_", "[_]", StringComparison.Ordinal)}|%')"
             : $"{jour} >= @du AND {jour} < DATEADD(day, 1, @au)";
-        const string dateDecision = "ISNULL(j.DCJDC_DATE, j.DCJDC_DATE_PREVUE)";
+        const string dateDecision = "ISNULL(j.DateDecision, j.DatePrevue)";
         var verrou = cles ? " WITH (UPDLOCK, HOLDLOCK)" : "";
         return $"""
             WITH Piece AS (
             {Evenements}{Piece("EVENEMENT_PROCEDURE", "e.Id", "e.DateEvenement")}
             UNION ALL
-            {Decisions}{Piece("DECISION_JUDICIAIRE", "j.DCJDC_ID_DCJDC", dateDecision)}
+            {Decisions}{Piece("DECISION_JUDICIAIRE", "j.Id", dateDecision)}
             UNION ALL
-            {DecisionsNumerisees}{Piece("DECISION_JUDICIAIRE_NUM", "j.DCJDC_ID_DCJDC", dateDecision)}
+            {DecisionsNumerisees}{Piece("DECISION_JUDICIAIRE_NUM", "j.Id", dateDecision)}
             ), Remise AS (
             SELECT DISTINCT p.TypeEntite, p.IdEntite, CASE d.FonctionOrgane WHEN 'LIQ' THEN 'MDJ' ELSE d.FonctionOrgane END AS TypeDestinataire, m.Id AS IdDestinataire,
                    {OrganesPc.CiviliteNomPrenom("m.Civilite", "m.Denomination", "m.ComplementDenomination")} AS NomDestinataire, m.NomCoffre

@@ -1368,18 +1368,16 @@ internal static class EditionsEvenementV2
     private static async Task<List<Destinataire>> RecoursAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
-        var (colVr, colDj) = (await RelancesRsurv.ColonnesAsync(geste, "v2.VOIE_RECOURS", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct));
-        if (!Toutes(colVr, "VRCRS_JURIDICTION_EXTERIEURE", "VRCRS_ID_DCJDC", "VRCRS_ID_VRCRS") || !Toutes(colDj, "DCJDC_ID_DCJDC", "DCJDC_ID_INSTN")) return liste;
         var lus = new List<(string Valeur, string Cle, string Libelle, string[] P)>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT v.VRCRS_JURIDICTION_EXTERIEURE AS Valeur, {Ou(colVr, "VRCRS_NUMERO_SOURCE_VR", "v")} AS Cle, je.Libelle, je.NumeroVoie AS NumVoie,
+        await using (var r = await geste.LireAsync("""
+            SELECT v.Juridiction AS Valeur, v.NumeroSource AS Cle, je.Libelle, je.NumeroVoie AS NumVoie,
                    je.ComplementNumero AS Complement, ISNULL(tv.Libelle, je.TypeVoie) AS TypeVoie, je.NomVoie, je.SuiteAdresse AS Suite,
                    je.BoitePostale AS Bp, je.CodePostal AS Cp, je.LocalitePostale AS Localite, je.Cedex
-            FROM v2.VOIE_RECOURS AS v JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = v.VRCRS_ID_DCJDC
-            LEFT JOIN ref.Juridiction AS je ON je.Code = v.VRCRS_JURIDICTION_EXTERIEURE
+            FROM pcol.VoieRecours AS v JOIN pcol.Decision AS d ON d.Id = v.IdDecision
+            LEFT JOIN ref.Juridiction AS je ON je.Code = v.Juridiction
             LEFT JOIN ref.TypeVoie AS tv ON tv.Code = je.TypeVoie
-            WHERE d.DCJDC_ID_INSTN = @i AND ISNULL(v.VRCRS_JURIDICTION_EXTERIEURE, '') NOT IN ('', @greffe)
-            ORDER BY {(colDj.Contains("DCJDC_NUM_ORDRE") ? "d.DCJDC_NUM_ORDRE, " : "")}d.DCJDC_ID_DCJDC, {(colVr.Contains("VRCRS_NUM_ORDRE") ? "v.VRCRS_NUM_ORDRE, " : "")}v.VRCRS_ID_VRCRS
+            WHERE d.IdInstance = @i AND ISNULL(v.Juridiction, '') NOT IN ('', @greffe)
+            ORDER BY d.NumeroOrdre, d.Id, v.NumeroOrdre, v.Id
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@greffe", await BodaccV2.CodeGreffeAsync(geste, ct) ?? "")))
             while (await r.ReadAsync(ct))
                 lus.Add((FormeLigne.Texte(r, "Valeur"), FormeLigne.Texte(r, "Cle"), FormeLigne.Texte(r, "Libelle"),

@@ -214,12 +214,12 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             if (n is null) return (null, null, refus ?? "Une erreur est survenue lors de la numérotation de l'OP");
             numeroDecision = n;
         }
-        await CreationV2.InsererAsync(geste, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
+        await CreationV2.InsererAsync(geste, "pcol.Decision", "Id", new Dictionary<string, object?>
         {
-            ["DCJDC_ID_INSTN"] = instance, ["DCJDC_NUM_ORDRE"] = (short)1, ["DCJDC_DATE"] = jour, ["DCJDC_DATE_PREVUE"] = jour, ["DCJDC_CAT_DECISION"] = "I",
-            ["DCJDC_NUM_REPERTOIRE"] = numeroDecision, ["DCJDC_TYPE_DECISION"] = Dq(typeDecision), ["DCJDC_AVANT_DIRE_DROIT"] = "0", ["DCJDC_RESSORT"] = "0",
-            ["DCJDC_CONTRADICTOIRE"] = "0", ["DCJDC_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
-            ["DCJDC_SENS_GENERAL"] = accepte == "0" ? "ACCTT" : "REJTT",
+            ["IdInstance"] = instance, ["NumeroOrdre"] = (short)1, ["DateDecision"] = jour, ["DatePrevue"] = jour, ["Categorie"] = "I",
+            ["NumeroRepertoire"] = numeroDecision, ["TypeDecision"] = Dq(typeDecision), ["AvantDireDroit"] = "0", ["Ressort"] = "0",
+            ["Contradictoire"] = "0", ["NumeroSource"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
+            ["SensDecision"] = accepte == "0" ? "ACCTT" : "REJTT",
         }, ct);
 
         // Les parties (:2018-2048) : le demandeur (le client du greffe et son adresse, sinon le greffier) et le défendeur (l'entreprise).
@@ -418,8 +418,8 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         int? decision = null;
         string numero = "", typeNumero = "";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, t.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE FROM pcol.TypeDecision AS t
-            INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_TYPE_DECISION = t.Code WHERE d.DCJDC_ID_INSTN = @i
+            SELECT TOP (1) d.Id AS DCJDC_ID_DCJDC, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, t.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE FROM pcol.TypeDecision AS t
+            INNER JOIN pcol.Decision AS d ON d.TypeDecision = t.Code WHERE d.IdInstance = @i
             """, ct, new SqlParameter("@i", instance.Value)))
             if (await r.ReadAsync(ct))
             {
@@ -430,7 +430,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         var bloquee = false;
         if (await DemandeClotureeV2.TableAsync(geste, "v2.TPG_ORDONNANCE", ct))
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) 1 FROM v2.TPG_ORDONNANCE AS o INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = o.TPGOR_ID_DCJDC WHERE d.DCJDC_ID_INSTN = @i
+                SELECT TOP (1) 1 FROM v2.TPG_ORDONNANCE AS o INNER JOIN pcol.Decision AS d ON d.Id = o.TPGOR_ID_DCJDC WHERE d.IdInstance = @i
                 """, ct, new SqlParameter("@i", instance.Value)))
                 bloquee = await r.ReadAsync(ct);
         static string? Vide(string s) => s.Length == 0 ? null : s;
@@ -443,7 +443,6 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
     {
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
         await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
-        await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
             await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await DemandesRcs.SupprimerInstanceAsync(geste, o.Instance, ct);

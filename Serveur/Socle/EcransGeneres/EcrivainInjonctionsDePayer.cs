@@ -63,7 +63,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// CE QUI S'ÉCRIT : rcs.Affaire et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; pcol.Instance (rôle
 /// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
-/// dossier) ; v2.DECISION_JUDICIAIRE préparée ; v2.CHEF_DEMANDE ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
+/// dossier) ; pcol.Decision préparée ; pcol.ChefDemande ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
 /// Et (lot 9 du plan-0b5d53ce, 03/12/2026) : LES ÉVÉNEMENTS -- ceux de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA,
 /// OPE_INSTANCE.cs:414-430 : « NIP;IPPIECES » pour PDIP), survenus du jour, et ceux que l'agent ajoute à l'étape « Événements »
@@ -351,12 +351,12 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         // La décision préparée.
         var decision = await EcrivainMiseAuPointChambres.CreerDecisionAsync(geste, idInstance, creeeInstance.NumRole, type.Valeur, datePrevue, null, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @juge, DCJDC_ID_GRASS = @greffier, DCJDC_SENS_GENERAL = @sens,
-                   DCJDC_AVANT_DIRE_DROIT = @add, DCJDC_RESSORT = @ressort, DCJDC_CONTRADICTOIRE = @contradictoire,
-                   DCJDC_EXECUTION_PROVISOIRE = @execution, DCJDC_COPIE_EXECUTOIRE_DEMANDEUR = @copie, DCJDC_AVEC_PIECE_NUMERISE = @piece,
-                   DCJDC_NATURE_DOC_GED = @nature, DCJDC_TYPE_DEPOSANT_GED = @typeDeposant, DCJDC_NOM_DEPOSANT_GED = @nomDeposant,
-                   DCJDC_NB_COPIE_FACT_INTERV = 0
-            WHERE DCJDC_ID_DCJDC = @id
+            UPDATE pcol.Decision SET IdJuge = @juge, IdGreffierAssermente = @greffier, SensDecision = @sens,
+                   AvantDireDroit = @add, Ressort = @ressort, Contradictoire = @contradictoire,
+                   ExecutionProvisoire = @execution, ACopieExecutoireDemandeur = @copie, APieceNumerisee = @piece,
+                   NaturePiece = @nature, TypeDeposant = @typeDeposant, NomDeposant = @nomDeposant,
+                   NombreCopies = 0
+            WHERE Id = @id
             """, ct, Nul("@juge", idJuge), Nul("@greffier", idGreffier),
             new SqlParameter("@sens", type.Accepte is { } a ? a ? "ACCTT" : "REJTT" : DBNull.Value),
             new SqlParameter("@add", cases[ChampAvantDireDroit]), new SqlParameter("@ressort", cases[ChampRessort]),
@@ -370,10 +370,10 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         // Les chefs de demande.
         var ordre = 0;
         foreach (var chef in chefs)
-            await geste.InsererAsync("v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", new Dictionary<string, object?>
+            await geste.InsererAsync("pcol.ChefDemande", "Id", new Dictionary<string, object?>
             {
-                ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)++ordre, ["CHFDM_CODE_CHEF"] = chef.Code, ["CHFDM_SOMME"] = chef.Somme,
-                ["CHFDM_MONNAIE"] = "EUR", ["CHFDM_TEXTE_DEMANDE"] = chef.Texte,
+                ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)++ordre, ["TypeChef"] = chef.Code, ["Montant"] = chef.Somme,
+                ["TexteDemande"] = chef.Texte,
             }, ct);
 
         // DoSauveAfterEtape : le nom, l'indicatif et les numéros de la demande, son lien 2J ; le dossier RCS du défendeur (PROC_IPE.cs:218).
@@ -422,7 +422,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         string? ordonnance = null;
         if (parametreOrdonnance is not null)
         {
-            var sourceDecision = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @d", ct,
+            var sourceDecision = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS DCJDC_NUMERO_SOURCE FROM pcol.Decision WHERE Id = @d", ct,
                                                               new SqlParameter("@d", decision.Id)) as string;
             var demat = idJuge is { } j && (await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                                                          new SqlParameter("@j", j)) as string ?? "").Contains(code.TypeInstance, StringComparison.Ordinal);

@@ -58,7 +58,7 @@ resultat: fait
 contient: Génération demandée au moteur de rédaction de RIG v2 pour la décision du rôle 2026RM20813 (document n° 
 contient: , modèle MODRM20). Message « REDA » en file pour REDA_GenererDoc, qui compose le document Word et le range en GED ; la décision passe en brouillon quand elle est reprise après sa génération (« Générer la décision » ou « Valider au greffe »). Demande « REDA en masse » validée.
 controle: SELECT CONCAT(m.CodeGreffe, '|', m.Programme, '|', m.Libelle, '|', REPLACE(STUFF(m.Parametres, CHARINDEX(';GuidDocument=', m.Parametres) + 14, 36, 'G'), ';idDocumentDossier=' + CONVERT(varchar(10), x.DCMDS_ID_DCMDS) + ';', ';idDocumentDossier=D;'), '|', m.Etat, '|', m.Priorite, '|', x.DCMDS_SUPPLEMENT_GROSSE, '|', ISNULL(x.DCMDS_CODE_ENTITE, 'sans entité')) FROM rec.FileMessageBatch AS m JOIN v2.DOCUMENT_DOSSIER AS x ON m.Parametres LIKE '%;idDocumentDossier=' + CONVERT(varchar(10), x.DCMDS_ID_DCMDS) + ';%' WHERE m.Libelle = 'REDA' AND m.Parametres LIKE '%;idDecision=2000813;%' => 9201|REDA_GenererDoc|REDA|"Fonction=CreateDocument;CodeGreffe=9201;idDecision=2000813;idDocumentDossier=D;GuidDocument=G;DateDelivranceGrosse=19/07/1990;CodeModeleDocument=MODRM20"|en attente|20000|0|sans entité
-controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + ISNULL(CONVERT(varchar(20), DCJDC_NUM_REPERTOIRE), 'sans minute') FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000813 => 000 / sans minute
+controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + ISNULL(CONVERT(varchar(20), DCJDC_NUM_REPERTOIRE), 'sans minute') FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000813 => 000 / sans minute
 controle: SELECT d.CodeFonction + ' ' + d.Etat + ' ' + d.Nom + ' / mère ' + m.CodeFonction + ' ' + ISNULL(m.Nom, 'sans nom') FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' AND dd.Valeur = '2000813' JOIN rcs.DemandeLiee AS m ON m.Id = d.IdDemandeMere => REDA_MASSE V REDA GEN A / mère REDA_MASSE REDA en masse
 ---
 # Refus : 2000813 une seconde fois -- son document est demande au moteur, pas encore produit (le message de la V3 le designe) : rien n'est
@@ -88,7 +88,7 @@ geste: Decider Générer la décision
 ids: 2000815
 resultat: fait
 message: Document déjà produit par RIG v2 repris : décision du rôle 2026RM20815 en brouillon. Demande « REDA en masse » validée.
-controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000815 => 111
+controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000815 => 111
 controle: SELECT CONVERT(varchar(5), COUNT(*)) FROM rec.FileMessageBatch WHERE Libelle = 'REDA' AND Parametres LIKE '%;idDecision=2000815;%' => 0
 ---
 # « Valider au greffe » 2000816, a creer, son document produit : elle se valide avec sa generation (CanCheckValidation, :873-875) -- minute
@@ -97,4 +97,4 @@ geste: Decider Valider au greffe
 ids: 2000816
 resultat: fait
 message: Minute 9020000001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). La minute s'imprime depuis « Rédaction d'une décision » (« Imprimer la minute seule »).
-controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000816 => 9020000001 / 312 / 19/07/1990
+controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000816 => 9020000001 / 312 / 19/07/1990

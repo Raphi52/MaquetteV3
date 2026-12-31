@@ -87,3 +87,22 @@ Règles d'import : `Serveur/Import/ReglesDecisions.cs`.
 2. **Les motifs et dispositifs tout prêts de RIG v2 ne sont pas repris** (`CODE_CHEF`, `SENS_GENERAL`) : ils servaient sa rédaction automatique. La V3 rédige par ses modèles.
 3. **La case « diffusable » d'une note n'est pas reprise** : jamais cochée, jamais lue.
 4. **Une note est d'un jour** : cinq sur 199 597 portent une heure, que rien ne lit.
+
+### 6.2 Les demandes, les décisions et les recours
+
+| Table de RIG v2 | Table V3 | Migration |
+|---|---|---|
+| `CHEF_DEMANDE`, `CHEF_DECISION` | `pcol.ChefDemande`, `pcol.ChefDecision` | `PCOL-012` |
+| `DECISION_JUDICIAIRE` | `pcol.Decision` | `PCOL-012` |
+| `ANNOTATION`, `DESTINATAIRE_DIVERS` | `pcol.Annotation`, `pcol.DestinataireDecision` | `PCOL-012` |
+| `VOIE_RECOURS` | `pcol.VoieRecours` | `PCOL-012` |
+
+1. **Une décision a une date rendue et une date prévue, et aucune heure** : 446 662 décisions mesurées dans RIG_DEV, 418 707 datées, aucune heure, aucune décision sans instance.
+2. **Une décision de 1900 est gardée telle quelle** : ce sont les 3 660 clôtures sans date du changement de logiciel (`ZCLOT`). Les corriger serait inventer une date.
+3. **Un code vide devient « rien »** : contradictoire et ressort, 635 décisions chacun.
+4. **La monnaie d'un chef n'est pas reprise** : toujours l'euro.
+5. **L'archivage, la rédaction par le greffe et la validité d'une décision ne sont pas repris** : écrits par RIG v2, jamais lus, ou la même valeur partout.
+6. **La juridiction extérieure d'une décision n'est pas reprise** : vide partout. Celle d'un recours l'est.
+7. **La pièce d'une décision reste dans la GED** (`VIDIGED_*`), dont la reprise est un autre lot.
+8. **Une annotation garde son heure** : elle range deux annotations du même jour.
+9. **Supprimer une décision retire d'abord ce qui ne tient qu'à elle** (`DemandesRcs.SupprimerDecisionsAsync`).

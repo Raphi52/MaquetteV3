@@ -51,9 +51,9 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
         (0, TitreExecutoire, "'IOIP','IPOPOS'",
             "'ICAUSEFIN','IDESIN','IPDESIN','IEXECU','IPEXECUT','IPEXECUTLR','IPEXECUTR','IOIP','IPOPOS','IAROIP','IPAROPOS','ICONSOIP','IPCONSOPOS','ICADUORDO','IPCAD','IPCCAD','IPCCADLR','IPCCADR'",
             """
-            AND (NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id)
-                 OR EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id
-                            AND (dj.DCJDC_DATE IS NULL OR dj.DCJDC_DATE < @loi2022)))
+            AND (NOT EXISTS (SELECT 1 FROM pcol.Decision AS dj WHERE dj.IdInstance = i.Id)
+                 OR EXISTS (SELECT 1 FROM pcol.Decision AS dj WHERE dj.IdInstance = i.Id
+                            AND (dj.DateDecision IS NULL OR dj.DateDecision < @loi2022)))
             """),
         (1, NonAvenue, "'ISIGNI','IPSIGNIF'",
             "'ICAUSEFIN','IDESIN','IPDESIN','INAORDO','IPNAV','IPCNAV','IPCNAVLR','IPCNAVR','ISIGNI','IPSIGNIF','IOIP','IPOPOS','IAROIP','IPAROPOS','IEXECU','IPEXECUT','IPEXECUTLR','IPEXECUTR','ICONSOIP','IPCONSOPOS','ICADUORDO','IPCAD','IPCCAD','IPCCADLR','IPCCADR'",
@@ -69,8 +69,8 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) t.Rang, t.Groupe, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, ev.Id AS EVNPR_ID_EVNPR,
                COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) AS Echeance,
-               (SELECT TOP (1) COALESCE(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS dj
-                WHERE dj.DCJDC_ID_INSTN = i.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateDecision,
+               (SELECT TOP (1) COALESCE(dj.DateDecision, dj.DatePrevue) FROM pcol.Decision AS dj
+                WHERE dj.IdInstance = i.Id ORDER BY dj.NumeroOrdre, dj.Id) AS DateDecision,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
                 WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
                (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p

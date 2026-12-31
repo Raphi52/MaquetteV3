@@ -183,11 +183,11 @@ internal static partial class BancJudiciaire
     private static async Task PreparerCfecAsync(Banc b, IReadOnlyCollection<int> ids)
     {
         foreach (var t in new[] { "DEMANDE_EDITION", "DEMAT_CFEC", "DEMAT_CFEC_DMNED", "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "CHIFFRES_PC",
-                     "VIDIGED_INDEX", "DECISION_JUDICIAIRE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE", "PARTIE", "GED_RIG" })
+                     "VIDIGED_INDEX", "PREVENTION", "MESURE", "BODACC", "PUBLICITE", "PARTIE", "GED_RIG" })
             await Lire(b.Greffe, $"DROP TABLE IF EXISTS v2.{t}");
         // Les non-inscrits se posent par la vue de jeu : une section jouee avant l'a peut-etre deja faite.
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID('jeu.PoserNonInscrit') i"))[0]["i"] is null) await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
-        await Lire(b.Greffe, "DELETE FROM jeu.NonInscrit; DELETE FROM jeu.InstanceV2; DELETE FROM jeu.TypeDecisionV2; DELETE FROM jeu.NatureAffaireV2; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DepotProcedureV2; DELETE FROM jeu.ProcedureCollectiveV2; DELETE FROM jeu.DemandeV2; DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; EXEC ('CREATE SCHEMA jeuCfec')");
+        await Lire(b.Greffe, "DELETE FROM jeu.NonInscrit; DELETE FROM jeu.DecisionV2; DELETE FROM jeu.InstanceV2; DELETE FROM jeu.TypeDecisionV2; DELETE FROM jeu.NatureAffaireV2; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DepotProcedureV2; DELETE FROM jeu.ProcedureCollectiveV2; DELETE FROM jeu.DemandeV2; DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; EXEC ('CREATE SCHEMA jeuCfec')");
         var liste = string.Join(",", ids);
         const string depots = "dbo.DEMAT_CFEC WHERE CFEC_ID_CFEC IN ({0})";
         string Du(string colonnes) => $"SELECT {colonnes} FROM " + string.Format(CultureInfo.InvariantCulture, depots, liste);
@@ -204,7 +204,7 @@ internal static partial class BancJudiciaire
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NATURE_AFFAIRE FROM dbo.INSTANCE", "v2.INSTANCE");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD', 'REDA_DECI_JUD'")})"
-            + $" OR DCJDC_ID_DCJDC IN (SELECT VGIDX_ID_DCJDC FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})) OR DCJDC_ID_DCJDC IN ({Du("CFEC_ID_DECISION_JUDICIAIRE")})", "v2.DECISION_JUDICIAIRE");
+            + $" OR DCJDC_ID_DCJDC IN (SELECT VGIDX_ID_DCJDC FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})) OR DCJDC_ID_DCJDC IN ({Du("CFEC_ID_DECISION_JUDICIAIRE")})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")})", "jeu.DepotProcedureV2");
         // L'evenement de chaque source, et celui dont l'identifiant est celui de l'entite du depot (RIG v2 y prend le SIREN).
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))"

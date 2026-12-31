@@ -25,8 +25,8 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Mesure");
         if (idMesure is not int id || await Ligne("""
                 SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_INFORMATIONS, m.MSINS_TYPE_MESURE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM,
-                       d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE
-                FROM v2.MESURE AS m LEFT JOIN pcol.Juge AS j ON j.Id = m.MSINS_ID_JUG LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_MSINS = @m
+                       d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE
+                FROM v2.MESURE AS m LEFT JOIN pcol.Juge AS j ON j.Id = m.MSINS_ID_JUG LEFT JOIN pcol.Decision AS d ON d.Id = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_MSINS = @m
                 """, ("@m", id)) is not { } m) return;
         etape.Operation("Mesure").Ult("2F - mesure", T(m, "MSINS_ID_MSINS")).Ult("Num mesure", T(m, "MSINS_NUM_MESURE")).Ult("Informations", T(m, "MSINS_INFORMATIONS"))
             .Ult("Type mesure", T(m, "MSINS_TYPE_MESURE")).Ult("Date limite dépôt rapport", T(m, "MSINS_DATE_LIM_DEPOT_RAPPORT"));
@@ -112,7 +112,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task DecisionLdecAsync(int? idDecision)
     {
         var etape = Flux.Etape("Décision judiciaire LDEC");
-        if (idDecision is not int id || await Ligne("SELECT DCJDC_ID_DCJDC, DCJDC_TYPE_DECISION, DCJDC_DATE, DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @d", ("@d", id)) is not { } d) return;
+        if (idDecision is not int id || await Ligne("SELECT Id AS DCJDC_ID_DCJDC, TypeDecision AS DCJDC_TYPE_DECISION, DateDecision AS DCJDC_DATE, DatePrevue AS DCJDC_DATE_PREVUE FROM pcol.Decision WHERE Id = @d", ("@d", id)) is not { } d) return;
         var type = T(d, "DCJDC_TYPE_DECISION");
         etape.Operation("Décision judiciaire LDEC").Ult("2W - DECISION_JUDICIAIRE", T(d, "DCJDC_ID_DCJDC")).Ult("type décision", await Reference("TYPE_DECISION", "TYPEDECISI", type))
             .Ult("date", T(d, "DCJDC_DATE")).Ult("date prévue", T(d, "DCJDC_DATE_PREVUE")).Ult("date ou date prévue", T(d, "DCJDC_DATE") is { Length: > 0 } le ? le : T(d, "DCJDC_DATE_PREVUE"))
@@ -209,7 +209,7 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("Vu l'acte de saisine", await VuActeDeSaisineAsync(id, T(i, "INSTN_CODE_ACTE_PROCE")))
           .Ult("Code Affaire texte de loi", FluxModelesHtml.Texte(await Scalaire("SELECT TexteLoi AS R_CODEAFFAIR_TEXTES_LEGAUX FROM pcol.TypeAffaire WHERE Code = @c", ("@c", T(i, "INSTN_CODE_AFFAIRE")))))
           .Ult("Dev Edition Contradictoire", FluxModelesHtml.Texte(await Scalaire("""
-              SELECT TOP 1 Contradictoire.LibelleDeveloppe FROM v2.DECISION_JUDICIAIRE INNER JOIN pcol.Contradictoire ON DCJDC_CONTRADICTOIRE = Contradictoire.Code WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_DATE_PREVUE DESC
+              SELECT TOP 1 Contradictoire.LibelleDeveloppe FROM pcol.Decision INNER JOIN pcol.Contradictoire ON Decision.Contradictoire = Contradictoire.Code WHERE Decision.IdInstance = @i ORDER BY Decision.DatePrevue DESC
               """, ("@i", id))));
         var calendrier = await Ligne("""
             SELECT TOP 1 a.DateAudience, REPLACE(a.Heure, ':', 'h') AS Heure FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id INNER JOIN pcol.TypeClassement AS t ON t.Code = p.TypeClassement

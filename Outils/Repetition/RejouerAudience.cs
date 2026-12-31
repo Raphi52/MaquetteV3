@@ -96,13 +96,13 @@ internal static partial class RejouerFormalite
         var appel = traite["APPAF_ID_APPAF"];
         await ExecuterSqlAsync(v3, """
             UPDATE pcol.AppelAffaire SET CodePlumitif = NULL, EtatRetour = 'A' WHERE Id = @a;
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = NULL WHERE DCJDC_ID_APPAF_DELIBERER = @a;
+            UPDATE pcol.Decision SET IdAppelDelibere = NULL WHERE IdAppelDelibere = @a;
             UPDATE pcol.Instance SET Calendrier = NULL, DateDebutCalendrier = NULL, NumeroEtapeCalendrier = NULL WHERE Id = @i AND @cal <> '';
             DELETE FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i AND @cal <> '';
             """, ("@a", appel), ("@i", instance), ("@cal", calendrier));
         var bornes = (await LireAsync(v3, """
             SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Evenement) AS e,
-                   (SELECT ISNULL(MAX(Id), 0) FROM pcol.AppelAffaire) AS a, (SELECT ISNULL(MAX(DCJDC_ID_DCJDC), 0) FROM v2.DECISION_JUDICIAIRE) AS j
+                   (SELECT ISNULL(MAX(Id), 0) FROM pcol.AppelAffaire) AS a, (SELECT ISNULL(MAX(DCJDC_ID_DCJDC), 0) FROM {DECISION_JUDICIAIRE}) AS j
             """)).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
@@ -134,7 +134,7 @@ internal static partial class RejouerFormalite
             ("@n", bornes["e"]), ("@i", instance)));
         await ComparerAsync("ETAPE_CALENDRIER", calendrier.Length == 0 ? [] : await LireAsync(v2, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM dbo.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)),
             calendrier.Length == 0 ? [] : await LireAsync(v3, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)));
-        await ComparerAsync("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC > @n AND DCJDC_ID_INSTN = @i", ("@n", bornes["j"]), ("@i", instance)));
+        await ComparerAsync("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC > @n AND DCJDC_ID_INSTN = @i", ("@n", bornes["j"]), ("@i", instance)));
         await ComparerAsync("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
             ("@n", neuve["DMND_NUM_DEMANDE"])));
         // Les editions nees a la validation ; celles que RIG_DEV a refaites depuis (novembre 2026) n'en sont pas.

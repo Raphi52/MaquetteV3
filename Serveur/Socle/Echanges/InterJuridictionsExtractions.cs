@@ -183,17 +183,17 @@ public static partial class InterJuridictions
         SELECT s.IdComposition AS IdComposition, s.IdJuge AS IdJuge, s.TitreSiegeant AS Titre
         FROM pcol.Siege AS s JOIN pcol.Juge AS j ON j.Id = s.IdJuge WHERE s.IdComposition IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.IdComposition, s.NumeroOrdre, s.Id;
 
-        SELECT d.DCJDC_ID_DCJDC AS Id, d.DCJDC_ID_APPAF_PRONONCER AS IdAppel, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Date, d.DCJDC_TYPE_DECISION AS Type, d.DCJDC_NUM_REPERTOIRE AS Repertoire,
-               d.DCJDC_AVANT_DIRE_DROIT AS AvantDireDroit, d.DCJDC_ETAT_REDACTION AS Redaction, d.DCJDC_DEBAT_PUBLIC AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
+        SELECT d.Id AS Id, d.IdAppelPrononce AS IdAppel, ISNULL(d.DateDecision, d.DatePrevue) AS Date, d.TypeDecision AS Type, d.NumeroRepertoire AS Repertoire,
+               d.AvantDireDroit AS AvantDireDroit, d.EtatRedaction AS Redaction, d.EstDebatPublic AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
                t.AExpertise AS Expertise, t.EstSursisStatuer AS Sursis, o.*,
-               (SELECT TOP (1) OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY OODDS_ID_OODDS) AS EtatSignature
-        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-             LEFT JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.DCJDC_ID_DCJDC
-        WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC;
+               (SELECT TOP (1) OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = d.Id ORDER BY OODDS_ID_OODDS) AS EtatSignature
+        FROM pcol.Decision AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+             LEFT JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.Id
+        WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id;
 
         SELECT m.DJOM_ID_DJOC AS IdOccultation, m.DJOM_A_MASQUER AS AMasquer, m.DJOM_MOTS AS Mots
-        FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.DCJDC_ID_DCJDC JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS_MOTS AS m ON m.DJOM_ID_DJOC = o.DJOC_ID_DJOC
-        WHERE d.DCJDC_ID_INSTN = @id ORDER BY m.DJOM_ID_DJOM;
+        FROM pcol.Decision AS d JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.Id JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS_MOTS AS m ON m.DJOM_ID_DJOC = o.DJOC_ID_DJOC
+        WHERE d.IdInstance = @id ORDER BY m.DJOM_ID_DJOM;
 
         SELECT p.PRT_ID_PRT AS Id, p.PRT_QUALIF_PARTIE AS Qualification, p.PRT_NUM_ORDRE AS Ordre, p.PRT_CODE_GREFFE AS CodeGreffe, p.PRT_SIREN AS Siren, p.PRT_CIVILITE AS Civilite, p.PRT_DESIGNATION AS Designation,
                p.PRT_FORME_JURIDIQUE_UTI AS Forme, f.CodeInfogreffe AS FormePartenaire, p.PRT_MODE_PRESENTATION AS Presentation, p.PRT_ID_MNDTR_POS AS IdPostulant, p.PRT_ID_MNDTR_PLAI AS IdPlaidant,

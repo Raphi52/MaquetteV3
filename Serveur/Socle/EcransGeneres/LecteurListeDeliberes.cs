@@ -86,14 +86,14 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         FROM pcol.Instance AS i
         LEFT JOIN pcol.Juge AS j ON j.Id = i.IdJuge
         CROSS APPLY (SELECT {{DateDelib}} AS DateDelib) AS d
-        OUTER APPLY (SELECT TOP (1) x.DCJDC_ID_DCJDC AS IdDj, td.Synonyme AS TypeDj, ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) AS DateDj,
-                            x.DCJDC_LOCALISATION AS Localisation
-                     FROM v2.DECISION_JUDICIAIRE AS x JOIN pcol.TypeDecision AS td ON td.Code = x.DCJDC_TYPE_DECISION
-                     WHERE x.DCJDC_ID_INSTN = i.Id AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) >= d.DateDelib
-                     ORDER BY ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE)) AS dj
+        OUTER APPLY (SELECT TOP (1) x.Id AS IdDj, td.Synonyme AS TypeDj, ISNULL(x.DateDecision, x.DatePrevue) AS DateDj,
+                            x.Localisation AS Localisation
+                     FROM pcol.Decision AS x JOIN pcol.TypeDecision AS td ON td.Code = x.TypeDecision
+                     WHERE x.IdInstance = i.Id AND ISNULL(x.DateDecision, x.DatePrevue) >= d.DateDelib
+                     ORDER BY ISNULL(x.DateDecision, x.DatePrevue)) AS dj
         WHERE i.TypeInstance IN (/*types*/) AND i.DateEnrolement <= @ref AND d.DateDelib IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = i.Id
-                          AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) >= d.DateDelib AND ISNULL(x.DCJDC_DATE, x.DCJDC_DATE_PREVUE) < @ref)
+          AND NOT EXISTS (SELECT 1 FROM pcol.Decision AS x WHERE x.IdInstance = i.Id
+                          AND ISNULL(x.DateDecision, x.DatePrevue) >= d.DateDelib AND ISNULL(x.DateDecision, x.DatePrevue) < @ref)
           AND DATEDIFF(day, d.DateDelib, @ref) >= @duree /*filtres*/
         ORDER BY i.NumeroRole DESC, i.Id DESC
         """;

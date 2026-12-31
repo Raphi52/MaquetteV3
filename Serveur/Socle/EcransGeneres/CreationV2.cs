@@ -36,18 +36,9 @@ internal static class CreationV2
             // l'ajout d'un tiers payeur (erreur 515 sur PYEUR_IS_ACTIF, capture e08 et journal du serveur, meme jour).
             ["v2.PAYEUR"] = new Dictionary<string, object> { ["PYEUR_IS_ACTIF"] = true, ["PYEUR_IS_PRINCIPAL"] = false },
             // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
-            // (PlugsEtcrea.insertionGenerique) et la décision de l'ordonnance au Trésor (frmOrdonnanceTresor CreeOrdoPartieDecision) les laissent à
-            // leur DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
+            // (PlugsEtcrea.insertionGenerique) la laisse à
+            // son DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
             ["v2.CREANCE_TRANSITOIRE"] = new Dictionary<string, object> { ["CRTRA_INTEG_APRES"] = false },
-            ["v2.DECISION_JUDICIAIRE"] = new Dictionary<string, object>
-            {
-                ["DCJDC_AVEC_PIECE_NUMERISE"] = false, ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
-                ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
-                ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
-            },
-            // Lot 3 du plan-2e5c5f29 (21/12/2026, sys.default_constraints de RIG_DEV) : CHFDM_MONNAIE DEFAULT ('EUR'). Le chef de demande d'une
-            // ordonnance du juge-commissaire (CHEF_DEMANDE 243730 de la MJUD D2606900627, code 30J0) porte EUR ; la V3 l'ecrivait NULL.
-            ["v2.CHEF_DEMANDE"] = new Dictionary<string, object> { ["CHFDM_MONNAIE"] = "EUR" },
             ["rcs.Depot"] = new Dictionary<string, object>
             {
                 ["EstConfidentiel"] = false, ["EstDispenseAnnexe"] = false, ["EstEnvoyeInpi"] = false,

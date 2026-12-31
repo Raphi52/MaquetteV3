@@ -504,7 +504,7 @@ internal static class ContestationsCreancesV2
         if (p.Defaut && p.TypeDecision is { } typeDecision)
         {
             var dec = await EcrivainMiseAuPointChambres.CreerDecisionAsync(geste, idInstance, instance.NumRole, typeDecision, p.DatePrevue, null, ct);
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @j, DCJDC_ID_GRASS = @g WHERE DCJDC_ID_DCJDC = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.Decision SET IdJuge = @j, IdGreffierAssermente = @g WHERE Id = @id", ct,
                 new SqlParameter("@j", (object?)p.IdJuge ?? DBNull.Value), new SqlParameter("@g", (object?)p.IdGreffier ?? DBNull.Value),
                 new SqlParameter("@id", dec.Id));
             // L'ordonnance de la decision, rattachee a la demande de la creance (EditionCreances.cs:1266, decision.CreateDemandeEdition) :

@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Rédaction d'une décision » (PROC_REDA, web/src/ecrans/EcranRedaction.tsx) : les décisions judiciaires des instances que
-/// RIG v2 rédige, lues dans la base V3 du greffe (v2.DECISION_JUDICIAIRE et ses tables recopiées). LECTURE SEULE (LectureV2) :
+/// RIG v2 rédige, lues dans la base V3 du greffe (pcol.Decision et ses tables recopiées). LECTURE SEULE (LectureV2) :
 /// l'écran n'a aucun geste. Plan « RIG v3 100 % fonctionnel », lot 10, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : Source\RIG\DLL\Processus\PROC_REDA (fiche proc_reda.md, le « Détail OPE » fait foi).
@@ -48,34 +48,34 @@ public static class LectureRedaction
     private static readonly string Ressorts = ListeDeCodes.Fermees["RESSORT"];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
-               ISNULL(td.Libelle, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
-               ISNULL(sg.Libelle, ISNULL(d.DCJDC_SENS_GENERAL, '')) AS SensGeneral,
-               ISNULL(rs.Libelle, ISNULL(d.DCJDC_RESSORT, '')) AS Ressort,
-               ISNULL(ad.Libelle, ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '')) AS AvantDireDroit,
-               ISNULL(co.Libelle, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
-               ISNULL(ep.Libelle, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
-               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, d.DCJDC_ETAT_REDACTION, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
-               d.DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
-               d.DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
-               (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS v WHERE v.VGDDJ_ID_DCJDC = d.DCJDC_ID_DCJDC) AS Documents,
+        SELECT TOP (@plafond) d.Id AS DCJDC_ID_DCJDC, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
+               ISNULL(td.Libelle, ISNULL(d.TypeDecision, '')) AS TypeDecision,
+               ISNULL(sg.Libelle, ISNULL(d.SensDecision, '')) AS SensGeneral,
+               ISNULL(rs.Libelle, ISNULL(d.Ressort, '')) AS Ressort,
+               ISNULL(ad.Libelle, ISNULL(d.AvantDireDroit, '')) AS AvantDireDroit,
+               ISNULL(co.Libelle, ISNULL(d.Contradictoire, '')) AS Contradictoire,
+               ISNULL(ep.Libelle, ISNULL(d.ExecutionProvisoire, '')) AS ExecutionProvisoire,
+               d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, d.EstDebatPublic AS DCJDC_DEBAT_PUBLIC, d.EstPublique AS DCJDC_DECISION_PUBLIQUE, d.EtatRedaction AS DCJDC_ETAT_REDACTION, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
+               d.IdAppelDelibere AS DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
+               d.IdAppelPrononce AS DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
+               (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS v WHERE v.VGDDJ_ID_DCJDC = d.Id) AS Documents,
                COUNT(*) OVER () AS Total
-        FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+        FROM pcol.Decision AS d
+        JOIN pcol.Instance AS i ON i.Id = d.IdInstance
         JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
-        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-        LEFT JOIN pcol.SensDecision AS sg ON sg.Code = d.DCJDC_SENS_GENERAL
-        LEFT JOIN {{Ressorts}} AS rs ON rs.Code = d.DCJDC_RESSORT
-        LEFT JOIN pcol.AvantDireDroit AS ad ON ad.Code = d.DCJDC_AVANT_DIRE_DROIT
-        LEFT JOIN pcol.Contradictoire AS co ON co.Code = d.DCJDC_CONTRADICTOIRE
-        LEFT JOIN pcol.ExecutionProvisoire AS ep ON ep.Code = d.DCJDC_EXECUTION_PROVISOIRE
-        LEFT JOIN pcol.AppelAffaire AS apd ON apd.Id = d.DCJDC_ID_APPAF_DELIBERER
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+        LEFT JOIN pcol.SensDecision AS sg ON sg.Code = d.SensDecision
+        LEFT JOIN {{Ressorts}} AS rs ON rs.Code = d.Ressort
+        LEFT JOIN pcol.AvantDireDroit AS ad ON ad.Code = d.AvantDireDroit
+        LEFT JOIN pcol.Contradictoire AS co ON co.Code = d.Contradictoire
+        LEFT JOIN pcol.ExecutionProvisoire AS ep ON ep.Code = d.ExecutionProvisoire
+        LEFT JOIN pcol.AppelAffaire AS apd ON apd.Id = d.IdAppelDelibere
         LEFT JOIN pcol.Audience AS aud ON aud.Id = apd.IdAudience
-        LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+        LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.IdAppelPrononce
         LEFT JOIN pcol.Audience AS aup ON aup.Id = app.IdAudience
         WHERE ca.SerieRole IN {{Series}}
-        ORDER BY CASE WHEN COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) IS NULL THEN 0 ELSE 1 END,
-                 COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC DESC
+        ORDER BY CASE WHEN COALESCE(d.DateDecision, d.DatePrevue) IS NULL THEN 0 ELSE 1 END,
+                 COALESCE(d.DateDecision, d.DatePrevue) DESC, d.Id DESC
         """;
 
     /// <summary>Les décisions à rédiger, au plus <paramref name="plafond"/>, avec leurs mesures.</summary>

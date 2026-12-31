@@ -218,7 +218,7 @@ internal static class RegularisationInjonctionV2
         else if (d.Retrait == "ORDO")
             foreach (var t in new[] { d.OrdoDepot, d.OrdoNpai }.Where(t => t.Length > 0))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t ORDER BY DCJDC_NUM_ORDRE
+                    SELECT TOP (1) DatePrevue AS DCJDC_DATE_PREVUE FROM pcol.Decision WHERE IdInstance = @i AND TypeDecision = @t ORDER BY NumeroOrdre
                     """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", t)))
                     if (existant is null && await r.ReadAsync(ct))
                         existant = $"Retrait du rôle par ordonnance date prévue au {FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"):dd/MM/yyyy}";
@@ -246,8 +246,8 @@ internal static class RegularisationInjonctionV2
                 $"Le réglage {reglageOrdo} des injonctions {nature} est absent de la base du greffe : l'ordonnance de retrait du rôle ne peut pas être posée, rien n'est enregistré.");
         int? idDecision = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE
-            WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t AND (DCJDC_DATE = @d OR DCJDC_DATE_PREVUE = @d) ORDER BY DCJDC_NUM_ORDRE
+            SELECT TOP (1) Id AS DCJDC_ID_DCJDC FROM pcol.Decision
+            WHERE IdInstance = @i AND TypeDecision = @t AND (DateDecision = @d OR DatePrevue = @d) ORDER BY NumeroOrdre
             """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", type), new SqlParameter("@d", date)))
             if (await r.ReadAsync(ct)) idDecision = r.GetInt32(0);
         string? codeType = null;
@@ -403,7 +403,7 @@ internal static class RegularisationInjonctionV2
     {
         if (p.IdDecisionExistante is { } existante)
         {
-            var source = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
+            var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS DCJDC_NUMERO_SOURCE FROM pcol.Decision WHERE Id = @id", ct,
                                                       new SqlParameter("@id", existante)) as string ?? "";
             return new DecisionCree(existante, source, false);
         }
@@ -424,9 +424,9 @@ internal static class RegularisationInjonctionV2
                 (nature, typeDeposant, nomDeposant) = (r[2] is DBNull ? null : r[2], r[3] is DBNull ? null : r[3], r[4] is DBNull ? null : r[4]);
             }
         await geste.EcrireAsync("""
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_SENS_GENERAL = ISNULL(@sens, DCJDC_SENS_GENERAL), DCJDC_AVEC_PIECE_NUMERISE = ISNULL(@piece, DCJDC_AVEC_PIECE_NUMERISE),
-                   DCJDC_NATURE_DOC_GED = @nature, DCJDC_TYPE_DEPOSANT_GED = @typeDeposant, DCJDC_NOM_DEPOSANT_GED = @nomDeposant
-            WHERE DCJDC_ID_DCJDC = @id
+            UPDATE pcol.Decision SET SensDecision = ISNULL(@sens, SensDecision), APieceNumerisee = ISNULL(@piece, APieceNumerisee),
+                   NaturePiece = @nature, TypeDeposant = @typeDeposant, NomDeposant = @nomDeposant
+            WHERE Id = @id
             """, ct, new SqlParameter("@sens", sens ?? DBNull.Value), new SqlParameter("@piece", piece ?? DBNull.Value),
             new SqlParameter("@nature", nature ?? DBNull.Value), new SqlParameter("@typeDeposant", typeDeposant ?? DBNull.Value),
             new SqlParameter("@nomDeposant", nomDeposant ?? DBNull.Value), new SqlParameter("@id", creee.Id));
@@ -434,11 +434,11 @@ internal static class RegularisationInjonctionV2
         var typeInjonction = (await ReglagesNatureAsync(geste, p.Nature, ct)).GetValueOrDefault("TypeDecision") ?? "";
         object? juge = null, greffier = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) DCJDC_ID_JUG, DCJDC_ID_GRASS FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t ORDER BY DCJDC_NUM_ORDRE
+            SELECT TOP (1) IdJuge AS DCJDC_ID_JUG, IdGreffierAssermente AS DCJDC_ID_GRASS FROM pcol.Decision WHERE IdInstance = @i AND TypeDecision = @t ORDER BY NumeroOrdre
             """, ct, new SqlParameter("@i", p.IdInstance), new SqlParameter("@t", typeInjonction)))
             if (await r.ReadAsync(ct)) (juge, greffier) = (r[0], r[1]);
         if (juge is not null)
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @juge, DCJDC_ID_GRASS = @greffier WHERE DCJDC_ID_DCJDC = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.Decision SET IdJuge = @juge, IdGreffierAssermente = @greffier WHERE Id = @id", ct,
                 new SqlParameter("@juge", juge), new SqlParameter("@greffier", greffier ?? DBNull.Value), new SqlParameter("@id", creee.Id));
         return new DecisionCree(creee.Id, creee.NumeroSource, true);
     }

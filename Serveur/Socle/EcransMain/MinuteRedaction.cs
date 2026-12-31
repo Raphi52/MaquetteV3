@@ -70,7 +70,7 @@ internal static class MinuteRedaction
     public static async Task<DestinataireDecisionLu[]> DestinatairesAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         int instance;
-        await using (var r = await geste.LireAsync("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id AND DCJDC_ID_INSTN IS NOT NULL", ct, new SqlParameter("@id", id)))
+        await using (var r = await geste.LireAsync("SELECT IdInstance FROM pcol.Decision WHERE Id = @id", ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return [];
             instance = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
@@ -98,11 +98,11 @@ internal static class MinuteRedaction
         int? affaire;
         string role, nom, minute, general, etat;
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.DCJDC_ETAT_REDACTION
-            FROM v2.DECISION_JUDICIAIRE AS d WITH (UPDLOCK)
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            SELECT d.IdInstance AS DCJDC_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.EtatRedaction AS DCJDC_ETAT_REDACTION
+            FROM pcol.Decision AS d WITH (UPDLOCK)
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
-            WHERE d.DCJDC_ID_DCJDC = @id AND ca.SerieRole IN {LectureRedaction.Series}
+            WHERE d.Id = @id AND ca.SerieRole IN {LectureRedaction.Series}
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette décision n'est plus dans la base du greffe : relisez la liste.");
@@ -179,10 +179,9 @@ internal static class MinuteRedaction
         if (sorte == Sorte.Remise)
         {
             foreach (var x in remis.Annotation is null ? [] : qui)
-                await geste.InsererAsync("v2.ANNOTATION", "ANNOT_ID_ANNOT", new Dictionary<string, object?>
+                await geste.InsererAsync("pcol.Annotation", "Id", new Dictionary<string, object?>
                 {
-                    ["ANNOT_ID_DCJDC"] = id, ["ANNOT_DATE"] = geste.Maintenant, ["ANNOT_TEXTE"] = $"{remis.Annotation} délivrée à {x.Nom}", ["ANNOT_TYPE_ANNOTATION"] = "U",
-                    ["ANNOT_AJOUT_MANUEL_MINUTE"] = false,
+                    ["IdDecision"] = id, ["AnnoteeLe"] = geste.Maintenant, ["Texte"] = $"{remis.Annotation} délivrée à {x.Nom}", ["Nature"] = "U",
                 }, ct);
             var bilan = await EditionsLegalesV2.PoserAsync(geste, idDemande, numero!, id, avecEvenements: false, ct,
                 new EditionsLegalesV2.Choix(remis.Lettre, cles, geste.Valeur(RemiseDecision.Section, RemiseDecision.Lettre) == "1"));

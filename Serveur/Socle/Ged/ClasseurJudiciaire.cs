@@ -96,20 +96,20 @@ internal static class ClasseurJudiciaire
         if (await DocumentAsync(cn, tx, numero, ct) is not { } d) return null;
         if (d.Guid is not { } guid || d.TypeEntite is null || d.IdEntite is null)
             return new DecisionsDuDocument(d.Numero, d.Libelle, [], "Ce document n'est pas classé dans la GED judiciaire d'une affaire : il ne se lie pas à une décision.");
-        if (InstancesSql(d.TypeEntite) is not { } instances || !await GedGreffe.TableAsync(cn, tx, "v2.DECISION_JUDICIAIRE", ct)
+        if (InstancesSql(d.TypeEntite) is not { } instances || !await GedGreffe.TableAsync(cn, tx, "pcol.Decision", ct)
             || !await GedGreffe.TableAsync(cn, tx, "v2.VIDIGED_DJ", ct))
             return new DecisionsDuDocument(d.Numero, d.Libelle, [], "Il n'y a aucune décision judicaire pour lier le document.");
         var typesDecision = await GedGreffe.TableAsync(cn, tx, "pcol.TypeDecision", ct);
         var decisions = new List<DecisionGed>();
         await using (var cmd = new SqlCommand($"""
-            SELECT dj.DCJDC_ID_DCJDC, dj.DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''),
-                   {(typesDecision ? "ISNULL((SELECT TOP (1) t.Libelle FROM pcol.TypeDecision AS t WHERE t.Code = dj.DCJDC_TYPE_DECISION), ISNULL(dj.DCJDC_TYPE_DECISION, ''))" : "ISNULL(dj.DCJDC_TYPE_DECISION, '')")},
-                   dj.DCJDC_DATE, (SELECT TOP (1) l.VGDDJ_NUM_ORDRE FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.DCJDC_ID_DCJDC AND l.VGDDJ_GUID_DOCUMENT = @guid),
-                   (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.DCJDC_ID_DCJDC AND l.VGDDJ_GUID_DOCUMENT = @guid)
-            FROM v2.DECISION_JUDICIAIRE AS dj
-            JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
-            WHERE dj.DCJDC_ID_INSTN IN ({instances})
-            ORDER BY i.NumeroRole, dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC
+            SELECT dj.Id AS DCJDC_ID_DCJDC, dj.IdInstance AS DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''),
+                   {(typesDecision ? "ISNULL((SELECT TOP (1) t.Libelle FROM pcol.TypeDecision AS t WHERE t.Code = dj.TypeDecision), ISNULL(dj.TypeDecision, ''))" : "ISNULL(dj.TypeDecision, '')")},
+                   dj.DateDecision AS DCJDC_DATE, (SELECT TOP (1) l.VGDDJ_NUM_ORDRE FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.Id AND l.VGDDJ_GUID_DOCUMENT = @guid),
+                   (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.Id AND l.VGDDJ_GUID_DOCUMENT = @guid)
+            FROM pcol.Decision AS dj
+            JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
+            WHERE dj.IdInstance IN ({instances})
+            ORDER BY i.NumeroRole, dj.NumeroOrdre, dj.Id
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@id", d.IdEntite.Value);

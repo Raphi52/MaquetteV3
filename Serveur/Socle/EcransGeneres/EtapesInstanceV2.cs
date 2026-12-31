@@ -358,7 +358,7 @@ internal static partial class EtapesInstanceV2
         // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
         // Ses numeros : le role seul (RIG_DEV, D2607700698 et les 608 editions de decision des MJUDS depuis 10/2025).
         var role = await RelancesRsurv.Scalaire(geste, """
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE FROM v2.DECISION_JUDICIAIRE AS d JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN WHERE d.DCJDC_NUMERO_SOURCE = @s
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE FROM pcol.Decision AS d JOIN pcol.Instance AS i ON i.Id = d.IdInstance WHERE d.NumeroSource = @s
             """, ct, new SqlParameter("@s", source)) as string;
         edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                              // comme les editions d'evenement (EditionsEvenement.CreerAsync)
         foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
@@ -990,16 +990,13 @@ internal static partial class EtapesInstanceV2
     {
         var colA = await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct);
         var colC = await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct);
-        var colD = await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
         string A(string c) => colA.Contains(c) ? "aa." + c : "NULL";
         string C(string c) => colC.Contains(c) ? "a." + c : "NULL";
-        var decision = colD.Contains("DCJDC_ID_APPAF_PRONONCER") && colD.Contains("DCJDC_ID_APPAF_DELIBERER")
-            ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_APPAF_PRONONCER = aa.Id OR d.DCJDC_ID_APPAF_DELIBERER = aa.Id) THEN 1 ELSE 0 END)"
-            : "CONVERT(bit, 0)";
         var l = new List<AppelLu>();
         await using var r = await geste.LireAsync($"""
             SELECT aa.Id, a.DateAudience, {C("Heure")} AS Heure, {C("Chambre")} AS Chambre, {A("TypeClassement")} AS Classement,
-                   {A("CodePlumitif")} AS Plumitif, {decision} AS Decision, {A("HeureAppel")} AS HeureAppel,
+                   {A("CodePlumitif")} AS Plumitif,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM pcol.Decision AS d WHERE d.IdAppelPrononce = aa.Id OR d.IdAppelDelibere = aa.Id) THEN 1 ELSE 0 END) AS Decision, {A("HeureAppel")} AS HeureAppel,
                    {A("NoteAudience")} AS Note
             FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
             WHERE aa.IdInstance = @i ORDER BY a.DateAudience, {C("Heure")}, aa.NumeroOrdre, aa.Id
@@ -1197,20 +1194,18 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<List<DecisionLue>> DecisionsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
-        string C(string c) => col.Contains(c) ? "d." + c : "NULL";
         var mesure = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MESURE')", ct) is not (null or DBNull)
                      && (await RelancesRsurv.ColonnesAsync(geste, "v2.MESURE", ct)).Contains("MSINS_ID_DCJDC")
-            ? "(SELECT TOP (1) CONVERT(varchar(20), ISNULL(m.MSINS_NUM_MESURE, m.MSINS_ID_MSINS)) FROM v2.MESURE AS m WHERE m.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC)"
+            ? "(SELECT TOP (1) CONVERT(varchar(20), ISNULL(m.MSINS_NUM_MESURE, m.MSINS_ID_MSINS)) FROM v2.MESURE AS m WHERE m.MSINS_ID_DCJDC = d.Id)"
             : "NULL";
         if (mesure != "NULL" && !(await RelancesRsurv.ColonnesAsync(geste, "v2.MESURE", ct)).Contains("MSINS_NUM_MESURE"))
             mesure = mesure.Replace("ISNULL(m.MSINS_NUM_MESURE, m.MSINS_ID_MSINS)", "m.MSINS_ID_MSINS", StringComparison.Ordinal);
         var l = new List<DecisionLue>();
         await using var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE, {C("DCJDC_SENS_GENERAL")} AS Sens,
-                   {C("DCJDC_NUM_REPERTOIRE")} AS Minute, {C("DCJDC_ETAT_REDACTION")} AS Redaction, {mesure} AS Mesure,
-                   {C("DCJDC_ID_JUG")} AS Juge, {C("DCJDC_ID_GRASS")} AS Greffier, {C("DCJDC_NUMERO_SOURCE")} AS Source
-            FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.TypeDecision AS DCJDC_TYPE_DECISION, d.DatePrevue AS DCJDC_DATE_PREVUE, d.DateDecision AS DCJDC_DATE, d.SensDecision AS Sens,
+                   d.NumeroRepertoire AS Minute, d.EtatRedaction AS Redaction, {mesure} AS Mesure,
+                   d.IdJuge AS Juge, d.IdGreffierAssermente AS Greffier, d.NumeroSource AS Source
+            FROM pcol.Decision AS d WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id
             """, ct, new SqlParameter("@i", idInstance));
         while (await r.ReadAsync(ct))
             l.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"), FormeLigne.DateDe(r, "DCJDC_DATE"),
@@ -1280,7 +1275,7 @@ internal static partial class EtapesInstanceV2
             }
             plan.Actions.Add(async (g, e, c) =>
             {
-                await g.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", c, new SqlParameter("@id", cible.Id));
+                await g.EcrireAsync("DELETE FROM pcol.Decision WHERE Id = @id", c, new SqlParameter("@id", cible.Id));
                 e.Precisions.Add($"décision n° {rang} supprimée");
                 e.Traces.Add(new("affaire", $"la décision n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                     new { cible.Type, DatePrevue = FormeLigne.DateFiche(cible.DatePrevue) }, null));
@@ -1396,21 +1391,21 @@ internal static partial class EtapesInstanceV2
             if (!change && !relancer && recours is null) return;
             var maj = new Dictionary<string, object?>
             {
-                ["DCJDC_TYPE_DECISION"] = type, ["DCJDC_DATE_PREVUE"] = datePrevue, ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge,
-                ["DCJDC_ID_GRASS"] = greffier,
+                ["TypeDecision"] = type, ["DatePrevue"] = datePrevue, ["SensDecision"] = Nul(sens), ["IdJuge"] = juge,
+                ["IdGreffierAssermente"] = greffier,
             };
-            if (ressort.Length > 0) maj["DCJDC_RESSORT"] = ressort;
+            if (ressort.Length > 0) maj["Ressort"] = ressort;
             if (cible.Type != type)
             {
                 // Un autre type change la publicite (:807-809).
-                maj["DCJDC_DECISION_PUBLIQUE"] = lu.Publique ?? false;
-                maj["DCJDC_DEBAT_PUBLIC"] = lu.DebatPublic ?? false;
+                maj["EstPublique"] = lu.Publique ?? false;
+                maj["EstDebatPublic"] = lu.DebatPublic ?? false;
             }
             plan.Actions.Add(async (g, e, c) =>
             {
                 if (change)
                 {
-                    await MettreAJourAsync(g, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", cible.Id, maj, c);
+                    await MettreAJourAsync(g, "pcol.Decision", "Id", cible.Id, maj, c);
                     e.Precisions.Add($"décision n° {rang} modifiée");
                     e.Traces.Add(new("affaire", $"la décision n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                         new { cible.Type, DatePrevue = FormeLigne.DateFiche(cible.DatePrevue), cible.Sens, cible.Juge, cible.Greffier },
@@ -1432,17 +1427,17 @@ internal static partial class EtapesInstanceV2
             // CboTypeDecision_ChangementValeur (:807-883) sur une decision neuve, le sens general saisi, le juge et le greffier.
             var maj = new Dictionary<string, object?>
             {
-                ["DCJDC_DECISION_PUBLIQUE"] = lu.Publique ?? false, ["DCJDC_DEBAT_PUBLIC"] = lu.DebatPublic ?? false,
-                ["DCJDC_AVEC_PIECE_NUMERISE"] = lu.Piece || editionDecision == EditionCodeBarre, // l'agent coche la piece d'un type qui n'en porte pas d'office : OPMAND, 107 fois en MJUD dans RIG_DEV depuis 2025
-                ["DCJDC_NATURE_DOC_GED"] = lu.Piece ? lu.Nature : null,
-                ["DCJDC_TYPE_DEPOSANT_GED"] = lu.Piece ? lu.Deposant : null, ["DCJDC_NOM_DEPOSANT_GED"] = lu.Piece ? lu.NomDeposant : null,
-                ["DCJDC_RESSORT"] = ressort.Length > 0 ? ressort : lu.Ressort ?? "0", ["DCJDC_AVANT_DIRE_DROIT"] = lu.AvantDireDroit ?? "0", ["DCJDC_CONTRADICTOIRE"] = lu.Contradictoire ?? "0",
-                ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge, ["DCJDC_ID_GRASS"] = greffier,
+                ["EstPublique"] = lu.Publique ?? false, ["EstDebatPublic"] = lu.DebatPublic ?? false,
+                ["APieceNumerisee"] = lu.Piece || editionDecision == EditionCodeBarre, // l'agent coche la piece d'un type qui n'en porte pas d'office : OPMAND, 107 fois en MJUD dans RIG_DEV depuis 2025
+                ["NaturePiece"] = lu.Piece ? lu.Nature : null,
+                ["TypeDeposant"] = lu.Piece ? lu.Deposant : null, ["NomDeposant"] = lu.Piece ? lu.NomDeposant : null,
+                ["Ressort"] = ressort.Length > 0 ? ressort : lu.Ressort ?? "0", ["AvantDireDroit"] = lu.AvantDireDroit ?? "0", ["Contradictoire"] = lu.Contradictoire ?? "0",
+                ["ExecutionProvisoire"] = "0", ["SensDecision"] = Nul(sens), ["IdJuge"] = juge, ["IdGreffierAssermente"] = greffier,
                 // Le compteur « copies facturées aux intervenants » lie a la decision (nbCopieFactInterv, OPE_PREP_DECISION.cs:301-302), 0 par
                 // defaut : RIG_DEV, 6 290 des 6 313 decisions des ordonnances KCC7 depuis 2025 a 0 (lot 3 du plan-2e5c5f29).
-                ["DCJDC_NB_COPIE_FACT_INTERV"] = 0,
+                ["NombreCopies"] = 0,
             };
-            await MettreAJourAsync(g, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", creee.Id, maj, c);
+            await MettreAJourAsync(g, "pcol.Decision", "Id", creee.Id, maj, c);
             e.DecisionsCreees.Add(creee.Id);
             // Avec sa piece scannee, la decision n'a pas son edition calculee : la piece la remplace (DoGenererLesDemandesEditions,
             // OPE_PREP_DECISION.cs:475, :496-516), posee apres la demande (EditionsAsync).
@@ -1573,25 +1568,25 @@ internal static partial class EtapesInstanceV2
         if (erreurs.Count > n0) return null;
         var valeurs = new Dictionary<string, object?>
         {
-            ["VRCRS_ID_DCJDC"] = cible.Id, ["VRCRS_TYPE_RECOURS"] = type, ["VRCRS_NUMERO_SOURCE_VR"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            ["VRCRS_JURIDICTION_EXTERIEURE"] = Nul(Code(Saisi(ChampJuridictionExterieure))), ["VRCRS_QUALIF_JURIDICTION"] = Nul(Code(Saisi(ChampQualifJuridiction))),
-            ["VRCRS_CODE_ACTE_PROCE"] = Nul(Code(Saisi(ChampCodeActeRecours))), ["VRCRS_DATE_ACTE"] = dates[ChampDateActeRecours],
-            ["VRCRS_AUTEUR_ACTE"] = Nul(Saisi(ChampAuteurActe)), ["VRCRS_TEXTE_ACTE"] = Nul(Saisi(ChampTexteActe)),
-            ["VRCRS_DATE_RECEPTION"] = dates[ChampReceptionRecours], ["VRCRS_DATE_ENVOI"] = dates[ChampEnvoiRecours],
-            ["VRCRS_DATE_DECISION"] = dates[ChampDateDecisionRecours], ["VRCRS_SENS_GENERAL"] = Nul(Code(Saisi(ChampSensRecours))),
-            ["VRCRS_TEXTE_RECOURS"] = Nul(Saisi(ChampTexteRecours)),
+            ["IdDecision"] = cible.Id, ["TypeRecours"] = type, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["Juridiction"] = Nul(Code(Saisi(ChampJuridictionExterieure))), ["QualiteJuridiction"] = Nul(Code(Saisi(ChampQualifJuridiction))),
+            ["TypeActeProcedure"] = Nul(Code(Saisi(ChampCodeActeRecours))), ["DateActe"] = dates[ChampDateActeRecours],
+            ["AuteurActe"] = Nul(Saisi(ChampAuteurActe)), ["TexteActe"] = Nul(Saisi(ChampTexteActe)),
+            ["DateReception"] = dates[ChampReceptionRecours], ["DateEnvoi"] = dates[ChampEnvoiRecours],
+            ["DateDecision"] = dates[ChampDateDecisionRecours], ["SensDecision"] = Nul(Code(Saisi(ChampSensRecours))),
+            ["TexteRecours"] = Nul(Saisi(ChampTexteRecours)),
         };
         var role = i.Role;
         return async (g, e, c) =>
         {
             int ordre;
-            await using (var r = await g.LireAsync("SELECT COUNT(*) FROM v2.VOIE_RECOURS WHERE VRCRS_ID_DCJDC = @d", c, new SqlParameter("@d", cible.Id)))
+            await using (var r = await g.LireAsync("SELECT COUNT(*) FROM pcol.VoieRecours WHERE IdDecision = @d", c, new SqlParameter("@d", cible.Id)))
             {
                 await r.ReadAsync(c);
                 ordre = r.GetInt32(0) + 1;
             }
-            valeurs["VRCRS_NUM_ORDRE"] = (short)ordre;
-            var id = await InsererAsync(g, "v2.VOIE_RECOURS", "VRCRS_ID_VRCRS", valeurs, c);
+            valeurs["NumeroOrdre"] = (short)ordre;
+            var id = await InsererAsync(g, "pcol.VoieRecours", "Id", valeurs, c);
             var precision = $"voie de recours {type} ajoutée à la décision n° {rang}";
             e.Traces.Add(new("affaire", $"la voie de recours {type} de la décision n° {rang} de l'instance {role}", id.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Type = type, Decision = cible.Id, NumOrdre = ordre }));
@@ -1616,13 +1611,10 @@ internal static partial class EtapesInstanceV2
     private static async Task<List<ChefLu>> ChefsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var l = new List<ChefLu>();
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CHEF_DEMANDE')", ct) is null or DBNull) return l;
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
-        string C(string c) => col.Contains(c) ? c : "NULL";
-        await using var r = await geste.LireAsync($"""
-            SELECT CHFDM_ID_CHFDM, CHFDM_CODE_CHEF, {C("CHFDM_SOMME")} AS S, {C("CHFDM_SOMME_1")} AS S1, {C("CHFDM_DATE_1")} AS D1, {C("CHFDM_DATE_2")} AS D2,
-                   {C("CHFDM_TYPE_INTERET")} AS TI, {C("CHFDM_TAUX_INTERET")} AS TX, {C("CHFDM_TEXTE_LIBRE")} AS L, {C("CHFDM_TEXTE_DEMANDE")} AS T
-            FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i ORDER BY CHFDM_NUM_ORDRE, CHFDM_ID_CHFDM
+        await using var r = await geste.LireAsync("""
+            SELECT Id AS CHFDM_ID_CHFDM, TypeChef AS CHFDM_CODE_CHEF, Montant AS S, MontantSecond AS S1, DateDebut AS D1, DateFin AS D2,
+                   TypeInteret AS TI, TauxInteret AS TX, Precisions AS L, TexteDemande AS T
+            FROM pcol.ChefDemande WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", idInstance));
         decimal? M(string c) => r[c] is DBNull ? null : Convert.ToDecimal(r[c], CultureInfo.InvariantCulture);
         while (await r.ReadAsync(ct))
@@ -1660,9 +1652,9 @@ internal static partial class EtapesInstanceV2
             if (cible is null) { erreurs.Add(Erreur(S, ChampNumChef, $"« {ChampNumChef} » : indiquez le chef de demande à supprimer.")); return; }
             plan.Actions.Add(async (g, e, c) =>
             {
-                if (await RelancesRsurv.Scalaire(g, "SELECT OBJECT_ID(N'v2.CHEF_DECISION')", c) is not (null or DBNull))
-                    await g.EcrireAsync("DELETE FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM = @id", c, new SqlParameter("@id", cible.Id));
-                await g.EcrireAsync("DELETE FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_CHFDM = @id", c, new SqlParameter("@id", cible.Id));
+                if (await RelancesRsurv.Scalaire(g, "SELECT OBJECT_ID(N'pcol.ChefDecision')", c) is not (null or DBNull))
+                    await g.EcrireAsync("DELETE FROM pcol.ChefDecision WHERE IdChefDemande = @id", c, new SqlParameter("@id", cible.Id));
+                await g.EcrireAsync("DELETE FROM pcol.ChefDemande WHERE Id = @id", c, new SqlParameter("@id", cible.Id));
                 e.Precisions.Add($"chef de demande n° {rang} supprimé");
                 e.Traces.Add(new("affaire", $"le chef de demande n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                     new { cible.Code, cible.Texte }, null));
@@ -1721,8 +1713,8 @@ internal static partial class EtapesInstanceV2
         if (erreurs.Count > n0) return;
         var valeurs = new Dictionary<string, object?>
         {
-            ["CHFDM_CODE_CHEF"] = code, ["CHFDM_SOMME"] = somme, ["CHFDM_SOMME_1"] = somme1, ["CHFDM_DATE_1"] = date1, ["CHFDM_DATE_2"] = date2,
-            ["CHFDM_TYPE_INTERET"] = Nul(typeInteret), ["CHFDM_TAUX_INTERET"] = taux, ["CHFDM_TEXTE_LIBRE"] = Nul(libre), ["CHFDM_TEXTE_DEMANDE"] = Nul(texte),
+            ["TypeChef"] = code, ["Montant"] = somme, ["MontantSecond"] = somme1, ["DateDebut"] = date1, ["DateFin"] = date2,
+            ["TypeInteret"] = Nul(typeInteret), ["TauxInteret"] = taux, ["Precisions"] = Nul(libre), ["TexteDemande"] = Nul(texte),
         };
         if (cible is not null && cible.Code == code && cible.Somme == somme && cible.Somme1 == somme1 && cible.Date1 == date1 && cible.Date2 == date2
             && cible.TypeInteret == typeInteret && cible.Taux == taux && cible.Libre == libre && cible.Texte == texte) return;
@@ -1730,20 +1722,20 @@ internal static partial class EtapesInstanceV2
         {
             if (cible is not null)
             {
-                await MettreAJourAsync(g, "v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", cible.Id, valeurs, c);
+                await MettreAJourAsync(g, "pcol.ChefDemande", "Id", cible.Id, valeurs, c);
                 e.Precisions.Add($"chef de demande n° {rang} modifié ({code})");
                 e.Traces.Add(new("affaire", $"le chef de demande n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { cible.Code, cible.Somme, cible.Texte }, new { Code = code, Somme = somme, Texte = texte }));
                 return;
             }
             int ordre;
-            await using (var r = await g.LireAsync("SELECT ISNULL(MAX(CHFDM_NUM_ORDRE), 0) + 1 FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i", c, new SqlParameter("@i", i.Id)))
+            await using (var r = await g.LireAsync("SELECT ISNULL(MAX(NumeroOrdre), 0) + 1 FROM pcol.ChefDemande WHERE IdInstance = @i", c, new SqlParameter("@i", i.Id)))
             {
                 await r.ReadAsync(c);
                 ordre = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
             }
-            var neuves = new Dictionary<string, object?>(valeurs) { ["CHFDM_ID_INSTN"] = i.Id, ["CHFDM_NUM_ORDRE"] = (short)ordre };
-            var id = await InsererAsync(g, "v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", neuves, c);
+            var neuves = new Dictionary<string, object?>(valeurs) { ["IdInstance"] = i.Id, ["NumeroOrdre"] = (short)ordre };
+            var id = await InsererAsync(g, "pcol.ChefDemande", "Id", neuves, c);
             e.Precisions.Add($"chef de demande {code} ajouté");
             e.Traces.Add(new("affaire", $"le chef de demande n° {ordre} de l'instance {role}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Code = code, Somme = somme, Texte = texte }));
@@ -2245,7 +2237,6 @@ internal static partial class EtapesInstanceV2
         var colP = await ColonnesAsync(cn, "v2.PARTIE", ct);
         var colA = await ColonnesAsync(cn, "pcol.AppelAffaire", ct);
         var colC = await ColonnesAsync(cn, "pcol.Audience", ct);
-        var colD = await ColonnesAsync(cn, "v2.DECISION_JUDICIAIRE", ct);
         var colE = await ColonnesAsync(cn, "pcol.Evenement", ct);
         static string C(HashSet<string> cols, string alias, string col) => cols.Contains(col) ? $"{alias}.{col}" : "NULL";
 
@@ -2298,25 +2289,23 @@ internal static partial class EtapesInstanceV2
 
         // Decisions.
         var decisions = await LignesAsync(cn, $"""
-            SELECT d.DCJDC_DATE_PREVUE, d.DCJDC_DATE, d.DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN,
-                   {C(colD, "d", "DCJDC_SENS_GENERAL")} AS DCJDC_SENS_GENERAL, {C(colD, "d", "DCJDC_NUM_REPERTOIRE")} AS DCJDC_NUM_REPERTOIRE
-            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-            WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+            SELECT d.DatePrevue AS DCJDC_DATE_PREVUE, d.DateDecision AS DCJDC_DATE, d.TypeDecision AS DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN,
+                   d.SensDecision AS DCJDC_SENS_GENERAL, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE
+            FROM pcol.Decision AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+            WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id
             """, i.Id, r => [FormeLigne.Date(FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE")), FormeLigne.Date(FormeLigne.DateDe(r, "DCJDC_DATE")),
                               FormeLigne.Joindre(FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN")),
                               FormeLigne.Texte(r, "DCJDC_SENS_GENERAL"), FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE")], ct);
         // Les voies de recours des decisions (OPE_VOIE_RECOURS), par le rang de leur decision.
-        var colV = await ColonnesAsync(cn, "v2.VOIE_RECOURS", ct);
-        var recours = colV.Contains("VRCRS_TYPE_RECOURS") ? await LignesAsync(cn, $"""
-            SELECT (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = d.DCJDC_ID_INSTN
-                    AND (x.DCJDC_NUM_ORDRE < d.DCJDC_NUM_ORDRE OR (x.DCJDC_NUM_ORDRE = d.DCJDC_NUM_ORDRE AND x.DCJDC_ID_DCJDC <= d.DCJDC_ID_DCJDC))) AS Rang,
-                   v.VRCRS_TYPE_RECOURS, {C(colV, "v", "VRCRS_DATE_ACTE")} AS DateActe, {C(colV, "v", "VRCRS_DATE_RECEPTION")} AS Reception,
-                   {C(colV, "v", "VRCRS_SENS_GENERAL")} AS Sens
-            FROM v2.VOIE_RECOURS AS v JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = v.VRCRS_ID_DCJDC
-            WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC, v.VRCRS_ID_VRCRS
+        var recours = await LignesAsync(cn, """
+            SELECT (SELECT COUNT(*) FROM pcol.Decision AS x WHERE x.IdInstance = d.IdInstance
+                    AND (x.NumeroOrdre < d.NumeroOrdre OR (x.NumeroOrdre = d.NumeroOrdre AND x.Id <= d.Id))) AS Rang,
+                   v.TypeRecours AS VRCRS_TYPE_RECOURS, v.DateActe AS DateActe, v.DateReception AS Reception,
+                   v.SensDecision AS Sens
+            FROM pcol.VoieRecours AS v JOIN pcol.Decision AS d ON d.Id = v.IdDecision
+            WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id, v.Id
             """, i.Id, r => [Convert.ToString(r["Rang"], CultureInfo.InvariantCulture) ?? "", FormeLigne.Texte(r, "VRCRS_TYPE_RECOURS"),
-                              FormeLigne.Date(FormeLigne.DateDe(r, "DateActe")), FormeLigne.Date(FormeLigne.DateDe(r, "Reception")), FormeLigne.Texte(r, "Sens")], ct)
-            : [];
+                              FormeLigne.Date(FormeLigne.DateDe(r, "DateActe")), FormeLigne.Date(FormeLigne.DateDe(r, "Reception")), FormeLigne.Texte(r, "Sens")], ct);
         var sectionDecision = new SectionFiche(SectionDecision,
         [
             new("Décisions judiciaires", "")
@@ -2329,12 +2318,11 @@ internal static partial class EtapesInstanceV2
         ]);
 
         // Chefs de demande.
-        var colH = await ColonnesAsync(cn, "v2.CHEF_DEMANDE", ct);
         var chefs = await LignesAsync(cn, $"""
-            SELECT c.CHFDM_CODE_CHEF, {C(colH, "c", "CHFDM_SOMME")} AS CHFDM_SOMME, {C(colH, "c", "CHFDM_TEXTE_DEMANDE")} AS CHFDM_TEXTE_DEMANDE FROM v2.CHEF_DEMANDE AS c WHERE c.CHFDM_ID_INSTN = @id ORDER BY c.CHFDM_NUM_ORDRE, c.CHFDM_ID_CHFDM
+            SELECT c.TypeChef AS CHFDM_CODE_CHEF, c.Montant AS CHFDM_SOMME, c.TexteDemande AS CHFDM_TEXTE_DEMANDE FROM pcol.ChefDemande AS c WHERE c.IdInstance = @id ORDER BY c.NumeroOrdre, c.Id
             """, i.Id, r => [FormeLigne.Texte(r, "CHFDM_CODE_CHEF"),
                               r["CHFDM_SOMME"] is DBNull ? "" : Convert.ToDecimal(r["CHFDM_SOMME"], CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")),
-                              FormeLigne.Texte(r, "CHFDM_TEXTE_DEMANDE")], ct, "v2.CHEF_DEMANDE");
+                              FormeLigne.Texte(r, "CHFDM_TEXTE_DEMANDE")], ct);
         var sectionChef = new SectionFiche(SectionChef,
         [
             new("Chefs de demande", "")

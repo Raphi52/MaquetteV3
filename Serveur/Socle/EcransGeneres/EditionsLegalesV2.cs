@@ -265,24 +265,23 @@ internal static class EditionsLegalesV2
     private static async Task<Decision?> DecisionAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
         var document = await EditionsV2.ColonnesAsync(geste, "v2.DOCUMENT_DOSSIER", ct);
-        var decision = await EditionsV2.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
         string C(ICollection<string> cols, string alias, string col) => cols.Contains(col) ? $"{alias}.{col}" : "CAST(NULL AS varchar(50))";
         string S(string doc, string td) => $"COALESCE({C(document, "dd", doc)}, td.{td})";
         Decision d;
         int idInstance;
         await using (var r = await geste.LireAsync($"""
-            SELECT dj.DCJDC_ID_INSTN, dj.DCJDC_TYPE_DECISION, {C(decision, "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.NumeroRole AS INSTN_NUM_ROLE,
+            SELECT dj.IdInstance AS DCJDC_ID_INSTN, dj.TypeDecision AS DCJDC_TYPE_DECISION, dj.NumeroRepertoire AS Repertoire, i.NumeroRole AS INSTN_NUM_ROLE,
                    td.NaturePieceCoffre AS Coffre, td.NaturePieceTribunalDigital AS Nature,
                    CAST(ISNULL({(document.Contains("DCMDS_VALANT_VENTE") ? "dd.DCMDS_VALANT_VENTE" : "0")}, 0) AS bit) AS Vente,
                    {S("DCMDS_SUPPLEMENT_GROSSE", "SupplementGrosse")} AS G, {S("DCMDS_SUPPLEMENT_COPIE", "SupplementCopie")} AS C,
                    {S("DCMDS_SUPPLEMENT_EXPEDI", "SupplementExpedition")} AS E
-            FROM v2.DECISION_JUDICIAIRE AS dj JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+            FROM pcol.Decision AS dj JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
             {(document.Count == 0 ? "" : """
-            OUTER APPLY (SELECT TOP (1) x.* FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND x.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC
+            OUTER APPLY (SELECT TOP (1) x.* FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND x.DCMDS_VALEUR_ID_METIER = dj.Id
                          ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd
             """)}
-            WHERE dj.DCJDC_ID_DCJDC = @dj
+            WHERE dj.Id = @dj
             """, ct, new SqlParameter("@dj", idDecision)))
         {
             if (!await r.ReadAsync(ct)) return null;

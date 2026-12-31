@@ -295,7 +295,7 @@ internal static class FichesAudienceV2
                 JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience
                 WHERE aa2.IdInstance = i.Id ORDER BY a2.DateAudience) AS ProchainAppel,
                {{LecteurRetourAudience.Composition}} AS Compo,
-               jp.Modele, jp.Minute, dl.DCJDC_TYPE_DECISION AS TypeDeliberee, dl.Libelle AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
+               jp.Modele, jp.Minute, dl.TypeDecision AS TypeDeliberee, dl.Libelle AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
                CASE WHEN EXISTS (SELECT 1 FROM pcol.EvenementEnAttente AS e
                                  WHERE e.IdAppelDelibere = aa.Id OR e.IdAppelPrononce = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
@@ -311,13 +311,13 @@ internal static class FichesAudienceV2
         JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
         JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
-        OUTER APPLY (SELECT TOP (1) dc.DCMDS_CODE_MODELE_DOCUMENT AS Modele, dj.DCJDC_NUM_REPERTOIRE AS Minute
-                     FROM v2.DECISION_JUDICIAIRE AS dj
-                     JOIN v2.DOCUMENT_DOSSIER AS dc ON dc.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC AND dc.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
-                     WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE) AS jp
-        OUTER APPLY (SELECT TOP (1) dj.DCJDC_TYPE_DECISION, t.Libelle, ISNULL(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) AS Quand
-                     FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN pcol.TypeDecision AS t ON t.Code = dj.DCJDC_TYPE_DECISION
-                     WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS dl
+        OUTER APPLY (SELECT TOP (1) dc.DCMDS_CODE_MODELE_DOCUMENT AS Modele, dj.NumeroRepertoire AS Minute
+                     FROM pcol.Decision AS dj
+                     JOIN v2.DOCUMENT_DOSSIER AS dc ON dc.DCMDS_VALEUR_ID_METIER = dj.Id AND dc.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
+                     WHERE dj.IdAppelPrononce = aa.Id ORDER BY dj.NumeroOrdre) AS jp
+        OUTER APPLY (SELECT TOP (1) dj.TypeDecision, t.Libelle, ISNULL(dj.DateDecision, dj.DatePrevue) AS Quand
+                     FROM pcol.Decision AS dj LEFT JOIN pcol.TypeDecision AS t ON t.Code = dj.TypeDecision
+                     WHERE dj.IdAppelDelibere = aa.Id ORDER BY dj.NumeroOrdre, dj.Id) AS dl
         {{AudiencesV2.Jointures}}
         WHERE aa.Id = @id
         """;

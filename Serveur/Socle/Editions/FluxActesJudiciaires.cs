@@ -14,8 +14,8 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static class FluxActesJudiciaires
 {
     internal const string PcDeLInstance = "SELECT IdProcedure AS INSTN_ID_PRCLL FROM pcol.Instance WHERE Id = @id",
-        Decision = "SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE = @s OR CONVERT(varchar(20), DCJDC_ID_DCJDC) = @s",
-        InstanceDeLaDecision = "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id",
+        Decision = "SELECT TOP (1) Id AS DCJDC_ID_DCJDC FROM pcol.Decision WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s",
+        InstanceDeLaDecision = "SELECT IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = @id",
         Publicite = "SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s",
         PcDeLaPublicite = "SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id";
 

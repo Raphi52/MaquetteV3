@@ -113,20 +113,20 @@ internal static partial class RejouerFormalite
             // Depuis la date de RIG v2, pas celle du jeu : une decision rejouee avec sa mere puis seule reculait deux fois.
             var prevue = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE_PREVUE) AS e FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single()["e"];
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE_PREVUE = DATEADD(day, CONVERT(int, @prevue), CONVERT(date, GETDATE())) WHERE DCJDC_ID_DCJDC = @j;
+                UPDATE pcol.Decision SET DateDecision = NULL, NumeroRepertoire = NULL, DatePrevue = DATEADD(day, CONVERT(int, @prevue), CONVERT(date, GETDATE())) WHERE Id = @j;
                 UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i);
                 """, ("@prevue", prevue), ("@j", decision), ("@i", instance));
         }
         foreach (var (f, instance, decision) in paires)
         {
             // La minute d'une decision suivante de la meme instance (le retrait du role d'une injonction, des mois apres) n'existait pas encore.
-            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NUM_REPERTOIRE = NULL WHERE DCJDC_ID_INSTN = @i AND DCJDC_ID_DCJDC > @j", ("@i", instance), ("@j", decision));
+            await ExecuterSqlAsync(v3, "UPDATE pcol.Decision SET NumeroRepertoire = NULL WHERE IdInstance = @i AND Id > @j", ("@i", instance), ("@j", decision));
             // Le type de la decision a perdu dans RIG_DEV sa nature de depot au coffre-fort et sa nature du Tribunal digital (NULL le 24/12/2026) : celles que RIG v2 a ecrites sur les courriers de cette signature.
-            await ExecuterSqlAsync(v3, "UPDATE t SET NaturePieceCoffre = @c, NaturePieceTribunalDigital = @t FROM pcol.TypeDecision AS t JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_TYPE_DECISION = t.Code WHERE j.DCJDC_ID_DCJDC = @j",
+            await ExecuterSqlAsync(v3, "UPDATE t SET NaturePieceCoffre = @c, NaturePieceTribunalDigital = @t FROM pcol.TypeDecision AS t JOIN {DECISION_JUDICIAIRE} AS j ON j.DCJDC_TYPE_DECISION = t.Code WHERE j.DCJDC_ID_DCJDC = @j",
                 ("@j", decision), ("@c", await ReglageDAlorsAsync("DMNED_CODE_CFECP", f)), ("@t", await ReglageDAlorsAsync("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", f)));
             // Un changement de juge : le changement redevient en attente, l'ancien juge en mission, le nouveau pas encore la.
             await ExecuterSqlAsync(v3, """
-                DECLARE @pc int, @ancien int, @neuf int, @fonction varchar(10), @jour date = (SELECT DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j);
+                DECLARE @pc int, @ancien int, @neuf int, @fonction varchar(10), @jour date = (SELECT DCJDC_DATE_PREVUE FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC = @j);
                 SELECT @pc = IdProcedure, @ancien = IdMagistratAncien, @neuf = IdMagistratNouveau, @fonction = Nature FROM pcol.ChangementJuge WHERE IdDecision = @j;
                 IF @pc IS NOT NULL
                 BEGIN
@@ -164,7 +164,7 @@ internal static partial class RejouerFormalite
             foreach (var (_, _, decision) in paires)
             {
                 var signee = (await LireAsync(v2, "SELECT DATEDIFF(day, @jour, DCJDC_DATE) AS e, DCJDC_NUM_REPERTOIRE AS m FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@jour", jour), ("@j", decision))).Single();
-                await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = DATEADD(day, @e, CONVERT(date, GETDATE())), DCJDC_NUM_REPERTOIRE = @m WHERE DCJDC_ID_DCJDC = @j", ("@e", signee["e"]), ("@m", signee["m"]), ("@j", decision));
+                await ExecuterSqlAsync(v3, "UPDATE pcol.Decision SET DateDecision = DATEADD(day, @e, CONVERT(date, GETDATE())), NumeroRepertoire = @m WHERE Id = @j", ("@e", signee["e"]), ("@m", signee["m"]), ("@j", decision));
             }
         // CE QUE L'AGENT A SAISI : la date d'une ligne, si ce n'est pas la date prevue ; les destinataires institutionnels qu'il a retires.
         var saisies = new Dictionary<string, string>();
@@ -177,9 +177,9 @@ internal static partial class RejouerFormalite
             sortie.WriteLine($"  date saisie par l'agent : {(jour - rendue).Days} jour(s) avant la signature, prevue {(j["DCJDC_DATE_PREVUE"] is DateTime q ? $"{(jour - q.Date).Days}" : "non renseignee")}");
         }
         var retires = await LireAsync(v3, $"""
-            SELECT DISTINCT RTRIM(di.DTINS_CODE) AS c FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION
+            SELECT DISTINCT RTRIM(di.DTINS_CODE) AS c FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision
             JOIN v2.CEP_EDITION AS ce ON ce.CEPED_CODE_EVE_PRO = t.TypeEvenement CROSS APPLY STRING_SPLIT(REPLACE(ce.CEPED_DESTI_MODE_ENVOI, ';', ','), ',') AS s
-            JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS di ON di.DTINS_TYPE = LTRIM(RTRIM(s.value)) AND di.DTINS_ACTIF = 1 WHERE j.DCJDC_ID_DCJDC IN ({string.Join(", ", paires.Select(p => p.Decision))})
+            JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS di ON di.DTINS_TYPE = LTRIM(RTRIM(s.value)) AND di.DTINS_ACTIF = 1 WHERE j.Id IN ({string.Join(", ", paires.Select(p => p.Decision))})
             """);
         var gardes = (await LireAsync(v2, $"SELECT DISTINCT RTRIM(DMNED_VALEUR_ID_DESTINATAIRE) AS c FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", paires.Select(p => p.Demande["DMND_ID_DMND"]))}) AND DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'INST%'"))
             .Select(x => T(x, "c")).ToHashSet(StringComparer.Ordinal);
@@ -228,7 +228,7 @@ internal static partial class RejouerFormalite
                 Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR") with { V2 = "DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", V3 = "DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND = @d" },
             ], jour, sortie);
             const string colonnes = "SELECT DCJDC_DATE, DCJDC_NUM_REPERTOIRE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION, DCJDC_ETAT_DIFFUSION, DCJDC_ETAT_STABILITE FROM";
-            var (avant, apres) = ((await LireAsync(v2, $"{colonnes} dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single(), (await LireAsync(v3, $"{colonnes} v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single());
+            var (avant, apres) = ((await LireAsync(v2, $"{colonnes} dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single(), (await LireAsync(v3, $"{colonnes} {{DECISION_JUDICIAIRE}} WHERE DCJDC_ID_DCJDC = @j", ("@j", decision))).Single());
             var (retardV2, retardV3) = ((jour - ((DateTime)avant["DCJDC_DATE"]!).Date).Days, (DateTime.Today - ((DateTime)apres["DCJDC_DATE"]!).Date).Days);
             if (retardV2 != retardV3) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE.DCJDC_DATE : V2 « {retardV2} jour(s) avant la signature », V3 « {retardV3} »"); }
             var (minuteV2, minuteV3) = (T(avant, "DCJDC_NUM_REPERTOIRE"), T(apres, "DCJDC_NUM_REPERTOIRE"));

@@ -332,7 +332,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         foreach (var (o, c, induit, x, date) in aSigner)
         {
             // 1. La decision : sa date, sa minute.
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = @date WHERE DCJDC_ID_DCJDC = @id AND DCJDC_DATE IS NULL", ct,
+            await geste.EcrireAsync("UPDATE pcol.Decision SET DateDecision = @date WHERE Id = @id AND DateDecision IS NULL", ct,
                 new SqlParameter("@date", date), new SqlParameter("@id", o.Id));
             var minute = o.Minute;
             if (minute.Length == 0 && o.SerieMinute.Length > 0)
@@ -341,7 +341,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 if (numero.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(numero.Numero))
                     return IssueGeste.Refuser($"Numéro de minute {o.SerieMinute} du rôle {o.Role} : {numero.Message ?? "aucun numéro donné"} (code {numero.Code}).");
                 minute = numero.Numero;
-                await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NUM_REPERTOIRE = @minute WHERE DCJDC_ID_DCJDC = @id AND DCJDC_NUM_REPERTOIRE IS NULL", ct,
+                await geste.EcrireAsync("UPDATE pcol.Decision SET NumeroRepertoire = @minute WHERE Id = @id AND NumeroRepertoire IS NULL", ct,
                     new SqlParameter("@minute", minute), new SqlParameter("@id", o.Id));
                 minutes.Add(minute);
             }
@@ -593,11 +593,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                    i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE, td.TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, ce.TypeEvenementProcedure AS R_CODEEVEPRO_CODE_EVE_PRO_PC,
                    CONVERT(bit, CASE WHEN td.Code IS NULL THEN 1 ELSE 0 END) AS SansType, i.TypeAffaire AS INSTN_CODE_AFFAIRE,
                    {repertoire} AS Repertoire, ISNULL({numeroPc}, {numeroPrevention}) AS NumeroPorteur
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
             LEFT JOIN pcol.TypeEvenement AS ce ON ce.Code = td.TypeEvenement
-            WHERE d.DCJDC_ID_DCJDC = @id
+            WHERE d.Id = @id
             """, ct, new SqlParameter("@id", o.Id));
         await r.ReadAsync(ct);
         string? Texte(string colonne) => FormeLigne.Texte(r, colonne) is { Length: > 0 } t ? t : null;
@@ -614,12 +614,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         { NumeroPorteur = (Texte("NumeroPorteur") ?? "").Trim() };
     }
 
-    /// <summary>DCJDC_NB_COPIE_FACT_INTERV de la decision (le nombre de copies facturees aux intervenants, :1009-1010) ; null sans la
-    /// colonne (un banc) ou sans valeur.</summary>
+    /// <summary>DCJDC_NB_COPIE_FACT_INTERV de la decision (le nombre de copies facturees aux intervenants, :1009-1010) ; null sans valeur.</summary>
     private static async Task<int?> CopiesFactureesAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct)).Contains("DCJDC_NB_COPIE_FACT_INTERV")) return null;
-        await using var r = await geste.LireAsync("SELECT DCJDC_NB_COPIE_FACT_INTERV FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @a", ct,
+        await using var r = await geste.LireAsync("SELECT NombreCopies FROM pcol.Decision WHERE Id = @a", ct,
                                                   new SqlParameter("@a", idDecision));
         return await r.ReadAsync(ct) && r[0] is not DBNull ? Convert.ToInt32(r[0], CultureInfo.InvariantCulture) : null;
     }
@@ -670,7 +668,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     private static async Task<string?> ProagAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
         if (c.CodeAffaire.Length == 0 || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct)
-            || !await TableAsync(geste, "v2.CHEF_DEMANDE", ct))
+            || !await TableAsync(geste, "pcol.ChefDemande", ct))
             return null;
         bool depotDpr, accepte;
         await using (var r = await geste.LireAsync("""
@@ -679,9 +677,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                        JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.TypeEvenementRegistre
                        JOIN rcs.DepotOrdonnance AS p ON p.Code = ce.ParametreOperation
                        WHERE ca.Code = @a AND p.CodeFonction = 'DPR') THEN 1 ELSE 0 END) AS Dpr,
-                   CONVERT(bit, ISNULL((SELECT TOP (1) CONVERT(int, ISNULL(td.EstAcceptee, 0)) FROM v2.DECISION_JUDICIAIRE AS d
-                                        JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-                                        WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC), 0)) AS Accepte
+                   CONVERT(bit, ISNULL((SELECT TOP (1) CONVERT(int, ISNULL(td.EstAcceptee, 0)) FROM pcol.Decision AS d
+                                        JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+                                        WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id), 0)) AS Accepte
             """, ct, new SqlParameter("@a", c.CodeAffaire), new SqlParameter("@i", o.IdInstance)))
         {
             await r.ReadAsync(ct);
@@ -689,8 +687,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         }
         if (!depotDpr || !accepte) return null;
         await using var chef = await geste.LireAsync("""
-            SELECT TOP (1) CONVERT(bit, CASE WHEN CHFDM_DATE_1 IS NULL OR CHFDM_DATE_2 IS NULL THEN 0 ELSE 1 END)
-            FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i AND CHFDM_CODE_CHEF = 'PROAG' ORDER BY CHFDM_NUM_ORDRE
+            SELECT TOP (1) CONVERT(bit, CASE WHEN DateDebut IS NULL OR DateFin IS NULL THEN 0 ELSE 1 END)
+            FROM pcol.ChefDemande WHERE IdInstance = @i AND TypeChef = 'PROAG' ORDER BY NumeroOrdre
             """, ct, new SqlParameter("@i", o.IdInstance));
         if (!await chef.ReadAsync(ct))
             return $"Le Chef Demande PROAG pour l'instance {o.Role} est manquant. Veuillez le créer ou le modifier en cliquant sur le bouton de la colonne Intervenant.";
@@ -798,21 +796,19 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// </summary>
     private static async Task<(Intercalees? X, string? Refus)> IntercaleesAsync(GesteEnCours geste, Ordonnance o, Contexte c, DateTime date, CancellationToken ct)
     {
-        // La decision et son type (colonnes absentes d'une base de banc partielle : vides).
-        var dj = await EditionsV2.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
-        string D(string col, string type) => dj.Contains(col) ? "d." + col : $"CAST(NULL AS {type})";
+        // La decision et son type.
         string natureGed, paramEdition, typeCoffre, tdType, typeInstance;
         bool copieDemandeur, avecRedaction, accepte;
         DateTime dateDecision;
-        await using (var r = await geste.LireAsync($"""
-            SELECT {D("DCJDC_NATURE_DOC_GED", "varchar(50)")} AS NatureGed, CONVERT(bit, ISNULL({D("DCJDC_COPIE_EXECUTOIRE_DEMANDEUR", "bit")}, 0)) AS CopieDemandeur,
-                   d.DCJDC_DATE, t.ParametreEdition AS ParamEdition,
+        await using (var r = await geste.LireAsync("""
+            SELECT d.NaturePiece AS NatureGed, d.ACopieExecutoireDemandeur AS CopieDemandeur,
+                   d.DateDecision AS DCJDC_DATE, t.ParametreEdition AS ParamEdition,
                    CONVERT(bit, ISNULL(t.ARedaction, 0)) AS AvecRedaction,
                    t.NaturePieceCoffre AS TypeCoffre, t.NaturePieceTribunalDigital AS TdType,
                    CONVERT(bit, ISNULL(t.EstAcceptee, 1)) AS Accepte, i.TypeInstance AS INSTN_TYPE_INSTANCE
-            FROM v2.DECISION_JUDICIAIRE AS d JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-            WHERE d.DCJDC_ID_DCJDC = @d
+            FROM pcol.Decision AS d JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+            WHERE d.Id = @d
             """, ct, new SqlParameter("@d", o.Id)))
         {
             await r.ReadAsync(ct);
@@ -973,8 +969,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 """, ct, new SqlParameter("@i", o.IdInstance)) as string)?.Trim();
         if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "rcs.ReglageDiligence", ct)
             && await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) 1 FROM rcs.ReglageDiligence AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
-                WHERE p.Niveau = 'Nature' AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' AND p.Valeur = d.DCJDC_TYPE_DECISION
+                SELECT TOP (1) 1 FROM rcs.ReglageDiligence AS p JOIN pcol.Decision AS d ON d.Id = @d
+                WHERE p.Niveau = 'Nature' AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' AND p.Valeur = d.TypeDecision
                 """, ct, new SqlParameter("@d", o.Id)) is not (null or DBNull))
             return (null, null);
         // :2747-2763 : des articles tarifes non factures d'un client.
@@ -1453,13 +1449,13 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         var aTraiter = new List<(int Decision, DateTime Date, string Type, int? Mesure, string Numero, string Role)>();
         await using (var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
-            WHERE d.DCJDC_ID_INSTN = @i AND ISNULL(td.TypeMesure, '') <> '' AND d.DCJDC_DATE IS NOT NULL
-            ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.Id ORDER BY x.MSINS_ID_MSINS) AS m
+            WHERE d.IdInstance = @i AND ISNULL(td.TypeMesure, '') <> '' AND d.DateDecision IS NOT NULL
+            ORDER BY d.NumeroOrdre, d.Id
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct))
                 aTraiter.Add((Convert.ToInt32(r["DCJDC_ID_DCJDC"], CultureInfo.InvariantCulture), (DateTime)r["DCJDC_DATE"],
@@ -1495,12 +1491,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         var numeros = new List<string> { o.Role };
         await using (var r = await geste.LireAsync("""
-            SELECT DCJDC_NUM_REPERTOIRE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i AND DCJDC_NUM_REPERTOIRE IS NOT NULL ORDER BY DCJDC_NUM_ORDRE, DCJDC_ID_DCJDC
+            SELECT NumeroRepertoire AS DCJDC_NUM_REPERTOIRE FROM pcol.Decision WHERE IdInstance = @i AND NumeroRepertoire IS NOT NULL ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", o.IdInstance)))
             while (await r.ReadAsync(ct)) numeros.Add(r.GetString(0));
         await using (var r = await geste.LireAsync("""
-            SELECT m.MSINS_NUM_MESURE FROM v2.MESURE AS m JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC
-            WHERE d.DCJDC_ID_INSTN = @i AND m.MSINS_NUM_MESURE IS NOT NULL ORDER BY d.DCJDC_NUM_ORDRE, m.MSINS_ID_MSINS
+            SELECT m.MSINS_NUM_MESURE FROM v2.MESURE AS m JOIN pcol.Decision AS d ON d.Id = m.MSINS_ID_DCJDC
+            WHERE d.IdInstance = @i AND m.MSINS_NUM_MESURE IS NOT NULL ORDER BY d.NumeroOrdre, m.MSINS_ID_MSINS
             """, ct, new SqlParameter("@i", o.IdInstance)))
             while (await r.ReadAsync(ct)) numeros.Add(r.GetString(0));
         return string.Join(" ", numeros.Where(x => x.Length > 0));
@@ -1582,12 +1578,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             SELECT ISNULL(p.CodeFonction, '') AS Processus, ce.Code AS Evenement,
                    CONVERT(bit, {(avecAccepte ? "ISNULL(td.EstAcceptee, 1)" : "1")}) AS Accepte,
                    {(avecDeveloppe ? "ce.LibelleDeveloppe" : "CAST(NULL AS varchar(1))")} AS Developpe
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+            FROM pcol.Decision AS d
+            JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
             JOIN pcol.TypeAffaire AS ca ON ca.Code = @a
             JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.TypeEvenementRegistre
             JOIN rcs.DepotOrdonnance AS p ON p.Code = ce.ParametreOperation
-            WHERE d.DCJDC_ID_DCJDC = @d
+            WHERE d.Id = @d
             """, ct, new SqlParameter("@a", c.CodeAffaire), new SqlParameter("@d", o.Id)))
         {
             if (!await r.ReadAsync(ct) || r["Accepte"] is not true) return (null, null);
@@ -1632,10 +1628,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
         // La prorogation d'un DPR : les deux dates du chef PROAG (:5085-5089) ; sans elles, le depot n'est rattache a aucun exercice.
         DateTime? cloture = null, limiteAgo = null;
-        if (code == "DPR" && await TableAsync(geste, "v2.CHEF_DEMANDE", ct))
+        if (code == "DPR" && await TableAsync(geste, "pcol.ChefDemande", ct))
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) CHFDM_DATE_1, CHFDM_DATE_2 FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i AND CHFDM_CODE_CHEF = 'PROAG' ORDER BY CHFDM_NUM_ORDRE
+                SELECT TOP (1) DateDebut AS CHFDM_DATE_1, DateFin AS CHFDM_DATE_2 FROM pcol.ChefDemande WHERE IdInstance = @i AND TypeChef = 'PROAG' ORDER BY NumeroOrdre
                 """, ct, new SqlParameter("@i", o.IdInstance));
             if (await r.ReadAsync(ct)) (cloture, limiteAgo) = (FormeLigne.DateDe(r, "CHFDM_DATE_1"), FormeLigne.DateDe(r, "CHFDM_DATE_2"));
         }
@@ -1671,7 +1667,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         // :5041-5043 : la date d'arrivee est celle de la premiere decision de l'instance (DateOuDatePrevue), relue apres sa signature.
         var arrivee = date;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE) AS Jour FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE, DCJDC_ID_DCJDC
+            SELECT TOP (1) ISNULL(DateDecision, DatePrevue) AS Jour FROM pcol.Decision WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", o.IdInstance)))
             if (await r.ReadAsync(ct) && FormeLigne.DateDe(r, "Jour") is { } decision) arrivee = decision.Date;
 

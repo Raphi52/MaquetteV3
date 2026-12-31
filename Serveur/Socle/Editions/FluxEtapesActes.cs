@@ -28,13 +28,12 @@ internal sealed partial class ExtractionJudiciaire
     // ------------------------------------------------------------------------------------------------------------- DECISIONS
 
     private const string ColonnesDecision = """
-        SELECT d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_CONTRADICTOIRE, d.DCJDC_RESSORT, d.DCJDC_TYPE_DECISION,
-               d.DCJDC_AVEC_PIECE_NUMERISE, d.DCJDC_NATURE_DOC_GED, d.DCJDC_TYPE_DEPOSANT_GED, d.DCJDC_ID_DEPOSANT_GED, d.DCJDC_NOM_DEPOSANT_GED,
-               x.Nom AS R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Prenom AS JUG_PRENOM, j.Patronyme AS JUG_NOM, j.Statut AS JUG_STATUT,
+        SELECT d.Id AS DCJDC_ID_DCJDC, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, d.Contradictoire AS DCJDC_CONTRADICTOIRE, d.Ressort AS DCJDC_RESSORT, d.TypeDecision AS DCJDC_TYPE_DECISION,
+               d.APieceNumerisee AS DCJDC_AVEC_PIECE_NUMERISE, d.NaturePiece AS DCJDC_NATURE_DOC_GED, d.TypeDeposant AS DCJDC_TYPE_DEPOSANT_GED, d.IdDeposant AS DCJDC_ID_DEPOSANT_GED, d.NomDeposant AS DCJDC_NOM_DEPOSANT_GED,
+               d.IdGreffierAssermente AS DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.IdJuge AS DCJDC_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Prenom AS JUG_PRENOM, j.Patronyme AS JUG_NOM, j.Statut AS JUG_STATUT,
                t.TexteLoi AS R_TYPEDECISI_TEXTE_LOI, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE
-        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN LEFT JOIN pcol.Juge AS j ON j.Id = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
-        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-        LEFT JOIN ref.Juridiction AS x ON x.Code = d.DCJDC_JURIDICTION_EXTERIEURE
+        FROM pcol.Decision AS d LEFT JOIN pcol.Instance AS i ON i.Id = d.IdInstance LEFT JOIN pcol.Juge AS j ON j.Id = d.IdJuge LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.IdGreffierAssermente
+        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
         """;
 
     /// <summary>Les ULT d'une decision, communes a « décision judiciaire » et a « Premiere Decision ». Sans juge : « * » et « juge » (valeurs initiales de M_ULT) ; sans
@@ -51,7 +50,7 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("date ou date prévue", date.Length > 0 ? date : T(d, "DCJDC_DATE_PREVUE")).Ult("type décision", type)
           .Ult("type décision dev", await Reference("TYPE_DECISION", "TYPEDECISI", type))
           .Ult("type décision exhaustif edition", await Reference("TYPE_DECISION", "TYPEDECISI", type, "EXHAUSTIF_EDIT"))
-          .Ult("type décision texte de loi", T(d, "R_TYPEDECISI_TEXTE_LOI")).Ult("nom juridiction", T(d, "R_JURIDICTIO_NOM_JURIDICTION"))
+          .Ult("type décision texte de loi", T(d, "R_TYPEDECISI_TEXTE_LOI")).Ult("nom juridiction", "")
           .Ult("Id greffier decision", T(d, "DCJDC_ID_GRASS")).Ult("CiviliteGreffier", T(d, "Civilite")).Ult("CiviliteDevGreffier", await Reference("CIVILITE", "CIVILITE", T(d, "Civilite")))
           .Ult("PrenomGreffier", T(d, "Prenom")).Ult("NomGreffier", T(d, "Nom") is { Length: > 0 } ng ? ng : "*").Ult("NomGreffierSignature", T(d, "Nom")).Ult("CodeStatutGreffier", statutGreffier)
           .Ult("LibStatutGreffier", statutGreffier.Length > 0 ? await Reference("STATUT", "STATUT", statutGreffier) : "greffier")
@@ -67,7 +66,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task DecisionDeLEditionAsync(int? idDecision)
     {
         var etape = Flux.Etape("décision judiciaire");
-        if (idDecision is not int id || await Ligne(ColonnesDecision + " WHERE d.DCJDC_ID_DCJDC = @d", ("@d", id)) is not { } d) return;
+        if (idDecision is not int id || await Ligne(ColonnesDecision + " WHERE d.Id = @d", ("@d", id)) is not { } d) return;
         var op = etape.Operation("décision judiciaire").Ult("2W decision_judiciaire", T(d, "DCJDC_ID_DCJDC"));
         await DecisionAsync(op, d);
         var delegation = "";
@@ -134,8 +133,8 @@ internal sealed partial class ExtractionJudiciaire
     private async Task InstanceCalculeeAsync(FluxXml.Noeud op, Dictionary<string, object?> i)
     {
         var principale = i["INSTN_ID_INSTN_INSTANCE_PRINCIPA"] is int p ? await Ligne("""
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, (SELECT TOP (1) COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.Id
-                    ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS Decision
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, (SELECT TOP (1) COALESCE(d.DateDecision, d.DatePrevue) FROM pcol.Decision AS d WHERE d.IdInstance = i.Id
+                    ORDER BY d.NumeroOrdre, d.Id) AS Decision
             FROM pcol.Instance AS i WHERE i.Id = @p
             """, ("@p", p)) : null;
         var (greffe, exterieur) = await CoutOppositionAsync((int)i["INSTN_ID_INSTN"]!, i["INSTN_DATE_SAISINE_GREFFE"] as DateTime?);
@@ -167,10 +166,10 @@ internal sealed partial class ExtractionJudiciaire
     private async Task<(string Greffe, string Exterieur)> CoutOppositionAsync(int idInstance, DateTime? saisine)
     {
         var l = await Ligne("""
-            SELECT TOP (1) (SELECT COUNT(*) FROM v2.VOIE_RECOURS AS v WHERE v.VRCRS_ID_DCJDC = d.DCJDC_ID_DCJDC AND v.VRCRS_TYPE_RECOURS = 'I1408') AS Exterieur,
+            SELECT TOP (1) (SELECT COUNT(*) FROM pcol.VoieRecours AS v WHERE v.IdDecision = d.Id AND v.TypeRecours = 'I1408') AS Exterieur,
                    (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%') AS Demandeurs,
                    (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%' AND p.PRT_ID_MNDTR_POS IS NOT NULL) AS Representes
-            FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+            FROM pcol.Decision AS d WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id
             """, ("@i", idInstance));
         if (l is null) return (EnEuros(0), EnEuros(0));
         async Task<decimal> Cout(DateTime reference, params (string, int)[] articles) => await ArticlesTarifaires.TtcAsync(_cn, Maintenant, reference, articles, _ct);

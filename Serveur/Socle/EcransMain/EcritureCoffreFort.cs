@@ -96,8 +96,8 @@ public static class EcritureCoffreFort
             {
                 document = await GuidAsync(geste, """
                     SELECT TOP (1) TRY_CAST(CAST(de.DMNED_NUM_DOCUMENT_EDITION AS varchar(40)) AS uniqueidentifier)
-                    FROM v2.DEMANDE_EDITION AS de INNER JOIN v2.DECISION_JUDICIAIRE AS dj ON de.DMNED_VALEUR_ID_SOURCE = CAST(dj.DCJDC_ID_DCJDC AS varchar(40))
-                    WHERE dj.DCJDC_ID_DCJDC = @entite AND (de.DMNED_CODE_ENTITE_SOURCE = 'reda_deci_jud' OR de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD')
+                    FROM v2.DEMANDE_EDITION AS de INNER JOIN pcol.Decision AS dj ON de.DMNED_VALEUR_ID_SOURCE = CAST(dj.Id AS varchar(40))
+                    WHERE dj.Id = @entite AND (de.DMNED_CODE_ENTITE_SOURCE = 'reda_deci_jud' OR de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD')
                       AND de.DMNED_TYPE_DOCUMENT = 'JGTC'
                     ORDER BY de.DMNED_ID_DMNED DESC
                     """, entite, ct);
@@ -118,8 +118,8 @@ public static class EcritureCoffreFort
             {
                 document = await GuidAsync(geste, """
                     SELECT TOP (1) x.VGIDX_GUID_DOCUMENT
-                    FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN v2.VIDIGED_INDEX AS x ON x.VGIDX_ID_DCJDC = dj.DCJDC_ID_DCJDC
-                    WHERE dj.DCJDC_ID_DCJDC = @entite
+                    FROM pcol.Decision AS dj LEFT JOIN v2.VIDIGED_INDEX AS x ON x.VGIDX_ID_DCJDC = dj.Id
+                    WHERE dj.Id = @entite
                     ORDER BY x.VGIDX_ID_VGIDX DESC
                     """, entite, ct);
                 if (document is null) return IssueGeste.Refuser($"{Majuscule(quoi)} : Document non numérisé. Rien n'est re-transmis.");

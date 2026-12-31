@@ -258,7 +258,7 @@ internal static class TitreExecutoireV2
         if (nouvelleLoiAcceptee)
         {
             var dateDecision = await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) DCJDC_DATE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE, DCJDC_ID_DCJDC
+                SELECT TOP (1) DateDecision AS DCJDC_DATE FROM pcol.Decision WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
                 """, ct, new SqlParameter("@i", idInstance)) as DateTime?;
             var notification = await RelancesRsurv.Scalaire(geste, """
                 SELECT TOP (1) DateEvenement AS EVNPR_DATE FROM pcol.Evenement

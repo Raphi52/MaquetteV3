@@ -916,8 +916,8 @@ public static class EcritureCloture
                 SELECT i.NumeroRole AS INSTN_NUM_ROLE, ISNULL(ca.Libelle, i.TypeAffaire) AS Libelle
                 FROM pcol.Instance AS i LEFT JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
                 WHERE i.IdProcedure = @pc AND i.TypeAffaire IN ({string.Join(", ", codesClot.Select((_, i) => $"@c{i}"))})
-                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-                       WHERE d.DCJDC_ID_INSTN = i.Id AND ISNULL(t.AExpertise, 0) = 0 AND ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
+                  AND (SELECT COUNT(*) FROM pcol.Decision AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+                       WHERE d.IdInstance = i.Id AND ISNULL(t.AExpertise, 0) = 0 AND ISNULL(d.AvantDireDroit, '') <> '1') <= 1
                 ORDER BY i.Id
                 """, ct, [new SqlParameter("@pc", idPc), .. codesClot.Select((c, i) => new SqlParameter($"@c{i}", c))]))
                 while (await r.ReadAsync(ct))

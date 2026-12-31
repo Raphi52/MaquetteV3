@@ -221,14 +221,14 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 
     // Le changement en attente le plus recent de la PC (sans ordonnance signee) : ce qu'il a saisi (en tete du fichier, FICHE).
     private const string EnAttente = """
-        SELECT TOP (1) n.Abrege AS Nouveau, i.DateActe AS INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.Abrege AS JugeDecision, gd.Abrege AS GreffierDecision,
-               d.DCJDC_NATURE_DOC_GED, d.DCJDC_NOM_DEPOSANT_GED
+        SELECT TOP (1) n.Abrege AS Nouveau, i.DateActe AS INSTN_DATE_ACTE, d.TypeDecision AS DCJDC_TYPE_DECISION, d.DatePrevue AS DCJDC_DATE_PREVUE, jd.Abrege AS JugeDecision, gd.Abrege AS GreffierDecision,
+               d.NaturePiece AS DCJDC_NATURE_DOC_GED, d.NomDeposant AS DCJDC_NOM_DEPOSANT_GED
         FROM pcol.ChangementJuge AS a
         JOIN pcol.Juge AS n ON n.Id = a.IdMagistratNouveau
-        LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.IdDecision
-        LEFT JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-        LEFT JOIN pcol.Juge AS jd ON jd.Id = d.DCJDC_ID_JUG
-        LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
+        LEFT JOIN pcol.Decision AS d ON d.Id = a.IdDecision
+        LEFT JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+        LEFT JOIN pcol.Juge AS jd ON jd.Id = d.IdJuge
+        LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.IdGreffierAssermente
         WHERE a.IdProcedure = @id AND a.SigneLe IS NULL
         ORDER BY a.CreeLe DESC, a.Id DESC
         """;

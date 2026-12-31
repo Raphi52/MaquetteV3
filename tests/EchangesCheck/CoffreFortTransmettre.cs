@@ -17,10 +17,10 @@ internal static partial class BancJudiciaire
         vrais.AddRange(await Lire(b.Rig, "SELECT * FROM DEMAT_CFEC WHERE CFEC_TYPE_ENTITE = 'DECISION_JUDICIAIRE' AND CFEC_DATE_CREATION >= '20240101'"));
         string Ids(string type) => string.Join(",", vrais.Where(l => (string)l["CFEC_TYPE_ENTITE"]! == type).Select(l => l["CFEC_ID_ENTITE"]).Distinct());
         var (evenements, decisions) = (Ids("EVENEMENT_PROCEDURE"), Ids("DECISION_JUDICIAIRE"));
-        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_CFEC; DELETE FROM jeu.EvenementV2; DELETE FROM v2.DECISION_JUDICIAIRE; DELETE FROM v2.VIDIGED_INDEX; DELETE FROM v2.DEMANDE_EDITION; DELETE FROM soc.Reglage WHERE Code = 'COFFRE_FORT_DATE_ENVOI'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('COFFRE_FORT_DATE_ENVOI', '', 'Jan  1 2023 12:00AM')");
+        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_CFEC; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DecisionV2; DELETE FROM v2.VIDIGED_INDEX; DELETE FROM v2.DEMANDE_EDITION; DELETE FROM soc.Reglage WHERE Code = 'COFFRE_FORT_DATE_ENVOI'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('COFFRE_FORT_DATE_ENVOI', '', 'Jan  1 2023 12:00AM')");
         await Copier(b, "SELECT * FROM dbo.CODE_EVE_PRO", "v2.CODE_EVE_PRO");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({evenements})", "jeu.EvenementV2");
-        await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({decisions})", "v2.DECISION_JUDICIAIRE");
+        await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({decisions})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE VGIDX_ID_EVNPR IN ({evenements}) OR VGIDX_ID_DCJDC IN ({decisions})", "v2.VIDIGED_INDEX");
         // Les copies éditées APRÈS le geste de l'agent (10/07/2024 à 9 h 30) n'existaient pas quand RIG v2 a choisi la dernière : elles ne sont pas rejouées.
         await Copier(b, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_DATE_CREATION < '20240710 09:30' AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_VALEUR_ID_SOURCE IN ({string.Join(",", decisions.Split(',').Select(d => $"'{d}'"))})", "v2.DEMANDE_EDITION");

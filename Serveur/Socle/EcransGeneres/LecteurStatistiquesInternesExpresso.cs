@@ -72,7 +72,7 @@ internal static partial class StatistiquesInternes
 
     // Les tables du SQL de RIG v2 encore dans le schema v2 (prefixees « v2. » a la lecture). Les appels et les audiences sont au modele neuf
     // (pcol.AppelAffaire, pcol.Audience : lot 6 du plan-ed72ac5b) : Jugements les nomme sous leurs noms V3.
-    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(DECISION_JUDICIAIRE|SOUS_RUBRIQUE_NAF|EQUIV_NAF|CHIFFRES_PC)\b",
+    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(SOUS_RUBRIQUE_NAF|EQUIV_NAF|CHIFFRES_PC)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TablesV2();
 
@@ -84,9 +84,9 @@ internal static partial class StatistiquesInternes
     private const string SJ = "Statistiques judiciaires", PC = "Procédures collectives", IP = "Statistiques IP", Clotures = "Procédures collectives - Clôtures";
     private const string Fj = "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9][F,J][0-9]%')";
     private const string Enroles = "SELECT COUNT(distinct i.Id) AS NB FROM pcol.Instance AS i WITH (NOLOCK) WHERE (i.DateEnrolement BETWEEN {DU} AND {AU}) AND ";
-    private const string Jugements = "SELECT COUNT(DISTINCT i.Id) AS NB FROM pcol.Instance AS i WITH (NOLOCK) INNER JOIN DECISION_JUDICIAIRE WITH (NOLOCK) ON i.Id = DCJDC_ID_INSTN INNER JOIN " +
-        "pcol.AppelAffaire AS ap WITH (NOLOCK) ON DCJDC_ID_APPAF_PRONONCER = ap.Id INNER JOIN pcol.Audience AS au WITH (NOLOCK) ON ap.IdAudience = au.Id WHERE ";
-    private const string Decisions = "SELECT COUNT(DISTINCT i.Id) AS NB FROM pcol.Instance AS i WITH (NOLOCK) INNER JOIN DECISION_JUDICIAIRE WITH (NOLOCK) ON i.Id = DCJDC_ID_INSTN WHERE ";
+    private const string Jugements = "SELECT COUNT(DISTINCT i.Id) AS NB FROM pcol.Instance AS i WITH (NOLOCK) INNER JOIN pcol.Decision AS dj WITH (NOLOCK) ON i.Id = dj.IdInstance INNER JOIN " +
+        "pcol.AppelAffaire AS ap WITH (NOLOCK) ON dj.IdAppelPrononce = ap.Id INNER JOIN pcol.Audience AS au WITH (NOLOCK) ON ap.IdAudience = au.Id WHERE ";
+    private const string Decisions = "SELECT COUNT(DISTINCT i.Id) AS NB FROM pcol.Instance AS i WITH (NOLOCK) INNER JOIN pcol.Decision AS dj WITH (NOLOCK) ON i.Id = dj.IdInstance WHERE ";
     private const string Pcs = "SELECT COUNT(DISTINCT Id) as NB FROM pcol.ProcedureCollective WITH (NOLOCK) WHERE ";
     private const string SansLiji = " AND (Solution IS NULL OR NOT (Solution LIKE 'LIJI%')) AND (SecondeSolution IS NULL OR SecondeSolution NOT LIKE 'LIJI%')";
     private static string Solution(string condition1, string condition2) =>
@@ -107,12 +107,12 @@ internal static partial class StatistiquesInternes
         (SJ, "Affaires en file R enrôlées", Enroles + "(i.NumeroRole LIKE '%[0-9][R][0-9]%')"),
         (SJ, "Affaires en file J enrôlées", Enroles + "(i.NumeroRole LIKE '%[0-9][J][0-9]%')"),
         (SJ, "Affaires en file F enrôlées", Enroles + "(i.NumeroRole LIKE '%[0-9][F][0-9]%')"),
-        (SJ, "Jugement après instruction", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({INSTR})) AND (DCJDC_ID_APPAF_PRONONCER <> DCJDC_ID_APPAF_DELIBERER) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
-        (SJ, "Jugement sur siège", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({SIEGE})) AND (DCJDC_ID_APPAF_PRONONCER = DCJDC_ID_APPAF_DELIBERER) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
-        (SJ, "Autres", Jugements + Fj + " AND (DCJDC_TYPE_DECISION NOT IN ({INSTR},{SIEGE})) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Jugement après instruction", Jugements + Fj + " AND (dj.TypeDecision IN ({INSTR})) AND (dj.IdAppelPrononce <> dj.IdAppelDelibere) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Jugement sur siège", Jugements + Fj + " AND (dj.TypeDecision IN ({SIEGE})) AND (dj.IdAppelPrononce = dj.IdAppelDelibere) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Autres", Jugements + Fj + " AND (dj.TypeDecision NOT IN ({INSTR},{SIEGE})) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
         (SJ, "Ordonnances de référé", Jugements + "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9][R][0-9]%') AND (au.DateAudience BETWEEN {DU} AND {AU})"),
-        (SJ, "Injonctions de payer", Decisions + "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9]IP[0-9]%') AND (IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU})"),
-        (SJ, "Ordonnances sur requête", Decisions + "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9]OP[0-9]%') AND (IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU})"),
+        (SJ, "Injonctions de payer", Decisions + "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9]IP[0-9]%') AND (IsNull(dj.DateDecision,dj.DatePrevue) BETWEEN {DU} AND {AU})"),
+        (SJ, "Ordonnances sur requête", Decisions + "(i.NumeroRole LIKE '[0-9][0-9][0-9][0-9]OP[0-9]%') AND (IsNull(dj.DateDecision,dj.DatePrevue) BETWEEN {DU} AND {AU})"),
         (PC, "Ouvertures de procédures RJ", Pcs + "(EstExterieure = 0) AND (DateOuverture BETWEEN {DU} AND {AU}) AND (DateSauvegarde IS NULL)" + SansLiji),
         (PC, "Ouvertures de procédures LJ", Pcs + "(EstExterieure = 0) AND (DateSauvegarde IS NULL) AND " + Prefixe("LIJI")),
         (PC, "- dont ouvertures de procédures de LJ simplifiée", Pcs + "(EstExterieure = 0) AND (DateSauvegarde IS NULL) AND " + Prefixe("LIJI") + " AND  (RegimeProcedure in ('5', '7', '8'))"),
@@ -149,8 +149,8 @@ internal static partial class StatistiquesInternes
     private static readonly (string Titre, string Libelle, string Sql)[] Injonctions =
     [
         (IP, "Mises au rôle", "SELECT count(distinct i.NumeroRole) as NB FROM pcol.Instance AS i WITH (nolock) WHERE (i.NumeroRole LIKE '%IP%') AND(i.DateEnrolement BETWEEN {DU} AND {AU})"),
-        (IP, "Ordonnances IP", "SELECT count(distinct i.NumeroRole) as NB FROM pcol.Instance AS i WITH (nolock) INNER JOIN DECISION_JUDICIAIRE WITH (nolock) ON i.Id = DCJDC_ID_INSTN WHERE " +
-            "(i.NumeroRole LIKE '%IP%') AND(IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU})"),
+        (IP, "Ordonnances IP", "SELECT count(distinct i.NumeroRole) as NB FROM pcol.Instance AS i WITH (nolock) INNER JOIN pcol.Decision AS dj WITH (nolock) ON i.Id = dj.IdInstance WHERE " +
+            "(i.NumeroRole LIKE '%IP%') AND(IsNull(dj.DateDecision,dj.DatePrevue) BETWEEN {DU} AND {AU})"),
         (IP, "Ordonnances fin inst", IpEvenement + "(i.NumeroRole LIKE '%IP%') AND(DateEvenement BETWEEN {DU} AND {AU}) AND (TypeEvenement = 'ICAUSEFIN')"),
         (IP, "Exécutoires", IpEvenement + "i.NumeroRole LIKE '%IP%' AND DateEvenement BETWEEN {DU} AND {AU} AND TypeEvenement in ('IEXECU','IPEXECUT','IPEXECUTLR','IPEXECUTR')"),
         (IP, "Oppositions", IpEvenement + "(i.NumeroRole LIKE '%IP%') AND(DateEvenement BETWEEN {DU} AND {AU}) AND (TypeEvenement in ('IOIP','IPOPOS'))"),
@@ -164,8 +164,8 @@ internal static partial class StatistiquesInternes
     // ------------------------------------------------------------ « Répartition des JC et OP » (m_GenererRepartJCOP :999-1055)
 
     private static string JcOpRequete(string type, string motif) =>
-        $"SELECT '{type}' AS Type, i.NatureAffaire + ' - ' + na.Libelle, COUNT(i.NatureAffaire) AS NB FROM pcol.Instance AS i INNER JOIN DECISION_JUDICIAIRE ON i.Id = DCJDC_ID_INSTN " +
-        "INNER JOIN pcol.NatureAffaire AS na ON i.NatureAffaire = na.Code WHERE (IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU}) AND " +
+        $"SELECT '{type}' AS Type, i.NatureAffaire + ' - ' + na.Libelle, COUNT(i.NatureAffaire) AS NB FROM pcol.Instance AS i INNER JOIN pcol.Decision AS dj ON i.Id = dj.IdInstance " +
+        "INNER JOIN pcol.NatureAffaire AS na ON i.NatureAffaire = na.Code WHERE (IsNull(dj.DateDecision,dj.DatePrevue) BETWEEN {DU} AND {AU}) AND " +
         $"(i.NumeroRole LIKE '%{motif}%') GROUP BY i.NatureAffaire + ' - ' + na.Libelle";
 
     private static readonly string JcOpSql = JcOpRequete("JC", "JC") + " UNION " + JcOpRequete("OP", "OP").Replace("SELECT 'OP' AS Type", "SELECT 'OP'", StringComparison.Ordinal)

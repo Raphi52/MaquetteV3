@@ -42,7 +42,7 @@ public static class Organes
     [
         ("ETJCMA_ID_ETJCMA", "Id"), ("ETJCMA_ID_DCJDC", "IdDecision"), ("ETJCMA_ID_PRCLL", "IdProcedure"), ("ETJCMA_ID_JUG_A_REMPLACER", "IdMagistratAncien"), ("ETJCMA_ID_JUG_NOUVEAU", "IdMagistratNouveau"),
         ("ETJCMA_TYPE_CHANGEMENT_JUGE", "Nature"), ("ETJCMA_DATE_CREATION", "CreeLe"), ("ETJCMA_AUTEUR_CREATION", "CreePar"), ("ETJCMA_DATE_ORDOSIGN", "SigneLe"), ("ETJCMA_AUTEUR_ORDOSIGN", "SignePar"),
-    ]) { Liens = ["IdProcedure", "IdMagistratAncien", "IdMagistratNouveau"], Visees = new() { ["IdMagistratAncien"] = "JUGE", ["IdMagistratNouveau"] = "JUGE" } };
+    ]) { Liens = ["IdDecision", "IdProcedure", "IdMagistratAncien", "IdMagistratNouveau"], Visees = new() { ["IdMagistratAncien"] = "JUGE", ["IdMagistratNouveau"] = "JUGE" } };
 
     internal const string AdresseAncienne = "adresse d'avant ADRESSE_BASE, que la V3 n'a jamais lue";
 

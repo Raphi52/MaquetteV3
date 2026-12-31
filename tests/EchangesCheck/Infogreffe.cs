@@ -206,9 +206,9 @@ internal static partial class BancInfogreffe
         await Sql(bg, "CREATE SCHEMA pcol");
         await Sql(bg, """
             CREATE TABLE pcol.Instance (Id int, NumeroRole varchar(20), EstEnvoyeeExperian bit, EnvoyeeExperianLe datetime);
+            CREATE TABLE pcol.Decision (Id int, TypeDecision varchar(10), DateDecision date, EtatRedaction char(1));
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_GEIDEDE int, GEIDEDE_ID_ENTITE int, GEIDEDE_ID_DCJDC int, GEIDEDE_NATURE_DOC varchar(15), GEIDEDE_GUID_DOCUMENT uniqueidentifier, GEIDEDE_NB_PAGES int,
                 GEIDEDE_DATE_RECEPTION datetime, GEIDEDE_ETAT_DEMAT_GEID varchar(2));
-            CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int, DCJDC_TYPE_DECISION varchar(10), DCJDC_DATE datetime, DCJDC_ETAT_REDACTION int);
             CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_VALEUR_ID_METIER int, DCMDS_PIECES_JOINTES bit);
             CREATE TABLE v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_ID_EXPHC int IDENTITY, EXPHC_INSTN_ID_INSTN int, EXPHC_DCJDC_ID_DCJDC int, EXPHC_NUM_HISTO int);
             CREATE TABLE v2.DEMAT_GEIDE_PARAMETRAGE (GEIDE_VALEUR varchar(15), GEIDE_LIBELLE varchar(100), GEIDE_DONNEES_DECISION bit, GEIDE_EST_DEPOT bit);
@@ -225,7 +225,7 @@ internal static partial class BancInfogreffe
             await Sql(bg, """
                 INSERT INTO v2.DEMAT_GEIDE_DDE_EDITION VALUES (@id, @id, @dj, @nature, @guid, @pages, @date, NULL);
                 INSERT INTO pcol.Instance VALUES (@id, @role, 1, '20260101');
-                INSERT INTO v2.DECISION_JUDICIAIRE VALUES (@dj, @type, @rendue, 5);
+                INSERT INTO pcol.Decision VALUES (@dj, @type, @rendue, 5);
                 INSERT INTO v2.DOCUMENT_DOSSIER VALUES (@dj, 0);
                 IF @histo > 0 INSERT INTO v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_INSTN_ID_INSTN, EXPHC_DCJDC_ID_DCJDC, EXPHC_NUM_HISTO) VALUES (@id, @dj, @histo);
                 IF NOT EXISTS (SELECT 1 FROM v2.DEMAT_GEIDE_PARAMETRAGE WHERE GEIDE_VALEUR = @nature) INSERT INTO v2.DEMAT_GEIDE_PARAMETRAGE VALUES (@nature, @libelle, 1, 0);
@@ -236,7 +236,7 @@ internal static partial class BancInfogreffe
         // Le jumeau refuse : la meme decision sans historique de centralisation ne part pas, et l'affaire est retiree de l'envoi.
         await Sql(bg, """
             INSERT INTO v2.DEMAT_GEIDE_DDE_EDITION SELECT TOP (1) 999001, 999001, 999002, GEIDEDE_NATURE_DOC, GEIDEDE_GUID_DOCUMENT, GEIDEDE_NB_PAGES, GEIDEDE_DATE_RECEPTION, NULL FROM v2.DEMAT_GEIDE_DDE_EDITION;
-            INSERT INTO pcol.Instance VALUES (999001, '2026F99999', 1, '20260101'); INSERT INTO v2.DECISION_JUDICIAIRE VALUES (999002, 'JGT', '20260201', 5); INSERT INTO v2.DOCUMENT_DOSSIER VALUES (999002, 0);
+            INSERT INTO pcol.Instance VALUES (999001, '2026F99999', 1, '20260101'); INSERT INTO pcol.Decision VALUES (999002, 'JGT', '20260201', 5); INSERT INTO v2.DOCUMENT_DOSSIER VALUES (999002, 0);
             """);
         foreach (var parGreffe in reels.GroupBy(r => (string)r[3]!))
         {

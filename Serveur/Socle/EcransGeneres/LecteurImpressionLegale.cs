@@ -40,17 +40,17 @@ internal sealed class LecteurImpressionLegale : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     internal const string Requete = $$"""
-        SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, d.DCJDC_ETAT_REDACTION, d.DCJDC_ETAT_DIFFUSION, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE,
-               d.DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
+        SELECT TOP (@plafond) d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, d.EtatRedaction AS DCJDC_ETAT_REDACTION, d.EtatDiffusion AS DCJDC_ETAT_DIFFUSION, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, d.DateDecision AS DCJDC_DATE,
+               d.DatePrevue AS DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
                {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
-        FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
-        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-        JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+        FROM pcol.Decision AS d
+        JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
+        JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+        JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
         JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
         {{AudiencesV2.Jointures}}
-        WHERE (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4') AND /*filtre*/
-        ORDER BY a.DateAudience, a.Id, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC
+        WHERE (d.EtatRedaction = '3' OR d.EtatRedaction = '4') AND /*filtre*/
+        ORDER BY a.DateAudience, a.Id, ISNULL(d.DateDecision, d.DatePrevue) DESC, d.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

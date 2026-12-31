@@ -29,7 +29,7 @@ internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
                CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%') THEN 1 ELSE 0 END AS Demandeur,
                CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') THEN 1 ELSE 0 END AS Defendeur,
                CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'I%') THEN 1 ELSE 0 END AS Intervenant,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_INSTN = i.Id) THEN 1 ELSE 0 END AS Decision,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.Decision AS dj WHERE dj.IdInstance = i.Id) THEN 1 ELSE 0 END AS Decision,
                COUNT(*) OVER () AS Total
         FROM rcs.DemandeLiee AS d
         OUTER APPLY (SELECT TOP (1) x.* FROM pcol.Instance AS x WHERE x.IdAffaire = d.IdAffaire ORDER BY x.Id) AS i

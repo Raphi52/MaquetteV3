@@ -114,7 +114,7 @@ internal static partial class BancJudiciaire
             {
                 ("affaire", Affaire("dbo.INSTANCE"), Affaire("jeu.InstanceV2")), ("partie", PartiesDe("dbo."), PartiesDe("v2.")),
                 ("audience", "SELECT APPAF_ID_ADNC a, APPAF_TYPE_CLASSEMENT c, APPAF_HEURE_APPEL h FROM APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @n AND APPAF_NUM_ORDRE = 1", "SELECT IdAudience a, TypeClassement c, HeureAppel h FROM pcol.AppelAffaire WHERE IdInstance = @n AND NumeroOrdre = 1"),
-                ("chef de demande", Chef("dbo."), Chef("v2.")),
+                ("chef de demande", Chef("dbo.CHEF_DEMANDE"), Chef("jeu.ChefDemandeV2")),
                 ("demande du site", Web("dbo."), Web("v2.")),
                 ("événement", "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1",
                     "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1"),
@@ -166,7 +166,7 @@ internal static partial class BancJudiciaire
         static string Affaire(string s) => $"SELECT INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_TYPE_INSTANCE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_NOM_COURANT, INSTN_DELIVRANCE, INSTN_DEMAT_ORIGINE FROM {s} WHERE INSTN_ID_INSTN = @n";
         // La presentation de la partie change a l'audience (« NC », non comparante) : seule celle du demandeur se compare.
         static string PartiesDe(string s) => $"SELECT PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_SIREN, PRT_FORME_JURIDIQUE_UTI, PRT_ID_RPRTR, PRT_ID_PRTRP, PRT_ABREGE, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_DATE_ACTE, CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN PRT_MODE_PRESENTATION END Presentation FROM {s}PARTIE WHERE PRT_ID_INSTN = @n AND PRT_QUALIF_PARTIE IN ('D', 'F') ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE";
-        static string Chef(string s) => $"SELECT CHFDM_CODE_CHEF, CHFDM_MONNAIE, CHFDM_SOMME FROM {s}CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @n AND CHFDM_NUM_ORDRE = 1";
+        static string Chef(string s) => $"SELECT CHFDM_CODE_CHEF, CHFDM_SOMME FROM {s} WHERE CHFDM_ID_INSTN = @n AND CHFDM_NUM_ORDRE = 1";
         static string Web(string s) => $"SELECT WDMND_ID_WEB, WDMND_TYPE_DEMANDE_WEB, WDMND_ETAT, WDMND_MOTIF_REJET, WDMND_DATE, WDMND_ADRESSE_MAIL FROM {s}WEB_DEMANDE WHERE WDMND_ID_INSTN = @n";
     }
 
@@ -178,7 +178,6 @@ internal static partial class BancJudiciaire
         async Task Neuve(string t, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{t}') IS NOT NULL DROP TABLE v2.{t}"); await Copier(b, sql, "v2." + t); }
         await Neuve("REPERTORIE", "SELECT * FROM dbo.REPERTORIE");
         await Neuve("WEB_DEMANDE", "SELECT TOP (0) * FROM dbo.WEB_DEMANDE");
-        await Neuve("CHEF_DEMANDE", "SELECT TOP (0) * FROM dbo.CHEF_DEMANDE");
         await Lire(b.Greffe, "DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Personne; DELETE FROM soc.Reglage WHERE Code = 'PRT_LA_SOCIETE';");
         await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, 'Rcs' Genre, DSSRC_ID_RPRTR IdIdentite, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, DSSRC_DATE_IMMAT DateImmatriculation, DSSRC_DATE_RADIATION DateRadiation FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens})", "rcs.Dossier");
         await Copier(b, $"""
