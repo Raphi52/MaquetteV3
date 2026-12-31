@@ -71,7 +71,7 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// lecture qui choisit ses colonnes. <paramref name="alias"/> : l'alias de la table neuve dans la requete.
     /// </summary>
     public string ColonnesSousNomsV2(string alias)
-        => string.Join(", ", (Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
+        => string.Join(", ", (CleV2.Contains('|') || Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
                              .Concat(Colonnes.Where(c => !Rendues.ContainsKey(c.V2) && Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]"))
                              .Concat(Rendues.Select(r => $"{r.Value.Replace("f.", alias + ".", StringComparison.Ordinal)} AS [{r.Key}]")));
 
@@ -102,7 +102,10 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 
     /// <summary>La table V2 sous les noms V3 : chaque colonne V2 sous son nom V3, la cle sous IdV2 (la source de l'import, et ce que lit
     /// une requete ecrite pour la V3 quand elle part dans une base RIG v2 elle-meme : DossierDca.Sql).</summary>
-    public string SourceV2 => $"SELECT {(EstListe ? "" : $"{CleV2} AS IdV2, ")}{string.Join(", ", Reprises.Select(c => $"{Expression(c)} AS {c.V3}"))} FROM {De}";
+    public string SourceV2 => $"SELECT {(EstListe ? "" : $"{Cle} AS IdV2, ")}{string.Join(", ", Reprises.Select(c => $"{Expression(c)} AS {c.V3}"))} FROM {De}";
+
+    /// <summary>La cle V2 en SQL : sa colonne, ou ses colonnes jointes (<see cref="OrigineV2.ExpressionCle"/>, « AAA_ID|AAA_RANG »).</summary>
+    private string Cle => CleV2.Contains('|') ? new OrigineV2(V2, CleV2, []).ExpressionCle : CleV2;
 
     private string De => $"dbo.{V2}{(Jointure is null ? "" : " " + Jointure)}";
 
@@ -121,7 +124,7 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
         {
             TableV2 = EstUneSource ? V2 : null,
             Origine = new OrigineV2(V2, CleV2, [.. Reprises]) { ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure },
-            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {ExpressionDe(l)} FROM {De}") { TableV2Visee = Visees.GetValueOrDefault(l) })],
+            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {Cle}, {ExpressionDe(l)} FROM {De}") { TableV2Visee = Visees.GetValueOrDefault(l) })],
             Numeros = [.. Numeros.Select(n => new ControleColonne(n, $"SELECT {ExpressionDe(n)} FROM {De}"))],
             Sommes = [.. Sommes.Select(m => new ControleColonne(m, $"SELECT SUM({ExpressionDe(m)}) FROM {De}"))],
         };
@@ -139,7 +142,7 @@ public static class ModeleNeuf
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29), instances (pcol, lot 21).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
         .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables, .. Procedures.Tables, .. Organes.Roles, .. PartiesInstance.Roles, .. Instances.Tables,
-        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, CourriersJudiciaires.Modele];
+        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, CourriersJudiciaires.Modele];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
