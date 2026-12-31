@@ -19,6 +19,7 @@ import { BasculeAccueil, ChoixPanneaux, ChoixTheme } from './nouveau/Reglages'
 import { RondProfil } from './RondProfil'
 import { arreter, type EnteteVue, type GesteAccueil, type PhraseVue } from './types'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from './IconeMenu'
 
 function Phrase({ phrase }: { phrase: PhraseVue }) {
   const n = phrase.horsDelai
@@ -77,7 +78,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
         <button className={'rig-entete__action ' + (entete.panneauOuvert ? 'rig-entete__action--ouvert' : '')}
                 title="Reglages de l'accueil : theme, tuiles, disposition" aria-label="Reglages de l'accueil"
                 aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 2.6h4.2v4.2H2.6zM9.2 2.6h4.2v4.2H9.2zM2.6 9.2h4.2v4.2H2.6zM9.2 9.2h4.2v4.2H9.2z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"></path></svg>
+          <IconeMenu dessin="palette" classe="" />
         </button>
         {entete.panneauOuvert && panneau && (
           <>
@@ -121,7 +122,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
         )}
         <button className="rig-entete__action" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut"
                 onClick={() => demanderSignalement()} onMouseDown={arreter}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 14.2V2.2M3.6 2.6h7.6l-1.7 2.7 1.7 2.7H3.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"></path></svg>
+          <IconeMenu dessin="drapeau" classe="" />
         </button>
         {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}
       </div>

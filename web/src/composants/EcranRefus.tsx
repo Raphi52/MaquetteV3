@@ -18,6 +18,7 @@ import type { CSSProperties } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
 import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 /** L'identite refusee (Contrats/Socle/IdentiteAgent.cs, en camelCase). */
 export interface IdentiteRefusee {
@@ -94,10 +95,7 @@ export function EcranRefus({ refus, theme, fondUni, panneaux, icones, tailleText
         </div>
         <div style={CORPS}>
           <div style={PASTILLE} aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22">
-              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M5.6 5.6l12.8 12.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <IconeMenu dessin="interdit" classe="" taille={24} />
           </div>
           <div>
             <Intitule balise="h1" id="rig-refus-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>

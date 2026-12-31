@@ -504,7 +504,7 @@ describe('FicheInformationsDossier : l\'habit des references, dans les jetons du
   it('le filtre est la recherche de Commandes web : une pilule, la loupe devant la saisie', async () => {
     const colonne = await dansLeDossier(vue())
     const cherche = colonne.querySelector('label.rig-infos__cherche')!
-    expect([...cherche.children].map((e) => e.getAttribute('class'))).toEqual(['rig-infos__loupe', 'rig-saisie-champ__saisie rig-infos__filtre'])
+    expect([...cherche.children].map((e) => e.getAttribute('class')!.replace(/ rig-vue.*/, ''))).toEqual(['rig-infos__loupe', 'rig-saisie-champ__saisie rig-infos__filtre'])
     expect(auRepos(cherche, regles).map((r) => r.declarations).join(';')).toContain('border-radius: 999px')
   })
 })

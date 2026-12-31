@@ -6,7 +6,6 @@
 
 import { createRoot } from 'react-dom/client'
 import { ThemeRig } from '../src/composants/ThemeRig'
-import { StyleDessinsBarre } from '../src/ecrans/commandesWeb/Illustrations'
 import { Procedure } from '../src/plan/Procedure'
 import type { MatierePanneaux } from '../src/accueil/types'
 import { proc } from '../src/test/plan'
@@ -49,7 +48,6 @@ const veille = window.setInterval(() => {
 
 createRoot(document.getElementById('app')!).render(<>
   <ThemeRig theme={demande.get('theme') ?? 'clair'} panneaux={(demande.get('panneaux') ?? 'theme') as MatierePanneaux} icones={demande.get('icones') ?? 'relief'} />
-  <StyleDessinsBarre />
   {/* La place de la barre du haut (Jarvitel et les onglets) : 86 px, comme dans la fenêtre. */}
   <style>{'html{--rig-bandeau-h:86px!important}body{margin:0;background:var(--rig-fond);font-family:var(--rig-font)}'}</style>
   <Procedure proc={proc({ code: 'PROC_MODELES_COURRIERS' })} plan={() => undefined} />

@@ -28,6 +28,7 @@ import type { ChampSaisieVue, DefilementVue, EtapesVue, GestePlan, PageEtapeVue,
 import { famillesDe } from '../composants/blocs'
 import type { Teinte } from '../composants/ListeModerne'
 import { Vignette } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface ProprietesEtapes {
   etapes: EtapesVue
@@ -215,7 +216,7 @@ function Pied({ etapes, plan, onValider, enFrappe, interruption }:
           <button className="rig-bouton rig-bouton--icone rig-bouton--plat"
                   title="Afficher le document" aria-label="Afficher le document"
                   onClick={() => plan('afficherDocument')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            <IconeMenu dessin="oeil" classe="" />
           </button>
         )}
         <button className="rig-guide__fermer" title="Fermer les etapes"

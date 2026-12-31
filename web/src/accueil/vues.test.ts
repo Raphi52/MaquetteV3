@@ -2,14 +2,14 @@
 // (la feuille), et un rang faux, une icone a laquelle il manque un morceau, sans la moindre erreur.
 
 import { describe, expect, it } from 'vitest'
-import { dessinMenu, dessinVue, ICONE_ECRAN, ICONE_OPERATION } from './IconeMenu'
+import { dessinMenu, dessinVue, NOMS_ICONES } from './IconeMenu'
 import { FEUILLE_VUES, habiller, RECETTES } from './vues'
 
-const noms = [...new Set([...Object.values(ICONE_OPERATION), ...Object.values(ICONE_ECRAN), 'feuille'])]
+const noms: string[] = NOMS_ICONES
 const pieces = (nom: string) => RECETTES[nom]!.split(/ (?![^[]*\])/)
 
 describe('les icones des vues, habillees', () => {
-  it('chaque vue a sa recette, et chaque recette sert a une vue', () => {
+  it('chaque dessin a sa recette, et chaque recette sert a un dessin', () => {
     expect(Object.keys(RECETTES).sort()).toEqual([...noms].sort())
   })
 

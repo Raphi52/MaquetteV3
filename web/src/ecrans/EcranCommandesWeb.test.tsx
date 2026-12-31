@@ -283,7 +283,7 @@ describe('EcranCommandesWeb', () => {
     const dessins = (zone: string) => [...container.querySelectorAll(`${zone} svg[data-dessin][aria-hidden="true"]`)]
       .map(d => d.getAttribute('data-dessin'))
     expect(dessins('.rig-tcw__tuiles')).toEqual(['web', 'attente', 'validee', 'manuelles'])
-    expect(dessins('.rig-tcw__automate')).toEqual(['automate'])
+    expect(dessins('.rig-tcw__automate')).toEqual(['automate', 'eclair'])
     expect(dessins('.rig-tcw__etiquettes')).toEqual(['toutes', 'endettement', 'faillite'])
     expect(dessins('.rig-tcw__liste-entete')).toEqual(['portail'])
     fireEvent.click(screen.getByText('SCI DU PARC'))

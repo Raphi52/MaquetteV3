@@ -14,6 +14,7 @@ import {
 } from '../../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from '../formes/commun'
+import { IconeMenu } from '../../accueil/IconeMenu'
 
 export interface AffaireVerrouillee {
   id: number
@@ -124,7 +125,7 @@ export function AffairesTenues({ utilisateur, moiCompris }: { utilisateur: strin
 
       <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
         { libelle: 'Libérer', desactive: enCours,
-          icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7.5V5a3.5 3.5 0 0 1 6.8-1.2M3.5 7.5h9v6h-9z" /></svg>,
+          icone: <IconeMenu dessin="cadenas-ouvert" classe="" />,
           agir: () => { void liberer(cochees.map((a) => String(a.id))) } },
         ...actionsExportCopie({
           fichier: 'affaires-verrouillees.csv',

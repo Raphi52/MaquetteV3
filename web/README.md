@@ -724,6 +724,8 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   `ecran` : volets du dock, favoris, menu de gauche, recherche) garde son trait et prend la matière du jeu : sa recette est dans
   `src/accueil/vues.ts`, les couleurs dans `nouveau/matieres.ts`. Une vue neuve : son icône dans `IconeMenu.tsx`, sa recette dans
   `RECETTES` ; les tests réclament les deux. `npm run fonds -- --themes dunes --vue <json> --gestes outils/gestes-vues.json` les montre.
+- **Une icône se prend dans `IconeMenu` (`dessin="corbeille"`), jamais dessinée sur place** (conv-3361) : c'est ce qui lui fait suivre le jeu
+  choisi. Les pièces ont `IconePiece`. Seuls les signes (croix, chevron, coche, plus, flèche) restent au trait ; `iconesDuJeu.test.ts` les compte.
 - **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
   s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
   déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.

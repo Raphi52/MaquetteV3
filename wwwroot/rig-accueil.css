@@ -1002,17 +1002,11 @@
   color: var(--rig-texte-3); transition: transform .12s ease;
 }
 .rig-arbre__chevron--ouvert { transform: rotate(90deg); }
-/* L'EMOJI d'une piece, d'un dossier ou d'une rubrique dans les listes de pieces
-   (web/src/composants/EmojiPiece.tsx ; /draft du 03/12/2026, conv-2328,
-   proposition 6 « Emoji + item actif Autowin ») : la police couleur de Windows,
-   comme le menu de gauche d'Autowin (.space-toy-icon : 17 px, saturate 1.15).
-   Il est dessine depuis data-emoji : le texte de la ligne reste son libelle. */
-.rig-emoji {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none;
-  font: 17px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  filter: saturate(1.15);
-}
-.rig-emoji::before { content: attr(data-emoji); }
+/* L'icone d'une piece, d'un dossier ou d'une rubrique dans les listes de pieces (web/src/composants/IconePiece.tsx),
+   dans le jeu choisi dans Apparence (conv-3361). */
+.rig-piece { width: 20px; height: 20px; flex: none; vertical-align: middle; }
+/* Les jeux sont regles pour se lire sur un panneau : sur un bouton plein, l'icone garde ce fond-la sous elle. */
+.rig-bouton--fort .rig-vue { box-sizing: content-box; padding: 2px; border-radius: 5px; background: var(--rig-surface); }
 /* Code de la piece devant son libelle (GED demateralisee). La classe etait
    utilisee dans EcranDocDemat.razor SANS aucune regle : le code et le libelle
    s'affichaient colles (« STATStatuts constitutifs », mesure 2026-09-15). */
@@ -3458,7 +3452,7 @@
   padding: 3px var(--rig-esp-2); margin-bottom: var(--rig-esp-2);
 }
 .rig-metier__recherche:focus-within { border-color: var(--rig-accent, #D9A429); }
-.rig-metier__loupe { font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); }
+.rig-metier__loupe { flex: none; width: 16px; height: 16px; }
 .rig-metier__saisie {
   flex: 1 1 auto; min-width: 0;
   background: none; border: 0; outline: none;
@@ -3582,6 +3576,7 @@
    « trouver », une modification en attente dans l'alerte, son badge plein d'alerte au texte de la surface (4,5:1). */
 .rig-verrou { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 6px 10px; margin: 0 0 8px; border: 1px solid var(--rig-bord); border-radius: 6px; }
+.rig-verrou__cadenas { flex: none; width: 18px; height: 18px; }
 .rig-verrou__texte { flex: 1; font-size: var(--rig-lettre-libelle); }
 .rig-verrou--edition { border-color: var(--rig-verbe-trouver); }
 .rig-verrou--attente { border-color: var(--rig-alerte); }
@@ -5484,7 +5479,7 @@ button.rig-int__tete:hover .rig-int__onglet,
   min-width: 0; font-weight: 700; font-size: var(--rig-lettre); line-height: 1.25; color: #fff;
   white-space: normal; overflow-wrap: anywhere;
 }
-.rig-int__onglet .rig-emoji { width: 18px; height: 18px; font-size: 15px; }
+.rig-int__onglet .rig-piece { width: 18px; height: 18px; }
 .rig-int__onglet .rig-arbre__chevron { color: #fff; font-size: 11px; }
 /* Le nombre de pieces : une pastille dans l'onglet (comme la 1 des affinages), pas une ligne dessous. */
 .rig-int__n {
@@ -5549,8 +5544,8 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-classeur__it:hover { background: var(--rig-fond-2); }
 .rig-classeur__it .rig-arbre__chevron { width: 10px; flex: 0 0 10px; font-size: 12px; line-height: 1; text-align: center; color: var(--rig-texte-2); }
 .rig-classeur__it .rig-arbre__texte { flex: 0 1 auto; min-width: 0; }
-/* L'emoji des sous-dossiers, un cran sous celui des pieces (celui des onglets : .rig-int__onglet). */
-.rig-classeur__it .rig-emoji { width: 16px; height: 16px; font-size: 13px; }
+/* L'icone des sous-dossiers, un cran sous celle des pieces (celle des onglets : .rig-int__onglet). */
+.rig-classeur__it .rig-piece { width: 16px; height: 16px; }
 .rig-classeur__it-n { font: 700 var(--rig-lettre-petite) var(--rig-font-mono); color: var(--g, var(--rig-texte-3)); }
 .rig-classeur__it--chemin { font-weight: 700; color: var(--rig-texte); }
 .rig-classeur__it .rig-arbre__actions { margin-left: auto; flex: none; }
@@ -6277,7 +6272,6 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__arc--pret { stroke: var(--rig-liste-vert); }
 .rig-parametres__arc--regler { stroke: var(--rig-liste-orange); }
 .rig-parametres__arc--introuvable { stroke: var(--rig-liste-rouge); }
-.rig-parametres__icone { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rig-parametres__onglet-textes { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .rig-parametres__onglet-titre { display: flex; align-items: center; gap: 8px; font-size: var(--rig-lettre); font-weight: 700; }
 .rig-parametres__onglet-titre > .rig-touche { margin-left: auto; }

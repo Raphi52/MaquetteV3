@@ -1,16 +1,18 @@
 // La page de planche-enveloppes.mjs : le vrai panneau des éditions (EditionsDossier) sous un faux entête de dossier. Les gestes s'y
 // appliquent comme dans le C# (Pont/PlanTravailEditions.cs), Envoyer réussit, et window.gestes garde ce que le panneau a demandé.
-// ?theme=<code>, ?foule pour vingt-quatre destinataires, ?plat pour un poste sans WebGL, ?tableau pour partir du tableau.
+// ?theme=<code>, ?icones= et ?panneaux= (l'apparence que ThemeRig pose dans l'application), ?foule pour vingt-quatre destinataires, ?plat pour un poste sans WebGL, ?tableau pour partir du tableau.
 
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ThemeRig } from '../src/composants/ThemeRig'
 import { EditionsDossier } from '../src/plan/Editions'
+import type { MatierePanneaux } from '../src/accueil/types'
 import type { DetailEdition, EditionErreur, LigneEdition, ModeEnvoi } from '../src/plan/types'
 
 const demande = new URLSearchParams(location.search), gestes: unknown[] = []
 Object.assign(window, { gestes })
 if (demande.has('plat')) Object.assign(window, { WebGL2RenderingContext: undefined })
-document.documentElement.setAttribute('data-rig-theme', demande.get('theme') ?? 'clair')
+
 sessionStorage.setItem('rig-editions-enveloppes', demande.has('tableau') ? 'non' : 'oui')
 
 const SUITE = ' : 1 LIR - 10/09/2026 (EP n 16)', SANS_MODELE = "L'envoi par courriel nécessite le type de message à envoyer : choisissez son modèle."
@@ -63,4 +65,7 @@ function Page() {
     </div>
   )
 }
-createRoot(document.getElementById('app')!).render(<Page />)
+createRoot(document.getElementById('app')!).render(<>
+  <ThemeRig theme={demande.get('theme') ?? 'clair'} panneaux={(demande.get('panneaux') ?? 'theme') as MatierePanneaux} icones={demande.get('icones') ?? 'or'} />
+  <Page />
+</>)

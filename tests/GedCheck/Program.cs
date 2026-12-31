@@ -43,7 +43,7 @@ var arbreModele = Path.Combine(racine, "Metier/ArbreGed.cs");
 // web/src/composants/ClasseurArbre.tsx remplace ArbreGedNoeud.tsx (retire). Les regles
 // qui suivent se lisent dans le nouveau composant ; leur intention ne change pas.
 var noeud = Path.Combine(racine, "web/src/composants/ClasseurArbre.tsx");
-// PORTE EN REACT (lot 6, 19/11/2026) : ArbreGedNoeud, IconeGed, DocumentDetacheVue
+// PORTE EN REACT (lot 6, 19/11/2026) : ArbreGedNoeud, IconePiece, DocumentDetacheVue
 // et FicheInformationsDossier ne sont plus que des COQUILLES. Leur balisage se lit
 // dans web/src/composants/<Nom>.tsx, leurs regles dans Pont/<Nom>.cs ; chaque regle
 // ci-dessous se lit a son nouvel endroit ET les ponts sont EXECUTES (section
@@ -550,37 +550,19 @@ Exiger(Regex.IsMatch(css, @"\.rig-ctx \{[^}]*position:\s*fixed"),
 
 // Chaque nature doit avoir SON dessin : sans cela les tuiles se
 // ressemblent toutes et le choix ne se fait plus a l'oeil.
-// PORTE EN REACT (lot 6) : les dessins vivent dans web/src/composants/IconeGed.tsx ;
-// la fenetre de creation (web/src/plan/Modales.tsx) le pose directement depuis le
-// lot 2 ; sa coquille IconeGed.razor est retiree avec Blazor (19/11/2026).
-var icones = LireSource("web/src/composants/IconeGed.tsx");
-Exiger(balisage.Contains("<IconeGed nature={n.code} classe=\"rig-nature__icone\" />") && !vue.Contains("rig-nature__icone rig-arbre__icone")
-       && Regex.IsMatch(icones, @"export function IconeGed\(\{ nature, classe\b")
-       && !File.Exists(Path.Combine(racine, "Components/IconeGed.razor")),
-    "les tuiles de nature portent une vraie icone dessinee, pas une pastille");
-foreach (var n in RigV3Desktop.AccesGed.Natures)
-{
-    if (n.Code == "pdf") continue; // la feuille est le dessin par defaut
-    Exiger(icones.Contains($"case '{n.Code}':"), $"la nature « {n.Titre} » a son propre dessin");
-}
-Exiger(icones.Contains("stroke=\"currentColor\"") && !icones.Contains("http"),
-    "les icones sont tracees au trait, sans image ni ressource externe");
-
-// LES LISTES DE PIECES (le classeur, la liste de la fenetre detachee) posent un EMOJI
-// par nature, comme le menu de gauche d'Autowin (/draft du 03/12/2026, conv-2328,
-// proposition 6 « Emoji + item actif Autowin ») ; la fenetre de creation garde ses
-// dessins au trait (controles ci-dessus).
-var emojis = LireSource("web/src/composants/EmojiPiece.tsx");
+// LES LISTES DE PIECES (le classeur, la liste de la fenetre detachee) et la fenetre de creation (web/src/plan/Modales.tsx)
+// posent l'icone de la nature dans le jeu choisi dans Apparence (conv-3361) : IconePiece.tsx dit laquelle, IconeMenu.tsx la dessine.
+var icones = LireSource("web/src/composants/IconePiece.tsx");
 var tsxDetache = LireSource("web/src/composants/DocumentDetacheVue.tsx");
-Exiger(tsxArbre.Contains("<EmojiPiece nature={ligne.icone} />") && tsxDetache.Contains("<EmojiPiece nature={p.icone} />")
-       && pontArbre.Contains("AccesGed.CodeIcone(noeud)") && !tsxArbre.Contains("IconeGed"),
-    "les deux listes de pieces posent l'emoji de la nature que donne le pont");
+Exiger(balisage.Contains("<IconePiece nature={n.code} classe=\"rig-nature__icone\" />") && !vue.Contains("rig-nature__icone rig-arbre__icone"),
+    "les tuiles de nature portent une vraie icone dessinee, pas une pastille");
+Exiger(tsxArbre.Contains("<IconePiece nature={ligne.icone} />") && tsxDetache.Contains("<IconePiece nature={p.icone} />")
+       && pontArbre.Contains("AccesGed.CodeIcone(noeud)"),
+    "les deux listes de pieces posent l'icone de la nature que donne le pont");
 foreach (var code in RigV3Desktop.AccesGed.Natures.Select(n => n.Code)
              .Concat(RigV3Desktop.AccesGed.NaturesDuLibelle.Select(n => n.Code)).Append("dossier").Append("note"))
-    Exiger(Regex.IsMatch(emojis, $@"^\s*'?{Regex.Escape(code)}'?: '", RegexOptions.Multiline),
-        $"la nature « {code} » a son emoji dans EmojiPiece.tsx");
-Exiger(Regex.IsMatch(css, @"\.rig-emoji::before \{ content: attr\(data-emoji\); \}"),
-    "l'emoji est dessine par la feuille de style : le texte d'une ligne reste son libelle");
+    Exiger(Regex.IsMatch(icones, $@"^\s*'?{Regex.Escape(code)}'?: '", RegexOptions.Multiline),
+        $"la nature « {code} » a son icone dans IconePiece.tsx");
 // La piece ouverte des DEUX listes (proposition 3 « Onglets vifs », retours du 03/12/2026 :
 // « j'aime pas la couleur autour de l'element selectionne », puis « la meme chose ici » pour
 // le classeur) : un fond neutre, ni cadre or ni rose ni filet. Les deux sont en .rig-classeur

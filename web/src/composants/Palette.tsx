@@ -48,7 +48,7 @@ import {
   ChoixGreffes, clicFiche, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe,
   EtatNationale, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
-import { IconeMenu } from '../accueil/IconeMenu'
+import { IconeMenu, type NomIcone } from '../accueil/IconeMenu'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { dateCourte } from '../criteres'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -118,23 +118,15 @@ function copier(texte: string): void {
 
 // ---------------------------------------------------------------- pictos
 
-const TRACES: Record<string, ReactNode> = {
-  dem: <><path d="M4 2h6l3 3v9H4z" /><path d="M6 8h5M6 11h5" /></>,
-  aff: <path d="M2 5h4l1.5 1.5H14V13H2z" />,
-  cou: <><path d="M2 4h12v9H2z" /><path d="m2 4 6 5 6-5" /></>,
-  doc: <><path d="M4 2h6l3 3v9H4z" /><path d="M10 2v3h3" /></>,
-  piece: <><path d="M3 2h6l3 3v4" /><path d="M3 2v12h5" /><circle cx="11.5" cy="11.5" r="2.3" /><path d="m13.2 13.2 1.6 1.6" /></>,
-  annonce: <><path d="M3 6h3l5-3v10L6 10H3z" /><path d="M6 10v3" /></>,
-  hors: <><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12" /></>,
-  siren: <><path d="M3 3h10v10H3z" /><path d="M8 5.5v5M5.5 8h5" /></>,
-  loupe: <><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></>,
-  ecran: <><path d="M2 3h12v8H2z" /><path d="M6 14h4M8 11v3" /></>,
-  agir: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
+/** Le dessin de chaque nature trouvee, pris dans IconeMenu : il suit donc le jeu d'icones choisi. */
+const PICTOS: Readonly<Record<string, NomIcone>> = {
+  dem: 'feuille-texte', aff: 'chemise', cou: 'enveloppe', doc: 'feuille', piece: 'feuille-loupe', annonce: 'megaphone',
+  hors: 'globe', siren: 'immeuble', loupe: 'loupe', ecran: 'ecran', agir: 'eclair',
 }
 
 export function Picto({ nom }: { nom: string }) {
   return (
-    <svg className="rig-palette__picto" viewBox="0 0 16 16" aria-hidden="true">{TRACES[nom] ?? TRACES.doc}</svg>
+    <IconeMenu dessin={PICTOS[nom] ?? 'feuille'} classe="rig-palette__picto" />
   )
 }
 

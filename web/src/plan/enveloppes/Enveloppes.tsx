@@ -23,6 +23,7 @@ import {
 import type { SceneEnveloppes, VueScene } from './scene'
 import { Apercu } from './Apercu'
 import styles from './Enveloppes.css?inline'
+import { IconeMenu } from '../../accueil/IconeMenu'
 
 const sansWebGL = () => typeof WebGL2RenderingContext === 'undefined'
 
@@ -46,12 +47,12 @@ interface Proprietes {
 }
 
 const dessin = (chemins: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}>{chemins}</svg>
-const CORBEILLE = dessin(<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"></path>)
-const CADENAS = dessin(<><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></>)
-const ALERTE = dessin(<path d="M12 3 22 20H2zM12 10v4M12 17v.5"></path>)
+const CORBEILLE = <IconeMenu dessin="corbeille" classe="" />
+const CADENAS = <IconeMenu dessin="cadenas" classe="" />
+const ALERTE = <IconeMenu dessin="triangle-alerte" classe="" />
 const FERMER = dessin(<path d="M6 6l12 12M18 6 6 18"></path>)
-const OUVRIR = dessin(<><path d="M14 4h6v6M20 4l-9 9"></path><path d="M18 14v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V8a1.5 1.5 0 0 1 1.5-1.5H10"></path></>)
-const FEUILLE = <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d="M3.5 1.7h6l3 3v9.6h-9zM9.3 1.9v3h3"></path></svg>
+const OUVRIR = <IconeMenu dessin="ouvrir-a-part" classe="" />
+const FEUILLE = <IconeMenu dessin="feuille" classe="" />
 
 const nomMode = (e: LigneEdition) => MODES.find((m) => m.code === (e.modeEnvoi ?? 'simple'))!.nom
 const cleFeuille = (e: Enveloppe, d: DocumentPlie) => `${e.cle}|${d.ligne}|${d.titre}`
@@ -285,7 +286,7 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
 
   const peutCacheter = choisie !== null && choisie.documents.length > 0 && choisie.erreurs.length === 0
   return (
-    <div className="rig-env" ref={racine} tabIndex={-1} data-plat={plat || undefined} data-lit={lu ? '' : undefined} data-tire={tirage ?? undefined}>
+    <div className="rig-env rig-papier-clair" ref={racine} tabIndex={-1} data-plat={plat || undefined} data-lit={lu ? '' : undefined} data-tire={tirage ?? undefined}>
       <style>{styles}</style>
       <canvas aria-hidden="true" />
       {!plat && (

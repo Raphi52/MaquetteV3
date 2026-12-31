@@ -42,6 +42,7 @@ import { Habit } from './modelesCourriers/habit'
 import { lireModele, plier, reperesEntiers, resume, type Changements } from './modelesCourriers/modele'
 import { preparerPolices, zonesTropPleines, type Feuille } from './modelesCourriers/page'
 import { appliquer, comparer, couper, reunir, type LettreGardee } from './modelesCourriers/reprise'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 interface Version { numero: number; auteur: string; le: string | null; resume: string }
 interface Image { nom: string; donnees: string }
@@ -676,7 +677,7 @@ export function EcranModelesCourriers() {
              }}>
           <div className="rig-mc-champ rig-panneau">
             <label>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <IconeMenu dessin="loupe" classe="" />
               <input type="search" aria-label="Chercher un modèle" placeholder="Chercher un modèle (nom ou code)" value={recherche} spellCheck={false}
                      onFocus={() => setCherche(true)} onClick={() => setCherche(true)} onChange={(e) => { setRecherche(e.target.value); setCherche(true) }}
                      onKeyDown={(e) => { if (e.key === 'Enter' && recherche && filtres[0]) { e.preventDefault(); prendre(filtres[0].code) } }} />

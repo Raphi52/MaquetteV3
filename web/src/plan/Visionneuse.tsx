@@ -34,6 +34,7 @@ import { TacheDossier } from './Tache'
 import { BoutonToutesActions, ToutesActions } from './ToutesActions'
 import type { DefilementVue, DossierVue, GestePlan } from './types'
 import { Intitule, Vignette } from '../composants/Vignette'
+import { IconeMenu, type NomIcone } from '../accueil/IconeMenu'
 
 /**
  * Le style des colonnes calcule par le C# (StyleCorps), en objet React :
@@ -193,7 +194,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                 {d.bandeau
                   ? (
                     <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
+                      <IconeMenu dessin="triangle-alerte" classe="" />
                       <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
                       {puceTache}
                     </summary>
@@ -201,14 +202,14 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                   : enCours > 0
                     ? (
                       <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title={titreEnCours(d.enCours)}>
-                        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>
+                        <IconeMenu dessin="horloge" classe="" />
                         <b>{enCours}</b>{' en cours'}
                         {puceTache}
                       </summary>
                     )
                     : (
                       <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
-                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10"></path><path d="M3 8h10"></path><path d="M3 12h6"></path></svg>
+                        <IconeMenu dessin="liste" classe="" />
                         {'Tache'}
                         {puceTache}
                       </summary>
@@ -256,7 +257,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           <div className="rig-vged__rail-arbre">
             <button type="button" className="rig-suivi__rouvrir rig-panneau" title="Rouvrir l'arbre du dossier"
                     aria-label="Rouvrir l'arbre du dossier" onClick={() => plan('arbreDeplier')}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v14a2 2 0 0 0 2 2h3"></path><path d="M5 9h5"></path><rect x="11" y="6.5" width="8" height="5" rx="1"></rect><rect x="11" y="16.5" width="8" height="5" rx="1"></rect></svg>
+              <IconeMenu dessin="arborescence" classe="" />
               <span className="rig-suivi__rouvrir-libelle">Arbre</span>
               <b className="rig-suivi__nombre" title={d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}>{d.pieces}</b>
             </button>
@@ -417,10 +418,10 @@ export interface DocumentVisionneuse {
 }
 
 /** Les rotations d'OPE_ROTATION (degres, sens horaire), dans l'ordre de ses boutons. */
-export const ROTATIONS: { angle: number; libelle: string; trace: string }[] = [
-  { angle: 90, libelle: 'Pivoter la page de 90° (sens horaire)', trace: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5' },
-  { angle: -90, libelle: 'Pivoter la page de -90° (sens anti-horaire)', trace: 'M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5' },
-  { angle: 180, libelle: 'Pivoter la page de 180°', trace: 'M7 4h10M7 20h10M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3' },
+export const ROTATIONS: { angle: number; libelle: string; dessin: NomIcone }[] = [
+  { angle: 90, libelle: 'Pivoter la page de 90° (sens horaire)', dessin: 'pivoter-droite' },
+  { angle: -90, libelle: 'Pivoter la page de -90° (sens anti-horaire)', dessin: 'pivoter-gauche' },
+  { angle: 180, libelle: 'Pivoter la page de 180°', dessin: 'retourner' },
 ]
 
 /** L'adresse locale (blob:) d'un contenu en base64 ; rendue au navigateur quand le contenu change ou que la zone se ferme. */
@@ -479,7 +480,7 @@ export function VisionneuseDocument({ document: d, pivoter, enCours = false, fer
           {(!pdf || pivoter) && ROTATIONS.map((r) => (
             <button key={r.angle} type="button" className="rig-bouton rig-bouton--icone" title={r.libelle} aria-label={r.libelle}
                     disabled={enCours} onClick={() => tourner(r.angle)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={r.trace}></path></svg>
+              <IconeMenu dessin={r.dessin} classe="" />
             </button>
           ))}
           <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer le document" aria-label="Fermer le document" onClick={fermer}>

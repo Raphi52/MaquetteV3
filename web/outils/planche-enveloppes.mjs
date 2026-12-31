@@ -1,6 +1,6 @@
 // VOIR ET ESSAYER LES ENVELOPPES DES ÉDITIONS (conv-2687) : le vrai panneau, dans un Chrome invisible, avec de vrais gestes.
 //
-//   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
+//   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--icones or] [--panneaux theme] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
 //
 // Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
 // et garde une image. Sur chaque image, un texte de l'interface (étiquette comprise) qui sort de sa boîte, passe sous 13 px À L'ÉCRAN
@@ -102,7 +102,7 @@ const serveur = await createServer({
   optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'three'] },
 })
 await serveur.listen()
-const base = `http://127.0.0.1:${serveur.httpServer.address().port}/outils/planche-enveloppes.html?theme=${theme}`
+const base = `http://127.0.0.1:${serveur.httpServer.address().port}/outils/planche-enveloppes.html?theme=${theme}&icones=${opt('icones', 'or')}&panneaux=${opt('panneaux', 'theme')}`
 const profil = mkdtempSync(join(tmpdir(), 'planche-enveloppes-'))
 const navigateur = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--hide-scrollbars', '--enable-gpu', '--use-angle=d3d11', 'about:blank'], { stdio: 'ignore', windowsHide: true })
 let fautes = 0

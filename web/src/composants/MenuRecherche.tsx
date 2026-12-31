@@ -15,6 +15,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
 import { repereFixe, suivreRepereFixe } from './placeListe'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 /** Le texte compare sans casse ni accents : « tresor » trouve « Trésor ». */
 export const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr')
@@ -187,7 +188,7 @@ export function MenuRecherche<T extends EntreeMenu>({ ancre, dessous, largeur = 
         <span className="rig-suggestions__compte">{entrees.length}</span>
       </div>
       <label className="rig-suggestions__recherche">
-        <svg className="rig-suggestions__loupe" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5l3 3"></path></svg>
+        <IconeMenu dessin="loupe" classe="rig-suggestions__loupe" />
         <input ref={champRecherche} type="search" value={recherche} placeholder={invite} aria-label={invite}
                autoComplete="off" spellCheck={false} role="combobox" aria-expanded={trouvees.length > 0}
                aria-controls={`${id}-entrees`} aria-autocomplete="list"

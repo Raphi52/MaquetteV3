@@ -20,6 +20,7 @@ import {
 } from '../../composants/ListeModerne'
 import { Illustration, type Motif } from './Illustrations'
 import type { Geste } from '../../session'
+import { IconeMenu } from '../../accueil/IconeMenu'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
 export interface RaisonCw { texte: string; nombre: number; part: number }
@@ -195,7 +196,7 @@ export function Automate({ enCours, allume = null, geste }: { enCours: boolean; 
               title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
                 : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
               onClick={() => geste('LancerAutomate')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z" /></svg>
+        <IconeMenu dessin="eclair" classe="" />
         {enCours ? 'Passe en cours…' : 'Lancer'}
       </button>
     </div>

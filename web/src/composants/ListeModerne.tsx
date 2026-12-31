@@ -64,6 +64,7 @@ import { Vignette } from './Vignette'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
 import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
 import { repereFixe } from './placeListe'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export { normaliser }
 
@@ -378,7 +379,7 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
                     // Ouverts au clavier, la frappe continue dans le premier filtre.
                     if (panneau.replie && e.detail === 0) setTimeout(() => panneau.element.querySelector<HTMLElement>('input, select, button')?.focus(), 0)
                   }}>
-            {panneau.formulaire ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9.5 4v16" /></svg> : Filtrer}
+            {panneau.formulaire ? <IconeMenu dessin="panneau" classe="" /> : Filtrer}
             {panneau.formulaire ? 'Saisie' : 'Filtres'}
             {panneau.remplis.length > 0 && <span className="rig-lm-criteres__compte">{panneau.remplis.length}</span>}
           </button>
@@ -749,18 +750,11 @@ export async function copierTexte(texte: string): Promise<boolean> {
 }
 
 const IconeCopier = (
-  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8}
-       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-    <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
-  </svg>
+  <IconeMenu dessin="copier" classe="" />
 )
 
 const IconeExporter = (
-  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8}
-       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" />
-  </svg>
+  <IconeMenu dessin="telechargement" classe="" />
 )
 
 export interface OptionsExportCopie {

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as E
 import { deplacer, dimensionner, memePose, pasColonne, type PoseCase } from './pose'
 import { Actualites, Activite, Alertes, AlertesBis, Metier, Nouveautes, Performance, Reglages, Taches } from './Tuiles'
 import { arreter, type GesteAccueil, type SignalVue, type TuileVue } from './types'
+import { IconeMenu } from './IconeMenu'
 
 /** Le z-index d'une tuile saisie : au-dessus de ses voisines pendant le geste. */
 const Z_SAISIE = 60
@@ -193,7 +194,7 @@ export function Grille({ tuiles, repliee, signal, geste }: ProprietesGrille) {
               <button className={'rig-widget__reglages ' + (t.reglagesOuverts ? 'rig-widget__reglages--ouvert' : '')}
                       title="Reglages de la tuile"
                       onClick={() => geste('reglagesTuile', t.id)}
-                      onMouseDown={arreter}>{'⚙'}</button>
+                      onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="" /></button>
             </header>
             {' '}
             <div className="rig-widget__corps">

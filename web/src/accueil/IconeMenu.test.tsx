@@ -83,10 +83,11 @@ describe('IconeMenu : une icone par operation et par ecran du menu', () => {
     expect(inconnu.innerHTML).toBe(trace('feuille'))
   })
 
-  it('un dessin nomme (un bouton, pas une vue) reste un trait a la couleur de sa ligne', () => {
+  it('un dessin nomme (un bouton, pas une vue) suit le jeu d\'icones lui aussi (conv-3361)', () => {
     const svg = render(<IconeMenu dessin="cloche" classe="na-icone" />).container.querySelector('svg')!
-    expect([svg.getAttribute('class'), svg.getAttribute('stroke'), svg.getAttribute('fill')]).toEqual(['na-icone', 'currentColor', 'none'])
-    expect(svg.innerHTML).toBe(trace('cloche', dessinMenu))
+    expect(svg.getAttribute('class')).toMatch(/^na-icone rig-vue rig-vue--[0-5]$/)
+    expect(svg.outerHTML).not.toMatch(/ (fill|stroke)=/)
+    expect(svg.innerHTML).toBe(trace('cloche'))
   })
 })
 

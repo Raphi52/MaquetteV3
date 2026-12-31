@@ -7,7 +7,6 @@ import { createRoot } from 'react-dom/client'
 import { Accueil } from '../src/composants/Accueil'
 import { FondTheme } from '../src/accueil/FondTheme'
 import { FONDS } from '../src/accueil/fond/themes'
-import { StyleDessinsBarre } from '../src/ecrans/commandesWeb/Illustrations'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
 import type { GesteIle, MatierePanneaux, VuePlanAccueil } from '../src/accueil/types'
 
@@ -42,7 +41,7 @@ function Page() {
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ theme, themes: Object.keys(FONDS).map((code) => ({ code, libelle: code })) })
   }
-  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><StyleDessinsBarre /><Accueil vue={vue} geste={remonter} theme={theme} ecranScanners="code-scanners" /></div>
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Accueil vue={vue} geste={remonter} theme={theme} ecranScanners="code-scanners" /></div>
 }
 
 createRoot(document.getElementById('app')!).render(<Page />)

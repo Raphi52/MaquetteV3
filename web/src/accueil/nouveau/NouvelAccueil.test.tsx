@@ -83,7 +83,7 @@ describe('le nouvel accueil', () => {
   it('le bouton des reglages s\'appelle « Apparence » et porte une palette de peintre ; il ouvre le panneau du meme nom', () => {
     const vue = vuePlan({ nouveau: nouvelAccueil() }), { un, gestes, redessiner, getByRole } = rendre('clair', vue)
     const bouton = getByRole('button', { name: 'Apparence' })
-    expect([bouton.textContent, bouton.getAttribute('aria-expanded'), bouton.querySelectorAll('svg circle').length]).toEqual(['Apparence', 'false', 4])
+    expect([bouton.textContent, bouton.getAttribute('aria-expanded'), bouton.querySelector('svg')!.dataset.dessin]).toEqual(['Apparence', 'false', 'palette'])
     fireEvent.click(bouton)
     expect(gestes()).toEqual([['panneauTuiles', null]])
     redessiner(vuePlan({ nouveau: nouvelAccueil(), entete: { ...vue.entete, panneauOuvert: true, panneau: panneauTuiles() } }))

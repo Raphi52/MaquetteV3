@@ -123,6 +123,28 @@ export const RECETTES: Readonly<Record<string, string>> = {
   camembert: 'm[M21.21 15.89A10 10 0 1 1 8 2.83L12 12z] e0',
   camion: 'm0 p2 e3 e4',
   gomme: 'e0 b1',
+  // Les gestes, les pieces et les reperes (conv-3361).
+  palette: 'm0 e1 p2 e3 p4',
+  filtre: 'm0',
+  panneau: 'p0 m[M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4z]',
+  copier: 'p[M4 2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z] m0',
+  crayon: 'm0 s1',
+  'ouvrir-a-part': 'p[M5 6h12a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z] E2 E1',
+  enregistrer: 'm0 p1 p2',
+  corbeille: 'm0 T2 T1 s3 s4',
+  eclair: 'm0',
+  trombone: 'T0',
+  globe: 'm0 s1 s2',
+  ecran: 'T2 T1 m0 p[M5 6h14v8H5z]',
+  scanner: 'p0 m1 s2 r3',
+  photo: 'p0 m1 e2',
+  'feuille-loupe': 'p0 m1 e2 t3',
+  maillon: 'T0 T1',
+  'pivoter-droite': 'T0 E1',
+  'pivoter-gauche': 'T0 E1',
+  retourner: 'T0 E1 E2',
+  boussole: 'm0 p1',
+  'clair-sombre': 'p0 f1',
   feuille: 'p0 m1',
 }
 
@@ -145,9 +167,11 @@ const noms = Object.keys(RECETTES)
 /** La couleur d'une vue, dans un jeu qui en a plusieurs : la meme partout ou la vue apparait. */
 export const couleurDe = (nom: string) => Math.max(0, noms.indexOf(nom)) % COULEURS
 
-/** Comment chaque piece se peint. Le contour d'un corps est le sien, celui du reste est celui du jeu. */
+/** Comment chaque piece se peint. Rien n'est herite : la feuille d'un ecran pose un trait ou un fond a ses <svg>. Sous 16 px, une
+ *  matiere ne se lit plus. Le contour d'un corps est le sien, celui du reste est celui du jeu. */
 export const FEUILLE_VUES = `
-.rig-vue{overflow:visible;fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round}
+.rig-vue{overflow:visible;min-width:16px;min-height:16px;fill:none;stroke:none;stroke-linecap:round;stroke-linejoin:round}
+.rig-vue [class^=v-]{fill:none;stroke:none}
 .rig-vue .v-m{fill:url(#rig-objet-metal)}.rig-vue .v-f{fill:url(#rig-objet-fonce)}.rig-vue .v-p{fill:url(#rig-objet-ivoire)}.rig-vue .v-e{fill:url(#rig-objet-email)}
 .rig-vue .v-c{stroke:var(--objet-bord);stroke-width:var(--vue-contour,1.7)}.rig-vue .v-cm{stroke:var(--objet-bord-corps,var(--objet-bord));stroke-width:var(--vue-contour,1.7)}
 .rig-vue .v-g{stroke:var(--objet-bord);stroke-width:4.1}

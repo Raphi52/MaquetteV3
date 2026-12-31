@@ -44,7 +44,7 @@ describe('Application : la racine de la page', () => {
     const racine = container.firstElementChild as HTMLElement
     expect(racine.getAttribute('data-rig-theme')).toBe('sombre')
     expect(racine.style.cssText).toBe('background: var(--rig-fond); color: var(--rig-texte); height: 100vh; overflow: hidden; display: flex; flex-direction: column;')
-    expect(morceaux(racine)).toEqual(['<div>'])
+    expect(morceaux(racine)).toEqual(['<div>', '<style>', '<svg>'])
     expect(racine.firstElementChild!.className).toBe('rig-filet-marque')
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
   })
@@ -68,7 +68,7 @@ describe('Application : la racine de la page', () => {
       proc: proc(), dossier: dossier(),
     })
     const { container } = rendre(vue)
-    const enfants = [...container.firstElementChild!.children].map((e) => e.tagName.toLowerCase() + '.' + e.className.split(' ')[0])
+    const enfants = [...container.firstElementChild!.querySelectorAll(':scope > :not(style, .rig-matieres)')].map((e) => e.tagName.toLowerCase() + '.' + e.className.split(' ')[0])
     expect(enfants).toEqual(['div.rig-filet-marque', 'div.rig-jarvitel', 'header.rig-barre', 'div.rig-accueil', 'div.rig-proc', 'div.rig-vged'])
     expect(container.querySelector('header.rig-barre > #rig-vonglets')).not.toBeNull()
     // Les deux lignes partagent les couleurs des panneaux, sans peindre les espaces entre les boutons.
