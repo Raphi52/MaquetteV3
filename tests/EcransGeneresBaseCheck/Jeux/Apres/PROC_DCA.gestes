@@ -464,3 +464,31 @@ valeur: Exercices › Date de clôture = 2020-12-31
 valeur: Exercices › Malgré les avertissements = oui
 valeur: Réclamation ou refus › Validation rapide = oui
 resultat: refuse
+---
+# 32. Le refus part par courriel (RIG v2 2026.6.6 #2694, DCA_MAIL_REFUS = 1) : le refus à facturer porte le mode « MAIL », sans frais d'envoi au dépôt suivant. Jumeau : bloc 33, réglage à 0.
+reglage: DCA_MAIL_REFUS = 1
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2019-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Refus du banc par courriel
+resultat: fait
+controle: SELECT TOP (1) CONCAT(RRAFA_CODE_ETAT, '|', RRAFA_MODE_ENVOI) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DSRCS = 2601006 ORDER BY RRAFA_ID_RRAFA DESC => O|MAIL
+---
+# 33. Jumeau : le réglage à 0, la lettre part au courrier.
+reglage: DCA_MAIL_REFUS = 0
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2018-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Refus du banc par courrier
+resultat: fait
+controle: SELECT TOP (1) CONCAT(RRAFA_CODE_ETAT, '|', RRAFA_MODE_ENVOI) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DSRCS = 2601006 ORDER BY RRAFA_ID_RRAFA DESC => O|LS

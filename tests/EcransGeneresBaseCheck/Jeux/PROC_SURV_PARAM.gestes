@@ -1,0 +1,66 @@
+# « Réglages des surveillances » (ReglagesSurveillances.cs), sur PROC_SURV_PARAM.sql. RIG v2 : SURVEILLANCES\PROC_SURV_PARAM, OPE_GROUPE, OPE_GROUPE_SURVEILLANCE, puis OPE_RADIATION_DATES, _DELAI, _DIVERS, _EDITIONS.
+# 1. Un réglage que la base n'a pas ne se crée pas (OPE_PARAMETRAGE_RADIATION.cs). Jumeau : bloc 3, la date de radiation, qu'elle a.
+geste: Enregistrer
+ids: SREGLA
+valeur: Radiation d'office › Date de dissolution = Blocage
+resultat: refuse
+erreur: Radiation d'office › Date de dissolution = Ce réglage n'existe pas encore pour cette surveillance : sa création relève du paramétrage initial. Merci de contacter Amitel.
+---
+# 2. Un nombre qui n'en est pas un, un effet inconnu : rien n'est écrit. Jumeau : bloc 3.
+geste: Enregistrer
+ids: SREGLA
+valeur: Radiation d'office › Délai entre la relance et la radiation = trois
+valeur: Radiation d'office › Nombre d'éditions du Kbis = -1
+valeur: Radiation d'office › Date de radiation = Peut-être
+resultat: refuse
+erreur: Radiation d'office › Délai entre la relance et la radiation = « trois » n'est pas un nombre entier.
+erreur: Radiation d'office › Nombre d'éditions du Kbis = « -1 » n'est pas un nombre entier.
+erreur: Radiation d'office › Date de radiation = « Peut-être » n'est pas un effet : Aucun effet, Avertissement, Blocage.
+---
+# 3. Les réglages changés, chacun dans sa ligne ; un nombre d'éditions vidé s'écrit vide (aucune édition), pas 0 ; ceux qu'on ne touche pas restent. Le groupe reste inactif : il est rendu visible au bloc 5.
+geste: Enregistrer
+ids: SREGLA
+valeur: Groupe de surveillances › Lettre au procureur par défaut = oui
+valeur: Surveillance › Visible dans son groupe = non
+valeur: Surveillance › Relances désactivées = oui
+valeur: Surveillance › Articles de loi = R. 123-125 et R. 123-136
+valeur: Radiation d'office › Délai entre la relance et la radiation = 45
+valeur: Radiation d'office › Unité du délai = Jours
+valeur: Radiation d'office › Date de radiation = Avertissement
+valeur: Radiation d'office › Délai de levée de mention avant nouvelle radiation (en jours) = 30
+valeur: Radiation d'office › Ne sélectionner que les sociétés déjà relancées par défaut = oui
+valeur: Radiation d'office › Nombre d'éditions de la MOF = 
+valeur: Radiation d'office › Nombre d'éditions du Kbis = 3
+valeur: Radiation d'office › Envoyer les éditions au coffre-fort du procureur = oui
+resultat: fait
+contient: Réglages de « Surveillance réglée du banc 23 » enregistrés
+controle: SELECT STRING_AGG(CONCAT(Nom, '=', Valeur), ' | ') WITHIN GROUP (ORDER BY Nom) FROM rcs.ReglageDiligence WHERE NatureDiligence = 'SREGLA' => ArticlesLoi=R. 123-125 et R. 123-136 | DelaiLeveeMention=30 | DelaiRelance=Jour=45 | EnvoiCoffreFort=1 | IsTypeInscriptionMof=1 | MotifDateCessation=AVERTISSEMENT | MotifDateRadiation=AVERTISSEMENT | MotifDernierDepotComptes=AUCUN | NbEditionKbis=3 | NbEditionMof= | NbEditionRof=7 | ReglesMetier= | SansRelance=1 | SeulementDejaRelanceParDefaut=1 | VisibleConsole=0
+controle: SELECT STRING_AGG(CONCAT(Nom, '=', Valeur), ' | ') WITHIN GROUP (ORDER BY Nom) FROM rcs.ReglageDiligence WHERE GroupeDiligence = 'Banc23' => DelaiInjonction=Mois=2 | LettreProcureurParDefaut=1
+---
+# 4. La même saisie rejouée : rien n'a changé, rien ne s'écrit.
+geste: Enregistrer
+ids: SREGLA
+valeur: Surveillance › Relances désactivées = oui
+valeur: Radiation d'office › Unité du délai = Jours
+resultat: refuse
+message: Rien à enregistrer : aucun réglage n'a changé.
+---
+# 5. Le groupe se rend visible (NATURE_DILIGENCE_GROUPE, NDILGRP_ACTIF) ; le bloc 6 le cache de nouveau, pour les jeux suivants.
+geste: Enregistrer
+ids: SREGLA
+valeur: Groupe de surveillances › Groupe visible dans la console = oui
+resultat: fait
+controle: SELECT CAST(EstActif AS int) FROM rcs.GroupeDiligence WHERE Code = 'Banc23' => 1
+---
+geste: Enregistrer
+ids: SREGLA
+valeur: Groupe de surveillances › Groupe visible dans la console = non
+resultat: fait
+controle: SELECT CAST(EstActif AS int) FROM rcs.GroupeDiligence WHERE Code = 'Banc23' => 0
+---
+# 7. Une divergence de bénéficiaire n'a pas de délai de radiation (OPE_RADIATION_DELAI) : refusé, sa relance garde le sien. Jumeau : bloc 3.
+geste: Enregistrer
+ids: SDIVBE48
+valeur: Radiation d'office › Délai entre la relance et la radiation = 4
+resultat: refuse
+erreur: Radiation d'office › Délai entre la relance et la radiation = Ce réglage n'existe pas encore pour cette surveillance : sa création relève du paramétrage initial. Merci de contacter Amitel.
