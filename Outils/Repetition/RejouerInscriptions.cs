@@ -90,7 +90,7 @@ internal static partial class RejouerFormalite
         foreach (var id in demandes)
         {
             var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).SingleOrDefault();
-            if (d is null || d["DMND_ID_INSCR"] is not int inscription || T(d, "DMND_CODE_PROSS") is not ("RAD_INS" or "REN" or "XINS")) { sortie.WriteLine($"  NON REJOUEE {id} : pas une demande d'inscription du jeu."); continue; }
+            if (d is null || d["DMND_ID_INSCR"] is not int inscription || T(d, "DMND_CODE_PROSS") is not ("RAD_INS" or "REN" or "XINS" or "CINS")) { sortie.WriteLine($"  NON REJOUEE {id} : pas une demande d'inscription du jeu."); continue; }
             var code = T(d, "DMND_CODE_PROSS");
             var jour = ((DateTime)d["DMND_DATE_VALIDATION"]!).Date;
             var titre = $"{code} {T(d, "DMND_NUM_DEMANDE")}";
@@ -104,14 +104,29 @@ internal static partial class RejouerFormalite
             DateTime travail;
             if (code == "RAD_INS") travail = await AvantRadiationAsync(v2, v3, inscription, valeurs);
             else if (code == "REN") (ancienne, travail) = await AvantRenouvellementAsync(v2, v3, inscription, valeurs);
+            else if (code == "CINS") { await SaisieInscriptionAsync(v2, v3, inscription, valeurs); travail = jour; }
             else travail = await AvantCorrectionAsync(v2, v3, inscription, jour, valeurs);
             // La demande de RIG v2 est deja dans le jeu : elle ne doit pas passer pour une demande en cours.
             await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET EstEnCours = 0 WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdSurete IN (@i, @o)); UPDATE ref.DateTravail SET DateTravail = @t, DateFraicheur = @t WHERE Code = 'WINS';", ("@i", inscription), ("@o", ancienne), ("@t", travail));
-            if (code != "XINS") await FactureAsync(v2, v3, d, code, valeurs);
+            // Une fille de saisie en masse : RIG v2 facture sa mere (PROC_CINSM), l'ecran la joue comme une ligne d'un lot encore ouvert.
+            var fille = code == "CINS" && d["DMND_ID_DMND_MERE"] is not null;
+            if (code != "XINS" && !fille) await FactureAsync(v2, v3, d, code, valeurs);
+            // La saisie facture l'envoi des documents a la demande de l'agent, la radiation et le renouvellement d'office.
+            if (code == "CINS" && !fille && !valeurs.Remove("Facturation › Sans frais postaux")) valeurs["Facturation › Facturer les frais postaux"] = "true";
             if ((await LireAsync(v2, "SELECT TOP (1) DMNED_REFERENCE_DESTINATAIRE AS R FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_REFERENCE_DESTINATAIRE <> ''", ("@d", id))).SingleOrDefault() is { } references)
                 valeurs["Facturation › Références client"] = T(references, "R");
             async Task<ResultatGeste> Jouer(string ligne, Dictionary<string, string> v)
             {
+                if (fille)
+                {
+                    var lot = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(bases.Greffe, "PROC_CINS"), new LotGestes(TypeGeste.Creer, v, [new("1", [], new Dictionary<string, string>())]) { Identifiant = $"rejeu-{id}", Fin = false }, json);
+                    return lot.IsSuccessStatusCode ? (await lot.Content.ReadFromJsonAsync<ResultatLot>(json))!.Lignes[0].Resultat : new ResultatGeste(false, $"{(int)lot.StatusCode} {await lot.Content.ReadAsStringAsync()}");
+                }
+                if (code == "CINS")
+                {
+                    var c = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, "PROC_CINS"), new GesteEcran(TypeGeste.Creer, [], v), json);
+                    return c.StatusCode is System.Net.HttpStatusCode.OK or System.Net.HttpStatusCode.UnprocessableEntity ? (await c.Content.ReadFromJsonAsync<ResultatGeste>(json))! : new ResultatGeste(false, $"{(int)c.StatusCode}");
+                }
                 var r = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, code == "RAD_INS" ? "PROC_RADINS" : "PROC_" + code), new GesteEcran(TypeGeste.Enregistrer, [ligne], v), json);
                 return r.StatusCode is System.Net.HttpStatusCode.OK or System.Net.HttpStatusCode.UnprocessableEntity ? (await r.Content.ReadFromJsonAsync<ResultatGeste>(json))! : new ResultatGeste(false, $"{(int)r.StatusCode}");
             }
@@ -154,7 +169,7 @@ internal static partial class RejouerFormalite
             if (reclamees > reclameesAvant) sauf = [.. sauf, "EVNAT_DATE_TRANSMIS"];
             var ecarts = await ComparerDemandeAsync(v2, v3, id, neuve, travail, travail, titre, sortie, parColonne, TablesInscription, jour,
                 (colonne, a, b, x, y) => Task.FromResult(Excusee(colonne, a, x, y, client is null ? null : T(client, "N"), client is null ? null : T(client, "M"), reeditee)), sauf);
-            if (code != "XINS") ecarts += await ComparerFactureAsync(v2, v3, d, neuve, titre, sortie, parColonne);
+            if (code != "XINS" && !fille) ecarts += await ComparerFactureAsync(v2, v3, d, neuve, titre, sortie, parColonne);
             if (code == "REN") ecarts += await ComparerAncienneAsync(v2, v3, ancienne, titre, travail, sortie, parColonne);
             bilan[code] = (b.Rejouees + 1, b.Identiques + (ecarts == 0 ? 1 : 0), b.Refusees);
             sortie.WriteLine($"  {(ecarts == 0 ? "IDENTIQUE" : $"{ecarts} ECART(S)")} {titre} -> {issue.Message}");
