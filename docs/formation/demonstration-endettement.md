@@ -19,12 +19,13 @@ Rejoué à l'écran le 31/12/2026, sur les données de développement. La date d
 
 **S'il reste du temps**
 
+- **Saisir une inscription**, puis **Par lot** : les inscriptions reçues d'un créancier, déjà remplies. Lot fictif `E9990001`, cinq inscriptions : les deux premières sur HOME ADEQUATION, la troisième sans montant (*Rejeter*, motif *Défaut de montant*), les deux dernières au nom d'entreprises inventées (*Nouvelle entreprise*). Une fois le lot validé, `Outils\Repetition\lot-recu-fictif.sql` en pose un autre, à jouer sur la base « baseV3 » des données de développement (`%LOCALAPPDATA%\RigV3\donnees-dev.json`).
 - **Registre des réquisitions**, novembre 2026 : les états délivrés dans le mois. Ne pas prendre décembre : des états d'essai y sont sans débiteur connu.
 - **Statistiques des nantissements** : inscriptions, radiations et états, par type.
 
 **À savoir avant qu'on pose la question**
 
-- *Inscriptions en masse* et *Surveillances reçues* sont vides : aucun fichier de créancier n'est dans la base de développement. L'écran le dit.
+- *Surveillances reçues* est vide : aucun fichier de créancier n'est dans la base de développement. L'écran le dit.
 - Sur l'état, « RCS (Ville) » est suivi d'un point : la base de développement porte le greffe fictif 9995, sans ville. Un vrai greffe y lit la sienne.
 - HOME ADEQUATION porte déjà sept inscriptions d'essai, toutes radiées (2026C000816 à 2026C000822). La vôtre s'affiche **en haut de la liste**, « En vigueur » : prendre toujours le numéro noté. Chaque répétition en ajoute deux, radiées.
 - Le renouvellement des inscriptions du Trésor et la suppression (réservée aux erreurs de saisie) sont à part, dans **États et registres**.
