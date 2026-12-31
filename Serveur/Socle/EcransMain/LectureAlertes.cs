@@ -119,7 +119,7 @@ public static class LectureAlertes
         new(251, """
             FROM rcs.Demande AS d LEFT OUTER JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
             WHERE d.Etat IN ('W', 'I', 'N') AND ISNULL(f.Domaine, 1) = 2
-              AND EXISTS (SELECT 1 FROM v2.TRANSACTION_BANQUE WHERE TRSCT_ID_DMND = d.Id AND TRSCT_RESULTAT_TRSCT = N'00000')
+              AND EXISTS (SELECT 1 FROM fac.PaiementEnLigne WHERE TRSCT_ID_DMND = d.Id AND TRSCT_RESULTAT_TRSCT = N'00000')
             """),
         // La dernière ligne du rapport général finie il y a plus de quinze jours : une fois par demande, même si deux lignes ont cette heure.
         new(33, """

@@ -66,7 +66,7 @@ internal static class SignatureNf525V2
     internal static async Task<int> FacturesModifieesAsync(GesteEnCours geste, IReadOnlyCollection<string> numeros, CancellationToken ct)
     {
         if (numeros.Count == 0 || !await DemandeClotureeV2.TableAsync(geste, Table, ct)) return 0;
-        var signature = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_SIGN_ELEC", ct);
+        var signature = await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_SIGN_ELEC", ct);
         var aPoser = new List<string>();
         foreach (var numero in numeros.Distinct())
         {

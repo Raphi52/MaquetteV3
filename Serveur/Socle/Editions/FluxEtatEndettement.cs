@@ -64,7 +64,7 @@ internal static class EtatsEndettement
                    -- Le nom écrit sur l'état le jour de sa délivrance, d'abord : le débiteur a pu en changer depuis.
                    COALESCE(NULLIF(LTRIM(RTRIM(s.Nomme)), ''), NULLIF(LTRIM(RTRIM(b.Denomination)), ''), NULLIF({Nom("i")}, ''), NULLIF(LTRIM(RTRIM(b.Designation)), ''), n.Navire) AS Debiteur,
                    COALESCE(NULLIF(LTRIM(RTRIM(cl.Nom)), ''), NULLIF(LTRIM(RTRIM(f.INFDS_NOM_DESTINATAIRE)), ''), s.Destinataire) AS Client,
-                   (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(a.ARTUT_LIBELLE)), '|') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) AS Article,
+                   (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(a.Libelle)), '|') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande) AS Article,
                    COALESCE((SELECT TOP (1) t.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS t WHERE t.FACTU_NUM_DEMANDE = d.NumeroDemande ORDER BY t.FACTU_NUMERO_FACTURE),
                             (SELECT TOP (1) t.FACTU_NUMERO_FACTURE FROM rcs.Demande AS o JOIN v2.FACTURE AS t ON t.FACTU_NUM_DEMANDE = o.NumeroDemande
                              WHERE o.IdAffaire = NULLIF(d.IdAffaire, 0) ORDER BY t.FACTU_NUMERO_FACTURE)) AS Facture

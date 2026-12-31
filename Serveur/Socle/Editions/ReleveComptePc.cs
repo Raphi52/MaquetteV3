@@ -132,11 +132,11 @@ public static class ReleveComptePc
     private static async Task<List<Ligne>> LignesAsync(SqlConnection cn, Demande d, int? payeur, CancellationToken ct)
     {
         var commentaire = await GreffeEditions.ReglageAsync(cn, "EXPRESSO_RELCPTPC_COMMENTAIRE", ct) == "1";
-        var filtrePayeurV = d.Partiel && payeur is not null ? " AND V.VENTI_ID_PYEUR = @p" : "";
-        var filtrePayeurF = d.Partiel && payeur is not null ? " AND X.FACTU_ID_PYEUR = @p" : "";
+        var filtrePayeurV = d.Partiel && payeur is not null ? " AND V.IdPayeur = @p" : "";
+        var filtrePayeurF = d.Partiel && payeur is not null ? " AND X.IdPayeur = @p" : "";
         await using var cmd = new SqlCommand($"""
             WITH L AS (
-                SELECT 2 AS BLOC, V.VENTI_ID_VENTI AS ORDRE, 'E' AS TYPELIGNE, V.VENTI_DATE_VENTILATION AS DATELIGNE, CAST('' AS varchar(30)) AS NUM_FACTURE,
+                SELECT 2 AS BLOC, V.Id AS ORDRE, 'E' AS TYPELIGNE, V.DateVentilation AS DATELIGNE, CAST('' AS varchar(30)) AS NUM_FACTURE,
                        LEFT(CASE WHEN ISNULL(DATALENGTH(E.ENCMT_NUMERO_TITRE), 0) = 0 THEN P.LIB
                                  WHEN MP.TypeMode = 'CH' THEN P.LIB + ' N° ' + E.ENCMT_NUMERO_TITRE
                                  ELSE LTRIM(RTRIM(P.LIB + ' ' + E.ENCMT_NUMERO_TITRE)) END
@@ -154,7 +154,7 @@ public static class ReleveComptePc
                                     THEN 'Ventilation de l''' ELSE 'Ventilation du ' END ELSE '' END + ISNULL(MP.LibelleEdition, '') AS LIB) AS P
                 WHERE V.VENTI_ID_CLIEN = @c AND CAST(V.VENTI_DATE_VENTILATION AS date) <= @au{filtrePayeurV}
                 UNION ALL
-                SELECT 3, X.RN_TOUT, X.TYPELIGNE, X.FACTU_DATE_CREATION, X.FACTU_NUMERO_FACTURE,
+                SELECT 3, X.RN_TOUT, X.TYPELIGNE, X.DateFacture, X.NumeroFacture,
                        LEFT(CASE WHEN ABS(X.ARTUT_QUANTITE) > 1 THEN CAST(X.ARTUT_QUANTITE AS varchar(10)) + ' x ' ELSE '' END
                             + CASE WHEN LEFT(LTRIM(RTRIM(ISNULL(X.ARTUT_CODE_ARTICLE, ''))), 1) IN ('8', '9') OR X.TYPELIGNE = 'T' THEN LTRIM(RTRIM(ISNULL(X.ARTUT_LIBELLE, '')))
                                    ELSE LTRIM(RTRIM(ISNULL(X.ARTUT_CODE_ARTICLE, ''))) + ' - ' + LTRIM(RTRIM(ISNULL(X.ARTUT_LIBELLE, ''))) END

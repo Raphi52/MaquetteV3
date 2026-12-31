@@ -353,12 +353,12 @@ internal sealed partial class FluxInscriptions
         512 => "Envoi par courriel", 1024 => "Envoi en LR", _ => "",
     };
 
-    private Task<Ligne?> FactureAsync(Ligne demande) => UneAsync("SELECT TOP (1) * FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p ORDER BY FACTU_NUMERO_FACTURE", demande.T("NumeroDemande"));
+    private Task<Ligne?> FactureAsync(Ligne demande) => UneAsync("SELECT TOP (1) * FROM fac.Facture WHERE FACTU_NUM_DEMANDE = @p ORDER BY FACTU_NUMERO_FACTURE", demande.T("NumeroDemande"));
 
     /// <summary>Demande.factureByAffaire : la première facture de l'affaire.</summary>
     private async Task<Ligne?> FactureAffaireAsync(Ligne demande) => demande["IdAffaire"] is int affaire
         ? await UneAsync("""
-            SELECT TOP (1) f.* FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdAffaire = @p
+            SELECT TOP (1) f.* FROM fac.Facture AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.IdAffaire = @p
             ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
             """, affaire)
         : null;

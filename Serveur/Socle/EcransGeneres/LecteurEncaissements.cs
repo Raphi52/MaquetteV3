@@ -68,7 +68,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
          CritereAffaire];
 
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
+        SELECT TOP (@plafond) e.Id, e.NumeroTitre, e.DateEncaissement, e.Montant,
                e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS,
                COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
                v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
@@ -85,7 +85,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     {
         // Les dates pre-remplies de la V2 : aujourd'hui, de 0 h a 24 h (en tete du fichier).
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue",
+        f.Ajouter("e.DateEncaissement >= @debut AND e.DateEncaissement < @finExclue",
             ("@debut", aujourdhui.Date), ("@finExclue", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -94,48 +94,48 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @texte OR e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_DESIGNATION_BANQUE LIKE @texte " +
-                      "OR e.ENCMT_COMMENTAIRE LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
+            f.Ajouter("e.NumeroTitre LIKE @texte OR e.NomPayeur LIKE @texte OR e.NomBanque LIKE @texte " +
+                      "OR e.Commentaire LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Les dates : 0 h pour le debut, 24 h pour la fin (proc_rechenc.md:112-118 ; la V2 inverse la borne de la fin seule, un
         // defaut qu'elle corrige elle-meme a la ligne suivante).
         if (CriteresConsultation.Date(recherche.Critere(CritereDebut)) is { } debut)
-            f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut", ("@debut", debut));
+            f.Ajouter("e.DateEncaissement >= @debut", ("@debut", debut));
         if (CriteresConsultation.Date(recherche.Critere(CritereFin)) is { } fin)
-            f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT < @finExclue", ("@finExclue", fin.AddDays(1)));
+            f.Ajouter("e.DateEncaissement < @finExclue", ("@finExclue", fin.AddDays(1)));
         if (recherche.Critere(CritereTitre) is { } titre)
-            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(titre)));
+            f.Ajouter("e.NumeroTitre LIKE @titre", ("@titre", FormeLigne.Contient(titre)));
         if (recherche.Critere(CritereMode) is { } mode)
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
+            f.Ajouter("e.ModePaiement = @mode OR mp.Libelle = @mode", ("@mode", mode));
         if (recherche.Critere(CritereBanque) is { } banque)
-            f.Ajouter("e.ENCMT_DESIGNATION_BANQUE LIKE @banque", ("@banque", FormeLigne.Contient(banque)));
+            f.Ajouter("e.NomBanque LIKE @banque", ("@banque", FormeLigne.Contient(banque)));
         if (recherche.Critere(CriterePayeur) is { } payeur)
-            f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
+            f.Ajouter("e.NomPayeur LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
         if (recherche.Critere(CritereRemise) is { } remise)
-            Ou(f, CriteresConsultation.Entier(remise), "e.ENCMT_REMIS = @remise", "@remise");
+            Ou(f, CriteresConsultation.Entier(remise), "e.NumeroRemise = @remise", "@remise");
         if (recherche.Critere(CritereCommentaire) is { } commentaire)
-            f.Ajouter("e.ENCMT_COMMENTAIRE LIKE @commentaire", ("@commentaire", FormeLigne.Contient(commentaire)));
+            f.Ajouter("e.Commentaire LIKE @commentaire", ("@commentaire", FormeLigne.Contient(commentaire)));
         if (recherche.Critere(CritereAbrege) is { } abrege)
             f.Ajouter("c.Abrege LIKE @abrege", ("@abrege", FormeLigne.Contient(abrege)));
         if (recherche.Critere(CritereClient) is { } client)
             f.Ajouter("c.Nom LIKE @client", ("@client", FormeLigne.Contient(client)));
-        if (recherche.Critere(CritereMin) is { } min) Ou(f, CriteresConsultation.Montant(min), "e.ENCMT_MONTANT >= @min", "@min");
-        if (recherche.Critere(CritereMax) is { } max) Ou(f, CriteresConsultation.Montant(max), "e.ENCMT_MONTANT <= @max", "@max");
-        if (recherche.Critere(CritereAffaire) is { } affaire) Ou(f, CriteresConsultation.Entier(affaire), "v.VENTI_ID_AFFRE = @affaire", "@affaire");
+        if (recherche.Critere(CritereMin) is { } min) Ou(f, CriteresConsultation.Montant(min), "e.Montant >= @min", "@min");
+        if (recherche.Critere(CritereMax) is { } max) Ou(f, CriteresConsultation.Montant(max), "e.Montant <= @max", "@max");
+        if (recherche.Critere(CritereAffaire) is { } affaire) Ou(f, CriteresConsultation.Entier(affaire), "v.IdAffaire = @affaire", "@affaire");
         // Les quatre listes de la V2 (en tete du fichier).
         if (recherche.Critere(CritereSource) is { } source)
-            Ou(f, Sources.FirstOrDefault(x => string.Equals(x, source.Trim(), StringComparison.OrdinalIgnoreCase)), "e.ENCMT_EXT_SOURCE = @source", "@source");
+            Ou(f, Sources.FirstOrDefault(x => string.Equals(x, source.Trim(), StringComparison.OrdinalIgnoreCase)), "e.SourceExterne = @source", "@source");
         if (recherche.Critere(CritereIdExterne) is { } idExterne)
-            f.Ajouter("e.ENCMT_EXT_ID LIKE @idExterne", ("@idExterne", FormeLigne.Contient(idExterne)));
+            f.Ajouter("e.IdExterne LIKE @idExterne", ("@idExterne", FormeLigne.Contient(idExterne)));
         if (recherche.Critere(CritereUtilisateur) is { } utilisateur)
-            f.Ajouter("e.ENCMT_ID_UTLST IN (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.IdV2 IS NOT NULL AND (u.CompteWindows = @utilisateur " +
+            f.Ajouter("e.IdCompte IN (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.IdV2 IS NOT NULL AND (u.CompteWindows = @utilisateur " +
                       "OR u.Abrege = @utilisateur OR CONCAT(u.Nom, ' ', u.Prenom) = @utilisateur))", ("@utilisateur", utilisateur.Trim()));
         if (recherche.Critere(CritereTiersPayeur) is { } tiers)
         {
             if (tiers.Trim().Trim('*').Trim().Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase))
-                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.VENTI_ID_PYEUR AND p.EstPrincipal = 0)");
+                f.Ajouter("v.IdPayeur IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.IdPayeur AND p.EstPrincipal = 0)");
             else
-                f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
+                f.Ajouter("v.IdPayeur IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
                           "AND (p.Abrege = @tiers OR p.Libelle = @tiers))", ("@tiers", tiers.Trim()));
         }
         return Lire(baseGreffe, f, plafond, ct);

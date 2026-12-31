@@ -784,9 +784,9 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     /// <summary>Les lignes que la fusion fait passer du client copié au maître (FusionClientDivers :3832-3869), dans l'ordre de RIG v2.</summary>
     private static readonly (string Table, string Colonne)[] Reprises =
     [
-        ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
-        ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("rcs.Demande", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
-        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("pcol.Mandataire", "IdClient"), ("rcs.Affaire", "IdClient"),
+        ("fac.LigneFacture", "ARTUT_ID_CLIEN"), ("fac.EncaissementRejete", "ENCER_ID_CLIENT"), ("fac.Facture", "FACTU_ID_CLIEN"),
+        ("fac.Ventilation", "VENTI_ID_CLIEN"), ("rcs.Demande", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
+        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("fac.Lettrage", "LTTRG_ID_CLIEN"), ("pcol.Mandataire", "IdClient"), ("rcs.Affaire", "IdClient"),
     ];
 
     private static async Task<IssueGeste> FusionnerAsync(GesteEnCours geste, string texte, ClientDivers copie, string abregeMaitre, CancellationToken ct)

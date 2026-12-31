@@ -55,7 +55,7 @@ internal static class CorrectionDemandeV2
             return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
         }
         // ExisteFacture et ExisteDemat (ULT_CTRETADMD.cls) : la facture au numero de la demande, la liasse CFE par la demande ou par ses pieces.
-        var liee = await Existe("v2.FACTURE", ["FACTU_NUM_DEMANDE"], "FACTU_NUM_DEMANDE = @numero")
+        var liee = await Existe("fac.Facture", ["FACTU_NUM_DEMANDE"], "FACTU_NUM_DEMANDE = @numero")
                    || await Existe("v2.DEMAT_LIASSE_CFE", ["DMTLCF_ORIGINE", "DMTLCF_ID_DMND", "DMTLCF_ID_DMND_PJ"],
                                    "(DMTLCF_ORIGINE <> 'ARRIVEE' AND DMTLCF_ID_DMND = @id) OR DMTLCF_ID_DMND_PJ = @id");
         var inpi = await Existe("v2.DEMAT_LIASSE_CFE", ["DMTLCF_CODE_EMETTEUR", "DMTLCF_ID_DMND"], "DMTLCF_CODE_EMETTEUR = 'J0001' AND DMTLCF_ID_DMND = @id")

@@ -275,20 +275,20 @@ public static class EcritureEncaissements
         string? banque, string? commentaire, IReadOnlyList<(int Affaire, int Client, decimal Montant)> ventilations, CancellationToken ct)
     {
         static string? Coupe(string? v, int longueur) => v is { Length: > 0 } t ? (t.Length > longueur ? t[..longueur] : t) : null;
-        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.Encaissement", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
         {
-            ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date, ["ENCMT_DESIGNATION_PAYEUR"] = Coupe(payeur, 100),
-            ["ENCMT_NUMERO_TITRE"] = Coupe(titre, 32), ["ENCMT_MODE_PAIEMENT"] = mode,
-            ["ENCMT_DESIGNATION_BANQUE"] = Coupe(banque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
-            ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(commentaire, 255),
+            ["Montant"] = montant, ["DateEncaissement"] = date, ["NomPayeur"] = Coupe(payeur, 100),
+            ["NumeroTitre"] = Coupe(titre, 32), ["ModePaiement"] = mode,
+            ["NomBanque"] = Coupe(banque, 100), ["IdCompte"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
+            ["Guid"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["Commentaire"] = Coupe(commentaire, 255),
         }, ct);
         // NF525 : la file que le déclencheur de RIG v2 remplit (trg_AfterInsertEncaissement, SignatureNf525V2.cs).
         await SignatureNf525V2.NouvelEncaissementAsync(geste, id, ct);
         foreach (var v in ventilations)
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.Ventilation", "VENTI_ID_VENTI", new Dictionary<string, object?>
             {
-                ["VENTI_MONTANT"] = v.Montant, ["VENTI_DATE_VENTILATION"] = date, ["VENTI_ID_CLIEN"] = v.Client, ["VENTI_ID_AFFRE"] = v.Affaire,
-                ["VENTI_ID_ENCMT"] = id,
+                ["Montant"] = v.Montant, ["DateVentilation"] = date, ["IdClient"] = v.Client, ["IdAffaire"] = v.Affaire,
+                ["IdEncaissement"] = id,
             }, ct);
         return id;
     }

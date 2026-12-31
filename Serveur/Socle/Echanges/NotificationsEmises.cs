@@ -211,7 +211,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         }
         // La lettre (ANOTIF_1_IMP), la facture si la demande en a une, ou la lettre de refus (ARECLARET sauf _2_IMP) : le document produit de la demande.
         var (type, libelle, filtre) = refusee ? ("CO", "Lettre de refus", "e.DMNED_CODE_MAQUETTE LIKE '%ARECLARET%' AND e.DMNED_CODE_MAQUETTE <> 'ARECLARET_2_IMP'")
-            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM v2.FACTURE f JOIN rcs.Demande d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = e.DMNED_ID_DMND) AND e.DMNED_CODE_MAQUETTE LIKE '%FACT%'")
+            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM fac.Facture f JOIN rcs.Demande d ON d.NumeroDemande = f.NumeroDemande WHERE d.Id = e.DMNED_ID_DMND) AND e.DMNED_CODE_MAQUETTE LIKE '%FACT%'")
             : ("NOT", "Lettre de notification", "e.DMNED_CODE_MAQUETTE LIKE '%ANOTIF_1_IMP%'");
         await using var edition = new SqlCommand($"SELECT TOP (1) ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, '') FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND = @d AND {filtre} ORDER BY e.DMNED_ID_DMNED DESC", greffe);
         edition.Parameters.AddWithValue("@d", demande);
@@ -329,7 +329,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct, string origine = NotificationsGreffes.Rcs)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, d.Nom AS DMND_NOM, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND
+            SELECT n.*, d.Nom AS DMND_NOM, f.NumeroFacture, f.DateFacture, f.MontantTtc FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND
             OUTER APPLY (SELECT TOP (1) * FROM v2.FACTURE x WHERE x.FACTU_NUM_DEMANDE = d.NumeroDemande) f WHERE n.DMTNTF_ID_DMTNTF = @id
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
         var destinataire = NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? "");

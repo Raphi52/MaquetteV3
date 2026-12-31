@@ -82,7 +82,7 @@ internal static class EncaissementsExpresso
     internal static async Task<Encaissement?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
+            SELECT e.Id, e.Montant, e.DateEncaissement, e.NomPayeur, e.NumeroTitre, e.ModePaiement,
                    mp.Libelle AS ModeLibelle, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS,
                    e.ENCMT_ID_ARRV, e.ENCMT_COMMENTAIRE
             FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
@@ -210,13 +210,13 @@ internal static class EncaissementsExpresso
     {
         var commentaire = $"Régul. de l'encmt ({e.ModeLibelle}{(string.IsNullOrWhiteSpace(e.Titre) ? ")" : " N° " + e.Titre + ")")} du " +
                           e.Date.ToString("dd-MM-yy", CultureInfo.InvariantCulture);
-        var oppose = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        var oppose = await geste.InsererAsync("fac.Encaissement", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
         {
-            ["ENCMT_ID_ARRV"] = arrivee is 0 ? null : arrivee, ["ENCMT_MONTANT"] = -e.Montant, ["ENCMT_DATE_ENCAISSEMENT"] = geste.Maintenant,
-            ["ENCMT_COMPTE_BANCAIRE_REMIS"] = null, ["ENCMT_NUMERO_TITRE"] = Couper(e.Titre, 32), ["ENCMT_DESIGNATION_BANQUE"] = Couper(e.Banque, 99),
-            ["ENCMT_DESIGNATION_PAYEUR"] = Couper(e.Payeur, 99), ["ENCMT_ID_UTLST"] = utilisateur, ["ENCMT_MODE_PAIEMENT"] = mode,
-            ["ENCMT_ORIGINE"] = null, ["ENCMT_DATE_TVA"] = null, ["ENCMT_REMIS"] = null, ["ENCMT_ID_BANQU"] = null,
-            ["ENCMT_COMMENTAIRE"] = Couper(commentaire, 255), ["ENCMT_RECU_ID_ADRBS"] = null, ["ENCMT_GUID"] = null,
+            ["IdArrivee"] = arrivee is 0 ? null : arrivee, ["Montant"] = -e.Montant, ["DateEncaissement"] = geste.Maintenant,
+            ["CompteBancaireRemis"] = null, ["NumeroTitre"] = Couper(e.Titre, 32), ["NomBanque"] = Couper(e.Banque, 99),
+            ["NomPayeur"] = Couper(e.Payeur, 99), ["IdCompte"] = utilisateur, ["ModePaiement"] = mode,
+            ["Origine"] = null, ["DateTva"] = null, ["NumeroRemise"] = null, ["IdBanque"] = null,
+            ["Commentaire"] = Couper(commentaire, 255), ["IdAdresseRecu"] = null, ["Guid"] = null,
         }, ct);
         await SignatureNf525V2.NouvelEncaissementAsync(geste, oppose, ct);
         foreach (var v in ventilations)
@@ -228,10 +228,10 @@ internal static class EncaissementsExpresso
                 await geste.EcrireAsync("UPDATE fac.Ventilation SET IdClient = @c WHERE Id = @v", ct,
                     new SqlParameter("@c", annulation), new SqlParameter("@v", v.Id));
             }
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.Ventilation", "VENTI_ID_VENTI", new Dictionary<string, object?>
             {
-                ["VENTI_ID_PYEUR"] = v.Payeur, ["VENTI_ID_ENCMT"] = oppose, ["VENTI_ID_AFFRE"] = v.Affaire, ["VENTI_ID_CLIEN"] = client,
-                ["VENTI_MONTANT"] = -v.Montant, ["VENTI_DATE_DEMANDE_TPG"] = null, ["VENTI_DATE_VENTILATION"] = geste.Maintenant,
+                ["IdPayeur"] = v.Payeur, ["IdEncaissement"] = oppose, ["IdAffaire"] = v.Affaire, ["IdClient"] = client,
+                ["Montant"] = -v.Montant, ["DateDemandeTresor"] = null, ["DateVentilation"] = geste.Maintenant,
             }, ct);
         }
         return oppose;
@@ -367,12 +367,12 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
                 var (client, adresse) = await DestinataireAsync(geste, ventilations, ct);
                 client = Valeur(geste, ParamClient) is { Length: > 0 } c ? c : client;
                 adresse = Valeur(geste, ParamAdresse) is { Length: > 0 } a ? a.Replace("\r\n", "|", StringComparison.Ordinal).Replace("\n", "|", StringComparison.Ordinal) : adresse;
-                idRejet = await geste.InsererAsync("v2.ENCAISSEMENT_RECUS_REJETES", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
+                idRejet = await geste.InsererAsync("fac.EncaissementRejete", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
                 {
-                    ["ENCRR_NUM_TITRE"] = EncaissementsExpresso.Couper(e.Titre, 32), ["ENCRR_DATE_CREATION"] = geste.Maintenant, ["ENCRR_DATE_ENCMT"] = e.Date,
-                    ["ENCRR_MONTANT"] = e.Montant, ["ENCRR_RAISON_REJET"] = motif, ["ENCRR_DESIGNATION_BANQUE"] = EncaissementsExpresso.Couper(e.Banque, 100),
-                    ["ENCRR_DESIGNATION_PAYEUR"] = EncaissementsExpresso.Couper(e.Payeur, 100), ["ENCRR_CLIENT"] = EncaissementsExpresso.Couper(client, 255),
-                    ["ENCRR_CLIENT_ADRESSE"] = EncaissementsExpresso.Couper(adresse, 255),
+                    ["NumeroTitre"] = EncaissementsExpresso.Couper(e.Titre, 32), ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = e.Date,
+                    ["Montant"] = e.Montant, ["Raison"] = motif, ["NomBanque"] = EncaissementsExpresso.Couper(e.Banque, 100),
+                    ["NomPayeur"] = EncaissementsExpresso.Couper(e.Payeur, 100), ["NomClient"] = EncaissementsExpresso.Couper(client, 255),
+                    ["AdresseClient"] = EncaissementsExpresso.Couper(adresse, 255),
                 }, ct);
                 traces.Add(new TraceGeste("encaissement", $"le rejet n° {idRejet} du chèque {e.Titre ?? e.Id.ToString(CultureInfo.InvariantCulture)}",
                     idRejet.Value.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Encaissement = e.Id, e.Montant, Motif = motif, Client = client, Adresse = adresse }));
@@ -582,12 +582,12 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                 else if (montant is null || montant < 0m) erreurs.Add(new ChampEnErreur(LecteurChequesRejetes.ColMontant, "Le montant est un nombre positif (« 120,50 »)."));
                 ControlerRejet(V(LecteurChequesRejetes.ColMotif), V(LecteurChequesRejetes.ColClient), V(LecteurChequesRejetes.ColAdresse), erreurs, ajout: true);
                 if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
-                var id = await geste.InsererAsync("v2.ENCAISSEMENT_RECUS_REJETES", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
+                var id = await geste.InsererAsync("fac.EncaissementRejete", "ENCRR_ID_ENCRR", new Dictionary<string, object?>
                 {
-                    ["ENCRR_NUM_TITRE"] = titre, ["ENCRR_DATE_CREATION"] = geste.Maintenant, ["ENCRR_DATE_ENCMT"] = date!.Value, ["ENCRR_MONTANT"] = decimal.Round(montant!.Value, 2),
-                    ["ENCRR_RAISON_REJET"] = V(LecteurChequesRejetes.ColMotif), ["ENCRR_DESIGNATION_BANQUE"] = Vide(V(LecteurChequesRejetes.ColBanque), 100),
-                    ["ENCRR_DESIGNATION_PAYEUR"] = Vide(V(LecteurChequesRejetes.ColPayeur), 100), ["ENCRR_CLIENT"] = Vide(V(LecteurChequesRejetes.ColClient), 255),
-                    ["ENCRR_CLIENT_ADRESSE"] = Vide(V(LecteurChequesRejetes.ColAdresse), 255),
+                    ["NumeroTitre"] = titre, ["CreeLe"] = geste.Maintenant, ["DateEncaissement"] = date!.Value, ["Montant"] = decimal.Round(montant!.Value, 2),
+                    ["Raison"] = V(LecteurChequesRejetes.ColMotif), ["NomBanque"] = Vide(V(LecteurChequesRejetes.ColBanque), 100),
+                    ["NomPayeur"] = Vide(V(LecteurChequesRejetes.ColPayeur), 100), ["NomClient"] = Vide(V(LecteurChequesRejetes.ColClient), 255),
+                    ["AdresseClient"] = Vide(V(LecteurChequesRejetes.ColAdresse), 255),
                 }, ct);
                 var cle = id.ToString(CultureInfo.InvariantCulture);
                 return IssueGeste.Ecrit($"Chèque {titre} rejeté enregistré (rejet n° {id}).", [cle],
@@ -614,7 +614,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                 if (motif == avant.Motif && client == avant.Client && adresse == avant.Adresse)
                     return IssueGeste.Refuser("Rien n'a changé : le motif, le client et l'adresse sont déjà ceux-là.");
                 await geste.EcrireAsync("""
-                    UPDATE v2.ENCAISSEMENT_RECUS_REJETES SET ENCRR_RAISON_REJET = @motif, ENCRR_CLIENT = @client, ENCRR_CLIENT_ADRESSE = @adresse
+                    UPDATE fac.EncaissementRejete SET ENCRR_RAISON_REJET = @motif, ENCRR_CLIENT = @client, ENCRR_CLIENT_ADRESSE = @adresse
                     WHERE ENCRR_ID_ENCRR = @id
                     """, ct, new SqlParameter("@motif", (object?)Vide(motif, 150) ?? DBNull.Value), new SqlParameter("@client", (object?)Vide(client, 255) ?? DBNull.Value),
                     new SqlParameter("@adresse", (object?)Vide(adresse, 255) ?? DBNull.Value), new SqlParameter("@id", avant.Id));
@@ -626,7 +626,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
             case TypeGeste.Supprimer:
             {
                 if (await LireAsync(geste, ct) is not { } avant) return IssueGeste.Refuser("Ce rejet n'existe plus dans la base du greffe : relisez la liste.");
-                await geste.EcrireAsync("DELETE FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", avant.Id));
+                await geste.EcrireAsync("DELETE FROM fac.EncaissementRejete WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", avant.Id));
                 var cle = avant.Id.ToString(CultureInfo.InvariantCulture);
                 return IssueGeste.Ecrit($"Rejet du chèque {avant.Titre} supprimé.", [cle],
                     new TraceGeste("encaissement", $"le rejet n° {avant.Id} du chèque {avant.Titre}", cle, "a supprime",
@@ -640,7 +640,7 @@ internal sealed class EcrivainChequesRejetes : IEcrivainEcran
                 foreach (var id in ids.Distinct())
                 {
                     string? client;
-                    await using (var r = await geste.LireAsync("SELECT ENCRR_CLIENT FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", id)))
+                    await using (var r = await geste.LireAsync("SELECT ENCRR_CLIENT FROM fac.EncaissementRejete WHERE ENCRR_ID_ENCRR = @id", ct, new SqlParameter("@id", id)))
                     {
                         if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(IssueGeste.Ligne(id.ToString(CultureInfo.InvariantCulture), "Ce rejet n'existe plus dans la base du greffe."));
                         client = r.IsDBNull(0) ? "" : r.GetString(0);

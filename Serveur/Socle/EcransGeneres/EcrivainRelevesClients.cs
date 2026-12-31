@@ -303,7 +303,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT cl.Id, cl.Abrege, cl.Nom, cl.Email, cl.DateDerniereModification, d.CLISO_DATE_SOLDE AS DateDernier, d.CLISO_MONTANT AS MontantDernier,
                    p.CLISO_DATE_SOLDE AS DatePremier, p.CLISO_MONTANT AS MontantPremier,
-                   (SELECT MIN(x.D) FROM (SELECT MIN(FACTU_DATE_CREATION) AS D FROM v2.FACTURE WHERE FACTU_ID_CLIEN = cl.Id
+                   (SELECT MIN(x.D) FROM (SELECT MIN(FACTU_DATE_CREATION) AS D FROM fac.Facture WHERE FACTU_ID_CLIEN = cl.Id
                                           UNION ALL SELECT MIN(VENTI_DATE_VENTILATION) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = cl.Id) AS x) AS PremiereEcriture
             FROM fac.ClientNomme AS cl
             OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient

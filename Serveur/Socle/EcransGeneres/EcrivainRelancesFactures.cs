@@ -335,7 +335,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         DateTime date;
         decimal ttc;
         await using (var r = await geste.LireAsync("""
-            SELECT f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, f.FACTU_ID_UTLST, ISNULL(f.FACTU_DESIGNATION_FACTURATION, '') AS Designation,
+            SELECT f.DateFacture, f.MontantTtc, f.IdCompte, ISNULL(f.NomFacturation, '') AS Designation,
                    ISNULL(f.FACTU_LIGNE_ADRESSE_FACTURATION, '') AS LigneF, ISNULL(f.FACTU_SUITE_ADRESSE_FACTURATION, '') AS SuiteF,
                    ISNULL(f.FACTU_CODE_POSTAL_FACTURATION, '') AS CpF, ISNULL(f.FACTU_LOCALITE_POSTALE_FACTURATION, '') AS VilleF,
                    ISNULL(f.FACTU_REFERENCES_CLIENT, '') AS Refs, ISNULL(f.FACTU_ALATTENTION, '') AS AlAttention,

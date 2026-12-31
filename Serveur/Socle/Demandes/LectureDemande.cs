@@ -133,11 +133,11 @@ internal static class LectureDemande
     internal static async Task<bool> BloqueeAsync(SqlConnection cn, SqlTransaction? tx, int idDemande, CancellationToken ct)
     {
         var conditions = new List<string>();
-        if (await ColonnesAsync(cn, tx, "v2.ENCAISSEMENT", ct) is { } enc && enc.Contains("ENCMT_ID_ENCMT")
-            && await ColonnesAsync(cn, tx, "v2.VENTILATION", ct) is { } ven && ven.Contains("VENTI_ID_ENCMT") && ven.Contains("VENTI_ID_AFFRE"))
+        if (await ColonnesAsync(cn, tx, "fac.Encaissement", ct) is { } enc && enc.Contains("ENCMT_ID_ENCMT")
+            && await ColonnesAsync(cn, tx, "fac.Ventilation", ct) is { } ven && ven.Contains("VENTI_ID_ENCMT") && ven.Contains("VENTI_ID_AFFRE"))
             // Un encaissement ventile sur l'affaire de la demande, qui ne concerne qu'elle (nbEncaiss < 2).
             conditions.Add("""
-                EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS en JOIN v2.VENTILATION AS ve ON ve.VENTI_ID_ENCMT = en.ENCMT_ID_ENCMT
+                EXISTS (SELECT 1 FROM fac.Encaissement AS en JOIN fac.Ventilation AS ve ON ve.IdEncaissement = en.Id
                         JOIN rcs.Demande AS dm ON dm.IdAffaire = ve.VENTI_ID_AFFRE
                         WHERE dm.Id = @id
                           AND (SELECT COUNT(*) FROM rcs.Demande AS d2 JOIN v2.VENTILATION AS v2v ON v2v.VENTI_ID_AFFRE = d2.IdAffaire
