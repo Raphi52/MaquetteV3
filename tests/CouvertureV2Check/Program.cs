@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using RigV3.Bancs;
 using RigV3.Serveur.Recopie;
 
 // BANC DE L'INVENTAIRE DE COUVERTURE V2 -> V3 (lot 1 du plan-72560f4a « Finir la V3 pour couper la base V2 », 19/12/2026).
@@ -8,10 +9,10 @@ using RigV3.Serveur.Recopie;
 // REJOUABLE : il refait le releve des sources de RIG v2 avec les memes regles que l'inventaire (ecrites en tete de chaque
 // fichier de famille) et rougit (code 1) quand :
 //   1. un element des sources manque a l'inventaire :
-//        - ecrans.md         : un code PROC_ des sources (RCS, Judiciaire, RIG, VB6 ; .cs .vb .cls .frm .bas .ctl .csproj .vbproj
+//        - ecrans.md         : un code PROC_ des sources (RCS, Judiciaire, RIG, VB6, Outils ; .cs .vb .cls .frm .bas .ctl .csproj .vbproj
 //                              .vbp .sln .sql .config hors bin et obj ; casse ignoree, majuscules, suffixe _EXE retire) ;
 //        - traitements.md    : un projet (.csproj .vbproj .vbp) de Edi\Exe, Edi\DLL, Exploit\Exe, Exploit\DLL, VB6\Exe\batch,
-//                              VB6\Exe\Services, VB6\Web ;
+//                              VB6\Exe\Services, VB6\Web, et de Outils\Exe : Batch, BatchOneShot, OutilExploit, Plieuse, RIG, SERVICES ;
 //        - editions.md       : une maquette .rpt de « Maquette Crystal » (chemin relatif) ;
 //        - reprise.md        : une table qui a une regle de transfert declaree dans le code (ReglesTransfert.Decouvrir) ;
 //        - dependances-v2.md : un fichier *V2.cs, un fichier .cs dont une ligne de code nomme BaseV2 / OuvrirBaseV2Async /
@@ -21,7 +22,9 @@ using RigV3.Serveur.Recopie;
 //   2. une ligne « couvert » ne cite aucun fichier V3 entre accents graves, ou en cite un qui n'existe pas ;
 //   3. un statut n'est pas couvert / partiel / absent / sans objet, ou un element est en double dans une table ;
 //   4. reprise.md dit « couvert » une table sans regle declaree, ou ne dit pas « couvert » une table qui en a une ;
-//   5. un fichier de famille ou les sources V2 manquent (RIGV2_SOURCES pour un autre dossier que D:\RigApplication\Source).
+//   5. un fichier de famille ou les sources V2 manquent (tests/Communs/SourcesV2.cs dit quelle version est lue, RIGV2_SOURCES en choisit une autre).
+// Il demande au serveur de RIG v2 sa derniere version livree (etiquette Release/) et DIT DANS SA DERNIERE LIGNE, la seule que tests.ps1 montre d'un
+// banc vert, si la V3 est en retard sur elle. Ce n'est pas un rouge : une livraison de RIG v2 n'est pas un defaut du travail en cours de controle.
 // Il imprime enfin la MESURE de chaque famille (elements, statuts, % couvert hors « sans objet ») : c'est la re-mesure du lot 7 ;
 // puis le RESTE PAR PRIORITE (partiel + absent, par la colonne « Priorité ») : celui du README depuis la passe 2.
 // Il ne lit aucune base : RIG_DEV n'est lu que par le releve date en tete des fichiers.
@@ -40,7 +43,12 @@ void Exiger(bool ok, string quoi)
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
 var dossier = Path.Combine(racine, "docs", "reconstruction", "couverture-v2");
-var sources = Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } s ? s : @"D:\RigApplication\Source";
+var sources = SourcesV2.Dossier;
+Console.WriteLine("Sources lues : " + SourcesV2.DuDossier);
+var livree = SourcesV2.DerniereLivree();
+var retard = livree is not { } l0 ? "La dernière version livrée de RIG v2 est inconnue sur ce poste."
+    : l0.Version > Version.Parse(SourcesV2.VersionLivree) ? $"RETARD : RIG v2 {l0.Version} est livré, l'inventaire suit la {SourcesV2.VersionLivree} (mode d'emploi : changements-v2.md)." : "";
+Console.WriteLine(livree is { } l1 ? $"Dernière version livrée : {l1.Version} (lue sur {l1.Lue})" : retard);
 string[] familles = ["ecrans.md", "traitements.md", "editions.md", "reprise.md", "dependances-v2.md"];
 
 foreach (var f in familles.Append("README.md"))
@@ -82,7 +90,8 @@ var cles = inventaire.ToDictionary(p => p.Key, p => p.Value.SelectMany(t => t.Li
 var codes = CodesProc(sources);
 Manquants("ecrans.md", codes, $"code(s) PROC_ des sources", cles["ecrans.md"]);
 
-string[] dossiersTraitements = [@"Edi\Exe", @"Edi\DLL", @"Exploit\Exe", @"Exploit\DLL", @"VB6\Exe\batch", @"VB6\Exe\Services", @"VB6\Web"];
+string[] dossiersTraitements = [@"Edi\Exe", @"Edi\DLL", @"Exploit\Exe", @"Exploit\DLL", @"VB6\Exe\batch", @"VB6\Exe\Services", @"VB6\Web",
+    @"Outils\Exe\Batch", @"Outils\Exe\BatchOneShot", @"Outils\Exe\OutilExploit", @"Outils\Exe\Plieuse", @"Outils\Exe\RIG", @"Outils\Exe\SERVICES"];
 var projets = dossiersTraitements.SelectMany(d => Fichiers(Path.Combine(sources, d), [".csproj", ".vbproj", ".vbp"]))
                                  .Select(p => Path.GetFileNameWithoutExtension(p)).ToHashSet(StringComparer.Ordinal);
 Manquants("traitements.md", projets, "projet(s) de traitement des sources", cles["traitements.md"]);
@@ -140,7 +149,8 @@ int Fin()
 {
     Console.WriteLine();
     Console.WriteLine(echecs.Count == 0
-        ? "CouvertureV2Check : VERT — l'inventaire couvre les sources V2 relues et chaque « couvert » cite un fichier V3 existant."
+        ? $"CouvertureV2Check : VERT — l'inventaire couvre RIG v2 {SourcesV2.VersionDuDossier} et chaque « couvert » cite un fichier V3 existant."
+            + (retard == "" ? "" : " " + retard)
         : $"CouvertureV2Check : ROUGE — {echecs.Count} échec(s).");
     return echecs.Count == 0 ? 0 : 1;
 }
@@ -184,7 +194,7 @@ static IReadOnlySet<string> CodesProc(string sources)
     string[] ext = [".cs", ".vb", ".cls", ".frm", ".bas", ".ctl", ".csproj", ".vbproj", ".vbp", ".sln", ".sql", ".config"];
     var rx = new Regex(@"(?<![A-Za-z0-9_])PROC_[A-Za-z0-9_]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     var codes = new HashSet<string>(StringComparer.Ordinal);
-    foreach (var module in new[] { "RCS", "Judiciaire", "RIG", "VB6" })
+    foreach (var module in new[] { "RCS", "Judiciaire", "RIG", "VB6", "Outils" })
         foreach (var f in Fichiers(Path.Combine(sources, module), ext))
         {
             string texte;

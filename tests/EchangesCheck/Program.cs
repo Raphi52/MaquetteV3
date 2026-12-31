@@ -28,12 +28,13 @@ using RigV3.Serveur.Socle.Supervision;
 //      doit etre, sans la V2 (entetes de 350, Windows-1252, SIREN remplace) ; le fichier depose dans le dossier de sortie ;
 //   5. un second passage des deux cotes ne refait rien ; la reprise de la numerotation, la fenetre horaire et l'activation par
 //      greffe, chaque refus avec son jumeau accepte ; aucun appel reseau dans le code de l'echange.
-// Il faut le SQL Server de developpement (docker compose up -d) et les sources de RIG v2 (RIGV2_SOURCES, sinon
-// D:\RigApplication\Source) : sans elles, le banc est ROUGE (la comparaison est sa raison d'etre).
+// Il faut le SQL Server de developpement (docker compose up -d) et les sources de RIG v2 (tests/Communs/SourcesV2.cs,
+// variable RIGV2_SOURCES) : sans elles, le banc est ROUGE (la comparaison est sa raison d'etre).
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var migrations = Path.Combine(racine, "Base", "migrations");
-var sourcesV2 = Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } s ? s : @"D:\RigApplication\Source";
+var sourcesV2 = RigV3.Bancs.SourcesV2.Dossier;
+Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
 {

@@ -20,7 +20,8 @@ Durée sur RIG_DEV (5,1 millions de demandes, 4,3 millions d'éditions), trois p
 Un SELECT coupé à 20 secondes se relance : au second passage, la base a gardé ses pages en mémoire (« flux » : 11,7 s puis 4,2 s).
 
 LES RÈGLES sont celles écrites en tête de ecrans.md et editions.md :
-  - PROC_X porte les demandes du processus X et de ceux dont la DLL ou l'exécutable est PROC_X, d'après le catalogue DU GREFFE ;
+  - PROC_X porte les demandes du processus X et de ceux dont la DLL ou l'exécutable est PROC_X, d'après le catalogue DU GREFFE, sauf
+    celles d'un processus qui a sa propre ligne (COURRIER et PROC_COURRIER) : une demande ne compte qu'une fois ;
   - une maquette Crystal porte les éditions du code égal à son nom ou commençant par son nom suivi de « _ » ;
   - un modèle propre au greffe (9999_X, X_9999) absent de l'inventaire compte sur celui de RIG_DEV (3801_X, X_3801), qui en tient lieu :
     leur nombre est imprimé, car leur texte n'a pas été comparé.
@@ -60,6 +61,8 @@ PARTENAIRES = {
     'Site web clients et commandes web': {'WEB_DEMANDE': 'WDMND_DATE', 'COMMANDE': 'CMMDE_DATE'},
     'Coffre-fort électronique (mandataires, procureur, Trésor)': {'DEMAT_CFEC': 'CFEC_DATE_CREATION'},
     'Interconnexion des juridictions': {'INTERJCT': None},
+    'Registres européens (BRIS)': {'BRIS_NOTIF': 'BRSNTF_DATE_CREATION', 'BRIS': None},
+    'Portail des sûretés mobilières (hypothèques maritimes)': {'HYPO': None},
 }
 # Les lettres « LRAR Premium » n'ont pas de date de création : celle de leur édition.
 SOURCES = {'LRAR_INFOS': '(SELECT DISTINCT LRARI_NUM_LRAR, 1 AS un FROM dbo.LRAR_INFOS WITH (NOLOCK) JOIN dbo.DEMANDE_EDITION WITH (NOLOCK)'
@@ -163,10 +166,11 @@ def ecrans(cles, demandes, catalogue):
     lies = collections.defaultdict(set)
     for code, programme in catalogue.items():
         lies[re.sub(r'(_EXE)?\.(DLL|EXE)$', '', programme.upper())].add(code)
+    propres = {cle.upper() for cle in cles}
     usage, portes = {}, set()
     for cle in cles:
         c = cle.upper()
-        siens = {c} | lies[c] | ({c[5:]} if c.startswith('PROC_') else set())
+        siens = {c} | (lies[c] | ({c[5:]} if c.startswith('PROC_') else set())) - propres
         usage[cle] = sum(demandes.get(s, 0) for s in siens)
         portes |= siens
     return usage, {c or '(sans processus)': n for c, n in demandes.items() if c not in portes}
@@ -232,9 +236,9 @@ def comparer(usage):
 def essai():
     demandes = {'A': 3, 'B': 5, 'Z': 7, '': 1}
     faits = {
-        'écrans : la DLL, son _EXE et le processus de même nom': (
+        'écrans : la DLL, sauf un processus qui a sa ligne, et le processus de même nom': (
             ecrans(['PROC_X', 'PROC_A', 'B'], demandes, {'A': 'PROC_X.dll', 'B': 'PROC_X_EXE.exe'}),
-            ({'PROC_X': 8, 'PROC_A': 3, 'B': 5}, {'Z': 7, '(sans processus)': 1})),
+            ({'PROC_X': 3, 'PROC_A': 3, 'B': 5}, {'Z': 7, '(sans processus)': 1})),
         'documents : Crystal, modèle du greffe, minutes, hors inventaire': (
             documents(['Doss/BordLRAR.rpt', '3801_Avis', 'FACT', 'Impression des minutes (REDA)'],
                       {'BORDLRAR_LOT2': 4, '9999_AVIS': 6, 'FACT': 2, '(SANS CODE) JGTM': 9, '9999_AUTRE': 1}, '9999'),

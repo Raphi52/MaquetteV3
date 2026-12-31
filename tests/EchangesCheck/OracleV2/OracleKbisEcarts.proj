@@ -13,7 +13,6 @@
     <AssemblyName>OracleKbisEcarts</AssemblyName>
     <RootNamespace>OracleKbisEcarts</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0612;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414;CS0472;CS0105</NoWarn>
   </PropertyGroup>
 

@@ -254,7 +254,8 @@ var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES",
                         "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_RECOMMANDES", "PROC_DOCUMENTS_PRODUITS",
                         "PROC_IMPRESSIONS", "PROC_ORDOJC", "PROC_MODELES_COURRIERS" };
 
-var fiches = @"D:\RigApplication\Documentation\reference\proc";
+var fiches = Path.GetFullPath(Path.Combine(RigV3.Bancs.SourcesV2.Dossier, "..", "Documentation", "reference", "proc"));
+Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
 // DEMAT_SURVEILLANCES=1, PROCF_EXE_ARGUMENT de RIG_DEV) et PROC_CJRECT (processus VB6, MODELE_PROCESSUS 1000 de RIG_DEV) ont des sources
 // mais pas de fiche : lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs.

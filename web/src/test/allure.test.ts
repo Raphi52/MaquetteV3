@@ -84,6 +84,7 @@ const HORS_BLOC_PERMIS: Readonly<Record<string, readonly [nombre: number, raison
   EcranCoffreFort: [1, 'le coffre par défaut, dernier réglage du volet de critères'],
   EcranEtiquettes: [1, 'le jour de la planche : un critère de la barre'],
   EcranFicheClient: [1, 'la liste qui passe d’un client à l’autre'],
+  EcranInscriptionsMasse: [1, 'la liste qui passe d’un lot reçu à l’autre'],
   EcranModelesCourriers: [2, 'une question de confirmation : changer le passage ici ou partout'],
   EcranRecherche: [1, 'le dépôt où joindre la pièce, dans la ligne trouvée'],
   EcranDemandes: [1, 'le nombre de lignes de la recherche d’une affaire'],

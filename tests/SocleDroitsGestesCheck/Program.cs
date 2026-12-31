@@ -76,7 +76,7 @@ Exiger(table.TryGetValue("PROC_LIBAFFAIRE", out var libaffaire) && libaffaire.Fo
 
 Console.WriteLine($"--- 2. Les sources V2 citees ({SourcesV2.Origine})");
 if (!SourcesV2.Presentes())
-    Info($"sources de RIG v2 absentes de ce poste ({SourcesV2.Origine}, autre : RIGV3_SOURCES_V2) : controle des citations non joue");
+    Info($"sources de RIG v2 absentes de ce poste ({SourcesV2.Origine}, autre : RIGV2_SOURCES) : controle des citations non joue");
 else
 {
     Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

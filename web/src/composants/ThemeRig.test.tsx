@@ -1,5 +1,6 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
+import { lireDepot } from '../test/feuille'
 import { ThemeRig } from './ThemeRig'
 
 afterEach(cleanup)
@@ -20,6 +21,24 @@ it('un fond uni est posé sur la page, et le retirer rend l’image du thème', 
   expect([dataset.rigFondUni, style.getPropertyValue('--rig-fond-uni')]).toEqual(['#1d4e89', '#1d4e89'])
   rerender(<ThemeRig theme="porcelaine" fondUni="" />)
   expect([dataset.rigFondUni, style.getPropertyValue('--rig-fond-uni')]).toEqual([undefined, ''])
+})
+
+// conv-3309, 31/12/2026 : « ça respecte pas la police que j'ai mis en petit ». La jauge ne réglait que l'accueil.
+it('la taille des textes choisie est posée sur la page ; à 100 %, rien n’est posé', () => {
+  const { dataset, style } = document.documentElement
+  const { rerender } = render(<ThemeRig theme="porcelaine" tailleTextes={75} />)
+  expect([dataset.rigTextes, style.getPropertyValue('--rig-textes')]).toEqual(['75', '0.75'])
+  rerender(<ThemeRig theme="porcelaine" tailleTextes={100} />)
+  expect([dataset.rigTextes, style.getPropertyValue('--rig-textes')]).toEqual([undefined, ''])
+})
+
+it('les textes des écrans, les étapes et leurs blocs suivent cette taille', () => {
+  const tailles = lireDepot('wwwroot/rig-tailles.css'), page = lireDepot('wwwroot/index.html'), blocs = lireDepot('wwwroot/rig-blocs.css')
+  expect(page.indexOf('rig-tailles.css')).toBeGreaterThan(page.indexOf('rig-listes.css'))
+  expect(tailles).toMatch(/--rig-lettre: max\([^;]*var\(--rig-textes\)/)
+  for (const jeton of ['--rig-lettre-petite', '--rig-lettre-libelle']) expect(tailles).toMatch(new RegExp(`${jeton}: max\\(12px, var\\(--rig-lettre\\)`))
+  for (const debut of ['.rig-parcours__gauche .rig-frise__bouton {', '.rig-bloc__tete {', '.rig-bloc__corps {', '.rig-mosaique {'])
+    expect(blocs.split(debut)[1]!.split('}')[0], debut).toContain('var(--rig-pas, 1)')
 })
 
 it('un autre thème laisse le jeu d’icônes essayé à la souris', () => {

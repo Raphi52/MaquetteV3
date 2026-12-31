@@ -24,13 +24,16 @@ import {
   Annonce, ChampSaisie, Provenance, SAISIES, TableLignes, aCorriger, cleChamp, controlerSaisies, envoyerGeste, erreursDeChamps, figee, partiesDe, refus, sansFichiers, sectionEnErreur, sectionFaite,
   useAnnonce, useErreurs, useGeste, useLignes, useSaisiesDeDepart, versLaBase, type EditionGesteVue, type ResultatGesteVue, type Saisies,
 } from './formes/commun'
+import { EcranInscriptionsMasse } from './EcranInscriptionsMasse'
 import { ChoixMode, ModeParLot, SaisieParLot } from './formes/SaisieParLot'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 
-/** Les etapes qu'on ne remplit pas d'habitude : repliees, leur resume suffit. */
+/** Les etapes qu'on ne remplit pas d'habitude : une bande de titres et de resumes sous les autres ; ouverte, l'etape se montre dessous, et les titres ne bougent pas. */
 const REPLIEES = new Set([INSCRIPTION, 'Autres débiteurs', AUTRES_CREANCIERS, MENTION, FACTURATION, EDITIONS, "Commande d'état", DECISION])
-/** Ceux qui portent des recherches, des lignes ou des articles : toute la largeur. */
-const EN_LARGE = new Set([BATEAU, DEBITEUR, CREANCIER, EDITIONS, FACTURATION, DECISION])
+/** Celles qui portent des lignes ou des articles : toute la largeur. Debiteur et creancier vont cote a cote : toute l'inscription se voit sans defiler (demande du 31/12/2026, conv-3309). */
+const EN_LARGE = new Set([BATEAU, EDITIONS, FACTURATION, DECISION])
+/** Les etapes toujours ouvertes qui vont a deux par ligne, meme avec beaucoup de champs. */
+const A_DEUX = new Set([DEBITEUR, CREANCIER])
 const ORDRE = [BATEAU, DEBITEUR, CREANCIER, CREANCE, BIEN, 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
 const TITRES: Readonly<Record<string, string>> = { [INSCRIPTION]: 'Dates', [DECISION]: 'Dossier incomplet ou irrecevable' }
 const VALIDER: Readonly<Record<string, string>> = { '': 'Valider l’inscription', Réclamer: 'Enregistrer la réclamation', Refuser: 'Enregistrer le refus', 'Mettre en attente': 'Mettre la demande en attente' }
@@ -54,6 +57,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
   const [parLot, poserParLot] = useRepere('par lot', false)
+  const [aLaMain, poserALaMain] = useRepere('lot à la main', false)
   const [reprise, poserReprise] = useRepere<Saisies>('ligne reprise', {})
   const [identites, poserIdentites] = useRepere<Readonly<Record<string, Identite>>>('identités', {})
   const [ouvertes, poserOuvertes] = useRepere<readonly string[]>('étapes ouvertes', [])
@@ -159,7 +163,11 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
   }
 
   const enCours = lignes.filter((l) => !figee(l.etat) && (vue?.mode !== 'exemple')).length
-  const lot = <ModeParLot ouvert={parLot}><SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
+  // « Par lot » : les inscriptions recues par flux, deja remplies, l'une apres l'autre ; la grille a coller (CINSM) reste a un clic.
+  const mode = <ChoixMode parLot basculer={poserParLot} />
+  const lot = <ModeParLot ouvert={parLot}>{d.parFlux && !aLaMain
+    ? <EcranInscriptionsMasse descripteur={d.parFlux} saisie={<div className="rig-insm__modes rig-gestes-hauts">{mode}<button type="button" className="rig-insc__lien" onClick={() => poserALaMain(true)}>Saisir un lot à la main</button></div>} />
+    : <SaisieParLot d={d} lues={lues} mode={<>{d.parFlux && <button type="button" className="rig-lm-outil" onClick={() => poserALaMain(false)}>Inscriptions reçues</button>}{mode}</>} />}</ModeParLot>
   if (parLot) return <ChoixDuDossier.Provider value={choix}>{null}{lot}</ChoixDuDossier.Provider>
 
   /** Un champ de l'etape, a son titre court ; une ville suit son code postal. */
@@ -258,8 +266,8 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
         {e.champs.filter((c) => ['Nom du créancier', 'Prénoms du créancier', "Nom d'usage du créancier", 'SIREN du créancier', ...(physique ? [] : ['Forme juridique', 'Ville du RCS'])].includes(c.libelle))
           // Un autre nom n'est plus celui du repertoire.
           .map((c) => champ(e, c, cleChamp(CREANCIER, c.libelle) === NOM_CREANCIER ? { libelle: physique ? 'Nom' : 'Dénomination', changer: (v) => poser({ [NOM_CREANCIER]: v, [REPERTOIRE]: '' }) } : {}))}
+        {e.champs.filter((c) => ['Adresse du créancier', 'Code postal', 'Ville'].includes(c.libelle)).map((c) => champ(e, c))}
       </div>
-      {parmi(e, ['Adresse du créancier', 'Code postal', 'Ville'])}
       {e.champs.some((c) => c.libelle === 'Domicile élu') && (elu ? parmi(e, domicile)
         : <div><button type="button" className="rig-insc__lien" onClick={() => ouvrirEtape('Domicile élu')}>Ajouter un domicile élu</button></div>)}
       {autres(AUTRES_CREANCIERS, (_x, c, cle) => (
@@ -327,8 +335,24 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
 
   const cartes = [...etapes].filter((e) => e.titre !== AUTRES_DEBITEURS && e.titre !== AUTRES_CREANCIERS && (e.titre !== CREANCIER || e.champs.length > 0))
     .sort((a, b) => ORDRE.indexOf(a.titre) - ORDRE.indexOf(b.titre))
-  // Un bloc garde sa largeur, replie ou ouvert : son titre ne se deplace pas sous le clic.
-  const familles = famillesDe(cartes.map((e) => TITRES[e.titre] ?? e.titre)), larges = blocsLarges(cartes.map((e) => ({ ...tailleDeSection(e), ...(EN_LARGE.has(e.titre) ? { liste: true } : {}) })))
+  const ouverte = (titre: string) => !REPLIEES.has(titre) || ouvertes.includes(titre) || sectionEnErreur(titre, rouges.erreurs)
+  const familles = new Map(famillesDe(cartes.map((e) => TITRES[e.titre] ?? e.titre)).map((f, i) => [cartes[i]!.titre, f]))
+  const blocsDe = (etapes: readonly MarcheEcranVue[]) => {
+    const larges = blocsLarges(etapes.map((e) => ({ ...tailleDeSection(e), ...(EN_LARGE.has(e.titre) ? { liste: true } : A_DEUX.has(e.titre) ? { champs: 1, liste: false } : {}) })))
+    return etapes.map((e, k) => {
+      const titre = TITRES[e.titre] ?? e.titre, enErreur = sectionEnErreur(e.titre, rouges.erreurs)
+      const faite = !manque.some((x) => x.cle === e.titre || x.cle.startsWith(`${e.titre} › `)) && (e.titre === DEBITEUR || sectionFaite(e, saisies))
+      return (
+        <section key={e.titre} data-etape={e.titre} className={`rig-bloc rig-lm-t-${familles.get(e.titre)!.teinte}${larges[k] ? ' rig-bloc--large' : ''}${enErreur ? ' rig-bloc--erreur' : ''}`} aria-label={titre}>
+          {/* La consigne au survol du bandeau : ecrite sous chaque titre, elle prenait la place d'un rang de champs. */}
+          <div className="rig-insc__titre rig-bloc__tete" title={e.consigne || undefined}><Vignette de={titre} /><b className="rig-bloc__titre">{titre}</b>
+            {!REPLIEES.has(e.titre) && (faite ? <span className="rig-insc__faite">Complet</span> : !e.obligatoire && <span className="rig-insc__resume">Facultatif</span>)}</div>
+          <div className="rig-bloc__corps">{rouges.erreurs[e.titre] && <p className="rig-insm__alerte" role="alert">{rouges.erreurs[e.titre]}</p>}{contenu(e)}</div>
+        </section>
+      )
+    })
+  }
+  const repliees = cartes.filter((e) => REPLIEES.has(e.titre))
   const choisitUnType = !type || choisitType
   return (
     <ChoixDuDossier.Provider value={choix}><div className="rig-proc__corps rig-eg rig-insm rig-insc" data-forme="Inscription d'endettement" data-saisie-tenue ref={rouges.racine}
@@ -336,6 +360,10 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       <section className="rig-zone rig-panneau rig-insc__saisie" aria-label="Saisie de l’inscription">
         <header className="rig-insc__barre rig-gestes-hauts">
           <ChoixMode parLot={false} basculer={poserParLot} />
+          {type && !choisitUnType && !demandes && fini === null && <>
+            <h2 className="rig-insc__type"><span className="rig-insc__note">Type d’inscription</span> {type.nom}</h2>
+            <button type="button" className="rig-lm-outil" onClick={() => poserChoisitType(true)}>Changer de type</button>
+          </>}
           <span className="rig-eg-espace" />
           <button type="button" className="rig-lm-outil" aria-pressed={demandes} onClick={() => montrerDemandes(!demandes)}>{demandes ? 'Revenir à la saisie' : `Demandes du greffe${enCours > 0 ? ` (${enCours} en cours)` : ''}`}</button>
           {Object.values(saisies).some((v) => v.trim() !== '') && !demandes && <button type="button" className="rig-lm-outil" onClick={() => { vider(); annoncer(null) }}>Effacer la saisie</button>}
@@ -352,26 +380,21 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
           </> : fini ? <Faite fini={fini} nouvelle={() => { poserFini(null); annoncer(null) }} />
             : choisitUnType ? <ChoixType types={types} actuel={type} choisir={(t) => { poser({ [TYPE]: t.valeur }); poserChoisitType(false) }} />
               : <>
-                <div className="rig-insc__type rig-gestes-hauts"><div><Intitule className="rig-kicker">Type d’inscription</Intitule><h2>{type.nom}</h2></div>
-                  <button type="button" className="rig-lm-outil" onClick={() => poserChoisitType(true)}>Changer de type</button></div>
-                <Mosaique>
-                {cartes.map((e, k) => {
-                  const titre = TITRES[e.titre] ?? e.titre, repliable = REPLIEES.has(e.titre)
-                  const nombre = e.champs.filter((c) => lire(cleChamp(e.titre, c.libelle)).trim() !== '' && cleChamp(e.titre, c.libelle) !== TYPE).length
-                  const ouverte = !repliable || ouvertes.includes(e.titre) || sectionEnErreur(e.titre, rouges.erreurs)
-                  const faite = !manque.some((x) => x.cle === e.titre || x.cle.startsWith(`${e.titre} › `)) && (e.titre === DEBITEUR || sectionFaite(e, saisies))
-                  return (
-                    <section key={e.titre} data-etape={e.titre} className={`rig-bloc rig-lm-t-${familles[k]!.teinte}${larges[k] ? ' rig-bloc--large' : ''}${repliable ? ' rig-insc__carte--repliable' : ''}${sectionEnErreur(e.titre, rouges.erreurs) ? ' rig-bloc--erreur' : ''}`} aria-label={titre}>
-                      {repliable ? (
-                        <button type="button" className="rig-insc__titre rig-bloc__tete" aria-expanded={ouverte} onClick={() => poserOuvertes((avant) => (avant.includes(e.titre) ? avant.filter((t) => t !== e.titre) : [...avant, e.titre]))}>
-                          <Vignette de={titre} /><b className="rig-bloc__titre">{titre}</b><span className="rig-insc__resume">{resume(e.titre, nombre, lire, decision)}</span>
-                        </button>
-                      ) : <div className="rig-insc__titre rig-bloc__tete"><Vignette de={titre} /><b className="rig-bloc__titre">{titre}</b>{faite ? <span className="rig-insc__faite">Complet</span> : !e.obligatoire && <span className="rig-insc__resume">Facultatif</span>}</div>}
-                      {ouverte && <div className="rig-bloc__corps"><p className="rig-insc__note">{e.consigne}</p>{rouges.erreurs[e.titre] && <p className="rig-insm__alerte" role="alert">{rouges.erreurs[e.titre]}</p>}{contenu(e)}</div>}
-                    </section>
-                  )
-                })}
-                </Mosaique>
+                <Mosaique>{blocsDe(cartes.filter((e) => !REPLIEES.has(e.titre)))}</Mosaique>
+                <div className="rig-insc__plis" role="group" aria-label="Étapes facultatives">
+                  {repliees.map((e) => {
+                    const titre = TITRES[e.titre] ?? e.titre
+                    const nombre = e.champs.filter((c) => lire(cleChamp(e.titre, c.libelle)).trim() !== '' && cleChamp(e.titre, c.libelle) !== TYPE).length
+                    return (
+                      <button key={e.titre} type="button" title={e.consigne || undefined} aria-expanded={ouverte(e.titre)}
+                              className={`rig-insc__pli rig-lm-t-${familles.get(e.titre)!.teinte}${sectionEnErreur(e.titre, rouges.erreurs) ? ' rig-insc__pli--erreur' : ''}`}
+                              onClick={() => { if (ouvertes.includes(e.titre)) poserOuvertes((avant) => avant.filter((t) => t !== e.titre)); else ouvrirEtape(e.titre) }}>
+                        <Vignette de={titre} /><b>{titre}</b><span>{resume(e.titre, nombre, lire, decision)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {repliees.some((e) => ouverte(e.titre)) && <Mosaique>{blocsDe(repliees.filter((e) => ouverte(e.titre)))}</Mosaique>}
               </>}
         </div>
       </section>

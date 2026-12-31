@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- LE TEMOIN V2 DE LA TRANSMISSION DES DEPOTS A L'INPI (lot 7 du plan-e9308773) : le code de RIG v2 qui extrait les actes deposes a
-       envoyer et construit le zip Extelia (EDI INPI_SUPDOUBLE_DEPOT), compile TEL QUEL depuis ses sources (SourcesV2, D:\RigApplication\Source
-       par defaut), sous .NET Framework 4.8 comme en production :
+       envoyer et construit le zip Extelia (EDI INPI_SUPDOUBLE_DEPOT), compile TEL QUEL depuis ses sources (SourcesV2), sous .NET Framework 4.8 comme en production :
          - Edi\DLL\EdiMetier\EdiINPISupDoubleOrig : InpiSupdoubleDepot\INPISupDoubleOrigDepotEdiSortant.cs, Xsd\INPISupDoubleOrigBordereauXml.cs,
            Xsd\INPISupDoubleOrigDemandeArchivageXml.cs, Xsd\dbor_bordereau.cs, Xsd\geid_demande_archivage_centralisation_document.cs, InpiTools.cs ;
          - Edi\DLL\EdiTools : Extelia\ExteliaFichier.cs, Extelia\ExteliaFichierTypes.cs, Extelia\ExteliaPlateformeTypes.cs, CodesGreffes.cs,
@@ -20,7 +19,6 @@
     <AssemblyName>OracleInpi</AssemblyName>
     <RootNamespace>OracleInpi</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169;CS0108;CS0114</NoWarn>
   </PropertyGroup>
 

@@ -3,7 +3,7 @@
 # Usage, a la racine du depot :
 #   python -I tests/SoclePreferencesCheck/inventorier_touches_v2.py Pont/InventaireTouchesV2.cs
 #
-# Il lit le code de la V2 livree (D:\RigApplication, VERSION, lecture seule) : dans chaque fichier .cs (hors *.Designer.cs) d'un
+# Il lit le code de la V2 livree (celui de tests/Communs/SourcesV2.cs, lecture seule) : dans chaque fichier .cs (hors *.Designer.cs) d'un
 # dossier de procedure PROC_*, chaque comparaison d'une touche de fonction, d'Entree ou d'Echap
 # (« == Keys.F7 », « case Keys.Enter: »), hors ligne de commentaire. Pour chaque touche trouvee, il lit les lignes qui
 # suivent et classe ce qu'elle fait (rechercher, valider la ligne, actualiser...). Il ecrit Pont/InventaireTouchesV2.cs :
@@ -13,12 +13,11 @@
 # (procedure, touche) du code de la V2 soit dans l'inventaire (SOC-027 CA01) : un raccourci ajoute dans la V2 et
 # absent de la fiche le rend rouge. Ce script est alors a relancer, et sa sortie relue.
 
-import io, os, re, subprocess, sys, tarfile, tempfile
+import io, os, re, sys
 
-DEPOT = 'D:/RigApplication'
 # La version livree aux greffes, comme tests/Communs/SourcesV2.cs : les fichiers du dossier suivent la branche de qui l'a mise en place.
-VERSION = 'origin/Release/2026.6.5'
-BASE = ''   # le dossier « Source » de cette version, extrait par main()
+VERSION = re.search(r'VersionLivree = "([\d.]+)"', io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Communs', 'SourcesV2.cs'), encoding='utf-8').read()).group(1)
+BASE = (os.environ.get('RIGV2_SOURCES') or f'D:/Temp/rig-v2-{VERSION}/Source').replace(os.sep, '/').rstrip('/')
 COMPARAISON = re.compile(r'(?:==\s*Keys\.|case\s+Keys\.)(F\d{1,2}|Enter|Return|Escape)\b')
 
 # Les noms des ecrans de la V2, tels qu'un agent les connait (titres des fiches
@@ -237,14 +236,10 @@ def cs(texte):
 
 
 def main():
-    global BASE
     sortie = sys.argv[1]
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
-        archive = subprocess.run(['git', '-C', DEPOT, '-c', 'core.longpaths=true', 'archive', VERSION, '--', ':(glob)Source/**/PROC_*/**/*.cs'], check=True, capture_output=True).stdout
-        with tarfile.open(fileobj=io.BytesIO(archive)) as t:
-            t.extractall('\\\\?\\' + os.path.abspath(dossier) if os.name == 'nt' else dossier, filter='fully_trusted')
-        BASE = dossier.replace(os.sep, '/') + '/Source'
-        trouve = lire()
+    if not os.path.isdir(BASE):
+        sys.exit(f'{BASE} manque : tests/Communs/preparer-sources-v2.ps1')
+    trouve = lire()
     procs = sorted({p for p, _, _ in trouve})
     sans_nom = [p for p in procs if p not in NOMS]
     if sans_nom:
@@ -256,7 +251,7 @@ def main():
     w = lignes.append
     w('// FICHIER GENERE par tests/SoclePreferencesCheck/inventorier_touches_v2.py (SOC-027 T01) : ne pas modifier a la main.')
     w('// Relancer le script quand le banc SoclePreferencesCheck dit que le code de la V2 a change.')
-    w(f'// Source : {DEPOT.replace("/", chr(92))}, {VERSION} (lecture seule) ; {len(trouve)} lignes, {len(procs)} ecrans de la V2.')
+    w(f'// Source : RIG v2 {VERSION} (lecture seule) ; {len(trouve)} lignes, {len(procs)} ecrans de la V2.')
     w('namespace RigV3Desktop.Pont;')
     w('')
     w('/// <summary>Un raccourci de la V2 : l\'ecran (procedure), la touche, ce qu\'elle fait, et ou le code le dit.</summary>')

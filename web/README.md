@@ -101,7 +101,7 @@ const larges = blocsLarges([{ champs: 3 }, { champs: 2, liste: true }]) // plein
   `.rig-parcours`, `__gauche`, `__droite`, `__defile`, `__avancement`, `__famille`, `__dit` ; `.rig-gestes-hauts` sur une rangée de
   `.rig-lm-outil` hors d'un parcours. Teintes : `.rig-lm-t-bleu|vert|violet|orange|cyan|ardoise|rouge|gris`.
 - **Textes** (jetons de `rig-charte.css`, 14 à 17 px selon la place) : `--rig-lettre` (corps), `--rig-lettre-libelle`,
-  `--rig-lettre-petite` (jamais sous 13 px), `--rig-lettre-bloc`, `--rig-lettre-ecran`. Ils servent partout, sans conteneur : ils suivent
+  `--rig-lettre-petite` (jamais sous 13 px ; 12 si l'agent a baissé la taille des textes, `rig-tailles.css`), `--rig-lettre-bloc`, `--rig-lettre-ecran`. Ils servent partout, sans conteneur : ils suivent
   le plus proche s'il y en a un, sinon la fenêtre. Ne pas en poser un exprès autour d'un écran.
 - **Preuves** : `petitsTextesDe('wwwroot/<feuille>.css', ['.rig-mon-ecran'])` (`src/test/textes.ts` ; `petitsTextes(css)` pour un texte)
   rend les textes sous 13 px, à comparer à `[]`. `.\tests.ps1 CharteCheck` mesure chaque `color` de `rig-blocs.css`.

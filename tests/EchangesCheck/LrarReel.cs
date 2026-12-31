@@ -53,7 +53,6 @@ internal static partial class BancLrar
         graine = string.IsNullOrWhiteSpace(graine) ? "lot3" : graine;
         string rig = Dev("RIG_DEV"), edi = Dev("EDI_GREFFE_2025");
         Console.WriteLine($"\n--- LRAR : vrais plis de RIG_DEV, tirage « {graine} »");
-        sourcesV2 = await SourcesAJourAsync(racine, sourcesV2);
         var sortie = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-lrar") + Path.DirectorySeparatorChar;
         ExtraireReception(sourcesV2, sortie);
         var (codeConstruction, journal) = await Lancer("dotnet", ["build", Path.Combine(dossierTemoin, "OracleLrar.proj"), "--nologo", "-v:q", $"-p:OutputPath={sortie}", $"-p:SourcesV2={sourcesV2}"]);
@@ -317,7 +316,7 @@ internal static partial class BancLrar
         var fluxV2 = await Lignes(v2Edi.Connexion, "SELECT FLUENT_ID_FLUENT, FLUENT_ETAT, FLUENT_REFERENCE FROM dbo.FLUX_ENTRANT ORDER BY 1");
         var fluxV3 = await Lignes(v3Commune.Connexion, "SELECT Id, Etat, Reference FROM edi.FluxEntrant ORDER BY 1");
         var ecartsB = Ecarts(photoV2, photoV3).Concat(Ecarts(fluxV2, fluxV3)).ToList();
-        Exiger(codeV2 == 0 && ecartsB.Count == 0 && photoV2.Count == lettres.Count + statuts.Count - (statuts.Count - photoV3.Count + lettres.Count), $"code de RIG v2 {VersionV2} compilé, mêmes {lettres.Count} lettres : "
+        Exiger(codeV2 == 0 && ecartsB.Count == 0 && photoV2.Count == lettres.Count + statuts.Count - (statuts.Count - photoV3.Count + lettres.Count), $"code de RIG v2 {RigV3.Bancs.SourcesV2.VersionDuDossier} compilé, mêmes {lettres.Count} lettres : "
             + $"{photoV2.Count} lignes de LRAR_INFOS et LRAR_DEMAT, toutes colonnes, et {fluxV2.Count} flux, {ecartsB.Count} écart ; V3 {bilanB.Integres} intégrés, {bilanB.EnAttente} en attente, {bilanB.EnErreur} refus{Liste(ecartsB)}{(codeV2 == 0 ? "" : Dernieres(dit))}");
         var archives = await Lignes(v2G.Connexion, "SELECT Numero, Nom, DatePiece, CHECKSUM(Pdf) FROM dbo.ArchiveAr ORDER BY Numero");
         var classes = await Lignes(v3G.Connexion, "SELECT Numero, Nom, DatePiece, CHECKSUM(Contenu) FROM edi.PieceLrar WHERE Nature = 'AvisReception' ORDER BY Numero");

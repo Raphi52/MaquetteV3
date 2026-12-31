@@ -200,11 +200,14 @@ await using (var cn = new SqlConnection(v2.Connexion))
     await using (var q = new SqlCommand("SET QUOTED_IDENTIFIER OFF", cn)) await q.ExecuteNonQueryAsync();
     await using (var p = new SqlCommand(definitionV2, cn)) await p.ExecuteNonQueryAsync();
 }
-var sourceV2 = Path.Combine(@"D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Stored Procedures", "GENERER_NUMERO.sql");
-string Normaliser(string s) => string.Join("\n", s.Replace("\r", "").TrimStart('\uFEFF').Split('\n').Select(l => l.TrimEnd())).Trim();
-if (File.Exists(sourceV2))
-    Exiger(Normaliser(definitionV2) == Normaliser(File.ReadAllText(sourceV2)),
-        "le GENERER_NUMERO deploye dans RIG_DEV est celui de la source code_v2 (GENERER_NUMERO.sql), au caractere pres");
+const string sourceV2 = @"BaseDeDonnées\RigDatabase\dbo\Stored Procedures\GENERER_NUMERO.sql";
+Console.WriteLine(SourcesV2.Origine);
+// RIG v2 pose depuis 2026.6 (ticket 1583) un « SET NOCOUNT OFF » en tete, pour l'appel de son VB6 : RIG_DEV ne l'a pas encore, et le numero rendu n'en depend pas.
+string Normaliser(string s) => Regex.Replace(string.Join("\n", s.Replace("\r", "").TrimStart('\uFEFF').Split('\n').Select(l => l.TrimEnd())).Trim(),
+    @"\n\s*/\* SET NOCOUNT OFF explicite.*?\*/\n\s*SET NOCOUNT OFF(?=\n)", "", RegexOptions.Singleline);
+if (SourcesV2.Lire(sourceV2) is { } octetsV2)
+    Exiger(Normaliser(definitionV2) == Normaliser(Encoding.UTF8.GetString(octetsV2)),
+        "le GENERER_NUMERO deploye dans RIG_DEV est celui de la source code_v2 (GENERER_NUMERO.sql), au caractere pres (hors SET NOCOUNT OFF de tete)");
 else
     Reste($"comparer le GENERER_NUMERO de RIG_DEV a sa source : {sourceV2} absent de ce poste");
 var empreinteV2 = await Scalaire(v2.Connexion, "SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM dbo.NUMERO_METIER");

@@ -12,7 +12,6 @@
     <AssemblyName>OracleIdenum</AssemblyName>
     <RootNamespace>OracleIdenum</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0169;CS0649;CS0414</NoWarn>
   </PropertyGroup>
 
@@ -20,8 +19,8 @@
     <Reference Include="System.Web" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Runtime.Serialization" />
-    <Compile Include="ProgrammeIdenum.cs" />
-    <Compile Include="$(SourcesV2)\Outils\DLL\RigIDNUM\WSIdNum*.cs;$(SourcesV2)\Outils\DLL\RigMetierInterface\RigIDNUM\IIdNum*.cs;$(SourcesV2)\Judiciaire\DLL\InfogreffeWebService\MonIdenum\*.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\RegEx.cs" LinkBase="V2" />
+    <Compile Include="SocleIdnum.cs;ProgrammeIdenum.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigIDNUM\WSIdNum*.cs;$(SourcesV2)\Outils\DLL\RigIDNUM\RigParametreCnbf.cs;$(SourcesV2)\Outils\DLL\RigApiInfogreffe\Infogreffe*.cs;$(SourcesV2)\Outils\DLL\RigMetierInterface\RigIDNUM\IIdNum*.cs;$(SourcesV2)\Judiciaire\DLL\InfogreffeWebService\MonIdenum\*.cs;$(SourcesV2)\Outils\DLL\RigTools\TOOLS\RegEx.cs" LinkBase="V2" />
   </ItemGroup>
 
 </Project>

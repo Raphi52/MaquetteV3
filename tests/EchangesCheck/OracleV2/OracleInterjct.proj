@@ -12,7 +12,6 @@
     <AssemblyName>OracleInterjct</AssemblyName>
     <RootNamespace>OracleInterjct</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
     <BinRigV2 Condition="'$(BinRigV2)' == ''">C:\Rig\Bin Dot Net Gac</BinRigV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591;CS0162;CS0436;MSB3270;MSB3277</NoWarn>
   </PropertyGroup>

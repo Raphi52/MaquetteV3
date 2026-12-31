@@ -3,9 +3,11 @@
 #   python -I tests/SocleGreffesCheck/generer_commun_rig_greffe.py tests/SocleGreffesCheck/commun_rig_greffe.sql
 # Sources : la classe V2 GREFFE.cs (colonnes, types) et l extrait trace des 40 greffes exploites.
 
-import re, json, io, sys
+import re, json, io, os, sys
 
-classe = r'D:\RigApplication\Source\Outils\DLL\RigTools\SQL\COMMON\GREFFE.cs'
+# La version de RIG v2 que lisent les bancs : tests/Communs/SourcesV2.cs, variable RIGV2_SOURCES.
+version = re.search(r'VersionLivree = "([\d.]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Communs', 'SourcesV2.cs'), encoding='utf-8').read()).group(1)
+classe = os.path.join(os.environ.get('RIGV2_SOURCES') or rf'D:\Temp\rig-v2-{version}\Source', r'Outils\DLL\RigTools\SQL\COMMON\GREFFE.cs')
 extrait = r'C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\controles\bases-greffes.json'
 sortie = sys.argv[1]
 

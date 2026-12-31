@@ -7,50 +7,6 @@ using System.Linq;
 using InfogreffeWebService.IDENUM;
 using RIG.IDNUM;
 
-namespace RIG.SQL { public class Texte { public string Valeur; } public class Booleen { public bool Valeur; } }
-
-namespace RIG.TOOLS
-{
-    public enum eLogLevel { eLog2Info, eLog3Erreur, eLog9Crash }
-    public class GreffeBDDuBanc
-    {
-        public static string Url;
-        public SQL.Texte GRF_WS_IDNUM_INVERSE_URL = new SQL.Texte { Valeur = Url }, GRF_WS_IDNUM_CODE_SERVICE = new SQL.Texte { Valeur = "GRP_BANC" },
-                         GRF_WS_IDNUM_CLEF_API = new SQL.Texte { Valeur = "cle/du banc" }, GRF_WS_IDNUM_VERSION = new SQL.Texte { Valeur = "1.0" };
-    }
-    public class RigGreffe { public GreffeBDDuBanc GreffeBD = new GreffeBDDuBanc(); public static RigGreffe GetGreffe(string code) => new RigGreffe(); }
-}
-
-namespace RIG
-{
-    public static class Common { public static void LogWrite(TOOLS.eLogLevel n, string a, string b, string c) { if (n == TOOLS.eLogLevel.eLog3Erreur) Console.Error.WriteLine(c); } }
-    public class RigParametre { public SQL.Booleen PARAM_VALEUR_BOOL = new SQL.Booleen(); public static RigParametre GetRigParametreByNom(string nom, string greffe) => null; }
-}
-
-namespace RIG.IDNUM.CacheBD
-{
-    internal static class IDNUMSiren
-    {
-        private static string Clef(string s) => s.Length == 9 ? s : s.Trim().Replace(" ", "");
-        internal static string ClefSiren(IIdNumSiren s) => Clef(s.Siren);
-        internal static string ClefSiren(Siren s) => Clef(s.siren);
-        internal static void AddCache(string greffe, Siren s) { }
-        internal static void ClearCache() { }
-        internal static Dictionary<string, bool?> InterrogeCache(string greffe, IEnumerable<string> l) => l.ToDictionary(x => x, x => (bool?)null);
-    }
-    internal class IDNUMPersonne
-    {
-        public SQL.Texte IDNPERS_GUID = new SQL.Texte();
-        public IIdNumPersonne Personne;
-        private readonly string clef;
-        internal IDNUMPersonne(Personne p, IIdNumPersonne d) { Personne = d; clef = ClefPP(p); }
-        internal static string ClefPP(Personne p) => p.nom_naissance.ToLower() + "|" + p.premier_prenom.ToLower() + "|" + p.date_naissance + "|" + (string.IsNullOrEmpty(p.telephone) ? p.email.ToLower() : p.telephone);
-        internal static void AddCache(string greffe, Personne p) { }
-        internal static void ClearCache() { }
-        internal static Dictionary<string, bool?> InterrogeCache(string greffe, IEnumerable<IDNUMPersonne> l) => l.Select(x => x.clef).Distinct().ToDictionary(x => x, x => (bool?)null);
-    }
-}
-
 internal sealed class Destinataire : IIdNumObjet
 {
     public string Siren { get; set; }

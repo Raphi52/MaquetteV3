@@ -28,7 +28,7 @@ using RigV3Desktop.Pont;
 //
 // OU IL ECRIT : le SQL Server LOCAL seulement (docker compose up -d) -- sa base jetable (BaseJetable), supprimee en
 // sortie -- et un dossier temporaire pour la fausse V2.
-// OU IL LIT : les sources de la V2 livree (tests/Communs/SourcesV2.cs, variable RIGV3_SOURCES_V2), pour l'inventaire des chemins
+// OU IL LIT : les sources de la V2 livree (tests/Communs/SourcesV2.cs, variable RIGV2_SOURCES), pour l'inventaire des chemins
 // de creation d'affaire (SOC-014 CA04). Il ne lance JAMAIS la vraie V2 : il se relance lui-meme en « fausse V2 », une
 // fenetre hors ecran, sans bouton de barre des taches ni activation, titree comme la console de la V2, qui note ses
 // arguments et les messages WM_COPYDATA recus. Le premier plan et le presse-papiers de la personne qui lance le banc
@@ -202,6 +202,7 @@ try
         .ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value));
     var creation = new Regex(@"Affaire\.CreateAffaire(SansSauver)?\(");
     var horsInventaire = new Regex(@"^Migration|/Moulinettes/|BatchOneShot");   // outils de reprise jouables une fois
+    Console.WriteLine(SourcesV2.Origine);
     var trouves = SourcesV2.Presentes()
         ? SourcesV2.Portant("Affaire.CreateAffaire")
             .Where(f => !f.Chemin.Contains("/obj/") && !horsInventaire.IsMatch(f.Chemin))

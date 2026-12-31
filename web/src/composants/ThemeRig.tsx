@@ -18,14 +18,17 @@
 //
 // LE JEU D'ICONES (conv-3066) va aussi a cote, en data-rig-icones : les onglets, l'accueil et l'icone de chaque vue le lisent
 // (accueil/nouveau/apparence.ts). Dans son propre effet : un autre theme n'interrompt pas un jeu essaye a la souris.
+//
+// LA TAILLE DES TEXTES (31/12/2026, conv-3309), la jauge de l'accueil : data-rig-textes et --rig-textes. wwwroot/rig-tailles.css en tire les
+// tailles de TOUS les ecrans ; avant, l'accueil seul la suivait. A 100 %, rien n'est pose.
 
 import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
 import { useImage } from '../accueil/nouveau/dessins'
 
-export interface ApparenceRig { theme: string, fondUni?: string | undefined, panneaux?: MatierePanneaux | undefined, icones?: string | undefined }
+export interface ApparenceRig { theme: string, fondUni?: string | undefined, panneaux?: MatierePanneaux | undefined, icones?: string | undefined, /** En pour cent de la taille normale. */ tailleTextes?: number | undefined }
 
-export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or' }: ApparenceRig) {
+export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or', tailleTextes = 100 }: ApparenceRig) {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-rig-theme', theme)
     document.documentElement.setAttribute('data-rig-panneaux', panneaux)
@@ -36,6 +39,11 @@ export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or
     else { delete dataset.rigFondUni; style.removeProperty('--rig-fond-uni') }
   }, [fondUni])
   useLayoutEffect(() => document.documentElement.setAttribute('data-rig-icones', icones), [icones])
+  useLayoutEffect(() => {
+    const { dataset, style } = document.documentElement
+    if (tailleTextes !== 100) { dataset.rigTextes = String(tailleTextes); style.setProperty('--rig-textes', String(tailleTextes / 100)) }
+    else { delete dataset.rigTextes; style.removeProperty('--rig-textes') }
+  }, [tailleTextes])
   // L'objet des listes vides (rig-listes.css, --rig-objet-vide) : leur texte est ecrit dans quatre-vingts endroits, le dessin s'y pose par
   // la feuille. Adresse entiere : relative, elle se lirait depuis la feuille.
   const vide = useImage('essai')

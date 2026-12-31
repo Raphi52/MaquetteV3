@@ -22,7 +22,7 @@ using RigV3.Serveur.Socle.Supervision;
 // Aucun nom de RIG_DEV n'est ecrit ni affiche : un ecart ne dit que le noeud ou la colonne.
 internal static partial class BancJudiciaire
 {
-    private const string GraineCfec = "lot20", PlateformeCfec = "00230001";
+    private const string GraineCfec = "chef20", PlateformeCfec = "00230001";
 
     private static string TirageCfec(string id) => $"HASHBYTES('SHA2_256', '{GraineCfec}' + CONVERT(varchar(12), {id}))";
 
@@ -242,6 +242,9 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN ({string.Join(",", pieces.Select(p => $"'{p.Replace("'", "''")}'").DefaultIfEmpty("''"))})", "v2.GED_RIG");
         var fabriques = (await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.GED_RIG WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL"))[0]["n"];
         await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE) WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL", ("@p", PdfFabrique));
+        // Le sceau des copies conformes, comme l'import le reprend : sans lui, une ordonnance a joindre en copie conforme ne part pas.
+        await Copier(b, "SELECT * FROM dbo.ELEMENT_FUSION", "v2.ELEMENT_FUSION");
+        await Copier(b, "SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM dbo.ELEMENT_FUSION)", "v2.GED_RIG");
 
         await cocher(fichiers[0]);
         exiger(await TourAsync(Echange(Configuration()), catalogue) == "" && (await depots()).Count == 0, "éteint par défaut : des éditions cochées ne deviennent rien");

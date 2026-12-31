@@ -201,7 +201,8 @@ internal static class BancReceptionInfogreffe
             Commande("BANC-4", "x", liv, Document("S6", "FA-CF", Simple(Gestion, "999000001")), Document("S7", "ET-PREQ", new XElement("identifiantPrivilegeNantissement", new XElement("codeGreffe", Greffe), new XElement("nomDenoRequisition", "DÉBITEUR & Cie"),
                 new XElement("adresseRequisition", new XElement("adresse", "1 rue X"), new XElement("codePostal", "38000"), new XElement("bureauDistributeur", "GRENOBLE")), new XElement("typePrivilege", "01"), new XElement("typePrivilege", "27"), new XElement("categorieBienGage", "3"))),
                 Document("S8", "CNO-RC", new XElement("identifiantCertificatNonOpposition", new XElement("codeGreffe", Greffe), new XElement("siren", "999000001"))), Document("S9", "EX-AC", Simple("2004P00123")))]);
-        var sources = Environment.GetEnvironmentVariable("RIGV2_SOURCES") ?? @"D:\RigApplication\Source";
+        var sources = RigV3.Bancs.SourcesV2.Dossier;
+        Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
         var sortie = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-infogreffe") + Path.DirectorySeparatorChar;
         var (code, journal) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleInfogreffe.proj"), "--nologo", "-v:q", $"-p:OutputPath={sortie}", $"-p:SourcesV2={sources}");
         Exiger(code == 0, "témoin : les classes de RIG v2 se compilent telles quelles (net48)" + (code == 0 ? "" : " : " + string.Join(" | ", journal.Split('\n').Where(l => l.Contains("error")).Take(2))));

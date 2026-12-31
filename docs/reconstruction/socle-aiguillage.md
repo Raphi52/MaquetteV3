@@ -99,7 +99,7 @@ le démarrage peut prendre du temps, l'attente (2 min au plus) continue sans blo
 
 ## Chemins de création d'affaire de la V2 (SOC-014 CA04, T03)
 
-Appels de `Affaire.CreateAffaire(` ou `Affaire.CreateAffaireSansSauver(` dans les sources livrées de RIG v2 (`origin/Release/2026.6.5`), hors
+Appels de `Affaire.CreateAffaire(` ou `Affaire.CreateAffaireSansSauver(` dans les sources livrées de RIG v2 (tag `Release/2026.6.6`), hors
 outils de reprise joués une fois (`Migration*`, `Moulinettes`, `BatchOneShot`). Le banc relit le code et compare :
 un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 
@@ -172,4 +172,4 @@ compris depuis les services EDI. Le code du processus qui ouvre chaque chemin (p
 `.\tests.ps1 SocleAiguillage` (`tests\SocleAiguillageCheck`) : serveur réel en mémoire sur une base jetable du SQL
 Server du poste (`docker compose up -d`), un contrôle par critère (SOC-014 CA01–CA06, SOC-015 CA01–CA05), chacun
 avec son jumeau. Il joue aussi les tests « SOC-015 » de l'écran (vitest) et relit les sources de la V2
-(`RIGV3_V2_SOURCES` pour un autre dossier).
+(`tests/Communs/SourcesV2.cs` : la version livrée ; `RIGV2_SOURCES` pour un autre dossier).

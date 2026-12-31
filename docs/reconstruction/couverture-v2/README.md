@@ -469,7 +469,7 @@ panneau (la liste commune d'une soixantaine d'écrans) ; captures en fenêtre é
 
 ## Rejouer
 
-- `.\tests.ps1 CouvertureV2` : refait le relevé des sources V2 (`D:\RigApplication\Source`, ou `RIGV2_SOURCES`) et des endroits de la V3
+- `.\tests.ps1 CouvertureV2` : refait le relevé des sources V2 (la version livrée, `D:\Temp\rig-v2-2026.6.6\Source`, ou `RIGV2_SOURCES` ; le banc imprime la version lue et signale un tag `Release/` plus récent) et des endroits de la V3
   qui touchent la V2, relit les règles de transfert déclarées, et rougit (code 1) si un élément manque à l'inventaire ou si une ligne
   `couvert` cite un fichier V3 qui n'existe pas. `-Detail` imprime la **mesure** par famille et le **reste par priorité** (les deux tableaux
   ci-dessus). Contre-épreuve du 19/12/2026 : une ligne retirée de `ecrans.md` → rouge (code 1) ; remise → vert (code 0).

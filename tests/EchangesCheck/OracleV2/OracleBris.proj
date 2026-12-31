@@ -12,7 +12,6 @@
     <AssemblyName>OracleBris</AssemblyName>
     <RootNamespace>OracleBris</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\Temp\rig-v2-2026.6.5\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591</NoWarn>
     <Bris>$(SourcesV2)\Edi\DLL\EdiMetier\EdiBris</Bris>
     <Ami>$(SourcesV2)\Outils\AmiDLL\AmiSystem</Ami>

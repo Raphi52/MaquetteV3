@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- LE TEMOIN V2 DES ANNONCES BODACC (lot 6 du plan-e9308773) : le code de RIG v2 qui extrait les annonces BODACC metropole/DROM
-       et construit les fichiers consolides pour la DILA, compile TEL QUEL depuis ses sources (SourcesV2, D:\RigApplication\Source par
-       defaut), sous .NET Framework 4.8 comme en production :
+       et construit les fichiers consolides pour la DILA, compile TEL QUEL depuis ses sources (SourcesV2), sous .NET Framework 4.8 comme en production :
          - Edi\DLL\EdiMetier\EdiBodacc\Bodacc{A,B,C,Pcl}EdiSortant.cs et Xsd\Bodacc{A,B,C,Pcl}.cs ;
          - Edi\DLL\EdiClassXSD\EdiBodacc\Metropole\*.cs (classes generees des schemas DILA) ;
          - Outils\AmiDLL\AmiSystem\AmiSerialisation.cs et Outils\DLL\RigTools\XML\RigXml.cs (serialisation, validation).
@@ -18,7 +17,6 @@
     <AssemblyName>OracleBodacc</AssemblyName>
     <RootNamespace>OracleBodacc</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
   </PropertyGroup>
 

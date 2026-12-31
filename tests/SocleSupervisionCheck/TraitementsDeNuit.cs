@@ -214,7 +214,8 @@ internal static class BancDeNuit
         // Les depots en cours des voisines, qui suspendent leur proces-verbal.
         await m.Copier("jeu.DemandeV2", $"SELECT * FROM dbo.DEMANDE WHERE DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N') AND DMND_ID_DSRCS IN (SELECT EXRCC_ID_DSRCS FROM dbo.EXERCICE JOIN dbo.RELANCE_RCS ON RLCRC_ID_DLGRC = EXRCC_ID_DLGRC WHERE {Toutes} AND NOT RLCRC_ID_INSTN {filtre})");
         // Les voisines que la recherche de RIG v2, jouee telle quelle a cette heure sur RIG_DEV, sort aussi : leur date limite ou leur depot ont change depuis mars.
-        var sources = Path.Combine(Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } rs ? rs : @"D:\RigApplication\Source", "Edi", "DLL", "EdiMetier", "EdiPvNonDepot", "EdiPvNonDepot");
+        Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
+        var sources = Path.Combine(RigV3.Bancs.SourcesV2.Dossier, "Edi", "DLL", "EdiMetier", "EdiPvNonDepot", "EdiPvNonDepot");
         var aussi = new HashSet<int>();
         foreach (var fichier in new[] { "EdiPvNonDepotDCASortant.cs", "EdiPvNonDepotDBESortant.cs", "EdiPvNonDepotSurveillancesSortant.cs" })
         {
@@ -690,7 +691,8 @@ internal static class BancDeNuit
         exiger((await m.Passer(traitement, socle, new DateTime(2026, 2, 14, 2, 0, 0))).Count == 0, "le 14 du mois, rien n'est dû (le 15 et le dernier jour, comme RIG v2)");
 
         // --- La recherche : celle de RIG v2, jouee telle quelle dans RIG_DEV sur les memes societes, a la date d'aujourd'hui.
-        var source = await File.ReadAllTextAsync(Path.Combine(Environment.GetEnvironmentVariable("RIGV2_SOURCES") is { Length: > 0 } s ? s : @"D:\RigApplication\Source",
+        Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
+        var source = await File.ReadAllTextAsync(Path.Combine(RigV3.Bancs.SourcesV2.Dossier,
             "Edi", "DLL", "EdiMetier", "EdiGererExercices", "EdiGererExercices", "EdiCreerExercicesManquantsEdiSortant.cs"));
         var debut = source.IndexOf("sql += @\"", StringComparison.Ordinal) + 9;
         var requete = "select DSSRC_ID_DSRCS from DOSSIER_RCS WITH (NOLOCK)" + source[debut..source.IndexOf("\";", debut, StringComparison.Ordinal)].Replace("order by DSSRC_ID_DSRCS", $"and DSSRC_ID_DSRCS {filtre} order by DSSRC_ID_DSRCS", StringComparison.Ordinal);

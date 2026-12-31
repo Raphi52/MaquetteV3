@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- LE TEMOIN V2 de tests\EchangesCheck : le code de RIG v2 qui construit les avis RCS pour la Banque de France, compile TEL
-       QUEL depuis ses sources (SourcesV2, D:\RigApplication\Source par defaut), sous .NET Framework 4.8 comme en production
+       QUEL depuis ses sources (SourcesV2), sous .NET Framework 4.8 comme en production
        (Encoding.Default = Windows-1252 : l'encodage des fichiers en depend). SocleV2.cs remplace la seule plomberie de RIG v2
        (connexions par le registre Windows), voir son en-tete.
        Extension .proj et non .csproj : tests.ps1 lance chaque *.csproj de tests\ comme un banc ; celui-ci est construit et
@@ -15,7 +15,6 @@
     <AssemblyName>OracleV2</AssemblyName>
     <RootNamespace>OracleV2</RootNamespace>
     <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
-    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
     <NoWarn>$(NoWarn);CS0618;CS0168;CS0219</NoWarn>
   </PropertyGroup>
 
