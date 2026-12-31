@@ -67,7 +67,7 @@ internal static class ArbreGestionCommerciale
         Noeud.Facture => "une facture", Noeud.Avoir => "un avoir", Noeud.Ventilation => "une ventilation", _ => "une ligne inconnue",
     };
 
-    /// <summary>Les affaires que nomment les critères « N° d'affaire », « N° de facture » et « N° de demande » ; vide sans ces critères.</summary>
+    /// <summary>Les affaires que nomment les critères « N° d'affaire », « N° de facture », « N° de demande » et « N° d'instance » ; vide sans ces critères.</summary>
     internal static async Task<List<int>> AffairesAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, CancellationToken ct)
     {
         var f = new FiltresRecherche();
@@ -82,6 +82,8 @@ internal static class ArbreGestionCommerciale
                 ("@facture", CompletionNumeroFacture.Completer(facture, aujourdhui.Year)));
         if (recherche.Critere(LecteurGestionCommerciale.CritereDemande) is { } demande)
             f.Ajouter("EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id AND d.NumeroDemande = @demande)", ("@demande", demande));
+        if (recherche.Critere(LecteurGestionCommerciale.CritereInstance) is { } instance)
+            f.Ajouter("EXISTS (SELECT 1 FROM pcol.Instance AS i WHERE i.IdAffaire = a.Id AND i.NumeroRole = @instance)", ("@instance", instance));
         var affaires = new List<int>();
         if (f.Vide) return affaires;
         await using var r = await LectureV2.LireAsync(baseGreffe,

@@ -48,14 +48,14 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Code = "PROC_GCOM", Titre = "Gestion commerciale", Sujet = "encaissements",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un payeur, un numéro de chèque, une banque…",
-            Criteres = ["N° d'affaire", "N° de facture", "N° de demande", "Payeur", "N° de chèque", "Montant", "Client", "Mode de paiement",
+            Criteres = ["N° d'affaire", "N° de facture", "N° de demande", "N° d'instance", "Payeur", "N° de chèque", "Montant", "Client", "Mode de paiement",
                         "Encaissé du", "Encaissé au"],
             Valider = "Rejeter le chèque",
             // Les menus de l'arbre (treMaintenance_MouseDown :5546-5856 ; GestesGestionCommerciale.cs) : chaque geste ne vise que les lignes où RIG v2
             // offre son menu, une autre ligne cochée est rendue en rouge.
             Gestes = ["Rejeter le chèque", "Annuler l'encaissement", "Ajouter un encaissement", "Modifier l'encaissement", "Modifier les ventilations",
                       "Transférer sur un autre client", "Reprendre un encaissement", "Modifier le commentaire", "Éditer le reçu", "Solder la facture", "Passer en perte", "Passer en profit",
-                      "Faire un avoir total", "Faire un avoir partiel", "Refacturer", "Nouvelle facture", "Consulter la facture", "Éditer un duplicata",
+                      "Faire un avoir total", "Faire un avoir partiel", "Refacturer", "Nouvelle facture", "Consulter la facture", "Visualiser le document", "Éditer un duplicata",
                       "Modifier la tarification", "Supprimer la tarification", "Déplacer vers une autre affaire",
                       "Déplacer vers une nouvelle affaire", "Modifier la note interne", "Vérifier l'affaire", "Éditer l'état de l'affaire"],
             // Les saisies des gestes : celles de frmEncmt_Rejet (le motif, le client et son adresse, la case de la lettre), de frmSaisie (le
@@ -108,13 +108,14 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                 ["Refacturer"] = ["AFaire", "EnCours", "Validee"], ["Déplacer vers une autre affaire"] = ["AFaire", "EnCours", "Validee"],
                 ["Déplacer vers une nouvelle affaire"] = ["AFaire", "EnCours", "Validee"], ["Faire un avoir partiel"] = ["AFaire", "EnCours", "Validee"],
                 ["Nouvelle facture"] = ["AFaire", "EnCours", "Validee"], ["Consulter la facture"] = ["AFaire", "EnCours", "Validee"],
+                ["Visualiser le document"] = ["AFaire", "EnCours", "Validee"],
                 ["Éditer un duplicata"] = ["AFaire", "EnCours", "Validee"], ["Modifier la tarification"] = ["AFaire", "EnCours", "Validee"],
             },
             // Les modes de paiement des encaissements, puis les nœuds de l'arbre d'une affaire (ArbreGestionCommerciale.cs).
             Groupes = [.. GroupesModes, "Affaires", "Demandes", "Tarifications", "Factures", "Avoirs", "Ventilations"],
             Sections =
             [
-                Marche("Filtres", "Un filtre au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, chèque), un payeur, un " +
+                Marche("Filtres", "Un filtre au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, instance -- « J2 » pour le rôle J 2 de l'année --, chèque), un payeur, un " +
                     "montant, un mode, ou une période d'encaissement ; un client se cherche avec une période. Sans filtre : les encaissements du jour.",
                     true, "N° d'affaire", "N° de facture", "Payeur", "Encaissé du", "Encaissé au"),
                 Marche("Rejet d'un chèque", "Seul un chèque positif se rejette (« Vous ne pouvez rejeter un encaissement de remboursement ! »). " +
@@ -157,7 +158,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                     "facture) : une demande neuve dans l'affaire, au client de la facture (ou au client saisi), facturée de ses seuls articles. " +
                     "« Modifier la tarification » (une tarification non facturée) : ses articles remplacés par ceux saisis, puis tarifée ou facturée. " +
                     "« Faire un avoir partiel » (une facture) : les articles à annuler et leur quantité, au plus ce qui reste à annuler ; ceux qui restent " +
-                    "facturés n'y figurent pas. « Consulter la facture » : la facture et ses articles, rien n'est modifié (certification NF525). " +
+                    "facturés n'y figurent pas. « Consulter la facture » : la facture et ses articles, rien n'est modifié (certification NF525). « Visualiser le document » : le PDF de la facture ou de l'avoir. " +
                     "« Éditer un duplicata » : la ligne d'édition de la facture, créée si elle manque, prête à réimprimer en « Proximité ».", false,
                     Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer")),
                 Marche("Déplacer une demande", "Vers une autre affaire (son numéro) ou une nouvelle affaire : la demande et ses articles changent " +

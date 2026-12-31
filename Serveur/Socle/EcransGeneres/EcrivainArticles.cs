@@ -94,7 +94,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   (DetectIncoherenceBaseFamille, :258-315, consultatif) et la justification d'incoherence (ArticleCorrespIncoherenceJustif, :419-427).
 /// TRACE : famille « reglage », « a cree », « a modifie » ou « a supprime », avant et apres.
 /// </summary>
-internal sealed class EcrivainArticles : IEcrivainEcran
+internal sealed partial class EcrivainArticles : IEcrivainEcran
 {
     public string Procedure => "PROC_ARTICLE";
     public string Ecran => "Articles tarifaires";
@@ -143,6 +143,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var id = geste.Demande.Ids.FirstOrDefault() ?? "";
         if (CriteresConsultation.Entier(id) is not { } n || await ArticleAsync(geste.Base, geste.Transaction, n, ct) is not { } a)
             return IssueGeste.Refuser($"Article introuvable dans la base du greffe ({id}).");
+        if (EstCharge(a.Type)) return await ModifierChargeAsync(geste, a, ct);
         var titre = a.Type == "TI";
         var lignee = await LigneeAsync(geste.Base, geste.Transaction, a.Code, ct);
         var versions = await VersionsChargeesAsync(geste.Base, geste.Transaction, a, lignee, geste.Maintenant, ct);
@@ -520,8 +521,9 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         var erreurs = new List<ChampEnErreur>();
         var type = CodeType(Cellule(geste, ColType));
-        if (type is null) erreurs.Add(new(ColType, $"« {ColType} » est obligatoire : {Principal} (PR) ou {Titre} (TI)."));
+        if (type is null) erreurs.Add(new(ColType, $"« {ColType} » est obligatoire : {Principal} (PR), {Titre} (TI), {string.Join(", ", TypesDeCharge.Select(t => $"{t.Libelle} ({t.Code})"))}."));
         var titre = type == "TI";
+        var charge = EstCharge(type);
         var code = Cellule(geste, ColCode)?.Trim() ?? "";
         // DUPLIQUER (RemplirGeneralData en duplication, frmArticle.frm:5368-5375) : la version copiee ; son code recopie devient « <code>_1 ».
         var copiee = geste.Demande.Ids.FirstOrDefault() is { } idCopie && CriteresConsultation.Entier(idCopie) is { } nCopie
@@ -533,7 +535,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             && !saisiePeriode.Trim().Equals(HorsPeriode, StringComparison.OrdinalIgnoreCase))
         {
             periode = TrouverPeriode(lignee.Periodes, saisiePeriode);
-            if (periode is null) erreurs.Add(IssueGeste.Champ(SecVersions, ChPeriodeTarifaire, PeriodeInconnue(saisiePeriode, lignee.Periodes)));
+            if (charge) erreurs.Add(IssueGeste.Champ(SecVersions, ChPeriodeTarifaire, $"Une charge est toujours « {HorsPeriode} »."));
+            else if (periode is null) erreurs.Add(IssueGeste.Champ(SecVersions, ChPeriodeTarifaire, PeriodeInconnue(saisiePeriode, lignee.Periodes)));
         }
         if (code.Length == 0 || code == periode?.Prefixe) erreurs.Add(new(ColCode, CodeVide));
         else if (code.Length > 18) erreurs.Add(new(ColCode, $"« {ColCode} » : 18 caractères au plus ({code})."));
@@ -561,15 +564,17 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (Cellule(geste, ColCharges) is { } saisieCharges)
         {
             if (titre && saisieCharges.Trim().Length > 0) erreurs.Add(new(ColCharges, "Un titre composé n'a pas de charges liées : elles sont portées par ses articles principaux (RIG v2)."));
+            else if (charge) { if (saisieCharges.Trim().Length > 0) erreurs.Add(new(ColCharges, ChargeSansCharge)); }
             else if (!titre) charges = await ChargesAsync(geste, saisieCharges, erreurs, ct);
         }
         var reglages = await ReglagesAsync(geste, type ?? "PR", null, periode, erreurs, ct);
         // La nomenclature d'un principal duplique : le code copie (« cboCodeNomenclature.Text = txtReferenceArticle », :5371), sauf saisie.
-        if (copiee is not null && !titre && (reglages.Nomenclature ?? "") == copiee.Nomenclature) reglages.Nomenclature = copiee.Code;
+        if (copiee is not null && !titre && !charge && (reglages.Nomenclature ?? "") == copiee.Nomenclature) reglages.Nomenclature = copiee.Code;
 
         // Le groupe saisi (Expresso), a defaut le groupe PR du taux le plus recent (PROC_ARTICLE.cs:115-117).
-        var groupe = reglages.Groupe;
-        if (groupe is null)
+        var groupe = charge ? await GroupeChargeAsync(geste, type!, ct) : reglages.Groupe;
+        if (charge && groupe is null) erreurs.Add(new(ColType, $"Aucun groupe d'article de type {type} n'est paramétré : impossible de créer une charge de ce type."));
+        if (groupe is null && !charge)
         {
             await using var r = await geste.LireAsync("""
                 SELECT TOP (1) g.Id AS Id FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
@@ -619,6 +624,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var id = geste.Demande.Ids.FirstOrDefault() ?? "";
         if (CriteresConsultation.Entier(id) is not { } n || await ArticleAsync(geste.Base, geste.Transaction, n, ct) is not { } a)
             return IssueGeste.Refuser($"Article introuvable dans la base du greffe ({id}).");
+        if (EstCharge(a.Type)) return await SupprimerChargeAsync(geste, a, ct);
         var lignee = await LigneeAsync(geste.Base, geste.Transaction, a.Code, ct);
         var versions = await VersionsChargeesAsync(geste.Base, geste.Transaction, a, lignee, geste.Maintenant, ct);
         var motifs = new List<string>();

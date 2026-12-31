@@ -15,8 +15,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ARTCL_CODE_ARTICLE_RIG = … order by ARTCL_DATE_APPLICATION desc » (PROC_ARTICLE.cs:99-105), et sans code elle en cree un (:109-
 /// 118). La liste de la V3 est donc celle de ces cibles : la derniere version de chaque code (ROW_NUMBER par ARTCL_CODE_ARTICLE_RIG,
 /// le meme ordre qu'a la reconstitution de la lignee, :133), des deux types que le formulaire sait ouvrir, article principal (PR) et
-/// titre (TI) (OPE_DONNEES_COMMUNES_IDENTIFICATION.cs:62-69). Les charges (BO, IN, D*) n'en sont pas : la V2 ne les propose que
-/// comme charges liees (PROC_ARTICLE.cs:159).
+/// titre (TI) (OPE_DONNEES_COMMUNES_IDENTIFICATION.cs:62-69). Les charges BO, IN et DE se trouvent par leur type, leur code
+/// ou leur libelle depuis le tag 2026.6.6 de RIG v2 (lot 24 du plan-30d57fd7 ; EcrivainArticles.Charges.cs) ; les autres D* restent des charges liees.
 /// Le prix d'un principal est ARTCL_PRIX_UHT ; un titre n'a pas de prix propre (SetTypeChosenTitre masque le montant UHT,
 /// proc_article.md:167) : son prix est la somme quantite x prix de ses composants (ARTICLE_COMPOSITION, la regle de
 /// LecteurTarifs.cs).
@@ -59,7 +59,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_ARTICLE";
 
-    internal const string Principaux = "Articles principaux", Titres = "Titres composés";
+    internal const string Principaux = "Articles principaux", Titres = "Titres composés", Charges = "Charges";
     internal const string Principal = "Article principal", Titre = "Titre composé";
     internal const string CritereType = "Type d'article", CritereStatut = "Statut";
 
@@ -94,20 +94,30 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     /// <summary>« depuis le 01/01/2025 » : la periode de validite d'une version (sa date d'application).</summary>
     internal static string Periode(DateTime? application) => application is { } d ? $"depuis le {FormeLigne.Date(d)}" : "";
 
-    /// <summary>Le code de type d'un libelle saisi (« Article principal » ou « PR ») ; null s'il n'est ni l'un ni l'autre.</summary>
+    /// <summary>Les charges que PROC_ARTICLE crée et modifie (IsTypeArticleChargeGeree, PROC_ARTICLE.cs:620-622 du tag 2026.6.6).</summary>
+    internal static readonly (string Code, string Libelle)[] TypesDeCharge = [("BO", "Charge Bodacc"), ("IN", "Charge INPI"), ("DE", "Charge débours")];
+
+    internal static bool EstCharge(string? type) => TypesDeCharge.Any(t => t.Code == type);
+
+    private static string NomType(string type) => type == "TI" ? Titre : TypesDeCharge.FirstOrDefault(t => t.Code == type).Libelle ?? Principal;
+
+    /// <summary>Le code de type d'un libelle saisi (« Article principal » ou « PR ») ; null s'il n'est d'aucun type.</summary>
     internal static string? CodeType(string? saisie) => (saisie ?? "").Trim() switch
     {
         Principal or "PR" or "pr" => "PR",
         Titre or "TI" or "ti" => "TI",
-        _ => null,
+        var s => TypesDeCharge.FirstOrDefault(t => t.Libelle.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Code.Equals(s, StringComparison.OrdinalIgnoreCase)).Code,
     };
 
     private const string Requete = """
         SELECT TOP (@plafond) n.Id, n.CodeArticle, n.Libelle, n.TypeArticle, n.Statut,
                n.DateApplication,
                CASE WHEN n.TypeArticle <> 'TI' THEN n.PrixUnitaire
-                    ELSE ISNULL((SELECT SUM(c.Quantite * p.PrixUnitaire) FROM fac.ArticleComposant AS c
-                                 JOIN fac.Article AS p ON p.Id = c.IdArticleCompris
+                    ELSE ISNULL((SELECT SUM(c.Quantite * v.PrixUnitaire) FROM fac.ArticleComposant AS c
+                                 JOIN fac.Article AS p ON p.Id = c.IdArticleCompris AND p.TypeArticle IN ('PR', 'TI')
+                                 CROSS APPLY (SELECT TOP (1) x.PrixUnitaire FROM fac.Article AS x WHERE x.CodeArticle = p.CodeArticle AND x.Statut = 'A'
+                                              AND x.DateApplication <= CASE WHEN n.DateApplication > SYSDATETIME() THEN n.DateApplication ELSE SYSDATETIME() END
+                                              ORDER BY x.DateApplication DESC, x.Id DESC) AS v
                                  WHERE c.IdArticle = n.Id), 0) END AS PrixHt,
                (SELECT STRING_AGG(x.Code, ', ') WITHIN GROUP (ORDER BY x.Code)
                 FROM (SELECT DISTINCT f.CodeArticle AS Code FROM fac.ArticleComposant AS c
@@ -116,7 +126,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
                COUNT(*) OVER () AS Total
         FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.CodeArticle ORDER BY a.DateApplication DESC, a.Id DESC) AS Rang
               FROM fac.Article AS a) AS n
-        WHERE n.Rang = 1 AND n.TypeArticle IN ('PR', 'TI') /*filtres*/
+        WHERE n.Rang = 1 AND n.TypeArticle IN ('PR', 'TI', 'BO', 'IN', 'DE') /*filtres*/
         ORDER BY n.CodeArticle, n.Id
         """;
 
@@ -124,6 +134,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         f.Ajouter("n.Statut = 'A'");
+        f.Ajouter(SansCharges);
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
     }
 
@@ -140,6 +151,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
             if (CodeType(type) is { } code) f.Ajouter("n.TypeArticle = @type", ("@type", code));
             else f.Ajouter("1 = 0");
         }
+        // Une charge se trouve par son type, son code ou son libelle ; la liste sans recherche reste celle des articles et des titres.
+        else if (string.IsNullOrWhiteSpace(recherche.Texte)) f.Ajouter(SansCharges);
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
     }
 
@@ -147,9 +160,11 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), r => Ligne(r, aujourdhui), ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
 
+    private const string SansCharges = "n.TypeArticle IN ('PR', 'TI')";
+
     private static LigneLue Ligne(SqlDataReader r, DateTime aujourdhui)
     {
-        var titre = FormeLigne.Texte(r, "TypeArticle") == "TI";
+        var type = FormeLigne.Texte(r, "TypeArticle");
         var code = FormeLigne.Texte(r, "CodeArticle");
         var libelle = FormeLigne.Texte(r, "Libelle");
         var application = FormeLigne.DateDe(r, "DateApplication");
@@ -157,12 +172,12 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         var charges = FormeLigne.Texte(r, "Charges");
         var (etat, libelleEtat) = FormeLigne.Texte(r, "Statut") == "S" ? ("AFaire", "en sommeil")
             : application > aujourdhui.Date.AddDays(1).AddTicks(-1) ? ("EnCours", "à venir") : ("Validee", "en vigueur");
-        var precisions = FormeLigne.Joindre($"Article {code}", titre ? Titre : Principal, $"{CriteresConsultation.Euros(prix)} HT",
+        var precisions = FormeLigne.Joindre($"Article {code}", NomType(type), $"{CriteresConsultation.Euros(prix)} HT",
             Periode(application), charges.Length > 0 ? $"charges {charges}" : "", libelleEtat);
-        return new LigneLue(libelle, precisions, titre ? Titres : Principaux, etat, [])
+        return new LigneLue(libelle, precisions, type == "TI" ? Titres : EstCharge(type) ? Charges : Principaux, etat, [])
         {
             Id = FormeLigne.Texte(r, "Id"),
-            Valeurs = [libelle, code, titre ? Titre : Principal, Periode(application), charges, CriteresConsultation.MontantFiche(prix)],
+            Valeurs = [libelle, code, NomType(type), Periode(application), charges, CriteresConsultation.MontantFiche(prix)],
         };
     }
 
@@ -172,6 +187,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         if (CriteresConsultation.Entier(id) is not { } n || await ArticleAsync(baseGreffe, null, n, ct) is not { } a) return null;
         var titre = a.Type == "TI";
+        var charge = EstCharge(a.Type);
+        var principal = !titre && !charge;
         var lignee = await LigneeAsync(baseGreffe, null, a.Code, ct);
         var maPeriode = lignee.PeriodeDe(a.Code);
         var versions = new List<string[]>();
@@ -182,7 +199,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         var prix = await PrixAsync(baseGreffe, null, a, ct);
         var charges = await ChargesLieesAsync(baseGreffe, null, a.Id, ct);
         var composition = await CompositionAsync(baseGreffe, null, a.Id, ct);
-        var (factures, derniere) = await FacturesAsync(baseGreffe, null, a.Code, ct);
+        var (factures, derniere) = await FacturesAsync(baseGreffe, null, a.Code, ct, charge);
         var categorie = await CategorieAsync(baseGreffe, a, ct);
 
         ChampFiche Champ(string libelle, string valeur, bool modifiable = true) => new(libelle, valeur) { Modifiable = modifiable };
@@ -190,28 +207,28 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         [
             new(SecIdentification,
             [
-                Champ(ColType, titre ? Titre : Principal, false), Champ(ColCode, a.Code, false), Champ(ColLibelle, a.Libelle),
-                Champ(ChLibelleCompl, a.LibelleCompl), Champ(ChNomenclature, a.Nomenclature, !titre),
+                Champ(ColType, NomType(a.Type), false), Champ(ColCode, a.Code, false), Champ(ColLibelle, a.Libelle),
+                Champ(ChLibelleCompl, a.LibelleCompl), Champ(ChNomenclature, a.Nomenclature, principal),
             ]),
-            new(SecStatut, [Champ(ChActif, FormeLigne.Case(a.Statut != "S")), Champ(ChPropager, "", lignee.Codes.Count > 1), Champ(ChAutresArticles, "")]),
+            new(SecStatut, [Champ(ChActif, FormeLigne.Case(a.Statut != "S")), Champ(ChPropager, "", lignee.Codes.Count > 1), Champ(ChAutresArticles, "", !charge)]),
             new(SecDivers,
             [
-                Champ(ChCategorie, categorie), .. Divers.Select(d => Champ(d.Libelle, a.Divers.GetValueOrDefault(d.Colonne) ?? "")), Champ(ChCopier, ""),
+                Champ(ChCategorie, categorie, !charge), .. Divers.Select(d => Champ(d.Libelle, a.Divers.GetValueOrDefault(d.Colonne) ?? "", !charge)), Champ(ChCopier, "", !charge),
             ]),
-            new(SecTauxBase, [Champ(ChNbTxBase, Nombre(a.NbTxBase), !titre), Champ(ChNbTxBaseFrais, Nombre(a.NbTxBaseFrais), !titre)]),
+            new(SecTauxBase, [Champ(ChNbTxBase, Nombre(a.NbTxBase), principal), Champ(ChNbTxBaseFrais, Nombre(a.NbTxBaseFrais), principal)]),
             new(SecVersions,
             [
                 Champ(ColPeriode, Periode(a.Application)), Champ(ColPrix, CriteresConsultation.MontantFiche(prix), !titre),
-                Champ(ChPeriodeTarifaire, maPeriode?.Libelle ?? HorsPeriode, lignee.Liens.Count == 0),
+                Champ(ChPeriodeTarifaire, maPeriode?.Libelle ?? HorsPeriode, lignee.Liens.Count == 0 && !charge),
                 Champ(ChGroupe, (await GroupesPrincipauxAsync(baseGreffe, null, ct)).FirstOrDefault(g => g.Id == a.IdGroupe).Nom
-                                ?? (a.IdGroupe is { } ig ? LecteurGroupesArticles.Nom(ig, null) : "")),
+                                ?? (a.IdGroupe is { } ig ? LecteurGroupesArticles.Nom(ig, null) : ""), !charge),
             ]),
             new(SecHistorisation,
             [
                 CriteresConsultation.Tableau(ChVersions, ["Période", "Code", "Date d'application", "Prix HT", "Statut"], [.. versions]),
-                Champ(ChAjouter, ""), Champ(ChCodeNouvelle, ""), Champ(ChRattacher, ""), Champ(ChSupprimer, "", lignee.Codes.Count > 1),
+                Champ(ChAjouter, "", !charge), Champ(ChCodeNouvelle, "", !charge), Champ(ChRattacher, "", !charge), Champ(ChSupprimer, "", lignee.Codes.Count > 1),
             ]),
-            new(SecCharges, [Champ(ColCharges, string.Join(", ", charges), !titre)]),
+            new(SecCharges, [Champ(ColCharges, string.Join(", ", charges), principal)]),
             new(SecComposition,
             [
                 Champ(ChComposants, string.Join(", ", composition.Select(c => $"{c.Quantite} x {c.Code}")), titre),
@@ -221,7 +238,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
             new(SecUtilisation,
             [
                 Champ(ChNbFactures, factures.ToString(CultureInfo.InvariantCulture), false), Champ(ChDerniereFacture, derniere is { } d ? FormeLigne.Date(d) : "Jamais", false),
-                CriteresConsultation.Tableau(ChTitresComposes, ["Code", "Libellé", "Statut"], await TitresComposesAsync(baseGreffe, a.Id, ct)),
+                CriteresConsultation.Tableau(ChTitresComposes, ["Code", "Libellé", "Statut"], await TitresComposesAsync(baseGreffe, a.Id, charge, ct)),
                 CriteresConsultation.Tableau(ChEvenements, ["Code", "Libellé"], await EvenementsAsync(baseGreffe, a.Code, ct)),
             ]),
         ];
@@ -259,12 +276,12 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : AucuneCategorie;
     }
 
-    private static async Task<string[][]> TitresComposesAsync(SqlConnection cnx, int id, CancellationToken ct)
+    private static async Task<string[][]> TitresComposesAsync(SqlConnection cnx, int id, bool charge, CancellationToken ct)
         => await CriteresConsultation.SousListeAsync(cnx, """
             SELECT DISTINCT p.CodeArticle AS CodeArticle, p.Libelle AS Libelle, p.Statut AS Statut FROM fac.ArticleComposant AS c
-            JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE c.IdArticleCompris = @id AND p.TypeArticle = 'TI'
+            JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE c.IdArticleCompris = @id AND (@charge = 1 OR p.TypeArticle = 'TI')
             """, r => [FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Statut") == "S" ? "en sommeil" : "actif"],
-            ct, new SqlParameter("@id", id));
+            ct, new SqlParameter("@id", id), new SqlParameter("@charge", charge));
 
     /// <summary>Les codes evenement du regroupement de l'article (OPE_DONNEES_COMMUNES_EVENEMENTS_JUDICIAIRES.cs:50-61), sinon de son code.</summary>
     private static async Task<string[][]> EvenementsAsync(SqlConnection cnx, string code, CancellationToken ct)
@@ -388,14 +405,18 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         return versions;
     }
 
-    /// <summary>Le prix HT d'une version : le sien, ou la somme de ses composants pour un titre.</summary>
+    /// <summary>Le prix HT d'une version : le sien, ou pour un titre la somme de ses composants, chacun relu par son code a la version FACTUREE (active, la
+    /// plus recente a la date du titre, aujourd'hui s'il est en vigueur) : GetVersionFacturee, PROC_ARTICLE.cs:703-731 du tag 2026.6.6 ; un composant sans
+    /// version active ne compte pas, comme a la facture.</summary>
     internal static async Task<decimal> PrixAsync(SqlConnection cnx, SqlTransaction? tx, ArticleLu a, CancellationToken ct)
     {
         if (a.Type != "TI") return a.Prix;
         await using var r = await Lire(cnx, tx, """
-            SELECT ISNULL(SUM(c.Quantite * p.PrixUnitaire), 0) FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticleCompris
+            SELECT ISNULL(SUM(c.Quantite * v.PrixUnitaire), 0) FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticleCompris
+            CROSS APPLY (SELECT TOP (1) x.PrixUnitaire FROM fac.Article AS x WHERE x.CodeArticle = p.CodeArticle AND x.Statut = 'A'
+                         AND x.DateApplication <= CASE WHEN @d > SYSDATETIME() THEN @d ELSE SYSDATETIME() END ORDER BY x.DateApplication DESC, x.Id DESC) AS v
             WHERE c.IdArticle = @id AND p.TypeArticle IN ('PR', 'TI')
-            """, ct, new SqlParameter("@id", a.Id));
+            """, ct, new SqlParameter("@id", a.Id), new SqlParameter("@d", a.Application));
         return await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
     }
 
@@ -429,12 +450,14 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 
     /// <summary>Le nombre de lignes facturees du code et la date de la derniere facture (_DoCountInvoices, OPE_DONNEES_SPECIFIQUES.cs:310-325 :
     /// ARTICLE_UTILISE jointe a FACTURE) ; sans ces tables, aucune.</summary>
-    internal static async Task<(int Nombre, DateTime? Derniere)> FacturesAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct)
+    internal static async Task<(int Nombre, DateTime? Derniere)> FacturesAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct, bool charge = false)
     {
         if (!await TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct) || !await TableAsync(cnx, tx, "v2.FACTURE", ct)) return (0, null);
-        await using var r = await Lire(cnx, tx, """
+        // Une charge n'est jamais elle-meme facturee : ses factures sont celles des articles qui la portent, toutes versions confondues (_DoCountInvoices, :417-421).
+        var articles = charge ? "IN (SELECT pere.CodeArticle FROM fac.ArticleComposant AS k JOIN fac.Article AS ch ON ch.Id = k.IdArticleCompris JOIN fac.Article AS pere ON pere.Id = k.IdArticle WHERE ch.CodeArticle = @c)" : "= @c";
+        await using var r = await Lire(cnx, tx, $"""
             SELECT COUNT(*), MAX(f.FACTU_DATE_CREATION) FROM v2.ARTICLE_UTILISE AS u JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-            WHERE u.ARTUT_CODE_ARTICLE = @c
+            WHERE u.ARTUT_CODE_ARTICLE {articles}
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1)) : (0, null);
     }

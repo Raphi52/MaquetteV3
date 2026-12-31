@@ -391,3 +391,16 @@ controle: SELECT ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE
 # Facture._ReprendreIdentiteClient (tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client sur la facture créée ; celle du bloc 90 (client sans eux) les a vides.
 controle: SELECT CONCAT(f.FACTU_CLIEN_SIREN, '|', f.FACTU_CLIEN_SIRET, '|', f.FACTU_CLIEN_TVA_INTRA) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = (SELECT ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 9) => 552100554|55210055400013|FR82552100554
 controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = (SELECT TOP (1) ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 7) AND FACTU_CLIEN_SIREN IS NULL AND FACTU_CLIEN_SIRET IS NULL AND FACTU_CLIEN_TVA_INTRA IS NULL => 1
+---
+# 92. LOT 24 DU PLAN-30d57fd7. « Visualiser le document » de 26-GC22-01 : la dernière édition de facture de sa demande (2260802 ; 2260803 est un récépissé).
+geste: Agir Visualiser le document
+ids: FACT26-GC22-01
+resultat: fait
+message: Facture n° 26-GC22-01 : son document s'ouvre par « Visualiser ».
+controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet = '26-GC22-01' AND Verbe = 'a ouvert' => 1
+---
+# 93. Aucune édition de facture : le motif de RIG v2. Jumeau accepté : bloc 92.
+geste: Agir Visualiser le document
+ids: FACT26-GC22-02
+resultat: refuse
+erreur: ligne FACT26-GC22-02 = Aucune édition n'a été trouvée pour cette facture (n° 26-GC22-02).

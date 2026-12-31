@@ -66,3 +66,8 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_CLIEN_SIRET') IS NULL ALTER TABLE v2.FACTURE 
 IF COL_LENGTH('v2.FACTURE', 'FACTU_CLIEN_TVA_INTRA') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_CLIEN_TVA_INTRA nvarchar(20) NULL;
 UPDATE c SET Siret = N'55210055400013', TvaIntracommunautaire = N'FR82552100554' FROM fac.Client AS c INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
 UPDATE i SET SirenDeclare = '552100554' FROM rcs.Identite AS i INNER JOIN fac.Client AS c ON c.IdIdentite = i.Id INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
+-- « Visualiser le document » (lot 24, VisualisationFacture.cs) : la facture 26-GC22-01 a deux éditions de facture, la dernière s'ouvre ; 26-GC22-02 n'en a pas.
+EXEC sp_executesql N'
+INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_PHASE_TRAITEMENT)
+SELECT v.Id, d.Id, v.Processus, v.Libelle, ''GCOM ALPHA Anne'', ''E'' FROM rcs.DemandeLiee AS d
+CROSS JOIN (VALUES (2260801, ''FACT'', ''Facture''), (2260802, ''FACT'', ''Facture''), (2260803, ''DCA'', ''Récépissé'')) AS v (Id, Processus, Libelle) WHERE d.NumeroDemande = ''D22GC0001'';';

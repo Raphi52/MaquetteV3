@@ -114,6 +114,9 @@ EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2260303, ''20140301'', ''AFF GCOM 22 FACTURES''), (2260304, ''20140301'', ''AFF GCOM 22 PROFIT''),
     (2260305, ''20140301'', ''AFF GCOM 22 SOLDE''), (2260306, ''20140301'', ''AFF GCOM 22 VENTIL'');
+-- Lot 24 du plan-30d57fd7 : l''instance de l''affaire 2260302 (catégorie de rôle « QZ », chrono sur 4 chiffres) et l''édition de 26-GC22-01.
+INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''JROP'', 1994, ''ALC'', 4, ''QZ'', 4, 1);
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (2260951, 2260302, CONCAT(YEAR(GETDATE()), ''QZ0002''), ''GCOM INSTANCE'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, IdArrivee, Nom) VALUES
     (2260401, ''D22GC0001'', ''V'', ''XGC22'', 2260303, 2260901, ''Dépôt GC 22 un''),
     (2260402, ''D22GC0002'', ''V'', ''XGC22'', 2260303, 2260901, ''Dépôt GC 22 deux''),

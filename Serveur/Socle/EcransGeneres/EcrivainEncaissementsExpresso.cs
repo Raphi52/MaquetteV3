@@ -285,6 +285,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             case GestesGestionCommerciale.NouvelleFacture: return await GestesGestionCommerciale.NouvelleFactureAsync(geste, ct);
             case GestesGestionCommerciale.ModifierTarif: return await GestesGestionCommerciale.ModifierTarificationAsync(geste, ct);
             case GestesGestionCommerciale.Consulter: return await GestesGestionCommerciale.ConsulterAsync(geste, ct);
+            case GestesGestionCommerciale.Document: return await GestesGestionCommerciale.VisualiserDocumentAsync(geste, ct);
             case GestesGestionCommerciale.Duplicata: return await GestesGestionCommerciale.DuplicataAsync(geste, ct);
             case Commenter: return await CommenterAsync(geste, ct);
             case EtatAffaire: return await EtatAffaireAsync(geste, ct);

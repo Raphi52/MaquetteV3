@@ -42,3 +42,14 @@ Ventilation de 10,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · enc
 Ventilation de 10,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · encaissement n° 2260009 | Ventilations | Validee | []
 Ventilation de 10,00 € | affaire 2260306 · client L22CLIA / GCOM ALPHA · encaissement n° 2260009 | Ventilations | Validee | []
 Ventilation de 5,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · encaissement n° 2260011 | Ventilations | AFaire | []
+---
+# 5. « qz2 » : le rôle QZ 2 de l'année en cours, chrono sur les 4 chiffres de sa file (num.Compteur) -- l'affaire 2260302 (lot 24, #2962 et #2303).
+critere: N° d'instance = qz2
+lignes:
+Affaire N° 2260302 | AFF GCOM 22 VERROU · client L22CLIA : solde 25,00 € · tenue par banc.ecrans | Affaires | AFaire | []
+Chèque (banc 22) n° G22CH04 · 25,00 € | encaissé le {J-8} · PAYEUR G22D · BANQUE G22 · affaire 2260302 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
+Ventilation de 25,00 € | affaire 2260302 · client L22CLIA / GCOM ALPHA · encaissement n° 2260004 | Ventilations | AFaire | []
+---
+# 6. Une catégorie qui n'est pas un rôle du greffe : rien (jumeau : bloc 5).
+critere: N° d'instance = YY2
+lignes:

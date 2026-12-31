@@ -134,7 +134,10 @@ internal static class GestesGestionCommerciale
                           Verifier = "Vérifier l'affaire", AvoirTotal = "Faire un avoir total", Refacturer = "Refacturer",
                           DeplacerVersAffaire = "Déplacer vers une autre affaire", DeplacerVersNouvelle = "Déplacer vers une nouvelle affaire",
                           AvoirPartiel = "Faire un avoir partiel", NouvelleFacture = "Nouvelle facture", ModifierTarif = "Modifier la tarification",
-                          Consulter = "Consulter la facture", Duplicata = "Éditer un duplicata";
+                          Consulter = "Consulter la facture", Document = "Visualiser le document", Duplicata = "Éditer un duplicata";
+
+    /// <summary>VisualisationFacture.MESSAGE_AUCUNE_EDITION (RigAutomate\VisualisationFacture.cs:24 du tag 2026.6.6).</summary>
+    internal const string AucuneEdition = "Aucune édition n'a été trouvée pour cette facture";
 
     internal const string ParamNote = "Nouvelle note interne", ParamClientDestination = "Client de destination", ParamMode = "Mode de paiement",
                           ParamMontant = "Montant", ParamDate = "Date d'encaissement", ParamPayeur = "Payeur", ParamBanque = "Banque",
@@ -1577,6 +1580,41 @@ internal static class GestesGestionCommerciale
         }
         if (ids.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. ids]) { Erreurs = [.. erreurs] };
+    }
+
+    // ---- Visualiser le document (lot 24 du plan-30d57fd7, 31/12/2026 ; MenuFacture.cs, tsi3bVisualiserDocument, et VisualisationFacture.cs du tag
+    //      2026.6.6 ; nœuds FACT et AVOI) : la dernière édition de facture de sa demande (Demande.GetEditionFacture, Demande.cs:1681-1697 :
+    //      DMNED_CODE_PROCESSUS LIKE '%FACT%') s'ouvre depuis la réponse du geste ; jamais produite, la V3 la fabrique à cette ouverture
+    //      (EditionsV2.DocumentAsync). Sans édition, le motif de RIG v2 en rouge. Rien n'est écrit hors du journal des gestes. ÉCART NOMMÉ : une demande
+    //      à plusieurs factures ouvre le document de la demande (RIG v2 en extrait la facture cliquée, FusionFacture.GenererPdfFacture). ----
+    internal static async Task<IssueGeste> VisualiserDocumentAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (visees, erreurs) = Trier(geste, Noeud.Facture, Noeud.Avoir);
+        var traces = new List<TraceGeste>();
+        var editions = new List<EditionGeste>();
+        var faits = new List<string>();
+        var ids = new List<string>();
+        foreach (var (id, numero, type) in visees)
+        {
+            EditionGeste? edition = null;
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) e.DMNED_ID_DMNED, ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire, ISNULL(e.DMNED_LOT, '') AS Lot,
+                       ISNULL(e.DMNED_PHASE_TRAITEMENT, '') AS Phase
+                FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+                INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+                WHERE f.FACTU_NUMERO_FACTURE = @n AND e.DMNED_CODE_PROCESSUS LIKE '%FACT%' ORDER BY e.DMNED_ID_DMNED DESC
+                """, ct, new SqlParameter("@n", numero)))
+                if (await r.ReadAsync(ct))
+                    edition = new EditionGeste($"{(type == Noeud.Avoir ? "Avoir" : "Facture")} n° {numero}", FormeLigne.Texte(r, "Destinataire").Trim(),
+                                               FormeLigne.Texte(r, "Lot").Trim(), EditionsV2.Phase(FormeLigne.Texte(r, "Phase").Trim())) { IdEdition = r.GetInt32(0), Produite = true };
+            if (edition is null) { erreurs.Add(IssueGeste.Ligne(id, $"{AucuneEdition} (n° {numero}).")); continue; }
+            editions.Add(edition);
+            faits.Add($"{edition.Document} : son document s'ouvre par « Visualiser ».");
+            traces.Add(new TraceGeste("facture", $"la facture n°{numero}", numero, "a ouvert", null, null));
+            ids.Add(id);
+        }
+        if (ids.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
+        return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. ids]) { Erreurs = [.. erreurs], Editions = [.. editions] };
     }
 
     // ---- Éditer un duplicata (MnuDuplicata_Click FGG:4028-4062, nœuds FACT et AVOI -> LancerDuplicataFacture, ModGeneral.bas:2264-2330) : la

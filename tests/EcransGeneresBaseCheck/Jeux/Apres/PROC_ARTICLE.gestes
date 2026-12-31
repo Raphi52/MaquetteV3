@@ -643,3 +643,82 @@ valeur: Versions et périodes › Groupe de TVA = Groupe 2300191
 resultat: fait
 message: Article L13PR01_1 créé (copie de L13PR01) : Copie banc, 2,25 € HT, applicable depuis le {J+0}.
 controle: SELECT CONCAT(CodeArticle, '/', Nomenclature, '/', IdGroupeArticle, '/', CAST(PrixUnitaire AS decimal(9, 2)), '/', Statut, '/', CASE WHEN CAST(DateApplication AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END, '/', (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom = 'Création de l''article L13PR01_1')) FROM fac.Article WHERE CodeArticle = 'L13PR01_1' => L13PR01_1/L13PR01/2300191/2.25/A/du jour/1
+---
+# ============================================================ LOT 24 DU PLAN-30d57fd7 (31/12/2026) : LES CHARGES (PROC_ARTICLE, tag 2026.6.6)
+# L15PR50 porte la charge Bodacc L13BO06 : la suite dit ce qui arrive a ce lien.
+geste: Modifier
+ids: 1500250
+valeur: Charges liées = L13BO06
+resultat: fait
+controle: SELECT STRING_AGG(c.IdArticleCompris, ' ') FROM fac.ArticleComposant AS c WHERE c.IdArticle = 1500250 => 2300106
+---
+# Refus : la date seule (VerifierVersionCharge). Jumeau accepte : la date ET le prix, plus bas.
+geste: Modifier
+ids: 2300106
+valeur: Période de validité = 2031-03-01
+resultat: refuse
+erreur: Période de validité = La date d'application d'une charge ne peut pas être modifiée seule : modifiez aussi le prix ou le libellé, ou rétablissez la date.
+---
+# Refus : une nouvelle version passee. Jumeau accepte : le 01/03/2031, plus bas.
+geste: Modifier
+ids: 2300106
+valeur: Période de validité = 2020-03-01
+valeur: Prix HT = 1,50
+resultat: refuse
+erreur: Période de validité = Une nouvelle date d'application crée une nouvelle version de la charge : elle ne peut pas être passée.
+---
+# Date inchangee : la version est reecrite en place, une seule ligne porte le code.
+geste: Modifier
+ids: 2300106
+valeur: Prix HT = 1,20
+resultat: fait
+message: Charge L13BO06 modifiée : Frais banc, 1,20 €, depuis le 01/01/2025.
+controle: SELECT CONCAT(COUNT(*), '/', CAST(MAX(PrixUnitaire) AS decimal(9, 2))) FROM fac.Article WHERE CodeArticle = 'L13BO06' => 1/1.20
+---
+# NOUVELLE VERSION : l'ancienne reste entiere, et l'article qui la portait porte aussi la nouvelle (SauveNouvelleVersionCharge).
+geste: Modifier
+ids: 2300106
+valeur: Période de validité = 2031-03-01
+valeur: Prix HT = 1,50
+resultat: fait
+message: Nouvelle version de la charge L13BO06 : 1,50 €, depuis le 01/03/2031, portée par 1 article. La version du 01/01/2025 est gardée.
+controle: SELECT STRING_AGG(CONCAT(CONVERT(varchar(10), DateApplication, 23), ':', CAST(PrixUnitaire AS decimal(9, 2)), ':', TypeArticle, ':', IdGroupeArticle), ' ') WITHIN GROUP (ORDER BY Id) FROM fac.Article WHERE CodeArticle = 'L13BO06' => 2025-01-01:1.20:BO:2300191 2031-03-01:1.50:BO:2300191
+controle: SELECT STRING_AGG(CONCAT(CAST(f.PrixUnitaire AS decimal(9, 2)), ':', c.Quantite), ' ') WITHIN GROUP (ORDER BY f.Id) FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle = 1500250 => 1.20:1 1.50:1
+---
+# Refus : supprimer une charge qu'un article porte (DoCountUsage). Jumeau accepte : une fois l'article sans charge, plus bas.
+geste: Supprimer
+ids: 2300106
+resultat: refuse
+erreur: ligne 2300106 = La charge L13BO06 ne se supprime pas : charge liée à 1 article.
+---
+geste: Modifier
+ids: 1500250
+valeur: Charges liées = L15DE09
+resultat: fait
+---
+# La version ouverte seule est supprimee ; celle de 2031 reste.
+geste: Supprimer
+ids: 2300106
+resultat: fait
+message: Version du 01/01/2025 de la charge L13BO06 supprimée.
+controle: SELECT STRING_AGG(CONVERT(varchar(10), DateApplication, 23), ' ') FROM fac.Article WHERE CodeArticle = 'L13BO06' => 2031-03-01
+---
+# CREER une charge : hors periode, sans charge liee ; son groupe est le premier groupe de son type.
+geste: Ajouter
+valeur: Type d'article = Charge Bodacc
+valeur: Code de l'article = L24BO1
+valeur: Libellé = Annonce banc neuve
+valeur: Prix HT = 7,10
+resultat: fait
+message: Article L24BO1 créé : Annonce banc neuve, 7,10 € HT, applicable depuis le {J+0}.
+controle: SELECT CONCAT(a.TypeArticle, '/', a.Statut, '/', IIF(a.IdGroupeArticle = (SELECT TOP (1) g.Id FROM fac.GroupeArticle AS g WHERE g.TypeArticle = 'BO' ORDER BY g.Id), 'premier groupe', 'autre')) FROM fac.Article AS a WHERE a.CodeArticle = 'L24BO1' => BO/A/premier groupe
+---
+# Refus : une charge ne porte pas de charge. Jumeau accepte : le bloc precedent.
+geste: Ajouter
+valeur: Type d'article = Charge débours
+valeur: Code de l'article = L24DE1
+valeur: Libellé = Lettre banc neuve
+valeur: Prix HT = 2,10
+valeur: Charges liées = L15DE09
+resultat: refuse
+erreur: Charges liées = Une charge ne porte pas elle-même de charges liées.
