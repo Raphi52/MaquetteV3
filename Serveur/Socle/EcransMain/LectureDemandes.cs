@@ -74,7 +74,7 @@ public static class LectureDemandes
         LEFT JOIN soc.Fonction AS f ON f.Code = x.CodeFonction
         LEFT JOIN soc.Compte AS u ON u.Id = x.IdCompte
         OUTER APPLY (SELECT TOP (1) cl.Civilite, cl.Nom, cl.Prenom, cl.Abrege
-                     FROM fac.Facture AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.IdClient
+                     FROM v2.FACTURE AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN
                      WHERE fa.FACTU_NUM_DEMANDE = x.NumeroDemande
                      ORDER BY fa.FACTU_DATE_CREATION DESC, fa.FACTU_NUMERO_FACTURE DESC) AS c
         ORDER BY x.Id DESC
@@ -82,8 +82,8 @@ public static class LectureDemandes
 
     /// <summary>Le client de RIG v2 (filtre :705-728), sur toute facture de la demande (la jointure LEFT de RIG v2, :285).</summary>
     private const string ClientDeLaDemande =
-        " AND EXISTS (SELECT 1 FROM fac.Facture AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.IdClient" +
-        " WHERE fa.NumeroDemande = d.NumeroDemande AND ";
+        " AND EXISTS (SELECT 1 FROM v2.FACTURE AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN" +
+        " WHERE fa.FACTU_NUM_DEMANDE = d.NumeroDemande AND ";
 
     /// <summary>Les demandes qui repondent a <paramref name="r"/>, et les listes de choix de l'ecran.</summary>
     public static async Task<DemandesLues> LireAsync(SqlConnection baseGreffe, RechercheDemandes r, CancellationToken ct)

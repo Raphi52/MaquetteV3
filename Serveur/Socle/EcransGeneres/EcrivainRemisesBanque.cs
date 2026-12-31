@@ -179,7 +179,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
         if (definitif)
             foreach (var l in retenues)
             {
-                await geste.EcrireAsync("UPDATE fac.Encaissement SET ENCMT_REMIS = @remis, ENCMT_ID_BANQU = @banque WHERE ENCMT_ID_ENCMT = @id", ct,
+                await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_REMIS = @remis, ENCMT_ID_BANQU = @banque WHERE ENCMT_ID_ENCMT = @id", ct,
                     new SqlParameter("@remis", numeros[l.Id]), new SqlParameter("@banque", l.Banque), new SqlParameter("@id", l.Id));
                 traces.Add(new TraceGeste("encaissement", $"l'encaissement n° {l.Id}", l.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Remis = l.Remis }, new { Remis = numeros[l.Id], Banque = l.BanqueCode }));
@@ -277,7 +277,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
             decimal total = 0m;
             DateTime? du = null, au = null;
             await using (var r = await geste.LireAsync("""
-                SELECT e.DateEncaissement, e.Montant FROM fac.Encaissement AS e
+                SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT FROM v2.ENCAISSEMENT AS e
                 INNER JOIN fac.Banque AS b ON b.Id = e.ENCMT_ID_BANQU
                 INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
                 WHERE e.ENCMT_REMIS = @remis
@@ -335,7 +335,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
             var duRemis = new List<int>();
             await using (var r = await geste.LireAsync("SELECT Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE NumeroRemise = @remis", ct, new SqlParameter("@remis", remis)))
                 while (await r.ReadAsync(ct)) duRemis.Add(r.GetInt32(0));
-            var n = await geste.EcrireAsync("UPDATE fac.Encaissement SET ENCMT_REMIS = NULL, ENCMT_ID_BANQU = NULL WHERE ENCMT_REMIS = @remis", ct,
+            var n = await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_REMIS = NULL, ENCMT_ID_BANQU = NULL WHERE ENCMT_REMIS = @remis", ct,
                 new SqlParameter("@remis", remis));
             await SignatureNf525V2.EncaissementsModifiesAsync(geste, duRemis, ct);
             traces.Add(new TraceGeste("encaissement", $"le remis n° {remis}", remis.ToString(CultureInfo.InvariantCulture), "a supprime",
@@ -458,7 +458,7 @@ internal sealed class EcrivainBanques : IEcrivainEcran
                 return IssueGeste.Refuser("Impossible de supprimer cette banque car elle est associée à au moins un mode de paiement.");
         if ((await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_BANQU", ct))?.ToString()?.Trim() == b.Id.ToString(CultureInfo.InvariantCulture))
             return IssueGeste.Refuser("Impossible de supprimer cette banque car elle est utilisée dans les paramètres globaux.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Encaissement WHERE ENCMT_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser("Impossible de supprimer cette banque car elle est associée à un ou plusieurs remis.");
         await geste.EcrireAsync("DELETE FROM fac.Banque WHERE Id = @id", ct, new SqlParameter("@id", b.Id));

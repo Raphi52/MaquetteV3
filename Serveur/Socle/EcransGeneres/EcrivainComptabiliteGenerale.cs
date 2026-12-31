@@ -1006,8 +1006,8 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
         {
             var cle = numero.ToString(CultureInfo.InvariantCulture);
             LecteurPassageEnCompta.Remis? remis = null;
-            var requete = LecteurPassageEnCompta.Requete.Replace("/*filtres*/", " AND e.NumeroRemise = @numero", StringComparison.Ordinal)
-                                                        .Replace("FROM fac.Encaissement AS e", "FROM fac.Encaissement AS e WITH (UPDLOCK, HOLDLOCK)", StringComparison.Ordinal);
+            var requete = LecteurPassageEnCompta.Requete.Replace("/*filtres*/", " AND e.ENCMT_REMIS = @numero", StringComparison.Ordinal)
+                                                        .Replace("FROM v2.ENCAISSEMENT AS e", "FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)", StringComparison.Ordinal);
             await using (var r = await geste.LireAsync(requete, ct, new SqlParameter("@au", geste.Maintenant), new SqlParameter("@numero", numero)))
                 if (await r.ReadAsync(ct)) remis = LecteurPassageEnCompta.LireRemis(r);
             if (remis is null) { erreurs.Add(IssueGeste.Ligne(cle, $"Le remis {numero} n'a plus d'encaissement à transférer : relisez la liste.")); continue; }

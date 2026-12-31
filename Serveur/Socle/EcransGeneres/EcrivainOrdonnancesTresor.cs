@@ -144,9 +144,9 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
                   AND EXISTS (SELECT 1 FROM fac.LigneFacture AS a WHERE a.NumeroFacture = Facture.NumeroFacture)
                 """, ct, new SqlParameter("@maintenant", maintenant), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", idTpg));
             var ventilations = await geste.EcrireAsync($"""
-                UPDATE fac.Ventilation SET VENTI_DATE_DEMANDE_TPG = @maintenant
+                UPDATE v2.VENTILATION SET VENTI_DATE_DEMANDE_TPG = @maintenant
                 WHERE VENTI_ID_CLIEN = @c AND VENTI_ID_PYEUR = @tpg {(globale ? "" : "AND VENTI_DATE_DEMANDE_TPG IS NULL")}
-                  AND EXISTS (SELECT 1 FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS m ON m.Code = e.ModePaiement
+                  AND EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS m ON m.Code = e.ENCMT_MODE_PAIEMENT
                               WHERE e.ENCMT_ID_ENCMT = VENTI_ID_ENCMT)
                 """, ct, new SqlParameter("@maintenant", maintenant), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", idTpg));
             traces.Add(new TraceGeste("facture", $"les écritures TPG du compte {pc.Abrege}", pc.Client.ToString(CultureInfo.InvariantCulture), "a modifie",

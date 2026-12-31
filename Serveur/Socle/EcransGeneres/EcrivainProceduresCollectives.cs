@@ -1185,7 +1185,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     messageFacture = facturation.Message();
                     tracesFacture.AddRange(facturation.Traces(idClientCree));
                     // RefClient = le numero de la procedure (OPE_FACTU_GESTCOM.cs:1048-1055 ; RIG_DEV : toutes les factures MPC).
-                    if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_REFERENCES_CLIENT", ct))
+                    if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
                         await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @v WHERE NumeroFacture = @f", ct, new SqlParameter("@v", p.Numero), new SqlParameter("@f", facturation.Facture.Numero));
                     // L'edition Facture (LOT2_FACTURE), au client facture (OPE_FACTU_GESTCOM.cs:1441, :1555-1575).
                     var destinataire = await EditionsRcsV2.DestinataireAsync(geste, facturation.Facture.Client, null, ct);

@@ -292,7 +292,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     /// comme en VB6), et l'agent qui les a faites.
     /// </summary>
     private const string FacturesSql = """
-        SELECT f.NumeroFacture AS Numero, f.DateFacture AS DateCreation, f.MontantTtc AS Montant,
+        SELECT f.FACTU_NUMERO_FACTURE AS Numero, f.FACTU_DATE_CREATION AS DateCreation, f.FACTU_MONTANT_TTC AS Montant,
                f.FACTU_ID_CLIEN AS IdClient, ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_UTLST AS IdUtilisateur,
                c.Abrege, c.Nom, d.IdAffaire AS Affaire
         FROM v2.FACTURE AS f
@@ -305,11 +305,11 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     internal static string RequeteSql(string portee, bool creances) => $"""
         SELECT F.Affaire, F.IdClient, F.Numero, F.DateCreation, F.Montant, F.Niveau, F.Abrege, F.Nom, ISNULL(V.Montant, 0) AS Ventile
         FROM ({FacturesSql}) AS F
-        LEFT JOIN (SELECT v.IdAffaire AS Affaire, v.IdClient AS IdClient,
-                          SUM({(creances ? "CASE WHEN v.DateVentilation < @finSuivant THEN ISNULL(v.Montant, 0) ELSE 0 END" : "v.Montant")}) AS Montant
-                   FROM fac.Ventilation AS v
+        LEFT JOIN (SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS IdClient,
+                          SUM({(creances ? "CASE WHEN v.VENTI_DATE_VENTILATION < @finSuivant THEN ISNULL(v.VENTI_MONTANT, 0) ELSE 0 END" : "v.VENTI_MONTANT")}) AS Montant
+                   FROM v2.VENTILATION AS v
                    WHERE v.VENTI_ID_AFFRE IN {portee}
-                   GROUP BY v.IdAffaire, v.IdClient) AS V
+                   GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN) AS V
             ON V.Affaire = F.Affaire AND V.IdClient = F.IdClient
         WHERE F.Affaire IN {portee}
         ORDER BY F.Affaire, F.IdClient, F.Numero
@@ -478,10 +478,10 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (c.Inpi && c.Autres) return "";
         var jointures = $"""
             LEFT JOIN rcs.Affaire AS AF ON AF.Id = p.Affaire
-            LEFT JOIN (SELECT v.IdAffaire AS Affaire, SUM(ISNULL(v.Montant, 0)) AS MT
+            LEFT JOIN (SELECT v.VENTI_ID_AFFRE AS Affaire, SUM(ISNULL(v.VENTI_MONTANT, 0)) AS MT
                        FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                       WHERE e.SourceExterne = 'INPI'{(creances ? " AND v.DateVentilation < @finSuivant" : "")}
-                       GROUP BY v.IdAffaire) AS VI ON VI.Affaire = p.Affaire
+                       WHERE e.ENCMT_EXT_SOURCE = 'INPI'{(creances ? " AND v.VENTI_DATE_VENTILATION < @finSuivant" : "")}
+                       GROUP BY v.VENTI_ID_AFFRE) AS VI ON VI.Affaire = p.Affaire
             LEFT JOIN (SELECT d.IdAffaire AS Affaire, SUM(f.FACTU_MONTANT_TTC) AS MT
                        FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                        INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
@@ -490,7 +490,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (!creances) return jointures;
         return jointures + """
 
-            LEFT JOIN (SELECT v.IdAffaire AS Affaire, SUM(ISNULL(v.Montant, 0)) AS MT
+            LEFT JOIN (SELECT v.VENTI_ID_AFFRE AS Affaire, SUM(ISNULL(v.VENTI_MONTANT, 0)) AS MT
                        FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                        WHERE e.ENCMT_EXT_SOURCE = 'INPI' GROUP BY v.VENTI_ID_AFFRE) AS VT ON VT.Affaire = p.Affaire
             """;

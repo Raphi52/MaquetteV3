@@ -400,7 +400,7 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
 
     /// <summary>La requête de m_RemplirLsv, regroupée par remis, avec le nombre de banques et de modes du remis (ses deux contrôles).</summary>
     internal const string Requete = """
-        SELECT e.NumeroRemise AS NoRemis, COUNT(e.Id) AS NbEcriture, SUM(e.Montant) AS Montant, MIN(e.ModePaiement) AS ModeP,
+        SELECT e.ENCMT_REMIS AS NoRemis, COUNT(e.ENCMT_ID_ENCMT) AS NbEcriture, SUM(e.ENCMT_MONTANT) AS Montant, MIN(e.ENCMT_MODE_PAIEMENT) AS ModeP,
                CONVERT(bit, MAX(CONVERT(int, ISNULL(mp.EstGroupe, 0)))) AS Groupe, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS DateMax, MIN(mp.TypeMode) AS TypeMode,
                COUNT(DISTINCT e.ENCMT_MODE_PAIEMENT) AS Modes,
                (SELECT COUNT(DISTINCT b.Nom) FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
@@ -436,9 +436,9 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
         var f = new FiltresRecherche();
         var au = CriteresConsultation.Date(recherche.Critere(CritereAu)) ?? aujourdhui;
         if (recherche.Critere(CritereBanque) is { Length: > 0 } banque)
-            f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.IdBanque AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.ENCMT_ID_BANQU AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
                 ("@banque", banque.Trim()), ("@banqueNom", FormeLigne.Contient(banque)));
-        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.NumeroRemise = @numero", ("@numero", numero));
+        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.ENCMT_REMIS = @numero", ("@numero", numero));
         return LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) * FROM ({Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)}) AS t ORDER BY t.NoRemis",
             Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@au", au.Date.AddDays(1).AddSeconds(-1))));
     }

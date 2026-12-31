@@ -2492,7 +2492,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             SELECT ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_PRIX_UHT, 0), ISNULL(ARTUT_TAUX_TVA, 0),
                    ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0),
                    {(avecCommentaire ? "ARTUT_COMMENTAIRE" : "CAST(NULL AS varchar(1))")}, {(avecTitre ? "ARTUT_ID_TITRE_LIE" : "CAST(NULL AS int)")}
-            FROM fac.LigneFacture WITH (UPDLOCK)
+            FROM v2.ARTICLE_UTILISE WITH (UPDLOCK)
             WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_NUM_DEMANDE = @demande AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL
             ORDER BY ARTUT_ID_ARTUT
             """, ct, new SqlParameter("@affaire", mere.IdAffaire), new SqlParameter("@demande", mere.Numero)))

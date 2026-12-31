@@ -215,10 +215,10 @@ internal static class ArbreGestionCommerciale
         if (ids.Length == 0) return lignes;
         var noms = ids.Select((_, k) => "@e" + k.ToString(CultureInfo.InvariantCulture)).ToArray();
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT v.Id, v.IdEncaissement, v.IdAffaire, v.Montant, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom))) AS Designation
+            SELECT v.VENTI_ID_VENTI, v.VENTI_ID_ENCMT, v.VENTI_ID_AFFRE, v.VENTI_MONTANT, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom))) AS Designation
             FROM v2.VENTILATION AS v LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE v.VENTI_ID_ENCMT IN ({string.Join(", ", noms)})
-            ORDER BY v.IdEncaissement, v.IdAffaire, v.Id
+            ORDER BY v.VENTI_ID_ENCMT, v.VENTI_ID_AFFRE, v.VENTI_ID_VENTI
             """, ct, [.. ids.Select((id, k) => new SqlParameter(noms[k], id))]);
         while (await r.ReadAsync(ct))
         {

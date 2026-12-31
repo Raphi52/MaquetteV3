@@ -496,15 +496,15 @@ internal sealed class LecteurEtatComptesPc : IRechercheEcran
         var filtres = $"{pc} AND {compte} <> '99999999' AND {groupe} = 'PC'" + (o.Clotures ? "" : $" AND {statut} <> 'S'");
         var payeur = o.Tiers is null ? "" : $" AND py.PYEUR_ABREGE = '{o.Tiers.Replace("'", "''")}'";
         var lignes = $"""
-            SELECT p.PRCLL_NUM_PC AS NUM_PC, p.PRCLL_NOM_AFFAIRE AS LIBELLE, ISNULL(py.PYEUR_ABREGE, '') AS PAYEUR, SUM(f.MontantTtc) AS FACTURE, 0 AS ENCAISS, 1 AS ORDRE
-            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}FACTURE AS f ON f.IdClient = {id}
-            LEFT JOIN {payeurs} AS py ON f.IdPayeur = py.PYEUR_ID_PYEUR
-            WHERE {filtres} AND f.DateFacture < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
+            SELECT p.PRCLL_NUM_PC AS NUM_PC, p.PRCLL_NOM_AFFAIRE AS LIBELLE, ISNULL(py.PYEUR_ABREGE, '') AS PAYEUR, SUM(f.FACTU_MONTANT_TTC) AS FACTURE, 0 AS ENCAISS, 1 AS ORDRE
+            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}FACTURE AS f ON f.FACTU_ID_CLIEN = {id}
+            LEFT JOIN {payeurs} AS py ON f.FACTU_ID_PYEUR = py.PYEUR_ID_PYEUR
+            WHERE {filtres} AND f.FACTU_DATE_CREATION < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
             UNION ALL
-            SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, ISNULL(py.PYEUR_ABREGE, ''), 0, SUM(v.Montant), 2
-            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}VENTILATION AS v ON v.IdClient = {id}
-            LEFT JOIN {payeurs} AS py ON v.IdPayeur = py.PYEUR_ID_PYEUR
-            WHERE {filtres} AND v.DateVentilation < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
+            SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, ISNULL(py.PYEUR_ABREGE, ''), 0, SUM(v.VENTI_MONTANT), 2
+            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}VENTILATION AS v ON v.VENTI_ID_CLIEN = {id}
+            LEFT JOIN {payeurs} AS py ON v.VENTI_ID_PYEUR = py.PYEUR_ID_PYEUR
+            WHERE {filtres} AND v.VENTI_DATE_VENTILATION < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
             """;
         var rompuSql = rompu.ToString(CultureInfo.InvariantCulture);
         return o.ParPayeur

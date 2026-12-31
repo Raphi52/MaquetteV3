@@ -192,7 +192,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande];
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.NumeroFacture, f.DateFacture, c.Nom,
+        SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
                CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
                COUNT(*) OVER () AS Total
         FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE LEFT JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
@@ -207,7 +207,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     {
         var demande = recherche.Critere(CritereDemande) ?? recherche.Texte?.Trim();
         var (filtre, p) = string.IsNullOrEmpty(demande)
-            ? ("f.DateFacture >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
+            ? ("f.FACTU_DATE_CREATION >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
                new SqlParameter("@depuis", aujourdhui.Date.AddDays(-30)))
             : ("d.NumeroDemande = @demande", new SqlParameter("@demande", demande));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", filtre, StringComparison.Ordinal), Ligne, ct, new SqlParameter("@plafond", plafond), p);

@@ -179,7 +179,7 @@ public static class EcritureFactures
         // factures sont toutes 'F'), colonne arrivee apres la copie de dev du 04/12. La base V3 la recoit sans son DEFAULT (aucun DEFAULT sur v2.*,
         // CreationV2.DefautsRigDev) : sans elle, toute facture levait « Cannot insert the value NULL into column 'FACTU_TYPE_PIECE' » (lot 7 du
         // plan-2e5c5f29, « Facturer les ordonnances » sur une copie de RIG_DEV du 22/12/2026). Une base de banc peut ne pas porter la colonne.
-        var typePiece = await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_TYPE_PIECE", ct);
+        var typePiece = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_TYPE_PIECE", ct);
         await geste.EcrireAsync($"""
             INSERT INTO fac.Facture (NumeroFacture, MontantTtc, DateFacture, NumeroDemande, IdClient, IdCompte,
                 NomFacturation, LigneAdresse, SuiteAdresse, CodePostal,
@@ -194,7 +194,7 @@ public static class EcritureFactures
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
         // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
-        if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_ID_ADRBS", ct))
+        if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_ID_ADRBS", ct))
             await geste.EcrireAsync("UPDATE fac.Facture SET IdAdresse = @a WHERE NumeroFacture = @numero", ct,
                 new SqlParameter("@a", idAdresseBase), new SqlParameter("@numero", numero));
         // Facture.Sauve (:753-771) : le tiers payeur d'une facture de compte PC.
@@ -222,10 +222,10 @@ public static class EcritureFactures
     /// </summary>
     internal static async Task RangerFluxAsync(GesteEnCours geste, string numeroFacture, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_NUMERO_GED_DONNEES_XML", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.GED_RIG", ct)) return;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_NUMERO_GED_DONNEES_XML", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.GED_RIG", ct)) return;
         var flux = await Editions.Facture.FluxAsync(new Editions.Facture.Lecture(geste.Base, geste.Transaction), numeroFacture, null, geste.Maintenant, ct);
         if (flux.Document is null) return;
-        var document = await EditionsV2.FluxAsync(geste, flux.Document.ToString(), ct, "FACTURE.NumeroDocument", new System.Text.UTF8Encoding(false));
+        var document = await EditionsV2.FluxAsync(geste, flux.Document.ToString(), ct, "FACTURE.FACTU_NUMERO_GED_DONNEES_XML", new System.Text.UTF8Encoding(false));
         await geste.EcrireAsync("UPDATE fac.Facture SET NumeroDocument = @d WHERE NumeroFacture = @f", ct, new SqlParameter("@d", document), new SqlParameter("@f", numeroFacture));
     }
 

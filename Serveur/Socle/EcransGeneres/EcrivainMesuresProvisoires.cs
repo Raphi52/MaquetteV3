@@ -273,7 +273,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
                 var (ecrite, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct);
                 if (ecrite is null) return IssueGeste.Refuser(refusFacture!);
                 // RefClient = le numero de la mesure (OPE_FACTU_GESTCOM.cs:1049-1050).
-                if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "FACTU_REFERENCES_CLIENT", ct))
+                if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
                     await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r WHERE NumeroFacture = @f", ct,
                         new SqlParameter("@r", m.Numero), new SqlParameter("@f", ecrite.Facture.Numero));
                 facture = ecrite.Message();

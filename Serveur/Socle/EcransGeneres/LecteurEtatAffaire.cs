@@ -257,7 +257,7 @@ internal static class EtatAffaireExpresso
     {
         var articles = new List<(string Demande, DateTime? Date, double Taux, double Ht, decimal Debours)>();
         await using (var cmd = new SqlCommand("""
-            SELECT a.NumeroDemande, a.CreeLe, a.TauxTva, a.PrixUnitaire, a.Quantite,
+            SELECT a.ARTUT_NUM_DEMANDE, a.ARTUT_DATE_CREATION, a.ARTUT_TAUX_TVA, a.ARTUT_PRIX_UHT, a.ARTUT_QUANTITE,
                    ISNULL(a.ARTUT_MONTANT_BODACC, 0) + ISNULL(a.ARTUT_MONTANT_INPI, 0) + ISNULL(a.ARTUT_MONTANT_AUTRE, 0) AS Debours
             FROM v2.ARTICLE_UTILISE AS a
             WHERE a.ARTUT_ID_AFFRE = @a AND a.ARTUT_ID_CLIEN = @c AND a.ARTUT_NUMERO_FACTURE IS NULL ORDER BY a.ARTUT_NUM_DEMANDE, a.ARTUT_ID_ARTUT
