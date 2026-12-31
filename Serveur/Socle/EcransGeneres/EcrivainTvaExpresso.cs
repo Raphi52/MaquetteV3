@@ -1180,7 +1180,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
                 else
                     foreach (var a in autres)
                     {
-                        await using var r = await geste.LireAsync("SELECT TOP (1) ARTTV_COMPTE_EMOL FROM v2.ARTICLE_TVA WHERE ARTTV_TAUX_TVA = @t AND (ARTTV_COMPTE IS NOT NULL OR ARTTV_COMPTE_EMOL IS NOT NULL)", ct,
+                        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroCompteEmolument AS ARTTV_COMPTE_EMOL FROM fac.TauxTva WHERE Taux = @t AND (NumeroCompteTva IS NOT NULL OR NumeroCompteEmolument IS NOT NULL)", ct,
                             new SqlParameter("@t", a.Taux));
                         if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() == compte) Ajouter(a.EmolTtc + a.ProvNUtil, 1 + a.Taux / 100);
                     }

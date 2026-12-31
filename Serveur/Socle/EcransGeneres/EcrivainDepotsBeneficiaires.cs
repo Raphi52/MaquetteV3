@@ -430,10 +430,10 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return false;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.ARTICLE AS p
-            JOIN v2.ARTICLE_COMPOSITION AS c ON c.X_ARTCP_ID_ARTCL_PERE = p.ARTCL_ID_ARTCL
-            JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE p.ARTCL_CODE_ARTICLE_RIG = @c AND f.ARTCL_CODE_ARTICLE_RIG = '822'
+            SELECT TOP (1) 1 FROM fac.Article AS p
+            JOIN fac.ArticleComposant AS c ON c.IdArticle = p.Id
+            JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE p.CodeArticle = @c AND f.CodeArticle = '822'
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct);
     }

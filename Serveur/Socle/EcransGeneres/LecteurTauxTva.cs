@@ -44,16 +44,16 @@ internal sealed class LecteurTauxTva : IRechercheEcran
     internal static string Taux(double taux) => Math.Round(taux, 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
     private const string Requete = """
-        SELECT TOP (@plafond) t.ARTTV_ID_ARTTV, t.ARTTV_CODE, t.ARTTV_LIBELLE, CAST(t.ARTTV_TAUX_TVA AS float) AS Taux, t.ARTTV_DATE_APPLICATION,
-               t.ARTTV_COMPTE, t.ARTTV_COMPTE_EMOL,
-               (SELECT COUNT(*) FROM v2.ARTICLE_GROUPE AS g WHERE g.ARTGR_ID_ARTTV = t.ARTTV_ID_ARTTV) AS Groupes,
-               CASE WHEN t.ARTTV_ID_ARTTV = (SELECT TOP (1) n.ARTTV_ID_ARTTV FROM v2.ARTICLE_TVA AS n
-                                             WHERE n.ARTTV_DATE_APPLICATION <= @maintenant AND n.ARTTV_CODE NOT LIKE 'D%' AND n.ARTTV_TAUX_TVA <> 0
-                                             ORDER BY n.ARTTV_DATE_APPLICATION DESC) THEN 1 ELSE 0 END AS Normal,
+        SELECT TOP (@plafond) t.Id AS ARTTV_ID_ARTTV, t.Code AS ARTTV_CODE, t.Libelle AS ARTTV_LIBELLE, CAST(t.Taux AS float) AS Taux, t.DateApplication AS ARTTV_DATE_APPLICATION,
+               t.NumeroCompteTva AS ARTTV_COMPTE, t.NumeroCompteEmolument AS ARTTV_COMPTE_EMOL,
+               (SELECT COUNT(*) FROM fac.GroupeArticle AS g WHERE g.IdTauxTva = t.Id) AS Groupes,
+               CASE WHEN t.Id = (SELECT TOP (1) n.Id FROM fac.TauxTva AS n
+                                             WHERE n.DateApplication <= @maintenant AND n.Code NOT LIKE 'D%' AND n.Taux <> 0
+                                             ORDER BY n.DateApplication DESC) THEN 1 ELSE 0 END AS Normal,
                COUNT(*) OVER () AS Total
-        FROM v2.ARTICLE_TVA AS t
+        FROM fac.TauxTva AS t
         WHERE 1 = 1 /*filtres*/
-        ORDER BY t.ARTTV_DATE_APPLICATION, t.ARTTV_ID_ARTTV
+        ORDER BY t.DateApplication, t.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -63,13 +63,13 @@ internal sealed class LecteurTauxTva : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("t.ARTTV_CODE LIKE @texte OR t.ARTTV_LIBELLE LIKE @texte OR t.ARTTV_COMPTE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("t.Code LIKE @texte OR t.Libelle LIKE @texte OR t.NumeroCompteTva LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         switch (recherche.Critere(CritereUsage)?.Trim())
         {
             case null or "": break;
-            case Achat: f.Ajouter("t.ARTTV_COMPTE LIKE '4456%'"); break;
-            case Vente: f.Ajouter("t.ARTTV_COMPTE LIKE '4457%'"); break;
-            case Mixte: f.Ajouter("ISNULL(t.ARTTV_COMPTE, '') NOT LIKE '4456%' AND ISNULL(t.ARTTV_COMPTE, '') NOT LIKE '4457%'"); break;
+            case Achat: f.Ajouter("t.NumeroCompteTva LIKE '4456%'"); break;
+            case Vente: f.Ajouter("t.NumeroCompteTva LIKE '4457%'"); break;
+            case Mixte: f.Ajouter("ISNULL(t.NumeroCompteTva, '') NOT LIKE '4456%' AND ISNULL(t.NumeroCompteTva, '') NOT LIKE '4457%'"); break;
             default: f.Ajouter("1 = 0"); break;
         }
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);

@@ -196,14 +196,14 @@ internal static class StatistiquesExpresso
             {
                 var lues = await LignesAsync(lire, $"""
                     SELECT u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE, u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE * (u.ARTUT_TAUX_TVA / 100), u.ARTUT_MONTANT_BODACC, u.ARTUT_MONTANT_INPI,
-                           u.ARTUT_MONTANT_AUTRE, u.ARTUT_MONTANT_TTC, a.ARTCL_TYPE_ARTICLE, u.ARTUT_QUANTITE, u.ARTUT_NUMERO_FACTURE, k.ARTCA_LIBELLE, u.ARTUT_ID_ARTUT
-                    FROM v2.ARTICLE_UTILISE AS u LEFT JOIN v2.ARTICLE AS a ON u.ARTUT_CODE_ARTICLE = a.ARTCL_CODE_ARTICLE_GREFFE
-                    LEFT JOIN v2.ARTICLE_CATEGORIE AS k ON a.ARTCL_ID_ARTCA = k.ARTCA_ID_ARTCA
+                           u.ARTUT_MONTANT_AUTRE, u.ARTUT_MONTANT_TTC, a.TypeArticle AS ARTCL_TYPE_ARTICLE, u.ARTUT_QUANTITE, u.ARTUT_NUMERO_FACTURE, k.Libelle AS ARTCA_LIBELLE, u.ARTUT_ID_ARTUT
+                    FROM v2.ARTICLE_UTILISE AS u LEFT JOIN fac.Article AS a ON u.ARTUT_CODE_ARTICLE = a.CodeArticle
+                    LEFT JOIN fac.CategorieArticle AS k ON a.IdCategorieArticle = k.Id
                     INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
                     {(internes ? "INNER JOIN rec.Client AS c ON u.ARTUT_ID_CLIEN = c.Id" : "")}
                     WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @auSoir
-                      AND (a.ARTCL_DATE_APPLICATION = (SELECT MAX(x.ARTCL_DATE_APPLICATION) FROM v2.ARTICLE AS x WHERE x.ARTCL_CODE_ARTICLE_GREFFE = a.ARTCL_CODE_ARTICLE_GREFFE
-                                                       AND x.ARTCL_DATE_APPLICATION <= @maintenant) OR a.ARTCL_ID_ARTCL IS NULL)
+                      AND (a.DateApplication = (SELECT MAX(x.DateApplication) FROM fac.Article AS x WHERE x.CodeArticle = a.CodeArticle
+                                                       AND x.DateApplication <= @maintenant) OR a.Id IS NULL)
                       {(internes ? "AND ISNULL(c.Groupe, '') <> 'IN'" : "")}
                     ORDER BY u.ARTUT_NUMERO_FACTURE, u.ARTUT_ID_ARTUT
                     """, [.. Bornes(), new SqlParameter("@maintenant", maintenant)]);

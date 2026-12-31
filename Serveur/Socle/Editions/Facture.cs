@@ -629,8 +629,8 @@ public static class Facture
     {
         var code = a.Code.Length > 6 && a.Code.StartsWith("LIBRE#", StringComparison.Ordinal) ? "LIBRE" : a.Code;
         await using var cmd = cn.Commande("""
-            SELECT TOP (1) ISNULL(LTRIM(RTRIM(ARTCL_TYPE_ARTICLE)), ''), ISNULL(ARTCL_REGROUPE_FACTURE, 0) FROM v2.ARTICLE
-            WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= @d AND ARTCL_STATUT = 'A' ORDER BY ARTCL_DATE_APPLICATION DESC
+            SELECT TOP (1) ISNULL(LTRIM(RTRIM(TypeArticle)), ''), ISNULL(EstRegroupeEnFacture, 0) FROM fac.Article
+            WHERE CodeArticle = @c AND DateApplication <= @d AND Statut = 'A' ORDER BY DateApplication DESC
             """);
         cmd.Parameters.AddWithValue("@c", code);
         cmd.Parameters.AddWithValue("@d", a.Creation);
@@ -642,8 +642,8 @@ public static class Facture
     private static async Task<string> NomenclatureAsync(Lecture cn, string code, CancellationToken ct)
     {
         await using var cmd = cn.Commande("""
-            SELECT TOP (1) ARTCL_NOMENCLATURE FROM v2.ARTICLE
-            WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= GETDATE() AND ARTCL_STATUT = 'A' ORDER BY ARTCL_DATE_APPLICATION DESC
+            SELECT TOP (1) Nomenclature AS ARTCL_NOMENCLATURE FROM fac.Article
+            WHERE CodeArticle = @c AND DateApplication <= GETDATE() AND Statut = 'A' ORDER BY DateApplication DESC
             """);
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) is string n && n.Length > 0 ? n : code;

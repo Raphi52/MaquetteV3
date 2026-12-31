@@ -35,7 +35,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_CATEGORIE", ct))
+        if (!await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "fac.CategorieArticle", ct))
             return IssueGeste.Refuser("La base du greffe n'a pas de catégories d'articles (ARTICLE_CATEGORIE).");
         if (geste.Demande.Type == TypeGeste.Ajouter) return await AjouterAsync(geste, ct);
         var id = geste.Demande.Ids.FirstOrDefault() ?? "";
@@ -60,7 +60,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
         var (libelle, refus) = await LibelleSaisiAsync(geste, n, ct);
         if (refus is not null) return IssueGeste.Refuser(refus);
         if (libelle == actuel) return IssueGeste.Refuser($"Rien à enregistrer : la catégorie s'appelle déjà « {actuel} ».");
-        await geste.EcrireAsync("UPDATE v2.ARTICLE_CATEGORIE SET ARTCA_LIBELLE = @l WHERE ARTCA_ID_ARTCA = @id", ct,
+        await geste.EcrireAsync("UPDATE fac.CategorieArticle SET Libelle = @l WHERE Id = @id", ct,
             new SqlParameter("@l", libelle), new SqlParameter("@id", n));
         return IssueGeste.Ecrit($"Catégorie « {actuel} » renommée « {libelle} ».", [id],
             new TraceGeste("reglage", $"la catégorie d'articles {libelle}", id, "a modifie", new { Libelle = actuel }, new { Libelle = libelle }));
@@ -68,18 +68,18 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
 
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, int n, string id, string actuel, CancellationToken ct)
     {
-        var ventilation = await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_VENTIL_CATEGORIE", ct);
+        var ventilation = await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "fac.ArticleVentilation", ct);
         int portee;
         await using (var r = await geste.LireAsync($"""
-            SELECT (SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_ID_ARTCA = @id)
-                 + {(ventilation ? "(SELECT COUNT(*) FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCA = @id)" : "0")}
+            SELECT (SELECT COUNT(*) FROM fac.Article WHERE IdCategorieArticle = @id)
+                 + {(ventilation ? "(SELECT COUNT(*) FROM fac.ArticleVentilation WHERE IdCategorieArticle = @id)" : "0")}
             """, ct, new SqlParameter("@id", n)))
         {
             await r.ReadAsync(ct);
             portee = r.GetInt32(0);
         }
         if (portee > 0) return IssueGeste.Refuser(IssueGeste.Ligne(id, Associee));
-        await geste.EcrireAsync("DELETE FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = @id", ct, new SqlParameter("@id", n));
+        await geste.EcrireAsync("DELETE FROM fac.CategorieArticle WHERE Id = @id", ct, new SqlParameter("@id", n));
         return IssueGeste.Ecrit($"Catégorie « {actuel} » supprimée.", [id],
             new TraceGeste("reglage", $"la catégorie d'articles {actuel}", id, "a supprime", new { Libelle = actuel }, null));
     }
@@ -91,7 +91,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
         if (saisi.Length == 0) return ("", new ChampEnErreur(ColLibelle, LibelleVide));
         if (saisi.Length > 50) return ("", new ChampEnErreur(ColLibelle, $"« {ColLibelle} » : 50 caractères au plus (ARTCA_LIBELLE), la saisie en a {saisi.Length}."));
         await using (var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.ARTICLE_CATEGORIE WHERE UPPER(LTRIM(RTRIM(ARTCA_LIBELLE))) = UPPER(@l) AND (@sauf IS NULL OR ARTCA_ID_ARTCA <> @sauf)
+            SELECT COUNT(*) FROM fac.CategorieArticle WHERE UPPER(LTRIM(RTRIM(Libelle))) = UPPER(@l) AND (@sauf IS NULL OR Id <> @sauf)
             """, ct, new SqlParameter("@l", saisi), new SqlParameter("@sauf", (object?)sauf ?? DBNull.Value)))
         {
             await r.ReadAsync(ct);
@@ -102,7 +102,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
 
     private static async Task<string?> LibelleAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(ARTCA_LIBELLE, '') FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = @id", ct, new SqlParameter("@id", id));
+        await using var r = await geste.LireAsync("SELECT ISNULL(Libelle, '') FROM fac.CategorieArticle WHERE Id = @id", ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }
 }

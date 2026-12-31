@@ -792,7 +792,7 @@ public static class GuichetCommandesWeb
         var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * quantite;
         var ttc = decimal.Round(article.PrixUnitaire * quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         string libelle;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(ARTCL_LIBELLE, '') FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id", ct, new SqlParameter("@id", article.Id)))
+        await using (var r = await geste.LireAsync("SELECT ISNULL(Libelle, '') FROM fac.Article WHERE Id = @id", ct, new SqlParameter("@id", article.Id)))
             libelle = await r.ReadAsync(ct) ? r.GetString(0) : "";
         return new LigneArticle(code, quantite, commentaire, article.Type, libelle, article.PrixUnitaire, taux, bodacc, inpi, autre, ttc, titre);
     }

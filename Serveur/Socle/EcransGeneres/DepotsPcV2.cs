@@ -1050,8 +1050,8 @@ internal static partial class DepotsPcV2
         var lignes = new List<(string Article, string Nombre, string Condition)>();
         if (await DemandeClotureeV2.TableAsync(geste, "v2.CEP_ARTICLE", ct))
             await using (var r = await geste.LireAsync("""
-                SELECT RTRIM(CEPAR_CODE_ARTICLE), ISNULL(RTRIM(CEPAR_NOMBRE), ''), ISNULL(CEPAR_CONDITION, '') FROM v2.CEP_ARTICLE
-                WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'P' ORDER BY CEPAR_NUM_ORDRE, CEPAR_ID_CEPAR
+                SELECT RTRIM(CodeArticle), ISNULL(RTRIM(Nombre), ''), ISNULL(Condition, '') FROM fac.ArticleParEvenement
+                WHERE TypeEvenement = @c AND Famille = 'P' ORDER BY Ordre, Id
                 """, ct, new SqlParameter("@c", codeEve)))
                 while (await r.ReadAsync(ct)) lignes.Add((r.GetString(0), r.GetString(1), r.GetString(2)));
         var articles = new List<FacturationV2.ArticleDemande>();

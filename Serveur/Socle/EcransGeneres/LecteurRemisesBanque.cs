@@ -327,7 +327,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     // Les colonnes de m_PreparerRecordset (:383-428), groupées comme lui (:470-481) : un article par ligne. /*quantite*/, /*ttc*/ et /*ht*/ :
     // l'article tel quel, ou -- éditions par titre -- un TITRE (TI) qui porte la SOMME des articles qui lui sont liés (Montants).
     private const string Requete = """
-        SELECT TOP (@plafond) au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ISNULL(ar.ARTCL_CODE_ARTICLE_GREFFE, au.ARTUT_CODE_ARTICLE) AS Code,
+        SELECT TOP (@plafond) au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ISNULL(ar.ARTCL_CODE_ARTICLE_RIG, au.ARTUT_CODE_ARTICLE) AS Code,
                au.ARTUT_LIBELLE, /*quantite*/ AS ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, /*ttc*/ AS ARTUT_MONTANT_TTC, /*ht*/ AS HtLigne, f.FACTU_MONTANT_TTC,
                au.ARTUT_TAUX_TVA, c.Nom AS ClientNom,
                f.FACTU_DATE_COMPTABILISATION, ar.ARTCL_TYPE_ARTICLE, ar.ARTCL_NOMENCLATURE,
@@ -338,7 +338,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
         LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
         INNER JOIN rcs.Affaire AS a ON a.Id = au.ARTUT_ID_AFFRE
         WHERE /*periode*/ /*filtres*/
-        GROUP BY au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ar.ARTCL_CODE_ARTICLE_GREFFE, au.ARTUT_CODE_ARTICLE,
+        GROUP BY au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ar.ARTCL_CODE_ARTICLE_RIG, au.ARTUT_CODE_ARTICLE,
                  au.ARTUT_LIBELLE, au.ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, au.ARTUT_MONTANT_TTC, f.FACTU_MONTANT_TTC, au.ARTUT_TAUX_TVA, c.Nom,
                  f.FACTU_DATE_COMPTABILISATION, ar.ARTCL_TYPE_ARTICLE, ar.ARTCL_NOMENCLATURE
         ORDER BY /*tri*/

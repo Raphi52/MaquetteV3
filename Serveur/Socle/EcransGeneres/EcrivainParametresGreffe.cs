@@ -110,7 +110,7 @@ internal sealed class EcrivainParametresGreffe : IEcrivainEcran
             phrases.Add($"Paramètres du greffe enregistrés : {string.Join(", ", aEcrire.Select(a => $"{a.P.Libelle} = {(a.Texte.Length > 0 ? a.Texte : "vide")}"))}.");
         if (majNombres)
         {
-            var n = await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_NB_TX_BASE = ROUND(ARTCL_PRIX_UHT / @tx, 2) WHERE ARTCL_STATUT = 'A' AND ARTCL_TYPE_ARTICLE = 'PR'", ct,
+            var n = await geste.EcrireAsync("UPDATE fac.Article SET NombreTauxBase = ROUND(PrixUnitaire / @tx, 2) WHERE Statut = 'A' AND TypeArticle = 'PR'", ct,
                 new SqlParameter("@tx", tauxBase));
             phrases.Add(n > 0 ? $"Mise à jour des nombres de taux de base effectuée : {n} lignes d'articles ont été mises à jour."
                               : "Mise à jour des nombres de taux de base effectuée : aucune ligne d'article n'a été mise à jour.");
@@ -120,8 +120,8 @@ internal sealed class EcrivainParametresGreffe : IEcrivainEcran
         if (majTarifs)
         {
             var n = await geste.EcrireAsync("""
-                UPDATE v2.ARTICLE SET ARTCL_PRIX_UHT = ROUND((@tx * ARTCL_NB_TX_BASE) + (@txf * ARTCL_NB_TX_BASE_FRAIS), 2)
-                WHERE ARTCL_STATUT = 'A' AND ARTCL_TYPE_ARTICLE = 'PR' AND ARTCL_NB_TX_BASE IS NOT NULL AND ARTCL_NB_TX_BASE_FRAIS IS NOT NULL
+                UPDATE fac.Article SET PrixUnitaire = ROUND((@tx * NombreTauxBase) + (@txf * NombreTauxBaseFrais), 2)
+                WHERE Statut = 'A' AND TypeArticle = 'PR' AND NombreTauxBase IS NOT NULL AND NombreTauxBaseFrais IS NOT NULL
                 """, ct, new SqlParameter("@tx", tauxBase), new SqlParameter("@txf", tauxTransmission));
             phrases.Add(n > 0 ? $"Mise à jour des tarifs effectuée : {n} lignes d'articles ont été mises à jour."
                               : "Mise à jour des tarifs effectuée : aucune ligne d'article n'a été mise à jour. Veuillez vérifier que les nombres de taux de base ont bien été définis pour les articles à mettre à jour.");

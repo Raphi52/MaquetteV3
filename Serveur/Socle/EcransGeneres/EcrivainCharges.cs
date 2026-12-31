@@ -82,7 +82,7 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         var agent = await AgentV2Async(geste, ct);
         var id = await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_GREFFE"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
+            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
             ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_ARTGR"] = groupe!.Id, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_ID_UTLST"] = agent,
             ["ARTCL_TYPE_ARTICLE"] = groupe.Type, ["ARTCL_STATUT"] = "A", ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
         }, ct);
@@ -108,9 +108,9 @@ internal sealed class EcrivainCharges : IEcrivainEcran
             if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
             var nouveau = c.Statut == "A" ? "S" : "A";
             var agentStatut = await AgentV2Async(geste, ct);
-            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_STATUT = @statut WHERE ARTCL_CODE_ARTICLE_RIG = @code", ct,
+            await geste.EcrireAsync("UPDATE fac.Article SET Statut = @statut WHERE CodeArticle = @code", ct,
                 new SqlParameter("@statut", nouveau), new SqlParameter("@code", c.Code));
-            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_DATE_CREATION = @maintenant, ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST) WHERE ARTCL_ID_ARTCL = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @maintenant, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@agent", (object?)agentStatut ?? DBNull.Value), new SqlParameter("@id", c.Id));
             var autres = geste.Demande.Valeurs.Keys.Any(k => k is not (ColActive or ColCode));
             var traceStatut = new TraceGeste("reglage", $"la charge {c.Code}", idTexte, "a modifie", new { Statut = c.Statut }, new { Statut = nouveau });
@@ -146,18 +146,18 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         var agent = await AgentV2Async(geste, ct);
         var id = await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = c.Code, ["ARTCL_CODE_ARTICLE_GREFFE"] = c.Code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
+            ["ARTCL_CODE_ARTICLE_RIG"] = c.Code, ["ARTCL_CODE_ARTICLE_RIG"] = c.Code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
             ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_ARTGR"] = groupe?.Id, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_ID_UTLST"] = agent,
             ["ARTCL_TYPE_ARTICLE"] = groupe?.Type ?? c.Type, ["ARTCL_STATUT"] = "A", ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
         }, ct);
         // m_RepercuterChargeModif : chaque pere de l'ancienne version porte aussi la nouvelle.
         var peres = await geste.EcrireAsync("""
-            INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS)
-            SELECT DISTINCT X_ARTCP_ID_ARTCL_PERE, @nouveau FROM v2.ARTICLE_COMPOSITION WHERE X_ARTCP_ID_ARTCL_FILS = @ancien
+            INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris)
+            SELECT DISTINCT IdArticle, @nouveau FROM fac.ArticleComposant WHERE IdArticleCompris = @ancien
             """, ct, new SqlParameter("@nouveau", id), new SqlParameter("@ancien", c.Id));
         // m_RecreerLienCategorie : les categories de ventilation de l'ancienne version, si la base les a.
         bool ventilation;
-        await using (var r = await geste.LireAsync("SELECT CASE WHEN OBJECT_ID(N'v2.ARTICLE_VENTIL_CATEGORIE') IS NULL THEN 0 ELSE 1 END", ct))
+        await using (var r = await geste.LireAsync("SELECT CASE WHEN OBJECT_ID(N'fac.ArticleVentilation') IS NULL THEN 0 ELSE 1 END", ct))
             ventilation = await r.ReadAsync(ct) && r.GetInt32(0) == 1;
         if (ventilation)
             await geste.EcrireAsync("""
@@ -188,9 +188,9 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         var texte = (saisie ?? "").Trim();
         if (texte.Length == 0) { erreurs.Add(new(ColGroupe, GroupeVide)); return null; }
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ARTGR_ID_ARTGR, ARTGR_TYPE_ARTICLE, ARTGR_LIBELLE_GROUPE FROM v2.ARTICLE_GROUPE
-            WHERE ARTGR_TYPE_ARTICLE <> 'PR' AND (ARTGR_LIBELLE_GROUPE = @g OR CAST(ARTGR_ID_ARTGR AS varchar(12)) = @g)
-            ORDER BY ARTGR_ID_ARTGR
+            SELECT TOP (1) Id AS ARTGR_ID_ARTGR, TypeArticle AS ARTGR_TYPE_ARTICLE, Libelle AS ARTGR_LIBELLE_GROUPE FROM fac.GroupeArticle
+            WHERE TypeArticle <> 'PR' AND (Libelle = @g OR CAST(Id AS varchar(12)) = @g)
+            ORDER BY Id
             """, ct, new SqlParameter("@g", texte));
         if (await r.ReadAsync(ct)) return new Groupe(r.GetInt32(0), FormeLigne.Texte(r, "ARTGR_TYPE_ARTICLE"), FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE"));
         erreurs.Add(new(ColGroupe, $"« {texte} » n'est pas un groupe de charge du greffe (ARTICLE_GROUPE hors articles principaux) : {GroupeVide}"));
@@ -199,7 +199,7 @@ internal sealed class EcrivainCharges : IEcrivainEcran
 
     private static async Task<bool> CodeExisteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @code", ct, new SqlParameter("@code", code));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Article WHERE CodeArticle = @code", ct, new SqlParameter("@code", code));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
     }
@@ -207,10 +207,10 @@ internal sealed class EcrivainCharges : IEcrivainEcran
     private static async Task<Charge?> ChargeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT a.ARTCL_ID_ARTCL, a.ARTCL_CODE_ARTICLE_RIG, a.ARTCL_LIBELLE, a.ARTCL_TYPE_ARTICLE, a.ARTCL_PRIX_UHT, a.ARTCL_DATE_APPLICATION, a.ARTCL_STATUT,
-                   a.ARTCL_ID_ARTGR, g.ARTGR_LIBELLE_GROUPE
-            FROM v2.ARTICLE AS a WITH (UPDLOCK) LEFT JOIN v2.ARTICLE_GROUPE AS g ON g.ARTGR_ID_ARTGR = a.ARTCL_ID_ARTGR
-            WHERE a.ARTCL_ID_ARTCL = @id AND a.ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI')
+            SELECT a.Id AS ARTCL_ID_ARTCL, a.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, a.Libelle AS ARTCL_LIBELLE, a.TypeArticle AS ARTCL_TYPE_ARTICLE, a.PrixUnitaire AS ARTCL_PRIX_UHT, a.DateApplication AS ARTCL_DATE_APPLICATION, a.Statut AS ARTCL_STATUT,
+                   a.IdGroupeArticle AS ARTCL_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE
+            FROM fac.Article AS a WITH (UPDLOCK) LEFT JOIN fac.GroupeArticle AS g ON g.Id = a.IdGroupeArticle
+            WHERE a.Id = @id AND a.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Charge(r.GetInt32(0), FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"), FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE"),

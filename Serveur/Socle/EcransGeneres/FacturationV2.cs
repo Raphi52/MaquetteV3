@@ -819,9 +819,9 @@ internal static class FacturationV2
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "v2.ARTICLE_COMPOSITION", "X_ARTCP_CLASSEMENT", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT f.ARTCL_CODE_ARTICLE_RIG, ISNULL(c.X_ARTCP_QUANTITE, 1) FROM v2.ARTICLE_COMPOSITION AS c
-            JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @t ORDER BY {(classement ? "c.X_ARTCP_CLASSEMENT, " : "")}c.X_ARTCP_ID_ARTCL_FILS
+            SELECT f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
+            JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @t ORDER BY {(classement ? "c.Ordre, " : "")}c.IdArticleCompris
             """, ct, new SqlParameter("@t", idTitre));
         while (await r.ReadAsync(ct))
             if (!r.IsDBNull(0)) composition.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));
@@ -1134,15 +1134,15 @@ internal static class FacturationV2
     /// (LecteurNotificationsLc, lot 24 du plan-0b5d53ce) chiffre chaque notification comme RIG v2 (RetournerMontantNotif).</summary>
     internal static async Task<string?> CorrespondanceAsync(SqlConnection cnx, SqlTransaction? tx, string code, DateTime date, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP", ct) || !await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP_PERIODE", ct))
+        if (!await LecteurArticles.TableAsync(cnx, tx, "fac.CorrespondanceArticle", ct) || !await LecteurArticles.TableAsync(cnx, tx, "fac.PeriodeTarif", ct))
             return code;
         var lignes = new List<(string? Base, string? Corresp, int Periode, DateTime? DebutPeriode)>();
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT ac.ARTCO_CODE_ARTICLE_BASE, ac.ARTCO_CODE_ARTICLE_CORRESP, ac.ARTCO_ID_ARCOP, p.ARCOP_DATE_DEBUT
-            FROM v2.ARTICLE_CORRESP AS ac LEFT JOIN v2.ARTICLE_CORRESP_PERIODE AS p ON p.ARCOP_ID_ARCOP = ac.ARTCO_ID_ARCOP
-            WHERE ac.ARTCO_REGROUPEMENT = (SELECT TOP (1) x.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS x
-                                           WHERE x.ARTCO_CODE_ARTICLE_CORRESP = @c OR x.ARTCO_CODE_ARTICLE_BASE = @c)
-            ORDER BY ac.ARTCO_ID_ARTCO
+            SELECT ac.CodeArticleRemplace AS ARTCO_CODE_ARTICLE_BASE, ac.CodeArticle AS ARTCO_CODE_ARTICLE_CORRESP, ac.IdPeriodeTarif AS ARTCO_ID_ARCOP, p.DateDebut
+            FROM fac.CorrespondanceArticle AS ac LEFT JOIN fac.PeriodeTarif AS p ON p.Id = ac.IdPeriodeTarif
+            WHERE ac.Regroupement = (SELECT TOP (1) x.Regroupement FROM fac.CorrespondanceArticle AS x
+                                           WHERE x.CodeArticle = @c OR x.CodeArticleRemplace = @c)
+            ORDER BY ac.Id
             """, ct, new SqlParameter("@c", code)))
             while (await r.ReadAsync(ct))
                 lignes.Add((r.IsDBNull(0) ? null : r.GetString(0).Trim(), r.IsDBNull(1) ? null : r.GetString(1).Trim(),
@@ -1153,9 +1153,9 @@ internal static class FacturationV2
         int periode;
         DateTime? debut, fin;
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) ARCOP_ID_ARCOP, ARCOP_DATE_DEBUT, ARCOP_DATE_FIN FROM v2.ARTICLE_CORRESP_PERIODE
-            WHERE (ARCOP_DATE_DEBUT IS NULL OR ARCOP_DATE_DEBUT <= @d) AND (ARCOP_DATE_FIN IS NULL OR ARCOP_DATE_FIN > @d)
-            ORDER BY ARCOP_DATE_DEBUT
+            SELECT TOP (1) Id, DateDebut, DateFin AS ARCOP_DATE_FIN FROM fac.PeriodeTarif
+            WHERE (DateDebut IS NULL OR DateDebut <= @d) AND (DateFin IS NULL OR DateFin > @d)
+            ORDER BY DateDebut
             """, ct, new SqlParameter("@d", date)))
         {
             if (!await r.ReadAsync(ct)) return code;
@@ -1330,7 +1330,7 @@ internal static class FacturationV2
     private static async Task<(int Id, string Type)?> ArticleParCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ARTCL_ID_ARTCL, ISNULL(RTRIM(ARTCL_TYPE_ARTICLE), '') FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c ORDER BY ARTCL_ID_ARTCL
+            SELECT TOP (1) Id AS ARTCL_ID_ARTCL, ISNULL(RTRIM(TypeArticle), '') FROM fac.Article WHERE CodeArticle = @c ORDER BY Id
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : null;
     }
@@ -1647,7 +1647,7 @@ internal static class FacturationV2
 
     private static async Task<string> LibelleAsync(GesteEnCours geste, int idArticle, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(ARTCL_LIBELLE, '') FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id", ct, new SqlParameter("@id", idArticle));
+        await using var r = await geste.LireAsync("SELECT ISNULL(Libelle, '') FROM fac.Article WHERE Id = @id", ct, new SqlParameter("@id", idArticle));
         return await r.ReadAsync(ct) ? r.GetString(0) : "";
     }
 
@@ -1730,8 +1730,8 @@ internal static class FacturationV2
     {
         var ceps = new List<(string Article, string Nombre, string Condition)>();
         await using (var r = await geste.LireAsync("""
-            SELECT CEPAR_CODE_ARTICLE, ISNULL(CEPAR_NOMBRE, '1') AS Nombre, ISNULL(CEPAR_CONDITION, '') AS Condition
-            FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'I' ORDER BY CEPAR_NUM_ORDRE, CEPAR_ID_CEPAR
+            SELECT CodeArticle AS CEPAR_CODE_ARTICLE, ISNULL(Nombre, '1') AS Nombre, ISNULL(Condition, '') AS Condition
+            FROM fac.ArticleParEvenement WHERE TypeEvenement = @c AND Famille = 'I' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@c", codeEve)))
             while (await r.ReadAsync(ct)) ceps.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE"), FormeLigne.Texte(r, "Nombre"), FormeLigne.Texte(r, "Condition")));
         var articles = new List<ArticleDemande>();

@@ -129,8 +129,8 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
             return IssueGeste.Refuser($"Rien à enregistrer : le taux {t.Code} garde son libellé et ses comptes.");
 
         await geste.EcrireAsync("""
-            UPDATE v2.ARTICLE_TVA SET ARTTV_LIBELLE = @libelle, ARTTV_COMPTE = @compte, ARTTV_COMPTE_EMOL = @emol
-            WHERE ARTTV_ID_ARTTV = @id
+            UPDATE fac.TauxTva SET Libelle = @libelle, NumeroCompteTva = @compte, NumeroCompteEmolument = @emol
+            WHERE Id = @id
             """, ct, new SqlParameter("@libelle", libelle), new SqlParameter("@compte", compte.Numero), new SqlParameter("@emol", emol.Numero),
             new SqlParameter("@id", t.Id));
         var crees = await CreerComptesAsync(geste, t.Id, libelle, t.Valeur, compte, emol, ct);
@@ -146,12 +146,12 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         var idTexte = geste.Demande.Ids.FirstOrDefault() ?? "";
         if (CriteresConsultation.Entier(idTexte) is not { } n || await TauxAsync(geste, n, ct) is not { } t)
             return IssueGeste.Refuser($"Taux de TVA introuvable dans la base du greffe ({idTexte}).");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTTV = @id", ct, new SqlParameter("@id", t.Id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.GroupeArticle WHERE IdTauxTva = @id", ct, new SqlParameter("@id", t.Id)))
         {
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return IssueGeste.Refuser(IssueGeste.Ligne(idTexte, Utilise));
         }
-        await geste.EcrireAsync("DELETE FROM v2.ARTICLE_TVA WHERE ARTTV_ID_ARTTV = @id", ct, new SqlParameter("@id", t.Id));
+        await geste.EcrireAsync("DELETE FROM fac.TauxTva WHERE Id = @id", ct, new SqlParameter("@id", t.Id));
         var trace = new TraceGeste("reglage", $"le taux de TVA {t.Code}", idTexte, "a supprime",
             new { t.Code, t.Libelle, Taux = LecteurTauxTva.Taux(t.Valeur), Application = FormeLigne.Date(t.Application), t.Compte }, null);
         return IssueGeste.Ecrit($"Taux de TVA {t.Code} supprimé ({EnPourcent(t.Valeur)}).", [idTexte], trace);
@@ -210,7 +210,7 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
 
     private static async Task<bool> CodeExisteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE_TVA WHERE ARTTV_CODE = @code", ct, new SqlParameter("@code", code));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.TauxTva WHERE Code = @code", ct, new SqlParameter("@code", code));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
     }
@@ -218,8 +218,8 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
     private static async Task<Taux?> TauxAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT ARTTV_ID_ARTTV, ARTTV_CODE, ARTTV_LIBELLE, CAST(ARTTV_TAUX_TVA AS float) AS Taux, ARTTV_DATE_APPLICATION, ARTTV_COMPTE, ARTTV_COMPTE_EMOL
-            FROM v2.ARTICLE_TVA WITH (UPDLOCK) WHERE ARTTV_ID_ARTTV = @id
+            SELECT Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE, Libelle AS ARTTV_LIBELLE, CAST(Taux AS float) AS Taux, DateApplication AS ARTTV_DATE_APPLICATION, NumeroCompteTva AS ARTTV_COMPTE, NumeroCompteEmolument AS ARTTV_COMPTE_EMOL
+            FROM fac.TauxTva WITH (UPDLOCK) WHERE Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Taux(r.GetInt32(0), FormeLigne.Texte(r, "ARTTV_CODE"), FormeLigne.Texte(r, "ARTTV_LIBELLE"), r.IsDBNull(3) ? 0 : r.GetDouble(3),

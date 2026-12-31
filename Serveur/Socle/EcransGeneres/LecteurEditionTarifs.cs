@@ -75,7 +75,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
             return (null, new ChampEnErreur(CritereEtat, $"« {CritereEtat} » : {string.Join(", ", EtatsEdites)} (les types d'états de RIG v2), « {etat} » saisi."));
         var debuts = (saisie(CritereFiltre) ?? "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList();
         if (debuts.FirstOrDefault(x => x.Length > 18) is { } long_)
-            return (null, new ChampEnErreur(CritereFiltre, $"« {CritereFiltre} » : un début de code a 18 caractères au plus (ARTCL_CODE_ARTICLE_GREFFE), « {long_} » en a {long_.Length}."));
+            return (null, new ChampEnErreur(CritereFiltre, $"« {CritereFiltre} » : un début de code a 18 caractères au plus (ARTCL_CODE_ARTICLE_RIG), « {long_} » en a {long_.Length}."));
         string[] types = type == TypePrincipaux ? ["PR"] : type == TypeTitres ? ["TI"] : ["TI", "PR"];
         return (new CriteresTarif(jour, debuts, types, type, etat), null);
     }
@@ -194,7 +194,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     /// <summary>La version en vigueur d'un code greffe (ChargementSQL, ARTICLE.cls:95-100 : appliquee le jour choisi, active, la plus recente).</summary>
     internal static string EnVigueur(string s, string code) => $"""
         (SELECT TOP (1) ev.ARTCL_ID_ARTCL, ev.ARTCL_TYPE_ARTICLE, ev.ARTCL_PRIX_UHT, ev.ARTCL_ID_ARTGR, ev.ARTCL_NB_TX_BASE, ev.ARTCL_NB_TX_BASE_FRAIS
-         FROM {s}ARTICLE AS ev WHERE ev.ARTCL_CODE_ARTICLE_GREFFE = {code} AND ev.ARTCL_DATE_APPLICATION <= @le AND ev.ARTCL_STATUT = 'A'
+         FROM {s}ARTICLE AS ev WHERE ev.ARTCL_CODE_ARTICLE_RIG = {code} AND ev.ARTCL_DATE_APPLICATION <= @le AND ev.ARTCL_STATUT = 'A'
          ORDER BY ev.ARTCL_DATE_APPLICATION DESC, ev.ARTCL_ID_ARTCL DESC)
         """;
 
@@ -211,16 +211,16 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     /// <paramref name="ids"/> s'il est donne. Rend le FROM et le WHERE, pour que l'etat y ajoute ses composants.</summary>
     private static (string From, string Where) Versions(string s, CriteresTarif c, int[]? ids)
     {
-        var filtre = c.Debuts.Count == 0 ? "" : "AND (" + string.Join(" OR ", c.Debuts.Select((_, i) => $"v.ARTCL_CODE_ARTICLE_GREFFE LIKE @f{i}")) + ")";
+        var filtre = c.Debuts.Count == 0 ? "" : "AND (" + string.Join(" OR ", c.Debuts.Select((_, i) => $"v.ARTCL_CODE_ARTICLE_RIG LIKE @f{i}")) + ")";
         var liste = ids is null ? "" : ids.Length == 0 ? "AND 1 = 0" : $"AND v.ARTCL_ID_ARTCL IN ({string.Join(", ", ids)})";
         var from = $"""
-            (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.ARTCL_CODE_ARTICLE_GREFFE ORDER BY a.ARTCL_DATE_APPLICATION DESC, a.ARTCL_ID_ARTCL DESC) AS Rang
+            (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.ARTCL_CODE_ARTICLE_RIG ORDER BY a.ARTCL_DATE_APPLICATION DESC, a.ARTCL_ID_ARTCL DESC) AS Rang
              FROM {s}ARTICLE AS a WHERE a.ARTCL_DATE_APPLICATION <= @le AND a.ARTCL_STATUT = 'A') AS v
             {Prix(s, "v", "pv")}
             OUTER APPLY (SELECT SUM({Ttc("pk", "kq.Q")}) AS Ttc,
                                 SUM(ROUND({Ttc("pk", "kq.Q")} - (pk.Ht + pk.Bo + pk.De + pk.Inpi) * kq.Q, 2)) AS Tva,
                                 SUM(ISNULL(kv.ARTCL_NB_TX_BASE, 0) * kq.Q) AS TauxBase, SUM(ISNULL(kv.ARTCL_NB_TX_BASE_FRAIS, 0) * kq.Q) AS TauxTransport
-                         FROM (SELECT kf.ARTCL_CODE_ARTICLE_GREFFE AS Code, ISNULL(kc.X_ARTCP_QUANTITE, 1) AS Q {CompositionRetenue(s, "v.ARTCL_ID_ARTCL")}) AS kq
+                         FROM (SELECT kf.ARTCL_CODE_ARTICLE_RIG AS Code, ISNULL(kc.X_ARTCP_QUANTITE, 1) AS Q {CompositionRetenue(s, "v.ARTCL_ID_ARTCL")}) AS kq
                          CROSS APPLY {EnVigueur(s, "kq.Code")} AS kv
                          {Prix(s, "kv", "pk")}
                          WHERE v.ARTCL_TYPE_ARTICLE = 'TI') AS ti
@@ -250,7 +250,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     {
         var (from, where) = Versions(s, c, ids);
         return $"""
-            SELECT v.ARTCL_ID_ARTCL AS Id, ISNULL(v.ARTCL_CODE_ARTICLE_GREFFE, '') AS Code, ISNULL(v.ARTCL_LIBELLE, '') AS Libelle,
+            SELECT v.ARTCL_ID_ARTCL AS Id, ISNULL(v.ARTCL_CODE_ARTICLE_RIG, '') AS Code, ISNULL(v.ARTCL_LIBELLE, '') AS Libelle,
                    ISNULL(v.ARTCL_TYPE_ARTICLE, '') AS Type, x.PR_PRIX_UHT AS Ht, x.PR_MT_TVA AS Tva, x.PR_MT_TTC AS Ttc, x.PR_TX_BASE AS TauxBase
             FROM {from}
             WHERE {where}
@@ -276,22 +276,22 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
             : "CAST(NULL AS varchar(255))";
         return $"""
             SELECT {(processus ? "mp.MDPRC_CODE_PROSS, LEFT(mp.MDPRC_LIBELLE, 70) AS MDPRC_LIBELLE" : "'' AS MDPRC_CODE_PROSS, '' AS MDPRC_LIBELLE")},
-                   v.ARTCL_CODE_ARTICLE_GREFFE AS PR_CODE_ARTICLE_RIG, LEFT(v.ARTCL_LIBELLE, 255) AS PR_LIBELLE, x.PR_PRIX_UHT, v.ARTCL_TYPE_ARTICLE AS PR_TYPE_ARTICLE,
+                   v.ARTCL_CODE_ARTICLE_RIG AS PR_CODE_ARTICLE_RIG, LEFT(v.ARTCL_LIBELLE, 255) AS PR_LIBELLE, x.PR_PRIX_UHT, v.ARTCL_TYPE_ARTICLE AS PR_TYPE_ARTICLE,
                    CAST('19000101' AS datetime) AS PR_DATE_APPLICATION, v.ARTCL_STATUT AS PR_STATUT, x.PR_TX_BASE, x.PR_TX_TRANS, {categorie} AS PR_CATEGORIE,
-                   0 AS ARTCL_ID_ARTCL, v.ARTCL_CODE_ARTICLE_GREFFE AS PR_CODE_ARTICLE_GREFFE, x.PR_MT_TVA, x.PR_MT_TTC,
+                   0 AS ARTCL_ID_ARTCL, v.ARTCL_CODE_ARTICLE_RIG AS PR_CODE_ARTICLE_GREFFE, x.PR_MT_TVA, x.PR_MT_TTC,
                    CONCAT(ch.CodeRig, CASE WHEN ch.Q > 1 THEN CONCAT(' x ', ch.Q) ELSE '' END) AS CH_CODE_ARTICLE_RIG, LEFT(ch.Libelle, 255) AS CH_LIBELLE,
                    CAST(chv.ARTCL_PRIX_UHT * ch.Q AS decimal(13, 3)) AS CH_PRIX_UHT, ISNULL(ch.Type, '') AS CH_TYPE_ARTICLE,
                    CAST('19000101' AS datetime) AS CH_DATE_APPLICATION, ISNULL(ch.Statut, '') AS CH_STATUT, ISNULL(ch.Code, '') AS CH_CODE_ARTICLE_GREFFE
             FROM {from}
-            OUTER APPLY (SELECT kf.ARTCL_CODE_ARTICLE_RIG AS CodeRig, kf.ARTCL_CODE_ARTICLE_GREFFE AS Code, kf.ARTCL_LIBELLE AS Libelle, kf.ARTCL_TYPE_ARTICLE AS Type,
+            OUTER APPLY (SELECT kf.ARTCL_CODE_ARTICLE_RIG AS CodeRig, kf.ARTCL_CODE_ARTICLE_RIG AS Code, kf.ARTCL_LIBELLE AS Libelle, kf.ARTCL_TYPE_ARTICLE AS Type,
                                 kf.ARTCL_STATUT AS Statut, ISNULL(kc.X_ARTCP_QUANTITE, 1) AS Q, kc.X_ARTCP_CLASSEMENT AS Classement,
-                                ROW_NUMBER() OVER (PARTITION BY kf.ARTCL_CODE_ARTICLE_GREFFE ORDER BY kc.X_ARTCP_CLASSEMENT, kf.ARTCL_DATE_APPLICATION DESC) AS n
+                                ROW_NUMBER() OVER (PARTITION BY kf.ARTCL_CODE_ARTICLE_RIG ORDER BY kc.X_ARTCP_CLASSEMENT, kf.ARTCL_DATE_APPLICATION DESC) AS n
                          {CompositionRetenue(s, "v.ARTCL_ID_ARTCL")}) AS ch
             OUTER APPLY {EnVigueur(s, "ch.Code")} AS chv
             {pr}
             WHERE {where}
               AND (ch.n IS NULL OR ch.n = 1)
-            ORDER BY {(processus ? "mp.MDPRC_CODE_PROSS, " : "")}v.ARTCL_CODE_ARTICLE_GREFFE, ch.Classement
+            ORDER BY {(processus ? "mp.MDPRC_CODE_PROSS, " : "")}v.ARTCL_CODE_ARTICLE_RIG, ch.Classement
             """;
     }
 
@@ -300,9 +300,9 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
 
     /// <summary>« Articles - Processus » (m_PreparerRecordset2, frmEditionTarif.frm:613-652) : la requete de RIG v2, limitee aux codes edites.</summary>
     internal static string RequeteArticlesProcessus(string s, IReadOnlyCollection<string> codes) => $"""
-        SELECT DISTINCT ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, tra.Code AS MDPRC_CODE_PROSS, tra.Libelle AS MDPRC_LIBELLE
+        SELECT DISTINCT ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, tra.Code AS MDPRC_CODE_PROSS, tra.Libelle AS MDPRC_LIBELLE
         {QuiAjoutent} JOIN {s}ARTICLE ON ARTCL_CODE_ARTICLE_RIG = ajo.value
-        WHERE ARTCL_CODE_ARTICLE_GREFFE IN ({string.Join(", ", codes.Select(c => "'" + c.Replace("'", "''", StringComparison.Ordinal) + "'"))})
-        ORDER BY ARTCL_CODE_ARTICLE_GREFFE, MDPRC_CODE_PROSS
+        WHERE ARTCL_CODE_ARTICLE_RIG IN ({string.Join(", ", codes.Select(c => "'" + c.Replace("'", "''", StringComparison.Ordinal) + "'"))})
+        ORDER BY ARTCL_CODE_ARTICLE_RIG, MDPRC_CODE_PROSS
         """;
 }

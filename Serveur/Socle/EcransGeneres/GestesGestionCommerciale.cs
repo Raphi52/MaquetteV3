@@ -903,8 +903,8 @@ internal static class GestesGestionCommerciale
     private static async Task<string?> LibelleArticleAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(ARTCL_LIBELLE, '') FROM v2.ARTICLE
-            WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= @le AND ARTCL_STATUT = 'A' ORDER BY ARTCL_DATE_APPLICATION DESC
+            SELECT TOP (1) ISNULL(Libelle, '') FROM fac.Article
+            WHERE CodeArticle = @c AND DateApplication <= @le AND Statut = 'A' ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@c", code), new SqlParameter("@le", geste.Maintenant));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }
@@ -949,7 +949,7 @@ internal static class GestesGestionCommerciale
             var enSommeil = new List<string>();
             foreach (var code in origine.Select(a => a.Code))
             {
-                await using var r = await geste.LireAsync("SELECT TOP (1) ARTCL_STATUT FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c", ct, new SqlParameter("@c", code));
+                await using var r = await geste.LireAsync("SELECT TOP (1) Statut AS ARTCL_STATUT FROM fac.Article WHERE CodeArticle = @c", ct, new SqlParameter("@c", code));
                 if (!await r.ReadAsync(ct)) introuvables.Add(code);
                 else if (!r.IsDBNull(0) && r.GetString(0).Trim() == "S") enSommeil.Add(code);
             }
@@ -1441,7 +1441,7 @@ internal static class GestesGestionCommerciale
         var enSommeil = new List<string>();
         foreach (var code in origine.Select(a => a.Code))
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) ARTCL_STATUT FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c", ct, new SqlParameter("@c", code));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Statut AS ARTCL_STATUT FROM fac.Article WHERE CodeArticle = @c", ct, new SqlParameter("@c", code));
             if (!await r.ReadAsync(ct)) introuvables.Add(code);
             else if (!r.IsDBNull(0) && r.GetString(0).Trim() == "S") enSommeil.Add(code);
         }

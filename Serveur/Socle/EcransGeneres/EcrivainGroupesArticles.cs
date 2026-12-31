@@ -49,7 +49,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_GROUPE", ct))
+        if (!await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "fac.GroupeArticle", ct))
             return IssueGeste.Refuser("La base du greffe n'a pas de groupes d'articles (ARTICLE_GROUPE).");
         if (geste.Demande.Type == TypeGeste.Ajouter) return await AjouterAsync(geste, ct);
         var id = geste.Demande.Ids.FirstOrDefault() ?? "";
@@ -100,8 +100,8 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
             return IssueGeste.Refuser("Rien à enregistrer : le libellé, le compte et son intitulé gardent leurs valeurs.");
         // MiseAJour (:185-191) reecrit les cinq colonnes ; le type et le taux, inchanges.
         await geste.EcrireAsync("""
-            UPDATE v2.ARTICLE_GROUPE SET ARTGR_LIBELLE_GROUPE = @l, ARTGR_COMPTE_VENTE = @c, ARTGR_LIBELLE_COMPTE_VENTE = @i, ARTGR_TYPE_ARTICLE = @t,
-                ARTGR_ID_ARTTV = @tva WHERE ARTGR_ID_ARTGR = @id
+            UPDATE fac.GroupeArticle SET Libelle = @l, NumeroCompteVente = @c, LibelleCompteVente = @i, TypeArticle = @t,
+                IdTauxTva = @tva WHERE Id = @id
             """, ct, new SqlParameter("@l", libelle), new SqlParameter("@c", (object?)compte ?? DBNull.Value), new SqlParameter("@i", (object?)intitule ?? DBNull.Value),
             new SqlParameter("@t", g.Type), new SqlParameter("@tva", g.IdTva), new SqlParameter("@id", g.Id));
         return IssueGeste.Ecrit($"Groupe « {libelle} » enregistré.", [id],
@@ -111,12 +111,12 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
 
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, GroupeLu g, string id, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_ID_ARTGR = @id", ct, new SqlParameter("@id", g.Id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Article WHERE IdGroupeArticle = @id", ct, new SqlParameter("@id", g.Id)))
         {
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return IssueGeste.Refuser(IssueGeste.Ligne(id, Utilise));
         }
-        await geste.EcrireAsync("DELETE FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = @id", ct, new SqlParameter("@id", g.Id));
+        await geste.EcrireAsync("DELETE FROM fac.GroupeArticle WHERE Id = @id", ct, new SqlParameter("@id", g.Id));
         return IssueGeste.Ecrit($"Groupe « {Nom(g.Id, g.Libelle)} » supprimé.", [id],
             new TraceGeste("reglage", $"le groupe d'articles {Nom(g.Id, g.Libelle)}", id, "a supprime", new { g.Libelle, g.Type, g.CodeTva }, null));
     }
@@ -129,7 +129,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
         if (saisi.Length == 0) { erreurs.Add(new(ColGroupe, LibelleVide)); return ""; }
         if (saisi.Length > 50) { erreurs.Add(new(ColGroupe, $"« {ColGroupe} » : 50 caractères au plus (ARTGR_LIBELLE_GROUPE), la saisie en a {saisi.Length}.")); return ""; }
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.ARTICLE_GROUPE WHERE UPPER(LTRIM(RTRIM(ARTGR_LIBELLE_GROUPE))) = UPPER(@l) AND (@sauf IS NULL OR ARTGR_ID_ARTGR <> @sauf)
+            SELECT COUNT(*) FROM fac.GroupeArticle WHERE UPPER(LTRIM(RTRIM(Libelle))) = UPPER(@l) AND (@sauf IS NULL OR Id <> @sauf)
             """, ct, new SqlParameter("@l", saisi), new SqlParameter("@sauf", (object?)sauf ?? DBNull.Value));
         await r.ReadAsync(ct);
         if (r.GetInt32(0) > 0) erreurs.Add(new(ColGroupe, Doublon));
@@ -153,7 +153,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     {
         if (type is "BO" or "DE" or "IN")
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) ARTTV_ID_ARTTV, ARTTV_CODE FROM v2.ARTICLE_TVA WHERE ARTTV_TAUX_TVA = 0 ORDER BY ARTTV_DATE_APPLICATION DESC", ct);
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE FROM fac.TauxTva WHERE Taux = 0 ORDER BY DateApplication DESC", ct);
             if (!await r.ReadAsync(ct)) { erreurs.Add(new(ColCodeTva, $"Le type {type} impose un taux de TVA à 0 % : la base du greffe n'en a aucun. Créez-le dans « Taux de TVA ».")); return null; }
             var zero = (r.GetInt32(0), r.GetString(1).Trim());
             if (saisi.Length > 0 && !saisi.Equals(zero.Item2, StringComparison.OrdinalIgnoreCase))
@@ -167,9 +167,9 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
         var tresorerie = await DemandeClotureeV2.TresorerieAsync(geste, ct);
         var proposes = new List<(int Id, string Code)>();
         await using (var r = await geste.LireAsync("""
-            SELECT ARTTV_ID_ARTTV, ARTTV_CODE FROM v2.ARTICLE_TVA
-            WHERE @tous = 1 OR LEFT(ISNULL(ARTTV_COMPTE, ''), 4) = '4457' OR ARTTV_CODE = 'OOOO'
-            ORDER BY ARTTV_CODE
+            SELECT Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE FROM fac.TauxTva
+            WHERE @tous = 1 OR LEFT(ISNULL(NumeroCompteTva, ''), 4) = '4457' OR Code = 'OOOO'
+            ORDER BY Code
             """, ct, new SqlParameter("@tous", !tresorerie)))
             while (await r.ReadAsync(ct)) proposes.Add((r.GetInt32(0), r.GetString(1).Trim()));
         if (proposes.FirstOrDefault(p => p.Code.Equals(saisi, StringComparison.OrdinalIgnoreCase)) is { Code: not null } choisi) return choisi;
@@ -180,9 +180,9 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     private static async Task<GroupeLu?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT g.ARTGR_ID_ARTGR, g.ARTGR_LIBELLE_GROUPE, g.ARTGR_TYPE_ARTICLE, g.ARTGR_ID_ARTTV, t.ARTTV_CODE, g.ARTGR_COMPTE_VENTE, g.ARTGR_LIBELLE_COMPTE_VENTE
-            FROM v2.ARTICLE_GROUPE AS g WITH (UPDLOCK) LEFT JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_ID_ARTTV = g.ARTGR_ID_ARTTV
-            WHERE g.ARTGR_ID_ARTGR = @id
+            SELECT g.Id AS ARTGR_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE, g.TypeArticle AS ARTGR_TYPE_ARTICLE, g.IdTauxTva AS ARTGR_ID_ARTTV, t.Code AS ARTTV_CODE, g.NumeroCompteVente AS ARTGR_COMPTE_VENTE, g.LibelleCompteVente AS ARTGR_LIBELLE_COMPTE_VENTE
+            FROM fac.GroupeArticle AS g WITH (UPDLOCK) LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
+            WHERE g.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new GroupeLu(r.GetInt32(0), FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE"), FormeLigne.Texte(r, "ARTGR_TYPE_ARTICLE"), r.GetInt32(3),

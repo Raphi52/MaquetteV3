@@ -175,11 +175,11 @@ internal sealed class LecteurPlanComptable : IRechercheEcran
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
             SELECT TOP (@plafond) c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, c.CCPTE_NATURE, c.CCPTE_SENS_SAISIE, c.CCPTE_CENTRALISABLE, c.CCPTE_POINTABLE,
-                   c.CCPTE_DATE_SOMMEIL, c.CCPTE_BLOC_NOTES, c.CCPTE_REPORT_AUTO, c.CCPTE_PRIVE, t.ARTTV_COMPTE,
+                   c.CCPTE_DATE_SOMMEIL, c.CCPTE_BLOC_NOTES, c.CCPTE_REPORT_AUTO, c.CCPTE_PRIVE, t.NumeroCompteTva AS ARTTV_COMPTE,
                    (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_NUMERO_COMPTE = c.CCPTE_NUMERO_COMPTE) AS Ecritures,
                    COUNT(*) OVER () AS Total
             FROM v2.COMPTA_COMPTE AS c
-            LEFT JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_ID_ARTTV = c.CCPTE_ID_TVA
+            LEFT JOIN fac.TauxTva AS t ON t.Id = c.CCPTE_ID_TVA
             WHERE 1 = 1 {f.EnSuite}
             ORDER BY c.CCPTE_NUMERO_COMPTE
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
@@ -785,7 +785,7 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
                 string compte;
                 if (colonnes.TryGetValue(fin_, out var col)) compte = await ParametreAsync(col);
                 else if (parts.Length > 6 && decimal.TryParse(parts[6], NumberStyles.Number, CultureInfo.InvariantCulture, out var taux))
-                    compte = (await LignesAsync("SELECT TOP (1) ARTTV_COMPTE FROM v2.ARTICLE_TVA WHERE ARTTV_TAUX_TVA = @t AND (ARTTV_COMPTE IS NOT NULL OR ARTTV_COMPTE_EMOL IS NOT NULL)",
+                    compte = (await LignesAsync("SELECT TOP (1) NumeroCompteTva AS ARTTV_COMPTE FROM fac.TauxTva WHERE Taux = @t AND (NumeroCompteTva IS NOT NULL OR NumeroCompteEmolument IS NOT NULL)",
                         new SqlParameter("@t", taux))).FirstOrDefault()?[0].Trim() ?? "";
                 else continue;
                 if (compte.Length > 0) resultats[compte] = resultats.GetValueOrDefault(compte) + tva;

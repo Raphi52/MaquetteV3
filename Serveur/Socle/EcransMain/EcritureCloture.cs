@@ -1407,7 +1407,7 @@ public static class EcritureCloture
     {
         var total = 0;
         foreach (var c in codes)
-            total += await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'I'", ct,
+            total += await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM fac.ArticleParEvenement WHERE TypeEvenement = @c AND Famille = 'I'", ct,
                                                   new SqlParameter("@c", c)) is int n ? n : 0;
         return total;
     }

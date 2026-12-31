@@ -242,7 +242,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var faits = new List<string>();
         if (renomme is not null)
         {
-            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_CODE_ARTICLE_RIG = @c, ARTCL_CODE_ARTICLE_GREFFE = @c WHERE ARTCL_ID_ARTCL = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Article SET CodeArticle = @c, CodeArticle = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", renomme), new SqlParameter("@id", a.Id));
             faits.Add($"code {renomme} (période « {maPeriode!.Libelle} »)");
         }
@@ -308,7 +308,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         {
             foreach (var lien in lignee.Liens.Where(l => l.Base == v.Code || l.Corresp == v.Code))
             {
-                await geste.EcrireAsync("DELETE FROM v2.ARTICLE_CORRESP WHERE ARTCO_ID_ARTCO = @id", ct, new SqlParameter("@id", lien.Id));
+                await geste.EcrireAsync("DELETE FROM fac.CorrespondanceArticle WHERE Id = @id", ct, new SqlParameter("@id", lien.Id));
                 demandesLiens.Add($"Suppression du lien entre articles {lien.Base} -> {lien.Corresp}");
             }
             await SupprimerVersionAsync(geste, v.Id, ct);
@@ -371,8 +371,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         // Les autres articles (ARTICLE.ChangeStatut) : toutes les lignes du code, puis la date et l'agent de la version.
         foreach (var v in autresAChanger)
         {
-            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_STATUT = @s WHERE ARTCL_CODE_ARTICLE_RIG = @c", ct, new SqlParameter("@s", statut), new SqlParameter("@c", v.Code));
-            await geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_DATE_CREATION = @m, ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST) WHERE ARTCL_ID_ARTCL = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Article SET Statut = @s WHERE CodeArticle = @c", ct, new SqlParameter("@s", statut), new SqlParameter("@c", v.Code));
+            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", (object?)agent ?? DBNull.Value), new SqlParameter("@id", v.Id));
         }
         if (autresAChanger.Count > 0) faits.Add($"{(statut == "S" ? "mis en sommeil" : "réactivés")} aussi : {string.Join(", ", autresAChanger.Select(v => v.Code))}");
@@ -572,8 +572,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (groupe is null)
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) g.ARTGR_ID_ARTGR FROM v2.ARTICLE_GROUPE AS g INNER JOIN v2.ARTICLE_TVA AS t ON g.ARTGR_ID_ARTTV = t.ARTTV_ID_ARTTV
-                WHERE g.ARTGR_TYPE_ARTICLE = 'PR' ORDER BY t.ARTTV_DATE_APPLICATION DESC
+                SELECT TOP (1) g.Id AS ARTGR_ID_ARTGR FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
+                WHERE g.TypeArticle = 'PR' ORDER BY t.DateApplication DESC
                 """, ct);
             if (await r.ReadAsync(ct)) groupe = r.GetInt32(0);
         }
@@ -586,7 +586,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
 
         var valeurs = new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_GREFFE"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix,
+            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix,
             ["ARTCL_TYPE_ARTICLE"] = type, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_STATUT"] = "A",
             ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_UTLST"] = agent, ["ARTCL_ID_ARTGR"] = groupe,
             ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
@@ -637,7 +637,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var demandes = new List<string>();
         foreach (var lien in lignee.Liens)
         {
-            await geste.EcrireAsync("DELETE FROM v2.ARTICLE_CORRESP WHERE ARTCO_ID_ARTCO = @id", ct, new SqlParameter("@id", lien.Id));
+            await geste.EcrireAsync("DELETE FROM fac.CorrespondanceArticle WHERE Id = @id", ct, new SqlParameter("@id", lien.Id));
             demandes.Add($"Suppression du lien entre articles {lien.Base} -> {lien.Corresp}");
         }
         foreach (var v in versions)
@@ -769,9 +769,9 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         var v = saisie.Trim();
         if (v.Length == 0 || v.Equals(AucuneCategorie, StringComparison.OrdinalIgnoreCase)) return (null, null);
-        if (!await TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_CATEGORIE", ct)) return (null, "La base du greffe n'a pas de catégories d'articles (ARTICLE_CATEGORIE).");
+        if (!await TableAsync(geste.Base, geste.Transaction, "fac.CategorieArticle", ct)) return (null, "La base du greffe n'a pas de catégories d'articles (ARTICLE_CATEGORIE).");
         var toutes = new List<(int Id, string Libelle)>();
-        await using (var r = await geste.LireAsync("SELECT ARTCA_ID_ARTCA, ISNULL(ARTCA_LIBELLE, '') FROM v2.ARTICLE_CATEGORIE ORDER BY ARTCA_ID_ARTCA", ct))
+        await using (var r = await geste.LireAsync("SELECT Id AS ARTCA_ID_ARTCA, ISNULL(Libelle, '') FROM fac.CategorieArticle ORDER BY Id", ct))
             while (await r.ReadAsync(ct)) toutes.Add((r.GetInt32(0), r.GetString(1).Trim()));
         var t = toutes.FirstOrDefault(c => c.Libelle.Equals(v, StringComparison.OrdinalIgnoreCase) || c.Id.ToString(CultureInfo.InvariantCulture) == v);
         if (t.Libelle is not null) return (t.Id, null);
@@ -810,9 +810,9 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     private static async Task<int?> ChargeDisponibleAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE
-            WHERE ARTCL_CODE_ARTICLE_RIG = @code AND (ARTCL_TYPE_ARTICLE IN ('BO', 'IN') OR ARTCL_TYPE_ARTICLE LIKE 'D%') AND ARTCL_STATUT = 'A'
-            ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL DESC
+            SELECT TOP (1) Id AS ARTCL_ID_ARTCL FROM fac.Article
+            WHERE CodeArticle = @code AND (TypeArticle IN ('BO', 'IN') OR TypeArticle LIKE 'D%') AND Statut = 'A'
+            ORDER BY DateApplication DESC, Id DESC
             """, ct, new SqlParameter("@code", code));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
@@ -823,8 +823,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         var liens = new List<(int Fils, int Quantite, string Code)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.X_ARTCP_ID_ARTCL_FILS, c.X_ARTCP_QUANTITE, f.ARTCL_CODE_ARTICLE_RIG FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id AND f.ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI') ORDER BY f.ARTCL_DATE_APPLICATION DESC, ISNULL(c.X_ARTCP_CLASSEMENT, 0)
+            SELECT c.IdArticleCompris AS X_ARTCP_ID_ARTCL_FILS, c.Quantite AS X_ARTCP_QUANTITE, f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI') ORDER BY f.DateApplication DESC, ISNULL(c.Ordre, 0)
             """, ct, new SqlParameter("@id", id)))
             while (await r.ReadAsync(ct)) liens.Add((r.GetInt32(0), r.IsDBNull(1) ? 1 : r.GetInt32(1), r.GetString(2).Trim()));
         var retenues = new List<(int, int)>();
@@ -839,13 +839,13 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         if (remplacer)
             await geste.EcrireAsync("""
-                DELETE FROM v2.ARTICLE_COMPOSITION WHERE X_ARTCP_ID_ARTCL_PERE = @id
-                    AND X_ARTCP_ID_ARTCL_FILS IN (SELECT ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI'))
+                DELETE FROM fac.ArticleComposant WHERE IdArticle = @id
+                    AND IdArticleCompris IN (SELECT Id FROM fac.Article WHERE TypeArticle NOT IN ('PR', 'TI'))
                 """, ct, new SqlParameter("@id", idArticle));
         var rang = 0;
         foreach (var (fils, quantite) in charges)
             await geste.EcrireAsync("""
-                INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT) VALUES (@pere, @fils, @q, @rang)
+                INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite, Ordre) VALUES (@pere, @fils, @q, @rang)
                 """, ct, new SqlParameter("@pere", idArticle), new SqlParameter("@fils", fils), new SqlParameter("@q", quantite), new SqlParameter("@rang", ++rang));
     }
 
@@ -855,13 +855,13 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         if (remplacer)
             await geste.EcrireAsync("""
-                DELETE FROM v2.ARTICLE_COMPOSITION WHERE X_ARTCP_ID_ARTCL_PERE = @id
-                    AND X_ARTCP_ID_ARTCL_FILS IN (SELECT ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_TYPE_ARTICLE IN ('PR', 'TI'))
+                DELETE FROM fac.ArticleComposant WHERE IdArticle = @id
+                    AND IdArticleCompris IN (SELECT Id FROM fac.Article WHERE TypeArticle IN ('PR', 'TI'))
                 """, ct, new SqlParameter("@id", idTitre));
         var rang = 0;
         foreach (var (fils, quantite) in composants)
             await geste.EcrireAsync("""
-                INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT) VALUES (@pere, @fils, @q, @rang)
+                INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite, Ordre) VALUES (@pere, @fils, @q, @rang)
                 """, ct, new SqlParameter("@pere", idTitre), new SqlParameter("@fils", fils), new SqlParameter("@q", quantite), new SqlParameter("@rang", ++rang));
     }
 
@@ -879,7 +879,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                 if (r.GetName(i) != "ARTCL_ID_ARTCL") valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
         valeurs["ARTCL_CODE_ARTICLE_RIG"] = code;
-        valeurs["ARTCL_CODE_ARTICLE_GREFFE"] = code;
+        valeurs["ARTCL_CODE_ARTICLE_RIG"] = code;
         valeurs["ARTCL_DATE_APPLICATION"] = geste.Maintenant.Date;
         valeurs["ARTCL_DATE_CREATION"] = geste.Maintenant;
         if (agent is not null) valeurs["ARTCL_ID_UTLST"] = agent;
@@ -904,8 +904,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         int? id = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= @m AND ARTCL_STATUT = 'A'
-            ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL DESC
+            SELECT TOP (1) Id AS ARTCL_ID_ARTCL FROM fac.Article WHERE CodeArticle = @c AND DateApplication <= @m AND Statut = 'A'
+            ORDER BY DateApplication DESC, Id DESC
             """, ct, new SqlParameter("@c", code), new SqlParameter("@m", geste.Maintenant)))
             if (await r.ReadAsync(ct)) id = r.GetInt32(0);
         return id is { } v ? await ArticleAsync(geste.Base, geste.Transaction, v, ct) : null;
@@ -934,20 +934,20 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     /// <summary>Une version supprimee (:327-337) : ses compositions et charges, sa ventilation de categorie, puis sa ligne.</summary>
     private static async Task SupprimerVersionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await geste.EcrireAsync("DELETE FROM v2.ARTICLE_COMPOSITION WHERE X_ARTCP_ID_ARTCL_PERE = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("DELETE FROM fac.ArticleComposant WHERE IdArticle = @id", ct, new SqlParameter("@id", id));
         await EffacerVentilationAsync(geste, id, ct);
-        await geste.EcrireAsync("DELETE FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("DELETE FROM fac.Article WHERE Id = @id", ct, new SqlParameter("@id", id));
     }
 
     private static async Task EffacerVentilationAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        if (await TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_VENTIL_CATEGORIE", ct))
-            await geste.EcrireAsync("DELETE FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = @id", ct, new SqlParameter("@id", id));
+        if (await TableAsync(geste.Base, geste.Transaction, "fac.ArticleVentilation", ct))
+            await geste.EcrireAsync("DELETE FROM fac.ArticleVentilation WHERE IdArticle = @id", ct, new SqlParameter("@id", id));
     }
 
     private static async Task CopierVentilationAsync(GesteEnCours geste, int source, int cible, CancellationToken ct)
     {
-        if (await TableAsync(geste.Base, geste.Transaction, "v2.ARTICLE_VENTIL_CATEGORIE", ct))
+        if (await TableAsync(geste.Base, geste.Transaction, "fac.ArticleVentilation", ct))
             await geste.EcrireAsync("""
                 INSERT INTO v2.ARTICLE_VENTIL_CATEGORIE (X_ARTVC_ID_ARTCL, X_ARTVC_ID_ARTCA, X_ARTVC_TAUX_IMPUTATION)
                 SELECT @cible, X_ARTVC_ID_ARTCA, X_ARTVC_TAUX_IMPUTATION FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = @source
@@ -956,29 +956,29 @@ internal sealed class EcrivainArticles : IEcrivainEcran
 
     /// <summary>L'agent et l'heure d'un article dont les liens changent (« if (hasModifiedLinks) », :411-415).</summary>
     private static Task AuteurAsync(GesteEnCours geste, int id, int? agent, CancellationToken ct)
-        => geste.EcrireAsync("UPDATE v2.ARTICLE SET ARTCL_DATE_CREATION = @m, ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST) WHERE ARTCL_ID_ARTCL = @id", ct,
+        => geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", (object?)agent ?? DBNull.Value), new SqlParameter("@id", id));
 
     /// <summary>Le premier titre dont la version <paramref name="id"/> est un composant ; null s'il n'y en a pas.</summary>
     private static async Task<string?> TitreDeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) p.ARTCL_CODE_ARTICLE_RIG FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE
-            WHERE c.X_ARTCP_ID_ARTCL_FILS = @id ORDER BY p.ARTCL_CODE_ARTICLE_RIG
+            SELECT TOP (1) p.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticle
+            WHERE c.IdArticleCompris = @id ORDER BY p.CodeArticle
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }
 
     private static async Task<bool> CodeExisteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @code", ct, new SqlParameter("@code", code));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Article WHERE CodeArticle = @code", ct, new SqlParameter("@code", code));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
     }
 
     private static async Task<bool> AuteurObligatoireAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID('v2.ARTICLE'), 'ARTCL_ID_UTLST', 'AllowsNull')", ct);
+        await using var r = await geste.LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID('fac.Article'), 'IdCompte', 'AllowsNull')", ct);
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetInt32(0) == 0;
     }
 

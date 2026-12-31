@@ -304,7 +304,7 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
                 if (racine is null) erreurs.Add(new ChampEnErreur(LecteurPlanComptable.ColTva, "Seul un compte de classe 2, 6 ou 7 porte un compte de TVA."));
                 else
                 {
-                    await using var r = await geste.LireAsync("SELECT TOP (1) ARTTV_ID_ARTTV FROM v2.ARTICLE_TVA WHERE ARTTV_COMPTE = @c AND ARTTV_COMPTE LIKE @racine ORDER BY ARTTV_ID_ARTTV", ct,
+                    await using var r = await geste.LireAsync("SELECT TOP (1) Id AS ARTTV_ID_ARTTV FROM fac.TauxTva WHERE NumeroCompteTva = @c AND NumeroCompteTva LIKE @racine ORDER BY Id", ct,
                         new SqlParameter("@c", tvaSaisie), new SqlParameter("@racine", racine + "%"));
                     if (await r.ReadAsync(ct)) idTva = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
                     else erreurs.Add(new ChampEnErreur(LecteurPlanComptable.ColTva, $"Aucun taux de TVA n'a le compte {tvaSaisie} (racine {racine}) : choisissez-en un de « Taux de TVA »."));
@@ -912,8 +912,8 @@ internal static class VentilationTvaV2
     internal static async Task<(double Taux, string Compte)?> TauxAsync(GesteEnCours geste, string compte, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT CAST(ISNULL(t.ARTTV_TAUX_TVA, 0) AS float) AS Taux, t.ARTTV_COMPTE FROM v2.COMPTA_COMPTE AS c
-            INNER JOIN v2.ARTICLE_TVA AS t ON c.CCPTE_ID_TVA = t.ARTTV_ID_ARTTV WHERE c.CCPTE_NUMERO_COMPTE = @c
+            SELECT CAST(ISNULL(t.Taux, 0) AS float) AS Taux, t.NumeroCompteTva AS ARTTV_COMPTE FROM v2.COMPTA_COMPTE AS c
+            INNER JOIN fac.TauxTva AS t ON c.CCPTE_ID_TVA = t.Id WHERE c.CCPTE_NUMERO_COMPTE = @c
             """, ct, new SqlParameter("@c", compte));
         if (!await r.ReadAsync(ct)) return null;
         return (r.GetDouble(0), FormeLigne.Texte(r, "ARTTV_COMPTE").Trim());

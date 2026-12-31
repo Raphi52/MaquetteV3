@@ -2903,9 +2903,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return false;
         var version = await FacturationV2.CorrespondanceAsync(geste, titre, date, ct) ?? titre;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.ARTICLE_COMPOSITION AS c
-            JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE RTRIM(p.ARTCL_CODE_ARTICLE_RIG) = @t AND RTRIM(f.ARTCL_CODE_ARTICLE_RIG) = @c
+            SELECT TOP (1) 1 FROM fac.ArticleComposant AS c
+            JOIN fac.Article AS p ON p.Id = c.IdArticle JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE RTRIM(p.CodeArticle) = @t AND RTRIM(f.CodeArticle) = @c
             """, ct, new SqlParameter("@t", version), new SqlParameter("@c", code));
         return await r.ReadAsync(ct);
     }

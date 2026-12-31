@@ -635,12 +635,12 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         string codeGreffe, type, libelle;
         decimal prix;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) ARTCL_ID_ARTCL, ISNULL(NULLIF(LTRIM(RTRIM(ARTCL_CODE_ARTICLE_GREFFE)), ''), LTRIM(RTRIM(ARTCL_CODE_ARTICLE_RIG))),
-                   LTRIM(RTRIM(ARTCL_TYPE_ARTICLE)), ISNULL(ARTCL_LIBELLE, ''), ISNULL(ARTCL_PRIX_UHT, 0)
-            FROM v2.ARTICLE
-            WHERE {(parCodeRig ? "ARTCL_CODE_ARTICLE_RIG = @c" : "(ARTCL_CODE_ARTICLE_GREFFE = @c OR ARTCL_CODE_ARTICLE_RIG = @c)")}
-              AND ARTCL_STATUT = 'A' AND ARTCL_DATE_APPLICATION <= @le {(parCodeRig ? "" : "AND ARTCL_TYPE_ARTICLE IN ('PR', 'TI')")}
-            ORDER BY CASE WHEN ARTCL_CODE_ARTICLE_GREFFE = @c THEN 0 ELSE 1 END, ARTCL_DATE_APPLICATION DESC
+            SELECT TOP (1) Id AS ARTCL_ID_ARTCL, ISNULL(NULLIF(LTRIM(RTRIM(CodeArticle)), ''), LTRIM(RTRIM(CodeArticle))),
+                   LTRIM(RTRIM(TypeArticle)), ISNULL(Libelle, ''), ISNULL(PrixUnitaire, 0)
+            FROM fac.Article
+            WHERE {(parCodeRig ? "CodeArticle = @c" : "(CodeArticle = @c OR CodeArticle = @c)")}
+              AND Statut = 'A' AND DateApplication <= @le {(parCodeRig ? "" : "AND TypeArticle IN ('PR', 'TI')")}
+            ORDER BY CASE WHEN CodeArticle = @c THEN 0 ELSE 1 END, DateApplication DESC
             """, ct, new SqlParameter("@c", code.Trim()), new SqlParameter("@le", geste.Maintenant.Date.AddDays(1).AddSeconds(-1))))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -661,9 +661,9 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "v2.ARTICLE_COMPOSITION", "X_ARTCP_CLASSEMENT", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT f.ARTCL_CODE_ARTICLE_RIG, ISNULL(c.X_ARTCP_QUANTITE, 1) FROM v2.ARTICLE_COMPOSITION AS c
-            INNER JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @t ORDER BY {(classement ? "c.X_ARTCP_CLASSEMENT, " : "")}f.ARTCL_CODE_ARTICLE_RIG
+            SELECT f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
+            INNER JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @t ORDER BY {(classement ? "c.Ordre, " : "")}f.CodeArticle
             """, ct, new SqlParameter("@t", idTitre));
         while (await r.ReadAsync(ct))
             if (!r.IsDBNull(0)) composition.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture)));

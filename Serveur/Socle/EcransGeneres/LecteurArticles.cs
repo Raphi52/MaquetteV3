@@ -233,11 +233,11 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     internal static async Task<List<(int Id, string Nom, string Tva)>> GroupesPrincipauxAsync(SqlConnection cnx, SqlTransaction? tx, CancellationToken ct)
     {
         var groupes = new List<(int, string, string)>();
-        if (!await TableAsync(cnx, tx, "v2.ARTICLE_GROUPE", ct)) return groupes;
+        if (!await TableAsync(cnx, tx, "fac.GroupeArticle", ct)) return groupes;
         await using var r = await Lire(cnx, tx, """
-            SELECT g.ARTGR_ID_ARTGR, g.ARTGR_LIBELLE_GROUPE, t.ARTTV_CODE, CAST(t.ARTTV_TAUX_TVA AS float) FROM v2.ARTICLE_GROUPE AS g
-            LEFT JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_ID_ARTTV = g.ARTGR_ID_ARTTV
-            WHERE g.ARTGR_TYPE_ARTICLE = 'PR' ORDER BY g.ARTGR_LIBELLE_GROUPE, g.ARTGR_ID_ARTGR
+            SELECT g.Id AS ARTGR_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE, t.Code AS ARTTV_CODE, CAST(t.Taux AS float) FROM fac.GroupeArticle AS g
+            LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
+            WHERE g.TypeArticle = 'PR' ORDER BY g.Libelle, g.Id
             """, ct);
         while (await r.ReadAsync(ct))
             groupes.Add((r.GetInt32(0), LecteurGroupesArticles.Nom(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1)),
@@ -250,36 +250,36 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     /// <summary>La categorie de l'article (OPE_DONNEES_COMMUNES_CATEGORIES.cs:36-45) : ARTCL_ID_ARTCA, a defaut la ventilation de plus fort taux.</summary>
     private static async Task<string> CategorieAsync(SqlConnection cnx, ArticleLu a, CancellationToken ct)
     {
-        if (!await TableAsync(cnx, null, "v2.ARTICLE_CATEGORIE", ct)) return a.IdCategorie?.ToString(CultureInfo.InvariantCulture) ?? AucuneCategorie;
-        var ventilation = await TableAsync(cnx, null, "v2.ARTICLE_VENTIL_CATEGORIE", ct);
+        if (!await TableAsync(cnx, null, "fac.CategorieArticle", ct)) return a.IdCategorie?.ToString(CultureInfo.InvariantCulture) ?? AucuneCategorie;
+        var ventilation = await TableAsync(cnx, null, "fac.ArticleVentilation", ct);
         var sql = a.IdCategorie is null && ventilation
-            ? "SELECT TOP (1) c.ARTCA_LIBELLE FROM v2.ARTICLE_VENTIL_CATEGORIE AS v JOIN v2.ARTICLE_CATEGORIE AS c ON c.ARTCA_ID_ARTCA = v.X_ARTVC_ID_ARTCA WHERE v.X_ARTVC_ID_ARTCL = @id ORDER BY v.X_ARTVC_TAUX_IMPUTATION DESC"
-            : "SELECT ARTCA_LIBELLE FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = @c";
+            ? "SELECT TOP (1) c.Libelle AS ARTCA_LIBELLE FROM fac.ArticleVentilation AS v JOIN fac.CategorieArticle AS c ON c.Id = v.IdCategorieArticle WHERE v.IdArticle = @id ORDER BY v.Taux DESC"
+            : "SELECT Libelle AS ARTCA_LIBELLE FROM fac.CategorieArticle WHERE Id = @c";
         await using var r = await Lire(cnx, null, sql, ct, new SqlParameter("@id", a.Id), new SqlParameter("@c", (object?)a.IdCategorie ?? DBNull.Value));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : AucuneCategorie;
     }
 
     private static async Task<string[][]> TitresComposesAsync(SqlConnection cnx, int id, CancellationToken ct)
         => await CriteresConsultation.SousListeAsync(cnx, """
-            SELECT DISTINCT p.ARTCL_CODE_ARTICLE_GREFFE, p.ARTCL_LIBELLE, p.ARTCL_STATUT FROM v2.ARTICLE_COMPOSITION AS c
-            JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE WHERE c.X_ARTCP_ID_ARTCL_FILS = @id AND p.ARTCL_TYPE_ARTICLE = 'TI'
-            """, r => [FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_GREFFE"), FormeLigne.Texte(r, "ARTCL_LIBELLE"), FormeLigne.Texte(r, "ARTCL_STATUT") == "S" ? "en sommeil" : "actif"],
+            SELECT DISTINCT p.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, p.Libelle AS ARTCL_LIBELLE, p.Statut AS ARTCL_STATUT FROM fac.ArticleComposant AS c
+            JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE c.IdArticleCompris = @id AND p.TypeArticle = 'TI'
+            """, r => [FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"), FormeLigne.Texte(r, "ARTCL_STATUT") == "S" ? "en sommeil" : "actif"],
             ct, new SqlParameter("@id", id));
 
     /// <summary>Les codes evenement du regroupement de l'article (OPE_DONNEES_COMMUNES_EVENEMENTS_JUDICIAIRES.cs:50-61), sinon de son code.</summary>
     private static async Task<string[][]> EvenementsAsync(SqlConnection cnx, string code, CancellationToken ct)
     {
-        if (!await TableAsync(cnx, null, "v2.CEP_ARTICLE", ct)) return [];
+        if (!await TableAsync(cnx, null, "fac.ArticleParEvenement", ct)) return [];
         var libelle = await TableAsync(cnx, null, "pcol.TypeEvenement", ct)
-            ? "(SELECT TOP (1) e.Libelle FROM pcol.TypeEvenement AS e WHERE e.Code = x.CEPAR_CODE_EVE_PRO)" : "''";
-        var lignee = await TableAsync(cnx, null, "v2.ARTICLE_CORRESP", ct)
+            ? "(SELECT TOP (1) e.Libelle FROM pcol.TypeEvenement AS e WHERE e.Code = x.TypeEvenement)" : "''";
+        var lignee = await TableAsync(cnx, null, "fac.CorrespondanceArticle", ct)
             ? """
-              OR x.CEPAR_CODE_ARTICLE IN (SELECT l.ARTCO_CODE_ARTICLE_BASE FROM v2.ARTICLE_CORRESP AS l WHERE l.ARTCO_REGROUPEMENT IN (SELECT g.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS g WHERE g.ARTCO_CODE_ARTICLE_BASE = @code OR g.ARTCO_CODE_ARTICLE_CORRESP = @code)
-                                          UNION SELECT l.ARTCO_CODE_ARTICLE_CORRESP FROM v2.ARTICLE_CORRESP AS l WHERE l.ARTCO_REGROUPEMENT IN (SELECT g.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS g WHERE g.ARTCO_CODE_ARTICLE_BASE = @code OR g.ARTCO_CODE_ARTICLE_CORRESP = @code))
+              OR x.CodeArticle IN (SELECT l.CodeArticleRemplace FROM fac.CorrespondanceArticle AS l WHERE l.Regroupement IN (SELECT g.Regroupement FROM fac.CorrespondanceArticle AS g WHERE g.CodeArticleRemplace = @code OR g.CodeArticle = @code)
+                                          UNION SELECT l.CodeArticle FROM fac.CorrespondanceArticle AS l WHERE l.Regroupement IN (SELECT g.Regroupement FROM fac.CorrespondanceArticle AS g WHERE g.CodeArticleRemplace = @code OR g.CodeArticle = @code))
               """ : "";
         return await CriteresConsultation.SousListeAsync(cnx, $"""
-            SELECT DISTINCT x.CEPAR_CODE_EVE_PRO AS Code, ISNULL({libelle}, '') AS Libelle FROM v2.CEP_ARTICLE AS x
-            WHERE x.CEPAR_CODE_EVE_PRO IS NOT NULL AND (x.CEPAR_CODE_ARTICLE = @code {lignee}) ORDER BY x.CEPAR_CODE_EVE_PRO
+            SELECT DISTINCT x.TypeEvenement AS Code, ISNULL({libelle}, '') AS Libelle FROM fac.ArticleParEvenement AS x
+            WHERE x.TypeEvenement IS NOT NULL AND (x.CodeArticle = @code {lignee}) ORDER BY x.TypeEvenement
             """, r => [FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Libelle")], ct, new SqlParameter("@code", code));
     }
 
@@ -312,19 +312,19 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     internal static async Task<Lignee> LigneeAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct)
     {
         var periodes = new List<PeriodeTarifaire>();
-        if (await TableAsync(cnx, tx, "v2.ARTICLE_CORRESP_PERIODE", ct))
+        if (await TableAsync(cnx, tx, "fac.PeriodeTarif", ct))
         {
-            await using var r = await Lire(cnx, tx, "SELECT ARCOP_ID_ARCOP, ARCOP_LIBELLE, ARCOP_DATE_DEBUT, ARCOP_DATE_FIN FROM v2.ARTICLE_CORRESP_PERIODE ORDER BY ARCOP_ID_ARCOP", ct);
+            await using var r = await Lire(cnx, tx, "SELECT Id, Libelle, DateDebut, DateFin AS ARCOP_DATE_FIN FROM fac.PeriodeTarif ORDER BY Id", ct);
             while (await r.ReadAsync(ct))
                 periodes.Add(new(r.GetInt32(0), r.GetString(1).Trim(), r.IsDBNull(2) ? null : r.GetDateTime(2), r.IsDBNull(3) ? null : r.GetDateTime(3)));
         }
         var liens = new List<LienArticle>();
-        if (await TableAsync(cnx, tx, "v2.ARTICLE_CORRESP", ct))
+        if (await TableAsync(cnx, tx, "fac.CorrespondanceArticle", ct))
         {
             await using var r = await Lire(cnx, tx, """
-                SELECT ac.ARTCO_ID_ARTCO, ac.ARTCO_CODE_ARTICLE_BASE, ac.ARTCO_CODE_ARTICLE_CORRESP, ac.ARTCO_REGROUPEMENT, ac.ARTCO_ID_ARCOP FROM v2.ARTICLE_CORRESP AS ac
-                WHERE ac.ARTCO_REGROUPEMENT = (SELECT TOP (1) x.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_CORRESP = @c OR x.ARTCO_CODE_ARTICLE_BASE = @c)
-                ORDER BY ac.ARTCO_ID_ARCOP, ac.ARTCO_ID_ARTCO
+                SELECT ac.Id AS ARTCO_ID_ARTCO, ac.CodeArticleRemplace AS ARTCO_CODE_ARTICLE_BASE, ac.CodeArticle AS ARTCO_CODE_ARTICLE_CORRESP, ac.Regroupement AS ARTCO_REGROUPEMENT, ac.IdPeriodeTarif AS ARTCO_ID_ARCOP FROM fac.CorrespondanceArticle AS ac
+                WHERE ac.Regroupement = (SELECT TOP (1) x.Regroupement FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticle = @c OR x.CodeArticleRemplace = @c)
+                ORDER BY ac.IdPeriodeTarif, ac.Id
                 """, ct, new SqlParameter("@c", code));
             while (await r.ReadAsync(ct))
                 liens.Add(new(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1).Trim(), r.IsDBNull(2) ? "" : r.GetString(2).Trim(),
@@ -393,8 +393,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         if (a.Type != "TI") return a.Prix;
         await using var r = await Lire(cnx, tx, """
-            SELECT ISNULL(SUM(c.X_ARTCP_QUANTITE * p.ARTCL_PRIX_UHT), 0) FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id AND p.ARTCL_TYPE_ARTICLE IN ('PR', 'TI')
+            SELECT ISNULL(SUM(c.Quantite * p.PrixUnitaire), 0) FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @id AND p.TypeArticle IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", a.Id));
         return await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
     }
@@ -404,8 +404,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var codes = new List<string>();
         await using var r = await Lire(cnx, tx, """
-            SELECT DISTINCT f.ARTCL_CODE_ARTICLE_RIG FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id AND f.ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI')
+            SELECT DISTINCT f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct)) codes.Add(r.GetString(0).Trim());
         return [.. codes.Order(StringComparer.Ordinal)];
@@ -418,9 +418,9 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var lus = new List<Composant>();
         await using var r = await Lire(cnx, tx, """
-            SELECT f.ARTCL_ID_ARTCL, f.ARTCL_CODE_ARTICLE_RIG, f.ARTCL_LIBELLE, c.X_ARTCP_QUANTITE, f.ARTCL_PRIX_UHT, f.ARTCL_STATUT
-            FROM v2.ARTICLE_COMPOSITION AS c JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id AND f.ARTCL_TYPE_ARTICLE IN ('PR', 'TI') ORDER BY ISNULL(c.X_ARTCP_CLASSEMENT, 0), f.ARTCL_CODE_ARTICLE_RIG
+            SELECT f.Id AS ARTCL_ID_ARTCL, f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, f.Libelle AS ARTCL_LIBELLE, c.Quantite, f.PrixUnitaire AS ARTCL_PRIX_UHT, f.Statut AS ARTCL_STATUT
+            FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @id AND f.TypeArticle IN ('PR', 'TI') ORDER BY ISNULL(c.Ordre, 0), f.CodeArticle
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct))
             lus.Add(new(r.GetInt32(0), r.GetString(1).Trim(), r.GetString(2).Trim(), r.IsDBNull(3) ? 0 : r.GetInt32(3), r.GetDecimal(4), r.IsDBNull(5) ? "" : r.GetString(5).Trim()));

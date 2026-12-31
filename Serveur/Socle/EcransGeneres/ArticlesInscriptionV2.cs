@@ -158,7 +158,7 @@ internal static class ArticlesInscriptionV2
     {
         foreach (var code in codes)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.ARTICLE WHERE RTRIM(ARTCL_CODE_ARTICLE_RIG) = @c", ct, new SqlParameter("@c", code));
+            await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM fac.Article WHERE RTRIM(CodeArticle) = @c", ct, new SqlParameter("@c", code));
             if (await r.ReadAsync(ct)) return code;
         }
         return null;

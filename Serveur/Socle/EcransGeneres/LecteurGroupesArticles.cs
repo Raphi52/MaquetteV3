@@ -39,18 +39,18 @@ internal sealed class LecteurGroupesArticles : ILecteurEcran
         => string.IsNullOrWhiteSpace(libelle) ? $"Groupe {id.ToString(CultureInfo.InvariantCulture)}" : libelle.Trim();
 
     private const string Requete = """
-        SELECT TOP (@plafond) g.ARTGR_ID_ARTGR, g.ARTGR_LIBELLE_GROUPE, g.ARTGR_TYPE_ARTICLE, g.ARTGR_COMPTE_VENTE, g.ARTGR_LIBELLE_COMPTE_VENTE,
-               t.ARTTV_CODE, t.ARTTV_LIBELLE, CAST(t.ARTTV_TAUX_TVA AS float) AS Taux,
-               (SELECT COUNT(*) FROM v2.ARTICLE AS a WHERE a.ARTCL_ID_ARTGR = g.ARTGR_ID_ARTGR) AS Articles,
+        SELECT TOP (@plafond) g.Id AS ARTGR_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE, g.TypeArticle AS ARTGR_TYPE_ARTICLE, g.NumeroCompteVente AS ARTGR_COMPTE_VENTE, g.LibelleCompteVente AS ARTGR_LIBELLE_COMPTE_VENTE,
+               t.Code AS ARTTV_CODE, t.Libelle AS ARTTV_LIBELLE, CAST(t.Taux AS float) AS Taux,
+               (SELECT COUNT(*) FROM fac.Article AS a WHERE a.IdGroupeArticle = g.Id) AS Articles,
                COUNT(*) OVER () AS Total
-        FROM v2.ARTICLE_GROUPE AS g
-        INNER JOIN v2.ARTICLE_TVA AS t ON t.ARTTV_ID_ARTTV = g.ARTGR_ID_ARTTV
-        ORDER BY g.ARTGR_LIBELLE_GROUPE, g.ARTGR_ID_ARTGR
+        FROM fac.GroupeArticle AS g
+        INNER JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
+        ORDER BY g.Libelle, g.Id
         """;
 
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(baseGreffe, null, "v2.ARTICLE_GROUPE", ct)) return new LignesLues([], 0);
+        if (!await LecteurArticles.TableAsync(baseGreffe, null, "fac.GroupeArticle", ct)) return new LignesLues([], 0);
         return await LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
     }
 

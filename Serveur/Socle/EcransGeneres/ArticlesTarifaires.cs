@@ -19,9 +19,9 @@ internal static class ArticlesTarifaires
     private static async Task<ArticleLu?> ArticleAsync(SqlConnection cnx, SqlTransaction? tx, DateTime le, string code, CancellationToken ct)
     {
         await using var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) ARTCL_ID_ARTCL, ARTCL_TYPE_ARTICLE, ARTCL_PRIX_UHT FROM v2.ARTICLE
-            WHERE ARTCL_CODE_ARTICLE_RIG = @code AND ARTCL_DATE_APPLICATION <= @le AND ARTCL_STATUT = 'A'
-            ORDER BY ARTCL_DATE_APPLICATION DESC
+            SELECT TOP (1) Id AS ARTCL_ID_ARTCL, TypeArticle AS ARTCL_TYPE_ARTICLE, PrixUnitaire AS ARTCL_PRIX_UHT FROM fac.Article
+            WHERE CodeArticle = @code AND DateApplication <= @le AND Statut = 'A'
+            ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@code", code), new SqlParameter("@le", le));
         if (!await r.ReadAsync(ct)) return null;
         return new ArticleLu(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1).Trim(), r.IsDBNull(2) ? 0m : r.GetDecimal(2));
@@ -34,9 +34,9 @@ internal static class ArticlesTarifaires
     private static async Task<double> ChargeAsync(SqlConnection cnx, SqlTransaction? tx, DateTime le, int id, string type, CancellationToken ct)
     {
         await using var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) a.ARTCL_PRIX_UHT FROM v2.ARTICLE AS a INNER JOIN v2.ARTICLE_COMPOSITION AS c ON a.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-            WHERE c.X_ARTCP_ID_ARTCL_PERE = @id AND a.ARTCL_TYPE_ARTICLE = @type AND a.ARTCL_DATE_APPLICATION <= @le AND a.ARTCL_STATUT = 'A'
-            ORDER BY a.ARTCL_ID_ARTCL DESC
+            SELECT TOP (1) a.PrixUnitaire AS ARTCL_PRIX_UHT FROM fac.Article AS a INNER JOIN fac.ArticleComposant AS c ON a.Id = c.IdArticleCompris
+            WHERE c.IdArticle = @id AND a.TypeArticle = @type AND a.DateApplication <= @le AND a.Statut = 'A'
+            ORDER BY a.Id DESC
             """, ct, new SqlParameter("@id", id), new SqlParameter("@type", type), new SqlParameter("@le", le));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? (double)r.GetDecimal(0) : 0;
     }
@@ -82,8 +82,8 @@ internal static class ArticlesTarifaires
             if (article.Type == "TI")
             {
                 await using var r = await LecteurArticles.Lire(cnx, null, """
-                    SELECT f.ARTCL_ID_ARTCL, ISNULL(f.ARTCL_PRIX_UHT, 0), CONVERT(int, ISNULL(c.X_ARTCP_QUANTITE, 1)) FROM v2.ARTICLE_COMPOSITION AS c
-                    JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS WHERE c.X_ARTCP_ID_ARTCL_PERE = @t AND f.ARTCL_STATUT = 'A'
+                    SELECT f.Id AS ARTCL_ID_ARTCL, ISNULL(f.PrixUnitaire, 0), CONVERT(int, ISNULL(c.Quantite, 1)) FROM fac.ArticleComposant AS c
+                    JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle = @t AND f.Statut = 'A'
                     """, ct, new SqlParameter("@t", article.Id));
                 while (await r.ReadAsync(ct)) composants.Add((r.GetInt32(0), r.GetDecimal(1), r.GetInt32(2)));
             }

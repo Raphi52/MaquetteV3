@@ -866,12 +866,12 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                                                                                  CancellationToken ct)
     {
         var liste = new List<FacturationV2.ArticleDemande>();
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_ARTICLE')", ct) is null or DBNull) return (liste, null);
-        var colCep = await RelancesRsurv.ColonnesAsync(geste, "v2.CEP_ARTICLE", ct);
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'fac.ArticleParEvenement')", ct) is null or DBNull) return (liste, null);
+        var colCep = await RelancesRsurv.ColonnesAsync(geste, "fac.ArticleParEvenement", ct);
         var lignes = new List<(string Article, string Condition, string Nombre)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT CEPAR_CODE_ARTICLE, CEPAR_CONDITION, {(colCep.Contains("CEPAR_NOMBRE") ? "CEPAR_NOMBRE" : "CAST('1' AS varchar(50)) AS CEPAR_NOMBRE")}
-            FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = 'IPCERTNOPP' AND CEPAR_TYPE_EP = 'I' ORDER BY {(colCep.Contains("CEPAR_NUM_ORDRE") ? "CEPAR_NUM_ORDRE, " : "")}CEPAR_ID_CEPAR
+            SELECT CodeArticle AS CEPAR_CODE_ARTICLE, Condition AS CEPAR_CONDITION, {(colCep.Contains("Nombre") ? "Nombre AS CEPAR_NOMBRE" : "CAST('1' AS varchar(50)) AS CEPAR_NOMBRE")}
+            FROM fac.ArticleParEvenement WHERE TypeEvenement = 'IPCERTNOPP' AND Famille = 'I' ORDER BY {(colCep.Contains("Ordre") ? "Ordre, " : "")}Id
             """, ct))
             while (await r.ReadAsync(ct))
                 lignes.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE").Trim(), FormeLigne.Texte(r, "CEPAR_CONDITION"), FormeLigne.Texte(r, "CEPAR_NOMBRE").Trim()));
