@@ -119,14 +119,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     - LA RECLAMATION NON FACTUREE DE LA DEMANDE REPRISE (DossierRCS.ReclamationsNonFacturees, DossierRCS.cs:1754-1756) : cochee d'office
 ///       (PROC_DAS.cs:927) et facturee a la validation comme au refus, le refus APRES elle (PROC_DAS.cs:953-962, :988-991 ; RIG_DEV, refus
 ///       D2607700078, facture 26-018282 : 26-RCDASREJ « le 18/03/2026 », puis 26-RCDASRET et le 801) -- la V3 ne passait pas la demande
-///       reprise au socle de la facture, qui ne la trouvait pas. NON REPRIS, nomme : pour une demande de l'INPI, RIG v2 coche la case selon
-///       les frais de reclamation envoyes a l'INPI (EVATDT_FRAIS_RECLAMATION, PROC_DAS.cs:827-844), la V3 selon le montant des lignes a
-///       facturer ; et il retire le 801 d'une reclamation d'un flux EDI quand DEMAT_EDITER_COURRIER_RECLAMATION vaut 0 (fiche 18051, :991-994).
+///       reprise au socle de la facture, qui ne la trouvait pas. Pour une demande de l'INPI, la case se coche selon
+///       les frais de reclamation envoyes a l'INPI (EVATDT_FRAIS_RECLAMATION, PROC_DAS.cs:827-844) ; le 801 des frais d'un flux EDI est
+///       retire quand DEMAT_EDITER_COURRIER_RECLAMATION vaut 0 (fiche 18051, :991-994) -- lot 23 du plan-30d57fd7, 31/12/2026.
 ///   NON REPRIS, dit au chef : le depot de beneficiaires d'un flux Infogreffe « BENh » dans le DAS (IsBenX, ETP_DEPOT.cs:935-955 : 21-BENxxx,
 ///   facture des relances SRBE, certificat LOT2_CDAS_CERTIF_BEN, lettres LOT2_ARECLARET_20 / LOT2_RECLAM_BEN) -- au guichet, RIG v2 ne propose
 ///   pas BEN, BENH ni BENM (R_CODEEVENEM_UTILISABLE_SAISIE 0 dans RIG_DEV), la V3 renvoie a « Dépôts bénéficiaires » ; la suppression de
-///   l'annonce par l'agent (_opeBodacc.Deleted, :1207) ; le courriel des editions d'une demande de l'INPI (INPI_MODELE_EMAIL_DAS*,
-///   PROC_DAS.cs:1126-1160) ; le code SUBST d'une piece confidentielle d'un flux (fiche 18175, ETP_DEPOT.cs:957-970).
+///   l'annonce par l'agent (_opeBodacc.Deleted, :1207) ; le code SUBST d'une piece confidentielle d'un flux (fiche 18175, ETP_DEPOT.cs:957-970).
+///   CE QUE RIG v2 ECRIT SANS QUE L'AGENT LE TAPE (lot 23 du plan-30d57fd7, 31/12/2026, 32 depots de RIG_DEV rejoues) :
+///     - le TEXTE d'un evenement (OPE_EVENEMENT.cs:93-95) et la DESCRIPTION d'un acte (« libelle du jj/mm/aaaa », OPE_ACTE_DEPOSE.cs:131-150) laisses vides : ceux du
+///       code, montres a « Vérifier » ; l'acte porte le nombre 1 et se commande (DepotsRcsV2.EcrireAsync) ;
+///     - le DEMANDEUR (EXPRIMER, OPE_FACTU_RCS.cs:234-255) avec ses references et son « à l'attention de » ; pour un flux, le PAYEUR est le client propose, au courriel du flux ;
+///     - le COURRIEL au deposant de l'INPI (PROC_DAS.cs:1126-1160 : INPI_MODELE_EMAIL_DAS, _RECLA ; _REFUS selon DAS_REFUS_MAIL_INPI, DAS_REFUS_MAIL au guichet), prepare et
+///       range, jamais envoye d'ici (FluxDepotDcaV2.PreparerCourrielAsync).
 /// </summary>
 // fix-ok: reprise Opus (lot 49 du plan-0b5d53ce, 12/12/2026) -- cause mesuree en relisant RIG v2 : type BODACC fige a A0107, RIMPO, WI 2439,
 // « Tarifer » et l'impression locale d'un remboursement absents (en-tete ci-dessus, chaque ecart cite a son fichier:ligne).
@@ -184,7 +189,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         GesteEcran.Cle(EtapeEvenement, ChampTexte), GesteEcran.Cle(EtapeEvenement, ChampAutresEvenements), GesteEcran.Cle(EtapeActes, ChampPiece),
         GesteEcran.Cle(EtapeActes, ChampDateActe), GesteEcran.Cle(EtapeActes, ChampDescription), GesteEcran.Cle(EtapeActes, ChampAutresActes),
         GesteEcran.Cle(EtapeComptes, ChampExercice), GesteEcran.Cle(EtapeComptes, ChampNouvelleCloture), GesteEcran.Cle(EtapeComptes, ChampNonApprobation),
-        .. ReclamationRefusV2.Saisies, GesteEcran.Cle(EtapeBodacc, ChampDescriptionModifs), .. FacturationV2.Saisies,
+        .. ReclamationRefusV2.Saisies, GesteEcran.Cle(EtapeDecision, ReclamationRefusV2.ChampAutresMotifs), GesteEcran.Cle(EtapeDecision, EcrivainComptesAnnuels.ChampFrais), GesteEcran.Cle(EtapeBodacc, ChampDescriptionModifs), .. FacturationV2.Saisies,
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation), .. EditionsRcsV2.Saisies(CasesEditions),
     ];
 
@@ -381,27 +386,59 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         // 7. Le motif d'un refus ou d'une reclamation.
         // Le motif (ReclamationRefusV2.MotifAsync : les colonnes du depot d'actes, R_CODEMOTIF_DAS_RECL et R_CODEMOTIF_DAS_REF).
         ReclamationRefusV2.MotifSaisi? motif = null;
+        IReadOnlyList<ReclamationRefusV2.MotifSaisi> autresMotifs = [];
         if (!valider)
         {
             var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "EstReclamationActes", "EstRefusActes", ct);
             erreurs.AddRange(erreursMotif);
             motif = lu;
+            (autresMotifs, var refusAutres) = await ReclamationRefusV2.AutresMotifsAsync(geste, "EstReclamationActes", "EstRefusActes", ct);
+            if (refusAutres is not null) erreurs.Add(IssueGeste.Champ(EtapeDecision, ReclamationRefusV2.ChampAutresMotifs, refusAutres));
         }
+        else if (Saisi(geste, EtapeDecision, ReclamationRefusV2.ChampAutresMotifs).Length > 0)
+            erreurs.Add(IssueGeste.Champ(EtapeDecision, ReclamationRefusV2.ChampAutresMotifs, "Un dépôt enregistré n'a pas de motif : choisissez « Réclamer » ou « Refuser », ou videz ce champ."));
+        if (Saisi(geste, EtapeDecision, ReclamationRefusV2.ChampDecision).Length == 0 && Saisi(geste, EtapeDecision, EcrivainComptesAnnuels.ChampFrais).Length > 0)
+            erreurs.Add(IssueGeste.Champ(EtapeDecision, EcrivainComptesAnnuels.ChampFrais, "Un dépôt enregistré n'a pas de frais de réclamation à saisir : choisissez « Réclamer » ou « Refuser », ou videz ce champ."));
         if (erreurs.Count > 0 || entite is null || dateArrivee is null) return IssueGeste.Refuser([.. erreurs]);
 
         if (valider && reprise is { Inpi: true } && await RapportFiscalSansPieceAsync(geste, reprise.Id, ct))
             avertissements.Add("L'INPI indique un dépôt de rapport relatif à l'impôt sur les bénéfices, mais aucune pièce PJ_253 n'est jointe.");
         var tarifer = modeFacturation == FacturationV2.ModeTarifer;
+        if (valider) await ProposerTextesAsync(geste, evenements, actes, ct);
         return valider
             ? await ValiderAsync(geste, entite, dateDepot!.Value, dateArrivee.Value, evenements, actes, codeExercice, exercice, clotureExercice,
                 nouvelleCloture, nonApprobation, codeBodacc, descriptionModifs, avertissements, reprise, reception, tarifer, ct)
-            : await RefuserOuReclamerAsync(geste, entite, dateArrivee.Value, refus, motif!, reprise, reception, tarifer, ct);
+            : await RefuserOuReclamerAsync(geste, entite, dateArrivee.Value, refus, motif!, autresMotifs, reprise, reception, tarifer, ct);
     }
 
     private static IEnumerable<string> Lignes(string zone)
         => zone.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(l => l.Length > 0);
 
     // ------------------------------------------------------------ LA VALIDATION
+
+    /// <summary>Le texte de chaque evenement et la description de chaque acte laisses vides : ceux que RIG v2 pose au choix du code (OPE_EVENEMENT.cs:93-95, OPE_ACTE_DEPOSE.cs:131-150).
+    /// Les premiers remplissent leur zone a « Vérifier ».</summary>
+    private static async Task ProposerTextesAsync(GesteEnCours geste, List<DepotsRcsV2.EvenementDepose> evenements, List<DepotsRcsV2.ActeSaisi> actes, CancellationToken ct)
+    {
+        async Task<string?> LibelleAsync(string table, string code)
+        {
+            await using var r = await geste.LireAsync($"SELECT NULLIF(RTRIM(LibelleDeveloppe), '') FROM {table} WHERE Code = @c", ct, new SqlParameter("@c", code));
+            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : null;
+        }
+        for (var i = 0; i < evenements.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(evenements[i].Texte) || await LibelleAsync("rcs.TypeEvenementRegistre", evenements[i].Code) is not { } texte) continue;
+            evenements[i] = evenements[i] with { Texte = texte };
+            if (i == 0) geste.Proposer(EtapeEvenement, ChampTexte, texte);
+        }
+        for (var i = 0; i < actes.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(actes[i].Description) || await LibelleAsync("rcs.TypeActe", actes[i].Abrege) is not { } libelle) continue;
+            var description = actes[i].Date is { } date ? $"{libelle} du {date:dd/MM/yyyy}" : libelle;
+            actes[i] = actes[i] with { Description = description };
+            if (i == 0) geste.Proposer(EtapeActes, ChampDescription, description);
+        }
+    }
 
     private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, DateTime dateDepot, DateTime dateArrivee,
         List<DepotsRcsV2.EvenementDepose> evenements, List<DepotsRcsV2.ActeSaisi> actes, string? codeExercice, ExerciceLu? exercice,
@@ -419,9 +456,12 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         var articles = await ArticlesAsync(geste, entite, gratuit, codeBodacc is not null && !rimpo, rimpo, taxeBodaccRimpo, demat, courrierInpi, ct);
         // La demande reprise est la demande en cours de RIG v2 : ses reclamations non facturees entrent dans « Ajout frais réclamation »
         // (DossierRCS.ReclamationsNonFacturees, DossierRCS.cs:1754-1756 ; PROC_DAS.cs:927, :988-991 ; RIG_DEV D2608200456, facture 26-019079).
+        var payeur = reprise is { Demat: true } ? await FluxDepotDcaV2.PayeurDepotActesAsync(geste, reprise.Id, ct) : null;
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, dateArrivee, demat.Inpi, ct,
-            idDemandeEnCours: reprise?.Id);
+            idDemandeEnCours: reprise?.Id, demat: demat.Demat, edi: demat.Edi, clientPropose: await EcrivainComptesAnnuels.ClientDuFluxAsync(geste, payeur, ct));
         if (facturation is null) return refusFacturation!;
+        facturation = facturation with { Interlocuteur = await EcrivainComptesAnnuels.InterlocuteurDuFluxAsync(geste, payeur, facturation.Client, facturation.Interlocuteur, reprise?.Evenement is not null, ct) };
+        var courriel = demat.Inpi ? await FluxDepotDcaV2.ModeleAsync(geste, "INPI_MODELE_EMAIL_DAS", ct) : null;
         if (tarifer) geste.Calculer($"Mode « {FacturationV2.ModeTarifer} » : ces articles seront tarifés sans facture ni édition de la facture, facturés plus tard.");
         var reglageEdition = await FacturationV2.ReglageAsync(geste, "DAS_EDITION", ct);
         // Le bordereau : la case « Numérisation manuelle » d'un depot dematerialise, sinon le reglage DAS_IMP_BNUM (ETP_DEPOT.cs:1252-1258).
@@ -493,15 +533,19 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             idClientFacture = facture.Facture.Client;
         }
 
-        // Les editions, au client d'expedition (la facture au client facture), dans la file du reglage DAS_EDITION.
-        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct);
+        await FluxDepotDcaV2.ExprimerAsync(geste, depot.IdDemande, idClientFacture, facturation.Interlocuteur, ct);
+
+        // Les editions, au client d'expedition (la facture au client facture), dans la file du reglage DAS_EDITION. Le client d'expedition garde son courriel, a la difference du depot de comptes :
+        // 27 lettres sur 28 (clients divers, juin 2025 a mars 2026, RIG_DEV).
+        var clientFacture = EcrivainComptesAnnuels.CourrielDuFlux(geste, payeur, facturation.Client, await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct));
         var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
             ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
-        // La file differee : celle du client d'expedition (PROC_DAS.FileDiffereeClientExpedition), aucune pour une demande de l'INPI (RIG_DEV,
-        // D2630200120 et D2630200109 : DMNED_LOT nul ; un flux Infogreffe, D2436600756 : AMIDCA).
+        // La file differee : celle du client d'expedition (PROC_DAS.FileDiffereeClientExpedition, :264-290, :1232), demande de l'INPI comprise -- 403 certificats de
+        // l'INPI sur 445 depuis decembre 2025 sont dans AMIDCA ; les deux lus en novembre (D2630200120, D2630200109) etaient l'exception.
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite,
             [.. EditionsRcsV2.Retenues(geste, EditionsValidation(depot.IdDemande, numeroDemande, entite.EstDossier, bordereau, demat, certificatInpi, clientFacture, expedition, parametres, immediat, tarifer))],
-            parametres, demat.Inpi ? "" : EditionsRcsV2.FileDifferee(reglageEdition, expedition), ct);
+            parametres, EditionsRcsV2.FileDifferee(reglageEdition, expedition), ct);
+        var deposants = courriel is null ? [] : await FluxDepotDcaV2.PreparerCourrielAsync(geste, [.. editions.Select(e => e.Id)], courriel, ct);
         int? idAnnonce = annonce is null ? null : await BodaccV2.EcrireAsync(geste, annonce, idAction, null, descriptionModifs, ct);
 
         var origine = reprise is null ? "" : reprise.EnReclamation
@@ -511,7 +555,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
                       $"{evenements.Count} évènement{(evenements.Count > 1 ? "s" : "")} ({string.Join(", ", evenements.Select(e => e.Code))}), " +
                       $"{actes.Count} acte{(actes.Count > 1 ? "s" : "")} ({string.Join(", ", actes.Select(a => a.Abrege))})" +
                       (traceExercice is null ? "" : $", {traceExercice.Objet}") +
-                      $" ; {(facture is not null ? facture.Message() : tarification!.Message())} ; {EditionsRcsV2.Message(editions)}" +
+                      $" ; {(facture is not null ? facture.Message() : tarification!.Message())} ; {EditionsRcsV2.Message(editions)}{EcrivainComptesAnnuels.CourrielPrepare(deposants)}" +
                       (annonce is null ? "." : $" ; {BodaccV2.Message(annonce)}.");
         foreach (var a in avertissements) message += " " + a;
         var traces = new List<TraceGeste> { DepotsRcsV2.Trace("dépôt d'actes", depot, entite, string.Join(",", evenements.Select(e => e.Code))) };
@@ -726,10 +770,13 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     }
 
     private static async Task<IssueGeste> RefuserOuReclamerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, DateTime dateArrivee, bool refus,
-        ReclamationRefusV2.MotifSaisi motif, DemandeReprise? reprise, DateTime? reception, bool tarifer, CancellationToken ct)
+        ReclamationRefusV2.MotifSaisi motif, IReadOnlyList<ReclamationRefusV2.MotifSaisi> autresMotifs, DemandeReprise? reprise, DateTime? reception, bool tarifer, CancellationToken ct)
     {
         var etat = refus ? "O" : "N";
         var circuit = DematDe(reprise);
+        // Les frais de reclamation envoyes a l'INPI (OPE_EVT_ATTENDU.cs:40-64, OPE_EVT_ATTENDU_DETAIL.cs:93-98 : la zone est commune a DCA et DAS).
+        var (fraisInpi, refusFrais) = await EcrivainComptesAnnuels.FraisInpiAsync(geste, circuit.Inpi, ct);
+        if (refusFrais is not null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDecision, EcrivainComptesAnnuels.ChampFrais, refusFrais));
         // L'envoi en recommande (PROC_DAS.IsRefusLrar / IsReclamationLrar, PROC_DAS.cs:152-162 : DAS_REFUS_LRAR, DAS_RECLAM_LRAR).
         var lrar = await FacturationV2.ReglageAsync(geste, refus ? "DAS_REFUS_LRAR" : "DAS_RECLAM_LRAR", ct) == "1";
         // Le refus facture (DAS_GENERE_FACTURE_REFUS) : 21-RCDASRET et sa lettre (_GetArticlesRefusDAS, PROC_DAS.cs:850-862) -- 806 en
@@ -742,6 +789,10 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
                 ? "Le greffe ne facture pas les refus de dépôt d'actes (DAS_GENERE_FACTURE_REFUS) : il n'y a rien à tarifer ; videz « Mode de facturation »."
                 : "Une réclamation n'a pas de facturation : il n'y a rien à tarifer ; videz « Mode de facturation ».");
         FacturationV2.Preparation? facturation = null;
+        var payeur = reprise is { Demat: true } ? await FluxDepotDcaV2.PayeurDepotActesAsync(geste, reprise.Id, ct) : null;
+        // Le courriel au deposant (PROC_DAS.cs:1131-1146) : une reclamation de l'INPI ; un refus, si le greffe refuse par courriel.
+        var courriel = !refus ? circuit.Inpi ? await FluxDepotDcaV2.ModeleAsync(geste, "INPI_MODELE_EMAIL_DAS_RECLA", ct) : null
+            : await FacturationV2.ReglageAsync(geste, circuit.Inpi ? "DAS_REFUS_MAIL_INPI" : "DAS_REFUS_MAIL", ct) == "1" ? await FluxDepotDcaV2.ModeleAsync(geste, "INPI_MODELE_EMAIL_DAS_REFUS", ct) : null;
         if (facturer)
         {
             List<FacturationV2.ArticleDemande> articles = [new("21-RCDASRET", 1, entite.Designation)];
@@ -750,9 +801,17 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             // demande reprise, cochees d'office (:927) --, PUIS ceux du refus (RIG_DEV, refus D2607700078, facture 26-018282 : 26-RCDASREJ
             // « le 18/03/2026 », puis 26-RCDASRET et sa lettre).
             var (prep, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, [], dateArrivee, circuit.Inpi, ct,
-                idDemandeEnCours: reprise?.Id, apresFrais: articles);
+                idDemandeEnCours: reprise?.Id, apresFrais: articles, demat: circuit.Demat, edi: circuit.Edi, clientPropose: await EcrivainComptesAnnuels.ClientDuFluxAsync(geste, payeur, ct));
             if (prep is null) return refusFacturation!;
             facturation = prep;
+        }
+        // Sans facture, la lettre part au client que l'etape « Facturation » propose (this.facture.clientexpe) : saisi, payeur du flux, dernier depot, siege, dirigeant.
+        // Aucun : le refus s'enregistre quand meme, sa lettre sans destinataire.
+        var (client, expeditionChoisie) = (facturation?.Client, facturation?.Expedition);
+        if (facturation is null)
+        {
+            (client, expeditionChoisie, var sansClient) = await FacturationV2.ClientsAsync(geste, entite, CodeProcessus, ct, await EcrivainComptesAnnuels.ClientDuFluxAsync(geste, payeur, ct), demat: circuit.Demat);
+            if (client is null && Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length > 0) return sansClient!;
         }
         // La lettre (PROC_DAS._DoGenererLesEditions, PROC_DAS.cs:1012-1099) : de refus LOT2_ARECLARET_24, _23 apres une reclamation, suffixee
         // _DEMAT pour une demande de l'INPI hors recommande (:1031) ; de reclamation LOT2_RECLAM_RCS, non imprimee si
@@ -787,7 +846,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         // L'evenement attendu RINFO de la demande (TypeEvenement « RINFO » de PROC_DAS.DoInitObject, PROC_DAS.cs:381), son detail et son motif
         // (ReclamationRefusV2.EcrireAsync : apres une reclamation, la date de reception sur son detail) ; au refus, l'evenement attendu
         // RETOURNER (OPE_EVT_ATTENDU.DoAfterSauve, OPE_EVT_ATTENDU.cs:74-82 ; RIG_DEV, refus D2607700078 : RINFO 278385 et RETOURNER 278473).
-        await ReclamationRefusV2.EcrireAsync(geste, action.IdDemande, "RINFO", etat, motif, reception, ct);
+        await ReclamationRefusV2.EcrireAsync(geste, action.IdDemande, "RINFO", etat, motif, reception, ct, fraisInpi, autresMotifs);
         if (refus) await ReclamationRefusV2.RetournerAsync(geste, action.IdDemande, geste.Maintenant, ct);
 
         // La facture du refus, sinon la ligne a facturer plus tard (ETP_DEPOT.cs:366-401 : envoi « D » d'un flux EDI, sinon lettre simple).
@@ -809,11 +868,19 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, modeEnvoi, ct);
 
         // Les editions, au client d'expedition (le client facture sans facture : celui que la facturation propose) ; la file differee comme a
-        // la validation (aucune pour une demande de l'INPI).
-        var destinataire = facture is not null ? await EditionsRcsV2.DestinataireAsync(geste, facture.Facture.Client, null, ct)
-            : await ClientSaisiAsync(geste, FacturationV2.ChampClient, ct);
-        var expedition = facturation?.Expedition?.Id is { } idExpedition ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct)
-            : facture is null ? await ClientSaisiAsync(geste, FacturationV2.ChampExpedition, ct) ?? destinataire : destinataire;
+        // la validation. Le demandeur (EXPRIMER) porte ce client : les 330 refus et reclamations de RIG_DEV depuis 2025 l'ont tous.
+        int? idClient = facture?.Facture.Client ?? facturation?.Client.Id ?? idClientCree;
+        if (idClient is null && client is not null)
+        {
+            (idClient, var cree) = await FacturationV2.ClientAsync(geste, client, ct);
+            if (cree is not null) idClientCree = idClient;
+        }
+        var interlocuteur = client is null ? null : await EcrivainComptesAnnuels.InterlocuteurDuFluxAsync(geste, payeur, client, facturation?.Interlocuteur, reprise?.Reclamee == true, ct);
+        if (idClient is { } demandeur) await FluxDepotDcaV2.ExprimerAsync(geste, action.IdDemande, demandeur, interlocuteur, ct);
+        var destinataire = idClient is not { } facturee ? null
+            : EcrivainComptesAnnuels.CourrielDuFlux(geste, payeur, client!, await EditionsRcsV2.DestinataireAsync(geste, facturee, null, ct));
+        var expedition = expeditionChoisie?.Id is { } idExpedition && idExpedition != idClient
+            ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : destinataire;
         var aEcrire = new List<EditionsRcsV2.EditionPrevue>
             { new(caseLettre, lettre, action.IdDemande, type, " ", expedition) { Imprimer = impressionLettre } };
         if (facture is not null) aEcrire.Add(new(SansFacture, factureEdition, action.IdDemande, type, " ", destinataire) { Imprimer = parEdi });
@@ -826,17 +893,18 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
                 aEcrire.Insert(1, await RecommandeeAsync(geste, entite, action.IdDemande, expedition, adresse, ct));
             else sansAdresse = true;
         }
-        var file = type == EditionsRcsV2.TypeEdition.Differe && !circuit.Inpi
+        var file = type == EditionsRcsV2.TypeEdition.Differe
             ? EditionsRcsV2.FileDifferee(await FacturationV2.ReglageAsync(geste, "DAS_EDITION", ct), expedition) : "";
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite, [.. EditionsRcsV2.Retenues(geste, aEcrire)], parametres, file, ct);
+        var deposants = courriel is null ? [] : await FluxDepotDcaV2.PreparerCourrielAsync(geste, [.. editions.Select(e => e.Id)], courriel, ct);
 
         var quoi = refus ? "Refus" : "Réclamation";
         var origine = reprise is null ? "" : $" (demande {reprise.Numero}{(reprise.Demat ? $", flux {reprise.Emetteur}" : "")}" +
                                              (reception is { } r ? $", réponse reçue le {r:dd/MM/yyyy})" : ")");
         var message = $"{quoi} du dépôt enregistré dans la base du greffe pour {entite.Designation} ({entite.Numero}){origine}, arrivée {action.NumeroArrivee}, " +
-                      $"motif {motif.Code} ; " + (facture is not null ? facture.Message() : tarification is not null ? tarification.Message()
+                      $"motif {string.Join(", ", autresMotifs.Prepend(motif).Select(m => m.Code))} ; " + (facture is not null ? facture.Message() : tarification is not null ? tarification.Message()
                           : $"frais à facturer au prochain dépôt ({(modeEnvoi switch { "D" => "envoi dématérialisé", "LRAR" => "lettre recommandée", _ => "lettre simple" })})") +
-                      $" ; {EditionsRcsV2.Message(editions)}" +
+                      $" ; {EditionsRcsV2.Message(editions)}{EcrivainComptesAnnuels.CourrielPrepare(deposants)}" +
                       (editions.FirstOrDefault(e => e.Recommandee) is { } lr
                           ? lr.NumeroLrar is { } n ? $" ; lettre recommandée n° {n}" : " ; lettre recommandée sans numéro (la numérotation LRARN n'en a pas donné)" : "") +
                       (sansAdresse ? " ; lettre recommandée non posée : le client d'expédition n'a pas d'adresse par défaut (RIG v2 n'en pose pas non plus)" : "") + ".";

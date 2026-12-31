@@ -32,11 +32,18 @@ internal static class ValidationRapideDca
 
     private static string Brute(GesteEnCours geste, string etape, string champ) => geste.Valeur(etape, champ)?.Trim() ?? "";
 
-    /// <summary>Le champ saisi ; en validation rapide, une date de reception vide vaut aujourd'hui, une date d'arrivee vide la date de reception.</summary>
+    /// <summary>
+    /// Le champ saisi ; en validation rapide, une date de reception vide vaut aujourd'hui et devient la date d'arrivee, comme une saisie de
+    /// l'agent (OnDateReceptionChanged, PROC_DCA.cs:2159) -- meme par-dessus la date que l'ecran a proposee a l'ouverture, celle de la
+    /// reclamation : a plus de trois mois elle faisait refuser le geste (« semble erronée », vu a l'ecran le 31/12/2026).
+    /// </summary>
     internal static string Saisi(GesteEnCours geste, string etape, string champ)
     {
         var saisi = Brute(geste, etape, champ);
-        if (saisi.Length > 0 || !Demandee(geste)) return saisi;
+        if (!Demandee(geste)) return saisi;
+        var reporte = etape == EcrivainComptesAnnuels.EtapeExercices && champ == EcrivainComptesAnnuels.ChampArrivee
+                      && Brute(geste, EcrivainComptesAnnuels.EtapeReclamation, ReclamationRefusV2.ChampDateReception).Length == 0;
+        if (saisi.Length > 0 && !reporte) return saisi;
         return (etape, champ) switch
         {
             (EcrivainComptesAnnuels.EtapeReclamation, ReclamationRefusV2.ChampDateReception) => geste.Maintenant.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),

@@ -74,6 +74,8 @@ INSERT INTO rcs.TypeEvenementRegistre (Code) SELECT ''RO43'' WHERE NOT EXISTS (S
 INSERT INTO rcs.Mention (IdDossier, TypeMention, EstDiffusable, EstDiffusableHistorique, Ordre, DateMention) VALUES (1432206, ''LEV23'', 1, 1, 1, ''20240315'');
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = ''CodeMentionLeveeRadiation'') INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (''CodeMentionLeveeRadiation'', N''Mention de levée de radiation'', ''LEV23'');', N'@aujourdhui datetime', @aujourdhui;
 INSERT INTO rcs.NatureDiligence (Code, Libelle, GroupeDiligence, GestionDiligence, EstActif) SELECT 'S123-131', N'Dissolution de plus de trois ans', 'Greffe', 'RELROF', 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence WHERE Code = 'S123-131');
+-- Deja la par son seul code (ListesDeCodes.sql) : completee.
+UPDATE rcs.NatureDiligence SET Libelle = N'Dissolution de plus de trois ans', GroupeDiligence = 'Greffe', GestionDiligence = 'RELROF', EstActif = 1 WHERE Code = 'S123-131';
 INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur) VALUES
     ('Nature', 'S123-131', 'MOFSURV', NULL, 'CritereMetier', 'CodeEvenementOffice', N'RO43'),
     ('Nature', 'S123-131', 'MOFSURV', NULL, 'CritereMetier', 'CodeMentionOffice', N'RO43'),

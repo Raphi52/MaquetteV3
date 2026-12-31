@@ -434,16 +434,18 @@ resultat: refuse
 message: Validation rapide impossible : un nouveau motif de réclamation a été saisi.
 controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 2635109 => N
 ---
-# 29. Accepte sans aucune date : reception et arrivee du jour, element reclame recu, demande validee et facturee ; la regularisation d'un numero plus petit suit.
+# 29. Accepte sans date de reception : reception et arrivee du jour, meme par-dessus l'arrivee que l'ecran a proposee, element reclame recu, demande validee et facturee ; la regularisation d'un numero plus petit suit.
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B35008
 valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
 valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Date d'arrivée = 2026-01-15
 valeur: Exercices › Malgré les avertissements = oui
 valeur: Réclamation ou refus › Validation rapide = oui
 resultat: fait
 contient: Suivante : demande D2635108.
 controle: SELECT CONCAT(d.Etat, '|', CASE WHEN MAX(t.RecueLe) = CONVERT(date, MAX(d.ValideeLe)) THEN 'jour' END, '|', MIN(CONVERT(int, m.EstLeve))) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS t ON t.IdReclamation = e.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.Id = 2635109 GROUP BY d.Etat => V|jour|1
+controle: SELECT CASE WHEN CONVERT(date, a.DateArrivee) = CONVERT(date, d.ValideeLe) THEN 'jour' ELSE CONVERT(varchar(10), a.DateArrivee, 23) END FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 2635109 => jour
 ---
 # 30. La derniere : RIG v2 dit que l'alerte est vide.
 geste: Creer

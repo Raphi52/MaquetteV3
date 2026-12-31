@@ -162,6 +162,8 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
             (facturation, idClientCree) = (f, cree);
         }
         int? idCertificat = certificat is null ? null : await DepotsPcV2.EcrireCertificatAsync(geste, certificat, depot, ct, deposant: deposant);
+        // Le certificat lie la demande a son depot (2D) : 3 783 demandes DEPPCM sur 4 115 depuis juin 2025, celles qui ont un certificat (RIG_DEV).
+        await DepotsInstanceV2.LierAuxSourcesAsync(geste, depot.IdDemande, ct);
         int? idAnnonce = annonce is null ? null : await DepotsPcV2.EcrireAnnonceAsync(geste, annonce, pc, depot, date, masse: true, ct);
         int idListe;
         if (existant is not null)
@@ -184,6 +186,8 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
             idListe = await EditionsV2.DemandeEditionAsync(geste, lot.Id, liste, "Liste des dépôts PC crées", null, null, null, null, ct,
                 new Dictionary<string, object?>
                 {
+                    // Sans sa maquette, la liste ne se produisait jamais (ListeDepotsPc la reconnait par elle) ; RIG_DEV : 1 290 listes sur 1 290 la portent.
+                    ["DMNED_CODE_MAQUETTE"] = liste.Maquette.Length > 0 ? liste.Maquette : null,
                     ["DMNED_LIBELLE_SOURCE"] = pc.Numero,
                     ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
                     {

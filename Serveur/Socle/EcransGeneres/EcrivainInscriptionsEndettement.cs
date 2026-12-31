@@ -923,7 +923,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var libelle = enLot ? numero : Inscriptions;
             if (!enLot) yield return new(SansLettreEnvoi, "LETTRE_ENVOI_ENDETTE", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
             else if (premiereDuLot) yield return new(SansLettreEnvoi, "LETTRE_ENVOI_ENDETTE", idMere, immediat, Inscriptions, client) { Source = source };
-            if (bordereau)
+            if (bordereau && enLot)
                 yield return new(SansBordereau, "LOT1_BORDACTE_1_IMP", idDemande, immediat, libelle, null) { Source = source, TypeDestinataire = "ENTITE" };
             if (demandees.TransfertWarrant)
                 yield return new(SansCertificatTransfert, "LOT2_CERTI_TRANSF_WA", idDemande, immediat, libelle,
@@ -939,6 +939,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             // La facture : celle de la demande hors lot ; celle du lot sur la mère, à sa dernière ligne (PROC_CINSM.cs:509-515).
             if (!enLot) yield return new(SansFacture, "LOT2_FACTURE", idDemande, immediat, Inscriptions, client) { Source = AucuneSource };
             else if (factureLot) yield return new(SansFacture, "LOT2_FACTURE", idMere, immediat, Inscriptions, client) { Source = AucuneSource };
+            // Hors lot, le bordereau vient en dernier : 1 802 fois sur 1 833 au rang 4, apres la facture (RIG_DEV, CINS depuis janvier 2025).
+            if (bordereau && !enLot)
+                yield return new(SansBordereau, "LOT1_BORDACTE_1_IMP", idDemande, immediat, libelle, null) { Source = source, TypeDestinataire = "ENTITE" };
         }
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, 0, 0, "", null)), ct);
         if (parametres is null) return refusEdition!;
@@ -1079,15 +1082,18 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 if (creeeMere is null) return IssueGeste.Refuser(refusMere!);
                 mere = creeeMere;
                 mereCreee = true;
+                await NommerAffaireAsync(geste, mere, ct);
                 // Son nom (PROC_EN_MASSE.SetNomDemande, PROC_EN_MASSE.cs:166-177 ; RIG_DEV D2607900743 « Inscriptions en masse du 20/03/2026 ») : la date de travail.
                 // fix-ok: correction (lot 52, 12/12/2026) -- cause mesurée sur la copie de dev : la mère D2634600044 avait un DMND_NOM vide.
                 await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = @nom WHERE Id = @id", ct,
                     new SqlParameter("@nom", $"Inscriptions en masse du {FormeLigne.Date(await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct))}"),
                     new SqlParameter("@id", mere.Id));
             }
-            var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct);
+            // Une ligne de lot n'a pas d'arrivee, la mere porte celle du courrier : 388 filles sur 403 (RIG_DEV, depuis janvier 2025).
+            var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, "V", ct, sansArrivee: mere is not null);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             demande = creee;
+            await NommerAffaireAsync(geste, demande, ct);
             // La fille rattachée à la mère du lot (DMND_ID_DMND_MERE) ; hors lot, la mère est nulle et rien n'est écrit. La mère porte les numéros de ses
             // inscriptions, chacun suivi d'une virgule (PROC_CINSM.DoSauveAfterEtape, :382-388 ; « 2026C000815, » sur D2629200323 de la copie de RIG_DEV).
             if (mere is not null)
@@ -1184,9 +1190,12 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 "a cree", null, new { Kbis = c.Kbis, CertificatNonFaillite = c.Certificat, Facture = facture.Numero, Etat = "En attente" }));
         }
         if (bateau is { CommanderEtat: true }) commandesEcrites.Add(await CommanderEtatNavireAsync(geste, bateau, demande.Id, idInscription, t.Code, facture.Numero, ct));
-        var editions = await EditionsRcsV2.EcrireAsync(geste, null,
-            [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, mere?.Id ?? 0, idInscription, numeroInscription,
-                await DestinataireAsync(geste, facture.Client, ct)))], parametres, "", ct);
+        // Le rang, les parametres et l'envoi au poste de chaque edition, comme RIG v2 les pose (CINS et CINSM de RIG_DEV depuis janvier 2025, 8 386 editions sur 8 398). Dans un lot, trois rangs
+        // par inscription : la lettre 1, la 1re inscription a partir de 3, la 2e a partir de 6, la facture apres la derniere.
+        var rangDansLeLot = mere is null ? 0 : await RangDansLeLotAsync(geste, mere.Id, ct);
+        var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(demande.Id, mere?.Id ?? 0, idInscription, numeroInscription,
+            await DestinataireAsync(geste, facture.Client, ct)), parametres, demande.Numero, ct, mere is null ? null : (p, n) =>
+                p.IdDemande != mere.Id ? (3 * rangDansLeLot + n - (premiereDuLot ? 1 : 0), demande.Numero) : (p.Parametre == "LOT2_FACTURE" ? 3 * (rangDansLeLot + 1) : 1, mere.Numero));
 
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
         var nomsCreanciers = string.Join(", ", creanciers.Select(c => c.Nom));
@@ -1230,6 +1239,18 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                  : Array.Empty<TraceGeste>()),
              .. EditionsRcsV2.Traces(editions)],
             [idTexte]));
+    }
+
+    /// <summary>Le libelle de l'affaire que RIG v2 ouvre avec la demande : « Affaire créée le JJ-MM-AAAA » (2 212 des 2 215 CINS validees depuis janvier 2025, RIG_DEV).</summary>
+    private static async Task NommerAffaireAsync(GesteEnCours geste, CreationV2.DemandeCreee demande, CancellationToken ct)
+        => await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @l WHERE Id = @a AND NULLIF(Libelle, '') IS NULL", ct,
+            new SqlParameter("@l", $"Affaire créée le {geste.Maintenant:dd-MM-yyyy}"), new SqlParameter("@a", demande.IdAffaire));
+
+    /// <summary>Le rang de l'inscription du geste dans son lot : les filles de la mere, celle-ci comprise.</summary>
+    private static async Task<int> RangDansLeLotAsync(GesteEnCours geste, int idMere, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDemandeMere = @m", ct, new SqlParameter("@m", idMere));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : 1;
     }
 
     // ------------------------------------------------------------ LA RÉCLAMATION ET LE REFUS (en-tête)
@@ -1310,6 +1331,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var (creee, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, etat, ct);
             if (creee is null) return IssueGeste.Refuser(refusDemande!);
             demande = creee;
+            await NommerAffaireAsync(geste, demande, ct);
         }
         // Le nom de la demande (PROC_CINS.DoSauveAfterEtape, FT 17210, :259-265) : une réclamation ou un refus AJOUTE « à l'encontre de <débiteur> <SIREN> » au nom
         // qu'elle porte -- Inscription.NomDemande pour une demande neuve (Inscription.cs:65-69, posé au chargement, :137-140), son nom d'origine pour une demande
@@ -1353,8 +1375,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             (idClient, var abregeCree) = await FacturationV2.ClientAsync(geste, client!, ct);
             if (abregeCree is not null) idClientCree = idClient;
         }
-        var editions = await EditionsRcsV2.EcrireAsync(geste, null,
-            [.. EditionsRcsV2.Retenues(geste, Prevues(demande.Id, demande.Numero, await DestinataireAsync(geste, idClient, ct)))], parametres, "", ct);
+        var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(demande.Id, demande.Numero, await DestinataireAsync(geste, idClient, ct)), parametres, demande.Numero, ct);
 
         var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);

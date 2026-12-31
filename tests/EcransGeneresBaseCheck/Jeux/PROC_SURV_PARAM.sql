@@ -1,6 +1,6 @@
 -- PROC_SURV_PARAM, « Réglages des surveillances » (lot 23 du plan-30d57fd7, 31/12/2026). Deux surveillances à soi, dans un groupe à soi INACTIF : la console et les relances des autres jeux ne les voient pas.
 -- SREGLA : gestion RELROF, tous les réglages que RIG v2 montre, sauf MotifDateDissolution et NbEditionBdx (absents : lus, jamais créés). SDIVBE48 : une divergence, sans délai de radiation.
-INSERT INTO rcs.GroupeDiligence (GestionDiligence, Code, Libelle, Ordre, EstActif) VALUES ('RELROF', 'Banc23', 'Surveillances du banc 23', 9, 0);
+INSERT INTO rcs.GroupeDiligence (GestionDiligence, Code, Libelle, Ordre, EstActif) VALUES ('RELROF', 'Banc23', 'Surveillances Greffe', 9, 0);
 INSERT INTO rcs.NatureDiligence (Code, Libelle, GroupeDiligence, GestionDiligence, EstActif) VALUES ('SREGLA', 'Surveillance réglée du banc 23', 'Banc23', 'RELROF', 1), ('SDIVBE48', 'Divergence du banc 23', 'Banc23', 'RELROF', 1);
 INSERT INTO rcs.ReglageDiligence (Niveau, GroupeDiligence, Nom, Valeur) VALUES ('Groupe', 'Banc23', 'LettreProcureurParDefaut', '0'), ('Groupe', 'Banc23', 'DelaiInjonction', 'Mois=2');
 INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur) VALUES

@@ -34,10 +34,11 @@ internal static partial class RejouerFormalite
         var jour = Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date;
         _jourSource = jour;
         var evenements = await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = @a ORDER BY EVNRC_NUM_ORDRE, EVNRC_ID_EVNRC", ("@a", d["DMND_ID_ACTRC"]));
-        var actes = await LireAsync(v2, "SELECT * FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = @p ORDER BY ACTDP_NUM_ORDRE, ACTDP_ID_ACTDP", ("@p", x["DPTRC_ID_DPTRC"]));
+        var actes = await LireAsync(v2, "SELECT * FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = @p ORDER BY ACTDP_NUM_ORDRE, ACTDP_ID_ACDPS", ("@p", x["DPTRC_ID_DPTRC"]));
         var articles = await LireAsync(v2, "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]));
         var motifs = await LireAsync(v2, "SELECT MTFEV_CODE_MOTIF, MTFEV_TEXTE_MOTIF, MTFEV_MONTANT_MANQUANT FROM dbo.MOTIF_EVENEMENT JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = MTFEV_ID_EVNAT WHERE EVNAT_ID_DMND = @d ORDER BY MTFEV_NUM_ORDRE", ("@d", idDemande));
-        var details = await LireAsync(v2, "SELECT EVATDT_DATE_RECEPTION FROM dbo.EVENEMENT_ATTENDU_DETAIL JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = EVATDT_ID_EVNAT WHERE EVNAT_ID_DMND = @d AND EVATDT_ETAT_DEMANDE = 'N' ORDER BY EVATDT_ID_EVATDT", ("@d", idDemande));
+        var details = await LireAsync(v2, "SELECT EVATDT_DATE_RECEPTION, EVATDT_FRAIS_RECLAMATION FROM dbo.EVENEMENT_ATTENDU_DETAIL JOIN dbo.EVENEMENT_ATTENDU ON EVNAT_ID_EVNAT = EVATDT_ID_EVNAT WHERE EVNAT_ID_DMND = @d AND EVATDT_ETAT_DEMANDE = 'N' ORDER BY EVATDT_ID_EVATDT", ("@d", idDemande));
+        if (evenements.Count == 0) { sortie.WriteLine($"  DAS {idDemande} : la copie n'a que l'entete de cette demande, ni evenement ni acte : rien a rejouer."); return 2; }
         var recue = Vrai(d.GetValueOrDefault("DMND_ARRIVEE_SAISIE"));
 
         // L'AVANT.
@@ -50,10 +51,10 @@ internal static partial class RejouerFormalite
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DAS SET DMTDAS_ARCHIVAGE_ETAT = NULL WHERE DMTDAS_ID_DMND = @d;
-                UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL, Etat = 'Q', CreeLe = DATEADD(day, @age, CreeLe), Numeros = NULL, EstFacturee = 0,
+                UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL, Etat = 'Q', CreeLe = @cree, Numeros = NULL, EstFacturee = 0,
                        ValideeLe = NULL, ModifieeLe = NULL, Parametre = NULL, IdClientExpedition = NULL WHERE Id = @d;
                 DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = 'Action' AND Role = 'Principal';
-                """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande), ("@age", (DateTime.Today - jour).Days));
+                """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande), ("@cree", Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).AddDays((DateTime.Today - jour).Days)));
 
         // LA SAISIE. Une date du jour du geste devient aujourd'hui, dans le texte aussi ; les autres restent.
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -105,6 +106,16 @@ internal static partial class RejouerFormalite
         Saisir("Facturation", "Client d'expédition", await ClientDuJeuAsync(v3, d["DMND_ID_CLIENT_EXPEDITION"], sortie));
         Saisir("Facturation", "Références client", T(exprime, "X_EXPRM_REFERENCES"));
         Saisir("Facturation", "À l'attention de", T(exprime, "X_EXPRM_ALATTENTION"));
+        // Un courriel qui n'est pas celui du flux, c'est l'agent qui l'a tape ou garde du client.
+        if (recue && (await LireAsync(v2, """
+                SELECT TOP (1) e.DMNED_ADRESSE_MAIL_DESTINATAIRE AS Tape FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMAT_DAS AS m ON m.DMTDAS_ID_DMND = e.DMNED_ID_DMND
+                WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_PROCESSUS = 'FACT' AND e.DMNED_ADRESSE_MAIL_DESTINATAIRE > ''
+                  AND CHARINDEX('<adresseEmail>' + e.DMNED_ADRESSE_MAIL_DESTINATAIRE + '<', CONVERT(varchar(max), m.DMTDAS_XML_PAIEMENT)) = 0
+                ORDER BY e.DMNED_ID_DMNED
+                """, ("@d", idDemande))).FirstOrDefault() is { } tape)
+            Saisir("Facturation", "Courriel du client", T(tape, "Tape"));
+        // Le courrier de reclamation, edite et facture jusqu'a la fin juillet 2025 (DEMAT_EDITER_COURRIER_RECLAMATION, cree le 23/07/2025).
+        await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'DEMAT_EDITER_COURRIER_RECLAMATION'", ("@v", jour < new DateTime(2025, 7, 30) ? "1" : "0"));
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(3) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -121,6 +132,8 @@ internal static partial class RejouerFormalite
             decision["Réclamation ou refus › Code du motif"] = T(m, "MTFEV_CODE_MOTIF");
             decision["Réclamation ou refus › Motif"] = T(m, "MTFEV_TEXTE_MOTIF");
             if (m.GetValueOrDefault("MTFEV_MONTANT_MANQUANT") is { } manque) decision["Réclamation ou refus › Montant manquant"] = Convert.ToDecimal(manque, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
+            // Les frais de ce jour-la : le reglage DCA_INPI_CODE_ARTICLE_RECLAM est passe a « - » depuis (0 aujourd'hui).
+            if (recue && details[i]["EVATDT_FRAIS_RECLAMATION"] is { } frais) decision["Réclamation ou refus › Frais de réclamation"] = Convert.ToDecimal(frais, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
             if (i > 0) decision["Réclamation ou refus › Date de réception"] = Decalee(details[i - 1]["EVATDT_DATE_RECEPTION"], jour);
             using var r = await http.PostAsJsonAsync(route, new GesteEcran(TypeGeste.Creer, [], decision), json);
             sortie.WriteLine($"  réclamation d'abord : {(int)r.StatusCode} {(r.IsSuccessStatusCode ? "" : await r.Content.ReadAsStringAsync())}");
@@ -140,7 +153,7 @@ internal static partial class RejouerFormalite
         var clientModifie = (await LireAsync(v2, "SELECT CLIEN_DATE_DERNIERE_MODIF AS m FROM dbo.CLIENT WHERE CLIEN_ID_CLIEN IN (@c, @e)", ("@c", facture?["FACTU_ID_CLIEN"] ?? 0), ("@e", d["DMND_ID_CLIENT_EXPEDITION"] ?? 0))).Any(c => c["m"] is DateTime m && m.Date > jour);
         var pm = (await LireAsync(v2, "SELECT TOP (1) INSPM_FORME_JURIDIQUE_UTI AS Forme FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS = @s ORDER BY INSPM_ID_INSPM DESC", ("@s", d["DMND_ID_DSRCS"]))).FirstOrDefault() ?? [];
         (_excuse, _excusesComptes) = (new(recue, jour, clientModifie, Renumerote: T(x, "DSSRC_NUM_GESTION") != T(d, "DMND_NUM_INDICATIF"), FormeActuelle: T(pm, "Forme"),
-            NomActuel: d["DMND_ID_DSRCS"] is null ? "" : await NomDepuisAsync(d, jour), FactureRefaite: false, CourrielAuDepot: false), 0);
+            NomActuel: d["DMND_ID_DSRCS"] is null ? "" : await NomDepuisAsync(d, jour), FactureRefaite: false, CourrielAuDepot: false, Depot: true), 0);
         var ecarts = await ComparerTablesAsync(v2, v3, d, ecrite, TablesDepotActes, jour, sortie);
         ecarts += await ComparerEditionsAsync(v2, v3, d, ecrite, jour, sortie);
         sortie.WriteLine($"  DAS {idDemande} : {ecarts} ecart(s), {_excusesComptes} excuse(s), articles de RIG v2 : {string.Join(' ', articles.Select(a => T(a, "ARTUT_CODE_ARTICLE")))}");

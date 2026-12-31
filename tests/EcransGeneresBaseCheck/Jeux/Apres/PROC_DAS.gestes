@@ -94,3 +94,33 @@ contient: frais tarifés
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstFacturee), '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => O|1|0
 controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => LOT2_ARECLARET_24
 controle: SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => 0
+---
+# 6. LES FRAIS ENVOYES A L'INPI (lot 23 du plan-30d57fd7 ; OPE_EVT_ATTENDU.cs:40-64) ne vont qu'avec une reclamation ou un refus : au depot enregistre, le champ est rouge. Jumeau : bloc 7.
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-22
+valeur: Dépôt › N° de la demande reprise = D2637101
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Actes déposés › Date de l'acte = 2026-11-15
+valeur: Réclamation ou refus › Frais de réclamation = 1,24
+resultat: refuse
+erreur: Réclamation ou refus › Frais de réclamation = Un dépôt enregistré n'a pas de frais de réclamation à saisir : choisissez « Réclamer » ou « Refuser », ou videz ce champ.
+---
+# 7. LA RECLAMATION D'UN DEPOT D'ACTES DE L'INPI : deux motifs, ses frais sur l'evenement et son detail, et le courriel prepare au payeur du flux (INPI_MODELE_EMAIL_DAS_RECLA, PROC_DAS.cs:1131-1146),
+#    jamais envoye (DMEEE_DATE_ENVOI vide).
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-22
+valeur: Dépôt › N° de la demande reprise = D2637101
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Réclamation ou refus › Motif = Veuillez fournir l'acte signé.
+valeur: Réclamation ou refus › Autres motifs = LIB23 : Le rapport de gestion manque.
+valeur: Réclamation ou refus › Frais de réclamation = 1,24
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(m.Ordre, ':', m.Motif), ',') WITHIN GROUP (ORDER BY m.Ordre) FROM rcs.ReclamationMotif AS m JOIN rcs.Reclamation AS e ON e.Id = m.IdReclamation WHERE e.IdDemande = 2637101 => 1:LIB15,2:LIB23
+controle: SELECT CONCAT(CAST(MAX(e.FraisReclamation) AS decimal(9,2)), '|', CAST(MAX(t.FraisReclamation) AS decimal(9,2))) FROM rcs.ReclamationSuite AS t JOIN rcs.Reclamation AS e ON e.Id = t.IdReclamation WHERE e.IdDemande = 2637101 => 1.24|1.24
+controle: SELECT CONCAT(MIN(m.DMEEE_TYPE), '|', MIN(m.DMEEE_TO), '|', COUNT(m.DMEEE_DATE_ENVOI), ' envoyé') FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED WHERE e.DMNED_ID_DMND = 2637101 => LOT23DAS|depot.lot23@exemple.fr|0 envoyé

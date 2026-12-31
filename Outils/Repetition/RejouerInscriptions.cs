@@ -50,7 +50,9 @@ internal static partial class RejouerFormalite
 
     private static (string Nom, string V2, string V3, string Ordre)[] TablesInscription =>
     [
-        .. TablesDemande.Where(t => !t.Nom.StartsWith("EDI_IM", StringComparison.Ordinal) && t.Nom is not ("FACTURE" or "ARTICLE_UTILISE" or "DEMANDE_EDITION")),
+        .. TablesDemande.Where(t => !t.Nom.StartsWith("EDI_IM", StringComparison.Ordinal) && t.Nom is not ("FACTURE" or "ARTICLE_UTILISE" or "DEMANDE_EDITION" or "DOSSIER_DEMANDE")),
+        // L'inscription de la demande (« E ») est la colonne DMND_ID_INSCR, deja comparee : le modele neuf la range avec les autres objets.
+        ("DOSSIER_DEMANDE", "SELECT * FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY DSSDM_ID_DSSDM", $"SELECT * FROM {Cote("DOSSIER_DEMANDE")} WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR <> 'E' ORDER BY DSSDM_ID_DSSDM", ""),
         // La reedition d'une facture (source FACTURE) vient d'un autre geste ; « GenDoc » est un essai de l'editeur dans RIG_DEV.
         Pareil("DEMANDE_EDITION", "DMNED_ID_DMND = @d AND ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%' AND ISNULL(DMNED_CODE_ENTITE_SOURCE, '') <> 'FACTURE'", "DMNED_LIBELLE_DOCUMENT, DMNED_ID_DMNED"),
         Pareil("ACTE_ENDETTEMENT", "ACEND_ID_INSCR = @i", "ACEND_ID_ACEND"), Pareil("MENTION_MARGINALE", "MNMRG_ID_INSCR = @i", "MNMRG_DATE, MNMRG_TYPE_MMA, MNMRG_ID_MNMRG"),
@@ -113,6 +115,8 @@ internal static partial class RejouerFormalite
             if (code != "XINS" && !fille) await FactureAsync(v2, v3, d, code, valeurs);
             // La saisie facture l'envoi des documents a la demande de l'agent, la radiation et le renouvellement d'office.
             if (code == "CINS" && !fille && !valeurs.Remove("Facturation › Sans frais postaux")) valeurs["Facturation › Facturer les frais postaux"] = "true";
+            // Des articles tapes remplacent tout le calcul de l'ecran (l'envoi, le commentaire) : la saisie calcule d'abord les siens, l'outil ne les tape que si elle ne trouve pas l'article du type.
+            var articlesTapes = code == "CINS" && valeurs.Remove("Facturation › Articles", out var tapes) ? tapes : null;
             if ((await LireAsync(v2, "SELECT TOP (1) DMNED_REFERENCE_DESTINATAIRE AS R FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_REFERENCE_DESTINATAIRE <> ''", ("@d", id))).SingleOrDefault() is { } references)
                 valeurs["Facturation › Références client"] = T(references, "R");
             async Task<ResultatGeste> Jouer(string ligne, Dictionary<string, string> v)
@@ -148,6 +152,21 @@ internal static partial class RejouerFormalite
                 reclamees++;
             }
             if (issue is not { Fait: false }) issue = await Jouer(ligne, valeurs);
+            // Une zone que l'ecran ne montre pas pour ce type (la date d'expiration, que RIG v2 calcule) : l'agent ne la tape pas, l'outil non plus.
+            for (var essai = 0; essai < 3 && code == "CINS" && issue is { Fait: false, Erreurs: { } masques } && masques.Where(e => e.Message.Contains("avec les choix faits : videz", StringComparison.Ordinal)).Select(e => e.Champ).ToArray() is { Length: > 0 } caches; essai++)
+            {
+                // Pour ces types la zone s'appelle « Date d'exigibilité » : RIG v2 relie les deux a la meme colonne (OPE_CREANCE_ENDETTEMENT.cs:90-91).
+                foreach (var cache in caches)
+                    if (valeurs.Remove(cache, out var tapee) && cache.EndsWith("Date d'expiration", StringComparison.Ordinal)) valeurs[cache.Replace("Date d'expiration", "Date d'exigibilité", StringComparison.Ordinal)] = tapee;
+                sortie.WriteLine($"  NON TAPE {titre} : {string.Join(", ", caches)} (zone masquee pour ce type)");
+                issue = await Jouer(ligne, valeurs);
+            }
+            if (articlesTapes is not null && issue is { Fait: false, Erreurs: { } sansArticle } && sansArticle.Any(e => e.Champ == "Facturation › Articles"))
+            {
+                valeurs["Facturation › Articles"] = articlesTapes + (valeurs.ContainsKey("Facturation › Facturer les frais postaux") ? "\n802 · commentaire : Envoi des documents" : "");
+                sortie.WriteLine($"  ARTICLES TAPES {titre} : {articlesTapes.Replace('\n', ' ')}");
+                issue = await Jouer(ligne, valeurs);
+            }
             var b = bilan.GetValueOrDefault(code);
             if (issue is not { Fait: true })
             {
@@ -384,7 +403,9 @@ internal static partial class RejouerFormalite
                 || Convert.ToDecimal(prix, CultureInfo.InvariantCulture) != Convert.ToDecimal(l["P"], CultureInfo.InvariantCulture)) Ecart("FACTURE.PRIX", $"{T(l, "C")} {T(l, "P")}");
         if (a.Count > 0 && b.Count > 0)
         {
-            var (x, y) = (T(a[0], "T"), T(b[0], "T"));
+            // L'article de l'inscription : le premier qui porte un commentaire de debiteurs (« | : » ; « |N°  : » dans les versions d'avant), ou qu'il soit dans la facture.
+            static string DuType(List<Dictionary<string, object?>> l) => T(l.FirstOrDefault(x => T(x, "T").StartsWith('|')) ?? l[0], "T").Replace("|N°  : ", "| : ", StringComparison.Ordinal);
+            var (x, y) = (DuType(a), DuType(b));
             var (court, long_) = (System.Text.RegularExpressions.Regex.Replace(x, @" \(\d{9}\)", ""), System.Text.RegularExpressions.Regex.Replace(y, @" \(\d{9}\)", ""));
             if (!string.Equals(x, y, StringComparison.OrdinalIgnoreCase))
                 if (y.StartsWith(x, StringComparison.OrdinalIgnoreCase) || long_.StartsWith(court.TrimEnd(), StringComparison.OrdinalIgnoreCase)) _excuses["commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)"] = _excuses.GetValueOrDefault("commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)") + 1;

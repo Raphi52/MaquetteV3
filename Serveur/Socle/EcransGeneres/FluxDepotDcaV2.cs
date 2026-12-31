@@ -62,11 +62,18 @@ internal static class FluxDepotDcaV2
     }
 
     /// <summary>Le payeur du flux <paramref name="idDemat"/> ; null si la base ou le flux ne le dit pas (un flux sans paiement, un nom « . »).</summary>
-    internal static async Task<Payeur?> PayeurAsync(GesteEnCours geste, int idDemat, CancellationToken ct)
+    internal static Task<Payeur?> PayeurAsync(GesteEnCours geste, int idDemat, CancellationToken ct)
+        => PayeurAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XML_PAIEMENT", "DMTDCA_ID_DMTDCA", idDemat, ct);
+
+    /// <summary>Le meme, du flux d'un depot d'actes (DEMAT_DAS, par la demande) : RIG v2 lit le paiement des deux de la meme facon (MetierInfosDemat.Paiement).</summary>
+    internal static Task<Payeur?> PayeurDepotActesAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+        => PayeurAsync(geste, "v2.DEMAT_DAS", "DMTDAS_XML_PAIEMENT", "DMTDAS_ID_DMND", idDemande, ct);
+
+    private static async Task<Payeur?> PayeurAsync(GesteEnCours geste, string table, string colonne, string cle, int valeur, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XML_PAIEMENT", ct)) return null;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct)) return null;
         string? xml = null;
-        await using (var r = await geste.LireAsync("SELECT CONVERT(nvarchar(max), DMTDCA_XML_PAIEMENT) FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = @f", ct, new SqlParameter("@f", idDemat)))
+        await using (var r = await geste.LireAsync($"SELECT CONVERT(nvarchar(max), {colonne}) FROM {table} WHERE {cle} = @f", ct, new SqlParameter("@f", valeur)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) xml = r.GetString(0);
         if (Racine(xml) is not { } racine) return null;
         static XElement? Sous(XElement? e, string nom) => e?.Descendants().FirstOrDefault(x => x.Name.LocalName == nom);

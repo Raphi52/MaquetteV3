@@ -357,6 +357,14 @@ internal static class FacturationV2
 
     // ------------------------------------------------------------ 1. LES CONTRÔLES (avant toute écriture)
 
+    /// <summary>Les frais de reclamation envoyes a l'INPI pour la demande (PROC_DAS._MontantTotalReclamationsNonFacturees, PROC_DAS.cs:827-841) : la somme des details.</summary>
+    private static async Task<decimal> FraisEnvoyesAsync(GesteEnCours geste, int? idDemande, CancellationToken ct)
+    {
+        if (idDemande is not { } id) return 0;
+        await using var r = await geste.LireAsync("SELECT SUM(d.FraisReclamation) FROM rcs.ReclamationSuite AS d JOIN rcs.Reclamation AS e ON e.Id = d.IdReclamation WHERE e.IdDemande = @d AND e.TypeReclamation <> 'RETOURNER'", ct, new SqlParameter("@d", id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDecimal(0) : 0;
+    }
+
     /// <summary>
     /// Les contrôles de l'étape « Facturation » (DoVerifier de RIG v2) et la TARIFICATION, AVANT toute écriture (« Vérifier » s'arrête à la
     /// première écriture, décision du lot 1 du plan-0b5d53ce) : les articles saisis, le client et le client d'expédition, les articles
@@ -383,7 +391,7 @@ internal static class FacturationV2
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
         IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
-        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false, ClientChoisi? clientDeLAffaire = null)
+        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false, ClientChoisi? clientDeLAffaire = null, bool edi = false)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -462,7 +470,7 @@ internal static class FacturationV2
             }
             // La reponse a une reclamation (<paramref name="demandeReclamee"/>) coche la case quel que soit le montant (FT 15369,
             // PROC_DCA.cs:709-712 : « if (OpeFactuDca.FacturerReclamation == false) OpeFactuDca.FacturerReclamation = true »).
-            if (Saisi(geste, ChampFraisReclamation).Length == 0 && (demandeReclamee || await MontantTtcAsync(fraisDesReclamations) > 0))
+            if (Saisi(geste, ChampFraisReclamation).Length == 0 && (demandeReclamee || (codeProcessus == "DAS" && inpi ? await FraisEnvoyesAsync(geste, idDemandeEnCours, ct) : await MontantTtcAsync(fraisDesReclamations)) > 0))
             {
                 geste.Proposer(Etape, ChampFraisReclamation, "oui");
                 fraisReclamation = true;
@@ -489,10 +497,18 @@ internal static class FacturationV2
             // fix-ok: lot 49 du plan-0b5d53ce (12/12/2026) -- mesure sur la copie de dev : le refus de la demande reclamee D2634600063 etait
             // facture sans sa reclamation ; RIG_DEV la facture (refus D2607700078, facture 26-018282 : 26-RCDASREJ « le 18/03/2026 » puis
             // 26-RCDASRET). PROC_DAS.cs:988-1001 : les reclamations non facturees de la demande (ReclamationsNonFacturees), sinon UNE reclamation.
-            if (fraisReclamation && fraisDesReclamations.Count > 0) frais.AddRange(fraisDesReclamations);
+            // Un flux dont la reclamation part sans courrier n'en paie pas l'affranchissement (fiche 18051, PROC_DAS.cs:989-1000) : RIG v2 retire TOUS les 801 des frais, refus compris.
+            var sansCourrier = demat && edi && await ReglageAsync(geste, "DEMAT_EDITER_COURRIER_RECLAMATION", ct) == "0";
+            if (fraisReclamation && fraisDesReclamations.Count > 0)
+            {
+                frais.AddRange(fraisDesReclamations);
+                if (sansCourrier) frais.RemoveAll(a => a.Code == "801");
+            }
             else if (fraisReclamation)
-                frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite?.Designation),
-                                new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
+            {
+                frais.Add(new ArticleDemande("21-RCDASREJ", 1, entite?.Designation));
+                if (!(demat && edi)) frais.Add(new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1));
+            }
         }
         else
         {

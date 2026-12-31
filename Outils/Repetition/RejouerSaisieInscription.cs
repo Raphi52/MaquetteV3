@@ -78,7 +78,7 @@ internal static partial class RejouerFormalite
                 ("Sauf mémoire", "SAUF_MEMOIRE"), ("Dispositions particulières", "DISPOSITIONS_PARTICULIERES"), ("Convention particulière (article 244 du code des douanes)", "ARTICLE_244"),
                 ("Faculté d'aliéner les choses fongibles", "ALIENABLE_CHOSES_FONGIBLES"), ("Faculté de déplacer les choses fongibles", "DEPLACABLE_CHOSES_FONGIBLES"), ("Faculté d'aliéner les parts sociales", "ALIENABLE_PARTS_SOCIALES"),
                 ("Action résolutoire", "ACTION_RESOLUTOIRE"), ("Pacte commissoire", "PACTE_COMMISSOIRE"), ("Marque, brevet, dessin ou modèle", "MARQUE_BREVET_DESSIN_MODELE"),
-            }) Saisir($"Créance › {champ}", k["CNEND_" + colonne]);
+            }) if (k.TryGetValue("CNEND_" + colonne, out var lu)) Saisir($"Créance › {champ}", lu);   // CNEND_DEPLACABLE_CHOSES_FONGIBLES manque aux copies d'avant decembre 2026 (REC-014)
 
         var biens = await Lues("SELECT * FROM dbo.BIEN_CONCERNE WHERE BNCNC_ID_INSCR = @i ORDER BY BNCNC_NUM_ORDRE, BNCNC_ID_BNCNC");
         var parts = await Lues("SELECT p.* FROM dbo.PARTS_NANTIES AS p JOIN dbo.BIEN_CONCERNE ON BNCNC_ID_BNCNC = PRTNA_ID_BNCNC WHERE BNCNC_ID_INSCR = @i ORDER BY PRTNA_ID_PRTNA");

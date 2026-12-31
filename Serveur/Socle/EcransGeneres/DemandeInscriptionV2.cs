@@ -154,14 +154,14 @@ internal static class DemandeInscriptionV2
     /// radiation D2526900440 : facturée à CA SRA, ses quatre éditions à la caisse de Grenoble). Leur rang, leurs paramètres et leur envoi au poste (8), comme RIG v2 les pose sur chacune.
     /// </summary>
     internal static async Task<IReadOnlyList<EditionsRcsV2.EditionEcrite>> EcrireEditionsAsync(GesteEnCours geste, IEnumerable<EditionsRcsV2.EditionPrevue> prevues,
-        IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu> parametres, string numeroDemande, CancellationToken ct)
+        IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu> parametres, string numeroDemande, CancellationToken ct, Func<EditionsRcsV2.EditionPrevue, int, (int Rang, string Numero)>? dansLeLot = null)
         => await EditionsRcsV2.EcrireAsync(geste, null, [.. EditionsRcsV2.Retenues(geste, prevues).Select((p, n) => p with
         {
             Colonnes = new Dictionary<string, object?>
             {
-                ["DMNED_NUM_ORDRE_GROUPE"] = n + 1, ["DMNED_MODE_ENVOI"] = 8, ["DMNED_READ_ONLY"] = p.Parametre == "LOT2_FACTURE",
+                ["DMNED_NUM_ORDRE_GROUPE"] = dansLeLot?.Invoke(p, n).Rang ?? n + 1, ["DMNED_MODE_ENVOI"] = 8, ["DMNED_READ_ONLY"] = p.Parametre == "LOT2_FACTURE",
                 ["DMNED_REFERENCE_DESTINATAIRE"] = p.TypeDestinataire is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampReferences) is { Length: > 0 } references ? references : null,
-                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{numeroDemande}\" />",
+                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{dansLeLot?.Invoke(p, n).Numero ?? numeroDemande}\" />",
             },
         })], parametres, "", ct);
 
