@@ -45,6 +45,9 @@ internal static class EditionsLegalesV2
     /// <summary>La nature du depot d'une grosse demandee seule : « COURRIER » (RIG_DEV, 48 grosses sur 48 au coffre depuis 2025), jamais celle de la decision.</summary>
     private const string CoffreDeLaGrosse = "COURRIER";
 
+    /// <summary>La marque d'un destinataire ajoute par l'agent au tableau des editions (TreeViewDestinataire.cs:1005 et :1876) : toutes les grosses au coffre la portent (48 sur 48).</summary>
+    private const string AjouteParLAgent = "ADRESSE_POSTALE_DESTINATAIRE=\"\" ";
+
     /// <summary>Une edition d'un destinataire : la lettre G, C, E ou L de RIG v2.</summary>
     private sealed record Sorte(string TypeDocument, string Nom, string CleReda, string Reglage);
 
@@ -143,7 +146,7 @@ internal static class EditionsLegalesV2
             if (!imprimee) e.Colonnes["DMNED_TYPE_PAPIER"] = "NORMAL";
             e.Colonnes["DMNED_CODE_CFECP"] = typeCoffre;
             e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numeroDemande}\" REDA_KEY=\"{cle}\" />";
+            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES {(typeCoffre == CoffreDeLaGrosse ? AjouteParLAgent : "")}LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numeroDemande}\" REDA_KEY=\"{cle}\" />";
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, $"{d.Role} {d.Repertoire}".Trim(), e, ct);
         }
     }

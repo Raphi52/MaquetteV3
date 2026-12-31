@@ -47,13 +47,14 @@ export function RemiseDecision({ decision, signee, envoi, remettre }: {
   return (
     <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
       {Documents.filter(([, , grosse]) => signee || !grosse).map(([code, libelle]) => (
-        <button key={code} className="rig-bouton" aria-pressed={document === code} disabled={envoi} style={{ marginRight: 'var(--rig-esp-2)' }}
+        <button key={code} className={`rig-bouton${document === code ? ' rig-bouton--fort' : ''}`} aria-pressed={document === code} disabled={envoi} style={{ marginRight: 'var(--rig-esp-2)' }}
                 onClick={() => setDocument(code)}>{libelle}</button>
       ))}
       {document !== '' && (
         <div role="group" aria-label={`${nom} : destinataires`} style={{ paddingTop: 'var(--rig-esp-2)' }}>
           {panne && <p className="rig-eg-note" role="note">{panne}</p>}
           {lus?.length === 0 && !panne && <p className="rig-eg-note" role="note">Aucun destinataire dans l’affaire.</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', columnGap: 'var(--rig-esp-4)' }}>
           {lus?.map((d) => (
             <label key={d.cle} className="rig-eg-case">
               <input type="checkbox" checked={coches.includes(d.cle)}
@@ -61,6 +62,7 @@ export function RemiseDecision({ decision, signee, envoi, remettre }: {
               <span>{d.nom}{d.coffre ? ' — coffre-fort' : ''}</span>
             </label>
           ))}
+          </div>
           <label className="rig-eg-case">
             <input type="checkbox" checked={lettre} onChange={(e) => setLettre(e.target.checked)} />
             <span>Avec la lettre d’envoi</span>
